@@ -58,6 +58,10 @@ _Avoid_: format, mask
 La codifica su disco di un Workbook: csv, xls (BIFF8), xlsx (OOXML) oppure ods (OpenDocument).
 _Avoid_: format, type, extension
 
+**Shared Strings Table**:
+La tabella delle stringhe distinte di un Workbook, a cui le Cell stringa rimandano per indice. Esiste in xlsx e xls.
+_Avoid_: SST (da solo), string pool
+
 ## Modalità di accesso
 
 **Streaming Read**:
