@@ -65,7 +65,7 @@ _Avoid_: SST (da solo), string pool
 ## Modalità di accesso
 
 **Streaming Read**:
-Lettura di un Workbook una riga alla volta in un solo passaggio in avanti, con memoria che non cresce con la dimensione del file.
+Lettura di un Workbook una riga alla volta, con memoria che non cresce con la dimensione del file. Ogni Sheet si legge in un solo passaggio in avanti, uno Sheet alla volta; gli Sheet si possono visitare in qualsiasi ordine.
 _Avoid_: parse, load
 
 **Streaming Write**:
