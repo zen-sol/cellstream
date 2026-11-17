@@ -21,8 +21,12 @@ Il contenuto di una Cell: esattamente uno fra vuoto, stringa, numero, booleano, 
 _Avoid_: contenuto, dato
 
 **Formula**:
-Il testo di calcolo associato facoltativamente a una Cell (per esempio `=SUM(A1:A3)`). Il Value di una Cell con Formula è il suo Cached Result.
+Il testo di calcolo associato facoltativamente a una Cell (per esempio `=SUM(A1:A3)`), sempre in Canonical Formula Syntax. Il Value di una Cell con Formula è il suo Cached Result.
 _Avoid_: espressione, funzione
+
+**Canonical Formula Syntax**:
+L'unica sintassi in cui cellstream legge e scrive le Formule, qualunque sia il File Format: quella di Excel con `=` iniziale, nomi di funzione in inglese, `,` fra gli argomenti, `.` decimale e riferimenti A1.
+_Avoid_: sintassi nativa, sintassi Excel, formula localizzata
 
 **Cached Result**:
 Il risultato di una Formula così come è stato salvato nel file dall'ultimo programma che l'ha calcolata. Può mancare.
