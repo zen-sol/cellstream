@@ -85,3 +85,7 @@ _Avoid_: engine, backend
 **Binding**:
 Lo strato che espone il Core a un linguaggio ospite. Il primo è l'estensione PHP.
 _Avoid_: wrapper, port
+
+**Memory Budget**:
+La quantità massima di memoria che il Core può usare per un singolo Workbook aperto in lettura o in scrittura. Raggiunto il Memory Budget, il Core riversa su disco ciò che può; altrimenti fallisce.
+_Avoid_: memory limit (è quello di PHP), quota
