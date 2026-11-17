@@ -5,7 +5,6 @@
  * Not loadable: signatures only, to read and react to.
  *
  * Markers:
- *   [Q] open question to settle in the review
  *   [F] depends on a fog item of the map (decided elsewhere, here only a placeholder)
  */
 
@@ -22,14 +21,15 @@ final class Reader
     /**
      * @param string $path     Local path or stream URI (php://stdin, php://memory are spooled to temp_dir).
      * @param Format|null $format  null = sniff the content (magic bytes: CFB → xls, ZIP + [Content_Types] → xlsx,
-     *                         ZIP + mimetype → ods; anything else → csv). Never trusts the extension,
-     *                         because uploaded files ($_FILES tmp_name) have none.
+     *                         ZIP + mimetype → ods; anything else → UnsupportedFormat). csv has no signature,
+     *                         so it must always be declared with Format::Csv. Never trusts the
+     *                         extension, because uploaded files ($_FILES tmp_name) have none.
      * @param int|null $memoryBudget  Bytes; null = INI cellstream.memory_budget (default 64M).
      * @param string|null $tempDir    null = INI cellstream.temp_dir (default sys_get_temp_dir()).
      * @param bool $rawDates   true = date-formatted numbers stay Number (serial), no Date/DateTime/Duration.
-     * @param CsvOptions|null $csv  Only for csv; ignored otherwise. [Q] ignore or throw?
+     * @param CsvOptions|null $csv  Applied only when the format is csv; ignored otherwise.
      *
-     * @throws UnsupportedFormat  e.g. xlsb, fods, or a ZIP that is none of the above
+     * @throws UnsupportedFormat  unrecognised content (e.g. xlsb, fods, an undeclared csv)
      * @throws EncryptedWorkbook  password-protected file (recognised and refused in v1)
      * @throws CorruptWorkbook
      */
@@ -45,15 +45,26 @@ final class Reader
     public function format(): Format {}
 
     /**
-     * Sheets in file order, lazily. Advancing to the next Sheet abandons the
-     * rows of the previous one.
-     *
-     * [Q] No random access ($reader->sheet('Name')) in v1? xlsx/xls could do it,
-     *     ods cannot without a full pass over content.xml.
+     * Sheets in file order, lazily. One Sheet is read at a time: advancing to the
+     * next Sheet (or calling sheet()) invalidates the rows of the previous one.
      *
      * @return \Generator<int, Sheet>  key = 0-based sheet index
      */
     public function sheets(): \Generator {}
+
+    /**
+     * Names of all Sheets in file order. Cheap on xlsx/xls; on ods costs a pass
+     * over content.xml (constant memory).
+     * @return list<string>
+     */
+    public function sheetNames(): array {}
+
+    /**
+     * Random access to one Sheet, in any order, also backwards. Invalidates the
+     * Sheet being iterated. On ods costs a pass over content.xml up to that Sheet.
+     * @throws \OutOfBoundsException  no such name or index
+     */
+    public function sheet(string|int $nameOrIndex): Sheet {}
 
     /** Convenience: the first Sheet (the only one for csv). */
     public function firstSheet(): Sheet {}
@@ -74,9 +85,7 @@ final class Sheet
      * Key = 1-based row number as in the file, so gaps are visible.
      * Value = list<mixed> indexed from 0 (column A = 0), dense, trailing Empty trimmed.
      *
-     * @param bool $skipEmptyRows  false = also yield [] for rows between data rows.
-     *                             [Q] default true (like fgetcsv skipping nothing?) — csv
-     *                             blank lines are rows too.
+     * @param bool $skipEmptyRows  false = also yield [] for missing/blank rows between data rows.
      * @return \Generator<int, list<null|string|int|float|bool|ErrorValue|\DateTimeImmutable|\DateInterval>>
      * @throws \LogicException  if iterated twice, or after moving to another Sheet
      */
@@ -91,13 +100,20 @@ final class Sheet
     public function cells(bool $skipEmptyRows = true): \Generator {}
 
     /**
-     * Merged ranges and column widths of this Sheet.
-     * [Q] xlsx stores <mergeCells> AFTER sheetData: available only once rows()
-     *     has been fully consumed. Expose them at all in reading for v1?
-     *
+     * Merged ranges of this Sheet. Available only after rows()/cells() has been fully
+     * consumed (xlsx/xls store them after the cell data).
      * @return list<string>  e.g. ['A1:C1']
+     * @throws \LogicException  if the rows have not been consumed yet
      */
     public function mergedRanges(): array {}
+
+    /**
+     * Column widths in "characters", index 0 = column A, null = default width.
+     * Same rule as mergedRanges(), for consistency across formats.
+     * @return list<float|null>
+     * @throws \LogicException  if the rows have not been consumed yet
+     */
+    public function columnWidths(): array {}
 }
 
 /** A cell read with cells(), or a cell to write with a Formula/Style. Immutable. */
@@ -106,7 +122,7 @@ final class Cell
     public function __construct(
         /** The Value; for a Formula this is its Cached Result (null if missing). */
         public readonly null|string|int|float|bool|ErrorValue|\DateTimeInterface|\DateInterval $value = null,
-        /** Formula text without the leading '='? [Q] / [F] "Sintassi delle Formule tra File Format" */
+        /** Formula text. Syntax and leading '=' [F] "Sintassi delle Formule tra File Format" */
         public readonly ?string $formula = null,
         public readonly ?Style $style = null,
     ) {}
@@ -180,8 +196,9 @@ final class Writer
 
     /**
      * Finalises the Workbook (SST, styles, ZIP central directory, CFB header).
-     * Must be called: the destructor of an unclosed Writer deletes the partial file
-     * and raises E_WARNING. [Q] warning, or silent, or finalise anyway?
+     * Must be called: the destructor of an unclosed Writer discards the partial file
+     * and raises E_WARNING (never leaves a valid-looking truncated file). For csv on
+     * php://output the bytes already sent cannot be recalled.
      */
     public function close(): void {}
 }
@@ -189,20 +206,21 @@ final class Writer
 final class SheetWriter
 {
     /**
-     * Appends one row after the last one.
+     * Appends one row.
      *
      * @param array<int, mixed> $values  plain values or Cell objects; keys are 0-based columns
      *        (gaps allowed: [0 => 'a', 5 => 'f']).
      * @param Style|null $style  default Style for every cell of the row that has none of its own.
+     * @param int|null $at  1-based row number; null = the row after the last one written.
+     *        Must be strictly greater than the last row written (gaps stay empty).
+     *        Writing at arbitrary positions is Editing (future map).
+     * @throws \LogicException  $at not after the last row written
      * @throws InvalidValue    int beyond ±2^53, NAN, INF, date outside 1900–9999, Error code
      *                         the target format cannot represent
      * @throws LimitExceeded   xls beyond 65,536 rows / 256 columns [F] "Limiti specifici di xls"
      * @throws MemoryBudgetExceeded
      */
-    public function addRow(array $values, ?Style $style = null): void {}
-
-    /** Appends an empty row (equivalent to addRow([])). */
-    public function skipRows(int $count = 1): void {}
+    public function addRow(array $values, ?Style $style = null, ?int $at = null): void {}
 
     /**
      * Declares a merged range. Must be called before writing the first row of the range:

@@ -1,13 +1,16 @@
 <?php
 // PROTOTYPE — use case: import an xls/xlsx/ods/csv uploaded by a user, row by row.
 
-use CellStream\{Reader, CsvOptions, ErrorValue, EncryptedWorkbook, UnsupportedFormat, Exception as CellStreamException};
+use CellStream\{Reader, Format, CsvOptions, ErrorValue, EncryptedWorkbook, UnsupportedFormat, Exception as CellStreamException};
 
 try {
-    // tmp_name has no extension: the format is sniffed from the content.
+    // tmp_name has no extension: xls/xlsx/ods are sniffed from the content,
+    // csv has no signature and must be declared (here from the original file name).
+    $isCsv = strtolower(pathinfo($_FILES['file']['name'], PATHINFO_EXTENSION)) === 'csv';
     $reader = Reader::open(
         $_FILES['file']['tmp_name'],
-        csv: new CsvOptions(delimiter: ';', encoding: 'Windows-1252'),   // only used if it turns out to be csv
+        format: $isCsv ? Format::Csv : null,
+        csv: new CsvOptions(delimiter: ';', encoding: 'Windows-1252'),   // ignored unless csv
     );
 } catch (EncryptedWorkbook) {
     exit('Il file è protetto da password: rimuovi la protezione e riprova.');

@@ -7,8 +7,8 @@ use CellStream\{Reader, Writer, Cell};
 $in  = Reader::open('export.csv');
 $out = Writer::create('export.xlsx');
 $sheet = $out->addSheet('Dati');
-foreach ($in->firstSheet()->rows(skipEmptyRows: false) as $row) {
-    $sheet->addRow($row);
+foreach ($in->firstSheet()->rows() as $rowNumber => $row) {
+    $sheet->addRow($row, at: $rowNumber);       // blank lines skipped in reading, kept as gaps in writing
 }
 $out->close();
 $in->close();
@@ -24,6 +24,6 @@ foreach ($reader->sheets() as $s) {
             }
         }
     }
-    print_r($s->mergedRanges());       // only after the rows are consumed [Q]
+    print_r($s->mergedRanges());       // only after the rows are consumed
 }
 $reader->close();
