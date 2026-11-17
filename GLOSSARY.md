@@ -66,6 +66,10 @@ _Avoid_: format, type, extension
 La tabella delle stringhe distinte di un Workbook, a cui le Cell stringa rimandano per indice. Esiste in xlsx e xls.
 _Avoid_: SST (da solo), string pool
 
+**Type Inference**:
+Il riconoscimento del tipo di Value (numero, booleano, data...) dal testo di un campo di un File Format che non dichiara i tipi, come il csv. Senza Type Inference ogni campo è una stringa o vuoto.
+_Avoid_: parsing dei tipi, auto-detect
+
 ## Modalità di accesso
 
 **Streaming Read**:
