@@ -5,7 +5,7 @@ Tutta la logica specifica dei fogli di calcolo (lettura e scrittura di csv, xls,
 ## Regole
 
 - **Ammesso**: le specifiche pubbliche; le issue, i changelog, la documentazione e le API pubbliche di altri progetti; i loro file di test usati come corpus, nel rispetto delle rispettive licenze; altre librerie usate come oracoli a scatola chiusa nei test (un file prodotto da loro viene letto da noi e viceversa).
-- **Mai ammesso**: leggere il codice sorgente di altre implementazioni di fogli di calcolo (calamine, rust_xlsxwriter, PhpSpreadsheet, OpenSpout, LibreOffice, xlrd e simili). Il divieto non scade quando il nostro codice inizia a funzionare.
+- **Mai ammesso**: leggere il codice sorgente di altre implementazioni di fogli di calcolo (calamine, rust_xlsxwriter, PhpSpreadsheet, OpenSpout, LibreOffice, xlrd e simili). Il divieto non scade quando il nostro codice inizia a funzionare. Vale anche per il loro **codice di test**: dei corpus si prendono solo i file, mai le asserzioni né i valori attesi scritti nei loro test. I valori attesi li ricaviamo noi, da un oracolo a scatola chiusa.
 - **Mattoni generici**: ZIP/deflate, parsing XML e il container CFB/OLE2 possono venire da crate esterne, perché non contengono logica dei fogli di calcolo.
 
 ## Considered Options
