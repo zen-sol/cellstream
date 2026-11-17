@@ -16,6 +16,34 @@ _Avoid_: worksheet, foglio, tab
 L'intersezione di una riga e di una colonna in uno Sheet: contiene un valore e, facoltativamente, uno Style.
 _Avoid_: campo
 
+**Value**:
+Il contenuto di una Cell: esattamente uno fra vuoto, stringa, numero, booleano, Error Value, data, data-ora e Duration. Una Formula non è un Value.
+_Avoid_: contenuto, dato
+
+**Formula**:
+Il testo di calcolo associato facoltativamente a una Cell (per esempio `=SUM(A1:A3)`). Il Value di una Cell con Formula è il suo Cached Result.
+_Avoid_: espressione, funzione
+
+**Cached Result**:
+Il risultato di una Formula così come è stato salvato nel file dall'ultimo programma che l'ha calcolata. Può mancare.
+_Avoid_: valore calcolato, risultato
+
+**Error Value**:
+Un Value che rappresenta un errore di calcolo, come `#DIV/0!` o `#N/A`.
+_Avoid_: errore (da solo: si confonde con gli errori di lettura e scrittura)
+
+**Duration**:
+Un Value che misura un intervallo di tempo, anche oltre le 24 ore o negativo (per esempio `36:30`). Anche un'ora del giorno senza data è una Duration.
+_Avoid_: ora, time
+
+**Date System**:
+L'epoca da cui un Workbook conta i giorni delle date seriali: 1900 oppure 1904.
+_Avoid_: epoca, base date
+
+**Rich Text**:
+Una stringa composta da più tratti con aspetto diverso all'interno della stessa Cell.
+_Avoid_: testo formattato
+
 **Style**:
 L'aspetto di una Cell (font, colori, bordi, allineamento, Number Format). Si distingue dal valore della Cell.
 _Avoid_: formattazione, format
