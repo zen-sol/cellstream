@@ -18,6 +18,11 @@ mod range;
 mod style;
 mod temp;
 mod value;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the xls writer from phase 1")
+)]
+mod xls;
 
 pub use date::{Date, DateTime, Duration};
 pub use error::{Error, ErrorKind, Location, Result};
