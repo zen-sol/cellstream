@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true

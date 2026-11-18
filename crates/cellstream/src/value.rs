@@ -1,0 +1,249 @@
+//! Values of a Cell and the input of a Cell to write.
+
+use std::fmt;
+
+use crate::{Date, DateTime, Duration, StyleId};
+
+/// The content of a Cell: exactly one of these.
+///
+/// A Formula is not a Value: the Value of a Cell with a Formula is its Cached
+/// Result.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{ErrorValue, Value};
+///
+/// assert_eq!(Value::from("total"), Value::String("total"));
+/// assert_eq!(Value::from(1.5), Value::Number(1.5));
+/// assert_eq!(Value::from(ErrorValue::Na), Value::Error(ErrorValue::Na));
+/// assert_eq!(Value::default(), Value::Empty);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Value<'a> {
+    /// No content.
+    #[default]
+    Empty,
+    /// Text. When reading, it is borrowed from the row.
+    String(&'a str),
+    /// A number. There is one numeric type: integers are numbers too.
+    Number(f64),
+    /// A boolean.
+    Bool(bool),
+    /// An Error Value, such as `#DIV/0!`.
+    Error(ErrorValue),
+    /// A date without time zone.
+    Date(Date),
+    /// A date with a time of day, without time zone.
+    DateTime(DateTime),
+    /// A signed span of time.
+    Duration(Duration),
+}
+
+impl<'a> From<&'a str> for Value<'a> {
+    fn from(value: &'a str) -> Self {
+        Self::String(value)
+    }
+}
+
+impl From<f64> for Value<'_> {
+    fn from(value: f64) -> Self {
+        Self::Number(value)
+    }
+}
+
+impl From<bool> for Value<'_> {
+    fn from(value: bool) -> Self {
+        Self::Bool(value)
+    }
+}
+
+impl From<ErrorValue> for Value<'_> {
+    fn from(value: ErrorValue) -> Self {
+        Self::Error(value)
+    }
+}
+
+impl From<Date> for Value<'_> {
+    fn from(value: Date) -> Self {
+        Self::Date(value)
+    }
+}
+
+impl From<DateTime> for Value<'_> {
+    fn from(value: DateTime) -> Self {
+        Self::DateTime(value)
+    }
+}
+
+impl From<Duration> for Value<'_> {
+    fn from(value: Duration) -> Self {
+        Self::Duration(value)
+    }
+}
+
+/// An Error Value: the known codes, plus [`Other`](Self::Other) for the rest.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::ErrorValue;
+///
+/// assert_eq!(ErrorValue::from_code("#DIV/0!"), ErrorValue::Div0);
+/// assert_eq!(ErrorValue::Spill.code(), "#SPILL!");
+/// assert_eq!(ErrorValue::from_code("#NEW!"), ErrorValue::Other("#NEW!".into()));
+/// assert_eq!(ErrorValue::Na.to_string(), "#N/A");
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ErrorValue {
+    /// `#NULL!`
+    Null,
+    /// `#DIV/0!`
+    Div0,
+    /// `#VALUE!`
+    Value,
+    /// `#REF!`
+    Ref,
+    /// `#NAME?`
+    Name,
+    /// `#NUM!`
+    Num,
+    /// `#N/A`
+    Na,
+    /// `#GETTING_DATA`
+    GettingData,
+    /// `#SPILL!`
+    Spill,
+    /// `#CALC!`
+    Calc,
+    /// `#FIELD!`
+    Field,
+    /// `#BLOCKED!`
+    Blocked,
+    /// `#CONNECT!`
+    Connect,
+    /// `#BUSY!`
+    Busy,
+    /// `#UNKNOWN!`
+    Unknown,
+    /// Any other code, as written in the file.
+    Other(String),
+}
+
+const KNOWN_CODES: [(ErrorValue, &str); 15] = [
+    (ErrorValue::Null, "#NULL!"),
+    (ErrorValue::Div0, "#DIV/0!"),
+    (ErrorValue::Value, "#VALUE!"),
+    (ErrorValue::Ref, "#REF!"),
+    (ErrorValue::Name, "#NAME?"),
+    (ErrorValue::Num, "#NUM!"),
+    (ErrorValue::Na, "#N/A"),
+    (ErrorValue::GettingData, "#GETTING_DATA"),
+    (ErrorValue::Spill, "#SPILL!"),
+    (ErrorValue::Calc, "#CALC!"),
+    (ErrorValue::Field, "#FIELD!"),
+    (ErrorValue::Blocked, "#BLOCKED!"),
+    (ErrorValue::Connect, "#CONNECT!"),
+    (ErrorValue::Busy, "#BUSY!"),
+    (ErrorValue::Unknown, "#UNKNOWN!"),
+];
+
+impl ErrorValue {
+    /// The Error Value of `code`. The comparison is exact, case included: a
+    /// known code never becomes [`Other`](Self::Other).
+    pub fn from_code(code: &str) -> Self {
+        KNOWN_CODES
+            .iter()
+            .find(|(_, known)| *known == code)
+            .map_or_else(|| Self::Other(code.to_owned()), |(value, _)| value.clone())
+    }
+
+    /// The code, such as `#N/A`.
+    pub fn code(&self) -> &str {
+        match self {
+            Self::Other(code) => code,
+            known => KNOWN_CODES
+                .iter()
+                .find(|(value, _)| value == known)
+                .map_or("", |(_, code)| code),
+        }
+    }
+}
+
+impl fmt::Display for ErrorValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.code())
+    }
+}
+
+/// A Cell to write: its Value, optionally a Formula and a Style.
+///
+/// With a Formula, the Value is its Cached Result ([`Value::Empty`] if
+/// unknown). The Writer copies what it needs during the call.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{CellInput, Value};
+///
+/// let total = CellInput::new(6.0).with_formula("=SUM(A1:A3)");
+/// assert_eq!(total.value, Value::Number(6.0));
+/// assert_eq!(total.formula, Some("=SUM(A1:A3)"));
+/// assert_eq!(total.style, None);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CellInput<'a> {
+    /// The Value, or the Cached Result when there is a Formula.
+    pub value: Value<'a>,
+    /// The Formula in Canonical Formula Syntax, starting with `=`.
+    pub formula: Option<&'a str>,
+    /// The Style; `None` means the Style of the row, if any, or the default.
+    pub style: Option<StyleId>,
+}
+
+impl<'a> CellInput<'a> {
+    /// A Cell with this Value, no Formula and no Style.
+    pub fn new(value: impl Into<Value<'a>>) -> Self {
+        Self {
+            value: value.into(),
+            formula: None,
+            style: None,
+        }
+    }
+
+    /// Sets the Formula, in Canonical Formula Syntax.
+    #[must_use]
+    pub fn with_formula(mut self, formula: &'a str) -> Self {
+        self.formula = Some(formula);
+        self
+    }
+
+    /// Sets the Style.
+    #[must_use]
+    pub fn with_style(mut self, style: StyleId) -> Self {
+        self.style = Some(style);
+        self
+    }
+}
+
+impl<'a> From<Value<'a>> for CellInput<'a> {
+    fn from(value: Value<'a>) -> Self {
+        Self::new(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_known_code_round_trips() {
+        for (value, code) in &KNOWN_CODES {
+            assert_eq!(ErrorValue::from_code(code), *value);
+            assert_eq!(value.code(), *code);
+        }
+    }
+}
