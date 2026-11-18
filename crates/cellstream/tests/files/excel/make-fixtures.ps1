@@ -1,0 +1,497 @@
+﻿<#
+.SYNOPSIS
+    Generates the Excel reference fixtures by driving Excel desktop through COM.
+
+.DESCRIPTION
+    Every file in this folder is saved by Excel itself: this script only types
+    into Excel what a person would type. No spreadsheet library is involved
+    (ADR 0001). See README.md for the purpose of each fixture.
+
+    Requirements: Windows, Excel desktop (Microsoft 365), display scaling 100%.
+
+.PARAMETER Only
+    Build only the fixtures whose name is listed (e.g. -Only values,styles).
+#>
+[CmdletBinding()]
+param(
+    [string[]] $Only = @()
+)
+
+$ErrorActionPreference = 'Stop'
+$Out = $PSScriptRoot
+$Missing = [Type]::Missing
+
+# --- Excel constants -------------------------------------------------------
+$xlOpenXMLWorkbook = 51
+$xlOpenXMLWorkbookMacroEnabled = 52
+$xlExcel8 = 56
+$xlOpenDocumentSpreadsheet = 60
+$xlCSV = 6
+$xlCSVUTF8 = 62
+$xlEdgeLeft = 7; $xlEdgeTop = 8; $xlEdgeBottom = 9; $xlEdgeRight = 10
+$xlContinuous = 1; $xlDash = -4115; $xlDot = -4118; $xlDouble = -4119
+$xlDashDot = 4; $xlDashDotDot = 5; $xlSlantDashDot = 13
+$xlHairline = 1; $xlThin = 2; $xlMedium = -4138; $xlThick = 4
+$xlSheetHidden = 0; $xlSheetVeryHidden = 2
+
+# --- Display scaling -------------------------------------------------------
+# Column widths depend on the screen DPI, so Excel must run at 100% (96 DPI).
+# Windows has no documented API for this: SPI_GET/SETLOGICALDPIOVERRIDE is
+# undocumented. Observed on 2026-11-18 (Windows 11, laptop with recommended
+# 125%): SET takes a step index relative to the recommended scaling in the
+# list 100, 125, 150, ...; GET returns the minimum relative step (-1, i.e.
+# 100%), not the current one; far out-of-range values (-12) are rejected.
+# So the script sets the minimum step to reach 100%, and restores by trying
+# relative steps until a freshly started process sees the starting DPI again.
+# The real guard is the 64 px check on a Calibri 11 workbook below.
+Add-Type -Namespace CellStream -Name Dpi -MemberDefinition @'
+[DllImport("user32.dll", SetLastError = true)]
+public static extern bool SystemParametersInfo(uint action, uint uiParam, ref int pvParam, uint winIni);
+[DllImport("user32.dll", SetLastError = true)]
+public static extern bool SystemParametersInfo(uint action, uint uiParam, System.IntPtr pvParam, uint winIni);
+'@
+$SPI_GETLOGICALDPIOVERRIDE = 0x9E
+$SPI_SETLOGICALDPIOVERRIDE = 0x9F
+$scaleSteps = 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500
+
+# System DPI as seen by a freshly started DPI-aware process, like Excel.
+function Measure-FreshDpi {
+    $code = @'
+Add-Type -Namespace T -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern System.IntPtr GetDC(System.IntPtr h); [DllImport("gdi32.dll")] public static extern int GetDeviceCaps(System.IntPtr dc, int i);'
+[void][T.U]::SetProcessDPIAware(); [T.U]::GetDeviceCaps([T.U]::GetDC([IntPtr]::Zero), 88)
+'@
+    [int](& powershell -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))) 2>$null | Select-Object -Last 1)
+}
+function Get-MinDpiStep { $v = 0; [void][CellStream.Dpi]::SystemParametersInfo($SPI_GETLOGICALDPIOVERRIDE, 0, [ref]$v, 1); $v }
+function Set-DpiStep([int] $relative) {
+    $ok = [CellStream.Dpi]::SystemParametersInfo($SPI_SETLOGICALDPIOVERRIDE, [uint32]([int64]$relative -band 0xFFFFFFFFL), [IntPtr]::Zero, 1)
+    if (-not $ok) { throw "SPI_SETLOGICALDPIOVERRIDE failed (error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))" }
+    Start-Sleep -Seconds 3   # let the shell and DWM settle
+}
+function Restore-Dpi([int] $targetDpi, [int] $guess) {
+    $candidates = @($guess) + (@(0, -1, 1, -2, 2, -3, 3, -4, 4) | Where-Object { $_ -ne $guess })
+    foreach ($step in $candidates) {
+        Set-DpiStep $step
+        if ((Measure-FreshDpi) -eq $targetDpi) { return }
+    }
+    Write-Warning "Could not restore display scaling to $([int]($targetDpi * 100 / 96))%: set it by hand in Settings > Display."
+}
+
+$startDpi = Measure-FreshDpi
+$restoreGuess = $null
+if ($startDpi -ne 96) {
+    $startScale = [int]($startDpi * 100 / 96)
+    $index = [array]::IndexOf($scaleSteps, $startScale)
+    if ($index -lt 0) { throw "Unknown display scaling $startScale%: set it to 100% by hand." }
+    $restoreGuess = $index + (Get-MinDpiStep)
+    Write-Host "display scaling $startScale% -> 100% (restored at the end)"
+    $min = Get-MinDpiStep
+    Set-DpiStep $min   # the minimum step is 100%
+    if ((Measure-FreshDpi) -ne 96) { Set-DpiStep ($min - 1) }
+    if ((Measure-FreshDpi) -ne 96) {
+        Restore-Dpi $startDpi $restoreGuess
+        throw 'Could not switch display scaling to 100%: set it by hand, sign out/in and rerun.'
+    }
+}
+
+function Test-Wanted([string] $name) { $Only.Count -eq 0 -or $Only -contains $name }
+
+try {
+
+$xl = New-Object -ComObject Excel.Application
+$xl.Visible = $false
+$xl.DisplayAlerts = $false
+$xl.ScreenUpdating = $false
+
+# Guard: at 96 DPI the default column of a Calibri 11 workbook is 64 px (48 pt).
+$probe = $xl.Workbooks.Add()
+foreach ($s in $probe.Styles) { if ($s.BuiltIn -and ($s.Name -eq 'Normal' -or $s.NameLocal -eq 'Normale')) { $s.Font.Name = 'Calibri'; $s.Font.Size = 11; break } }
+$probeCol = $probe.Worksheets.Item(1).Columns.Item(1)
+$probeCol.ColumnWidth = 8.43
+$probePoints = $probeCol.Width
+$probe.Close($false)
+if ($probePoints -ne 48) {
+    throw "Excel is not measuring at 96 DPI: a Calibri 11 column of 8.43 is $probePoints pt instead of 48. Set scaling to 100% by hand, sign out/in and rerun."
+}
+$dpi = 96
+
+$log = [ordered]@{
+    generatedAt   = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    excelVersion  = $xl.Version
+    excelBuild    = $xl.Build
+    uiLanguage    = $xl.LanguageSettings.LanguageID(2)
+    decimalSep    = $xl.International(3)
+    listSep       = $xl.International(5)
+    standardFont  = "$($xl.StandardFont) $($xl.StandardFontSize)"
+    dpi           = $dpi
+    columnWidths  = @()
+    notes         = @()
+}
+
+# COM passes the caller's locale to Excel, and Excel parses NumberFormat with it:
+# on an Italian Windows "0.00" becomes "#.000" and "[Red]" is rejected. Passing
+# en-US explicitly through IDispatch makes NumberFormat the English syntax the
+# file stores. (Formula is always English and does not need this.)
+$EnUs = [Globalization.CultureInfo]::GetCultureInfo('en-US')
+function Set-NumberFormat($range, [string] $format) {
+    [void]$range.GetType().InvokeMember('NumberFormat', [Reflection.BindingFlags]::SetProperty, $null, $range, @($format), $null, $EnUs, $null)
+}
+
+# PowerShell 5.1's COM binder caches the type of the first value assigned to a
+# property and then fails with "invalid cast" when a later value has another
+# type (string, then number). InvokeMember bypasses that cache.
+function Set-Value($range, $value) {
+    [void]$range.GetType().InvokeMember('Value2', [Reflection.BindingFlags]::SetProperty, $null, $range, @($value), $null, $EnUs, $null)
+}
+
+function New-Book {
+    $wb = $xl.Workbooks.Add()
+    # The repo is public: Excel would stamp the signed-in account's name as
+    # author and last author (Application.UserName does not override it). This
+    # strips both on save, including an Author set explicitly.
+    $wb.RemovePersonalInformation = $true
+    # Keep a single sheet; tests add more when needed.
+    while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
+    $wb
+}
+
+function Save-As($wb, [string] $name, [int] $format, $password = $Missing, $local = $Missing) {
+    $path = Join-Path $Out $name
+    if (Test-Path $path) { Remove-Item $path -Force }
+    $wb.SaveAs($path, $format, $password, $Missing, $Missing, $Missing, $Missing, $Missing, $Missing, $Missing, $Missing, $local)
+    Write-Host "  saved $name"
+}
+
+function Save-All($wb, [string] $base, [string[]] $formats) {
+    # xlsx first: SaveAs to other formats can drop features from the open copy.
+    foreach ($f in $formats) {
+        switch ($f) {
+            'xlsx' { Save-As $wb "$base.xlsx" $xlOpenXMLWorkbook }
+            'ods'  { Save-As $wb "$base.ods"  $xlOpenDocumentSpreadsheet }
+            'xls'  { Save-As $wb "$base.xls"  $xlExcel8 }
+        }
+    }
+}
+
+function Set-NormalFont($wb, [string] $name, [double] $size) {
+    $normal = $null
+    foreach ($s in $wb.Styles) { if ($s.BuiltIn -and ($s.Name -eq 'Normal' -or $s.NameLocal -eq 'Normale')) { $normal = $s; break } }
+    if ($null -eq $normal) { throw 'Normal style not found' }
+    $normal.Font.Name = $name
+    $normal.Font.Size = $size
+}
+
+# --- values ----------------------------------------------------------------
+function Build-Values {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'values'
+    $row = @{ n = 1 }
+    function Row($label, [scriptblock] $fill) {
+        Set-Value $ws.Cells.Item([int]$row.n, 1) ($label)
+        & $fill $ws.Cells.Item([int]$row.n, 2)
+        $row.n++
+    }
+    Row 'string ascii'        { param($c) Set-Value $c ('hello') }
+    Row 'string non-ascii'    { param($c) Set-Value $c ("àèéìòù € ß 日本語 " + [char]::ConvertFromUtf32(0x1F600)) }
+    Row 'string newline'      { param($c) Set-Value $c ("line1`nline2") }
+    Row 'string spaces'       { param($c) Set-Value $c ('  padded  ') }
+    Row 'string 32767'        { param($c) Set-Value $c (('x' * 32767)) }
+    Row 'string quotePrefix'  { param($c) $c.Formula = "'00123" }
+    Row 'string looks number' { param($c) Set-NumberFormat $c '@'; Set-Value $c ('1.5') }
+    Row 'number int'          { param($c) Set-Value $c (42) }
+    Row 'number negative'     { param($c) Set-Value $c (-7.25) }
+    Row 'number 0.1'          { param($c) Set-Value $c (0.1) }
+    Row 'number big'          { param($c) Set-Value $c (1E308) }
+    Row 'number tiny'         { param($c) Set-Value $c (2.2250738585072014E-308) }
+    Row 'number 2^53+1'       { param($c) Set-Value $c (9007199254740993) }
+    Row 'bool true'           { param($c) Set-Value $c ($true) }
+    Row 'bool false'          { param($c) Set-Value $c ($false) }
+    foreach ($e in '#NULL!', '#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A') {
+        Row "error $e" { param($c) $c.Formula = $e }
+    }
+    Row 'date'                { param($c) Set-NumberFormat $c 'yyyy-mm-dd'; Set-Value $c (45678) }
+    Row 'date builtin 14'     { param($c) Set-NumberFormat $c 'm/d/yyyy'; Set-Value $c (45678) }
+    Row 'datetime'            { param($c) Set-NumberFormat $c 'yyyy-mm-dd hh:mm:ss'; Set-Value $c (45678.5) }
+    Row 'time'                { param($c) Set-NumberFormat $c 'hh:mm:ss'; Set-Value $c (0.75) }
+    Row 'duration >24h'       { param($c) Set-NumberFormat $c '[h]:mm:ss'; Set-Value $c (1.5) }
+    Row 'empty styled'        { param($c) $c.Interior.Color = 0x00FFFF }
+    Row 'rich text'           { param($c) Set-Value $c ('bold and red'); $c.Characters(1, 4).Font.Bold = $true; $c.Characters(10, 3).Font.Color = 0x0000FF }
+    $ws.Columns.Item(1).AutoFit() | Out-Null
+
+    Save-All $wb 'values' @('xlsx', 'ods', 'xls')
+    # csv: Excel saves only the active sheet. 'Local' uses the Windows list separator.
+    Save-As $wb 'values-local.csv' $xlCSV $Missing $true
+    Save-As $wb 'values-utf8.csv' $xlCSVUTF8
+    $wb.Close($false)
+}
+
+# --- dates-1904 ------------------------------------------------------------
+function Build-Dates1904 {
+    foreach ($system in 1900, 1904) {
+        $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = "dates$system"
+        $wb.Date1904 = ($system -eq 1904)
+        $rows = @(
+            @('date 1900-01-01', '=DATE(1900,1,1)'),
+            @('date 1900-02-28', '=DATE(1900,2,28)'),
+            @('date 1900-03-01', '=DATE(1900,3,1)'),
+            @('date 1904-01-01', '=DATE(1904,1,1)'),
+            @('date 2025-01-21', '=DATE(2025,1,21)'),
+            @('date 9999-12-31', '=DATE(9999,12,31)')
+        )
+        for ($i = 0; $i -lt $rows.Count; $i++) {
+            Set-Value $ws.Cells.Item($i + 1, 1) ($rows[$i][0])
+            $c = $ws.Cells.Item($i + 1, 2)
+            Set-NumberFormat $c 'yyyy-mm-dd'
+            $c.Formula = $rows[$i][1]
+            # Constant copy of the same date, so the file stores a plain number.
+            # In 1904 mode dates before 1904 give #NUM!, which COM returns as an Int32 error code.
+            $d = $ws.Cells.Item($i + 1, 3); Set-NumberFormat $d 'yyyy-mm-dd'
+            $result = $c.Value2
+            if ($result -is [double]) { Set-Value $d ([double]$result) } else { $d.Formula = '#NUM!' }
+        }
+        $n = $rows.Count + 1
+        if ($system -eq 1900) {
+            # Serial 60 is the phantom 1900-02-29.
+            Set-Value $ws.Cells.Item($n, 1) ('serial 60')
+            $c = $ws.Cells.Item($n, 3); Set-NumberFormat $c 'yyyy-mm-dd'; Set-Value $c (60)
+            $n++
+        }
+        Set-Value $ws.Cells.Item($n, 1) ('pre-1900 as text')
+        Set-Value $ws.Cells.Item($n, 3) ('1850-06-15')
+        Save-All $wb "dates-$system" @('xlsx', 'xls')
+        $wb.Close($false)
+    }
+}
+
+# --- formulas --------------------------------------------------------------
+function Build-Formulas {
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'main'
+    $other = $wb.Worksheets.Add([Type]::Missing, $ws); $other.Name = 'Altro foglio'
+    Set-Value $other.Range('A1') (100)
+    for ($i = 1; $i -le 5; $i++) { Set-Value $ws.Cells.Item($i, 1) ($i) }
+    $ws.Range('C1').Formula = '=SUM(A1:A5)'
+    $ws.Range('C2').FormulaLocal = '=SOMMA(A1:A5)*2'            # typed in Italian, stored in English
+    $ws.Range('C3').Formula = "='Altro foglio'!A1+1"
+    $ws.Range('C4').Formula = '=IF(A1>0,"positive","non-positive")'
+    $ws.Range('C5').Formula = '=A1>0'
+    $ws.Range('C6').Formula = '=1/0'
+    $ws.Range('C7').Formula = '=CONCAT("a","b")'                # _xlfn. in xlsx, #NAME? in xls
+    $ws.Range('C8').Formula2 = '=XLOOKUP(3,A1:A5,A1:A5)'
+    $ws.Range('C9').Formula = '=A1&" "&TEXT(A2,"0.00")'
+    $ws.Range('C10').Formula = '=(A1+A2)%'
+    $ws.Range('C11').Formula = '=SUM(A1:A2 A2:A3)'               # intersection
+    $ws.Range('C12').Formula = '=SUM((A1,A3))'                  # union
+    $ws.Range('D1:D5').Formula = '=A1*10'                       # shared formula
+    $ws.Range('E1:E5').FormulaArray = '=A1:A5*2'                 # CSE array
+    $ws.Range('F1').Formula2 = '=SEQUENCE(3)'                    # dynamic array, spills F1:F3
+    Save-All $wb 'formulas' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+}
+
+# --- styles ----------------------------------------------------------------
+function Build-Styles {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'styles'
+    $row = @{ n = 1 }
+    function Label($text) { Set-Value $ws.Cells.Item([int]$row.n, 1) ($text); $c = $ws.Cells.Item([int]$row.n, 2); Set-Value $c ('Sample 123'); $row.n++; $c }
+
+    $c = Label 'font Arial 14';        $c.Font.Name = 'Arial'; $c.Font.Size = 14
+    $c = Label 'font bold';            $c.Font.Bold = $true
+    $c = Label 'font italic';          $c.Font.Italic = $true
+    $c = Label 'font underline single'; $c.Font.Underline = 2
+    $c = Label 'font underline double'; $c.Font.Underline = -4119
+    $c = Label 'font strike';          $c.Font.Strikethrough = $true
+    $c = Label 'font color #FF0000';   $c.Font.Color = 0x0000FF   # BGR
+    $c = Label 'fill rgb #FFC000';     $c.Interior.Color = 0x00C0FF
+    $c = Label 'fill theme accent1 +0.4'; $c.Interior.ThemeColor = 5; $c.Interior.TintAndShade = 0.4
+    $c = Label 'fill indexed 3';       $c.Interior.ColorIndex = 3
+    $c = Label 'fill pattern gray50';  $c.Interior.Pattern = -4125  # out of v1 scope: read as null
+
+    $borders = [ordered]@{
+        'thin' = @($xlContinuous, $xlThin); 'medium' = @($xlContinuous, $xlMedium); 'thick' = @($xlContinuous, $xlThick)
+        'hair' = @($xlContinuous, $xlHairline); 'dashed' = @($xlDash, $xlThin); 'mediumDashed' = @($xlDash, $xlMedium)
+        'dotted' = @($xlDot, $xlThin); 'double' = @($xlDouble, $xlThick); 'dashDot' = @($xlDashDot, $xlThin)
+        'mediumDashDot' = @($xlDashDot, $xlMedium); 'dashDotDot' = @($xlDashDotDot, $xlThin)
+        'mediumDashDotDot' = @($xlDashDotDot, $xlMedium); 'slantDashDot' = @($xlSlantDashDot, $xlMedium)
+    }
+    foreach ($k in $borders.Keys) {
+        $c = Label "border bottom $k"
+        $b = $c.Borders.Item($xlEdgeBottom); $b.LineStyle = $borders[$k][0]; $b.Weight = $borders[$k][1]
+    }
+    $c = Label 'border per side (L red thin, T blue thick, R dotted, B double)'
+    $b = $c.Borders.Item($xlEdgeLeft); $b.LineStyle = $xlContinuous; $b.Weight = $xlThin; $b.Color = 0x0000FF
+    $b = $c.Borders.Item($xlEdgeTop); $b.LineStyle = $xlContinuous; $b.Weight = $xlThick; $b.Color = 0xFF0000
+    $b = $c.Borders.Item($xlEdgeRight); $b.LineStyle = $xlDot; $b.Weight = $xlThin
+    $b = $c.Borders.Item($xlEdgeBottom); $b.LineStyle = $xlDouble; $b.Weight = $xlThick
+
+    $h = [ordered]@{ general = 1; left = -4131; center = -4108; right = -4152; fill = 5; justify = -4130; centerContinuous = 7; distributed = -4117 }
+    foreach ($k in $h.Keys) { $c = Label "halign $k"; $c.HorizontalAlignment = $h[$k] }
+    $v = [ordered]@{ top = -4160; center = -4108; bottom = -4107; justify = -4130; distributed = -4117 }
+    foreach ($k in $v.Keys) { $c = Label "valign $k"; $c.VerticalAlignment = $v[$k]; $c.RowHeight = 30 }
+    $c = Label 'wrap';   $c.WrapText = $true; Set-Value $c ('a long text that should wrap inside the cell')
+    $c = Label 'shrink'; $c.ShrinkToFit = $true; Set-Value $c ('a long text that should shrink')
+    foreach ($deg in 45, 90, -90, -45) { $c = Label "rotation $deg"; $c.Orientation = $deg }
+    $c = Label 'rotation vertical'; $c.Orientation = -4166
+    $c = Label 'unlocked';      $c.Locked = $false
+    $c = Label 'formula hidden'; $c.FormulaHidden = $true
+
+    $formats = [ordered]@{
+        'builtin 0.00' = '0.00'; 'builtin #,##0' = '#,##0'; 'builtin 0%' = '0%'; 'builtin 0.00E+00' = '0.00E+00'
+        'builtin @' = '@'; 'custom euro' = '#,##0.00 [$€-410]'; 'custom it date' = '[$-410]dddd d mmmm yyyy'
+        'custom sections' = '#,##0.00;[Red]-#,##0.00;"zero";"text: "@'; 'custom fraction' = '# ?/?'
+        'custom elapsed' = '[mm]:ss'
+    }
+    foreach ($k in $formats.Keys) { $c = Label "numfmt $k"; Set-Value $c (-1234.5); Set-NumberFormat $c $formats[$k] }
+    $c = Label 'numfmt local (Italian UI)'; Set-Value $c (0.25); $c.NumberFormatLocal = '0,0%'
+
+    $ws.Columns.Item(1).AutoFit() | Out-Null
+    $ws.Columns.Item(2).ColumnWidth = 30
+    Save-All $wb 'styles' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+}
+
+# --- merged ----------------------------------------------------------------
+function Build-Merged {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'merged'
+    Set-Value $ws.Range('A1') ('A1:C1'); $ws.Range('A1:C1').Merge()
+    Set-Value $ws.Range('A3') ('A3:A6'); $ws.Range('A3:A6').Merge()
+    Set-Value $ws.Range('C3') ('C3:E5'); $ws.Range('C3:E5').Merge()
+    Set-Value $ws.Range('A10') ('A10:Z2000'); $ws.Range('A10:Z2000').Merge()
+    Save-All $wb 'merged' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+}
+
+# --- column-widths ---------------------------------------------------------
+function Build-ColumnWidths {
+    $widths = 0, 0.5, 1, 2, 8.43, 10, 15.5, 50, 100, 255
+    $variants = @(
+        @{ name = 'column-widths-calibri11';  font = 'Calibri';     size = 11; formats = @('xlsx', 'ods') },
+        @{ name = 'column-widths-arial10';    font = 'Arial';       size = 10; formats = @('xls', 'xlsx') },
+        @{ name = 'column-widths-aptosnarrow11'; font = 'Aptos Narrow'; size = 11; formats = @('xlsx') }
+    )
+    foreach ($v in $variants) {
+        $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'widths'
+        Set-NormalFont $wb $v.font $v.size
+        for ($i = 0; $i -lt $widths.Count; $i++) {
+            $col = $ws.Columns.Item($i + 1)
+            $col.ColumnWidth = [double]$widths[$i]   # mixed int/double would trip the COM binder cache
+            Set-Value $ws.Cells.Item(1, $i + 1) ($widths[$i])
+            $log.columnWidths += [ordered]@{
+                file = $v.name; font = "$($v.font) $($v.size)"; requested = $widths[$i]
+                columnWidth = $col.ColumnWidth; widthPoints = $col.Width
+                pixels = [math]::Round($col.Width * 96 / 72, 2)
+            }
+        }
+        $log.columnWidths += [ordered]@{
+            file = $v.name; font = "$($v.font) $($v.size)"; requested = 'default'
+            columnWidth = $ws.StandardWidth; widthPoints = $ws.Columns.Item(20).Width
+            pixels = [math]::Round($ws.Columns.Item(20).Width * 96 / 72, 2)
+        }
+        Save-All $wb $v.name $v.formats
+        $wb.Close($false)
+    }
+}
+
+# --- properties ------------------------------------------------------------
+function Build-Properties {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'properties'
+    Set-Value $ws.Range('A1') ('see document properties')
+    # DocumentProperties is an Office type PowerShell cannot late-bind: go through IDispatch.
+    $props = $wb.BuiltinDocumentProperties
+    $flags = [Reflection.BindingFlags]
+    function Set-DocProperty([string] $name, [string] $value) {
+        $item = [System.__ComObject].InvokeMember('Item', $flags::GetProperty, $null, $props, @($name))
+        [void][System.__ComObject].InvokeMember('Value', $flags::SetProperty, $null, $item, @($value))
+    }
+    $emoji = [char]::ConvertFromUtf32(0x1F600)
+    Set-DocProperty 'Title'    "Titolo è € 日本語 $emoji"
+    Set-DocProperty 'Subject'  'Oggetto àèìòù'
+    Set-DocProperty 'Author'   'Autore Ünïcödé'
+    Set-DocProperty 'Keywords' 'uno, due, tre'
+    Set-DocProperty 'Comments' "Descrizione su`ndue righe"
+    Save-All $wb 'properties' @('xlsx', 'ods', 'xls')
+    $log.notes += 'properties: Author and Last Author are empty (RemovePersonalInformation); Creation Date and Last Save Time are set by Excel on save.'
+    $wb.Close($false)
+}
+
+# --- sheets ----------------------------------------------------------------
+function Build-Sheets {
+    foreach ($fmt in 'xlsx', 'xls') {
+        $wb = New-Book
+        $s1 = $wb.Worksheets.Item(1); $s1.Name = 'first'; Set-Value $s1.Range('A1') ('first')
+        $names = @('Foglio con spazi', 'àèé 日本', 'empty', 'hidden', 'veryhidden', 'corner')
+        $prev = $s1
+        foreach ($n in $names) { $s = $wb.Worksheets.Add([Type]::Missing, $prev); $s.Name = $n; $prev = $s }
+        Set-Value $wb.Worksheets.Item('Foglio con spazi').Range('B2') ('spaces')
+        Set-Value $wb.Worksheets.Item('àèé 日本').Range('A1') ('non-ascii')
+        Set-Value $wb.Worksheets.Item('hidden').Range('A1') ('hidden')
+        Set-Value $wb.Worksheets.Item('veryhidden').Range('A1') ('veryhidden')
+        $corner = $wb.Worksheets.Item('corner')
+        Set-Value $corner.Range('A1') ('top-left')
+        $cornerCell = if ($fmt -eq 'xlsx') { 'XFD1048576' } else { 'IV65536' }
+        Set-Value $corner.Range($cornerCell) ('bottom-right')
+        $wb.Worksheets.Item('hidden').Visible = $xlSheetHidden
+        $wb.Worksheets.Item('veryhidden').Visible = $xlSheetVeryHidden
+        $s1.Activate()
+        Save-All $wb 'sheets' @($fmt)
+        $wb.Close($false)
+    }
+}
+
+# --- protection ------------------------------------------------------------
+function Build-Protection {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'secret'
+    Set-Value $ws.Range('A1') ('encrypted')
+    Save-As $wb 'protection-encrypted.xlsx' $xlOpenXMLWorkbook 'cellstream'
+    Save-As $wb 'protection-encrypted.xls' $xlExcel8 'cellstream'
+    $wb.Close($false)
+
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'locked'
+    Set-Value $ws.Range('A1') ('protected sheet, readable')
+    $ws.Protect('cellstream')
+    Save-All $wb 'protection-sheet' @('xlsx', 'xls')
+    $wb.Close($false)
+}
+
+# --- macro -----------------------------------------------------------------
+function Build-Macro {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'macro'
+    Set-Value $ws.Range('A1') ('workbook with a macro')
+    try {
+        $module = $wb.VBProject.VBComponents.Add(1)
+        $module.CodeModule.AddFromString("Sub Hello()`r`n    MsgBox ""hello""`r`nEnd Sub")
+    } catch {
+        $wb.Close($false)
+        $log.notes += 'macro: skipped, enable "Trust access to the VBA project object model" and rerun with -Only macro.'
+        Write-Warning 'macro.xlsm skipped: enable Trust Center > Macro Settings > "Trust access to the VBA project object model".'
+        return
+    }
+    Save-As $wb 'macro.xlsm' $xlOpenXMLWorkbookMacroEnabled
+    $wb.Close($false)
+}
+
+# --- main ------------------------------------------------------------------
+$builders = [ordered]@{
+    'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}
+    'styles' = ${function:Build-Styles}; 'merged' = ${function:Build-Merged}; 'column-widths' = ${function:Build-ColumnWidths}
+    'properties' = ${function:Build-Properties}; 'sheets' = ${function:Build-Sheets}; 'protection' = ${function:Build-Protection}
+    'macro' = ${function:Build-Macro}
+}
+foreach ($k in $builders.Keys) {
+    if (Test-Wanted $k) { Write-Host $k; & $builders[$k] }
+}
+
+$logName = if ($Only.Count -eq 0) { 'generation-log.json' } else { "generation-log-$($Only -join '-').json" }
+$log | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $Out $logName) -Encoding UTF8
+Write-Host "log: $logName"
+
+} finally {
+    if ($null -ne $xl) {
+        $xl.Quit()
+        [System.Runtime.InteropServices.Marshal]::ReleaseComObject($xl) | Out-Null
+        [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+    }
+    if ($null -ne $restoreGuess) {
+        Write-Host "display scaling -> $startScale%"
+        Restore-Dpi $startDpi $restoreGuess
+    }
+}

@@ -1,0 +1,279 @@
+﻿{
+    "generatedAt":  "2026-11-18T20:50:55Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20527,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  0,
+                             "columnWidth":  0,
+                             "widthPoints":  0,
+                             "pixels":  0
+                         },
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  0.5,
+                             "columnWidth":  0.5,
+                             "widthPoints":  4.5,
+                             "pixels":  6
+                         },
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  1,
+                             "columnWidth":  1,
+                             "widthPoints":  9,
+                             "pixels":  12
+                         },
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  2,
+                             "columnWidth":  2,
+                             "widthPoints":  14.25,
+                             "pixels":  19
+                         },
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  8.43,
+                             "columnWidth":  8.43,
+                             "widthPoints":  48,
+                             "pixels":  64
+                         },
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  10,
+                             "columnWidth":  10,
+                             "widthPoints":  56.25,
+                             "pixels":  75
+                         },
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  15.5,
+                             "columnWidth":  15.57,
+                             "widthPoints":  85.5,
+                             "pixels":  114
+                         },
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  50,
+                             "columnWidth":  50,
+                             "widthPoints":  266.25,
+                             "pixels":  355
+                         },
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  100,
+                             "columnWidth":  100,
+                             "widthPoints":  528.75,
+                             "pixels":  705
+                         },
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  255,
+                             "columnWidth":  255,
+                             "widthPoints":  1342.5,
+                             "pixels":  1790
+                         },
+                         {
+                             "file":  "column-widths-calibri11",
+                             "font":  "Calibri 11",
+                             "requested":  "default",
+                             "columnWidth":  8.43,
+                             "widthPoints":  48,
+                             "pixels":  64
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  0,
+                             "columnWidth":  0,
+                             "widthPoints":  0,
+                             "pixels":  0
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  0.5,
+                             "columnWidth":  0.5,
+                             "widthPoints":  4.5,
+                             "pixels":  6
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  1,
+                             "columnWidth":  1,
+                             "widthPoints":  9,
+                             "pixels":  12
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  2,
+                             "columnWidth":  2,
+                             "widthPoints":  14.25,
+                             "pixels":  19
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  8.43,
+                             "columnWidth":  8.43,
+                             "widthPoints":  48,
+                             "pixels":  64
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  10,
+                             "columnWidth":  10,
+                             "widthPoints":  56.25,
+                             "pixels":  75
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  15.5,
+                             "columnWidth":  15.57,
+                             "widthPoints":  85.5,
+                             "pixels":  114
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  50,
+                             "columnWidth":  50,
+                             "widthPoints":  266.25,
+                             "pixels":  355
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  100,
+                             "columnWidth":  100,
+                             "widthPoints":  528.75,
+                             "pixels":  705
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  255,
+                             "columnWidth":  255,
+                             "widthPoints":  1342.5,
+                             "pixels":  1790
+                         },
+                         {
+                             "file":  "column-widths-arial10",
+                             "font":  "Arial 10",
+                             "requested":  "default",
+                             "columnWidth":  8.43,
+                             "widthPoints":  48,
+                             "pixels":  64
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  0,
+                             "columnWidth":  0,
+                             "widthPoints":  0,
+                             "pixels":  0
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  0.5,
+                             "columnWidth":  0.5,
+                             "widthPoints":  4.5,
+                             "pixels":  6
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  1,
+                             "columnWidth":  1,
+                             "widthPoints":  9,
+                             "pixels":  12
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  2,
+                             "columnWidth":  2,
+                             "widthPoints":  14.25,
+                             "pixels":  19
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  8.43,
+                             "columnWidth":  8.43,
+                             "widthPoints":  48,
+                             "pixels":  64
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  10,
+                             "columnWidth":  10,
+                             "widthPoints":  56.25,
+                             "pixels":  75
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  15.5,
+                             "columnWidth":  15.57,
+                             "widthPoints":  85.5,
+                             "pixels":  114
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  50,
+                             "columnWidth":  50,
+                             "widthPoints":  266.25,
+                             "pixels":  355
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  100,
+                             "columnWidth":  100,
+                             "widthPoints":  528.75,
+                             "pixels":  705
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  255,
+                             "columnWidth":  255,
+                             "widthPoints":  1342.5,
+                             "pixels":  1790
+                         },
+                         {
+                             "file":  "column-widths-aptosnarrow11",
+                             "font":  "Aptos Narrow 11",
+                             "requested":  "default",
+                             "columnWidth":  8.43,
+                             "widthPoints":  48,
+                             "pixels":  64
+                         }
+                     ],
+    "notes":  [
+                  "properties: Author and Last Author are empty (RemovePersonalInformation); Creation Date and Last Save Time are set by Excel on save."
+              ]
+}
