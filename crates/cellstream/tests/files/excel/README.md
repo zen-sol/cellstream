@@ -2,7 +2,7 @@
 
 File di riferimento **salvati da Excel desktop** (Microsoft 365), usati come input dei test di lettura e come termine di paragone per i writer. Sono file, non codice: nessun sorgente di altre implementazioni è coinvolto ([ADR 0001](../../../../../docs/adr/0001-clean-room-implementation.md)).
 
-Origine: [Raccolta dei file di riferimento da Excel desktop](https://github.com/zen-sol/cellstream/issues/46). La licenza di Excel desktop scade l'8 marzo 2027: tutto ciò che richiede Excel desktop va chiuso entro il **22 febbraio 2027**. Dopo restano Excel per il web e l'issue RC ([Strategia di test della v1](https://github.com/zen-sol/cellstream/issues/17)).
+Origine: [Raccolta dei file di riferimento da Excel desktop](https://github.com/zen-sol/cellstream/issues/46).
 
 ## Come si rigenerano
 
@@ -84,7 +84,7 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 
 ## Checklist di apertura dell'output di cellstream
 
-Si esegue in Excel desktop **durante l'implementazione**, appena un writer produce il formato, e comunque entro il 22 febbraio 2027. Nell'ordine di implementazione, le parti rischiose vengono prima: il writer CFB con `SummaryInformation` in CodePage 65001, poi le larghezze in xlsx e xls. Ciò che non è pronto per quella data passa a Excel per il web e all'issue RC.
+Si esegue in Excel desktop **durante l'implementazione**, appena un writer produce il formato. Prima di aprire i file: schermo al 100%, poi disconnettersi e rientrare (Excel misura le larghezze ai DPI della sessione). Nell'ordine di implementazione, le parti rischiose vengono prima: il writer CFB con `SummaryInformation` in CodePage 65001, poi le larghezze in xlsx e xls.
 
 Per ogni file scritto da cellstream, uno per caratteristica più i casi limite di xls:
 
