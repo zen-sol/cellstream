@@ -45,7 +45,8 @@ pub struct Style {
     pub shrink_to_fit: Option<bool>,
     /// The rotation of the text in degrees, from -90 to 90.
     pub rotation: Option<i16>,
-    /// Stacks the letters of the text vertically.
+    /// Stacks the letters of the text vertically. It cannot be combined with
+    /// a rotation other than 0.
     pub vertical_text: Option<bool>,
     /// Locks the Cell when the Sheet is protected.
     pub locked: Option<bool>,
@@ -369,8 +370,9 @@ impl StyleRegistry {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::InvalidValue`] if the rotation is outside -90..=90 or the
-    /// font size is not finite and greater than 0;
+    /// [`ErrorKind::InvalidValue`] if the rotation is outside -90..=90, if the
+    /// text is both vertical and rotated, or if the font size is not finite
+    /// and greater than 0;
     /// [`ErrorKind::MemoryBudgetExceeded`] if a new Style does not fit.
     pub(crate) fn add(&mut self, style: Style, budget: &mut MemoryBudget) -> Result<StyleId> {
         validate(&style)?;
@@ -405,6 +407,12 @@ fn validate(style: &Style) -> Result<()> {
         return Err(Error::new(
             ErrorKind::InvalidValue,
             format!("rotation {rotation} is outside -90..=90 degrees"),
+        ));
+    }
+    if style.vertical_text == Some(true) && style.rotation.is_some_and(|r| r != 0) {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            "vertical text cannot also be rotated: xls and xlsx store both in one field",
         ));
     }
     if let Some(size) = style.font.size
@@ -530,6 +538,32 @@ mod tests {
             registry.add(a, &mut budget).unwrap(),
             registry.add(b, &mut budget).unwrap()
         );
+    }
+
+    // Spec §5.3: xls and xlsx have one field for rotation and vertical text.
+    #[test]
+    fn vertical_text_with_rotation_is_invalid() {
+        let mut budget = budget();
+        let mut registry = StyleRegistry::new(&mut budget).unwrap();
+        let both = Style {
+            rotation: Some(45),
+            vertical_text: Some(true),
+            ..Style::default()
+        };
+        let error = registry.add(both, &mut budget).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        for (rotation, vertical_text) in [
+            (Some(0), Some(true)),
+            (Some(45), Some(false)),
+            (None, Some(true)),
+        ] {
+            let style = Style {
+                rotation,
+                vertical_text,
+                ..Style::default()
+            };
+            assert!(registry.add(style, &mut budget).is_ok());
+        }
     }
 
     #[test]
