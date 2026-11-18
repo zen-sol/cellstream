@@ -1,0 +1,32 @@
+# Contribuire a cellstream
+
+Qui ci sono solo le regole che nessun tool controlla. Ciò che impongono `Cargo.toml`, `clippy.toml`, `deny.toml` e la CI non si ripete.
+
+## Fonti
+
+- **La spec è la fonte di verità**: [docs/spec/v1.md](docs/spec/v1.md). Se il codice deve discostarsene, o se si trova una lacuna, la correzione della spec va nella stessa PR e la descrizione lo segnala. Le scelte difficili da ribaltare stanno negli [ADR](docs/adr/).
+- **Clean-room** ([ADR 0001](docs/adr/0001-clean-room-implementation.md)): si implementa solo dalle specifiche pubbliche. Il sorgente e i test di altre implementazioni di fogli di calcolo non si leggono mai.
+
+## Codice
+
+- **Nomi**: i termini del [glossario](GLOSSARY.md) così come sono, mai i sinonimi elencati in _Avoid_. Le abbreviazioni delle specifiche (`sst`, `xf`, `biff`, `cfb`) si usano solo dentro il modulo del rispettivo File Format.
+- **Citazioni**: il codice di un File Format cita la sezione della specifica che implementa (`// [MS-XLS] 2.4.265 SST`), e il suo test cita la stessa sezione.
+- **TDD** per il codice che codifica o decodifica una specifica.
+- **Un panic è sempre un bug di cellstream**, mai la conseguenza di un input. Un input malformato produce un `Error`, anche negli accessi per indice.
+- **Conteggi letti dal file**: non sono mai affidabili e non si usano per preallocare. Passano per `checked_*` e `try_from`.
+- **Memoria**: nessuna struttura cresce con il numero di righe. Ciò che cresce con il file è contato nel Memory Budget.
+- **Output deterministico**: stesso input, stessi byte. Niente ordine da `HashMap`, niente date automatiche, niente nome dell'applicazione scritto di default.
+- **Documentazione**: doc comment in inglese e un doctest per ogni tipo pubblico di primo livello.
+- **Lingua**: codice, identificatori, doc comment, messaggi di errore e commit in inglese; spec, ADR, issue, descrizioni delle PR e questi documenti in italiano.
+
+## Commit e PR
+
+- [Conventional Commits](https://www.conventionalcommits.org/) in inglese. Lo scope è il File Format o l'area: `csv`, `xls`, `xlsx`, `ods`, `cfb`, `formula`, `model`, `memory`, `php`, `build`, `ci`, `docs`.
+- Il CHANGELOG si genera dai commit con git-cliff: ci finiscono solo `feat`, `fix`, `perf` e `revert`, quindi il soggetto di questi commit deve avere senso per chi usa la libreria.
+- Ogni modifica passa da un branch e da una PR verso `main`, anche quella di un agente.
+
+## SemVer
+
+- Una versione sola per Core e Binding.
+- Gli enum e le struct pubbliche del Core che possono crescere sono `#[non_exhaustive]`: aggiungere una variante o un campo non è una breaking change.
+- Aggiungere un caso a un enum PHP non è una breaking change: il codice PHP che fa `match` su un enum di cellstream deve prevedere un ramo `default`.
