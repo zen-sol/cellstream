@@ -12,3 +12,6 @@ tempfile = "3"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+cfb = "0.16"

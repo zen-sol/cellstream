@@ -3,6 +3,11 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the xls writer from phase 1")
+)]
+mod cfb;
 mod date;
 mod error;
 mod memory;
