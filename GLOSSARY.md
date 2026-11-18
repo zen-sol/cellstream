@@ -56,6 +56,10 @@ _Avoid_: formattazione, format
 La regola che stabilisce come si visualizza il valore numerico di una Cell (per esempio `0.00%`, `dd/mm/yyyy`). Fa parte dello Style.
 _Avoid_: format, mask
 
+**Style Fidelity**:
+Quanto deve essere fedele lo Style scritto quando il File Format di destinazione non sa rappresentarlo: approssimato al più vicino (Approximate) oppure rifiutato con un errore (Strict).
+_Avoid_: strict mode (da solo), lossy
+
 ## Codifica
 
 **File Format**:
