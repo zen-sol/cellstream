@@ -60,6 +60,10 @@ _Avoid_: format, mask
 Quanto deve essere fedele lo Style scritto quando il File Format di destinazione non sa rappresentarlo: approssimato al più vicino (Approximate) oppure rifiutato con un errore (Strict).
 _Avoid_: strict mode (da solo), lossy
 
+**Document Properties**:
+I metadati descrittivi di un Workbook nel suo insieme (titolo, oggetto, autore, parole chiave, descrizione, autore dell'ultima modifica, date di creazione e di modifica), separati dalle Cell. Non influiscono mai sui Value.
+_Avoid_: metadati, proprietà del file, summary information
+
 ## Codifica
 
 **File Format**:
