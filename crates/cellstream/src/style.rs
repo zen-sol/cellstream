@@ -1,0 +1,586 @@
+//! The Style of a Cell and the deduplicated registry of the Writers.
+
+use std::collections::HashMap;
+use std::fmt;
+use std::hash::{Hash, Hasher};
+
+use crate::memory::MemoryBudget;
+use crate::{Error, ErrorKind, Result};
+
+/// The look of a Cell: font, fill, borders, alignment, protection and Number
+/// Format.
+///
+/// Every attribute is optional: `None` means the default of the File Format.
+/// A Style read from a file holds only the attributes that differ from that
+/// default.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{BorderStyle, Borders, Color, HAlign, Style};
+///
+/// let mut header = Style::default();
+/// header.font.bold = Some(true);
+/// header.fill = Some(Color::rgb(0xDD, 0xEB, 0xF7));
+/// header.borders = Borders::all(BorderStyle::Thin, None);
+/// header.h_align = Some(HAlign::Center);
+/// header.number_format = Some("0.00%".into());
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Style {
+    /// The font.
+    pub font: Font,
+    /// A solid fill colour.
+    pub fill: Option<Color>,
+    /// The borders, side by side.
+    pub borders: Borders,
+    /// The horizontal alignment.
+    pub h_align: Option<HAlign>,
+    /// The vertical alignment.
+    pub v_align: Option<VAlign>,
+    /// Wraps the text on more lines.
+    pub wrap_text: Option<bool>,
+    /// Shrinks the text to fit the column.
+    pub shrink_to_fit: Option<bool>,
+    /// The rotation of the text in degrees, from -90 to 90.
+    pub rotation: Option<i16>,
+    /// Stacks the letters of the text vertically.
+    pub vertical_text: Option<bool>,
+    /// Locks the Cell when the Sheet is protected.
+    pub locked: Option<bool>,
+    /// Hides the Formula when the Sheet is protected.
+    pub hidden: Option<bool>,
+    /// The Number Format, in Excel syntax (for example `0.00%`).
+    pub number_format: Option<String>,
+}
+
+/// The font of a [`Style`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{Color, Font, Underline};
+///
+/// let mut font = Font::default();
+/// font.name = Some("Arial".into());
+/// font.size = Some(12.0);
+/// font.underline = Some(Underline::Double);
+/// font.color = Some(Color::rgb(0xC0, 0, 0));
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Font {
+    /// The name of the font family.
+    pub name: Option<String>,
+    /// The size in points; finite and greater than 0.
+    pub size: Option<f64>,
+    /// Bold.
+    pub bold: Option<bool>,
+    /// Italic.
+    pub italic: Option<bool>,
+    /// The underline.
+    pub underline: Option<Underline>,
+    /// Strikethrough.
+    pub strikethrough: Option<bool>,
+    /// The colour of the text.
+    pub color: Option<Color>,
+}
+
+/// The borders of a [`Style`], one per side.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{Border, BorderStyle, Borders};
+///
+/// let mut borders = Borders::default();
+/// borders.bottom = Some(Border::new(BorderStyle::Double, None));
+/// assert_eq!(borders.top, None);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct Borders {
+    /// The top border.
+    pub top: Option<Border>,
+    /// The right border.
+    pub right: Option<Border>,
+    /// The bottom border.
+    pub bottom: Option<Border>,
+    /// The left border.
+    pub left: Option<Border>,
+}
+
+impl Borders {
+    /// The same border on all four sides.
+    pub fn all(style: BorderStyle, color: Option<Color>) -> Self {
+        let border = Some(Border::new(style, color));
+        Self {
+            top: border,
+            right: border,
+            bottom: border,
+            left: border,
+        }
+    }
+}
+
+/// One side of [`Borders`]: a line style and an optional colour.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{Border, BorderStyle, Color};
+///
+/// let border = Border::new(BorderStyle::Medium, Some(Color::rgb(0, 0, 0)));
+/// assert_eq!(border.style, BorderStyle::Medium);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Border {
+    /// The line style.
+    pub style: BorderStyle,
+    /// The colour; `None` means the default of the File Format.
+    pub color: Option<Color>,
+}
+
+impl Border {
+    /// A border with this line style and colour.
+    pub fn new(style: BorderStyle, color: Option<Color>) -> Self {
+        Self { style, color }
+    }
+}
+
+/// An RGB colour, written `#RRGGBB`, without alpha.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::Color;
+///
+/// let orange = Color::rgb(0xFF, 0xA5, 0x00);
+/// assert_eq!(orange.to_string(), "#FFA500");
+/// assert_eq!((orange.r(), orange.g(), orange.b()), (255, 165, 0));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Color {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+impl Color {
+    /// The colour with these red, green and blue components.
+    pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
+        Self { r, g, b }
+    }
+
+    /// The red component.
+    pub fn r(self) -> u8 {
+        self.r
+    }
+
+    /// The green component.
+    pub fn g(self) -> u8 {
+        self.g
+    }
+
+    /// The blue component.
+    pub fn b(self) -> u8 {
+        self.b
+    }
+}
+
+impl fmt::Display for Color {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "#{:02X}{:02X}{:02X}", self.r, self.g, self.b)
+    }
+}
+
+/// The underline of a [`Font`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{Font, Underline};
+///
+/// let mut font = Font::default();
+/// font.underline = Some(Underline::Single);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Underline {
+    /// One line.
+    Single,
+    /// Two lines.
+    Double,
+}
+
+/// The line style of a [`Border`]: the 13 styles of Excel.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{BorderStyle, Borders};
+///
+/// let dashed = Borders::all(BorderStyle::Dashed, None);
+/// assert_eq!(dashed.left.map(|border| border.style), Some(BorderStyle::Dashed));
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BorderStyle {
+    /// Thin line.
+    Thin,
+    /// Medium line.
+    Medium,
+    /// Dashed line.
+    Dashed,
+    /// Dotted line.
+    Dotted,
+    /// Thick line.
+    Thick,
+    /// Double line.
+    Double,
+    /// Hairline.
+    Hair,
+    /// Medium dashed line.
+    MediumDashed,
+    /// Dash dot line.
+    DashDot,
+    /// Medium dash dot line.
+    MediumDashDot,
+    /// Dash dot dot line.
+    DashDotDot,
+    /// Medium dash dot dot line.
+    MediumDashDotDot,
+    /// Slanted dash dot line.
+    SlantDashDot,
+}
+
+/// The horizontal alignment of a [`Style`]: the 8 values of Excel.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{HAlign, Style};
+///
+/// let mut style = Style::default();
+/// style.h_align = Some(HAlign::Right);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HAlign {
+    /// Text to the left, numbers to the right.
+    General,
+    /// Left.
+    Left,
+    /// Centred.
+    Center,
+    /// Right.
+    Right,
+    /// Repeats the content to fill the Cell.
+    Fill,
+    /// Justified.
+    Justify,
+    /// Centred across the selection.
+    CenterContinuous,
+    /// Distributed.
+    Distributed,
+}
+
+/// The vertical alignment of a [`Style`]: the 5 values of Excel.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{Style, VAlign};
+///
+/// let mut style = Style::default();
+/// style.v_align = Some(VAlign::Top);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VAlign {
+    /// Top.
+    Top,
+    /// Centred.
+    Center,
+    /// Bottom.
+    Bottom,
+    /// Justified.
+    Justify,
+    /// Distributed.
+    Distributed,
+}
+
+/// An opaque handle to a Style.
+///
+/// When reading, it is the entry of the Style in the file, without
+/// deduplication. When writing, it comes from registering a Style and holds
+/// only for the Writer that returned it: a `StyleId` of another Writer is not
+/// detected.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{CellInput, StyleId};
+///
+/// fn styled(value: f64, style: StyleId) -> CellInput<'static> {
+///     CellInput::new(value).with_style(style)
+/// }
+/// # let _ = styled;
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct StyleId(u32);
+
+/// The deduplicated Styles of a Writer, in registration order.
+///
+/// Entry 0 is always the default Style. The Styles stay in RAM, counted in
+/// the Memory Budget.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the File Format writers from phase 1")
+)]
+#[derive(Debug)]
+pub(crate) struct StyleRegistry {
+    styles: Vec<Style>,
+    ids: HashMap<Key, StyleId>,
+}
+
+/// Fixed estimate of the overhead of one entry: the slot of the map and the
+/// allocator headers of its strings.
+const ENTRY_OVERHEAD: usize = 64;
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the File Format writers from phase 1")
+)]
+impl StyleRegistry {
+    /// A registry holding only the default Style, as [`StyleId`] 0.
+    pub(crate) fn new(budget: &mut MemoryBudget) -> Result<Self> {
+        let mut registry = Self {
+            styles: Vec::new(),
+            ids: HashMap::new(),
+        };
+        registry.add(Style::default(), budget)?;
+        Ok(registry)
+    }
+
+    /// The id of `style`, registering it if it is new.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] if the rotation is outside -90..=90 or the
+    /// font size is not finite and greater than 0;
+    /// [`ErrorKind::MemoryBudgetExceeded`] if a new Style does not fit.
+    pub(crate) fn add(&mut self, style: Style, budget: &mut MemoryBudget) -> Result<StyleId> {
+        validate(&style)?;
+        let key = Key(style);
+        if let Some(&id) = self.ids.get(&key) {
+            return Ok(id);
+        }
+        let id = u32::try_from(self.styles.len())
+            .map(StyleId)
+            .map_err(|_| Error::new(ErrorKind::LimitExceeded, "too many Styles"))?;
+        budget.reserve(estimate(&key.0))?;
+        self.styles.push(key.0.clone());
+        self.ids.insert(key, id);
+        Ok(id)
+    }
+
+    /// The Style of `id`, or `None` if `id` does not come from this registry.
+    pub(crate) fn get(&self, id: StyleId) -> Option<&Style> {
+        usize::try_from(id.0).ok().and_then(|i| self.styles.get(i))
+    }
+
+    /// The Styles in registration order: the position is the [`StyleId`].
+    pub(crate) fn styles(&self) -> &[Style] {
+        &self.styles
+    }
+}
+
+fn validate(style: &Style) -> Result<()> {
+    if let Some(rotation) = style.rotation
+        && !(-90..=90).contains(&rotation)
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!("rotation {rotation} is outside -90..=90 degrees"),
+        ));
+    }
+    if let Some(size) = style.font.size
+        && !(size.is_finite() && size > 0.0)
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!("font size {size} is not a finite number of points greater than 0"),
+        ));
+    }
+    Ok(())
+}
+
+/// Conservative estimate of the memory of one entry: the Style is stored
+/// twice (in the list and as a key), each with its strings.
+fn estimate(style: &Style) -> usize {
+    let strings = style.font.name.as_ref().map_or(0, String::capacity)
+        + style.number_format.as_ref().map_or(0, String::capacity);
+    2 * (size_of::<Style>() + strings) + size_of::<StyleId>() + ENTRY_OVERHEAD
+}
+
+/// A validated Style as a map key: the font size is finite, so comparing its
+/// bits is a total equality.
+#[derive(Debug, PartialEq)]
+struct Key(Style);
+
+impl Eq for Key {}
+
+impl Hash for Key {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        let Style {
+            font,
+            fill,
+            borders,
+            h_align,
+            v_align,
+            wrap_text,
+            shrink_to_fit,
+            rotation,
+            vertical_text,
+            locked,
+            hidden,
+            number_format,
+        } = &self.0;
+        let Font {
+            name,
+            size,
+            bold,
+            italic,
+            underline,
+            strikethrough,
+            color,
+        } = font;
+        name.hash(state);
+        size.map(f64::to_bits).hash(state);
+        (bold, italic, underline, strikethrough, color).hash(state);
+        (fill, borders, h_align, v_align, wrap_text, shrink_to_fit).hash(state);
+        (rotation, vertical_text, locked, hidden, number_format).hash(state);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn budget() -> MemoryBudget {
+        MemoryBudget::new(MemoryBudget::MIN).unwrap()
+    }
+
+    fn bold() -> Style {
+        let mut style = Style::default();
+        style.font.bold = Some(true);
+        style
+    }
+
+    #[test]
+    fn default_style_is_id_zero() {
+        let mut budget = budget();
+        let mut registry = StyleRegistry::new(&mut budget).unwrap();
+        assert_eq!(
+            registry.add(Style::default(), &mut budget).unwrap(),
+            StyleId(0)
+        );
+        assert_eq!(registry.get(StyleId(0)), Some(&Style::default()));
+    }
+
+    #[test]
+    fn equal_styles_share_one_id() {
+        let mut budget = budget();
+        let mut registry = StyleRegistry::new(&mut budget).unwrap();
+        let first = registry.add(bold(), &mut budget).unwrap();
+        let used = budget.used();
+        let second = registry.add(bold(), &mut budget).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(first, StyleId(1));
+        assert_eq!(budget.used(), used);
+        assert_eq!(registry.styles().len(), 2);
+    }
+
+    #[test]
+    fn different_styles_get_new_ids_in_order() {
+        let mut budget = budget();
+        let mut registry = StyleRegistry::new(&mut budget).unwrap();
+        let mut italic = Style::default();
+        italic.font.italic = Some(true);
+        assert_eq!(registry.add(bold(), &mut budget).unwrap(), StyleId(1));
+        assert_eq!(
+            registry.add(italic.clone(), &mut budget).unwrap(),
+            StyleId(2)
+        );
+        assert_eq!(registry.get(StyleId(2)), Some(&italic));
+        assert_eq!(registry.get(StyleId(3)), None);
+    }
+
+    #[test]
+    fn equal_font_sizes_share_one_id() {
+        let mut budget = budget();
+        let mut registry = StyleRegistry::new(&mut budget).unwrap();
+        let mut a = Style::default();
+        a.font.size = Some(11.0);
+        let b = a.clone();
+        assert_eq!(
+            registry.add(a, &mut budget).unwrap(),
+            registry.add(b, &mut budget).unwrap()
+        );
+    }
+
+    #[test]
+    fn rotation_outside_range_is_invalid() {
+        let mut budget = budget();
+        let mut registry = StyleRegistry::new(&mut budget).unwrap();
+        for rotation in [-91, 91] {
+            let style = Style {
+                rotation: Some(rotation),
+                ..Style::default()
+            };
+            let error = registry.add(style, &mut budget).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        }
+        let edge = Style {
+            rotation: Some(-90),
+            ..Style::default()
+        };
+        assert!(registry.add(edge, &mut budget).is_ok());
+    }
+
+    #[test]
+    fn font_size_must_be_finite_and_positive() {
+        let mut budget = budget();
+        let mut registry = StyleRegistry::new(&mut budget).unwrap();
+        for size in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let mut style = Style::default();
+            style.font.size = Some(size);
+            let error = registry.add(style, &mut budget).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        }
+        assert_eq!(registry.styles().len(), 1);
+    }
+
+    #[test]
+    fn styles_count_in_the_budget() {
+        let mut budget = budget();
+        let mut registry = StyleRegistry::new(&mut budget).unwrap();
+        let mut added = 0;
+        let error = loop {
+            let style = Style {
+                number_format: Some(format!("0.{added:0>2000}")),
+                ..Style::default()
+            };
+            match registry.add(style, &mut budget) {
+                Ok(_) => added += 1,
+                Err(error) => break error,
+            }
+        };
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert!(added > 0);
+        assert!(budget.used() <= MemoryBudget::MIN);
+    }
+}

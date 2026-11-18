@@ -1,0 +1,348 @@
+//! The error type shared by every File Format.
+
+use std::fmt;
+
+/// A [`std::result::Result`] whose error is [`cellstream::Error`](Error).
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// An error of cellstream.
+///
+/// One opaque type for every File Format. [`kind`](Error::kind) says what
+/// went wrong, [`location`](Error::location) where, and
+/// [`source`](std::error::Error::source) gives the underlying cause, such as a
+/// [`std::io::Error`]. The message is in English, names the rule or the limit,
+/// and includes the location as a user sees it (cell `B5`, row numbers from 1),
+/// while the [`Location`] getters stay 0-based.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::ErrorKind;
+///
+/// let missing = std::env::temp_dir().join("cellstream-doc-missing-dir");
+/// let error = cellstream::spool(&b"a,b"[..], &missing).unwrap_err();
+/// assert_eq!(error.kind(), ErrorKind::Io);
+/// assert!(std::error::Error::source(&error).is_some());
+/// ```
+pub struct Error {
+    inner: Box<Inner>,
+}
+
+#[derive(Debug)]
+struct Inner {
+    kind: ErrorKind,
+    message: String,
+    location: Location,
+    source: Option<Box<dyn std::error::Error + Send + Sync + 'static>>,
+}
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the File Formats from phase 1")
+)]
+impl Error {
+    /// Creates an error without location and without source.
+    pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            inner: Box::new(Inner {
+                kind,
+                message: message.into(),
+                location: Location::default(),
+                source: None,
+            }),
+        }
+    }
+
+    /// Creates an [`ErrorKind::Io`] error caused by `source`.
+    pub(crate) fn io(message: impl Into<String>, source: std::io::Error) -> Self {
+        Self::new(ErrorKind::Io, message).with_source(source)
+    }
+
+    /// Sets the location.
+    #[must_use]
+    pub(crate) fn with_location(mut self, location: Location) -> Self {
+        self.inner.location = location;
+        self
+    }
+
+    /// Sets the underlying cause.
+    #[must_use]
+    pub(crate) fn with_source(
+        mut self,
+        source: impl Into<Box<dyn std::error::Error + Send + Sync + 'static>>,
+    ) -> Self {
+        self.inner.source = Some(source.into());
+        self
+    }
+
+    /// What went wrong.
+    pub fn kind(&self) -> ErrorKind {
+        self.inner.kind
+    }
+
+    /// Where it went wrong. Every field may be absent.
+    pub fn location(&self) -> &Location {
+        &self.inner.location
+    }
+}
+
+impl fmt::Debug for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.inner.fmt(f)
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.inner.message)?;
+        let location = &self.inner.location;
+        let mut parts = Vec::new();
+        if let Some(sheet) = &location.sheet {
+            parts.push(format!("sheet '{sheet}'"));
+        }
+        match (location.row, location.column) {
+            (Some(row), Some(column)) => {
+                parts.push(format!(
+                    "cell {}{}",
+                    column_name(column),
+                    u64::from(row) + 1
+                ));
+            }
+            (Some(row), None) => parts.push(format!("row {}", u64::from(row) + 1)),
+            (None, Some(column)) => parts.push(format!("column {}", column_name(column))),
+            (None, None) => {}
+        }
+        if let Some(part) = &location.part {
+            parts.push(format!("part '{part}'"));
+        }
+        if let Some(offset) = location.offset {
+            parts.push(format!("offset {offset}"));
+        }
+        if !parts.is_empty() {
+            write!(f, " ({})", parts.join(", "))?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.inner
+            .source
+            .as_deref()
+            .map(|source| source as &(dyn std::error::Error + 'static))
+    }
+}
+
+/// The category of an [`Error`].
+///
+/// | Kind | Effect on the Reader or Writer |
+/// |---|---|
+/// | [`Io`](Self::Io), [`Corrupt`](Self::Corrupt), [`MemoryBudgetExceeded`](Self::MemoryBudgetExceeded) | poisons it: every later call fails with [`Usage`](Self::Usage) |
+/// | [`UnsupportedFormat`](Self::UnsupportedFormat), [`Encrypted`](Self::Encrypted) | raised when opening |
+/// | [`LimitExceeded`](Self::LimitExceeded), [`InvalidValue`](Self::InvalidValue), [`Usage`](Self::Usage) | recoverable: the call has no effect |
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::ErrorKind;
+///
+/// fn should_retry(kind: ErrorKind) -> bool {
+///     matches!(kind, ErrorKind::Io)
+/// }
+/// assert!(!should_retry(ErrorKind::Corrupt));
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ErrorKind {
+    /// The operating system failed on the input, the output or the temporary
+    /// directory.
+    Io,
+    /// The content is not recognised, or it is a recognised format outside
+    /// the supported ones (xlsb, fods, xlsx Strict, BIFF5 and earlier).
+    UnsupportedFormat,
+    /// The Workbook is encrypted or protected by a password.
+    Encrypted,
+    /// The file breaks its specification in a way cellstream does not
+    /// tolerate.
+    Corrupt,
+    /// A limit of the target File Format is exceeded; the message names it.
+    LimitExceeded,
+    /// The target File Format cannot represent a value.
+    InvalidValue,
+    /// A structure that cannot spill to disk outgrew the Memory Budget.
+    MemoryBudgetExceeded,
+    /// The API was misused, the object is poisoned, or options conflict.
+    Usage,
+}
+
+/// Where an [`Error`] happened. Every field is optional.
+///
+/// Rows and columns are 0-based.
+///
+/// # Examples
+///
+/// ```
+/// fn describe(error: &cellstream::Error) -> String {
+///     let location = error.location();
+///     match (location.sheet(), location.row()) {
+///         (Some(sheet), Some(row)) => format!("{sheet}, row index {row}"),
+///         _ => String::from("somewhere"),
+///     }
+/// }
+/// # let _ = describe;
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Location {
+    sheet: Option<String>,
+    row: Option<u32>,
+    column: Option<u16>,
+    part: Option<String>,
+    offset: Option<u64>,
+}
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the File Formats from phase 1")
+)]
+impl Location {
+    /// Sets the name of the Sheet.
+    #[must_use]
+    pub(crate) fn with_sheet(mut self, sheet: impl Into<String>) -> Self {
+        self.sheet = Some(sheet.into());
+        self
+    }
+
+    /// Sets the 0-based row.
+    #[must_use]
+    pub(crate) fn with_row(mut self, row: u32) -> Self {
+        self.row = Some(row);
+        self
+    }
+
+    /// Sets the 0-based column.
+    #[must_use]
+    pub(crate) fn with_column(mut self, column: u16) -> Self {
+        self.column = Some(column);
+        self
+    }
+
+    /// Sets the part of the package or the stream of the container.
+    #[must_use]
+    pub(crate) fn with_part(mut self, part: impl Into<String>) -> Self {
+        self.part = Some(part.into());
+        self
+    }
+
+    /// Sets the byte offset in the part, or the physical line for csv.
+    #[must_use]
+    pub(crate) fn with_offset(mut self, offset: u64) -> Self {
+        self.offset = Some(offset);
+        self
+    }
+}
+
+impl Location {
+    /// The name of the Sheet.
+    pub fn sheet(&self) -> Option<&str> {
+        self.sheet.as_deref()
+    }
+
+    /// The 0-based row.
+    pub fn row(&self) -> Option<u32> {
+        self.row
+    }
+
+    /// The 0-based column.
+    pub fn column(&self) -> Option<u16> {
+        self.column
+    }
+
+    /// The part of the package (for example `xl/worksheets/sheet2.xml`) or
+    /// the stream of the container (for example `Workbook`).
+    pub fn part(&self) -> Option<&str> {
+        self.part.as_deref()
+    }
+
+    /// The byte offset in the part, or the physical line for csv.
+    pub fn offset(&self) -> Option<u64> {
+        self.offset
+    }
+}
+
+/// The letters of a 0-based column: 0 is `A`, 25 is `Z`, 26 is `AA`.
+pub(crate) fn column_name(column: u16) -> String {
+    let mut letters = Vec::new();
+    let mut n = u32::from(column) + 1;
+    while n > 0 {
+        let rem = (n - 1) % 26;
+        letters.push(b'A' + u8::try_from(rem).unwrap_or(0));
+        n = (n - 1) / 26;
+    }
+    letters.reverse();
+    String::from_utf8(letters).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn column_names_are_bijective_base_26() {
+        assert_eq!(column_name(0), "A");
+        assert_eq!(column_name(25), "Z");
+        assert_eq!(column_name(26), "AA");
+        assert_eq!(column_name(701), "ZZ");
+        assert_eq!(column_name(702), "AAA");
+        assert_eq!(column_name(16_383), "XFD");
+        assert_eq!(column_name(u16::MAX), "CRXP");
+    }
+
+    #[test]
+    fn message_shows_the_cell_in_a1_notation() {
+        let error = Error::new(ErrorKind::Corrupt, "number not parsable").with_location(
+            Location::default()
+                .with_sheet("Data")
+                .with_row(4)
+                .with_column(1)
+                .with_part("xl/worksheets/sheet1.xml")
+                .with_offset(1234),
+        );
+        assert_eq!(
+            error.to_string(),
+            "number not parsable (sheet 'Data', cell B5, part 'xl/worksheets/sheet1.xml', offset 1234)"
+        );
+        assert_eq!(error.location().row(), Some(4));
+        assert_eq!(error.location().column(), Some(1));
+    }
+
+    #[test]
+    fn message_shows_rows_from_one() {
+        let error = Error::new(ErrorKind::Usage, "rows must grow")
+            .with_location(Location::default().with_row(u32::MAX));
+        assert_eq!(error.to_string(), "rows must grow (row 4294967296)");
+    }
+
+    #[test]
+    fn message_without_location_is_bare() {
+        let error = Error::new(ErrorKind::InvalidValue, "NaN is not a Number");
+        assert_eq!(error.to_string(), "NaN is not a Number");
+        assert!(std::error::Error::source(&error).is_none());
+    }
+
+    #[test]
+    fn io_errors_keep_their_source() {
+        let error = Error::io("cannot write", std::io::Error::other("disk full"));
+        assert_eq!(error.kind(), ErrorKind::Io);
+        let source = std::error::Error::source(&error).map(ToString::to_string);
+        assert_eq!(source.as_deref(), Some("disk full"));
+    }
+
+    #[test]
+    fn error_is_small_send_and_sync() {
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<Error>();
+        assert_eq!(size_of::<Error>(), size_of::<usize>());
+    }
+}
