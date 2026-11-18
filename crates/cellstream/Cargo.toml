@@ -1,0 +1,13 @@
+[package]
+name = "cellstream"
+version = "0.0.0"
+description = "Streaming read and write of csv, xls, xlsx and ods spreadsheets with low, constant memory"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

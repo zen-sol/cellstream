@@ -1,4 +1,5 @@
 /target
+/corpus/files/
 **/*.rs.bk
 Cargo.lock.bak
 .idea/
