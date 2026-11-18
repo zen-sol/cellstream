@@ -84,7 +84,7 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 
 ## Checklist di apertura dell'output di cellstream
 
-Si esegue in Excel desktop **durante l'implementazione**, appena un writer produce il formato, e comunque entro il 22 febbraio 2027. Nell'ordine di implementazione, le parti rischiose vengono prima: il writer CFB con `SummaryInformation` in CodePage 1200, poi le larghezze in xlsx e xls. Ciò che non è pronto per quella data passa a Excel per il web e all'issue RC.
+Si esegue in Excel desktop **durante l'implementazione**, appena un writer produce il formato, e comunque entro il 22 febbraio 2027. Nell'ordine di implementazione, le parti rischiose vengono prima: il writer CFB con `SummaryInformation` in CodePage 65001, poi le larghezze in xlsx e xls. Ciò che non è pronto per quella data passa a Excel per il web e all'issue RC.
 
 Per ogni file scritto da cellstream, uno per caratteristica più i casi limite di xls:
 
@@ -94,7 +94,7 @@ Per ogni file scritto da cellstream, uno per caratteristica più i casi limite d
 - [ ] Larghezze in pixel uguali a quelle delle fixture `column-widths-*` per la stessa larghezza in caratteri.
 - [ ] Celle unite al loro posto.
 - [ ] Le Formule si mostrano come previsto e, ricalcolate (Ctrl+Alt+F9), danno il Cached Result scritto.
-- [ ] Document Properties leggibili in File > Informazioni; per l'xls anche in Esplora file > Proprietà > Dettagli (verifica della CodePage 1200).
+- [ ] Document Properties leggibili in File > Informazioni; per l'xls anche in Esplora file > Proprietà > Dettagli (verifica della CodePage 65001).
 - [ ] Solo xls: File > Informazioni > Verifica problemi > **Verifica compatibilità** senza avvisi.
 - [ ] Risalvato da Excel nello stesso formato, il file viene riletto da cellstream senza differenze.
 
