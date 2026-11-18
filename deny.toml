@@ -20,6 +20,8 @@ allow = [
     "Unicode-3.0",
 ]
 confidence-threshold = 0.93
+# The list is a policy for future dependencies, not an inventory.
+unused-allowed-license = "allow"
 
 [bans]
 multiple-versions = "deny"
