@@ -41,6 +41,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `protection-encrypted` | xlsx, xls | Password di apertura `cellstream` | La v1 li riconosce e li rifiuta con un errore chiaro |
 | `protection-sheet` | xlsx, xls | Sheet protetto (password `cellstream`), file non cifrato | Si legge normalmente |
 | `macro` | xlsm | Una macro banale in un modulo | Il lettore ignora `vbaProject.bin` |
+| `excel-01-…` a `excel-11-…` | xls | I file della checklist della Fase 1 scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse) | Rilettura dal lettore xls della Fase 4: confronto con quanto scritto |
 
 ## Fatti ricavati dalle fixture
 
@@ -125,4 +126,4 @@ Per **ogni** file valgono le voci generali qui sopra che lo riguardano, in parti
 | `09-fat-109.xls`, `10-fat-110.xls` | 109 settori FAT (DIFAT tutto nell'header) e 110 (primo settore DIFAT): il caso che faceva riparare Excel con altre librerie. Si aprono senza riparazione e l'ultima riga ha 20 numeri consecutivi. |
 | `11-limits.xls` | Celle `A1`, `IV1`, `A65536`, `IV65536`; Sheet con spazi, non ASCII, 31 caratteri, vuoto. |
 
-Infine: risalvare ogni file da Excel come xls con lo stesso nome e il prefisso `excel-` (per esempio `excel-02-values.xls`) e committarli in questa cartella. Diventeranno fixture da rileggere con cellstream quando esiste il lettore (§15). L'esito si annota nella [checklist della Fase 1](https://github.com/zen-sol/cellstream/issues/64).
+Infine: risalvare ogni file da Excel come xls con lo stesso nome e il prefisso `excel-` (per esempio `excel-02-values.xls`) e committarli in questa cartella. **Dati personali**: Excel scrive il nome dell'utente in `WriteAccess` e nell'autore dell'ultima modifica, e nei file senza autore anche nell'autore, preso dall'account Microsoft 365. Prima di risalvare: File > Opzioni > Generale > Nome utente `cellstream`, con "Usa sempre questi valori indipendentemente dall'accesso a Office". Per i file senza Document Properties proprie (tutti tranne `01`): File > Informazioni > Verifica problemi > Controlla documento > "Proprietà documento e informazioni personali" > Rimuovi tutto, poi salvare. Prima del commit si cerca il nome nei byte di ogni file, in ASCII e in UTF-16. Diventeranno fixture da rileggere con cellstream quando esiste il lettore (§15). L'esito si annota nella [checklist della Fase 1](https://github.com/zen-sol/cellstream/issues/64).
