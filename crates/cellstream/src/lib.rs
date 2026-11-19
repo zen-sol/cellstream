@@ -3,18 +3,10 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the xls writer from phase 1")
-)]
 mod cfb;
 mod date;
 mod error;
 mod memory;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the xls writer from phase 1")
-)]
 mod number_format;
 mod options;
 mod output;
@@ -23,11 +15,8 @@ mod range;
 mod style;
 mod temp;
 mod value;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the xls writer from phase 1")
-)]
-mod xls;
+mod writer;
+pub mod xls;
 
 pub use date::{Date, DateTime, Duration};
 pub use error::{Error, ErrorKind, Location, Result};
@@ -39,6 +28,7 @@ pub use style::{
 };
 pub use temp::spool;
 pub use value::{CellInput, ErrorValue, Value};
+pub use writer::{Writer, create_path};
 
 /// The File Format of a Workbook.
 ///
