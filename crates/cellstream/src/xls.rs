@@ -190,8 +190,9 @@ impl<W: Write> Writer<W> {
             check_widths(column_widths)?;
             this.close_sheet()?;
             let first = this.sheets.is_empty();
-            this.budget.reserve(name.len() + 64)?;
-            this.current = Some(Sheet::new(name.into(), first, column_widths));
+            let sheet = Sheet::new(name.into(), first, column_widths);
+            this.budget.reserve(sheet.estimate())?;
+            this.current = Some(sheet);
             Ok(())
         })
     }
@@ -408,12 +409,13 @@ impl<W: Write> Writer<W> {
         let sst_at =
             globals.iter().map(Record::len).sum::<u64>() + bound_sheets_len + country.len();
         let globals_len = sst_at + self.strings.sst_len() + self.strings.ext_sst_len() + 4;
-        let mut heads = Vec::with_capacity(self.sheets.len());
+        // Only the start of each Sheet is kept: its head is built again,
+        // one Sheet at a time, while the stream is written.
+        let mut starts = Vec::with_capacity(self.sheets.len());
         let mut start = globals_len;
         for summary in &self.sheets {
-            let head = summary.head(start);
-            let head_len: u64 = head.iter().map(Record::len).sum();
-            heads.push((start, head));
+            let head_len: u64 = summary.head(start).iter().map(Record::len).sum();
+            starts.push(start);
             start += head_len + summary.body_len;
         }
         let stream_len = start;
@@ -424,16 +426,16 @@ impl<W: Write> Writer<W> {
             for record in &globals {
                 record.write_to(out).map_err(failed)?;
             }
-            for (summary, (start, _)) in sheets.iter().zip(&heads) {
-                bound_sheet(*start, &summary.name)
+            for (summary, &start) in sheets.iter().zip(&starts) {
+                bound_sheet(start, &summary.name)
                     .write_to(out)
                     .map_err(failed)?;
             }
             country.write_to(out).map_err(failed)?;
             strings.write_to(out, sst_at)?;
             Record::new(kind::EOF).write_to(out).map_err(failed)?;
-            for (summary, (_, head)) in sheets.iter().zip(&heads) {
-                for record in head {
+            for (summary, &start) in sheets.iter().zip(&starts) {
+                for record in summary.head(start) {
                     record.write_to(out).map_err(failed)?;
                 }
                 let copied = io::copy(&mut (&mut body).take(summary.body_len), out)

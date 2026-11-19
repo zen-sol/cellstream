@@ -719,6 +719,24 @@ fn unique_strings_do_not_exhaust_the_memory_budget() {
     assert_eq!(book.cell(0, 20_000, 0), Some(ReadCell::String(first)));
 }
 
+// CONTRIBUTING: what grows with the file is counted in the Memory Budget,
+// the column widths kept for every Sheet until finish included.
+#[test]
+fn column_widths_of_every_sheet_count_in_the_memory_budget() {
+    let mut w = Writer::create(
+        Vec::new(),
+        Format::Xls,
+        WriteOptions::default().memory_budget(1 << 20),
+    )
+    .unwrap();
+    // 256 ColInfo records per Sheet: adjacent widths differ.
+    let widths: Vec<(u16, f64)> = (0..256_u16).map(|c| (c, f64::from(c % 2) + 10.0)).collect();
+    let error = (0..1_000)
+        .find_map(|i| w.start_sheet(&format!("S{i}"), &widths).err())
+        .expect("the budget runs out");
+    assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+}
+
 // Spec §12: the 4,034 cell XFs count the distinct XFs a row adds, not the
 // Styles that ask for them.
 #[test]
