@@ -99,3 +99,30 @@ Per ogni file scritto da cellstream, uno per caratteristica più i casi limite d
 - [ ] Risalvato da Excel nello stesso formato, il file viene riletto da cellstream senza differenze.
 
 L'esito (build di Excel, file, data, anomalie) si annota in un commento sul ticket di origine.
+
+### Fase 1: gli xls
+
+I file si generano, non si committano:
+
+```powershell
+cargo run --release --example xls_checklist -- C:\percorso\checklist-xls
+```
+
+**Prima di aprirli**: schermo al **100%**, poi **disconnettersi e rientrare** dall'account di Windows (Excel misura le larghezze ai DPI della sessione). Excel chiuso.
+
+Per **ogni** file valgono le voci generali qui sopra che lo riguardano, in particolare: si apre senza dialogo di riparazione; File > Informazioni > Verifica problemi > **Verifica compatibilità** senza avvisi. Poi, file per file:
+
+| File | Cosa guardare |
+|---|---|
+| `01-properties.xls` | File > Informazioni: titolo `Titolo è € 日本語`, oggetto con emoji, autore `Autore Àccentato`, parole chiave `uno, due, tre`, commenti su due righe, ultimo autore, creato 01/03/2024 e modificato 21/01/2025 (ora locale). Anche in Esplora file > Proprietà > Dettagli: è la verifica della **CodePage 65001** (§16). |
+| `02-values.xls` | Ogni riga dice cosa c'è in B. Stringhe (a capo, spazi ai bordi, 32.767 caratteri; la stringa vuota in B5 si scrive come Cell vuota, §9.2), numeri, `VERO`/`FALSO`, gli 8 Error Value (`#GETTING_DATA` compreso), date con il formato di data breve, DateTime, durate `[h]:mm:ss` (36:30:00; quella negativa si vede `####`, Q7). B31 vuota ma con bordo. |
+| `03-styles.xls` | Ogni etichetta in A descrive lo Style della cella in B: font, colori, i 13 bordi, allineamenti, a capo, riduci, rotazioni, testo verticale, protezione (Formato celle > Protezione). In fondo i Number Format su `-1234,5` e su una data. |
+| `04-palette-57.xls` | Le prime 56 righe: il colore di B è **esatto** (Formato celle > Riempimento > Altri colori > Personalizzati mostra l'RGB di A). La 57ª prende il colore più vicino della palette. |
+| `05-widths.xls` | Larghezze di A–J uguali, **in pixel**, a quelle di `column-widths-arial10.xls`: 0 (nascosta), 6, 12, 19, 64, 75, 114, 355, 705, 1790 px. La colonna da 15,5 caratteri mostra 15,57. |
+| `06-merged.xls` | Foglio *Merged*: `A1:D1`, `A3:A6`, `C3:E5`, `A10:Z2000` unite. Foglio *Many merges*: 1.100 coppie `A:B` unite (due record `MergeCells`). |
+| `07-sst-continue.xls` | 5.000 righe con stringhe lunghe (record `Continue`): A5000 = `row 05000 …`. **Ctrl+Trova** di `row 04321` deve trovarla: è la verifica di `cbOffset` di `ExtSST` (§16). |
+| `08-tiny-ministream.xls` | Stream `Workbook` sotto i 4.096 byte, quindi nel mini-stream: si apre e A1 = `tiny`. |
+| `09-fat-109.xls`, `10-fat-110.xls` | 109 settori FAT (DIFAT tutto nell'header) e 110 (primo settore DIFAT): il caso che faceva riparare Excel con altre librerie. Si aprono senza riparazione e l'ultima riga ha 20 numeri consecutivi. |
+| `11-limits.xls` | Celle `A1`, `IV1`, `A65536`, `IV65536`; Sheet con spazi, non ASCII, 31 caratteri, vuoto. |
+
+Infine: risalvare ogni file da Excel come xls con lo stesso nome e il prefisso `excel-` (per esempio `excel-02-values.xls`) e committarli in questa cartella. Diventeranno fixture da rileggere con cellstream quando esiste il lettore (§15). L'esito si annota nella [checklist della Fase 1](https://github.com/zen-sol/cellstream/issues/64).
