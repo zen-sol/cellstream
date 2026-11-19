@@ -1,0 +1,887 @@
+//! Streaming Write of xls through the facade, read back with the `cfb`
+//! crate and a small BIFF8 decoder written for the tests ([MS-XLS] 2.4).
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "the decoder helpers of a test crate: a failure is a failing test"
+)]
+
+use std::collections::BTreeMap;
+use std::io::{Cursor, Read};
+
+use cellstream::{
+    BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
+    Duration, ErrorKind, ErrorValue, Format, Style, StyleFidelity, Timestamp, Value, WriteOptions,
+    Writer,
+};
+
+// ---------------------------------------------------------------- decoder
+
+/// One record: type and data.
+type RawRecord = (u16, Vec<u8>);
+
+const BOF: u16 = 0x0809;
+const EOF: u16 = 0x000A;
+const SST: u16 = 0x00FC;
+const CONTINUE: u16 = 0x003C;
+const EXT_SST: u16 = 0x00FF;
+const BOUND_SHEET8: u16 = 0x0085;
+const INDEX: u16 = 0x020B;
+const DB_CELL: u16 = 0x00D7;
+const DEF_COL_WIDTH: u16 = 0x0055;
+const NUMBER: u16 = 0x0203;
+const LABEL_SST: u16 = 0x00FD;
+const BOOL_ERR: u16 = 0x0205;
+const BLANK: u16 = 0x0201;
+const XF: u16 = 0x00E0;
+const COL_INFO: u16 = 0x007D;
+const MERGE_CELLS: u16 = 0x00E5;
+const DIMENSIONS: u16 = 0x0200;
+
+fn u16_at(data: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([data[at], data[at + 1]])
+}
+
+fn u32_at(data: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes(data[at..at + 4].try_into().unwrap())
+}
+
+fn stream(file: &[u8], name: &str) -> Option<Vec<u8>> {
+    let mut container = cfb::CompoundFile::open(Cursor::new(file)).unwrap();
+    assert_eq!(container.version(), cfb::Version::V3);
+    let mut data = Vec::new();
+    container
+        .open_stream(format!("/{name}"))
+        .ok()?
+        .read_to_end(&mut data)
+        .unwrap();
+    Some(data)
+}
+
+/// The records of a stream with their offsets ([MS-XLS] 2.1.4).
+fn records(stream: &[u8]) -> Vec<(usize, RawRecord)> {
+    let mut out = Vec::new();
+    let mut at = 0;
+    while at < stream.len() {
+        let kind = u16_at(stream, at);
+        let len = usize::from(u16_at(stream, at + 2));
+        assert!(len <= 8224, "record {kind:#06x} of {len} bytes");
+        out.push((at, (kind, stream[at + 4..at + 4 + len].to_vec())));
+        at += 4 + len;
+    }
+    assert_eq!(at, stream.len(), "the stream ends inside a record");
+    out
+}
+
+/// The strings of the SST, following the Continue records
+/// ([MS-XLS] 2.4.265, 2.5.293).
+fn shared_strings(records: &[(usize, RawRecord)]) -> Vec<String> {
+    let start = records.iter().position(|(_, (k, _))| *k == SST).unwrap();
+    let mut parts: Vec<&[u8]> = vec![&records[start].1.1[8..]];
+    parts.extend(
+        records[start + 1..]
+            .iter()
+            .take_while(|(_, (k, _))| *k == CONTINUE)
+            .map(|(_, (_, d))| d.as_slice()),
+    );
+    let unique = u32_at(&records[start].1.1, 4);
+    parts.reverse();
+    let mut current = parts.pop().unwrap();
+    let mut strings = Vec::new();
+    for _ in 0..unique {
+        if current.is_empty() {
+            current = parts.pop().unwrap();
+        }
+        let count = usize::from(u16_at(current, 0));
+        let mut high = current[2] & 1 == 1;
+        current = &current[3..];
+        let mut units = Vec::new();
+        while units.len() < count {
+            if current.is_empty() {
+                current = parts.pop().unwrap();
+                high = current[0] & 1 == 1;
+                current = &current[1..];
+            }
+            if high {
+                units.push(u16_at(current, 0));
+                current = &current[2..];
+            } else {
+                units.push(u16::from(current[0]));
+                current = &current[1..];
+            }
+        }
+        strings.push(String::from_utf16(&units).unwrap());
+    }
+    strings
+}
+
+/// A cell read back.
+#[derive(Debug, Clone, PartialEq)]
+enum ReadCell {
+    Number(f64),
+    String(String),
+    Bool(bool),
+    Error(u8),
+    Blank,
+}
+
+/// A Workbook read back: sheet names, and per sheet the cells with their XF.
+struct Book {
+    globals: Vec<(usize, RawRecord)>,
+    sheets: Vec<(String, Vec<(usize, RawRecord)>)>,
+    cells: Vec<BTreeMap<(u16, u16), (ReadCell, u16)>>,
+    stream: Vec<u8>,
+}
+
+impl Book {
+    fn read(file: &[u8]) -> Self {
+        let stream = stream(file, "Workbook").expect("a Workbook stream");
+        let all = records(&stream);
+        // [MS-XLS] 2.1.7.20.3: the Globals Substream comes first.
+        assert_eq!(all[0].1.0, BOF);
+        assert_eq!(u16_at(&all[0].1.1, 2), 0x0005);
+        let end = all.iter().position(|(_, (k, _))| *k == EOF).unwrap();
+        let globals = all[..=end].to_vec();
+        let strings = shared_strings(&globals);
+        let mut sheets = Vec::new();
+        let mut cells = Vec::new();
+        for (_, (kind, data)) in &globals {
+            if *kind != BOUND_SHEET8 {
+                continue;
+            }
+            let position = u32_at(data, 0) as usize;
+            let count = usize::from(data[6]);
+            assert_eq!(data[7], 1, "names are written double-byte");
+            let units: Vec<u16> = (0..count).map(|i| u16_at(data, 8 + 2 * i)).collect();
+            let name = String::from_utf16(&units).unwrap();
+            // BoundSheet8.lbPlyPos points at the BOF of the sheet.
+            let first = all
+                .iter()
+                .position(|(at, _)| *at == position)
+                .expect("lbPlyPos on a record");
+            assert_eq!(all[first].1.0, BOF);
+            assert_eq!(u16_at(&all[first].1.1, 2), 0x0010);
+            let last = first
+                + all[first..]
+                    .iter()
+                    .position(|(_, (k, _))| *k == EOF)
+                    .unwrap();
+            let sheet = all[first..=last].to_vec();
+            let mut map = BTreeMap::new();
+            for (_, (kind, data)) in &sheet {
+                let key = || (u16_at(data, 0), u16_at(data, 2));
+                let xf = || u16_at(data, 4);
+                let value = match *kind {
+                    NUMBER => ReadCell::Number(f64::from_le_bytes(data[6..14].try_into().unwrap())),
+                    LABEL_SST => ReadCell::String(strings[u32_at(data, 6) as usize].clone()),
+                    BOOL_ERR if data[7] == 0 => ReadCell::Bool(data[6] == 1),
+                    BOOL_ERR => ReadCell::Error(data[6]),
+                    BLANK => ReadCell::Blank,
+                    _ => continue,
+                };
+                map.insert(key(), (value, xf()));
+            }
+            sheets.push((name, sheet));
+            cells.push(map);
+        }
+        Self {
+            globals,
+            sheets,
+            cells,
+            stream,
+        }
+    }
+
+    fn cell(&self, sheet: usize, row: u16, column: u16) -> Option<ReadCell> {
+        self.cells[sheet]
+            .get(&(row, column))
+            .map(|(v, _)| v.clone())
+    }
+
+    /// The data of the XF record of a cell.
+    fn xf(&self, sheet: usize, row: u16, column: u16) -> Vec<u8> {
+        let index = self.cells[sheet][&(row, column)].1;
+        let xfs: Vec<&Vec<u8>> = self
+            .globals
+            .iter()
+            .filter(|(_, (k, _))| *k == XF)
+            .map(|(_, (_, d))| d)
+            .collect();
+        xfs[usize::from(index)].clone()
+    }
+
+    fn sheet_records(&self, sheet: usize, kind: u16) -> Vec<Vec<u8>> {
+        self.sheets[sheet]
+            .1
+            .iter()
+            .filter(|(_, (k, _))| *k == kind)
+            .map(|(_, (_, d))| d.clone())
+            .collect()
+    }
+}
+
+/// A dump of the structure: one line per record, cell records counted.
+fn dump(file: &[u8]) -> String {
+    let stream = stream(file, "Workbook").unwrap();
+    let mut lines = Vec::new();
+    for (_, (kind, data)) in records(&stream) {
+        let name = match kind {
+            0x0809 => "BOF",
+            0x000A => "EOF",
+            0x00E1 => "InterfaceHdr",
+            0x00C1 => "Mms",
+            0x00E2 => "InterfaceEnd",
+            0x005C => "WriteAccess",
+            0x0042 => "CodePage",
+            0x0161 => "DSF",
+            0x013D => "RRTabId",
+            0x0019 => "WinProtect",
+            0x0012 => "Protect",
+            0x0013 => "Password",
+            0x01AF => "Prot4Rev",
+            0x01BC => "Prot4RevPass",
+            0x003D => "Window1",
+            0x0040 => "Backup",
+            0x008D => "HideObj",
+            0x0022 => "Date1904",
+            0x000E => "CalcPrecision",
+            0x01B7 => "RefreshAll",
+            0x00DA => "BookBool",
+            0x0031 => "Font",
+            0x041E => "Format",
+            0x00E0 => "XF",
+            0x0293 => "Style",
+            0x0092 => "Palette",
+            0x0160 => "UsesELFs",
+            0x0085 => "BoundSheet8",
+            0x008C => "Country",
+            0x00FC => "SST",
+            0x003C => "Continue",
+            0x00FF => "ExtSST",
+            0x020B => "Index",
+            0x000D => "CalcMode",
+            0x000C => "CalcCount",
+            0x000F => "CalcRefMode",
+            0x0011 => "CalcIter",
+            0x0010 => "CalcDelta",
+            0x005F => "CalcSaveRecalc",
+            0x002A => "PrintRowCol",
+            0x002B => "PrintGrid",
+            0x0082 => "GridSet",
+            0x0080 => "Guts",
+            0x0225 => "DefaultRowHeight",
+            0x0081 => "WsBool",
+            0x0014 => "Header",
+            0x0015 => "Footer",
+            0x0083 => "HCenter",
+            0x0084 => "VCenter",
+            0x00A1 => "Setup",
+            0x0055 => "DefColWidth",
+            0x007D => "ColInfo",
+            0x0200 => "Dimensions",
+            0x0208 => "Row",
+            0x00D7 => "DBCell",
+            0x0201 => "Blank",
+            0x0203 => "Number",
+            0x00FD => "LabelSst",
+            0x0205 => "BoolErr",
+            0x023E => "Window2",
+            0x00E5 => "MergeCells",
+            other => panic!("unexpected record {other:#06x}"),
+        };
+        lines.push(format!("{name} {}", data.len()));
+    }
+    lines.join("\n")
+}
+
+// ---------------------------------------------------------------- helpers
+
+fn writer() -> Writer<Vec<u8>> {
+    Writer::create(Vec::new(), Format::Xls, WriteOptions::default()).unwrap()
+}
+
+fn cells<'a>(values: impl IntoIterator<Item = (u16, Value<'a>)>) -> Vec<(u16, CellInput<'a>)> {
+    values
+        .into_iter()
+        .map(|(c, v)| (c, CellInput::new(v)))
+        .collect()
+}
+
+fn filled() -> Style {
+    let mut style = Style::default();
+    style.fill = Some(Color::rgb(0x12, 0x34, 0x56));
+    style.borders = Borders::all(BorderStyle::Thin, None);
+    style
+}
+
+fn date(y: u16, m: u8, d: u8) -> Date {
+    Date::new(y, m, d).unwrap()
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn values_are_written_as_their_records() {
+    let mut w = writer();
+    w.start_sheet("Values", &[]).unwrap();
+    w.add_row(
+        0,
+        cells([
+            (0, Value::Number(1.5)),
+            (1, Value::String("è € 日本語 😀")),
+            (2, Value::Bool(true)),
+            (3, Value::Error(ErrorValue::Div0)),
+            (4, Value::String("")),
+            (5, Value::Number(-0.0)),
+            (6, Value::Empty),
+        ]),
+        None,
+    )
+    .unwrap();
+    w.add_row(
+        2,
+        cells([
+            (0, Value::Error(ErrorValue::GettingData)),
+            (1, Value::Error(ErrorValue::Other("#N/A".into()))),
+        ]),
+        None,
+    )
+    .unwrap();
+    let book = Book::read(&w.finish().unwrap());
+    assert_eq!(book.sheets[0].0, "Values");
+    assert_eq!(book.cell(0, 0, 0), Some(ReadCell::Number(1.5)));
+    assert_eq!(
+        book.cell(0, 0, 1),
+        Some(ReadCell::String("è € 日本語 😀".into()))
+    );
+    assert_eq!(book.cell(0, 0, 2), Some(ReadCell::Bool(true)));
+    assert_eq!(book.cell(0, 0, 3), Some(ReadCell::Error(0x07)));
+    // Spec §9.2: the empty String is written as an empty Cell, since Excel
+    // repairs an empty SST entry; without a Style nothing is written.
+    assert_eq!(book.cell(0, 0, 4), None);
+    // [MS-XLS] 2.5.342: never negative zero.
+    let Some(ReadCell::Number(zero)) = book.cell(0, 0, 5) else {
+        panic!()
+    };
+    assert_eq!(zero.to_bits(), 0.0_f64.to_bits());
+    // An Empty without Style writes nothing.
+    assert_eq!(book.cell(0, 0, 6), None);
+    assert_eq!(book.cell(0, 2, 0), Some(ReadCell::Error(0x2B)));
+    assert_eq!(book.cell(0, 2, 1), Some(ReadCell::Error(0x2A)));
+}
+
+// Spec §5.1: 1900 Date System and the default formats 14, 22, 46.
+#[test]
+fn dates_get_serials_and_default_formats() {
+    let mut w = writer();
+    w.start_sheet("Dates", &[]).unwrap();
+    let noon = DateTime::new(date(2024, 2, 29), 12, 0, 0, 0).unwrap();
+    w.add_row(
+        0,
+        cells([
+            (0, Value::Date(date(1900, 3, 1))),
+            (1, Value::DateTime(noon)),
+            (2, Value::Duration(Duration::from_micros(-3_600_000_000))),
+        ]),
+        None,
+    )
+    .unwrap();
+    let percent = w
+        .add_style({
+            let mut s = Style::default();
+            s.number_format = Some("0.00%".into());
+            s
+        })
+        .unwrap();
+    w.add_row(
+        1,
+        [(0, CellInput::new(date(1900, 1, 1)).with_style(percent))],
+        None,
+    )
+    .unwrap();
+    let book = Book::read(&w.finish().unwrap());
+    assert_eq!(book.cell(0, 0, 0), Some(ReadCell::Number(61.0)));
+    assert_eq!(book.cell(0, 0, 1), Some(ReadCell::Number(45_351.5)));
+    assert_eq!(book.cell(0, 0, 2), Some(ReadCell::Number(-1.0 / 24.0)));
+    let format = |row, column| u16_at(&book.xf(0, row, column), 2);
+    assert_eq!(format(0, 0), 14);
+    assert_eq!(format(0, 1), 22);
+    assert_eq!(format(0, 2), 46);
+    // An explicit Number Format wins.
+    assert_eq!(format(1, 0), 10);
+}
+
+#[test]
+fn styles_reach_the_xf_records() {
+    let mut w = writer();
+    let style = w.add_style(filled()).unwrap();
+    let same = w.add_style(filled()).unwrap();
+    assert_eq!(style, same);
+    w.start_sheet("S", &[]).unwrap();
+    // The row Style applies to Cells without one, Blank included.
+    w.add_row(
+        0,
+        [(0, CellInput::new(1.0)), (1, CellInput::new(Value::Empty))],
+        Some(style),
+    )
+    .unwrap();
+    let file = w.finish().unwrap();
+    let book = Book::read(&file);
+    assert_eq!(book.cell(0, 0, 1), Some(ReadCell::Blank));
+    let xf = book.xf(0, 0, 0);
+    // fls solid, icvFore 8: the first palette slot holds the exact colour.
+    assert_eq!(u32_at(&xf, 14) >> 26, 1);
+    assert_eq!(u16_at(&xf, 18) & 0x7F, 8);
+    let palette = book
+        .globals
+        .iter()
+        .find(|(_, (k, _))| *k == 0x0092)
+        .unwrap();
+    assert_eq!(&palette.1.1[2..6], &[0x12, 0x34, 0x56, 0]);
+}
+
+#[test]
+fn structure_snapshot() {
+    let mut w = Writer::create(
+        Vec::new(),
+        Format::Xls,
+        WriteOptions::default().style_fidelity(StyleFidelity::Strict),
+    )
+    .unwrap();
+    let bold = w
+        .add_style({
+            let mut s = Style::default();
+            s.font.bold = Some(true);
+            s.number_format = Some("0.000".into());
+            s
+        })
+        .unwrap();
+    w.start_sheet("First", &[(0, 20.0), (1, 0.0)]).unwrap();
+    w.merge_cells(CellRange::new(0, 0, 0, 1).unwrap()).unwrap();
+    w.add_row(0, [(0, CellInput::new("title").with_style(bold))], None)
+        .unwrap();
+    w.add_row(40, cells([(2, Value::Number(2.0))]), None)
+        .unwrap();
+    w.start_sheet("Second", &[]).unwrap();
+    insta::assert_snapshot!(dump(&w.finish().unwrap()));
+}
+
+// [MS-XLS] 2.4.144, 2.4.78: the Index points at DefColWidth and at every
+// DBCell, and each DBCell points back at the first Row of its block.
+#[test]
+fn index_and_db_cells_are_consistent() {
+    let mut w = writer();
+    w.start_sheet("Rows", &[]).unwrap();
+    for row in (0..2000).step_by(3) {
+        w.add_row(
+            row,
+            cells([(0, Value::Number(f64::from(row))), (7, Value::String("x"))]),
+            None,
+        )
+        .unwrap();
+    }
+    let book = Book::read(&w.finish().unwrap());
+    let index = &book.sheet_records(0, INDEX)[0];
+    assert_eq!((u32_at(index, 4), u32_at(index, 8)), (0, 1999));
+    let at = |offset: u32| u16_at(&book.stream, offset as usize);
+    assert_eq!(at(u32_at(index, 12)), DEF_COL_WIDTH);
+    let blocks = (index.len() - 16) / 4;
+    // Rows 0 to 1998 every 3: every block of 32 rows has some, 0 to 62.
+    assert_eq!(blocks, 63);
+    for k in 0..blocks {
+        let db = u32_at(index, 16 + 4 * k);
+        assert_eq!(at(db), DB_CELL);
+        let back = u32_at(&book.stream, db as usize + 4);
+        assert_eq!(at(db - back), 0x0208, "first Row of block {k}");
+    }
+    assert_eq!(book.sheet_records(0, DB_CELL).len(), blocks);
+    let dims = &book.sheet_records(0, DIMENSIONS)[0];
+    assert_eq!(
+        (
+            u32_at(dims, 0),
+            u32_at(dims, 4),
+            u16_at(dims, 8),
+            u16_at(dims, 10)
+        ),
+        (0, 1999, 0, 8)
+    );
+}
+
+#[test]
+fn widths_and_merges() {
+    let mut w = writer();
+    w.start_sheet("S", &[(3, 15.5), (0, 0.0), (1, 8.43)])
+        .unwrap();
+    for i in 0..1100 {
+        w.merge_cells(CellRange::new(i, 0, i, 1).unwrap()).unwrap();
+    }
+    let book = Book::read(&w.finish().unwrap());
+    let col_infos = book.sheet_records(0, COL_INFO);
+    let summary: Vec<(u16, u16, u16)> = col_infos
+        .iter()
+        .map(|d| (u16_at(d, 0), u16_at(d, 4), u16_at(d, 8)))
+        .collect();
+    assert_eq!(summary, [(0, 0, 0b11), (3, 4169, 0b10)]);
+    let merges = book.sheet_records(0, MERGE_CELLS);
+    assert_eq!(
+        merges.iter().map(|d| u16_at(d, 0)).collect::<Vec<_>>(),
+        [1026, 74]
+    );
+}
+
+#[test]
+fn long_strings_continue_and_ext_sst_is_written() {
+    let mut w = writer();
+    w.start_sheet("S", &[]).unwrap();
+    let long = "€".repeat(32_767);
+    for row in 0..300 {
+        let text = format!("{row}-{long}");
+        let text: String = text
+            .chars()
+            .take((20 + usize::try_from(row).unwrap() * 300).min(32_767))
+            .collect();
+        w.add_row(row, [(0, CellInput::new(text.as_str()))], None)
+            .unwrap();
+    }
+    let book = Book::read(&w.finish().unwrap());
+    assert!(book.globals.iter().any(|(_, (k, _))| *k == CONTINUE));
+    assert!(book.globals.iter().any(|(_, (k, _))| *k == EXT_SST));
+    for row in [0_u16, 1, 150, 299] {
+        let Some(ReadCell::String(text)) = book.cell(0, row, 0) else {
+            panic!()
+        };
+        assert!(text.starts_with(&format!("{row}-")));
+    }
+}
+
+#[test]
+fn summary_information_only_with_properties() {
+    let mut w = writer();
+    w.start_sheet("S", &[]).unwrap();
+    assert!(stream(&w.finish().unwrap(), "\u{5}SummaryInformation").is_none());
+    let mut properties = DocumentProperties::default();
+    properties.title = Some("Title".into());
+    properties.created = Some(Timestamp::from_unix_seconds(0));
+    let mut w = Writer::create(
+        Vec::new(),
+        Format::Xls,
+        WriteOptions::default().properties(properties),
+    )
+    .unwrap();
+    w.start_sheet("S", &[]).unwrap();
+    let file = w.finish().unwrap();
+    assert!(stream(&file, "\u{5}SummaryInformation").is_some());
+}
+
+#[test]
+fn output_is_deterministic() {
+    let make = || {
+        let mut w = writer();
+        w.start_sheet("S", &[(0, 12.0)]).unwrap();
+        w.add_row(
+            0,
+            cells([(0, Value::String("a")), (1, Value::Number(1.0))]),
+            None,
+        )
+        .unwrap();
+        w.finish().unwrap()
+    };
+    assert_eq!(make(), make());
+}
+
+// Spec §9.2: every limit fails in the method that breaks it, before any
+// byte, and the Writer stays usable.
+#[test]
+fn limits_are_recoverable() {
+    let mut w = writer();
+    w.start_sheet("S", &[]).unwrap();
+    let kind = |r: cellstream::Result<()>| r.unwrap_err().kind();
+    assert_eq!(
+        kind(w.add_row(65_536, cells([(0, Value::Number(1.0))]), None)),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(w.add_row(0, cells([(256, Value::Number(1.0))]), None)),
+        ErrorKind::LimitExceeded
+    );
+    let long = "a".repeat(32_768);
+    assert_eq!(
+        kind(w.add_row(0, cells([(0, Value::String(&long))]), None)),
+        ErrorKind::LimitExceeded
+    );
+    for value in [
+        Value::Number(f64::NAN),
+        Value::Number(f64::INFINITY),
+        Value::Number(5e-324),
+        Value::Error(ErrorValue::Spill),
+        Value::Date(date(1899, 12, 31)),
+    ] {
+        assert_eq!(
+            kind(w.add_row(0, cells([(0, value.clone())]), None)),
+            ErrorKind::InvalidValue,
+            "{value:?}"
+        );
+    }
+    assert_eq!(
+        kind(w.add_row(0, [(0, CellInput::new(1.0).with_formula("=1+1"))], None)),
+        ErrorKind::InvalidValue
+    );
+    // A row is rejected whole: its first cell is not written either.
+    assert_eq!(
+        kind(w.add_row(
+            0,
+            cells([(0, Value::Number(1.0)), (1, Value::Number(f64::NAN))]),
+            None
+        )),
+        ErrorKind::InvalidValue
+    );
+    assert_eq!(
+        kind(w.add_row(
+            0,
+            cells([(2, Value::Number(1.0)), (1, Value::Number(1.0))]),
+            None
+        )),
+        ErrorKind::Usage
+    );
+    w.add_row(1, cells([(0, Value::String("kept"))]), None)
+        .unwrap();
+    assert_eq!(
+        kind(w.add_row(1, cells([(0, Value::Number(1.0))]), None)),
+        ErrorKind::Usage
+    );
+    assert_eq!(
+        kind(w.merge_cells(CellRange::new(1, 0, 2, 0).unwrap())),
+        ErrorKind::Usage
+    );
+    for name in ["", "a[b", "x".repeat(32).as_str(), "'quoted", "s"] {
+        assert_eq!(
+            kind(w.start_sheet(name, &[])),
+            ErrorKind::LimitExceeded,
+            "{name:?}"
+        );
+    }
+    assert_eq!(
+        kind(w.start_sheet("T", &[(256, 10.0)])),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(w.start_sheet("T", &[(0, 256.0)])),
+        ErrorKind::InvalidValue
+    );
+    assert_eq!(
+        kind(w.start_sheet("T", &[(0, f64::NAN)])),
+        ErrorKind::InvalidValue
+    );
+    assert_eq!(
+        kind(w.start_sheet("T", &[(0, 1.0), (0, 2.0)])),
+        ErrorKind::Usage
+    );
+    let book = Book::read(&w.finish().unwrap());
+    assert_eq!(book.sheets.len(), 1);
+    assert_eq!(book.cell(0, 0, 0), None);
+    assert_eq!(book.cell(0, 1, 0), Some(ReadCell::String("kept".into())));
+}
+
+#[test]
+fn style_ids_of_another_writer_are_usage_when_unknown() {
+    let mut other = writer();
+    let mut foreign = other.add_style(Style::default()).unwrap();
+    for i in 0..3 {
+        foreign = other
+            .add_style({
+                let mut s = Style::default();
+                s.rotation = Some(i + 1);
+                s
+            })
+            .unwrap();
+    }
+    let mut w = writer();
+    w.start_sheet("S", &[]).unwrap();
+    let error = w
+        .add_row(0, [(0, CellInput::new(1.0).with_style(foreign))], None)
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Usage);
+}
+
+#[test]
+fn finish_without_a_sheet_is_usage() {
+    assert_eq!(writer().finish().unwrap_err().kind(), ErrorKind::Usage);
+}
+
+// Spec §8.2: an error that poisons makes every later call fail with Usage,
+// caused by the original error.
+#[test]
+fn memory_budget_exceeded_poisons() {
+    let mut w = Writer::create(
+        Vec::new(),
+        Format::Xls,
+        WriteOptions::default().memory_budget(1 << 20),
+    )
+    .unwrap();
+    w.start_sheet("S", &[]).unwrap();
+    let error = (0..1_000_000_u32)
+        .find_map(|i| {
+            let (row, column) = (i / 128, u16::try_from(i % 128 * 2).unwrap());
+            w.merge_cells(CellRange::new(row, column, row, column + 1).unwrap())
+                .err()
+        })
+        .expect("the budget runs out");
+    assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    let later = w.add_row(300_000, cells([]), None).unwrap_err();
+    assert_eq!(later.kind(), ErrorKind::Usage);
+    let source = std::error::Error::source(&later).unwrap();
+    assert!(source.to_string().contains("memory budget"), "{source}");
+    assert_eq!(w.finish().unwrap_err().kind(), ErrorKind::Usage);
+}
+
+#[test]
+fn create_checks_the_format() {
+    let options = WriteOptions::default().format(Format::Xlsx);
+    assert_eq!(
+        Writer::create(Vec::new(), Format::Xls, options)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::Usage
+    );
+    for format in [Format::Xlsx, Format::Ods, Format::Csv] {
+        let error = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+    }
+}
+
+#[test]
+fn create_path_renames_at_finish() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("out.XLS");
+    let mut w = cellstream::create_path(&path, WriteOptions::default()).unwrap();
+    w.start_sheet("S", &[]).unwrap();
+    w.add_row(0, cells([(0, Value::Number(1.0))]), None)
+        .unwrap();
+    assert!(!path.exists());
+    w.finish().unwrap();
+    let names: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["out.XLS"]);
+    assert_eq!(
+        Book::read(&std::fs::read(&path).unwrap()).cell(0, 0, 0),
+        Some(ReadCell::Number(1.0))
+    );
+
+    // Dropped without finish: nothing is left and the old file stays.
+    let mut w = cellstream::create_path(&path, WriteOptions::default()).unwrap();
+    w.start_sheet("S", &[]).unwrap();
+    drop(w);
+    let names: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["out.XLS"]);
+
+    let other = dir.path().join("out.data");
+    assert_eq!(
+        cellstream::create_path(&other, WriteOptions::default())
+            .unwrap_err()
+            .kind(),
+        ErrorKind::Usage
+    );
+    let w = cellstream::create_path(&other, WriteOptions::default().format(Format::Xls)).unwrap();
+    drop(w);
+    let xlsx = dir.path().join("out.xlsx");
+    assert_eq!(
+        cellstream::create_path(&xlsx, WriteOptions::default())
+            .unwrap_err()
+            .kind(),
+        ErrorKind::UnsupportedFormat
+    );
+}
+
+/// `LibreOffice` as a black-box oracle: it converts our file to csv. Runs only
+/// with `CELLSTREAM_SOFFICE` set to the path of `soffice`.
+#[test]
+fn libreoffice_reads_the_values() {
+    let Ok(soffice) = std::env::var("CELLSTREAM_SOFFICE") else {
+        eprintln!("CELLSTREAM_SOFFICE not set: skipped");
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("oracle.xls");
+    let mut w = cellstream::create_path(&path, WriteOptions::default()).unwrap();
+    w.start_sheet("Oracle", &[(0, 20.0)]).unwrap();
+    w.add_row(
+        0,
+        cells([
+            (0, Value::String("text")),
+            (1, Value::Number(1.25)),
+            (2, Value::Bool(true)),
+        ]),
+        None,
+    )
+    .unwrap();
+    w.add_row(
+        1,
+        cells([
+            (0, Value::String("è€日本")),
+            (1, Value::Error(ErrorValue::Na)),
+            (2, Value::Number(-3.0)),
+        ]),
+        None,
+    )
+    .unwrap();
+    for row in 2..100 {
+        w.add_row(row, cells([(0, Value::Number(f64::from(row)))]), None)
+            .unwrap();
+    }
+    w.finish().unwrap();
+    let status = std::process::Command::new(soffice)
+        .args([
+            "--headless",
+            "--convert-to",
+            "csv:Text - txt - csv (StarCalc):44,34,76",
+        ])
+        .arg("--outdir")
+        .arg(dir.path())
+        .arg(&path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let csv = std::fs::read_to_string(dir.path().join("oracle.csv")).unwrap();
+    // The csv follows the locale of LibreOffice: fields are compared without
+    // quotes and with the decimal comma read as a point.
+    let fields = |line: &str| -> Vec<String> {
+        let mut out = vec![String::new()];
+        let mut quoted = false;
+        for c in line.chars() {
+            match c {
+                '"' => quoted = !quoted,
+                ',' if !quoted => out.push(String::new()),
+                c => out.last_mut().unwrap().push(c),
+            }
+        }
+        out.into_iter()
+            .map(|f| {
+                if f.replace(',', ".").parse::<f64>().is_ok() {
+                    f.replace(',', ".")
+                } else {
+                    f
+                }
+            })
+            .collect()
+    };
+    let lines: Vec<Vec<String>> = csv.lines().map(fields).collect();
+    // LibreOffice shows a Bool with the General format as 1.
+    assert_eq!(lines[0], ["text", "1.25", "1"]);
+    assert_eq!(
+        (lines[1][0].as_str(), lines[1][2].as_str()),
+        ("è€日本", "-3")
+    );
+    // #N/A, with its name in the language of LibreOffice (#N/D in Italian).
+    assert!(
+        ["#N/A", "#N/D"].contains(&lines[1][1].as_str()),
+        "{}",
+        lines[1][1]
+    );
+    assert_eq!(lines[99], ["99", "", ""]);
+}
