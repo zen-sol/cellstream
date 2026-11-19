@@ -20,9 +20,10 @@ use std::marker::PhantomData;
 use self::record::{Record, kind, xl_unicode_string};
 use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
 use self::sst::SharedStrings;
-use self::styles::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT, Styles, XfLookup};
+use self::styles::{Styles, XfLookup};
 use crate::cfb::{Stream, write_container};
 use crate::memory::MemoryBudget;
+use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::style::StyleRegistry;
 use crate::temp::temp_file;
 use crate::{
