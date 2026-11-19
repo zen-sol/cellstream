@@ -231,7 +231,8 @@ impl<W: Write> Writer<W> {
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
-    /// one, columns not increasing or a [`StyleId`] of another Writer;
+    /// one, columns not increasing or a [`StyleId`] beyond the Styles of
+    /// this Writer (one of another Writer is not detected otherwise);
     /// [`ErrorKind::LimitExceeded`] beyond 65,536 rows or 256 columns, for a
     /// String over 32,767 characters or when a date needs a cell format
     /// beyond the 4,034 of xls; [`ErrorKind::InvalidValue`] for a Formula
@@ -303,7 +304,7 @@ impl<W: Write> Writer<W> {
                 XfLookup::Unknown => {
                     return Err(Error::new(
                         ErrorKind::Usage,
-                        "the StyleId does not come from this Writer",
+                        "the StyleId is not one of this Writer",
                     )
                     .with_location(at));
                 }
@@ -340,7 +341,7 @@ impl<W: Write> Writer<W> {
             let XfLookup::Found(xf) = self.styles.xf(style, date_format) else {
                 return Err(Error::new(
                     ErrorKind::Usage,
-                    "the StyleId does not come from this Writer",
+                    "the StyleId is not one of this Writer",
                 ));
             };
             let record = match cell {
