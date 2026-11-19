@@ -177,7 +177,12 @@ fn tokenize(section: &str) -> std::result::Result<Vec<Token>, String> {
             },
             'G' if starts_with(rest, "General") => (Token::General, 7),
             'A' if starts_with(rest, "AM/PM") => (Token::AmPm, 5),
-            'A' if starts_with(rest, "A/P") => (Token::AmPm, 3),
+            // INTL-AMPM: "A/P" is a quoted ABNF string, so any case.
+            'A' | 'a'
+                if rest.len() >= 3 && rest[1] == '/' && rest[2].eq_ignore_ascii_case(&'P') =>
+            {
+                (Token::AmPm, 3)
+            }
             '0' | '#' | '?' => (Token::Placeholder(c as u8), 1),
             '1'..='9' => (Token::Digit, 1),
             '.' => (Token::Dot, 1),
@@ -543,6 +548,19 @@ mod tests {
             "A/P h",
         ] {
             valid(format);
+        }
+    }
+
+    // [MS-XLS] 2.4.126: INTL-AMPM ends with the quoted string "A/P", which
+    // ignores case (RFC 5234 §2.3); the other letters are %x values and keep
+    // theirs.
+    #[test]
+    fn a_p_ignores_case() {
+        for format in ["a/p h", "A/p h", "a/P h"] {
+            valid(format);
+        }
+        for format in ["am/pm h", "YYYY", "0.00e+00", "general"] {
+            invalid(format);
         }
     }
 
