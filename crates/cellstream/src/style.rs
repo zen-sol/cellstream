@@ -333,14 +333,26 @@ pub enum VAlign {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StyleId(u32);
 
+impl StyleId {
+    /// The default Style of a Writer.
+    pub(crate) const DEFAULT: Self = Self(0);
+
+    /// The position of the Style in the registry or in the file.
+    pub(crate) fn index(self) -> usize {
+        usize::try_from(self.0).unwrap_or(usize::MAX)
+    }
+
+    /// A `StyleId` out of thin air, for the tests of the File Formats.
+    #[cfg(test)]
+    pub(crate) fn from_test(index: u32) -> Self {
+        Self(index)
+    }
+}
+
 /// The deduplicated Styles of a Writer, in registration order.
 ///
 /// Entry 0 is always the default Style. The Styles stay in RAM, counted in
 /// the Memory Budget.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the File Format writers from phase 1")
-)]
 #[derive(Debug)]
 pub(crate) struct StyleRegistry {
     styles: Vec<Style>,
@@ -387,6 +399,18 @@ impl StyleRegistry {
         self.styles.push(key.0.clone());
         self.ids.insert(key, id);
         Ok(id)
+    }
+
+    /// The id of `style` if it is already registered, after validating it as
+    /// [`add`](Self::add) does. A File Format checks its own limits on a new
+    /// Style before registering it.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] as [`add`](Self::add).
+    pub(crate) fn find(&self, style: &Style) -> Result<Option<StyleId>> {
+        validate(style)?;
+        Ok(self.ids.get(&Key(style.clone())).copied())
     }
 
     /// The Style of `id`, or `None` if `id` does not come from this registry.

@@ -1,6 +1,7 @@
 //! The error type shared by every File Format.
 
 use std::fmt;
+use std::sync::Arc;
 
 /// A [`std::result::Result`] whose error is [`cellstream::Error`](Error).
 pub type Result<T> = std::result::Result<T, Error>;
@@ -25,7 +26,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// assert!(std::error::Error::source(&error).is_some());
 /// ```
 pub struct Error {
-    inner: Box<Inner>,
+    inner: Arc<Inner>,
 }
 
 #[derive(Debug)]
@@ -36,15 +37,11 @@ struct Inner {
     source: Option<Box<dyn std::error::Error + Send + Sync + 'static>>,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the File Formats from phase 1")
-)]
 impl Error {
     /// Creates an error without location and without source.
     pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self {
-            inner: Box::new(Inner {
+            inner: Arc::new(Inner {
                 kind,
                 message: message.into(),
                 location: Location::default(),
@@ -61,7 +58,9 @@ impl Error {
     /// Sets the location.
     #[must_use]
     pub(crate) fn with_location(mut self, location: Location) -> Self {
-        self.inner.location = location;
+        if let Some(inner) = Arc::get_mut(&mut self.inner) {
+            inner.location = location;
+        }
         self
     }
 
@@ -71,8 +70,35 @@ impl Error {
         mut self,
         source: impl Into<Box<dyn std::error::Error + Send + Sync + 'static>>,
     ) -> Self {
-        self.inner.source = Some(source.into());
+        if let Some(inner) = Arc::get_mut(&mut self.inner) {
+            inner.source = Some(source.into());
+        }
         self
+    }
+
+    /// The same error, shared.
+    pub(crate) fn share(&self) -> Self {
+        Self {
+            inner: Arc::clone(&self.inner),
+        }
+    }
+
+    /// `true` for the kinds that poison a Reader or a Writer (spec §8.2).
+    pub(crate) fn poisons(&self) -> bool {
+        matches!(
+            self.kind(),
+            ErrorKind::Io | ErrorKind::Corrupt | ErrorKind::MemoryBudgetExceeded
+        )
+    }
+
+    /// The [`ErrorKind::Usage`] error of every call on an object that this
+    /// error poisoned, with this error as its source.
+    pub(crate) fn poisoned_by(&self) -> Self {
+        Self::new(
+            ErrorKind::Usage,
+            "the object is unusable after an earlier error",
+        )
+        .with_source(self.share())
     }
 
     /// What went wrong.
@@ -344,5 +370,18 @@ mod tests {
         fn assert_send_sync<T: Send + Sync>() {}
         assert_send_sync::<Error>();
         assert_eq!(size_of::<Error>(), size_of::<usize>());
+    }
+
+    // Spec §8.2: later calls fail with Usage, caused by the original error.
+    #[test]
+    fn poisoned_error_keeps_the_original_as_source() {
+        let original = Error::io("cannot write", std::io::Error::other("disk full"));
+        assert!(original.poisons());
+        assert!(!Error::new(ErrorKind::LimitExceeded, "x").poisons());
+        let later = original.poisoned_by();
+        assert_eq!(later.kind(), ErrorKind::Usage);
+        let source = std::error::Error::source(&later).unwrap();
+        assert_eq!(source.to_string(), "cannot write");
+        assert_eq!(original.to_string(), "cannot write");
     }
 }
