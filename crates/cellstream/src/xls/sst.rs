@@ -6,7 +6,7 @@
 //! Continue records is known at any time without a second pass: the same
 //! [`Packer`] that writes the records counts them while strings are added.
 //! Deduplication uses a cache of whole strings counted in the Memory
-//! Budget; when the budget is full the cache freezes and new strings are
+//! Budget up to half of it; then the cache freezes and new strings are
 //! appended even if repeated (spec §10.2).
 
 use std::collections::HashMap;
@@ -73,7 +73,12 @@ impl SharedStrings {
         self.packer.string(&chars, &mut None).map_err(failed)?;
         self.unique += 1;
         if !self.frozen {
-            if budget.try_reserve(text.len() + CACHE_ENTRY_OVERHEAD) {
+            // The cache stops at half of the budget, so that freezing it
+            // never starves the structures that cannot freeze.
+            let bytes = text.len() + CACHE_ENTRY_OVERHEAD;
+            if budget.used().saturating_add(bytes) <= budget.limit() / 2
+                && budget.try_reserve(bytes)
+            {
                 self.cache.insert(text.into(), index);
             } else {
                 self.frozen = true;
@@ -368,7 +373,7 @@ mod tests {
     #[test]
     fn full_cache_freezes() {
         let mut budget = budget();
-        budget.reserve(MemoryBudget::MIN - 200).unwrap();
+        budget.reserve(MemoryBudget::MIN / 2 - 200).unwrap();
         let mut table = table();
         assert_eq!(table.add("kept", &mut budget).unwrap(), 0);
         let long = "x".repeat(300);
@@ -377,6 +382,21 @@ mod tests {
         assert_eq!(table.add("kept", &mut budget).unwrap(), 0);
         let records = records(&write(table, 0));
         assert_eq!(read_strings(&records).1, 3);
+    }
+
+    // Spec §10.2: the cache never takes more than half of the budget, so the
+    // structures that cannot freeze always find room.
+    #[test]
+    fn cache_stops_at_half_of_the_budget() {
+        let mut budget = budget();
+        let mut table = table();
+        for i in 0..100_000 {
+            table
+                .add(&format!("{i:06}{}", "x".repeat(50)), &mut budget)
+                .unwrap();
+        }
+        assert!(table.frozen);
+        assert!(budget.used() <= budget.limit() / 2, "{}", budget.used());
     }
 
     // [MS-XLS] 2.5.293: long strings continue in Continue records with the
