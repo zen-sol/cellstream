@@ -11,6 +11,11 @@ mod cfb;
 mod date;
 mod error;
 mod memory;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the xls writer from phase 1")
+)]
+mod number_format;
 mod options;
 mod output;
 mod properties;
