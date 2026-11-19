@@ -683,6 +683,42 @@ fn limits_are_recoverable() {
     assert_eq!(book.cell(0, 1, 0), Some(ReadCell::String("kept".into())));
 }
 
+// Spec §10.2: the deduplication cache of the SST freezes when the budget is
+// full, and writing goes on; it never leaves the other structures without
+// room (the row buffer would poison the Writer).
+#[test]
+fn unique_strings_do_not_exhaust_the_memory_budget() {
+    let mut w = Writer::create(
+        Vec::new(),
+        Format::Xls,
+        WriteOptions::default().memory_budget(1 << 20),
+    )
+    .unwrap();
+    w.start_sheet("S", &[]).unwrap();
+    let text = |row: u32, column: u16| format!("{row:06}-{column}-{}", "x".repeat(40));
+    for row in 0..20_000 {
+        let strings = [text(row, 0), text(row, 1)];
+        w.add_row(
+            row,
+            [
+                (0, CellInput::new(strings[0].as_str())),
+                (1, CellInput::new(strings[1].as_str())),
+            ],
+            None,
+        )
+        .unwrap();
+    }
+    let first = text(0, 0);
+    w.add_row(20_000, [(0, CellInput::new(first.as_str()))], None)
+        .unwrap();
+    let book = Book::read(&w.finish().unwrap());
+    assert_eq!(
+        book.cell(0, 19_999, 1),
+        Some(ReadCell::String(text(19_999, 1)))
+    );
+    assert_eq!(book.cell(0, 20_000, 0), Some(ReadCell::String(first)));
+}
+
 #[test]
 fn style_ids_of_another_writer_are_usage_when_unknown() {
     let mut other = writer();

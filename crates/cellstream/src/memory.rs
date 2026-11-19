@@ -15,10 +15,6 @@ pub(crate) struct MemoryBudget {
     used: usize,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the File Formats from phase 1")
-)]
 impl MemoryBudget {
     /// The default budget: 64 MiB, `64M` in the notation of `memory_limit`.
     pub(crate) const DEFAULT: usize = 64 * 1024 * 1024;
