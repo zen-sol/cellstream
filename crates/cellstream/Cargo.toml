@@ -15,3 +15,4 @@ workspace = true
 
 [dev-dependencies]
 cfb = "0.16"
+insta = "1"
