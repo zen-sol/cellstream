@@ -8,6 +8,61 @@
 
 use crate::{Error, ErrorKind, Result};
 
+/// The longest Number Format a writer accepts, in UTF-16 units (spec
+/// §5.3.1; [MS-XLS] 2.4.126 Format.stFormat).
+const MAX_LEN: usize = 255;
+
+/// The first identifier of a custom Number Format in xls and xlsx.
+pub(crate) const FIRST_CUSTOM_FORMAT: u16 = 164;
+
+/// The built-in Number Formats of a Date, a `DateTime` and a Duration written
+/// without a Number Format (spec §5.1).
+pub(crate) const DATE_FORMAT: u16 = 14;
+pub(crate) const DATE_TIME_FORMAT: u16 = 22;
+pub(crate) const DURATION_FORMAT: u16 = 46;
+
+/// The Number Formats whose built-in identifier does not depend on the
+/// locale (spec §5.3.1, ECMA-376 18.8.30). The others, 14 included, are
+/// written as custom formats when a user gives them as text.
+const BUILT_IN_FORMATS: [(&str, u16); 15] = [
+    ("General", 0),
+    ("0", 1),
+    ("0.00", 2),
+    ("#,##0", 3),
+    ("#,##0.00", 4),
+    ("0%", 9),
+    ("0.00%", 10),
+    ("0.00E+00", 11),
+    ("# ?/?", 12),
+    ("# ??/??", 13),
+    ("mm:ss", 45),
+    ("[h]:mm:ss", 46),
+    ("mmss.0", 47),
+    ("##0.0E+0", 48),
+    ("@", 49),
+];
+
+/// Checks a Number Format given to a writer of xls or xlsx and returns the
+/// built-in identifier it reuses, if any (spec §5.3.1).
+///
+/// # Errors
+///
+/// [`ErrorKind::LimitExceeded`] beyond 255 characters,
+/// [`ErrorKind::InvalidValue`] for a malformed or empty format.
+pub(crate) fn for_writing(format: &str) -> Result<Option<u16>> {
+    if format.encode_utf16().count() > MAX_LEN {
+        return Err(Error::new(
+            ErrorKind::LimitExceeded,
+            format!("number format is longer than {MAX_LEN} characters"),
+        ));
+    }
+    validate(format)?;
+    Ok(BUILT_IN_FORMATS
+        .iter()
+        .find(|(built_in, _)| *built_in == format)
+        .map(|&(_, id)| id))
+}
+
 /// Checks that `format` is a well-formed Number Format.
 ///
 /// # Errors
@@ -426,6 +481,33 @@ fn check_number(content: &[Token]) -> std::result::Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Spec §5.3.1: only the locale-independent identifiers are reused.
+    #[test]
+    fn for_writing_reuses_locale_independent_identifiers() {
+        assert_eq!(for_writing("General").unwrap(), Some(0));
+        assert_eq!(for_writing("0.00%").unwrap(), Some(10));
+        assert_eq!(for_writing("[h]:mm:ss").unwrap(), Some(DURATION_FORMAT));
+        assert_eq!(for_writing("@").unwrap(), Some(49));
+        assert_eq!(for_writing("mm-dd-yy").unwrap(), None);
+        assert_eq!(for_writing("0.000").unwrap(), None);
+    }
+
+    // Spec §5.3.1: at most 255 UTF-16 units, then the grammar.
+    #[test]
+    fn for_writing_checks_length_then_grammar() {
+        let longest = format!("\"{}\"", "x".repeat(253));
+        assert_eq!(for_writing(&longest).unwrap(), None);
+        let too_long = format!("\"{}\"", "x".repeat(254));
+        assert_eq!(
+            for_writing(&too_long).unwrap_err().kind(),
+            ErrorKind::LimitExceeded
+        );
+        assert_eq!(
+            for_writing("0.0.0\"").unwrap_err().kind(),
+            ErrorKind::InvalidValue
+        );
+    }
 
     fn valid(format: &str) {
         assert!(

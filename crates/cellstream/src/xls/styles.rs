@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use super::record::{Record, kind, short_xl_unicode_string, xl_unicode_string};
 use crate::memory::MemoryBudget;
+use crate::number_format::FIRST_CUSTOM_FORMAT;
 use crate::{
     BorderStyle, Color, Error, ErrorKind, Font, HAlign, Result, Style, StyleFidelity, StyleId,
     Underline, VAlign, number_format,
@@ -22,12 +23,8 @@ const MAX_FONTS: usize = 510;
 const MAX_CUSTOM_FORMATS: usize = 210;
 /// [MS-XLS] 2.4.353 XFCRC: 4,050 XF records, 16 of them fixed.
 const MAX_CELL_XFS: usize = 4_034;
-/// The first identifier of a custom Number Format ([MS-XLS] 2.4.126).
-const FIRST_CUSTOM_FORMAT: u16 = 164;
 /// [MS-XLS] 2.5.240, 2.4.122 Font.fontName: 1 to 31 characters.
 const MAX_FONT_NAME: usize = 31;
-/// [MS-XLS] 2.4.126 Format.stFormat: 1 to 255 characters.
-const MAX_FORMAT_LEN: usize = 255;
 /// [MS-XLS] 2.4.122 Font.dyHeight: 20 to 8191 twips.
 const FONT_HEIGHT: std::ops::RangeInclusive<u16> = 20..=8191;
 
@@ -105,27 +102,6 @@ const DEFAULT_PALETTE: [(u8, u8, u8); PALETTE_SIZE] = [
     (51, 51, 51),
 ];
 
-/// The Number Formats whose built-in identifier does not depend on the
-/// locale (spec §9.2, ECMA-376 18.8.30). The others, 14 included, are
-/// written as custom formats when a user gives them as text.
-const BUILT_IN_FORMATS: [(&str, u16); 15] = [
-    ("General", 0),
-    ("0", 1),
-    ("0.00", 2),
-    ("#,##0", 3),
-    ("#,##0.00", 4),
-    ("0%", 9),
-    ("0.00%", 10),
-    ("0.00E+00", 11),
-    ("# ?/?", 12),
-    ("# ??/??", 13),
-    ("mm:ss", 45),
-    ("[h]:mm:ss", 46),
-    ("mmss.0", 47),
-    ("##0.0E+0", 48),
-    ("@", 49),
-];
-
 /// The 8 Format records the Globals Substream needs at least ([MS-XLS]
 /// 2.1.7.20.3), on the locale-dependent identifiers 5–8 and 41–44, written
 /// without a currency symbol (spec §9.2).
@@ -139,12 +115,6 @@ const FIXED_FORMATS: [(u16, &str); 8] = [
     (43, "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)"),
     (44, "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)"),
 ];
-
-/// The built-in Number Formats of a Date, a `DateTime` and a Duration written
-/// without a Number Format (spec §5.1).
-pub(crate) const DATE_FORMAT: u16 = 14;
-pub(crate) const DATE_TIME_FORMAT: u16 = 22;
-pub(crate) const DURATION_FORMAT: u16 = 46;
 
 /// Estimated memory of one table entry, besides its strings.
 const ENTRY_ESTIMATE: usize = 96;
@@ -461,14 +431,7 @@ impl Styles {
         let Some(text) = format else {
             return Ok((None, 0));
         };
-        if text.encode_utf16().count() > MAX_FORMAT_LEN {
-            return Err(Error::new(
-                ErrorKind::LimitExceeded,
-                format!("number format is longer than the {MAX_FORMAT_LEN} characters of xls"),
-            ));
-        }
-        number_format::validate(text)?;
-        if let Some(&(_, id)) = BUILT_IN_FORMATS.iter().find(|(f, _)| *f == text) {
+        if let Some(id) = number_format::for_writing(text)? {
             return Ok((None, id));
         }
         if let Some(&id) = self.format_ids.get(text) {
@@ -736,6 +699,7 @@ fn with_format(mut xf: XfData, format: u16) -> XfData {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::number_format::DATE_FORMAT;
     use crate::{Border, Borders};
 
     fn budget() -> MemoryBudget {
