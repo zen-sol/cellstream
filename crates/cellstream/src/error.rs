@@ -29,12 +29,12 @@ pub struct Error {
     inner: Arc<Inner>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Inner {
     kind: ErrorKind,
     message: String,
     location: Location,
-    source: Option<Box<dyn std::error::Error + Send + Sync + 'static>>,
+    source: Option<Arc<dyn std::error::Error + Send + Sync + 'static>>,
 }
 
 impl Error {
@@ -55,24 +55,20 @@ impl Error {
         Self::new(ErrorKind::Io, message).with_source(source)
     }
 
-    /// Sets the location.
+    /// Sets the location; a shared error is copied first.
     #[must_use]
     pub(crate) fn with_location(mut self, location: Location) -> Self {
-        if let Some(inner) = Arc::get_mut(&mut self.inner) {
-            inner.location = location;
-        }
+        Arc::make_mut(&mut self.inner).location = location;
         self
     }
 
-    /// Sets the underlying cause.
+    /// Sets the underlying cause; a shared error is copied first.
     #[must_use]
     pub(crate) fn with_source(
         mut self,
         source: impl Into<Box<dyn std::error::Error + Send + Sync + 'static>>,
     ) -> Self {
-        if let Some(inner) = Arc::get_mut(&mut self.inner) {
-            inner.source = Some(source.into());
-        }
+        Arc::make_mut(&mut self.inner).source = Some(Arc::from(source.into()));
         self
     }
 
@@ -370,6 +366,21 @@ mod tests {
         fn assert_send_sync<T: Send + Sync>() {}
         assert_send_sync::<Error>();
         assert_eq!(size_of::<Error>(), size_of::<usize>());
+    }
+
+    // A shared error is copied, not left unchanged.
+    #[test]
+    fn location_and_source_reach_a_shared_error() {
+        let original = Error::new(ErrorKind::Io, "cannot write");
+        let shared = original.share();
+        let located = original
+            .with_location(Location::default().with_row(2))
+            .with_source(std::io::Error::other("disk full"));
+        assert_eq!(located.location().row(), Some(2));
+        let source = std::error::Error::source(&located).map(ToString::to_string);
+        assert_eq!(source.as_deref(), Some("disk full"));
+        assert_eq!(shared.location().row(), None);
+        assert!(std::error::Error::source(&shared).is_none());
     }
 
     // Spec §8.2: later calls fail with Usage, caused by the original error.
