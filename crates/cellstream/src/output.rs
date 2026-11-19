@@ -9,7 +9,7 @@
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
-use tempfile::NamedTempFile;
+use tempfile::{NamedTempFile, TempPath};
 
 use crate::{Error, ErrorKind, Result};
 
@@ -76,6 +76,19 @@ impl SiblingFile {
         self.file.as_file_mut()
     }
 
+    /// The open sibling and its pending rename. Dropping the
+    /// [`PendingRename`] deletes the sibling.
+    pub(crate) fn split(self) -> (File, PendingRename) {
+        let (file, path) = self.file.into_parts();
+        (
+            file,
+            PendingRename {
+                path,
+                destination: self.destination,
+            },
+        )
+    }
+
     /// Flushes the sibling to disk and renames it over the destination.
     ///
     /// # Errors
@@ -83,16 +96,36 @@ impl SiblingFile {
     /// [`ErrorKind::Io`] if flushing or renaming fails; the sibling is then
     /// deleted and the destination left as it was.
     pub(crate) fn persist(self) -> Result<()> {
-        let Self { file, destination } = self;
+        let (file, pending) = self.split();
+        pending.persist(&file)
+    }
+}
+
+/// The rename of a sibling file over its destination, done at `finish()`.
+#[derive(Debug)]
+pub(crate) struct PendingRename {
+    path: TempPath,
+    destination: PathBuf,
+}
+
+impl PendingRename {
+    /// Flushes `file`, the sibling, to disk and renames it over the
+    /// destination.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Io`] if flushing or renaming fails; the sibling is then
+    /// deleted and the destination left as it was.
+    pub(crate) fn persist(self, file: &File) -> Result<()> {
+        let Self { path, destination } = self;
         let failed = |source| {
             Error::io(
                 format!("cannot replace '{}' with the output", destination.display()),
                 source,
             )
         };
-        file.as_file().sync_all().map_err(failed)?;
-        file.persist(&destination)
-            .map(drop)
+        file.sync_all().map_err(failed)?;
+        path.persist(&destination)
             .map_err(|error| failed(error.error))
     }
 }

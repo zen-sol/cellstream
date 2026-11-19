@@ -43,10 +43,6 @@ pub struct DocumentProperties {
     pub modified: Option<Timestamp>,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the File Format writers from phase 1")
-)]
 impl DocumentProperties {
     /// `true` if no property is set: then no part of the properties is
     /// written at all.
