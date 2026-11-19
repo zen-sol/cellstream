@@ -127,3 +127,16 @@ Per **ogni** file valgono le voci generali qui sopra che lo riguardano, in parti
 | `11-limits.xls` | Celle `A1`, `IV1`, `A65536`, `IV65536`; Sheet con spazi, non ASCII, 31 caratteri, vuoto. |
 
 Infine: risalvare ogni file da Excel come xls con lo stesso nome e il prefisso `excel-` (per esempio `excel-02-values.xls`) e committarli in questa cartella. **Dati personali**: Excel scrive il nome dell'utente in `WriteAccess` e nell'autore dell'ultima modifica, e nei file senza autore anche nell'autore, preso dall'account Microsoft 365. Prima di risalvare: File > Opzioni > Generale > Nome utente `cellstream`, con "Usa sempre questi valori indipendentemente dall'accesso a Office". Per i file senza Document Properties proprie (tutti tranne `01`): File > Informazioni > Verifica problemi > Controlla documento > "Proprietà documento e informazioni personali" > Rimuovi tutto, poi salvare. Prima del commit si cerca il nome nei byte di ogni file, in ASCII e in UTF-16. Diventeranno fixture da rileggere con cellstream quando esiste il lettore (§15). L'esito si annota nella [checklist della Fase 1](https://github.com/zen-sol/cellstream/issues/64).
+
+### Fase 2: gli xlsx
+
+I file e il comando si definiscono con il writer xlsx. Oltre alle voci generali, la checklist prova i punti che le specifiche non chiudono ([spec §16](../../../../../docs/spec/v1.md#16-rischi-e-verifiche-durante-limplementazione)):
+
+- pacchetto minimo di §9.1: nessun `sheetViews`, `sheetFormatPr`, `pageMargins`, `bookViews`, Theme né `docProps/app.xml`, con `[Content_Types].xml` come ultima entry dello ZIP;
+- Error Value `#GETTING_DATA` come `<v>`;
+- una stringa con U+0000 e con altri caratteri di controllo (`_xHHHH_`) e una con `_x0041_` letterale;
+- un Number subnormale;
+- 600 font distinti, un font da 10,3 punti;
+- Number Format da 255 e da 256 caratteri.
+
+**Fixture da generare prima della Fase 4**: un xlsx salvato da Excel con gli errori nuovi (`#SPILL!`, `#CALC!`, `#FIELD!`, `#BUSY!`, ...) come Rich Value, per vedere il `<v>` di ripiego e i nomi delle parti `richData` (spec §9.1, Lettura).
