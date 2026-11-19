@@ -96,6 +96,7 @@ pub struct WriteOptions {
     pub(crate) temp_dir: Option<PathBuf>,
     pub(crate) style_fidelity: StyleFidelity,
     pub(crate) properties: DocumentProperties,
+    pub(crate) format: Option<Format>,
 }
 
 impl Default for WriteOptions {
@@ -105,6 +106,7 @@ impl Default for WriteOptions {
             temp_dir: None,
             style_fidelity: StyleFidelity::default(),
             properties: DocumentProperties::default(),
+            format: None,
         }
     }
 }
@@ -139,6 +141,17 @@ impl WriteOptions {
     #[must_use]
     pub fn properties(mut self, properties: DocumentProperties) -> Self {
         self.properties = properties;
+        self
+    }
+
+    /// The File Format of the output. With [`create_path`](crate::create_path)
+    /// it wins over the extension of the path; with
+    /// [`Writer::create`](crate::Writer::create) it must match the format
+    /// given there, or creating fails with
+    /// [`ErrorKind::Usage`](crate::ErrorKind::Usage).
+    #[must_use]
+    pub fn format(mut self, format: Format) -> Self {
+        self.format = Some(format);
         self
     }
 }

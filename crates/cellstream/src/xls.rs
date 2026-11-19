@@ -1,3 +1,650 @@
 //! xls: BIFF8 in a version 3 compound file ([MS-XLS] rev. 12.2).
+//!
+//! The Streaming Write keeps the Sheets and the Shared Strings Table in
+//! anonymous temporary files and assembles the `Workbook` stream at
+//! [`finish`](Writer::finish): the Globals Substream comes first but is
+//! complete only at the end (spec §9.2).
 
+mod cell;
+mod record;
+mod sheet;
+mod sst;
+mod styles;
 mod summary_information;
+
+use std::cell::Cell;
+use std::fs::File;
+use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
+use std::marker::PhantomData;
+
+use self::record::{Record, kind, xl_unicode_string};
+use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
+use self::sst::SharedStrings;
+use self::styles::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT, Styles, XfLookup};
+use crate::cfb::{Stream, write_container};
+use crate::memory::MemoryBudget;
+use crate::style::StyleRegistry;
+use crate::temp::temp_file;
+use crate::{
+    CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, Location, Result, Style,
+    StyleId, Value, WriteOptions,
+};
+
+/// The most UTF-16 code units in a String (spec §9.2).
+const MAX_STRING_UNITS: usize = 32_767;
+/// The most UTF-16 code units in a Sheet name ([MS-XLS] 2.4.28).
+const MAX_SHEET_NAME: usize = 31;
+
+/// The function that renames the output of
+/// [`create_path`](crate::create_path) at `finish`.
+type Rename<W> = Box<dyn FnOnce(&W) -> Result<()> + Send>;
+
+/// Streaming Write of an xls Workbook: BIFF8 in a version 3 compound file.
+///
+/// Rows go to a temporary file as they come; the `Workbook` stream is
+/// assembled and written to the sink at [`finish`](Self::finish), which is
+/// mandatory. Every limit of xls (65,536 rows, 256 columns, 32,767
+/// characters per String, the Style tables) is checked in the method that
+/// would break it, before anything is written: the Writer stays usable.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{CellInput, WriteOptions};
+///
+/// let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default())?;
+/// writer.start_sheet("Data", &[(0, 20.0)])?;
+/// writer.add_row(0, [(0, CellInput::new("total")), (1, CellInput::new(42.0))], None)?;
+/// let bytes = writer.finish()?;
+/// assert_eq!(&bytes[..4], &[0xD0, 0xCF, 0x11, 0xE0]);
+/// # Ok::<(), cellstream::Error>(())
+/// ```
+pub struct Writer<W: Write> {
+    sink: W,
+    rename: Option<Rename<W>>,
+    budget: MemoryBudget,
+    registry: StyleRegistry,
+    styles: Styles,
+    strings: SharedStrings,
+    /// The Sheets, one after the other.
+    body: BufWriter<File>,
+    sheets: Vec<SheetSummary>,
+    current: Option<Sheet>,
+    properties: DocumentProperties,
+    poisoned: Option<Error>,
+    /// Send but not Sync (spec §4.3).
+    _not_sync: PhantomData<Cell<()>>,
+}
+
+impl<W: Write> std::fmt::Debug for Writer<W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("xls::Writer")
+            .field(
+                "sheets",
+                &(self.sheets.len() + usize::from(self.current.is_some())),
+            )
+            .field("poisoned", &self.poisoned.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+impl<W: Write> Writer<W> {
+    /// A Writer of an xls Workbook to `sink`.
+    ///
+    /// The temporary files are created here, in
+    /// [`WriteOptions::temp_dir`].
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB or the options
+    /// declare another File Format; [`ErrorKind::LimitExceeded`] or
+    /// [`ErrorKind::InvalidValue`] for Document Properties that no File Format
+    /// can store; [`ErrorKind::Io`] if the temporary files cannot be created.
+    pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
+        if let Some(format) = options.format
+            && format != Format::Xls
+        {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                format!("the options declare {format:?}, not Xls"),
+            ));
+        }
+        let mut budget = MemoryBudget::new(options.memory_budget)?;
+        options.properties.validate()?;
+        let dir = options.temp_dir.unwrap_or_else(std::env::temp_dir);
+        let registry = StyleRegistry::new(&mut budget)?;
+        Ok(Self {
+            sink,
+            rename: None,
+            budget,
+            registry,
+            styles: Styles::new(options.style_fidelity),
+            strings: SharedStrings::new(temp_file(&dir)?),
+            body: BufWriter::new(temp_file(&dir)?),
+            sheets: Vec::new(),
+            current: None,
+            properties: options.properties,
+            poisoned: None,
+            _not_sync: PhantomData,
+        })
+    }
+
+    /// Renames the output over its destination at `finish`.
+    pub(crate) fn with_rename(mut self, rename: Rename<W>) -> Self {
+        self.rename = Some(rename);
+        self
+    }
+
+    /// Runs `f`, unless the Writer is poisoned, and poisons it on an error
+    /// that poisons (spec §8.2).
+    fn guard<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        if let Some(error) = &self.poisoned {
+            return Err(error.poisoned_by());
+        }
+        let result = f(self);
+        if let Err(error) = &result
+            && error.poisons()
+        {
+            self.poisoned = Some(error.share());
+        }
+        result
+    }
+
+    /// Registers `style` and returns its id; equal Styles share one id.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for an attribute no File Format accepts or
+    /// a colour beyond the 56 of the palette with
+    /// [`StyleFidelity::Strict`](crate::StyleFidelity::Strict);
+    /// [`ErrorKind::LimitExceeded`] beyond the 4,034 cell formats, 510 fonts
+    /// or 210 custom Number Formats of xls, or for a font or a Number Format
+    /// that xls cannot store.
+    pub fn add_style(&mut self, style: Style) -> Result<StyleId> {
+        self.guard(|this| {
+            if let Some(id) = this.registry.find(&style)? {
+                return Ok(id);
+            }
+            this.styles.check(&style)?;
+            this.styles.add(&style, &mut this.budget)?;
+            this.registry.add(style, &mut this.budget)
+        })
+    }
+
+    /// Starts a new Sheet named `name`, closing the previous one.
+    ///
+    /// `column_widths` are (column, width in characters) pairs, from 0 to
+    /// 255 characters; 0 hides the column.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::LimitExceeded`] for a name that xls does not accept (1 to
+    /// 31 characters, none of `[ ] : * ? / \`, no `'` at either end, unique
+    /// regardless of case) or a column beyond 256; [`ErrorKind::InvalidValue`]
+    /// for a width that is not a number from 0 to 255; [`ErrorKind::Usage`]
+    /// for a column given twice.
+    pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
+        self.guard(|this| {
+            let others = this.sheets.iter().map(|s| s.name.as_str());
+            check_sheet_name(name, others.chain(this.current.as_ref().map(Sheet::name)))?;
+            check_widths(column_widths)?;
+            this.close_sheet()?;
+            let first = this.sheets.is_empty();
+            this.budget.reserve(name.len() + 64)?;
+            this.current = Some(Sheet::new(name.into(), first, column_widths));
+            Ok(())
+        })
+    }
+
+    fn close_sheet(&mut self) -> Result<()> {
+        if let Some(sheet) = self.current.take() {
+            let summary = sheet.close(&mut self.body, &mut self.budget)?;
+            self.sheets.push(summary);
+        }
+        Ok(())
+    }
+
+    /// Merges the Cells of `range` in the current Sheet, before its first
+    /// row is written.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] without a Sheet or after a row of the range;
+    /// [`ErrorKind::LimitExceeded`] for a range of one Cell, outside the grid
+    /// or overlapping one already declared.
+    pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
+        self.guard(|this| {
+            let sheet = this.current.as_mut().ok_or_else(no_sheet)?;
+            sheet
+                .check_merge(range)
+                .map_err(|e| e.with_location(sheet.location()))?;
+            sheet.add_merge(range, &mut this.budget)
+        })
+    }
+
+    /// Writes row `row` (0-based) with its Cells, in strictly increasing
+    /// columns. `row_style` applies to every Cell without a Style of its own.
+    ///
+    /// The row is checked whole before anything is written: on an error
+    /// nothing of it is written.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
+    /// one, columns not increasing or a [`StyleId`] of another Writer;
+    /// [`ErrorKind::LimitExceeded`] beyond 65,536 rows or 256 columns, for a
+    /// String over 32,767 characters or when a date needs a cell format
+    /// beyond the 4,034 of xls; [`ErrorKind::InvalidValue`] for a Formula
+    /// (not supported yet in xls), a Number that is not finite or is
+    /// subnormal, a date before 1900 or an Error Value xls cannot store.
+    pub fn add_row<'a>(
+        &mut self,
+        row: u32,
+        cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+        row_style: Option<StyleId>,
+    ) -> Result<()> {
+        self.guard(|this| this.write_row(row, cells, row_style))
+    }
+
+    fn write_row<'a>(
+        &mut self,
+        row: u32,
+        cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+        row_style: Option<StyleId>,
+    ) -> Result<()> {
+        let sheet = self.current.as_ref().ok_or_else(no_sheet)?;
+        let location = sheet.location().with_row(row);
+        if row > MAX_ROW {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                "row beyond the 65,536 rows of xls",
+            )
+            .with_location(location));
+        }
+        if sheet.last_row().is_some_and(|last| row <= last) {
+            return Err(
+                Error::new(ErrorKind::Usage, "rows must be written in increasing order")
+                    .with_location(location),
+            );
+        }
+        // First pass: check every Cell, change nothing.
+        let mut prepared: Vec<(u16, StyleId, Option<u16>, Prepared<'a>)> = Vec::new();
+        let mut pending: Vec<(StyleId, u16, [u8; 20])> = Vec::new();
+        let mut previous: Option<u16> = None;
+        for (column, input) in cells {
+            let at = location.clone().with_column(column);
+            if previous.is_some_and(|p| column <= p) {
+                return Err(
+                    Error::new(ErrorKind::Usage, "columns must increase within a row")
+                        .with_location(at),
+                );
+            }
+            previous = Some(column);
+            if column > MAX_COLUMN {
+                return Err(Error::new(
+                    ErrorKind::LimitExceeded,
+                    "column beyond the 256 columns of xls",
+                )
+                .with_location(at));
+            }
+            let (cell, date_format) = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
+            let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
+            if matches!(cell, Prepared::Empty) && style == StyleId::DEFAULT {
+                continue;
+            }
+            match self.styles.xf(style, date_format) {
+                XfLookup::Found(_) => {}
+                XfLookup::New(data) => {
+                    let format = date_format.unwrap_or(0);
+                    if !pending.iter().any(|p| p.0 == style && p.1 == format) {
+                        pending.push((style, format, data));
+                    }
+                }
+                XfLookup::Unknown => {
+                    return Err(Error::new(
+                        ErrorKind::Usage,
+                        "the StyleId does not come from this Writer",
+                    )
+                    .with_location(at));
+                }
+            }
+            prepared.push((column, style, date_format, cell));
+        }
+        if !self.styles.has_room_for(pending.len()) {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                "a date needs a cell format (XF) beyond the 4,034 of xls",
+            )
+            .with_location(location));
+        }
+        self.commit_row(row, prepared, pending)
+    }
+
+    /// Second pass of [`add_row`](Self::add_row): writes a checked row.
+    fn commit_row(
+        &mut self,
+        row: u32,
+        prepared: Vec<(u16, StyleId, Option<u16>, Prepared<'_>)>,
+        pending: Vec<(StyleId, u16, [u8; 20])>,
+    ) -> Result<()> {
+        for (style, format, data) in pending {
+            self.styles.add_date_xf(style, format, data);
+        }
+        let row16 = u16::try_from(row).unwrap_or(u16::MAX);
+        let mut records = Vec::with_capacity(prepared.len());
+        for (column, style, date_format, cell) in prepared {
+            let XfLookup::Found(xf) = self.styles.xf(style, date_format) else {
+                return Err(Error::new(
+                    ErrorKind::Usage,
+                    "the StyleId does not come from this Writer",
+                ));
+            };
+            let record = match cell {
+                Prepared::Empty => Record::new(kind::BLANK).u16(row16).u16(column).u16(xf),
+                Prepared::Number(n) => Record::new(kind::NUMBER)
+                    .u16(row16)
+                    .u16(column)
+                    .u16(xf)
+                    .f64(n),
+                Prepared::String(text) => {
+                    let index = self.strings.add(text, &mut self.budget)?;
+                    Record::new(kind::LABEL_SST)
+                        .u16(row16)
+                        .u16(column)
+                        .u16(xf)
+                        .u32(index)
+                }
+                Prepared::BoolErr(value, error) => Record::new(kind::BOOL_ERR)
+                    .u16(row16)
+                    .u16(column)
+                    .u16(xf)
+                    .u8(value)
+                    .u8(u8::from(error)),
+            };
+            records.push(CellRecord { column, record });
+        }
+        let sheet = self.current.as_mut().ok_or_else(no_sheet)?;
+        sheet.add_row(row, &records, &mut self.body, &mut self.budget)
+    }
+
+    /// Writes the Workbook to the sink and returns it.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if no Sheet was started;
+    /// [`ErrorKind::LimitExceeded`] if the file would exceed the 2 GiB of a
+    /// version 3 compound file, before writing anything; [`ErrorKind::Io`] if
+    /// reading the temporary files or writing the sink fails.
+    pub fn finish(mut self) -> Result<W> {
+        if let Some(error) = &self.poisoned {
+            return Err(error.poisoned_by());
+        }
+        self.close_sheet()?;
+        if self.sheets.is_empty() {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "a Workbook needs at least one Sheet: call start_sheet before finish",
+            ));
+        }
+        let mut body = self
+            .body
+            .into_inner()
+            .map_err(|e| Error::io("cannot write a Sheet to a temporary file", e.into_error()))?;
+        body.seek(SeekFrom::Start(0))
+            .map_err(|e| Error::io("cannot read a Sheet from a temporary file", e))?;
+
+        let globals = globals(&self.styles, self.sheets.len());
+        let bound_sheets_len: u64 = self
+            .sheets
+            .iter()
+            .map(|s| bound_sheet(0, &s.name).len())
+            .sum();
+        let country = Record::new(kind::COUNTRY).u16(1).u16(1);
+        let sst_at =
+            globals.iter().map(Record::len).sum::<u64>() + bound_sheets_len + country.len();
+        let globals_len = sst_at + self.strings.sst_len() + self.strings.ext_sst_len() + 4;
+        let mut heads = Vec::with_capacity(self.sheets.len());
+        let mut start = globals_len;
+        for summary in &self.sheets {
+            let head = summary.head(start);
+            let head_len: u64 = head.iter().map(Record::len).sum();
+            heads.push((start, head));
+            start += head_len + summary.body_len;
+        }
+        let stream_len = start;
+        let sheets = self.sheets;
+        let strings = self.strings;
+        let workbook = Stream::new("Workbook", stream_len, move |out| {
+            let failed = |source| Error::io("cannot write the output", source);
+            for record in &globals {
+                record.write_to(out).map_err(failed)?;
+            }
+            for (summary, (start, _)) in sheets.iter().zip(&heads) {
+                bound_sheet(*start, &summary.name)
+                    .write_to(out)
+                    .map_err(failed)?;
+            }
+            country.write_to(out).map_err(failed)?;
+            strings.write_to(out, sst_at)?;
+            Record::new(kind::EOF).write_to(out).map_err(failed)?;
+            for (summary, (_, head)) in sheets.iter().zip(&heads) {
+                for record in head {
+                    record.write_to(out).map_err(failed)?;
+                }
+                let copied = io::copy(&mut (&mut body).take(summary.body_len), out)
+                    .map_err(|e| Error::io("cannot copy a Sheet to the output", e))?;
+                if copied != summary.body_len {
+                    return Err(Error::io(
+                        "cannot copy a Sheet to the output",
+                        io::Error::from(io::ErrorKind::UnexpectedEof),
+                    ));
+                }
+            }
+            Ok(())
+        });
+        let summary = summary_information::encode(&self.properties);
+        let mut streams = vec![workbook];
+        if let Some(bytes) = &summary {
+            let len = bytes.len() as u64;
+            streams.push(Stream::new(
+                summary_information::STREAM_NAME,
+                len,
+                move |out| {
+                    out.write_all(bytes)
+                        .map_err(|e| Error::io("cannot write the output", e))
+                },
+            ));
+        }
+        let mut out = BufWriter::new(self.sink);
+        write_container(&mut out, streams)?;
+        let sink = out
+            .into_inner()
+            .map_err(|e| Error::io("cannot write the output", e.into_error()))?;
+        if let Some(rename) = self.rename {
+            rename(&sink)?;
+        }
+        Ok(sink)
+    }
+}
+
+impl Sheet {
+    fn location(&self) -> Location {
+        Location::default().with_sheet(self.name())
+    }
+}
+
+fn no_sheet() -> Error {
+    Error::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
+}
+
+/// A Cell checked and ready to become a record.
+enum Prepared<'a> {
+    Empty,
+    Number(f64),
+    String(&'a str),
+    BoolErr(u8, bool),
+}
+
+/// The record content of `input` and, for a date, its default built-in
+/// Number Format (spec §5.1).
+fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
+    if input.formula.is_some() {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            "Formulas are not supported yet in xls",
+        ));
+    }
+    Ok(match &input.value {
+        Value::Empty => (Prepared::Empty, None),
+        Value::String(text) => {
+            if text.encode_utf16().count() > MAX_STRING_UNITS {
+                return Err(Error::new(
+                    ErrorKind::LimitExceeded,
+                    "String longer than the 32,767 characters of xls",
+                ));
+            }
+            // Spec §9.2: Excel repairs a LabelSst that points at an empty
+            // SST entry (checked in Excel desktop, #64), so an empty String
+            // is an empty Cell: a Blank with a Style, nothing without.
+            if text.is_empty() {
+                (Prepared::Empty, None)
+            } else {
+                (Prepared::String(text), None)
+            }
+        }
+        Value::Number(n) => (Prepared::Number(cell::number(*n)?), None),
+        Value::Bool(b) => (Prepared::BoolErr(u8::from(*b), false), None),
+        Value::Error(e) => (Prepared::BoolErr(cell::error_code(e)?, true), None),
+        Value::Date(d) => (Prepared::Number(cell::date_serial(*d)?), Some(DATE_FORMAT)),
+        Value::DateTime(d) => (
+            Prepared::Number(cell::date_time_serial(*d)?),
+            Some(DATE_TIME_FORMAT),
+        ),
+        Value::Duration(d) => (
+            Prepared::Number(cell::duration_serial(*d)),
+            Some(DURATION_FORMAT),
+        ),
+    })
+}
+
+/// [MS-XLS] 2.4.28 `BoundSheet8`: names are 1 to 31 characters, none of
+/// `[ ] : * ? / \`, 0x0000 or 0x0003, no `'` at either end, unique
+/// regardless of case (spec §9.2).
+fn check_sheet_name<'a>(name: &str, others: impl Iterator<Item = &'a str>) -> Result<()> {
+    let units = name.encode_utf16().count();
+    let invalid = |why: &str| {
+        Err(Error::new(
+            ErrorKind::LimitExceeded,
+            format!("Sheet name {name:?} {why}"),
+        ))
+    };
+    if units == 0 || units > MAX_SHEET_NAME {
+        return invalid("must have 1 to 31 characters");
+    }
+    if let Some(c) = name.chars().find(|c| "[]:*?/\\\u{0}\u{3}".contains(*c)) {
+        return invalid(&format!("cannot contain {c:?}"));
+    }
+    if name.starts_with('\'') || name.ends_with('\'') {
+        return invalid("cannot start or end with an apostrophe");
+    }
+    let upper = name.to_uppercase();
+    if let Some(other) = others
+        .into_iter()
+        .find(|other| other.to_uppercase() == upper)
+    {
+        return invalid(&format!("is already used by Sheet {other:?}"));
+    }
+    Ok(())
+}
+
+/// Spec §5.4: widths from 0 to 255 characters, columns within the grid and
+/// given once.
+fn check_widths(widths: &[(u16, f64)]) -> Result<()> {
+    for (i, &(column, width)) in widths.iter().enumerate() {
+        let at = Location::default().with_column(column);
+        if column > MAX_COLUMN {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                "column beyond the 256 columns of xls",
+            )
+            .with_location(at));
+        }
+        if !(0.0..=255.0).contains(&width) {
+            return Err(Error::new(
+                ErrorKind::InvalidValue,
+                format!("column width {width} is not a number of characters from 0 to 255"),
+            )
+            .with_location(at));
+        }
+        if widths[..i].iter().any(|&(other, _)| other == column) {
+            return Err(Error::new(ErrorKind::Usage, "column width given twice").with_location(at));
+        }
+    }
+    Ok(())
+}
+
+/// The records of the Globals Substream before the `BoundSheet8` records
+/// ([MS-XLS] 2.1.7.20.3), with only the mandatory ones.
+fn globals(styles: &Styles, sheets: usize) -> Vec<Record> {
+    // [MS-XLS] 2.4.349 WriteAccess: no user name, padded to 112 bytes.
+    let mut write_access = Record::new(kind::WRITE_ACCESS).bytes(&xl_unicode_string(""));
+    write_access = write_access.bytes(&[0x20; 109]);
+    let mut records = vec![
+        sheet::bof(0x0005),
+        Record::new(kind::INTERFACE_HDR).u16(0x04B0),
+        Record::new(kind::MMS).u8(0).u8(0),
+        Record::new(kind::INTERFACE_END),
+        write_access,
+        // Spec §9.2: CodePage 1200, Unicode.
+        Record::new(kind::CODE_PAGE).u16(1200),
+        Record::new(kind::DSF).u16(0),
+    ];
+    // [MS-XLS] 2.4.241: absent beyond 4,112 Sheets.
+    if let Ok(count) = u16::try_from(sheets)
+        && count <= 4112
+    {
+        let mut tabs = Record::new(kind::RR_TAB_ID);
+        for id in 1..=count {
+            tabs = tabs.u16(id);
+        }
+        records.push(tabs);
+    }
+    records.extend([
+        Record::new(kind::WIN_PROTECT).u16(0),
+        Record::new(kind::PROTECT).u16(0),
+        Record::new(kind::PASSWORD).u16(0),
+        Record::new(kind::PROT4_REV).u16(0),
+        Record::new(kind::PROT4_REV_PASS).u16(0),
+        // [MS-XLS] 2.4.345 Window1: scroll bars and sheet tabs shown.
+        Record::new(kind::WINDOW1)
+            .u16(0)
+            .u16(0)
+            .u16(16_384)
+            .u16(8_192)
+            .u16(0x0038)
+            .u16(0)
+            .u16(0)
+            .u16(1)
+            .u16(600),
+        Record::new(kind::BACKUP).u16(0),
+        Record::new(kind::HIDE_OBJ).u16(0),
+        // Spec §5.1: always the 1900 Date System.
+        Record::new(kind::DATE_1904).u16(0),
+        Record::new(kind::CALC_PRECISION).u16(1),
+        Record::new(kind::REFRESH_ALL).u16(0),
+        Record::new(kind::BOOK_BOOL).u16(0),
+    ]);
+    records.extend(styles.records());
+    records.push(Record::new(kind::USES_ELFS).u16(0));
+    records
+}
+
+/// [MS-XLS] 2.4.28 `BoundSheet8` of a visible worksheet whose BOF is at
+/// `start`.
+fn bound_sheet(start: u64, name: &str) -> Record {
+    Record::new(kind::BOUND_SHEET8)
+        .u32(u32::try_from(start).unwrap_or(u32::MAX))
+        .u8(0)
+        .u8(0)
+        .bytes(&record::short_xl_unicode_string(name))
+}

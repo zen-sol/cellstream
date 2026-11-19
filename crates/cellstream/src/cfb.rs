@@ -120,8 +120,6 @@ struct Layout {
     mini_stream: u32,
     /// Bytes of the mini stream: the small streams, each padded to 64.
     mini_stream_len: u64,
-    /// Sectors from the end of the mini stream to the end of the file.
-    regular: u64,
     placements: Vec<Placement>,
 }
 
@@ -200,12 +198,12 @@ impl Layout {
             mini_fat: to_u32(mini_fat)?,
             mini_stream: to_u32(mini_stream)?,
             mini_stream_len,
-            regular,
             placements,
         })
     }
 
     /// The length of the whole file in bytes.
+    #[cfg(test)]
     fn file_len(&self) -> u64 {
         let sectors = 1
             + u64::from(self.fat)
@@ -213,7 +211,12 @@ impl Layout {
             + u64::from(self.directory)
             + u64::from(self.mini_fat)
             + u64::from(self.mini_stream)
-            + self.regular;
+            + self
+                .placements
+                .iter()
+                .filter(|p| !p.mini)
+                .map(|p| p.sectors)
+                .sum::<u64>();
         sectors * SECTOR
     }
 
