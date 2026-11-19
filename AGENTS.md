@@ -18,6 +18,18 @@ Si implementa solo dalle specifiche pubbliche ([ADR 0001](docs/adr/0001-clean-ro
 
 Alla fine di ogni sessione di grilling, gli spunti di miglioria o di indagine emersi ma non adottati si registrano come issue con l'etichetta `futuro` (formato: `## Contesto`, link al ticket d'origine, riga 'Escluso dalla v1'), con una riga in Out of scope della mappa (issue #1).
 
+## Implementazione a sotto-parti
+
+Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si divide nel maggior numero possibile di sotto-parti e si propone la divisione all'utente.
+
+- **Una PR per sotto-parte**, aperta da `main` e fusa subito. Mai PR impilate.
+- **Un'issue di tracciamento** elenca le sotto-parti come caselle.
+- **Alla fine di ogni sotto-parte**:
+  - si spunta la casella;
+  - si aggiunge un commento di passaggio: cosa è fatto, cosa viene dopo, quali trappole ci sono;
+  - si aggiorna ciò che serve per riprendere in un'altra sessione, come la mappa o le issue `futuro`.
+- **Lacune della spec**: una lacuna trovata scrivendo il codice è una domanda per l'utente o un'issue `futuro`, mai una decisione presa da soli.
+
 ## Alla fine di una fase
 
 Alla fine di ogni fase di [§15](docs/spec/v1.md#15-ordine-di-implementazione), prima di iniziare la successiva, si lancia la skill `code-review` a livello `high` sull'intervallo di commit della fase, escluse fixture e documenti. I bug si correggono in una PR dedicata; i punti discutibili sono domande per l'utente; le idee non adottate diventano issue `futuro`. Mai `max` o `ultra` senza una richiesta esplicita dell'utente.
