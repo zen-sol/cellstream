@@ -17,3 +17,7 @@ Si implementa solo dalle specifiche pubbliche ([ADR 0001](docs/adr/0001-clean-ro
 ## Alla fine di un grilling
 
 Alla fine di ogni sessione di grilling, gli spunti di miglioria o di indagine emersi ma non adottati si registrano come issue con l'etichetta `futuro` (formato: `## Contesto`, link al ticket d'origine, riga 'Escluso dalla v1'), con una riga in Out of scope della mappa (issue #1).
+
+## Alla fine di una fase
+
+Alla fine di ogni fase di [§15](docs/spec/v1.md#15-ordine-di-implementazione), prima di iniziare la successiva, si lancia la skill `code-review` a livello `high` sull'intervallo di commit della fase, escluse fixture e documenti. I bug si correggono in una PR dedicata; i punti discutibili sono domande per l'utente; le idee non adottate diventano issue `futuro`. Mai `max` o `ultra` senza una richiesta esplicita dell'utente.
