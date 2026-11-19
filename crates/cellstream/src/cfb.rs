@@ -611,6 +611,11 @@ fn write_stream<W: Write>(out: &mut Output<'_, W>, stream: Stream<'_>, unit: u64
     };
     let result = write(&mut exact);
     let (remaining, overflow) = (exact.remaining, exact.overflow);
+    // An error of the stream itself, such as a full disk, is the cause to
+    // report; the length check is for a stream that ended without error.
+    if !overflow {
+        result?;
+    }
     if overflow || remaining != 0 {
         let message = if overflow {
             format!("stream {name:?} got more bytes than its declared length of {len}")
@@ -625,7 +630,6 @@ fn write_stream<W: Write>(out: &mut Output<'_, W>, stream: Stream<'_>, unit: u64
             io::Error::new(io::ErrorKind::InvalidData, "declared stream length not met"),
         ));
     }
-    result?;
     out.pad(len, unit)
 }
 
@@ -861,6 +865,23 @@ mod tests {
         let error = write_container(&mut bytes, vec![short]).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Io);
         assert!(error.to_string().contains("4999"), "{error}");
+    }
+
+    // A stream that fails halfway reports its own error, not the length.
+    #[test]
+    fn error_of_the_stream_wins_over_the_length() {
+        let mut bytes = Vec::new();
+        let failing = Stream::new("Workbook", 5000, |out| {
+            out.write_all(&[1; 10]).map_err(|e| Error::io("w", e))?;
+            Err(Error::io(
+                "cannot copy a Sheet",
+                io::Error::other("disk full"),
+            ))
+        });
+        let error = write_container(&mut bytes, vec![failing]).unwrap_err();
+        assert_eq!(error.to_string(), "cannot copy a Sheet");
+        let source = std::error::Error::source(&error).unwrap();
+        assert_eq!(source.to_string(), "disk full");
     }
 
     #[test]
