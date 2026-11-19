@@ -29,6 +29,12 @@ const MERGE_INDEX_ESTIMATE: usize = 32;
 const ROW_HEIGHT: u16 = 255;
 /// Bytes of a Row record, header included.
 const ROW_RECORD_LEN: usize = 20;
+/// Bytes kept for a Sheet until `finish` besides its name and its
+/// `ColInfo` records: the summary and its offsets.
+const SHEET_ESTIMATE: usize = 64;
+/// Bytes of one `ColInfo` record kept until `finish`: the record, its data
+/// and the allocator header.
+const COL_INFO_ESTIMATE: usize = 64;
 
 /// A cell record of a row, ready to write.
 pub(crate) struct CellRecord {
@@ -205,6 +211,11 @@ impl Sheet {
 
     pub(crate) fn name(&self) -> &str {
         &self.name
+    }
+
+    /// Bytes this Sheet keeps until `finish`, for the Memory Budget.
+    pub(crate) fn estimate(&self) -> usize {
+        self.name.len() + SHEET_ESTIMATE + self.col_infos.len() * COL_INFO_ESTIMATE
     }
 
     /// The last row written, if any.
