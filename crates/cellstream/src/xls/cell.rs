@@ -99,19 +99,15 @@ pub(crate) fn duration_serial(value: Duration) -> f64 {
     micros / MICROS_PER_DAY
 }
 
-/// The `bBoolErr` of an Error Value ([MS-XLS] 2.5.10 Bes). An
-/// [`ErrorValue::Other`] holding a known code counts as that code.
+/// The `bBoolErr` of an Error Value ([MS-XLS] 2.5.10 Bes), after the common
+/// rules of [`ErrorValue::for_writing`] (spec §5.1).
 ///
 /// # Errors
 ///
 /// [`ErrorKind::InvalidValue`] for a code that BIFF8 cannot store, such as
-/// `#SPILL!`.
+/// `#SPILL!`, or an [`ErrorValue::Other`] not shaped like a code.
 pub(crate) fn error_code(value: &ErrorValue) -> Result<u8> {
-    let value = match value {
-        ErrorValue::Other(code) => ErrorValue::from_code(code),
-        known => known.clone(),
-    };
-    Ok(match value {
+    Ok(match value.for_writing()? {
         ErrorValue::Null => 0x00,
         ErrorValue::Div0 => 0x07,
         ErrorValue::Value => 0x0F,
@@ -210,7 +206,12 @@ mod tests {
             assert_eq!(error_code(&value).unwrap(), code);
         }
         assert_eq!(error_code(&ErrorValue::Other("#N/A".into())).unwrap(), 0x2A);
-        for value in [ErrorValue::Spill, ErrorValue::Other("#NEW!".into())] {
+        for value in [
+            ErrorValue::Spill,
+            ErrorValue::Other("#NEW!".into()),
+            ErrorValue::Other(String::new()),
+            ErrorValue::Other("abc".into()),
+        ] {
             assert_eq!(
                 error_code(&value).unwrap_err().kind(),
                 ErrorKind::InvalidValue

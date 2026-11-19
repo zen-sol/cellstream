@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::{Date, DateTime, Duration, StyleId};
+use crate::{Date, DateTime, Duration, Error, ErrorKind, Result, StyleId};
 
 /// The content of a Cell: exactly one of these.
 ///
@@ -160,6 +160,33 @@ impl ErrorValue {
             .map_or_else(|| Self::Other(code.to_owned()), |(value, _)| value.clone())
     }
 
+    /// The Error Value a writer stores (spec §5.1, Error Value in
+    /// scrittura): an [`Other`](Self::Other) holding a known code becomes
+    /// that code. Which codes a File Format can store is up to its writer.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for an [`Other`](Self::Other) that is not
+    /// shaped like a code: `#` followed by at least one character, with no
+    /// Unicode space and no control character.
+    pub(crate) fn for_writing(&self) -> Result<Self> {
+        let Self::Other(code) = self else {
+            return Ok(self.clone());
+        };
+        let shaped = code.strip_prefix('#').is_some_and(|rest| !rest.is_empty())
+            && !code.chars().any(|c| c.is_whitespace() || c.is_control());
+        if !shaped {
+            return Err(Error::new(
+                ErrorKind::InvalidValue,
+                format!(
+                    "error value {code:?} is not an error code: it must start with '#', \
+                     have at least one more character and contain no space or control character"
+                ),
+            ));
+        }
+        Ok(Self::from_code(code))
+    }
+
     /// The code, such as `#N/A`.
     pub fn code(&self) -> &str {
         match self {
@@ -238,6 +265,45 @@ impl<'a> From<Value<'a>> for CellInput<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Spec §5.1, Error Value in scrittura: an Other holding a known code
+    // counts as that code; the comparison is exact.
+    #[test]
+    fn for_writing_normalizes_a_known_code() {
+        assert_eq!(
+            ErrorValue::Other("#N/A".into()).for_writing().unwrap(),
+            ErrorValue::Na
+        );
+        assert_eq!(
+            ErrorValue::Other("#n/a".into()).for_writing().unwrap(),
+            ErrorValue::Other("#n/a".into())
+        );
+        assert_eq!(ErrorValue::Spill.for_writing().unwrap(), ErrorValue::Spill);
+        assert_eq!(
+            ErrorValue::Other("#NEW!".into()).for_writing().unwrap(),
+            ErrorValue::Other("#NEW!".into())
+        );
+    }
+
+    // Spec §5.1: `#` plus at least one character, no Unicode space and no
+    // control character.
+    #[test]
+    fn for_writing_rejects_what_is_not_shaped_like_a_code() {
+        for code in [
+            "",
+            "#",
+            "abc",
+            "N/A",
+            "#A B",
+            "#A\u{a0}B",
+            "#A\nB",
+            "#A\u{0}",
+        ] {
+            let error = ErrorValue::Other(code.into()).for_writing().unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{code:?}");
+        }
+        assert!(ErrorValue::Other("#日本!".into()).for_writing().is_ok());
+    }
 
     #[test]
     fn every_known_code_round_trips() {
