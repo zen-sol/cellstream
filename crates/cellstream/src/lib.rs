@@ -8,6 +8,7 @@ mod date;
 mod error;
 mod memory;
 mod number_format;
+mod number_text;
 mod options;
 mod output;
 mod properties;
