@@ -12,8 +12,8 @@ use std::io::{Cursor, Read};
 
 use cellstream::{
     BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
-    Duration, ErrorKind, ErrorValue, Format, Style, StyleFidelity, Timestamp, Value, WriteOptions,
-    Writer,
+    Duration, ErrorKind, ErrorValue, Format, HAlign, Style, StyleFidelity, Timestamp, Value,
+    WriteOptions, Writer,
 };
 
 // ---------------------------------------------------------------- decoder
@@ -717,6 +717,61 @@ fn unique_strings_do_not_exhaust_the_memory_budget() {
         Some(ReadCell::String(text(19_999, 1)))
     );
     assert_eq!(book.cell(0, 20_000, 0), Some(ReadCell::String(first)));
+}
+
+// Spec §12: the 4,034 cell XFs count the distinct XFs a row adds, not the
+// Styles that ask for them.
+#[test]
+fn date_xfs_at_the_limit_count_distinct_xfs() {
+    let mut w = writer();
+    let rotations: Vec<i16> = (1..=90).chain(-90..=-1).collect();
+    let aligns = [
+        HAlign::General,
+        HAlign::Left,
+        HAlign::Center,
+        HAlign::Right,
+        HAlign::Fill,
+        HAlign::Justify,
+        HAlign::CenterContinuous,
+        HAlign::Distributed,
+    ];
+    // 4,033 distinct cell XFs: one short of the limit.
+    for i in 0..4_033_usize {
+        let mut s = Style::default();
+        s.rotation = Some(rotations[i % 180]);
+        s.h_align = Some(aligns[i / 180 % 8]);
+        s.wrap_text = (i / 1_440 % 2 == 1).then_some(true);
+        s.shrink_to_fit = (i / 2_880 % 2 == 1).then_some(true);
+        w.add_style(s).unwrap();
+    }
+    // Another Style with the XF of the default one.
+    let alias = w
+        .add_style({
+            let mut s = Style::default();
+            s.rotation = Some(0);
+            s
+        })
+        .unwrap();
+    w.start_sheet("S", &[]).unwrap();
+    let day = date(2024, 1, 1);
+    w.add_row(
+        0,
+        [
+            (0, CellInput::new(day).with_style(alias)),
+            (1, CellInput::new(day)),
+        ],
+        None,
+    )
+    .unwrap();
+    let noon = DateTime::new(day, 12, 0, 0, 0).unwrap();
+    assert_eq!(
+        w.add_row(1, [(0, CellInput::new(noon))], None)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::LimitExceeded
+    );
+    let book = Book::read(&w.finish().unwrap());
+    assert_eq!(book.xf(0, 0, 0), book.xf(0, 0, 1));
 }
 
 #[test]

@@ -310,7 +310,11 @@ impl<W: Write> Writer<W> {
             }
             prepared.push((column, style, date_format, cell));
         }
-        if !self.styles.has_room_for(pending.len()) {
+        // Two Styles can share an XF: count the distinct new XFs.
+        let mut new_xfs: Vec<[u8; 20]> = pending.iter().map(|p| p.2).collect();
+        new_xfs.sort_unstable();
+        new_xfs.dedup();
+        if !self.styles.has_room_for(new_xfs.len()) {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 "a date needs a cell format (XF) beyond the 4,034 of xls",
