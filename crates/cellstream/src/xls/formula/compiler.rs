@@ -2,8 +2,10 @@
 //! Syntax to the `Rgce` of a `CellParsedFormula` ([MS-XLS] 2.5.198.3), the
 //! Ptg tokens in reverse Polish order, in the form Excel writes.
 
+use super::function;
 use crate::formula::ast::{
-    Area, CellRef, Column, Constant, Expr, InfixOp, OperandKind, PrefixOp, Reference, Row,
+    Area, Argument, Call, CellRef, Column, Constant, Expr, InfixOp, OperandKind, PrefixOp,
+    Reference, Row,
 };
 use crate::formula::{cited_sheets, parse};
 use crate::memory::MemoryBudget;
@@ -14,6 +16,12 @@ use crate::{Error, ErrorKind, Result};
 
 /// The first byte of each Ptg ([MS-XLS] 2.5.198.25).
 mod ptg {
+    /// 2.5.198.62 `PtgFunc`, without its class.
+    pub(super) const FUNC: u8 = 0x01;
+    /// 2.5.198.63 `PtgFuncVar`, without its class.
+    pub(super) const FUNC_VAR: u8 = 0x02;
+    /// 2.5.198.74 `PtgMissArg`.
+    pub(super) const MISS_ARG: u8 = 0x16;
     /// 2.5.198.84 `PtgRef`, without its class.
     pub(super) const REF: u8 = 0x04;
     /// 2.5.198.27 `PtgArea`, without its class.
@@ -185,7 +193,7 @@ impl Compiler<'_> {
                 self.rgce.push(ptg::PAREN);
                 Ok(())
             }
-            OperandKind::Call(_) => Err(not_yet("functions")),
+            OperandKind::Call(call) => self.call(call),
         }
     }
 
@@ -231,6 +239,37 @@ impl Compiler<'_> {
                 self.rgce.extend(columns[1].to_le_bytes());
             }
         }
+        Ok(())
+    }
+
+    /// [MS-XLS] 2.5.198.104 `function-call`: the arguments, then a
+    /// `PtgFunc` (2.5.198.62) for a function with a fixed number of
+    /// arguments or a `PtgFuncVar` (2.5.198.63) with the count. An argument
+    /// left out is a `PtgMissArg` (2.5.198.74).
+    fn call(&mut self, call: &Call) -> Result<()> {
+        // Spec §9.2: the functions of Ftab that ECMA-376-1 defines.
+        let Some(function) = function(&call.name) else {
+            return Err(Error::new(
+                ErrorKind::InvalidValue,
+                format!("the function {} is not available in xls", call.name),
+            ));
+        };
+        function.check_arguments(call.args.len())?;
+        for argument in &call.args {
+            match argument {
+                Argument::Expr(expr) => self.expr(expr)?,
+                Argument::Empty(_) => self.rgce.push(ptg::MISS_ARG),
+            }
+        }
+        if function.fixed {
+            self.rgce.push(ptg::FUNC | VALUE_CLASS);
+        } else {
+            // `check_arguments` keeps the count within the 30 of Ftab.
+            let count = u8::try_from(call.args.len()).unwrap_or(u8::MAX);
+            self.rgce.extend([ptg::FUNC_VAR | VALUE_CLASS, count]);
+        }
+        // `iftab`, or `tab` with `fCeFunc` 0.
+        self.rgce.extend(function.index.to_le_bytes());
         Ok(())
     }
 
@@ -483,6 +522,8 @@ mod tests {
     const PROBES: &[(usize, &str, &str)] = &[
         (0, "class-cell-ref", "=data!A1"),
         (22, "local-ref", "=A1"),
+        (1, "class-ref-in-val", "=ABS(data!A1)"),
+        (2, "class-area-in-val", "=ABS(data!A1:A3)"),
         (36, "op-unary", "=-data!A1^2"),
         (37, "op-percent", "=data!A1%"),
         (38, "op-plus", "=+data!A1"),
@@ -496,6 +537,15 @@ mod tests {
         (50, "sheet-quoted", "='Altro foglio'!A1"),
         (53, "result-empty-string", "=\"\""),
         (54, "result-bool", "=1<2"),
+        (55, "result-error", "=NA()"),
+        (56, "result-long-compressed", "=REPT(\"x\",32767)"),
+        (57, "result-long-wide", "=REPT(\"€\",20000)"),
+        (58, "nest-8", "=ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(1))))))))"),
+        (
+            60,
+            "args-30",
+            "=SUM(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30)",
+        ),
     ];
 
     // The bytes Excel wrote in formula-probes.xls ([#106]).
@@ -689,6 +739,67 @@ mod tests {
                 .contains("row 70000 is beyond")
         );
         assert!(rejects("=IW1").to_string().contains("column 257 is beyond"));
+    }
+
+    // [MS-XLS] 2.5.198.62 PtgFunc and 2.5.198.63 PtgFuncVar, with the
+    // index of Ftab (2.5.198.17); 2.5.198.74 PtgMissArg.
+    #[test]
+    fn functions() {
+        assert_eq!(rgce("=PI()"), [0x41, 19, 0]);
+        assert_eq!(rgce("=pi( )"), [0x41, 19, 0]);
+        assert_eq!(rgce("=ABS(-1)"), [0x1E, 1, 0, 0x13, 0x41, 24, 0]);
+        assert_eq!(rgce("=ROUND(1,)"), [0x1E, 1, 0, 0x16, 0x41, 27, 0]);
+        assert_eq!(
+            rgce("=AVERAGE(1,2)"),
+            [0x1E, 1, 0, 0x1E, 2, 0, 0x42, 2, 5, 0]
+        );
+        assert_eq!(
+            rgce("=INDEX(A1:B2,,1)"),
+            [
+                0x45, 0, 0, 1, 0, 0, 0xC0, 1, 0xC0, 0x16, 0x1E, 1, 0, 0x42, 3, 29, 0
+            ]
+        );
+        // Spec §5.2: the prefix stays on a function outside the table of
+        // future functions, and goes from one inside it.
+        assert!(rejects("=_xlfn.ABS(1)").to_string().contains("_xlfn.ABS"));
+        assert!(
+            rejects("=_xlfn.CONCAT(1)")
+                .to_string()
+                .contains("function CONCAT ")
+        );
+    }
+
+    // Spec §9.2: functions outside the table, and the number of arguments
+    // (`args-31` of formula-probes.xls).
+    #[test]
+    fn functions_xls_cannot_call() {
+        for name in [
+            "XLOOKUP",
+            "CONCAT",
+            "EDATE",
+            "NETWORKDAYS",
+            "GET.CELL",
+            "MyFunction",
+        ] {
+            let error = rejects(&format!("={name}(1)"));
+            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{name}: {error}");
+            assert!(
+                error
+                    .to_string()
+                    .contains(&format!("the function {name} is not available in xls")),
+                "{error}"
+            );
+        }
+        let args = (1..=31)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        assert_eq!(
+            rejects(&format!("=SUM({args})")).kind(),
+            ErrorKind::LimitExceeded
+        );
+        assert_eq!(rejects("=ABS()").kind(), ErrorKind::InvalidValue);
+        assert_eq!(rejects("=ABS(1,2)").kind(), ErrorKind::LimitExceeded);
     }
 
     // Spec §9.2: what the xls compiler refuses, besides the common checks.
