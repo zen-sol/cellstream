@@ -1,7 +1,7 @@
 //! Formulas: the format-neutral AST (ADR 0004), the parser of the Canonical
 //! Formula Syntax and its emitter (spec §4.4, §5.2).
 
-mod ast;
+pub(crate) mod ast;
 mod emit;
 #[rustfmt::skip]
 mod functions;
@@ -57,6 +57,30 @@ pub(crate) fn xlsx_text(text: &str) -> Result<XlsxFormula> {
             "formula longer than the 8,192 characters of Excel",
         ));
     }
+    let formula = parse(text)?;
+    walk(&formula.expr, &mut |kind| match kind {
+        OperandKind::Call(call) if call.args.len() > MAX_ARGUMENTS => Err(Error::new(
+            ErrorKind::LimitExceeded,
+            format!("{} has more than the 255 arguments of Excel", call.name),
+        )),
+        _ => Ok(()),
+    })?;
+    Ok(XlsxFormula {
+        text: emit::xlsx(&formula),
+        sheets: cited_sheets(&formula),
+    })
+}
+
+/// Parses `text`, a Formula in Canonical Formula Syntax, with the checks
+/// every File Format shares (spec §5.2).
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] for text outside the grammar, a reference to
+/// another Workbook or a structured reference; [`ErrorKind::LimitExceeded`]
+/// beyond 64 levels of nesting or for a text constant of more than 255
+/// characters.
+pub(crate) fn parse(text: &str) -> Result<Formula> {
     let formula = parser::parse(text)?;
     check_common(&formula)?;
     walk(&formula.expr, &mut |kind| match kind {
@@ -81,16 +105,9 @@ pub(crate) fn xlsx_text(text: &str) -> Result<XlsxFormula> {
             ErrorKind::InvalidValue,
             "a formula cannot hold a structured reference: the Workbook has no tables",
         )),
-        OperandKind::Call(call) if call.args.len() > MAX_ARGUMENTS => Err(Error::new(
-            ErrorKind::LimitExceeded,
-            format!("{} has more than the 255 arguments of Excel", call.name),
-        )),
         _ => Ok(()),
     })?;
-    Ok(XlsxFormula {
-        text: emit::xlsx(&formula),
-        sheets: cited_sheets(&formula),
-    })
+    Ok(formula)
 }
 
 /// A Formula ready for `<f>`.
@@ -104,7 +121,7 @@ pub(crate) struct XlsxFormula {
 
 /// The names of the Sheets of this Workbook that `formula` cites: both ends
 /// of a 3D reference, and the Sheet of a Sheet-scoped name.
-fn cited_sheets(formula: &Formula) -> Vec<String> {
+pub(crate) fn cited_sheets(formula: &Formula) -> Vec<String> {
     let mut sheets = Vec::new();
     let mut add = |prefix: &Sheets| {
         if prefix.workbook.is_none() {
@@ -153,7 +170,7 @@ fn check_common(formula: &Formula) -> Result<()> {
 }
 
 /// Calls `visit` on every operand of `expr`, depth first.
-fn walk(expr: &Expr, visit: &mut impl FnMut(&OperandKind) -> Result<()>) -> Result<()> {
+pub(crate) fn walk(expr: &Expr, visit: &mut impl FnMut(&OperandKind) -> Result<()>) -> Result<()> {
     match expr {
         Expr::Operand(operand) => {
             visit(&operand.kind)?;
