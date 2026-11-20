@@ -199,7 +199,8 @@ impl<W: Write> Writer<W> {
     /// # Errors
     ///
     /// [`ErrorKind::InvalidValue`] for an attribute no File Format accepts,
-    /// an empty font name or one with a null character;
+    /// an empty font name, or a character that XML 1.0 cannot hold in the font
+    /// name or the Number Format;
     /// [`ErrorKind::LimitExceeded`] beyond the 65,430 cell formats or 206
     /// custom Number Formats of xlsx, for a font name over 31 characters, a
     /// font size outside 1 to 409 points or a Number Format over 255
@@ -457,7 +458,8 @@ impl<W: Write> Writer<W> {
             .with_location(at.with_part(package::SHARED_STRINGS.name)));
         }
         for &(style, format, data) in new_dates {
-            self.styles.add_date_xf(style, format, data);
+            self.styles
+                .add_date_xf(style, format, data, &mut self.budget)?;
         }
         if strings == 0 {
             return self.zip.write(self.row.as_bytes());
