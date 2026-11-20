@@ -1,0 +1,280 @@
+//! The format-neutral AST of a Formula (ADR 0004, spec §4.4).
+//!
+//! The tree keeps the whitespace of the text ([MS-XLSX] 2.2.2 `whitespace`:
+//! spaces and CR LF pairs), so the xlsx text can be written back as the user
+//! wrote it (spec §9.1). Whitespace has fixed slots: before and after an
+//! [`Operand`], before a prefix operator and after a `%`. The parser always
+//! gives a run of whitespace to the innermost node next to it, so text that
+//! parses has exactly one tree.
+
+use crate::ErrorValue;
+
+/// Whitespace between tokens: spaces and CR LF pairs only.
+pub(crate) type Space = String;
+
+/// A parsed Formula, without its leading `=`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Formula {
+    pub(crate) expr: Expr,
+}
+
+/// An expression.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Expr {
+    /// A constant, a reference, a name, a call or a parenthesised expression.
+    Operand(Operand),
+    /// `-x` or `+x`, with the whitespace before the operator.
+    Prefix {
+        space: Space,
+        op: PrefixOp,
+        expr: Box<Expr>,
+    },
+    /// `x%`, with the whitespace after the `%`.
+    Percent { expr: Box<Expr>, space: Space },
+    /// Operators of the same precedence, left to right: `first op1 e1 op2
+    /// e2`. A chain instead of nested pairs keeps the tree shallow for long
+    /// sums.
+    Infix {
+        first: Box<Expr>,
+        rest: Vec<(InfixOp, Expr)>,
+    },
+}
+
+/// An operand with the whitespace around it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Operand {
+    pub(crate) before: Space,
+    pub(crate) kind: OperandKind,
+    pub(crate) after: Space,
+}
+
+/// What an [`Operand`] is.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum OperandKind {
+    Constant(Constant),
+    /// `{1,2;3,4}`: rows of the same length.
+    Array(Vec<Vec<Constant>>),
+    Reference(Reference),
+    Name(Name),
+    /// A structured reference such as `Table1[Col]`, kept as written.
+    StructuredReference(String),
+    Paren(Box<Expr>),
+    Call(Call),
+}
+
+/// A constant. A Number is never negative outside an array constant: in an
+/// expression the sign is a [`PrefixOp`].
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Constant {
+    Number(f64),
+    Text(String),
+    Bool(bool),
+    Error(ErrorValue),
+}
+
+/// A reference to cells, optionally on other Sheets.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Reference {
+    pub(crate) sheets: Option<Sheets>,
+    pub(crate) area: Area,
+}
+
+/// The Sheet prefix of a reference: `Sheet1!`, `Sheet1:Sheet3!`, `[1]Sheet1!`
+/// or the quoted forms. The names are unescaped (`''` read as `'`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Sheets {
+    pub(crate) workbook: Option<u32>,
+    pub(crate) first: String,
+    pub(crate) last: Option<String>,
+    /// Whether the user wrote the prefix between apostrophes.
+    pub(crate) quoted: bool,
+}
+
+/// The cells a reference points to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Area {
+    Cell(CellRef),
+    Cells(CellRef, CellRef),
+    Columns(Column, Column),
+    Rows(Row, Row),
+    /// `Sheet1!#REF!`.
+    Error,
+}
+
+/// A cell, such as `$A1`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CellRef {
+    pub(crate) column: Column,
+    pub(crate) row: Row,
+}
+
+/// A column, 0-based.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Column {
+    pub(crate) index: u16,
+    pub(crate) absolute: bool,
+}
+
+/// A row, 0-based.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Row {
+    pub(crate) index: u32,
+    pub(crate) absolute: bool,
+}
+
+/// A defined name, as the user wrote it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Name {
+    pub(crate) scope: Scope,
+    pub(crate) text: String,
+}
+
+/// Where a [`Name`] is looked up.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Scope {
+    Workbook,
+    /// `Sheet1!Name`: a single Sheet.
+    Sheet(Sheets),
+    /// `[1]!Name`: another Workbook.
+    Book(u32),
+}
+
+/// A function call. `name` is uppercase for a known function and without the
+/// `_xlfn.`/`_xlws.` prefix the future function table gives it (spec §5.2);
+/// any other name stays as written.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Call {
+    pub(crate) name: String,
+    pub(crate) args: Vec<Argument>,
+    /// The whitespace between the parentheses of a call without arguments.
+    pub(crate) space: Space,
+}
+
+/// One argument of a [`Call`].
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Argument {
+    /// A missing argument, such as the second of `IF(A1,,B1)`, with its
+    /// whitespace.
+    Empty(Space),
+    Expr(Expr),
+}
+
+/// A prefix operator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PrefixOp {
+    Plus,
+    Minus,
+}
+
+/// An infix operator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum InfixOp {
+    Range,
+    Union,
+    Intersection,
+    Power,
+    Multiply,
+    Divide,
+    Add,
+    Subtract,
+    Concat,
+    Equal,
+    NotEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+}
+
+/// The precedence levels of the infix operators, lowest first
+/// (ECMA-376-1 §18.17.2.2). The prefix operators and `%` sit between
+/// [`POWER`] and [`INTERSECTION`].
+pub(crate) const COMPARISON: u8 = 0;
+pub(crate) const CONCAT: u8 = 1;
+pub(crate) const ADDITIVE: u8 = 2;
+pub(crate) const MULTIPLICATIVE: u8 = 3;
+pub(crate) const POWER: u8 = 4;
+pub(crate) const INTERSECTION: u8 = 5;
+pub(crate) const UNION: u8 = 6;
+pub(crate) const RANGE: u8 = 7;
+
+impl InfixOp {
+    /// The precedence level.
+    pub(crate) fn level(self) -> u8 {
+        match self {
+            Self::Range => RANGE,
+            Self::Union => UNION,
+            Self::Intersection => INTERSECTION,
+            Self::Power => POWER,
+            Self::Multiply | Self::Divide => MULTIPLICATIVE,
+            Self::Add | Self::Subtract => ADDITIVE,
+            Self::Concat => CONCAT,
+            Self::Equal
+            | Self::NotEqual
+            | Self::Less
+            | Self::LessEqual
+            | Self::Greater
+            | Self::GreaterEqual => COMPARISON,
+        }
+    }
+
+    /// The text of the operator; the intersection is a single space.
+    pub(crate) fn text(self) -> &'static str {
+        match self {
+            Self::Range => ":",
+            Self::Union => ",",
+            Self::Intersection => " ",
+            Self::Power => "^",
+            Self::Multiply => "*",
+            Self::Divide => "/",
+            Self::Add => "+",
+            Self::Subtract => "-",
+            Self::Concat => "&",
+            Self::Equal => "=",
+            Self::NotEqual => "<>",
+            Self::Less => "<",
+            Self::LessEqual => "<=",
+            Self::Greater => ">",
+            Self::GreaterEqual => ">=",
+        }
+    }
+}
+
+/// The functions that can return a reference ([MS-XLSX] 2.2.2
+/// `ref-function-call`).
+const REFERENCE_FUNCTIONS: [&str; 5] = ["CHOOSE", "IF", "INDEX", "INDIRECT", "OFFSET"];
+
+impl Expr {
+    /// Whether the grammar lets this expression be an operand of `:`, `,`
+    /// or the intersection ([MS-XLSX] 2.2.2 `ref-expression`).
+    pub(crate) fn is_reference(&self) -> bool {
+        match self {
+            Self::Operand(operand) => match &operand.kind {
+                OperandKind::Reference(_)
+                | OperandKind::Name(_)
+                | OperandKind::StructuredReference(_)
+                | OperandKind::Constant(Constant::Error(ErrorValue::Ref)) => true,
+                OperandKind::Paren(inner) => inner.is_reference(),
+                OperandKind::Call(call) => REFERENCE_FUNCTIONS.contains(&call.name.as_str()),
+                OperandKind::Constant(_) | OperandKind::Array(_) => false,
+            },
+            Self::Infix { rest, .. } => rest
+                .first()
+                .is_some_and(|(op, _)| op.level() >= INTERSECTION),
+            Self::Prefix { .. } | Self::Percent { .. } => false,
+        }
+    }
+
+    /// The whitespace slot at the end of the expression.
+    pub(crate) fn trailing_space(&mut self) -> &mut Space {
+        match self {
+            Self::Operand(operand) => &mut operand.after,
+            Self::Percent { space, .. } => space,
+            Self::Prefix { expr, .. } => expr.trailing_space(),
+            Self::Infix { first, rest } => match rest.last_mut() {
+                Some((_, last)) => last.trailing_space(),
+                None => first.trailing_space(),
+            },
+        }
+    }
+}

@@ -1,0 +1,964 @@
+//! The parser of the Canonical Formula Syntax (spec §5.2): the grammar of
+//! [MS-XLSX] 2.2.2 for cell formulas (2.2.2.1), with the leading `=` and
+//! without the `_xlfn.`/`_xlws.` prefixes, which are accepted and removed.
+//!
+//! ABNF strings are case-insensitive (RFC 5234 §2.3), so function names,
+//! `TRUE`, error codes and references are matched without regard to case.
+
+use super::ast::{
+    Area, Argument, COMPARISON, Call, CellRef, Column, Constant, Expr, Formula, INTERSECTION,
+    InfixOp, Name, Operand, OperandKind, PrefixOp, Reference, Row, Scope, Sheets, Space,
+};
+use super::{Prefix, functions};
+use crate::{Error, ErrorKind, ErrorValue, Result};
+
+/// The deepest nesting of parentheses and function calls the parser accepts.
+/// It bounds the recursion: 64 levels fit a 1 MiB stack even in a debug
+/// build, and match the 64 levels of functions Excel allows (spec §9.1).
+pub(crate) const MAX_NESTING: u32 = 64;
+
+/// The 16,384 columns and 1,048,576 rows of the xlsx grid, which the grammar
+/// encodes in `A1-column` and `row-digit-sequence`.
+const COLUMNS: u32 = 16_384;
+const ROWS: u32 = 1_048_576;
+
+/// The error codes of `error-constant`.
+const ERROR_CODES: [ErrorValue; 8] = [
+    ErrorValue::Null,
+    ErrorValue::Div0,
+    ErrorValue::Value,
+    ErrorValue::Ref,
+    ErrorValue::Name,
+    ErrorValue::Num,
+    ErrorValue::Na,
+    ErrorValue::GettingData,
+];
+
+/// Parses `text`, which starts with `=`.
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] for text outside the grammar, with the
+/// position in characters (from 1, the `=` included) and what was expected;
+/// [`ErrorKind::LimitExceeded`] beyond [`MAX_NESTING`].
+pub(crate) fn parse(text: &str) -> Result<Formula> {
+    let Some(body) = text.strip_prefix('=') else {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            "a formula must start with '='",
+        ));
+    };
+    let mut parser = Parser {
+        text,
+        pos: text.len() - body.len(),
+        depth: 0,
+    };
+    let expr = parser.expression(true)?;
+    if parser.pos < text.len() {
+        return Err(parser.expected("an operator or the end of the formula"));
+    }
+    Ok(Formula { expr })
+}
+
+struct Parser<'a> {
+    text: &'a str,
+    /// Byte offset of the next character.
+    pos: usize,
+    depth: u32,
+}
+
+impl Parser<'_> {
+    // ---- characters ----
+
+    fn rest(&self) -> &str {
+        self.text.get(self.pos..).unwrap_or("")
+    }
+
+    fn peek(&self) -> Option<char> {
+        self.rest().chars().next()
+    }
+
+    fn peek_at(&self, offset: usize) -> Option<char> {
+        self.text.get(self.pos + offset..)?.chars().next()
+    }
+
+    fn eat(&mut self, c: char) -> bool {
+        if self.peek() == Some(c) {
+            self.pos += c.len_utf8();
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Consumes `word` if the text continues with it, ignoring ASCII case.
+    fn eat_word(&mut self, word: &str) -> bool {
+        let matches = self
+            .rest()
+            .get(..word.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(word));
+        if matches {
+            self.pos += word.len();
+        }
+        matches
+    }
+
+    /// The error for the current position.
+    fn expected(&self, what: &str) -> Error {
+        self.expected_at(self.pos, what)
+    }
+
+    fn expected_at(&self, pos: usize, what: &str) -> Error {
+        let character = self.text.get(..pos).map_or(0, |done| done.chars().count()) + 1;
+        Error::new(
+            ErrorKind::InvalidValue,
+            format!("formula syntax error at character {character}: expected {what}"),
+        )
+    }
+
+    /// [MS-XLSX] 2.2.2 `whitespace`: spaces and CR LF pairs.
+    fn space(&mut self) -> Space {
+        let start = self.pos;
+        loop {
+            if self.eat(' ') {
+                continue;
+            }
+            if self.rest().starts_with("\r\n") {
+                self.pos += 2;
+                continue;
+            }
+            break;
+        }
+        self.text.get(start..self.pos).unwrap_or("").to_owned()
+    }
+
+    fn enter(&mut self) -> Result<()> {
+        self.depth += 1;
+        if self.depth > MAX_NESTING {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                format!("formula nests more than {MAX_NESTING} parentheses and function calls"),
+            ));
+        }
+        Ok(())
+    }
+
+    // ---- expressions ----
+
+    /// An expression; `union` says whether a `,` is the union operator or
+    /// ends a function argument.
+    fn expression(&mut self, union: bool) -> Result<Expr> {
+        self.climb(COMPARISON, union)
+    }
+
+    /// Precedence climbing over the value operators of level `min` and up
+    /// ([MS-XLSX] 2.2.2 `value-infix-operator`), left to right within a
+    /// level. The recursion grows with the precedence levels, not with the
+    /// number of operators.
+    fn climb(&mut self, min: u8, union: bool) -> Result<Expr> {
+        let mut left = self.unary(union)?;
+        while let Some((op, len)) = self.value_op().filter(|(op, _)| op.level() >= min) {
+            self.pos += len;
+            let right = self.climb(op.level() + 1, union)?;
+            left = push(left, op, right);
+        }
+        Ok(left)
+    }
+
+    /// The value operator that follows, if any, with its length.
+    fn value_op(&self) -> Option<(InfixOp, usize)> {
+        let rest = self.rest();
+        for (text, op) in [
+            ("<>", InfixOp::NotEqual),
+            ("<=", InfixOp::LessEqual),
+            (">=", InfixOp::GreaterEqual),
+            ("=", InfixOp::Equal),
+            ("<", InfixOp::Less),
+            (">", InfixOp::Greater),
+            ("&", InfixOp::Concat),
+            ("+", InfixOp::Add),
+            ("-", InfixOp::Subtract),
+            ("*", InfixOp::Multiply),
+            ("/", InfixOp::Divide),
+            ("^", InfixOp::Power),
+        ] {
+            if rest.starts_with(text) {
+                return Some((op, text.len()));
+            }
+        }
+        None
+    }
+
+    /// Prefix operators, then the reference operators, then `%`. The prefix
+    /// operators bind tighter than `%` (ECMA-376-1 §18.17.2.2), so `-x%` is
+    /// `(-x)%`.
+    fn unary(&mut self, union: bool) -> Result<Expr> {
+        let mut prefixes = Vec::new();
+        loop {
+            let start = self.pos;
+            let space = self.space();
+            let op = if self.eat('-') {
+                PrefixOp::Minus
+            } else if self.eat('+') {
+                PrefixOp::Plus
+            } else {
+                self.pos = start;
+                break;
+            };
+            prefixes.push((space, op));
+        }
+        let mut expr = self.reference_climb(INTERSECTION, union)?;
+        while let Some((space, op)) = prefixes.pop() {
+            expr = Expr::Prefix {
+                space,
+                op,
+                expr: Box::new(expr),
+            };
+        }
+        while self.eat('%') {
+            let space = self.space();
+            expr = Expr::Percent {
+                expr: Box::new(expr),
+                space,
+            };
+        }
+        Ok(expr)
+    }
+
+    /// Precedence climbing over the reference operators of level `min` and
+    /// up: intersection, union, range ([MS-XLSX] 2.2.2
+    /// `ref-infix-operator`). Both operands must be references.
+    fn reference_climb(&mut self, min: u8, union: bool) -> Result<Expr> {
+        let mut left = Expr::Operand(self.operand()?);
+        loop {
+            let at = self.pos;
+            let op = match self.peek() {
+                Some(':') => InfixOp::Range,
+                Some(',') if union => InfixOp::Union,
+                // The intersection is the last space of the run before an
+                // operand; a run ending with CR LF is no operator.
+                _ if self.starts_operand() && left.trailing_space().ends_with(' ') => {
+                    InfixOp::Intersection
+                }
+                _ => break,
+            };
+            if op.level() < min {
+                break;
+            }
+            if !left.is_reference() {
+                return Err(self.expected_at(at, "a reference before the operator"));
+            }
+            if op == InfixOp::Intersection {
+                left.trailing_space().pop();
+            } else {
+                self.pos += 1;
+            }
+            let right_at = self.pos;
+            let right = self.reference_climb(op.level() + 1, union)?;
+            if !right.is_reference() {
+                return Err(self.expected_at(right_at, "a reference after the operator"));
+            }
+            left = push(left, op, right);
+        }
+        Ok(left)
+    }
+
+    /// Whether the next character can start an operand, which after a space
+    /// makes the space an intersection.
+    fn starts_operand(&self) -> bool {
+        self.peek()
+            .is_some_and(|c| is_name_start(c) || c.is_ascii_digit() || "$\"#({'[.".contains(c))
+    }
+
+    // ---- operands ----
+
+    fn operand(&mut self) -> Result<Operand> {
+        let before = self.space();
+        let kind = self.operand_kind()?;
+        let after = self.space();
+        Ok(Operand {
+            before,
+            kind,
+            after,
+        })
+    }
+
+    fn operand_kind(&mut self) -> Result<OperandKind> {
+        let start = self.pos;
+        match self.peek() {
+            Some('(') => {
+                self.pos += 1;
+                self.enter()?;
+                let inner = self.expression(true)?;
+                if !self.eat(')') {
+                    return Err(self.expected("')'"));
+                }
+                self.depth -= 1;
+                Ok(OperandKind::Paren(Box::new(inner)))
+            }
+            Some('"') => Ok(OperandKind::Constant(Constant::Text(self.string()?))),
+            Some('{') => self.array(),
+            Some('#') => match self.error_code() {
+                Some(code) => Ok(OperandKind::Constant(Constant::Error(code))),
+                None => Err(self.expected("an error code")),
+            },
+            Some(c)
+                if c == '\''
+                    || c == '['
+                    || c == '$'
+                    || c == '.'
+                    || c.is_ascii_digit()
+                    || is_name_start(c) =>
+            {
+                self.reference_or_name(start)
+            }
+            _ => Err(self.expected("an operand")),
+        }
+    }
+
+    /// `error-constant`, without regard to case.
+    fn error_code(&mut self) -> Option<ErrorValue> {
+        ERROR_CODES
+            .into_iter()
+            .find(|code| self.eat_word(code.code()))
+    }
+
+    /// `string-constant`: `""` stands for one `"`; every character must be
+    /// an XML `Char`.
+    fn string(&mut self) -> Result<String> {
+        self.pos += 1;
+        let mut text = String::new();
+        loop {
+            match self.peek() {
+                None => return Err(self.expected("'\"'")),
+                Some('"') => {
+                    self.pos += 1;
+                    if self.eat('"') {
+                        text.push('"');
+                    } else {
+                        return Ok(text);
+                    }
+                }
+                Some(c) if is_xml_char(c) => {
+                    self.pos += c.len_utf8();
+                    text.push(c);
+                }
+                Some(_) => return Err(self.expected("a character that XML allows")),
+            }
+        }
+    }
+
+    /// `array-constant`: constants without whitespace, `,` between columns
+    /// and `;` between rows of the same length.
+    fn array(&mut self) -> Result<OperandKind> {
+        self.pos += 1;
+        let mut rows = vec![Vec::new()];
+        loop {
+            let constant = self.array_constant()?;
+            if let Some(row) = rows.last_mut() {
+                row.push(constant);
+            }
+            if self.eat(',') {
+                continue;
+            }
+            let at = self.pos;
+            let row_ended = self.eat(';');
+            if row_ended || self.peek() == Some('}') {
+                let width = rows.first().map_or(0, Vec::len);
+                if rows.last().map_or(0, Vec::len) != width {
+                    return Err(self.expected_at(at, "rows of the same length in the array"));
+                }
+            }
+            if row_ended {
+                rows.push(Vec::new());
+                continue;
+            }
+            if self.eat('}') {
+                return Ok(OperandKind::Array(rows));
+            }
+            return Err(self.expected("',', ';' or '}'"));
+        }
+    }
+
+    fn array_constant(&mut self) -> Result<Constant> {
+        match self.peek() {
+            Some('"') => Ok(Constant::Text(self.string()?)),
+            Some('#') => self
+                .error_code()
+                .map(Constant::Error)
+                .ok_or_else(|| self.expected("an error code")),
+            Some(c) if c == '-' || c == '.' || c.is_ascii_digit() => {
+                let negative = self.eat('-');
+                let number = self.number()?;
+                Ok(Constant::Number(if negative { -number } else { number }))
+            }
+            _ => self
+                .boolean()
+                .map(Constant::Bool)
+                .ok_or_else(|| self.expected("a constant")),
+        }
+    }
+
+    /// `TRUE` or `FALSE` not followed by a name character.
+    fn boolean(&mut self) -> Option<bool> {
+        let start = self.pos;
+        for (word, value) in [("TRUE", true), ("FALSE", false)] {
+            if self.eat_word(word) {
+                if self.peek().is_some_and(is_name_char) || self.peek() == Some('(') {
+                    self.pos = start;
+                    return None;
+                }
+                return Some(value);
+            }
+        }
+        None
+    }
+
+    /// `numerical-constant` without its sign.
+    fn number(&mut self) -> Result<f64> {
+        let start = self.pos;
+        let digits = |parser: &mut Self| {
+            let from = parser.pos;
+            while parser.peek().is_some_and(|c| c.is_ascii_digit()) {
+                parser.pos += 1;
+            }
+            parser.pos > from
+        };
+        let whole = digits(self);
+        if self.eat('.') && !digits(self) {
+            return Err(self.expected("a digit"));
+        } else if !whole && self.pos == start {
+            return Err(self.expected("a number"));
+        }
+        if self.peek().is_some_and(|c| c == 'E' || c == 'e') {
+            self.pos += 1;
+            if !self.eat('+') {
+                self.eat('-');
+            }
+            if !digits(self) {
+                return Err(self.expected("the digits of the exponent"));
+            }
+        }
+        if self.peek().is_some_and(is_name_char) {
+            return Err(self.expected("an operator after the number"));
+        }
+        let text = self.text.get(start..self.pos).unwrap_or("");
+        match text.parse::<f64>() {
+            Ok(value) if value.is_finite() => Ok(value),
+            _ => Err(self.expected_at(start, "a number Excel can store")),
+        }
+    }
+
+    // ---- references, names and calls ----
+
+    fn reference_or_name(&mut self, start: usize) -> Result<OperandKind> {
+        if let Some(prefix) = self.prefix()? {
+            return self.after_prefix(prefix, start);
+        }
+        if self.peek() == Some('[') {
+            return self.structured_reference(start);
+        }
+        if let Some(area) = self.area() {
+            if let Area::Cell(_) = area
+                && self.peek() == Some('(')
+            {
+                // [MS-XLSX] 2.2.2 `cell-function-call`.
+                let name = self
+                    .text
+                    .get(start..self.pos)
+                    .unwrap_or("")
+                    .to_ascii_uppercase();
+                return self.call(name);
+            }
+            return Ok(OperandKind::Reference(Reference { sheets: None, area }));
+        }
+        if self.peek().is_some_and(|c| c.is_ascii_digit() || c == '.') {
+            return Ok(OperandKind::Constant(Constant::Number(self.number()?)));
+        }
+        if let Some(value) = self.boolean() {
+            return Ok(OperandKind::Constant(Constant::Bool(value)));
+        }
+        let word = self.word();
+        if word.is_empty() {
+            return Err(self.expected("an operand"));
+        }
+        if self.peek() == Some('(') {
+            let name =
+                function_name(&word).ok_or_else(|| self.expected_at(start, "a function name"))?;
+            return self.call(name);
+        }
+        if self.peek() == Some('[') {
+            return self.structured_reference(start);
+        }
+        if !is_name(&word) {
+            return Err(self.expected_at(start, "a reference, a name or a function call"));
+        }
+        Ok(OperandKind::Name(Name {
+            scope: Scope::Workbook,
+            text: word,
+        }))
+    }
+
+    /// A run of name characters.
+    fn word(&mut self) -> String {
+        let start = self.pos;
+        if self.peek().is_some_and(is_name_start) {
+            while let Some(c) = self.peek().filter(|&c| is_name_char(c)) {
+                self.pos += c.len_utf8();
+            }
+        }
+        self.text.get(start..self.pos).unwrap_or("").to_owned()
+    }
+
+    /// The Sheet or Workbook prefix up to its `!`, if the text starts with
+    /// one; otherwise nothing is consumed.
+    fn prefix(&mut self) -> Result<Option<PrefixKind>> {
+        let start = self.pos;
+        if self.peek() == Some('\'') {
+            return self.quoted_prefix().map(Some);
+        }
+        let workbook = self.workbook_index();
+        if workbook.is_some() && self.eat('!') {
+            return Ok(Some(PrefixKind::Book(workbook.unwrap_or_default())));
+        }
+        let first = self.sheet_word();
+        let last = if first.is_some() && self.eat(':') {
+            let Some(last) = self.sheet_word() else {
+                self.pos = start;
+                return Ok(None);
+            };
+            Some(last)
+        } else {
+            None
+        };
+        match first {
+            Some(first) if self.eat('!') => Ok(Some(PrefixKind::Sheets(Sheets {
+                workbook,
+                first,
+                last,
+                quoted: false,
+            }))),
+            _ => {
+                self.pos = start;
+                Ok(None)
+            }
+        }
+    }
+
+    /// `workbook-index`: `[` digits `]`.
+    fn workbook_index(&mut self) -> Option<u32> {
+        let start = self.pos;
+        if !self.eat('[') {
+            return None;
+        }
+        let digits_start = self.pos;
+        while self.peek().is_some_and(|c| c.is_ascii_digit()) {
+            self.pos += 1;
+        }
+        let digits = self.text.get(digits_start..self.pos).unwrap_or("");
+        match digits.parse() {
+            Ok(index) if self.eat(']') => Some(index),
+            _ => {
+                self.pos = start;
+                None
+            }
+        }
+    }
+
+    /// An unquoted Sheet name. The grammar allows nearly any character in
+    /// `sheet-name`, which would make `F(Sheet1!A1)` ambiguous; like Excel,
+    /// an unquoted name here holds only name characters (no `\` or `?`).
+    fn sheet_word(&mut self) -> Option<String> {
+        let start = self.pos;
+        while let Some(c) = self
+            .peek()
+            .filter(|&c| is_name_char(c) && c != '\\' && c != '?')
+        {
+            self.pos += c.len_utf8();
+        }
+        (self.pos > start).then(|| self.text.get(start..self.pos).unwrap_or("").to_owned())
+    }
+
+    /// `'[1]Sheet 1'!` or `'Sheet 1:Sheet 3'!`.
+    fn quoted_prefix(&mut self) -> Result<PrefixKind> {
+        self.pos += 1;
+        let workbook = self.workbook_index();
+        let first = self.quoted_sheet_name()?;
+        let last = if self.eat(':') {
+            Some(self.quoted_sheet_name()?)
+        } else {
+            None
+        };
+        if !self.eat('\'') {
+            return Err(self.expected("'''"));
+        }
+        if !self.eat('!') {
+            return Err(self.expected("'!'"));
+        }
+        Ok(PrefixKind::Sheets(Sheets {
+            workbook,
+            first,
+            last,
+            quoted: true,
+        }))
+    }
+
+    /// `sheet-name-special`: `''` for an apostrophe, never at the edges.
+    fn quoted_sheet_name(&mut self) -> Result<String> {
+        let start = self.pos;
+        let mut name = String::new();
+        loop {
+            match self.peek() {
+                Some('\'') if self.peek_at(1) == Some('\'') => {
+                    if self.pos == start {
+                        return Err(self.expected("a Sheet name"));
+                    }
+                    self.pos += 2;
+                    name.push('\'');
+                }
+                Some(c) if c != '\'' && !"*[]\\:/?\u{3}".contains(c) && is_xml_char(c) => {
+                    self.pos += c.len_utf8();
+                    name.push(c);
+                }
+                _ => break,
+            }
+        }
+        if name.is_empty()
+            || name.ends_with('\'')
+                && self
+                    .text
+                    .get(..self.pos)
+                    .is_some_and(|done| done.ends_with("''"))
+        {
+            return Err(self.expected_at(start, "a Sheet name"));
+        }
+        Ok(name)
+    }
+
+    fn after_prefix(&mut self, prefix: PrefixKind, start: usize) -> Result<OperandKind> {
+        let sheets = match prefix {
+            PrefixKind::Book(workbook) => {
+                let text = self.word();
+                if !is_name(&text) {
+                    return Err(self.expected("a name"));
+                }
+                if self.peek() == Some('[') {
+                    return self.structured_reference(start);
+                }
+                return Ok(OperandKind::Name(Name {
+                    scope: Scope::Book(workbook),
+                    text,
+                }));
+            }
+            PrefixKind::Sheets(sheets) => sheets,
+        };
+        if sheets.last.is_none() && self.eat_word("#REF!") {
+            return Ok(OperandKind::Reference(Reference {
+                sheets: Some(sheets),
+                area: Area::Error,
+            }));
+        }
+        if let Some(area) = self.area() {
+            return Ok(OperandKind::Reference(Reference {
+                sheets: Some(sheets),
+                area,
+            }));
+        }
+        if sheets.last.is_none() {
+            let word = self.word();
+            if is_name(&word) && self.peek() != Some('(') {
+                return Ok(OperandKind::Name(Name {
+                    text: word,
+                    scope: Scope::Sheet(sheets),
+                }));
+            }
+        }
+        Err(self.expected("a reference after '!'"))
+    }
+
+    /// `A1-reference`: a cell, an area, columns or rows, not followed by a
+    /// name character. Nothing is consumed if the text is not one.
+    fn area(&mut self) -> Option<Area> {
+        let start = self.pos;
+        let area = self.area_parts();
+        if area.is_none() || self.peek().is_some_and(is_name_char) {
+            self.pos = start;
+            return None;
+        }
+        area
+    }
+
+    fn area_parts(&mut self) -> Option<Area> {
+        let start = self.pos;
+        if let Some(column) = self.column() {
+            if let Some(row) = self.row() {
+                let first = CellRef { column, row };
+                let before_colon = self.pos;
+                if self.eat(':') {
+                    if let Some(second) = self.cell() {
+                        return Some(Area::Cells(first, second));
+                    }
+                    self.pos = before_colon;
+                }
+                return Some(Area::Cell(first));
+            }
+            if self.eat(':')
+                && let Some(last) = self.column()
+                && !self.peek().is_some_and(|c| c.is_ascii_digit() || c == '$')
+            {
+                return Some(Area::Columns(column, last));
+            }
+            self.pos = start;
+            return None;
+        }
+        if let Some(first) = self.row()
+            && self.eat(':')
+            && let Some(last) = self.row()
+        {
+            return Some(Area::Rows(first, last));
+        }
+        self.pos = start;
+        None
+    }
+
+    fn cell(&mut self) -> Option<CellRef> {
+        let start = self.pos;
+        if let Some(column) = self.column()
+            && let Some(row) = self.row()
+        {
+            return Some(CellRef { column, row });
+        }
+        self.pos = start;
+        None
+    }
+
+    /// `A1-column`: one to three letters up to `XFD`, optionally after `$`.
+    fn column(&mut self) -> Option<Column> {
+        let start = self.pos;
+        let absolute = self.eat('$');
+        let letters_start = self.pos;
+        let mut index: u32 = 0;
+        while let Some(c) = self.peek().filter(char::is_ascii_alphabetic) {
+            index = index * 26 + u32::from(c.to_ascii_uppercase() as u8 - b'A') + 1;
+            self.pos += 1;
+            if self.pos - letters_start > 3 {
+                break;
+            }
+        }
+        let letters = self.pos - letters_start;
+        match u16::try_from(index - u32::from(letters > 0)) {
+            Ok(index) if (1..=3).contains(&letters) && u32::from(index) < COLUMNS => {
+                Some(Column { index, absolute })
+            }
+            _ => {
+                self.pos = start;
+                None
+            }
+        }
+    }
+
+    /// `A1-row`: 1 to 1,048,576 without leading zeros, optionally after `$`.
+    fn row(&mut self) -> Option<Row> {
+        let start = self.pos;
+        let absolute = self.eat('$');
+        let digits_start = self.pos;
+        while self.peek().is_some_and(|c| c.is_ascii_digit()) && self.pos - digits_start < 8 {
+            self.pos += 1;
+        }
+        let digits = self.text.get(digits_start..self.pos).unwrap_or("");
+        match digits.parse::<u32>() {
+            Ok(number) if !digits.starts_with('0') && (1..=ROWS).contains(&number) => Some(Row {
+                index: number - 1,
+                absolute,
+            }),
+            _ => {
+                self.pos = start;
+                None
+            }
+        }
+    }
+
+    /// `structure-reference`, kept as written: the brackets must balance,
+    /// with `'` escaping the next character.
+    fn structured_reference(&mut self, start: usize) -> Result<OperandKind> {
+        let mut depth = 0_u32;
+        loop {
+            match self.peek() {
+                Some('[') => depth += 1,
+                Some(']') => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        self.pos += 1;
+                        break;
+                    }
+                }
+                Some('\'') => self.pos += 1,
+                Some(_) => {}
+                None => return Err(self.expected("']'")),
+            }
+            if let Some(c) = self.peek() {
+                self.pos += c.len_utf8();
+            }
+        }
+        Ok(OperandKind::StructuredReference(
+            self.text.get(start..self.pos).unwrap_or("").to_owned(),
+        ))
+    }
+
+    /// The arguments of a call, after its name.
+    fn call(&mut self, name: String) -> Result<OperandKind> {
+        self.pos += 1;
+        self.enter()?;
+        let mut args = Vec::new();
+        let start = self.pos;
+        let space = self.space();
+        if self.eat(')') {
+            self.depth -= 1;
+            return Ok(OperandKind::Call(Call { name, args, space }));
+        }
+        self.pos = start;
+        loop {
+            let start = self.pos;
+            let space = self.space();
+            if matches!(self.peek(), Some(',' | ')')) {
+                args.push(Argument::Empty(space));
+            } else {
+                self.pos = start;
+                args.push(Argument::Expr(self.expression(false)?));
+            }
+            if self.eat(',') {
+                continue;
+            }
+            if self.eat(')') {
+                self.depth -= 1;
+                return Ok(OperandKind::Call(Call {
+                    name,
+                    args,
+                    space: Space::new(),
+                }));
+            }
+            return Err(self.expected("',' or ')'"));
+        }
+    }
+}
+
+enum PrefixKind {
+    Sheets(Sheets),
+    /// `book-prefix`: `[1]!`.
+    Book(u32),
+}
+
+/// `left op right`, appended to `left` when it is a chain of the same
+/// precedence level, which the climbing loops build left to right.
+fn push(left: Expr, op: InfixOp, right: Expr) -> Expr {
+    match left {
+        Expr::Infix { first, mut rest }
+            if rest
+                .first()
+                .is_some_and(|(chained, _)| chained.level() == op.level()) =>
+        {
+            rest.push((op, right));
+            Expr::Infix { first, rest }
+        }
+        left => Expr::Infix {
+            first: Box::new(left),
+            rest: vec![(op, right)],
+        },
+    }
+}
+
+/// The name a call keeps (spec §5.2): a known function in uppercase, a future
+/// function without the prefix its table entry gives it; any other valid name
+/// as written. `None` if `word` cannot name a function.
+fn function_name(word: &str) -> Option<String> {
+    let upper = word.to_ascii_uppercase();
+    let bare = upper.strip_suffix('?').unwrap_or(&upper);
+    if contains(functions::FUNCTIONS, &upper) || contains(functions::COMMANDS, bare) {
+        return Some(upper);
+    }
+    let (prefix, name) = if let Some(name) = upper.strip_prefix("_XLFN._XLWS.") {
+        (Prefix::XlfnXlws, name)
+    } else if let Some(name) = upper.strip_prefix("_XLFN.") {
+        (Prefix::Xlfn, name)
+    } else {
+        (Prefix::None, upper.as_str())
+    };
+    if let Some(&(_, table_prefix)) = super::future_function(name)
+        && (prefix == Prefix::None || prefix == table_prefix)
+    {
+        return Some(name.to_owned());
+    }
+    is_name(word).then(|| word.to_owned())
+}
+
+fn contains(list: &[&str], upper: &str) -> bool {
+    list.binary_search(&upper).is_ok()
+}
+
+/// [MS-XLSX] 2.2.2 `name`, with its exclusions: not `TRUE` or `FALSE`, not a
+/// cell reference, not in a function or command list, not an R1C1 reference.
+fn is_name(word: &str) -> bool {
+    let mut chars = word.chars();
+    if !chars.next().is_some_and(is_name_start) || !chars.all(is_name_char) {
+        return false;
+    }
+    let upper = word.to_ascii_uppercase();
+    let bare = upper.strip_suffix('?').unwrap_or(&upper);
+    let worksheet_only = upper
+        .strip_prefix("_XLFN._XLWS.")
+        .is_some_and(|name| contains(functions::WORKSHEET_ONLY, name));
+    !(upper == "TRUE"
+        || upper == "FALSE"
+        || is_cell(&upper)
+        || contains(functions::FUNCTIONS, &upper)
+        || contains(functions::COMMANDS, bare)
+        || contains(functions::FUTURE_GRAMMAR, &upper)
+        || worksheet_only
+        || is_r1c1(&upper))
+}
+
+/// Whether `upper` is exactly an `A1-cell` without `$`.
+fn is_cell(upper: &str) -> bool {
+    let mut parser = Parser {
+        text: upper,
+        pos: 0,
+        depth: 0,
+    };
+    parser.cell().is_some() && parser.pos == upper.len()
+}
+
+/// [MS-XLSX] 2.2.2 `R1C1-cell-reference`: `R5`, `C3`, `R5C3` or `C3R5` with
+/// numbers inside the grid.
+fn is_r1c1(upper: &str) -> bool {
+    let part = |text: &str, letter: char, max: u32| -> Option<usize> {
+        let digits = text.strip_prefix(letter)?;
+        let len = digits.chars().take_while(char::is_ascii_digit).count();
+        let number: u32 = digits.get(..len)?.parse().ok()?;
+        (1..=max).contains(&number).then_some(len + 1)
+    };
+    let both = |first: char, first_max, second: char, second_max| {
+        part(upper, first, first_max).is_some_and(|len| {
+            len == upper.len()
+                || upper
+                    .get(len..)
+                    .and_then(|rest| part(rest, second, second_max))
+                    == Some(upper.len() - len)
+        })
+    };
+    both('R', ROWS, 'C', COLUMNS) || both('C', COLUMNS, 'R', ROWS)
+}
+
+/// `name-start-character`: a letter, `_`, `\` or a character beyond ASCII.
+fn is_name_start(c: char) -> bool {
+    c.is_ascii_alphabetic() || c == '_' || c == '\\' || !c.is_ascii()
+}
+
+/// `name-character`: a start character, a digit, `.` or `?`.
+fn is_name_char(c: char) -> bool {
+    is_name_start(c) || c.is_ascii_digit() || c == '.' || c == '?'
+}
+
+/// The `Char` production of XML 1.0.
+fn is_xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..)
+}
