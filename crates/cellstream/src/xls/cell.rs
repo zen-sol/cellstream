@@ -60,10 +60,11 @@ pub(crate) fn error_code(value: &ErrorValue) -> Result<u8> {
 )]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum CachedResult<'a> {
-    /// No result: [MS-XLS] 2.5.133 "blank string", which reads back as
-    /// Empty.
+    /// No result. xls has no form of its own for it: like the empty String
+    /// it becomes the "blank string" of [MS-XLS] 2.5.133 (spec §9.2).
     Empty,
-    /// A String, possibly empty, in a `String` record after the `Formula`.
+    /// A String, in a `String` record after the `Formula`; the empty String
+    /// is a "blank string", as Excel writes `=""` (`formula-probes.xls`).
     String(&'a str),
     /// A Number checked by [`number`].
     Number(f64),
@@ -73,8 +74,8 @@ pub(crate) enum CachedResult<'a> {
 }
 
 /// The records of a Cell with a Formula ([MS-XLS] 2.1.7.20.6 `FORMULA`):
-/// `Formula`, then for a String result `String` and its `Continue`
-/// records. `rgce` and `extra` are the compiled formula and its `RgbExtra`;
+/// `Formula`, then for a non-empty String result `String` and its
+/// `Continue` records. `rgce` and `extra` are the compiled formula and its `RgbExtra`;
 /// `fill` is whether the cell format has a fill or center-across-selection
 /// alignment.
 #[cfg_attr(
@@ -90,6 +91,11 @@ pub(crate) fn formula_records(
     // [MS-XLS] 2.4.127 Formula: cell, val, flags (no fAlwaysCalc, spec
     // §9.2), chn, then the CellParsedFormula (2.5.198.3).
     let flags: u16 = if fill { 0x0004 } else { 0 };
+    // Spec §9.2: Excel writes `=""` as a blank string, without `String`.
+    let result = match result {
+        CachedResult::String("") => CachedResult::Empty,
+        other => other,
+    };
     let cce = u16::try_from(rgce.len()).unwrap_or(u16::MAX);
     let formula = Record::new(kind::FORMULA)
         .u16(row)
@@ -195,10 +201,15 @@ mod tests {
         let filled = formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[9]), true);
         assert_eq!(&filled[0].data[14..16], &[0x04, 0]);
         assert_eq!(filled[0].data.last(), Some(&9));
-        let text = formula_records((0, 0, 0), CachedResult::String(""), (&rgce, &[]), false);
-        assert_eq!(text.len(), 2);
-        assert_eq!(text[1].kind, kind::STRING);
-        assert_eq!(text[1].data, [0, 0, 0]);
+        // The empty String is a blank string without String record, as
+        // Excel writes `=""`, the same as no result (spec §9.2).
+        let empty = formula_records((0, 0, 0), CachedResult::String(""), (&rgce, &[]), false);
+        assert_eq!(empty.len(), 1);
+        assert_eq!(&empty[0].data[6..14], &[3, 0, 0, 0, 0, 0, 0xFF, 0xFF]);
+        assert_eq!(
+            empty,
+            formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[]), false)
+        );
         let text = formula_records(
             (0, 0, 0),
             CachedResult::String("a\u{e8}"),
