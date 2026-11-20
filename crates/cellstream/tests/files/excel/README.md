@@ -42,6 +42,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `protection-sheet` | xlsx, xls | Sheet protetto (password `cellstream`), file non cifrato | Si legge normalmente |
 | `macro` | xlsm | Una macro banale in un modulo | Il lettore ignora `vbaProject.bin` |
 | `excel-01-…` a `excel-11-…` | xls | I file della checklist della Fase 1 scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse) | Rilettura dal lettore xls della Fase 4: confronto con quanto scritto |
+| `excel-01-…` a `excel-10-…` | xlsx | I file della checklist della Fase 2 scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse, salvati da `C:\cellstream-fixtures\`); esclusi `08-…-128` (Excel lo ripara) e `10-…-x000D` (uguale all'altro `10`) | Rilettura dal lettore xlsx della Fase 4: confronto con quanto scritto |
 
 ## Fatti ricavati dalle fixture
 
@@ -161,6 +162,8 @@ Oltre a quanto sopra, la checklist prova i punti che le specifiche non chiudono 
 - un Number subnormale (Excel lo rilegge come 0: ora dà `InvalidValue`, §9.1);
 - 600 font distinti, un font da 10,3 punti;
 - Number Format da 127 e da 128 caratteri (in origine 255 e 256: Excel ripara già da 128, §5.3.1).
+
+Infine: risalvare ogni file come xlsx con il prefisso `excel-` e committarli in questa cartella, con le stesse precauzioni della Fase 1 per i dati personali (nome utente `cellstream`; Controlla documento > Rimuovi tutto in tutti i file tranne `01`). In più, **salvare da una cartella che non contiene il nome utente**, per esempio `C:\cellstream-fixtures\`: Excel scrive il percorso in `xl/workbook.xml` (`x15ac:absPath`) e Controlla documento non lo toglie. Prima del commit si cerca il nome utente in tutte le parti decompresse. Si saltano `08-number-format-128.xlsx`, che Excel ripara, e `10-carriage-return-x000D.xlsx`, che Excel rilegge uguale all'altro.
 
 **Esito** (2026-11-20, Excel per Microsoft 365 versione 2610, build 16.0.20527.20196), con i dettagli nel [ticket della Fase 2](https://github.com/zen-sol/cellstream/issues/79#issuecomment-7046897104):
 - tutti i file si aprono senza riparazione, tranne i Number Format da 128 caratteri in su: il limite scende a 127 (spec §5.3.1);
