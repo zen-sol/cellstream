@@ -1,0 +1,390 @@
+//! Tests of the parser and the emitter: [MS-XLSX] 2.2.2 production by
+//! production, then the round-trip properties of spec §12.
+
+use proptest::prelude::*;
+
+use super::ast::{Area, Expr, OperandKind};
+use super::emit::canonical;
+use super::parser::{MAX_NESTING, parse};
+use crate::ErrorKind;
+
+/// The canonical text of `text`, which must parse.
+fn round(text: &str) -> String {
+    match parse(text) {
+        Ok(formula) => canonical(&formula),
+        Err(error) => panic!("{text:?} should parse: {error}"),
+    }
+}
+
+fn rejects(text: &str) -> String {
+    match parse(text) {
+        Ok(formula) => panic!("{text:?} should not parse, got {formula:?}"),
+        Err(error) => {
+            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text:?}: {error}");
+            error.to_string()
+        }
+    }
+}
+
+// Spec §5.2: the text starts with `=`.
+#[test]
+fn needs_the_leading_equals_sign() {
+    assert!(rejects("SUM(A1)").contains("must start with '='"));
+    assert!(rejects("").contains("must start with '='"));
+    assert!(rejects("=").contains("character 2: expected an operand"));
+}
+
+// [MS-XLSX] 2.2.2 `numerical-constant`, `string-constant`,
+// `logical-constant`, `error-constant`; ABNF strings ignore case.
+#[test]
+fn constants() {
+    assert_eq!(round("=1"), "=1");
+    assert_eq!(round("=1.50"), "=1.5");
+    assert_eq!(round("=.5"), "=0.5");
+    assert_eq!(round("=1e3"), "=1000");
+    assert_eq!(round("=1E+21"), "=1E+21");
+    assert_eq!(round("=2.5E-7"), "=2.5E-7");
+    assert_eq!(round("=\"a\"\"b\""), "=\"a\"\"b\"");
+    assert_eq!(round("=\"\""), "=\"\"");
+    assert_eq!(round("=true"), "=TRUE");
+    assert_eq!(round("=False"), "=FALSE");
+    assert_eq!(round("=#n/a"), "=#N/A");
+    assert_eq!(round("=#GETTING_DATA"), "=#GETTING_DATA");
+    assert_eq!(round("=#REF!"), "=#REF!");
+    rejects("=1.");
+    rejects("=1e");
+    rejects("=1E400");
+    rejects("=1A");
+    rejects("=\"open");
+    rejects("=\"a\u{1}b\"");
+    rejects("=#SPILL!");
+    rejects("=#FOO!");
+}
+
+// [MS-XLSX] 2.2.2 `array-constant`: no whitespace, rows of equal length,
+// negative numbers allowed.
+#[test]
+fn array_constants() {
+    assert_eq!(round("={1,2;3,4}"), "={1,2;3,4}");
+    assert_eq!(round("={-1,\"x\",true,#N/A}"), "={-1,\"x\",TRUE,#N/A}");
+    rejects("={1,2;3}");
+    rejects("={1;2,3}");
+    rejects("={1, 2}");
+    rejects("={}");
+    rejects("={{1}}");
+    rejects("={A1}");
+}
+
+// [MS-XLSX] 2.2.2 `A1-reference`; columns up to XFD, rows up to 1,048,576.
+#[test]
+fn references() {
+    assert_eq!(round("=a1"), "=A1");
+    assert_eq!(round("=$a$1:b$2"), "=$A$1:B$2");
+    assert_eq!(round("=XFD1048576"), "=XFD1048576");
+    assert_eq!(round("=A:C"), "=A:C");
+    assert_eq!(round("=$a:$c"), "=$A:$C");
+    assert_eq!(round("=1:3"), "=1:3");
+    assert_eq!(round("=$1:$3"), "=$1:$3");
+    // Outside the grid the text is a name, not a reference.
+    assert_eq!(round("=XFE1"), "=XFE1");
+    assert_eq!(round("=a1048577"), "=a1048577");
+    assert!(matches!(
+        parse("=XFE1").map(|f| f.expr),
+        Ok(Expr::Operand(operand)) if matches!(operand.kind, OperandKind::Name(_))
+    ));
+    // Not a cell (rows start at 1), so a name.
+    assert_eq!(round("=A0"), "=A0");
+    rejects("=0:1");
+}
+
+// Spec §5.2: Sheet names stay as written, apostrophes included.
+#[test]
+fn sheet_prefixes() {
+    assert_eq!(round("=Sheet1!a1"), "=Sheet1!A1");
+    assert_eq!(round("=sheet2!A1:B2"), "=sheet2!A1:B2");
+    assert_eq!(round("='My Sheet'!A1"), "='My Sheet'!A1");
+    assert_eq!(round("='It''s'!A1"), "='It''s'!A1");
+    assert_eq!(round("=Sheet1:Sheet3!A1"), "=Sheet1:Sheet3!A1");
+    assert_eq!(round("='Sheet 1:Sheet 3'!A:A"), "='Sheet 1:Sheet 3'!A:A");
+    assert_eq!(round("=Sheet1!#ref!"), "=Sheet1!#REF!");
+    assert_eq!(round("=[1]Sheet1!A1"), "=[1]Sheet1!A1");
+    assert_eq!(round("='[1]My Sheet'!A1"), "='[1]My Sheet'!A1");
+    assert_eq!(round("=Sheet1!Tax"), "=Sheet1!Tax");
+    assert_eq!(round("=[1]!Tax"), "=[1]!Tax");
+    assert_eq!(round("=SUM(Sheet1!A1)"), "=SUM(Sheet1!A1)");
+    // The name `My` intersected with `Sheet!A1`.
+    assert_eq!(round("=My Sheet!A1"), "=My Sheet!A1");
+    rejects("='My Sheet!A1");
+    rejects("=''It'!A1");
+    rejects("='It'''!A1");
+    rejects("='a*b'!A1");
+    rejects("=Sheet1:Sheet3!#REF!");
+    rejects("=!A1");
+}
+
+// [MS-XLSX] 2.2.2 `name` and its exclusions.
+#[test]
+fn names() {
+    assert_eq!(round("=Tax*2"), "=Tax*2");
+    assert_eq!(round("=_x.y?"), "=_x.y?");
+    assert_eq!(round("=\\back"), "=\\back");
+    assert_eq!(round("=città"), "=città");
+    rejects("=SUM");
+    rejects("=sum");
+    rejects("=R1C1");
+    // `R5` is the cell in column R, not an R1C1 reference.
+    assert_eq!(round("=R5"), "=R5");
+    rejects("=c3r2");
+    rejects("=_xlfn.XLOOKUP");
+    rejects("=ALERT?");
+}
+
+// [MS-XLSX] 2.2.2 `function-call` and spec §5.2 on prefixes.
+#[test]
+fn calls() {
+    assert_eq!(round("=sum(a1:b2)"), "=SUM(A1:B2)");
+    assert_eq!(round("=PI()"), "=PI()");
+    assert_eq!(round("=PI( )"), "=PI( )");
+    assert_eq!(round("=IF(A1,,B1)"), "=IF(A1,,B1)");
+    assert_eq!(round("=IF(A1, ,B1 )"), "=IF(A1, ,B1 )");
+    assert_eq!(round("=true()"), "=TRUE()");
+    assert_eq!(round("=xlookup(1,A:A,B:B)"), "=XLOOKUP(1,A:A,B:B)");
+    assert_eq!(round("=_xlfn.XLOOKUP(1,A:A,B:B)"), "=XLOOKUP(1,A:A,B:B)");
+    assert_eq!(round("=_xlfn._xlws.filter(A:A,B:B)"), "=FILTER(A:A,B:B)");
+    assert_eq!(round("=filter(A:A,B:B)"), "=FILTER(A:A,B:B)");
+    assert_eq!(round("=ECMA.CEILING(1,2)"), "=ECMA.CEILING(1,2)");
+    // A prefix the table does not give the function stays (spec §5.2).
+    assert_eq!(
+        round("=_xlfn.ECMA.CEILING(1,2)"),
+        "=_xlfn.ECMA.CEILING(1,2)"
+    );
+    assert_eq!(round("=_xlfn.NEWFN(1)"), "=_xlfn.NEWFN(1)");
+    assert_eq!(round("=myUdf(1)"), "=myUdf(1)");
+    assert_eq!(round("=a1(2)"), "=A1(2)");
+    assert_eq!(round("=SUM((A1,B1))"), "=SUM((A1,B1))");
+    rejects("=SUM (A1)");
+    rejects("=R1C1(2)");
+    rejects("=SUM(A1");
+    rejects("=SUM(A1;B1)");
+}
+
+// ECMA-376-1 §18.17.2.2 precedence, kept in the tree shape.
+#[test]
+fn precedence() {
+    assert_eq!(round("=1+2*3^4%&\"x\"=-A1"), "=1+2*3^4%&\"x\"=-A1");
+    let tree = |text: &str| parse(text).map(|formula| formula.expr);
+    // `-` binds tighter than `^`: `-2^2` is `(-2)^2`.
+    assert!(
+        matches!(tree("=-2^2"), Ok(Expr::Infix { first, .. }) if matches!(*first, Expr::Prefix { .. }))
+    );
+    // `%` applies to `-x`.
+    assert!(matches!(tree("=-1%"), Ok(Expr::Percent { .. })));
+    // Left to right within a level, in one chain.
+    assert!(matches!(tree("=1-2-3+4"), Ok(Expr::Infix { rest, .. }) if rest.len() == 3));
+    assert_eq!(round("=--1"), "=--1");
+    assert_eq!(round("=+A1"), "=+A1");
+    assert_eq!(round("=1<>2"), "=1<>2");
+    assert_eq!(round("=1<=2>=3"), "=1<=2>=3");
+}
+
+// [MS-XLSX] 2.2.2 `ref-infix-operator`: range, union, intersection, between
+// references only.
+#[test]
+fn reference_operators() {
+    assert_eq!(round("=A1:B2 B1:C3"), "=A1:B2 B1:C3");
+    assert_eq!(round("=A1  B1"), "=A1  B1");
+    assert_eq!(round("=(A1,B1)"), "=(A1,B1)");
+    assert_eq!(round("=A1,B1"), "=A1,B1");
+    assert_eq!(round("=A1 : B2"), "=A1 : B2");
+    assert_eq!(round("=A1:INDEX(B:B,2)"), "=A1:INDEX(B:B,2)");
+    assert_eq!(round("=Tax:B2"), "=Tax:B2");
+    assert_eq!(round("=A1 (B1)"), "=A1 (B1)");
+    rejects("=1 2");
+    rejects("=A1 1");
+    rejects("=1:A1");
+    rejects("=A1:SUM(B1)");
+    rejects("=\"a\",B1");
+    rejects("=A1\r\nB1");
+}
+
+// [MS-XLSX] 2.2.2 `whitespace`: spaces and CR LF, kept where they are.
+#[test]
+fn whitespace() {
+    assert_eq!(round("= 1 + 2 "), "= 1 + 2 ");
+    assert_eq!(round("=SUM( A1 , B1 )"), "=SUM( A1 , B1 )");
+    assert_eq!(round("=1\r\n+2"), "=1\r\n+2");
+    assert_eq!(round("=- 1 % "), "=- 1 % ");
+    assert_eq!(round("=( 1 )"), "=( 1 )");
+    rejects("=1\n+2");
+    rejects("=1\r+2");
+    rejects("=1\t+2");
+}
+
+// Spec §5.2: the position is in characters, the `=` being the first.
+#[test]
+fn error_messages_give_the_position() {
+    let message = rejects("=SUM(A1,B1");
+    assert!(
+        message.contains("formula syntax error at character 11: expected ',' or ')'"),
+        "{message}"
+    );
+    let message = rejects("=\"è\"+)");
+    assert!(
+        message.contains("at character 6: expected an operand"),
+        "{message}"
+    );
+}
+
+#[test]
+fn nesting_is_bounded() {
+    let depth = usize::try_from(MAX_NESTING).unwrap_or(usize::MAX);
+    let nested = |n: usize| format!("={}1{}", "(".repeat(n), ")".repeat(n));
+    // The deepest accepted nesting, with calls, parses, emits and drops on a
+    // 1 MiB stack (the main thread of Windows) even in a debug build.
+    let deepest = format!("={}1{}", "SUM(-A1:B2%+".repeat(depth), ")".repeat(depth));
+    let handle = std::thread::Builder::new()
+        .stack_size(1 << 20)
+        .spawn(move || {
+            let formula = parse(&deepest).map_err(|error| error.to_string())?;
+            let text = canonical(&formula);
+            drop(formula);
+            Ok::<_, String>(text == deepest)
+        })
+        .unwrap();
+    assert_eq!(handle.join().unwrap(), Ok(true));
+    let error = parse(&nested(depth + 1)).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+    let calls = format!("={}1{}", "ABS(".repeat(depth + 1), ")".repeat(depth + 1));
+    assert_eq!(parse(&calls).unwrap_err().kind(), ErrorKind::LimitExceeded);
+}
+
+#[test]
+fn long_chains_stay_shallow() {
+    let text = format!("=1{}", "+1".repeat(4_000));
+    assert_eq!(round(&text), text);
+}
+
+#[test]
+fn reference_areas_are_zero_based() {
+    let Ok(Expr::Operand(operand)) = parse("=$B$3").map(|f| f.expr) else {
+        panic!("not an operand");
+    };
+    let OperandKind::Reference(reference) = operand.kind else {
+        panic!("not a reference");
+    };
+    let Area::Cell(cell) = reference.area else {
+        panic!("not a cell");
+    };
+    assert_eq!((cell.column.index, cell.row.index), (1, 2));
+    assert!(cell.column.absolute && cell.row.absolute);
+}
+
+// ---- properties (spec §12) ----
+
+/// Whitespace for a slot: never ending with CR LF, so that a space before it
+/// still reads as an intersection.
+fn space() -> impl Strategy<Value = String> {
+    prop_oneof![
+        4 => Just(String::new()),
+        1 => Just(" ".to_owned()),
+        1 => Just("\r\n ".to_owned()),
+        1 => Just("  ".to_owned()),
+    ]
+}
+
+fn operand(text: impl Strategy<Value = String>) -> impl Strategy<Value = String> {
+    (space(), text, space()).prop_map(|(before, text, after)| format!("{before}{text}{after}"))
+}
+
+/// A reference expression as text.
+fn reference_text() -> impl Strategy<Value = String> {
+    let leaf = prop_oneof![
+        "\\$?[A-Z]{1,2}\\$?[1-9][0-9]{0,3}",
+        "[A-Z]{1,2}[1-9]:\\$?[A-Z]{1,2}[1-9][0-9]{0,2}",
+        "\\$?[A-C]:\\$?[D-F]",
+        "[1-9]:[1-9][0-9]",
+        "nm_[a-z]{1,4}",
+        "(Sheet1|'My Sheet'|'It''s'|S1:S3)![A-Z][1-9]",
+    ];
+    operand(leaf).prop_recursive(2, 6, 2, |inner| {
+        prop_oneof![
+            (inner.clone(), inner.clone()).prop_map(|(a, b)| format!("{a}:{b}")),
+            (inner.clone(), inner.clone()).prop_map(|(a, b)| format!("{a} {b}")),
+            (inner.clone(), inner.clone()).prop_map(|(a, b)| format!("({a},{b})")),
+            operand(inner.clone().prop_map(|a| format!("({a})"))),
+            operand(inner.prop_map(|a| format!("INDEX({a},1)"))),
+        ]
+    })
+}
+
+/// Any expression as text.
+fn expression_text() -> impl Strategy<Value = String> {
+    let leaf = prop_oneof![
+        reference_text(),
+        operand("[0-9]{1,4}(\\.[0-9]{1,3})?(E[+-]?[0-9]{1,2})?".prop_map(String::from)),
+        operand("\"([a-z ]|\"\"){0,4}\"".prop_map(String::from)),
+        operand(
+            prop_oneof![Just("TRUE"), Just("#N/A"), Just("{1,-2;\"a\",TRUE}")]
+                .prop_map(String::from)
+        ),
+    ];
+    leaf.prop_recursive(3, 16, 3, |inner| {
+        let op = prop_oneof![
+            Just("+"),
+            Just("-"),
+            Just("*"),
+            Just("/"),
+            Just("^"),
+            Just("&"),
+            Just("="),
+            Just("<>"),
+            Just("<="),
+            Just(">"),
+        ];
+        prop_oneof![
+            (inner.clone(), op, inner.clone()).prop_map(|(a, op, b)| format!("{a}{op}{b}")),
+            (space(), inner.clone()).prop_map(|(s, a)| format!("{s}-{a}")),
+            (inner.clone(), space()).prop_map(|(a, s)| format!("{a}%{s}")),
+            operand(inner.clone().prop_map(|a| format!("({a})"))),
+            operand(
+                prop::collection::vec(prop_oneof![inner.clone(), space()], 0..4)
+                    .prop_map(|args| format!("SUM({})", args.join(",")))
+            ),
+            operand(
+                prop::collection::vec(inner, 1..3)
+                    .prop_map(|args| format!("my_udf({})", args.join(",")))
+            ),
+        ]
+    })
+}
+
+proptest! {
+    // No input makes the parser panic.
+    #[test]
+    fn never_panics(text in "\\PC{0,60}") {
+        let _ = parse(&text);
+        let _ = parse(&format!("={text}"));
+    }
+
+    // Formula-like noise: whatever parses emits text that parses to the same
+    // tree.
+    #[test]
+    fn whatever_parses_round_trips(text in "=[A-Z0-9 ,:()+\\-*/^&%$!\"'.#{};<>=_\\[\\]]{0,40}") {
+        if let Ok(formula) = parse(&text) {
+            let emitted = canonical(&formula);
+            prop_assert_eq!(parse(&emitted).ok(), Some(formula), "{:?} -> {:?}", text, emitted);
+        }
+    }
+
+    // Generated formulas parse; `parse(emit(ast)) == ast` and the text is
+    // stable.
+    #[test]
+    fn generated_formulas_round_trip(body in expression_text()) {
+        let text = format!("={body}");
+        let formula = parse(&text).map_err(|error| TestCaseError::fail(format!("{text:?}: {error}")))?;
+        let emitted = canonical(&formula);
+        let again = parse(&emitted).map_err(|error| TestCaseError::fail(format!("{emitted:?}: {error}")))?;
+        prop_assert_eq!(&again, &formula);
+        prop_assert_eq!(canonical(&again), emitted);
+    }
+}

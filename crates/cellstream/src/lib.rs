@@ -7,6 +7,11 @@ mod cfb;
 mod columns;
 mod date;
 mod error;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the writers use it from sub-part 3.4 of phase 3")
+)]
+mod formula;
 mod memory;
 mod merges;
 mod number_format;
