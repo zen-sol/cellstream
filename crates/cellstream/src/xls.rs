@@ -22,6 +22,7 @@ use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
 use self::sst::SharedStrings;
 use self::styles::{Styles, XfLookup};
 use crate::cfb::{Stream, write_container};
+use crate::columns::check_widths;
 use crate::memory::MemoryBudget;
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::serial::{date_serial, date_time_serial, duration_serial};
@@ -188,7 +189,7 @@ impl<W: Write> Writer<W> {
         self.guard(|this| {
             let others = this.sheets.iter().map(|s| s.name.as_str());
             check_sheet_name(name, others.chain(this.current.as_ref().map(Sheet::name)))?;
-            check_widths(column_widths)?;
+            check_widths(column_widths, MAX_COLUMN, "the 256 columns of xls")?;
             this.close_sheet()?;
             let first = this.sheets.is_empty();
             let sheet = Sheet::new(name.into(), first, column_widths);
@@ -530,32 +531,6 @@ fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
         ),
         Value::Duration(d) => (Prepared::Number(duration_serial(*d)), Some(DURATION_FORMAT)),
     })
-}
-
-/// Spec §5.4: widths from 0 to 255 characters, columns within the grid and
-/// given once.
-fn check_widths(widths: &[(u16, f64)]) -> Result<()> {
-    for (i, &(column, width)) in widths.iter().enumerate() {
-        let at = Location::default().with_column(column);
-        if column > MAX_COLUMN {
-            return Err(Error::new(
-                ErrorKind::LimitExceeded,
-                "column beyond the 256 columns of xls",
-            )
-            .with_location(at));
-        }
-        if !(0.0..=255.0).contains(&width) {
-            return Err(Error::new(
-                ErrorKind::InvalidValue,
-                format!("column width {width} is not a number of characters from 0 to 255"),
-            )
-            .with_location(at));
-        }
-        if widths[..i].iter().any(|&(other, _)| other == column) {
-            return Err(Error::new(ErrorKind::Usage, "column width given twice").with_location(at));
-        }
-    }
-    Ok(())
 }
 
 /// The records of the Globals Substream before the `BoundSheet8` records

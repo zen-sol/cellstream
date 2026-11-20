@@ -16,8 +16,10 @@ use std::marker::PhantomData;
 
 use self::sst::{SharedStrings, si_len};
 use self::styles::{Styles, Xf, XfLookup};
+use crate::columns::{check_widths, runs};
 use crate::error::column_name;
 use crate::memory::MemoryBudget;
+use crate::merges::{Grid, MergedRanges};
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::number_text::number_text;
 use crate::serial::{date_serial, date_time_serial, duration_serial};
@@ -27,8 +29,8 @@ use crate::temp::temp_file;
 use crate::xml::check_xml_text;
 use crate::zip_archive::ZipArchive;
 use crate::{
-    CellInput, DocumentProperties, Error, ErrorKind, ErrorValue, Format, Location, Result, Style,
-    StyleId, Value, WriteOptions,
+    CellInput, CellRange, DocumentProperties, Error, ErrorKind, ErrorValue, Format, Location,
+    Result, Style, StyleId, Value, WriteOptions,
 };
 
 /// The last 0-based row of the grid ([ECMA-376-1] §18.17.5.1, spec §9.0).
@@ -94,7 +96,29 @@ pub struct Writer<W: Write> {
 /// The Sheet being written.
 struct Sheet {
     last_row: Option<u32>,
+    merges: MergedRanges,
 }
+
+impl Sheet {
+    /// The most bytes of the end of the part: `</sheetData>`, the merged
+    /// ranges and `</worksheet>`, with `extra_merges` more ranges.
+    fn tail_len(&self, extra_merges: usize) -> usize {
+        let merges = self.merges.ranges().len() + extra_merges;
+        let merge_cells = if merges == 0 {
+            0
+        } else {
+            package::MERGE_CELLS_MAX + merges * package::MERGE_CELL_MAX
+        };
+        package::SHEET_DATA_END.len() + merge_cells + package::SHEET_END.len()
+    }
+}
+
+/// The grid of xlsx for the merged ranges.
+const GRID: Grid = Grid {
+    last_row: MAX_ROW,
+    last_column: MAX_COLUMN,
+    name: "the 1,048,576 rows and 16,384 columns of xlsx",
+};
 
 impl<W: Write> std::fmt::Debug for Writer<W> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -146,7 +170,6 @@ impl<W: Write> Writer<W> {
     }
 
     /// Renames the output over its destination at `finish`.
-    #[expect(dead_code, reason = "create_path uses it once the facade has xlsx")]
     pub(crate) fn with_rename(mut self, rename: Rename<W>) -> Self {
         self.rename = Some(rename);
         self
@@ -193,41 +216,85 @@ impl<W: Write> Writer<W> {
 
     /// Starts a new Sheet named `name`, closing the previous one.
     ///
-    /// `column_widths` must be empty for now: the widths of xlsx come later.
+    /// `column_widths` are (column, width in characters) pairs, from 0 to
+    /// 255 characters; 0 hides the column.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::InvalidValue`] for a name with a character that XML 1.0
-    /// cannot hold (spec §9.0); [`ErrorKind::LimitExceeded`] for a name that
-    /// xlsx does not accept (1 to 31 characters, none of `[ ] : * ? / \`, no
-    /// `'` at either end, unique regardless of case); [`ErrorKind::Usage`]
-    /// for column widths; [`ErrorKind::Io`] if writing fails.
+    /// cannot hold (spec §9.0) or a width that is not a number from 0 to 255;
+    /// [`ErrorKind::LimitExceeded`] for a name that xlsx does not accept (1
+    /// to 31 characters, none of `[ ] : * ? / \`, no `'` at either end,
+    /// unique regardless of case) or a column beyond 16,384;
+    /// [`ErrorKind::Usage`] for a column given twice; [`ErrorKind::Io`] if
+    /// writing fails.
     pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
         self.guard(|this| {
             check_xml_text("Sheet name", name)?;
             check_sheet_name(name, this.sheets.iter().map(String::as_str))?;
-            if !column_widths.is_empty() {
-                return Err(Error::new(
-                    ErrorKind::Usage,
-                    "column widths are not supported yet in xlsx",
-                ));
-            }
+            check_widths(column_widths, MAX_COLUMN, "the 16,384 columns of xlsx")?;
             this.budget.reserve(name.len() + SHEET_ESTIMATE)?;
             this.close_sheet()?;
             this.zip
                 .start_entry(&package::sheet_part(this.sheets.len()))?;
-            this.zip.write(package::sheet_head().as_bytes())?;
+            let head = package::sheet_head(&runs(column_widths));
+            this.zip.write(head.as_bytes())?;
             this.sheets.push(name.to_owned());
-            this.current = Some(Sheet { last_row: None });
+            this.current = Some(Sheet {
+                last_row: None,
+                merges: MergedRanges::default(),
+            });
             Ok(())
         })
     }
 
+    /// Writes the end of the current Sheet: `</sheetData>`, the merged
+    /// ranges ([ECMA-376-1] §18.3.1.54, §18.3.1.55) and `</worksheet>`.
     fn close_sheet(&mut self) -> Result<()> {
-        if self.current.take().is_some() {
-            self.zip.write(package::SHEET_TAIL.as_bytes())?;
+        let Some(sheet) = self.current.take() else {
+            return Ok(());
+        };
+        let mut xml = String::from(package::SHEET_DATA_END);
+        let ranges = sheet.merges.ranges();
+        if !ranges.is_empty() {
+            let _ = write!(xml, "<mergeCells count=\"{}\">", ranges.len());
+            for &range in ranges {
+                package::push_merge_cell(&mut xml, range);
+                if xml.len() >= 64 * 1024 {
+                    self.zip.write(xml.as_bytes())?;
+                    xml.clear();
+                }
+            }
+            xml.push_str("</mergeCells>");
         }
+        xml.push_str(package::SHEET_END);
+        self.zip.write(xml.as_bytes())?;
+        sheet.merges.release(&mut self.budget);
         Ok(())
+    }
+
+    /// Merges the Cells of `range` in the current Sheet, before its first
+    /// row is written.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] without a Sheet or after a row of the range;
+    /// [`ErrorKind::LimitExceeded`] for a range of one Cell, outside the grid,
+    /// overlapping one already declared, or when the Sheet would reach 4 GiB
+    /// uncompressed.
+    pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
+        self.guard(|this| {
+            let location = this.location();
+            let sheet = this.current.as_mut().ok_or_else(no_sheet)?;
+            sheet
+                .merges
+                .check(range, sheet.last_row, GRID)
+                .map_err(|e| e.with_location(location.clone()))?;
+            this.zip
+                .check_room(sheet.tail_len(1))
+                .map_err(|e| e.with_location(location))?;
+            sheet.merges.add(range, &mut this.budget)
+        })
     }
 
     fn location(&self) -> Location {
@@ -370,7 +437,7 @@ impl<W: Write> Writer<W> {
         // room is checked before the Strings change the table.
         self.serialize_row(row, cells, &vec![u32::MAX; strings])?;
         self.zip
-            .check_room(self.row.len() + package::SHEET_TAIL.len())
+            .check_room(self.row.len() + self.current.as_ref().map_or(0, |s| s.tail_len(0)))
             .map_err(|e| e.with_location(at.clone()))?;
         let new_bytes: u64 = cells
             .iter()

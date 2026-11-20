@@ -4,9 +4,11 @@
 #![deny(missing_docs)]
 
 mod cfb;
+mod columns;
 mod date;
 mod error;
 mod memory;
+mod merges;
 mod number_format;
 mod number_text;
 mod options;
