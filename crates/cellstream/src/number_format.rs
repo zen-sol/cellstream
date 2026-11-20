@@ -9,8 +9,10 @@
 use crate::{Error, ErrorKind, Result};
 
 /// The longest Number Format a writer accepts, in UTF-16 units (spec
-/// §5.3.1; [MS-XLS] 2.4.126 Format.stFormat).
-const MAX_LEN: usize = 255;
+/// §5.3.1). [MS-XLS] 2.4.126 Format.stFormat allows 255 and [MS-OI29500]
+/// 2.1.712 "less than 255", but Excel desktop refuses 128 and more: it
+/// repairs an xlsx and drops the format of an xls.
+const MAX_LEN: usize = 127;
 
 /// The first identifier of a custom Number Format in xls and xlsx.
 pub(crate) const FIRST_CUSTOM_FORMAT: u16 = 164;
@@ -47,7 +49,7 @@ const BUILT_IN_FORMATS: [(&str, u16); 15] = [
 ///
 /// # Errors
 ///
-/// [`ErrorKind::LimitExceeded`] beyond 255 characters,
+/// [`ErrorKind::LimitExceeded`] beyond 127 characters,
 /// [`ErrorKind::InvalidValue`] for a malformed or empty format.
 pub(crate) fn for_writing(format: &str) -> Result<Option<u16>> {
     if format.encode_utf16().count() > MAX_LEN {
@@ -493,12 +495,12 @@ mod tests {
         assert_eq!(for_writing("0.000").unwrap(), None);
     }
 
-    // Spec §5.3.1: at most 255 UTF-16 units, then the grammar.
+    // Spec §5.3.1: at most 127 UTF-16 units, then the grammar.
     #[test]
     fn for_writing_checks_length_then_grammar() {
-        let longest = format!("\"{}\"", "x".repeat(253));
+        let longest = format!("\"{}\"", "x".repeat(125));
         assert_eq!(for_writing(&longest).unwrap(), None);
-        let too_long = format!("\"{}\"", "x".repeat(254));
+        let too_long = format!("\"{}\"", "x".repeat(126));
         assert_eq!(
             for_writing(&too_long).unwrap_err().kind(),
             ErrorKind::LimitExceeded
