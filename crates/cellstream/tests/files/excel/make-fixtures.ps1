@@ -429,6 +429,16 @@ function Build-FormulaProbes {
         'ref-error-val'          = '=ABS(#REF!)'
         'ref-error-refval'       = '=SUM(#REF!)'
         'if-top-area'            = '=IF(data!A1>1,data!A1:A3)'
+        # Fourth series (issue #102, Q45-Q46).
+        'array-ctx-choose-index' = '=SUMPRODUCT(CHOOSE(data!A1:A3,data!A1:A3,data!B1:B3,data!B1:B3))'
+        'array-ctx-choose-op'    = '=SUMPRODUCT(CHOOSE(data!A1:A3*1,data!A1:A3,data!B1:B3,data!B1:B3))'
+        'mem-top-isect'          = '=data!A1:A2 data!A2:A3'
+        'mem-top-union'          = '=(data!A1,data!B1)'
+        'mem-top-range-op'       = '=data!A1:INDEX(data!A1:A3,2)'
+        'mem-in-val'             = '=ABS(data!A1:A2 data!A2:A3)'
+        'mem-in-array'           = '=SUMPRODUCT(data!A1:A3 data!A1:B3)'
+        'mem-nested'             = '=SUM((data!A1,data!B1) data!A1)'
+        'mem-local-top'          = '=A1:A2 A2:A3'
     }
     $row = 1
     foreach ($id in $probes.Keys) {
