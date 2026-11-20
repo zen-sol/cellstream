@@ -7,7 +7,9 @@
 
 use std::io::{Cursor, Read};
 
-use cellstream::{CellInput, ErrorKind, ErrorValue, Value, WriteOptions, xlsx};
+use cellstream::{
+    CellInput, Date, DateTime, Duration, ErrorKind, ErrorValue, Style, Value, WriteOptions, xlsx,
+};
 
 /// The parts of `file`, in the order of the archive.
 fn parts(file: &[u8]) -> Vec<(String, String)> {
@@ -61,6 +63,7 @@ fn parts_come_in_the_order_of_the_spec() {
         [
             "xl/worksheets/sheet1.xml",
             "xl/worksheets/sheet2.xml",
+            "xl/styles.xml",
             "xl/workbook.xml",
             "xl/_rels/workbook.xml.rels",
             "_rels/.rels",
@@ -319,4 +322,129 @@ fn missing_temp_dir_is_io() {
     let options = WriteOptions::default().temp_dir(dir.path().join("missing"));
     let error = xlsx::Writer::create(Vec::new(), options).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Io);
+}
+
+fn bold() -> Style {
+    let mut style = Style::default();
+    style.font.bold = Some(true);
+    style
+}
+
+#[test]
+fn styles_reach_the_cells() {
+    let mut writer = writer();
+    let bold = writer.add_style(bold()).unwrap();
+    assert_eq!(writer.add_style(self::bold()).unwrap(), bold);
+    let mut percent = Style::default();
+    percent.number_format = Some("0.0%".into());
+    let percent = writer.add_style(percent).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    writer
+        .add_row(
+            0,
+            [
+                (0, CellInput::new(1.0)),
+                (1, CellInput::new(0.5).with_style(percent)),
+                (2, CellInput::new(Value::Empty)),
+                (3, CellInput::new("")),
+            ],
+            Some(bold),
+        )
+        .unwrap();
+    // An empty Cell without a Style is not written.
+    writer.add_row(1, cells([(0, Value::Empty)]), None).unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        sheet_data(&file, 1),
+        "<row r=\"1\"><c r=\"A1\" s=\"1\"><v>1</v></c><c r=\"B1\" s=\"2\"><v>0.5</v></c><c r=\"C1\" s=\"1\"/><c r=\"D1\" s=\"1\"/></row>"
+    );
+    let styles = part(&file, "xl/styles.xml");
+    assert!(
+        styles.contains("<numFmt numFmtId=\"164\" formatCode=\"0.0%\"/>"),
+        "{styles}"
+    );
+    assert!(styles.contains("<cellXfs count=\"3\">"), "{styles}");
+    let rels = part(&file, "xl/_rels/workbook.xml.rels");
+    assert!(rels.contains("Target=\"styles.xml\""), "{rels}");
+    let types = part(&file, "[Content_Types].xml");
+    assert!(types.contains("/xl/styles.xml"), "{types}");
+}
+
+#[test]
+fn dates_get_serials_and_lazy_cell_formats() {
+    let mut writer = writer();
+    let bold = writer.add_style(bold()).unwrap();
+    let mut explicit = Style::default();
+    explicit.number_format = Some("yyyy-mm-dd".into());
+    let explicit = writer.add_style(explicit).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    let day = Date::new(2024, 2, 29).unwrap();
+    let noon = DateTime::new(Date::new(1900, 1, 1).unwrap(), 12, 0, 0, 0).unwrap();
+    writer
+        .add_row(
+            0,
+            [
+                (0, CellInput::new(day)),
+                (1, CellInput::new(noon)),
+                (2, CellInput::new(Duration::from_micros(-21_600_000_000))),
+                (3, CellInput::new(day).with_style(bold)),
+                (4, CellInput::new(day)),
+                (5, CellInput::new(day).with_style(explicit)),
+            ],
+            None,
+        )
+        .unwrap();
+    let file = writer.finish().unwrap();
+    // Cell formats 0 to 2 are the default, bold and the explicit format;
+    // the date formats 14, 22, 46 and bold with 14 follow, once each.
+    assert_eq!(
+        sheet_data(&file, 1),
+        "<row r=\"1\"><c r=\"A1\" s=\"3\"><v>45351</v></c><c r=\"B1\" s=\"4\"><v>1.5</v></c><c r=\"C1\" s=\"5\"><v>-0.25</v></c><c r=\"D1\" s=\"6\"><v>45351</v></c><c r=\"E1\" s=\"3\"><v>45351</v></c><c r=\"F1\" s=\"2\"><v>45351</v></c></row>"
+    );
+    let styles = part(&file, "xl/styles.xml");
+    for xf in [
+        "<xf numFmtId=\"14\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>",
+        "<xf numFmtId=\"22\" fontId=\"0\"",
+        "<xf numFmtId=\"46\" fontId=\"0\"",
+        "<xf numFmtId=\"14\" fontId=\"1\"",
+    ] {
+        assert!(
+            styles.contains(xf),
+            "{xf}
+{styles}"
+        );
+    }
+    assert!(styles.contains("<cellXfs count=\"7\">"), "{styles}");
+}
+
+#[test]
+fn style_errors() {
+    let mut writer = writer();
+    let mut long_name = Style::default();
+    long_name.font.name = Some("x".repeat(32));
+    assert_eq!(
+        writer.add_style(long_name).unwrap_err().kind(),
+        ErrorKind::LimitExceeded
+    );
+    let mut rotated = Style::default();
+    rotated.rotation = Some(91);
+    assert_eq!(
+        writer.add_style(rotated).unwrap_err().kind(),
+        ErrorKind::InvalidValue
+    );
+    let mut other = xlsx::Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+    let foreign = other.add_style(bold()).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    let error = writer
+        .add_row(0, [(0, CellInput::new(1.0).with_style(foreign))], None)
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Usage);
+    let before = Date::new(1899, 12, 31).unwrap();
+    assert_eq!(
+        writer
+            .add_row(0, [(0, CellInput::new(before))], None)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidValue
+    );
 }

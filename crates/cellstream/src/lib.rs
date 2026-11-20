@@ -13,6 +13,7 @@ mod options;
 mod output;
 mod properties;
 mod range;
+mod serial;
 mod sheet_name;
 mod style;
 mod temp;
