@@ -77,7 +77,8 @@ pub(crate) enum CachedResult<'a> {
 /// `Formula`, then for a non-empty String result `String` and its
 /// `Continue` records. `rgce` and `extra` are the compiled formula and its `RgbExtra`;
 /// `fill` is whether the cell format has a fill or center-across-selection
-/// alignment.
+/// alignment; `always_calc` whether the Formula calls a volatile function
+/// (spec §9.2).
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the writer uses it from sub-part 3.9")
@@ -87,10 +88,18 @@ pub(crate) fn formula_records(
     result: CachedResult<'_>,
     (rgce, extra): (&[u8], &[u8]),
     fill: bool,
+    always_calc: bool,
 ) -> Vec<Record> {
-    // [MS-XLS] 2.4.127 Formula: cell, val, flags (no fAlwaysCalc, spec
-    // §9.2), chn, then the CellParsedFormula (2.5.198.3).
-    let flags: u16 = if fill { 0x0004 } else { 0 };
+    // [MS-XLS] 2.4.127 Formula: cell, val, flags, chn, then the
+    // CellParsedFormula (2.5.198.3). Spec §9.2: `fClearErrors` always and
+    // `fAlwaysCalc` with a volatile function, as Excel writes them.
+    let mut flags: u16 = 0x0020;
+    if fill {
+        flags |= 0x0004;
+    }
+    if always_calc {
+        flags |= 0x0001;
+    }
     // Spec §9.2: Excel writes `=""` as a blank string, without `String`.
     let result = match result {
         CachedResult::String("") => CachedResult::Empty,
@@ -190,30 +199,47 @@ mod tests {
     #[test]
     fn formula_record_layout() {
         let rgce = [0x1E, 0x01, 0x00];
-        let records = formula_records((2, 3, 15), CachedResult::Number(1.0), (&rgce, &[]), false);
+        let records = formula_records(
+            (2, 3, 15),
+            CachedResult::Number(1.0),
+            (&rgce, &[]),
+            false,
+            false,
+        );
         assert_eq!(records.len(), 1);
         let formula = &records[0];
         assert_eq!(formula.kind, kind::FORMULA);
         let mut expected = vec![2, 0, 3, 0, 15, 0];
         expected.extend(1.0_f64.to_le_bytes());
-        expected.extend([0, 0, 0, 0, 0, 0, 3, 0, 0x1E, 0x01, 0x00]);
+        // `fClearErrors` set, as in every Formula of formula-probes.xls.
+        expected.extend([0x20, 0, 0, 0, 0, 0, 3, 0, 0x1E, 0x01, 0x00]);
         assert_eq!(formula.data, expected);
-        let filled = formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[9]), true);
-        assert_eq!(&filled[0].data[14..16], &[0x04, 0]);
+        let filled = formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[9]), true, false);
+        assert_eq!(&filled[0].data[14..16], &[0x24, 0]);
+        // `fAlwaysCalc` for a volatile function, as `volatile-now`.
+        let volatile = formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[]), false, true);
+        assert_eq!(&volatile[0].data[14..16], &[0x21, 0]);
         assert_eq!(filled[0].data.last(), Some(&9));
         // The empty String is a blank string without String record, as
         // Excel writes `=""`, the same as no result (spec §9.2).
-        let empty = formula_records((0, 0, 0), CachedResult::String(""), (&rgce, &[]), false);
+        let empty = formula_records(
+            (0, 0, 0),
+            CachedResult::String(""),
+            (&rgce, &[]),
+            false,
+            false,
+        );
         assert_eq!(empty.len(), 1);
         assert_eq!(&empty[0].data[6..14], &[3, 0, 0, 0, 0, 0, 0xFF, 0xFF]);
         assert_eq!(
             empty,
-            formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[]), false)
+            formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[]), false, false)
         );
         let text = formula_records(
             (0, 0, 0),
             CachedResult::String("a\u{e8}"),
             (&rgce, &[]),
+            false,
             false,
         );
         assert_eq!(text[1].data, [2, 0, 0, b'a', 0xE8]);
@@ -221,6 +247,7 @@ mod tests {
             (0, 0, 0),
             CachedResult::String("a\u{20ac}"),
             (&rgce, &[]),
+            false,
             false,
         );
         assert_eq!(text[1].data, [2, 0, 1, b'a', 0, 0xAC, 0x20]);

@@ -36,6 +36,10 @@ mod ptg {
     pub(super) const ATTR: u8 = 0x19;
     /// The second byte of `PtgAttrIf`: `bitIf`.
     pub(super) const ATTR_IF: u8 = 0x02;
+    /// The second byte of `PtgAttrSemi` (2.5.198.37): `bitSemi`.
+    pub(super) const ATTR_SEMI: u8 = 0x01;
+    /// The second byte of `PtgAttrSum` (2.5.198.41): `bitSum`.
+    pub(super) const ATTR_SUM: u8 = 0x10;
     /// The second byte of `PtgAttrChoose` (2.5.198.34): `bitChoose`.
     pub(super) const ATTR_CHOOSE: u8 = 0x04;
     /// The second byte of `PtgAttrGoto`: `bitGoto`.
@@ -121,6 +125,12 @@ impl Class {
 const IF: u16 = 0x0001;
 /// The `iftab` of CHOOSE.
 const CHOOSE: u16 = 0x0064;
+/// The `iftab` of SUM.
+const SUM: u16 = 0x0004;
+
+/// The `iftab` of the volatile functions (spec §9.2, Q39): NOW, RAND,
+/// OFFSET, CELL, INDIRECT, TODAY and INFO.
+const VOLATILE: [u16; 7] = [74, 63, 78, 125, 148, 221, 244];
 
 /// The rows and columns of the xls grid ([MS-XLS] 2.5.198.84: a 16-bit row
 /// and an 8-bit column).
@@ -135,6 +145,8 @@ pub(in crate::xls) struct Compiled {
     /// The Sheets it cites, possibly repeated, to check at `finish` (spec
     /// §5.2).
     pub(in crate::xls) sheets: Vec<String>,
+    /// Whether it calls a volatile function, for `fAlwaysCalc` (spec §9.2).
+    pub(in crate::xls) volatile: bool,
 }
 
 /// Compiles `text`, a Formula in Canonical Formula Syntax. A reference to
@@ -162,12 +174,22 @@ pub(in crate::xls) fn compile(
         links,
         budget,
         in_reference_expression: false,
+        volatile: false,
     };
     // [MS-XLS] 2.5.198.3: the result of a cell formula is a value.
     compiler.expr(&formula.expr, Class::Value)?;
+    let mut rgce = compiler.rgce;
+    let volatile = compiler.volatile;
+    // 2.5.198.104 `rgce`: a Formula with a volatile function starts with a
+    // PtgAttrSemi (2.5.198.37), as Excel writes it. The offsets in the
+    // tokens are relative, so nothing else moves.
+    if volatile {
+        rgce.splice(0..0, [ptg::ATTR, ptg::ATTR_SEMI, 0, 0]);
+    }
     Ok(Compiled {
-        rgce: compiler.rgce,
+        rgce,
         sheets: cited_sheets(&formula),
+        volatile,
     })
 }
 
@@ -178,6 +200,8 @@ struct Compiler<'a> {
     /// Whether the compiler is inside the operands of `:`, `,` or the
     /// intersection, which get a single mem token around them all.
     in_reference_expression: bool,
+    /// Whether a volatile function has been called.
+    volatile: bool,
 }
 
 impl Compiler<'_> {
@@ -361,6 +385,9 @@ impl Compiler<'_> {
             ));
         };
         function.check_arguments(call.args.len())?;
+        if VOLATILE.contains(&function.index) {
+            self.volatile = true;
+        }
         if function.index == IF {
             return self.if_expression(&call.args, class);
         }
@@ -369,6 +396,12 @@ impl Compiler<'_> {
         }
         for argument in &call.args {
             self.argument(argument)?;
+        }
+        // 2.5.198.104 `expression PtgAttrSum`: Excel writes SUM with one
+        // argument as a PtgAttrSum (2.5.198.41) instead of a PtgFuncVar.
+        if function.index == SUM && call.args.len() == 1 {
+            self.rgce.extend([ptg::ATTR, ptg::ATTR_SUM, 0, 0]);
+            return Ok(());
         }
         if function.fixed {
             self.rgce.push(ptg::FUNC | class.bits());
@@ -755,6 +788,8 @@ mod tests {
         (2, "class-area-in-val", "=ABS(data!A1:A3)"),
         (24, "attr-if", "=IF(data!A1>1,\"a\",\"b\")"),
         (48, "const-missing-arg", "=IF(data!A1,,1)"),
+        (33, "volatile-now", "=NOW()"),
+        (34, "volatile-rand", "=RAND()"),
         (36, "op-unary", "=-data!A1^2"),
         (37, "op-percent", "=data!A1%"),
         (38, "op-plus", "=+data!A1"),
@@ -766,6 +801,8 @@ mod tests {
         (44, "const-bool", "=TRUE"),
         (45, "const-error", "=#N/A"),
         (98, "ref-error-const", "=#REF!"),
+        (99, "volatile-today", "=TODAY()"),
+        (101, "volatile-info", "=INFO(\"numfile\")"),
         (50, "sheet-quoted", "='Altro foglio'!A1"),
         (53, "result-empty-string", "=\"\""),
         (54, "result-bool", "=1<2"),
@@ -1064,6 +1101,45 @@ mod tests {
         let saved = excel(26);
         assert_eq!(nested.len(), saved.len());
         assert_eq!(nested[..15], saved[..15], "attr-if-nested, outer PtgAttrIf");
+    }
+
+    // [MS-XLS] 2.5.198.41 PtgAttrSum for SUM with one argument, as
+    // `attr-sum-single` of formula-probes.xls; with more, a PtgFuncVar.
+    #[test]
+    fn sum_with_one_argument() {
+        assert_eq!(rgce("=SUM(1)"), [0x1E, 1, 0, 0x19, 0x10, 0, 0]);
+        assert_eq!(rgce("=SUM(1,2)")[6..], [0x42, 2, 4, 0]);
+        assert_eq!(
+            rgce("=SUM(SUM(1))"),
+            [0x1E, 1, 0, 0x19, 0x10, 0, 0, 0x19, 0x10, 0, 0]
+        );
+        // `attr-sum-single` but for the class of the reference (3.7f).
+        assert_eq!(rgce("=SUM(data!A1)")[1..], excel(29)[1..]);
+    }
+
+    // Spec §9.2 (Q39): a Formula calling a volatile function starts with a
+    // PtgAttrSemi (2.5.198.37) and asks for `fAlwaysCalc`.
+    #[test]
+    fn volatile_functions() {
+        let now = compile_probe("=NOW()+1").unwrap();
+        assert_eq!(now.rgce, [0x19, 0x01, 0, 0, 0x41, 74, 0, 0x1E, 1, 0, 0x03]);
+        assert!(now.volatile);
+        for text in [
+            "=RAND()",
+            "=TODAY()",
+            "=INFO(\"numfile\")",
+            "=OFFSET(A1,1,1)",
+            "=INDIRECT(\"A1\")",
+            "=CELL(\"row\",A1)",
+            "=1+ABS(NOW())",
+        ] {
+            let compiled = compile_probe(text).unwrap();
+            assert!(compiled.volatile, "{text}");
+            assert_eq!(compiled.rgce[..4], [0x19, 0x01, 0, 0], "{text}");
+        }
+        let plain = compile_probe("=ABS(1)").unwrap();
+        assert!(!plain.volatile);
+        assert_eq!(plain.rgce[0], 0x1E);
     }
 
     // [MS-XLS] 2.5.198.104 `choose-expression`, with the offsets of
