@@ -3,16 +3,17 @@
 //! Ptg tokens in reverse Polish order, in the form Excel writes.
 
 use super::function;
+use crate::formula::ast::INTERSECTION;
 use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, InfixOp, OperandKind, PrefixOp,
     Reference, Row,
 };
-use crate::formula::{cited_sheets, parse};
+use crate::formula::{cited_sheets, parse, walk};
 use crate::memory::MemoryBudget;
 use crate::xls::cell::{error_code, number};
 use crate::xls::links::Links;
 use crate::xls::record::Chars;
-use crate::{Error, ErrorKind, Result};
+use crate::{Error, ErrorKind, ErrorValue, Result};
 
 /// The first byte of each Ptg ([MS-XLS] 2.5.198.25).
 mod ptg {
@@ -20,6 +21,16 @@ mod ptg {
     pub(super) const FUNC: u8 = 0x01;
     /// 2.5.198.63 `PtgFuncVar`, without its class.
     pub(super) const FUNC_VAR: u8 = 0x02;
+    /// 2.5.198.71 `PtgMemErr`, without its class.
+    pub(super) const MEM_ERR: u8 = 0x07;
+    /// 2.5.198.72 `PtgMemFunc`, without its class.
+    pub(super) const MEM_FUNC: u8 = 0x09;
+    /// 2.5.198.67 `PtgIsect`.
+    pub(super) const ISECT: u8 = 0x0F;
+    /// 2.5.198.94 `PtgUnion`.
+    pub(super) const UNION: u8 = 0x10;
+    /// 2.5.198.83 `PtgRange`.
+    pub(super) const RANGE: u8 = 0x11;
     /// 2.5.198.74 `PtgMissArg`.
     pub(super) const MISS_ARG: u8 = 0x16;
     /// 2.5.198.84 `PtgRef`, without its class.
@@ -78,10 +89,24 @@ mod ptg {
     pub(super) const NUM: u8 = 0x1F;
 }
 
-/// The bits of the value class in the first byte of a Ptg that has a class
-/// ([MS-XLS] 2.5.198.44 `PtgDataType`). Sub-part 3.7f chooses the class
-/// from the position of the operand.
-const VALUE_CLASS: u8 = 0x40;
+/// The class of a Ptg that has one ([MS-XLS] 2.5.198.44 `PtgDataType`),
+/// from the position of its operand. Sub-part 3.7f adds the array class and
+/// the classes of the arguments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Class {
+    Reference,
+    Value,
+}
+
+impl Class {
+    /// The bits of the class in the first byte of the Ptg.
+    fn bits(self) -> u8 {
+        match self {
+            Self::Reference => 0x20,
+            Self::Value => 0x40,
+        }
+    }
+}
 
 /// The rows and columns of the xls grid ([MS-XLS] 2.5.198.84: a 16-bit row
 /// and an 8-bit column).
@@ -122,8 +147,10 @@ pub(in crate::xls) fn compile(
         rgce: Vec::new(),
         links,
         budget,
+        in_reference_expression: false,
     };
-    compiler.expr(&formula.expr)?;
+    // [MS-XLS] 2.5.198.3: the result of a cell formula is a value.
+    compiler.expr(&formula.expr, Class::Value)?;
     Ok(Compiled {
         rgce: compiler.rgce,
         sheets: cited_sheets(&formula),
@@ -134,16 +161,20 @@ struct Compiler<'a> {
     rgce: Vec<u8>,
     links: &'a mut Links,
     budget: &'a mut MemoryBudget,
+    /// Whether the compiler is inside the operands of `:`, `,` or the
+    /// intersection, which get a single mem token around them all.
+    in_reference_expression: bool,
 }
 
 impl Compiler<'_> {
-    fn expr(&mut self, expr: &Expr) -> Result<()> {
+    /// `expr`, in the position of an operand of class `class`.
+    fn expr(&mut self, expr: &Expr, class: Class) -> Result<()> {
         match expr {
-            Expr::Operand(operand) => self.operand(&operand.kind),
+            Expr::Operand(operand) => self.operand(&operand.kind, class),
             // [MS-XLS] 2.5.198.104 `unary-expression`: the operand, then the
             // operator.
             Expr::Prefix { op, expr, .. } => {
-                self.expr(expr)?;
+                self.expr(expr, Class::Value)?;
                 self.rgce.push(match op {
                     PrefixOp::Plus => ptg::UPLUS,
                     PrefixOp::Minus => ptg::UMINUS,
@@ -151,16 +182,23 @@ impl Compiler<'_> {
                 Ok(())
             }
             Expr::Percent { expr, .. } => {
-                self.expr(expr)?;
+                self.expr(expr, Class::Value)?;
                 self.rgce.push(ptg::PERCENT);
                 Ok(())
             }
-            // `binary-value-expression`: both operands, then the operator;
-            // a chain of the same precedence goes left to right.
+            // A chain of operators of the same precedence, left to right.
             Expr::Infix { first, rest } => {
-                self.expr(first)?;
+                if rest
+                    .first()
+                    .is_some_and(|(op, _)| op.level() >= INTERSECTION)
+                {
+                    return self.reference_expression(expr, first, rest, class);
+                }
+                // `binary-value-expression`: both operands, then the
+                // operator.
+                self.expr(first, Class::Value)?;
                 for (op, operand) in rest {
-                    self.expr(operand)?;
+                    self.expr(operand, Class::Value)?;
                     self.rgce.push(value_operator(*op)?);
                 }
                 Ok(())
@@ -168,8 +206,62 @@ impl Compiler<'_> {
         }
     }
 
-    fn operand(&mut self, kind: &OperandKind) -> Result<()> {
+    /// [MS-XLS] 2.5.198.104 `binary-reference-expression`: operands of
+    /// class reference, then `PtgRange`, `PtgUnion` or `PtgIsect`. Spec
+    /// §9.2: as Excel writes it, a `mem-area-expression` with a single mem
+    /// token around the outermost one: `PtgMemErr` (2.5.198.71) with
+    /// `#REF!` when it holds a `#REF!` (Q43), unless it holds a function or
+    /// a 3D reference, which only `PtgMemFunc` (2.5.198.72) allows.
+    fn reference_expression(
+        &mut self,
+        expr: &Expr,
+        first: &Expr,
+        rest: &[(InfixOp, Expr)],
+        class: Class,
+    ) -> Result<()> {
+        let mem = if self.in_reference_expression {
+            None
+        } else {
+            let (error, function) = contents(expr);
+            if error && !function {
+                self.rgce
+                    .extend([ptg::MEM_ERR | class.bits(), 0x17, 0, 0, 0]);
+            } else {
+                self.rgce.push(ptg::MEM_FUNC | class.bits());
+            }
+            // `cce`, written when the subexpression is known.
+            self.rgce.extend([0, 0]);
+            Some(self.rgce.len())
+        };
+        self.in_reference_expression = true;
+        self.expr(first, Class::Reference)?;
+        for (op, operand) in rest {
+            self.expr(operand, Class::Reference)?;
+            self.rgce.push(match op {
+                InfixOp::Range => ptg::RANGE,
+                InfixOp::Union => ptg::UNION,
+                _ => ptg::ISECT,
+            });
+        }
+        if let Some(start) = mem {
+            self.in_reference_expression = false;
+            // The weighted limit of 3.7k keeps the size far below 65,535.
+            let cce = u16::try_from(self.rgce.len() - start).unwrap_or(u16::MAX);
+            if let Some(slot) = self.rgce.get_mut(start - 2..start) {
+                slot.copy_from_slice(&cce.to_le_bytes());
+            }
+        }
+        Ok(())
+    }
+
+    fn operand(&mut self, kind: &OperandKind, class: Class) -> Result<()> {
         match kind {
+            // Spec §9.2 (Q42): `#REF!` without a Sheet is a PtgRefErr
+            // (2.5.198.86), as Excel writes `=#REF!`, with four unused bytes.
+            OperandKind::Constant(Constant::Error(ErrorValue::Ref)) => {
+                self.rgce.extend([ptg::REF_ERR | class.bits(), 0, 0, 0, 0]);
+                Ok(())
+            }
             OperandKind::Constant(constant) => self.constant(constant),
             OperandKind::Array(_) => Err(Error::new(
                 ErrorKind::InvalidValue,
@@ -186,14 +278,14 @@ impl Compiler<'_> {
                 ErrorKind::InvalidValue,
                 "a formula cannot hold a structured reference: the Workbook has no tables",
             )),
-            OperandKind::Reference(reference) => self.reference(reference),
+            OperandKind::Reference(reference) => self.reference(reference, class),
             // Spec §9.2: a PtgParen for every parenthesis, as Excel writes.
             OperandKind::Paren(inner) => {
-                self.expr(inner)?;
+                self.expr(inner, class)?;
                 self.rgce.push(ptg::PAREN);
                 Ok(())
             }
-            OperandKind::Call(call) => self.call(call),
+            OperandKind::Call(call) => self.call(call, class),
         }
     }
 
@@ -201,7 +293,7 @@ impl Compiler<'_> {
     /// `PtgRefErr`; with a Sheet prefix, their 3D forms (2.5.198.85,
     /// 2.5.198.28, 2.5.198.87), which start with the `ixti` of the `XTI`
     /// from the first Sheet to the last (the same for a single Sheet).
-    fn reference(&mut self, reference: &Reference) -> Result<()> {
+    fn reference(&mut self, reference: &Reference, class: Class) -> Result<()> {
         let ixti = match &reference.sheets {
             Some(sheets) => {
                 let last = sheets.last.as_deref().unwrap_or(&sheets.first);
@@ -216,10 +308,10 @@ impl Compiler<'_> {
         };
         match ixti {
             Some(ixti) => {
-                self.rgce.push(three_d | VALUE_CLASS);
+                self.rgce.push(three_d | class.bits());
                 self.rgce.extend(ixti.to_le_bytes());
             }
-            None => self.rgce.push(local | VALUE_CLASS),
+            None => self.rgce.push(local | class.bits()),
         }
         match reference.area {
             // A `RgceLoc` (2.5.198.109).
@@ -246,7 +338,7 @@ impl Compiler<'_> {
     /// `PtgFunc` (2.5.198.62) for a function with a fixed number of
     /// arguments or a `PtgFuncVar` (2.5.198.63) with the count. An argument
     /// left out is a `PtgMissArg` (2.5.198.74).
-    fn call(&mut self, call: &Call) -> Result<()> {
+    fn call(&mut self, call: &Call, class: Class) -> Result<()> {
         // Spec §9.2: the functions of Ftab that ECMA-376-1 defines.
         let Some(function) = function(&call.name) else {
             return Err(Error::new(
@@ -257,16 +349,16 @@ impl Compiler<'_> {
         function.check_arguments(call.args.len())?;
         for argument in &call.args {
             match argument {
-                Argument::Expr(expr) => self.expr(expr)?,
+                Argument::Expr(expr) => self.expr(expr, Class::Value)?,
                 Argument::Empty(_) => self.rgce.push(ptg::MISS_ARG),
             }
         }
         if function.fixed {
-            self.rgce.push(ptg::FUNC | VALUE_CLASS);
+            self.rgce.push(ptg::FUNC | class.bits());
         } else {
             // `check_arguments` keeps the count within the 30 of Ftab.
             let count = u8::try_from(call.args.len()).unwrap_or(u8::MAX);
-            self.rgce.extend([ptg::FUNC_VAR | VALUE_CLASS, count]);
+            self.rgce.extend([ptg::FUNC_VAR | class.bits(), count]);
         }
         // `iftab`, or `tab` with `fCeFunc` 0.
         self.rgce.extend(function.index.to_le_bytes());
@@ -418,6 +510,28 @@ fn area_bounds(area: Area) -> Result<([u16; 2], [u16; 2])> {
     Ok(([start.0, end.0], [start.1, end.1]))
 }
 
+/// Whether `expr` holds a `#REF!` and whether it holds a function call or a
+/// reference to other Sheets.
+fn contents(expr: &Expr) -> (bool, bool) {
+    let (mut error, mut function) = (false, false);
+    let _ = walk(expr, &mut |kind| {
+        match kind {
+            OperandKind::Constant(Constant::Error(ErrorValue::Ref))
+            | OperandKind::Reference(Reference {
+                sheets: None,
+                area: Area::Error,
+            }) => error = true,
+            OperandKind::Call(_)
+            | OperandKind::Reference(Reference {
+                sheets: Some(_), ..
+            }) => function = true,
+            _ => {}
+        }
+        Ok(())
+    });
+    (error, function)
+}
+
 /// The Ptg of a value operator ([MS-XLS] 2.5.198.104
 /// `binary-value-operator`).
 fn value_operator(op: InfixOp) -> Result<u8> {
@@ -534,6 +648,7 @@ mod tests {
         (43, "const-num", "=0.5"),
         (44, "const-bool", "=TRUE"),
         (45, "const-error", "=#N/A"),
+        (98, "ref-error-const", "=#REF!"),
         (50, "sheet-quoted", "='Altro foglio'!A1"),
         (53, "result-empty-string", "=\"\""),
         (54, "result-bool", "=1<2"),
@@ -800,6 +915,59 @@ mod tests {
         );
         assert_eq!(rejects("=ABS()").kind(), ErrorKind::InvalidValue);
         assert_eq!(rejects("=ABS(1,2)").kind(), ErrorKind::LimitExceeded);
+    }
+
+    // [MS-XLS] 2.5.198.104 `mem-area-expression`: a PtgMemFunc
+    // (2.5.198.72) with the size of the subexpression, whose operands are of
+    // class reference, as `mem-intersection`, `mem-union` and `mem-range-op`
+    // of formula-probes.xls.
+    #[test]
+    fn reference_operators() {
+        let a1 = [0x24, 0, 0, 0, 0xC0];
+        let b1 = [0x24, 0, 0, 1, 0xC0];
+        let mut union = vec![0x49, 11, 0];
+        union.extend(a1);
+        union.extend(b1);
+        union.extend([0x10, 0x15]);
+        assert_eq!(rgce("=(A1,B1)"), union);
+        let mut isect = vec![0x49, 19, 0, 0x25, 0, 0, 1, 0, 0, 0xC0, 0, 0xC0];
+        isect.extend([0x25, 1, 0, 2, 0, 0, 0xC0, 0, 0xC0, 0x0F]);
+        assert_eq!(rgce("=A1:A2 A2:A3"), isect);
+        // `:` between a reference and a function: INDEX of class reference.
+        let range = rgce("=A1:INDEX(A1:A3,2)");
+        assert_eq!(range[..3], [0x49, 22, 0]);
+        assert_eq!(range[3..8], a1);
+        assert_eq!(range[range.len() - 5..], [0x22, 2, 29, 0, 0x11]);
+        // A single mem token for nested reference expressions.
+        let nested = rgce("=(A1,B1) C1");
+        assert_eq!(nested[..3], [0x49, 18, 0]);
+        assert_eq!(nested[3..].iter().position(|&byte| byte == 0x49), None);
+        assert_eq!(nested[nested.len() - 1], 0x0F);
+        // 3D references: the subexpression of `mem-union` with local cells.
+        let mut sheets = vec![0x49, 15, 0, 0x3A, 0, 0, 0, 0, 0, 0xC0];
+        sheets.extend([0x3A, 0, 0, 2, 0, 0, 0xC0, 0x10, 0x15]);
+        assert_eq!(rgce("=(data!A1,data!A3)"), sheets);
+        assert_eq!(excel(31)[1..18], sheets[1..18], "mem-union");
+    }
+
+    // Spec §9.2 (Q42, Q43): `#REF!` without a Sheet is a PtgRefErr, and a
+    // reference expression holding it gets a PtgMemErr (2.5.198.71), as
+    // `ref-error-range` of formula-probes.xls; with a function or a 3D
+    // reference, [MS-XLS] 2.5.198.104 only allows a PtgMemFunc.
+    #[test]
+    fn ref_errors() {
+        assert_eq!(rgce("=#REF!"), [0x4A, 0, 0, 0, 0]);
+        assert_eq!(rgce("=#REF!+1"), [0x4A, 0, 0, 0, 0, 0x1E, 1, 0, 0x03]);
+        let range = rgce("=A1:#REF!");
+        assert_eq!(
+            range,
+            [
+                0x47, 0x17, 0, 0, 0, 11, 0, 0x24, 0, 0, 0, 0xC0, 0x2A, 0, 0, 0, 0, 0x11
+            ]
+        );
+        assert_eq!(range[1..], excel(97)[1..18], "ref-error-range");
+        assert_eq!(rgce("=data!A1:#REF!")[0], 0x49);
+        assert_eq!(rgce("=A1:INDEX(#REF!,1)")[0], 0x49);
     }
 
     // Spec §9.2: what the xls compiler refuses, besides the common checks.
