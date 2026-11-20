@@ -4,6 +4,7 @@
 #![deny(missing_docs)]
 
 mod cfb;
+mod cited_sheets;
 mod columns;
 mod date;
 mod error;

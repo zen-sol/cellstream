@@ -17,6 +17,7 @@ use std::marker::PhantomData;
 
 use self::sst::{SharedStrings, push_xstring, si_len};
 use self::styles::{Styles, Xf, XfLookup};
+use crate::cited_sheets::{CellAt, CitedSheets};
 use crate::columns::{check_widths, runs};
 use crate::error::column_name;
 use crate::memory::MemoryBudget;
@@ -87,6 +88,8 @@ pub struct Writer<W: Write> {
     row: String,
     /// Bytes of `row` reserved in the Memory Budget.
     row_reserved: usize,
+    /// The Sheets that Formulas cite (spec §5.2).
+    cited: CitedSheets,
     properties: DocumentProperties,
     poisoned: Option<Error>,
     /// Send but not Sync (spec §4.3).
@@ -164,6 +167,7 @@ impl<W: Write> Writer<W> {
             strings: SharedStrings::new(temp_file(&dir)?),
             row: String::new(),
             row_reserved: 0,
+            cited: CitedSheets::default(),
             properties: options.properties,
             poisoned: None,
             _not_sync: PhantomData,
@@ -461,6 +465,25 @@ impl<W: Write> Writer<W> {
             )
             .with_location(at.with_part(package::SHARED_STRINGS.name)));
         }
+        // Spec §5.2: the Sheets the Formulas cite, checked at `finish`.
+        let sheet = self.sheets.len().saturating_sub(1);
+        self.cited.add(
+            cells.iter().flat_map(|(column, _, cell)| {
+                let sheets = match cell {
+                    Prepared::Formula(_, sheets, _) => sheets.as_slice(),
+                    _ => &[],
+                };
+                sheets.iter().map(move |name| {
+                    let at = CellAt {
+                        sheet,
+                        row,
+                        column: *column,
+                    };
+                    (name.as_str(), at)
+                })
+            }),
+            &mut self.budget,
+        )?;
         for &(style, format, data) in new_dates {
             self.styles
                 .add_date_xf(style, format, data, &mut self.budget)?;
@@ -511,7 +534,7 @@ impl<W: Write> Writer<W> {
                 Prepared::Bool(b) => write!(self.row, " t=\"b\"><v>{}</v></c>", u8::from(*b)),
                 // The 8 codes of xlsx need no escape.
                 Prepared::Error(code) => write!(self.row, " t=\"e\"><v>{code}</v></c>"),
-                Prepared::Formula(text, result) => {
+                Prepared::Formula(text, _, result) => {
                     push_formula(&mut self.row, text, result);
                     Ok(())
                 }
@@ -530,8 +553,10 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`] if no Sheet was started; [`ErrorKind::Io`] if
-    /// writing the sink fails.
+    /// [`ErrorKind::Usage`] if no Sheet was started;
+    /// [`ErrorKind::InvalidValue`] if a Formula cites a Sheet the Workbook
+    /// does not have, located at the first Cell that cites it;
+    /// [`ErrorKind::Io`] if writing the sink fails.
     pub fn finish(mut self) -> Result<W> {
         if let Some(error) = &self.poisoned {
             return Err(error.poisoned_by());
@@ -542,6 +567,8 @@ impl<W: Write> Writer<W> {
                 "a Workbook needs at least one Sheet: call start_sheet before finish",
             ));
         }
+        // Spec §5.2: every Sheet a Formula cites must exist.
+        self.cited.check(&self.sheets)?;
         self.close_sheet()?;
         // Spec §9.1: the order of the parts after the Sheets.
         let mut extra = Vec::new();
@@ -632,10 +659,11 @@ enum Prepared<'a> {
     Bool(bool),
     /// The code of an Error Value.
     Error(&'static str),
-    /// A Formula: the text of `<f>` and the Cached Result, whose String
+    /// A Formula: the text of `<f>`, the Sheets it cites and the Cached
+    /// Result, whose String
     /// goes in `<v>` as `t="str"`, never in the Shared Strings Table, and may
     /// be empty (spec §9.1).
-    Formula(String, Box<Prepared<'a>>),
+    Formula(String, Vec<String>, Box<Prepared<'a>>),
 }
 
 /// The content of `input` as a `<c>` element and, for a date, its default
@@ -651,7 +679,10 @@ fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
         Value::String("") => (Prepared::String(""), None),
         ref value => prepare_value(value)?,
     };
-    Ok((Prepared::Formula(formula, Box::new(result)), format))
+    Ok((
+        Prepared::Formula(formula.text, formula.sheets, Box::new(result)),
+        format,
+    ))
 }
 
 /// The content of a Cell without Formula holding `value`.

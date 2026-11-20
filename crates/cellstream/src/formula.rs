@@ -38,7 +38,8 @@ const MAX_FORMULA_UNITS: usize = 8_192;
 const MAX_TEXT_CONSTANT_UNITS: usize = 255;
 const MAX_ARGUMENTS: usize = 255;
 
-/// The text of `<f>` for `text`, a Formula in Canonical Formula Syntax
+/// The text of `<f>` and the Sheets cited by `text`, a Formula in
+/// Canonical Formula Syntax
 /// (spec §5.2, §9.1).
 ///
 /// # Errors
@@ -47,7 +48,7 @@ const MAX_ARGUMENTS: usize = 255;
 /// another Workbook or a structured reference; [`ErrorKind::LimitExceeded`]
 /// beyond the limits of Excel: 8,192 characters, 64 levels of nesting, 255
 /// arguments, text constants of 255 characters.
-pub(crate) fn xlsx_text(text: &str) -> Result<String> {
+pub(crate) fn xlsx_text(text: &str) -> Result<XlsxFormula> {
     let body = text.strip_prefix('=').unwrap_or(text);
     if body.encode_utf16().count() > MAX_FORMULA_UNITS {
         return Err(Error::new(
@@ -85,7 +86,46 @@ pub(crate) fn xlsx_text(text: &str) -> Result<String> {
         )),
         _ => Ok(()),
     })?;
-    Ok(emit::xlsx(&formula))
+    Ok(XlsxFormula {
+        text: emit::xlsx(&formula),
+        sheets: cited_sheets(&formula),
+    })
+}
+
+/// A Formula ready for `<f>`.
+pub(crate) struct XlsxFormula {
+    /// The text of `<f>`.
+    pub(crate) text: String,
+    /// The Sheets it cites, possibly repeated, to check at `finish` (spec
+    /// §5.2).
+    pub(crate) sheets: Vec<String>,
+}
+
+/// The names of the Sheets of this Workbook that `formula` cites: both ends
+/// of a 3D reference, and the Sheet of a Sheet-scoped name.
+fn cited_sheets(formula: &Formula) -> Vec<String> {
+    let mut sheets = Vec::new();
+    let mut add = |prefix: &Sheets| {
+        if prefix.workbook.is_none() {
+            sheets.push(prefix.first.clone());
+            sheets.extend(prefix.last.clone());
+        }
+    };
+    let _ = walk(&formula.expr, &mut |kind| {
+        match kind {
+            OperandKind::Reference(Reference {
+                sheets: Some(prefix),
+                ..
+            })
+            | OperandKind::Name(Name {
+                scope: Scope::Sheet(prefix),
+                ..
+            }) => add(prefix),
+            _ => {}
+        }
+        Ok(())
+    });
+    sheets
 }
 
 /// The limits every File Format shares (spec §5.2): text constants of at
