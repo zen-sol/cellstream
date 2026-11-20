@@ -228,3 +228,18 @@ Gli xls si generano con lo stesso esempio della Fase 1 (`cargo run --release --e
 Verificati prima con l'oracolo LibreOffice (§12): tutti i controlli di `12-formulas.xls` danno `ok` tranne `INDIRECT("data!A1:A3")`, che LibreOffice valuta `#RIF!` perché legge il testo con la propria sintassi (`data.A1:A3`); in Excel deve dare 6.
 
 Infine: risalvare ogni file da Excel come xls con il prefisso `excel-`, con le stesse precauzioni della Fase 1 per i dati personali, e committarli in questa cartella.
+
+Gli xlsx si generano con l'esempio della Fase 2 (`cargo run --release --example xlsx_checklist -- C:\percorso\checklist-xlsx`), che aggiunge i file da `11` a `16`. Le coppie da `12` a `16` sono un file scritto da cellstream e una copia riscritta oltre ciò che cellstream scrive, come `08-number-format-128.xlsx`.
+
+| File | Cosa guardare |
+|---|---|
+| `11-formulas.xlsx` | Lo stesso campione di `12-formulas.xls` (stesso controllo in D, **all'apertura e dopo Ctrl+Alt+F9**), più i casi di §16 propri di xlsx: spazi conservati (`=SUM( data!A1 , data!A2 )` si mostra con gli spazi), `CONCAT` e `XLOOKUP` (`_xlfn.` nel file, nascosto in Excel), costante matrice, `DATA!A1` collegato allo Sheet `data`, precedenza fra unione e intersezione (`=SUM((data!A1:B2,data!B2:C3 data!B2))` = 17), un Cached Result con U+0001 (`_x0001_` nel `<v>`), `_x0041_` letterale (`_x005F_x0041_` in `<f>` e `<v>`, Excel deve mostrare `_x0041_`), nomi non definiti, `XFE1` e `_xlfn.MYFUNCTION` (`#NOME?` **senza riparazione**), `=""` con il Cached Result stringa vuota e, nell'ultima riga, senza Cached Result. Foglio *Recalc* come in xls: con `calcPr` assente, Excel mostra 5 o 2 all'apertura? Si annota in §5.2. |
+| `12-formula-8192-characters.xlsx`, `12-formula-8193-characters.xlsx` | Formula di 8.192 caratteri (4106); la copia ne ha 8.193. La prima si apre pulita; della seconda si annota se Excel ripara o rifiuta. |
+| `13-formula-64-levels.xlsx`, `13-formula-65-levels.xlsx` | 64 funzioni annidate (1); la copia 65. |
+| `14-formula-255-arguments.xlsx`, `14-formula-256-arguments.xlsx` | SUM con 255 argomenti (32640); la copia 256. |
+| `15-formula-255-character-constant.xlsx`, `15-formula-256-character-constant.xlsx` | Costante di testo da 255 caratteri (LEN = 255); la copia 256. |
+| `16-let-xlpm.xlsx`, `16-let-_xlpm.xlsx` | `LET(x,1,x+1)` = 2, con i parametri `xlpm.x` come scrive [MS-XLSX] 2.2.2 e, nella copia, `_xlpm.x`. Si adotta la forma che Excel apre senza riparazione (§9.1). |
+
+Ciò che regge oltre il limite di cellstream (le copie) o la forma di `LET` che Excel ripara si riportano in §5.2 e §9.1. Verificati prima con LibreOffice: in `11-formulas.xlsx` tutti i controlli danno `ok` tranne due stranezze note di LibreOffice con l'xlsx: non decodifica `_x005F_` (§16) e legge l'Error Value `#REF!` di una costante e di `=#REF!+1` come `#NOME?` (in xls lo legge giusto). Excel decide.
+
+Infine si risalvano come xlsx con il prefisso `excel-` i file che Excel apre senza riparazione, con le precauzioni della Fase 2 per i dati personali e il percorso.
