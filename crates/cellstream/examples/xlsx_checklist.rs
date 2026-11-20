@@ -146,7 +146,6 @@ fn values(dir: &Path) -> Result {
             CellInput::new(9_007_199_254_740_993.0),
         ),
         ("Number smallest normal", CellInput::new(f64::MIN_POSITIVE)),
-        ("Number subnormal 5E-324", CellInput::new(5e-324)),
         ("Number -7.25", CellInput::new(-7.25)),
         ("Number -0 (written as 0)", CellInput::new(-0.0)),
         ("Number 1E-7 (exponent form)", CellInput::new(1e-7)),

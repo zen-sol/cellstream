@@ -141,7 +141,7 @@ Prima di aprirli valgono le stesse condizioni della Fase 1 (schermo al 100%, dis
 | File | Cosa guardare |
 |---|---|
 | `01-properties.xlsx` | File > Informazioni: titolo `Titolo è € 日本語`, oggetto con emoji, autore `Autore Àccentato`, parole chiave `uno, due, tre`, commenti su due righe, ultimo autore, creato 01/03/2024 e modificato 21/01/2025 (ora locale). |
-| `02-values.xlsx` | Ogni riga dice cosa c'è in B. Stringhe (a capo, spazi ai bordi, 32.767 caratteri; la stringa vuota in B5 è una Cell vuota), U+0000 tra `a` e `b` e altri caratteri di controllo, `_x0041_` letterale (non deve diventare `A`), numeri (subnormale `5E-324`, `1E-7`), `VERO`/`FALSO`, gli 8 Error Value (`#GETTING_DATA` compreso), date, DateTime, durate. B36 vuota ma con bordo. |
+| `02-values.xlsx` | Ogni riga dice cosa c'è in B. Stringhe (a capo, spazi ai bordi, 32.767 caratteri; la stringa vuota in B5 è una Cell vuota), U+0000 tra `a` e `b` e altri caratteri di controllo, `_x0041_` letterale (non deve diventare `A`), numeri (il più piccolo normale, `1E-7`), `VERO`/`FALSO`, gli 8 Error Value (`#GETTING_DATA` compreso), date, DateTime, durate. B35 vuota ma con bordo. |
 | `03-styles.xlsx` | Ogni etichetta in A descrive lo Style della cella in B: font (10,3 punti resta 10,3; 1 e 409 punti), riempimento senza `bgColor`, i 13 bordi, allineamenti, a capo, riduci, rotazioni (±45, ±90), testo verticale, protezione. In fondo i Number Format su `-1234,5` e su una data. |
 | `04-fonts-600.xlsx` | 600 font distinti, da 6 a 305,5 punti: ogni riga ha la dimensione che dice. Se Excel ripara, il limite dei font diventa 512 (§9.1). |
 | `05-widths.xlsx` | Larghezze di A–J uguali, **in pixel**, a quelle di `column-widths-calibri11.xlsx`: 0 (nascosta), 6, 12, 19, 64, 75, 114, 355, 705, 1790 px. |
@@ -158,7 +158,7 @@ Oltre a quanto sopra, la checklist prova i punti che le specifiche non chiudono 
 - una stringa con U+0000 e con altri caratteri di controllo (`_xHHHH_`) e una con `_x0041_` letterale;
 - un ritorno a capo (U+000D) nel testo di una Cell e di una Document Property, in due file: uno scritto con `&#13;`, l'altro con `_x000D_`;
 - un riempimento a tinta unita senza `bgColor`;
-- un Number subnormale;
+- un Number subnormale (Excel lo rilegge come 0: ora dà `InvalidValue`, §9.1);
 - 600 font distinti, un font da 10,3 punti;
 - Number Format da 127 e da 128 caratteri (in origine 255 e 256: Excel ripara già da 128, §5.3.1).
 

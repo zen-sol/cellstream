@@ -321,8 +321,8 @@ impl<W: Write> Writer<W> {
     /// for a String over 32,767 characters, when a date needs a cell format
     /// beyond the 65,430 of xlsx, or when the Sheet or the Shared Strings
     /// Table would reach 4 GiB uncompressed; [`ErrorKind::InvalidValue`] for
-    /// a Formula (not supported yet in xlsx), a Number that is not finite, a
-    /// date before 1900 or an Error Value xlsx cannot store.
+    /// a Formula (not supported yet in xlsx), a Number that is not finite or
+    /// is subnormal, a date before 1900 or an Error Value xlsx cannot store.
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -626,6 +626,13 @@ fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
                 return Err(Error::new(
                     ErrorKind::InvalidValue,
                     format!("{n} is not a finite Number"),
+                ));
+            }
+            // Spec §9.1: Excel reads a subnormal as 0, which would invent a value.
+            if n.is_subnormal() {
+                return Err(Error::new(
+                    ErrorKind::InvalidValue,
+                    format!("{n:e} is a subnormal Number, which Excel reads as 0"),
                 ));
             }
             (Prepared::Number(number_text(*n)), None)
