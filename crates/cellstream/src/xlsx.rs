@@ -6,16 +6,19 @@
 //! [`finish`](Writer::finish), in the order of spec §9.1.
 
 mod package;
+mod sst;
 
 use std::cell::Cell;
 use std::fmt::Write as _;
 use std::io::{BufWriter, Write};
 use std::marker::PhantomData;
 
+use self::sst::{SharedStrings, si_len};
 use crate::error::column_name;
 use crate::memory::MemoryBudget;
 use crate::number_text::number_text;
 use crate::sheet_name::check_sheet_name;
+use crate::temp::temp_file;
 use crate::xml::check_xml_text;
 use crate::zip_archive::ZipArchive;
 use crate::{
@@ -27,6 +30,8 @@ use crate::{
 const MAX_ROW: u32 = 1_048_575;
 /// The last 0-based column of the grid.
 const MAX_COLUMN: u16 = 16_383;
+/// The most UTF-16 code units in a String (spec §9.1).
+const MAX_STRING_UNITS: usize = 32_767;
 /// Bytes kept for a Sheet until `finish` besides its name.
 const SHEET_ESTIMATE: usize = 64;
 
@@ -61,6 +66,7 @@ pub struct Writer<W: Write> {
     /// The names of the Sheets, the current one last.
     sheets: Vec<String>,
     current: Option<Sheet>,
+    strings: SharedStrings,
     /// The XML of the row being written, reused.
     row: String,
     /// Bytes of `row` reserved in the Memory Budget.
@@ -94,7 +100,8 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB or the options
     /// declare another File Format; [`ErrorKind::LimitExceeded`] or
     /// [`ErrorKind::InvalidValue`] for Document Properties that no File Format
-    /// can store.
+    /// can store; [`ErrorKind::Io`] if the temporary file of the Shared
+    /// Strings Table cannot be created in [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         if let Some(format) = options.format
             && format != Format::Xlsx
@@ -106,12 +113,14 @@ impl<W: Write> Writer<W> {
         }
         let budget = MemoryBudget::new(options.memory_budget)?;
         options.properties.validate()?;
+        let dir = options.temp_dir.unwrap_or_else(std::env::temp_dir);
         Ok(Self {
             zip: ZipArchive::new(BufWriter::new(sink)),
             rename: None,
             budget,
             sheets: Vec::new(),
             current: None,
+            strings: SharedStrings::new(temp_file(&dir)?),
             row: String::new(),
             row_reserved: 0,
             properties: options.properties,
@@ -199,10 +208,11 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
     /// one, columns not increasing or a [`StyleId`] that is not the default
     /// (Styles in xlsx come later); [`ErrorKind::LimitExceeded`] beyond
-    /// 1,048,576 rows or 16,384 columns, or when the Sheet would reach 4 GiB
-    /// uncompressed; [`ErrorKind::InvalidValue`] for a Formula (not supported
-    /// yet in xlsx), a non-empty String or a date (not supported yet), a
-    /// Number that is not finite or an Error Value xlsx cannot store.
+    /// 1,048,576 rows or 16,384 columns, for a String over 32,767
+    /// characters, or when the Sheet or the Shared Strings Table would reach
+    /// 4 GiB uncompressed; [`ErrorKind::InvalidValue`] for a Formula or a
+    /// date (not supported yet in xlsx), a Number that is not finite or an
+    /// Error Value xlsx cannot store.
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -234,7 +244,7 @@ impl<W: Write> Writer<W> {
             );
         }
         // First pass: check every Cell, change nothing.
-        let mut prepared: Vec<(u16, Prepared)> = Vec::new();
+        let mut prepared: Vec<(u16, Prepared<'a>)> = Vec::new();
         let mut previous: Option<u16> = None;
         for (column, input) in cells {
             let at = location.clone().with_column(column);
@@ -266,11 +276,7 @@ impl<W: Write> Writer<W> {
             prepared.push((column, cell));
         }
         if !prepared.is_empty() {
-            self.serialize_row(row, &prepared)?;
-            self.zip
-                .check_room(self.row.len() + package::SHEET_TAIL.len())
-                .map_err(|e| e.with_location(location))?;
-            self.zip.write(self.row.as_bytes())?;
+            self.commit_row(row, &prepared, location)?;
         }
         if let Some(sheet) = self.current.as_mut() {
             sheet.last_row = Some(row);
@@ -278,9 +284,58 @@ impl<W: Write> Writer<W> {
         Ok(())
     }
 
+    /// Second pass of [`add_row`](Self::add_row): checks the room in the
+    /// parts, then adds the Strings and writes the row.
+    fn commit_row(&mut self, row: u32, cells: &[(u16, Prepared<'_>)], at: Location) -> Result<()> {
+        let strings = cells
+            .iter()
+            .filter(|(_, cell)| matches!(cell, Prepared::String(_)))
+            .count();
+        // The row with the widest indices bounds the row to write, so the
+        // room is checked before the Strings change the table.
+        self.serialize_row(row, cells, &vec![u32::MAX; strings])?;
+        self.zip
+            .check_room(self.row.len() + package::SHEET_TAIL.len())
+            .map_err(|e| e.with_location(at.clone()))?;
+        if strings == 0 {
+            return self.zip.write(self.row.as_bytes());
+        }
+        let new_bytes: u64 = cells
+            .iter()
+            .filter_map(|(_, cell)| match cell {
+                Prepared::String(text) if self.strings.find(text).is_none() => {
+                    Some(si_len(text) as u64)
+                }
+                _ => None,
+            })
+            .sum();
+        if !self.strings.has_room(new_bytes) {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                "the Shared Strings Table would reach 4 GiB uncompressed, the most without Zip64",
+            )
+            .with_location(at.with_part(package::SHARED_STRINGS.name)));
+        }
+        let mut indices = Vec::with_capacity(strings);
+        for (_, cell) in cells {
+            if let Prepared::String(text) = cell {
+                indices.push(self.strings.add(text, &mut self.budget)?);
+            }
+        }
+        self.serialize_row(row, cells, &indices)?;
+        self.zip.write(self.row.as_bytes())
+    }
+
     /// Writes the `<row>` element of a checked row to `self.row`, with its
-    /// capacity in the Memory Budget.
-    fn serialize_row(&mut self, row: u32, cells: &[(u16, Prepared)]) -> Result<()> {
+    /// capacity in the Memory Budget. `indices` are those of its Strings in
+    /// the Shared Strings Table, in order.
+    fn serialize_row(
+        &mut self,
+        row: u32,
+        cells: &[(u16, Prepared<'_>)],
+        indices: &[u32],
+    ) -> Result<()> {
+        let mut indices = indices.iter();
         self.row.clear();
         // [ECMA-376-1] §18.3.1.73 row, §18.3.1.4 c, §18.18.11 ST_CellType.
         let r = u64::from(row) + 1;
@@ -289,6 +344,11 @@ impl<W: Write> Writer<W> {
             let reference = format!("{}{r}", column_name(*column));
             let _ = match cell {
                 Prepared::Empty => Ok(()),
+                Prepared::String(_) => write!(
+                    self.row,
+                    "<c r=\"{reference}\" t=\"s\"><v>{}</v></c>",
+                    indices.next().copied().unwrap_or(u32::MAX)
+                ),
                 Prepared::Number(text) => {
                     write!(self.row, "<c r=\"{reference}\"><v>{text}</v></c>")
                 }
@@ -330,6 +390,12 @@ impl<W: Write> Writer<W> {
         }
         self.close_sheet()?;
         // Spec §9.1: the order of the parts after the Sheets.
+        let mut extra = Vec::new();
+        if !self.strings.is_empty() {
+            self.zip.start_entry(package::SHARED_STRINGS.name)?;
+            self.strings.write_to(&mut self.zip)?;
+            extra.push(&package::SHARED_STRINGS);
+        }
         let sheets = self.sheets.len();
         let parts = [
             (
@@ -338,10 +404,13 @@ impl<W: Write> Writer<W> {
             ),
             (
                 "xl/_rels/workbook.xml.rels",
-                package::workbook_relationships(sheets),
+                package::workbook_relationships(sheets, &extra),
             ),
             ("_rels/.rels", package::package_relationships()),
-            ("[Content_Types].xml", package::content_types(sheets)),
+            (
+                "[Content_Types].xml",
+                package::content_types(sheets, &extra),
+            ),
         ];
         for (name, xml) in parts {
             self.zip.start_entry(name)?;
@@ -364,8 +433,10 @@ fn no_sheet() -> Error {
 }
 
 /// A Cell checked and ready to become a `<c>` element.
-enum Prepared {
+enum Prepared<'a> {
     Empty,
+    /// A String of 1 to 32,767 UTF-16 units.
+    String(&'a str),
     /// The text of `<v>` (spec §9.1).
     Number(String),
     Bool(bool),
@@ -374,7 +445,7 @@ enum Prepared {
 }
 
 /// The content of `input` as a `<c>` element.
-fn prepare(input: &CellInput<'_>) -> Result<Prepared> {
+fn prepare<'a>(input: &CellInput<'a>) -> Result<Prepared<'a>> {
     if input.formula.is_some() {
         return Err(Error::new(
             ErrorKind::InvalidValue,
@@ -384,11 +455,14 @@ fn prepare(input: &CellInput<'_>) -> Result<Prepared> {
     Ok(match &input.value {
         // Spec §9.1: an empty String is an empty Cell, as in xls.
         Value::Empty | Value::String("") => Prepared::Empty,
-        Value::String(_) => {
-            return Err(Error::new(
-                ErrorKind::InvalidValue,
-                "Strings are not supported yet in xlsx",
-            ));
+        Value::String(text) => {
+            if text.encode_utf16().count() > MAX_STRING_UNITS {
+                return Err(Error::new(
+                    ErrorKind::LimitExceeded,
+                    "String longer than the 32,767 characters of xlsx",
+                ));
+            }
+            Prepared::String(text)
         }
         Value::Number(n) => {
             if !n.is_finite() {

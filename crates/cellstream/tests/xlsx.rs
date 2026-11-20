@@ -229,3 +229,94 @@ fn a_rejected_row_writes_nothing() {
 fn finish_without_a_sheet_is_usage() {
     assert_eq!(writer().finish().unwrap_err().kind(), ErrorKind::Usage);
 }
+
+#[test]
+fn strings_go_to_the_shared_strings_table() {
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    writer
+        .add_row(
+            0,
+            cells([
+                (0, Value::String("a & b")),
+                (1, Value::String("second")),
+                (2, Value::String("a & b")),
+            ]),
+            None,
+        )
+        .unwrap();
+    writer
+        .add_row(1, cells([(0, Value::String(" x\u{1}_x0041_"))]), None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    let names: Vec<String> = parts(&file).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(
+        names[..2],
+        ["xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"]
+    );
+    assert_eq!(
+        sheet_data(&file, 1),
+        "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c>\
+         <c r=\"C1\" t=\"s\"><v>0</v></c></row>\
+         <row r=\"2\"><c r=\"A2\" t=\"s\"><v>2</v></c></row>"
+    );
+    let sst = part(&file, "xl/sharedStrings.xml");
+    assert!(
+        sst.ends_with(
+            "count=\"4\" uniqueCount=\"3\"><si><t>a &amp; b</t></si><si><t>second</t></si>\
+             <si><t xml:space=\"preserve\"> x_x0001__x005F_x0041_</t></si></sst>"
+        ),
+        "{sst}"
+    );
+    let rels = part(&file, "xl/_rels/workbook.xml.rels");
+    assert!(rels.contains("Target=\"sharedStrings.xml\""), "{rels}");
+    let types = part(&file, "[Content_Types].xml");
+    assert!(types.contains("/xl/sharedStrings.xml"), "{types}");
+}
+
+#[test]
+fn without_strings_there_is_no_shared_strings_part() {
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    writer
+        .add_row(0, cells([(0, Value::String(""))]), None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    assert!(
+        parts(&file)
+            .iter()
+            .all(|(name, _)| name != "xl/sharedStrings.xml")
+    );
+    let rels = part(&file, "xl/_rels/workbook.xml.rels");
+    assert!(!rels.contains("sharedStrings"), "{rels}");
+}
+
+#[test]
+fn string_length_is_counted_in_utf16_units() {
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    let longest = "x".repeat(32_767);
+    writer
+        .add_row(0, cells([(0, Value::String(&longest))]), None)
+        .unwrap();
+    // 16,384 characters outside the BMP are 32,768 units.
+    let too_long = "\u{1F600}".repeat(16_384);
+    let error = writer
+        .add_row(1, cells([(0, Value::String(&too_long))]), None)
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+    // The Writer stays usable and the rejected row wrote nothing.
+    writer
+        .add_row(1, cells([(0, Value::Bool(true))]), None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    assert!(part(&file, "xl/sharedStrings.xml").contains("uniqueCount=\"1\""));
+}
+
+#[test]
+fn missing_temp_dir_is_io() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = WriteOptions::default().temp_dir(dir.path().join("missing"));
+    let error = xlsx::Writer::create(Vec::new(), options).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Io);
+}
