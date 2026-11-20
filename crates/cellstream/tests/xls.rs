@@ -853,7 +853,7 @@ fn create_checks_the_format() {
             .kind(),
         ErrorKind::Usage
     );
-    for format in [Format::Xlsx, Format::Ods, Format::Csv] {
+    for format in [Format::Ods, Format::Csv] {
         let error = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
     }
@@ -898,9 +898,9 @@ fn create_path_renames_at_finish() {
     );
     let w = cellstream::create_path(&other, WriteOptions::default().format(Format::Xls)).unwrap();
     drop(w);
-    let xlsx = dir.path().join("out.xlsx");
+    let ods = dir.path().join("out.ods");
     assert_eq!(
-        cellstream::create_path(&xlsx, WriteOptions::default())
+        cellstream::create_path(&ods, WriteOptions::default())
             .unwrap_err()
             .kind(),
         ErrorKind::UnsupportedFormat

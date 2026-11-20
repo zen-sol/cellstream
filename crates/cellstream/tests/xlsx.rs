@@ -620,4 +620,15 @@ fn create_path_writes_xlsx_through_a_sibling() {
         .map(|entry| entry.unwrap().file_name())
         .collect();
     assert_eq!(names, ["out.XLSX"]);
+
+    // Dropped without finish: nothing is left and the old file stays.
+    let mut writer = cellstream::create_path(&path, WriteOptions::default()).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    drop(writer);
+    let names: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["out.XLSX"]);
+    assert_eq!(std::fs::read(&path).unwrap(), file);
 }
