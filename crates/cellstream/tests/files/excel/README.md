@@ -109,7 +109,7 @@ Il dump si rigenera con [`scripts/xls_formula_dump.py`](../../../../../scripts/x
 - **IF e CHOOSE in un parametro `ref / val`.** `PtgFuncVar` di classe reference (0x22), con i rami di classe reference (0x3B): `SUM(IF(…,data!A1:A3,data!B1:B3))`, `SUM(CHOOSE(1,…))`. Al livello più alto (riga 25) IF è di classe value ma un ramo riferimento resta reference (0x3A).
 - **Sotto un operatore.** `INDEX(data!A1:B3,2,1)+1`: INDEX di classe value, il suo primo argomento reference. `-data!A1:A3`: area di classe value.
 - **Intervalli al contrario.** `B2:A1`, `$B2:A$1`, `C:A`, `3:1` si scrivono in ordine, ogni estremo col proprio `$` (`$B2:A$1` → righe 0–1, colonne 0x4000 e 0x8001).
-- **`#REF!`.** `'Altro foglio'!#REF!` è `PtgRefErr3d` (0x5C) con quattro byte a 0. `=#REF!` da solo è `PtgRefErr` di classe value (0x4A), non `PtgErr`. `SUM(A1:#REF!)` è `PtgMemErr` (0x27: `err` = 0x17, due byte a 0, `cce`) attorno a `PtgRef` 0x24, `PtgRefErr` 0x2A e `PtgRange`, non `PtgMemFunc`.
+- **`#REF!`.** `'Altro foglio'!#REF!` è `PtgRefErr3d` (0x5C) con quattro byte a 0. `=#REF!` da solo è `PtgRefErr` di classe value (0x4A), non `PtgErr`. `SUM(A1:#REF!)` è `PtgMemErr` (0x27: `err` = 0x17, tre byte inutilizzati a 0, `cce`) attorno a `PtgRef` 0x24, `PtgRefErr` 0x2A e `PtgRange`, non `PtgMemFunc`.
 - **Volatili.** TODAY, CELL e INFO hanno `PtgAttrSemi` e `fAlwaysCalc` come NOW, RAND, OFFSET e INDIRECT. In CELL il secondo argomento (`ref`) è di classe reference.
 
 ## Checklist di apertura dell'output di cellstream
