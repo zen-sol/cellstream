@@ -700,3 +700,189 @@ fn properties_with_characters_outside_xml_are_invalid() {
     let error = xlsx::Writer::create(Vec::new(), options).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
 }
+
+/// Every part of `file`, in order, with its name before its text.
+fn dump(file: &[u8]) -> String {
+    let mut out = String::new();
+    for (name, text) in parts(file) {
+        out.push_str("== ");
+        out.push_str(&name);
+        out.push('\n');
+        out.push_str(&text);
+        out.push('\n');
+    }
+    out
+}
+
+#[test]
+fn structure_snapshot() {
+    let mut properties = DocumentProperties::default();
+    properties.title = Some("Snapshot".into());
+    properties.modified = Some(Timestamp::from_unix_seconds(1_700_000_000));
+    let options = WriteOptions::default().properties(properties);
+    let mut writer = Writer::create(Vec::new(), Format::Xlsx, options).unwrap();
+    let bold = writer
+        .add_style({
+            let mut s = Style::default();
+            s.font.bold = Some(true);
+            s.number_format = Some("0.000".into());
+            s
+        })
+        .unwrap();
+    writer.start_sheet("First", &[(0, 20.0), (1, 0.0)]).unwrap();
+    writer
+        .merge_cells(CellRange::new(0, 0, 0, 1).unwrap())
+        .unwrap();
+    writer
+        .add_row(0, [(0, CellInput::new("title").with_style(bold))], None)
+        .unwrap();
+    writer
+        .add_row(
+            40,
+            [
+                (2, CellInput::new(2.0)),
+                (3, CellInput::new(Date::new(2024, 2, 29).unwrap())),
+            ],
+            None,
+        )
+        .unwrap();
+    writer.start_sheet("Second", &[]).unwrap();
+    insta::assert_snapshot!(dump(&writer.finish().unwrap()));
+}
+
+#[test]
+fn unique_strings_do_not_exhaust_the_memory_budget() {
+    let options = WriteOptions::default().memory_budget(1 << 20);
+    let mut writer = xlsx::Writer::create(Vec::new(), options).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    let text = |row: u32, column: u16| format!("{row:06}-{column}-{}", "x".repeat(40));
+    for row in 0..20_000 {
+        let strings = [text(row, 0), text(row, 1)];
+        writer
+            .add_row(
+                row,
+                [
+                    (0, CellInput::new(strings[0].as_str())),
+                    (1, CellInput::new(strings[1].as_str())),
+                ],
+                None,
+            )
+            .unwrap();
+    }
+    // Cached before the freeze: the same index as row 0.
+    let first = text(0, 0);
+    writer
+        .add_row(20_000, [(0, CellInput::new(first.as_str()))], None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    let data = sheet_data(&file, 1);
+    assert!(
+        data.ends_with("<row r=\"20001\"><c r=\"A20001\" t=\"s\"><v>0</v></c></row>"),
+        "{}",
+        &data[data.len() - 200..]
+    );
+    let sst = part(&file, "xl/sharedStrings.xml");
+    assert!(sst.contains("count=\"40001\" uniqueCount=\"40000\""));
+    assert!(sst.contains(&text(19_999, 1)));
+}
+
+/// `LibreOffice` as a black-box oracle: it converts our file to csv. Runs only
+/// with `CELLSTREAM_SOFFICE` set to the path of `soffice`.
+#[test]
+fn libreoffice_reads_the_values() {
+    let Ok(soffice) = std::env::var("CELLSTREAM_SOFFICE") else {
+        eprintln!("CELLSTREAM_SOFFICE not set: skipped");
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("oracle.xlsx");
+    let mut writer = cellstream::create_path(&path, WriteOptions::default()).unwrap();
+    let percent = writer
+        .add_style({
+            let mut s = Style::default();
+            s.number_format = Some("0.0%".into());
+            s
+        })
+        .unwrap();
+    writer.start_sheet("Oracle", &[(0, 20.0)]).unwrap();
+    writer
+        .add_row(
+            0,
+            cells([
+                (0, Value::String("text & <markup>")),
+                (1, Value::Number(1.25)),
+                (2, Value::Bool(true)),
+            ]),
+            None,
+        )
+        .unwrap();
+    writer
+        .add_row(
+            1,
+            [
+                (0, CellInput::new("è€日本 _x0041_")),
+                (1, CellInput::new(ErrorValue::Na)),
+                (2, CellInput::new(0.125).with_style(percent)),
+            ],
+            None,
+        )
+        .unwrap();
+    for row in 2..100 {
+        writer
+            .add_row(row, cells([(0, Value::Number(f64::from(row)))]), None)
+            .unwrap();
+    }
+    writer.finish().unwrap();
+    let status = std::process::Command::new(soffice)
+        .args([
+            "--headless",
+            "--convert-to",
+            "csv:Text - txt - csv (StarCalc):44,34,76",
+        ])
+        .arg("--outdir")
+        .arg(dir.path())
+        .arg(&path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let csv = std::fs::read_to_string(dir.path().join("oracle.csv")).unwrap();
+    // The csv follows the locale of LibreOffice: fields are compared without
+    // quotes and with the decimal comma read as a point.
+    let fields = |line: &str| -> Vec<String> {
+        let mut out = vec![String::new()];
+        let mut quoted = false;
+        for c in line.chars() {
+            match c {
+                '"' => quoted = !quoted,
+                ',' if !quoted => out.push(String::new()),
+                c => out.last_mut().unwrap().push(c),
+            }
+        }
+        out.into_iter()
+            .map(|f| {
+                if f.replace(',', ".").parse::<f64>().is_ok() {
+                    f.replace(',', ".")
+                } else {
+                    f
+                }
+            })
+            .collect()
+    };
+    let lines: Vec<Vec<String>> = csv.lines().map(fields).collect();
+    assert_eq!(lines[0][0], "text & <markup>");
+    assert_eq!(lines[0][1], "1.25");
+    // A Bool is TRUE, or VERO in Italian.
+    assert!(
+        ["TRUE", "VERO", "1"].contains(&lines[0][2].as_str()),
+        "{}",
+        lines[0][2]
+    );
+    assert_eq!(lines[1][0], "è€日本 _x0041_");
+    assert!(
+        ["#N/A", "#N/D"].contains(&lines[1][1].as_str()),
+        "{}",
+        lines[1][1]
+    );
+    assert_eq!(lines[1][2].replace(['.', ','], ""), "125%");
+    assert_eq!(lines[99], ["99", "", ""]);
+}

@@ -130,7 +130,28 @@ Infine: risalvare ogni file da Excel come xls con lo stesso nome e il prefisso `
 
 ### Fase 2: gli xlsx
 
-I file e il comando si definiscono con il writer xlsx. Oltre alle voci generali, la checklist prova i punti che le specifiche non chiudono ([spec §16](../../../../../docs/spec/v1.md#16-rischi-e-verifiche-durante-limplementazione)):
+I file si generano, non si committano:
+
+```powershell
+cargo run --release --example xlsx_checklist -- C:\percorso\checklist-xlsx
+```
+
+Prima di aprirli valgono le stesse condizioni della Fase 1 (schermo al 100%, disconnettersi e rientrare, Excel chiuso). Per ogni file valgono le voci generali: si apre **senza dialogo di riparazione**, e un elemento omesso che Excel ripara si annota con il file che lo provoca. Poi, file per file:
+
+| File | Cosa guardare |
+|---|---|
+| `01-properties.xlsx` | File > Informazioni: titolo `Titolo è € 日本語`, oggetto con emoji, autore `Autore Àccentato`, parole chiave `uno, due, tre`, commenti su due righe, ultimo autore, creato 01/03/2024 e modificato 21/01/2025 (ora locale). |
+| `02-values.xlsx` | Ogni riga dice cosa c'è in B. Stringhe (a capo, spazi ai bordi, 32.767 caratteri; la stringa vuota in B5 è una Cell vuota), U+0000 tra `a` e `b` e altri caratteri di controllo, `_x0041_` letterale (non deve diventare `A`), numeri (subnormale `5E-324`, `1E-7`), `VERO`/`FALSO`, gli 8 Error Value (`#GETTING_DATA` compreso), date, DateTime, durate. B36 vuota ma con bordo. |
+| `03-styles.xlsx` | Ogni etichetta in A descrive lo Style della cella in B: font (10,3 punti resta 10,3; 1 e 409 punti), riempimento senza `bgColor`, i 13 bordi, allineamenti, a capo, riduci, rotazioni (±45, ±90), testo verticale, protezione. In fondo i Number Format su `-1234,5` e su una data. |
+| `04-fonts-600.xlsx` | 600 font distinti, da 6 a 305,5 punti: ogni riga ha la dimensione che dice. Se Excel ripara, il limite dei font diventa 512 (§9.1). |
+| `05-widths.xlsx` | Larghezze di A–J uguali, **in pixel**, a quelle di `column-widths-calibri11.xlsx`: 0 (nascosta), 6, 12, 19, 64, 75, 114, 355, 705, 1790 px. |
+| `06-merged.xlsx` | Foglio *Merged*: `A1:D1`, `A3:A6`, `C3:E5`, `A10:Z2000` unite. Foglio *Many merges*: 1.100 coppie `A:B` unite. |
+| `07-shared-strings.xlsx` | 5.000 righe con stringhe lunghe in A e 7 stringhe ripetute in B: A5000 = `row 04999 …`, B5000 = `repeated 1`. |
+| `08-number-format-255.xlsx`, `08-number-format-256.xlsx` | Il formato di B1 ha 255 caratteri; nel secondo file, riscritto a mano, 256. Se il secondo si apre senza riparazione e mantiene il formato, il limite di 255 di §5.3.1 si può alzare. |
+| `09-limits.xlsx` | Celle `A1`, `XFD1`, `A1048576`, `XFD1048576`; Sheet con spazi, non ASCII, 31 caratteri, `A & B <C>`, vuoto. |
+| `10-carriage-return-entity.xlsx`, `10-carriage-return-x000D.xlsx` | Il ritorno a capo scritto come `&#13;` nel primo e come `_x000D_` nel secondo, in B1 e nei commenti delle proprietà. In C1 si scrive `=CODICE(STRINGA.ESTRAI(B1;4;1))`: deve dare 13. Si adotta la forma che dà 13 e che Excel mostra uguale nei commenti (§16). |
+
+Oltre a quanto sopra, la checklist prova i punti che le specifiche non chiudono ([spec §16](../../../../../docs/spec/v1.md#16-rischi-e-verifiche-durante-limplementazione)):
 
 - pacchetto minimo di §9.1: nessun `sheetViews`, `sheetFormatPr`, `pageMargins`, `bookViews`, Theme né `docProps/app.xml`, con `[Content_Types].xml` come ultima entry dello ZIP;
 - Error Value `#GETTING_DATA` come `<v>`;
