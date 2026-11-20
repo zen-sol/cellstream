@@ -47,6 +47,22 @@ pub(crate) fn push_attribute(out: &mut String, text: &str) {
     }
 }
 
+/// Appends `text`, whose characters XML 1.0 can hold, to `out` as
+/// character data: `&`, `<` and `>` as entities, and a carriage return as
+/// `&#13;`, which end-of-line handling would otherwise turn into a line
+/// feed ([XML 1.0] §2.11).
+pub(crate) fn push_text(out: &mut String, text: &str) {
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '\r' => out.push_str("&#13;"),
+            c => out.push(c),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

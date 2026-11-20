@@ -135,6 +135,8 @@ I file e il comando si definiscono con il writer xlsx. Oltre alle voci generali,
 - pacchetto minimo di §9.1: nessun `sheetViews`, `sheetFormatPr`, `pageMargins`, `bookViews`, Theme né `docProps/app.xml`, con `[Content_Types].xml` come ultima entry dello ZIP;
 - Error Value `#GETTING_DATA` come `<v>`;
 - una stringa con U+0000 e con altri caratteri di controllo (`_xHHHH_`) e una con `_x0041_` letterale;
+- un ritorno a capo (U+000D) nel testo di una Cell e di una Document Property, in due file: uno scritto con `&#13;`, l'altro con `_x000D_`;
+- un riempimento a tinta unita senza `bgColor`;
 - un Number subnormale;
 - 600 font distinti, un font da 10,3 punti;
 - Number Format da 255 e da 256 caratteri.

@@ -8,8 +8,8 @@
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    CellInput, CellRange, Date, DateTime, Duration, ErrorKind, ErrorValue, Format, Style, Value,
-    WriteOptions, Writer, xlsx,
+    CellInput, CellRange, Date, DateTime, DocumentProperties, Duration, ErrorKind, ErrorValue,
+    Format, Style, Timestamp, Value, WriteOptions, Writer, xlsx,
 };
 
 /// The parts of `file`, in the order of the archive.
@@ -631,4 +631,72 @@ fn create_path_writes_xlsx_through_a_sibling() {
         .collect();
     assert_eq!(names, ["out.XLSX"]);
     assert_eq!(std::fs::read(&path).unwrap(), file);
+}
+
+#[test]
+fn properties_go_to_core_xml() {
+    let mut properties = DocumentProperties::default();
+    properties.title = Some("Titolo è € 日本語 😀".into());
+    properties.keywords = Some("uno, due, tre".into());
+    properties.created = Some(Timestamp::from_unix_seconds(1_779_137_466));
+    let options = WriteOptions::default().properties(properties);
+    let mut writer = xlsx::Writer::create(Vec::new(), options).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    let names: Vec<String> = parts(&file).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(
+        names[names.len() - 4..],
+        [
+            "xl/_rels/workbook.xml.rels",
+            "docProps/core.xml",
+            "_rels/.rels",
+            "[Content_Types].xml"
+        ]
+    );
+    let core = part(&file, "docProps/core.xml");
+    assert!(
+        core.ends_with(
+            "<dc:title>Titolo è € 日本語 😀</dc:title><cp:keywords>uno, due, tre</cp:keywords>\
+             <dcterms:created xsi:type=\"dcterms:W3CDTF\">2026-05-18T20:51:06Z</dcterms:created>\
+             </cp:coreProperties>"
+        ),
+        "{core}"
+    );
+    let root = part(&file, "_rels/.rels");
+    assert!(
+        root.contains("relationships/metadata/core-properties"),
+        "{root}"
+    );
+    assert!(root.contains("Target=\"docProps/core.xml\""), "{root}");
+    let types = part(&file, "[Content_Types].xml");
+    assert!(
+        types.contains(
+            "<Override PartName=\"/docProps/core.xml\" \
+             ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>"
+        ),
+        "{types}"
+    );
+}
+
+#[test]
+fn without_properties_there_is_no_core_xml() {
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    assert!(
+        parts(&file)
+            .iter()
+            .all(|(name, _)| !name.starts_with("docProps"))
+    );
+    assert!(!part(&file, "_rels/.rels").contains("core-properties"));
+    assert!(!part(&file, "[Content_Types].xml").contains("core-properties"));
+}
+
+#[test]
+fn properties_with_characters_outside_xml_are_invalid() {
+    let mut properties = DocumentProperties::default();
+    properties.author = Some("a\u{1}b".into());
+    let options = WriteOptions::default().properties(properties);
+    let error = xlsx::Writer::create(Vec::new(), options).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
 }
