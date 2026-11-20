@@ -3,6 +3,7 @@
 //! §18.17.7 defines.
 
 mod compiler;
+pub(super) use compiler::{Compiled, compile};
 #[rustfmt::skip]
 mod functions;
 
@@ -39,10 +40,6 @@ pub(super) enum Param {
 }
 
 /// The function named `name`, uppercase, if xls can call it.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the compiler uses it from sub-part 3.7")
-)]
 pub(super) fn function(name: &str) -> Option<&'static Function> {
     functions::FUNCTIONS
         .binary_search_by(|function| function.name.cmp(name))
@@ -59,10 +56,6 @@ impl Function {
     /// [`ErrorKind::InvalidValue`] for too few arguments, which make the
     /// Formula wrong in any File Format; [`ErrorKind::LimitExceeded`] for too
     /// many, a limit of BIFF8. The message names the range.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the compiler uses it from sub-part 3.7")
-    )]
     pub(super) fn check_arguments(&self, count: usize) -> Result<()> {
         let max = self.params.len();
         if (usize::from(self.min)..=max).contains(&count) {

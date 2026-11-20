@@ -214,10 +214,6 @@ pub(in crate::xls) struct Compiled {
 /// [`ErrorKind::InvalidValue`] for what xls cannot hold (spec §9.2): a
 /// defined name, an array constant, a subnormal Number;
 /// [`ErrorKind::LimitExceeded`] for a reference beyond 65,536 × 256.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the writer uses it from sub-part 3.9b")
-)]
 pub(in crate::xls) fn compile(
     text: &str,
     links: &mut Links,
