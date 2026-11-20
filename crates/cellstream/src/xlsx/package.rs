@@ -8,7 +8,8 @@ use std::fmt::Write as _;
 use crate::xml::push_attribute;
 
 /// The XML declaration of every part.
-const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+pub(super) const DECLARATION: &str =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 /// The `SpreadsheetML` namespace, Transitional.
 pub(super) const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 /// The namespace of relationship ids in markup, Transitional.
@@ -47,15 +48,42 @@ pub(super) fn workbook<'a>(names: impl Iterator<Item = &'a str>) -> String {
     xml
 }
 
-/// `xl/_rels/workbook.xml.rels`: one worksheet relationship per Sheet.
-pub(super) fn workbook_relationships(sheets: usize) -> String {
+/// A part of the Workbook besides the Sheets, related from the Workbook
+/// part.
+pub(super) struct Part {
+    /// The name in the package, under `xl/`.
+    pub(super) name: &'static str,
+    /// The last segment of the relationship type, Transitional.
+    relationship: &'static str,
+    /// The last segment of the content type.
+    content_type: &'static str,
+}
+
+/// [ECMA-376-1] §12.3.15 Shared String Table Part.
+pub(super) const SHARED_STRINGS: Part = Part {
+    name: "xl/sharedStrings.xml",
+    relationship: "sharedStrings",
+    content_type: "sharedStrings+xml",
+};
+
+/// `xl/_rels/workbook.xml.rels`: one worksheet relationship per Sheet, with
+/// ids `rId1` to `rIdN` as in `workbook.xml`, then one per part of `parts`.
+pub(super) fn workbook_relationships(sheets: usize, parts: &[&Part]) -> String {
     let mut xml = format!("{DECLARATION}<Relationships xmlns=\"{PACKAGE_RELATIONSHIPS_NS}\">");
     for i in 0..sheets {
         let id = i + 1;
         let _ = write!(
             xml,
-            "<Relationship Id=\"rId{id}\" Type=\"{RELATIONSHIPS_NS}/worksheet\" \
-             Target=\"worksheets/sheet{id}.xml\"/>"
+            "<Relationship Id=\"rId{id}\" Type=\"{RELATIONSHIPS_NS}/worksheet\" Target=\"worksheets/sheet{id}.xml\"/>"
+        );
+    }
+    for (i, part) in parts.iter().enumerate() {
+        let id = sheets + i + 1;
+        let target = part.name.strip_prefix("xl/").unwrap_or(part.name);
+        let _ = write!(
+            xml,
+            "<Relationship Id=\"rId{id}\" Type=\"{RELATIONSHIPS_NS}/{}\" Target=\"{target}\"/>",
+            part.relationship
         );
     }
     xml.push_str("</Relationships>");
@@ -72,8 +100,8 @@ pub(super) fn package_relationships() -> String {
 }
 
 /// `[Content_Types].xml`: the defaults for `rels` and `xml`, and an
-/// override for the Workbook part and each Worksheet part.
-pub(super) fn content_types(sheets: usize) -> String {
+/// override for the Workbook part, each Worksheet part and each of `parts`.
+pub(super) fn content_types(sheets: usize, parts: &[&Part]) -> String {
     const TYPE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml";
     let mut xml = format!(
         "{DECLARATION}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\
@@ -86,6 +114,13 @@ pub(super) fn content_types(sheets: usize) -> String {
             xml,
             "<Override PartName=\"/{}\" ContentType=\"{TYPE}.worksheet+xml\"/>",
             sheet_part(i)
+        );
+    }
+    for part in parts {
+        let _ = write!(
+            xml,
+            "<Override PartName=\"/{}\" ContentType=\"{TYPE}.{}\"/>",
+            part.name, part.content_type
         );
     }
     xml.push_str("</Types>");
@@ -110,9 +145,27 @@ mod tests {
 
     #[test]
     fn content_types_override_every_sheet() {
-        let xml = content_types(2);
+        let xml = content_types(2, &[]);
         assert!(xml.contains("PartName=\"/xl/worksheets/sheet1.xml\""));
         assert!(xml.contains("PartName=\"/xl/worksheets/sheet2.xml\""));
         assert!(!xml.contains("sheet3"));
+    }
+
+    #[test]
+    fn parts_follow_the_sheets() {
+        let rels = workbook_relationships(2, &[&SHARED_STRINGS]);
+        assert!(
+            rels.contains(
+                "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/>"
+            ),
+            "{rels}"
+        );
+        let types = content_types(1, &[&SHARED_STRINGS]);
+        assert!(
+            types.contains(
+                "<Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/>"
+            ),
+            "{types}"
+        );
     }
 }

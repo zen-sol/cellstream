@@ -15,7 +15,7 @@ use crate::{Error, ErrorKind, Location, Result};
 
 /// The most uncompressed bytes in one entry: 4 GiB less one byte, since
 /// `0xFFFF_FFFF` in a size field means Zip64 (APPNOTE 4.4.8, 4.5.3).
-const MAX_ENTRY_LEN: u64 = 0xFFFF_FFFE;
+pub(crate) const MAX_ENTRY_LEN: u64 = 0xFFFF_FFFE;
 
 /// A ZIP archive written to `W` one entry at a time.
 pub(crate) struct ZipArchive<W: Write> {
