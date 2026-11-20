@@ -1,4 +1,5 @@
-//! Writes the xlsx files of the phase 2 checklist in Excel desktop.
+//! Writes the xlsx files of the phase 2 and phase 3 checklists in Excel
+//! desktop.
 //!
 //! ```text
 //! cargo run --release --example xlsx_checklist -- <directory>
@@ -7,8 +8,9 @@
 //! What to look at in each file is in
 //! `crates/cellstream/tests/files/excel/README.md`. Two files are variants
 //! that cellstream cannot write on purpose, made by rewriting one part of a
-//! file it wrote: `_x000D_` instead of `&#13;`, and a Number Format of 128
-//! characters (spec §5.3.1, §16).
+//! file it wrote: `_x000D_` instead of `&#13;`, a Number Format of 128
+//! characters (spec §5.3.1, §16), and Formulas beyond the limits of Excel
+//! or with `_xlpm.` (spec §5.2, §9.1).
 
 use std::error::Error;
 use std::fs::File;
@@ -20,6 +22,9 @@ use cellstream::{
     Duration, ErrorValue, HAlign, Style, Timestamp, Underline, VAlign, Value, WriteOptions, Writer,
 };
 use zip::write::SimpleFileOptions;
+
+#[path = "common/formulas.rs"]
+mod formulas;
 
 type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
@@ -38,6 +43,8 @@ fn main() -> Result {
     number_formats(&dir)?;
     limits(&dir)?;
     carriage_return(&dir)?;
+    formula_file(&dir)?;
+    formula_limits(&dir)?;
     println!("written to {}", dir.display());
     Ok(())
 }
@@ -533,4 +540,134 @@ fn carriage_return(dir: &Path) -> Result {
     rewrite(&copy, &temporary, "docProps/core.xml", "&#13;", "_x000D_")?;
     std::fs::rename(&temporary, &copy)?;
     Ok(())
+}
+
+/// Phase 3: the sample of the compiler, shared with xls, and the cases of
+/// spec §16 that only xlsx has, each with its check; the Sheet `Recalc`; the
+/// Sheets the Formulas cite, after them.
+fn formula_file(dir: &Path) -> Result {
+    let mut w = create(dir, "11-formulas.xlsx", WriteOptions::default())?;
+    let mut samples = formulas::samples();
+    samples.extend([
+        // Spaces are kept in xlsx (spec §9.1).
+        ("=SUM( data!A1 , data!A2 )", Value::Number(3.0)),
+        // Future functions get `_xlfn.` in the file.
+        ("=CONCAT(\"a\",\"b\")", Value::String("ab")),
+        ("=XLOOKUP(2,data!A1:A3,data!B1:B3)", Value::Number(5.0)),
+        ("=SUM({1,2;3,4})", Value::Number(10.0)),
+        // A Sheet name in another case links to the Sheet.
+        ("=DATA!A1", Value::Number(1.0)),
+        // The intersection binds tighter than the union: A1:B2 and B2.
+        ("=SUM((data!A1:B2,data!B2:C3 data!B2))", Value::Number(17.0)),
+        // `_xHHHH_` in the `<v>` of the Cached Result (XML refuses U+0001
+        // in `<f>`), and `_x005F_` in `<f>` and in `<v>`.
+        ("=\"a\"&CHAR(1)&\"b\"", Value::String("a\u{1}b")),
+        ("=\"_x0041_\"", Value::String("_x0041_")),
+        // Names that do not exist, `XFE1` (a name in xlsx) and `_xlfn.` on a
+        // function outside the table: #NAME? without repair.
+        ("=MyName+1", Value::Error(ErrorValue::Name)),
+        ("=XFE1", Value::Error(ErrorValue::Name)),
+        ("=_xlfn.MYFUNCTION(1)", Value::Error(ErrorValue::Name)),
+        // The empty String as Cached Result, `t="str"` with an empty `<v>`.
+        ("=\"\"", Value::String("")),
+    ]);
+    formulas::checked_sheet(&mut w, &samples)?;
+    // No Cached Result at all, against the empty String above (spec §9.1).
+    let row = u32::try_from(samples.len())? + 1;
+    w.add_row(
+        row,
+        [
+            (0, CellInput::new("=\"\" without Cached Result: empty")),
+            (1, CellInput::new(Value::Empty).with_formula("=\"\"")),
+        ],
+        None,
+    )?;
+    formulas::recalc_sheet(&mut w)?;
+    formulas::data_sheets(&mut w)?;
+    w.finish()?;
+    Ok(())
+}
+
+/// A file with a single Formula in B1 and its Cached Result, and a copy with
+/// `old` replaced by `new` in the Sheet, beyond what cellstream writes.
+fn formula_pair(
+    dir: &Path,
+    (name, beyond): (&str, &str),
+    label: &str,
+    (text, result): (&str, f64),
+    (old, new): (&str, &str),
+) -> Result {
+    let path = dir.join(name);
+    let mut w = cellstream::create_path(&path, WriteOptions::default())?;
+    w.start_sheet("Formula", &[(0, 50.0)])?;
+    labelled(&mut w, 0, label, CellInput::new(result).with_formula(text))?;
+    w.finish()?;
+    rewrite(
+        &path,
+        &dir.join(beyond),
+        "xl/worksheets/sheet1.xml",
+        old,
+        new,
+    )
+}
+
+/// Phase 3: Formulas at the limits of Excel that cellstream checks in xlsx
+/// (spec §5.2, §9.1), each with a copy one step beyond, and `LET` with
+/// `xlpm.` and with `_xlpm.` (spec §9.1).
+fn formula_limits(dir: &Path) -> Result {
+    // 8,192 characters after `=`: `11+1+…+1`, 4,106.
+    let long = format!("=11{}", "+1".repeat(4_095));
+    formula_pair(
+        dir,
+        (
+            "12-formula-8192-characters.xlsx",
+            "12-formula-8193-characters.xlsx",
+        ),
+        "8,192 characters (8,193 in the copy): 4106 (4206)",
+        (&long, 4_106.0),
+        ("<f>11+", "<f>111+"),
+    )?;
+    let nested = format!("={}1{}", "ABS(".repeat(64), ")".repeat(64));
+    formula_pair(
+        dir,
+        ("13-formula-64-levels.xlsx", "13-formula-65-levels.xlsx"),
+        "64 nested functions (65 in the copy): 1",
+        (&nested, 1.0),
+        ("(1)", "(ABS(1))"),
+    )?;
+    let arguments = format!(
+        "=SUM({})",
+        (1..=255)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    formula_pair(
+        dir,
+        (
+            "14-formula-255-arguments.xlsx",
+            "14-formula-256-arguments.xlsx",
+        ),
+        "SUM with 255 arguments (256 in the copy): 32640 (32641)",
+        (&arguments, 32_640.0),
+        ("<f>SUM(1,", "<f>SUM(1,1,"),
+    )?;
+    let constant = format!("=LEN(\"z{}\")", "y".repeat(254));
+    formula_pair(
+        dir,
+        (
+            "15-formula-255-character-constant.xlsx",
+            "15-formula-256-character-constant.xlsx",
+        ),
+        "Text constant of 255 characters (256 in the copy): 255 (256)",
+        (&constant, 255.0),
+        ("zy", "zyy"),
+    )?;
+    formula_pair(
+        dir,
+        ("16-let-xlpm.xlsx", "16-let-_xlpm.xlsx"),
+        "LET with xlpm. (_xlpm. in the copy): 2",
+        ("=LET(x,1,x+1)", 2.0),
+        ("xlpm.", "_xlpm."),
+    )
 }
