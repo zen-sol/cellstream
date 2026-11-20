@@ -1156,6 +1156,65 @@ mod tests {
         }
     }
 
+    /// The probes of the dump that the compiler writes otherwise than
+    /// Excel, on purpose (spec §9.2).
+    const DEPARTURES: &[(usize, &str, &str)] = &[
+        (46, "const-array", "=SUM({1,2;3,4})"),
+        (47, "const-array-mixed", "=INDEX({1,\"a\";TRUE,#N/A},2,2)"),
+        (49, "space", "=SUM( data!A1 , data!A2 )"),
+        (125, "mem-local-top", "=A1:A2 A2:A3"),
+    ];
+
+    /// `rgce` without its `PtgAttrSpace` tokens (2.5.198.38: 0x19, 0x40 and
+    /// two bytes), for a Formula of operands and functions only.
+    fn without_spaces(rgce: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut at = 0;
+        while at < rgce.len() {
+            if rgce[at..].starts_with(&[0x19, 0x40]) {
+                at += 4;
+            } else {
+                out.push(rgce[at]);
+                at += 1;
+            }
+        }
+        out
+    }
+
+    // Every probe of formula-probes.xls is either written as Excel writes it
+    // or departs from it for a reason of spec §9.2 (sub-part 3.7l).
+    #[test]
+    fn every_probe_of_the_dump_is_covered() {
+        let dump = include_str!("../../../tests/files/excel/formula-probes-dump.txt");
+        let count = dump.lines().filter(|line| line.starts_with("F r")).count();
+        let mut covered: Vec<usize> = PROBES
+            .iter()
+            .chain(DEPARTURES)
+            .map(|&(index, _, _)| index)
+            .collect();
+        covered.sort_unstable();
+        assert_eq!(covered, (0..count).collect::<Vec<_>>());
+        for &(index, name, text) in DEPARTURES {
+            let saved = excel(index);
+            match name {
+                // Array constants are refused (#122).
+                "const-array" | "const-array-mixed" => {
+                    assert_eq!(rejects(text).kind(), ErrorKind::InvalidValue, "{name}");
+                }
+                // Spaces are dropped (#99): Excel's bytes without them.
+                "space" => assert_eq!(rgce(text), without_spaces(&saved), "{name}"),
+                // PtgMemFunc instead of PtgMemArea (Q47, #142): the same
+                // subexpression, without the areas in RgbExtra.
+                _ => {
+                    let ours = rgce(text);
+                    assert_eq!(saved[0], 0x46, "{name}: PtgMemArea");
+                    assert_eq!(ours[0], 0x49, "{name}: PtgMemFunc");
+                    assert_eq!(ours[1..], saved[5..], "{name}: cce and subexpression");
+                }
+            }
+        }
+    }
+
     // [MS-XLS] 2.5.198.85 PtgRef3d and 2.5.198.28 PtgArea3d: the `ixti` of
     // the pair of Sheets, then the local reference; names ignore case.
     #[test]
