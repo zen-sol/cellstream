@@ -19,12 +19,15 @@ use std::fs::File;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
+use self::cell::{CachedResult, formula_records};
+use self::formula::compile;
 use self::links::Links;
 use self::record::{Record, kind, xl_unicode_string};
 use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
 use self::sst::SharedStrings;
 use self::styles::{Styles, XfLookup};
 use crate::cfb::{Stream, write_container};
+use crate::cited_sheets::{CellAt, CitedSheets};
 use crate::columns::check_widths;
 use crate::memory::MemoryBudget;
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
@@ -33,8 +36,8 @@ use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::temp_file;
 use crate::{
-    CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, Location, Result, Style,
-    StyleId, Value, WriteOptions,
+    CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, HAlign, Location, Result,
+    Style, StyleId, Value, WriteOptions,
 };
 
 /// The most UTF-16 code units in a String (spec §9.2).
@@ -73,6 +76,9 @@ pub struct Writer<W: Write> {
     strings: SharedStrings,
     /// The Sheets cited by formulas (spec §9.2).
     links: Links,
+    /// The names of the Sheets cited by formulas, checked at `finish` (spec
+    /// §5.2).
+    cited: CitedSheets,
     /// The Sheets, one after the other.
     body: BufWriter<File>,
     sheets: Vec<SheetSummary>,
@@ -128,6 +134,7 @@ impl<W: Write> Writer<W> {
             styles: Styles::new(options.style_fidelity),
             strings: SharedStrings::new(temp_file(&dir)?),
             links: Links::default(),
+            cited: CitedSheets::default(),
             body: BufWriter::new(temp_file(&dir)?),
             sheets: Vec::new(),
             current: None,
@@ -244,9 +251,12 @@ impl<W: Write> Writer<W> {
     /// this Writer (one of another Writer is not detected otherwise);
     /// [`ErrorKind::LimitExceeded`] beyond 65,536 rows or 256 columns, for a
     /// String over 32,767 characters or when a date needs a cell format
-    /// beyond the 4,034 of xls; [`ErrorKind::InvalidValue`] for a Formula
-    /// (not supported yet in xls), a Number that is not finite or is
-    /// subnormal, a date before 1900 or an Error Value xls cannot store.
+    /// beyond the 4,034 of xls, or for a Formula beyond the limits of xls
+    /// (spec §9.2); [`ErrorKind::InvalidValue`] for a Formula outside the
+    /// Canonical Formula Syntax or that xls cannot hold, a Number that is
+    /// not finite or is subnormal, a date before 1900 or an Error Value xls
+    /// cannot store. A Formula citing a Sheet gets an `XTI` even if the row
+    /// is then refused (spec §9.2).
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -297,7 +307,9 @@ impl<W: Write> Writer<W> {
                 )
                 .with_location(at));
             }
-            let (cell, date_format) = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
+            let (cell, date_format) = self
+                .prepare(&input)
+                .map_err(|e| e.with_location(at.clone()))?;
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
             if matches!(cell, Prepared::Empty) && style == StyleId::DEFAULT {
                 continue;
@@ -331,7 +343,52 @@ impl<W: Write> Writer<W> {
             )
             .with_location(location));
         }
+        // Spec §5.2: the Sheets the Formulas cite, checked at `finish`.
+        let sheet = self.sheets.len();
+        self.cited.add(
+            prepared.iter().flat_map(|(column, _, _, cell)| {
+                let sheets = match cell {
+                    Prepared::Formula(compiled, _) => compiled.sheets.as_slice(),
+                    _ => &[],
+                };
+                sheets.iter().map(move |name| {
+                    let at = CellAt {
+                        sheet,
+                        row,
+                        column: *column,
+                    };
+                    (name.as_str(), at)
+                })
+            }),
+            &mut self.budget,
+        )?;
         self.commit_row(row, prepared, pending)
+    }
+
+    /// The record content of `input` and, for a date, its default built-in
+    /// Number Format (spec §5.1). A Formula is compiled here, so that its
+    /// errors refuse the row before anything is written.
+    fn prepare<'a>(&mut self, input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
+        let Some(text) = input.formula else {
+            return prepare_value(&input.value);
+        };
+        let compiled = compile(text, &mut self.links, &mut self.budget)?;
+        // Spec §5.2: the Cached Result follows the rules of a Value; in xls
+        // the empty String and Empty are both a blank string (§9.2).
+        let (result, format) = match &input.value {
+            Value::Empty => (CachedResult::Empty, None),
+            Value::String(text) => {
+                check_string(text)?;
+                (CachedResult::String(text), None)
+            }
+            value => match prepare_value(value)? {
+                (Prepared::Number(n), format) => (CachedResult::Number(n), format),
+                (Prepared::BoolErr(value, false), _) => (CachedResult::Bool(value != 0), None),
+                (Prepared::BoolErr(code, true), _) => (CachedResult::Error(code), None),
+                _ => (CachedResult::Empty, None),
+            },
+        };
+        Ok((Prepared::Formula(compiled, result), format))
     }
 
     /// Second pass of [`add_row`](Self::add_row): writes a checked row.
@@ -375,6 +432,24 @@ impl<W: Write> Writer<W> {
                     .u16(xf)
                     .u8(value)
                     .u8(u8::from(error)),
+                // [MS-XLS] 2.4.127 Formula: `fFill` for a fill or
+                // center-across-selection alignment.
+                Prepared::Formula(compiled, result) => {
+                    let fill = self.registry.get(style).is_some_and(|style| {
+                        matches!(style.h_align, Some(HAlign::Fill | HAlign::CenterContinuous))
+                    });
+                    records.push(CellRecord {
+                        column,
+                        records: formula_records(
+                            (row16, column, xf),
+                            result,
+                            (&compiled.rgce, &[]),
+                            fill,
+                            compiled.volatile,
+                        ),
+                    });
+                    continue;
+                }
             };
             records.push(CellRecord {
                 column,
@@ -390,6 +465,8 @@ impl<W: Write> Writer<W> {
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] if no Sheet was started;
+    /// [`ErrorKind::InvalidValue`] if a Formula cites a Sheet the Workbook
+    /// does not have, located at the first Cell that cites it;
     /// [`ErrorKind::LimitExceeded`] if the file would exceed the 2 GiB of a
     /// version 3 compound file, before writing anything; [`ErrorKind::Io`] if
     /// reading the temporary files or writing the sink fails.
@@ -404,6 +481,9 @@ impl<W: Write> Writer<W> {
                 "a Workbook needs at least one Sheet: call start_sheet before finish",
             ));
         }
+        // Spec §5.2: every Sheet a Formula cites must exist.
+        let names: Vec<String> = self.sheets.iter().map(|s| s.name.clone()).collect();
+        self.cited.check(&names)?;
         let mut body = self
             .body
             .into_inner()
@@ -504,32 +584,34 @@ fn no_sheet() -> Error {
     Error::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
 }
 
-/// A Cell checked and ready to become a record.
+/// A Cell checked and ready to become records.
 enum Prepared<'a> {
     Empty,
     Number(f64),
     String(&'a str),
     BoolErr(u8, bool),
+    /// A compiled Formula and its Cached Result (spec §9.2).
+    Formula(formula::Compiled, CachedResult<'a>),
 }
 
-/// The record content of `input` and, for a date, its default built-in
-/// Number Format (spec §5.1).
-fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
-    if input.formula.is_some() {
+/// A String within the 32,767 characters of xls.
+fn check_string(text: &str) -> Result<()> {
+    if text.encode_utf16().count() > MAX_STRING_UNITS {
         return Err(Error::new(
-            ErrorKind::InvalidValue,
-            "Formulas are not supported yet in xls",
+            ErrorKind::LimitExceeded,
+            "String longer than the 32,767 characters of xls",
         ));
     }
-    Ok(match &input.value {
+    Ok(())
+}
+
+/// The record content of a Cell without Formula holding `value` and, for a
+/// date, its default built-in Number Format (spec §5.1).
+fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
+    Ok(match value {
         Value::Empty => (Prepared::Empty, None),
         Value::String(text) => {
-            if text.encode_utf16().count() > MAX_STRING_UNITS {
-                return Err(Error::new(
-                    ErrorKind::LimitExceeded,
-                    "String longer than the 32,767 characters of xls",
-                ));
-            }
+            check_string(text)?;
             // Spec §9.2: Excel repairs a LabelSst that points at an empty
             // SST entry (checked in Excel desktop, #64), so an empty String
             // is an empty Cell: a Blank with a Style, nothing without.

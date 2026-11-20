@@ -38,6 +38,11 @@ const XF: u16 = 0x00E0;
 const COL_INFO: u16 = 0x007D;
 const MERGE_CELLS: u16 = 0x00E5;
 const DIMENSIONS: u16 = 0x0200;
+const FORMULA: u16 = 0x0006;
+const STRING: u16 = 0x0207;
+const SUP_BOOK: u16 = 0x01AE;
+const EXTERN_SHEET: u16 = 0x0017;
+const COUNTRY: u16 = 0x008C;
 
 fn u16_at(data: &[u8], at: usize) -> u16 {
     u16::from_le_bytes([data[at], data[at + 1]])
@@ -306,6 +311,10 @@ fn cells<'a>(values: impl IntoIterator<Item = (u16, Value<'a>)>) -> Vec<(u16, Ce
         .into_iter()
         .map(|(c, v)| (c, CellInput::new(v)))
         .collect()
+}
+
+fn formula<'a>(text: &'a str, value: Value<'a>) -> [(u16, CellInput<'a>); 1] {
+    [(0, CellInput::new(value).with_formula(text))]
 }
 
 fn filled() -> Style {
@@ -592,6 +601,174 @@ fn output_is_deterministic() {
 
 // Spec §9.2: every limit fails in the method that breaks it, before any
 // byte, and the Writer stays usable.
+// Spec §9.2: a Formula is a `Formula` record with the Ptgs of the compiler,
+// `fClearErrors`, `fAlwaysCalc` for a volatile function, `fFill` for a fill
+// alignment, and a `String` record for a String result; a Formula citing a
+// Sheet adds `SupBook` and `ExternSheet` after `Country`.
+#[test]
+fn formulas_are_written_with_their_records() {
+    let mut w = writer();
+    let mut fill = Style::default();
+    fill.h_align = Some(HAlign::Fill);
+    let fill = w.add_style(fill).unwrap();
+    w.start_sheet("Summary", &[]).unwrap();
+    w.add_row(
+        0,
+        [
+            (0, CellInput::new(2.0).with_formula("=1+1")),
+            (1, CellInput::new(Value::Empty).with_formula("=data!A1")),
+            (
+                2,
+                CellInput::new("x").with_formula("=\"x\"").with_style(fill),
+            ),
+            (3, CellInput::new(Value::Empty).with_formula("=NOW()")),
+            (
+                4,
+                CellInput::new(Value::Date(date(2024, 1, 1))).with_formula("=DATE(2024,1,1)"),
+            ),
+        ],
+        None,
+    )
+    .unwrap();
+    // The Sheet cited above comes later (spec §5.2).
+    w.start_sheet("Data", &[]).unwrap();
+    w.add_row(0, cells([(0, Value::Number(5.0))]), None)
+        .unwrap();
+    let bytes = w.finish().unwrap();
+    let workbook = stream(&bytes, "Workbook").unwrap();
+    let all = records(&workbook);
+    let kinds: Vec<u16> = all.iter().map(|(_, (kind, _))| *kind).collect();
+    let country = kinds.iter().position(|&k| k == COUNTRY).unwrap();
+    assert_eq!(kinds[country + 1], SUP_BOOK);
+    assert_eq!(kinds[country + 2], EXTERN_SHEET);
+    // [MS-XLS] 2.4.271 SupBook of this Workbook: 2 Sheets, `cch` 0x0401.
+    assert_eq!(all[country + 1].1.1, [2, 0, 1, 4]);
+    // 2.4.106 ExternSheet: one XTI from Sheet 1 to Sheet 1 (`Data`).
+    assert_eq!(all[country + 2].1.1, [1, 0, 0, 0, 1, 0, 1, 0]);
+    let formulas: Vec<(usize, &[u8])> = all
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, (kind, _)))| *kind == FORMULA)
+        .map(|(n, (_, (_, data)))| (n, data.as_slice()))
+        .collect();
+    assert_eq!(formulas.len(), 5);
+    // 2.4.127 Formula: cell, val, flags, chn, cce, rgce.
+    let field = |data: &[u8]| {
+        (
+            u16_at(data, 2),
+            data[6..14].to_vec(),
+            u16_at(data, 14),
+            u32_at(data, 16),
+            data[22..].to_vec(),
+        )
+    };
+    let (column, val, flags, chn, rgce) = field(formulas[0].1);
+    assert_eq!((column, flags, chn), (0, 0x0020, 0));
+    assert_eq!(val, 2.0_f64.to_le_bytes());
+    assert_eq!(u16_at(formulas[0].1, 20), 7);
+    assert_eq!(rgce, [0x1E, 1, 0, 0x1E, 1, 0, 0x03]);
+    // A reference to a Sheet created later; no result is a blank string.
+    let (_, val, _, _, rgce) = field(formulas[1].1);
+    assert_eq!(val, [3, 0, 0, 0, 0, 0, 0xFF, 0xFF]);
+    assert_eq!(rgce, [0x5A, 0, 0, 0, 0, 0, 0xC0]);
+    // `fFill`, and a String result in a String record.
+    let (_, val, flags, _, rgce) = field(formulas[2].1);
+    assert_eq!((flags, val[0]), (0x0024, 0));
+    assert_eq!(rgce, [0x17, 1, 0, b'x']);
+    let (kind, data) = &all[formulas[2].0 + 1].1;
+    assert_eq!((*kind, data.as_slice()), (STRING, &[1, 0, 0, b'x'][..]));
+    // A volatile function: `fAlwaysCalc` and PtgAttrSemi.
+    let (_, _, flags, _, rgce) = field(formulas[3].1);
+    assert_eq!(flags, 0x0021);
+    assert_eq!(rgce, [0x19, 0x01, 0, 0, 0x41, 74, 0]);
+    // A date result: its serial, with the XF of the date format.
+    let (_, val, _, _, _) = field(formulas[4].1);
+    assert_eq!(val, 45_292.0_f64.to_le_bytes());
+    assert_ne!(u16_at(formulas[4].1, 4), u16_at(formulas[0].1, 4));
+}
+
+// Spec §5.2: a Formula citing a Sheet the Workbook does not have fails at
+// `finish`, located at the first Cell that cites it.
+#[test]
+fn a_formula_citing_a_missing_sheet_fails_at_finish() {
+    let mut w = writer();
+    w.start_sheet("S", &[]).unwrap();
+    w.add_row(
+        3,
+        [(
+            1,
+            CellInput::new(Value::Empty).with_formula("=Missing!A1+1"),
+        )],
+        None,
+    )
+    .unwrap();
+    let error = w.finish().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    assert!(error.to_string().contains("Missing"), "{error}");
+    let location = error.location();
+    assert_eq!((location.row(), location.column()), (Some(3), Some(1)));
+}
+
+// Without Formulas citing Sheets there is no SupBook (spec §9.2).
+#[test]
+fn local_formulas_add_no_links() {
+    let mut w = writer();
+    w.start_sheet("S", &[]).unwrap();
+    w.add_row(0, [(0, CellInput::new(1.0).with_formula("=A2"))], None)
+        .unwrap();
+    let workbook = stream(&w.finish().unwrap(), "Workbook").unwrap();
+    assert!(
+        records(&workbook)
+            .iter()
+            .all(|(_, (kind, _))| *kind != SUP_BOOK && *kind != EXTERN_SHEET)
+    );
+}
+
+// Spec §9.2: a Formula that xls cannot hold refuses its row, and the
+// Writer stays usable.
+#[test]
+fn formula_errors_are_recoverable() {
+    let mut w = writer();
+    w.start_sheet("S", &[]).unwrap();
+    let kind = |r: cellstream::Result<()>| r.unwrap_err().kind();
+    // Spec §9.2: Formulas outside the grammar or that xls cannot hold, and
+    // the limits of [MS-XLS] 2.5.198.104.
+    for text in ["=1+", "=XLOOKUP(1,A1:A2,B1:B2)", "=Total", "={1,2}"] {
+        assert_eq!(
+            kind(w.add_row(0, formula(text, Value::Empty), None)),
+            ErrorKind::InvalidValue,
+            "{text}"
+        );
+    }
+    for text in [
+        "=A70000",
+        "=ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(1)))))))))",
+        "=SUM(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31)",
+    ] {
+        assert_eq!(
+            kind(w.add_row(0, formula(text, Value::Empty), None)),
+            ErrorKind::LimitExceeded,
+            "{text}"
+        );
+    }
+    // The Cached Result follows the rules of a Value (spec §5.2).
+    assert_eq!(
+        kind(w.add_row(0, formula("=1/0", Value::Number(f64::NAN)), None)),
+        ErrorKind::InvalidValue
+    );
+    assert_eq!(
+        kind(w.add_row(
+            0,
+            formula("=REPT(\"a\",2)", Value::String(&"a".repeat(32_768))),
+            None
+        )),
+        ErrorKind::LimitExceeded
+    );
+    w.add_row(0, formula("=1+1", Value::Number(2.0)), None)
+        .unwrap();
+    w.finish().unwrap();
+}
+
 #[test]
 fn limits_are_recoverable() {
     let mut w = writer();
@@ -623,10 +800,6 @@ fn limits_are_recoverable() {
             "{value:?}"
         );
     }
-    assert_eq!(
-        kind(w.add_row(0, [(0, CellInput::new(1.0).with_formula("=1+1"))], None)),
-        ErrorKind::InvalidValue
-    );
     // A row is rejected whole: its first cell is not written either.
     assert_eq!(
         kind(w.add_row(

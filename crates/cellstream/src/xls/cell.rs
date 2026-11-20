@@ -54,10 +54,6 @@ pub(crate) fn error_code(value: &ErrorValue) -> Result<u8> {
 }
 
 /// The Cached Result of a Formula, checked (spec §5.2, §9.2).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the writer uses it from sub-part 3.9")
-)]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum CachedResult<'a> {
     /// No result. xls has no form of its own for it: like the empty String
@@ -79,10 +75,6 @@ pub(crate) enum CachedResult<'a> {
 /// `fill` is whether the cell format has a fill or center-across-selection
 /// alignment; `always_calc` whether the Formula calls a volatile function
 /// (spec §9.2).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the writer uses it from sub-part 3.9")
-)]
 pub(crate) fn formula_records(
     (row, column, xf): (u16, u16, u16),
     result: CachedResult<'_>,

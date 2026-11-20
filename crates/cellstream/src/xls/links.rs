@@ -33,10 +33,6 @@ impl Links {
     /// [`ErrorKind::LimitExceeded`] beyond the 65,535 `XTI` of an
     /// `ExternSheet` record; [`ErrorKind::MemoryBudgetExceeded`] if the new
     /// pair does not fit the Memory Budget.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the compiler uses it from sub-part 3.7")
-    )]
     pub(super) fn xti(
         &mut self,
         first: &str,
