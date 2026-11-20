@@ -2,6 +2,7 @@
 //! [MS-XLS] 2.5.198.17 Ftab, restricted to the functions ECMA-376-1
 //! §18.17.7 defines.
 
+mod compiler;
 #[rustfmt::skip]
 mod functions;
 
