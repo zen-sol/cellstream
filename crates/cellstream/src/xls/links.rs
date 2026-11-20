@@ -1,0 +1,176 @@
+//! The links of xls formulas to the Sheets of the Workbook (spec §9.2):
+//! one `XTI` per pair of Sheets cited, in order of first citation, then a
+//! self-referencing `SupBook` and an `ExternSheet` in the Globals Substream.
+
+use std::collections::BTreeMap;
+
+use super::record::{MAX_DATA, Record, kind};
+use crate::memory::MemoryBudget;
+use crate::{Error, ErrorKind, Result};
+
+/// Bytes counted for an `XTI` besides its two names: the map node and the
+/// order entry.
+const ENTRY_OVERHEAD: usize = 96;
+
+/// The `XTI` structures ([MS-XLS] 2.5.344) of the Workbook. The compiler
+/// needs the index of an `XTI` while the row is written, before the Sheets
+/// it cites may exist, so a pair of names gets its index at once and the
+/// Sheets are resolved at `finish`.
+#[derive(Debug, Default)]
+pub(super) struct Links {
+    /// Pairs of names in uppercase, as Sheet names ignore case.
+    indices: BTreeMap<(String, String), u16>,
+    order: Vec<(String, String)>,
+    reserved: usize,
+}
+
+impl Links {
+    /// The index of the `XTI` from Sheet `first` to Sheet `last` (the same
+    /// for a reference to one Sheet).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::LimitExceeded`] beyond the 65,535 `XTI` of an
+    /// `ExternSheet` record; [`ErrorKind::MemoryBudgetExceeded`] if the new
+    /// pair does not fit the Memory Budget.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the compiler uses it from sub-part 3.7")
+    )]
+    pub(super) fn xti(
+        &mut self,
+        first: &str,
+        last: &str,
+        budget: &mut MemoryBudget,
+    ) -> Result<u16> {
+        let key = (first.to_uppercase(), last.to_uppercase());
+        if let Some(&index) = self.indices.get(&key) {
+            return Ok(index);
+        }
+        let Ok(index) = u16::try_from(self.order.len()) else {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                "formulas cite more than the 65,535 Sheet ranges of xls",
+            ));
+        };
+        let bytes = 2 * (key.0.len() + key.1.len()) + ENTRY_OVERHEAD;
+        budget.reserve(bytes)?;
+        self.reserved += bytes;
+        self.order.push(key.clone());
+        self.indices.insert(key, index);
+        Ok(index)
+    }
+
+    /// The `SupBook` and `ExternSheet` records, with the `Continue` records
+    /// of a long `ExternSheet`, or none if no formula cites a Sheet.
+    /// `sheets` are the names of the Sheets in the order of their
+    /// `BoundSheet8` records.
+    pub(super) fn records(&self, sheets: &[&str]) -> Vec<Record> {
+        if self.order.is_empty() {
+            return Vec::new();
+        }
+        let upper: Vec<String> = sheets.iter().map(|name| name.to_uppercase()).collect();
+        // [MS-XLS] 2.5.344: -1 when the Sheet cannot be found, which the
+        // check of the cited Sheets at `finish` (spec §5.2) prevents.
+        let itab = |name: &String| {
+            upper
+                .iter()
+                .position(|sheet| sheet == name)
+                .and_then(|index| i16::try_from(index).ok())
+                .unwrap_or(-1)
+        };
+        // [MS-XLS] 2.4.271 SupBook, self-referencing: `ctab` is undefined and
+        // ignored; it holds the number of Sheets. `cch` = 0x0401.
+        let ctab = u16::try_from(sheets.len()).unwrap_or(u16::MAX);
+        let supbook = Record::new(kind::SUP_BOOK).u16(ctab).u16(0x0401);
+        // [MS-XLS] 2.4.106 ExternSheet: `cXTI`, then each XTI: `iSupBook` 0
+        // (the only SupBook), `itabFirst`, `itabLast`.
+        let mut data = Vec::with_capacity(2 + 6 * self.order.len());
+        let count = u16::try_from(self.order.len()).unwrap_or(u16::MAX);
+        data.extend(count.to_le_bytes());
+        for (first, last) in &self.order {
+            data.extend(0_u16.to_le_bytes());
+            data.extend(itab(first).to_le_bytes());
+            data.extend(itab(last).to_le_bytes());
+        }
+        // [MS-XLS] 2.1.4: data beyond 8,224 bytes goes on in Continue
+        // records (`SUPBOOK = SupBook … [ExternSheet] *Continue`).
+        let mut records = vec![supbook];
+        let mut chunks = data.chunks(MAX_DATA);
+        if let Some(head) = chunks.next() {
+            records.push(Record::new(kind::EXTERN_SHEET).bytes(head));
+        }
+        records.extend(chunks.map(|chunk| Record::new(kind::CONTINUE).bytes(chunk)));
+        records
+    }
+
+    /// Gives the reserved bytes back to the Memory Budget.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the writer uses it from sub-part 3.9")
+    )]
+    pub(super) fn release(self, budget: &mut MemoryBudget) {
+        budget.release(self.reserved);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn budget() -> MemoryBudget {
+        MemoryBudget::new(1 << 20).unwrap()
+    }
+
+    #[test]
+    fn pairs_get_indices_in_order_of_first_citation() {
+        let mut budget = budget();
+        let mut links = Links::default();
+        assert_eq!(links.xti("Data", "Data", &mut budget).unwrap(), 0);
+        assert_eq!(links.xti("Jan", "Mar", &mut budget).unwrap(), 1);
+        assert_eq!(links.xti("DATA", "data", &mut budget).unwrap(), 0);
+        assert_eq!(links.xti("Mar", "Jan", &mut budget).unwrap(), 2);
+        let used = budget.used();
+        links.release(&mut budget);
+        assert!(budget.used() < used);
+    }
+
+    // [MS-XLS] 2.4.271 SupBook and 2.4.106 ExternSheet with 2.5.344 XTI.
+    #[test]
+    fn records_resolve_the_sheets_at_finish() {
+        let mut budget = budget();
+        let mut links = Links::default();
+        assert_eq!(links.records(&["A"]), Vec::<Record>::new());
+        links.xti("later", "later", &mut budget).unwrap();
+        links.xti("A", "Later", &mut budget).unwrap();
+        links.xti("Gone", "Gone", &mut budget).unwrap();
+        let records = links.records(&["A", "B", "Later"]);
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].kind, kind::SUP_BOOK);
+        assert_eq!(records[0].data, [3, 0, 0x01, 0x04]);
+        assert_eq!(records[1].kind, kind::EXTERN_SHEET);
+        assert_eq!(
+            records[1].data,
+            [
+                3, 0, //
+                0, 0, 2, 0, 2, 0, //
+                0, 0, 0, 0, 2, 0, //
+                0, 0, 0xFF, 0xFF, 0xFF, 0xFF,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_long_extern_sheet_continues() {
+        let mut budget = MemoryBudget::new(64 << 20).unwrap();
+        let mut links = Links::default();
+        for i in 0..2_000 {
+            links.xti(&format!("S{i}"), "S0", &mut budget).unwrap();
+        }
+        let records = links.records(&["S0"]);
+        assert_eq!(records.len(), 3);
+        assert_eq!(records[1].data.len(), MAX_DATA);
+        assert_eq!(records[2].kind, kind::CONTINUE);
+        assert_eq!(records[2].data.len(), 2 + 6 * 2_000 - MAX_DATA);
+    }
+}
