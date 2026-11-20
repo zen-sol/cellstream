@@ -371,6 +371,48 @@ function Build-FormulaProbes {
         'nest-9'               = '=' + (& $nest 9)
         'args-30'              = '=' + (& $manyArgs 30)
         'args-31'              = '=' + (& $manyArgs 31)
+        # Second series (issue #102, Q36-Q40): appended, so the rows above
+        # keep their index in the dump.
+        'class-nested-in-array'  = '=SUMPRODUCT(ABS(data!A1:A3))'
+        'class-value-in-refval'  = '=SUM(ABS(data!A1:A3))'
+        'class-if-in-refval'     = '=SUM(IF(data!A1>1,data!A1:A3,data!B1:B3))'
+        'class-choose-in-refval' = '=SUM(CHOOSE(1,data!A1:A3,data!B1:B3))'
+        'class-ref-func-op'      = '=INDEX(data!A1:B3,2,1)+1'
+        'class-op-on-area-top'   = '=-data!A1:A3'
+        'array-value'            = '=VALUE(data!A1:A3)'
+        'array-transpose'        = '=TRANSPOSE(data!A1:A3)'
+        'array-type'             = '=TYPE(data!A1:A3)'
+        'array-mdeterm'          = '=MDETERM(data!A1:B2)'
+        'array-minverse'         = '=MINVERSE(data!A1:B2)'
+        'array-mmult-top'        = '=MMULT(data!A1:B2,data!A1:B2)'
+        'array-trunc'            = '=TRUNC(data!A1:A3)'
+        'array-sumxmy2'          = '=SUMXMY2(data!A1:A3,data!B1:B3)'
+        'array-sumx2my2'         = '=SUMX2MY2(data!A1:A3,data!B1:B3)'
+        'array-sumx2py2'         = '=SUMX2PY2(data!A1:A3,data!B1:B3)'
+        'array-chitest'          = '=CHITEST(data!A1:A3,data!B1:B3)'
+        'array-correl'           = '=CORREL(data!A1:A3,data!B1:B3)'
+        'array-covar'            = '=COVAR(data!A1:A3,data!B1:B3)'
+        'array-forecast'         = '=FORECAST(data!A1:A3,data!A1:A3,data!B1:B3)'
+        'array-ftest'            = '=FTEST(data!A1:A3,data!B1:B3)'
+        'array-intercept'        = '=INTERCEPT(data!A1:A3,data!B1:B3)'
+        'array-pearson'          = '=PEARSON(data!A1:A3,data!B1:B3)'
+        'array-rsq'              = '=RSQ(data!A1:A3,data!B1:B3)'
+        'array-steyx'            = '=STEYX(data!A1:A3,data!B1:B3)'
+        'array-slope'            = '=SLOPE(data!A1:A3,data!B1:B3)'
+        'array-ttest'            = '=TTEST(data!A1:A3,data!B1:B3,data!A1:A3,data!A1:A3)'
+        'array-prob'             = '=PROB(data!A1:A3,data!B1:B3,data!A1:A3,data!A1:A3)'
+        'array-mode'             = '=MODE(data!A1:A3)'
+        'order-cells'            = '=SUM(data!B2:A1)'
+        'order-mixed'            = '=SUM(data!$B2:A$1)'
+        'order-columns'          = '=SUM(data!C:A)'
+        'order-rows'             = '=SUM(data!3:1)'
+        'order-local'            = '=SUM(B2:A1)'
+        'ref-error-sheet'        = '=''Altro foglio''!#REF!'
+        'ref-error-range'        = '=SUM(A1:#REF!)'
+        'ref-error-const'        = '=#REF!'
+        'volatile-today'         = '=TODAY()'
+        'volatile-cell'          = '=CELL("row",data!A1)'
+        'volatile-info'          = '=INFO("numfile")'
     }
     $row = 1
     foreach ($id in $probes.Keys) {
