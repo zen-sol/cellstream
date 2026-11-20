@@ -66,6 +66,13 @@ pub(super) const SHARED_STRINGS: Part = Part {
     content_type: "sharedStrings+xml",
 };
 
+/// [ECMA-376-1] §12.3.20 Styles Part.
+pub(super) const STYLES: Part = Part {
+    name: "xl/styles.xml",
+    relationship: "styles",
+    content_type: "styles+xml",
+};
+
 /// `xl/_rels/workbook.xml.rels`: one worksheet relationship per Sheet, with
 /// ids `rId1` to `rIdN` as in `workbook.xml`, then one per part of `parts`.
 pub(super) fn workbook_relationships(sheets: usize, parts: &[&Part]) -> String {

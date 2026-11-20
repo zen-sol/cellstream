@@ -7,6 +7,7 @@
 
 mod package;
 mod sst;
+mod styles;
 
 use std::cell::Cell;
 use std::fmt::Write as _;
@@ -14,16 +15,20 @@ use std::io::{BufWriter, Write};
 use std::marker::PhantomData;
 
 use self::sst::{SharedStrings, si_len};
+use self::styles::{Styles, Xf, XfLookup};
 use crate::error::column_name;
 use crate::memory::MemoryBudget;
+use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::number_text::number_text;
+use crate::serial::{date_serial, date_time_serial, duration_serial};
 use crate::sheet_name::check_sheet_name;
+use crate::style::StyleRegistry;
 use crate::temp::temp_file;
 use crate::xml::check_xml_text;
 use crate::zip_archive::ZipArchive;
 use crate::{
-    CellInput, DocumentProperties, Error, ErrorKind, ErrorValue, Format, Location, Result, StyleId,
-    Value, WriteOptions,
+    CellInput, DocumentProperties, Error, ErrorKind, ErrorValue, Format, Location, Result, Style,
+    StyleId, Value, WriteOptions,
 };
 
 /// The last 0-based row of the grid ([ECMA-376-1] §18.17.5.1, spec §9.0).
@@ -41,8 +46,9 @@ type Rename<W> = Box<dyn FnOnce(&W) -> Result<()> + Send>;
 
 /// Streaming Write of an xlsx Workbook.
 ///
-/// Each row is compressed into the ZIP archive as it comes; the Workbook
-/// part, the relationships and the content types follow at
+/// Each row is compressed into the ZIP archive as it comes; the Shared
+/// Strings Table, the Styles, the Workbook part, the relationships and the
+/// content types follow at
 /// [`finish`](Self::finish), which is mandatory. Every limit is checked in
 /// the method that would break it, before anything is written: the Writer
 /// stays usable.
@@ -53,8 +59,13 @@ type Rename<W> = Box<dyn FnOnce(&W) -> Result<()> + Send>;
 /// use cellstream::{CellInput, WriteOptions};
 ///
 /// let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default())?;
+/// let bold = writer.add_style({
+///     let mut style = cellstream::Style::default();
+///     style.font.bold = Some(true);
+///     style
+/// })?;
 /// writer.start_sheet("Data", &[])?;
-/// writer.add_row(0, [(0, CellInput::new(42.0)), (1, CellInput::new(true))], None)?;
+/// writer.add_row(0, [(0, CellInput::new("total")), (1, CellInput::new(42.0))], Some(bold))?;
 /// let bytes = writer.finish()?;
 /// assert_eq!(&bytes[..2], b"PK");
 /// # Ok::<(), cellstream::Error>(())
@@ -63,6 +74,8 @@ pub struct Writer<W: Write> {
     zip: ZipArchive<BufWriter<W>>,
     rename: Option<Rename<W>>,
     budget: MemoryBudget,
+    registry: StyleRegistry,
+    styles: Styles,
     /// The names of the Sheets, the current one last.
     sheets: Vec<String>,
     current: Option<Sheet>,
@@ -111,13 +124,16 @@ impl<W: Write> Writer<W> {
                 format!("the options declare {format:?}, not Xlsx"),
             ));
         }
-        let budget = MemoryBudget::new(options.memory_budget)?;
+        let mut budget = MemoryBudget::new(options.memory_budget)?;
         options.properties.validate()?;
         let dir = options.temp_dir.unwrap_or_else(std::env::temp_dir);
+        let registry = StyleRegistry::new(&mut budget)?;
         Ok(Self {
             zip: ZipArchive::new(BufWriter::new(sink)),
             rename: None,
             budget,
+            registry,
+            styles: Styles::new(),
             sheets: Vec::new(),
             current: None,
             strings: SharedStrings::new(temp_file(&dir)?),
@@ -149,6 +165,30 @@ impl<W: Write> Writer<W> {
             self.poisoned = Some(error.share());
         }
         result
+    }
+
+    /// Registers `style` and returns its id; equal Styles share one id.
+    ///
+    /// Every attribute of the Style is representable in xlsx: the
+    /// [`StyleFidelity`](crate::StyleFidelity) never applies.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for an attribute no File Format accepts,
+    /// an empty font name or one with a null character;
+    /// [`ErrorKind::LimitExceeded`] beyond the 65,430 cell formats or 206
+    /// custom Number Formats of xlsx, for a font name over 31 characters, a
+    /// font size outside 1 to 409 points or a Number Format over 255
+    /// characters.
+    pub fn add_style(&mut self, style: Style) -> Result<StyleId> {
+        self.guard(|this| {
+            if let Some(id) = this.registry.find(&style)? {
+                return Ok(id);
+            }
+            this.styles.check(&style)?;
+            this.styles.add(&style, &mut this.budget)?;
+            this.registry.add(style, &mut this.budget)
+        })
     }
 
     /// Starts a new Sheet named `name`, closing the previous one.
@@ -206,13 +246,14 @@ impl<W: Write> Writer<W> {
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
-    /// one, columns not increasing or a [`StyleId`] that is not the default
-    /// (Styles in xlsx come later); [`ErrorKind::LimitExceeded`] beyond
-    /// 1,048,576 rows or 16,384 columns, for a String over 32,767
-    /// characters, or when the Sheet or the Shared Strings Table would reach
-    /// 4 GiB uncompressed; [`ErrorKind::InvalidValue`] for a Formula or a
-    /// date (not supported yet in xlsx), a Number that is not finite or an
-    /// Error Value xlsx cannot store.
+    /// one, columns not increasing or a [`StyleId`] beyond the Styles of
+    /// this Writer (one of another Writer is not detected otherwise);
+    /// [`ErrorKind::LimitExceeded`] beyond 1,048,576 rows or 16,384 columns,
+    /// for a String over 32,767 characters, when a date needs a cell format
+    /// beyond the 65,430 of xlsx, or when the Sheet or the Shared Strings
+    /// Table would reach 4 GiB uncompressed; [`ErrorKind::InvalidValue`] for
+    /// a Formula (not supported yet in xlsx), a Number that is not finite, a
+    /// date before 1900 or an Error Value xlsx cannot store.
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -243,8 +284,11 @@ impl<W: Write> Writer<W> {
                     .with_location(location),
             );
         }
-        // First pass: check every Cell, change nothing.
-        let mut prepared: Vec<(u16, Prepared<'a>)> = Vec::new();
+        // First pass: check every Cell, change nothing. The date cell formats
+        // to add get the indices they will have, in order.
+        let mut prepared: Vec<(u16, u32, Prepared<'a>)> = Vec::new();
+        let mut new_xfs: Vec<Xf> = Vec::new();
+        let mut new_dates: Vec<(StyleId, u16, Xf)> = Vec::new();
         let mut previous: Option<u16> = None;
         for (column, input) in cells {
             let at = location.clone().with_column(column);
@@ -262,21 +306,45 @@ impl<W: Write> Writer<W> {
                 )
                 .with_location(at));
             }
-            let cell = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
+            let (cell, date_format) = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
-            if style != StyleId::DEFAULT {
-                return Err(
-                    Error::new(ErrorKind::Usage, "the StyleId is not one of this Writer")
-                        .with_location(at),
-                );
-            }
-            if matches!(cell, Prepared::Empty) {
+            let xf = match self.styles.xf(style, date_format) {
+                XfLookup::Found(xf) => xf,
+                XfLookup::New(data) => {
+                    let position = new_xfs.iter().position(|xf| *xf == data);
+                    let position = position.unwrap_or_else(|| {
+                        new_xfs.push(data);
+                        new_xfs.len() - 1
+                    });
+                    let format = date_format.unwrap_or(0);
+                    if !new_dates.iter().any(|d| d.0 == style && d.1 == format) {
+                        new_dates.push((style, format, data));
+                    }
+                    self.styles.next_xf(position)
+                }
+                XfLookup::Unknown => {
+                    return Err(Error::new(
+                        ErrorKind::Usage,
+                        "the StyleId is not one of this Writer",
+                    )
+                    .with_location(at));
+                }
+            };
+            // Spec §9.1: an empty Cell is written only with a cell format.
+            if matches!(cell, Prepared::Empty) && xf == 0 {
                 continue;
             }
-            prepared.push((column, cell));
+            prepared.push((column, xf, cell));
+        }
+        if !self.styles.has_room_for(new_xfs.len()) {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                "a date needs a cell format beyond the 65,430 of xlsx",
+            )
+            .with_location(location));
         }
         if !prepared.is_empty() {
-            self.commit_row(row, &prepared, location)?;
+            self.commit_row(row, &prepared, &new_dates, location)?;
         }
         if let Some(sheet) = self.current.as_mut() {
             sheet.last_row = Some(row);
@@ -285,11 +353,18 @@ impl<W: Write> Writer<W> {
     }
 
     /// Second pass of [`add_row`](Self::add_row): checks the room in the
-    /// parts, then adds the Strings and writes the row.
-    fn commit_row(&mut self, row: u32, cells: &[(u16, Prepared<'_>)], at: Location) -> Result<()> {
+    /// parts, then adds the date cell formats and the Strings and writes the
+    /// row.
+    fn commit_row(
+        &mut self,
+        row: u32,
+        cells: &[(u16, u32, Prepared<'_>)],
+        new_dates: &[(StyleId, u16, Xf)],
+        at: Location,
+    ) -> Result<()> {
         let strings = cells
             .iter()
-            .filter(|(_, cell)| matches!(cell, Prepared::String(_)))
+            .filter(|(_, _, cell)| matches!(cell, Prepared::String(_)))
             .count();
         // The row with the widest indices bounds the row to write, so the
         // room is checked before the Strings change the table.
@@ -297,12 +372,9 @@ impl<W: Write> Writer<W> {
         self.zip
             .check_room(self.row.len() + package::SHEET_TAIL.len())
             .map_err(|e| e.with_location(at.clone()))?;
-        if strings == 0 {
-            return self.zip.write(self.row.as_bytes());
-        }
         let new_bytes: u64 = cells
             .iter()
-            .filter_map(|(_, cell)| match cell {
+            .filter_map(|(_, _, cell)| match cell {
                 Prepared::String(text) if self.strings.find(text).is_none() => {
                     Some(si_len(text) as u64)
                 }
@@ -316,8 +388,14 @@ impl<W: Write> Writer<W> {
             )
             .with_location(at.with_part(package::SHARED_STRINGS.name)));
         }
+        for &(style, format, data) in new_dates {
+            self.styles.add_date_xf(style, format, data);
+        }
+        if strings == 0 {
+            return self.zip.write(self.row.as_bytes());
+        }
         let mut indices = Vec::with_capacity(strings);
-        for (_, cell) in cells {
+        for (_, _, cell) in cells {
             if let Prepared::String(text) = cell {
                 indices.push(self.strings.add(text, &mut self.budget)?);
             }
@@ -332,7 +410,7 @@ impl<W: Write> Writer<W> {
     fn serialize_row(
         &mut self,
         row: u32,
-        cells: &[(u16, Prepared<'_>)],
+        cells: &[(u16, u32, Prepared<'_>)],
         indices: &[u32],
     ) -> Result<()> {
         let mut indices = indices.iter();
@@ -340,27 +418,25 @@ impl<W: Write> Writer<W> {
         // [ECMA-376-1] §18.3.1.73 row, §18.3.1.4 c, §18.18.11 ST_CellType.
         let r = u64::from(row) + 1;
         let _ = write!(self.row, "<row r=\"{r}\">");
-        for (column, cell) in cells {
-            let reference = format!("{}{r}", column_name(*column));
+        for (column, xf, cell) in cells {
+            let _ = write!(self.row, "<c r=\"{}{r}\"", column_name(*column));
+            if *xf != 0 {
+                let _ = write!(self.row, " s=\"{xf}\"");
+            }
             let _ = match cell {
-                Prepared::Empty => Ok(()),
+                Prepared::Empty => {
+                    self.row.push_str("/>");
+                    Ok(())
+                }
                 Prepared::String(_) => write!(
                     self.row,
-                    "<c r=\"{reference}\" t=\"s\"><v>{}</v></c>",
+                    " t=\"s\"><v>{}</v></c>",
                     indices.next().copied().unwrap_or(u32::MAX)
                 ),
-                Prepared::Number(text) => {
-                    write!(self.row, "<c r=\"{reference}\"><v>{text}</v></c>")
-                }
-                Prepared::Bool(b) => write!(
-                    self.row,
-                    "<c r=\"{reference}\" t=\"b\"><v>{}</v></c>",
-                    u8::from(*b)
-                ),
+                Prepared::Number(text) => write!(self.row, "><v>{text}</v></c>"),
+                Prepared::Bool(b) => write!(self.row, " t=\"b\"><v>{}</v></c>", u8::from(*b)),
                 // The 8 codes of xlsx need no escape.
-                Prepared::Error(code) => {
-                    write!(self.row, "<c r=\"{reference}\" t=\"e\"><v>{code}</v></c>")
-                }
+                Prepared::Error(code) => write!(self.row, " t=\"e\"><v>{code}</v></c>"),
             };
         }
         self.row.push_str("</row>");
@@ -396,6 +472,9 @@ impl<W: Write> Writer<W> {
             self.strings.write_to(&mut self.zip)?;
             extra.push(&package::SHARED_STRINGS);
         }
+        self.zip.start_entry(package::STYLES.name)?;
+        self.styles.write_to(&mut self.zip)?;
+        extra.push(&package::STYLES);
         let sheets = self.sheets.len();
         let parts = [
             (
@@ -444,17 +523,19 @@ enum Prepared<'a> {
     Error(&'static str),
 }
 
-/// The content of `input` as a `<c>` element.
-fn prepare<'a>(input: &CellInput<'a>) -> Result<Prepared<'a>> {
+/// The content of `input` as a `<c>` element and, for a date, its default
+/// built-in Number Format (spec §5.1).
+fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
     if input.formula.is_some() {
         return Err(Error::new(
             ErrorKind::InvalidValue,
             "Formulas are not supported yet in xlsx",
         ));
     }
+    let date = |serial: f64, format| (Prepared::Number(number_text(serial)), Some(format));
     Ok(match &input.value {
         // Spec §9.1: an empty String is an empty Cell, as in xls.
-        Value::Empty | Value::String("") => Prepared::Empty,
+        Value::Empty | Value::String("") => (Prepared::Empty, None),
         Value::String(text) => {
             if text.encode_utf16().count() > MAX_STRING_UNITS {
                 return Err(Error::new(
@@ -462,7 +543,7 @@ fn prepare<'a>(input: &CellInput<'a>) -> Result<Prepared<'a>> {
                     "String longer than the 32,767 characters of xlsx",
                 ));
             }
-            Prepared::String(text)
+            (Prepared::String(text), None)
         }
         Value::Number(n) => {
             if !n.is_finite() {
@@ -471,16 +552,13 @@ fn prepare<'a>(input: &CellInput<'a>) -> Result<Prepared<'a>> {
                     format!("{n} is not a finite Number"),
                 ));
             }
-            Prepared::Number(number_text(*n))
+            (Prepared::Number(number_text(*n)), None)
         }
-        Value::Bool(b) => Prepared::Bool(*b),
-        Value::Error(e) => Prepared::Error(error_code(e)?),
-        Value::Date(_) | Value::DateTime(_) | Value::Duration(_) => {
-            return Err(Error::new(
-                ErrorKind::InvalidValue,
-                "dates are not supported yet in xlsx",
-            ));
-        }
+        Value::Bool(b) => (Prepared::Bool(*b), None),
+        Value::Error(e) => (Prepared::Error(error_code(e)?), None),
+        Value::Date(d) => date(date_serial(*d)?, DATE_FORMAT),
+        Value::DateTime(d) => date(date_time_serial(*d)?, DATE_TIME_FORMAT),
+        Value::Duration(d) => date(duration_serial(*d), DURATION_FORMAT),
     })
 }
 
