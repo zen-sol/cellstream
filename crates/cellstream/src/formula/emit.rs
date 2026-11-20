@@ -18,6 +18,10 @@ use crate::number_text::number_text;
 const PARAMETER_PREFIX: &str = "xlpm.";
 
 /// The Formula with its leading `=`.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the readers use it from phase 4")
+)]
 pub(crate) fn canonical(formula: &Formula) -> String {
     let mut emitter = Emitter {
         out: String::from("="),

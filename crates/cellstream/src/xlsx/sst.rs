@@ -172,6 +172,17 @@ fn push_si(out: &mut String, text: &str) {
     } else {
         "<si><t>"
     });
+    push_xstring(out, text);
+    out.push_str("</t></si>");
+}
+
+/// Appends `text` as the character data of an `ST_Xstring` ([ECMA-376-1]
+/// §22.9.2.19): `<t>`, the `<v>` of a `t="str"` Cell and `<f>` (spec §9.1).
+/// `&`, `<` and `>` become entities and a carriage return `&#13;`, which XML
+/// end-of-line handling keeps ([XML 1.0] §2.11); a character XML 1.0 cannot
+/// hold becomes `_xHHHH_`, and a `_` that would read as the start of such an
+/// escape becomes `_x005F_`.
+pub(super) fn push_xstring(out: &mut String, text: &str) {
     for (at, c) in text.char_indices() {
         match c {
             '&' => out.push_str("&amp;"),
@@ -185,7 +196,6 @@ fn push_si(out: &mut String, text: &str) {
             c => out.push(c),
         }
     }
-    out.push_str("</t></si>");
 }
 
 /// `true` if `text` starts with `_xHHHH_`, H a hexadecimal digit in any

@@ -192,7 +192,7 @@ fn limits_are_recoverable() {
         ErrorKind::InvalidValue
     );
     assert_eq!(
-        kind(writer.add_row(0, [(0, CellInput::new(1.0).with_formula("=1"))], None)),
+        kind(writer.add_row(0, [(0, CellInput::new(1.0).with_formula("=1+"))], None)),
         ErrorKind::InvalidValue
     );
     assert_eq!(
@@ -817,7 +817,9 @@ fn libreoffice_reads_the_values() {
                 (0, Value::String("text & <markup>")),
                 (1, Value::Number(1.25)),
                 (2, Value::Bool(true)),
-            ]),
+            ])
+            .into_iter()
+            .chain([(3, CellInput::new(2.5).with_formula("=B1 * 2"))]),
             None,
         )
         .unwrap();
@@ -828,6 +830,7 @@ fn libreoffice_reads_the_values() {
                 (0, CellInput::new("è€日本 _x0041_")),
                 (1, CellInput::new(ErrorValue::Na)),
                 (2, CellInput::new(0.125).with_style(percent)),
+                (3, CellInput::new("ab").with_formula("=CONCAT(\"a\",\"b\")")),
             ],
             None,
         )
@@ -889,5 +892,151 @@ fn libreoffice_reads_the_values() {
         lines[1][1]
     );
     assert_eq!(lines[1][2].replace(['.', ','], ""), "125%");
-    assert_eq!(lines[99], ["99", "", ""]);
+    // Spec §9.1: LibreOffice shows the Cached Result of a Formula without
+    // recalculating, `_xlfn.` included. It does not decode `_xHHHH_` in the
+    // `<v>` of a `t="str"` Cell, as [ECMA-376-1] §22.9.2.19 asks: the
+    // checklist of phase 3 tells what Excel does.
+    assert_eq!(lines[0][3], "2.5");
+    assert_eq!(lines[1][3], "ab");
+    assert_eq!(lines[99], ["99", "", "", ""]);
+}
+
+/// The `<c>` element of a Cell with `formula` and `value` in A1.
+fn formula_cell(formula: &str, value: Value<'_>) -> String {
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    writer
+        .add_row(0, [(0, CellInput::new(value).with_formula(formula))], None)
+        .unwrap();
+    let data = sheet_data(&writer.finish().unwrap(), 1);
+    data.strip_prefix("<row r=\"1\">")
+        .and_then(|rest| rest.strip_suffix("</row>"))
+        .expect("one row")
+        .to_owned()
+}
+
+// Spec §9.1: `<f>` without `=`, the Cached Result with its type; a String
+// result goes in `<v>` as `t="str"`, never in the Shared Strings Table.
+#[test]
+fn formulas_become_f_elements_with_their_cached_result() {
+    assert_eq!(
+        formula_cell("=SUM(1,2)", Value::Number(3.0)),
+        "<c r=\"A1\"><f>SUM(1,2)</f><v>3</v></c>"
+    );
+    assert_eq!(
+        formula_cell("=\"a\"&\"b\"", Value::String("ab")),
+        "<c r=\"A1\" t=\"str\"><f>\"a\"&amp;\"b\"</f><v>ab</v></c>"
+    );
+    assert_eq!(
+        formula_cell("=1<2", Value::Bool(true)),
+        "<c r=\"A1\" t=\"b\"><f>1&lt;2</f><v>1</v></c>"
+    );
+    assert_eq!(
+        formula_cell("=1/0", Value::Error(ErrorValue::Div0)),
+        "<c r=\"A1\" t=\"e\"><f>1/0</f><v>#DIV/0!</v></c>"
+    );
+    // Spec §5.2: Empty and the empty String differ.
+    assert_eq!(
+        formula_cell("=A2", Value::Empty),
+        "<c r=\"A1\"><f>A2</f></c>"
+    );
+    assert_eq!(
+        formula_cell("=\"\"", Value::String("")),
+        "<c r=\"A1\" t=\"str\"><f>\"\"</f><v></v></c>"
+    );
+    // Prefixes, whitespace, CR LF and `_xHHHH_` protection.
+    assert_eq!(
+        formula_cell("=xlookup(1,A:A,B:B)", Value::Empty),
+        "<c r=\"A1\"><f>_xlfn.XLOOKUP(1,A:A,B:B)</f></c>"
+    );
+    assert_eq!(
+        formula_cell("= 1 +\r\n2", Value::Number(3.0)),
+        "<c r=\"A1\"><f> 1 +&#13;\n2</f><v>3</v></c>"
+    );
+    assert_eq!(
+        formula_cell("=\"_x0041_\"", Value::String("_x0041_")),
+        "<c r=\"A1\" t=\"str\"><f>\"_x005F_x0041_\"</f><v>_x005F_x0041_</v></c>"
+    );
+    // A date result keeps its serial and the lazy date cell format.
+    let date = formula_cell(
+        "=DATE(2024,1,2)",
+        Value::Date(Date::new(2024, 1, 2).unwrap()),
+    );
+    assert!(
+        date.starts_with("<c r=\"A1\" s=\"1\"><f>DATE(2024,1,2)</f><v>45293</v>"),
+        "{date}"
+    );
+    // No Shared Strings Table for a String result.
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    writer
+        .add_row(0, [(0, CellInput::new("x").with_formula("=\"x\""))], None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    assert!(
+        !parts(&file)
+            .iter()
+            .any(|(name, _)| name == "xl/sharedStrings.xml")
+    );
+}
+
+// Spec §5.2, §9.1: what a Formula cannot be, each refusing the whole row
+// and leaving the Writer usable.
+#[test]
+fn formula_errors_are_recoverable() {
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    let mut kind = |formula: &str, value: Value<'_>| {
+        writer
+            .add_row(
+                0,
+                [
+                    (0, CellInput::new(1.0)),
+                    (1, CellInput::new(value).with_formula(formula)),
+                ],
+                None,
+            )
+            .unwrap_err()
+            .kind()
+    };
+    let invalid = ErrorKind::InvalidValue;
+    let limit = ErrorKind::LimitExceeded;
+    assert_eq!(kind("SUM(1)", Value::Empty), invalid);
+    assert_eq!(kind("=SUM(1", Value::Empty), invalid);
+    assert_eq!(kind("=@A1:A3", Value::Empty), invalid);
+    assert_eq!(kind("=A1#", Value::Empty), invalid);
+    assert_eq!(kind("=[1]Sheet1!A1", Value::Empty), invalid);
+    assert_eq!(kind("=[1]!Tax", Value::Empty), invalid);
+    assert_eq!(kind("=Table1[Col]", Value::Empty), invalid);
+    assert_eq!(kind("=1", Value::Number(5e-324)), invalid);
+    assert_eq!(kind("=1", Value::Error(ErrorValue::Spill)), invalid);
+    let long = format!("={}", "1+".repeat(4_096));
+    assert_eq!(kind(&format!("{long}1"), Value::Empty), limit);
+    let args = |n: usize| format!("=SUM({})", vec!["1"; n].join(","));
+    assert_eq!(kind(&args(256), Value::Empty), limit);
+    let text = |n: usize| format!("=\"{}\"", "x".repeat(n));
+    assert_eq!(kind(&text(256), Value::Empty), limit);
+    let nested = |n: usize| format!("={}1{}", "ABS(".repeat(n), ")".repeat(n));
+    assert_eq!(kind(&nested(65), Value::Empty), limit);
+    // At the limits the row goes through.
+    for (row, formula) in (0..).zip([
+        format!("{}1", &long[..long.len() - 2]),
+        args(255),
+        text(255),
+        nested(64),
+    ]) {
+        writer
+            .add_row(
+                row,
+                [(0, CellInput::new(Value::Empty).with_formula(&formula))],
+                None,
+            )
+            .unwrap();
+    }
+    let data = sheet_data(&writer.finish().unwrap(), 1);
+    assert!(
+        data.starts_with("<row r=\"1\"><c r=\"A1\"><f>1+1+"),
+        "{}",
+        &data[..40]
+    );
 }

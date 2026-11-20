@@ -15,7 +15,7 @@ use std::fmt::Write as _;
 use std::io::{BufWriter, Write};
 use std::marker::PhantomData;
 
-use self::sst::{SharedStrings, si_len};
+use self::sst::{SharedStrings, push_xstring, si_len};
 use self::styles::{Styles, Xf, XfLookup};
 use crate::columns::{check_widths, runs};
 use crate::error::column_name;
@@ -321,8 +321,12 @@ impl<W: Write> Writer<W> {
     /// for a String over 32,767 characters, when a date needs a cell format
     /// beyond the 65,430 of xlsx, or when the Sheet or the Shared Strings
     /// Table would reach 4 GiB uncompressed; [`ErrorKind::InvalidValue`] for
-    /// a Formula (not supported yet in xlsx), a Number that is not finite or
-    /// is subnormal, a date before 1900 or an Error Value xlsx cannot store.
+    /// a Formula outside the Canonical Formula Syntax, referring to another
+    /// Workbook or holding a structured reference, a Number that is not finite
+    /// or is subnormal, a date before 1900 or an Error Value xlsx cannot
+    /// store, also as a Cached Result; [`ErrorKind::LimitExceeded`] also for a
+    /// Formula beyond the limits of Excel (8,192 characters, 64 levels of
+    /// nesting, 255 arguments, text constants of 255 characters).
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -507,6 +511,10 @@ impl<W: Write> Writer<W> {
                 Prepared::Bool(b) => write!(self.row, " t=\"b\"><v>{}</v></c>", u8::from(*b)),
                 // The 8 codes of xlsx need no escape.
                 Prepared::Error(code) => write!(self.row, " t=\"e\"><v>{code}</v></c>"),
+                Prepared::Formula(text, result) => {
+                    push_formula(&mut self.row, text, result);
+                    Ok(())
+                }
             };
         }
         self.row.push_str("</row>");
@@ -583,6 +591,33 @@ impl<W: Write> Writer<W> {
     }
 }
 
+/// The rest of a `<c>` element with a Formula, after its `s`: the type of the
+/// Cached Result, `<f>` and `<v>` ([ECMA-376-1] §18.3.1.40 f, spec §9.1).
+fn push_formula(out: &mut String, text: &str, result: &Prepared<'_>) {
+    out.push_str(match result {
+        Prepared::String(_) => " t=\"str\">",
+        Prepared::Bool(_) => " t=\"b\">",
+        Prepared::Error(_) => " t=\"e\">",
+        _ => ">",
+    });
+    out.push_str("<f>");
+    push_xstring(out, text);
+    out.push_str("</f>");
+    let _ = match result {
+        Prepared::String(value) => {
+            out.push_str("<v>");
+            push_xstring(out, value);
+            out.push_str("</v>");
+            Ok(())
+        }
+        Prepared::Number(value) => write!(out, "<v>{value}</v>"),
+        Prepared::Bool(b) => write!(out, "<v>{}</v>", u8::from(*b)),
+        Prepared::Error(code) => write!(out, "<v>{code}</v>"),
+        Prepared::Empty | Prepared::Formula(..) => Ok(()),
+    };
+    out.push_str("</c>");
+}
+
 fn no_sheet() -> Error {
     Error::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
 }
@@ -597,19 +632,32 @@ enum Prepared<'a> {
     Bool(bool),
     /// The code of an Error Value.
     Error(&'static str),
+    /// A Formula: the text of `<f>` and the Cached Result, whose String
+    /// goes in `<v>` as `t="str"`, never in the Shared Strings Table, and may
+    /// be empty (spec §9.1).
+    Formula(String, Box<Prepared<'a>>),
 }
 
 /// The content of `input` as a `<c>` element and, for a date, its default
 /// built-in Number Format (spec §5.1).
 fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
-    if input.formula.is_some() {
-        return Err(Error::new(
-            ErrorKind::InvalidValue,
-            "Formulas are not supported yet in xlsx",
-        ));
-    }
+    let Some(text) = input.formula else {
+        return prepare_value(&input.value);
+    };
+    let formula = crate::formula::xlsx_text(text)?;
+    // Spec §5.2: the Cached Result follows the rules of a Value, but an empty
+    // String stays a String.
+    let (result, format) = match input.value {
+        Value::String("") => (Prepared::String(""), None),
+        ref value => prepare_value(value)?,
+    };
+    Ok((Prepared::Formula(formula, Box::new(result)), format))
+}
+
+/// The content of a Cell without Formula holding `value`.
+fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
     let date = |serial: f64, format| (Prepared::Number(number_text(serial)), Some(format));
-    Ok(match &input.value {
+    Ok(match value {
         // Spec §9.1: an empty String is an empty Cell, as in xls.
         Value::Empty | Value::String("") => (Prepared::Empty, None),
         Value::String(text) => {
