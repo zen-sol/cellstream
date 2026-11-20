@@ -413,6 +413,22 @@ function Build-FormulaProbes {
         'volatile-today'         = '=TODAY()'
         'volatile-cell'          = '=CELL("row",data!A1)'
         'volatile-info'          = '=INFO("numfile")'
+        # Third series (issue #102, Q42-Q44).
+        'return-array-transpose' = '=SUM(TRANSPOSE(data!A1:A3))'
+        'return-array-minverse'  = '=SUM(MINVERSE(data!A1:B2))'
+        'return-array-frequency' = '=SUM(FREQUENCY(data!A1:A3,data!B1:B3))'
+        'return-array-linest'    = '=SUM(LINEST(data!A1:A3))'
+        'return-array-logest'    = '=SUM(LOGEST(data!A1:A3))'
+        'return-array-trend'     = '=SUM(TREND(data!A1:A3))'
+        'return-array-growth'    = '=SUM(GROWTH(data!A1:A3))'
+        'array-ctx-index'        = '=SUMPRODUCT(INDEX(data!A1:B3,0,1))'
+        'array-ctx-if'           = '=SUMPRODUCT(IF(data!A1:A3>1,data!A1:A3,0))'
+        'array-ctx-refval'       = '=SUMPRODUCT(SUM(data!A1:A3)*data!A1:A3)'
+        'array-ctx-choose'       = '=SUMPRODUCT(CHOOSE(1,data!A1:A3))'
+        'ref-error-op'           = '=#REF!+1'
+        'ref-error-val'          = '=ABS(#REF!)'
+        'ref-error-refval'       = '=SUM(#REF!)'
+        'if-top-area'            = '=IF(data!A1>1,data!A1:A3)'
     }
     $row = 1
     foreach ($id in $probes.Keys) {
