@@ -162,4 +162,10 @@ Oltre a quanto sopra, la checklist prova i punti che le specifiche non chiudono 
 - 600 font distinti, un font da 10,3 punti;
 - Number Format da 127 e da 128 caratteri (in origine 255 e 256: Excel ripara già da 128, §5.3.1).
 
+**Esito** (2026-11-20, Excel per Microsoft 365 versione 2610, build 16.0.20527.20196), con i dettagli nel [ticket della Fase 2](https://github.com/zen-sol/cellstream/issues/79#issuecomment-7046897104):
+- tutti i file si aprono senza riparazione, tranne i Number Format da 128 caratteri in su: il limite scende a 127 (spec §5.3.1);
+- un Number subnormale viene letto come 0, quindi ora dà `InvalidValue` (§9.1);
+- le due forme del ritorno a capo si rileggono uguali e si resta su `&#13;`;
+- il pacchetto minimo regge.
+
 **Fixture da generare prima della Fase 4**: un xlsx salvato da Excel con gli errori nuovi (`#SPILL!`, `#CALC!`, `#FIELD!`, `#BUSY!`, ...) come Rich Value, per vedere il `<v>` di ripiego e i nomi delle parti `richData` (spec §9.1, Lettura).
