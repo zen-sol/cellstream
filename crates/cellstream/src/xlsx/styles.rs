@@ -15,7 +15,7 @@ use super::package::{DECLARATION, MAIN_NS};
 use crate::memory::MemoryBudget;
 use crate::number_format::{self, FIRST_CUSTOM_FORMAT};
 use crate::number_text::number_text;
-use crate::xml::push_attribute;
+use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
 use crate::{
     Border, BorderStyle, Borders, Color, Error, ErrorKind, HAlign, Result, Style, StyleId,
@@ -359,11 +359,24 @@ impl Styles {
         self.xfs.len() + count <= MAX_CELL_XFS
     }
 
-    /// Adds the date cell format of `style` and `format`, already looked up.
-    pub(super) fn add_date_xf(&mut self, style: StyleId, format: u16, data: Xf) -> u32 {
+    /// Adds the date cell format of `style` and `format`, already looked up,
+    /// counting it in `budget`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if it does not fit; nothing is
+    /// added.
+    pub(super) fn add_date_xf(
+        &mut self,
+        style: StyleId,
+        format: u16,
+        data: Xf,
+        budget: &mut MemoryBudget,
+    ) -> Result<u32> {
+        budget.reserve(ENTRY_ESTIMATE * 2)?;
         let xf = self.intern_xf(data);
         self.date_xfs.insert((style.index(), format), xf);
-        xf
+        Ok(xf)
     }
 
     fn plan(&self, style: &Style) -> Result<Plan> {
@@ -414,12 +427,11 @@ impl Styles {
         let font = &style.font;
         let name = font.name.clone().unwrap_or_else(|| DEFAULT_FONT.into());
         let units = name.encode_utf16().count();
-        if units == 0 || name.contains('\0') {
-            return Err(Error::new(
-                ErrorKind::InvalidValue,
-                format!("font name {name:?} is empty or has a null character"),
-            ));
+        if units == 0 {
+            return Err(Error::new(ErrorKind::InvalidValue, "font name is empty"));
         }
+        // Spec §9.0: U+0000 included.
+        check_xml_text("font name", &name)?;
         if units > MAX_FONT_NAME {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
@@ -454,6 +466,8 @@ impl Styles {
         let Some(text) = format else {
             return Ok((None, 0));
         };
+        // Spec §9.0: the grammar accepts any character in quotes.
+        check_xml_text("number format", text)?;
         if let Some(id) = number_format::for_writing(text)? {
             return Ok((None, id));
         }
@@ -817,6 +831,32 @@ mod tests {
         add(&mut styles, &with_font("Arial", 409.0)).unwrap();
     }
 
+    // Spec §9.0: styles.xml must stay well-formed XML.
+    #[test]
+    fn characters_outside_xml_are_invalid() {
+        let styles = Styles::new();
+        for name in ["Arial\u{1}", "a\u{FFFF}"] {
+            let mut style = Style::default();
+            style.font.name = Some(name.into());
+            assert_eq!(
+                styles.check(&style).unwrap_err().kind(),
+                ErrorKind::InvalidValue,
+                "{name:?}"
+            );
+        }
+        for format in ["\"\u{1}\"0", "0\\\u{FFFE}"] {
+            let style = Style {
+                number_format: Some(format.into()),
+                ..Style::default()
+            };
+            assert_eq!(
+                styles.check(&style).unwrap_err().kind(),
+                ErrorKind::InvalidValue,
+                "{format:?}"
+            );
+        }
+    }
+
     #[test]
     fn custom_formats_up_to_206() {
         let mut styles = Styles::new();
@@ -864,7 +904,15 @@ mod tests {
         let XfLookup::New(data) = styles.xf(StyleId::DEFAULT, Some(14)) else {
             panic!("expected a new cell format");
         };
-        assert_eq!(styles.add_date_xf(StyleId::DEFAULT, 14, data), 1);
+        let mut budget = MemoryBudget::new(MemoryBudget::DEFAULT).unwrap();
+        let used = budget.used();
+        assert_eq!(
+            styles
+                .add_date_xf(StyleId::DEFAULT, 14, data, &mut budget)
+                .unwrap(),
+            1
+        );
+        assert!(budget.used() > used);
         assert!(matches!(
             styles.xf(StyleId::DEFAULT, Some(14)),
             XfLookup::Found(1)

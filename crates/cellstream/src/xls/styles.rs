@@ -317,11 +317,24 @@ impl Styles {
         self.xfs.len() + count <= MAX_CELL_XFS
     }
 
-    /// Adds the date XF of `style` and `format`, already looked up.
-    pub(crate) fn add_date_xf(&mut self, style: StyleId, format: u16, data: XfData) -> u16 {
+    /// Adds the date XF of `style` and `format`, already looked up, counting
+    /// it in `budget`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if it does not fit; nothing is
+    /// added.
+    pub(crate) fn add_date_xf(
+        &mut self,
+        style: StyleId,
+        format: u16,
+        data: XfData,
+        budget: &mut MemoryBudget,
+    ) -> Result<u16> {
+        budget.reserve(ENTRY_ESTIMATE * 2)?;
         let xf = self.intern_xf(data);
         self.date_xfs.insert((style.index(), format), xf);
-        xf
+        Ok(xf)
     }
 
     fn plan(&self, style: &Style) -> Result<Plan> {
@@ -908,7 +921,9 @@ mod tests {
             panic!()
         };
         assert_eq!(&data[2..4], &[14, 0]);
-        let xf = styles.add_date_xf(base, DATE_FORMAT, data);
+        let xf = styles
+            .add_date_xf(base, DATE_FORMAT, data, &mut budget())
+            .unwrap();
         assert_eq!(xf, 16);
         assert!(matches!(
             styles.xf(base, Some(DATE_FORMAT)),

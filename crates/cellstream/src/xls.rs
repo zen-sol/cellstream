@@ -336,7 +336,8 @@ impl<W: Write> Writer<W> {
         pending: Vec<(StyleId, u16, [u8; 20])>,
     ) -> Result<()> {
         for (style, format, data) in pending {
-            self.styles.add_date_xf(style, format, data);
+            self.styles
+                .add_date_xf(style, format, data, &mut self.budget)?;
         }
         let row16 = u16::try_from(row).unwrap_or(u16::MAX);
         let mut records = Vec::with_capacity(prepared.len());
