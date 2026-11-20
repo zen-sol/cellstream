@@ -26,10 +26,6 @@ pub(crate) struct ZipArchive<W: Write> {
     entry_len: u64,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the xlsx writer uses it from sub-part 2.3")
-)]
 impl<W: Write> ZipArchive<W> {
     /// An empty archive that writes to `sink`.
     pub(crate) fn new(sink: W) -> Self {

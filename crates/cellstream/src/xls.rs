@@ -24,6 +24,7 @@ use self::styles::{Styles, XfLookup};
 use crate::cfb::{Stream, write_container};
 use crate::memory::MemoryBudget;
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
+use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::temp_file;
 use crate::{
@@ -33,8 +34,6 @@ use crate::{
 
 /// The most UTF-16 code units in a String (spec §9.2).
 const MAX_STRING_UNITS: usize = 32_767;
-/// The most UTF-16 code units in a Sheet name ([MS-XLS] 2.4.28).
-const MAX_SHEET_NAME: usize = 31;
 
 /// The function that renames the output of
 /// [`create_path`](crate::create_path) at `finish`.
@@ -533,36 +532,6 @@ fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
             Some(DURATION_FORMAT),
         ),
     })
-}
-
-/// [MS-XLS] 2.4.28 `BoundSheet8`: names are 1 to 31 characters, none of
-/// `[ ] : * ? / \`, 0x0000 or 0x0003, no `'` at either end, unique
-/// regardless of case (spec §9.2).
-fn check_sheet_name<'a>(name: &str, others: impl Iterator<Item = &'a str>) -> Result<()> {
-    let units = name.encode_utf16().count();
-    let invalid = |why: &str| {
-        Err(Error::new(
-            ErrorKind::LimitExceeded,
-            format!("Sheet name {name:?} {why}"),
-        ))
-    };
-    if units == 0 || units > MAX_SHEET_NAME {
-        return invalid("must have 1 to 31 characters");
-    }
-    if let Some(c) = name.chars().find(|c| "[]:*?/\\\u{0}\u{3}".contains(*c)) {
-        return invalid(&format!("cannot contain {c:?}"));
-    }
-    if name.starts_with('\'') || name.ends_with('\'') {
-        return invalid("cannot start or end with an apostrophe");
-    }
-    let upper = name.to_uppercase();
-    if let Some(other) = others
-        .into_iter()
-        .find(|other| other.to_uppercase() == upper)
-    {
-        return invalid(&format!("is already used by Sheet {other:?}"));
-    }
-    Ok(())
 }
 
 /// Spec §5.4: widths from 0 to 255 characters, columns within the grid and

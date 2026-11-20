@@ -1,0 +1,231 @@
+//! Streaming Write of xlsx, read back with the `zip` crate.
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "the helpers of a test crate: a failure is a failing test"
+)]
+
+use std::io::{Cursor, Read};
+
+use cellstream::{CellInput, ErrorKind, ErrorValue, Value, WriteOptions, xlsx};
+
+/// The parts of `file`, in the order of the archive.
+fn parts(file: &[u8]) -> Vec<(String, String)> {
+    let mut zip = zip::ZipArchive::new(Cursor::new(file)).unwrap();
+    (0..zip.len())
+        .map(|i| {
+            let mut entry = zip.by_index(i).unwrap();
+            let mut text = String::new();
+            entry.read_to_string(&mut text).unwrap();
+            (entry.name().unwrap().into_owned(), text)
+        })
+        .collect()
+}
+
+fn part(file: &[u8], name: &str) -> String {
+    parts(file)
+        .into_iter()
+        .find(|(n, _)| n == name)
+        .map(|(_, text)| text)
+        .expect("part missing")
+}
+
+/// The XML between `<sheetData>` and `</sheetData>`.
+fn sheet_data(file: &[u8], index: usize) -> String {
+    let xml = part(file, &format!("xl/worksheets/sheet{index}.xml"));
+    let start = xml.find("<sheetData>").expect("no <sheetData>") + "<sheetData>".len();
+    let end = xml.find("</sheetData>").expect("no </sheetData>");
+    xml[start..end].to_owned()
+}
+
+fn writer() -> xlsx::Writer<Vec<u8>> {
+    xlsx::Writer::create(Vec::new(), WriteOptions::default()).unwrap()
+}
+
+fn cells<'a>(values: impl IntoIterator<Item = (u16, Value<'a>)>) -> Vec<(u16, CellInput<'a>)> {
+    values
+        .into_iter()
+        .map(|(column, value)| (column, CellInput::new(value)))
+        .collect()
+}
+
+#[test]
+fn parts_come_in_the_order_of_the_spec() {
+    let mut writer = writer();
+    writer.start_sheet("One", &[]).unwrap();
+    writer.start_sheet("Two", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    let names: Vec<String> = parts(&file).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(
+        names,
+        [
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml",
+            "xl/workbook.xml",
+            "xl/_rels/workbook.xml.rels",
+            "_rels/.rels",
+            "[Content_Types].xml",
+        ]
+    );
+}
+
+#[test]
+fn values_become_cells() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer
+        .add_row(
+            0,
+            cells([
+                (0, Value::Number(1.5)),
+                (1, Value::Bool(true)),
+                (2, Value::Error(ErrorValue::Div0)),
+                (3, Value::Empty),
+                (4, Value::String("")),
+                (27, Value::Number(-0.0)),
+            ]),
+            None,
+        )
+        .unwrap();
+    writer
+        .add_row(4, cells([(0, Value::Number(1e308))]), None)
+        .unwrap();
+    // A row with only empty Cells writes nothing.
+    writer.add_row(5, cells([(0, Value::Empty)]), None).unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        sheet_data(&file, 1),
+        "<row r=\"1\"><c r=\"A1\"><v>1.5</v></c><c r=\"B1\" t=\"b\"><v>1</v></c>\
+         <c r=\"C1\" t=\"e\"><v>#DIV/0!</v></c><c r=\"AB1\"><v>0</v></c></row>\
+         <row r=\"5\"><c r=\"A5\"><v>1E+308</v></c></row>"
+    );
+}
+
+#[test]
+fn workbook_lists_the_sheets_with_their_relationships() {
+    let mut writer = writer();
+    writer.start_sheet("A & B", &[]).unwrap();
+    writer.start_sheet("Second", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    let workbook = part(&file, "xl/workbook.xml");
+    assert!(
+        workbook.contains(
+            "<sheets><sheet name=\"A &amp; B\" sheetId=\"1\" r:id=\"rId1\"/>\
+             <sheet name=\"Second\" sheetId=\"2\" r:id=\"rId2\"/></sheets>"
+        ),
+        "{workbook}"
+    );
+    let rels = part(&file, "xl/_rels/workbook.xml.rels");
+    assert!(rels.contains("Id=\"rId2\""), "{rels}");
+    assert!(rels.contains("Target=\"worksheets/sheet2.xml\""), "{rels}");
+    let root = part(&file, "_rels/.rels");
+    assert!(root.contains("Target=\"xl/workbook.xml\""), "{root}");
+    let types = part(&file, "[Content_Types].xml");
+    assert!(types.contains("/xl/worksheets/sheet2.xml"), "{types}");
+}
+
+#[test]
+fn output_is_deterministic() {
+    let write = || {
+        let mut writer = writer();
+        writer.start_sheet("S", &[]).unwrap();
+        writer
+            .add_row(0, cells([(0, Value::Number(1.0))]), None)
+            .unwrap();
+        writer.finish().unwrap()
+    };
+    assert_eq!(write(), write());
+}
+
+#[test]
+fn limits_are_recoverable() {
+    let mut writer = writer();
+    let kind = |result: cellstream::Result<()>| result.unwrap_err().kind();
+    assert_eq!(
+        kind(writer.add_row(0, cells([(0, Value::Number(1.0))]), None)),
+        ErrorKind::Usage
+    );
+    assert_eq!(
+        kind(writer.start_sheet("bad\u{1}name", &[])),
+        ErrorKind::InvalidValue
+    );
+    assert_eq!(
+        kind(writer.start_sheet("a/b", &[])),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.start_sheet(&"x".repeat(32), &[])),
+        ErrorKind::LimitExceeded
+    );
+    writer.start_sheet("Data", &[]).unwrap();
+    assert_eq!(
+        kind(writer.start_sheet("DATA", &[])),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.add_row(1_048_576, cells([(0, Value::Number(1.0))]), None)),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.add_row(0, cells([(16_384, Value::Number(1.0))]), None)),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.add_row(0, cells([(0, Value::Number(f64::NAN))]), None)),
+        ErrorKind::InvalidValue
+    );
+    assert_eq!(
+        kind(writer.add_row(
+            0,
+            cells([(0, Value::Error(ErrorValue::Other("#SPILL!".into())))]),
+            None
+        )),
+        ErrorKind::InvalidValue
+    );
+    assert_eq!(
+        kind(writer.add_row(0, [(0, CellInput::new(1.0).with_formula("=1"))], None)),
+        ErrorKind::InvalidValue
+    );
+    assert_eq!(
+        kind(writer.add_row(
+            0,
+            cells([(1, Value::Number(1.0)), (0, Value::Number(1.0))]),
+            None
+        )),
+        ErrorKind::Usage
+    );
+    // The last row and the last column of the grid.
+    writer
+        .add_row(1_048_575, cells([(16_383, Value::Bool(false))]), None)
+        .unwrap();
+    assert_eq!(
+        kind(writer.add_row(1_048_575, cells([(0, Value::Number(1.0))]), None)),
+        ErrorKind::Usage
+    );
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        sheet_data(&file, 1),
+        "<row r=\"1048576\"><c r=\"XFD1048576\" t=\"b\"><v>0</v></c></row>"
+    );
+}
+
+#[test]
+fn a_rejected_row_writes_nothing() {
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    let bad = cells([(0, Value::Number(2.0)), (1, Value::Number(f64::INFINITY))]);
+    assert!(writer.add_row(0, bad, None).is_err());
+    writer
+        .add_row(0, cells([(0, Value::Number(3.0))]), None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        sheet_data(&file, 1),
+        "<row r=\"1\"><c r=\"A1\"><v>3</v></c></row>"
+    );
+}
+
+#[test]
+fn finish_without_a_sheet_is_usage() {
+    assert_eq!(writer().finish().unwrap_err().kind(), ErrorKind::Usage);
+}
