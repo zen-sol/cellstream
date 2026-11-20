@@ -36,6 +36,8 @@ mod ptg {
     pub(super) const ATTR: u8 = 0x19;
     /// The second byte of `PtgAttrIf`: `bitIf`.
     pub(super) const ATTR_IF: u8 = 0x02;
+    /// The second byte of `PtgAttrChoose` (2.5.198.34): `bitChoose`.
+    pub(super) const ATTR_CHOOSE: u8 = 0x04;
     /// The second byte of `PtgAttrGoto`: `bitGoto`.
     pub(super) const ATTR_GOTO: u8 = 0x08;
     /// 2.5.198.74 `PtgMissArg`.
@@ -117,6 +119,8 @@ impl Class {
 
 /// The `iftab` of IF in Ftab ([MS-XLS] 2.5.198.17).
 const IF: u16 = 0x0001;
+/// The `iftab` of CHOOSE.
+const CHOOSE: u16 = 0x0064;
 
 /// The rows and columns of the xls grid ([MS-XLS] 2.5.198.84: a 16-bit row
 /// and an 8-bit column).
@@ -360,6 +364,9 @@ impl Compiler<'_> {
         if function.index == IF {
             return self.if_expression(&call.args, class);
         }
+        if function.index == CHOOSE {
+            return self.choose_expression(&call.args, class);
+        }
         for argument in &call.args {
             self.argument(argument)?;
         }
@@ -416,6 +423,45 @@ impl Compiler<'_> {
             self.patch_offset(attr_if, first - attr_if);
         }
         for goto in gotos {
+            self.patch_offset(goto, end - goto - 1);
+        }
+        Ok(())
+    }
+
+    /// [MS-XLS] 2.5.198.104 `choose-expression`, as Excel writes CHOOSE
+    /// (spec §9.2): the index, a `PtgAttrChoose` (2.5.198.34) with one
+    /// offset per choice plus one, each choice followed by a `PtgAttrGoto`
+    /// that skips to the end, then the `PtgFuncVar` of CHOOSE. The offsets
+    /// count from the start of `rgOffset`, as in `attr-choose` of
+    /// formula-probes.xls: the first is the size of `rgOffset`, the one after
+    /// choice n reaches past its `PtgAttrGoto`. `args` holds 2 to 30
+    /// arguments, as [`super::Function::check_arguments`] checked.
+    fn choose_expression(&mut self, args: &[Argument], class: Class) -> Result<()> {
+        let Some((index, choices)) = args.split_first() else {
+            return Ok(());
+        };
+        self.argument(index)?;
+        // At most 29 choices: `cOffset` and the offsets fit in a u16.
+        let count = u16::try_from(choices.len()).unwrap_or(u16::MAX);
+        self.rgce.extend([ptg::ATTR, ptg::ATTR_CHOOSE]);
+        self.rgce.extend(count.to_le_bytes());
+        let offsets = self.rgce.len();
+        self.rgce.resize(offsets + 2 * (choices.len() + 1), 0);
+        let mut gotos = Vec::with_capacity(choices.len());
+        for choice in choices {
+            self.argument(choice)?;
+            self.rgce.extend([ptg::ATTR, ptg::ATTR_GOTO, 0, 0]);
+            gotos.push(self.rgce.len());
+        }
+        let count = u8::try_from(args.len()).unwrap_or(u8::MAX);
+        self.rgce.push(ptg::FUNC_VAR | class.bits());
+        self.rgce.push(count);
+        self.rgce.extend(CHOOSE.to_le_bytes());
+        let end = self.rgce.len();
+        let first = offsets + 2 * (choices.len() + 1);
+        self.patch_offset(offsets + 2, first - offsets);
+        for (n, &goto) in gotos.iter().enumerate() {
+            self.patch_offset(offsets + 2 * (n + 2), goto - offsets);
             self.patch_offset(goto, end - goto - 1);
         }
         Ok(())
@@ -1018,6 +1064,33 @@ mod tests {
         let saved = excel(26);
         assert_eq!(nested.len(), saved.len());
         assert_eq!(nested[..15], saved[..15], "attr-if-nested, outer PtgAttrIf");
+    }
+
+    // [MS-XLS] 2.5.198.104 `choose-expression`, with the offsets of
+    // `attr-choose` in formula-probes.xls.
+    #[test]
+    fn choose_expressions() {
+        assert_eq!(
+            rgce("=CHOOSE(1,TRUE)"),
+            [
+                0x1E, 1, 0, 0x19, 0x04, 1, 0, 4, 0, 10, 0, 0x1D, 1, 0x19, 0x08, 3, 0, 0x42, 2,
+                0x64, 0
+            ]
+        );
+        // `attr-choose` but for the class of the choices (sub-part 3.7f):
+        // the bytes from the index through the offsets, and the end.
+        let choose = rgce("=CHOOSE(2,data!A1,data!A2,data!A3)");
+        let saved = excel(27);
+        assert_eq!(choose.len(), saved.len());
+        assert_eq!(choose[..15], saved[..15], "attr-choose: PtgAttrChoose");
+        assert_eq!(
+            choose[22..26],
+            saved[22..26],
+            "attr-choose: first PtgAttrGoto"
+        );
+        assert_eq!(choose[choose.len() - 8..], saved[saved.len() - 8..]);
+        // A choice left out is a PtgMissArg.
+        assert_eq!(rgce("=CHOOSE(1,,2)")[13], 0x16);
     }
 
     // [MS-XLS] 2.5.198.104 `mem-area-expression`: a PtgMemFunc
