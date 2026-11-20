@@ -288,6 +288,107 @@ function Build-Formulas {
     $wb.Close($false)
 }
 
+# --- formula probes (issue #106) -------------------------------------------
+# What Excel writes in xls for the facts [MS-XLS] leaves open to the formula
+# compiler: the class of each Ptg, PtgAttr (IF, CHOOSE, SUM), Mem tokens,
+# volatile functions, how a long String result continues, the SupBook of the
+# Workbook itself. One probe per row: A the probe id, B the formula as text,
+# C the formula. Formula (not Formula2) gives the pre-dynamic-array meaning.
+function Build-FormulaProbes {
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'probes'
+    $data = $wb.Worksheets.Add([Type]::Missing, $ws); $data.Name = 'data'
+    $other = $wb.Worksheets.Add([Type]::Missing, $data); $other.Name = 'Altro foglio'
+    $s3 = $wb.Worksheets.Add([Type]::Missing, $other); $s3.Name = 'S3'
+    foreach ($sheet in @($data, $other, $s3)) {
+        for ($i = 1; $i -le 3; $i++) {
+            Set-Value $sheet.Cells.Item($i, 1) ($i)
+            Set-Value $sheet.Cells.Item($i, 2) ($i + 3)
+        }
+    }
+    $nest = { param($n) ('ABS(' * $n) + '1' + (')' * $n) }
+    $manyArgs = { param($n) 'SUM(' + ((1..$n) -join ',') + ')' }
+    $probes = [ordered]@{
+        'class-cell-ref'       = '=data!A1'
+        'class-ref-in-val'     = '=ABS(data!A1)'
+        'class-area-in-val'    = '=ABS(data!A1:A3)'
+        'class-area-in-refval' = '=SUM(data!A1:A3)'
+        'class-sum-three'      = '=SUM(data!A1,data!A2,data!A3)'
+        'class-array-param'    = '=SUMPRODUCT(data!A1:A3,data!B1:B3)'
+        'class-array-op'       = '=SUMPRODUCT(data!A1:A3*data!B1:B3)'
+        'class-mmult'          = '=SUM(MMULT(data!A1:B2,data!A1:B2))'
+        'class-index-ref'      = '=INDEX(data!A1:B3,2,1)'
+        'class-index-in-sum'   = '=SUM(INDEX(data!A1:B3,0,1))'
+        'class-offset'         = '=SUM(OFFSET(data!A1,0,0,3,1))'
+        'class-indirect'       = '=SUM(INDIRECT("data!A1:A3"))'
+        'class-isref'          = '=ISREF(data!A1)'
+        'class-rows'           = '=ROWS(data!A1:B3)'
+        'class-areas-union'    = '=AREAS((data!A1,data!B1))'
+        'class-vlookup'        = '=VLOOKUP(2,data!A1:B3,2,FALSE)'
+        'class-match'          = '=MATCH(2,data!A1:A3,0)'
+        'class-countif'        = '=COUNTIF(data!A1:A3,">1")'
+        'class-sumif'          = '=SUMIF(data!A1:A3,">1",data!B1:B3)'
+        'class-op-on-area'     = '=SUM(data!A1:A3*2)'
+        'class-columns'        = '=SUM(data!A:A)'
+        'class-rows-range'     = '=SUM(data!1:1)'
+        'local-ref'            = '=A1'
+        'local-area'           = '=SUM(A1:A2)'
+        'attr-if'              = '=IF(data!A1>1,"a","b")'
+        'attr-if-two'          = '=IF(data!A1>1,data!A2)'
+        'attr-if-nested'       = '=IF(data!A1>1,IF(data!A2>1,1,2),3)'
+        'attr-choose'          = '=CHOOSE(2,data!A1,data!A2,data!A3)'
+        'attr-choose-mixed'    = '=CHOOSE(2,"x",data!A1+1,SUM(data!A1:A3))'
+        'attr-sum-single'      = '=SUM(data!A1)'
+        'mem-intersection'     = '=SUM(data!A1:A2 data!A2:A3)'
+        'mem-union'            = '=SUM((data!A1,data!A3))'
+        'mem-range-op'         = '=SUM(data!A1:INDEX(data!A1:A3,2))'
+        'volatile-now'         = '=NOW()'
+        'volatile-rand'        = '=RAND()'
+        'volatile-offset'      = '=OFFSET(data!A1,1,0)'
+        'op-unary'             = '=-data!A1^2'
+        'op-percent'           = '=data!A1%'
+        'op-plus'              = '=+data!A1'
+        'op-concat'            = '="abc"&data!A1'
+        'op-compare'           = '=data!A1<>data!A2'
+        'const-int'            = '=1+65535'
+        'const-int-big'        = '=65536'
+        'const-num'            = '=0.5'
+        'const-bool'           = '=TRUE'
+        'const-error'          = '=#N/A'
+        'const-array'          = '=SUM({1,2;3,4})'
+        'const-array-mixed'    = '=INDEX({1,"a";TRUE,#N/A},2,2)'
+        'const-missing-arg'    = '=IF(data!A1,,1)'
+        'space'                = '=SUM( data!A1 , data!A2 )'
+        'sheet-quoted'         = '=''Altro foglio''!A1'
+        'sheet-3d'             = '=SUM(data:S3!A1)'
+        'sheet-3d-quoted'      = '=SUM(''data:Altro foglio''!A1)'
+        'result-empty-string'  = '=""'
+        'result-bool'          = '=1<2'
+        'result-error'         = '=NA()'
+        'result-long-compressed' = '=REPT("x",32767)'
+        'result-long-wide'     = '=REPT("€",20000)'
+        'nest-8'               = '=' + (& $nest 8)
+        'nest-9'               = '=' + (& $nest 9)
+        'args-30'              = '=' + (& $manyArgs 30)
+        'args-31'              = '=' + (& $manyArgs 31)
+    }
+    $row = 1
+    foreach ($id in $probes.Keys) {
+        $ws.Cells.Item($row, 1).Formula = "'$id"
+        $ws.Cells.Item($row, 2).Formula = "'" + $probes[$id]
+        try {
+            $ws.Cells.Item($row, 3).Formula = $probes[$id]
+        } catch {
+            $log.notes += "formula-probes: Excel refused $id ($($probes[$id]))"
+            Write-Warning "formula-probes: Excel refused $id"
+        }
+        $row++
+    }
+    $xl.CalculateFull()
+    Save-All $wb 'formula-probes' @('xls')
+    $wb.Close($false)
+}
+
 # --- styles ----------------------------------------------------------------
 function Build-Styles {
     $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'styles'
@@ -471,7 +572,7 @@ function Build-Macro {
 
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
-    'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}
+    'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
     'styles' = ${function:Build-Styles}; 'merged' = ${function:Build-Merged}; 'column-widths' = ${function:Build-ColumnWidths}
     'properties' = ${function:Build-Properties}; 'sheets' = ${function:Build-Sheets}; 'protection' = ${function:Build-Protection}
     'macro' = ${function:Build-Macro}
