@@ -18,6 +18,7 @@ mod temp;
 mod value;
 mod writer;
 pub mod xls;
+mod zip_archive;
 
 pub use date::{Date, DateTime, Duration};
 pub use error::{Error, ErrorKind, Location, Result};

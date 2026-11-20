@@ -2,6 +2,16 @@
 all-features = true
 # Dev-dependencies are never distributed: they are left out of every check.
 exclude-dev = true
+# Only the platforms of the spec (§1): wasm and the others pull crates that
+# never reach a build.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+]
 
 [advisories]
 yanked = "deny"
