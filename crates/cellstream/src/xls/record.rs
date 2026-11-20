@@ -21,6 +21,7 @@ pub(crate) mod kind {
     pub const HEADER: u16 = 0x0014;
     pub const FOOTER: u16 = 0x0015;
     pub const WIN_PROTECT: u16 = 0x0019;
+    pub const EXTERN_SHEET: u16 = 0x0017;
     pub const DATE_1904: u16 = 0x0022;
     pub const PRINT_ROW_COL: u16 = 0x002A;
     pub const PRINT_GRID: u16 = 0x002B;
@@ -57,6 +58,7 @@ pub(crate) mod kind {
     pub const USES_ELFS: u16 = 0x0160;
     pub const DSF: u16 = 0x0161;
     pub const PROT4_REV: u16 = 0x01AF;
+    pub const SUP_BOOK: u16 = 0x01AE;
     pub const REFRESH_ALL: u16 = 0x01B7;
     pub const PROT4_REV_PASS: u16 = 0x01BC;
     pub const DIMENSIONS: u16 = 0x0200;

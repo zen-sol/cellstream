@@ -7,6 +7,7 @@
 
 mod cell;
 mod formula;
+mod links;
 mod record;
 mod sheet;
 mod sst;
@@ -18,6 +19,7 @@ use std::fs::File;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
+use self::links::Links;
 use self::record::{Record, kind, xl_unicode_string};
 use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
 use self::sst::SharedStrings;
@@ -69,6 +71,8 @@ pub struct Writer<W: Write> {
     registry: StyleRegistry,
     styles: Styles,
     strings: SharedStrings,
+    /// The Sheets cited by formulas (spec §9.2).
+    links: Links,
     /// The Sheets, one after the other.
     body: BufWriter<File>,
     sheets: Vec<SheetSummary>,
@@ -123,6 +127,7 @@ impl<W: Write> Writer<W> {
             registry,
             styles: Styles::new(options.style_fidelity),
             strings: SharedStrings::new(temp_file(&dir)?),
+            links: Links::default(),
             body: BufWriter::new(temp_file(&dir)?),
             sheets: Vec::new(),
             current: None,
@@ -413,8 +418,13 @@ impl<W: Write> Writer<W> {
             .map(|s| bound_sheet(0, &s.name).len())
             .sum();
         let country = Record::new(kind::COUNTRY).u16(1).u16(1);
-        let sst_at =
-            globals.iter().map(Record::len).sum::<u64>() + bound_sheets_len + country.len();
+        // [MS-XLS] 2.1.7.20.3: `Country *SUPBOOK *LBL … [SHAREDSTRINGS]`.
+        let names: Vec<&str> = self.sheets.iter().map(|s| s.name.as_str()).collect();
+        let links = self.links.records(&names);
+        let sst_at = globals.iter().map(Record::len).sum::<u64>()
+            + bound_sheets_len
+            + country.len()
+            + links.iter().map(Record::len).sum::<u64>();
         let globals_len = sst_at + self.strings.sst_len() + self.strings.ext_sst_len() + 4;
         // Only the start of each Sheet is kept: its head is built again,
         // one Sheet at a time, while the stream is written.
@@ -439,6 +449,9 @@ impl<W: Write> Writer<W> {
                     .map_err(failed)?;
             }
             country.write_to(out).map_err(failed)?;
+            for record in &links {
+                record.write_to(out).map_err(failed)?;
+            }
             strings.write_to(out, sst_at)?;
             Record::new(kind::EOF).write_to(out).map_err(failed)?;
             for (summary, &start) in sheets.iter().zip(&starts) {
@@ -602,4 +615,83 @@ fn bound_sheet(start: u64, name: &str) -> Record {
         .u8(0)
         .u8(0)
         .bytes(&record::short_xl_unicode_string(name))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Cursor, Read};
+
+    use super::*;
+
+    /// The records of the Workbook stream of `file`, with their offsets.
+    fn workbook_records(file: &[u8]) -> Vec<(usize, u16, Vec<u8>)> {
+        let mut container = cfb::CompoundFile::open(Cursor::new(file)).unwrap();
+        let mut stream = Vec::new();
+        container
+            .open_stream("/Workbook")
+            .unwrap()
+            .read_to_end(&mut stream)
+            .unwrap();
+        let mut out = Vec::new();
+        let mut at = 0;
+        while at + 4 <= stream.len() {
+            let kind = u16::from_le_bytes([stream[at], stream[at + 1]]);
+            let len = usize::from(u16::from_le_bytes([stream[at + 2], stream[at + 3]]));
+            out.push((at, kind, stream[at + 4..at + 4 + len].to_vec()));
+            at += 4 + len;
+        }
+        assert_eq!(at, stream.len());
+        out
+    }
+
+    // [MS-XLS] 2.1.7.20.3: `Country *SUPBOOK … [SHAREDSTRINGS]`, and the
+    // offsets of the Sheets account for the new records.
+    #[test]
+    fn links_go_after_country_and_keep_the_offsets() {
+        let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+        writer.start_sheet("A", &[]).unwrap();
+        writer
+            .add_row(0, [(0, CellInput::new("text"))], None)
+            .unwrap();
+        writer.start_sheet("Later", &[]).unwrap();
+        writer
+            .links
+            .xti("later", "LATER", &mut writer.budget)
+            .unwrap();
+        writer.links.xti("A", "Later", &mut writer.budget).unwrap();
+        let records = workbook_records(&writer.finish().unwrap());
+        let kinds: Vec<u16> = records.iter().map(|(_, kind, _)| *kind).collect();
+        let country = kinds.iter().position(|&k| k == kind::COUNTRY).unwrap();
+        assert_eq!(
+            kinds[country + 1..country + 4],
+            [kind::SUP_BOOK, kind::EXTERN_SHEET, kind::SST]
+        );
+        assert_eq!(records[country + 1].2, [2, 0, 0x01, 0x04]);
+        assert_eq!(
+            records[country + 2].2,
+            [2, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0]
+        );
+        // Each BoundSheet8 points at the BOF of its Sheet.
+        let offsets: Vec<usize> = records.iter().map(|(at, _, _)| *at).collect();
+        for (_, _, data) in records
+            .iter()
+            .filter(|(_, kind, _)| *kind == kind::BOUND_SHEET8)
+        {
+            let start = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
+            let index = offsets.binary_search(&start).unwrap();
+            assert_eq!(records[index].1, kind::BOF);
+        }
+    }
+
+    #[test]
+    fn without_links_there_is_no_supbook() {
+        let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+        writer.start_sheet("A", &[]).unwrap();
+        let records = workbook_records(&writer.finish().unwrap());
+        assert!(
+            !records
+                .iter()
+                .any(|(_, kind, _)| *kind == kind::SUP_BOOK || *kind == kind::EXTERN_SHEET)
+        );
+    }
 }
