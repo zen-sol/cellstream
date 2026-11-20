@@ -1,5 +1,7 @@
-//! Values as BIFF8 cells: numbers and error codes.
+//! Values as BIFF8 cells: numbers, error codes and the records of a Cell
+//! with a Formula.
 
+use super::record::{MAX_DATA, Record, kind};
 use crate::{Error, ErrorKind, ErrorValue, Result};
 
 /// A Number as an `Xnum` ([MS-XLS] 2.5.342): never infinite, NaN,
@@ -51,9 +53,192 @@ pub(crate) fn error_code(value: &ErrorValue) -> Result<u8> {
     })
 }
 
+/// The Cached Result of a Formula, checked (spec §5.2, §9.2).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the writer uses it from sub-part 3.9")
+)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum CachedResult<'a> {
+    /// No result: [MS-XLS] 2.5.133 "blank string", which reads back as
+    /// Empty.
+    Empty,
+    /// A String, possibly empty, in a `String` record after the `Formula`.
+    String(&'a str),
+    /// A Number checked by [`number`].
+    Number(f64),
+    Bool(bool),
+    /// A `BErr` from [`error_code`].
+    Error(u8),
+}
+
+/// The records of a Cell with a Formula ([MS-XLS] 2.1.7.20.6 `FORMULA`):
+/// `Formula`, then for a String result `String` and its `Continue`
+/// records. `rgce` and `extra` are the compiled formula and its `RgbExtra`;
+/// `fill` is whether the cell format has a fill or center-across-selection
+/// alignment.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the writer uses it from sub-part 3.9")
+)]
+pub(crate) fn formula_records(
+    (row, column, xf): (u16, u16, u16),
+    result: CachedResult<'_>,
+    (rgce, extra): (&[u8], &[u8]),
+    fill: bool,
+) -> Vec<Record> {
+    // [MS-XLS] 2.4.127 Formula: cell, val, flags (no fAlwaysCalc, spec
+    // §9.2), chn, then the CellParsedFormula (2.5.198.3).
+    let flags: u16 = if fill { 0x0004 } else { 0 };
+    let cce = u16::try_from(rgce.len()).unwrap_or(u16::MAX);
+    let formula = Record::new(kind::FORMULA)
+        .u16(row)
+        .u16(column)
+        .u16(xf)
+        .bytes(&formula_value(result))
+        .u16(flags)
+        .u32(0)
+        .u16(cce)
+        .bytes(rgce)
+        .bytes(extra);
+    let mut records = vec![formula];
+    if let CachedResult::String(text) = result {
+        records.extend(string_records(text));
+    }
+    records
+}
+
+/// [MS-XLS] 2.5.133 `FormulaValue`: an `Xnum`, or a type in `byte1`, the
+/// value in `byte3` and `fExprO` = 0xFFFF.
+fn formula_value(result: CachedResult<'_>) -> [u8; 8] {
+    let typed = |kind: u8, value: u8| [kind, 0, value, 0, 0, 0, 0xFF, 0xFF];
+    match result {
+        CachedResult::Number(value) => value.to_le_bytes(),
+        CachedResult::String(_) => typed(0x00, 0),
+        CachedResult::Bool(value) => typed(0x01, u8::from(value)),
+        CachedResult::Error(code) => typed(0x02, code),
+        CachedResult::Empty => typed(0x03, 0),
+    }
+}
+
+/// [MS-XLS] 2.4.268 String with an `XLUnicodeString` (2.5.294), split
+/// into `Continue` records when it is longer than a record. As in the SST
+/// (spec §9.2) and in `CrErr` (2.4.64), each `Continue` starts with the
+/// `fHighByte` of the string and splits only between characters.
+fn string_records(text: &str) -> Vec<Record> {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let high = units.iter().any(|&unit| unit > 0xFF);
+    let width = if high { 2 } else { 1 };
+    let cch = u16::try_from(units.len()).unwrap_or(u16::MAX);
+    let mut records = Vec::new();
+    let mut record = Record::new(kind::STRING).u16(cch).u8(u8::from(high));
+    let mut used = 3;
+    for unit in units {
+        if used + width > MAX_DATA {
+            records.push(record);
+            record = Record::new(kind::CONTINUE).u8(u8::from(high));
+            used = 1;
+        }
+        record = if high {
+            record.u16(unit)
+        } else {
+            record.u8(u8::try_from(unit).unwrap_or(0))
+        };
+        used += width;
+    }
+    records.push(record);
+    records
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // [MS-XLS] 2.5.133 FormulaValue.
+    #[test]
+    fn formula_values() {
+        assert_eq!(
+            formula_value(CachedResult::Number(1.5)),
+            1.5_f64.to_le_bytes()
+        );
+        assert_eq!(
+            formula_value(CachedResult::String("x")),
+            [0, 0, 0, 0, 0, 0, 0xFF, 0xFF]
+        );
+        assert_eq!(
+            formula_value(CachedResult::Bool(true)),
+            [1, 0, 1, 0, 0, 0, 0xFF, 0xFF]
+        );
+        assert_eq!(
+            formula_value(CachedResult::Error(0x2A)),
+            [2, 0, 0x2A, 0, 0, 0, 0xFF, 0xFF]
+        );
+        assert_eq!(
+            formula_value(CachedResult::Empty),
+            [3, 0, 0, 0, 0, 0, 0xFF, 0xFF]
+        );
+    }
+
+    // [MS-XLS] 2.4.127 Formula, with the String record of 2.4.268 after a
+    // String result (spec §5.2: the empty String too).
+    #[test]
+    fn formula_record_layout() {
+        let rgce = [0x1E, 0x01, 0x00];
+        let records = formula_records((2, 3, 15), CachedResult::Number(1.0), (&rgce, &[]), false);
+        assert_eq!(records.len(), 1);
+        let formula = &records[0];
+        assert_eq!(formula.kind, kind::FORMULA);
+        let mut expected = vec![2, 0, 3, 0, 15, 0];
+        expected.extend(1.0_f64.to_le_bytes());
+        expected.extend([0, 0, 0, 0, 0, 0, 3, 0, 0x1E, 0x01, 0x00]);
+        assert_eq!(formula.data, expected);
+        let filled = formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[9]), true);
+        assert_eq!(&filled[0].data[14..16], &[0x04, 0]);
+        assert_eq!(filled[0].data.last(), Some(&9));
+        let text = formula_records((0, 0, 0), CachedResult::String(""), (&rgce, &[]), false);
+        assert_eq!(text.len(), 2);
+        assert_eq!(text[1].kind, kind::STRING);
+        assert_eq!(text[1].data, [0, 0, 0]);
+        let text = formula_records(
+            (0, 0, 0),
+            CachedResult::String("a\u{e8}"),
+            (&rgce, &[]),
+            false,
+        );
+        assert_eq!(text[1].data, [2, 0, 0, b'a', 0xE8]);
+        let text = formula_records(
+            (0, 0, 0),
+            CachedResult::String("a\u{20ac}"),
+            (&rgce, &[]),
+            false,
+        );
+        assert_eq!(text[1].data, [2, 0, 1, b'a', 0, 0xAC, 0x20]);
+    }
+
+    // A String of 32,767 characters spans Continue records that repeat
+    // fHighByte and never split a character.
+    #[test]
+    fn long_strings_continue() {
+        for (text, high, width) in [
+            ("x".repeat(32_767), 0, 1),
+            ("\u{20ac}".repeat(32_767), 1, 2),
+        ] {
+            let records = string_records(&text);
+            assert_eq!(records[0].kind, kind::STRING);
+            assert!(records.len() > 1);
+            assert!(records.iter().all(|record| record.data.len() <= MAX_DATA));
+            assert!(
+                records[1..]
+                    .iter()
+                    .all(|record| record.kind == kind::CONTINUE && record.data[0] == high)
+            );
+            let bytes: Vec<usize> = std::iter::once(records[0].data.len() - 3)
+                .chain(records[1..].iter().map(|record| record.data.len() - 1))
+                .collect();
+            assert!(bytes.iter().all(|n| n % width == 0));
+            assert_eq!(bytes.iter().sum::<usize>(), width * 32_767);
+        }
+    }
 
     // [MS-XLS] 2.5.342 Xnum.
     #[test]

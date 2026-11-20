@@ -8,6 +8,7 @@ pub(crate) const MAX_DATA: usize = 8224;
 /// Record types ([MS-XLS] 2.3 Record Enumeration); each name is the record
 /// of the same name in [MS-XLS] 2.4.
 pub(crate) mod kind {
+    pub const FORMULA: u16 = 0x0006;
     pub const EOF: u16 = 0x000A;
     pub const CALC_COUNT: u16 = 0x000C;
     pub const CALC_MODE: u16 = 0x000D;
@@ -62,6 +63,7 @@ pub(crate) mod kind {
     pub const BLANK: u16 = 0x0201;
     pub const NUMBER: u16 = 0x0203;
     pub const BOOL_ERR: u16 = 0x0205;
+    pub const STRING: u16 = 0x0207;
     pub const ROW: u16 = 0x0208;
     pub const INDEX: u16 = 0x020B;
     pub const DEFAULT_ROW_HEIGHT: u16 = 0x0225;

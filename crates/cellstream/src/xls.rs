@@ -371,7 +371,10 @@ impl<W: Write> Writer<W> {
                     .u8(value)
                     .u8(u8::from(error)),
             };
-            records.push(CellRecord { column, record });
+            records.push(CellRecord {
+                column,
+                records: vec![record],
+            });
         }
         let sheet = self.current.as_mut().ok_or_else(no_sheet)?;
         sheet.add_row(row, &records, &mut self.body, &mut self.budget)
