@@ -1040,3 +1040,55 @@ fn formula_errors_are_recoverable() {
         &data[..40]
     );
 }
+
+// Spec §5.2: the Sheets a Formula cites are checked at `finish`, so a
+// summary can cite Sheets created after it; names ignore case.
+#[test]
+fn cited_sheets_are_checked_at_finish() {
+    let write = |formulas: &[&str], sheets: &[&str]| {
+        let mut writer = writer();
+        writer.start_sheet("Summary", &[]).unwrap();
+        for (row, formula) in (0..).zip(formulas) {
+            writer
+                .add_row(
+                    row,
+                    [(1, CellInput::new(Value::Empty).with_formula(formula))],
+                    None,
+                )
+                .unwrap();
+        }
+        for sheet in sheets {
+            writer.start_sheet(sheet, &[]).unwrap();
+        }
+        writer.finish()
+    };
+    let ok = [
+        "=Data!A1",
+        "=data!A1+'My Sheet'!B2",
+        "=SUM(Data:'My Sheet'!A1)",
+        "=Summary!A2",
+        "='My Sheet'!Tax",
+    ];
+    write(&ok, &["Data", "My Sheet"]).unwrap();
+    let error = write(&["=1", "=Data!A1", "=SUM(Data:Missing!A1)"], &["Data"]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    assert!(error.to_string().contains("\"Missing\""), "{error}");
+    assert_eq!(error.location().sheet(), Some("Summary"));
+    assert_eq!(error.location().row(), Some(2));
+    assert_eq!(error.location().column(), Some(1));
+    let error = write(&["=Gone!Tax"], &[]).unwrap_err();
+    assert!(error.to_string().contains("\"Gone\""), "{error}");
+    // A row refused for another reason cites nothing.
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    let refused = writer.add_row(
+        0,
+        [
+            (0, CellInput::new(Value::Empty).with_formula("=Missing!A1")),
+            (1, CellInput::new(f64::NAN)),
+        ],
+        None,
+    );
+    assert_eq!(refused.unwrap_err().kind(), ErrorKind::InvalidValue);
+    writer.finish().unwrap();
+}
