@@ -7,12 +7,13 @@
 //! `Workbook` stream), so they are generated when the stream is assembled,
 //! from a small summary kept in RAM.
 
-use std::collections::BTreeMap;
 use std::io::Write;
 
 use super::record::{Record, kind};
+use crate::columns::runs;
 use crate::memory::MemoryBudget;
-use crate::{CellRange, Error, ErrorKind, Result};
+use crate::merges::{Grid, MergedRanges};
+use crate::{CellRange, Error, Result};
 
 /// [MS-XLS] 2.2.1: the grid of BIFF8.
 pub(crate) const MAX_ROW: u32 = 65_535;
@@ -21,10 +22,12 @@ pub(crate) const MAX_COLUMN: u16 = 255;
 const BLOCK_ROWS: u32 = 32;
 /// [MS-XLS] 2.4.168: ranges per `MergeCells` record.
 const MERGES_PER_RECORD: usize = 1026;
-/// Spec §5.5: 12 bytes per merged range in the Memory Budget.
-const MERGE_ESTIMATE: usize = 12;
-/// Spec §5.5: bytes per column of a merged range in the overlap index.
-const MERGE_INDEX_ESTIMATE: usize = 32;
+/// The grid of BIFF8 for the merged ranges.
+const GRID: Grid = Grid {
+    last_row: MAX_ROW,
+    last_column: MAX_COLUMN,
+    name: "the 65,536 rows and 256 columns of xls",
+};
 /// Row height of an Arial 10 sheet, in twips.
 const ROW_HEIGHT: u16 = 255;
 /// Bytes of a Row record, header included.
@@ -178,11 +181,7 @@ pub(crate) struct Sheet {
     name: String,
     selected: bool,
     col_infos: Vec<Record>,
-    merges: Vec<CellRange>,
-    /// Per column, the row intervals of the merged ranges: first row to
-    /// last row. Ranges never overlap, so neither do the intervals of one
-    /// column.
-    merged_rows: Vec<BTreeMap<u32, u32>>,
+    merges: MergedRanges,
     block: Block,
     db_cells: Vec<u32>,
     used: Option<(u32, u32, u16, u16)>,
@@ -199,8 +198,7 @@ impl Sheet {
             name,
             selected,
             col_infos: col_infos(widths),
-            merges: Vec::new(),
-            merged_rows: Vec::new(),
+            merges: MergedRanges::default(),
             block: Block::default(),
             db_cells: Vec::new(),
             used: None,
@@ -226,53 +224,11 @@ impl Sheet {
     /// Checks a merged range against the grid, the other ranges and the
     /// rows already written (spec §5.5).
     pub(crate) fn check_merge(&self, range: CellRange) -> Result<()> {
-        if self.last_row.is_some_and(|last| range.first_row() <= last) {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "cells must be merged before writing the first row of the range",
-            ));
-        }
-        if range.last_row() > MAX_ROW || range.last_column() > MAX_COLUMN {
-            return Err(Error::new(
-                ErrorKind::LimitExceeded,
-                "the merged range is outside the 65,536 rows and 256 columns of xls",
-            ));
-        }
-        if range.first_row() == range.last_row() && range.first_column() == range.last_column() {
-            return Err(Error::new(
-                ErrorKind::LimitExceeded,
-                "a merged range needs more than one cell",
-            ));
-        }
-        // In each column, only the interval starting last at or before the
-        // last row of the range can reach it.
-        let overlaps = (range.first_column()..=range.last_column()).any(|column| {
-            self.merged_rows
-                .get(usize::from(column))
-                .and_then(|rows| rows.range(..=range.last_row()).next_back())
-                .is_some_and(|(_, &last)| last >= range.first_row())
-        });
-        if overlaps {
-            return Err(Error::new(
-                ErrorKind::LimitExceeded,
-                "the merged range overlaps one already declared",
-            ));
-        }
-        Ok(())
+        self.merges.check(range, self.last_row, GRID)
     }
 
     pub(crate) fn add_merge(&mut self, range: CellRange, budget: &mut MemoryBudget) -> Result<()> {
-        let columns = usize::from(range.last_column() - range.first_column()) + 1;
-        budget.reserve(MERGE_ESTIMATE + columns * MERGE_INDEX_ESTIMATE)?;
-        let last = usize::from(range.last_column());
-        if self.merged_rows.len() <= last {
-            self.merged_rows.resize_with(last + 1, BTreeMap::new);
-        }
-        for rows in &mut self.merged_rows[usize::from(range.first_column())..=last] {
-            rows.insert(range.first_row(), range.last_row());
-        }
-        self.merges.push(range);
-        Ok(())
+        self.merges.add(range, budget)
     }
 
     /// Appends a non-empty row; flushes the previous block to `out` when
@@ -390,7 +346,7 @@ impl Sheet {
             .u16(0)
             .u16(0);
         window2.write_to(&mut tail).map_err(failed)?;
-        for chunk in self.merges.chunks(MERGES_PER_RECORD) {
+        for chunk in self.merges.ranges().chunks(MERGES_PER_RECORD) {
             let count = u16::try_from(chunk.len()).unwrap_or(0);
             let mut record = Record::new(kind::MERGE_CELLS).u16(count);
             for range in chunk {
@@ -405,8 +361,7 @@ impl Sheet {
         }
         Record::new(kind::EOF).write_to(&mut tail).map_err(failed)?;
         out.write_all(&tail).map_err(failed)?;
-        let indexed: usize = self.merged_rows.iter().map(BTreeMap::len).sum();
-        budget.release(self.merges.len() * MERGE_ESTIMATE + indexed * MERGE_INDEX_ESTIMATE);
+        self.merges.release(budget);
         Ok(SheetSummary {
             name: self.name,
             col_infos: self.col_infos,
@@ -420,24 +375,8 @@ impl Sheet {
 /// Spec §5.4: the `ColInfo` records of the widths in characters, adjacent
 /// equal columns in one record, the default width left out.
 fn col_infos(widths: &[(u16, f64)]) -> Vec<Record> {
-    let mut columns: Vec<(u16, u16)> = widths
-        .iter()
-        .filter_map(|&(column, chars)| {
-            let px = pixels(chars);
-            // 64 px is the default width of 8.43 characters.
-            (px != 64).then_some((column, px))
-        })
-        .collect();
-    columns.sort_unstable();
     let mut records = Vec::new();
-    let mut i = 0;
-    while i < columns.len() {
-        let (first, px) = columns[i];
-        let mut last = first;
-        while i + 1 < columns.len() && columns[i + 1] == (last + 1, px) {
-            last += 1;
-            i += 1;
-        }
+    for (first, last, px) in runs(widths) {
         // coldx = trunc(px / MDW × 256), padding included.
         let coldx = u16::try_from(u32::from(px) * 256 / 7).unwrap_or(u16::MAX);
         // [MS-XLS] 2.4.53: fHidden for 0 characters, fUserSet always.
@@ -451,32 +390,14 @@ fn col_infos(widths: &[(u16, f64)]) -> Vec<Record> {
                 .u16(flags)
                 .u16(0),
         );
-        i += 1;
     }
     records
-}
-
-/// Spec §5.4: pixels of a width in characters, with a Maximum Digit Width
-/// of 7 px: `round(chars × 7) + 5` from 1 character, `round(chars × 12)`
-/// below.
-fn pixels(chars: f64) -> u16 {
-    let px = if chars >= 1.0 {
-        (chars * 7.0).round() + 5.0
-    } else {
-        (chars * 12.0).round()
-    };
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "chars is validated to 0..=255, so px is 0..=1790"
-    )]
-    let px = px as u16;
-    px
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ErrorKind;
 
     fn budget() -> MemoryBudget {
         MemoryBudget::new(MemoryBudget::MIN).unwrap()

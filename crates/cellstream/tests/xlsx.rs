@@ -8,7 +8,8 @@
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    CellInput, Date, DateTime, Duration, ErrorKind, ErrorValue, Style, Value, WriteOptions, xlsx,
+    CellInput, CellRange, Date, DateTime, Duration, ErrorKind, ErrorValue, Format, Style, Value,
+    WriteOptions, Writer, xlsx,
 };
 
 /// The parts of `file`, in the order of the archive.
@@ -447,4 +448,176 @@ fn style_errors() {
             .kind(),
         ErrorKind::InvalidValue
     );
+}
+
+/// The XML of the Sheet before `<sheetData>`, after the root element.
+fn sheet_head(file: &[u8], index: usize) -> String {
+    let xml = part(file, &format!("xl/worksheets/sheet{index}.xml"));
+    let start = xml.find("\">").expect("no root element") + 2;
+    let end = xml.find("<sheetData>").expect("no <sheetData>");
+    xml[start..end].to_owned()
+}
+
+/// The XML of the Sheet after `</sheetData>`.
+fn sheet_tail(file: &[u8], index: usize) -> String {
+    let xml = part(file, &format!("xl/worksheets/sheet{index}.xml"));
+    let start = xml.find("</sheetData>").expect("no </sheetData>") + "</sheetData>".len();
+    xml[start..].to_owned()
+}
+
+// The widths measured in the Excel fixtures (tests/files/excel/README.md).
+#[test]
+fn widths_become_cols_as_excel_writes_them() {
+    let mut writer = writer();
+    let widths = [
+        (0, 0.0),
+        (1, 0.5),
+        (2, 1.0),
+        (3, 2.0),
+        (4, 8.43),
+        (5, 10.0),
+        (6, 15.5),
+        (7, 50.0),
+        (8, 100.0),
+        (9, 255.0),
+        (10, 255.0),
+    ];
+    writer.start_sheet("Widths", &widths).unwrap();
+    writer.start_sheet("Plain", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        sheet_head(&file, 1),
+        "<cols><col min=\"1\" max=\"1\" width=\"0\" hidden=\"1\" customWidth=\"1\"/>\
+         <col min=\"2\" max=\"2\" width=\"0.85546875\" customWidth=\"1\"/>\
+         <col min=\"3\" max=\"3\" width=\"1.7109375\" customWidth=\"1\"/>\
+         <col min=\"4\" max=\"4\" width=\"2.7109375\" customWidth=\"1\"/>\
+         <col min=\"6\" max=\"6\" width=\"10.7109375\" customWidth=\"1\"/>\
+         <col min=\"7\" max=\"7\" width=\"16.28515625\" customWidth=\"1\"/>\
+         <col min=\"8\" max=\"8\" width=\"50.7109375\" customWidth=\"1\"/>\
+         <col min=\"9\" max=\"9\" width=\"100.7109375\" customWidth=\"1\"/>\
+         <col min=\"10\" max=\"11\" width=\"255.7109375\" customWidth=\"1\"/></cols>"
+    );
+    assert_eq!(sheet_head(&file, 2), "");
+}
+
+#[test]
+fn width_errors_are_recoverable() {
+    let mut writer = writer();
+    let kind = |result: cellstream::Result<()>| result.unwrap_err().kind();
+    assert_eq!(
+        kind(writer.start_sheet("S", &[(16_384, 1.0)])),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.start_sheet("S", &[(0, 255.5)])),
+        ErrorKind::InvalidValue
+    );
+    assert_eq!(
+        kind(writer.start_sheet("S", &[(3, 1.0), (3, 2.0)])),
+        ErrorKind::Usage
+    );
+    writer.start_sheet("S", &[(16_383, 1.0)]).unwrap();
+    writer.finish().unwrap();
+}
+
+#[test]
+fn merged_ranges_follow_sheet_data() {
+    let range = |r0, c0, r1, c1| CellRange::new(r0, c0, r1, c1).unwrap();
+    let mut writer = writer();
+    writer.start_sheet("Merged", &[]).unwrap();
+    writer.merge_cells(range(0, 0, 0, 2)).unwrap();
+    writer.merge_cells(range(9, 0, 1999, 25)).unwrap();
+    writer
+        .add_row(0, cells([(0, Value::Number(1.0))]), None)
+        .unwrap();
+    writer
+        .merge_cells(range(1_048_574, 16_382, 1_048_575, 16_383))
+        .unwrap();
+    writer.start_sheet("Plain", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        sheet_tail(&file, 1),
+        "<mergeCells count=\"3\"><mergeCell ref=\"A1:C1\"/><mergeCell ref=\"A10:Z2000\"/>\
+         <mergeCell ref=\"XFC1048575:XFD1048576\"/></mergeCells></worksheet>"
+    );
+    assert_eq!(sheet_tail(&file, 2), "</worksheet>");
+}
+
+#[test]
+fn merge_errors_are_recoverable() {
+    let range = |r0, c0, r1, c1| CellRange::new(r0, c0, r1, c1).unwrap();
+    let mut writer = writer();
+    let kind = |result: cellstream::Result<()>| result.unwrap_err().kind();
+    assert_eq!(
+        kind(writer.merge_cells(range(0, 0, 0, 1))),
+        ErrorKind::Usage
+    );
+    writer.start_sheet("S", &[]).unwrap();
+    writer.merge_cells(range(2, 2, 4, 4)).unwrap();
+    assert_eq!(
+        kind(writer.merge_cells(range(4, 4, 5, 5))),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.merge_cells(range(7, 7, 7, 7))),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.merge_cells(range(0, 16_383, 0, 16_384))),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.merge_cells(range(1_048_575, 0, 1_048_576, 0))),
+        ErrorKind::LimitExceeded
+    );
+    writer
+        .add_row(6, cells([(0, Value::Number(1.0))]), None)
+        .unwrap();
+    assert_eq!(
+        kind(writer.merge_cells(range(6, 1, 7, 1))),
+        ErrorKind::Usage
+    );
+    writer.merge_cells(range(7, 1, 8, 1)).unwrap();
+    let file = writer.finish().unwrap();
+    assert!(sheet_tail(&file, 1).starts_with("<mergeCells count=\"2\">"));
+}
+
+#[test]
+fn the_facade_writes_xlsx() {
+    let mut writer = Writer::create(Vec::new(), Format::Xlsx, WriteOptions::default()).unwrap();
+    let bold = writer.add_style(bold()).unwrap();
+    writer.start_sheet("S", &[(0, 10.0)]).unwrap();
+    writer
+        .merge_cells(CellRange::new(0, 0, 0, 1).unwrap())
+        .unwrap();
+    writer
+        .add_row(0, [(0, CellInput::new("total"))], Some(bold))
+        .unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        sheet_data(&file, 1),
+        "<row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c></row>"
+    );
+}
+
+#[test]
+fn create_path_writes_xlsx_through_a_sibling() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("out.XLSX");
+    let mut writer = cellstream::create_path(&path, WriteOptions::default()).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    writer
+        .add_row(0, cells([(0, Value::Number(1.0))]), None)
+        .unwrap();
+    writer.finish().unwrap();
+    let file = std::fs::read(&path).unwrap();
+    assert_eq!(
+        sheet_data(&file, 1),
+        "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+    );
+    let names: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["out.XLSX"]);
 }

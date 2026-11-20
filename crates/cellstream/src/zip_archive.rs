@@ -19,7 +19,8 @@ pub(crate) const MAX_ENTRY_LEN: u64 = 0xFFFF_FFFE;
 
 /// A ZIP archive written to `W` one entry at a time.
 pub(crate) struct ZipArchive<W: Write> {
-    zip: ZipWriter<StreamWriter<W>>,
+    /// Boxed: the writer and its deflate state take kilobytes.
+    zip: Box<ZipWriter<StreamWriter<W>>>,
     /// The name of the open entry.
     entry: Option<String>,
     /// The uncompressed bytes written to the open entry.
@@ -30,7 +31,7 @@ impl<W: Write> ZipArchive<W> {
     /// An empty archive that writes to `sink`.
     pub(crate) fn new(sink: W) -> Self {
         Self {
-            zip: ZipWriter::new_stream(sink),
+            zip: Box::new(ZipWriter::new_stream(sink)),
             entry: None,
             entry_len: 0,
         }

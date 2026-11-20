@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::output::SiblingFile;
 use crate::{
-    CellInput, CellRange, Error, ErrorKind, Format, Result, Style, StyleId, WriteOptions, xls,
+    CellInput, CellRange, Error, ErrorKind, Format, Result, Style, StyleId, WriteOptions, xls, xlsx,
 };
 
 /// Streaming Write of a Workbook in any File Format.
@@ -39,6 +39,8 @@ use crate::{
 pub enum Writer<W: Write> {
     /// An xls Workbook.
     Xls(xls::Writer<W>),
+    /// An xlsx Workbook.
+    Xlsx(xlsx::Writer<W>),
 }
 
 impl<W: Write> Writer<W> {
@@ -60,6 +62,7 @@ impl<W: Write> Writer<W> {
         }
         match format {
             Format::Xls => xls::Writer::create(sink, options).map(Self::Xls),
+            Format::Xlsx => xlsx::Writer::create(sink, options).map(Self::Xlsx),
             other => Err(not_implemented(other)),
         }
     }
@@ -73,6 +76,7 @@ impl<W: Write> Writer<W> {
     pub fn add_style(&mut self, style: Style) -> Result<StyleId> {
         match self {
             Self::Xls(writer) => writer.add_style(style),
+            Self::Xlsx(writer) => writer.add_style(style),
         }
     }
 
@@ -86,6 +90,7 @@ impl<W: Write> Writer<W> {
     pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
         match self {
             Self::Xls(writer) => writer.start_sheet(name, column_widths),
+            Self::Xlsx(writer) => writer.start_sheet(name, column_widths),
         }
     }
 
@@ -98,6 +103,7 @@ impl<W: Write> Writer<W> {
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         match self {
             Self::Xls(writer) => writer.merge_cells(range),
+            Self::Xlsx(writer) => writer.merge_cells(range),
         }
     }
 
@@ -116,6 +122,7 @@ impl<W: Write> Writer<W> {
     ) -> Result<()> {
         match self {
             Self::Xls(writer) => writer.add_row(row, cells, row_style),
+            Self::Xlsx(writer) => writer.add_row(row, cells, row_style),
         }
     }
 
@@ -128,6 +135,7 @@ impl<W: Write> Writer<W> {
     pub fn finish(self) -> Result<W> {
         match self {
             Self::Xls(writer) => writer.finish(),
+            Self::Xlsx(writer) => writer.finish(),
         }
     }
 }
@@ -168,13 +176,15 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
         Some(format) => format,
         None => format_of(path)?,
     };
-    if format != Format::Xls {
+    if !matches!(format, Format::Xls | Format::Xlsx) {
         return Err(not_implemented(format));
     }
     let (file, pending) = SiblingFile::create(path)?.split();
-    let writer = xls::Writer::create(file, options)?
-        .with_rename(Box::new(move |file: &File| pending.persist(file)));
-    Ok(Writer::Xls(writer))
+    let rename = Box::new(move |file: &File| pending.persist(file));
+    Ok(match format {
+        Format::Xls => Writer::Xls(xls::Writer::create(file, options)?.with_rename(rename)),
+        _ => Writer::Xlsx(xlsx::Writer::create(file, options)?.with_rename(rename)),
+    })
 }
 
 /// The File Format of the extension of `path`, in any case.

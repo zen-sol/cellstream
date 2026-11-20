@@ -5,6 +5,9 @@
 
 use std::fmt::Write as _;
 
+use crate::CellRange;
+use crate::error::column_name;
+use crate::number_text::number_text;
 use crate::xml::push_attribute;
 
 /// The XML declaration of every part.
@@ -24,13 +27,57 @@ pub(super) fn sheet_part(index: usize) -> String {
     format!("xl/worksheets/sheet{}.xml", index + 1)
 }
 
-/// The start of a Worksheet part, up to the opening `<sheetData>`.
-pub(super) fn sheet_head() -> String {
-    format!("{DECLARATION}<worksheet xmlns=\"{MAIN_NS}\"><sheetData>")
+/// The start of a Worksheet part, up to the opening `<sheetData>`, with
+/// the `<cols>` of the (first column, last column, pixels) runs of spec
+/// §5.4 ([ECMA-376-1] §18.3.1.13 col, §18.3.1.17 cols).
+pub(super) fn sheet_head(runs: &[(u16, u16, u16)]) -> String {
+    let mut xml = format!("{DECLARATION}<worksheet xmlns=\"{MAIN_NS}\">");
+    if !runs.is_empty() {
+        xml.push_str("<cols>");
+        for &(first, last, px) in runs {
+            let (min, max) = (u32::from(first) + 1, u32::from(last) + 1);
+            if px == 0 {
+                let _ = write!(
+                    xml,
+                    "<col min=\"{min}\" max=\"{max}\" width=\"0\" hidden=\"1\" customWidth=\"1\"/>"
+                );
+            } else {
+                // Spec §5.4: width = trunc(px / MDW × 256) / 256, MDW 7 px;
+                // exact in an f64.
+                let width = f64::from(u32::from(px) * 256 / 7) / 256.0;
+                let _ = write!(
+                    xml,
+                    "<col min=\"{min}\" max=\"{max}\" width=\"{}\" customWidth=\"1\"/>",
+                    number_text(width)
+                );
+            }
+        }
+        xml.push_str("</cols>");
+    }
+    xml.push_str("<sheetData>");
+    xml
 }
 
-/// The end of a Worksheet part, from the closing `</sheetData>`.
-pub(super) const SHEET_TAIL: &str = "</sheetData></worksheet>";
+/// The end of `<sheetData>`.
+pub(super) const SHEET_DATA_END: &str = "</sheetData>";
+/// The end of a Worksheet part.
+pub(super) const SHEET_END: &str = "</worksheet>";
+/// The most bytes of a `<mergeCell>`, with `XFD1048576:XFD1048576`.
+pub(super) const MERGE_CELL_MAX: usize = 40;
+/// The most bytes of `<mergeCells count="N">` and `</mergeCells>`.
+pub(super) const MERGE_CELLS_MAX: usize = 43;
+
+/// [ECMA-376-1] §18.3.1.54 mergeCell: `<mergeCell ref="A1:B2"/>`.
+pub(super) fn push_merge_cell(xml: &mut String, range: CellRange) {
+    let _ = write!(
+        xml,
+        "<mergeCell ref=\"{}{}:{}{}\"/>",
+        column_name(range.first_column()),
+        u64::from(range.first_row()) + 1,
+        column_name(range.last_column()),
+        u64::from(range.last_row()) + 1
+    );
+}
 
 /// `xl/workbook.xml`: only `<sheets>` (spec §9.1, minimal package). The
 /// Sheet at index `i` has `sheetId` and relationship `rId` `i + 1`.
