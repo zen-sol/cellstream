@@ -31,6 +31,13 @@ mod ptg {
     pub(super) const UNION: u8 = 0x10;
     /// 2.5.198.83 `PtgRange`.
     pub(super) const RANGE: u8 = 0x11;
+    /// 2.5.198.36 `PtgAttrIf`, 2.5.198.35 `PtgAttrGoto` and the other
+    /// `PtgAttr` tokens, told apart by their second byte.
+    pub(super) const ATTR: u8 = 0x19;
+    /// The second byte of `PtgAttrIf`: `bitIf`.
+    pub(super) const ATTR_IF: u8 = 0x02;
+    /// The second byte of `PtgAttrGoto`: `bitGoto`.
+    pub(super) const ATTR_GOTO: u8 = 0x08;
     /// 2.5.198.74 `PtgMissArg`.
     pub(super) const MISS_ARG: u8 = 0x16;
     /// 2.5.198.84 `PtgRef`, without its class.
@@ -107,6 +114,9 @@ impl Class {
         }
     }
 }
+
+/// The `iftab` of IF in Ftab ([MS-XLS] 2.5.198.17).
+const IF: u16 = 0x0001;
 
 /// The rows and columns of the xls grid ([MS-XLS] 2.5.198.84: a 16-bit row
 /// and an 8-bit column).
@@ -347,11 +357,11 @@ impl Compiler<'_> {
             ));
         };
         function.check_arguments(call.args.len())?;
+        if function.index == IF {
+            return self.if_expression(&call.args, class);
+        }
         for argument in &call.args {
-            match argument {
-                Argument::Expr(expr) => self.expr(expr, Class::Value)?,
-                Argument::Empty(_) => self.rgce.push(ptg::MISS_ARG),
-            }
+            self.argument(argument)?;
         }
         if function.fixed {
             self.rgce.push(ptg::FUNC | class.bits());
@@ -363,6 +373,65 @@ impl Compiler<'_> {
         // `iftab`, or `tab` with `fCeFunc` 0.
         self.rgce.extend(function.index.to_le_bytes());
         Ok(())
+    }
+
+    /// An argument of a function: an expression, or a `PtgMissArg`
+    /// (2.5.198.74) if left out.
+    fn argument(&mut self, argument: &Argument) -> Result<()> {
+        match argument {
+            Argument::Expr(expr) => self.expr(expr, Class::Value),
+            Argument::Empty(_) => {
+                self.rgce.push(ptg::MISS_ARG);
+                Ok(())
+            }
+        }
+    }
+
+    /// [MS-XLS] 2.5.198.104 `if-expression`, as Excel writes IF (spec
+    /// §9.2): the condition, a `PtgAttrIf` (2.5.198.36) that skips to the
+    /// second branch, each branch followed by a `PtgAttrGoto` (2.5.198.35)
+    /// that skips to the end, then the `PtgFuncVar` of IF. `args` holds 2 or
+    /// 3 arguments, as [`super::Function::check_arguments`] checked.
+    fn if_expression(&mut self, args: &[Argument], class: Class) -> Result<()> {
+        let Some((condition, branches)) = args.split_first() else {
+            return Ok(());
+        };
+        self.argument(condition)?;
+        self.rgce.extend([ptg::ATTR, ptg::ATTR_IF, 0, 0]);
+        let attr_if = self.rgce.len();
+        let mut gotos = Vec::with_capacity(branches.len());
+        for branch in branches {
+            self.argument(branch)?;
+            self.rgce.extend([ptg::ATTR, ptg::ATTR_GOTO, 0, 0]);
+            gotos.push(self.rgce.len());
+        }
+        let count = u8::try_from(args.len()).unwrap_or(u8::MAX);
+        self.rgce.push(ptg::FUNC_VAR | class.bits());
+        self.rgce.push(count);
+        self.rgce.extend(IF.to_le_bytes());
+        // The `offset` of PtgAttrIf: the bytes through the first
+        // PtgAttrGoto; of each PtgAttrGoto: one less than the bytes left.
+        let end = self.rgce.len();
+        if let Some(&first) = gotos.first() {
+            self.patch_offset(attr_if, first - attr_if);
+        }
+        for goto in gotos {
+            self.patch_offset(goto, end - goto - 1);
+        }
+        Ok(())
+    }
+
+    /// Writes `offset` in the two bytes before `at`, the `offset` field of
+    /// the `PtgAttr` that ends there.
+    fn patch_offset(&mut self, at: usize, offset: usize) {
+        // The weighted limit of 3.7k keeps the offsets far below 65,535.
+        let offset = u16::try_from(offset).unwrap_or(u16::MAX);
+        if let Some(slot) = at
+            .checked_sub(2)
+            .and_then(|start| self.rgce.get_mut(start..at))
+        {
+            slot.copy_from_slice(&offset.to_le_bytes());
+        }
     }
 
     fn constant(&mut self, constant: &Constant) -> Result<()> {
@@ -638,6 +707,8 @@ mod tests {
         (22, "local-ref", "=A1"),
         (1, "class-ref-in-val", "=ABS(data!A1)"),
         (2, "class-area-in-val", "=ABS(data!A1:A3)"),
+        (24, "attr-if", "=IF(data!A1>1,\"a\",\"b\")"),
+        (48, "const-missing-arg", "=IF(data!A1,,1)"),
         (36, "op-unary", "=-data!A1^2"),
         (37, "op-percent", "=data!A1%"),
         (38, "op-plus", "=+data!A1"),
@@ -915,6 +986,38 @@ mod tests {
         );
         assert_eq!(rejects("=ABS()").kind(), ErrorKind::InvalidValue);
         assert_eq!(rejects("=ABS(1,2)").kind(), ErrorKind::LimitExceeded);
+    }
+
+    // [MS-XLS] 2.5.198.104 `if-expression`: PtgAttrIf with the bytes of the
+    // first branch and its PtgAttrGoto, each PtgAttrGoto with one less than
+    // the bytes left, as `attr-if`, `attr-if-two` and `attr-if-nested` of
+    // formula-probes.xls.
+    #[test]
+    fn if_expressions() {
+        assert_eq!(
+            rgce("=IF(TRUE,1)"),
+            [
+                0x1D, 1, 0x19, 0x02, 7, 0, 0x1E, 1, 0, 0x19, 0x08, 3, 0, 0x42, 2, 1, 0
+            ]
+        );
+        assert_eq!(
+            rgce("=IF(TRUE,1,2)"),
+            [
+                0x1D, 1, 0x19, 0x02, 7, 0, 0x1E, 1, 0, 0x19, 0x08, 10, 0, 0x1E, 2, 0, 0x19, 0x08,
+                3, 0, 0x42, 3, 1, 0
+            ]
+        );
+        // `attr-if-two` but for the class of the branch (sub-part 3.7f).
+        let two = rgce("=IF(data!A1>1,data!A2)");
+        let saved = excel(25);
+        assert_eq!(two.len(), saved.len());
+        assert_eq!(two[..15], saved[..15]);
+        assert_eq!(two[16..], saved[16..]);
+        // A nested IF has its own tokens; the outer offsets count them.
+        let nested = rgce("=IF(data!A1>1,IF(data!A2>1,1,2),3)");
+        let saved = excel(26);
+        assert_eq!(nested.len(), saved.len());
+        assert_eq!(nested[..15], saved[..15], "attr-if-nested, outer PtgAttrIf");
     }
 
     // [MS-XLS] 2.5.198.104 `mem-area-expression`: a PtgMemFunc
