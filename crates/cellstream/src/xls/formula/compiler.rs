@@ -132,6 +132,13 @@ const SUM: u16 = 0x0004;
 /// OFFSET, CELL, INDIRECT, TODAY and INFO.
 const VOLATILE: [u16; 7] = [74, 63, 78, 125, 148, 221, 244];
 
+/// The limits of [MS-XLS] 2.5.198.104 (spec §9.2): the weighted size of
+/// the Ptgs (`ACTUAL_EXPRESSION_SIZE`), the functions nested on the path to
+/// any Ptg (`NESTING_DEPTH`) and the `OPERAND_COUNT` of the root.
+const MAX_WEIGHTED_SIZE: usize = 1_800;
+const MAX_NESTING: usize = 8;
+const MAX_OPERANDS: usize = 40;
+
 /// The rows and columns of the xls grid ([MS-XLS] 2.5.198.84: a 16-bit row
 /// and an 8-bit column).
 const ROWS: u32 = 65_536;
@@ -169,17 +176,33 @@ pub(in crate::xls) fn compile(
     budget: &mut MemoryBudget,
 ) -> Result<Compiled> {
     let formula = parse(text)?;
+    if operand_count(&formula.expr) > MAX_OPERANDS {
+        return Err(Error::new(
+            ErrorKind::LimitExceeded,
+            "formula keeps more than the 40 operands xls allows pending at once",
+        ));
+    }
     let mut compiler = Compiler {
         rgce: Vec::new(),
         links,
         budget,
         in_reference_expression: false,
         volatile: false,
+        depth: 0,
+        extra_weight: 0,
     };
     // [MS-XLS] 2.5.198.3: the result of a cell formula is a value.
     compiler.expr(&formula.expr, Class::Value)?;
     let mut rgce = compiler.rgce;
     let volatile = compiler.volatile;
+    // The PtgAttrSemi below weighs its 4 bytes.
+    let weight = rgce.len() + compiler.extra_weight + if volatile { 4 } else { 0 };
+    if weight > MAX_WEIGHTED_SIZE {
+        return Err(Error::new(
+            ErrorKind::LimitExceeded,
+            format!("formula of {weight} weighted bytes, beyond the 1,800 of xls"),
+        ));
+    }
     // 2.5.198.104 `rgce`: a Formula with a volatile function starts with a
     // PtgAttrSemi (2.5.198.37), as Excel writes it. The offsets in the
     // tokens are relative, so nothing else moves.
@@ -202,6 +225,11 @@ struct Compiler<'a> {
     in_reference_expression: bool,
     /// Whether a volatile function has been called.
     volatile: bool,
+    /// The function calls around the current operand.
+    depth: usize,
+    /// What the weighted size of [MS-XLS] 2.5.198.104 adds to the bytes:
+    /// references and compressed strings weigh more than they take.
+    extra_weight: usize,
 }
 
 impl Compiler<'_> {
@@ -298,6 +326,8 @@ impl Compiler<'_> {
             // (2.5.198.86), as Excel writes `=#REF!`, with four unused bytes.
             OperandKind::Constant(Constant::Error(ErrorValue::Ref)) => {
                 self.rgce.extend([ptg::REF_ERR | class.bits(), 0, 0, 0, 0]);
+                // ACTUAL_PTG_SIZE 7.
+                self.extra_weight += 2;
                 Ok(())
             }
             OperandKind::Constant(constant) => self.constant(constant),
@@ -351,6 +381,13 @@ impl Compiler<'_> {
             }
             None => self.rgce.push(local | class.bits()),
         }
+        // ACTUAL_PTG_SIZE: 7 for PtgRef and PtgRefErr, 9 for their 3D
+        // forms, 13 for PtgArea and 15 for PtgArea3d, 2 or 4 more than
+        // their bytes.
+        self.extra_weight += match reference.area {
+            Area::Cell(_) | Area::Error => 2,
+            Area::Cells(..) | Area::Columns(..) | Area::Rows(..) => 4,
+        };
         match reference.area {
             // A `RgceLoc` (2.5.198.109).
             Area::Cell(cell) => {
@@ -376,7 +413,22 @@ impl Compiler<'_> {
     /// `PtgFunc` (2.5.198.62) for a function with a fixed number of
     /// arguments or a `PtgFuncVar` (2.5.198.63) with the count. An argument
     /// left out is a `PtgMissArg` (2.5.198.74).
+    /// A function call, within the `NESTING_DEPTH` of [MS-XLS]
+    /// 2.5.198.104: IF, CHOOSE and SUM with `PtgAttrSum` count too.
     fn call(&mut self, call: &Call, class: Class) -> Result<()> {
+        self.depth += 1;
+        if self.depth > MAX_NESTING {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                "formula nests functions deeper than the 8 levels of xls",
+            ));
+        }
+        let result = self.function_call(call, class);
+        self.depth -= 1;
+        result
+    }
+
+    fn function_call(&mut self, call: &Call, class: Class) -> Result<()> {
         // Spec §9.2: the functions of Ftab that ECMA-376-1 defines.
         let Some(function) = function(&call.name) else {
             return Err(Error::new(
@@ -541,6 +593,10 @@ impl Compiler<'_> {
                 self.rgce
                     .extend([ptg::STR, count, u8::from(chars.high_byte)]);
                 self.rgce.extend(chars.bytes);
+                // ACTUAL_PTG_SIZE 1 + (cch + 1) * 2, as if double-byte.
+                if !chars.high_byte {
+                    self.extra_weight += chars.count;
+                }
             }
             // 2.5.198.42 PtgBool.
             Constant::Bool(value) => self.rgce.extend([ptg::BOOL, u8::from(*value)]),
@@ -656,6 +712,41 @@ fn area_bounds(area: Area) -> Result<([u16; 2], [u16; 2])> {
     let start = location(row_first, column_first)?;
     let end = location(row_last, column_last)?;
     Ok(([start.0, end.0], [start.1, end.1]))
+}
+
+/// The `OPERAND_COUNT` of `expr` in the parse tree of [MS-XLS]
+/// 2.5.198.104: 1 for an operand Ptg, and for a node the largest, over its
+/// children with a count, of the count of the nth plus n - 1. Function
+/// Ptgs, operators, mem tokens and `PtgAttr` count 0.
+fn operand_count(expr: &Expr) -> usize {
+    match expr {
+        Expr::Operand(operand) => match &operand.kind {
+            OperandKind::Paren(inner) => operand_count(inner),
+            OperandKind::Call(call) => stacked(call.args.iter().map(|argument| match argument {
+                Argument::Expr(expr) => operand_count(expr),
+                // PtgMissArg is an operand.
+                Argument::Empty(_) => 1,
+            })),
+            _ => 1,
+        },
+        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => operand_count(expr),
+        Expr::Infix { first, rest } => rest
+            .iter()
+            .fold(operand_count(first), |count, (_, operand)| {
+                stacked([count, operand_count(operand)])
+            }),
+    }
+}
+
+/// The `OPERAND_COUNT` of a node whose children have `counts`.
+fn stacked(counts: impl IntoIterator<Item = usize>) -> usize {
+    counts
+        .into_iter()
+        .filter(|&count| count > 0)
+        .enumerate()
+        .map(|(n, count)| n + count)
+        .max()
+        .unwrap_or(0)
 }
 
 /// Whether `expr` holds a `#REF!` and whether it holds a function call or a
@@ -811,17 +902,33 @@ mod tests {
         (57, "result-long-wide", "=REPT(\"€\",20000)"),
         (58, "nest-8", "=ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(1))))))))"),
         (
+            59,
+            "nest-9",
+            "=ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(1)))))))))",
+        ),
+        (
             60,
             "args-30",
             "=SUM(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30)",
         ),
     ];
 
-    // The bytes Excel wrote in formula-probes.xls ([#106]).
+    // The bytes Excel wrote in formula-probes.xls ([#106]). Beyond a limit
+    // of [MS-XLS] 2.5.198.104 Excel writes `#VALUE!` instead (`nest-9`,
+    // `args-31`); cellstream refuses the Formula (spec §9.2).
     #[test]
     fn probes_compile_as_excel_writes_them() {
         for &(index, name, text) in PROBES {
-            assert_eq!(rgce(text), excel(index), "{name}: {text}");
+            let saved = excel(index);
+            if saved == [0x1C, 0x0F] && !text.contains("#VALUE!") {
+                assert_eq!(
+                    rejects(text).kind(),
+                    ErrorKind::LimitExceeded,
+                    "{name}: {text}"
+                );
+            } else {
+                assert_eq!(rgce(text), saved, "{name}: {text}");
+            }
         }
     }
 
@@ -1140,6 +1247,74 @@ mod tests {
         let plain = compile_probe("=ABS(1)").unwrap();
         assert!(!plain.volatile);
         assert_eq!(plain.rgce[0], 0x1E);
+    }
+
+    // [MS-XLS] 2.5.198.104 `NESTING_DEPTH`: at most 8 function calls on the
+    // path to any Ptg, IF and CHOOSE included (`nest-8`, `nest-9`).
+    #[test]
+    fn nesting_depth() {
+        let nest =
+            |n: usize, open: &str, close: &str| format!("={}1{}", open.repeat(n), close.repeat(n));
+        assert!(compile_probe(&nest(8, "ABS(", ")")).is_ok());
+        let error = rejects(&nest(9, "ABS(", ")"));
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        assert!(error.to_string().contains("8 levels"), "{error}");
+        assert!(compile_probe(&nest(8, "IF(1,", ")")).is_ok());
+        assert_eq!(
+            rejects(&nest(9, "IF(1,", ")")).kind(),
+            ErrorKind::LimitExceeded
+        );
+        assert_eq!(
+            rejects(&nest(9, "CHOOSE(1,", ")")).kind(),
+            ErrorKind::LimitExceeded
+        );
+        assert_eq!(
+            rejects(&nest(9, "SUM(", ")")).kind(),
+            ErrorKind::LimitExceeded
+        );
+        // Parentheses are not function calls; siblings do not add up.
+        assert!(compile_probe(&nest(20, "(", ")")).is_ok());
+        let siblings = format!(
+            "={}",
+            vec![nest(8, "ABS(", ")")[1..].to_owned(); 3].join("+")
+        );
+        assert!(compile_probe(&siblings).is_ok());
+    }
+
+    // [MS-XLS] 2.5.198.104 `OPERAND_COUNT` of the root: at most 40.
+    #[test]
+    fn operand_count_of_the_root() {
+        let chain = |n: usize| format!("={}1{}", "1+(".repeat(n), ")".repeat(n));
+        // `1+(1+(…(1)…))` with n `+` keeps n + 1 operands pending.
+        assert_eq!(operand_count(&parse(&chain(39)).unwrap().expr), 40);
+        assert!(compile_probe(&chain(39)).is_ok());
+        let error = rejects(&chain(40));
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        assert!(error.to_string().contains("40 operands"), "{error}");
+        // A left-to-right chain keeps only two.
+        let long = format!("={}", vec!["1"; 200].join("+"));
+        assert_eq!(operand_count(&parse(&long).unwrap().expr), 2);
+        // Function arguments stack; a PtgFunc without arguments is no operand.
+        assert_eq!(operand_count(&parse("=SUM(1,2,3)").unwrap().expr), 3);
+        assert_eq!(operand_count(&parse("=NOW()+1").unwrap().expr), 1);
+        assert_eq!(operand_count(&parse("=IF(A1,,1)").unwrap().expr), 3);
+    }
+
+    // [MS-XLS] 2.5.198.104 `ACTUAL_EXPRESSION_SIZE`: at most 1,800, with
+    // references and strings weighted beyond their bytes.
+    #[test]
+    fn weighted_size() {
+        let text = |n: usize| format!("={}", vec![format!("\"{}\"", "x".repeat(255)); n].join("&"));
+        // Three strings of 255 characters weigh 3 × 513 + 2 bytes.
+        assert!(compile_probe(&text(3)).is_ok());
+        let error = rejects(&text(4));
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        assert!(error.to_string().contains("2055 weighted bytes"), "{error}");
+        // 230 PtgRef take 1,379 bytes but weigh 1,839.
+        let references = |n: usize| format!("={}", vec!["A1"; n].join("+"));
+        assert!(compile_probe(&references(200)).is_ok());
+        let error = rejects(&references(230));
+        assert!(error.to_string().contains("1839 weighted bytes"), "{error}");
     }
 
     // [MS-XLS] 2.5.198.104 `choose-expression`, with the offsets of
