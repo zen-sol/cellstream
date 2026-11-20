@@ -7,10 +7,6 @@
 ///
 /// The caller rejects NaN and ±∞ first (spec §5.1); for them the result is
 /// Rust's own text and means nothing to a File Format.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the xlsx writer uses it from sub-part 2.3")
-)]
 pub(crate) fn number_text(value: f64) -> String {
     if value == 0.0 || !value.is_finite() {
         return if value == 0.0 {

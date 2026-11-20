@@ -13,11 +13,14 @@ mod options;
 mod output;
 mod properties;
 mod range;
+mod sheet_name;
 mod style;
 mod temp;
 mod value;
 mod writer;
 pub mod xls;
+pub mod xlsx;
+mod xml;
 mod zip_archive;
 
 pub use date::{Date, DateTime, Duration};

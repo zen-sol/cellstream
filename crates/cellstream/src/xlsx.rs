@@ -1,0 +1,472 @@
+//! xlsx: `SpreadsheetML` Transitional in an OPC package ([ECMA-376-1],
+//! [MS-OI29500]).
+//!
+//! The Streaming Write compresses each Sheet straight into the ZIP archive
+//! while its rows come; the other parts are written at
+//! [`finish`](Writer::finish), in the order of spec §9.1.
+
+mod package;
+
+use std::cell::Cell;
+use std::fmt::Write as _;
+use std::io::{BufWriter, Write};
+use std::marker::PhantomData;
+
+use crate::error::column_name;
+use crate::memory::MemoryBudget;
+use crate::number_text::number_text;
+use crate::sheet_name::check_sheet_name;
+use crate::xml::check_xml_text;
+use crate::zip_archive::ZipArchive;
+use crate::{
+    CellInput, DocumentProperties, Error, ErrorKind, ErrorValue, Format, Location, Result, StyleId,
+    Value, WriteOptions,
+};
+
+/// The last 0-based row of the grid ([ECMA-376-1] §18.17.5.1, spec §9.0).
+const MAX_ROW: u32 = 1_048_575;
+/// The last 0-based column of the grid.
+const MAX_COLUMN: u16 = 16_383;
+/// Bytes kept for a Sheet until `finish` besides its name.
+const SHEET_ESTIMATE: usize = 64;
+
+/// The function that renames the output of
+/// [`create_path`](crate::create_path) at `finish`.
+type Rename<W> = Box<dyn FnOnce(&W) -> Result<()> + Send>;
+
+/// Streaming Write of an xlsx Workbook.
+///
+/// Each row is compressed into the ZIP archive as it comes; the Workbook
+/// part, the relationships and the content types follow at
+/// [`finish`](Self::finish), which is mandatory. Every limit is checked in
+/// the method that would break it, before anything is written: the Writer
+/// stays usable.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{CellInput, WriteOptions};
+///
+/// let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default())?;
+/// writer.start_sheet("Data", &[])?;
+/// writer.add_row(0, [(0, CellInput::new(42.0)), (1, CellInput::new(true))], None)?;
+/// let bytes = writer.finish()?;
+/// assert_eq!(&bytes[..2], b"PK");
+/// # Ok::<(), cellstream::Error>(())
+/// ```
+pub struct Writer<W: Write> {
+    zip: ZipArchive<BufWriter<W>>,
+    rename: Option<Rename<W>>,
+    budget: MemoryBudget,
+    /// The names of the Sheets, the current one last.
+    sheets: Vec<String>,
+    current: Option<Sheet>,
+    /// The XML of the row being written, reused.
+    row: String,
+    /// Bytes of `row` reserved in the Memory Budget.
+    row_reserved: usize,
+    #[expect(dead_code, reason = "docProps/core.xml comes in sub-part 2.7")]
+    properties: DocumentProperties,
+    poisoned: Option<Error>,
+    /// Send but not Sync (spec §4.3).
+    _not_sync: PhantomData<Cell<()>>,
+}
+
+/// The Sheet being written.
+struct Sheet {
+    last_row: Option<u32>,
+}
+
+impl<W: Write> std::fmt::Debug for Writer<W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("xlsx::Writer")
+            .field("sheets", &self.sheets.len())
+            .field("poisoned", &self.poisoned.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+impl<W: Write> Writer<W> {
+    /// A Writer of an xlsx Workbook to `sink`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB or the options
+    /// declare another File Format; [`ErrorKind::LimitExceeded`] or
+    /// [`ErrorKind::InvalidValue`] for Document Properties that no File Format
+    /// can store.
+    pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
+        if let Some(format) = options.format
+            && format != Format::Xlsx
+        {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                format!("the options declare {format:?}, not Xlsx"),
+            ));
+        }
+        let budget = MemoryBudget::new(options.memory_budget)?;
+        options.properties.validate()?;
+        Ok(Self {
+            zip: ZipArchive::new(BufWriter::new(sink)),
+            rename: None,
+            budget,
+            sheets: Vec::new(),
+            current: None,
+            row: String::new(),
+            row_reserved: 0,
+            properties: options.properties,
+            poisoned: None,
+            _not_sync: PhantomData,
+        })
+    }
+
+    /// Renames the output over its destination at `finish`.
+    #[expect(dead_code, reason = "create_path uses it once the facade has xlsx")]
+    pub(crate) fn with_rename(mut self, rename: Rename<W>) -> Self {
+        self.rename = Some(rename);
+        self
+    }
+
+    /// Runs `f`, unless the Writer is poisoned, and poisons it on an error
+    /// that poisons (spec §8.2).
+    fn guard<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        if let Some(error) = &self.poisoned {
+            return Err(error.poisoned_by());
+        }
+        let result = f(self);
+        if let Err(error) = &result
+            && error.poisons()
+        {
+            self.poisoned = Some(error.share());
+        }
+        result
+    }
+
+    /// Starts a new Sheet named `name`, closing the previous one.
+    ///
+    /// `column_widths` must be empty for now: the widths of xlsx come later.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for a name with a character that XML 1.0
+    /// cannot hold (spec §9.0); [`ErrorKind::LimitExceeded`] for a name that
+    /// xlsx does not accept (1 to 31 characters, none of `[ ] : * ? / \`, no
+    /// `'` at either end, unique regardless of case); [`ErrorKind::Usage`]
+    /// for column widths; [`ErrorKind::Io`] if writing fails.
+    pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
+        self.guard(|this| {
+            check_xml_text("Sheet name", name)?;
+            check_sheet_name(name, this.sheets.iter().map(String::as_str))?;
+            if !column_widths.is_empty() {
+                return Err(Error::new(
+                    ErrorKind::Usage,
+                    "column widths are not supported yet in xlsx",
+                ));
+            }
+            this.budget.reserve(name.len() + SHEET_ESTIMATE)?;
+            this.close_sheet()?;
+            this.zip
+                .start_entry(&package::sheet_part(this.sheets.len()))?;
+            this.zip.write(package::sheet_head().as_bytes())?;
+            this.sheets.push(name.to_owned());
+            this.current = Some(Sheet { last_row: None });
+            Ok(())
+        })
+    }
+
+    fn close_sheet(&mut self) -> Result<()> {
+        if self.current.take().is_some() {
+            self.zip.write(package::SHEET_TAIL.as_bytes())?;
+        }
+        Ok(())
+    }
+
+    fn location(&self) -> Location {
+        match self.sheets.last() {
+            Some(name) => Location::default().with_sheet(name),
+            None => Location::default(),
+        }
+    }
+
+    /// Writes row `row` (0-based) with its Cells, in strictly increasing
+    /// columns. `row_style` applies to every Cell without a Style of its own.
+    ///
+    /// The row is checked whole before anything is written: on an error
+    /// nothing of it is written.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
+    /// one, columns not increasing or a [`StyleId`] that is not the default
+    /// (Styles in xlsx come later); [`ErrorKind::LimitExceeded`] beyond
+    /// 1,048,576 rows or 16,384 columns, or when the Sheet would reach 4 GiB
+    /// uncompressed; [`ErrorKind::InvalidValue`] for a Formula (not supported
+    /// yet in xlsx), a non-empty String or a date (not supported yet), a
+    /// Number that is not finite or an Error Value xlsx cannot store.
+    pub fn add_row<'a>(
+        &mut self,
+        row: u32,
+        cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+        row_style: Option<StyleId>,
+    ) -> Result<()> {
+        self.guard(|this| this.write_row(row, cells, row_style))
+    }
+
+    fn write_row<'a>(
+        &mut self,
+        row: u32,
+        cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+        row_style: Option<StyleId>,
+    ) -> Result<()> {
+        let sheet = self.current.as_ref().ok_or_else(no_sheet)?;
+        let location = self.location().with_row(row);
+        if row > MAX_ROW {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                "row beyond the 1,048,576 rows of xlsx",
+            )
+            .with_location(location));
+        }
+        if sheet.last_row.is_some_and(|last| row <= last) {
+            return Err(
+                Error::new(ErrorKind::Usage, "rows must be written in increasing order")
+                    .with_location(location),
+            );
+        }
+        // First pass: check every Cell, change nothing.
+        let mut prepared: Vec<(u16, Prepared)> = Vec::new();
+        let mut previous: Option<u16> = None;
+        for (column, input) in cells {
+            let at = location.clone().with_column(column);
+            if previous.is_some_and(|p| column <= p) {
+                return Err(
+                    Error::new(ErrorKind::Usage, "columns must increase within a row")
+                        .with_location(at),
+                );
+            }
+            previous = Some(column);
+            if column > MAX_COLUMN {
+                return Err(Error::new(
+                    ErrorKind::LimitExceeded,
+                    "column beyond the 16,384 columns of xlsx",
+                )
+                .with_location(at));
+            }
+            let cell = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
+            let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
+            if style != StyleId::DEFAULT {
+                return Err(
+                    Error::new(ErrorKind::Usage, "the StyleId is not one of this Writer")
+                        .with_location(at),
+                );
+            }
+            if matches!(cell, Prepared::Empty) {
+                continue;
+            }
+            prepared.push((column, cell));
+        }
+        if !prepared.is_empty() {
+            self.serialize_row(row, &prepared)?;
+            self.zip
+                .check_room(self.row.len() + package::SHEET_TAIL.len())
+                .map_err(|e| e.with_location(location))?;
+            self.zip.write(self.row.as_bytes())?;
+        }
+        if let Some(sheet) = self.current.as_mut() {
+            sheet.last_row = Some(row);
+        }
+        Ok(())
+    }
+
+    /// Writes the `<row>` element of a checked row to `self.row`, with its
+    /// capacity in the Memory Budget.
+    fn serialize_row(&mut self, row: u32, cells: &[(u16, Prepared)]) -> Result<()> {
+        self.row.clear();
+        // [ECMA-376-1] §18.3.1.73 row, §18.3.1.4 c, §18.18.11 ST_CellType.
+        let r = u64::from(row) + 1;
+        let _ = write!(self.row, "<row r=\"{r}\">");
+        for (column, cell) in cells {
+            let reference = format!("{}{r}", column_name(*column));
+            let _ = match cell {
+                Prepared::Empty => Ok(()),
+                Prepared::Number(text) => {
+                    write!(self.row, "<c r=\"{reference}\"><v>{text}</v></c>")
+                }
+                Prepared::Bool(b) => write!(
+                    self.row,
+                    "<c r=\"{reference}\" t=\"b\"><v>{}</v></c>",
+                    u8::from(*b)
+                ),
+                // The 8 codes of xlsx need no escape.
+                Prepared::Error(code) => {
+                    write!(self.row, "<c r=\"{reference}\" t=\"e\"><v>{code}</v></c>")
+                }
+            };
+        }
+        self.row.push_str("</row>");
+        let capacity = self.row.capacity();
+        if capacity > self.row_reserved {
+            self.budget.reserve(capacity - self.row_reserved)?;
+            self.row_reserved = capacity;
+        }
+        Ok(())
+    }
+
+    /// Writes the Workbook to the sink and returns it.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if no Sheet was started; [`ErrorKind::Io`] if
+    /// writing the sink fails.
+    pub fn finish(mut self) -> Result<W> {
+        if let Some(error) = &self.poisoned {
+            return Err(error.poisoned_by());
+        }
+        if self.sheets.is_empty() {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "a Workbook needs at least one Sheet: call start_sheet before finish",
+            ));
+        }
+        self.close_sheet()?;
+        // Spec §9.1: the order of the parts after the Sheets.
+        let sheets = self.sheets.len();
+        let parts = [
+            (
+                "xl/workbook.xml",
+                package::workbook(self.sheets.iter().map(String::as_str)),
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                package::workbook_relationships(sheets),
+            ),
+            ("_rels/.rels", package::package_relationships()),
+            ("[Content_Types].xml", package::content_types(sheets)),
+        ];
+        for (name, xml) in parts {
+            self.zip.start_entry(name)?;
+            self.zip.write(xml.as_bytes())?;
+        }
+        let sink = self
+            .zip
+            .finish()?
+            .into_inner()
+            .map_err(|e| Error::io("cannot write the output", e.into_error()))?;
+        if let Some(rename) = self.rename {
+            rename(&sink)?;
+        }
+        Ok(sink)
+    }
+}
+
+fn no_sheet() -> Error {
+    Error::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
+}
+
+/// A Cell checked and ready to become a `<c>` element.
+enum Prepared {
+    Empty,
+    /// The text of `<v>` (spec §9.1).
+    Number(String),
+    Bool(bool),
+    /// The code of an Error Value.
+    Error(&'static str),
+}
+
+/// The content of `input` as a `<c>` element.
+fn prepare(input: &CellInput<'_>) -> Result<Prepared> {
+    if input.formula.is_some() {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            "Formulas are not supported yet in xlsx",
+        ));
+    }
+    Ok(match &input.value {
+        // Spec §9.1: an empty String is an empty Cell, as in xls.
+        Value::Empty | Value::String("") => Prepared::Empty,
+        Value::String(_) => {
+            return Err(Error::new(
+                ErrorKind::InvalidValue,
+                "Strings are not supported yet in xlsx",
+            ));
+        }
+        Value::Number(n) => {
+            if !n.is_finite() {
+                return Err(Error::new(
+                    ErrorKind::InvalidValue,
+                    format!("{n} is not a finite Number"),
+                ));
+            }
+            Prepared::Number(number_text(*n))
+        }
+        Value::Bool(b) => Prepared::Bool(*b),
+        Value::Error(e) => Prepared::Error(error_code(e)?),
+        Value::Date(_) | Value::DateTime(_) | Value::Duration(_) => {
+            return Err(Error::new(
+                ErrorKind::InvalidValue,
+                "dates are not supported yet in xlsx",
+            ));
+        }
+    })
+}
+
+/// The code of an Error Value in `<v>` of a `t="e"` Cell, after the common
+/// rules of [`ErrorValue::for_writing`] (spec §5.1): the 8 codes of
+/// [ECMA-376-1] §18.17.3, `#GETTING_DATA` included as in xls.
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] for any other code, such as `#SPILL!`, or an
+/// [`ErrorValue::Other`] not shaped like a code.
+fn error_code(value: &ErrorValue) -> Result<&'static str> {
+    Ok(match value.for_writing()? {
+        ErrorValue::Null => "#NULL!",
+        ErrorValue::Div0 => "#DIV/0!",
+        ErrorValue::Value => "#VALUE!",
+        ErrorValue::Ref => "#REF!",
+        ErrorValue::Name => "#NAME?",
+        ErrorValue::Num => "#NUM!",
+        ErrorValue::Na => "#N/A",
+        ErrorValue::GettingData => "#GETTING_DATA",
+        other => {
+            return Err(Error::new(
+                ErrorKind::InvalidValue,
+                format!("error value {} cannot be written to xlsx", other.code()),
+            ));
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_codes_are_the_8_of_xls() {
+        assert_eq!(error_code(&ErrorValue::Div0).unwrap(), "#DIV/0!");
+        assert_eq!(
+            error_code(&ErrorValue::from_code("#N/A")).unwrap(),
+            ErrorValue::Na.code()
+        );
+        assert_eq!(
+            error_code(&ErrorValue::GettingData).unwrap(),
+            ErrorValue::GettingData.code()
+        );
+        assert_eq!(
+            error_code(&ErrorValue::Other("#SPILL!".into()))
+                .unwrap_err()
+                .kind(),
+            ErrorKind::InvalidValue
+        );
+    }
+
+    #[test]
+    fn row_buffer_counts_in_the_budget() {
+        let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+        writer.start_sheet("S", &[]).unwrap();
+        let before = writer.budget.used();
+        writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
+        assert!(writer.budget.used() > before);
+        assert_eq!(writer.budget.used() - before, writer.row_reserved);
+    }
+}
