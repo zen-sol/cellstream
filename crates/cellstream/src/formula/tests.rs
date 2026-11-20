@@ -351,8 +351,12 @@ fn expression_text() -> impl Strategy<Value = String> {
                     .prop_map(|args| format!("SUM({})", args.join(",")))
             ),
             operand(
-                prop::collection::vec(inner, 1..3)
+                prop::collection::vec(inner.clone(), 1..3)
                     .prop_map(|args| format!("my_udf({})", args.join(",")))
+            ),
+            operand(
+                prop::collection::vec(inner, 3..4)
+                    .prop_map(|args| format!("XLOOKUP({})", args.join(",")))
             ),
         ]
     })
@@ -386,5 +390,95 @@ proptest! {
         let again = parse(&emitted).map_err(|error| TestCaseError::fail(format!("{emitted:?}: {error}")))?;
         prop_assert_eq!(&again, &formula);
         prop_assert_eq!(canonical(&again), emitted);
+        // The xlsx text reads back as the same Formula: the parser removes
+        // the prefixes the emitter adds.
+        let stored = format!("={}", super::emit::xlsx(&formula));
+        prop_assert_eq!(parse(&stored).ok(), Some(formula));
     }
+}
+
+// ---- the xlsx text (spec §9.1) ----
+
+fn xlsx(text: &str) -> String {
+    match parse(text) {
+        Ok(formula) => super::emit::xlsx(&formula),
+        Err(error) => panic!("{text:?} should parse: {error}"),
+    }
+}
+
+// [MS-XLSX] 2.2.3: the prefix comes from the future function table, also for
+// functions the `function-list` names (CONCAT, IFS, ...).
+#[test]
+fn xlsx_adds_the_prefixes_of_the_table() {
+    assert_eq!(xlsx("=SUM(A1:B2)"), "SUM(A1:B2)");
+    assert_eq!(xlsx("=xlookup(1,A:A,B:B)"), "_xlfn.XLOOKUP(1,A:A,B:B)");
+    assert_eq!(
+        xlsx("=_xlfn.XLOOKUP(1,A:A,B:B)"),
+        "_xlfn.XLOOKUP(1,A:A,B:B)"
+    );
+    assert_eq!(xlsx("=concat(\"a\",\"b\")"), "_xlfn.CONCAT(\"a\",\"b\")");
+    assert_eq!(xlsx("=FILTER(A:A,B:B)"), "_xlfn._xlws.FILTER(A:A,B:B)");
+    assert_eq!(
+        xlsx("=FORECAST.ETS(1,A:A,B:B)"),
+        "_xlfn.FORECAST.ETS(1,A:A,B:B)"
+    );
+    assert_eq!(xlsx("=ECMA.CEILING(1,2)"), "ECMA.CEILING(1,2)");
+    assert_eq!(xlsx("=_xlfn.NEWFN(1)"), "_xlfn.NEWFN(1)");
+    assert_eq!(xlsx("=myUdf(1)"), "myUdf(1)");
+    assert_eq!(
+        xlsx("=SUM(XLOOKUP(1,A:A,B:B))"),
+        "SUM(_xlfn.XLOOKUP(1,A:A,B:B))"
+    );
+}
+
+// The xlsx text keeps the whitespace and has no `=`.
+#[test]
+fn xlsx_keeps_whitespace() {
+    assert_eq!(xlsx("= SUM( A1 ,\r\n B1 ) "), " SUM( A1 ,\r\n B1 ) ");
+    assert_eq!(xlsx("='It''s'!A1 B1:C2"), "'It''s'!A1 B1:C2");
+}
+
+// Spec §9.1: the parameters of LET and LAMBDA take `xlpm.` where they are in
+// scope, and nowhere else.
+#[test]
+fn xlsx_prefixes_let_and_lambda_parameters() {
+    assert_eq!(xlsx("=LET(x,1,x+1)"), "_xlfn.LET(xlpm.x,1,xlpm.x+1)");
+    assert_eq!(
+        xlsx("=LET( x , 1 , X*2 )"),
+        "_xlfn.LET( xlpm.x , 1 , xlpm.X*2 )"
+    );
+    // A value sees only the parameters before it.
+    assert_eq!(xlsx("=LET(x,x,x)"), "_xlfn.LET(xlpm.x,x,xlpm.x)");
+    assert_eq!(
+        xlsx("=LET(x,1,y,x+1,y*x)"),
+        "_xlfn.LET(xlpm.x,1,xlpm.y,xlpm.x+1,xlpm.y*xlpm.x)"
+    );
+    // The scope ends with the call.
+    assert_eq!(xlsx("=LET(x,1,x)+x"), "_xlfn.LET(xlpm.x,1,xlpm.x)+x");
+    assert_eq!(
+        xlsx("=LAMBDA(a,b,a+b+c)"),
+        "_xlfn.LAMBDA(xlpm.a,xlpm.b,xlpm.a+xlpm.b+c)"
+    );
+    assert_eq!(
+        xlsx("=LET(f,LAMBDA(k,k*2),SUM(k))"),
+        "_xlfn.LET(xlpm.f,_xlfn.LAMBDA(xlpm.k,xlpm.k*2),SUM(k))"
+    );
+    // A Sheet-scoped name is never a parameter.
+    assert_eq!(xlsx("=LET(x,1,Sheet1!x)"), "_xlfn.LET(xlpm.x,1,Sheet1!x)");
+    // The canonical text has no prefix.
+    assert_eq!(round("=LET(x,1,x+1)"), "=LET(x,1,x+1)");
+}
+
+// [MS-XLSX] 2.2.2 `let-params` and `lambda-params`.
+#[test]
+fn let_and_lambda_need_names() {
+    rejects("=LET(x,1)");
+    rejects("=LET(A1,1,2)");
+    rejects("=LET(,1,2)");
+    rejects("=LET(Sheet1!x,1,2)");
+    rejects("=LET()");
+    rejects("=LAMBDA()");
+    rejects("=LAMBDA(1,2)");
+    assert_eq!(round("=LAMBDA(1)"), "=LAMBDA(1)");
+    assert_eq!(round("=LET(x,,x)"), "=LET(x,,x)");
 }

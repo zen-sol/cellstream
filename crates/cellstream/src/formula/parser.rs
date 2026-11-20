@@ -807,6 +807,7 @@ impl Parser<'_> {
 
     /// The arguments of a call, after its name.
     fn call(&mut self, name: String) -> Result<OperandKind> {
+        let open = self.pos;
         self.pos += 1;
         self.enter()?;
         let mut args = Vec::new();
@@ -814,7 +815,9 @@ impl Parser<'_> {
         let space = self.space();
         if self.eat(')') {
             self.depth -= 1;
-            return Ok(OperandKind::Call(Call { name, args, space }));
+            let call = Call { name, args, space };
+            self.check_parameters(&call, open)?;
+            return Ok(OperandKind::Call(call));
         }
         self.pos = start;
         loop {
@@ -831,14 +834,44 @@ impl Parser<'_> {
             }
             if self.eat(')') {
                 self.depth -= 1;
-                return Ok(OperandKind::Call(Call {
+                let call = Call {
                     name,
                     args,
                     space: Space::new(),
-                }));
+                };
+                self.check_parameters(&call, open)?;
+                return Ok(OperandKind::Call(call));
             }
             return Err(self.expected("',' or ')'"));
         }
+    }
+
+    /// [MS-XLSX] 2.2.2 `let-params` and `lambda-params`: `LET` takes 1 to
+    /// 126 name and value pairs and a calculation, `LAMBDA` up to 252
+    /// parameters and a body; every parameter is a plain name.
+    fn check_parameters(&self, call: &Call, open: usize) -> Result<()> {
+        let count = call.args.len();
+        let (shape, parameters) = match call.name.as_str() {
+            "LET" => (count % 2 == 1 && (3..=253).contains(&count), count / 2),
+            "LAMBDA" => ((1..=253).contains(&count), count.saturating_sub(1)),
+            _ => return Ok(()),
+        };
+        let step = if call.name == "LET" { 2 } else { 1 };
+        let names = call.args.iter().step_by(step).take(parameters).all(|argument| {
+            matches!(argument, Argument::Expr(Expr::Operand(operand))
+                if matches!(&operand.kind, OperandKind::Name(name) if name.scope == Scope::Workbook))
+        });
+        if shape && names {
+            return Ok(());
+        }
+        Err(self.expected_at(
+            open,
+            if call.name == "LET" {
+                "name and value pairs, then a calculation, as the arguments of LET"
+            } else {
+                "names, then a body, as the arguments of LAMBDA"
+            },
+        ))
     }
 }
 
