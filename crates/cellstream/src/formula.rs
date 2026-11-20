@@ -3,6 +3,7 @@
 
 mod ast;
 mod emit;
+#[rustfmt::skip]
 mod functions;
 mod parser;
 #[cfg(test)]
