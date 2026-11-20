@@ -10,7 +10,9 @@ repository.workspace = true
 exclude = ["tests/", "examples/"]
 
 [dependencies]
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 tempfile = "3"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [lints]
 workspace = true
