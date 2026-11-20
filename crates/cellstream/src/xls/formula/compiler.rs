@@ -5,8 +5,10 @@
 use crate::formula::ast::{
     Area, CellRef, Column, Constant, Expr, InfixOp, OperandKind, PrefixOp, Reference, Row,
 };
-use crate::formula::parse;
+use crate::formula::{cited_sheets, parse};
+use crate::memory::MemoryBudget;
 use crate::xls::cell::{error_code, number};
+use crate::xls::links::Links;
 use crate::xls::record::Chars;
 use crate::{Error, ErrorKind, Result};
 
@@ -16,9 +18,17 @@ mod ptg {
     pub(super) const REF: u8 = 0x04;
     /// 2.5.198.27 `PtgArea`, without its class.
     pub(super) const AREA: u8 = 0x05;
+    /// 2.5.198.86 `PtgRefErr`, without its class.
+    pub(super) const REF_ERR: u8 = 0x0A;
+    /// 2.5.198.85 `PtgRef3d`, without its class.
+    pub(super) const REF_3D: u8 = 0x1A;
+    /// 2.5.198.28 `PtgArea3d`, without its class.
+    pub(super) const AREA_3D: u8 = 0x1B;
+    /// 2.5.198.87 `PtgRefErr3d`, without its class.
+    pub(super) const REF_ERR_3D: u8 = 0x1C;
     /// 2.5.198.26 `PtgAdd`.
     pub(super) const ADD: u8 = 0x03;
-    /// 2.5.198.97 `PtgSub`.
+    /// 2.5.198.90 `PtgSub`.
     pub(super) const SUB: u8 = 0x04;
     /// 2.5.198.75 `PtgMul`.
     pub(super) const MUL: u8 = 0x05;
@@ -32,29 +42,29 @@ mod ptg {
     pub(super) const LT: u8 = 0x09;
     /// 2.5.198.68 `PtgLe`.
     pub(super) const LE: u8 = 0x0A;
-    /// 2.5.198.48 `PtgEq`.
+    /// 2.5.198.56 `PtgEq`.
     pub(super) const EQ: u8 = 0x0B;
-    /// 2.5.198.63 `PtgGe`.
+    /// 2.5.198.64 `PtgGe`.
     pub(super) const GE: u8 = 0x0C;
-    /// 2.5.198.64 `PtgGt`.
+    /// 2.5.198.65 `PtgGt`.
     pub(super) const GT: u8 = 0x0D;
     /// 2.5.198.78 `PtgNe`.
     pub(super) const NE: u8 = 0x0E;
-    /// 2.5.198.93 `PtgUplus`.
+    /// 2.5.198.95 `PtgUplus`.
     pub(super) const UPLUS: u8 = 0x12;
-    /// 2.5.198.92 `PtgUminus`.
+    /// 2.5.198.93 `PtgUminus`.
     pub(super) const UMINUS: u8 = 0x13;
     /// 2.5.198.81 `PtgPercent`.
     pub(super) const PERCENT: u8 = 0x14;
     /// 2.5.198.80 `PtgParen`.
     pub(super) const PAREN: u8 = 0x15;
-    /// 2.5.198.88 `PtgStr`.
+    /// 2.5.198.89 `PtgStr`.
     pub(super) const STR: u8 = 0x17;
-    /// 2.5.198.50 `PtgErr`.
+    /// 2.5.198.57 `PtgErr`.
     pub(super) const ERR: u8 = 0x1C;
-    /// 2.5.198.41 `PtgBool`.
+    /// 2.5.198.42 `PtgBool`.
     pub(super) const BOOL: u8 = 0x1D;
-    /// 2.5.198.65 `PtgInt`.
+    /// 2.5.198.66 `PtgInt`.
     pub(super) const INT: u8 = 0x1E;
     /// 2.5.198.79 `PtgNum`.
     pub(super) const NUM: u8 = 0x1F;
@@ -75,32 +85,50 @@ const COLUMNS: u16 = 256;
 pub(in crate::xls) struct Compiled {
     /// The `rgce` of the `CellParsedFormula`.
     pub(in crate::xls) rgce: Vec<u8>,
+    /// The Sheets it cites, possibly repeated, to check at `finish` (spec
+    /// §5.2).
+    pub(in crate::xls) sheets: Vec<String>,
 }
 
-/// Compiles `text`, a Formula in Canonical Formula Syntax.
+/// Compiles `text`, a Formula in Canonical Formula Syntax. A reference to
+/// other Sheets gets the index of its `XTI` from `links`, which may grow
+/// even if the Formula is then refused.
 ///
 /// # Errors
 ///
-/// The errors of [`parse`]; [`ErrorKind::InvalidValue`] for what xls cannot
-/// hold (spec §9.2): a defined name, an array constant, a subnormal Number.
+/// The errors of [`parse`] and [`Links::xti`];
+/// [`ErrorKind::InvalidValue`] for what xls cannot hold (spec §9.2): a
+/// defined name, an array constant, a subnormal Number;
+/// [`ErrorKind::LimitExceeded`] for a reference beyond 65,536 × 256.
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the writer uses it from sub-part 3.9b")
 )]
-pub(in crate::xls) fn compile(text: &str) -> Result<Compiled> {
+pub(in crate::xls) fn compile(
+    text: &str,
+    links: &mut Links,
+    budget: &mut MemoryBudget,
+) -> Result<Compiled> {
     let formula = parse(text)?;
-    let mut compiler = Compiler { rgce: Vec::new() };
+    let mut compiler = Compiler {
+        rgce: Vec::new(),
+        links,
+        budget,
+    };
     compiler.expr(&formula.expr)?;
     Ok(Compiled {
         rgce: compiler.rgce,
+        sheets: cited_sheets(&formula),
     })
 }
 
-struct Compiler {
+struct Compiler<'a> {
     rgce: Vec<u8>,
+    links: &'a mut Links,
+    budget: &'a mut MemoryBudget,
 }
 
-impl Compiler {
+impl Compiler<'_> {
     fn expr(&mut self, expr: &Expr) -> Result<()> {
         match expr {
             Expr::Operand(operand) => self.operand(&operand.kind),
@@ -161,22 +189,42 @@ impl Compiler {
         }
     }
 
+    /// [MS-XLS] 2.5.198.84 `PtgRef`, 2.5.198.27 `PtgArea` and 2.5.198.86
+    /// `PtgRefErr`; with a Sheet prefix, their 3D forms (2.5.198.85,
+    /// 2.5.198.28, 2.5.198.87), which start with the `ixti` of the `XTI`
+    /// from the first Sheet to the last (the same for a single Sheet).
     fn reference(&mut self, reference: &Reference) -> Result<()> {
-        if reference.sheets.is_some() {
-            return Err(not_yet("references to other Sheets"));
+        let ixti = match &reference.sheets {
+            Some(sheets) => {
+                let last = sheets.last.as_deref().unwrap_or(&sheets.first);
+                Some(self.links.xti(&sheets.first, last, self.budget)?)
+            }
+            None => None,
+        };
+        let (local, three_d) = match reference.area {
+            Area::Cell(_) => (ptg::REF, ptg::REF_3D),
+            Area::Error => (ptg::REF_ERR, ptg::REF_ERR_3D),
+            Area::Cells(..) | Area::Columns(..) | Area::Rows(..) => (ptg::AREA, ptg::AREA_3D),
+        };
+        match ixti {
+            Some(ixti) => {
+                self.rgce.push(three_d | VALUE_CLASS);
+                self.rgce.extend(ixti.to_le_bytes());
+            }
+            None => self.rgce.push(local | VALUE_CLASS),
         }
         match reference.area {
-            // [MS-XLS] 2.5.198.84 PtgRef: a `RgceLoc` (2.5.198.106).
+            // A `RgceLoc` (2.5.198.109).
             Area::Cell(cell) => {
                 let (row, column) = location(cell.row, cell.column)?;
-                self.rgce.push(ptg::REF | VALUE_CLASS);
                 self.rgce.extend(row.to_le_bytes());
                 self.rgce.extend(column.to_le_bytes());
             }
-            // 2.5.198.27 PtgArea: a `RgceArea` (2.5.198.105).
+            // Spec §9.2 (Q38): `Sheet1!#REF!`, with four unused bytes, 0.
+            Area::Error => self.rgce.extend([0; 4]),
+            // A `RgceArea` (2.5.198.105).
             area => {
                 let (rows, columns) = area_bounds(area)?;
-                self.rgce.push(ptg::AREA | VALUE_CLASS);
                 self.rgce.extend(rows[0].to_le_bytes());
                 self.rgce.extend(rows[1].to_le_bytes());
                 self.rgce.extend(columns[0].to_le_bytes());
@@ -190,7 +238,7 @@ impl Compiler {
         match constant {
             Constant::Number(value) => {
                 let value = number(*value)?;
-                // [MS-XLS] 2.5.198.65 PtgInt: Excel writes the integers it
+                // [MS-XLS] 2.5.198.66 PtgInt: Excel writes the integers it
                 // can hold this way; 2.5.198.79 PtgNum: any other Xnum.
                 if let Some(integer) = small_integer(value) {
                     self.rgce.push(ptg::INT);
@@ -200,7 +248,7 @@ impl Compiler {
                     self.rgce.extend(value.to_le_bytes());
                 }
             }
-            // 2.5.198.88 PtgStr: a ShortXLUnicodeString (2.5.240), one byte
+            // 2.5.198.89 PtgStr: a ShortXLUnicodeString (2.5.240), one byte
             // per character when they all fit, as Excel writes it.
             Constant::Text(text) => {
                 let chars = Chars::new(text);
@@ -215,9 +263,9 @@ impl Compiler {
                     .extend([ptg::STR, count, u8::from(chars.high_byte)]);
                 self.rgce.extend(chars.bytes);
             }
-            // 2.5.198.41 PtgBool.
+            // 2.5.198.42 PtgBool.
             Constant::Bool(value) => self.rgce.extend([ptg::BOOL, u8::from(*value)]),
-            // 2.5.198.50 PtgErr: a BErr.
+            // 2.5.198.57 PtgErr: a `BErr` (2.5.198.2).
             Constant::Error(value) => {
                 let code = error_code(value)?;
                 self.rgce.extend([ptg::ERR, code]);
@@ -227,8 +275,8 @@ impl Compiler {
     }
 }
 
-/// The `rw` and `column` of a `RgceLoc` ([MS-XLS] 2.5.198.106, with
-/// `ColRelU` 2.5.198.2): the column in bits 0–13, `colRelative` in bit 14,
+/// The `rw` and `column` of a `RgceLoc` ([MS-XLS] 2.5.198.109, with
+/// `ColRelU` 2.5.51): the column in bits 0–13, `colRelative` in bit 14,
 /// `rowRelative` in bit 15, both set for a relative reference.
 ///
 /// # Errors
@@ -314,7 +362,7 @@ fn area_bounds(area: Area) -> Result<([u16; 2], [u16; 2])> {
                 row: last,
             },
         ),
-        Area::Error => return Err(not_yet("#REF! references")),
+        Area::Error => return Err(not_yet("#REF! areas")),
     };
     let (row_first, row_last) = if first.row.index <= last.row.index {
         (first.row, last.row)
@@ -378,22 +426,118 @@ fn not_yet(what: &str) -> Error {
 mod tests {
     use super::*;
 
+    /// The Sheets of formula-probes.xls, with the `XTI` of its
+    /// `ExternSheet` already given in the same order.
+    fn probe_links(budget: &mut MemoryBudget) -> Links {
+        let mut links = Links::default();
+        for (first, last) in [
+            ("data", "data"),
+            ("Altro foglio", "Altro foglio"),
+            ("data", "S3"),
+            ("data", "Altro foglio"),
+        ] {
+            links.xti(first, last, budget).unwrap();
+        }
+        links
+    }
+
+    fn compile_probe(text: &str) -> Result<Compiled> {
+        let mut budget = MemoryBudget::new(1 << 20).unwrap();
+        let mut links = probe_links(&mut budget);
+        compile(text, &mut links, &mut budget)
+    }
+
     /// The `rgce` of `text`, which must compile.
     fn rgce(text: &str) -> Vec<u8> {
-        match compile(text) {
+        match compile_probe(text) {
             Ok(compiled) => compiled.rgce,
             Err(error) => panic!("{text:?} should compile: {error}"),
         }
     }
 
     fn rejects(text: &str) -> Error {
-        match compile(text) {
+        match compile_probe(text) {
             Ok(compiled) => panic!("{text:?} should not compile, got {compiled:?}"),
             Err(error) => error,
         }
     }
 
-    // [MS-XLS] 2.5.198.65 PtgInt and 2.5.198.79 PtgNum, with the bytes of
+    /// The `rgce` Excel wrote for probe `index` (from 0) of
+    /// formula-probes.xls, from its dump.
+    fn excel(index: usize) -> Vec<u8> {
+        let dump = include_str!("../../../tests/files/excel/formula-probes-dump.txt");
+        let prefix = format!("F r{index} ");
+        let line = dump.lines().find(|line| line.starts_with(&prefix)).unwrap();
+        let hex = line
+            .split(' ')
+            .find_map(|field| field.strip_prefix("rgce="))
+            .unwrap();
+        (0..hex.len())
+            .step_by(2)
+            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
+            .collect()
+    }
+
+    /// The probes of `Build-FormulaProbes` in make-fixtures.ps1 that the
+    /// compiler writes as Excel does, by their index in the dump.
+    const PROBES: &[(usize, &str, &str)] = &[
+        (0, "class-cell-ref", "=data!A1"),
+        (22, "local-ref", "=A1"),
+        (36, "op-unary", "=-data!A1^2"),
+        (37, "op-percent", "=data!A1%"),
+        (38, "op-plus", "=+data!A1"),
+        (39, "op-concat", "=\"abc\"&data!A1"),
+        (40, "op-compare", "=data!A1<>data!A2"),
+        (41, "const-int", "=1+65535"),
+        (42, "const-int-big", "=65536"),
+        (43, "const-num", "=0.5"),
+        (44, "const-bool", "=TRUE"),
+        (45, "const-error", "=#N/A"),
+        (50, "sheet-quoted", "='Altro foglio'!A1"),
+        (53, "result-empty-string", "=\"\""),
+        (54, "result-bool", "=1<2"),
+    ];
+
+    // The bytes Excel wrote in formula-probes.xls ([#106]).
+    #[test]
+    fn probes_compile_as_excel_writes_them() {
+        for &(index, name, text) in PROBES {
+            assert_eq!(rgce(text), excel(index), "{name}: {text}");
+        }
+    }
+
+    // [MS-XLS] 2.5.198.85 PtgRef3d and 2.5.198.28 PtgArea3d: the `ixti` of
+    // the pair of Sheets, then the local reference; names ignore case.
+    #[test]
+    fn references_to_other_sheets() {
+        assert_eq!(rgce("=DATA!A1"), excel(0));
+        assert_eq!(rgce("=data!$B$2"), [0x5A, 0, 0, 1, 0, 1, 0]);
+        assert_eq!(
+            rgce("=data:S3!A1:B2"),
+            [0x5B, 2, 0, 0, 0, 1, 0, 0, 0xC0, 1, 0xC0]
+        );
+        assert_eq!(rgce("='data:Altro foglio'!A:A")[..3], [0x5B, 3, 0]);
+        // A new pair gets the next index.
+        assert_eq!(rgce("=Other!A1")[..3], [0x5A, 4, 0]);
+        assert_eq!(rejects("=data!A70000").kind(), ErrorKind::LimitExceeded);
+    }
+
+    // Spec §9.2 (Q38): `Sheet1!#REF!` is a PtgRefErr3d (2.5.198.87) with
+    // four unused bytes.
+    #[test]
+    fn a_ref_error_on_a_sheet() {
+        assert_eq!(rgce("='Altro foglio'!#REF!"), [0x5C, 1, 0, 0, 0, 0, 0]);
+    }
+
+    // Spec §5.2: the Sheets a Formula cites, both ends of a 3D reference.
+    #[test]
+    fn cited_sheets_are_returned() {
+        let compiled = compile_probe("=data!A1+'Altro foglio'!A1+data:S3!A1").unwrap();
+        assert_eq!(compiled.sheets, ["data", "Altro foglio", "data", "S3"]);
+        assert_eq!(compile_probe("=A1").unwrap().sheets, Vec::<String>::new());
+    }
+
+    // [MS-XLS] 2.5.198.66 PtgInt and 2.5.198.79 PtgNum, with the bytes of
     // formula-probes.xls (`const-int-big`, `const-num`).
     #[test]
     fn numbers() {
@@ -413,7 +557,7 @@ mod tests {
         assert!(error.to_string().contains("subnormal"), "{error}");
     }
 
-    // [MS-XLS] 2.5.198.88 PtgStr: compressed when every unit fits a byte,
+    // [MS-XLS] 2.5.198.89 PtgStr: compressed when every unit fits a byte,
     // as in `op-concat` (`"abc"`), `result-empty-string` and
     // `result-long-wide` (`"€"`) of formula-probes.xls.
     #[test]
@@ -427,7 +571,7 @@ mod tests {
         assert_eq!(rgce(&long).len(), 3 + 2 * 255);
     }
 
-    // [MS-XLS] 2.5.198.41 PtgBool and 2.5.198.50 PtgErr (`const-bool`,
+    // [MS-XLS] 2.5.198.42 PtgBool and 2.5.198.57 PtgErr (`const-bool`,
     // `const-error`).
     #[test]
     fn booleans_and_errors() {
