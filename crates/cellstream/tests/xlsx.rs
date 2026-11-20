@@ -178,6 +178,11 @@ fn limits_are_recoverable() {
         kind(writer.add_row(0, cells([(0, Value::Number(f64::NAN))]), None)),
         ErrorKind::InvalidValue
     );
+    // Spec §9.1: Excel reads a subnormal as 0, so it is refused as in xls.
+    assert_eq!(
+        kind(writer.add_row(0, cells([(0, Value::Number(5e-324))]), None)),
+        ErrorKind::InvalidValue
+    );
     assert_eq!(
         kind(writer.add_row(
             0,
