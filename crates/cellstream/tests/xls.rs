@@ -1080,6 +1080,138 @@ fn create_path_renames_at_finish() {
     );
 }
 
+/// Converts the xls at `path` to csv next to it with `LibreOffice`, one
+/// conversion at a time: two `soffice` processes compete for the profile.
+fn convert_to_csv(soffice: &str, path: &std::path::Path) {
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let status = std::process::Command::new(soffice)
+        .args([
+            "--headless",
+            "--convert-to",
+            "csv:Text - txt - csv (StarCalc):44,34,76",
+        ])
+        .arg("--outdir")
+        .arg(path.parent().unwrap())
+        .arg(path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
+/// Formulas for the `LibreOffice` oracle, with the result `LibreOffice` must
+/// compute: one per kind of Ptg, class, operator and control token of the
+/// compiler (spec §9.2, §12). The Sheets `data`, `Altro foglio` and `S3`
+/// hold 1, 2, 3 in A1:A3 and 4, 5, 6 in B1:B3, as in formula-probes.xls.
+const ORACLE_FORMULAS: &[(&str, &str)] = &[
+    ("=data!A1", "1"),
+    ("=ABS(-data!A2)", "2"),
+    ("=SUM(data!A1:A3)", "6"),
+    ("=SUM(data!A1,data!A2,data!A3)", "6"),
+    ("=SUMPRODUCT(data!A1:A3,data!B1:B3)", "32"),
+    ("=SUMPRODUCT(data!A1:A3*data!B1:B3)", "32"),
+    ("=SUM(MMULT(data!A1:B2,data!A1:B2))", "78"),
+    ("=INDEX(data!A1:B3,2,1)", "2"),
+    ("=SUM(INDEX(data!A1:B3,0,1))", "6"),
+    ("=SUM(OFFSET(data!A1,0,0,3,1))", "6"),
+    ("=ROWS(data!A1:B3)", "3"),
+    ("=AREAS((data!A1,data!B1))", "2"),
+    ("=VLOOKUP(2,data!A1:B3,2,FALSE)", "5"),
+    ("=MATCH(2,data!A1:A3,0)", "2"),
+    ("=COUNTIF(data!A1:A3,\">1\")", "2"),
+    ("=SUMIF(data!A1:A3,\">1\",data!B1:B3)", "11"),
+    ("=SUM(data!A:A)", "6"),
+    ("=SUM(data!1:1)", "5"),
+    ("=SUM(data!B2:A1)", "12"),
+    ("=IF(data!A1>1,\"a\",\"b\")", "b"),
+    ("=IF(data!A1>1,IF(data!A2>1,1,2),3)", "3"),
+    ("=IF(data!A1,,1)", "0"),
+    ("=CHOOSE(2,data!A1,data!A2,data!A3)", "2"),
+    ("=CHOOSE(2,\"x\",data!A1+1,SUM(data!A1:A3))", "2"),
+    ("=SUM(data!A1:A2 data!A2:A3)", "2"),
+    ("=SUM((data!A1,data!A3))", "4"),
+    ("=SUM(data!A1:INDEX(data!A1:A3,2))", "3"),
+    ("=SUM((data!A1,data!B1) data!A1)", "1"),
+    ("=data!A1:A2 data!A2:A3", "2"),
+    ("=-data!A1^2", "1"),
+    ("=data!A2%*100", "2"),
+    ("=\"abc\"&data!A1", "abc1"),
+    ("=IF(data!A1<>data!A2,7,8)", "7"),
+    ("=1+65535", "65536"),
+    ("=0.5*4", "2"),
+    ("='Altro foglio'!A2", "2"),
+    ("=SUM(data:S3!A1)", "3"),
+    ("=SUM('data:Altro foglio'!B1)", "8"),
+    ("=SUMPRODUCT(ABS(data!A1:A3))", "6"),
+    // Implicit intersection on a row outside A1:A3: #VALUE!, as Excel
+    // computed `class-value-in-refval`; ERROR.TYPE ignores the locale.
+    ("=ERROR.TYPE(SUM(ABS(data!A1:A3)))", "3"),
+    ("=SUM(TRANSPOSE(data!A1:A3))", "6"),
+    ("=MDETERM(data!A1:B2)", "-3"),
+    ("=SUMPRODUCT(INDEX(data!A1:B3,0,1))", "6"),
+    ("=SUMPRODUCT(SUM(data!A1:A3)*data!A1:A3)", "36"),
+    ("=SUM(IF(data!A1>1,data!A1:A3,data!B1:B3))", "15"),
+    ("=SUM(CHOOSE(1,data!A1:A3,data!B1:B3))", "6"),
+    ("=INDEX(data!A1:B3,2,2)+1", "6"),
+    ("=ROUND(2.5,)", "3"),
+    ("=LEN(REPT(\"x\",300))", "300"),
+    ("=IF(YEAR(NOW())>2000,1,0)", "1"),
+    ("=IF(ISREF(data!A1),1,0)", "1"),
+    ("=ERROR.TYPE(#REF!+1)", "4"),
+    ("=SUM($A$1:A2)", "3"),
+    ("=A1:A2 A2:A3", "2"),
+];
+
+/// `LibreOffice` as a black-box oracle of the formula compiler (spec §12): it
+/// opens our xls, computes every Formula, whose Cached Result is left empty
+/// on purpose, and converts the first Sheet to csv. `LibreOffice`
+/// recalculates an xls on load without options: the empty Cached Results
+/// prove it. Runs only with `CELLSTREAM_SOFFICE` set to the path of
+/// `soffice`.
+#[test]
+fn libreoffice_computes_the_formulas() {
+    let Ok(soffice) = std::env::var("CELLSTREAM_SOFFICE") else {
+        eprintln!("CELLSTREAM_SOFFICE not set: skipped");
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("formulas.xls");
+    let mut w = cellstream::create_path(&path, WriteOptions::default()).unwrap();
+    w.start_sheet("Oracle", &[]).unwrap();
+    for (row, &(text, _)) in (0..).zip(ORACLE_FORMULAS) {
+        w.add_row(row, formula(text, Value::Empty), None).unwrap();
+    }
+    for name in ["data", "Altro foglio", "S3"] {
+        w.start_sheet(name, &[]).unwrap();
+        for row in 0..3 {
+            let n = f64::from(row);
+            w.add_row(
+                row,
+                cells([(0, Value::Number(n + 1.0)), (1, Value::Number(n + 4.0))]),
+                None,
+            )
+            .unwrap();
+        }
+    }
+    w.finish().unwrap();
+    convert_to_csv(&soffice, &path);
+    let csv = std::fs::read_to_string(dir.path().join("formulas.csv")).unwrap();
+    let results: Vec<String> = csv
+        .lines()
+        .map(|line| line.trim_matches('"').replace(',', "."))
+        .collect();
+    let mut wrong = Vec::new();
+    for (n, &(text, expected)) in ORACLE_FORMULAS.iter().enumerate() {
+        let got = results.get(n).map_or("", String::as_str);
+        if got != expected {
+            wrong.push(format!("{text}: expected {expected}, got {got:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// `LibreOffice` as a black-box oracle: it converts our file to csv. Runs only
 /// with `CELLSTREAM_SOFFICE` set to the path of `soffice`.
 #[test]
@@ -1117,18 +1249,7 @@ fn libreoffice_reads_the_values() {
             .unwrap();
     }
     w.finish().unwrap();
-    let status = std::process::Command::new(soffice)
-        .args([
-            "--headless",
-            "--convert-to",
-            "csv:Text - txt - csv (StarCalc):44,34,76",
-        ])
-        .arg("--outdir")
-        .arg(dir.path())
-        .arg(&path)
-        .status()
-        .unwrap();
-    assert!(status.success());
+    convert_to_csv(&soffice, &path);
     let csv = std::fs::read_to_string(dir.path().join("oracle.csv")).unwrap();
     // The csv follows the locale of LibreOffice: fields are compared without
     // quotes and with the decimal comma read as a point.
