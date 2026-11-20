@@ -1,7 +1,7 @@
-//! The text of a Formula in Canonical Formula Syntax (spec §5.2): what the
-//! parser reads, written back with its whitespace, uppercase function names
-//! and references, and Numbers in the shortest form that reads back
-//! identical.
+//! The text of a Formula: in Canonical Formula Syntax (spec §5.2), as the
+//! parser reads it, or as xlsx stores it in `<f>` (spec §9.1). Both keep the
+//! whitespace, uppercase function names and references, and write Numbers in
+//! the shortest form that reads back identical.
 
 use std::fmt::Write as _;
 
@@ -9,96 +9,199 @@ use super::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, Name, OperandKind, PrefixOp,
     Reference, Row, Scope, Sheets,
 };
+use super::{Prefix, future_function};
 use crate::number_text::number_text;
+
+/// The prefix of a `LET` or `LAMBDA` parameter in xlsx, as [MS-XLSX] 2.2.2
+/// `parameter-name` writes it. The checklist of phase 3 tells whether Excel
+/// writes `_xlpm.` instead (spec §9.1).
+const PARAMETER_PREFIX: &str = "xlpm.";
 
 /// The Formula with its leading `=`.
 pub(crate) fn canonical(formula: &Formula) -> String {
-    let mut out = String::from("=");
-    expr(&mut out, &formula.expr);
-    out
+    let mut emitter = Emitter {
+        out: String::from("="),
+        xlsx: false,
+        parameters: Vec::new(),
+    };
+    emitter.expr(&formula.expr);
+    emitter.out
 }
 
-pub(crate) fn expr(out: &mut String, expr_: &Expr) {
-    match expr_ {
-        Expr::Operand(operand) => {
-            out.push_str(&operand.before);
-            kind(out, &operand.kind);
-            out.push_str(&operand.after);
-        }
-        Expr::Prefix {
-            space,
-            op,
-            expr: inner,
-        } => {
-            out.push_str(space);
-            out.push(match op {
-                PrefixOp::Plus => '+',
-                PrefixOp::Minus => '-',
-            });
-            expr(out, inner);
-        }
-        Expr::Percent { expr: inner, space } => {
-            expr(out, inner);
-            out.push('%');
-            out.push_str(space);
-        }
-        Expr::Infix { first, rest } => {
-            expr(out, first);
-            for (op, operand) in rest {
-                out.push_str(op.text());
-                expr(out, operand);
+/// The text of `<f>` in xlsx (spec §9.1): without `=`, with the prefixes of
+/// the future function table ([MS-XLSX] 2.2.3) and `xlpm.` on the
+/// parameters of `LET` and `LAMBDA` where they are in scope.
+pub(crate) fn xlsx(formula: &Formula) -> String {
+    let mut emitter = Emitter {
+        out: String::new(),
+        xlsx: true,
+        parameters: Vec::new(),
+    };
+    emitter.expr(&formula.expr);
+    emitter.out
+}
+
+struct Emitter {
+    out: String,
+    xlsx: bool,
+    /// The `LET` and `LAMBDA` parameters in scope, uppercase: names ignore
+    /// case.
+    parameters: Vec<String>,
+}
+
+impl Emitter {
+    fn expr(&mut self, expr: &Expr) {
+        match expr {
+            Expr::Operand(operand) => {
+                self.out.push_str(&operand.before);
+                self.kind(&operand.kind);
+                self.out.push_str(&operand.after);
+            }
+            Expr::Prefix { space, op, expr } => {
+                self.out.push_str(space);
+                self.out.push(match op {
+                    PrefixOp::Plus => '+',
+                    PrefixOp::Minus => '-',
+                });
+                self.expr(expr);
+            }
+            Expr::Percent { expr, space } => {
+                self.expr(expr);
+                self.out.push('%');
+                self.out.push_str(space);
+            }
+            Expr::Infix { first, rest } => {
+                self.expr(first);
+                for (op, operand) in rest {
+                    self.out.push_str(op.text());
+                    self.expr(operand);
+                }
             }
         }
     }
-}
 
-fn kind(out: &mut String, kind: &OperandKind) {
-    match kind {
-        OperandKind::Constant(value) => constant(out, value),
-        OperandKind::Array(rows) => {
-            out.push('{');
-            for (r, row) in rows.iter().enumerate() {
-                if r > 0 {
-                    out.push(';');
-                }
-                for (c, value) in row.iter().enumerate() {
-                    if c > 0 {
-                        out.push(',');
+    fn kind(&mut self, kind: &OperandKind) {
+        match kind {
+            OperandKind::Constant(value) => constant(&mut self.out, value),
+            OperandKind::Array(rows) => {
+                let out = &mut self.out;
+                out.push('{');
+                for (r, row) in rows.iter().enumerate() {
+                    if r > 0 {
+                        out.push(';');
                     }
-                    constant(out, value);
+                    for (c, value) in row.iter().enumerate() {
+                        if c > 0 {
+                            out.push(',');
+                        }
+                        constant(out, value);
+                    }
                 }
+                out.push('}');
             }
-            out.push('}');
+            OperandKind::Reference(reference_) => reference(&mut self.out, reference_),
+            OperandKind::Name(name_) => {
+                let parameter = self.xlsx
+                    && name_.scope == Scope::Workbook
+                    && self.parameters.contains(&name_.text.to_ascii_uppercase());
+                if parameter {
+                    self.out.push_str(PARAMETER_PREFIX);
+                }
+                name(&mut self.out, name_);
+            }
+            OperandKind::StructuredReference(text) => self.out.push_str(text),
+            OperandKind::Paren(inner) => {
+                self.out.push('(');
+                self.expr(inner);
+                self.out.push(')');
+            }
+            OperandKind::Call(call) => self.call(call),
         }
-        OperandKind::Reference(reference_) => reference(out, reference_),
-        OperandKind::Name(name_) => name(out, name_),
-        OperandKind::StructuredReference(text) => out.push_str(text),
-        OperandKind::Paren(inner) => {
-            out.push('(');
-            expr(out, inner);
-            out.push(')');
+    }
+
+    fn call(&mut self, call: &Call) {
+        if self.xlsx
+            && let Some(&(_, prefix)) = future_function(&call.name)
+        {
+            self.out.push_str(match prefix {
+                Prefix::None => "",
+                Prefix::Xlfn => "_xlfn.",
+                Prefix::XlfnXlws => "_xlfn._xlws.",
+            });
         }
-        OperandKind::Call(call_) => call(out, call_, &call_.name),
+        self.out.push_str(&call.name);
+        self.out.push('(');
+        if call.args.is_empty() {
+            self.out.push_str(&call.space);
+        }
+        // The parser checked that the parameters are names (spec §5.2). A
+        // `LET` parameter is in scope after its value, a `LAMBDA` parameter
+        // in the body.
+        let scoped = self.parameters.len();
+        let last = call.args.len().saturating_sub(1);
+        let mut pending = None;
+        for (i, argument) in call.args.iter().enumerate() {
+            if i > 0 {
+                self.out.push(',');
+            }
+            let is_parameter = match call.name.as_str() {
+                "LET" => i % 2 == 0 && i < last,
+                "LAMBDA" => i < last,
+                _ => false,
+            };
+            match argument {
+                Argument::Empty(space) => self.out.push_str(space),
+                Argument::Expr(inner) => match parameter_name(inner).filter(|_| is_parameter) {
+                    Some(text) => {
+                        self.parameter(inner);
+                        if call.name == "LET" {
+                            pending = Some(text);
+                        } else {
+                            self.parameters.push(text);
+                        }
+                    }
+                    None => self.expr(inner),
+                },
+            }
+            if i % 2 == 1
+                && let Some(text) = pending.take()
+            {
+                self.parameters.push(text);
+            }
+        }
+        self.parameters.truncate(scoped);
+        self.out.push(')');
     }
 }
 
-/// A call under `name`, which lets the xlsx emitter add a prefix.
-pub(crate) fn call(out: &mut String, call: &Call, name: &str) {
-    out.push_str(name);
-    out.push('(');
-    if call.args.is_empty() {
-        out.push_str(&call.space);
-    }
-    for (i, argument) in call.args.iter().enumerate() {
-        if i > 0 {
-            out.push(',');
+impl Emitter {
+    /// A parameter where it is declared, with its prefix in xlsx.
+    fn parameter(&mut self, expr: &Expr) {
+        if let Expr::Operand(operand) = expr
+            && let OperandKind::Name(name) = &operand.kind
+            && self.xlsx
+        {
+            self.out.push_str(&operand.before);
+            self.out.push_str(PARAMETER_PREFIX);
+            self.out.push_str(&name.text);
+            self.out.push_str(&operand.after);
+        } else {
+            self.expr(expr);
         }
-        match argument {
-            Argument::Empty(space) => out.push_str(space),
-            Argument::Expr(inner) => expr(out, inner),
-        }
     }
-    out.push(')');
+}
+
+/// The uppercase name of a parameter: a plain name.
+fn parameter_name(expr: &Expr) -> Option<String> {
+    match expr {
+        Expr::Operand(operand) => match &operand.kind {
+            OperandKind::Name(name) if name.scope == Scope::Workbook => {
+                Some(name.text.to_ascii_uppercase())
+            }
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 fn constant(out: &mut String, value: &Constant) {
