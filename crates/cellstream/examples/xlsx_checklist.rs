@@ -7,8 +7,8 @@
 //! What to look at in each file is in
 //! `crates/cellstream/tests/files/excel/README.md`. Two files are variants
 //! that cellstream cannot write on purpose, made by rewriting one part of a
-//! file it wrote: `_x000D_` instead of `&#13;`, and a Number Format of 256
-//! characters (spec §16).
+//! file it wrote: `_x000D_` instead of `&#13;`, and a Number Format of 128
+//! characters (spec §5.3.1, §16).
 
 use std::error::Error;
 use std::fs::File;
@@ -456,28 +456,28 @@ fn shared_strings(dir: &Path) -> Result {
     Ok(())
 }
 
-/// A Number Format of 255 characters, and a copy of the file with one more
+/// A Number Format of 127 characters, and a copy of the file with one more
 /// character, which cellstream refuses (spec §5.3.1, §16).
 fn number_formats(dir: &Path) -> Result {
-    let format = format!("0.00\"{}\"", "x".repeat(249));
-    if format.len() != 255 {
-        return Err("the format must have 255 characters".into());
+    let format = format!("0.00\"{}\"", "x".repeat(121));
+    if format.len() != 127 {
+        return Err("the format must have 127 characters".into());
     }
-    let path = dir.join("08-number-format-255.xlsx");
+    let path = dir.join("08-number-format-127.xlsx");
     let mut w = cellstream::create_path(&path, WriteOptions::default())?;
     let id = w.add_style(style(|s| s.number_format = Some(format.clone())))?;
     w.start_sheet("Formats", &[(0, 30.0), (1, 80.0)])?;
     labelled(
         &mut w,
         0,
-        "Number Format of 255 characters",
+        "Number Format of 127 characters",
         CellInput::new(1.5).with_style(id),
     )?;
     w.finish()?;
     let longer = format.replacen("0.00\"", "0.00\"y", 1);
     rewrite(
         &path,
-        &dir.join("08-number-format-256.xlsx"),
+        &dir.join("08-number-format-128.xlsx"),
         "xl/styles.xml",
         &format!("formatCode=\"{}\"", format.replace('"', "&quot;")),
         &format!("formatCode=\"{}\"", longer.replace('"', "&quot;")),

@@ -203,7 +203,7 @@ impl<W: Write> Writer<W> {
     /// name or the Number Format;
     /// [`ErrorKind::LimitExceeded`] beyond the 65,430 cell formats or 206
     /// custom Number Formats of xlsx, for a font name over 31 characters, a
-    /// font size outside 1 to 409 points or a Number Format over 255
+    /// font size outside 1 to 409 points or a Number Format over 127
     /// characters.
     pub fn add_style(&mut self, style: Style) -> Result<StyleId> {
         self.guard(|this| {

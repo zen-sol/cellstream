@@ -810,7 +810,7 @@ mod tests {
             styles.check(&format("[Purple]0")).unwrap_err().kind(),
             ErrorKind::InvalidValue
         );
-        let long = format!("0.{}", "0".repeat(254));
+        let long = format!("\"{}\"", "x".repeat(126));
         assert_eq!(
             styles.check(&format(&long)).unwrap_err().kind(),
             ErrorKind::LimitExceeded
@@ -822,7 +822,7 @@ mod tests {
         let mut styles = Styles::new(StyleFidelity::Approximate);
         for i in 0..210 {
             let style = Style {
-                number_format: Some(format!("0.{}", "0".repeat(i + 3))),
+                number_format: Some(format!("\"{i}\"0")),
                 ..Style::default()
             };
             add(&mut styles, &style).unwrap();

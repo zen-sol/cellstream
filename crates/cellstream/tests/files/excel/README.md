@@ -147,7 +147,7 @@ Prima di aprirli valgono le stesse condizioni della Fase 1 (schermo al 100%, dis
 | `05-widths.xlsx` | Larghezze di A–J uguali, **in pixel**, a quelle di `column-widths-calibri11.xlsx`: 0 (nascosta), 6, 12, 19, 64, 75, 114, 355, 705, 1790 px. |
 | `06-merged.xlsx` | Foglio *Merged*: `A1:D1`, `A3:A6`, `C3:E5`, `A10:Z2000` unite. Foglio *Many merges*: 1.100 coppie `A:B` unite. |
 | `07-shared-strings.xlsx` | 5.000 righe con stringhe lunghe in A e 7 stringhe ripetute in B: A5000 = `row 04999 …`, B5000 = `repeated 1`. |
-| `08-number-format-255.xlsx`, `08-number-format-256.xlsx` | Il formato di B1 ha 255 caratteri; nel secondo file, riscritto a mano, 256. Se il secondo si apre senza riparazione e mantiene il formato, il limite di 255 di §5.3.1 si può alzare. |
+| `08-number-format-127.xlsx`, `08-number-format-128.xlsx` | Il formato di B1 ha 127 caratteri; nel secondo file, riscritto a mano, 128. Il primo si apre pulito e mostra `1,50xxx…`; il secondo viene riparato ("Record ripristinati: Formato dalla parte /xl/styles.xml") e B1 torna `1,5`. È il limite di §5.3.1: le specifiche dicono 255, Excel si ferma a 127, anche in xls. |
 | `09-limits.xlsx` | Celle `A1`, `XFD1`, `A1048576`, `XFD1048576`; Sheet con spazi, non ASCII, 31 caratteri, `A & B <C>`, vuoto. |
 | `10-carriage-return-entity.xlsx`, `10-carriage-return-x000D.xlsx` | Il ritorno a capo scritto come `&#13;` nel primo e come `_x000D_` nel secondo, in B1 e nei commenti delle proprietà. In C1 si scrive `=CODICE(STRINGA.ESTRAI(B1;4;1))`: deve dare 13. Si adotta la forma che dà 13 e che Excel mostra uguale nei commenti (§16). |
 
@@ -160,6 +160,6 @@ Oltre a quanto sopra, la checklist prova i punti che le specifiche non chiudono 
 - un riempimento a tinta unita senza `bgColor`;
 - un Number subnormale;
 - 600 font distinti, un font da 10,3 punti;
-- Number Format da 255 e da 256 caratteri.
+- Number Format da 127 e da 128 caratteri (in origine 255 e 256: Excel ripara già da 128, §5.3.1).
 
 **Fixture da generare prima della Fase 4**: un xlsx salvato da Excel con gli errori nuovi (`#SPILL!`, `#CALC!`, `#FIELD!`, `#BUSY!`, ...) come Rich Value, per vedere il `<v>` di ripiego e i nomi delle parti `richData` (spec §9.1, Lettura).
