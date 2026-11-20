@@ -85,6 +85,21 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 - Righe terminate da CRLF, a capo dentro un campo come LF da solo; virgolette solo se servono; CRLF anche dopo l'ultima riga.
 - Excel scrive il **testo mostrato a schermo**, non il valore: decimali con la virgola (`-7,25`), `General` con al massimo 5 cifre significative in notazione scientifica (`9,0072E+15`, `2,2251E-308`: perdita di dati), `VERO`/`FALSO`, Error Value localizzati (`#VALORE!`, `#N/D`), date e ore formattate (`21/01/2025`, `36:00:00`). L'apostrofo di `'00123` sparisce.
 
+### Formule in xls (`formula-probes.xls`, Excel 16.0.20527)
+
+Ricavati dai record `Formula` del foglio `probes` ([#106](https://github.com/zen-sol/cellstream/issues/106)); la riga N è la prova N dello script, nell'ordine in cui la elenca.
+
+- **Classi delle Ptg.** Al livello più alto e in un parametro `val`, un riferimento è di classe value (`PtgRef3d` 0x5A, `PtgArea3d` 0x5B, `PtgRef` locale 0x44). In un parametro `ref / val` (SUM, INDEX, VLOOKUP, MATCH, COUNTIF) e `ref` (ISREF, ROWS) è di classe reference (0x3A, 0x3B, `PtgArea` 0x25). In un parametro che accetta una matrice (SUMPRODUCT, MMULT) è di classe array (0x7B), e la classe array scende negli operandi di un operatore (`SUMPRODUCT(A*B)`). `SUM(A1:A3*2)` dà invece `PtgArea3d` di classe value: intersezione implicita, risultato `#VALUE!`. Una funzione che restituisce un riferimento (INDEX, OFFSET, INDIRECT) dentro un parametro `ref / val` è `PtgFuncVar` di classe reference (0x22); al livello più alto è di classe value (0x42/0x41). MMULT dentro SUM è `PtgFunc` di classe array (0x61).
+- **`PtgAttr`.** IF: `PtgAttrIf` dopo la condizione, `PtgAttrGoto` dopo ogni ramo, poi `PtgFuncVar`. CHOOSE: `PtgAttrChoose` con la tabella degli offset e un `PtgAttrGoto` dopo ogni scelta. SUM con un solo argomento: `PtgAttrSum` (0x19 0x10) al posto di `PtgFuncVar`. Funzioni volatili (NOW, RAND, OFFSET, INDIRECT): `PtgAttrSemi` in testa e `fAlwaysCalc` = 1.
+- **Flag.** `fClearErrors` = 1 su ogni Formula; `chn` contiene valori di Excel (cache, si può scrivere 0).
+- **Token Mem.** Unione tra parentesi, intersezione e `:` con un INDEX: `PtgMemFunc` (0x29) con la lunghezza della sottoespressione.
+- **Spazi.** `PtgAttrSpace` (0x19 0x40) prima del token che segue gli spazi.
+- **Costanti.** Interi 0–65.535: `PtgInt`; gli altri numeri `PtgNum`; `PtgBool`, `PtgErr`, `PtgStr`; argomento mancante `PtgMissArg`; matrice: `PtgArray` di classe array con i valori in `RgbExtra`.
+- **Righe e colonne intere.** `A:A` è un `PtgArea3d` con le righe 0–65.535; `1:1` con le colonne 0–255.
+- **Limiti.** Con 9 livelli di funzioni annidate o 31 argomenti, Excel scrive al posto della Formula `PtgErr` `#VALUE!` (mantenendo il Cached Result): 8 livelli e 30 argomenti sono il massimo, come in spec §9.2.
+- **Collegamenti.** Un solo `SupBook` del Workbook stesso con `ctab` = numero di Sheet e `cch` = 0x0401; nell'`ExternSheet`, un `XTI` per ogni coppia di Sheet in ordine di prima comparsa.
+- **Cached Result.** Una String lunga va in `String` più `Continue`: ogni `Continue` comincia con `fHighByte`, la divisione cade tra due caratteri, ed Excel riempie i record fino a 8.220 byte (non 8.224). La stringa vuota (`=""`) è `FormulaValue` di tipo 3, "blank string", senza record `String`.
+
 ## Checklist di apertura dell'output di cellstream
 
 Si esegue in Excel desktop **durante l'implementazione**, appena un writer produce il formato. Prima di aprire i file: schermo al 100%, poi disconnettersi e rientrare (Excel misura le larghezze ai DPI della sessione). Nell'ordine di implementazione, le parti rischiose vengono prima: il writer CFB con `SummaryInformation` in CodePage 65001, poi le larghezze in xlsx e xls.
