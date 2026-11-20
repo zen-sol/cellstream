@@ -51,11 +51,13 @@ pub(super) fn function(name: &str) -> Option<&'static Function> {
 
 impl Function {
     /// Checks that `count` arguments are in the range of the function (spec
-    /// §9.2, Limiti).
+    /// §9.2).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::LimitExceeded`] naming the range.
+    /// [`ErrorKind::InvalidValue`] for too few arguments, which make the
+    /// Formula wrong in any File Format; [`ErrorKind::LimitExceeded`] for too
+    /// many, a limit of BIFF8. The message names the range.
     #[cfg_attr(
         not(test),
         expect(dead_code, reason = "the compiler uses it from sub-part 3.7")
@@ -70,8 +72,13 @@ impl Function {
         } else {
             format!("from {} to {max}", self.min)
         };
+        let kind = if count < usize::from(self.min) {
+            ErrorKind::InvalidValue
+        } else {
+            ErrorKind::LimitExceeded
+        };
         Err(Error::new(
-            ErrorKind::LimitExceeded,
+            kind,
             format!("{} takes {range} arguments in xls, not {count}", self.name),
         ))
     }
@@ -157,7 +164,14 @@ mod tests {
             "{error}"
         );
         let abs = function("ABS").unwrap();
-        assert!(abs.check_arguments(0).is_err());
+        assert_eq!(
+            abs.check_arguments(0).unwrap_err().kind(),
+            ErrorKind::InvalidValue
+        );
+        assert_eq!(
+            abs.check_arguments(2).unwrap_err().kind(),
+            ErrorKind::LimitExceeded
+        );
         assert!(abs.check_arguments(2).is_err());
         assert!(
             abs.check_arguments(2)
