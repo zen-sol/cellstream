@@ -1,0 +1,374 @@
+iftab_hex	iftab	name	ptg	min	max	classes	abnf	ecma376	ecma_range_args
+0x0000	0	COUNT	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.52	all arguments
+0x0001	1	IF	PtgFuncVar	1	3	V RVx2	val, *2(ref / val)	18.17.7.147	
+0x0002	2	ISNA	PtgFunc	1	1	V	val	18.17.7.179	
+0x0003	3	ISERROR	PtgFunc	1	1	V	val	18.17.7.176	
+0x0004	4	SUM	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.306	all arguments
+0x0005	5	AVERAGE	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.18	all arguments
+0x0006	6	MIN	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.212	all arguments
+0x0007	7	MAX	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.205	all arguments
+0x0008	8	ROW	PtgFuncVar	0	1	R	[ref]	18.17.7.281	reference argument
+0x0009	9	COLUMN	PtgFuncVar	0	1	R	[ref]	18.17.7.42	all arguments
+0x000A	10	NA	PtgFunc	0	0			18.17.7.224	
+0x000B	11	NPV	PtgFuncVar	2	30	V RVx29	val, (ref / val), *28(ref / val)	18.17.7.236	all arguments except rate
+0x000C	12	STDEV	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.299	all arguments
+0x000D	13	DOLLAR	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.94	
+0x000E	14	FIXED	PtgFuncVar	1	3	Vx3	val, [val, [val]]	18.17.7.124	
+0x000F	15	SIN	PtgFunc	1	1	V	val	18.17.7.290	
+0x0010	16	COS	PtgFunc	1	1	V	val	18.17.7.50	
+0x0011	17	TAN	PtgFunc	1	1	V	val	18.17.7.316	
+0x0012	18	ATAN	PtgFunc	1	1	V	val	18.17.7.14	
+0x0013	19	PI	PtgFunc	0	0			18.17.7.252	
+0x0014	20	SQRT	PtgFunc	1	1	V	val	18.17.7.296	
+0x0015	21	EXP	PtgFunc	1	1	V	val	18.17.7.113	
+0x0016	22	LN	PtgFunc	1	1	V	val	18.17.7.196	
+0x0017	23	LOG10	PtgFunc	1	1	V	val	18.17.7.198	
+0x0018	24	ABS	PtgFunc	1	1	V	val	18.17.7.1	
+0x0019	25	INT	PtgFunc	1	1	V	val	18.17.7.169	
+0x001A	26	SIGN	PtgFunc	1	1	V	val	18.17.7.289	
+0x001B	27	ROUND	PtgFunc	2	2	Vx2	val, val	18.17.7.278	
+0x001C	28	LOOKUP	PtgFuncVar	2	3	V RVx2	val, (ref / val), [ref / val]	18.17.7.202	all arguments except lookup_value
+0x001D	29	INDEX	PtgFuncVar	2	4	RV Vx3	(ref / val), val, *2(val)	18.17.7.166	array or reference argument
+0x001E	30	REPT	PtgFunc	2	2	Vx2	val, val	18.17.7.274	
+0x001F	31	MID	PtgFunc	3	3	Vx3	val, val, val	18.17.7.210	
+0x0020	32	LEN	PtgFunc	1	1	V	val	18.17.7.193	
+0x0021	33	VALUE	PtgFunc	1	1	V	val	18.17.7.337	all arguments
+0x0022	34	TRUE	PtgFunc	0	0			18.17.7.331	
+0x0023	35	FALSE	PtgFunc	0	0			18.17.7.117	
+0x0024	36	AND	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.9	all arguments
+0x0025	37	OR	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.246	all arguments
+0x0026	38	NOT	PtgFunc	1	1	V	val	18.17.7.233	
+0x0027	39	MOD	PtgFunc	2	2	Vx2	val, val	18.17.7.218	
+0x0028	40	DCOUNT	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.81	all arguments
+0x0029	41	DSUM	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.100	all arguments
+0x002A	42	DAVERAGE	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.77	all arguments
+0x002B	43	DMIN	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.93	all arguments
+0x002C	44	DMAX	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.92	all arguments
+0x002D	45	DSTDEV	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.98	all arguments
+0x002E	46	VAR	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.338	all arguments
+0x002F	47	DVAR	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.102	all arguments
+0x0030	48	TEXT	PtgFunc	2	2	Vx2	val, val	18.17.7.322	
+0x0031	49	LINEST	PtgFuncVar	1	4	RVx4	(ref / val), [(ref / val), *2(ref / val)]	18.17.7.195	known-xs and known-ys arguments
+0x0032	50	TREND	PtgFuncVar	1	4	RVx4	(ref / val), [(ref / val), [(ref / val), [ref / val]]]	18.17.7.328	all arguments except const-flag
+0x0033	51	LOGEST	PtgFuncVar	1	4	RVx4	(ref / val), [(ref / val), *2(ref / val)]	18.17.7.199	known-xs and known-ys arguments
+0x0034	52	GROWTH	PtgFuncVar	1	4	RVx4	(ref / val), [(ref / val), [(ref / val), [ref / val]]]	18.17.7.138	all arguments
+0x0035	53	GOTO	PtgFunc	1	1	R	ref		
+0x0036	54	HALT	PtgFuncVar	0	1	V	[val]		
+0x0037	55	RETURN	PtgFuncVar	0	1	RV	[ref / val]		
+0x0038	56	PV	PtgFuncVar	3	5	Vx5	val, val, val, *2(val)	18.17.7.263	
+0x0039	57	FV	PtgFuncVar	3	5	Vx5	val, val, val, *2(val)	18.17.7.129	
+0x003A	58	NPER	PtgFuncVar	3	5	Vx5	val, val, val, *2(val)	18.17.7.235	
+0x003B	59	PMT	PtgFuncVar	3	5	Vx5	val, val, val, *2(val)	18.17.7.253	
+0x003C	60	RATE	PtgFuncVar	3	6	Vx6	val, val, val, *3(val)	18.17.7.270	
+0x003D	61	MIRR	PtgFunc	3	3	RV Vx2	(ref / val), val, val	18.17.7.216	values argument
+0x003E	62	IRR	PtgFuncVar	1	2	RV V	(ref / val), [val]	18.17.7.173	
+0x003F	63	RAND	PtgFunc	0	0			18.17.7.267	
+0x0040	64	MATCH	PtgFuncVar	2	3	V RVx2	val, (ref / val), [ref / val]	18.17.7.204	lookup_array argument
+0x0041	65	DATE	PtgFunc	3	3	Vx3	val, val, val	18.17.7.74	
+0x0042	66	TIME	PtgFunc	3	3	Vx3	val, val, val	18.17.7.323	
+0x0043	67	DAY	PtgFunc	1	1	V	val	18.17.7.78	
+0x0044	68	MONTH	PtgFunc	1	1	V	val	18.17.7.220	
+0x0045	69	YEAR	PtgFunc	1	1	V	val	18.17.7.351	
+0x0046	70	WEEKDAY	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.344	
+0x0047	71	HOUR	PtgFunc	1	1	V	val	18.17.7.144	
+0x0048	72	MINUTE	PtgFunc	1	1	V	val	18.17.7.214	
+0x0049	73	SECOND	PtgFunc	1	1	V	val	18.17.7.287	
+0x004A	74	NOW	PtgFunc	0	0			18.17.7.234	
+0x004B	75	AREAS	PtgFunc	1	1	R	ref	18.17.7.10	reference argument
+0x004C	76	ROWS	PtgFunc	1	1	RV	(ref / val)	18.17.7.282	array argument
+0x004D	77	COLUMNS	PtgFunc	1	1	RV	(ref / val)	18.17.7.43	all arguments
+0x004E	78	OFFSET	PtgFuncVar	3	5	R Vx4	ref, val, val, *2(val)	18.17.7.245	reference argument
+0x004F	79	ABSREF	PtgFunc	2	2	V R	val, ref		
+0x0050	80	RELREF	PtgFunc	2	2	Rx2	ref, ref		
+0x0051	81	ARGUMENT	PtgFuncVar	0	3	V RV R	[val, [(ref / val), [ref]]]		
+0x0052	82	SEARCH	PtgFuncVar	2	3	Vx3	val, val, [val]	18.17.7.285	
+0x0053	83	TRANSPOSE	PtgFunc	1	1	V	val	18.17.7.327	all arguments
+0x0054	84	ERROR	PtgFuncVar	0	2	V RV	[val, [ref / val]]		
+0x0055	85	STEP	PtgFunc	0	0				
+0x0056	86	TYPE	PtgFunc	1	1	V	val	18.17.7.334	all arguments
+0x0057	87	ECHO	PtgFuncVar	0	1	V	[val]		
+0x0058	88	SET.NAME	PtgFuncVar	1	2	V RV	val, [ref / val]		
+0x0059	89	CALLER	PtgFunc	0	0				
+0x005A	90	DEREF	PtgFunc	1	1	R	ref		
+0x005B	91	WINDOWS	PtgFuncVar	0	2	Vx2	[val, [val]]		
+0x005C	92	SERIES	PtgFuncVar	4	5	RVx3 V RV	(ref / val), (ref / val), (ref / val), val, [ref / val]		
+0x005D	93	DOCUMENTS	PtgFuncVar	0	2	Vx2	[val, [val]]		
+0x005E	94	ACTIVE.CELL	PtgFunc	0	0				
+0x005F	95	SELECTION	PtgFunc	0	0				
+0x0060	96	RESULT	PtgFuncVar	0	1	V	[val]		
+0x0061	97	ATAN2	PtgFunc	2	2	Vx2	val, val	18.17.7.15	
+0x0062	98	ASIN	PtgFunc	1	1	V	val	18.17.7.12	
+0x0063	99	ACOS	PtgFunc	1	1	V	val	18.17.7.4	
+0x0064	100	CHOOSE	PtgFuncVar	2	30	V RVx29	val, (ref / val), *28(ref / val)	18.17.7.39	
+0x0065	101	HLOOKUP	PtgFuncVar	3	4	V RVx2 V	val, (ref / val), (ref / val), [val]	18.17.7.143	table_array argument
+0x0066	102	VLOOKUP	PtgFuncVar	3	4	V RVx2 V	val, (ref / val), (ref / val), [val]	18.17.7.343	table-array argument
+0x0067	103	LINKS	PtgFuncVar	0	2	Vx2	[val, [val]]		
+0x0068	104	INPUT	PtgFuncVar	1	7	Vx7	val, [val, [val, [val, [val, [val, [val]]]]]]		
+0x0069	105	ISREF	PtgFunc	1	1	RV	(ref / val)	18.17.7.185	
+0x006A	106	GET.FORMULA	PtgFunc	1	1	RV	(ref / val)		
+0x006B	107	GET.NAME	PtgFuncVar	1	2	Vx2	val, [val]		
+0x006C	108	SET.VALUE	PtgFunc	2	2	R V	ref, val		
+0x006D	109	LOG	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.197	
+0x006E	110	EXEC	PtgFuncVar	1	4	Vx4	val, [val, *2(val)]		
+0x006F	111	CHAR	PtgFunc	1	1	V	val	18.17.7.35	
+0x0070	112	LOWER	PtgFunc	1	1	V	val	18.17.7.203	
+0x0071	113	UPPER	PtgFunc	1	1	V	val	18.17.7.335	
+0x0072	114	PROPER	PtgFunc	1	1	V	val	18.17.7.262	
+0x0073	115	LEFT	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.191	
+0x0074	116	RIGHT	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.275	
+0x0075	117	EXACT	PtgFunc	2	2	Vx2	val, val	18.17.7.112	
+0x0076	118	TRIM	PtgFunc	1	1	V	val	18.17.7.329	
+0x0077	119	REPLACE	PtgFunc	4	4	Vx4	val, val, val, val	18.17.7.272	
+0x0078	120	SUBSTITUTE	PtgFuncVar	3	4	Vx4	val, val, val, [val]	18.17.7.304	
+0x0079	121	CODE	PtgFunc	1	1	V	val	18.17.7.41	
+0x007A	122	NAMES	PtgFuncVar	0	3	Vx3	[val, [val, [val]]]		
+0x007B	123	DIRECTORY	PtgFuncVar	0	1	V	[val]		
+0x007C	124	FIND	PtgFuncVar	2	3	Vx3	val, val, [val]	18.17.7.119	
+0x007D	125	CELL	PtgFuncVar	1	2	V R	val, [ref]	18.17.7.34	reference argument
+0x007E	126	ISERR	PtgFunc	1	1	V	val	18.17.7.175	
+0x007F	127	ISTEXT	PtgFunc	1	1	V	val	18.17.7.186	
+0x0080	128	ISNUMBER	PtgFunc	1	1	V	val	18.17.7.181	
+0x0081	129	ISBLANK	PtgFunc	1	1	V	val	18.17.7.174	
+0x0082	130	T	PtgFunc	1	1	RV	(ref / val)	18.17.7.315	
+0x0083	131	N	PtgFunc	1	1	RV	(ref / val)	18.17.7.223	
+0x0084	132	FOPEN	PtgFuncVar	1	2	Vx2	val, [val]		
+0x0085	133	FCLOSE	PtgFunc	1	1	V	val		
+0x0086	134	FSIZE	PtgFunc	1	1	V	val		
+0x0087	135	FREADLN	PtgFunc	1	1	V	val		
+0x0088	136	FREAD	PtgFunc	2	2	Vx2	val, val		
+0x0089	137	FWRITELN	PtgFunc	2	2	Vx2	val, val		
+0x008A	138	FWRITE	PtgFunc	2	2	Vx2	val, val		
+0x008B	139	FPOS	PtgFuncVar	1	2	Vx2	val, [val]		
+0x008C	140	DATEVALUE	PtgFunc	1	1	V	val	18.17.7.76	
+0x008D	141	TIMEVALUE	PtgFunc	1	1	V	val	18.17.7.324	
+0x008E	142	SLN	PtgFunc	3	3	Vx3	val, val, val	18.17.7.293	
+0x008F	143	SYD	PtgFunc	4	4	Vx4	val, val, val, val	18.17.7.314	
+0x0090	144	DDB	PtgFuncVar	4	5	Vx5	val, val, val, val, [val]	18.17.7.83	
+0x0091	145	GET.DEF	PtgFuncVar	1	3	Vx3	val, [val, [val]]		
+0x0092	146	REFTEXT	PtgFuncVar	1	2	R V	ref, [val]		
+0x0093	147	TEXTREF	PtgFuncVar	1	2	Vx2	val, [val]		
+0x0094	148	INDIRECT	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.167	
+0x0095	149	REGISTER	PtgFuncVar	1	30	Vx30	val, [val, [val, [val, [val, [val, [val, [val, [val, [val, *20(val)]]]]]]]]]		
+0x0096	150	CALL	PtgFuncVar	1	30	V RVx29	val, [(ref / val), *28(ref / val)]		
+0x0097	151	ADD.BAR	PtgFuncVar	0	1	V	[val]		
+0x0098	152	ADD.MENU	PtgFuncVar	2	4	V RVx2 V	val, (ref / val), [(ref / val), [val]]		
+0x0099	153	ADD.COMMAND	PtgFuncVar	3	5	V RVx3 V	val, (ref / val), (ref / val), [(ref / val), [val]]		
+0x009A	154	ENABLE.COMMAND	PtgFuncVar	4	5	Vx5	val, val, val, val, [val]		
+0x009B	155	CHECK.COMMAND	PtgFuncVar	4	5	Vx5	val, val, val, val, [val]		
+0x009C	156	RENAME.COMMAND	PtgFuncVar	4	5	Vx5	val, val, val, val, [val]		
+0x009D	157	SHOW.BAR	PtgFuncVar	0	1	V	[val]		
+0x009E	158	DELETE.MENU	PtgFuncVar	2	3	Vx3	val, val, [val]		
+0x009F	159	DELETE.COMMAND	PtgFuncVar	3	4	Vx4	val, val, val, [val]		
+0x00A0	160	GET.CHART.ITEM	PtgFuncVar	1	3	Vx3	val, [val, [val]]		
+0x00A1	161	DIALOG.BOX	PtgFunc	1	1	RV	(ref / val)		
+0x00A2	162	CLEAN	PtgFunc	1	1	V	val	18.17.7.40	
+0x00A3	163	MDETERM	PtgFunc	1	1	V	val	18.17.7.207	array argument
+0x00A4	164	MINVERSE	PtgFunc	1	1	V	val	18.17.7.215	all arguments
+0x00A5	165	MMULT	PtgFunc	2	2	Vx2	val, val	18.17.7.217	all arguments
+0x00A6	166	FILES	PtgFuncVar	0	2	Vx2	*2(val)		
+0x00A7	167	IPMT	PtgFuncVar	4	6	Vx6	val, val, val, val, *2(val)	18.17.7.172	
+0x00A8	168	PPMT	PtgFuncVar	4	6	Vx6	val, val, val, val, *2(val)	18.17.7.256	
+0x00A9	169	COUNTA	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.53	all arguments
+0x00AA	170	CANCEL.KEY	PtgFuncVar	0	2	V R	[val, [ref]]		
+0x00AB	171	FOR	PtgFuncVar	3	4	Vx4	val, val, val, [val]		
+0x00AC	172	WHILE	PtgFunc	1	1	V	val		
+0x00AD	173	BREAK	PtgFunc	0	0				
+0x00AE	174	NEXT	PtgFunc	0	0				
+0x00AF	175	INITIATE	PtgFunc	2	2	Vx2	val, val		
+0x00B0	176	REQUEST	PtgFunc	2	2	Vx2	val, val		
+0x00B1	177	POKE	PtgFunc	3	3	V RVx2	val, (ref / val), (ref / val)		
+0x00B2	178	EXECUTE	PtgFunc	2	2	Vx2	val, val		
+0x00B3	179	TERMINATE	PtgFunc	1	1	V	val		
+0x00B4	180	RESTART	PtgFuncVar	0	1	V	[val]		
+0x00B5	181	HELP	PtgFuncVar	0	1	V	[val]		
+0x00B6	182	GET.BAR	PtgFuncVar	0	4	Vx4	*4(val)		
+0x00B7	183	PRODUCT	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.261	all arguments
+0x00B8	184	FACT	PtgFunc	1	1	V	val	18.17.7.115	
+0x00B9	185	GET.CELL	PtgFuncVar	1	2	V R	val, [ref]		
+0x00BA	186	GET.WORKSPACE	PtgFunc	1	1	V	val		
+0x00BB	187	GET.WINDOW	PtgFuncVar	1	2	Vx2	val, [val]		
+0x00BC	188	GET.DOCUMENT	PtgFuncVar	1	2	Vx2	val, [val]		
+0x00BD	189	DPRODUCT	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.97	all arguments
+0x00BE	190	ISNONTEXT	PtgFunc	1	1	V	val	18.17.7.180	
+0x00BF	191	GET.NOTE	PtgFuncVar	0	3	RV Vx2	[(ref / val), *2(val)]		
+0x00C0	192	NOTE	PtgFuncVar	0	4	V RVx3	[val, [(ref / val), *2(ref / val)]]		
+0x00C1	193	STDEVP	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.301	all arguments
+0x00C2	194	VARP	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.340	all arguments
+0x00C3	195	DSTDEVP	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.99	all arguments
+0x00C4	196	DVARP	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.103	all arguments
+0x00C5	197	TRUNC	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.332	x argument
+0x00C6	198	ISLOGICAL	PtgFunc	1	1	V	val	18.17.7.178	
+0x00C7	199	DCOUNTA	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.82	all arguments
+0x00C8	200	DELETE.BAR	PtgFunc	1	1	V	val		
+0x00C9	201	UNREGISTER	PtgFunc	1	1	V	val		
+0x00CC	204	USDOLLAR	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.336	
+0x00CD	205	FINDB	PtgFuncVar	2	3	Vx3	val, val, [val]	18.17.7.120	
+0x00CE	206	SEARCHB	PtgFuncVar	2	3	Vx3	val, val, [val]	18.17.7.286	
+0x00CF	207	REPLACEB	PtgFunc	4	4	Vx4	val, val, val, val	18.17.7.273	
+0x00D0	208	LEFTB	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.192	
+0x00D1	209	RIGHTB	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.276	
+0x00D2	210	MIDB	PtgFunc	3	3	Vx3	val, val, val	18.17.7.211	
+0x00D3	211	LENB	PtgFunc	1	1	V	val	18.17.7.194	
+0x00D4	212	ROUNDUP	PtgFunc	2	2	Vx2	val, val	18.17.7.280	
+0x00D5	213	ROUNDDOWN	PtgFunc	2	2	Vx2	val, val	18.17.7.279	
+0x00D6	214	ASC	PtgFunc	1	1	V	val	18.17.7.11	
+0x00D7	215	DBCS	PtgFunc	1	1	V	val		
+0x00D8	216	RANK	PtgFuncVar	2	3	V R V	val, ref, [val]	18.17.7.269	ref argument
+0x00DB	219	ADDRESS	PtgFuncVar	2	5	Vx5	val, val, [val, [val, [val]]]	18.17.7.6	
+0x00DC	220	DAYS360	PtgFuncVar	2	3	Vx3	val, val, [val]	18.17.7.79	
+0x00DD	221	TODAY	PtgFunc	0	0			18.17.7.326	
+0x00DE	222	VDB	PtgFuncVar	5	7	Vx7	val, val, val, val, val, [val, [val]]	18.17.7.342	
+0x00DF	223	ELSE	PtgFunc	0	0				
+0x00E0	224	ELSE.IF	PtgFunc	1	1	V	val		
+0x00E1	225	END.IF	PtgFunc	0	0				
+0x00E2	226	FOR.CELL	PtgFuncVar	1	3	V RVx2	val, [(ref / val), [ref / val]]		
+0x00E3	227	MEDIAN	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.209	all arguments
+0x00E4	228	SUMPRODUCT	PtgFuncVar	1	30	Vx30	val, *29(val)	18.17.7.309	all arguments
+0x00E5	229	SINH	PtgFunc	1	1	V	val	18.17.7.291	
+0x00E6	230	COSH	PtgFunc	1	1	V	val	18.17.7.51	
+0x00E7	231	TANH	PtgFunc	1	1	V	val	18.17.7.317	
+0x00E8	232	ASINH	PtgFunc	1	1	V	val	18.17.7.13	
+0x00E9	233	ACOSH	PtgFunc	1	1	V	val	18.17.7.5	
+0x00EA	234	ATANH	PtgFunc	1	1	V	val	18.17.7.16	
+0x00EB	235	DGET	PtgFunc	3	3	R RVx2	ref, (ref / val), (ref / val)	18.17.7.90	all arguments
+0x00EC	236	CREATE.OBJECT	PtgFuncVar	2	11	V RVx10	val, (ref / val), [(ref / val), [(ref / val), [(ref / val), [(ref / val), [(ref / val), [(ref / val), [(ref / val), [(ref / val), [ref / val]]]]]]]]]		
+0x00ED	237	VOLATILE	PtgFuncVar	0	1	V	[val]		
+0x00EE	238	LAST.ERROR	PtgFunc	0	0				
+0x00EF	239	CUSTOM.UNDO	PtgFuncVar	0	2	Vx2	*2(val)		
+0x00F0	240	CUSTOM.REPEAT	PtgFuncVar	0	3	Vx3	*3(val)		
+0x00F1	241	FORMULA.CONVERT	PtgFuncVar	2	5	V RVx4	val, (ref / val), *3(ref / val)		
+0x00F2	242	GET.LINK.INFO	PtgFuncVar	2	4	Vx4	val, val, [val, [val]]		
+0x00F3	243	TEXT.BOX	PtgFuncVar	1	4	Vx4	val, [val, *2(val)]		
+0x00F4	244	INFO	PtgFunc	1	1	V	val	18.17.7.168	
+0x00F5	245	GROUP	PtgFunc	0	0				
+0x00F6	246	GET.OBJECT	PtgFuncVar	1	5	Vx5	val, [val, *3(val)]		
+0x00F7	247	DB	PtgFuncVar	4	5	Vx5	val, val, val, val, [val]	18.17.7.80	
+0x00F8	248	PAUSE	PtgFuncVar	0	1	V	[val]		
+0x00FB	251	RESUME	PtgFuncVar	0	1	V	[val]		
+0x00FC	252	FREQUENCY	PtgFunc	2	2	RVx2	(ref / val), (ref / val)	18.17.7.127	all arguments
+0x00FD	253	ADD.TOOLBAR	PtgFuncVar	0	2	Vx2	[val, [val]]		
+0x00FE	254	DELETE.TOOLBAR	PtgFunc	1	1	V	val		
+0x00FF	255	User Defined Function	PtgFuncVar	1	30	RVx30	(ref / val), [(ref / val), *28(ref / val)]		
+0x0100	256	RESET.TOOLBAR	PtgFunc	1	1	V	val		
+0x0101	257	EVALUATE	PtgFunc	1	1	V	val		
+0x0102	258	GET.TOOLBAR	PtgFuncVar	1	2	Vx2	val, [val]		
+0x0103	259	GET.TOOL	PtgFuncVar	1	3	Vx3	val, [val, [val]]		
+0x0104	260	SPELLING.CHECK	PtgFuncVar	1	3	Vx3	val, [val, [val]]		
+0x0105	261	ERROR.TYPE	PtgFunc	1	1	V	val	18.17.7.110	
+0x0106	262	APP.TITLE	PtgFuncVar	0	1	V	[val]		
+0x0107	263	WINDOW.TITLE	PtgFuncVar	0	1	V	[val]		
+0x0108	264	SAVE.TOOLBAR	PtgFuncVar	0	2	Vx2	[val, [val]]		
+0x0109	265	ENABLE.TOOL	PtgFunc	3	3	Vx3	val, val, val		
+0x010A	266	PRESS.TOOL	PtgFunc	3	3	Vx3	val, val, val		
+0x010B	267	REGISTER.ID	PtgFuncVar	2	3	Vx3	val, val, [val]		
+0x010C	268	GET.WORKBOOK	PtgFuncVar	1	2	Vx2	val, [val]		
+0x010D	269	AVEDEV	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.17	all arguments
+0x010E	270	BETADIST	PtgFuncVar	3	5	Vx5	val, val, val, *2(val)	18.17.7.27	
+0x010F	271	GAMMALN	PtgFunc	1	1	V	val	18.17.7.133	
+0x0110	272	BETAINV	PtgFuncVar	3	5	Vx5	val, val, val, *2(val)	18.17.7.28	
+0x0111	273	BINOMDIST	PtgFunc	4	4	Vx4	val, val, val, val	18.17.7.32	
+0x0112	274	CHIDIST	PtgFunc	2	2	Vx2	val, val	18.17.7.36	
+0x0113	275	CHIINV	PtgFunc	2	2	Vx2	val, val	18.17.7.37	
+0x0114	276	COMBIN	PtgFunc	2	2	Vx2	val, val	18.17.7.44	
+0x0115	277	CONFIDENCE	PtgFunc	3	3	Vx3	val, val, val	18.17.7.47	
+0x0116	278	CRITBINOM	PtgFunc	3	3	Vx3	val, val, val	18.17.7.64	
+0x0117	279	EVEN	PtgFunc	1	1	V	val	18.17.7.111	
+0x0118	280	EXPONDIST	PtgFunc	3	3	Vx3	val, val, val	18.17.7.114	
+0x0119	281	FDIST	PtgFunc	3	3	Vx3	val, val, val	18.17.7.118	
+0x011A	282	FINV	PtgFunc	3	3	Vx3	val, val, val	18.17.7.121	
+0x011B	283	FISHER	PtgFunc	1	1	V	val	18.17.7.122	
+0x011C	284	FISHERINV	PtgFunc	1	1	V	val	18.17.7.123	
+0x011D	285	FLOOR	PtgFunc	2	2	Vx2	val, val	18.17.7.125	
+0x011E	286	GAMMADIST	PtgFunc	4	4	Vx4	val, val, val, val	18.17.7.131	
+0x011F	287	GAMMAINV	PtgFunc	3	3	Vx3	val, val, val	18.17.7.132	
+0x0120	288	CEILING	PtgFunc	2	2	Vx2	val, val	18.17.7.33	
+0x0121	289	HYPGEOMDIST	PtgFunc	4	4	Vx4	val, val, val, val	18.17.7.146	
+0x0122	290	LOGNORMDIST	PtgFunc	3	3	Vx3	val, val, val	18.17.7.201	
+0x0123	291	LOGINV	PtgFunc	3	3	Vx3	val, val, val	18.17.7.200	
+0x0124	292	NEGBINOMDIST	PtgFunc	3	3	Vx3	val, val, val	18.17.7.225	
+0x0125	293	NORMDIST	PtgFunc	4	4	Vx4	val, val, val, val	18.17.7.229	
+0x0126	294	NORMSDIST	PtgFunc	1	1	V	val	18.17.7.231	
+0x0127	295	NORMINV	PtgFunc	3	3	Vx3	val, val, val	18.17.7.230	
+0x0128	296	NORMSINV	PtgFunc	1	1	V	val	18.17.7.232	
+0x0129	297	STANDARDIZE	PtgFunc	3	3	Vx3	val, val, val	18.17.7.298	
+0x012A	298	ODD	PtgFunc	1	1	V	val	18.17.7.240	
+0x012B	299	PERMUT	PtgFunc	2	2	Vx2	val, val	18.17.7.250	
+0x012C	300	POISSON	PtgFunc	3	3	Vx3	val, val, val	18.17.7.254	
+0x012D	301	TDIST	PtgFunc	3	3	Vx3	val, val, val	18.17.7.321	
+0x012E	302	WEIBULL	PtgFunc	4	4	Vx4	val, val, val, val	18.17.7.346	
+0x012F	303	SUMXMY2	PtgFunc	2	2	Vx2	val, val	18.17.7.313	all arguments
+0x0130	304	SUMX2MY2	PtgFunc	2	2	Vx2	val, val	18.17.7.311	all arguments
+0x0131	305	SUMX2PY2	PtgFunc	2	2	Vx2	val, val	18.17.7.312	all arguments
+0x0132	306	CHITEST	PtgFunc	2	2	Vx2	val, val	18.17.7.38	all arguments
+0x0133	307	CORREL	PtgFunc	2	2	Vx2	val, val	18.17.7.49	all arguments
+0x0134	308	COVAR	PtgFunc	2	2	Vx2	val, val	18.17.7.63	all arguments
+0x0135	309	FORECAST	PtgFunc	3	3	Vx3	val, val, val	18.17.7.126	all arguments except for x
+0x0136	310	FTEST	PtgFunc	2	2	Vx2	val, val	18.17.7.128	all arguments
+0x0137	311	INTERCEPT	PtgFunc	2	2	Vx2	val, val	18.17.7.170	all arguments
+0x0138	312	PEARSON	PtgFunc	2	2	Vx2	val, val	18.17.7.247	all arguments
+0x0139	313	RSQ	PtgFunc	2	2	Vx2	val, val	18.17.7.283	all arguments
+0x013A	314	STEYX	PtgFunc	2	2	Vx2	val, val	18.17.7.303	all arguments
+0x013B	315	SLOPE	PtgFunc	2	2	Vx2	val, val	18.17.7.294	all arguments
+0x013C	316	TTEST	PtgFunc	4	4	Vx4	val, val, val, val	18.17.7.333	array-1 and array-2 arguments
+0x013D	317	PROB	PtgFuncVar	3	4	Vx4	val, val, val, [val]	18.17.7.260	x_range and prob_range arguments
+0x013E	318	DEVSQ	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.89	all arguments
+0x013F	319	GEOMEAN	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.135	all arguments
+0x0140	320	HARMEAN	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.139	all arguments
+0x0141	321	SUMSQ	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.310	all arguments
+0x0142	322	KURT	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.188	
+0x0143	323	SKEW	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.292	all arguments
+0x0144	324	ZTEST	PtgFuncVar	2	3	RV Vx2	(ref / val), val, [val]	18.17.7.356	array argument
+0x0145	325	LARGE	PtgFunc	2	2	RV V	(ref / val), val	18.17.7.189	array argument
+0x0146	326	SMALL	PtgFunc	2	2	RV V	(ref / val), val	18.17.7.295	array argument
+0x0147	327	QUARTILE	PtgFunc	2	2	RV V	(ref / val), val	18.17.7.264	array argument
+0x0148	328	PERCENTILE	PtgFunc	2	2	RV V	(ref / val), val	18.17.7.248	array argument
+0x0149	329	PERCENTRANK	PtgFuncVar	2	3	RV Vx2	(ref / val), val, [val]	18.17.7.249	array argument
+0x014A	330	MODE	PtgFuncVar	1	30	Vx30	val, *29(val)	18.17.7.219	all arguments
+0x014B	331	TRIMMEAN	PtgFunc	2	2	RV V	(ref / val), val	18.17.7.330	array argument
+0x014C	332	TINV	PtgFunc	2	2	Vx2	val, val	18.17.7.325	
+0x014E	334	MOVIE.COMMAND	PtgFuncVar	3	4	Vx4	val, val, val, [val]		
+0x014F	335	GET.MOVIE	PtgFuncVar	2	3	Vx3	val, val, [val]		
+0x0150	336	CONCATENATE	PtgFuncVar	1	30	Vx30	val, *29(val)	18.17.7.46	
+0x0151	337	POWER	PtgFunc	2	2	Vx2	val, val	18.17.7.255	
+0x0152	338	PIVOT.ADD.DATA	PtgFuncVar	2	9	Vx9	val, val, [val, [val, [val, [val, *3(val)]]]]		
+0x0153	339	GET.PIVOT.TABLE	PtgFuncVar	1	2	Vx2	val, [val]		
+0x0154	340	GET.PIVOT.FIELD	PtgFuncVar	1	3	Vx3	val, [val, [val]]		
+0x0155	341	GET.PIVOT.ITEM	PtgFuncVar	1	4	Vx4	val, [val, [val, [val]]]		
+0x0156	342	RADIANS	PtgFunc	1	1	V	val	18.17.7.266	
+0x0157	343	DEGREES	PtgFunc	1	1	V	val	18.17.7.87	
+0x0158	344	SUBTOTAL	PtgFuncVar	2	30	V Rx29	val, ref, *28(ref)	18.17.7.305	all arguments except function_num
+0x0159	345	SUMIF	PtgFuncVar	2	3	R V R	ref, val, [ref]	18.17.7.307	all arguments except criteria
+0x015A	346	COUNTIF	PtgFunc	2	2	R V	ref, val	18.17.7.55	all arguments except criteria
+0x015B	347	COUNTBLANK	PtgFunc	1	1	R	ref	18.17.7.54	all arguments
+0x015C	348	SCENARIO.GET	PtgFuncVar	1	2	Vx2	val, [val]		
+0x015D	349	OPTIONS.LISTS.GET	PtgFunc	1	1	V	val		
+0x015E	350	ISPMT	PtgFunc	4	4	Vx4	val, val, val, val	18.17.7.184	
+0x015F	351	DATEDIF	PtgFunc	3	3	Vx3	val, val, val	18.17.7.75	
+0x0160	352	DATESTRING	PtgFunc	1	1	V	val		
+0x0161	353	NUMBERSTRING	PtgFunc	2	2	Vx2	val, val		
+0x0162	354	ROMAN	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.277	
+0x0163	355	OPEN.DIALOG	PtgFuncVar	0	4	Vx4	[val, [val, [val, [val]]]]		
+0x0164	356	SAVE.DIALOG	PtgFuncVar	0	5	Vx5	[val, [val, [val, [val, [val]]]]]		
+0x0165	357	VIEW.GET	PtgFuncVar	1	2	Vx2	val, [val]		
+0x0166	358	GETPIVOTDATA	PtgFuncVar	2	30	RVx2 Vx28	(ref / val), (ref / val), [val, [val, *13(val, val)]]	18.17.7.137	
+0x0167	359	HYPERLINK	PtgFuncVar	1	2	Vx2	val, [val]	18.17.7.145	
+0x0168	360	PHONETIC	PtgFunc	1	1	R	ref	18.17.7.251	
+0x0169	361	AVERAGEA	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.19	all arguments
+0x016A	362	MAXA	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.206	all arguments
+0x016B	363	MINA	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.213	all arguments
+0x016C	364	STDEVPA	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.302	all arguments
+0x016D	365	VARPA	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.341	all arguments
+0x016E	366	STDEVA	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.300	all arguments
+0x016F	367	VARA	PtgFuncVar	1	30	RVx30	(ref / val), *29(ref / val)	18.17.7.339	all arguments
+0x0170	368	BAHTTEXT	PtgFunc	1	1	V	val	18.17.7.22	
+0x0171	369	THAIDAYOFWEEK	PtgFunc	1	1	V	val		
+0x0172	370	THAIDIGIT	PtgFunc	1	1	V	val		
+0x0173	371	THAIMONTHOFYEAR	PtgFunc	1	1	V	val		
+0x0174	372	THAINUMSOUND	PtgFunc	1	1	V	val		
+0x0175	373	THAINUMSTRING	PtgFunc	1	1	V	val		
+0x0176	374	THAISTRINGLENGTH	PtgFunc	1	1	V	val		
+0x0177	375	ISTHAIDIGIT	PtgFunc	1	1	V	val		
+0x0178	376	ROUNDBAHTDOWN	PtgFunc	1	1	V	val		
+0x0179	377	ROUNDBAHTUP	PtgFunc	1	1	V	val		
+0x017A	378	THAIYEAR	PtgFunc	1	1	V	val		
+0x017B	379	RTD	PtgFuncVar	3	30	Vx30	val, val, val, *27(val)	18.17.7.284	
