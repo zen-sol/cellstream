@@ -39,10 +39,11 @@ const SHEET_ESTIMATE: usize = 64;
 /// and the allocator header.
 const COL_INFO_ESTIMATE: usize = 64;
 
-/// A cell record of a row, ready to write.
+/// The records of a cell of a row, ready to write: the cell record, then
+/// those that follow it (the `String` of a Formula and its `Continue`).
 pub(crate) struct CellRecord {
     pub(crate) column: u16,
-    pub(crate) record: Record,
+    pub(crate) records: Vec<Record>,
 }
 
 /// The current row block: up to 32 consecutive rows ([MS-XLS] 2.4.78).
@@ -251,13 +252,17 @@ impl Sheet {
             self.flush(out, budget)?;
             self.block.number = row / BLOCK_ROWS;
         }
-        let bytes: usize = cells.iter().map(|c| 4 + c.record.data.len()).sum();
+        let bytes: usize = cells
+            .iter()
+            .flat_map(|c| &c.records)
+            .map(|record| 4 + record.data.len())
+            .sum();
         let reserve = bytes + ROW_RECORD_LEN;
         budget.reserve(reserve)?;
         self.block.reserved += reserve;
         let start = self.block.cells.len();
-        for cell in cells {
-            cell.record
+        for record in cells.iter().flat_map(|c| &c.records) {
+            record
                 .write_to(&mut self.block.cells)
                 .map_err(|e| Error::io("cannot buffer a row", e))?;
         }
@@ -452,7 +457,7 @@ mod tests {
     fn cell(column: u16) -> CellRecord {
         CellRecord {
             column,
-            record: Record::new(kind::BLANK).u16(0).u16(column).u16(15),
+            records: vec![Record::new(kind::BLANK).u16(0).u16(column).u16(15)],
         }
     }
 
