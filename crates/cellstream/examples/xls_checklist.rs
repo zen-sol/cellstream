@@ -1,4 +1,5 @@
-//! Writes the xls files of the phase 1 checklist in Excel desktop.
+//! Writes the xls files of the phase 1 and phase 3 checklists in Excel
+//! desktop.
 //!
 //! ```text
 //! cargo run --release --example xls_checklist -- <directory>
@@ -35,6 +36,9 @@ fn main() -> Result {
         fat_sectors(&dir, fat)?;
     }
     limits(&dir)?;
+    formulas(&dir)?;
+    formula_results(&dir)?;
+    formula_limits(&dir)?;
     println!("written to {}", dir.display());
     Ok(())
 }
@@ -507,6 +511,259 @@ fn limits(dir: &Path) -> Result {
         "Empty",
     ] {
         w.start_sheet(name, &[])?;
+    }
+    w.finish()?;
+    Ok(())
+}
+
+/// The Sheets `data`, `Altro foglio` and `S3` of the formula files: 1, 2, 3
+/// in A1:A3 and 4, 5, 6 in B1:B3, as in formula-probes.xls.
+fn data_sheets(w: &mut Writer<std::fs::File>) -> Result {
+    for name in ["data", "Altro foglio", "S3"] {
+        w.start_sheet(name, &[])?;
+        for row in 0..3 {
+            let n = f64::from(row);
+            w.add_row(
+                row,
+                [(0, CellInput::new(n + 1.0)), (1, CellInput::new(n + 4.0))],
+                None,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// A sample of the compiler: one Formula per kind of Ptg, class, operator
+/// and control token (spec §9.2), with the result Excel must compute. The
+/// local ones use F2:F4 of the same Sheet, which hold 1, 2, 3.
+fn formula_samples() -> Vec<(&'static str, Value<'static>)> {
+    let n = Value::Number;
+    vec![
+        ("=data!A1", n(1.0)),
+        ("=ABS(-data!A2)", n(2.0)),
+        ("=SUM(data!A1:A3)", n(6.0)),
+        ("=SUM(data!A1,data!A2,data!A3)", n(6.0)),
+        ("=SUMPRODUCT(data!A1:A3,data!B1:B3)", n(32.0)),
+        ("=SUMPRODUCT(data!A1:A3*data!B1:B3)", n(32.0)),
+        ("=SUM(MMULT(data!A1:B2,data!A1:B2))", n(78.0)),
+        ("=INDEX(data!A1:B3,2,1)", n(2.0)),
+        ("=SUM(INDEX(data!A1:B3,0,1))", n(6.0)),
+        ("=SUM(OFFSET(data!A1,0,0,3,1))", n(6.0)),
+        ("=SUM(INDIRECT(\"data!A1:A3\"))", n(6.0)),
+        ("=ROWS(data!A1:B3)", n(3.0)),
+        ("=AREAS((data!A1,data!B1))", n(2.0)),
+        ("=VLOOKUP(2,data!A1:B3,2,FALSE)", n(5.0)),
+        ("=MATCH(2,data!A1:A3,0)", n(2.0)),
+        ("=COUNTIF(data!A1:A3,\">1\")", n(2.0)),
+        ("=SUMIF(data!A1:A3,\">1\",data!B1:B3)", n(11.0)),
+        ("=SUM(data!A:A)", n(6.0)),
+        ("=SUM(data!1:1)", n(5.0)),
+        ("=SUM(data!B2:A1)", n(12.0)),
+        ("=IF(data!A1>1,\"a\",\"b\")", Value::String("b")),
+        ("=IF(data!A1>1,IF(data!A2>1,1,2),3)", n(3.0)),
+        ("=IF(data!A1,,1)", n(0.0)),
+        ("=CHOOSE(2,data!A1,data!A2,data!A3)", n(2.0)),
+        ("=CHOOSE(2,\"x\",data!A1+1,SUM(data!A1:A3))", n(2.0)),
+        ("=SUM(data!A1:A2 data!A2:A3)", n(2.0)),
+        ("=SUM((data!A1,data!A3))", n(4.0)),
+        ("=SUM(data!A1:INDEX(data!A1:A3,2))", n(3.0)),
+        ("=SUM((data!A1,data!B1) data!A1)", n(1.0)),
+        ("=data!A1:A2 data!A2:A3", n(2.0)),
+        ("=-data!A1^2", n(1.0)),
+        ("=data!A2%*100", n(2.0)),
+        ("=\"abc\"&data!A1", Value::String("abc1")),
+        ("=data!A1<>data!A2", Value::Bool(true)),
+        ("=1+65535", n(65_536.0)),
+        ("=0.5*4", n(2.0)),
+        ("='Altro foglio'!A2", n(2.0)),
+        ("=SUM(data:S3!A1)", n(3.0)),
+        ("=SUM('data:Altro foglio'!B1)", n(8.0)),
+        ("=SUMPRODUCT(ABS(data!A1:A3))", n(6.0)),
+        ("=SUM(ABS(data!A1:A3))", Value::Error(ErrorValue::Value)),
+        ("=SUM(TRANSPOSE(data!A1:A3))", n(6.0)),
+        ("=MDETERM(data!A1:B2)", n(-3.0)),
+        ("=SUMPRODUCT(INDEX(data!A1:B3,0,1))", n(6.0)),
+        ("=SUMPRODUCT(SUM(data!A1:A3)*data!A1:A3)", n(36.0)),
+        ("=SUM(IF(data!A1>1,data!A1:A3,data!B1:B3))", n(15.0)),
+        ("=SUM(CHOOSE(1,data!A1:A3,data!B1:B3))", n(6.0)),
+        ("=INDEX(data!A1:B3,2,2)+1", n(6.0)),
+        ("=ROUND(2.5,)", n(3.0)),
+        ("=IF(YEAR(NOW())>2000,1,0)", n(1.0)),
+        ("=ISREF(data!A1)", Value::Bool(true)),
+        ("=#REF!+1", Value::Error(ErrorValue::Ref)),
+        ("='Altro foglio'!#REF!", Value::Error(ErrorValue::Ref)),
+        ("=NA()", Value::Error(ErrorValue::Na)),
+        ("=SUM($F$2:F3)", n(3.0)),
+        ("=F2:F3 F3:F4", n(2.0)),
+        ("=SUM(F2:F3 F3:F4)", n(2.0)),
+    ]
+}
+
+/// Phase 3: every sample of the compiler with the result Excel must compute
+/// as Cached Result, the expected result as a constant and a check. After
+/// Ctrl+Alt+F9 every check must still say `ok`. The Sheet `Recalc` holds a
+/// Formula with a wrong Cached Result, to see whether Excel recalculates on
+/// opening (spec §5.2). The Sheets the Formulas cite come after them.
+fn formulas(dir: &Path) -> Result {
+    let mut w = create(dir, "12-formulas.xls", WriteOptions::default())?;
+    w.start_sheet("Formulas", &[(0, 45.0), (1, 12.0), (2, 12.0)])?;
+    w.add_row(
+        0,
+        [
+            (0, CellInput::new("Formula")),
+            (1, CellInput::new("Result")),
+            (2, CellInput::new("Expected")),
+            (3, CellInput::new("Check")),
+            (5, CellInput::new("Local")),
+        ],
+        None,
+    )?;
+    let samples = formula_samples();
+    let checks: Vec<String> = (2..)
+        .zip(&samples)
+        .map(|(line, (_, expected))| {
+            if matches!(expected, Value::Error(_)) {
+                format!("=IF(ERROR.TYPE(B{line})=ERROR.TYPE(C{line}),\"ok\",\"DIFF\")")
+            } else {
+                format!("=IF(B{line}=C{line},\"ok\",\"DIFF\")")
+            }
+        })
+        .collect();
+    for ((row, (text, expected)), check) in (1..).zip(&samples).zip(&checks) {
+        let mut cells = vec![
+            (0, CellInput::new(*text)),
+            (1, CellInput::new(expected.clone()).with_formula(text)),
+            (2, CellInput::new(expected.clone())),
+            (3, CellInput::new("ok").with_formula(check)),
+        ];
+        if row <= 3 {
+            cells.push((5, CellInput::new(f64::from(row))));
+        }
+        w.add_row(row, cells, None)?;
+    }
+    w.start_sheet("Recalc", &[(0, 45.0)])?;
+    labelled(
+        &mut w,
+        0,
+        "=1+1 written with the Cached Result 5",
+        CellInput::new(5.0).with_formula("=1+1"),
+    )?;
+    data_sheets(&mut w)?;
+    w.finish()?;
+    Ok(())
+}
+
+/// Phase 3: the Cached Results of every type of `FormulaValue`, a String
+/// result of 32,767 characters split in `Continue` records, and `fFill`.
+fn formula_results(dir: &Path) -> Result {
+    let mut w = create(dir, "13-formula-results.xls", WriteOptions::default())?;
+    let fill = w.add_style(style(|s| s.h_align = Some(HAlign::Fill)))?;
+    w.start_sheet("Results", &[(0, 45.0), (1, 20.0)])?;
+    let compressed = "x".repeat(32_767);
+    let wide = "€".repeat(20_000);
+    let rows: Vec<(&str, CellInput<'_>)> = vec![
+        ("Number 2", CellInput::new(2.0).with_formula("=1+1")),
+        ("String abc", CellInput::new("abc").with_formula("=\"abc\"")),
+        ("Bool VERO", CellInput::new(true).with_formula("=1<2")),
+        (
+            "Error #N/D",
+            CellInput::new(ErrorValue::Na).with_formula("=NA()"),
+        ),
+        ("Empty String", CellInput::new("").with_formula("=\"\"")),
+        (
+            "No Cached Result (shown empty)",
+            CellInput::new(Value::Empty).with_formula("=\"\""),
+        ),
+        (
+            "Date 01/01/2024",
+            CellInput::new(Value::Date(Date::new(2024, 1, 1).ok_or("date")?))
+                .with_formula("=DATE(2024,1,1)"),
+        ),
+        (
+            "32,767 x (LEN in C)",
+            CellInput::new(compressed.as_str()).with_formula("=REPT(\"x\",32767)"),
+        ),
+        (
+            "20,000 € (LEN in C)",
+            CellInput::new(wide.as_str()).with_formula("=REPT(\"€\",20000)"),
+        ),
+        (
+            "Fill alignment: ababab repeated",
+            CellInput::new("ab")
+                .with_formula("=\"a\"&\"b\"")
+                .with_style(fill),
+        ),
+    ];
+    for (row, (label, input)) in (0..).zip(rows) {
+        let mut cells = vec![(0, CellInput::new(label)), (1, input)];
+        // The lengths of the two long results, in rows 8 and 9.
+        match row {
+            7 => cells.push((2, CellInput::new(32_767.0).with_formula("=LEN(B8)"))),
+            8 => cells.push((2, CellInput::new(20_000.0).with_formula("=LEN(B9)"))),
+            _ => {}
+        }
+        w.add_row(row, cells, None)?;
+    }
+    w.finish()?;
+    Ok(())
+}
+
+/// Phase 3: Formulas at the limits of [MS-XLS] 2.5.198.104 and of Ftab
+/// (spec §9.2), each with its result.
+fn formula_limits(dir: &Path) -> Result {
+    let mut w = create(dir, "14-formula-limits.xls", WriteOptions::default())?;
+    w.start_sheet("Limits", &[(0, 45.0)])?;
+    let nested = format!("={}1{}", "ABS(".repeat(8), ")".repeat(8));
+    let nested_if = format!("={}1{}", "IF(1,".repeat(8), ")".repeat(8));
+    let arguments = format!(
+        "=SUM({})",
+        (1..=30)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    let choices = format!(
+        "=CHOOSE(29,{})",
+        (1..=29)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    let operands = format!("={}1{}", "1+(".repeat(39), ")".repeat(39));
+    let weighted = format!("={}", vec!["$B$1"; 225].join("+"));
+    let strings = format!(
+        "=LEN({})",
+        vec![format!("\"{}\"", "y".repeat(255)); 3].join("&")
+    );
+    let rows: Vec<(&str, &str, f64)> = vec![
+        ("8 nested functions: 1", &nested, 1.0),
+        ("8 nested IF: 1", &nested_if, 1.0),
+        ("SUM with 30 arguments: 465", &arguments, 465.0),
+        ("CHOOSE with 29 choices: 29", &choices, 29.0),
+        ("40 pending operands: 40", &operands, 40.0),
+        (
+            "1,799 weighted bytes (225 references to B1): 225",
+            &weighted,
+            225.0,
+        ),
+        (
+            "Three text constants of 255 characters: 765",
+            &strings,
+            765.0,
+        ),
+    ];
+    w.add_row(
+        0,
+        [(0, CellInput::new("B1 holds 1")), (1, CellInput::new(1.0))],
+        None,
+    )?;
+    for (row, (label, text, result)) in (1..).zip(rows) {
+        labelled(
+            &mut w,
+            row,
+            label,
+            CellInput::new(result).with_formula(text),
+        )?;
     }
     w.finish()?;
     Ok(())
