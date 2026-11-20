@@ -32,4 +32,4 @@ Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si div
 
 ## Alla fine di una fase
 
-Alla fine di ogni fase di [§15](docs/spec/v1.md#15-ordine-di-implementazione), prima di iniziare la successiva, si lancia la skill `code-review` a livello `high` sull'intervallo di commit della fase, escluse fixture e documenti. I bug si correggono in una PR dedicata; i punti discutibili sono domande per l'utente; le idee non adottate diventano issue `futuro`. Mai `max` o `ultra` senza una richiesta esplicita dell'utente.
+Alla fine di ogni fase di [§15](docs/spec/v1.md#15-ordine-di-implementazione), prima di iniziare la successiva, si lancia la skill `mattpocock-skills:code-review` sull'intervallo di commit della fase, escluse fixture e documenti. I bug si correggono in una PR dedicata; i punti discutibili sono domande per l'utente; le idee non adottate diventano issue `futuro`.
