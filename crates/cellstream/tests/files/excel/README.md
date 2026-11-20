@@ -214,3 +214,17 @@ Infine: risalvare ogni file come xlsx con il prefisso `excel-` e committarli in 
 - il pacchetto minimo regge.
 
 **Fixture da generare prima della Fase 4**: un xlsx salvato da Excel con gli errori nuovi (`#SPILL!`, `#CALC!`, `#FIELD!`, `#BUSY!`, ...) come Rich Value, per vedere il `<v>` di ripiego e i nomi delle parti `richData` (spec §9.1, Lettura).
+
+### Fase 3: le Formule
+
+Gli xls si generano con lo stesso esempio della Fase 1 (`cargo run --release --example xls_checklist -- C:\percorso\checklist-xls`), che aggiunge i file da `12` a `14`. Le condizioni sono quelle delle Fasi 1 e 2: schermo al 100%, disconnettersi e rientrare, Excel chiuso. Per ogni file: si apre **senza dialogo di riparazione** e la **Verifica compatibilità** non dà avvisi.
+
+| File | Cosa guardare |
+|---|---|
+| `12-formulas.xls` | Foglio *Formulas*: in A il testo di ogni Formula del campione del compilatore (tutte le classi di Ptg, operatori, riferimenti locali, ad altri Sheet e 3D, token Mem, IF, CHOOSE, funzioni array e volatili, `#REF!`), in B la Formula con il Cached Result, in C il risultato atteso, in D il controllo. **All'apertura**, poi dopo **Ctrl+Alt+F9**: D dice `ok` su ogni riga (Ctrl+Trova `DIFF` non trova nulla). Sulle stesse righe, la Formula in B mostrata da Excel deve essere quella di A, salvo gli spazi e le maiuscole. `=SUM(F2:F3 F3:F4)` è il caso di Q47 (`PtgMemFunc` al posto di `PtgMemArea`). Foglio *Recalc*: `=1+1` scritta con il Cached Result 5; si annota se all'apertura Excel mostra 5 (tiene il Cached Result) o 2 (ricalcola), poi Ctrl+Alt+F9 deve dare 2 (§5.2). Gli Sheet citati vengono dopo le Formule. |
+| `13-formula-results.xls` | Un Cached Result per tipo di `FormulaValue`: numero, String, Bool (`VERO`), errore (`#N/D`), stringa vuota e nessun risultato (entrambi vuoti, tipo 3), data con il formato di data breve, String da 32.767 caratteri e da 20.000 `€` (record `String` e `Continue` da 8.224 byte, Q34: C mostra la lunghezza) e una Formula con allineamento Riempimento (`fFill`). Dopo Ctrl+Alt+F9 nessun valore cambia. |
+| `14-formula-limits.xls` | Formule ai limiti di [MS-XLS] 2.5.198.104 e di Ftab: 8 funzioni annidate, 8 IF annidati, SUM con 30 argomenti, CHOOSE con 29 scelte, 40 operandi in attesa, 1.799 byte pesati, tre costanti da 255 caratteri. Ogni etichetta in A dice il risultato; dopo Ctrl+Alt+F9 non cambia. Oltre questi limiti cellstream rifiuta la Formula, mentre Excel scrive `#VALUE!` (`formula-probes.xls`). |
+
+Verificati prima con l'oracolo LibreOffice (§12): tutti i controlli di `12-formulas.xls` danno `ok` tranne `INDIRECT("data!A1:A3")`, che LibreOffice valuta `#RIF!` perché legge il testo con la propria sintassi (`data.A1:A3`); in Excel deve dare 6.
+
+Infine: risalvare ogni file da Excel come xls con il prefisso `excel-`, con le stesse precauzioni della Fase 1 per i dati personali, e committarli in questa cartella.
