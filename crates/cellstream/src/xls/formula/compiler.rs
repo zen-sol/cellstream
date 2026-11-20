@@ -2,7 +2,7 @@
 //! Syntax to the `Rgce` of a `CellParsedFormula` ([MS-XLS] 2.5.198.3), the
 //! Ptg tokens in reverse Polish order, in the form Excel writes.
 
-use crate::formula::ast::{Constant, Expr, OperandKind};
+use crate::formula::ast::{Constant, Expr, InfixOp, OperandKind, PrefixOp};
 use crate::formula::parse;
 use crate::xls::cell::{error_code, number};
 use crate::xls::record::Chars;
@@ -10,6 +10,38 @@ use crate::{Error, ErrorKind, Result};
 
 /// The first byte of each Ptg ([MS-XLS] 2.5.198.25).
 mod ptg {
+    /// 2.5.198.26 `PtgAdd`.
+    pub(super) const ADD: u8 = 0x03;
+    /// 2.5.198.97 `PtgSub`.
+    pub(super) const SUB: u8 = 0x04;
+    /// 2.5.198.75 `PtgMul`.
+    pub(super) const MUL: u8 = 0x05;
+    /// 2.5.198.45 `PtgDiv`.
+    pub(super) const DIV: u8 = 0x06;
+    /// 2.5.198.82 `PtgPower`.
+    pub(super) const POWER: u8 = 0x07;
+    /// 2.5.198.43 `PtgConcat`.
+    pub(super) const CONCAT: u8 = 0x08;
+    /// 2.5.198.69 `PtgLt`.
+    pub(super) const LT: u8 = 0x09;
+    /// 2.5.198.68 `PtgLe`.
+    pub(super) const LE: u8 = 0x0A;
+    /// 2.5.198.48 `PtgEq`.
+    pub(super) const EQ: u8 = 0x0B;
+    /// 2.5.198.63 `PtgGe`.
+    pub(super) const GE: u8 = 0x0C;
+    /// 2.5.198.64 `PtgGt`.
+    pub(super) const GT: u8 = 0x0D;
+    /// 2.5.198.78 `PtgNe`.
+    pub(super) const NE: u8 = 0x0E;
+    /// 2.5.198.93 `PtgUplus`.
+    pub(super) const UPLUS: u8 = 0x12;
+    /// 2.5.198.92 `PtgUminus`.
+    pub(super) const UMINUS: u8 = 0x13;
+    /// 2.5.198.81 `PtgPercent`.
+    pub(super) const PERCENT: u8 = 0x14;
+    /// 2.5.198.80 `PtgParen`.
+    pub(super) const PAREN: u8 = 0x15;
     /// 2.5.198.88 `PtgStr`.
     pub(super) const STR: u8 = 0x17;
     /// 2.5.198.50 `PtgErr`.
@@ -56,8 +88,30 @@ impl Compiler {
     fn expr(&mut self, expr: &Expr) -> Result<()> {
         match expr {
             Expr::Operand(operand) => self.operand(&operand.kind),
-            Expr::Prefix { .. } | Expr::Percent { .. } | Expr::Infix { .. } => {
-                Err(not_yet("operators"))
+            // [MS-XLS] 2.5.198.104 `unary-expression`: the operand, then the
+            // operator.
+            Expr::Prefix { op, expr, .. } => {
+                self.expr(expr)?;
+                self.rgce.push(match op {
+                    PrefixOp::Plus => ptg::UPLUS,
+                    PrefixOp::Minus => ptg::UMINUS,
+                });
+                Ok(())
+            }
+            Expr::Percent { expr, .. } => {
+                self.expr(expr)?;
+                self.rgce.push(ptg::PERCENT);
+                Ok(())
+            }
+            // `binary-value-expression`: both operands, then the operator;
+            // a chain of the same precedence goes left to right.
+            Expr::Infix { first, rest } => {
+                self.expr(first)?;
+                for (op, operand) in rest {
+                    self.expr(operand)?;
+                    self.rgce.push(value_operator(*op)?);
+                }
+                Ok(())
             }
         }
     }
@@ -81,7 +135,12 @@ impl Compiler {
                 "a formula cannot hold a structured reference: the Workbook has no tables",
             )),
             OperandKind::Reference(_) => Err(not_yet("references")),
-            OperandKind::Paren(_) => Err(not_yet("parentheses")),
+            // Spec §9.2: a PtgParen for every parenthesis, as Excel writes.
+            OperandKind::Paren(inner) => {
+                self.expr(inner)?;
+                self.rgce.push(ptg::PAREN);
+                Ok(())
+            }
             OperandKind::Call(_) => Err(not_yet("functions")),
         }
     }
@@ -125,6 +184,28 @@ impl Compiler {
         }
         Ok(())
     }
+}
+
+/// The Ptg of a value operator ([MS-XLS] 2.5.198.104
+/// `binary-value-operator`).
+fn value_operator(op: InfixOp) -> Result<u8> {
+    Ok(match op {
+        InfixOp::Power => ptg::POWER,
+        InfixOp::Multiply => ptg::MUL,
+        InfixOp::Divide => ptg::DIV,
+        InfixOp::Add => ptg::ADD,
+        InfixOp::Subtract => ptg::SUB,
+        InfixOp::Concat => ptg::CONCAT,
+        InfixOp::Equal => ptg::EQ,
+        InfixOp::NotEqual => ptg::NE,
+        InfixOp::Less => ptg::LT,
+        InfixOp::LessEqual => ptg::LE,
+        InfixOp::Greater => ptg::GT,
+        InfixOp::GreaterEqual => ptg::GE,
+        InfixOp::Range | InfixOp::Union | InfixOp::Intersection => {
+            return Err(not_yet("reference operators"));
+        }
+    })
 }
 
 /// `value` as an integer from 0 to 65,535, if it is one.
@@ -210,6 +291,55 @@ mod tests {
         assert_eq!(rgce("=#N/A"), [0x1C, 0x2A]);
         assert_eq!(rgce("=#NULL!"), [0x1C, 0x00]);
         assert_eq!(rgce("=#GETTING_DATA"), [0x1C, 0x2B]);
+    }
+
+    // [MS-XLS] 2.5.198.104 `unary-expression` and `binary-value-expression`
+    // in reverse Polish order, with the bytes of formula-probes.xls
+    // (`op-unary`, `op-percent`, `op-plus`, `op-concat`, `op-compare`,
+    // `const-int`).
+    #[test]
+    fn value_operators() {
+        assert_eq!(rgce("=1+65535"), [0x1E, 1, 0, 0x1E, 0xFF, 0xFF, 0x03]);
+        // The prefix operators bind tighter than `^` (ECMA-376-1 §18.17.2.2).
+        assert_eq!(rgce("=-1^2"), [0x1E, 1, 0, 0x13, 0x1E, 2, 0, 0x07]);
+        assert_eq!(rgce("=1%"), [0x1E, 1, 0, 0x14]);
+        assert_eq!(rgce("=+1"), [0x1E, 1, 0, 0x12]);
+        assert_eq!(rgce("=\"a\"&1"), [0x17, 1, 0, b'a', 0x1E, 1, 0, 0x08]);
+        assert_eq!(
+            rgce("=1-2-3"),
+            [0x1E, 1, 0, 0x1E, 2, 0, 0x04, 0x1E, 3, 0, 0x04]
+        );
+        assert_eq!(
+            rgce("=1+2*3"),
+            [0x1E, 1, 0, 0x1E, 2, 0, 0x1E, 3, 0, 0x05, 0x03]
+        );
+        assert_eq!(rgce("=1/2"), [0x1E, 1, 0, 0x1E, 2, 0, 0x06]);
+        for (op, ptg) in [
+            ("<", 0x09),
+            ("<=", 0x0A),
+            ("=", 0x0B),
+            (">=", 0x0C),
+            (">", 0x0D),
+            ("<>", 0x0E),
+        ] {
+            assert_eq!(
+                rgce(&format!("=1{op}2")),
+                [0x1E, 1, 0, 0x1E, 2, 0, ptg],
+                "{op}"
+            );
+        }
+    }
+
+    // Spec §9.2: a PtgParen (2.5.198.80) for every parenthesis, even a
+    // redundant one, so that reading the file back gives them again.
+    #[test]
+    fn parentheses() {
+        assert_eq!(
+            rgce("=(1+2)*3"),
+            [0x1E, 1, 0, 0x1E, 2, 0, 0x03, 0x15, 0x1E, 3, 0, 0x05]
+        );
+        assert_eq!(rgce("=((1))"), [0x1E, 1, 0, 0x15, 0x15]);
+        assert_eq!(rgce("=-(1)%"), [0x1E, 1, 0, 0x15, 0x13, 0x14]);
     }
 
     // Spec §9.2: what the xls compiler refuses, besides the common checks.
