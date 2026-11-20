@@ -6,6 +6,7 @@
 //! complete only at the end (spec §9.2).
 
 mod cell;
+mod formula;
 mod record;
 mod sheet;
 mod sst;

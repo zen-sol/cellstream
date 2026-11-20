@@ -1047,7 +1047,11 @@ pub(super) const FUTURE_GRAMMAR: &[&str] = &[
 ];
 
 /// [MS-XLSX] 2.2.2 `worksheet-only-function-list` without `_xlfn._xlws.`, sorted.
-pub(super) const WORKSHEET_ONLY: &[&str] = &["FILTER", "PY", "SORT"];
+pub(super) const WORKSHEET_ONLY: &[&str] = &[
+    "FILTER",
+    "PY",
+    "SORT",
+];
 
 /// [MS-XLSX] 2.2.3: each future function with the prefix a file gives it,
 /// sorted by name.
