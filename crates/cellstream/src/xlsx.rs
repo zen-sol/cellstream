@@ -5,6 +5,7 @@
 //! while its rows come; the other parts are written at
 //! [`finish`](Writer::finish), in the order of spec §9.1.
 
+mod core;
 mod package;
 mod sst;
 mod styles;
@@ -86,7 +87,6 @@ pub struct Writer<W: Write> {
     row: String,
     /// Bytes of `row` reserved in the Memory Budget.
     row_reserved: usize,
-    #[expect(dead_code, reason = "docProps/core.xml comes in sub-part 2.7")]
     properties: DocumentProperties,
     poisoned: Option<Error>,
     /// Send but not Sync (spec §4.3).
@@ -137,7 +137,7 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB or the options
     /// declare another File Format; [`ErrorKind::LimitExceeded`] or
     /// [`ErrorKind::InvalidValue`] for Document Properties that no File Format
-    /// can store; [`ErrorKind::Io`] if the temporary file of the Shared
+    /// can store or with a character that XML 1.0 cannot hold; [`ErrorKind::Io`] if the temporary file of the Shared
     /// Strings Table cannot be created in [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         if let Some(format) = options.format
@@ -150,6 +150,7 @@ impl<W: Write> Writer<W> {
         }
         let mut budget = MemoryBudget::new(options.memory_budget)?;
         options.properties.validate()?;
+        core::check(&options.properties)?;
         let dir = options.temp_dir.unwrap_or_else(std::env::temp_dir);
         let registry = StyleRegistry::new(&mut budget)?;
         Ok(Self {
@@ -543,6 +544,7 @@ impl<W: Write> Writer<W> {
         self.styles.write_to(&mut self.zip)?;
         extra.push(&package::STYLES);
         let sheets = self.sheets.len();
+        let core = !self.properties.is_empty();
         let parts = [
             (
                 "xl/workbook.xml",
@@ -552,15 +554,20 @@ impl<W: Write> Writer<W> {
                 "xl/_rels/workbook.xml.rels",
                 package::workbook_relationships(sheets, &extra),
             ),
-            ("_rels/.rels", package::package_relationships()),
+            ("_rels/.rels", package::package_relationships(core)),
             (
                 "[Content_Types].xml",
-                package::content_types(sheets, &extra),
+                package::content_types(sheets, &extra, core),
             ),
         ];
         for (name, xml) in parts {
             self.zip.start_entry(name)?;
             self.zip.write(xml.as_bytes())?;
+            // Spec §9.1: core.xml, if any, before the package relationships.
+            if core && name == "xl/_rels/workbook.xml.rels" {
+                self.zip.start_entry(package::CORE)?;
+                self.zip.write(core::xml(&self.properties).as_bytes())?;
+            }
         }
         let sink = self
             .zip

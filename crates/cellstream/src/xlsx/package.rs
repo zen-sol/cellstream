@@ -145,17 +145,32 @@ pub(super) fn workbook_relationships(sheets: usize, parts: &[&Part]) -> String {
 }
 
 /// `_rels/.rels`: the package relationship to the Workbook part.
-pub(super) fn package_relationships() -> String {
-    format!(
+/// With `core`, also the relationship to `docProps/core.xml`
+/// ([ECMA-376-2] Core Properties).
+pub(super) fn package_relationships(core: bool) -> String {
+    let mut xml = format!(
         "{DECLARATION}<Relationships xmlns=\"{PACKAGE_RELATIONSHIPS_NS}\">\
          <Relationship Id=\"rId1\" Type=\"{RELATIONSHIPS_NS}/officeDocument\" \
-         Target=\"xl/workbook.xml\"/></Relationships>"
-    )
+         Target=\"xl/workbook.xml\"/>"
+    );
+    if core {
+        let _ = write!(
+            xml,
+            "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/\
+             relationships/metadata/core-properties\" Target=\"{CORE}\"/>"
+        );
+    }
+    xml.push_str("</Relationships>");
+    xml
 }
 
+/// The name of the Core File Properties part.
+pub(super) const CORE: &str = "docProps/core.xml";
+
 /// `[Content_Types].xml`: the defaults for `rels` and `xml`, and an
-/// override for the Workbook part, each Worksheet part and each of `parts`.
-pub(super) fn content_types(sheets: usize, parts: &[&Part]) -> String {
+/// override for the Workbook part, each Worksheet part, each of `parts` and,
+/// with `core`, `docProps/core.xml`.
+pub(super) fn content_types(sheets: usize, parts: &[&Part], core: bool) -> String {
     const TYPE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml";
     let mut xml = format!(
         "{DECLARATION}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\
@@ -175,6 +190,13 @@ pub(super) fn content_types(sheets: usize, parts: &[&Part]) -> String {
             xml,
             "<Override PartName=\"/{}\" ContentType=\"{TYPE}.{}\"/>",
             part.name, part.content_type
+        );
+    }
+    if core {
+        let _ = write!(
+            xml,
+            "<Override PartName=\"/{CORE}\" \
+             ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>"
         );
     }
     xml.push_str("</Types>");
@@ -199,7 +221,7 @@ mod tests {
 
     #[test]
     fn content_types_override_every_sheet() {
-        let xml = content_types(2, &[]);
+        let xml = content_types(2, &[], false);
         assert!(xml.contains("PartName=\"/xl/worksheets/sheet1.xml\""));
         assert!(xml.contains("PartName=\"/xl/worksheets/sheet2.xml\""));
         assert!(!xml.contains("sheet3"));
@@ -214,7 +236,7 @@ mod tests {
             ),
             "{rels}"
         );
-        let types = content_types(1, &[&SHARED_STRINGS]);
+        let types = content_types(1, &[&SHARED_STRINGS], false);
         assert!(
             types.contains(
                 "<Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/>"
