@@ -2,7 +2,9 @@
 //! Syntax to the `Rgce` of a `CellParsedFormula` ([MS-XLS] 2.5.198.3), the
 //! Ptg tokens in reverse Polish order, in the form Excel writes.
 
-use crate::formula::ast::{Constant, Expr, InfixOp, OperandKind, PrefixOp};
+use crate::formula::ast::{
+    Area, CellRef, Column, Constant, Expr, InfixOp, OperandKind, PrefixOp, Reference, Row,
+};
 use crate::formula::parse;
 use crate::xls::cell::{error_code, number};
 use crate::xls::record::Chars;
@@ -10,6 +12,10 @@ use crate::{Error, ErrorKind, Result};
 
 /// The first byte of each Ptg ([MS-XLS] 2.5.198.25).
 mod ptg {
+    /// 2.5.198.84 `PtgRef`, without its class.
+    pub(super) const REF: u8 = 0x04;
+    /// 2.5.198.27 `PtgArea`, without its class.
+    pub(super) const AREA: u8 = 0x05;
     /// 2.5.198.26 `PtgAdd`.
     pub(super) const ADD: u8 = 0x03;
     /// 2.5.198.97 `PtgSub`.
@@ -53,6 +59,16 @@ mod ptg {
     /// 2.5.198.79 `PtgNum`.
     pub(super) const NUM: u8 = 0x1F;
 }
+
+/// The bits of the value class in the first byte of a Ptg that has a class
+/// ([MS-XLS] 2.5.198.44 `PtgDataType`). Sub-part 3.7f chooses the class
+/// from the position of the operand.
+const VALUE_CLASS: u8 = 0x40;
+
+/// The rows and columns of the xls grid ([MS-XLS] 2.5.198.84: a 16-bit row
+/// and an 8-bit column).
+const ROWS: u32 = 65_536;
+const COLUMNS: u16 = 256;
 
 /// A compiled Formula.
 #[derive(Debug, PartialEq, Eq)]
@@ -134,7 +150,7 @@ impl Compiler {
                 ErrorKind::InvalidValue,
                 "a formula cannot hold a structured reference: the Workbook has no tables",
             )),
-            OperandKind::Reference(_) => Err(not_yet("references")),
+            OperandKind::Reference(reference) => self.reference(reference),
             // Spec §9.2: a PtgParen for every parenthesis, as Excel writes.
             OperandKind::Paren(inner) => {
                 self.expr(inner)?;
@@ -143,6 +159,31 @@ impl Compiler {
             }
             OperandKind::Call(_) => Err(not_yet("functions")),
         }
+    }
+
+    fn reference(&mut self, reference: &Reference) -> Result<()> {
+        if reference.sheets.is_some() {
+            return Err(not_yet("references to other Sheets"));
+        }
+        match reference.area {
+            // [MS-XLS] 2.5.198.84 PtgRef: a `RgceLoc` (2.5.198.106).
+            Area::Cell(cell) => {
+                let (row, column) = location(cell.row, cell.column)?;
+                self.rgce.push(ptg::REF | VALUE_CLASS);
+                self.rgce.extend(row.to_le_bytes());
+                self.rgce.extend(column.to_le_bytes());
+            }
+            // 2.5.198.27 PtgArea: a `RgceArea` (2.5.198.105).
+            area => {
+                let (rows, columns) = area_bounds(area)?;
+                self.rgce.push(ptg::AREA | VALUE_CLASS);
+                self.rgce.extend(rows[0].to_le_bytes());
+                self.rgce.extend(rows[1].to_le_bytes());
+                self.rgce.extend(columns[0].to_le_bytes());
+                self.rgce.extend(columns[1].to_le_bytes());
+            }
+        }
+        Ok(())
     }
 
     fn constant(&mut self, constant: &Constant) -> Result<()> {
@@ -184,6 +225,110 @@ impl Compiler {
         }
         Ok(())
     }
+}
+
+/// The `rw` and `column` of a `RgceLoc` ([MS-XLS] 2.5.198.106, with
+/// `ColRelU` 2.5.198.2): the column in bits 0–13, `colRelative` in bit 14,
+/// `rowRelative` in bit 15, both set for a relative reference.
+///
+/// # Errors
+///
+/// [`ErrorKind::LimitExceeded`] beyond the 65,536 rows and 256 columns of
+/// xls (spec §9.2).
+fn location(row: Row, column: Column) -> Result<(u16, u16)> {
+    let rw = u16::try_from(row.index)
+        .ok()
+        .filter(|_| row.index < ROWS)
+        .ok_or_else(|| {
+            Error::new(
+                ErrorKind::LimitExceeded,
+                format!(
+                    "row {} is beyond the 65,536 rows of xls",
+                    u64::from(row.index) + 1
+                ),
+            )
+        })?;
+    if column.index >= COLUMNS {
+        return Err(Error::new(
+            ErrorKind::LimitExceeded,
+            format!(
+                "column {} is beyond the 256 columns of xls",
+                u32::from(column.index) + 1
+            ),
+        ));
+    }
+    Ok((rw, col_rel(column.index, column.absolute, row.absolute)))
+}
+
+/// A `ColRelU`: the column, `colRelative` and `rowRelative`.
+fn col_rel(column: u16, column_absolute: bool, row_absolute: bool) -> u16 {
+    let mut bits = column;
+    if !column_absolute {
+        bits |= 0x4000;
+    }
+    if !row_absolute {
+        bits |= 0x8000;
+    }
+    bits
+}
+
+/// The `rowFirst`, `rowLast` and the `columnFirst`, `columnLast` of a
+/// `RgceArea` ([MS-XLS] 2.5.198.105). Spec §9.2: the ends are put in order,
+/// each with its own `$`, as Excel does (`B2:A1` is `A1:B2`). Whole columns
+/// cover the 65,536 rows and whole rows the 256 columns, with the missing
+/// part absolute, as in `class-columns` and `class-rows-range` of
+/// formula-probes.xls.
+fn area_bounds(area: Area) -> Result<([u16; 2], [u16; 2])> {
+    let (first, last) = match area {
+        Area::Cell(cell) => (cell, cell),
+        Area::Cells(first, last) => (first, last),
+        Area::Columns(first, last) => (
+            CellRef {
+                column: first,
+                row: Row {
+                    index: 0,
+                    absolute: true,
+                },
+            },
+            CellRef {
+                column: last,
+                row: Row {
+                    index: ROWS - 1,
+                    absolute: true,
+                },
+            },
+        ),
+        Area::Rows(first, last) => (
+            CellRef {
+                column: Column {
+                    index: 0,
+                    absolute: true,
+                },
+                row: first,
+            },
+            CellRef {
+                column: Column {
+                    index: COLUMNS - 1,
+                    absolute: true,
+                },
+                row: last,
+            },
+        ),
+        Area::Error => return Err(not_yet("#REF! references")),
+    };
+    let (row_first, row_last) = if first.row.index <= last.row.index {
+        (first.row, last.row)
+    } else {
+        (last.row, first.row)
+    };
+    let (column_first, column_last) = if first.column.index <= last.column.index {
+        (first.column, last.column)
+    } else {
+        (last.column, first.column)
+    };
+    let start = location(row_first, column_first)?;
+    let end = location(row_last, column_last)?;
+    Ok(([start.0, end.0], [start.1, end.1]))
 }
 
 /// The Ptg of a value operator ([MS-XLS] 2.5.198.104
@@ -340,6 +485,66 @@ mod tests {
         );
         assert_eq!(rgce("=((1))"), [0x1E, 1, 0, 0x15, 0x15]);
         assert_eq!(rgce("=-(1)%"), [0x1E, 1, 0, 0x15, 0x13, 0x14]);
+    }
+
+    // [MS-XLS] 2.5.198.84 PtgRef with a `RgceLoc`, as `local-ref` of
+    // formula-probes.xls: both relative flags set for `A1`.
+    #[test]
+    fn cell_references() {
+        assert_eq!(rgce("=A1"), [0x44, 0, 0, 0, 0xC0]);
+        assert_eq!(rgce("=$A$1"), [0x44, 0, 0, 0, 0]);
+        assert_eq!(rgce("=$A1"), [0x44, 0, 0, 0, 0x80]);
+        assert_eq!(rgce("=A$1"), [0x44, 0, 0, 0, 0x40]);
+        assert_eq!(rgce("=IV65536"), [0x44, 0xFF, 0xFF, 0xFF, 0xC0]);
+        assert_eq!(rgce("=b3+1"), [0x44, 2, 0, 1, 0xC0, 0x1E, 1, 0, 0x03]);
+    }
+
+    // [MS-XLS] 2.5.198.27 PtgArea with a `RgceArea`; whole columns and rows
+    // as `class-columns` and `class-rows-range` of formula-probes.xls.
+    #[test]
+    fn area_references() {
+        assert_eq!(rgce("=A1:B2"), [0x45, 0, 0, 1, 0, 0, 0xC0, 1, 0xC0]);
+        assert_eq!(rgce("=A1:A1"), [0x45, 0, 0, 0, 0, 0, 0xC0, 0, 0xC0]);
+        assert_eq!(rgce("=A:A"), [0x45, 0, 0, 0xFF, 0xFF, 0, 0x40, 0, 0x40]);
+        assert_eq!(rgce("=$A:$B"), [0x45, 0, 0, 0xFF, 0xFF, 0, 0, 1, 0]);
+        assert_eq!(rgce("=1:1"), [0x45, 0, 0, 0, 0, 0, 0x80, 0xFF, 0x80]);
+        assert_eq!(rgce("=$1:$3"), [0x45, 0, 0, 2, 0, 0, 0, 0xFF, 0]);
+    }
+
+    // Spec §9.2 (Q37): an area written backwards is put in order, each end
+    // with its own `$`.
+    #[test]
+    fn areas_are_put_in_order() {
+        assert_eq!(rgce("=B2:A1"), rgce("=A1:B2"));
+        assert_eq!(rgce("=B1:A2"), rgce("=A1:B2"));
+        assert_eq!(rgce("=C:A"), rgce("=A:C"));
+        assert_eq!(rgce("=3:1"), rgce("=1:3"));
+        // Rows from `A$1` (absolute) and `$B2` (relative), columns from `A`
+        // (relative) and `$B` (absolute).
+        assert_eq!(rgce("=$B2:A$1"), [0x45, 0, 0, 1, 0, 0, 0x40, 1, 0x80]);
+    }
+
+    // Spec §9.2: a reference beyond 65,536 × 256, valid in the grammar of
+    // xlsx, exceeds a limit of xls.
+    #[test]
+    fn references_beyond_the_grid() {
+        for text in [
+            "=A65537",
+            "=IW1",
+            "=A1:IW1",
+            "=A:IW",
+            "=1:65537",
+            "=XFD1048576",
+        ] {
+            let error = rejects(text);
+            assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{text}: {error}");
+        }
+        assert!(
+            rejects("=A70000")
+                .to_string()
+                .contains("row 70000 is beyond")
+        );
+        assert!(rejects("=IW1").to_string().contains("column 257 is beyond"));
     }
 
     // Spec §9.2: what the xls compiler refuses, besides the common checks.
