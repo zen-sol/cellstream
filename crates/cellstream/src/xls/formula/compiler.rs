@@ -2,7 +2,7 @@
 //! Syntax to the `Rgce` of a `CellParsedFormula` ([MS-XLS] 2.5.198.3), the
 //! Ptg tokens in reverse Polish order, in the form Excel writes.
 
-use super::function;
+use super::{Param, function};
 use crate::formula::ast::INTERSECTION;
 use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, InfixOp, OperandKind, PrefixOp,
@@ -102,13 +102,15 @@ mod ptg {
     pub(super) const NUM: u8 = 0x1F;
 }
 
-/// The class of a Ptg that has one ([MS-XLS] 2.5.198.44 `PtgDataType`),
-/// from the position of its operand. Sub-part 3.7f adds the array class and
-/// the classes of the arguments.
+/// The class of a Ptg that has one ([MS-XLS] 2.5.198.44 `PtgDataType`).
+/// [MS-XLS] only constrains it (2.5.198.104 `VALUE_TYPE`); spec §9.2 follows
+/// what Excel writes (formula-probes.xls, README of the fixtures): each
+/// position of an operand expects a class, and the operand takes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Class {
     Reference,
     Value,
+    Array,
 }
 
 impl Class {
@@ -117,7 +119,53 @@ impl Class {
         match self {
             Self::Reference => 0x20,
             Self::Value => 0x40,
+            Self::Array => 0x60,
         }
+    }
+
+    /// The class of the operands of a value operator in this position:
+    /// array in an array context, value otherwise.
+    fn of_values(self) -> Self {
+        if self == Self::Array {
+            Self::Array
+        } else {
+            Self::Value
+        }
+    }
+}
+
+/// The functions that can return a reference ([MS-XLSX] 2.2.2
+/// `ref-function-call`): of class reference where a reference is expected.
+const RETURN_REFERENCE: [&str; 5] = ["CHOOSE", "IF", "INDEX", "INDIRECT", "OFFSET"];
+
+/// The functions that return an array: of class array where a reference is
+/// expected, as `class-mmult` and the `return-array-*` probes of
+/// formula-probes.xls.
+const RETURN_ARRAY: [&str; 8] = [
+    "FREQUENCY",
+    "GROWTH",
+    "LINEST",
+    "LOGEST",
+    "MINVERSE",
+    "MMULT",
+    "TRANSPOSE",
+    "TREND",
+];
+
+/// Whether argument `position` (from 0) of `function` takes an array: the
+/// `val` parameters of class array in the `array-*` probes of
+/// formula-probes.xls (20 of the 24 that ECMA-376-1 §18.17.2 lets take a
+/// range; VALUE, TRANSPOSE, TYPE and TRUNC take a value).
+fn takes_array(function: &str, position: usize) -> bool {
+    match function {
+        "MODE" | "SUMPRODUCT" => true,
+        "MDETERM" | "MINVERSE" => position == 0,
+        "FORECAST" => (1..=2).contains(&position),
+        "CHITEST" | "CORREL" | "COVAR" | "FTEST" | "INTERCEPT" | "MMULT" | "PEARSON" | "PROB"
+        | "RSQ" | "SLOPE" | "STEYX" | "SUMX2MY2" | "SUMX2PY2" | "SUMXMY2" | "TTEST" => {
+            position <= 1
+        }
+        _ => false,
     }
 }
 
@@ -240,7 +288,7 @@ impl Compiler<'_> {
             // [MS-XLS] 2.5.198.104 `unary-expression`: the operand, then the
             // operator.
             Expr::Prefix { op, expr, .. } => {
-                self.expr(expr, Class::Value)?;
+                self.expr(expr, class.of_values())?;
                 self.rgce.push(match op {
                     PrefixOp::Plus => ptg::UPLUS,
                     PrefixOp::Minus => ptg::UMINUS,
@@ -248,7 +296,7 @@ impl Compiler<'_> {
                 Ok(())
             }
             Expr::Percent { expr, .. } => {
-                self.expr(expr, Class::Value)?;
+                self.expr(expr, class.of_values())?;
                 self.rgce.push(ptg::PERCENT);
                 Ok(())
             }
@@ -262,9 +310,9 @@ impl Compiler<'_> {
                 }
                 // `binary-value-expression`: both operands, then the
                 // operator.
-                self.expr(first, Class::Value)?;
+                self.expr(first, class.of_values())?;
                 for (op, operand) in rest {
-                    self.expr(operand, Class::Value)?;
+                    self.expr(operand, class.of_values())?;
                     self.rgce.push(value_operator(*op)?);
                 }
                 Ok(())
@@ -412,7 +460,6 @@ impl Compiler<'_> {
     /// [MS-XLS] 2.5.198.104 `function-call`: the arguments, then a
     /// `PtgFunc` (2.5.198.62) for a function with a fixed number of
     /// arguments or a `PtgFuncVar` (2.5.198.63) with the count. An argument
-    /// left out is a `PtgMissArg` (2.5.198.74).
     /// A function call, within the `NESTING_DEPTH` of [MS-XLS]
     /// 2.5.198.104: IF, CHOOSE and SUM with `PtgAttrSum` count too.
     fn call(&mut self, call: &Call, class: Class) -> Result<()> {
@@ -428,6 +475,19 @@ impl Compiler<'_> {
         result
     }
 
+    /// [MS-XLS] 2.5.198.104 `function-call`: the arguments, then a
+    /// `PtgFunc` (2.5.198.62) for a function with a fixed number of
+    /// arguments or a `PtgFuncVar` (2.5.198.63) with the count, in a
+    /// position that expects `class`.
+    ///
+    /// The function takes that class, except where a reference is expected:
+    /// there it is a reference only if it can return one, an array if it
+    /// returns an array, a value otherwise. An argument is a reference for a
+    /// `ref` or `ref / val` parameter of Ftab; for a `val` parameter, an
+    /// array if the parameter takes an array or the call is in an array
+    /// context, a value otherwise. The condition of IF and the index of
+    /// CHOOSE stay values in an array context (`array-ctx-if`,
+    /// `array-ctx-choose-index`).
     fn function_call(&mut self, call: &Call, class: Class) -> Result<()> {
         // Spec §9.2: the functions of Ftab that ECMA-376-1 defines.
         let Some(function) = function(&call.name) else {
@@ -440,14 +500,29 @@ impl Compiler<'_> {
         if VOLATILE.contains(&function.index) {
             self.volatile = true;
         }
+        let own = match class {
+            Class::Reference if RETURN_REFERENCE.contains(&function.name) => Class::Reference,
+            Class::Reference if RETURN_ARRAY.contains(&function.name) => Class::Array,
+            Class::Reference => Class::Value,
+            other => other,
+        };
+        let lazy = function.index == IF || function.index == CHOOSE;
+        let classes: Vec<Class> = (0..call.args.len())
+            .map(|position| match function.params.get(position) {
+                Some(Param::R | Param::RV) => Class::Reference,
+                _ if takes_array(function.name, position) => Class::Array,
+                _ if class == Class::Array && !(lazy && position == 0) => Class::Array,
+                _ => Class::Value,
+            })
+            .collect();
         if function.index == IF {
-            return self.if_expression(&call.args, class);
+            return self.if_expression(&call.args, &classes, own);
         }
         if function.index == CHOOSE {
-            return self.choose_expression(&call.args, class);
+            return self.choose_expression(&call.args, &classes, own);
         }
-        for argument in &call.args {
-            self.argument(argument)?;
+        for (argument, &class) in call.args.iter().zip(&classes) {
+            self.argument(argument, class)?;
         }
         // 2.5.198.104 `expression PtgAttrSum`: Excel writes SUM with one
         // argument as a PtgAttrSum (2.5.198.41) instead of a PtgFuncVar.
@@ -456,11 +531,11 @@ impl Compiler<'_> {
             return Ok(());
         }
         if function.fixed {
-            self.rgce.push(ptg::FUNC | class.bits());
+            self.rgce.push(ptg::FUNC | own.bits());
         } else {
             // `check_arguments` keeps the count within the 30 of Ftab.
             let count = u8::try_from(call.args.len()).unwrap_or(u8::MAX);
-            self.rgce.extend([ptg::FUNC_VAR | class.bits(), count]);
+            self.rgce.extend([ptg::FUNC_VAR | own.bits(), count]);
         }
         // `iftab`, or `tab` with `fCeFunc` 0.
         self.rgce.extend(function.index.to_le_bytes());
@@ -469,9 +544,9 @@ impl Compiler<'_> {
 
     /// An argument of a function: an expression, or a `PtgMissArg`
     /// (2.5.198.74) if left out.
-    fn argument(&mut self, argument: &Argument) -> Result<()> {
+    fn argument(&mut self, argument: &Argument, class: Class) -> Result<()> {
         match argument {
-            Argument::Expr(expr) => self.expr(expr, Class::Value),
+            Argument::Expr(expr) => self.expr(expr, class),
             Argument::Empty(_) => {
                 self.rgce.push(ptg::MISS_ARG);
                 Ok(())
@@ -484,16 +559,17 @@ impl Compiler<'_> {
     /// second branch, each branch followed by a `PtgAttrGoto` (2.5.198.35)
     /// that skips to the end, then the `PtgFuncVar` of IF. `args` holds 2 or
     /// 3 arguments, as [`super::Function::check_arguments`] checked.
-    fn if_expression(&mut self, args: &[Argument], class: Class) -> Result<()> {
+    fn if_expression(&mut self, args: &[Argument], classes: &[Class], class: Class) -> Result<()> {
         let Some((condition, branches)) = args.split_first() else {
             return Ok(());
         };
-        self.argument(condition)?;
+        let mut classes = classes.iter().copied();
+        self.argument(condition, classes.next().unwrap_or(Class::Value))?;
         self.rgce.extend([ptg::ATTR, ptg::ATTR_IF, 0, 0]);
         let attr_if = self.rgce.len();
         let mut gotos = Vec::with_capacity(branches.len());
         for branch in branches {
-            self.argument(branch)?;
+            self.argument(branch, classes.next().unwrap_or(Class::Reference))?;
             self.rgce.extend([ptg::ATTR, ptg::ATTR_GOTO, 0, 0]);
             gotos.push(self.rgce.len());
         }
@@ -521,11 +597,17 @@ impl Compiler<'_> {
     /// formula-probes.xls: the first is the size of `rgOffset`, the one after
     /// choice n reaches past its `PtgAttrGoto`. `args` holds 2 to 30
     /// arguments, as [`super::Function::check_arguments`] checked.
-    fn choose_expression(&mut self, args: &[Argument], class: Class) -> Result<()> {
+    fn choose_expression(
+        &mut self,
+        args: &[Argument],
+        classes: &[Class],
+        class: Class,
+    ) -> Result<()> {
         let Some((index, choices)) = args.split_first() else {
             return Ok(());
         };
-        self.argument(index)?;
+        let mut classes = classes.iter().copied();
+        self.argument(index, classes.next().unwrap_or(Class::Value))?;
         // At most 29 choices: `cOffset` and the offsets fit in a u16.
         let count = u16::try_from(choices.len()).unwrap_or(u16::MAX);
         self.rgce.extend([ptg::ATTR, ptg::ATTR_CHOOSE]);
@@ -534,7 +616,7 @@ impl Compiler<'_> {
         self.rgce.resize(offsets + 2 * (choices.len() + 1), 0);
         let mut gotos = Vec::with_capacity(choices.len());
         for choice in choices {
-            self.argument(choice)?;
+            self.argument(choice, classes.next().unwrap_or(Class::Reference))?;
             self.rgce.extend([ptg::ATTR, ptg::ATTR_GOTO, 0, 0]);
             gotos.push(self.rgce.len());
         }
@@ -871,16 +953,50 @@ mod tests {
     }
 
     /// The probes of `Build-FormulaProbes` in make-fixtures.ps1 that the
-    /// compiler writes as Excel does, by their index in the dump.
+    /// compiler writes as Excel does, by their index in the dump: all but
+    /// the array constants (refused, #122), the spaces (dropped, #99) and
+    /// `mem-local-top` (`PtgMemArea`, Q47).
     const PROBES: &[(usize, &str, &str)] = &[
         (0, "class-cell-ref", "=data!A1"),
-        (22, "local-ref", "=A1"),
         (1, "class-ref-in-val", "=ABS(data!A1)"),
         (2, "class-area-in-val", "=ABS(data!A1:A3)"),
+        (3, "class-area-in-refval", "=SUM(data!A1:A3)"),
+        (4, "class-sum-three", "=SUM(data!A1,data!A2,data!A3)"),
+        (5, "class-array-param", "=SUMPRODUCT(data!A1:A3,data!B1:B3)"),
+        (6, "class-array-op", "=SUMPRODUCT(data!A1:A3*data!B1:B3)"),
+        (7, "class-mmult", "=SUM(MMULT(data!A1:B2,data!A1:B2))"),
+        (8, "class-index-ref", "=INDEX(data!A1:B3,2,1)"),
+        (9, "class-index-in-sum", "=SUM(INDEX(data!A1:B3,0,1))"),
+        (10, "class-offset", "=SUM(OFFSET(data!A1,0,0,3,1))"),
+        (11, "class-indirect", "=SUM(INDIRECT(\"data!A1:A3\"))"),
+        (12, "class-isref", "=ISREF(data!A1)"),
+        (13, "class-rows", "=ROWS(data!A1:B3)"),
+        (14, "class-areas-union", "=AREAS((data!A1,data!B1))"),
+        (15, "class-vlookup", "=VLOOKUP(2,data!A1:B3,2,FALSE)"),
+        (16, "class-match", "=MATCH(2,data!A1:A3,0)"),
+        (17, "class-countif", "=COUNTIF(data!A1:A3,\">1\")"),
+        (18, "class-sumif", "=SUMIF(data!A1:A3,\">1\",data!B1:B3)"),
+        (19, "class-op-on-area", "=SUM(data!A1:A3*2)"),
+        (20, "class-columns", "=SUM(data!A:A)"),
+        (21, "class-rows-range", "=SUM(data!1:1)"),
+        (22, "local-ref", "=A1"),
+        (23, "local-area", "=SUM(A1:A2)"),
         (24, "attr-if", "=IF(data!A1>1,\"a\",\"b\")"),
-        (48, "const-missing-arg", "=IF(data!A1,,1)"),
+        (25, "attr-if-two", "=IF(data!A1>1,data!A2)"),
+        (26, "attr-if-nested", "=IF(data!A1>1,IF(data!A2>1,1,2),3)"),
+        (27, "attr-choose", "=CHOOSE(2,data!A1,data!A2,data!A3)"),
+        (
+            28,
+            "attr-choose-mixed",
+            "=CHOOSE(2,\"x\",data!A1+1,SUM(data!A1:A3))",
+        ),
+        (29, "attr-sum-single", "=SUM(data!A1)"),
+        (30, "mem-intersection", "=SUM(data!A1:A2 data!A2:A3)"),
+        (31, "mem-union", "=SUM((data!A1,data!A3))"),
+        (32, "mem-range-op", "=SUM(data!A1:INDEX(data!A1:A3,2))"),
         (33, "volatile-now", "=NOW()"),
         (34, "volatile-rand", "=RAND()"),
+        (35, "volatile-offset", "=OFFSET(data!A1,1,0)"),
         (36, "op-unary", "=-data!A1^2"),
         (37, "op-percent", "=data!A1%"),
         (38, "op-plus", "=+data!A1"),
@@ -891,10 +1007,10 @@ mod tests {
         (43, "const-num", "=0.5"),
         (44, "const-bool", "=TRUE"),
         (45, "const-error", "=#N/A"),
-        (98, "ref-error-const", "=#REF!"),
-        (99, "volatile-today", "=TODAY()"),
-        (101, "volatile-info", "=INFO(\"numfile\")"),
+        (48, "const-missing-arg", "=IF(data!A1,,1)"),
         (50, "sheet-quoted", "='Altro foglio'!A1"),
+        (51, "sheet-3d", "=SUM(data:S3!A1)"),
+        (52, "sheet-3d-quoted", "=SUM('data:Altro foglio'!A1)"),
         (53, "result-empty-string", "=\"\""),
         (54, "result-bool", "=1<2"),
         (55, "result-error", "=NA()"),
@@ -916,6 +1032,109 @@ mod tests {
             "args-31",
             "=SUM(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31)",
         ),
+        (62, "class-nested-in-array", "=SUMPRODUCT(ABS(data!A1:A3))"),
+        (63, "class-value-in-refval", "=SUM(ABS(data!A1:A3))"),
+        (
+            64,
+            "class-if-in-refval",
+            "=SUM(IF(data!A1>1,data!A1:A3,data!B1:B3))",
+        ),
+        (
+            65,
+            "class-choose-in-refval",
+            "=SUM(CHOOSE(1,data!A1:A3,data!B1:B3))",
+        ),
+        (66, "class-ref-func-op", "=INDEX(data!A1:B3,2,1)+1"),
+        (67, "class-op-on-area-top", "=-data!A1:A3"),
+        (68, "array-value", "=VALUE(data!A1:A3)"),
+        (69, "array-transpose", "=TRANSPOSE(data!A1:A3)"),
+        (70, "array-type", "=TYPE(data!A1:A3)"),
+        (71, "array-mdeterm", "=MDETERM(data!A1:B2)"),
+        (72, "array-minverse", "=MINVERSE(data!A1:B2)"),
+        (73, "array-mmult-top", "=MMULT(data!A1:B2,data!A1:B2)"),
+        (74, "array-trunc", "=TRUNC(data!A1:A3)"),
+        (75, "array-sumxmy2", "=SUMXMY2(data!A1:A3,data!B1:B3)"),
+        (76, "array-sumx2my2", "=SUMX2MY2(data!A1:A3,data!B1:B3)"),
+        (77, "array-sumx2py2", "=SUMX2PY2(data!A1:A3,data!B1:B3)"),
+        (78, "array-chitest", "=CHITEST(data!A1:A3,data!B1:B3)"),
+        (79, "array-correl", "=CORREL(data!A1:A3,data!B1:B3)"),
+        (80, "array-covar", "=COVAR(data!A1:A3,data!B1:B3)"),
+        (
+            81,
+            "array-forecast",
+            "=FORECAST(data!A1:A3,data!A1:A3,data!B1:B3)",
+        ),
+        (82, "array-ftest", "=FTEST(data!A1:A3,data!B1:B3)"),
+        (83, "array-intercept", "=INTERCEPT(data!A1:A3,data!B1:B3)"),
+        (84, "array-pearson", "=PEARSON(data!A1:A3,data!B1:B3)"),
+        (85, "array-rsq", "=RSQ(data!A1:A3,data!B1:B3)"),
+        (86, "array-steyx", "=STEYX(data!A1:A3,data!B1:B3)"),
+        (87, "array-slope", "=SLOPE(data!A1:A3,data!B1:B3)"),
+        (
+            88,
+            "array-ttest",
+            "=TTEST(data!A1:A3,data!B1:B3,data!A1:A3,data!A1:A3)",
+        ),
+        (
+            89,
+            "array-prob",
+            "=PROB(data!A1:A3,data!B1:B3,data!A1:A3,data!A1:A3)",
+        ),
+        (90, "array-mode", "=MODE(data!A1:A3)"),
+        (91, "order-cells", "=SUM(data!B2:A1)"),
+        (92, "order-mixed", "=SUM(data!$B2:A$1)"),
+        (93, "order-columns", "=SUM(data!C:A)"),
+        (94, "order-rows", "=SUM(data!3:1)"),
+        (95, "order-local", "=SUM(B2:A1)"),
+        (96, "ref-error-sheet", "='Altro foglio'!#REF!"),
+        (97, "ref-error-range", "=SUM(A1:#REF!)"),
+        (98, "ref-error-const", "=#REF!"),
+        (99, "volatile-today", "=TODAY()"),
+        (100, "volatile-cell", "=CELL(\"row\",data!A1)"),
+        (101, "volatile-info", "=INFO(\"numfile\")"),
+        (102, "return-array-transpose", "=SUM(TRANSPOSE(data!A1:A3))"),
+        (103, "return-array-minverse", "=SUM(MINVERSE(data!A1:B2))"),
+        (
+            104,
+            "return-array-frequency",
+            "=SUM(FREQUENCY(data!A1:A3,data!B1:B3))",
+        ),
+        (105, "return-array-linest", "=SUM(LINEST(data!A1:A3))"),
+        (106, "return-array-logest", "=SUM(LOGEST(data!A1:A3))"),
+        (107, "return-array-trend", "=SUM(TREND(data!A1:A3))"),
+        (108, "return-array-growth", "=SUM(GROWTH(data!A1:A3))"),
+        (109, "array-ctx-index", "=SUMPRODUCT(INDEX(data!A1:B3,0,1))"),
+        (
+            110,
+            "array-ctx-if",
+            "=SUMPRODUCT(IF(data!A1:A3>1,data!A1:A3,0))",
+        ),
+        (
+            111,
+            "array-ctx-refval",
+            "=SUMPRODUCT(SUM(data!A1:A3)*data!A1:A3)",
+        ),
+        (112, "array-ctx-choose", "=SUMPRODUCT(CHOOSE(1,data!A1:A3))"),
+        (113, "ref-error-op", "=#REF!+1"),
+        (114, "ref-error-val", "=ABS(#REF!)"),
+        (115, "ref-error-refval", "=SUM(#REF!)"),
+        (116, "if-top-area", "=IF(data!A1>1,data!A1:A3)"),
+        (
+            117,
+            "array-ctx-choose-index",
+            "=SUMPRODUCT(CHOOSE(data!A1:A3,data!A1:A3,data!B1:B3,data!B1:B3))",
+        ),
+        (
+            118,
+            "array-ctx-choose-op",
+            "=SUMPRODUCT(CHOOSE(data!A1:A3*1,data!A1:A3,data!B1:B3,data!B1:B3))",
+        ),
+        (119, "mem-top-isect", "=data!A1:A2 data!A2:A3"),
+        (120, "mem-top-union", "=(data!A1,data!B1)"),
+        (121, "mem-top-range-op", "=data!A1:INDEX(data!A1:A3,2)"),
+        (122, "mem-in-val", "=ABS(data!A1:A2 data!A2:A3)"),
+        (123, "mem-in-array", "=SUMPRODUCT(data!A1:A3 data!A1:B3)"),
+        (124, "mem-nested", "=SUM((data!A1,data!B1) data!A1)"),
     ];
 
     // The bytes Excel wrote in formula-probes.xls ([#106]). Beyond a limit
@@ -1137,7 +1356,7 @@ mod tests {
         assert_eq!(
             rgce("=INDEX(A1:B2,,1)"),
             [
-                0x45, 0, 0, 1, 0, 0, 0xC0, 1, 0xC0, 0x16, 0x1E, 1, 0, 0x42, 3, 29, 0
+                0x25, 0, 0, 1, 0, 0, 0xC0, 1, 0xC0, 0x16, 0x1E, 1, 0, 0x42, 3, 29, 0
             ]
         );
         // Spec §5.2: the prefix stays on a function outside the table of
@@ -1202,17 +1421,13 @@ mod tests {
                 3, 0, 0x42, 3, 1, 0
             ]
         );
-        // `attr-if-two` but for the class of the branch (sub-part 3.7f).
-        let two = rgce("=IF(data!A1>1,data!A2)");
-        let saved = excel(25);
-        assert_eq!(two.len(), saved.len());
-        assert_eq!(two[..15], saved[..15]);
-        assert_eq!(two[16..], saved[16..]);
+        assert_eq!(rgce("=IF(data!A1>1,data!A2)"), excel(25), "attr-if-two");
         // A nested IF has its own tokens; the outer offsets count them.
-        let nested = rgce("=IF(data!A1>1,IF(data!A2>1,1,2),3)");
-        let saved = excel(26);
-        assert_eq!(nested.len(), saved.len());
-        assert_eq!(nested[..15], saved[..15], "attr-if-nested, outer PtgAttrIf");
+        assert_eq!(
+            rgce("=IF(data!A1>1,IF(data!A2>1,1,2),3)"),
+            excel(26),
+            "attr-if-nested"
+        );
     }
 
     // [MS-XLS] 2.5.198.41 PtgAttrSum for SUM with one argument, as
@@ -1225,8 +1440,7 @@ mod tests {
             rgce("=SUM(SUM(1))"),
             [0x1E, 1, 0, 0x19, 0x10, 0, 0, 0x19, 0x10, 0, 0]
         );
-        // `attr-sum-single` but for the class of the reference (3.7f).
-        assert_eq!(rgce("=SUM(data!A1)")[1..], excel(29)[1..]);
+        assert_eq!(rgce("=SUM(data!A1)"), excel(29), "attr-sum-single");
     }
 
     // Spec §9.2 (Q39): a Formula calling a volatile function starts with a
@@ -1333,18 +1547,11 @@ mod tests {
                 0x64, 0
             ]
         );
-        // `attr-choose` but for the class of the choices (sub-part 3.7f):
-        // the bytes from the index through the offsets, and the end.
-        let choose = rgce("=CHOOSE(2,data!A1,data!A2,data!A3)");
-        let saved = excel(27);
-        assert_eq!(choose.len(), saved.len());
-        assert_eq!(choose[..15], saved[..15], "attr-choose: PtgAttrChoose");
         assert_eq!(
-            choose[22..26],
-            saved[22..26],
-            "attr-choose: first PtgAttrGoto"
+            rgce("=CHOOSE(2,data!A1,data!A2,data!A3)"),
+            excel(27),
+            "attr-choose"
         );
-        assert_eq!(choose[choose.len() - 8..], saved[saved.len() - 8..]);
         // A choice left out is a PtgMissArg.
         assert_eq!(rgce("=CHOOSE(1,,2)")[13], 0x16);
     }
@@ -1379,6 +1586,7 @@ mod tests {
         let mut sheets = vec![0x49, 15, 0, 0x3A, 0, 0, 0, 0, 0, 0xC0];
         sheets.extend([0x3A, 0, 0, 2, 0, 0, 0xC0, 0x10, 0x15]);
         assert_eq!(rgce("=(data!A1,data!A3)"), sheets);
+        // In SUM (`mem-union`) the mem token is of class reference.
         assert_eq!(excel(31)[1..18], sheets[1..18], "mem-union");
     }
 
@@ -1397,6 +1605,7 @@ mod tests {
                 0x47, 0x17, 0, 0, 0, 11, 0, 0x24, 0, 0, 0, 0xC0, 0x2A, 0, 0, 0, 0, 0x11
             ]
         );
+        // In SUM (`ref-error-range`) the mem token is of class reference.
         assert_eq!(range[1..], excel(97)[1..18], "ref-error-range");
         assert_eq!(rgce("=data!A1:#REF!")[0], 0x49);
         assert_eq!(rgce("=A1:INDEX(#REF!,1)")[0], 0x49);
