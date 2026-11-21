@@ -227,7 +227,7 @@ Gli xls si generano con lo stesso esempio della Fase 1 (`cargo run --release --e
 | `13-formula-results.xls` | Un Cached Result per tipo di `FormulaValue`: numero, String, Bool (`VERO`), errore (`#N/D`), stringa vuota e nessun risultato (entrambi vuoti, tipo 3), data con il formato di data breve, String da 32.767 caratteri e da 20.000 `€` (record `String` e `Continue` da 8.224 byte, Q34: C mostra la lunghezza) e una Formula con allineamento Riempimento (`fFill`). Dopo Ctrl+Alt+F9 nessun valore cambia. |
 | `14-formula-limits.xls` | Formule ai limiti di [MS-XLS] 2.5.198.104 e di Ftab: 8 funzioni annidate, 8 IF annidati, SUM con 30 argomenti, CHOOSE con 29 scelte, 40 operandi in attesa, 1.799 byte pesati, tre costanti da 255 caratteri. Ogni etichetta in A dice il risultato; dopo Ctrl+Alt+F9 non cambia. Oltre questi limiti cellstream rifiuta la Formula, mentre Excel scrive `#VALUE!` (`formula-probes.xls`). |
 
-Verificati prima con l'oracolo LibreOffice (§12): tutti i controlli di `12-formulas.xls` danno `ok` tranne `INDIRECT("data!A1:A3")`, che LibreOffice valuta `#RIF!` perché legge il testo con la propria sintassi (`data.A1:A3`); in Excel deve dare 6.
+Verificati prima con l'oracolo LibreOffice (§12): tutti i controlli di `12-formulas.xls` danno `ok` tranne `INDIRECT("data!A1:A3")`, che LibreOffice valuta `#RIF!` perché legge il testo con la propria sintassi (`data.A1:A3`); in Excel deve dare 6. Da quando l'atteso di `=SUM(TRANSPOSE(data!A1:A3))` è `#VALUE!`, come in Excel (esito qui sotto), LibreOffice dà `DIFF` anche lì, perché calcola 6.
 
 Infine: risalvare ogni file da Excel come xls con il prefisso `excel-`, con le stesse precauzioni della Fase 1 per i dati personali, e committarli in questa cartella.
 
@@ -236,7 +236,7 @@ Infine: risalvare ogni file da Excel come xls con il prefisso `excel-`, con le s
 - `13` dava "Errore nel file. Possibile perdita di dati". Dividendo il file un caso alla volta, la causa è una Formula `=""`, con il Cached Result stringa vuota o senza, perché il BOF dichiarava `verXLHigh` e `verLastXLSaved` = 0. Con 7 (Excel 2013) o 8 (ciò che scrive Excel 16) si apre pulito; cellstream scrive ora 7 (spec §9.2). Le String lunghe divise in record da 8.224 byte reggono (Q34);
 - foglio *Recalc*: Excel mostra 2, cioè ricalcola all'apertura, con qualunque versione nel BOF: manca `RecalcId` ([#148](https://github.com/zen-sol/cellstream/issues/148));
 - `INDIRECT("data!A1:A3")` dà 6;
-- l'unico `DIFF` è `=SUM(TRANSPOSE(data!A1:A3))`: Excel dà `#VALUE!` (intersezione implicita, l'argomento di TRANSPOSE è di classe value), come nella prova 102 di `formula-probes.xls`. Il 6 atteso veniva da LibreOffice, che calcola TRANSPOSE come matrice.
+- l'unico `DIFF` è `=SUM(TRANSPOSE(data!A1:A3))`: Excel dà `#VALUE!` (intersezione implicita, l'argomento di TRANSPOSE è di classe value), come nella prova 102 di `formula-probes.xls`. Il 6 atteso veniva da LibreOffice, che calcola TRANSPOSE come matrice; ora l'atteso è `#VALUE!`. Lo stesso in `11-formulas.xlsx`, dove Excel mostra `=SUM(TRANSPOSE(@data!A1:A3))`.
 
 Gli xlsx si generano con l'esempio della Fase 2 (`cargo run --release --example xlsx_checklist -- C:\percorso\checklist-xlsx`), che aggiunge i file da `11` a `16`. Le coppie da `12` a `16` sono un file scritto da cellstream e una copia riscritta oltre ciò che cellstream scrive, come `08-number-format-128.xlsx`.
 
@@ -249,6 +249,6 @@ Gli xlsx si generano con l'esempio della Fase 2 (`cargo run --release --example 
 | `15-formula-255-character-constant.xlsx`, `15-formula-256-character-constant.xlsx` | Costante di testo da 255 caratteri (LEN = 255); la copia 256. |
 | `16-let-xlpm.xlsx`, `16-let-_xlpm.xlsx` | `LET(x,1,x+1)` = 2, con i parametri `xlpm.x` come scrive [MS-XLSX] 2.2.2 e, nella copia, `_xlpm.x`. Si adotta la forma che Excel apre senza riparazione (§9.1). |
 
-Ciò che regge oltre il limite di cellstream (le copie) o la forma di `LET` che Excel ripara si riportano in §5.2 e §9.1. Verificati prima con LibreOffice: in `11-formulas.xlsx` tutti i controlli danno `ok` tranne due stranezze note di LibreOffice con l'xlsx: non decodifica `_x005F_` (§16) e legge l'Error Value `#REF!` di una costante e di `=#REF!+1` come `#NOME?` (in xls lo legge giusto). Excel decide.
+Ciò che regge oltre il limite di cellstream (le copie) o la forma di `LET` che Excel ripara si riportano in §5.2 e §9.1. Verificati prima con LibreOffice: in `11-formulas.xlsx` tutti i controlli danno `ok` tranne due stranezze note di LibreOffice con l'xlsx: non decodifica `_x005F_` (§16) e legge l'Error Value `#REF!` di una costante e di `=#REF!+1` come `#NOME?` (in xls lo legge giusto). Come in xls, dà 6 invece di `#VALUE!` per `=SUM(TRANSPOSE(data!A1:A3))`. Excel decide.
 
 Infine si risalvano come xlsx con il prefisso `excel-` i file che Excel apre senza riparazione, con le precauzioni della Fase 2 per i dati personali e il percorso.
