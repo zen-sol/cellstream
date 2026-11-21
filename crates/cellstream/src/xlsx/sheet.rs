@@ -1,0 +1,553 @@
+//! The rows of a Worksheet part when reading ([ECMA-376-1] §18.3.1.73
+//! row, §18.3.1.4 c, §18.18.11 `ST_CellType`; spec §9.0, §9.1).
+
+use std::io::{BufReader, Read, Seek};
+
+use super::package::MAIN_NS;
+use super::sst::decode_xstring;
+use crate::memory::MemoryBudget;
+use crate::row::RowBuffer;
+use crate::serial::{DateKind, DateSystem, serial_value};
+use crate::xml_reader::{XmlEvent, XmlReader};
+use crate::zip_source::ZipEntry;
+use crate::{
+    Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value,
+};
+
+/// The last 0-based row of the grid (spec §9.0).
+const MAX_ROW: u32 = 1_048_575;
+/// The last 0-based column of the grid.
+const MAX_COLUMN: u32 = 16_383;
+
+/// What the rows need from the Workbook.
+pub(super) struct Context<'a> {
+    pub(super) styles: &'a [Style],
+    pub(super) date_kinds: &'a [Option<DateKind>],
+    pub(super) system: DateSystem,
+    pub(super) raw_dates: bool,
+}
+
+/// The reader of the rows of one Sheet.
+pub(super) struct SheetReader<R> {
+    xml: XmlReader<BufReader<ZipEntry<R>>>,
+    part: String,
+    sheet: String,
+    depth: usize,
+    /// Inside `<sheetData>`; after it, no more rows.
+    in_data: bool,
+    done: bool,
+    /// The last row met, even without present Cells.
+    last_row: Option<u32>,
+    /// The last column met in the row, even of a Cell that is not present.
+    last_column: Option<u32>,
+    /// The text of the current `<v>` or `<is>`, accounted in the budget.
+    text: String,
+    text_reserved: usize,
+}
+
+/// The Cell being read.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "where the reader is inside the Cell"
+)]
+struct CellState {
+    column: u32,
+    style: u32,
+    kind: Option<String>,
+    /// Inside `<v>`, inside `<is>`, inside a `<t>` of `<is>`, inside
+    /// `<rPh>`.
+    in_v: bool,
+    in_is: bool,
+    in_t: bool,
+    in_phonetic: bool,
+    has_v: bool,
+    has_is: bool,
+}
+
+impl<R: Read + Seek> SheetReader<R> {
+    /// A reader of the Worksheet part `part`, the Sheet `sheet`.
+    pub(super) fn new(entry: ZipEntry<R>, part: &str, sheet: &str) -> Self {
+        Self {
+            xml: XmlReader::new(BufReader::new(entry), part),
+            part: part.to_owned(),
+            sheet: sheet.to_owned(),
+            depth: 0,
+            in_data: false,
+            done: false,
+            last_row: None,
+            last_column: None,
+            text: String::new(),
+            text_reserved: 0,
+        }
+    }
+
+    /// Reads the next row with present Cells into `row`; `false` at the end
+    /// of the rows.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a broken part, a row or a Cell out of
+    /// order or past the grid, or a value that cannot be read;
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the row does not fit;
+    /// [`ErrorKind::Io`] if reading fails.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one loop over the elements of sheetData reads best whole"
+    )]
+    pub(super) fn next_row(
+        &mut self,
+        context: &Context<'_>,
+        row: &mut RowBuffer,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
+        if self.done {
+            return Ok(false);
+        }
+        let mut cell: Option<CellState> = None;
+        let mut in_row = false;
+        loop {
+            match self.xml.next(budget)? {
+                XmlEvent::Start(element) => {
+                    self.depth += 1;
+                    match self.depth {
+                        2 => self.in_data = element.is(MAIN_NS, "sheetData"),
+                        3 if self.in_data && element.is(MAIN_NS, "row") => {
+                            let index = match element.attribute(None, "r")? {
+                                Some(r) => r
+                                    .trim()
+                                    .parse::<u32>()
+                                    .ok()
+                                    .and_then(|r| r.checked_sub(1))
+                                    .ok_or_else(|| {
+                                        fault(
+                                            &self.sheet,
+                                            &self.part,
+                                            self.last_row.unwrap_or(0),
+                                            None,
+                                            &format!("the row number {r:?} cannot be read"),
+                                        )
+                                    })?,
+                                // Spec §9.1: without `r`, the next row.
+                                None => self.last_row.map_or(0, |last| last.saturating_add(1)),
+                            };
+                            // Spec §9.0: rows only go forward.
+                            if self.last_row.is_some_and(|last| index <= last) {
+                                return Err(fault(
+                                    &self.sheet,
+                                    &self.part,
+                                    index,
+                                    None,
+                                    "a row does not come after the previous one",
+                                ));
+                            }
+                            self.last_row = Some(index);
+                            self.last_column = None;
+                            row.start(index);
+                            in_row = true;
+                        }
+                        4 if in_row && element.is(MAIN_NS, "c") => {
+                            let index = self.last_row.unwrap_or(0);
+                            let column = match element.attribute(None, "r")? {
+                                Some(reference) => {
+                                    let (at_row, column) = parse_reference(&reference).ok_or_else(|| {
+                                        fault(
+                                            &self.sheet,
+                                            &self.part,
+                                            index,
+                                            None,
+                                            &format!("the Cell reference {reference:?} cannot be read"),
+                                        )
+                                    })?;
+                                    if at_row != index {
+                                        return Err(fault(
+                                            &self.sheet,
+                                            &self.part,
+                                            index,
+                                            None,
+                                            &format!("the Cell {reference} is not in its row"),
+                                        ));
+                                    }
+                                    column
+                                }
+                                None => self.last_column.map_or(0, |last| last.saturating_add(1)),
+                            };
+                            // Spec §9.0: a Cell does not go back, nor repeat.
+                            if self.last_column.is_some_and(|last| column <= last) {
+                                return Err(fault(
+                                    &self.sheet,
+                                    &self.part,
+                                    index,
+                                    Some(column),
+                                    "a Cell does not come after the previous one in its row",
+                                ));
+                            }
+                            self.last_column = Some(column);
+                            let style = match element.attribute(None, "s")? {
+                                Some(s) => s.trim().parse().map_err(|_| {
+                                    fault(
+                                        &self.sheet,
+                                        &self.part,
+                                        index,
+                                        None,
+                                        &format!("the Style index {s:?} cannot be read"),
+                                    )
+                                })?,
+                                None => 0,
+                            };
+                            cell = Some(CellState {
+                                column,
+                                style,
+                                kind: element.attribute(None, "t")?.map(String::from),
+                                in_v: false,
+                                in_is: false,
+                                in_t: false,
+                                in_phonetic: false,
+                                has_v: false,
+                                has_is: false,
+                            });
+                            self.text.clear();
+                        }
+                        5 => {
+                            if let Some(cell) = cell.as_mut() {
+                                if element.is(MAIN_NS, "v") {
+                                    cell.in_v = true;
+                                    cell.has_v = true;
+                                } else if element.is(MAIN_NS, "is") {
+                                    cell.in_is = true;
+                                    cell.has_is = true;
+                                }
+                            }
+                        }
+                        6 | 7 => {
+                            if let Some(cell) = cell.as_mut().filter(|cell| cell.in_is) {
+                                // [ECMA-376-1] §18.4.6 rPh: phonetic guides
+                                // are not part of the text (spec §9.1).
+                                if self.depth == 6 && element.is(MAIN_NS, "rPh") {
+                                    cell.in_phonetic = true;
+                                } else if element.is(MAIN_NS, "t") && !cell.in_phonetic {
+                                    cell.in_t = true;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                XmlEvent::Text(piece) => {
+                    if cell.as_ref().is_some_and(|cell| cell.in_v || cell.in_t) {
+                        let need = self.text.len().saturating_add(piece.len());
+                        if need > self.text_reserved {
+                            let grown = need.max(self.text_reserved.saturating_mul(2));
+                            budget
+                                .reserve(grown - self.text_reserved)
+                                .map_err(|error| {
+                                    error.with_location(place(
+                                        &self.sheet,
+                                        &self.part,
+                                        self.last_row,
+                                        cell.as_ref().map(|c| c.column),
+                                    ))
+                                })?;
+                            self.text_reserved = grown;
+                            self.text.reserve(grown.saturating_sub(self.text.len()));
+                        }
+                        self.text.push_str(&piece);
+                    }
+                }
+                XmlEvent::End => {
+                    let closed = self.depth;
+                    self.depth = self.depth.saturating_sub(1);
+                    match closed {
+                        2 if self.in_data => {
+                            self.in_data = false;
+                            self.done = true;
+                            return Ok(false);
+                        }
+                        3 if in_row => {
+                            in_row = false;
+                            if !row.is_empty() {
+                                return Ok(true);
+                            }
+                        }
+                        4 => {
+                            if let Some(state) = cell.take() {
+                                let at = Where {
+                                    sheet: &self.sheet,
+                                    part: &self.part,
+                                    row: self.last_row.unwrap_or(0),
+                                };
+                                finish_cell(&state, &self.text, &at, context, row, budget)?;
+                            }
+                        }
+                        5 => {
+                            if let Some(cell) = cell.as_mut() {
+                                cell.in_v = false;
+                                cell.in_is = false;
+                            }
+                        }
+                        6 | 7 => {
+                            if let Some(cell) = cell.as_mut() {
+                                if closed == 6 {
+                                    cell.in_phonetic = false;
+                                }
+                                cell.in_t = false;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                XmlEvent::Eof => {
+                    self.done = true;
+                    return Ok(false);
+                }
+                XmlEvent::Other => {}
+            }
+        }
+    }
+
+    /// Gives back what the reader accounted in `budget`.
+    pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
+        self.xml.release(budget);
+        budget.release(self.text_reserved);
+        self.text_reserved = 0;
+        self.text = String::new();
+    }
+}
+
+/// Adds the Cell `state` to `row` if it is present (spec §9.0).
+fn finish_cell(
+    state: &CellState,
+    text: &str,
+    place_of: &Where<'_>,
+    context: &Context<'_>,
+    row: &mut RowBuffer,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    let index = place_of.row;
+    let at = |why: &str| {
+        fault(
+            place_of.sheet,
+            place_of.part,
+            index,
+            Some(state.column),
+            why,
+        )
+    };
+    let decoded;
+    let value = match state.kind.as_deref().unwrap_or("n") {
+        _ if !state.has_v && !state.has_is => Value::Empty,
+        "str" => {
+            decoded = decode_xstring(text);
+            Value::String(&decoded)
+        }
+        "inlineStr" if state.has_is => {
+            decoded = decode_xstring(text);
+            Value::String(&decoded)
+        }
+        _ if text.trim().is_empty() => Value::Empty,
+        "n" => {
+            let number: f64 = text
+                .trim()
+                .parse()
+                .ok()
+                .filter(|number: &f64| number.is_finite())
+                .ok_or_else(|| at(&format!("the number {text:?} cannot be read")))?;
+            let kind = usize::try_from(state.style)
+                .ok()
+                .and_then(|style| context.date_kinds.get(style))
+                .copied()
+                .flatten()
+                .filter(|_| !context.raw_dates);
+            match kind {
+                Some(kind) => serial_value(number, kind, context.system),
+                None => Value::Number(number),
+            }
+        }
+        "b" => match text.trim() {
+            "1" | "true" => Value::Bool(true),
+            "0" | "false" => Value::Bool(false),
+            other => return Err(at(&format!("the boolean {other:?} cannot be read"))),
+        },
+        "e" => Value::Error(ErrorValue::from_code(text.trim())),
+        "d" => iso_value(text.trim())
+            .ok_or_else(|| at(&format!("the date {text:?} is not ISO 8601")))?,
+        // Spec §9.1: until the Shared Strings Table is read (sub-part
+        // 4.16), an index has nothing to name.
+        "s" => return Err(at("the index of the Shared Strings Table is out of range")),
+        other => return Err(at(&format!("the Cell type {other:?} is unknown"))),
+    };
+    let style = usize::try_from(state.style)
+        .ok()
+        .filter(|&style| style < context.styles.len())
+        .and_then(|style| u32::try_from(style).ok())
+        .map_or(StyleId::DEFAULT, StyleId::from_index);
+    let styled = style
+        .index()
+        .and_then(|style| context.styles.get(style))
+        .is_some_and(|style| *style != Style::default());
+    if matches!(value, Value::Empty) && !styled {
+        return Ok(());
+    }
+    // Spec §9.0: a present Cell past the grid is broken.
+    if index > MAX_ROW || state.column > MAX_COLUMN {
+        return Err(at(
+            "a Cell is past the grid of 1,048,576 rows by 16,384 columns",
+        ));
+    }
+    let column = u16::try_from(state.column).map_err(|_| at("a Cell is past the grid"))?;
+    row.push(column, value, style, None, budget)
+        .map_err(|error| {
+            error.with_location(place(
+                place_of.sheet,
+                place_of.part,
+                Some(index),
+                Some(state.column),
+            ))
+        })
+}
+
+/// Where a Cell is: its Sheet, part and row.
+struct Where<'a> {
+    sheet: &'a str,
+    part: &'a str,
+    row: u32,
+}
+
+/// The [`Location`] of a row or a Cell of the Sheet `sheet` in `part`.
+fn place(sheet: &str, part: &str, row: Option<u32>, column: Option<u32>) -> Location {
+    let mut location = Location::default().with_sheet(sheet).with_part(part);
+    if let Some(row) = row {
+        location = location.with_row(row);
+    }
+    if let Some(column) = column.and_then(|column| u16::try_from(column).ok()) {
+        location = location.with_column(column);
+    }
+    location
+}
+
+/// An [`ErrorKind::Corrupt`] error at a row or a Cell.
+fn fault(sheet: &str, part: &str, row: u32, column: Option<u32>, why: &str) -> Error {
+    Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}")).with_location(place(
+        sheet,
+        part,
+        Some(row),
+        column,
+    ))
+}
+
+/// The 0-based row and column of an A1 reference such as `B5`; a row or a
+/// column too large for the grid saturates, so the grid check refuses it.
+fn parse_reference(reference: &str) -> Option<(u32, u32)> {
+    let split = reference
+        .find(|c: char| c.is_ascii_digit())
+        .filter(|&at| at > 0)?;
+    let (letters, digits) = reference.split_at(split);
+    let mut column: u32 = 0;
+    for letter in letters.bytes() {
+        if !letter.is_ascii_alphabetic() {
+            return None;
+        }
+        let value = u32::from(letter.to_ascii_uppercase() - b'A') + 1;
+        column = column.saturating_mul(26).saturating_add(value);
+    }
+    if !digits.bytes().all(|digit| digit.is_ascii_digit()) {
+        return None;
+    }
+    let row = match digits.parse::<u32>() {
+        Ok(0) => return None,
+        Ok(row) => row - 1,
+        Err(_) => u32::MAX,
+    };
+    Some((row, column - 1))
+}
+
+/// The Value of an ISO 8601 date of a `t="d"` Cell (spec §5.1): a date, a
+/// date with time, or a time alone as a Duration; none with a time zone or
+/// anything else.
+fn iso_value(text: &str) -> Option<Value<'static>> {
+    let (date, time) = match text.split_once('T') {
+        Some((date, time)) => (Some(date), Some(time)),
+        None if text.contains(':') => (None, Some(text)),
+        None => (Some(text), None),
+    };
+    let date = match date {
+        Some(date) => Some(iso_date(date)?),
+        None => None,
+    };
+    let time = match time {
+        Some(time) => Some(iso_time(time)?),
+        None => None,
+    };
+    Some(match (date, time) {
+        (Some(date), None) => Value::Date(date),
+        (Some(date), Some((hour, minute, second, micros))) => {
+            Value::DateTime(DateTime::new(date, hour, minute, second, micros)?)
+        }
+        (None, Some((hour, minute, second, micros))) => {
+            let total = ((i64::from(hour) * 60 + i64::from(minute)) * 60 + i64::from(second))
+                * 1_000_000
+                + i64::from(micros);
+            Value::Duration(Duration::from_micros(total))
+        }
+        (None, None) => return None,
+    })
+}
+
+/// `YYYY-MM-DD`.
+fn iso_date(text: &str) -> Option<Date> {
+    let mut parts = text.split('-');
+    let year = fixed_digits(parts.next()?, 4)?;
+    let month = fixed_digits(parts.next()?, 2)?;
+    let day = fixed_digits(parts.next()?, 2)?;
+    if parts.next().is_some() {
+        return None;
+    }
+    Date::new(
+        u16::try_from(year).ok()?,
+        u8::try_from(month).ok()?,
+        u8::try_from(day).ok()?,
+    )
+}
+
+/// `hh:mm`, `hh:mm:ss` or `hh:mm:ss.fff…` (at most microseconds kept); a
+/// time zone is not allowed.
+fn iso_time(text: &str) -> Option<(u8, u8, u8, u32)> {
+    let (clock, fraction) = match text.split_once('.') {
+        Some((clock, fraction)) => (clock, Some(fraction)),
+        None => (text, None),
+    };
+    let mut parts = clock.split(':');
+    let hour = u8::try_from(fixed_digits(parts.next()?, 2)?).ok()?;
+    let minute = u8::try_from(fixed_digits(parts.next()?, 2)?).ok()?;
+    let second = match parts.next() {
+        Some(second) => u8::try_from(fixed_digits(second, 2)?).ok()?,
+        None if fraction.is_none() => 0,
+        None => return None,
+    };
+    if parts.next().is_some() || hour > 23 || minute > 59 || second > 59 {
+        return None;
+    }
+    let micros = match fraction {
+        None => 0,
+        Some(fraction) => {
+            if fraction.is_empty() || !fraction.bytes().all(|digit| digit.is_ascii_digit()) {
+                return None;
+            }
+            let kept: String = fraction
+                .chars()
+                .chain(std::iter::repeat('0'))
+                .take(6)
+                .collect();
+            kept.parse().ok()?
+        }
+    };
+    Some((hour, minute, second, micros))
+}
+
+/// The number in exactly `len` ASCII digits.
+fn fixed_digits(text: &str, len: usize) -> Option<u32> {
+    if text.len() == len && text.bytes().all(|digit| digit.is_ascii_digit()) {
+        text.parse().ok()
+    } else {
+        None
+    }
+}

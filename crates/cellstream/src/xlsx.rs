@@ -8,6 +8,7 @@
 mod core;
 mod package;
 mod reader;
+mod sheet;
 mod sst;
 mod styles;
 mod stylesheet;
