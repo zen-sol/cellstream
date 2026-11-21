@@ -1,8 +1,8 @@
 //! Serials of the 1900 Date System, the number of days that xls and xlsx
-//! store for a date (spec §5.1).
+//! store for a date, and the Value of a serial when reading (spec §5.1).
 
 use crate::error::fit;
-use crate::{Date, DateTime, Duration, Error, ErrorKind, Result};
+use crate::{Date, DateTime, Duration, Error, ErrorKind, Result, Value};
 
 /// Days from 1970-01-01 to `date`, in the proleptic Gregorian calendar.
 fn days_from_unix_epoch(date: Date) -> i64 {
@@ -78,6 +78,157 @@ pub(crate) fn duration_serial(value: Duration) -> f64 {
     micros / MICROS_PER_DAY
 }
 
+/// The Date System of a Workbook: where its serials start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the readers use it from sub-parts 4.15 and 4.28")
+)]
+pub(crate) enum DateSystem {
+    /// Serial 1 is 1900-01-01, and serial 60 is the 29 February 1900 that
+    /// does not exist.
+    Base1900,
+    /// Serial 0 is 1904-01-01.
+    Base1904,
+}
+
+/// What a date Number Format shows of a serial (spec §5.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the readers use it from sub-parts 4.15 and 4.28")
+)]
+pub(crate) enum DateKind {
+    /// A date without time.
+    Date,
+    /// A date with time.
+    DateTime,
+    /// A time only, or an elapsed time (`[h]`, `[m]`, `[s]`).
+    Duration,
+}
+
+/// Days from 1970-01-01 to 1899-12-31, serial 0 of the 1900 Date System.
+const UNIX_DAYS_OF_1899_12_31: i64 = -25_568;
+
+/// Days from 1970-01-01 to 1904-01-01, serial 0 of the 1904 Date System.
+const UNIX_DAYS_OF_1904_01_01: i64 = -24_107;
+
+/// The microseconds of one day, as an integer.
+const MICROS_PER_DAY_INT: i64 = 86_400_000_000;
+
+/// The Value of `serial` under a date Number Format of `kind` (spec §5.1).
+///
+/// The serial rounds to the nearest microsecond. A serial that is not a
+/// valid date of `system` stays a Number: not finite, negative, past
+/// 9999-12-31, and in the 1900 Date System 0 and 60. A Duration takes any
+/// finite serial whose microseconds fit an `i64`, whatever the Date System.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the readers use it from sub-parts 4.15 and 4.28")
+)]
+pub(crate) fn serial_value(serial: f64, kind: DateKind, system: DateSystem) -> Value<'static> {
+    let value = match kind {
+        DateKind::Duration => duration_from_serial(serial).map(Value::Duration),
+        DateKind::Date | DateKind::DateTime => {
+            date_time_from_serial(serial, system).and_then(|(date, micros)| {
+                if kind == DateKind::Date && micros == 0 {
+                    Some(Value::Date(date))
+                } else {
+                    date_time(date, micros).map(Value::DateTime)
+                }
+            })
+        }
+    };
+    value.unwrap_or(Value::Number(serial))
+}
+
+/// `serial` days as a Duration, rounded to the microsecond; `None` if not
+/// finite or past the range of an `i64`.
+fn duration_from_serial(serial: f64) -> Option<Duration> {
+    // 2^63, the first f64 past i64::MAX.
+    const LIMIT: f64 = 9_223_372_036_854_775_808.0;
+    let micros = (serial * MICROS_PER_DAY).round();
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "in range of an i64, checked just before"
+    )]
+    (-LIMIT..LIMIT)
+        .contains(&micros)
+        .then(|| Duration::from_micros(micros as i64))
+}
+
+/// The date of `serial` and the microseconds of its time of day, rounded to
+/// the microsecond; `None` if it is not a valid date of `system`.
+fn date_time_from_serial(serial: f64, system: DateSystem) -> Option<(Date, i64)> {
+    // Past 3,000,000 no serial is a date of year 9999 or earlier; checking
+    // first keeps the casts below in range. NaN fails the check too.
+    if !(0.0..3_000_000.0).contains(&serial) {
+        return None;
+    }
+    let days = serial.floor();
+    // Exact: `serial` and `days` are close floats.
+    let fraction = serial - days;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "below 3,000,000 days and 86,400,000,000 microseconds, checked above"
+    )]
+    let (mut days, mut micros) = (days as i64, (fraction * MICROS_PER_DAY).round() as i64);
+    if micros == MICROS_PER_DAY_INT {
+        days += 1;
+        micros = 0;
+    }
+    let unix_days = match system {
+        DateSystem::Base1900 => match days {
+            0 | 60 => return None,
+            ..60 => UNIX_DAYS_OF_1899_12_31 + days,
+            _ => UNIX_DAYS_OF_1899_12_31 + days - 1,
+        },
+        DateSystem::Base1904 => UNIX_DAYS_OF_1904_01_01 + days,
+    };
+    Some((date_from_unix_days(unix_days)?, micros))
+}
+
+/// The date `days` after 1970-01-01, if it is in years 1 to 9999.
+fn date_from_unix_days(days: i64) -> Option<Date> {
+    // The inverse of `days_from_unix_epoch`: years start in March.
+    let days = days + 719_468;
+    let era = days.div_euclid(146_097);
+    let day_of_era = days - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_from_march = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
+    let month = if month_from_march < 10 {
+        month_from_march + 3
+    } else {
+        month_from_march - 9
+    };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    Date::new(
+        u16::try_from(year).ok()?,
+        u8::try_from(month).ok()?,
+        u8::try_from(day).ok()?,
+    )
+}
+
+/// `date` at `micros` microseconds after midnight; `None` past one day.
+fn date_time(date: Date, micros: i64) -> Option<DateTime> {
+    let (seconds, microsecond) = (micros / 1_000_000, micros % 1_000_000);
+    let parts = (
+        u8::try_from(seconds / 3600),
+        u8::try_from(seconds / 60 % 60),
+        u8::try_from(seconds % 60),
+        u32::try_from(microsecond),
+    );
+    match parts {
+        (Ok(hour), Ok(minute), Ok(second), Ok(microsecond)) => {
+            DateTime::new(date, hour, minute, second, microsecond)
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,5 +270,204 @@ mod tests {
             duration_serial(Duration::from_micros(-21_600_000_000)),
             -0.25
         );
+    }
+
+    fn date_time(
+        serial: f64,
+        kind: DateKind,
+        system: DateSystem,
+    ) -> (u16, u8, u8, u8, u8, u8, u32) {
+        let Value::DateTime(value) = serial_value(serial, kind, system) else {
+            panic!("{serial} is not a DateTime");
+        };
+        let date = value.date();
+        (
+            date.year(),
+            date.month(),
+            date.day(),
+            value.hour(),
+            value.minute(),
+            value.second(),
+            value.microsecond(),
+        )
+    }
+
+    // Spec §5.1: a date Number Format turns the serial of the 1900 Date
+    // System into a Date, past the phantom 29 February 1900.
+    #[test]
+    fn serials_of_the_1900_system_read_as_dates() {
+        for (serial, expected) in [
+            (1.0, date(1900, 1, 1)),
+            (59.0, date(1900, 2, 28)),
+            (61.0, date(1900, 3, 1)),
+            (25_569.0, date(1970, 1, 1)),
+            (45_351.0, date(2024, 2, 29)),
+            (2_958_465.0, date(9999, 12, 31)),
+        ] {
+            assert_eq!(
+                serial_value(serial, DateKind::Date, DateSystem::Base1900),
+                Value::Date(expected),
+                "{serial}"
+            );
+        }
+    }
+
+    // Spec §5.1: in the 1904 Date System serial 0 is 1904-01-01, and 1904
+    // has a real 29 February.
+    #[test]
+    fn serials_of_the_1904_system_read_as_dates() {
+        for (serial, expected) in [
+            (0.0, date(1904, 1, 1)),
+            (59.0, date(1904, 2, 29)),
+            (60.0, date(1904, 3, 1)),
+            (2_957_003.0, date(9999, 12, 31)),
+        ] {
+            assert_eq!(
+                serial_value(serial, DateKind::Date, DateSystem::Base1904),
+                Value::Date(expected),
+                "{serial}"
+            );
+        }
+    }
+
+    // Spec §5.1: a serial that is not a valid date stays a Number: negative,
+    // past 9999-12-31, 60 and 0 of the 1900 Date System.
+    #[test]
+    fn serials_that_are_not_dates_stay_numbers() {
+        for (serial, system) in [
+            (0.0, DateSystem::Base1900),
+            (0.5, DateSystem::Base1900),
+            (60.0, DateSystem::Base1900),
+            (60.25, DateSystem::Base1900),
+            (-1.0, DateSystem::Base1900),
+            (-0.5, DateSystem::Base1904),
+            (2_958_466.0, DateSystem::Base1900),
+            (2_957_004.0, DateSystem::Base1904),
+            (1e300, DateSystem::Base1900),
+            (f64::NAN, DateSystem::Base1900),
+            (f64::INFINITY, DateSystem::Base1904),
+        ] {
+            for kind in [DateKind::Date, DateKind::DateTime] {
+                let value = serial_value(serial, kind, system);
+                assert!(
+                    matches!(value, Value::Number(n) if n.to_bits() == serial.to_bits()),
+                    "{serial} {kind:?} {system:?}: {value:?}"
+                );
+            }
+        }
+    }
+
+    // Spec §5.1: a date without time keeps a fraction of the day as a
+    // DateTime; a date with time is always a DateTime.
+    #[test]
+    fn a_fraction_of_the_day_gives_a_date_time() {
+        assert_eq!(
+            date_time(45_351.5, DateKind::Date, DateSystem::Base1900),
+            (2024, 2, 29, 12, 0, 0, 0)
+        );
+        assert_eq!(
+            date_time(45_351.0, DateKind::DateTime, DateSystem::Base1900),
+            (2024, 2, 29, 0, 0, 0, 0)
+        );
+        assert_eq!(
+            date_time(36_526.75, DateKind::DateTime, DateSystem::Base1900),
+            (2000, 1, 1, 18, 0, 0, 0)
+        );
+    }
+
+    // Spec §5.1: the serial rounds to the nearest microsecond, carrying into
+    // the next day.
+    #[test]
+    fn serials_round_to_the_nearest_microsecond() {
+        assert_eq!(
+            date_time(
+                1.0 + 1.5 / 86_400.0,
+                DateKind::DateTime,
+                DateSystem::Base1900
+            ),
+            (1900, 1, 1, 0, 0, 1, 500_000)
+        );
+        assert_eq!(
+            date_time(
+                1.5 + 0.4 / 86_400e6,
+                DateKind::DateTime,
+                DateSystem::Base1900
+            ),
+            (1900, 1, 1, 12, 0, 0, 0)
+        );
+        assert_eq!(
+            date_time(
+                1.0 + 86_399.999_999 / 86_400.0,
+                DateKind::DateTime,
+                DateSystem::Base1900
+            ),
+            (1900, 1, 1, 23, 59, 59, 999_999)
+        );
+        // Less than 0.1 µs before midnight is the next day, without time.
+        assert_eq!(
+            serial_value(2.0 - 1e-12, DateKind::Date, DateSystem::Base1900),
+            Value::Date(date(1900, 1, 2))
+        );
+        // Rounding up to the phantom 29 February 1900 is not a date.
+        assert!(matches!(
+            serial_value(60.0 - 1e-12, DateKind::Date, DateSystem::Base1900),
+            Value::Number(_)
+        ));
+    }
+
+    // Spec §5.1: a time-only or elapsed-time format gives a Duration for any
+    // finite serial in range, negative and past one day included.
+    #[test]
+    fn durations_take_any_finite_serial() {
+        for system in [DateSystem::Base1900, DateSystem::Base1904] {
+            assert_eq!(
+                serial_value(1.520_833_333_333_333_3, DateKind::Duration, system),
+                Value::Duration(Duration::from_micros(36 * 3_600_000_000 + 1_800_000_000))
+            );
+            assert_eq!(
+                serial_value(-0.25, DateKind::Duration, system),
+                Value::Duration(Duration::from_micros(-21_600_000_000))
+            );
+            assert_eq!(
+                serial_value(0.0, DateKind::Duration, system),
+                Value::Duration(Duration::from_micros(0))
+            );
+            assert_eq!(
+                serial_value(60.0, DateKind::Duration, system),
+                Value::Duration(Duration::from_micros(60 * 86_400_000_000))
+            );
+        }
+        // Past the microseconds of an i64 (about 106,751,991 days), or not
+        // finite: a Number.
+        for serial in [1e300, -1.1e8, 1.1e8, f64::NAN, f64::NEG_INFINITY] {
+            let value = serial_value(serial, DateKind::Duration, DateSystem::Base1900);
+            assert!(
+                matches!(value, Value::Number(n) if n.to_bits() == serial.to_bits()),
+                "{serial}: {value:?}"
+            );
+        }
+    }
+
+    // Spec §5.1: every date from 1900-01-01 to 9999-12-31 reads back from
+    // the serial the writer gives it.
+    #[test]
+    fn every_date_reads_back_from_its_serial() {
+        for serial in (1..=2_958_465).filter(|&serial| serial != 60) {
+            let serial = f64::from(serial);
+            let Value::Date(date) = serial_value(serial, DateKind::Date, DateSystem::Base1900)
+            else {
+                panic!("{serial} is not a Date");
+            };
+            assert_eq!(date_serial(date).unwrap(), serial);
+            assert_eq!(
+                serial_value(serial - 1462.0, DateKind::Date, DateSystem::Base1904),
+                if serial >= 1462.0 {
+                    Value::Date(date)
+                } else {
+                    Value::Number(serial - 1462.0)
+                },
+                "{serial}"
+            );
+        }
     }
 }
