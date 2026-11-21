@@ -151,14 +151,18 @@ fn file_pointer(offset: u64) -> u32 {
 
 /// [MS-XLS] 2.4.21 BOF of a substream of type `dt`.
 pub(crate) fn bof(dt: u16) -> Record {
-    // fWin and fWinAny; verXLHigh 0. Then verLowestBiff 6, verLastXLSaved 0.
+    // fWin, fWinAny and verXLHigh; then verLowestBiff 6 and verLastXLSaved.
+    // Both versions are 7 (Excel 2013), the highest value of the table: with
+    // 0 Excel desktop repairs a Formula whose result is a blank string
+    // (spec §9.2, phase 3 checklist).
+    const EXCEL_2013: u32 = 7;
     Record::new(kind::BOF)
         .u16(0x0600)
         .u16(dt)
         .u16(0) // rupBuild
         .u16(0x07CC) // rupYear
-        .u32(0b1001)
-        .u32(6)
+        .u32(0b1001 | EXCEL_2013 << 14)
+        .u32(6 | EXCEL_2013 << 8)
 }
 
 /// [MS-XLS] 2.4.257 Setup with fNoPls: no printer settings.
@@ -406,6 +410,25 @@ mod tests {
 
     fn budget() -> MemoryBudget {
         MemoryBudget::new(MemoryBudget::MIN).unwrap()
+    }
+
+    // [MS-XLS] 2.4.21 BOF: verXLHigh and verLastXLSaved are 7 (Excel 2013).
+    // With 0 Excel desktop repairs a `=""` Formula (phase 3 checklist).
+    #[test]
+    fn bof_declares_excel_2013() {
+        let record = bof(0x0010);
+        assert_eq!(record.kind, kind::BOF);
+        assert_eq!(
+            record.data,
+            [
+                0x00, 0x06, // vers
+                0x10, 0x00, // dt
+                0x00, 0x00, // rupBuild
+                0xCC, 0x07, // rupYear
+                0x09, 0xC0, 0x01, 0x00, // fWin, fWinAny, verXLHigh 7
+                0x06, 0x07, 0x00, 0x00, // verLowestBiff 6, verLastXLSaved 7
+            ]
+        );
     }
 
     // The widths measured in the Excel fixtures (tests/files/excel/README.md).
