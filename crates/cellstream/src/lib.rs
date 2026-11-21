@@ -5,6 +5,7 @@
 
 mod cfb;
 mod cited_sheets;
+mod color;
 mod columns;
 mod date;
 mod error;

@@ -10,6 +10,7 @@
 use std::collections::HashMap;
 
 use super::record::{Record, kind, short_xl_unicode_string, xl_unicode_string};
+use crate::color::DEFAULT_PALETTE;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::number_format::FIRST_CUSTOM_FORMAT;
@@ -41,67 +42,6 @@ const ICV_BACKGROUND: u8 = 0x41;
 /// [MS-XLS] 2.5.161: palette colours are 0x08 to 0x3F.
 const FIRST_PALETTE_ICV: u8 = 0x08;
 const PALETTE_SIZE: usize = 56;
-
-/// [MS-XLS] 2.5.161 Icv: the colours of the palette when no Palette record
-/// changes them, for icv 0x08 to 0x3F.
-const DEFAULT_PALETTE: [(u8, u8, u8); PALETTE_SIZE] = [
-    (0, 0, 0),
-    (255, 255, 255),
-    (255, 0, 0),
-    (0, 255, 0),
-    (0, 0, 255),
-    (255, 255, 0),
-    (255, 0, 255),
-    (0, 255, 255),
-    (128, 0, 0),
-    (0, 128, 0),
-    (0, 0, 128),
-    (128, 128, 0),
-    (128, 0, 128),
-    (0, 128, 128),
-    (192, 192, 192),
-    (128, 128, 128),
-    (153, 153, 255),
-    (153, 51, 102),
-    (255, 255, 204),
-    (204, 255, 255),
-    (102, 0, 102),
-    (255, 128, 128),
-    (0, 102, 204),
-    (204, 204, 255),
-    (0, 0, 128),
-    (255, 0, 255),
-    (255, 255, 0),
-    (0, 255, 255),
-    (128, 0, 128),
-    (128, 0, 0),
-    (0, 128, 128),
-    (0, 0, 255),
-    (0, 204, 255),
-    (204, 255, 255),
-    (204, 255, 204),
-    (255, 255, 153),
-    (153, 204, 255),
-    (255, 153, 204),
-    (204, 153, 255),
-    (255, 204, 153),
-    (51, 102, 255),
-    (51, 204, 204),
-    (153, 204, 0),
-    (255, 204, 0),
-    (255, 153, 0),
-    (255, 102, 0),
-    (102, 102, 153),
-    (150, 150, 150),
-    (0, 51, 102),
-    (51, 153, 102),
-    (0, 51, 0),
-    (51, 51, 0),
-    (153, 51, 0),
-    (153, 51, 102),
-    (51, 51, 153),
-    (51, 51, 51),
-];
 
 /// The 8 Format records the Globals Substream needs at least ([MS-XLS]
 /// 2.1.7.20.3), on the locale-dependent identifiers 5–8 and 41–44, written
