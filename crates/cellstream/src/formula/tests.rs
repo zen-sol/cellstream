@@ -485,6 +485,8 @@ fn xlsx_keeps_whitespace() {
 #[test]
 fn xlsx_prefixes_let_and_lambda_parameters() {
     assert_eq!(xlsx("=LET(x,1,x+1)"), "_xlfn.LET(xlpm.x,1,xlpm.x+1)");
+    // Spec §5.2: names ignore case beyond ASCII too, as Sheet names do.
+    assert_eq!(xlsx("=LET(è,1,È+1)"), "_xlfn.LET(xlpm.è,1,xlpm.È+1)");
     assert_eq!(
         xlsx("=LET( x , 1 , X*2 )"),
         "_xlfn.LET( xlpm.x , 1 , xlpm.X*2 )"

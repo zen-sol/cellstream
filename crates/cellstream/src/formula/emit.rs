@@ -111,7 +111,7 @@ impl Emitter {
             OperandKind::Name(name_) => {
                 let parameter = self.xlsx
                     && name_.scope == Scope::Workbook
-                    && self.parameters.contains(&name_.text.to_ascii_uppercase());
+                    && self.parameters.contains(&name_.text.to_uppercase());
                 if parameter {
                     self.out.push_str(PARAMETER_PREFIX);
                 }
@@ -204,7 +204,7 @@ fn parameter_name(expr: &Expr) -> Option<String> {
     match expr {
         Expr::Operand(operand) => match &operand.kind {
             OperandKind::Name(name) if name.scope == Scope::Workbook => {
-                Some(name.text.to_ascii_uppercase())
+                Some(name.text.to_uppercase())
             }
             _ => None,
         },
