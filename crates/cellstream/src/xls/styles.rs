@@ -10,6 +10,7 @@
 use std::collections::HashMap;
 
 use super::record::{Record, kind, short_xl_unicode_string, xl_unicode_string};
+use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::number_format::FIRST_CUSTOM_FORMAT;
 use crate::{
@@ -256,6 +257,7 @@ impl Styles {
     /// Adds `style`, already checked, as the next [`StyleId`].
     pub(crate) fn add(&mut self, style: &Style, budget: &mut MemoryBudget) -> Result<()> {
         let plan = self.plan(style)?;
+        let xf = self.xf_index(plan.xf)?;
         budget.reserve(ENTRY_ESTIMATE * 3)?;
         if let Some(font) = plan.font {
             self.font_ids.insert(font.clone(), plan.font_index);
@@ -266,7 +268,7 @@ impl Styles {
             self.formats.push((plan.format_id, format));
         }
         self.palette.extend(plan.new_colors);
-        let xf = self.intern_xf(plan.xf);
+        self.intern_xf(plan.xf, xf);
         self.by_style.push(StyleXf {
             xf,
             data: plan.xf,
@@ -275,19 +277,26 @@ impl Styles {
         Ok(())
     }
 
-    /// The index of the XF of `data`, adding it if new. The caller checked
-    /// that there is room.
-    fn intern_xf(&mut self, data: XfData) -> u16 {
+    /// The index of the XF of `data`: its own if it exists, the next one
+    /// otherwise. Nothing changes. The caller checked that there is room.
+    fn xf_index(&self, data: XfData) -> Result<u16> {
         if data == default_cell_xf() {
-            return 15;
+            return Ok(15);
         }
         if let Some(&xf) = self.xf_ids.get(&data) {
-            return xf;
+            return Ok(xf);
         }
-        let xf = u16::try_from(16 + self.xfs.len()).unwrap_or(u16::MAX);
+        fit(16 + self.xfs.len(), "the index of an XF")
+    }
+
+    /// Adds the XF of `data` with the index [`xf_index`](Self::xf_index)
+    /// gave, if it is new.
+    fn intern_xf(&mut self, data: XfData, xf: u16) {
+        if xf == 15 || self.xf_ids.contains_key(&data) {
+            return;
+        }
         self.xfs.push(data);
         self.xf_ids.insert(data, xf);
-        xf
     }
 
     /// The XF of a cell with `style`; `date_format` is the built-in format of
@@ -331,8 +340,9 @@ impl Styles {
         data: XfData,
         budget: &mut MemoryBudget,
     ) -> Result<u16> {
+        let xf = self.xf_index(data)?;
         budget.reserve(ENTRY_ESTIMATE * 2)?;
-        let xf = self.intern_xf(data);
+        self.intern_xf(data, xf);
         self.date_xfs.insert((style.index(), format), xf);
         Ok(xf)
     }
@@ -434,7 +444,7 @@ impl Styles {
             ));
         }
         // [MS-XLS] 2.5.129: the fifth Font record is ifnt 5.
-        let index = u16::try_from(5 + self.fonts.len()).unwrap_or(u16::MAX);
+        let index: u16 = fit(5 + self.fonts.len(), "ifnt")?;
         Ok((Some(key), index))
     }
 
