@@ -2,9 +2,8 @@
 //! one `XTI` per pair of Sheets cited, in order of first citation, then a
 //! self-referencing `SupBook` and an `ExternSheet` in the Globals Substream.
 
-use std::collections::BTreeMap;
-
 use super::record::{MAX_DATA, Record, kind};
+use crate::insertion_order::InsertionOrder;
 use crate::memory::MemoryBudget;
 use crate::{Error, ErrorKind, Result};
 
@@ -18,9 +17,9 @@ const ENTRY_OVERHEAD: usize = 96;
 /// Sheets are resolved at `finish`.
 #[derive(Debug, Default)]
 pub(super) struct Links {
-    /// Pairs of names in uppercase, as Sheet names ignore case.
-    indices: BTreeMap<(String, String), u16>,
-    order: Vec<(String, String)>,
+    /// Pairs of names in uppercase, as Sheet names ignore case; the
+    /// position of a pair is the index of its `XTI`.
+    pairs: InsertionOrder<(String, String), ()>,
 }
 
 impl Links {
@@ -39,34 +38,33 @@ impl Links {
         budget: &mut MemoryBudget,
     ) -> Result<u16> {
         let key = (first.to_uppercase(), last.to_uppercase());
-        if let Some(&index) = self.indices.get(&key) {
-            return Ok(index);
-        }
-        let Ok(index) = u16::try_from(self.order.len()) else {
+        // A pair already cited keeps its index; a new one takes the next.
+        let known = self.pairs.index(&key);
+        let Ok(index) = u16::try_from(known.unwrap_or(self.pairs.len())) else {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 "formulas cite more than the 65,535 Sheet ranges of xls",
             ));
         };
+        if known.is_some() {
+            return Ok(index);
+        }
         let bytes = entry_bytes(&key);
         budget.reserve(bytes)?;
-        self.order.push(key.clone());
-        self.indices.insert(key, index);
+        self.pairs.insert(key, ());
         Ok(index)
     }
 
     /// The number of `XTI`, to [`truncate`](Self::truncate) to.
     pub(super) fn len(&self) -> usize {
-        self.order.len()
+        self.pairs.len()
     }
 
     /// Forgets the `XTI` from the `len`-th on and gives their bytes back to
     /// the Memory Budget: a refused row has no effect (spec §8.2).
     pub(super) fn truncate(&mut self, len: usize, budget: &mut MemoryBudget) {
-        for key in self.order.drain(len.min(self.order.len())..) {
-            let bytes = entry_bytes(&key);
-            self.indices.remove(&key);
-            budget.release(bytes);
+        for (key, ()) in self.pairs.truncate(len) {
+            budget.release(entry_bytes(&key));
         }
     }
 
@@ -75,7 +73,7 @@ impl Links {
     /// `sheets` are the names of the Sheets in the order of their
     /// `BoundSheet8` records.
     pub(super) fn records(&self, sheets: &[&str]) -> Vec<Record> {
-        if self.order.is_empty() {
+        if self.pairs.is_empty() {
             return Vec::new();
         }
         let upper: Vec<String> = sheets.iter().map(|name| name.to_uppercase()).collect();
@@ -94,10 +92,10 @@ impl Links {
         let supbook = Record::new(kind::SUP_BOOK).u16(ctab).u16(0x0401);
         // [MS-XLS] 2.4.106 ExternSheet: `cXTI`, then each XTI: `iSupBook` 0
         // (the only SupBook), `itabFirst`, `itabLast`.
-        let mut data = Vec::with_capacity(2 + 6 * self.order.len());
-        let count = u16::try_from(self.order.len()).unwrap_or(u16::MAX);
+        let mut data = Vec::with_capacity(2 + 6 * self.pairs.len());
+        let count = u16::try_from(self.pairs.len()).unwrap_or(u16::MAX);
         data.extend(count.to_le_bytes());
-        for (first, last) in &self.order {
+        for ((first, last), ()) in self.pairs.iter() {
             data.extend(0_u16.to_le_bytes());
             data.extend(itab(first).to_le_bytes());
             data.extend(itab(last).to_le_bytes());

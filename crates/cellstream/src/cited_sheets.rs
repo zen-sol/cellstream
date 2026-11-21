@@ -2,8 +2,7 @@
 //! (spec §5.2): a summary written first may cite Sheets created later, so
 //! `add_row` cannot check them.
 
-use std::collections::BTreeMap;
-
+use crate::insertion_order::InsertionOrder;
 use crate::memory::MemoryBudget;
 use crate::{Error, ErrorKind, Location, Result};
 
@@ -15,10 +14,9 @@ const ENTRY_OVERHEAD: usize = 64;
 /// in the Memory Budget.
 #[derive(Debug, Default)]
 pub(crate) struct CitedSheets {
-    /// Keyed by the name in uppercase, as Sheet names ignore case.
-    names: BTreeMap<String, Cited>,
-    /// The order of first citation, for the error at `finish`.
-    order: Vec<String>,
+    /// Keyed by the name in uppercase, as Sheet names ignore case, in the
+    /// order of first citation for the error at `finish`.
+    names: InsertionOrder<String, Cited>,
 }
 
 #[derive(Debug)]
@@ -39,13 +37,37 @@ pub(crate) struct CellAt {
 }
 
 impl CitedSheets {
-    /// Adds the names a row cites, after the row passed every other check.
-    /// Nothing changes if the Memory Budget cannot hold the new names.
+    /// Adds the names that the Formulas of `row` in Sheet `sheet` cite,
+    /// given as the column of each Cell and the names it cites, after the
+    /// row passed every other check. Nothing changes if the Memory Budget
+    /// cannot hold the new names.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::MemoryBudgetExceeded`] if the new names do not fit.
-    pub(crate) fn add<'a>(
+    pub(crate) fn add_row<'a>(
+        &mut self,
+        (sheet, row): (usize, u32),
+        cells: impl IntoIterator<Item = (u16, &'a [String])>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        self.add(
+            cells.into_iter().flat_map(|(column, names)| {
+                names
+                    .iter()
+                    .map(move |name| (name.as_str(), CellAt { sheet, row, column }))
+            }),
+            budget,
+        )
+    }
+
+    /// Adds the names cited by the Cells `cited`, as
+    /// [`add_row`](Self::add_row) does.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the new names do not fit.
+    fn add<'a>(
         &mut self,
         cited: impl IntoIterator<Item = (&'a str, CellAt)>,
         budget: &mut MemoryBudget,
@@ -53,7 +75,7 @@ impl CitedSheets {
         let mut new: Vec<(String, &str, CellAt)> = Vec::new();
         for (name, at) in cited {
             let key = name.to_uppercase();
-            if !self.names.contains_key(&key) && !new.iter().any(|(k, _, _)| *k == key) {
+            if self.names.index(&key).is_none() && !new.iter().any(|(k, _, _)| *k == key) {
                 new.push((key, name, at));
             }
         }
@@ -66,7 +88,6 @@ impl CitedSheets {
             .sum();
         budget.reserve(bytes)?;
         for (key, name, at) in new {
-            self.order.push(key.clone());
             self.names.insert(
                 key,
                 Cited {
@@ -88,13 +109,10 @@ impl CitedSheets {
     /// has, located at the first Cell that cites it.
     pub(crate) fn check(&self, sheets: &[String]) -> Result<()> {
         let existing: Vec<String> = sheets.iter().map(|name| name.to_uppercase()).collect();
-        for key in &self.order {
+        for (key, cited) in self.names.iter() {
             if existing.contains(key) {
                 continue;
             }
-            let Some(cited) = self.names.get(key) else {
-                continue;
-            };
             let mut location = Location::default()
                 .with_row(cited.row)
                 .with_column(cited.column);

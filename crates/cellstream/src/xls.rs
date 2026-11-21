@@ -27,7 +27,7 @@ use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
 use self::sst::SharedStrings;
 use self::styles::{Styles, XfLookup};
 use crate::cfb::{Stream, write_container};
-use crate::cited_sheets::{CellAt, CitedSheets};
+use crate::cited_sheets::CitedSheets;
 use crate::columns::check_widths;
 use crate::memory::MemoryBudget;
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
@@ -368,20 +368,11 @@ impl<W: Write> Writer<W> {
         }
         // Spec §5.2: the Sheets the Formulas cite, checked at `finish`.
         let sheet = self.sheets.len();
-        self.cited.add(
-            prepared.iter().flat_map(|(column, _, _, cell)| {
-                let sheets = match cell {
-                    Prepared::Formula(compiled, _) => compiled.sheets.as_slice(),
-                    _ => &[],
-                };
-                sheets.iter().map(move |name| {
-                    let at = CellAt {
-                        sheet,
-                        row,
-                        column: *column,
-                    };
-                    (name.as_str(), at)
-                })
+        self.cited.add_row(
+            (sheet, row),
+            prepared.iter().map(|(column, _, _, cell)| match cell {
+                Prepared::Formula(compiled, _) => (*column, compiled.sheets.as_slice()),
+                _ => (*column, &[][..]),
             }),
             &mut self.budget,
         )?;

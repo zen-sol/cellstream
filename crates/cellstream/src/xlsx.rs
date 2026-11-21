@@ -17,7 +17,7 @@ use std::marker::PhantomData;
 
 use self::sst::{SharedStrings, push_xstring, si_len};
 use self::styles::{Styles, Xf, XfLookup};
-use crate::cited_sheets::{CellAt, CitedSheets};
+use crate::cited_sheets::CitedSheets;
 use crate::columns::{check_widths, runs};
 use crate::error::column_name;
 use crate::memory::MemoryBudget;
@@ -467,20 +467,11 @@ impl<W: Write> Writer<W> {
         }
         // Spec §5.2: the Sheets the Formulas cite, checked at `finish`.
         let sheet = self.sheets.len().saturating_sub(1);
-        self.cited.add(
-            cells.iter().flat_map(|(column, _, cell)| {
-                let sheets = match cell {
-                    Prepared::Formula(_, sheets, _) => sheets.as_slice(),
-                    _ => &[],
-                };
-                sheets.iter().map(move |name| {
-                    let at = CellAt {
-                        sheet,
-                        row,
-                        column: *column,
-                    };
-                    (name.as_str(), at)
-                })
+        self.cited.add_row(
+            (sheet, row),
+            cells.iter().map(|(column, _, cell)| match cell {
+                Prepared::Formula(_, sheets, _) => (*column, sheets.as_slice()),
+                _ => (*column, &[][..]),
             }),
             &mut self.budget,
         )?;

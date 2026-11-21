@@ -9,6 +9,7 @@ mod columns;
 mod date;
 mod error;
 mod formula;
+mod insertion_order;
 mod memory;
 mod merges;
 mod number_format;
