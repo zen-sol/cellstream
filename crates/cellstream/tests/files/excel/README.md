@@ -43,6 +43,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `protection-sheet` | xlsx, xls | Sheet protetto (password `cellstream`), file non cifrato | Si legge normalmente |
 | `macro` | xlsm | Una macro banale in un modulo | Il lettore ignora `vbaProject.bin` |
 | `excel-01-…` a `excel-11-…` | xls | I file della checklist della Fase 1 scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse) | Rilettura dal lettore xls della Fase 4: confronto con quanto scritto |
+| `excel-12-…` a `excel-14-…` | xls | I file della checklist della Fase 3 (Formule) scritti da cellstream, con il BOF alla versione 7, e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse) | Rilettura delle Formule dal lettore xls della Fase 4: confronto con quanto scritto, e Ptg ricompilate da Excel |
 | `excel-01-…` a `excel-10-…` | xlsx | I file della checklist della Fase 2 scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse, salvati da `C:\cellstream-fixtures\`); esclusi `08-…-128` (Excel lo ripara) e `10-…-x000D` (uguale all'altro `10`) | Rilettura dal lettore xlsx della Fase 4: confronto con quanto scritto |
 
 ## Fatti ricavati dalle fixture
