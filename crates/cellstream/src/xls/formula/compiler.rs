@@ -12,7 +12,7 @@ use crate::formula::{cited_sheets, parse, walk};
 use crate::memory::MemoryBudget;
 use crate::xls::cell::{error_code, number};
 use crate::xls::links::Links;
-use crate::xls::record::Chars;
+use crate::xls::record::{Chars, field};
 use crate::{Error, ErrorKind, ErrorValue, Result};
 
 /// The first byte of each Ptg ([MS-XLS] 2.5.198.25).
@@ -367,8 +367,8 @@ impl Compiler<'_> {
         }
         if let Some(start) = mem {
             self.in_reference_expression = false;
-            // The weighted limit of 3.7k keeps the size far below 65,535.
-            let cce = u16::try_from(self.rgce.len() - start).unwrap_or(u16::MAX);
+            // The weighted limit of 1,800 keeps the size far below 65,535.
+            let cce: u16 = field(self.rgce.len() - start, "cce")?;
             if let Some(slot) = self.rgce.get_mut(start - 2..start) {
                 slot.copy_from_slice(&cce.to_le_bytes());
             }
@@ -569,7 +569,7 @@ impl Compiler<'_> {
             self.rgce.push(ptg::FUNC | own.bits());
         } else {
             // `check_arguments` keeps the count within the 30 of Ftab.
-            let count = u8::try_from(call.args.len()).unwrap_or(u8::MAX);
+            let count: u8 = field(call.args.len(), "cparams")?;
             self.rgce.extend([ptg::FUNC_VAR | own.bits(), count]);
         }
         // `iftab`, or `tab` with `fCeFunc` 0.
@@ -608,7 +608,7 @@ impl Compiler<'_> {
             self.rgce.extend([ptg::ATTR, ptg::ATTR_GOTO, 0, 0]);
             gotos.push(self.rgce.len());
         }
-        let count = u8::try_from(args.len()).unwrap_or(u8::MAX);
+        let count: u8 = field(args.len(), "cparams")?;
         self.rgce.push(ptg::FUNC_VAR | class.bits());
         self.rgce.push(count);
         self.rgce.extend(IF.to_le_bytes());
@@ -616,10 +616,10 @@ impl Compiler<'_> {
         // PtgAttrGoto; of each PtgAttrGoto: one less than the bytes left.
         let end = self.rgce.len();
         if let Some(&first) = gotos.first() {
-            self.patch_offset(attr_if, first - attr_if);
+            self.patch_offset(attr_if, first - attr_if)?;
         }
         for goto in gotos {
-            self.patch_offset(goto, end - goto - 1);
+            self.patch_offset(goto, end - goto - 1)?;
         }
         Ok(())
     }
@@ -644,7 +644,7 @@ impl Compiler<'_> {
         let mut classes = classes.iter().copied();
         self.argument(index, classes.next().unwrap_or(Class::Value))?;
         // At most 29 choices: `cOffset` and the offsets fit in a u16.
-        let count = u16::try_from(choices.len()).unwrap_or(u16::MAX);
+        let count: u16 = field(choices.len(), "cOffset")?;
         self.rgce.extend([ptg::ATTR, ptg::ATTR_CHOOSE]);
         self.rgce.extend(count.to_le_bytes());
         let offsets = self.rgce.len();
@@ -655,31 +655,32 @@ impl Compiler<'_> {
             self.rgce.extend([ptg::ATTR, ptg::ATTR_GOTO, 0, 0]);
             gotos.push(self.rgce.len());
         }
-        let count = u8::try_from(args.len()).unwrap_or(u8::MAX);
+        let count: u8 = field(args.len(), "cparams")?;
         self.rgce.push(ptg::FUNC_VAR | class.bits());
         self.rgce.push(count);
         self.rgce.extend(CHOOSE.to_le_bytes());
         let end = self.rgce.len();
         let first = offsets + 2 * (choices.len() + 1);
-        self.patch_offset(offsets + 2, first - offsets);
+        self.patch_offset(offsets + 2, first - offsets)?;
         for (n, &goto) in gotos.iter().enumerate() {
-            self.patch_offset(offsets + 2 * (n + 2), goto - offsets);
-            self.patch_offset(goto, end - goto - 1);
+            self.patch_offset(offsets + 2 * (n + 2), goto - offsets)?;
+            self.patch_offset(goto, end - goto - 1)?;
         }
         Ok(())
     }
 
     /// Writes `offset` in the two bytes before `at`, the `offset` field of
     /// the `PtgAttr` that ends there.
-    fn patch_offset(&mut self, at: usize, offset: usize) {
-        // The weighted limit of 3.7k keeps the offsets far below 65,535.
-        let offset = u16::try_from(offset).unwrap_or(u16::MAX);
+    fn patch_offset(&mut self, at: usize, offset: usize) -> Result<()> {
+        // The weighted limit of 1,800 keeps the offsets far below 65,535.
+        let offset: u16 = field(offset, "offset")?;
         if let Some(slot) = at
             .checked_sub(2)
             .and_then(|start| self.rgce.get_mut(start..at))
         {
             slot.copy_from_slice(&offset.to_le_bytes());
         }
+        Ok(())
     }
 
     fn constant(&mut self, constant: &Constant) -> Result<()> {
