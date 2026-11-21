@@ -260,6 +260,14 @@ impl Parser<'_> {
             if !right.is_reference() {
                 return Err(self.expected_at(right_at, "a reference after the operator"));
             }
+            // Spec §5.2: `My Sheet!A1` is a Sheet name with a space and no
+            // apostrophes, not `My` intersected with `Sheet!A1`.
+            if op == InfixOp::Intersection && ends_with_name(&left) && starts_unquoted(&right) {
+                return Err(self.expected_at(
+                    at,
+                    "apostrophes around a Sheet name with a space, as in 'My Sheet'!A1",
+                ));
+            }
             left = push(left, op, right);
         }
         Ok(left)
@@ -885,6 +893,45 @@ enum PrefixKind {
 
 /// `left op right`, appended to `left` when it is a chain of the same
 /// precedence level, which the climbing loops build left to right.
+/// Whether the last operand of `expr` is a name of the Workbook, as `My` in
+/// `My Sheet!A1`. The walk goes down the reference operators only, a few
+/// levels.
+fn ends_with_name(expr: &Expr) -> bool {
+    match expr {
+        Expr::Operand(operand) => matches!(
+            &operand.kind,
+            OperandKind::Name(Name {
+                scope: Scope::Workbook,
+                ..
+            })
+        ),
+        Expr::Infix { first, rest } => rest
+            .last()
+            .map_or_else(|| ends_with_name(first), |(_, last)| ends_with_name(last)),
+        Expr::Prefix { .. } | Expr::Percent { .. } => false,
+    }
+}
+
+/// Whether the first operand of `expr` has a Sheet prefix without
+/// apostrophes, as `Sheet!A1` in `My Sheet!A1`.
+fn starts_unquoted(expr: &Expr) -> bool {
+    match expr {
+        Expr::Operand(operand) => match &operand.kind {
+            OperandKind::Reference(Reference {
+                sheets: Some(sheets),
+                ..
+            })
+            | OperandKind::Name(Name {
+                scope: Scope::Sheet(sheets),
+                ..
+            }) => !sheets.quoted,
+            _ => false,
+        },
+        Expr::Infix { first, .. } => starts_unquoted(first),
+        Expr::Prefix { .. } | Expr::Percent { .. } => false,
+    }
+}
+
 fn push(left: Expr, op: InfixOp, right: Expr) -> Expr {
     match left {
         Expr::Infix { first, mut rest }

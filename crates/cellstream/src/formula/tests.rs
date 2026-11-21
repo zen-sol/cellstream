@@ -112,8 +112,19 @@ fn sheet_prefixes() {
     assert_eq!(round("=Sheet1!Tax"), "=Sheet1!Tax");
     assert_eq!(round("=[1]!Tax"), "=[1]!Tax");
     assert_eq!(round("=SUM(Sheet1!A1)"), "=SUM(Sheet1!A1)");
-    // The name `My` intersected with `Sheet!A1`.
-    assert_eq!(round("=My Sheet!A1"), "=My Sheet!A1");
+    // Spec §5.2: a Sheet name with a space needs apostrophes. A name, a
+    // space, then a reference on an unquoted Sheet is that mistake, not the
+    // intersection of `My` with `Sheet!A1`; quotes or parentheses keep the
+    // intersection.
+    let message = rejects("=My Sheet!A1");
+    assert!(message.contains("apostrophes"), "{message}");
+    rejects("=My Big Sheet!A1");
+    rejects("=SUM(My Sheet!A1:B2)");
+    rejects("=My Sheet!Tax");
+    assert_eq!(round("=Tax 'Sheet2'!A1"), "=Tax 'Sheet2'!A1");
+    assert_eq!(round("=(Tax) Sheet2!A1"), "=(Tax) Sheet2!A1");
+    assert_eq!(round("=A1:B2 Sheet2!A1"), "=A1:B2 Sheet2!A1");
+    assert_eq!(round("=Tax Region"), "=Tax Region");
     rejects("='My Sheet!A1");
     rejects("=''It'!A1");
     rejects("='It'''!A1");
