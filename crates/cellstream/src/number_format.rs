@@ -1,4 +1,5 @@
-//! Validation of Number Format strings in Excel syntax.
+//! Validation of Number Format strings in Excel syntax, and the dates and
+//! times they show when reading.
 //!
 //! The grammar is the ABNF of [MS-XLS] 2.4.126 Format, which xlsx shares
 //! ([ECMA-376] Part 1 18.8.31). That ABNF leaves out the characters that
@@ -6,6 +7,7 @@
 //! < > =` and the space), so the built-in formats such as `# ?/?` would not
 //! parse: they are accepted here as literals, like quoted text.
 
+use crate::serial::DateKind;
 use crate::{Error, ErrorKind, Result};
 
 /// The longest Number Format a writer accepts, in UTF-16 units (spec
@@ -480,6 +482,124 @@ fn check_number(content: &[Token]) -> std::result::Result<(), String> {
     Ok(())
 }
 
+/// A date or time code of a Number Format, for [`date_kind`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DateCode {
+    /// A run of `y`, `m`, `d`, `h` or `s`, in lowercase.
+    Part(char),
+    /// `[h]`, `[m]` or `[s]`, in lowercase: an elapsed time.
+    Elapsed(char),
+}
+
+/// What the first section of `format` shows of a serial, or `None` if it
+/// is not a date or a time (spec §5.1).
+///
+/// The section follows [MS-XLS] 2.4.126, read with tolerance: the codes
+/// ignore case, and what the grammar does not know counts as text. Quoted
+/// text, escaped characters, colours, conditions and locale tags do not
+/// count; a digit placeholder (but the sub-seconds) or `@` means it is not a
+/// date. `m` is the minute right after an hour or right before a second
+/// ([ECMA-376] Part 1 18.8.31), otherwise the month.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the readers use it from sub-parts 4.14 and 4.27")
+)]
+pub(crate) fn date_kind(format: &str) -> Option<DateKind> {
+    let codes = date_codes(format)?;
+    let is = |i: Option<usize>, unit: char| {
+        i.and_then(|i| codes.get(i)).is_some_and(
+            |code| matches!(code, DateCode::Part(c) | DateCode::Elapsed(c) if *c == unit),
+        )
+    };
+    let (mut date, mut time) = (false, false);
+    for (i, code) in codes.iter().enumerate() {
+        match code {
+            DateCode::Part('m') if is(i.checked_sub(1), 'h') || is(i.checked_add(1), 's') => {
+                time = true;
+            }
+            DateCode::Part('y' | 'm' | 'd') => date = true,
+            DateCode::Part(_) | DateCode::Elapsed(_) => time = true,
+        }
+    }
+    match (date, time) {
+        (true, true) => Some(DateKind::DateTime),
+        (true, false) => Some(DateKind::Date),
+        (false, true) => Some(DateKind::Duration),
+        (false, false) => None,
+    }
+}
+
+/// The date and time codes of the first section of `format`, or `None` if
+/// the section has a digit placeholder outside the sub-seconds or `@`.
+fn date_codes(format: &str) -> Option<Vec<DateCode>> {
+    let chars: Vec<char> = format.chars().collect();
+    let mut codes = Vec::new();
+    // `.` right after a code starts the sub-seconds, `.0` to `.000`.
+    let mut after_code = false;
+    let mut sub_seconds = false;
+    let mut i = 0;
+    while let Some(&c) = chars.get(i) {
+        let rest = &chars[i..];
+        let mut len = 1;
+        let mut code = None;
+        match c.to_ascii_lowercase() {
+            ';' => break,
+            // A quote never closed runs to the end.
+            '"' => {
+                len = rest[1..]
+                    .iter()
+                    .position(|&c| c == '"')
+                    .map_or(rest.len(), |p| p + 2);
+            }
+            '\\' | '*' | '_' => len = 2,
+            '[' => {
+                if let Some(end) = rest.iter().position(|&c| c == ']') {
+                    len = end + 1;
+                    code = elapsed(&rest[1..end]);
+                }
+            }
+            'a' if starts_with_ignoring_case(rest, "am/pm") => len = 5,
+            'a' if starts_with_ignoring_case(rest, "a/p") => len = 3,
+            '@' | '#' | '?' => return None,
+            // The zeros of the sub-seconds are the only digit placeholders
+            // of a date; the others are text.
+            '0' if !sub_seconds => return None,
+            unit @ ('y' | 'm' | 'd' | 'h' | 's') => {
+                len = rest
+                    .iter()
+                    .take_while(|c| c.to_ascii_lowercase() == unit)
+                    .count();
+                code = Some(DateCode::Part(unit));
+            }
+            _ => {}
+        }
+        sub_seconds = match c {
+            '.' => after_code,
+            '0' => sub_seconds,
+            _ => false,
+        };
+        after_code = code.is_some();
+        codes.extend(code);
+        i += len;
+    }
+    Some(codes)
+}
+
+/// `[h]`, `[mm]`, `[sss]`... in any case: an elapsed time.
+fn elapsed(inside: &[char]) -> Option<DateCode> {
+    let unit = inside.first()?.to_ascii_lowercase();
+    let same = inside.iter().all(|c| c.to_ascii_lowercase() == unit);
+    (same && matches!(unit, 'h' | 'm' | 's')).then_some(DateCode::Elapsed(unit))
+}
+
+fn starts_with_ignoring_case(chars: &[char], text: &str) -> bool {
+    text.chars().count() <= chars.len()
+        && text
+            .chars()
+            .zip(chars)
+            .all(|(a, b)| a.eq_ignore_ascii_case(b))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -685,6 +805,130 @@ mod tests {
             "\"\"0",
         ] {
             invalid(format);
+        }
+    }
+
+    fn kind(format: &str) -> Option<DateKind> {
+        date_kind(format)
+    }
+
+    // Spec §5.1, ECMA-376 18.8.30: the built-in formats with a string.
+    #[test]
+    fn built_in_formats_classify_as_dates_times_or_neither() {
+        for format in [
+            "General",
+            "0",
+            "0.00",
+            "#,##0",
+            "#,##0.00",
+            "0%",
+            "0.00%",
+            "0.00E+00",
+            "# ?/?",
+            "# ??/??",
+            "#,##0 ;(#,##0)",
+            "#,##0 ;[Red](#,##0)",
+            "#,##0.00;(#,##0.00)",
+            "#,##0.00;[Red](#,##0.00)",
+            "##0.0E+0",
+            "@",
+        ] {
+            assert_eq!(kind(format), None, "{format}");
+        }
+        for format in ["mm-dd-yy", "d-mmm-yy", "d-mmm", "mmm-yy"] {
+            assert_eq!(kind(format), Some(DateKind::Date), "{format}");
+        }
+        assert_eq!(kind("m/d/yy h:mm"), Some(DateKind::DateTime));
+        for format in [
+            "h:mm AM/PM",
+            "h:mm:ss AM/PM",
+            "h:mm",
+            "h:mm:ss",
+            "mm:ss",
+            "[h]:mm:ss",
+            "mmss.0",
+        ] {
+            assert_eq!(kind(format), Some(DateKind::Duration), "{format}");
+        }
+    }
+
+    // Spec §5.1: only the first section counts, and quoted text, escaped
+    // characters, colours, conditions and locale tags do not.
+    #[test]
+    fn only_the_codes_of_the_first_section_count() {
+        assert_eq!(kind("0;dd/mm/yyyy"), None);
+        assert_eq!(kind("dd/mm/yyyy;0"), Some(DateKind::Date));
+        assert_eq!(kind("0 \"days\""), None);
+        assert_eq!(kind(r"0 \d\a\y"), None);
+        assert_eq!(kind("0 _h *m"), None);
+        assert_eq!(kind("[Red][<=100]0;[Blue]0"), None);
+        assert_eq!(kind("[$-410]dd mmmm yyyy"), Some(DateKind::Date));
+        assert_eq!(kind("[$-F800]dddd, mmmm dd, yyyy"), Some(DateKind::Date));
+        assert_eq!(kind("[$-409]d-mmm-yy;@"), Some(DateKind::Date));
+        assert_eq!(kind("[Color10]yyyy \"at\" hh:mm"), Some(DateKind::DateTime));
+        assert_eq!(kind("\"d;m\";yyyy"), None);
+        assert_eq!(kind("@"), None);
+        assert_eq!(kind("dd/mm \"@\""), Some(DateKind::Date));
+        assert_eq!(kind(""), None);
+    }
+
+    // Spec §5.1: elapsed times are Durations, alone or with other time parts;
+    // with a date part they are DateTimes.
+    #[test]
+    fn elapsed_times_are_durations() {
+        for format in [
+            "[h]",
+            "[m]",
+            "[ss]",
+            "[hh]:mm",
+            "[mm]:ss.000",
+            "[h]:mm AM/PM",
+        ] {
+            assert_eq!(kind(format), Some(DateKind::Duration), "{format}");
+        }
+        assert_eq!(kind("d [h]"), Some(DateKind::DateTime));
+    }
+
+    // Spec §5.1, ECMA-376 18.8.31: m is the minute right after an hour or
+    // right before a second, otherwise the month.
+    #[test]
+    fn m_is_a_minute_next_to_hours_or_seconds() {
+        assert_eq!(kind("m"), Some(DateKind::Date));
+        assert_eq!(kind("mmmm"), Some(DateKind::Date));
+        assert_eq!(kind("h \"h\" m \"min\""), Some(DateKind::Duration));
+        assert_eq!(kind("m:ss"), Some(DateKind::Duration));
+        assert_eq!(kind("[h] m"), Some(DateKind::Duration));
+        assert_eq!(kind("m [s]"), Some(DateKind::Duration));
+        assert_eq!(kind("hh d m"), Some(DateKind::DateTime));
+        assert_eq!(kind("m hh"), Some(DateKind::DateTime));
+    }
+
+    // Spec §5.1: on reading, the date codes ignore case, and what the ABNF
+    // does not know counts as text.
+    #[test]
+    fn reading_tolerates_what_the_abnf_refuses() {
+        assert_eq!(kind("DD/MM/YYYY"), Some(DateKind::Date));
+        assert_eq!(kind("yyyy-mm-ddThh:mm:ss"), Some(DateKind::DateTime));
+        assert_eq!(kind("HH:MM am/pm"), Some(DateKind::Duration));
+        assert_eq!(kind("[DBNum1]yyyy"), Some(DateKind::Date));
+        assert_eq!(kind("B2yyyy/mm/dd"), Some(DateKind::Date));
+        assert_eq!(kind("[H]:MM"), Some(DateKind::Duration));
+        assert_eq!(kind("dd \"never closed"), Some(DateKind::Date));
+        assert_eq!(kind("AM/PM"), None);
+        assert_eq!(kind("0.00 h"), None);
+        assert_eq!(kind("# h"), None);
+    }
+
+    proptest::proptest! {
+        // Spec §8: a Number Format comes from the file, so any text is
+        // classified without a panic.
+        #[test]
+        fn date_kind_never_panics(
+            format in r"\PC*",
+            codes in r#"[ymdhsAMP/\[\]"\\.0#@;_*]{0,12}"#,
+        ) {
+            let _ = date_kind(&format);
+            let _ = date_kind(&codes);
         }
     }
 }
