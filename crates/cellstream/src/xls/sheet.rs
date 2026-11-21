@@ -324,9 +324,11 @@ impl Sheet {
                 None => (rows - 1) * ROW_RECORD_LEN,
                 Some(previous) => start - previous,
             };
-            // A row of more than 65,535 bytes of cells (a long Cached Result
-            // String) goes beyond `rgdb`: decided in #165, sub-part e.
-            db_cell = db_cell.u16(u16::try_from(offset).unwrap_or(u16::MAX));
+            // Spec §9.2: past 65,535 bytes of cells in the previous row (a
+            // long Cached Result String), 0, as Excel writes it
+            // (excel-rgdb-overflow.xls); [MS-XLS] does not say.
+            let offset = u16::try_from(offset).ok().unwrap_or_default();
+            db_cell = db_cell.u16(offset);
             previous = Some(start);
         }
         db_cell.write_to(&mut bytes).map_err(failed)?;
@@ -523,6 +525,31 @@ mod tests {
         assert_eq!(u16::from_le_bytes([db[8], db[9]]), 20);
         assert_eq!(u16::from_le_bytes([db[10], db[11]]), 20);
         assert_eq!(budget.used(), 2 * 4);
+    }
+
+    // [MS-XLS] 2.4.78 `rgdb` holds 2 bytes. Past 65,535 bytes of cells in a
+    // row (a long Cached Result String), Excel writes 0, as cellstream
+    // does: excel-rgdb-overflow.xls, spec §9.2.
+    #[test]
+    fn a_row_beyond_rgdb_gets_offset_0() {
+        let mut budget = MemoryBudget::new(64 << 20).unwrap();
+        let mut sheet = Sheet::new("S".into(), true, &[]).unwrap();
+        let mut out = Vec::new();
+        let mut long = cell(0);
+        for _ in 0..8 {
+            long.records
+                .push(Record::new(kind::CONTINUE).bytes(&[0; super::super::record::MAX_DATA]));
+        }
+        sheet.add_row(0, &[long], &mut out, &mut budget).unwrap();
+        sheet.add_row(1, &[cell(0)], &mut out, &mut budget).unwrap();
+        sheet.add_row(2, &[cell(0)], &mut out, &mut budget).unwrap();
+        let summary = sheet.close(&mut out, &mut budget).unwrap();
+        let at = usize::try_from(summary.db_cells[0]).unwrap();
+        let rgdb: Vec<u16> = out[at + 8..at + 14]
+            .chunks(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        assert_eq!(rgdb, [40, 0, 10]);
     }
 
     #[test]
