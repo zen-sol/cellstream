@@ -15,7 +15,10 @@ use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Error, ErrorKind, Format, Location, ReadOptions, Result, Style, StyleId};
+use crate::{
+    CellRange, ColumnWidths, Error, ErrorKind, Format, Location, ReadOptions, Result, Style,
+    StyleId,
+};
 
 /// The Style of a Cell without format, for an id that names no Style.
 static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
@@ -291,9 +294,60 @@ impl<R: Read + Seek> Reader<R> {
                     .with_location(at.with_part(&part)),
             );
         };
-        self.sheet = Some(SheetReader::new(entry, &part, name));
+        let mut sheet = SheetReader::new(entry, &part, name);
+        // Spec §5.4: the widths come before the rows.
+        sheet.read_widths(&mut self.budget)?;
+        self.sheet = Some(sheet);
         self.selected = Some(index);
         Ok(())
+    }
+
+    /// The explicit column widths of the selected Sheet (spec §5.4), at any
+    /// time after `select_sheet`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
+    /// error poisoned the Reader.
+    pub fn column_widths(&mut self) -> Result<ColumnWidths> {
+        self.check_poisoned()?;
+        self.sheet.as_ref().map(SheetReader::widths).ok_or_else(|| {
+            Error::new(
+                ErrorKind::Usage,
+                "column_widths needs a Sheet chosen with select_sheet",
+            )
+        })
+    }
+
+    /// The merged ranges of the selected Sheet (spec §5.5), after its last
+    /// row: in xlsx they come after the rows.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    ///   or if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::Corrupt`] for a range that cannot be read or past the
+    ///   grid, or column widths after the rows;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the ranges do not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
+        self.check_poisoned()?;
+        let Some(sheet) = self.sheet.as_mut() else {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "merged_ranges needs a Sheet chosen with select_sheet",
+            ));
+        };
+        match sheet.merged_ranges(&mut self.budget) {
+            Ok(_) => {}
+            Err(error) => {
+                if error.poisons() {
+                    self.poisoned = Some(error.share());
+                }
+                return Err(error);
+            }
+        }
+        Ok(self.sheet.as_mut().map_or(&[], |sheet| sheet.merges()))
     }
 
     fn check_poisoned(&self) -> Result<()> {
@@ -1856,5 +1910,128 @@ mod tests {
             count += 1;
         }
         assert_eq!(count, 300);
+    }
+
+    /// A Reader on a Workbook whose one Sheet has `body` inside
+    /// `<worksheet>`, after `select_sheet`.
+    fn worksheet(body: &str) -> Result<crate::Reader<Cursor<Vec<u8>>>> {
+        let source = package(
+            "<sheet name=\"S\" r:id=\"rId1\"/>",
+            &[("rId1", "worksheet", "worksheets/sheet1.xml")],
+            &[(
+                "xl/worksheets/sheet1.xml",
+                &format!("<worksheet xmlns=\"{MAIN_NS}\">{body}</worksheet>"),
+            )],
+        );
+        let mut reader = open(source)?;
+        reader.select_sheet(0)?;
+        Ok(reader)
+    }
+
+    // Spec §5.4, [ECMA-376-1] §18.3.1.13: the widths of `<cols>` in pixels
+    // and characters, ranges kept; hidden is 0, without width null, past the
+    // grid cut, past 255 characters 255; available before and after rows.
+    #[test]
+    fn column_widths_come_from_cols() {
+        let mut reader = worksheet(
+            "<sheetFormatPr defaultColWidth=\"20\"/><cols>\
+             <col min=\"1\" max=\"1\" width=\"16.28515625\" customWidth=\"1\"/>\
+             <col min=\"2\" max=\"2\" width=\"9\" hidden=\"1\"/>\
+             <col min=\"3\" max=\"3\" style=\"1\"/>\
+             <col min=\"5\" max=\"6\" width=\"10.7109375\"/></cols>\
+             <cols><col min=\"7\" max=\"7\" width=\"300\"/><col min=\"16380\" max=\"20000\" width=\"1.7109375\"/></cols>\
+             <sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+        )
+        .unwrap();
+        let widths = reader.column_widths().unwrap();
+        let pixels: Vec<(u16, u16)> = widths.iter_pixels().collect();
+        assert_eq!(
+            pixels,
+            [
+                (0, 114),
+                (1, 0),
+                (4, 75),
+                (5, 75),
+                (6, 1790),
+                (16_379, 12),
+                (16_380, 12),
+                (16_381, 12),
+                (16_382, 12),
+                (16_383, 12),
+            ]
+        );
+        assert_eq!(widths.get(0), Some(109.0 / 7.0));
+        assert_eq!(widths.get(2), None);
+        reader.next_row().unwrap();
+        assert_eq!(reader.column_widths().unwrap(), widths);
+        assert_eq!(
+            worksheet("<sheetData/>").unwrap().column_widths().unwrap(),
+            ColumnWidths::default()
+        );
+    }
+
+    // Spec §9.1: a `<col>` that cannot be read, empty, overlapping or going
+    // back is a broken file, found by `select_sheet`.
+    #[test]
+    fn broken_cols_are_corrupt() {
+        for cols in [
+            "<col min=\"0\" max=\"1\" width=\"9\"/>",
+            "<col min=\"3\" max=\"2\" width=\"9\"/>",
+            "<col min=\"1\" max=\"3\" width=\"9\"/><col min=\"3\" max=\"4\" width=\"9\"/>",
+            "<col min=\"5\" max=\"5\" width=\"9\"/><col min=\"1\" max=\"1\" width=\"9\"/>",
+            "<col min=\"1\" max=\"1\" width=\"-1\"/>",
+            "<col min=\"1\" max=\"1\" width=\"abc\"/>",
+            "<col max=\"1\" width=\"9\"/>",
+            "<col min=\"1\" max=\"1\" width=\"9\" hidden=\"yes\"/>",
+        ] {
+            let error = worksheet(&format!("<cols>{cols}</cols><sheetData/>"))
+                .err()
+                .unwrap();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{cols}");
+            assert_eq!(error.location().sheet(), Some("S"));
+        }
+    }
+
+    // Spec §5.5, [ECMA-376-1] §18.3.1.55: the merged ranges after the last
+    // row; backwards normalized, one Cell skipped, overlaps kept.
+    #[test]
+    fn merged_ranges_come_after_the_rows() {
+        let mut reader = worksheet(
+            "<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>\
+             <mergeCells count=\"9\"><mergeCell ref=\"A1:B2\"/><mergeCell ref=\"D4:C3\"/>\
+             <mergeCell ref=\"E5\"/><mergeCell ref=\"F6:F6\"/><mergeCell ref=\"B2:C3\"/></mergeCells>\
+             <pageMargins left=\"0.7\"/>",
+        )
+        .unwrap();
+        assert_eq!(
+            reader.merged_ranges().err().unwrap().kind(),
+            ErrorKind::Usage
+        );
+        while reader.next_row().unwrap().is_some() {}
+        let range = |a, b, c, d| CellRange::new(a, b, c, d).unwrap();
+        let expected = [range(0, 0, 1, 1), range(2, 2, 3, 3), range(1, 1, 2, 2)];
+        assert_eq!(reader.merged_ranges().unwrap(), expected);
+        assert_eq!(reader.merged_ranges().unwrap(), expected);
+        let mut reader = worksheet("<sheetData/>").unwrap();
+        assert!(reader.next_row().unwrap().is_none());
+        assert_eq!(reader.merged_ranges().unwrap(), []);
+    }
+
+    // Spec §5.4, §9.1: a merged range that cannot be read or past the grid,
+    // and widths after the rows, are broken files.
+    #[test]
+    fn broken_merges_are_corrupt() {
+        for tail in [
+            "<mergeCells><mergeCell ref=\"A1:XFE2\"/></mergeCells>",
+            "<mergeCells><mergeCell ref=\"A1:B\"/></mergeCells>",
+            "<mergeCells><mergeCell/></mergeCells>",
+            "<cols><col min=\"1\" max=\"1\" width=\"9\"/></cols>",
+        ] {
+            let mut reader = worksheet(&format!("<sheetData/>{tail}")).unwrap();
+            assert!(reader.next_row().unwrap().is_none());
+            let error = reader.merged_ranges().err().unwrap();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{tail}");
+            assert_eq!(reader.sheets().err().unwrap().kind(), ErrorKind::Usage);
+        }
     }
 }
