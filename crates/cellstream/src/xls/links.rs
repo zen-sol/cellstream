@@ -21,7 +21,6 @@ pub(super) struct Links {
     /// Pairs of names in uppercase, as Sheet names ignore case.
     indices: BTreeMap<(String, String), u16>,
     order: Vec<(String, String)>,
-    reserved: usize,
 }
 
 impl Links {
@@ -51,7 +50,6 @@ impl Links {
         };
         let bytes = entry_bytes(&key);
         budget.reserve(bytes)?;
-        self.reserved += bytes;
         self.order.push(key.clone());
         self.indices.insert(key, index);
         Ok(index)
@@ -68,7 +66,6 @@ impl Links {
         for key in self.order.drain(len.min(self.order.len())..) {
             let bytes = entry_bytes(&key);
             self.indices.remove(&key);
-            self.reserved -= bytes;
             budget.release(bytes);
         }
     }
@@ -115,15 +112,6 @@ impl Links {
         records.extend(chunks.map(|chunk| Record::new(kind::CONTINUE).bytes(chunk)));
         records
     }
-
-    /// Gives the reserved bytes back to the Memory Budget.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the writer uses it from sub-part 3.9")
-    )]
-    pub(super) fn release(self, budget: &mut MemoryBudget) {
-        budget.release(self.reserved);
-    }
 }
 
 /// Bytes counted for the `XTI` of the pair `key`.
@@ -139,17 +127,24 @@ mod tests {
         MemoryBudget::new(1 << 20).unwrap()
     }
 
+    // [MS-XLS] 2.5.344 XTI: one per pair of Sheets, in order of first
+    // citation; a refused row gives its pairs back (spec §8.2).
     #[test]
     fn pairs_get_indices_in_order_of_first_citation() {
         let mut budget = budget();
+        let before = budget.used();
         let mut links = Links::default();
         assert_eq!(links.xti("Data", "Data", &mut budget).unwrap(), 0);
         assert_eq!(links.xti("Jan", "Mar", &mut budget).unwrap(), 1);
         assert_eq!(links.xti("DATA", "data", &mut budget).unwrap(), 0);
         assert_eq!(links.xti("Mar", "Jan", &mut budget).unwrap(), 2);
         let used = budget.used();
-        links.release(&mut budget);
+        links.truncate(2, &mut budget);
         assert!(budget.used() < used);
+        assert_eq!(links.xti("Mar", "Jan", &mut budget).unwrap(), 2);
+        links.truncate(0, &mut budget);
+        assert_eq!(budget.used(), before);
+        assert_eq!(links.xti("Jan", "Mar", &mut budget).unwrap(), 0);
     }
 
     // [MS-XLS] 2.4.271 SupBook and 2.4.106 ExternSheet with 2.5.344 XTI.
@@ -177,6 +172,8 @@ mod tests {
         );
     }
 
+    // [MS-XLS] 2.1.4: an ExternSheet beyond 8,224 bytes goes on in
+    // Continue records.
     #[test]
     fn a_long_extern_sheet_continues() {
         let mut budget = MemoryBudget::new(64 << 20).unwrap();

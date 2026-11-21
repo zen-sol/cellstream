@@ -245,8 +245,9 @@ mod tests {
         assert_eq!(text[1].data, [2, 0, 1, b'a', 0, 0xAC, 0x20]);
     }
 
-    // A String of 32,767 characters spans Continue records that repeat
-    // fHighByte and never split a character.
+    // [MS-XLS] 2.4.268 String and 2.1.4: a String of 32,767 characters
+    // spans Continue records that repeat fHighByte and never split a
+    // character (spec §9.2).
     #[test]
     fn long_strings_continue() {
         for (text, high, width) in [

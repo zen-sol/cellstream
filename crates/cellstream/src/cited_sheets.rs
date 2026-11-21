@@ -19,7 +19,6 @@ pub(crate) struct CitedSheets {
     names: BTreeMap<String, Cited>,
     /// The order of first citation, for the error at `finish`.
     order: Vec<String>,
-    reserved: usize,
 }
 
 #[derive(Debug)]
@@ -66,7 +65,6 @@ impl CitedSheets {
             .map(|(key, name, _)| 2 * key.len() + name.len() + ENTRY_OVERHEAD)
             .sum();
         budget.reserve(bytes)?;
-        self.reserved += bytes;
         for (key, name, at) in new {
             self.order.push(key.clone());
             self.names.insert(
@@ -113,15 +111,6 @@ impl CitedSheets {
             .with_location(location));
         }
         Ok(())
-    }
-
-    /// Gives the reserved bytes back to the Memory Budget.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "used by the xls writer in sub-part 3.8")
-    )]
-    pub(crate) fn release(self, budget: &mut MemoryBudget) {
-        budget.release(self.reserved);
     }
 }
 
@@ -174,8 +163,6 @@ mod tests {
         // A name already cited costs nothing more.
         cited.add([("A", at(2))], &mut budget).unwrap();
         assert_eq!(budget.used() - before, used);
-        cited.release(&mut budget);
-        assert_eq!(budget.used(), before);
     }
 
     #[test]
