@@ -14,6 +14,7 @@ use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
 use super::record::{Chars, MAX_DATA, kind};
+use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::{Error, Result};
 
@@ -58,7 +59,7 @@ impl SharedStrings {
         }
         let index = self.unique;
         let chars = Chars::new(text);
-        let cch = u16::try_from(chars.count).unwrap_or(u16::MAX);
+        let cch: u16 = fit(chars.count, "cch")?;
         let failed = |source| {
             Error::io(
                 "cannot write the shared strings to a temporary file",
@@ -144,8 +145,8 @@ impl SharedStrings {
                 // the record header (spec §9.2).
                 let ib = offset + record_start + in_record;
                 infos.push((
-                    u32::try_from(ib).unwrap_or(u32::MAX),
-                    u16::try_from(in_record).unwrap_or(u16::MAX),
+                    fit::<u32, _>(ib, "ib")?,
+                    fit::<u16, _>(in_record, "cbOffset")?,
                 ));
             }
         }
@@ -153,8 +154,7 @@ impl SharedStrings {
         let Some(out) = sink else {
             return Ok(());
         };
-        let mut ext = super::record::Record::new(kind::EXT_SST)
-            .u16(u16::try_from(bucket).unwrap_or(u16::MAX));
+        let mut ext = super::record::Record::new(kind::EXT_SST).u16(fit(bucket, "dsst")?);
         for (ib, cb_offset) in infos {
             ext = ext.u32(ib).u16(cb_offset).u16(0);
         }
@@ -209,7 +209,8 @@ impl Packer {
             self.close(sink)?;
         }
         let at = (self.closed, 4 + self.used as u64);
-        let cch = u16::try_from(chars.count).unwrap_or(u16::MAX);
+        let cch = u16::try_from(chars.count)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "string over 65,535 units"))?;
         self.push(sink, &cch.to_le_bytes());
         self.push(sink, &[u8::from(chars.high_byte)]);
         let mut written = 0;
