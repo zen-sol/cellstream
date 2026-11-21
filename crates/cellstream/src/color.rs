@@ -68,10 +68,6 @@ pub(crate) const DEFAULT_PALETTE: [(u8, u8, u8); 56] = [
 /// 18.8.27): 0 to 7 repeat 8 to 15. `None` for 64 and 65, the system
 /// foreground and background, and past them, so the colour is absent
 /// (spec §5.3).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the xlsx reader uses it from sub-part 4.14")
-)]
 pub(crate) fn indexed_color(index: u32) -> Option<Color> {
     let index = usize::try_from(index).ok()?;
     let slot = if index < 8 { index } else { index - 8 };
@@ -95,10 +91,6 @@ const RGB_MAX: i32 = 255;
 /// tinted luminance is truncated, as Excel does. A tint past -1..1 is
 /// clamped, as Excel keeps it ([MS-OI29500] 2.1.600 c); one that is not a
 /// number changes nothing.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the xlsx reader uses it from sub-part 4.14")
-)]
 pub(crate) fn apply_tint(color: Color, tint: f64) -> Color {
     if tint == 0.0 || tint.is_nan() {
         return color;

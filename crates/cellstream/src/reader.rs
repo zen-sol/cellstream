@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
-use crate::{Error, ErrorKind, Format, ReadOptions, Result, xlsx};
+use crate::{Error, ErrorKind, Format, ReadOptions, Result, Style, StyleId, xlsx};
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
 ///
@@ -126,6 +126,15 @@ impl<R> Reader<R> {
     pub fn format(&self) -> Format {
         match self {
             Self::Xlsx(_) => Format::Xlsx,
+        }
+    }
+
+    /// The Style `id` of a Cell, holding only what differs from the default
+    /// of the Workbook; an id that names no Style gives the default (spec
+    /// §5.3, §8.4).
+    pub fn style(&self, id: StyleId) -> &Style {
+        match self {
+            Self::Xlsx(reader) => reader.style(id),
         }
     }
 }

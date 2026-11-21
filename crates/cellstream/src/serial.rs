@@ -94,10 +94,6 @@ pub(crate) enum DateSystem {
 
 /// What a date Number Format shows of a serial (spec §5.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the readers use it from sub-parts 4.15 and 4.28")
-)]
 pub(crate) enum DateKind {
     /// A date without time.
     Date,
