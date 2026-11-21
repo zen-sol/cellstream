@@ -19,6 +19,7 @@ mod options;
 mod output;
 mod properties;
 mod range;
+mod reader;
 mod serial;
 mod sheet_name;
 #[cfg_attr(
@@ -40,6 +41,7 @@ pub use error::{Error, ErrorKind, Location, Result};
 pub use options::{ReadOptions, StyleFidelity, WriteOptions};
 pub use properties::{DocumentProperties, Timestamp};
 pub use range::CellRange;
+pub use reader::{ColumnWidths, Reader, SheetInfo, SheetSelector, SheetVisibility, open_path};
 pub use style::{
     Border, BorderStyle, Borders, Color, Font, HAlign, Style, StyleId, Underline, VAlign,
 };
