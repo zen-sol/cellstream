@@ -1,0 +1,635 @@
+//! The pull reader of the XML parts of xlsx (and later ods), over
+//! `quick-xml` (spec §4.6, §9.1).
+//!
+//! Elements and attributes are matched by namespace URI and local name,
+//! never by prefix. The text comes with the line ends and the references of
+//! XML 1.0 resolved. `quick-xml` has no limit of its own: the bytes of one
+//! event count in the Memory Budget (spec §10.1).
+
+use std::borrow::Cow;
+use std::io::{self, BufRead, Read};
+
+use quick_xml::NsReader;
+use quick_xml::encoding::DecodingReader;
+use quick_xml::events::attributes::Attribute;
+use quick_xml::events::{BytesRef, BytesStart, Event};
+use quick_xml::name::{NamespaceResolver, ResolveResult};
+
+use crate::memory::MemoryBudget;
+use crate::{Error, ErrorKind, Location, Result};
+
+/// The most elements open at once (spec §9.1): the stack of open elements
+/// would otherwise grow with the part.
+pub(crate) const MAX_DEPTH: usize = 256;
+
+/// A pull reader of one XML part.
+pub(crate) struct XmlReader<R> {
+    /// UTF-16 reaches the parser as UTF-8.
+    xml: NsReader<Budgeted<DecodingReader<R>>>,
+    /// The bytes of the current event.
+    buf: Vec<u8>,
+    /// The bytes of `buf` accounted in the Memory Budget.
+    reserved: usize,
+    /// The name of the part, for the errors.
+    part: String,
+    /// The elements open now.
+    depth: usize,
+    /// Whether the root element has closed.
+    root_closed: bool,
+}
+
+/// An event of an [`XmlReader`].
+pub(crate) enum XmlEvent<'a> {
+    /// An element opens; an empty element opens and then closes.
+    Start(Element<'a>),
+    /// The innermost open element closes.
+    End,
+    /// A piece of text: the text of an element can come in several pieces.
+    Text(Cow<'a, str>),
+    /// What the readers never need: declarations, comments, processing
+    /// instructions.
+    Other,
+    /// The end of the part.
+    Eof,
+}
+
+/// An element that opens, with its attributes.
+pub(crate) struct Element<'a> {
+    start: BytesStart<'a>,
+    resolver: &'a NamespaceResolver,
+    part: &'a str,
+}
+
+impl<R: BufRead> XmlReader<R> {
+    /// A reader of the part `part`, read from `source`.
+    pub(crate) fn new(source: R, part: &str) -> Self {
+        let mut xml = NsReader::from_reader(Budgeted {
+            inner: DecodingReader::new(source),
+            left: 0,
+        });
+        let config = xml.config_mut();
+        config.expand_empty_elements = true;
+        config.check_end_names = true;
+        Self {
+            xml,
+            buf: Vec::new(),
+            reserved: 0,
+            part: part.to_owned(),
+            depth: 0,
+            root_closed: false,
+        }
+    }
+
+    /// The next event.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for XML that is not well formed,
+    /// [`ErrorKind::MemoryBudgetExceeded`] for an event that does not fit
+    /// in `budget`, [`ErrorKind::Io`] if reading fails.
+    pub(crate) fn next(&mut self, budget: &mut MemoryBudget) -> Result<XmlEvent<'_>> {
+        self.buf.clear();
+        // The buffer of the previous event stays accounted until `release`.
+        let capacity = self.buf.capacity();
+        if capacity > self.reserved {
+            budget
+                .reserve(capacity - self.reserved)
+                .map_err(|error| error.with_location(Location::default().with_part(&self.part)))?;
+            self.reserved = capacity;
+        }
+        // The buffer can grow to twice the bytes it holds, so an event may
+        // take half of the room: the buffer it already has plus what is free.
+        let room = budget
+            .limit()
+            .saturating_sub(budget.used())
+            .saturating_add(self.reserved);
+        self.xml.get_mut().left = room / 2;
+        let event = match self.xml.read_event_into(&mut self.buf) {
+            Ok(event) => event,
+            Err(error) => {
+                return Err(xml_error(&self.part, self.xml.error_position(), error));
+            }
+        };
+        let position = self.xml.buffer_position();
+        let corrupt = |why: &str| {
+            Error::new(
+                ErrorKind::Corrupt,
+                format!("the XML is not well formed: {why}"),
+            )
+            .with_location(
+                Location::default()
+                    .with_part(&self.part)
+                    .with_offset(position),
+            )
+        };
+        // XML 1.0 §2.1: one root element, and text only inside it.
+        let outside_root = self.depth == 0;
+        Ok(match event {
+            Event::Start(start) => {
+                if self.root_closed {
+                    return Err(corrupt("a second root element"));
+                }
+                if self.depth == MAX_DEPTH {
+                    return Err(corrupt(&format!(
+                        "more than {MAX_DEPTH} elements are open at once"
+                    )));
+                }
+                let resolver = self.xml.resolver();
+                // Namespaces in XML §5: every prefix is declared.
+                if let (ResolveResult::Unknown(prefix), _) = resolver.resolve_element(start.name())
+                {
+                    return Err(corrupt(&format!("the prefix {prefix:?} is not declared")));
+                }
+                self.depth += 1;
+                XmlEvent::Start(Element {
+                    start,
+                    resolver,
+                    part: &self.part,
+                })
+            }
+            Event::End(_) => {
+                self.depth = self.depth.saturating_sub(1);
+                self.root_closed = self.depth == 0;
+                XmlEvent::End
+            }
+            Event::Text(text) if outside_root => {
+                if text.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r')) {
+                    XmlEvent::Other
+                } else {
+                    return Err(corrupt("text outside the root element"));
+                }
+            }
+            Event::Text(text) => XmlEvent::Text(text.xml10_content()),
+            Event::CData(_) | Event::GeneralRef(_) if outside_root => {
+                return Err(corrupt("text outside the root element"));
+            }
+            Event::CData(text) => XmlEvent::Text(text.xml10_content()),
+            Event::GeneralRef(reference) => {
+                XmlEvent::Text(resolve_reference(&reference, &self.part, position)?)
+            }
+            Event::Eof if self.depth > 0 || !self.root_closed => {
+                return Err(corrupt("the part ends before its root element closes"));
+            }
+            Event::Eof => XmlEvent::Eof,
+            // ECMA-376 Part 2 §6.2.5 a): UTF-8 or UTF-16 only.
+            Event::Decl(declaration) => match declaration.encoding() {
+                Some(Ok(name))
+                    if !name.eq_ignore_ascii_case("UTF-8")
+                        && !name.eq_ignore_ascii_case("UTF-16") =>
+                {
+                    return Err(corrupt(&format!(
+                        "the encoding {name:?} is neither UTF-8 nor UTF-16"
+                    )));
+                }
+                Some(Err(error)) => return Err(corrupt(&error.to_string())),
+                _ => XmlEvent::Other,
+            },
+            _ => XmlEvent::Other,
+        })
+    }
+}
+
+impl<R> XmlReader<R> {
+    /// Gives back to `budget` the buffer of the events and frees it.
+    pub(crate) fn release(&mut self, budget: &mut MemoryBudget) {
+        budget.release(self.reserved);
+        self.reserved = 0;
+        self.buf = Vec::new();
+    }
+}
+
+/// The input of the parser, which stops an event at the bytes left.
+struct Budgeted<R> {
+    inner: R,
+    /// The bytes the current event can still take.
+    left: usize,
+}
+
+impl<R: BufRead> BufRead for Budgeted<R> {
+    fn fill_buf(&mut self) -> io::Result<&[u8]> {
+        let left = self.left;
+        let available = self.inner.fill_buf()?;
+        if available.is_empty() {
+            Ok(available)
+        } else if left == 0 {
+            Err(Error::new(
+                ErrorKind::MemoryBudgetExceeded,
+                "an XML event does not fit in the memory budget",
+            )
+            .into_io())
+        } else {
+            Ok(available.get(..left).unwrap_or(available))
+        }
+    }
+
+    fn consume(&mut self, amount: usize) {
+        self.left = self.left.saturating_sub(amount);
+        self.inner.consume(amount);
+    }
+}
+
+impl<R: BufRead> Read for Budgeted<R> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        let available = self.fill_buf()?;
+        let amount = available.len().min(out.len());
+        out.get_mut(..amount)
+            .unwrap_or_default()
+            .copy_from_slice(available.get(..amount).unwrap_or_default());
+        self.consume(amount);
+        Ok(amount)
+    }
+}
+
+impl Element<'_> {
+    /// Whether the element is `local` in the namespace `namespace`.
+    pub(crate) fn is(&self, namespace: &str, local: &str) -> bool {
+        let (resolved, name) = self.resolver.resolve_element(self.start.name());
+        name.as_ref() == local && in_namespace(&resolved, Some(namespace))
+    }
+
+    /// The value of the attribute `local` in the namespace `namespace` (none
+    /// for an attribute without prefix), normalized as XML 1.0 §3.3.3 says.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for attributes that are not well formed, or
+    /// with a prefix that is not declared (Namespaces in XML §5).
+    pub(crate) fn attribute(
+        &self,
+        namespace: Option<&str>,
+        local: &str,
+    ) -> Result<Option<Cow<'_, str>>> {
+        for attribute in self.start.attributes() {
+            let attribute = attribute.map_err(|error| self.corrupt(&error))?;
+            if self.attribute_is(&attribute, namespace, local)? {
+                let value = attribute
+                    .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                    .map_err(|error| self.corrupt(&error))?;
+                return Ok(Some(value));
+            }
+        }
+        Ok(None)
+    }
+
+    fn attribute_is(
+        &self,
+        attribute: &Attribute<'_>,
+        namespace: Option<&str>,
+        local: &str,
+    ) -> Result<bool> {
+        match self.resolver.resolve_attribute(attribute.key) {
+            (ResolveResult::Unknown(prefix), _) => {
+                Err(self.corrupt(&format!("the prefix {prefix:?} is not declared")))
+            }
+            (resolved, name) => Ok(name.as_ref() == local && in_namespace(&resolved, namespace)),
+        }
+    }
+
+    fn corrupt(&self, error: &dyn std::fmt::Display) -> Error {
+        Error::new(
+            ErrorKind::Corrupt,
+            format!("the XML is not well formed: {error}"),
+        )
+        .with_location(Location::default().with_part(self.part))
+    }
+}
+
+/// Whether a resolved name is in `namespace` (none: without namespace).
+fn in_namespace(resolved: &ResolveResult<'_>, namespace: Option<&str>) -> bool {
+    match (resolved, namespace) {
+        (ResolveResult::Bound(found), Some(wanted)) => found.as_ref() == wanted,
+        (ResolveResult::Unbound, None) => true,
+        _ => false,
+    }
+}
+
+/// The text of a reference: a character reference or one of the five
+/// entities of XML 1.0 §4.6.
+fn resolve_reference<'a>(
+    reference: &BytesRef<'_>,
+    part: &str,
+    position: u64,
+) -> Result<Cow<'a, str>> {
+    let corrupt = |why: String| {
+        Error::new(
+            ErrorKind::Corrupt,
+            format!("the XML is not well formed: {why}"),
+        )
+        .with_location(Location::default().with_part(part).with_offset(position))
+    };
+    if let Some(c) = reference
+        .resolve_char_ref()
+        .map_err(|error| corrupt(error.to_string()))?
+    {
+        return Ok(Cow::Owned(c.to_string()));
+    }
+    let name: &str = reference;
+    quick_xml::escape::resolve_predefined_entity(name)
+        .map(Cow::Borrowed)
+        .ok_or_else(|| corrupt(format!("the entity &{name}; is not defined")))
+}
+
+/// The error of `quick-xml` at `position` in the part `part`.
+fn xml_error(part: &str, position: u64, error: quick_xml::Error) -> Error {
+    let location = Location::default().with_part(part).with_offset(position);
+    match error {
+        quick_xml::Error::Io(source) => match Error::carried_by(&source) {
+            Some(carried) if carried.location().part().is_some() => carried,
+            Some(carried) => carried.with_location(location),
+            None => Error::new(ErrorKind::Io, "cannot read the XML")
+                .with_source(source)
+                .with_location(location),
+        },
+        other => Error::new(
+            ErrorKind::Corrupt,
+            format!("the XML is not well formed: {other}"),
+        )
+        .with_location(location),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, Read};
+
+    use super::*;
+
+    const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const RELATIONSHIPS: &str =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+    /// The events of `xml` as text: `<ns|name>`, `</>` and the text pieces
+    /// joined.
+    fn events(xml: &str) -> Result<Vec<String>> {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut reader = XmlReader::new(xml.as_bytes(), "xl/workbook.xml");
+        let mut out = Vec::new();
+        loop {
+            match reader.next(&mut budget)? {
+                XmlEvent::Start(element) => {
+                    let name = if element.is(MAIN, "sheet") {
+                        "main|sheet"
+                    } else if element.is(MAIN, "workbook") {
+                        "main|workbook"
+                    } else {
+                        "other"
+                    };
+                    out.push(format!("<{name}>"));
+                }
+                XmlEvent::End => out.push("</>".to_owned()),
+                XmlEvent::Text(text) => match out.last_mut() {
+                    Some(last) if last.starts_with('"') => {
+                        last.pop();
+                        last.push_str(&text);
+                        last.push('"');
+                    }
+                    _ => out.push(format!("\"{text}\"")),
+                },
+                XmlEvent::Other => {}
+                XmlEvent::Eof => return Ok(out),
+            }
+        }
+    }
+
+    // Spec §9.1: elements are matched by namespace URI and local name,
+    // never by prefix.
+    #[test]
+    fn elements_match_by_namespace_not_prefix() {
+        let xml = format!(
+            r#"<?xml version="1.0"?><x:workbook xmlns:x="{MAIN}"><x:sheet/><sheet/><y:sheet xmlns:y="urn:other"/></x:workbook>"#
+        );
+        assert_eq!(
+            events(&xml).unwrap(),
+            [
+                "<main|workbook>",
+                "<main|sheet>",
+                "</>",
+                "<other>",
+                "</>",
+                "<other>",
+                "</>",
+                "</>"
+            ]
+        );
+        let xml = format!(r#"<workbook xmlns="{MAIN}"><sheet></sheet></workbook>"#);
+        assert_eq!(
+            events(&xml).unwrap(),
+            ["<main|workbook>", "<main|sheet>", "</>", "</>"]
+        );
+    }
+
+    // Spec §9.1; Namespaces in XML §6.3: an attribute without prefix has no
+    // namespace, even under a default namespace.
+    #[test]
+    fn attributes_match_by_namespace() {
+        let xml = format!(
+            r#"<sheet xmlns="{MAIN}" xmlns:rel="{RELATIONSHIPS}" name="A &amp; B&#x21;" rel:id="rId1" id="plain"/>"#
+        );
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut reader = XmlReader::new(xml.as_bytes(), "xl/workbook.xml");
+        let XmlEvent::Start(sheet) = reader.next(&mut budget).unwrap() else {
+            panic!("no start");
+        };
+        assert_eq!(
+            sheet.attribute(None, "name").unwrap().as_deref(),
+            Some("A & B!")
+        );
+        assert_eq!(
+            sheet
+                .attribute(Some(RELATIONSHIPS), "id")
+                .unwrap()
+                .as_deref(),
+            Some("rId1")
+        );
+        assert_eq!(
+            sheet.attribute(None, "id").unwrap().as_deref(),
+            Some("plain")
+        );
+        assert_eq!(sheet.attribute(Some(MAIN), "name").unwrap(), None);
+        assert_eq!(sheet.attribute(None, "state").unwrap(), None);
+
+        // Namespaces in XML §5: a prefix that is not declared.
+        let mut reader = XmlReader::new(&b"<a x:b=\"1\"/>"[..], "xl/workbook.xml");
+        let XmlEvent::Start(a) = reader.next(&mut budget).unwrap() else {
+            panic!("no start");
+        };
+        let error = a.attribute(None, "c").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert_eq!(error.location().part(), Some("xl/workbook.xml"));
+    }
+
+    // XML 1.0 §2.11, §3.3.3, §4.6: line ends become `\n`, attribute values
+    // turn white space into spaces, references and CDATA give their text.
+    #[test]
+    fn text_comes_resolved() {
+        let xml = "<t a=\"x\r\ny\tz\">a\r\nb\rc &lt;&gt;&amp;&apos;&quot; &#65;&#x42; <![CDATA[<d>\r\n]]></t>";
+        assert_eq!(
+            events(xml).unwrap(),
+            ["<other>", "\"a\nb\nc <>&'\" AB <d>\n\"", "</>"]
+        );
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut reader = XmlReader::new(xml.as_bytes(), "p.xml");
+        let XmlEvent::Start(t) = reader.next(&mut budget).unwrap() else {
+            panic!("no start");
+        };
+        assert_eq!(t.attribute(None, "a").unwrap().as_deref(), Some("x y z"));
+    }
+
+    fn corrupt(xml: &str) -> Error {
+        let error = events(xml).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{xml}");
+        assert_eq!(error.location().part(), Some("xl/workbook.xml"), "{xml}");
+        error
+    }
+
+    // Spec §8: XML that is not well formed (XML 1.0 §2.1, §2.8, §4.1;
+    // Namespaces in XML §5) or truncated is a broken file, at a byte of the
+    // part.
+    #[test]
+    fn xml_that_is_not_well_formed_is_corrupt() {
+        for xml in [
+            "",
+            "   ",
+            "<a>",
+            "<a><b></a>",
+            "<a></b>",
+            "<a b=\"1></a>",
+            "<a>&nbsp;</a>",
+            "<a>&#0;</a>",
+            "<x:a/>",
+            "<a/><b/>",
+            "<a/>text",
+        ] {
+            corrupt(xml);
+        }
+        assert_eq!(corrupt("<a><b></a>").location().offset(), Some(6));
+    }
+
+    fn utf16(text: &str, bom: [u8; 2], unit: fn(u16) -> [u8; 2]) -> Vec<u8> {
+        let mut bytes = bom.to_vec();
+        for unit_ in text.encode_utf16() {
+            bytes.extend(unit(unit_));
+        }
+        bytes
+    }
+
+    fn text_of(bytes: &[u8]) -> Result<String> {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut reader = XmlReader::new(bytes, "xl/workbook.xml");
+        let mut text = String::new();
+        loop {
+            match reader.next(&mut budget)? {
+                XmlEvent::Text(piece) => text.push_str(&piece),
+                XmlEvent::Eof => return Ok(text),
+                _ => {}
+            }
+        }
+    }
+
+    // ECMA-376 Part 2 §6.2.5 a): a part is UTF-8 or UTF-16, told by its byte
+    // order mark (XML 1.0 §4.3.3, Appendix F).
+    #[test]
+    fn utf_16_and_utf_8_parts_read() {
+        let xml = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><t>é€😀</t>";
+        let little = utf16(xml, [0xFF, 0xFE], u16::to_le_bytes);
+        assert_eq!(text_of(&little).unwrap(), "é€😀");
+        let big = utf16(xml, [0xFE, 0xFF], u16::to_be_bytes);
+        assert_eq!(text_of(&big).unwrap(), "é€😀");
+        let xml = "\u{FEFF}<?xml version=\"1.0\" encoding=\"utf-8\"?><t>é</t>";
+        assert_eq!(text_of(xml.as_bytes()).unwrap(), "é");
+        assert_eq!(text_of("<t>é</t>".as_bytes()).unwrap(), "é");
+    }
+
+    // ECMA-376 Part 2 §6.2.5 a): another declared encoding, or bytes that are
+    // not UTF-8, make a broken part.
+    #[test]
+    fn other_encodings_are_corrupt() {
+        let xml = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><t>x</t>";
+        assert_eq!(
+            text_of(xml.as_bytes()).unwrap_err().kind(),
+            ErrorKind::Corrupt
+        );
+        let latin1 = b"<t>\xE9</t>";
+        assert_eq!(text_of(latin1).unwrap_err().kind(), ErrorKind::Corrupt);
+    }
+
+    // Spec §9.1, ECMA-376 Part 2 §6.2.5: a DTD is ignored, and never
+    // defines an entity.
+    #[test]
+    fn a_dtd_is_ignored() {
+        let xml = "<?xml version=\"1.0\"?><!DOCTYPE a [<!ENTITY e \"boom\">]><a>x</a>";
+        assert_eq!(events(xml).unwrap(), ["<other>", "\"x\"", "</>"]);
+        corrupt("<!DOCTYPE a [<!ENTITY e \"boom\">]><a>&e;</a>");
+    }
+
+    // Spec §9.1: at most 256 nested elements.
+    #[test]
+    fn nesting_stops_at_256_levels() {
+        let nested = |levels: usize| format!("{}{}", "<a>".repeat(levels), "</a>".repeat(levels));
+        assert_eq!(events(&nested(MAX_DEPTH)).unwrap().len(), 2 * MAX_DEPTH);
+        let error = corrupt(&nested(MAX_DEPTH + 1));
+        assert!(error.to_string().contains("256"), "{error}");
+    }
+
+    // Spec §10.1: the bytes of one XML event count in the Memory Budget, and
+    // an event larger than the room left gives MemoryBudgetExceeded.
+    #[test]
+    fn an_event_counts_in_the_memory_budget() {
+        let text = "x".repeat(300_000);
+        let xml = format!("<t>{text}</t>");
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut reader = XmlReader::new(xml.as_bytes(), "xl/sharedStrings.xml");
+        reader.next(&mut budget).unwrap();
+        let XmlEvent::Text(piece) = reader.next(&mut budget).unwrap() else {
+            panic!("no text");
+        };
+        assert_eq!(piece.len(), text.len());
+        reader.next(&mut budget).unwrap();
+        assert!(budget.used() >= text.len(), "{}", budget.used());
+        reader.release(&mut budget);
+        assert_eq!(budget.used(), 0);
+
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        budget.reserve(MemoryBudget::MIN - 200_000).unwrap();
+        let mut reader = XmlReader::new(xml.as_bytes(), "xl/sharedStrings.xml");
+        reader.next(&mut budget).unwrap();
+        let error = reader.next(&mut budget).err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("xl/sharedStrings.xml"));
+    }
+
+    /// A source that gives `<t>` and then fails with `error`.
+    struct Failing(Option<io::Error>);
+
+    impl Read for Failing {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            match self.0.take() {
+                Some(error) if buf.len() < 1_000_000 => Err(error),
+                _ => Ok(0),
+            }
+        }
+    }
+
+    // Spec §8: an error of the source keeps its kind: a broken ZIP entry
+    // stays Corrupt, a failing disk is Io.
+    #[test]
+    fn errors_of_the_source_keep_their_kind() {
+        let broken = Error::new(ErrorKind::Corrupt, "the ZIP entry is broken").into_io();
+        for (error, kind) in [
+            (broken, ErrorKind::Corrupt),
+            (io::Error::other("the disk is gone"), ErrorKind::Io),
+        ] {
+            let source = io::BufReader::new(b"<t>".chain(Failing(Some(error))));
+            let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+            let mut reader = XmlReader::new(source, "xl/workbook.xml");
+            let error = loop {
+                match reader.next(&mut budget) {
+                    Ok(XmlEvent::Eof) => panic!("no error"),
+                    Ok(_) => {}
+                    Err(error) => break error,
+                }
+            };
+            assert_eq!(error.kind(), kind);
+        }
+    }
+}

@@ -111,7 +111,7 @@ fn same_part(a: &str, b: &str) -> bool {
 }
 
 /// An entry of a [`ZipSource`], read and decompressed on demand. Its errors
-/// carry an [`Error`]: [`entry_error`] takes it back.
+/// carry an [`Error`] ([`Error::into_io`]): [`entry_error`] takes it back.
 pub(crate) struct ZipEntry<R> {
     body: Body<R>,
     /// The name of the part, for the errors.
@@ -139,11 +139,11 @@ impl<R: Read + Seek> Read for ZipEntry<R> {
             Body::Deflated(body) => body.read(buf),
         };
         let read = read.map_err(|error| {
-            if carries_error(&error) {
+            if Error::carried_by(&error).is_some() {
                 error
             } else {
                 // Not from the source: the decoder found broken data.
-                carry(corrupt(&self.name, &format!("{error}")))
+                corrupt(&self.name, &format!("{error}")).into_io()
             }
         })?;
         let bytes = buf.get(..read).unwrap_or_default();
@@ -151,10 +151,11 @@ impl<R: Read + Seek> Read for ZipEntry<R> {
         self.len = self.len.saturating_add(read as u64);
         let at_end = read == 0 && !buf.is_empty();
         if at_end && (self.len != self.expected_len || self.crc.sum() != self.expected_crc) {
-            return Err(carry(corrupt(
+            return Err(corrupt(
                 &self.name,
                 "its bytes do not match the size and the CRC-32 of the central directory",
-            )));
+            )
+            .into_io());
         }
         Ok(read)
     }
@@ -162,24 +163,7 @@ impl<R: Read + Seek> Read for ZipEntry<R> {
 
 /// The [`Error`] of a failed read of a [`ZipEntry`].
 pub(crate) fn entry_error(error: io::Error) -> Error {
-    if carries_error(&error)
-        && let Some(inner) = error.into_inner()
-        && let Ok(error) = inner.downcast::<Error>()
-    {
-        *error
-    } else {
-        Error::new(ErrorKind::Io, "cannot read the ZIP archive")
-    }
-}
-
-/// An [`io::Error`] that carries `error`, for [`entry_error`].
-fn carry(error: Error) -> io::Error {
-    io::Error::other(error)
-}
-
-/// Whether `error` carries an [`Error`].
-fn carries_error(error: &io::Error) -> bool {
-    matches!(error.get_ref(), Some(inner) if inner.is::<Error>())
+    Error::carried_by(&error).unwrap_or_else(|| Error::io("cannot read the ZIP archive", error))
 }
 
 /// A view of the source with its own position: each entry reads from where
@@ -204,7 +188,7 @@ impl<R: Read + Seek> Read for SharedSource<R> {
         let read = inner
             .seek(SeekFrom::Start(self.position))
             .and_then(|_| inner.read(buf))
-            .map_err(|error| carry(Error::io("cannot read the ZIP archive", error)))?;
+            .map_err(|error| Error::io("cannot read the ZIP archive", error).into_io())?;
         self.position = self.position.saturating_add(read as u64);
         Ok(read)
     }
