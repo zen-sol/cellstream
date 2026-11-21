@@ -50,13 +50,6 @@ const MAX_ARGUMENTS: usize = 255;
 /// beyond the limits of Excel: 8,192 characters, 64 levels of nesting, 255
 /// arguments, text constants of 255 characters.
 pub(crate) fn xlsx_text(text: &str) -> Result<XlsxFormula> {
-    let body = text.strip_prefix('=').unwrap_or(text);
-    if body.encode_utf16().count() > MAX_FORMULA_UNITS {
-        return Err(Error::new(
-            ErrorKind::LimitExceeded,
-            "formula longer than the 8,192 characters of Excel",
-        ));
-    }
     let formula = parse(text)?;
     walk(&formula.expr, &mut |kind| match kind {
         OperandKind::Call(call) if call.args.len() > MAX_ARGUMENTS => Err(Error::new(
@@ -78,9 +71,18 @@ pub(crate) fn xlsx_text(text: &str) -> Result<XlsxFormula> {
 ///
 /// [`ErrorKind::InvalidValue`] for text outside the grammar, a reference to
 /// another Workbook or a structured reference; [`ErrorKind::LimitExceeded`]
-/// beyond 64 levels of nesting or for a text constant of more than 255
-/// characters.
+/// beyond 8,192 characters, 64 levels of nesting or for a text constant of
+/// more than 255 characters.
 pub(crate) fn parse(text: &str) -> Result<Formula> {
+    // Spec §5.2: checked before parsing, so the tree never grows with a
+    // longer text, whatever the File Format.
+    let body = text.strip_prefix('=').unwrap_or(text);
+    if body.encode_utf16().count() > MAX_FORMULA_UNITS {
+        return Err(Error::new(
+            ErrorKind::LimitExceeded,
+            "formula longer than the 8,192 characters of Excel",
+        ));
+    }
     let formula = parser::parse(text)?;
     check_common(&formula)?;
     walk(&formula.expr, &mut |kind| match kind {
