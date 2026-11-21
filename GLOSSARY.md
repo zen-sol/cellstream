@@ -12,6 +12,10 @@ _Avoid_: file, documento, cartella di lavoro
 Una griglia di Cell con nome all'interno di un Workbook. Un file csv è un Workbook con un solo Sheet. Un foglio grafico o di dialogo non è uno Sheet.
 _Avoid_: worksheet, foglio, tab
 
+**Sheet Visibility**:
+Se uno Sheet si vede: visibile, nascosto (l'utente lo può mostrare di nuovo) o molto nascosto (solo una macro o il file lo possono mostrare). Si legge da xls, xlsx e ods; in scrittura gli Sheet sono sempre visibili.
+_Avoid_: stato, hidden flag
+
 **Cell**:
 L'intersezione di una riga e di una colonna in uno Sheet: contiene un valore e, facoltativamente, uno Style.
 _Avoid_: campo
