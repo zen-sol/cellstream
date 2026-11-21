@@ -4,6 +4,7 @@
 use std::fmt;
 use std::io::{BufReader, Read, Seek};
 
+use super::core::read_properties;
 use super::package::{MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS};
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
@@ -16,8 +17,8 @@ use crate::serial::{DateKind, DateSystem};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{
-    CellRange, ColumnWidths, Error, ErrorKind, Format, Location, ReadOptions, Result, Style,
-    StyleId,
+    CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Format, Location, ReadOptions,
+    Result, Style, StyleId,
 };
 
 /// The Style of a Cell without format, for an id that names no Style.
@@ -31,6 +32,12 @@ const OFFICE_DOCUMENT: &str =
 /// The relationship to a Worksheet part ([ECMA-376-1] §12.3.24), Transitional.
 const WORKSHEET: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
+/// The relationship to the Core Properties part ([ECMA-376-2] §8.2,
+/// Annex E).
+const CORE_PROPERTIES: &str =
+    "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
+/// Where Excel writes the Core Properties part (spec §5.6).
+const CORE_PART: &str = "docProps/core.xml";
 /// The relationship to the Styles part ([ECMA-376-1] §12.3.20), Transitional.
 const STYLES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles";
 /// The relationship to the Shared Strings Table part ([ECMA-376-1]
@@ -79,6 +86,10 @@ pub struct Reader<R> {
     date_kinds: Vec<Option<DateKind>>,
     /// Serials stay Numbers (spec §5.1).
     raw_dates: bool,
+    /// The Core Properties part, maybe missing.
+    core_part: String,
+    /// The Document Properties, once read.
+    properties: Option<DocumentProperties>,
     /// The Shared Strings Table, loaded at the first Cell that uses it.
     strings: SharedStrings,
     /// The Sheet chosen with `select_sheet`.
@@ -143,6 +154,10 @@ impl<R: Read + Seek> Reader<R> {
         let mut zip = ZipSource::new(source)?;
         let package = Relationships::read(&mut zip, PACKAGE_RELATIONSHIPS, "", &mut budget)?;
         let workbook = package.office_document();
+        // Spec §5.6: without the relationship, where Excel writes the part.
+        let core_part = package
+            .target_of(CORE_PROPERTIES)
+            .unwrap_or_else(|| CORE_PART.to_owned());
         package.release(&mut budget);
         let workbook = workbook?;
         // The Workbook part first, so that the error names it when both it
@@ -178,6 +193,8 @@ impl<R: Read + Seek> Reader<R> {
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
             raw_dates: options.raw_dates,
+            core_part,
+            properties: None,
             strings: SharedStrings::new(
                 strings_part,
                 options.temp_dir.clone().unwrap_or_else(std::env::temp_dir),
@@ -300,6 +317,37 @@ impl<R: Read + Seek> Reader<R> {
         self.sheet = Some(sheet);
         self.selected = Some(index);
         Ok(())
+    }
+
+    /// The Document Properties of the Workbook (spec §5.6), read the first
+    /// time: all `None` without `docProps/core.xml`, and `None` for a field
+    /// that cannot be read.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Corrupt`] for a part that is not well formed, which
+    ///   does not poison the Reader;
+    /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if a property does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn properties(&mut self) -> Result<DocumentProperties> {
+        self.check_poisoned()?;
+        if let Some(properties) = &self.properties {
+            return Ok(properties.clone());
+        }
+        match read_properties(&mut self.zip, &self.core_part, &mut self.budget) {
+            Ok(properties) => {
+                self.properties = Some(properties.clone());
+                Ok(properties)
+            }
+            Err(error) => {
+                // Spec §8.2: Corrupt from properties() does not poison.
+                if error.poisons() && error.kind() != ErrorKind::Corrupt {
+                    self.poisoned = Some(error.share());
+                }
+                Err(error)
+            }
+        }
     }
 
     /// The explicit column widths of the selected Sheet (spec §5.4), at any
@@ -706,8 +754,8 @@ mod tests {
 
     use super::*;
     use crate::{
-        Border, BorderStyle, Color, Date, DateTime, Duration, ErrorValue, HAlign, Underline,
-        VAlign, Value,
+        Border, BorderStyle, Color, Date, DateTime, Duration, ErrorValue, HAlign, Timestamp,
+        Underline, VAlign, Value,
     };
 
     const PACKAGE_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -2033,5 +2081,115 @@ mod tests {
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{tail}");
             assert_eq!(reader.sheets().err().unwrap().kind(), ErrorKind::Usage);
         }
+    }
+
+    const CORE_OPEN: &str = "<cp:coreProperties \
+        xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" \
+        xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" \
+        xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">";
+
+    /// A Reader on a Workbook with `core` inside `coreProperties` at `part`,
+    /// with the package relationship to it when `related`.
+    fn with_core(core: &str, part: &str, related: bool) -> crate::Reader<Cursor<Vec<u8>>> {
+        let mut relationships = vec![("rId1", "officeDocument", "xl/workbook.xml")];
+        if related {
+            relationships.push((
+                "rId2",
+                "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+                part,
+            ));
+        }
+        let source = zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            ("_rels/.rels", rels(&relationships)),
+            ("xl/workbook.xml", workbook("<sheets/>")),
+            ("xl/_rels/workbook.xml.rels", rels(&[])),
+            (part, format!("{CORE_OPEN}{core}</cp:coreProperties>")),
+        ]);
+        open(source).unwrap()
+    }
+
+    // Spec §5.6, [ECMA-376-2] §8.3.4: the eight properties by namespace;
+    // an empty one is the empty string; of a repeated one the first counts.
+    #[test]
+    fn properties_come_from_core_xml() {
+        let mut reader = with_core(
+            "<dc:title>Titolo &amp; 日本</dc:title><dc:subject>Subject</dc:subject>\
+             <dc:creator>Author</dc:creator><cp:keywords>a, b</cp:keywords>\
+             <dc:description>line\r\nbreak&#13;</dc:description><cp:lastModifiedBy/>\
+             <dcterms:created xsi:type=\"dcterms:W3CDTF\">2024-03-01T12:34:56Z</dcterms:created>\
+             <dcterms:modified xsi:type=\"dcterms:W3CDTF\">2026-11-20T18:25:00Z</dcterms:modified>\
+             <dc:title>Second</dc:title><cp:category>ignored</cp:category><x:title xmlns:x=\"urn:x\">no</x:title>",
+            "docProps/core.xml",
+            true,
+        );
+        let properties = reader.properties().unwrap();
+        assert_eq!(properties.title.as_deref(), Some("Titolo & 日本"));
+        assert_eq!(properties.subject.as_deref(), Some("Subject"));
+        assert_eq!(properties.author.as_deref(), Some("Author"));
+        assert_eq!(properties.keywords.as_deref(), Some("a, b"));
+        assert_eq!(properties.description.as_deref(), Some("line\nbreak\r"));
+        assert_eq!(properties.last_modified_by.as_deref(), Some(""));
+        assert_eq!(
+            properties.created,
+            Some(Timestamp::from_unix_seconds(1_709_296_496))
+        );
+        assert_eq!(
+            properties.modified,
+            Some(Timestamp::from_unix_seconds(1_795_199_100))
+        );
+        assert_eq!(reader.properties().unwrap(), properties);
+    }
+
+    fn created(text: &str) -> Option<Timestamp> {
+        let core = format!("<dcterms:created xsi:type=\"dcterms:W3CDTF\">{text}</dcterms:created>");
+        with_core(&core, "docProps/core.xml", true)
+            .properties()
+            .unwrap()
+            .created
+    }
+
+    // Spec §5.6, §9.1: W3CDTF dates in UTC; a partial date is the start of
+    // its period; a time without zone is UTC; fractions truncated; what
+    // cannot be read is none.
+    #[test]
+    fn w3cdtf_dates_become_utc() {
+        let at = |seconds| Some(Timestamp::from_unix_seconds(seconds));
+        assert_eq!(created("\n  2005-06-12\n  "), at(1_118_534_400));
+        assert_eq!(created("2005"), at(1_104_537_600));
+        assert_eq!(created("2005-06"), at(1_117_584_000));
+        assert_eq!(created("2024-03-01T12:00+02:00"), at(1_709_287_200));
+        assert_eq!(created("2024-03-01T10:00:00.999Z"), at(1_709_287_200));
+        assert_eq!(created("2024-03-01T10:00:00"), at(1_709_287_200));
+        for broken in [
+            "",
+            "yesterday",
+            "2024-13-01",
+            "2024-02-30",
+            "2024-03-01T25:00Z",
+            "2024-03-01T10:00+2",
+            "24-03-01",
+        ] {
+            assert_eq!(created(broken), None, "{broken}");
+        }
+    }
+
+    // Spec §5.6: the part is found by its relationship, else at
+    // docProps/core.xml; missing, all none; broken, Corrupt that does not
+    // poison.
+    #[test]
+    fn properties_part_is_found_or_missing() {
+        let title = "<dc:title>T</dc:title>";
+        let mut reader = with_core(title, "meta/props.xml", true);
+        assert_eq!(reader.properties().unwrap().title.as_deref(), Some("T"));
+        let mut reader = with_core(title, "docProps/core.xml", false);
+        assert_eq!(reader.properties().unwrap().title.as_deref(), Some("T"));
+        let mut reader = with_core(title, "meta/props.xml", false);
+        assert_eq!(reader.properties().unwrap(), DocumentProperties::default());
+        let mut reader = with_core("<dc:title>T</dc:title", "docProps/core.xml", true);
+        let error = reader.properties().err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert_eq!(error.location().part(), Some("docProps/core.xml"));
+        reader.sheets().unwrap();
     }
 }

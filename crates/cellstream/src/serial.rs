@@ -5,7 +5,7 @@ use crate::error::fit;
 use crate::{Date, DateTime, Duration, Error, ErrorKind, Result, Value};
 
 /// Days from 1970-01-01 to `date`, in the proleptic Gregorian calendar.
-fn days_from_unix_epoch(date: Date) -> i64 {
+pub(crate) fn days_from_unix_epoch(date: Date) -> i64 {
     // The algorithm of the "days from civil" family: years start in March
     // so that the leap day is the last day of the year.
     let (year, month, day) = (
