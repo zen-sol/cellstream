@@ -252,3 +252,10 @@ Gli xlsx si generano con l'esempio della Fase 2 (`cargo run --release --example 
 Ciò che regge oltre il limite di cellstream (le copie) o la forma di `LET` che Excel ripara si riportano in §5.2 e §9.1. Verificati prima con LibreOffice: in `11-formulas.xlsx` tutti i controlli danno `ok` tranne due stranezze note di LibreOffice con l'xlsx: non decodifica `_x005F_` (§16) e legge l'Error Value `#REF!` di una costante e di `=#REF!+1` come `#NOME?` (in xls lo legge giusto). Come in xls, dà 6 invece di `#VALUE!` per `=SUM(TRANSPOSE(data!A1:A3))`. Excel decide.
 
 Infine si risalvano come xlsx con il prefisso `excel-` i file che Excel apre senza riparazione, con le precauzioni della Fase 2 per i dati personali e il percorso.
+
+**Esito degli xlsx** (2026-11-21, Excel per Microsoft 365, build 16.0.20527), con i dettagli nel [ticket della Fase 3](https://github.com/zen-sol/cellstream/issues/102):
+- `11-formulas.xlsx` si apre pulito; spazi conservati, `CONCAT` e `XLOOKUP` senza `_xlfn.`, `_x0041_` letterale, `#NOME?` per `XFE1` e `_xlfn.MYFUNCTION`, `=""` vuoto a vista. Tutti i controlli danno `ok` tranne `=SUM(TRANSPOSE(data!A1:A3))`, che Excel mostra come `=SUM(TRANSPOSE(@data!A1:A3))` e calcola `#VALUE!`, come in xls: ora è l'atteso;
+- foglio *Recalc*: Excel mostra 2, cioè con `calcPr` assente ricalcola all'apertura (spec §5.2, §9.1);
+- 8.192 caratteri e 255 argomenti si aprono puliti; con 8.193 caratteri e 256 argomenti Excel ripara il file ("Record rimossi: Formula dalla parte /xl/worksheets/sheet1.xml") e lascia solo il Cached Result;
+- 65 livelli di funzioni annidate e una costante da 256 caratteri si aprono puliti, con la Formula intera: Excel li accetta in lettura oltre i limiti di cellstream, che restano 64 e 255 ([#152](https://github.com/zen-sol/cellstream/issues/152));
+- `LET` con `xlpm.x` si apre pulito e si mostra come `=LET(x,1,x+1)`; con `_xlpm.x` Excel toglie la Formula. Si resta su `xlpm.` (§9.1).
