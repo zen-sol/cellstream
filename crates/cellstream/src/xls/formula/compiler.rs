@@ -184,7 +184,7 @@ const VOLATILE: [u16; 7] = [74, 63, 78, 125, 148, 221, 244];
 /// the Ptgs (`ACTUAL_EXPRESSION_SIZE`), the functions nested on the path to
 /// any Ptg (`NESTING_DEPTH`) and the `OPERAND_COUNT` of the root.
 const MAX_WEIGHTED_SIZE: usize = 1_800;
-const MAX_NESTING: usize = 8;
+const MAX_FUNCTION_NESTING: usize = 8;
 const MAX_OPERANDS: usize = 40;
 
 /// The rows and columns of the xls grid ([MS-XLS] 2.5.198.84: a 16-bit row
@@ -313,7 +313,15 @@ impl Compiler<'_> {
                 self.expr(first, class.of_values())?;
                 for (op, operand) in rest {
                     self.expr(operand, class.of_values())?;
-                    self.rgce.push(value_operator(*op)?);
+                    // The operators of a chain share their precedence, so a
+                    // chain that starts with a value operator has only them.
+                    let ptg = value_operator(*op).ok_or_else(|| {
+                        Error::new(
+                            ErrorKind::InvalidValue,
+                            "a chain of value operators holds a reference operator",
+                        )
+                    })?;
+                    self.rgce.push(ptg);
                 }
                 Ok(())
             }
@@ -445,14 +453,41 @@ impl Compiler<'_> {
             }
             // Spec §9.2 (Q38): `Sheet1!#REF!`, with four unused bytes, 0.
             Area::Error => self.rgce.extend([0; 4]),
-            // A `RgceArea` (2.5.198.105).
-            area => {
-                let (rows, columns) = area_bounds(area)?;
-                self.rgce.extend(rows[0].to_le_bytes());
-                self.rgce.extend(rows[1].to_le_bytes());
-                self.rgce.extend(columns[0].to_le_bytes());
-                self.rgce.extend(columns[1].to_le_bytes());
-            }
+            // A `RgceArea` (2.5.198.105). Whole columns cover the 65,536
+            // rows and whole rows the 256 columns, with the missing part
+            // absolute, as in `class-columns` and `class-rows-range` of
+            // formula-probes.xls.
+            Area::Cells(first, last) => self.area(first, last)?,
+            Area::Columns(first, last) => self.area(
+                cell(first, row_absolute(0)),
+                cell(last, row_absolute(ROWS - 1)),
+            )?,
+            Area::Rows(first, last) => self.area(
+                cell(column_absolute(0), first),
+                cell(column_absolute(COLUMNS - 1), last),
+            )?,
+        }
+        Ok(())
+    }
+
+    /// The `RgceArea` ([MS-XLS] 2.5.198.105) from `first` to `last`. Spec
+    /// §9.2: the ends are put in order, each with its own `$`, as Excel does
+    /// (`B2:A1` is `A1:B2`).
+    fn area(&mut self, first: CellRef, last: CellRef) -> Result<()> {
+        let (row_first, row_last) = if first.row.index <= last.row.index {
+            (first.row, last.row)
+        } else {
+            (last.row, first.row)
+        };
+        let (column_first, column_last) = if first.column.index <= last.column.index {
+            (first.column, last.column)
+        } else {
+            (last.column, first.column)
+        };
+        let start = location(row_first, column_first)?;
+        let end = location(row_last, column_last)?;
+        for bytes in [start.0, end.0, start.1, end.1] {
+            self.rgce.extend(bytes.to_le_bytes());
         }
         Ok(())
     }
@@ -464,7 +499,7 @@ impl Compiler<'_> {
     /// 2.5.198.104: IF, CHOOSE and SUM with `PtgAttrSum` count too.
     fn call(&mut self, call: &Call, class: Class) -> Result<()> {
         self.depth += 1;
-        if self.depth > MAX_NESTING {
+        if self.depth > MAX_FUNCTION_NESTING {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 "formula nests functions deeper than the 8 levels of xls",
@@ -737,63 +772,22 @@ fn col_rel(column: u16, column_absolute: bool, row_absolute: bool) -> u16 {
     bits
 }
 
-/// The `rowFirst`, `rowLast` and the `columnFirst`, `columnLast` of a
-/// `RgceArea` ([MS-XLS] 2.5.198.105). Spec §9.2: the ends are put in order,
-/// each with its own `$`, as Excel does (`B2:A1` is `A1:B2`). Whole columns
-/// cover the 65,536 rows and whole rows the 256 columns, with the missing
-/// part absolute, as in `class-columns` and `class-rows-range` of
-/// formula-probes.xls.
-fn area_bounds(area: Area) -> Result<([u16; 2], [u16; 2])> {
-    let (first, last) = match area {
-        Area::Cell(cell) => (cell, cell),
-        Area::Cells(first, last) => (first, last),
-        Area::Columns(first, last) => (
-            CellRef {
-                column: first,
-                row: Row {
-                    index: 0,
-                    absolute: true,
-                },
-            },
-            CellRef {
-                column: last,
-                row: Row {
-                    index: ROWS - 1,
-                    absolute: true,
-                },
-            },
-        ),
-        Area::Rows(first, last) => (
-            CellRef {
-                column: Column {
-                    index: 0,
-                    absolute: true,
-                },
-                row: first,
-            },
-            CellRef {
-                column: Column {
-                    index: COLUMNS - 1,
-                    absolute: true,
-                },
-                row: last,
-            },
-        ),
-        Area::Error => return Err(not_yet("#REF! areas")),
-    };
-    let (row_first, row_last) = if first.row.index <= last.row.index {
-        (first.row, last.row)
-    } else {
-        (last.row, first.row)
-    };
-    let (column_first, column_last) = if first.column.index <= last.column.index {
-        (first.column, last.column)
-    } else {
-        (last.column, first.column)
-    };
-    let start = location(row_first, column_first)?;
-    let end = location(row_last, column_last)?;
-    Ok(([start.0, end.0], [start.1, end.1]))
+fn cell(column: Column, row: Row) -> CellRef {
+    CellRef { column, row }
+}
+
+fn row_absolute(index: u32) -> Row {
+    Row {
+        index,
+        absolute: true,
+    }
+}
+
+fn column_absolute(index: u16) -> Column {
+    Column {
+        index,
+        absolute: true,
+    }
 }
 
 /// The `OPERAND_COUNT` of `expr` in the parse tree of [MS-XLS]
@@ -854,9 +848,9 @@ fn contents(expr: &Expr) -> (bool, bool) {
 }
 
 /// The Ptg of a value operator ([MS-XLS] 2.5.198.104
-/// `binary-value-operator`).
-fn value_operator(op: InfixOp) -> Result<u8> {
-    Ok(match op {
+/// `binary-value-operator`), or `None` for a reference operator.
+fn value_operator(op: InfixOp) -> Option<u8> {
+    Some(match op {
         InfixOp::Power => ptg::POWER,
         InfixOp::Multiply => ptg::MUL,
         InfixOp::Divide => ptg::DIV,
@@ -869,9 +863,7 @@ fn value_operator(op: InfixOp) -> Result<u8> {
         InfixOp::LessEqual => ptg::LE,
         InfixOp::Greater => ptg::GT,
         InfixOp::GreaterEqual => ptg::GE,
-        InfixOp::Range | InfixOp::Union | InfixOp::Intersection => {
-            return Err(not_yet("reference operators"));
-        }
+        InfixOp::Range | InfixOp::Union | InfixOp::Intersection => return None,
     })
 }
 
@@ -886,14 +878,6 @@ fn small_integer(value: f64) -> Option<u16> {
         reason = "an integer from 0 to 65,535"
     )]
     Some(value as u16)
-}
-
-/// The error for what a later sub-part of 3.7 compiles.
-fn not_yet(what: &str) -> Error {
-    Error::new(
-        ErrorKind::InvalidValue,
-        format!("the xls compiler does not handle {what} yet"),
-    )
 }
 
 #[cfg(test)]

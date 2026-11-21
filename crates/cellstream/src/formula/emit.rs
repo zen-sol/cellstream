@@ -13,8 +13,9 @@ use super::{Prefix, future_function};
 use crate::number_text::number_text;
 
 /// The prefix of a `LET` or `LAMBDA` parameter in xlsx, as [MS-XLSX] 2.2.2
-/// `parameter-name` writes it. The checklist of phase 3 tells whether Excel
-/// writes `_xlpm.` instead (spec §9.1).
+/// `parameter-name` writes it. Excel opens it without repair, while it
+/// repairs `_xlpm.`, which it writes itself only with a `calcFeatures`
+/// declaration (spec §9.1, checklist of phase 3).
 const PARAMETER_PREFIX: &str = "xlpm.";
 
 /// The Formula with its leading `=`.
