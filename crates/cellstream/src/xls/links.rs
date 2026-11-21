@@ -2,7 +2,8 @@
 //! one `XTI` per pair of Sheets cited, in order of first citation, then a
 //! self-referencing `SupBook` and an `ExternSheet` in the Globals Substream.
 
-use super::record::{MAX_DATA, Record, field, kind};
+use super::record::{MAX_DATA, Record, kind};
+use crate::error::fit;
 use crate::insertion_order::InsertionOrder;
 use crate::memory::MemoryBudget;
 use crate::{Error, ErrorKind, Result};
@@ -93,12 +94,12 @@ impl Links {
         };
         // [MS-XLS] 2.4.271 SupBook, self-referencing: `ctab` is undefined and
         // ignored; it holds the number of Sheets. `cch` = 0x0401.
-        let ctab: u16 = field(sheets.len(), "ctab")?;
+        let ctab: u16 = fit(sheets.len(), "ctab")?;
         let supbook = Record::new(kind::SUP_BOOK).u16(ctab).u16(0x0401);
         // [MS-XLS] 2.4.106 ExternSheet: `cXTI`, then each XTI: `iSupBook` 0
         // (the only SupBook), `itabFirst`, `itabLast`.
         let mut data = Vec::with_capacity(2 + 6 * self.pairs.len());
-        let count: u16 = field(self.pairs.len(), "cXTI")?;
+        let count: u16 = fit(self.pairs.len(), "cXTI")?;
         data.extend(count.to_le_bytes());
         for ((first, last), ()) in self.pairs.iter() {
             data.extend(0_u16.to_le_bytes());

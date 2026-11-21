@@ -29,6 +29,7 @@ use self::styles::{Styles, XfLookup};
 use crate::cfb::{Stream, write_container};
 use crate::cited_sheets::CitedSheets;
 use crate::columns::check_widths;
+use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::serial::{date_serial, date_time_serial, duration_serial};
@@ -519,12 +520,12 @@ impl<W: Write> Writer<W> {
         body.seek(SeekFrom::Start(0))
             .map_err(|e| Error::io("cannot read a Sheet from a temporary file", e))?;
 
-        let globals = globals(&self.styles, self.sheets.len());
+        let globals = globals(&self.styles, self.sheets.len())?;
         let bound_sheets_len: u64 = self
             .sheets
             .iter()
-            .map(|s| bound_sheet(0, &s.name).len())
-            .sum();
+            .map(|s| bound_sheet(0, &s.name).map(|record| record.len()))
+            .sum::<Result<u64>>()?;
         let country = Record::new(kind::COUNTRY).u16(1).u16(1);
         // [MS-XLS] 2.1.7.20.3: `Country *SUPBOOK *LBL … [SHAREDSTRINGS]`.
         let names: Vec<&str> = self.sheets.iter().map(|s| s.name.as_str()).collect();
@@ -552,7 +553,7 @@ impl<W: Write> Writer<W> {
                 record.write_to(out).map_err(failed)?;
             }
             for (summary, &start) in sheets.iter().zip(&starts) {
-                bound_sheet(start, &summary.name)
+                bound_sheet(start, &summary.name)?
                     .write_to(out)
                     .map_err(failed)?;
             }
@@ -577,7 +578,7 @@ impl<W: Write> Writer<W> {
             }
             Ok(())
         });
-        let summary = summary_information::encode(&self.properties);
+        let summary = summary_information::encode(&self.properties)?;
         let mut streams = vec![workbook];
         if let Some(bytes) = &summary {
             let len = bytes.len() as u64;
@@ -686,9 +687,9 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
 
 /// The records of the Globals Substream before the `BoundSheet8` records
 /// ([MS-XLS] 2.1.7.20.3), with only the mandatory ones.
-fn globals(styles: &Styles, sheets: usize) -> Vec<Record> {
+fn globals(styles: &Styles, sheets: usize) -> Result<Vec<Record>> {
     // [MS-XLS] 2.4.349 WriteAccess: no user name, padded to 112 bytes.
-    let mut write_access = Record::new(kind::WRITE_ACCESS).bytes(&xl_unicode_string(""));
+    let mut write_access = Record::new(kind::WRITE_ACCESS).bytes(&xl_unicode_string("")?);
     write_access = write_access.bytes(&[0x20; 109]);
     let mut records = vec![
         sheet::bof(0x0005),
@@ -735,19 +736,19 @@ fn globals(styles: &Styles, sheets: usize) -> Vec<Record> {
         Record::new(kind::REFRESH_ALL).u16(0),
         Record::new(kind::BOOK_BOOL).u16(0),
     ]);
-    records.extend(styles.records());
+    records.extend(styles.records()?);
     records.push(Record::new(kind::USES_ELFS).u16(0));
-    records
+    Ok(records)
 }
 
 /// [MS-XLS] 2.4.28 `BoundSheet8` of a visible worksheet whose BOF is at
 /// `start`.
-fn bound_sheet(start: u64, name: &str) -> Record {
-    Record::new(kind::BOUND_SHEET8)
-        .u32(u32::try_from(start).unwrap_or(u32::MAX))
+fn bound_sheet(start: u64, name: &str) -> Result<Record> {
+    Ok(Record::new(kind::BOUND_SHEET8)
+        .u32(fit(start, "lbPlyPos")?)
         .u8(0)
         .u8(0)
-        .bytes(&record::short_xl_unicode_string(name))
+        .bytes(&record::short_xl_unicode_string(name)?))
 }
 
 #[cfg(test)]

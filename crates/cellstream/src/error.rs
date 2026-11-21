@@ -293,6 +293,22 @@ impl Location {
     }
 }
 
+/// `n` as the integer type of the field `field` of a file. The limits
+/// checked before writing keep every count, index and offset in range; past
+/// them this is an error that names the field, never a wrong value.
+pub(crate) fn fit<T, S>(n: S, field: &str) -> Result<T>
+where
+    T: TryFrom<S>,
+    S: Copy + fmt::Display,
+{
+    T::try_from(n).map_err(|_| {
+        Error::new(
+            ErrorKind::LimitExceeded,
+            format!("{field} {n} does not fit its field in the file"),
+        )
+    })
+}
+
 /// The letters of a 0-based column: 0 is `A`, 25 is `Z`, 26 is `AA`.
 pub(crate) fn column_name(column: u16) -> String {
     let mut letters = Vec::new();
@@ -309,6 +325,14 @@ pub(crate) fn column_name(column: u16) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_count_beyond_its_field_is_an_error() {
+        assert_eq!(fit::<u8, _>(255_usize, "cparams").unwrap(), 255);
+        let error = fit::<u8, _>(256_usize, "cparams").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        assert!(error.to_string().contains("cparams 256"), "{error}");
+    }
 
     #[test]
     fn column_names_are_bijective_base_26() {
