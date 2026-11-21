@@ -148,7 +148,7 @@ impl FontKey {
     }
 
     /// [MS-XLS] 2.4.122 Font.
-    fn record(&self) -> Record {
+    fn record(&self) -> Result<Record> {
         let mut flags = 0_u16;
         if self.italic {
             flags |= 1 << 1;
@@ -161,7 +161,7 @@ impl FontKey {
             flags |= 1 << 3;
         }
         let swiss = self.name == DEFAULT_FONT;
-        Record::new(kind::FONT)
+        Ok(Record::new(kind::FONT)
             .u16(self.height)
             .u16(flags)
             .u16(self.icv)
@@ -171,7 +171,7 @@ impl FontKey {
             .u8(if swiss { 2 } else { 0 }) // bFamily
             .u8(0) // bCharSet: ANSI
             .u8(0)
-            .bytes(&short_xl_unicode_string(&self.name))
+            .bytes(&short_xl_unicode_string(&self.name)?))
     }
 }
 
@@ -462,19 +462,21 @@ impl Styles {
 
     /// The Font, Format, XF, Style and Palette records, in the order of the
     /// FORMATTING rule of [MS-XLS] 2.1.7.20.3.
-    pub(crate) fn records(&self) -> Vec<Record> {
+    pub(crate) fn records(&self) -> Result<Vec<Record>> {
         let mut records = Vec::new();
         for (bold, italic) in [(false, false), (true, false), (false, true), (true, true)] {
-            records.push(FontKey::default_font(bold, italic).record());
+            records.push(FontKey::default_font(bold, italic).record()?);
         }
-        records.extend(self.fonts.iter().map(FontKey::record));
+        for font in &self.fonts {
+            records.push(font.record()?);
+        }
         let fixed = FIXED_FORMATS.iter().map(|&(id, f)| (id, f));
         let custom = self.formats.iter().map(|(id, f)| (*id, f.as_str()));
         for (id, format) in fixed.chain(custom) {
             records.push(
                 Record::new(kind::FORMAT)
                     .u16(id)
-                    .bytes(&xl_unicode_string(format)),
+                    .bytes(&xl_unicode_string(format)?),
             );
         }
         // [MS-XLS] 2.5.282 XFIndex: 15 cell style XFs, then the default cell XF.
@@ -496,7 +498,7 @@ impl Styles {
             }
             records.push(palette);
         }
-        records
+        Ok(records)
     }
 }
 
@@ -867,9 +869,15 @@ mod tests {
     #[test]
     fn palette_record_keeps_defaults_after_the_used_slots() {
         let mut styles = Styles::new(StyleFidelity::Approximate);
-        assert!(styles.records().iter().all(|r| r.kind != kind::PALETTE));
+        assert!(
+            styles
+                .records()
+                .unwrap()
+                .iter()
+                .all(|r| r.kind != kind::PALETTE)
+        );
         add(&mut styles, &colored(Color::rgb(1, 2, 3))).unwrap();
-        let records = styles.records();
+        let records = styles.records().unwrap();
         let palette = records.iter().find(|r| r.kind == kind::PALETTE).unwrap();
         assert_eq!(palette.data.len(), 2 + 56 * 4);
         assert_eq!(&palette.data[2..6], &[1, 2, 3, 0]);
@@ -949,7 +957,7 @@ mod tests {
     #[test]
     fn records_follow_the_formatting_rule() {
         let styles = Styles::new(StyleFidelity::Approximate);
-        let kinds: Vec<u16> = styles.records().iter().map(|r| r.kind).collect();
+        let kinds: Vec<u16> = styles.records().unwrap().iter().map(|r| r.kind).collect();
         assert_eq!(kinds.iter().filter(|&&k| k == kind::FONT).count(), 4);
         assert_eq!(kinds.iter().filter(|&&k| k == kind::FORMAT).count(), 8);
         assert_eq!(kinds.iter().filter(|&&k| k == kind::XF).count(), 16);

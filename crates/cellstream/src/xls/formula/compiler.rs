@@ -3,6 +3,7 @@
 //! Ptg tokens in reverse Polish order, in the form Excel writes.
 
 use super::{Param, function};
+use crate::error::fit;
 use crate::formula::ast::INTERSECTION;
 use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, InfixOp, OperandKind, PrefixOp,
@@ -12,7 +13,7 @@ use crate::formula::{cited_sheets, parse, walk};
 use crate::memory::MemoryBudget;
 use crate::xls::cell::{error_code, number};
 use crate::xls::links::Links;
-use crate::xls::record::{Chars, field};
+use crate::xls::record::Chars;
 use crate::{Error, ErrorKind, ErrorValue, Result};
 
 /// The first byte of each Ptg ([MS-XLS] 2.5.198.25).
@@ -368,7 +369,7 @@ impl Compiler<'_> {
         if let Some(start) = mem {
             self.in_reference_expression = false;
             // The weighted limit of 1,800 keeps the size far below 65,535.
-            let cce: u16 = field(self.rgce.len() - start, "cce")?;
+            let cce: u16 = fit(self.rgce.len() - start, "cce")?;
             if let Some(slot) = self.rgce.get_mut(start - 2..start) {
                 slot.copy_from_slice(&cce.to_le_bytes());
             }
@@ -569,7 +570,7 @@ impl Compiler<'_> {
             self.rgce.push(ptg::FUNC | own.bits());
         } else {
             // `check_arguments` keeps the count within the 30 of Ftab.
-            let count: u8 = field(call.args.len(), "cparams")?;
+            let count: u8 = fit(call.args.len(), "cparams")?;
             self.rgce.extend([ptg::FUNC_VAR | own.bits(), count]);
         }
         // `iftab`, or `tab` with `fCeFunc` 0.
@@ -608,7 +609,7 @@ impl Compiler<'_> {
             self.rgce.extend([ptg::ATTR, ptg::ATTR_GOTO, 0, 0]);
             gotos.push(self.rgce.len());
         }
-        let count: u8 = field(args.len(), "cparams")?;
+        let count: u8 = fit(args.len(), "cparams")?;
         self.rgce.push(ptg::FUNC_VAR | class.bits());
         self.rgce.push(count);
         self.rgce.extend(IF.to_le_bytes());
@@ -644,7 +645,7 @@ impl Compiler<'_> {
         let mut classes = classes.iter().copied();
         self.argument(index, classes.next().unwrap_or(Class::Value))?;
         // At most 29 choices: `cOffset` and the offsets fit in a u16.
-        let count: u16 = field(choices.len(), "cOffset")?;
+        let count: u16 = fit(choices.len(), "cOffset")?;
         self.rgce.extend([ptg::ATTR, ptg::ATTR_CHOOSE]);
         self.rgce.extend(count.to_le_bytes());
         let offsets = self.rgce.len();
@@ -655,7 +656,7 @@ impl Compiler<'_> {
             self.rgce.extend([ptg::ATTR, ptg::ATTR_GOTO, 0, 0]);
             gotos.push(self.rgce.len());
         }
-        let count: u8 = field(args.len(), "cparams")?;
+        let count: u8 = fit(args.len(), "cparams")?;
         self.rgce.push(ptg::FUNC_VAR | class.bits());
         self.rgce.push(count);
         self.rgce.extend(CHOOSE.to_le_bytes());
@@ -673,7 +674,7 @@ impl Compiler<'_> {
     /// the `PtgAttr` that ends there.
     fn patch_offset(&mut self, at: usize, offset: usize) -> Result<()> {
         // The weighted limit of 1,800 keeps the offsets far below 65,535.
-        let offset: u16 = field(offset, "offset")?;
+        let offset: u16 = fit(offset, "offset")?;
         if let Some(slot) = at
             .checked_sub(2)
             .and_then(|start| self.rgce.get_mut(start..at))

@@ -4,7 +4,8 @@
 //! Always `CodePage` 65001, with `VT_LPSTR` strings in UTF-8, and only the
 //! properties that are set.
 
-use crate::DocumentProperties;
+use crate::error::fit;
+use crate::{DocumentProperties, Result};
 
 /// The name of the stream in the container ([MS-OLEPS] 2.23).
 pub(crate) const STREAM_NAME: &str = "\u{5}SummaryInformation";
@@ -13,9 +14,9 @@ pub(crate) const STREAM_NAME: &str = "\u{5}SummaryInformation";
 /// is not written at all.
 ///
 /// `properties` must have passed [`DocumentProperties::validate`].
-pub(crate) fn encode(properties: &DocumentProperties) -> Option<Vec<u8>> {
+pub(crate) fn encode(properties: &DocumentProperties) -> Result<Option<Vec<u8>>> {
     if properties.is_empty() {
-        return None;
+        return Ok(None);
     }
     // [MS-OLEPS] 2.18.2: every property set has a CodePage property.
     let mut values: Vec<(u32, Vec<u8>)> = vec![(CODEPAGE, code_page_value())];
@@ -30,7 +31,7 @@ pub(crate) fn encode(properties: &DocumentProperties) -> Option<Vec<u8>> {
     ];
     for (id, value) in strings {
         if let Some(text) = value {
-            values.push((id, lpstr_value(text)));
+            values.push((id, lpstr_value(text)?));
         }
     }
     let times = [
@@ -48,12 +49,12 @@ pub(crate) fn encode(properties: &DocumentProperties) -> Option<Vec<u8>> {
     let pairs_end = 8 + 8 * values.len();
     let mut set = Vec::new();
     let size = pairs_end + values.iter().map(|(_, v)| v.len()).sum::<usize>();
-    put_u32(&mut set, size);
-    put_u32(&mut set, values.len());
+    put_u32(&mut set, size)?;
+    put_u32(&mut set, values.len())?;
     let mut offset = pairs_end;
     for (id, value) in &values {
         set.extend(id.to_le_bytes());
-        put_u32(&mut set, offset);
+        put_u32(&mut set, offset)?;
         offset += value.len();
     }
     for (_, value) in &values {
@@ -68,9 +69,9 @@ pub(crate) fn encode(properties: &DocumentProperties) -> Option<Vec<u8>> {
     stream.extend([0; 16]); // CLSID: GUID_NULL
     stream.extend(1_u32.to_le_bytes()); // NumPropertySets
     stream.extend(FMTID_SUMMARY_INFORMATION);
-    put_u32(&mut stream, HEADER_LEN); // Offset0
+    put_u32(&mut stream, HEADER_LEN)?; // Offset0
     stream.extend(set);
-    Some(stream)
+    Ok(Some(stream))
 }
 
 /// The bytes of the `PropertySetStream` before `PropertySet 0`.
@@ -114,13 +115,13 @@ fn code_page_value() -> Vec<u8> {
 
 /// [MS-OLEPS] 2.5 `CodePageString`: Size with the null terminator, the
 /// characters, the null, zero padding to a multiple of 4.
-fn lpstr_value(text: &str) -> Vec<u8> {
+fn lpstr_value(text: &str) -> Result<Vec<u8>> {
     let mut value = typed(VT_LPSTR);
-    put_u32(&mut value, text.len() + 1);
+    put_u32(&mut value, text.len() + 1)?;
     value.extend(text.as_bytes());
     value.push(0);
     value.resize(value.len().div_ceil(4) * 4, 0);
-    value
+    Ok(value)
 }
 
 /// [MS-OLEPS] 2.8 `FILETIME`: 100 ns intervals since 1601-01-01T00:00:00Z.
@@ -141,8 +142,9 @@ fn typed(kind: u16) -> Vec<u8> {
 }
 
 /// A size or an offset of the stream, at most a few megabytes.
-fn put_u32(buf: &mut Vec<u8>, value: usize) {
-    buf.extend(u32::try_from(value).unwrap_or(u32::MAX).to_le_bytes());
+fn put_u32(buf: &mut Vec<u8>, value: usize) -> Result<()> {
+    buf.extend(fit::<u32, _>(value, "a size of SummaryInformation")?.to_le_bytes());
+    Ok(())
 }
 
 #[cfg(test)]
@@ -239,7 +241,7 @@ mod tests {
 
     #[test]
     fn no_property_no_stream() {
-        assert_eq!(encode(&DocumentProperties::default()), None);
+        assert_eq!(encode(&DocumentProperties::default()).unwrap(), None);
     }
 
     // [MS-OLEPS] 2.21, 2.20, 2.18.2, 2.5: the whole stream of one title.
@@ -267,7 +269,7 @@ mod tests {
         expected.extend([0x1E, 0x00, 0x00, 0x00]);
         expected.extend(7_u32.to_le_bytes());
         expected.extend(b"Report\0\0");
-        assert_eq!(encode(&properties), Some(expected));
+        assert_eq!(encode(&properties).unwrap(), Some(expected));
     }
 
     // [MS-OLEPS] 2.25.1: every property of the v1, in identifier order.
@@ -285,7 +287,7 @@ mod tests {
             modified: Some(Timestamp::from_unix_seconds(1_700_000_000)),
             ..DocumentProperties::default()
         };
-        let stream = encode(&properties).unwrap();
+        let stream = encode(&properties).unwrap().unwrap();
         assert_eq!(
             decode(&stream),
             [
@@ -308,7 +310,7 @@ mod tests {
             description: Some("è € 日本語 😀\r\nfine".into()),
             ..DocumentProperties::default()
         };
-        let stream = encode(&properties).unwrap();
+        let stream = encode(&properties).unwrap().unwrap();
         assert_eq!(
             decode(&stream),
             [code_page(), lpstr(6, "è € 日本語 😀\r\nfine")]
@@ -321,7 +323,7 @@ mod tests {
             keywords: Some(String::new()),
             ..DocumentProperties::default()
         };
-        let stream = encode(&properties).unwrap();
+        let stream = encode(&properties).unwrap().unwrap();
         assert_eq!(decode(&stream), [code_page(), lpstr(5, "")]);
     }
 
@@ -334,7 +336,7 @@ mod tests {
             modified: Some(Timestamp::from_unix_seconds(Timestamp::MAX_UNIX_SECONDS)),
             ..DocumentProperties::default()
         };
-        let stream = encode(&properties).unwrap();
+        let stream = encode(&properties).unwrap().unwrap();
         assert_eq!(
             decode(&stream),
             [
@@ -360,7 +362,7 @@ mod tests {
             ..DocumentProperties::default()
         };
         properties.validate().unwrap();
-        assert!(encode(&properties).unwrap().len() < 2_097_152);
+        assert!(encode(&properties).unwrap().unwrap().len() < 2_097_152);
     }
 
     // The stream inside a container, read back by the `cfb` crate.
@@ -371,7 +373,7 @@ mod tests {
             title: Some("Report".into()),
             ..DocumentProperties::default()
         };
-        let stream = encode(&properties).unwrap();
+        let stream = encode(&properties).unwrap().unwrap();
         let mut file = Vec::new();
         let len = stream.len() as u64;
         crate::cfb::write_container(

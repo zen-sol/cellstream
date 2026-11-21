@@ -1,7 +1,8 @@
 //! Values as BIFF8 cells: numbers, error codes and the records of a Cell
 //! with a Formula.
 
-use super::record::{MAX_DATA, Record, field, kind};
+use super::record::{MAX_DATA, Record, kind};
+use crate::error::fit;
 use crate::{Error, ErrorKind, ErrorValue, Result};
 
 /// A Number as an `Xnum` ([MS-XLS] 2.5.342): never infinite, NaN,
@@ -119,7 +120,7 @@ pub(crate) fn formula_records(cell: FormulaCell<'_>) -> Result<Vec<Record>> {
         CachedResult::String("") => CachedResult::Empty,
         other => other,
     };
-    let cce: u16 = field(rgce.len(), "cce")?;
+    let cce: u16 = fit(rgce.len(), "cce")?;
     let formula = Record::new(kind::FORMULA)
         .u16(row)
         .u16(column)
@@ -157,7 +158,7 @@ fn string_records(text: &str) -> Result<Vec<Record>> {
     let units: Vec<u16> = text.encode_utf16().collect();
     let high = units.iter().any(|&unit| unit > 0xFF);
     let width = if high { 2 } else { 1 };
-    let cch: u16 = field(units.len(), "cch")?;
+    let cch: u16 = fit(units.len(), "cch")?;
     let mut records = Vec::new();
     let mut record = Record::new(kind::STRING).u16(cch).u8(u8::from(high));
     let mut used = 3;

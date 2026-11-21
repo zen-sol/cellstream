@@ -2,22 +2,11 @@
 
 use std::io::{self, Write};
 
-use crate::{Error, ErrorKind, Result};
+use crate::Result;
+use crate::error::fit;
 
 /// The most data bytes in one record ([MS-XLS] 2.1.4 Record).
 pub(crate) const MAX_DATA: usize = 8224;
-
-/// `n` as the integer of the xls field `field`. The limits checked before
-/// writing keep every count of a Formula in range; past them this is an
-/// error that names the field, never a wrong value.
-pub(crate) fn field<T: TryFrom<usize>>(n: usize, field: &str) -> Result<T> {
-    T::try_from(n).map_err(|_| {
-        Error::new(
-            ErrorKind::LimitExceeded,
-            format!("{field} {n} does not fit its field in xls"),
-        )
-    })
-}
 
 /// Record types ([MS-XLS] 2.3 Record Enumeration); each name is the record
 /// of the same name in [MS-XLS] 2.4.
@@ -143,7 +132,8 @@ impl Record {
     pub(crate) fn write_to(&self, out: &mut (impl Write + ?Sized)) -> io::Result<()> {
         debug_assert!(self.data.len() <= MAX_DATA, "record over 8224 bytes");
         out.write_all(&self.kind.to_le_bytes())?;
-        let size = u16::try_from(self.data.len()).unwrap_or(u16::MAX);
+        let size = u16::try_from(self.data.len())
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "record over 65,535 bytes"))?;
         out.write_all(&size.to_le_bytes())?;
         out.write_all(&self.data)
     }
@@ -185,40 +175,32 @@ impl Chars {
 
 /// [MS-XLS] 2.5.294 `XLUnicodeString`: `cch` on 2 bytes, `fHighByte`, the
 /// characters. The caller checks that `text` has at most 65,535 units.
-pub(crate) fn xl_unicode_string(text: &str) -> Vec<u8> {
+pub(crate) fn xl_unicode_string(text: &str) -> Result<Vec<u8>> {
     let chars = Chars::new(text);
     let mut out = Vec::with_capacity(3 + chars.bytes.len());
-    out.extend(u16::try_from(chars.count).unwrap_or(u16::MAX).to_le_bytes());
+    out.extend(fit::<u16, _>(chars.count, "cch")?.to_le_bytes());
     out.push(u8::from(chars.high_byte));
     out.extend(chars.bytes);
-    out
+    Ok(out)
 }
 
 /// [MS-XLS] 2.5.240 `ShortXLUnicodeString`, always with double-byte
 /// characters: `cch` on 1 byte, `fHighByte` 1, UTF-16. The caller checks
 /// that `text` has at most 255 units.
-pub(crate) fn short_xl_unicode_string(text: &str) -> Vec<u8> {
+pub(crate) fn short_xl_unicode_string(text: &str) -> Result<Vec<u8>> {
     let units: Vec<u16> = text.encode_utf16().collect();
     let mut out = Vec::with_capacity(2 + 2 * units.len());
-    out.push(u8::try_from(units.len()).unwrap_or(u8::MAX));
+    out.push(fit(units.len(), "cch")?);
     out.push(1);
     for unit in units {
         out.extend(unit.to_le_bytes());
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_count_beyond_its_field_is_an_error() {
-        assert_eq!(field::<u8>(255, "cparams").unwrap(), 255);
-        let error = field::<u8>(256, "cparams").unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
-        assert!(error.to_string().contains("cparams 256"), "{error}");
-    }
 
     // [MS-XLS] 2.1.4: type, size, data, little-endian.
     #[test]
@@ -233,20 +215,26 @@ mod tests {
     // [MS-XLS] 2.5.294: compressed when every unit fits a byte.
     #[test]
     fn xl_unicode_string_compressed() {
-        assert_eq!(xl_unicode_string("Aè"), [2, 0, 0, b'A', 0xE8]);
-        assert_eq!(xl_unicode_string(""), [0, 0, 0]);
+        assert_eq!(xl_unicode_string("Aè").unwrap(), [2, 0, 0, b'A', 0xE8]);
+        assert_eq!(xl_unicode_string("").unwrap(), [0, 0, 0]);
     }
 
     #[test]
     fn xl_unicode_string_double_byte() {
-        assert_eq!(xl_unicode_string("A€"), [2, 0, 1, b'A', 0, 0xAC, 0x20]);
+        assert_eq!(
+            xl_unicode_string("A€").unwrap(),
+            [2, 0, 1, b'A', 0, 0xAC, 0x20]
+        );
         // An emoji is two UTF-16 units.
-        assert_eq!(xl_unicode_string("😀")[..3], [2, 0, 1]);
+        assert_eq!(xl_unicode_string("😀").unwrap()[..3], [2, 0, 1]);
     }
 
     // [MS-XLS] 2.5.240 with fHighByte 1, as Font.fontName requires.
     #[test]
     fn short_xl_unicode_string_is_double_byte() {
-        assert_eq!(short_xl_unicode_string("Ab"), [2, 1, b'A', 0, b'b', 0]);
+        assert_eq!(
+            short_xl_unicode_string("Ab").unwrap(),
+            [2, 1, b'A', 0, b'b', 0]
+        );
     }
 }
