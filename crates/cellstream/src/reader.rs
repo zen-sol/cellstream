@@ -1,0 +1,447 @@
+//! The facade of Streaming Read: recognising the File Format and opening a
+//! Workbook (spec §6, §7.2).
+
+use std::convert::Infallible;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::marker::PhantomData;
+use std::path::Path;
+
+use crate::memory::MemoryBudget;
+use crate::{Error, ErrorKind, Format, ReadOptions, Result};
+
+/// A Workbook open for Streaming Read, one Sheet at a time.
+///
+/// The File Format is recognised from the content, never from the name:
+/// csv must be declared with [`ReadOptions::format`]. Until the reader of a
+/// File Format exists, opening it gives
+/// [`ErrorKind::UnsupportedFormat`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{ErrorKind, Format, ReadOptions, Reader};
+///
+/// let options = ReadOptions::default().format(Format::Csv);
+/// let error = Reader::open_csv(&b"a,b\r\n1,2\r\n"[..], options).unwrap_err();
+/// assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+/// ```
+#[non_exhaustive]
+#[derive(Debug)]
+pub enum Reader<R> {
+    /// No reader of a File Format exists yet: this variant has no value, and
+    /// it goes away with the first reader.
+    #[doc(hidden)]
+    Pending(Infallible, PhantomData<R>),
+}
+
+impl<R: Read + Seek> Reader<R> {
+    /// Opens the Workbook in `source`, recognising its File Format from the
+    /// content; csv must be declared in `options`.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, or a declared
+    ///   format other than the content;
+    /// - [`ErrorKind::UnsupportedFormat`] for content that is not xls, xlsx
+    ///   or ods, and for a File Format without a reader yet;
+    /// - [`ErrorKind::Corrupt`] for a ZIP that cannot be read;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn open(mut source: R, options: ReadOptions) -> Result<Self> {
+        MemoryBudget::new(options.memory_budget)?;
+        if options.format == Some(Format::Csv) {
+            return Self::open_csv(source, options);
+        }
+        let format = detect_format(&mut source)?;
+        if let Some(declared) = options.format
+            && declared != format
+        {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                format!("the format is declared as {declared:?} but the content is {format:?}"),
+            ));
+        }
+        Err(no_reader(format))
+    }
+}
+
+impl<R: Read> Reader<R> {
+    /// Opens the csv in `source`, which needs no [`Seek`].
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, or a format
+    ///   other than csv declared in `options`;
+    /// - [`ErrorKind::UnsupportedFormat`] until the csv reader exists.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the signature of spec §6: the csv reader of phase 5 keeps the options"
+    )]
+    pub fn open_csv(source: R, options: ReadOptions) -> Result<Self> {
+        drop(source);
+        MemoryBudget::new(options.memory_budget)?;
+        match options.format {
+            Some(Format::Csv) | None => Err(no_reader(Format::Csv)),
+            Some(other) => Err(Error::new(
+                ErrorKind::Usage,
+                format!("open_csv reads csv, but the format is declared as {other:?}"),
+            )),
+        }
+    }
+}
+
+impl<R> Reader<R> {
+    /// The File Format of the Workbook.
+    pub fn format(&self) -> Format {
+        match *self {
+            Self::Pending(never, _) => match never {},
+        }
+    }
+}
+
+/// Opens the Workbook at `path`: like [`Reader::open`], or
+/// [`Reader::open_csv`] when `options` declares csv.
+///
+/// # Errors
+///
+/// As [`Reader::open`], and [`ErrorKind::Io`] if the file cannot be opened.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{ErrorKind, ReadOptions, open_path};
+///
+/// let error = open_path("missing.xlsx", ReadOptions::default()).unwrap_err();
+/// assert_eq!(error.kind(), ErrorKind::Io);
+/// ```
+pub fn open_path(path: impl AsRef<Path>, options: ReadOptions) -> Result<Reader<File>> {
+    let path = path.as_ref();
+    let file = File::open(path)
+        .map_err(|source| Error::io(format!("cannot open '{}'", path.display()), source))?;
+    if options.format == Some(Format::Csv) {
+        Reader::open_csv(file, options)
+    } else {
+        Reader::open(file, options)
+    }
+}
+
+/// The error for a File Format whose reader does not exist yet.
+fn no_reader(format: Format) -> Error {
+    Error::new(
+        ErrorKind::UnsupportedFormat,
+        format!("reading {format:?} is not available yet"),
+    )
+}
+
+/// [MS-CFB] 2.2: the signature of a Compound File, the container of xls.
+const CFB_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+
+/// The File Format of `source` from its content (spec §7.2), leaving the
+/// source at its start: a Compound File is xls; a ZIP with
+/// `[Content_Types].xml` is xlsx, one with `mimetype` is ods.
+///
+/// # Errors
+///
+/// [`ErrorKind::UnsupportedFormat`] for anything else,
+/// [`ErrorKind::Corrupt`] for a ZIP that cannot be read,
+/// [`ErrorKind::Io`] if reading fails.
+fn detect_format<R: Read + Seek>(source: &mut R) -> Result<Format> {
+    let failed = |source| Error::io("cannot read the input", source);
+    let mut start = Vec::with_capacity(CFB_SIGNATURE.len());
+    source
+        .by_ref()
+        .take(CFB_SIGNATURE.len() as u64)
+        .read_to_end(&mut start)
+        .map_err(failed)?;
+    source.seek(SeekFrom::Start(0)).map_err(failed)?;
+    let format = if start == CFB_SIGNATURE {
+        Some(Format::Xls)
+    } else if start.starts_with(b"PK\x03\x04") || start.starts_with(b"PK\x05\x06") {
+        zip_format(source)?
+    } else {
+        None
+    };
+    source.seek(SeekFrom::Start(0)).map_err(failed)?;
+    format.ok_or_else(|| {
+        Error::new(
+            ErrorKind::UnsupportedFormat,
+            "the content is not xls, xlsx or ods; csv must be declared",
+        )
+    })
+}
+
+/// xlsx or ods from the names in the central directory of a ZIP, if either.
+fn zip_format<R: Read + Seek>(source: &mut R) -> Result<Option<Format>> {
+    let archive = zip::ZipArchive::new(source).map_err(|error| match error {
+        zip::result::ZipError::Io(source) => Error::io("cannot read the ZIP of the input", source),
+        other => Error::new(
+            ErrorKind::Corrupt,
+            format!("the ZIP cannot be read: {other}"),
+        ),
+    })?;
+    // Spec §9.1: part names tolerate a different case.
+    let has = |wanted: &str| {
+        archive
+            .file_names()
+            .any(|name| name.is_ok_and(|name| name.eq_ignore_ascii_case(wanted)))
+    };
+    Ok(if has("[Content_Types].xml") {
+        Some(Format::Xlsx)
+    } else if has("mimetype") {
+        Some(Format::Ods)
+    } else {
+        None
+    })
+}
+
+/// A Sheet of a Workbook open for reading: its name and visibility.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{SheetInfo, SheetVisibility};
+///
+/// fn visible_names(sheets: &[SheetInfo]) -> Vec<&str> {
+///     sheets
+///         .iter()
+///         .filter(|sheet| sheet.visibility() == SheetVisibility::Visible)
+///         .map(SheetInfo::name)
+///         .collect()
+/// }
+/// # let _ = visible_names;
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetInfo {
+    name: String,
+    visibility: SheetVisibility,
+}
+
+impl SheetInfo {
+    /// The name of the Sheet.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Whether the Sheet is visible, hidden or very hidden.
+    pub fn visibility(&self) -> SheetVisibility {
+        self.visibility
+    }
+}
+
+/// The visibility of a Sheet (spec §9.0). Writers always write visible
+/// Sheets.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::SheetVisibility;
+///
+/// assert_ne!(SheetVisibility::Hidden, SheetVisibility::VeryHidden);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SheetVisibility {
+    /// Shown.
+    Visible,
+    /// Hidden; the user can show it again.
+    Hidden,
+    /// Hidden; only a macro or the file can show it again.
+    VeryHidden,
+}
+
+/// Which Sheet to read: by 0-based index among the Sheets of the Workbook,
+/// or by name (spec §6). A name matches exactly first, then without case.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::SheetSelector;
+///
+/// assert_eq!(SheetSelector::from(0), SheetSelector::Index(0));
+/// assert_eq!(SheetSelector::from("Data"), SheetSelector::Name("Data"));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SheetSelector<'a> {
+    /// The 0-based position among the Sheets.
+    Index(usize),
+    /// The name of the Sheet.
+    Name(&'a str),
+}
+
+impl From<usize> for SheetSelector<'_> {
+    fn from(index: usize) -> Self {
+        Self::Index(index)
+    }
+}
+
+impl<'a> From<&'a str> for SheetSelector<'a> {
+    fn from(name: &'a str) -> Self {
+        Self::Name(name)
+    }
+}
+
+/// The explicit column widths of a Sheet, in characters as Excel shows
+/// them (spec §5.4): 0 is a hidden column, and a column without an explicit
+/// width has none.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::ColumnWidths;
+///
+/// fn width_of_a(widths: &ColumnWidths) -> f64 {
+///     widths.get(0).unwrap_or(8.43)
+/// }
+/// # let _ = width_of_a;
+/// ```
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ColumnWidths {
+    /// First column, last column and width, in increasing columns without
+    /// overlaps: a range of the file stays one entry.
+    ranges: Vec<(u16, u16, f64)>,
+}
+
+impl ColumnWidths {
+    /// The width of `column` (0-based), or `None` without an explicit one.
+    pub fn get(&self, column: u16) -> Option<f64> {
+        let i = self.ranges.partition_point(|&(_, last, _)| last < column);
+        self.ranges
+            .get(i)
+            .filter(|&&(first, _, _)| first <= column)
+            .map(|&(_, _, width)| width)
+    }
+
+    /// Each column with an explicit width and its width, in increasing
+    /// columns.
+    pub fn iter(&self) -> impl Iterator<Item = (u16, f64)> + '_ {
+        self.ranges
+            .iter()
+            .flat_map(|&(first, last, width)| (first..=last).map(move |column| (column, width)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Cursor, Read, Write};
+
+    use zip::ZipWriter;
+    use zip::write::SimpleFileOptions;
+
+    use super::*;
+    use crate::ErrorKind;
+
+    fn zip_with(names: &[&str]) -> Cursor<Vec<u8>> {
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        for name in names {
+            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(b"x").unwrap();
+        }
+        let mut file = zip.finish().unwrap();
+        file.set_position(0);
+        file
+    }
+
+    fn fixture(name: &str) -> std::fs::File {
+        let path = format!("{}/tests/files/excel/{name}", env!("CARGO_MANIFEST_DIR"));
+        std::fs::File::open(path).unwrap()
+    }
+
+    // Spec §7.2: the format comes from the content: CFB is xls, a ZIP with
+    // `[Content_Types].xml` is xlsx, a ZIP with `mimetype` is ods.
+    #[test]
+    fn the_format_comes_from_the_content() {
+        assert_eq!(
+            detect_format(&mut fixture("excel-01-properties.xls")).unwrap(),
+            Format::Xls
+        );
+        assert_eq!(
+            detect_format(&mut fixture("excel-01-properties.xlsx")).unwrap(),
+            Format::Xlsx
+        );
+        assert_eq!(
+            detect_format(&mut fixture("styles.ods")).unwrap(),
+            Format::Ods
+        );
+        assert_eq!(
+            detect_format(&mut zip_with(&["_rels/.rels", "[Content_Types].xml"])).unwrap(),
+            Format::Xlsx
+        );
+        assert_eq!(
+            detect_format(&mut zip_with(&["mimetype", "content.xml"])).unwrap(),
+            Format::Ods
+        );
+        let mut cfb = Cursor::new([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0].to_vec());
+        assert_eq!(detect_format(&mut cfb).unwrap(), Format::Xls);
+    }
+
+    // Spec §7.2: anything else is not a supported format.
+    #[test]
+    fn other_content_is_unsupported() {
+        for content in [
+            &b""[..],
+            b"a,b\r\n1,2\r\n",
+            b"PK",
+            b"\xD0\xCF\x11\xE0",
+            b"%PDF-1.7",
+        ] {
+            let error = detect_format(&mut Cursor::new(content.to_vec())).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{content:?}");
+        }
+        let error = detect_format(&mut zip_with(&["readme.txt"])).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+        let error = detect_format(&mut zip_with(&[])).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+    }
+
+    // Spec §8: a ZIP that cannot be read is a broken file.
+    #[test]
+    fn a_broken_zip_is_corrupt() {
+        let mut broken = b"PK\x03\x04".to_vec();
+        broken.extend([0; 40]);
+        let error = detect_format(&mut Cursor::new(broken)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+    }
+
+    // Spec §6: recognising the format leaves the source at its start.
+    #[test]
+    fn detecting_rewinds_the_source() {
+        for mut source in [zip_with(&["[Content_Types].xml"]), zip_with(&["mimetype"])] {
+            detect_format(&mut source).unwrap();
+            let mut start = [0; 4];
+            source.read_exact(&mut start).unwrap();
+            assert_eq!(&start, b"PK\x03\x04");
+        }
+        let mut file = fixture("excel-01-properties.xls");
+        detect_format(&mut file).unwrap();
+        let mut start = [0; 8];
+        file.read_exact(&mut start).unwrap();
+        assert_eq!(start, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
+    }
+
+    // Spec §5.4: a column without an explicit width has none; a range of
+    // the file covers each of its columns.
+    #[test]
+    fn column_widths_answer_per_column() {
+        let widths = ColumnWidths {
+            ranges: vec![(0, 0, 0.0), (2, 4, 15.57), (16_383, 16_383, 255.0)],
+        };
+        assert_eq!(widths.get(0), Some(0.0));
+        assert_eq!(widths.get(1), None);
+        assert_eq!(widths.get(3), Some(15.57));
+        assert_eq!(widths.get(5), None);
+        assert_eq!(widths.get(16_383), Some(255.0));
+        let all: Vec<_> = widths.iter().collect();
+        assert_eq!(
+            all,
+            [
+                (0, 0.0),
+                (2, 15.57),
+                (3, 15.57),
+                (4, 15.57),
+                (16_383, 255.0)
+            ]
+        );
+        assert_eq!(ColumnWidths::default().get(0), None);
+    }
+}
