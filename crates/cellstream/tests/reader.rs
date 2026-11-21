@@ -5,7 +5,49 @@ use std::fs::File;
 use std::io::Cursor;
 use std::path::PathBuf;
 
-use cellstream::{ErrorKind, Format, ReadOptions, Reader, open_path};
+use cellstream::{ErrorKind, Format, ReadOptions, Reader, SheetVisibility, open_path};
+
+// Spec §9.0, §9.1: the Sheets of a Workbook resaved by Excel desktop, in
+// order, with names that need escaping in XML; each can be selected.
+#[test]
+fn excel_xlsx_sheets_are_listed_and_selected() {
+    let mut reader = open_path(fixture("excel-09-limits.xlsx"), ReadOptions::default()).unwrap();
+    assert_eq!(reader.format(), Format::Xlsx);
+    let names: Vec<(String, SheetVisibility)> = reader
+        .sheets()
+        .unwrap()
+        .iter()
+        .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
+        .collect();
+    let expected = [
+        "Corners",
+        "Name with spaces",
+        "Àccénti 日本",
+        "Thirty-one characters, exactly!",
+        "A & B <C>",
+        "Empty",
+    ];
+    assert_eq!(
+        names,
+        expected.map(|name| (name.to_owned(), SheetVisibility::Visible))
+    );
+    for name in expected {
+        reader.select_sheet(name).unwrap();
+    }
+    for name in [
+        "excel-01-properties.xlsx",
+        "excel-11-formulas.xlsx",
+        "macro.xlsm",
+        "dates-1904.xlsx",
+    ] {
+        let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+        let count = reader.sheets().unwrap().len();
+        assert!(count > 0, "{name}");
+        for index in 0..count {
+            reader.select_sheet(index).unwrap();
+        }
+    }
+}
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))

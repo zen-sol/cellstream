@@ -7,6 +7,7 @@
 
 mod core;
 mod package;
+mod reader;
 mod sst;
 mod styles;
 
@@ -15,6 +16,7 @@ use std::fmt::Write as _;
 use std::io::{BufWriter, Write};
 use std::marker::PhantomData;
 
+pub use self::reader::Reader;
 use self::sst::{SharedStrings, push_xstring, si_len};
 use self::styles::{Styles, Xf, XfLookup};
 use crate::cited_sheets::CitedSheets;

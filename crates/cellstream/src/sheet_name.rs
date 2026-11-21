@@ -33,12 +33,17 @@ pub(crate) fn check_sheet_name<'a>(
     if name.starts_with('\'') || name.ends_with('\'') {
         return invalid("cannot start or end with an apostrophe");
     }
-    let upper = name.to_uppercase();
     if let Some(other) = others
         .into_iter()
-        .find(|other| other.to_uppercase() == upper)
+        .find(|other| same_sheet_name(name, other))
     {
         return invalid(&format!("is already used by Sheet {other:?}"));
     }
     Ok(())
+}
+
+/// Whether two Sheet names are equal regardless of case: the comparison of
+/// the uniqueness of names and of the selection by name (spec §6).
+pub(crate) fn same_sheet_name(a: &str, b: &str) -> bool {
+    a.to_uppercase() == b.to_uppercase()
 }

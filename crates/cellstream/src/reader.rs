@@ -1,20 +1,19 @@
 //! The facade of Streaming Read: recognising the File Format and opening a
 //! Workbook (spec §6, §7.2).
 
-use std::convert::Infallible;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::marker::PhantomData;
 use std::path::Path;
 
 use crate::memory::MemoryBudget;
-use crate::{Error, ErrorKind, Format, ReadOptions, Result};
+use crate::sheet_name::same_sheet_name;
+use crate::{Error, ErrorKind, Format, ReadOptions, Result, xlsx};
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
 ///
 /// The File Format is recognised from the content, never from the name:
-/// csv must be declared with [`ReadOptions::format`]. Until the reader of a
-/// File Format exists, opening it gives
+/// csv must be declared with [`ReadOptions::format`]. xlsx is read; until
+/// the reader of another File Format exists, opening it gives
 /// [`ErrorKind::UnsupportedFormat`].
 ///
 /// # Examples
@@ -29,10 +28,8 @@ use crate::{Error, ErrorKind, Format, ReadOptions, Result};
 #[non_exhaustive]
 #[derive(Debug)]
 pub enum Reader<R> {
-    /// No reader of a File Format exists yet: this variant has no value, and
-    /// it goes away with the first reader.
-    #[doc(hidden)]
-    Pending(Infallible, PhantomData<R>),
+    /// An xlsx Workbook.
+    Xlsx(xlsx::Reader<R>),
 }
 
 impl<R: Read + Seek> Reader<R> {
@@ -63,7 +60,39 @@ impl<R: Read + Seek> Reader<R> {
                 format!("the format is declared as {declared:?} but the content is {format:?}"),
             ));
         }
-        Err(no_reader(format))
+        match format {
+            Format::Xlsx => Ok(Self::Xlsx(xlsx::Reader::open(source, options)?)),
+            other => Err(no_reader(other)),
+        }
+    }
+
+    /// The Sheets of the Workbook in their order, with their visibility
+    /// (spec §9.0).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
+    pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
+        match self {
+            Self::Xlsx(reader) => reader.sheets(),
+        }
+    }
+
+    /// Chooses the Sheet to read, by its 0-based index among
+    /// [`sheets`](Self::sheets) or by its name: the exact name wins, then
+    /// the first name equal regardless of case (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] for no such Sheet, or if an earlier error
+    ///   poisoned the Reader;
+    /// - [`ErrorKind::Corrupt`] if the part of the Sheet is missing or
+    ///   cannot be read;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
+        match self {
+            Self::Xlsx(reader) => reader.select_sheet(sheet),
+        }
     }
 }
 
@@ -95,10 +124,44 @@ impl<R: Read> Reader<R> {
 impl<R> Reader<R> {
     /// The File Format of the Workbook.
     pub fn format(&self) -> Format {
-        match *self {
-            Self::Pending(never, _) => match never {},
+        match self {
+            Self::Xlsx(_) => Format::Xlsx,
         }
     }
+}
+
+/// The index of the Sheet that `selector` names among `sheets`: the exact
+/// name wins, then the first name equal regardless of case (spec §6).
+///
+/// # Errors
+///
+/// [`ErrorKind::Usage`] for no such Sheet.
+pub(crate) fn find_sheet(sheets: &[SheetInfo], selector: SheetSelector<'_>) -> Result<usize> {
+    let found =
+        match selector {
+            SheetSelector::Index(index) => (index < sheets.len()).then_some(index),
+            SheetSelector::Name(name) => sheets
+                .iter()
+                .position(|sheet| sheet.name == name)
+                .or_else(|| {
+                    sheets
+                        .iter()
+                        .position(|sheet| same_sheet_name(&sheet.name, name))
+                }),
+        };
+    found.ok_or_else(|| {
+        let which = match selector {
+            SheetSelector::Index(index) => format!("at index {index}"),
+            SheetSelector::Name(name) => format!("named {name:?}"),
+        };
+        Error::new(
+            ErrorKind::Usage,
+            format!(
+                "the Workbook has no Sheet {which} among its {} Sheets",
+                sheets.len()
+            ),
+        )
+    })
 }
 
 /// Opens the Workbook at `path`: like [`Reader::open`], or
@@ -250,6 +313,11 @@ pub struct SheetInfo {
 }
 
 impl SheetInfo {
+    /// A Sheet as a reader finds it in the file.
+    pub(crate) fn new(name: String, visibility: SheetVisibility) -> Self {
+        Self { name, visibility }
+    }
+
     /// The name of the Sheet.
     pub fn name(&self) -> &str {
         &self.name

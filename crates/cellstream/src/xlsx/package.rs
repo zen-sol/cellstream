@@ -16,10 +16,10 @@ pub(super) const DECLARATION: &str =
 /// The `SpreadsheetML` namespace, Transitional.
 pub(super) const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 /// The namespace of relationship ids in markup, Transitional.
-const RELATIONSHIPS_NS: &str =
+pub(super) const RELATIONSHIPS_NS: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 /// The namespace of a relationships part ([ECMA-376-2] §9.3).
-const PACKAGE_RELATIONSHIPS_NS: &str =
+pub(super) const PACKAGE_RELATIONSHIPS_NS: &str =
     "http://schemas.openxmlformats.org/package/2006/relationships";
 
 /// The name of the Worksheet part of the Sheet at `index` (0-based).
