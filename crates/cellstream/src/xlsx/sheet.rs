@@ -6,19 +6,23 @@ use std::io::{BufReader, Read, Seek};
 use super::package::MAIN_NS;
 use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
+use crate::columns::xlsx_pixels;
 use crate::memory::MemoryBudget;
 use crate::row::RowBuffer;
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value,
+    CellRange, ColumnWidths, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location,
+    Result, Style, StyleId, Value,
 };
 
 /// The last 0-based row of the grid (spec §9.0).
 const MAX_ROW: u32 = 1_048_575;
 /// The last 0-based column of the grid.
 const MAX_COLUMN: u32 = 16_383;
+/// Bytes accounted for a width range or a merged range (spec §5.5).
+const RANGE_ESTIMATE: usize = 12;
 
 /// What the rows need from the Workbook.
 pub(super) struct Context<'a> {
@@ -35,6 +39,10 @@ pub(super) struct Strings<'a, R> {
 }
 
 /// The reader of the rows of one Sheet.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "where the reader is in the part"
+)]
 pub(super) struct SheetReader<R> {
     xml: XmlReader<BufReader<ZipEntry<R>>>,
     part: String,
@@ -50,6 +58,15 @@ pub(super) struct SheetReader<R> {
     /// The text of the current `<v>` or `<is>`, accounted in the budget.
     text: String,
     text_reserved: usize,
+    /// The part has no more events.
+    at_end: bool,
+    /// The widths of `<cols>` as (first column, last column, pixels).
+    widths: Vec<(u16, u16, u16)>,
+    /// The merged ranges of `<mergeCells>`, read after the rows.
+    merges: Vec<CellRange>,
+    merges_read: bool,
+    /// The bytes of `widths` and `merges` accounted in the budget.
+    reserved: usize,
 }
 
 /// The Cell being read.
@@ -85,6 +102,11 @@ impl<R: Read + Seek> SheetReader<R> {
             last_column: None,
             text: String::new(),
             text_reserved: 0,
+            at_end: false,
+            widths: Vec::new(),
+            merges: Vec::new(),
+            merges_read: false,
+            reserved: 0,
         }
     }
 
@@ -307,6 +329,7 @@ impl<R: Read + Seek> SheetReader<R> {
                 }
                 XmlEvent::Eof => {
                     self.done = true;
+                    self.at_end = true;
                     return Ok(false);
                 }
                 XmlEvent::Other => {}
@@ -318,8 +341,189 @@ impl<R: Read + Seek> SheetReader<R> {
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.xml.release(budget);
         budget.release(self.text_reserved);
+        budget.release(self.reserved);
         self.text_reserved = 0;
+        self.reserved = 0;
         self.text = String::new();
+    }
+
+    /// Reads up to `<sheetData>`: the column widths of `<cols>`
+    /// ([ECMA-376-1] §18.3.1.17, §18.3.1.13), which come before the rows
+    /// (spec §5.4).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a broken part or `<col>`,
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the widths do not fit,
+    /// [`ErrorKind::Io`] if reading fails.
+    pub(super) fn read_widths(&mut self, budget: &mut MemoryBudget) -> Result<()> {
+        let mut in_cols = false;
+        let mut last: Option<u32> = None;
+        loop {
+            match self.xml.next(budget)? {
+                XmlEvent::Start(element) => {
+                    self.depth += 1;
+                    match self.depth {
+                        2 if element.is(MAIN_NS, "sheetData") => {
+                            self.in_data = true;
+                            return Ok(());
+                        }
+                        2 => in_cols = element.is(MAIN_NS, "cols"),
+                        3 if in_cols && element.is(MAIN_NS, "col") => {
+                            let at = |why: &str| {
+                                Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
+                                    .with_location(place(&self.sheet, &self.part, None, None))
+                            };
+                            let number = |name: &str| -> Result<Option<u32>> {
+                                element.attribute(None, name)?.map_or(Ok(None), |text| {
+                                    text.trim().parse().map(Some).map_err(|_| {
+                                        at(&format!("{name} of a column is {text:?}, not a number"))
+                                    })
+                                })
+                            };
+                            let (Some(min), Some(max)) = (number("min")?, number("max")?) else {
+                                return Err(at("a column has no min or max"));
+                            };
+                            // Spec §9.1: from 1, not past max, in order.
+                            if min == 0 || min > max || last.is_some_and(|last| min <= last) {
+                                return Err(at(&format!(
+                                    "the columns {min} to {max} are empty, overlap or go back"
+                                )));
+                            }
+                            last = Some(max);
+                            let hidden = match element
+                                .attribute(None, "hidden")?
+                                .as_deref()
+                                .map(str::trim)
+                            {
+                                None | Some("0" | "false") => false,
+                                Some("1" | "true") => true,
+                                Some(other) => {
+                                    return Err(at(&format!("hidden is {other:?}, not a boolean")));
+                                }
+                            };
+                            let width = match element.attribute(None, "width")? {
+                                None => None,
+                                Some(text) => Some(
+                                    text.trim()
+                                        .parse::<f64>()
+                                        .ok()
+                                        .and_then(xlsx_pixels)
+                                        .ok_or_else(|| {
+                                            at(&format!("the width {text:?} cannot be read"))
+                                        })?,
+                                ),
+                            };
+                            // Spec §5.4: hidden is 0; without width, null.
+                            let pixels = if hidden { Some(0) } else { width };
+                            // Spec §9.1: a range past the grid stops at it.
+                            let first = u16::try_from(min - 1)
+                                .ok()
+                                .filter(|&first| u32::from(first) <= MAX_COLUMN);
+                            let end = u16::try_from(max.min(MAX_COLUMN + 1) - 1).ok();
+                            if let (Some(pixels), Some(first), Some(end)) = (pixels, first, end) {
+                                budget.reserve(RANGE_ESTIMATE).map_err(|error| {
+                                    error.with_location(place(&self.sheet, &self.part, None, None))
+                                })?;
+                                self.reserved += RANGE_ESTIMATE;
+                                self.widths.push((first, end, pixels));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                XmlEvent::End => {
+                    if self.depth == 2 {
+                        in_cols = false;
+                    }
+                    self.depth = self.depth.saturating_sub(1);
+                }
+                XmlEvent::Eof => {
+                    self.done = true;
+                    self.at_end = true;
+                    return Ok(());
+                }
+                XmlEvent::Text(_) | XmlEvent::Other => {}
+            }
+        }
+    }
+
+    /// The merged ranges read so far.
+    pub(super) fn merges(&self) -> &[CellRange] {
+        &self.merges
+    }
+
+    /// The widths of `<cols>` (spec §5.4).
+    pub(super) fn widths(&self) -> ColumnWidths {
+        ColumnWidths::from_pixels(self.widths.clone())
+    }
+
+    /// The merged ranges of `<mergeCells>` ([ECMA-376-1] §18.3.1.55), after
+    /// the rows (spec §5.5).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] before the last row; [`ErrorKind::Corrupt`] for
+    /// a broken part, a range that cannot be read or past the grid, or
+    /// `<cols>` after the rows; [`ErrorKind::MemoryBudgetExceeded`] if the
+    /// ranges do not fit; [`ErrorKind::Io`] if reading fails.
+    pub(super) fn merged_ranges(&mut self, budget: &mut MemoryBudget) -> Result<&[CellRange]> {
+        if !self.done {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "merged_ranges comes after the last row of the Sheet",
+            ));
+        }
+        if !self.merges_read {
+            self.read_merges(budget)?;
+            self.merges_read = true;
+        }
+        Ok(&self.merges)
+    }
+
+    fn read_merges(&mut self, budget: &mut MemoryBudget) -> Result<()> {
+        let mut in_merges = false;
+        while !self.at_end {
+            match self.xml.next(budget)? {
+                XmlEvent::Start(element) => {
+                    self.depth += 1;
+                    let at = |why: &str| {
+                        Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
+                            .with_location(place(&self.sheet, &self.part, None, None))
+                    };
+                    match self.depth {
+                        // Spec §5.4: the widths come before the rows.
+                        2 if element.is(MAIN_NS, "cols") => {
+                            return Err(at("the column widths come after the rows"));
+                        }
+                        2 => in_merges = element.is(MAIN_NS, "mergeCells"),
+                        3 if in_merges && element.is(MAIN_NS, "mergeCell") => {
+                            let reference = element.attribute(None, "ref")?.unwrap_or_default();
+                            let range = parse_range(&reference).ok_or_else(|| {
+                                at(&format!("the merged range {reference:?} cannot be read"))
+                            })?;
+                            if let Merge::Range(range) = range {
+                                budget.reserve(RANGE_ESTIMATE).map_err(|error| {
+                                    error.with_location(place(&self.sheet, &self.part, None, None))
+                                })?;
+                                self.reserved += RANGE_ESTIMATE;
+                                self.merges.push(range);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                XmlEvent::End => {
+                    if self.depth == 2 {
+                        in_merges = false;
+                    }
+                    self.depth = self.depth.saturating_sub(1);
+                }
+                XmlEvent::Eof => self.at_end = true,
+                XmlEvent::Text(_) | XmlEvent::Other => {}
+            }
+        }
+        Ok(())
     }
 }
 
@@ -460,6 +664,37 @@ fn fault(sheet: &str, part: &str, row: u32, column: Option<u32>, why: &str) -> E
         Some(row),
         column,
     ))
+}
+
+/// What a `<mergeCell>` merges.
+enum Merge {
+    Range(CellRange),
+    /// One Cell, which merges nothing.
+    OneCell,
+}
+
+/// The merge of an A1 range such as `B2:C3`, normalized when given
+/// backwards; `None` for a reference that cannot be read or past the grid
+/// (spec §9.1).
+fn parse_range(reference: &str) -> Option<Merge> {
+    let (first, last) = reference.split_once(':').unwrap_or((reference, reference));
+    let (row_a, column_a) = parse_reference(first.trim())?;
+    let (row_b, column_b) = parse_reference(last.trim())?;
+    let (first_row, last_row) = (row_a.min(row_b), row_a.max(row_b));
+    let (first_column, last_column) = (column_a.min(column_b), column_a.max(column_b));
+    if last_row > MAX_ROW || last_column > MAX_COLUMN {
+        return None;
+    }
+    if first_row == last_row && first_column == last_column {
+        return Some(Merge::OneCell);
+    }
+    CellRange::new(
+        first_row,
+        u16::try_from(first_column).ok()?,
+        last_row,
+        u16::try_from(last_column).ok()?,
+    )
+    .map(Merge::Range)
 }
 
 /// The 0-based row and column of an A1 reference such as `B5`; a row or a

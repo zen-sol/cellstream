@@ -55,6 +55,38 @@ pub(crate) fn pixels(chars: f64) -> u16 {
     px
 }
 
+/// The most pixels a column has when reading: 255 characters, the most of
+/// the API and of Excel (spec §5.4, §9.1).
+pub(crate) const MAX_PIXELS: u16 = 1790;
+
+/// Spec §5.4: the characters of a width in pixels, the exact inverse of
+/// [`pixels`]: `(px - 5) / 7` from 12 px, `px / 12` below.
+pub(crate) fn characters(pixels: u16) -> f64 {
+    let pixels = f64::from(pixels);
+    if pixels >= 12.0 {
+        (pixels - 5.0) / 7.0
+    } else {
+        pixels / 12.0
+    }
+}
+
+/// The pixels of an xlsx `width` ([ECMA-376-1] §18.3.1.13, MDW 7 px):
+/// `trunc(((256 × width + trunc(128 / 7)) / 256) × 7)`, at most
+/// [`MAX_PIXELS`]; `None` for a width that is negative or not finite.
+pub(crate) fn xlsx_pixels(width: f64) -> Option<u16> {
+    if !width.is_finite() || width < 0.0 {
+        return None;
+    }
+    let pixels = ((256.0 * width + 18.0) / 256.0 * 7.0).trunc();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "pixels is finite, not negative and capped at MAX_PIXELS"
+    )]
+    let pixels = pixels.min(f64::from(MAX_PIXELS)) as u16;
+    Some(pixels)
+}
+
 /// The columns of `widths` that differ from the default, as (first column,
 /// last column, pixels) runs: adjacent columns of the same width share a
 /// run.
@@ -80,6 +112,32 @@ pub(crate) fn runs(widths: &[(u16, f64)]) -> Vec<(u16, u16, u16)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Spec §5.4, [ECMA-376-1] §18.3.1.13: the widths Excel saved for the
+    // fixture `column-widths-*.xlsx` (README of the fixtures) give back the
+    // pixels Excel shows, and the characters it shows.
+    #[test]
+    fn xlsx_widths_give_the_pixels_excel_shows() {
+        for (width, pixels, shown) in [
+            (0.0, 0, 0.0),
+            (0.855_468_75, 6, 0.5),
+            (1.710_937_5, 12, 1.0),
+            (2.710_937_5, 19, 2.0),
+            (10.710_937_5, 75, 10.0),
+            (16.285_156_25, 114, 15.57),
+            (50.710_937_5, 355, 50.0),
+            (100.710_937_5, 705, 100.0),
+            (255.710_937_5, 1790, 255.0),
+        ] {
+            assert_eq!(xlsx_pixels(width), Some(pixels), "{width}");
+            let chars = characters(pixels);
+            assert!((chars - shown).abs() < 0.005, "{width}: {chars}");
+        }
+        // Past 255 characters the width stops at 255 (spec §9.1).
+        assert_eq!(xlsx_pixels(300.0), Some(MAX_PIXELS));
+        assert_eq!(xlsx_pixels(-1.0), None);
+        assert_eq!(xlsx_pixels(f64::NAN), None);
+    }
 
     #[test]
     fn runs_join_adjacent_equal_widths_and_skip_the_default() {

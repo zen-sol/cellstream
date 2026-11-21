@@ -6,8 +6,8 @@ use std::io::Cursor;
 use std::path::PathBuf;
 
 use cellstream::{
-    CellInput, Color, Date, DateTime, Duration, ErrorKind, ErrorValue, Format, ReadOptions, Reader,
-    SheetVisibility, Underline, Value, WriteOptions, open_path,
+    CellInput, CellRange, Color, Date, DateTime, Duration, ErrorKind, ErrorValue, Format,
+    ReadOptions, Reader, SheetVisibility, Underline, Value, WriteOptions, open_path,
 };
 
 // Spec §5.1, §6, §9.1: what the xlsx writer writes, the reader gives back.
@@ -199,6 +199,65 @@ fn excel_xlsx_rows_read_to_the_end() {
         }
         assert!(rows > 0, "{name}");
     }
+}
+
+// Spec §5.4: `excel-05-widths.xlsx`, written by the phase 2 checklist with
+// 0, 0.5, 1, 2, 8.43, 10, 15.5, 50, 100 and 255 characters and resaved by
+// Excel desktop, gives the pixels of the fixture README; the default 8.43
+// has no explicit width.
+#[test]
+fn excel_column_widths_are_read() {
+    let mut reader = open_path(fixture("excel-05-widths.xlsx"), ReadOptions::default()).unwrap();
+    reader.select_sheet("Widths").unwrap();
+    let widths = reader.column_widths().unwrap();
+    let pixels: Vec<Option<u16>> = (0..10).map(|column| widths.get_pixels(column)).collect();
+    assert_eq!(
+        pixels,
+        [
+            Some(0),
+            Some(6),
+            Some(12),
+            Some(19),
+            None,
+            Some(75),
+            Some(114),
+            Some(355),
+            Some(705),
+            Some(1790)
+        ]
+    );
+    assert_eq!(widths.get(9), Some(255.0));
+    assert_eq!(widths.get(5), Some(10.0));
+}
+
+// Spec §5.5: `excel-06-merged.xlsx`, written by the phase 2 checklist and
+// resaved by Excel desktop, gives back its merged ranges after the rows.
+#[test]
+fn excel_merged_ranges_are_read() {
+    let mut reader = open_path(fixture("excel-06-merged.xlsx"), ReadOptions::default()).unwrap();
+    reader.select_sheet("Merged").unwrap();
+    while reader.next_row().unwrap().is_some() {}
+    let range = |a, b, c, d| CellRange::new(a, b, c, d).unwrap();
+    let mut merged = reader.merged_ranges().unwrap().to_vec();
+    merged.sort_by_key(|r| (r.first_row(), r.first_column()));
+    assert_eq!(
+        merged,
+        [
+            range(0, 0, 0, 3),
+            range(2, 0, 5, 0),
+            range(2, 2, 4, 4),
+            range(9, 0, 1999, 25)
+        ]
+    );
+    reader.select_sheet("Many merges").unwrap();
+    while reader.next_row().unwrap().is_some() {}
+    let many = reader.merged_ranges().unwrap();
+    assert_eq!(many.len(), 1100);
+    assert!(
+        many.iter().all(|r| r.first_column() == 0
+            && r.last_column() == 1
+            && r.first_row() == r.last_row())
+    );
 }
 
 // Spec §9.0, §9.1: the Sheets of a Workbook resaved by Excel desktop, in

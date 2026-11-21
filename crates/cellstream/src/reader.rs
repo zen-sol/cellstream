@@ -5,9 +5,12 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+use crate::columns::characters;
 use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
-use crate::{Error, ErrorKind, Format, ReadOptions, Result, Row, RowRef, Style, StyleId, xlsx};
+use crate::{
+    CellRange, Error, ErrorKind, Format, ReadOptions, Result, Row, RowRef, Style, StyleId, xlsx,
+};
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
 ///
@@ -110,6 +113,36 @@ impl<R: Read + Seek> Reader<R> {
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
         match self {
             Self::Xlsx(reader) => reader.next_row(),
+        }
+    }
+
+    /// The explicit column widths of the selected Sheet (spec §5.4), at any
+    /// time after `select_sheet`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
+    /// error poisoned the Reader.
+    pub fn column_widths(&mut self) -> Result<ColumnWidths> {
+        match self {
+            Self::Xlsx(reader) => reader.column_widths(),
+        }
+    }
+
+    /// The merged ranges of the selected Sheet (spec §5.5), after its last
+    /// row.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    ///   or if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::Corrupt`] for a range that cannot be read or past the
+    ///   grid;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the ranges do not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
+        match self {
+            Self::Xlsx(reader) => reader.merged_ranges(),
         }
     }
 
@@ -462,43 +495,63 @@ impl<'a> From<&'a str> for SheetSelector<'a> {
     }
 }
 
-/// The explicit column widths of a Sheet, in characters as Excel shows
-/// them (spec §5.4): 0 is a hidden column, and a column without an explicit
-/// width has none.
+/// The explicit column widths of a Sheet (spec §5.4), in pixels at 96 DPI
+/// and in characters as Excel shows them, computed from the pixels: 0 is a
+/// hidden column, and a column without an explicit width has none.
 ///
 /// # Examples
 ///
 /// ```
 /// use cellstream::ColumnWidths;
 ///
-/// fn width_of_a(widths: &ColumnWidths) -> f64 {
-///     widths.get(0).unwrap_or(8.43)
+/// fn width_of_a(widths: &ColumnWidths) -> (f64, u16) {
+///     (widths.get(0).unwrap_or(8.43), widths.get_pixels(0).unwrap_or(64))
 /// }
 /// # let _ = width_of_a;
 /// ```
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ColumnWidths {
-    /// First column, last column and width, in increasing columns without
-    /// overlaps: a range of the file stays one entry.
-    ranges: Vec<(u16, u16, f64)>,
+    /// First column, last column and width in pixels, in increasing columns
+    /// without overlaps: a range of the file stays one entry.
+    ranges: Vec<(u16, u16, u16)>,
 }
 
 impl ColumnWidths {
-    /// The width of `column` (0-based), or `None` without an explicit one.
+    /// The widths of a file as (first column, last column, pixels), in
+    /// increasing columns without overlaps.
+    pub(crate) fn from_pixels(ranges: Vec<(u16, u16, u16)>) -> Self {
+        Self { ranges }
+    }
+
+    /// The width of `column` (0-based) in characters, or `None` without an
+    /// explicit one.
     pub fn get(&self, column: u16) -> Option<f64> {
+        self.get_pixels(column).map(characters)
+    }
+
+    /// The width of `column` (0-based) in pixels at 96 DPI, or `None`
+    /// without an explicit one.
+    pub fn get_pixels(&self, column: u16) -> Option<u16> {
         let i = self.ranges.partition_point(|&(_, last, _)| last < column);
         self.ranges
             .get(i)
             .filter(|&&(first, _, _)| first <= column)
-            .map(|&(_, _, width)| width)
+            .map(|&(_, _, pixels)| pixels)
     }
 
-    /// Each column with an explicit width and its width, in increasing
-    /// columns.
+    /// Each column with an explicit width and its width in characters, in
+    /// increasing columns.
     pub fn iter(&self) -> impl Iterator<Item = (u16, f64)> + '_ {
+        self.iter_pixels()
+            .map(|(column, pixels)| (column, characters(pixels)))
+    }
+
+    /// Each column with an explicit width and its width in pixels at 96 DPI,
+    /// in increasing columns.
+    pub fn iter_pixels(&self) -> impl Iterator<Item = (u16, u16)> + '_ {
         self.ranges
             .iter()
-            .flat_map(|&(first, last, width)| (first..=last).map(move |column| (column, width)))
+            .flat_map(|&(first, last, pixels)| (first..=last).map(move |column| (column, pixels)))
     }
 }
 
@@ -645,25 +698,27 @@ mod tests {
     // the file covers each of its columns.
     #[test]
     fn column_widths_answer_per_column() {
-        let widths = ColumnWidths {
-            ranges: vec![(0, 0, 0.0), (2, 4, 15.57), (16_383, 16_383, 255.0)],
-        };
+        let widths = ColumnWidths::from_pixels(vec![
+            (0, 0, 0),
+            (2, 4, 114),
+            (6, 6, 7),
+            (16_383, 16_383, 1790),
+        ]);
         assert_eq!(widths.get(0), Some(0.0));
         assert_eq!(widths.get(1), None);
-        assert_eq!(widths.get(3), Some(15.57));
+        // Spec §5.4: the characters come from the pixels, (px - 5) / 7 from
+        // 12 px, px / 12 below, not rounded: Excel shows 15.57.
+        assert_eq!(widths.get(3), Some(109.0 / 7.0));
+        assert_eq!(widths.get_pixels(3), Some(114));
         assert_eq!(widths.get(5), None);
+        assert_eq!(widths.get(6), Some(7.0 / 12.0));
         assert_eq!(widths.get(16_383), Some(255.0));
-        let all: Vec<_> = widths.iter().collect();
+        let all: Vec<_> = widths.iter_pixels().collect();
         assert_eq!(
             all,
-            [
-                (0, 0.0),
-                (2, 15.57),
-                (3, 15.57),
-                (4, 15.57),
-                (16_383, 255.0)
-            ]
+            [(0, 0), (2, 114), (3, 114), (4, 114), (6, 7), (16_383, 1790)]
         );
+        assert_eq!(widths.iter().nth(1), Some((2, 109.0 / 7.0)));
         assert_eq!(ColumnWidths::default().get(0), None);
     }
 }
