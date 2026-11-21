@@ -49,12 +49,28 @@ impl Links {
                 "formulas cite more than the 65,535 Sheet ranges of xls",
             ));
         };
-        let bytes = 2 * (key.0.len() + key.1.len()) + ENTRY_OVERHEAD;
+        let bytes = entry_bytes(&key);
         budget.reserve(bytes)?;
         self.reserved += bytes;
         self.order.push(key.clone());
         self.indices.insert(key, index);
         Ok(index)
+    }
+
+    /// The number of `XTI`, to [`truncate`](Self::truncate) to.
+    pub(super) fn len(&self) -> usize {
+        self.order.len()
+    }
+
+    /// Forgets the `XTI` from the `len`-th on and gives their bytes back to
+    /// the Memory Budget: a refused row has no effect (spec §8.2).
+    pub(super) fn truncate(&mut self, len: usize, budget: &mut MemoryBudget) {
+        for key in self.order.drain(len.min(self.order.len())..) {
+            let bytes = entry_bytes(&key);
+            self.indices.remove(&key);
+            self.reserved -= bytes;
+            budget.release(bytes);
+        }
     }
 
     /// The `SupBook` and `ExternSheet` records, with the `Continue` records
@@ -108,6 +124,11 @@ impl Links {
     pub(super) fn release(self, budget: &mut MemoryBudget) {
         budget.release(self.reserved);
     }
+}
+
+/// Bytes counted for the `XTI` of the pair `key`.
+fn entry_bytes(key: &(String, String)) -> usize {
+    2 * (key.0.len() + key.1.len()) + ENTRY_OVERHEAD
 }
 
 #[cfg(test)]

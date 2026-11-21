@@ -255,8 +255,7 @@ impl<W: Write> Writer<W> {
     /// (spec §9.2); [`ErrorKind::InvalidValue`] for a Formula outside the
     /// Canonical Formula Syntax or that xls cannot hold, a Number that is
     /// not finite or is subnormal, a date before 1900 or an Error Value xls
-    /// cannot store. A Formula citing a Sheet gets an `XTI` even if the row
-    /// is then refused (spec §9.2).
+    /// cannot store.
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -272,6 +271,30 @@ impl<W: Write> Writer<W> {
         cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
         row_style: Option<StyleId>,
     ) -> Result<()> {
+        // Spec §8.2: a refused row has no effect, so the `XTI` its Formulas
+        // added go (§9.2: none may point at no Sheet).
+        let links = self.links.len();
+        match self.check_row(row, cells, row_style) {
+            Ok((prepared, pending)) => self.commit_row(row, prepared, pending),
+            Err(error) => {
+                self.links.truncate(links, &mut self.budget);
+                Err(error)
+            }
+        }
+    }
+
+    /// First pass of [`add_row`](Self::add_row): checks every Cell and
+    /// compiles the Formulas, changing nothing but the `XTI` they cite.
+    #[expect(clippy::type_complexity, reason = "the two lists commit_row takes")]
+    fn check_row<'a>(
+        &mut self,
+        row: u32,
+        cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+        row_style: Option<StyleId>,
+    ) -> Result<(
+        Vec<(u16, StyleId, Option<u16>, Prepared<'a>)>,
+        Vec<(StyleId, u16, [u8; 20])>,
+    )> {
         let sheet = self.current.as_ref().ok_or_else(no_sheet)?;
         let location = sheet.location().with_row(row);
         if row > MAX_ROW {
@@ -362,7 +385,7 @@ impl<W: Write> Writer<W> {
             }),
             &mut self.budget,
         )?;
-        self.commit_row(row, prepared, pending)
+        Ok((prepared, pending))
     }
 
     /// The record content of `input` and, for a date, its default built-in
@@ -763,6 +786,33 @@ mod tests {
             let index = offsets.binary_search(&start).unwrap();
             assert_eq!(records[index].1, kind::BOF);
         }
+    }
+
+    // Spec §8.2: a refused row has no effect, so it leaves no `XTI`
+    // ([MS-XLS] 2.5.344) that would point at no Sheet (`itab` = -1, §9.2).
+    #[test]
+    fn a_refused_row_leaves_no_links() {
+        let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+        writer.start_sheet("A", &[]).unwrap();
+        let used = writer.budget.used();
+        // The reference is beyond the grid of xls.
+        let beyond = CellInput::new(1.0).with_formula("=Missing!A70000");
+        let error = writer.add_row(0, [(0, beyond)], None).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        // The Formula compiles, another Cell of the row is refused.
+        let cells = [
+            (0, CellInput::new(1.0).with_formula("=Other!A1")),
+            (1, CellInput::new(f64::NAN)),
+        ];
+        let error = writer.add_row(0, cells, None).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert_eq!(writer.budget.used(), used);
+        let records = workbook_records(&writer.finish().unwrap());
+        assert!(
+            !records
+                .iter()
+                .any(|(_, kind, _)| *kind == kind::SUP_BOOK || *kind == kind::EXTERN_SHEET)
+        );
     }
 
     #[test]
