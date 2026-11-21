@@ -342,6 +342,11 @@ impl StyleId {
         usize::try_from(self.0).ok()
     }
 
+    /// The Style at `index` among the Styles of a file being read.
+    pub(crate) fn from_index(index: u32) -> Self {
+        Self(index)
+    }
+
     /// A `StyleId` out of thin air, for the tests of the File Formats.
     #[cfg(test)]
     pub(crate) fn from_test(index: u32) -> Self {

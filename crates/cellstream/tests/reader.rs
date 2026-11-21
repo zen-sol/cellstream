@@ -5,7 +5,93 @@ use std::fs::File;
 use std::io::Cursor;
 use std::path::PathBuf;
 
-use cellstream::{ErrorKind, Format, ReadOptions, Reader, SheetVisibility, open_path};
+use cellstream::{
+    CellInput, Date, DateTime, Duration, ErrorKind, ErrorValue, Format, ReadOptions, Reader,
+    SheetVisibility, Value, WriteOptions, open_path,
+};
+
+// Spec §5.1, §6, §9.1: what the xlsx writer writes, the reader gives back
+// (Strings wait for the Shared Strings Table, sub-part 4.16).
+#[test]
+fn xlsx_values_read_back() {
+    let date = Date::new(2024, 3, 1).unwrap();
+    let date_time = DateTime::new(date, 13, 45, 30, 0).unwrap();
+    let elapsed = Duration::from_micros(-90_000_000);
+    let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+    writer.start_sheet("Values", &[]).unwrap();
+    writer
+        .add_row(
+            0,
+            [
+                (0, CellInput::new(1.5)),
+                (1, CellInput::new(true)),
+                (2, CellInput::new(ErrorValue::from_code("#N/A"))),
+                (4, CellInput::new(date)),
+                (5, CellInput::new(date_time)),
+                (6, CellInput::new(elapsed)),
+            ],
+            None,
+        )
+        .unwrap();
+    writer
+        .add_row(3, [(1, CellInput::new(-0.25))], None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    reader.select_sheet("Values").unwrap();
+    let rows: Vec<cellstream::Row> = reader.rows().collect::<cellstream::Result<_>>().unwrap();
+    let values: Vec<(u32, Vec<(u16, Value<'_>)>)> = rows
+        .iter()
+        .map(|row| {
+            (
+                row.index(),
+                row.cells()
+                    .map(|(column, cell)| (column, cell.value()))
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        values,
+        [
+            (
+                0,
+                vec![
+                    (0, Value::Number(1.5)),
+                    (1, Value::Bool(true)),
+                    (2, Value::Error(ErrorValue::from_code("#N/A"))),
+                    (4, Value::Date(date)),
+                    (5, Value::DateTime(date_time)),
+                    (6, Value::Duration(elapsed)),
+                ]
+            ),
+            (3, vec![(1, Value::Number(-0.25))]),
+        ]
+    );
+}
+
+// Spec §9.1: the rows of Workbooks saved by Excel desktop read to the end
+// (those without a Shared Strings Table until sub-part 4.16).
+#[test]
+fn excel_xlsx_rows_read_to_the_end() {
+    for name in [
+        "formulas.xlsx",
+        "column-widths-aptosnarrow11.xlsx",
+        "column-widths-arial10.xlsx",
+        "column-widths-calibri11.xlsx",
+    ] {
+        let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+        let sheets = reader.sheets().unwrap().len();
+        let mut rows = 0;
+        for index in 0..sheets {
+            reader.select_sheet(index).unwrap();
+            while reader.next_row().unwrap().is_some() {
+                rows += 1;
+            }
+        }
+        assert!(rows > 0, "{name}");
+    }
+}
 
 // Spec §9.0, §9.1: the Sheets of a Workbook resaved by Excel desktop, in
 // order, with names that need escaping in XML; each can be selected.

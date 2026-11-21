@@ -5,11 +5,13 @@ use std::fmt;
 use std::io::{BufReader, Read, Seek};
 
 use super::package::{MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS};
+use super::sheet::{Context, SheetReader};
 use super::sst::decode_xstring;
 use super::stylesheet::{read_stylesheet, read_theme};
 use crate::memory::MemoryBudget;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
-use crate::serial::DateKind;
+use crate::row::{RowBuffer, RowRef};
+use crate::serial::{DateKind, DateSystem};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{Error, ErrorKind, Format, Location, ReadOptions, Result, Style, StyleId};
@@ -57,27 +59,24 @@ const ENTRY_ESTIMATE: usize = 64;
 /// ```
 pub struct Reader<R> {
     zip: ZipSource<R>,
-    #[expect(dead_code, reason = "the rows use it from sub-part 4.15")]
     budget: MemoryBudget,
     sheets: Vec<SheetInfo>,
     /// The part of each Sheet, none when its relationship is broken.
     parts: Vec<Option<String>>,
     /// The Workbook uses the 1904 date system ([ECMA-376-1] §18.2.28).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the rows read dates from sub-part 4.15")
-    )]
     date1904: bool,
     /// One Style per `cellXfs` entry, never empty (spec §5.3).
     styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the rows read dates from sub-part 4.15")
-    )]
     date_kinds: Vec<Option<DateKind>>,
+    /// Serials stay Numbers (spec §5.1).
+    raw_dates: bool,
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
+    /// The rows of the selected Sheet.
+    sheet: Option<SheetReader<R>>,
+    /// The buffer of the current row, reused from row to row.
+    row: RowBuffer,
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Option<Error>,
 }
@@ -167,9 +166,54 @@ impl<R: Read + Seek> Reader<R> {
             date1904,
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
+            raw_dates: options.raw_dates,
             selected: None,
+            sheet: None,
+            row: RowBuffer::default(),
             poisoned: None,
         })
+    }
+
+    /// The next row of the selected Sheet with present Cells (spec §9.0),
+    /// lent until the next call; none after the last row.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
+    ///   error poisoned the Reader;
+    /// - [`ErrorKind::Corrupt`] for a broken Sheet part, rows or Cells out
+    ///   of order or past the grid, or a value that cannot be read;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the row does not fit in the
+    ///   Memory Budget;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
+        self.check_poisoned()?;
+        let Some(sheet) = self.sheet.as_mut() else {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "next_row needs a Sheet chosen with select_sheet",
+            ));
+        };
+        let context = Context {
+            styles: &self.styles,
+            date_kinds: &self.date_kinds,
+            system: if self.date1904 {
+                DateSystem::Base1904
+            } else {
+                DateSystem::Base1900
+            },
+            raw_dates: self.raw_dates,
+        };
+        match sheet.next_row(&context, &mut self.row, &mut self.budget) {
+            Ok(true) => Ok(Some(self.row.as_row())),
+            Ok(false) => Ok(None),
+            Err(error) => {
+                if error.poisons() {
+                    self.poisoned = Some(error.share());
+                }
+                Err(error)
+            }
+        }
     }
 
     /// The Sheets of the Workbook in their order: the worksheets only, also
@@ -216,16 +260,22 @@ impl<R: Read + Seek> Reader<R> {
             )
             .with_location(at.clone())
         })?;
+        // Spec §6: choosing a Sheet closes the previous one.
+        if let Some(mut previous) = self.sheet.take() {
+            previous.release(&mut self.budget);
+        }
+        self.selected = None;
         let entry = self
             .zip
             .entry(&part)
             .map_err(|error| error.with_location(at.clone().with_part(&part)))?;
-        if entry.is_none() {
+        let Some(entry) = entry else {
             return Err(
                 Error::new(ErrorKind::Corrupt, "the part of the Sheet is missing")
                     .with_location(at.with_part(&part)),
             );
-        }
+        };
+        self.sheet = Some(SheetReader::new(entry, &part, name));
         self.selected = Some(index);
         Ok(())
     }
@@ -585,7 +635,10 @@ mod tests {
     use zip::write::SimpleFileOptions;
 
     use super::*;
-    use crate::{Border, BorderStyle, Color, HAlign, Underline, VAlign};
+    use crate::{
+        Border, BorderStyle, Color, Date, DateTime, Duration, ErrorValue, HAlign, Underline,
+        VAlign, Value,
+    };
 
     const PACKAGE_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
     const TYPES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -1324,5 +1377,329 @@ mod tests {
         for format in ["[mm]:ss", "0.0%", "[$-410]dddd\\ d\\ mmmm\\ yyyy"] {
             assert!(formats.contains(&format), "{format}");
         }
+    }
+
+    /// Styles for the rows: 0 default, 1 bold, 2 date (14), 3 date with time
+    /// (22), 4 elapsed time (46), 5 bold and date (14).
+    const ROW_STYLES: &str = "<fonts><font><sz val=\"11\"/></font><font><b/><sz val=\"11\"/></font></fonts>\
+        <cellXfs><xf/><xf fontId=\"1\"/><xf numFmtId=\"14\"/><xf numFmtId=\"22\"/><xf numFmtId=\"46\"/>\
+        <xf numFmtId=\"14\" fontId=\"1\"/></cellXfs>";
+
+    /// A Reader on a Workbook with one Sheet whose `<sheetData>` holds
+    /// `data`, with [`ROW_STYLES`], positioned on that Sheet.
+    fn sheet_with(
+        data: &str,
+        workbook_pr: &str,
+        options: ReadOptions,
+    ) -> crate::Reader<Cursor<Vec<u8>>> {
+        let source = zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+            ),
+            (
+                "xl/workbook.xml",
+                workbook(&format!(
+                    "{workbook_pr}<sheets><sheet name=\"S\" r:id=\"rId1\"/></sheets>"
+                )),
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                rels(&[
+                    ("rId1", "worksheet", "worksheets/sheet1.xml"),
+                    ("rId2", "styles", "styles.xml"),
+                ]),
+            ),
+            (
+                "xl/styles.xml",
+                format!("<styleSheet xmlns=\"{MAIN_NS}\">{ROW_STYLES}</styleSheet>"),
+            ),
+            (
+                "xl/worksheets/sheet1.xml",
+                format!(
+                    "<worksheet xmlns=\"{MAIN_NS}\"><cols><col min=\"1\" max=\"1\" width=\"9\"/></cols>\
+                     <sheetData>{data}</sheetData><mergeCells/></worksheet>"
+                ),
+            ),
+        ]);
+        let mut reader = crate::Reader::open(source, options).unwrap();
+        reader.select_sheet(0).unwrap();
+        reader
+    }
+
+    /// Rows as (row, [(column, value, style)]).
+    type Seen = Vec<(u32, Vec<(u16, String, u32)>)>;
+
+    /// Every row of `reader`.
+    fn all_rows(reader: &mut crate::Reader<Cursor<Vec<u8>>>) -> Result<Seen> {
+        let mut rows = Vec::new();
+        while let Some(row) = reader.next_row()? {
+            let cells = row
+                .cells()
+                .map(|(column, cell)| {
+                    let style = u32::try_from(cell.style().index().unwrap()).unwrap();
+                    (column, format!("{:?}", cell.value()), style)
+                })
+                .collect();
+            rows.push((row.index(), cells));
+        }
+        Ok(rows)
+    }
+
+    fn rows_of(data: &str) -> Result<Seen> {
+        all_rows(&mut sheet_with(data, "", ReadOptions::default()))
+    }
+
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the tests read best with values"
+    )]
+    fn cell(column: u16, value: Value<'_>, style: u32) -> (u16, String, u32) {
+        (column, format!("{value:?}"), style)
+    }
+
+    // Spec §9.1, [ECMA-376-1] §18.3.1.4, §18.18.11: the types of a Cell;
+    // `_xHHHH_` decoded; rich text flattened without phonetic guides.
+    #[test]
+    fn cells_give_their_values() {
+        let rows = rows_of(
+            "<row r=\"1\">\
+             <c r=\"A1\"><v>1.5</v></c><c r=\"B1\" t=\"n\"><v> -2E3 </v></c>\
+             <c r=\"C1\" t=\"b\"><v>1</v></c><c r=\"D1\" t=\"b\"><v>false</v></c>\
+             <c r=\"E1\" t=\"e\"><v>#DIV/0!</v></c><c r=\"F1\" t=\"e\"><v>#SPILL!</v></c>\
+             <c r=\"G1\" t=\"str\"><f>A1</f><v>a_x000D_b</v></c><c r=\"H1\" t=\"str\"><v></v></c>\
+             <c r=\"I1\" t=\"inlineStr\"><is><t>plain</t></is></c>\
+             <c r=\"J1\" t=\"inlineStr\"><is><r><t>ri</t></r><r><rPr><b/></rPr><t xml:space=\"preserve\">ch </t></r>\
+             <rPh sb=\"0\" eb=\"1\"><t>フリ</t></rPh><phoneticPr fontId=\"1\"/></is></c>\
+             <c r=\"K1\" t=\"d\"><v>2024-03-01</v></c><c r=\"L1\" t=\"d\"><v>2024-03-01T13:45:30.25</v></c>\
+             <c r=\"M1\" t=\"d\"><v>01:02:03</v></c><c r=\"N1\"><v/></c><c r=\"O1\" t=\"s\"><v/></c>\
+             </row>",
+        )
+        .unwrap();
+        let date = Date::new(2024, 3, 1).unwrap();
+        assert_eq!(
+            rows,
+            [(
+                0,
+                vec![
+                    cell(0, Value::Number(1.5), 0),
+                    cell(1, Value::Number(-2000.0), 0),
+                    cell(2, Value::Bool(true), 0),
+                    cell(3, Value::Bool(false), 0),
+                    cell(4, Value::Error(ErrorValue::from_code("#DIV/0!")), 0),
+                    cell(5, Value::Error(ErrorValue::from_code("#SPILL!")), 0),
+                    cell(6, Value::String("a\rb"), 0),
+                    cell(7, Value::String(""), 0),
+                    cell(8, Value::String("plain"), 0),
+                    cell(9, Value::String("rich "), 0),
+                    cell(10, Value::Date(date), 0),
+                    cell(
+                        11,
+                        Value::DateTime(DateTime::new(date, 13, 45, 30, 250_000).unwrap()),
+                        0
+                    ),
+                    cell(12, Value::Duration(Duration::from_micros(3_723_000_000)), 0),
+                ]
+            )]
+        );
+    }
+
+    // Spec §9.0, §9.1: without `r` rows and Cells go on in sequence; a row
+    // without present Cells is skipped; an empty Cell is present only with a
+    // Style that has an attribute.
+    #[test]
+    fn rows_and_cells_follow_their_references() {
+        let rows = rows_of(
+            "<row><c><v>1</v></c><c><v>2</v></c><c r=\"E1\"><v>5</v></c><c><v>6</v></c></row>\
+             <row><c s=\"1\"/><c s=\"0\"/><c s=\"99\"/><c r=\"D2\" s=\"1\"><v>4</v></c></row>\
+             <row r=\"7\" s=\"1\" customFormat=\"1\"><c r=\"A7\" s=\"0\"/></row>\
+             <row r=\"9\" spans=\"1:2\"><c r=\"B9\"><v>9</v></c></row>\
+             <row><c r=\"A10\"><v>10</v></c></row>",
+        )
+        .unwrap();
+        assert_eq!(
+            rows,
+            [
+                (
+                    0,
+                    vec![
+                        cell(0, Value::Number(1.0), 0),
+                        cell(1, Value::Number(2.0), 0),
+                        cell(4, Value::Number(5.0), 0),
+                        cell(5, Value::Number(6.0), 0),
+                    ]
+                ),
+                (
+                    1,
+                    vec![cell(0, Value::Empty, 1), cell(3, Value::Number(4.0), 1)]
+                ),
+                (8, vec![cell(1, Value::Number(9.0), 0)]),
+                (9, vec![cell(0, Value::Number(10.0), 0)]),
+            ]
+        );
+    }
+
+    // Spec §5.1: a serial under a date Number Format gives a date, in the
+    // Date System of the Workbook, unless `raw_dates`; an invalid serial
+    // stays a Number.
+    #[test]
+    fn serials_with_date_formats_give_dates() {
+        let xml = "<row r=\"1\"><c r=\"A1\" s=\"2\"><v>45352</v></c><c r=\"B1\" s=\"2\"><v>45352.5</v></c>\
+                    <c r=\"C1\" s=\"3\"><v>45352.25</v></c><c r=\"D1\" s=\"4\"><v>1.5</v></c>\
+                    <c r=\"E1\" s=\"2\"><v>60</v></c><c r=\"F1\" s=\"5\"><v>0</v></c></row>";
+        let date = Date::new(2024, 3, 1).unwrap();
+        let in_1900 = vec![
+            cell(0, Value::Date(date), 2),
+            cell(
+                1,
+                Value::DateTime(DateTime::new(date, 12, 0, 0, 0).unwrap()),
+                2,
+            ),
+            cell(
+                2,
+                Value::DateTime(DateTime::new(date, 6, 0, 0, 0).unwrap()),
+                3,
+            ),
+            cell(
+                3,
+                Value::Duration(Duration::from_micros(129_600_000_000)),
+                4,
+            ),
+            cell(4, Value::Number(60.0), 2),
+            cell(5, Value::Number(0.0), 5),
+        ];
+        let mut reader = sheet_with(xml, "", ReadOptions::default());
+        assert_eq!(all_rows(&mut reader).unwrap(), [(0, in_1900)]);
+        let mut reader = sheet_with(xml, "<workbookPr date1904=\"1\"/>", ReadOptions::default());
+        let rows = all_rows(&mut reader).unwrap();
+        let date_1904 = Date::new(2028, 3, 2).unwrap();
+        assert_eq!(rows[0].1[0], cell(0, Value::Date(date_1904), 2));
+        assert_eq!(
+            rows[0].1[5],
+            cell(5, Value::Date(Date::new(1904, 1, 1).unwrap()), 5)
+        );
+        let mut reader = sheet_with(xml, "", ReadOptions::default().raw_dates(true));
+        let rows = all_rows(&mut reader).unwrap();
+        assert_eq!(rows[0].1[0], cell(0, Value::Number(45352.0), 2));
+    }
+
+    fn corrupt_row(data: &str) -> Error {
+        let mut reader = sheet_with(data, "", ReadOptions::default());
+        let error = all_rows(&mut reader).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{data}");
+        assert_eq!(error.location().part(), Some("xl/worksheets/sheet1.xml"));
+        assert_eq!(error.location().sheet(), Some("S"));
+        // Spec §8.2: Corrupt poisons the Reader.
+        assert_eq!(reader.next_row().err().unwrap().kind(), ErrorKind::Usage);
+        error
+    }
+
+    // Spec §9.0, §9.1: rows and Cells only go forward, a Cell is in its row
+    // and in the grid, and a value that cannot be read is a broken file.
+    #[test]
+    fn broken_rows_and_cells_are_corrupt() {
+        for data in [
+            "<row r=\"2\"/><row r=\"2\"/>",
+            "<row r=\"3\"/><row r=\"2\"/>",
+            "<row r=\"0\"/>",
+            "<row r=\"x\"/>",
+            "<row r=\"1\"><c r=\"B1\"><v>1</v></c><c r=\"A1\"><v>1</v></c></row>",
+            "<row r=\"1\"><c r=\"B1\"/><c r=\"B1\"/></row>",
+            "<row r=\"5\"><c r=\"B6\"><v>1</v></c></row>",
+            "<row r=\"1\"><c r=\"1A\"><v>1</v></c></row>",
+            "<row r=\"1\"><c r=\"XFE1\"><v>1</v></c></row>",
+            "<row r=\"1048577\"><c r=\"A1048577\"><v>1</v></c></row>",
+            "<row r=\"1048577\"><c r=\"A1048577\" s=\"1\"/></row>",
+            "<row r=\"1\"><c r=\"A1\"><v>abc</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\"><v>INF</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\"><v>1e999</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"b\"><v>2</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-03-01T10:00:00Z</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-02-30</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"x\"><v>1</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\" s=\"x\"><v>1</v></c></row>",
+        ] {
+            corrupt_row(data);
+        }
+        let error =
+            corrupt_row("<row r=\"3\"><c r=\"B3\"><v>1</v></c><c r=\"A3\"><v>1</v></c></row>");
+        assert_eq!(
+            (error.location().row(), error.location().column()),
+            (Some(2), Some(0))
+        );
+        // Spec §9.0: empty content past the grid without a Style is ignored.
+        let past = rows_of("<row r=\"1048577\"><c r=\"XFE1048577\"/></row>").unwrap();
+        assert_eq!(past.len(), 0);
+    }
+
+    // Spec §6: rows come from the selected Sheet; another selection starts
+    // it again; `next_row` needs a Sheet; after the end, nothing.
+    #[test]
+    fn next_row_reads_the_selected_sheet() {
+        let mut reader = sheet_with(
+            "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+            "",
+            ReadOptions::default(),
+        );
+        assert_eq!(reader.next_row().unwrap().unwrap().index(), 0);
+        assert!(reader.next_row().unwrap().is_none());
+        assert!(reader.next_row().unwrap().is_none());
+        reader.select_sheet("S").unwrap();
+        assert_eq!(all_rows(&mut reader).unwrap().len(), 1);
+        let source = package(
+            "<sheet name=\"S\" r:id=\"rId1\"/>",
+            &[("rId1", "worksheet", "worksheets/sheet1.xml")],
+            &[],
+        );
+        let mut reader = open(source).unwrap();
+        let error = reader.next_row().err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::Usage);
+        reader.sheets().unwrap();
+    }
+
+    // Spec §6, §9.0: `rows()` gives owned rows without the Empty Cells at
+    // their end and without the rows that have no Value.
+    #[test]
+    fn rows_are_owned_and_trimmed() {
+        let mut reader = sheet_with(
+            "<row r=\"1\"><c r=\"A1\" s=\"1\"/><c r=\"B1\"><v>2</v></c><c r=\"C1\" s=\"1\"/></row>\
+             <row r=\"2\"><c r=\"A2\" s=\"1\"/></row>\
+             <row r=\"3\"><c r=\"A3\"><v>3</v></c></row>",
+            "",
+            ReadOptions::default(),
+        );
+        let rows: Vec<crate::Row> = reader.rows().collect::<Result<_>>().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].index(), 0);
+        let cells: Vec<(u16, Value<'_>)> = rows[0]
+            .cells()
+            .map(|(column, cell)| (column, cell.value()))
+            .collect();
+        assert_eq!(cells, [(0, Value::Empty), (1, Value::Number(2.0))]);
+        assert_eq!(rows[1].index(), 2);
+        // An error ends the iterator.
+        let mut reader = sheet_with(
+            "<row r=\"1\"><c r=\"A1\"><v>x</v></c></row>",
+            "",
+            ReadOptions::default(),
+        );
+        let mut rows = reader.rows();
+        assert_eq!(rows.next().unwrap().unwrap_err().kind(), ErrorKind::Corrupt);
+        assert!(rows.next().is_none());
+    }
+
+    // Spec §10.1: the text of a Cell counts in the Memory Budget.
+    #[test]
+    fn a_huge_cell_exceeds_the_memory_budget() {
+        let text = "x".repeat(600_000);
+        let mut reader = sheet_with(
+            &format!("<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>{text}</t></is></c></row>"),
+            "",
+            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+        );
+        let error = all_rows(&mut reader).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 }

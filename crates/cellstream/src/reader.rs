@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
-use crate::{Error, ErrorKind, Format, ReadOptions, Result, Style, StyleId, xlsx};
+use crate::{Error, ErrorKind, Format, ReadOptions, Result, Row, RowRef, Style, StyleId, xlsx};
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
 ///
@@ -93,6 +93,78 @@ impl<R: Read + Seek> Reader<R> {
         match self {
             Self::Xlsx(reader) => reader.select_sheet(sheet),
         }
+    }
+
+    /// The next row of the selected Sheet with present Cells (spec §9.0),
+    /// lent until the next call; none after the last row.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
+    ///   error poisoned the Reader;
+    /// - [`ErrorKind::Corrupt`] for a broken Sheet, rows or Cells out of
+    ///   order or past the grid, or a value that cannot be read;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the row does not fit in the
+    ///   Memory Budget;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
+        match self {
+            Self::Xlsx(reader) => reader.next_row(),
+        }
+    }
+
+    /// The rows of the selected Sheet, owned: slower than
+    /// [`next_row`](Self::next_row), without the Empty Cells at the end of a
+    /// row and without the rows that have no Value (spec §6, §9.0).
+    pub fn rows(&mut self) -> Rows<'_, R> {
+        Rows {
+            reader: self,
+            done: false,
+        }
+    }
+}
+
+/// The owned rows of the selected Sheet, from [`Reader::rows`]: after an
+/// error, the iterator ends.
+///
+/// # Examples
+///
+/// ```
+/// use std::io::{Read, Seek};
+///
+/// use cellstream::Reader;
+///
+/// fn count_rows<R: Read + Seek>(reader: &mut Reader<R>) -> cellstream::Result<usize> {
+///     reader.select_sheet(0)?;
+///     reader.rows().try_fold(0, |count, row| row.map(|_| count + 1))
+/// }
+/// # let _ = count_rows::<std::fs::File>;
+/// ```
+#[derive(Debug)]
+pub struct Rows<'a, R> {
+    reader: &'a mut Reader<R>,
+    done: bool,
+}
+
+impl<R: Read + Seek> Iterator for Rows<'_, R> {
+    type Item = Result<Row>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while !self.done {
+            match self.reader.next_row() {
+                Ok(Some(row)) => {
+                    if let Some(row) = row.to_value_row() {
+                        return Some(Ok(row));
+                    }
+                }
+                Ok(None) => self.done = true,
+                Err(error) => {
+                    self.done = true;
+                    return Some(Err(error));
+                }
+            }
+        }
+        None
     }
 }
 

@@ -37,20 +37,12 @@ struct Entry {
 /// one string with all their text. Its capacity counts in the Memory Budget
 /// and never spills (spec §10.1).
 #[derive(Debug, Default)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the readers fill it from sub-parts 4.15 and 4.28")
-)]
 pub(crate) struct RowBuffer {
     index: u32,
     cells: Vec<Entry>,
     text: String,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the readers fill it from sub-parts 4.15 and 4.28")
-)]
 impl RowBuffer {
     /// Starts row `index` (0-based) with no Cells, keeping the capacity.
     pub(crate) fn start(&mut self, index: u32) {
@@ -106,6 +98,11 @@ impl RowBuffer {
             formula,
         });
         Ok(())
+    }
+
+    /// Whether the row has no present Cell.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.cells.is_empty()
     }
 
     /// The row as the readers lend it.
@@ -197,6 +194,20 @@ impl<'a> RowRef<'a> {
             entry,
             text: self.text,
         })
+    }
+
+    /// The owned row of [`rows`](crate::Reader::rows): without the Empty
+    /// Cells at its end, none if no Cell has a Value (spec §9.0).
+    pub(crate) fn to_value_row(self) -> Option<Row> {
+        let mut row = self.to_row();
+        while row
+            .cells
+            .last()
+            .is_some_and(|(_, cell)| matches!(cell.value(), Value::Empty))
+        {
+            row.cells.pop();
+        }
+        (!row.cells.is_empty()).then_some(row)
     }
 
     /// An owned copy of the row, slower than the borrowed one.

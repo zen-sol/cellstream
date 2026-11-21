@@ -80,10 +80,6 @@ pub(crate) fn duration_serial(value: Duration) -> f64 {
 
 /// The Date System of a Workbook: where its serials start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the readers use it from sub-parts 4.15 and 4.28")
-)]
 pub(crate) enum DateSystem {
     /// Serial 1 is 1900-01-01, and serial 60 is the 29 February 1900 that
     /// does not exist.
@@ -118,10 +114,6 @@ const MICROS_PER_DAY_INT: i64 = 86_400_000_000;
 /// valid date of `system` stays a Number: not finite, negative, past
 /// 9999-12-31, and in the 1900 Date System 0 and 60. A Duration takes any
 /// finite serial whose microseconds fit an `i64`, whatever the Date System.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the readers use it from sub-parts 4.15 and 4.28")
-)]
 pub(crate) fn serial_value(serial: f64, kind: DateKind, system: DateSystem) -> Value<'static> {
     let value = match kind {
         DateKind::Duration => duration_from_serial(serial).map(Value::Duration),
