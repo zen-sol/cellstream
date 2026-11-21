@@ -1,29 +1,65 @@
 //! The string store of the readers: the strings of the Shared Strings Table
 //! of xlsx and xls, read by index (spec §10.2).
+//!
+//! The first strings stay in RAM while the budget in use is within half of
+//! the Memory Budget; the next ones spill to two anonymous temporary files,
+//! the bytes of the strings and their end offsets as fixed-width `u64`, so a
+//! read costs a seek.
+
+use std::fs::File;
+use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
 
 use crate::memory::MemoryBudget;
+use crate::temp::temp_file;
 use crate::{Error, ErrorKind, Result};
 
-/// The memory of one string besides its bytes: its end offset.
+/// The memory of one string in RAM besides its bytes: its end offset.
 const ENTRY_OVERHEAD: usize = size_of::<usize>();
 
-/// The strings of a Shared Strings Table, in order: contiguous bytes and the
-/// end of each string.
+/// The size of one end offset in the spilled index.
+const SPILLED_END: u64 = 8;
+
+/// The strings of a Shared Strings Table, in order.
 ///
-/// The capacity of both buffers is accounted in the Memory Budget, and the
-/// store grows only while the budget in use stays within half of it, so the
-/// Styles, the shared Formula masters and the row buffer always find room
-/// (spec §10.2).
-#[derive(Debug, Default)]
+/// In RAM, contiguous bytes and the end of each string; the capacity of both
+/// buffers is accounted in the Memory Budget, and they grow only while the
+/// budget in use stays within half of it, so the Styles, the shared Formula
+/// masters and the row buffer always find room (spec §10.2). Past that, the
+/// strings spill to temporary files created in `temp_dir` on the first spill
+/// (spec §10.3).
+#[derive(Debug)]
 pub(crate) struct StringStore {
     text: String,
     ends: Vec<usize>,
+    temp_dir: PathBuf,
+    spill: Option<Spill>,
+}
+
+/// The strings past half of the budget, on disk.
+#[derive(Debug)]
+struct Spill {
+    /// The bytes of the strings, one after the other.
+    text: BufWriter<File>,
+    /// The end of each string in `text`, as `u64` little-endian.
+    ends: BufWriter<File>,
+    /// The bytes written to `text`.
+    len: u64,
+    /// The strings written.
+    count: usize,
+    /// `false` after a read moved the files away from their end.
+    at_end: bool,
 }
 
 impl StringStore {
-    /// An empty store.
-    pub(crate) fn new() -> Self {
-        Self::default()
+    /// An empty store that spills to `temp_dir`.
+    pub(crate) fn new(temp_dir: &Path) -> Self {
+        Self {
+            text: String::new(),
+            ends: Vec::new(),
+            temp_dir: temp_dir.to_path_buf(),
+            spill: None,
+        }
     }
 
     /// Appends `text` and returns its index.
@@ -31,20 +67,30 @@ impl StringStore {
     /// # Errors
     ///
     /// [`ErrorKind::LimitExceeded`] past `u32::MAX` strings;
-    /// [`ErrorKind::MemoryBudgetExceeded`] if the string does not fit within
-    /// half of the budget.
+    /// [`ErrorKind::Io`] if the temporary files cannot be created or written.
     pub(crate) fn push(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
-        let index = crate::error::fit(self.ends.len(), "shared string index")?;
-        self.reserve(text.len(), budget)?;
-        self.text.push_str(text);
-        self.ends.push(self.text.len());
+        let spilled = self.spill.as_ref().map_or(0, |spill| spill.count);
+        let index = crate::error::fit(
+            self.ends.len().saturating_add(spilled),
+            "shared string index",
+        )?;
+        if self.spill.is_none() && self.reserve(text.len(), budget) {
+            self.text.push_str(text);
+            self.ends.push(self.text.len());
+            return Ok(index);
+        }
+        let spill = match &mut self.spill {
+            Some(spill) => spill,
+            spill @ None => spill.insert(Spill::new(&self.temp_dir)?),
+        };
+        spill.push(text)?;
         Ok(index)
     }
 
-    /// Makes room for one more string of `len` bytes, accounting the new
-    /// capacity: doubled, or exact when doubling would pass half of the
-    /// budget.
-    fn reserve(&mut self, len: usize, budget: &mut MemoryBudget) -> Result<()> {
+    /// Makes room in RAM for one more string of `len` bytes, accounting the
+    /// new capacity: doubled, or exact when doubling would pass half of the
+    /// budget. `false` if even the exact capacity does not fit.
+    fn reserve(&mut self, len: usize, budget: &mut MemoryBudget) -> bool {
         let text_need = self.text.len().saturating_add(len);
         let ends_need = self.ends.len().saturating_add(1);
         let text_capacity = self.text.capacity();
@@ -62,30 +108,21 @@ impl StringStore {
             ends = ends_capacity.max(ends_need);
         }
         let bytes = more(text, ends);
-        if bytes == 0 {
-            return Ok(());
+        if bytes > 0 && !(fits(bytes) && budget.try_reserve(bytes)) {
+            return false;
         }
-        if !fits(bytes) {
-            return Err(Error::new(
-                ErrorKind::MemoryBudgetExceeded,
-                format!(
-                    "the shared strings need {bytes} more bytes past half of the memory budget of {} bytes",
-                    budget.limit()
-                ),
-            ));
-        }
-        budget.reserve(bytes)?;
         self.text.reserve_exact(text - self.text.len());
         self.ends.reserve_exact(ends - self.ends.len());
-        Ok(())
+        true
     }
 
     /// The string at `index`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Corrupt`] if no string has that index.
-    pub(crate) fn get(&self, index: u32) -> Result<String> {
+    /// [`ErrorKind::Corrupt`] if no string has that index; [`ErrorKind::Io`]
+    /// if reading a spilled string fails.
+    pub(crate) fn get(&mut self, index: u32) -> Result<String> {
         let missing = || {
             Error::new(
                 ErrorKind::Corrupt,
@@ -93,7 +130,13 @@ impl StringStore {
             )
         };
         let i = usize::try_from(index).map_err(|_| missing())?;
-        let end = *self.ends.get(i).ok_or_else(missing)?;
+        let Some(&end) = self.ends.get(i) else {
+            let spilled = i - self.ends.len();
+            return match &mut self.spill {
+                Some(spill) if spilled < spill.count => spill.get(spilled),
+                _ => Err(missing()),
+            };
+        };
         let start = match i.checked_sub(1) {
             Some(previous) => *self.ends.get(previous).ok_or_else(missing)?,
             None => 0,
@@ -102,6 +145,78 @@ impl StringStore {
             .get(start..end)
             .map(str::to_owned)
             .ok_or_else(missing)
+    }
+}
+
+impl Spill {
+    /// Creates the two temporary files.
+    fn new(temp_dir: &Path) -> Result<Self> {
+        Ok(Self {
+            text: BufWriter::new(temp_file(temp_dir)?),
+            ends: BufWriter::new(temp_file(temp_dir)?),
+            len: 0,
+            count: 0,
+            at_end: true,
+        })
+    }
+
+    /// Appends `text` to the files.
+    fn push(&mut self, text: &str) -> Result<()> {
+        let failed = |source| {
+            Error::io(
+                "cannot spill the shared strings to a temporary file",
+                source,
+            )
+        };
+        if !self.at_end {
+            self.text.seek(SeekFrom::End(0)).map_err(failed)?;
+            self.ends.seek(SeekFrom::End(0)).map_err(failed)?;
+            self.at_end = true;
+        }
+        self.text.write_all(text.as_bytes()).map_err(failed)?;
+        self.len = self.len.saturating_add(text.len() as u64);
+        self.ends
+            .write_all(&self.len.to_le_bytes())
+            .map_err(failed)?;
+        self.count += 1;
+        Ok(())
+    }
+
+    /// The string at `index` among the spilled ones, which is below `count`.
+    fn get(&mut self, index: usize) -> Result<String> {
+        let failed = |source| {
+            Error::io(
+                "cannot read the shared strings from a temporary file",
+                source,
+            )
+        };
+        let inconsistent = || {
+            Error::new(
+                ErrorKind::Corrupt,
+                "the spilled shared strings are inconsistent",
+            )
+        };
+        self.at_end = false;
+        // The end of the previous string is where this one starts.
+        let mut start = [0; 8];
+        let mut end = [0; 8];
+        let previous = index.checked_sub(1);
+        let position = previous.map_or(0, |previous| (previous as u64).saturating_mul(SPILLED_END));
+        self.ends.seek(SeekFrom::Start(position)).map_err(failed)?;
+        let file = self.ends.get_mut();
+        if previous.is_some() {
+            file.read_exact(&mut start).map_err(failed)?;
+        }
+        file.read_exact(&mut end).map_err(failed)?;
+        let start = u64::from_le_bytes(start);
+        let len = u64::from_le_bytes(end)
+            .checked_sub(start)
+            .and_then(|len| usize::try_from(len).ok())
+            .ok_or_else(inconsistent)?;
+        let mut text = vec![0; len];
+        self.text.seek(SeekFrom::Start(start)).map_err(failed)?;
+        self.text.get_mut().read_exact(&mut text).map_err(failed)?;
+        String::from_utf8(text).map_err(|_| inconsistent())
     }
 }
 
@@ -128,7 +243,7 @@ mod tests {
     #[test]
     fn get_returns_each_string_by_its_index() {
         let mut budget = budget();
-        let mut store = StringStore::new();
+        let mut store = StringStore::new(&std::env::temp_dir());
         assert_eq!(store.push("first", &mut budget).unwrap(), 0);
         assert_eq!(store.push("", &mut budget).unwrap(), 1);
         assert_eq!(store.push("città ✓", &mut budget).unwrap(), 2);
@@ -141,7 +256,7 @@ mod tests {
     #[test]
     fn an_index_past_the_end_is_corrupt() {
         let mut budget = budget();
-        let mut store = StringStore::new();
+        let mut store = StringStore::new(&std::env::temp_dir());
         assert_eq!(store.get(0).unwrap_err().kind(), ErrorKind::Corrupt);
         store.push("only", &mut budget).unwrap();
         assert_eq!(store.get(1).unwrap_err().kind(), ErrorKind::Corrupt);
@@ -152,7 +267,7 @@ mod tests {
     #[test]
     fn the_budget_counts_the_bytes_and_an_overhead_per_string() {
         let mut budget = budget();
-        let mut store = StringStore::new();
+        let mut store = StringStore::new(&std::env::temp_dir());
         store.push(&"x".repeat(1000), &mut budget).unwrap();
         assert!(budget.used() >= 1000 + 8, "used {}", budget.used());
         let after_one = budget.used();
@@ -171,7 +286,7 @@ mod tests {
     #[test]
     fn the_strings_stay_within_half_of_the_budget() {
         let mut budget = budget();
-        let mut store = StringStore::new();
+        let mut store = StringStore::new(&std::env::temp_dir());
         let text = "y".repeat(1000);
         for i in 0..450 {
             assert_eq!(store.push(&text, &mut budget).unwrap(), i);
@@ -182,5 +297,88 @@ mod tests {
             );
         }
         assert_eq!(store.get(449).unwrap(), text);
+    }
+
+    /// A string of 1,000 bytes that names `i`.
+    fn long(i: usize) -> String {
+        format!("{i:06}{}", "z".repeat(994))
+    }
+
+    // Spec §10.2: past half of the budget the strings go to a temporary file
+    // and read back the same.
+    #[test]
+    fn strings_past_half_of_the_budget_spill_and_read_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut budget = budget();
+        let mut store = StringStore::new(dir.path());
+        for i in 0..1500 {
+            assert_eq!(
+                store.push(&long(i), &mut budget).unwrap(),
+                u32::try_from(i).unwrap()
+            );
+        }
+        assert!(
+            budget.used() <= budget.limit() / 2,
+            "used {}",
+            budget.used()
+        );
+        for i in (0..1500).rev() {
+            assert_eq!(store.get(u32::try_from(i).unwrap()).unwrap(), long(i));
+        }
+    }
+
+    // Spec §10.2: once the store spills, the strings in RAM stay there and
+    // the new ones take no more of the budget.
+    #[test]
+    fn after_spilling_the_budget_stops_growing() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut budget = budget();
+        let mut store = StringStore::new(dir.path());
+        for i in 0..600 {
+            store.push(&long(i), &mut budget).unwrap();
+        }
+        let used = budget.used();
+        assert!(used > 0);
+        for i in 600..2000 {
+            store.push(&long(i), &mut budget).unwrap();
+            store.push("", &mut budget).unwrap();
+        }
+        assert_eq!(budget.used(), used);
+    }
+
+    // Spec §10.2: reading a spilled string between two pushes does not
+    // disturb the strings appended after it.
+    #[test]
+    fn reads_and_pushes_interleave_after_spilling() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut budget = budget();
+        let mut store = StringStore::new(dir.path());
+        let mut index = 0;
+        for i in 0..1200 {
+            index = store.push(&long(i), &mut budget).unwrap();
+            assert_eq!(store.get(index).unwrap(), long(i));
+            if i % 7 == 0 {
+                assert_eq!(store.get(index / 2).unwrap(), long(i / 2));
+            }
+        }
+        assert_eq!(store.get(index + 1).unwrap_err().kind(), ErrorKind::Corrupt);
+        assert_eq!(store.get(u32::MAX).unwrap_err().kind(), ErrorKind::Corrupt);
+    }
+
+    // Spec §10.3: the temporary file is created only when the store spills;
+    // a missing temporary directory is then `Io`.
+    #[test]
+    fn the_temporary_file_is_created_only_when_spilling() {
+        let parent = tempfile::tempdir().unwrap();
+        let missing = parent.path().join("missing");
+        let mut budget = budget();
+        let mut store = StringStore::new(&missing);
+        store.push("fits in RAM", &mut budget).unwrap();
+        let error = (0..1000)
+            .map(|i| store.push(&long(i), &mut budget))
+            .find_map(Result::err)
+            .unwrap();
+        assert_eq!(error.kind(), ErrorKind::Io);
+        assert!(!missing.exists());
     }
 }
