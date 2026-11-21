@@ -45,7 +45,9 @@ impl<R: Read + Seek> Reader<R> {
     ///   format other than the content;
     /// - [`ErrorKind::UnsupportedFormat`] for content that is not xls, xlsx
     ///   or ods, and for a File Format without a reader yet;
-    /// - [`ErrorKind::Corrupt`] for a ZIP that cannot be read;
+    /// - [`ErrorKind::Encrypted`] for an encrypted Workbook;
+    /// - [`ErrorKind::Corrupt`] for a ZIP or a Compound File that cannot be
+    ///   read;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn open(mut source: R, options: ReadOptions) -> Result<Self> {
         MemoryBudget::new(options.memory_budget)?;
@@ -143,7 +145,8 @@ const CFB_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 /// # Errors
 ///
 /// [`ErrorKind::UnsupportedFormat`] for anything else,
-/// [`ErrorKind::Corrupt`] for a ZIP that cannot be read,
+/// [`ErrorKind::Encrypted`] for an encrypted xlsx,
+/// [`ErrorKind::Corrupt`] for a ZIP or a Compound File that cannot be read,
 /// [`ErrorKind::Io`] if reading fails.
 fn detect_format<R: Read + Seek>(source: &mut R) -> Result<Format> {
     let failed = |source| Error::io("cannot read the input", source);
@@ -155,7 +158,7 @@ fn detect_format<R: Read + Seek>(source: &mut R) -> Result<Format> {
         .map_err(failed)?;
     source.seek(SeekFrom::Start(0)).map_err(failed)?;
     let format = if start == CFB_SIGNATURE {
-        Some(Format::Xls)
+        compound_file_format(source)?
     } else if start.starts_with(b"PK\x03\x04") || start.starts_with(b"PK\x05\x06") {
         zip_format(source)?
     } else {
@@ -168,6 +171,35 @@ fn detect_format<R: Read + Seek>(source: &mut R) -> Result<Format> {
             "the content is not xls, xlsx or ods; csv must be declared",
         )
     })
+}
+
+/// xls from a Compound File, unless it is an encrypted xlsx.
+///
+/// # Errors
+///
+/// [`ErrorKind::Encrypted`] for an encrypted xlsx,
+/// [`ErrorKind::Corrupt`] for a Compound File that cannot be read,
+/// [`ErrorKind::Io`] if reading fails.
+fn compound_file_format<R: Read + Seek>(source: &mut R) -> Result<Option<Format>> {
+    let compound_file = ::cfb::CompoundFile::open(source).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::InvalidData {
+            Error::new(
+                ErrorKind::Corrupt,
+                format!("the Compound File cannot be read: {error}"),
+            )
+        } else {
+            Error::io("cannot read the Compound File of the input", error)
+        }
+    })?;
+    // [MS-OFFCRYPTO] 2.3.4: an encrypted ECMA-376 document is a Compound
+    // File with the stream `\EncryptionInfo` (2.3.4.5, 2.3.4.10).
+    if compound_file.is_stream("/EncryptionInfo") {
+        return Err(Error::new(
+            ErrorKind::Encrypted,
+            "the xlsx is encrypted: reading it needs the password",
+        ));
+    }
+    Ok(Some(Format::Xls))
 }
 
 /// xlsx or ods from the names in the central directory of a ZIP, if either.
@@ -371,8 +403,49 @@ mod tests {
             detect_format(&mut zip_with(&["mimetype", "content.xml"])).unwrap(),
             Format::Ods
         );
-        let mut cfb = Cursor::new([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0].to_vec());
-        assert_eq!(detect_format(&mut cfb).unwrap(), Format::Xls);
+        assert_eq!(
+            detect_format(&mut cfb_with(&["Workbook"])).unwrap(),
+            Format::Xls
+        );
+    }
+
+    fn cfb_with(streams: &[&str]) -> Cursor<Vec<u8>> {
+        let mut cfb = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
+        for name in streams {
+            cfb.create_stream(format!("/{name}"))
+                .unwrap()
+                .write_all(b"x")
+                .unwrap();
+        }
+        let mut file = cfb.into_inner();
+        file.set_position(0);
+        file
+    }
+
+    // Spec §9.0, [MS-OFFCRYPTO] 2.3.4: an encrypted xlsx is a Compound File
+    // with the stream `EncryptionInfo` in its root storage.
+    #[test]
+    fn an_encrypted_xlsx_is_refused_when_opening() {
+        for options in [
+            ReadOptions::default(),
+            ReadOptions::default().format(Format::Xls),
+            ReadOptions::default().format(Format::Xlsx),
+        ] {
+            let source = cfb_with(&["EncryptionInfo", "EncryptedPackage"]);
+            let error = Reader::open(source, options).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Encrypted);
+        }
+        let error = detect_format(&mut cfb_with(&["EncryptionInfo"])).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Encrypted);
+    }
+
+    // Spec §7.2: a Compound File that cannot be read is a broken file.
+    #[test]
+    fn a_broken_compound_file_is_corrupt() {
+        let mut broken = vec![0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+        broken.extend([0; 600]);
+        let error = Reader::open(Cursor::new(broken), ReadOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
     }
 
     // Spec §7.2: anything else is not a supported format.
