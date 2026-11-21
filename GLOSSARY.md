@@ -9,7 +9,7 @@ Un intero documento di foglio di calcolo, comunque sia codificato su disco: cont
 _Avoid_: file, documento, cartella di lavoro
 
 **Sheet**:
-Una griglia di Cell con nome all'interno di un Workbook. Un file csv è un Workbook con un solo Sheet.
+Una griglia di Cell con nome all'interno di un Workbook. Un file csv è un Workbook con un solo Sheet. Un foglio grafico o di dialogo non è uno Sheet.
 _Avoid_: worksheet, foglio, tab
 
 **Cell**:
