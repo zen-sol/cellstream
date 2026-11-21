@@ -9,7 +9,8 @@ use crate::columns::characters;
 use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
 use crate::{
-    CellRange, Error, ErrorKind, Format, ReadOptions, Result, Row, RowRef, Style, StyleId, xlsx,
+    CellRange, DocumentProperties, Error, ErrorKind, Format, ReadOptions, Result, Row, RowRef,
+    Style, StyleId, xlsx,
 };
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
@@ -113,6 +114,23 @@ impl<R: Read + Seek> Reader<R> {
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
         match self {
             Self::Xlsx(reader) => reader.next_row(),
+        }
+    }
+
+    /// The Document Properties of the Workbook (spec §5.6), read the first
+    /// time: all `None` without them, and `None` for a field that cannot be
+    /// read.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Corrupt`] for properties that are not well formed,
+    ///   which does not poison the Reader;
+    /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if a property does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn properties(&mut self) -> Result<DocumentProperties> {
+        match self {
+            Self::Xlsx(reader) => reader.properties(),
         }
     }
 

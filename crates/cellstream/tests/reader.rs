@@ -6,8 +6,9 @@ use std::io::Cursor;
 use std::path::PathBuf;
 
 use cellstream::{
-    CellInput, CellRange, Color, Date, DateTime, Duration, ErrorKind, ErrorValue, Format,
-    ReadOptions, Reader, SheetVisibility, Underline, Value, WriteOptions, open_path,
+    CellInput, CellRange, Color, Date, DateTime, DocumentProperties, Duration, ErrorKind,
+    ErrorValue, Format, ReadOptions, Reader, SheetVisibility, Timestamp, Underline, Value,
+    WriteOptions, open_path,
 };
 
 // Spec §5.1, §6, §9.1: what the xlsx writer writes, the reader gives back.
@@ -198,6 +199,53 @@ fn excel_xlsx_rows_read_to_the_end() {
             }
         }
         assert!(rows > 0, "{name}");
+    }
+}
+
+// Spec §5.6: `excel-01-properties.xlsx`, written by the phase 2 checklist
+// and resaved by Excel desktop, which set the last author to `cellstream`
+// and the modification date to when it saved (2026-11-20T18:25:00Z).
+#[test]
+fn excel_properties_are_read() {
+    let mut reader =
+        open_path(fixture("excel-01-properties.xlsx"), ReadOptions::default()).unwrap();
+    let properties = reader.properties().unwrap();
+    assert_eq!(properties.title.as_deref(), Some("Titolo è € 日本語"));
+    assert_eq!(properties.subject.as_deref(), Some("Oggetto con emoji 😀"));
+    assert_eq!(properties.author.as_deref(), Some("Autore Àccentato"));
+    assert_eq!(properties.keywords.as_deref(), Some("uno, due, tre"));
+    assert_eq!(
+        properties.description.as_deref(),
+        Some("Descrizione\nsu due righe")
+    );
+    assert_eq!(properties.last_modified_by.as_deref(), Some("cellstream"));
+    assert_eq!(
+        properties.created,
+        Some(Timestamp::from_unix_seconds(1_709_296_496))
+    );
+    assert_eq!(
+        properties.modified,
+        Some(Timestamp::from_unix_seconds(1_795_199_100))
+    );
+}
+
+// Spec §5.6: the properties the xlsx writer writes, the reader gives back,
+// the empty string and the carriage return included; without them, none.
+#[test]
+fn xlsx_properties_read_back() {
+    let mut written = DocumentProperties::default();
+    written.title = Some("Title\r\nwith a return".into());
+    written.subject = Some(String::new());
+    written.keywords = Some("a, b".into());
+    written.created = Some(Timestamp::from_unix_seconds(-11_644_473_600));
+    written.modified = Some(Timestamp::from_unix_seconds(253_402_300_799));
+    for properties in [written, DocumentProperties::default()] {
+        let options = WriteOptions::default().properties(properties.clone());
+        let mut writer = cellstream::xlsx::Writer::create(Vec::new(), options).unwrap();
+        writer.start_sheet("S", &[]).unwrap();
+        let file = writer.finish().unwrap();
+        let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+        assert_eq!(reader.properties().unwrap(), properties);
     }
 }
 
