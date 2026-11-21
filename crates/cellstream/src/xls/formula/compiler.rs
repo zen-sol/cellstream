@@ -1528,6 +1528,22 @@ mod tests {
         assert_eq!(handle.join().unwrap(), Err(ErrorKind::LimitExceeded));
     }
 
+    // Spec §5.2: 8,192 characters after the `=` in every File Format,
+    // checked before parsing, so the tree never grows with a longer text.
+    // Spaces, which xls drops, still count.
+    #[test]
+    fn text_beyond_8192_characters() {
+        let text = |n: usize| format!("=1{}", " ".repeat(n - 1));
+        assert!(compile_probe(&text(8_192)).is_ok());
+        let error = rejects(&text(8_193));
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        assert!(error.to_string().contains("8,192"), "{error}");
+        // Rejected before parsing: a text outside the grammar gives the
+        // limit, not a syntax error.
+        let long = format!("=){}", "x".repeat(10_000));
+        assert_eq!(rejects(&long).kind(), ErrorKind::LimitExceeded);
+    }
+
     // [MS-XLS] 2.5.198.104 `NESTING_DEPTH`: at most 8 function calls on the
     // path to any Ptg, IF and CHOOSE included (`nest-8`, `nest-9`).
     #[test]
