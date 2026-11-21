@@ -5,7 +5,8 @@ use std::fmt;
 use std::io::{BufReader, Read, Seek};
 
 use super::package::{MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS};
-use super::sheet::{Context, SheetReader};
+use super::shared_strings::SharedStrings;
+use super::sheet::{Context, SheetReader, Strings};
 use super::sst::decode_xstring;
 use super::stylesheet::{read_stylesheet, read_theme};
 use crate::memory::MemoryBudget;
@@ -29,6 +30,10 @@ const WORKSHEET: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
 /// The relationship to the Styles part ([ECMA-376-1] §12.3.20), Transitional.
 const STYLES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles";
+/// The relationship to the Shared Strings Table part ([ECMA-376-1]
+/// §12.3.15), Transitional.
+const SHARED_STRINGS: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings";
 /// The relationship to the Theme part ([ECMA-376-1] §14.2.7), Transitional.
 const THEME: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme";
 /// The start of every namespace and relationship type of Strict
@@ -71,6 +76,8 @@ pub struct Reader<R> {
     date_kinds: Vec<Option<DateKind>>,
     /// Serials stay Numbers (spec §5.1).
     raw_dates: bool,
+    /// The Shared Strings Table, loaded at the first Cell that uses it.
+    strings: SharedStrings,
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
     /// The rows of the selected Sheet.
@@ -118,7 +125,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Io`] if reading the source fails.
     #[expect(
         clippy::needless_pass_by_value,
-        reason = "the signature of spec §6: the rows read temp_dir and raw_dates from sub-part 4.15"
+        reason = "the signature of spec §6, like xlsx::Writer::create"
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.memory_budget)?;
@@ -149,6 +156,7 @@ impl<R: Read + Seek> Reader<R> {
         let read = read_workbook(&mut zip, &workbook, &relationships, &mut budget);
         let styles_part = relationships.target_of(STYLES);
         let theme_part = relationships.target_of(THEME);
+        let strings_part = relationships.target_of(SHARED_STRINGS);
         relationships.release(&mut budget);
         let WorkbookPart {
             sheets,
@@ -167,6 +175,10 @@ impl<R: Read + Seek> Reader<R> {
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
             raw_dates: options.raw_dates,
+            strings: SharedStrings::new(
+                strings_part,
+                options.temp_dir.clone().unwrap_or_else(std::env::temp_dir),
+            ),
             selected: None,
             sheet: None,
             row: RowBuffer::default(),
@@ -204,7 +216,11 @@ impl<R: Read + Seek> Reader<R> {
             },
             raw_dates: self.raw_dates,
         };
-        match sheet.next_row(&context, &mut self.row, &mut self.budget) {
+        let mut strings = Strings {
+            table: &mut self.strings,
+            zip: &mut self.zip,
+        };
+        match sheet.next_row(&context, &mut strings, &mut self.row, &mut self.budget) {
             Ok(true) => Ok(Some(self.row.as_row())),
             Ok(false) => Ok(None),
             Err(error) => {
@@ -1392,7 +1408,18 @@ mod tests {
         workbook_pr: &str,
         options: ReadOptions,
     ) -> crate::Reader<Cursor<Vec<u8>>> {
-        let source = zip(&[
+        sheet_with_strings(data, workbook_pr, None, options)
+    }
+
+    /// As [`sheet_with`], with `strings` as the `<sst>` content of
+    /// `xl/sharedStrings.xml` (none: no part).
+    fn sheet_with_strings(
+        data: &str,
+        workbook_pr: &str,
+        strings: Option<&str>,
+        options: ReadOptions,
+    ) -> crate::Reader<Cursor<Vec<u8>>> {
+        let mut parts = vec![
             ("[Content_Types].xml", "<Types/>".to_owned()),
             (
                 "_rels/.rels",
@@ -1409,6 +1436,7 @@ mod tests {
                 rels(&[
                     ("rId1", "worksheet", "worksheets/sheet1.xml"),
                     ("rId2", "styles", "styles.xml"),
+                    ("rId3", "sharedStrings", "sharedStrings.xml"),
                 ]),
             ),
             (
@@ -1422,7 +1450,14 @@ mod tests {
                      <sheetData>{data}</sheetData><mergeCells/></worksheet>"
                 ),
             ),
-        ]);
+        ];
+        if let Some(strings) = strings {
+            parts.push((
+                "xl/sharedStrings.xml",
+                format!("<sst xmlns=\"{MAIN_NS}\" count=\"99\" uniqueCount=\"1\">{strings}</sst>"),
+            ));
+        }
+        let source = zip(&parts);
         let mut reader = crate::Reader::open(source, options).unwrap();
         reader.select_sheet(0).unwrap();
         reader
@@ -1701,5 +1736,125 @@ mod tests {
         );
         let error = all_rows(&mut reader).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    const STRINGS: &str = "<si><t>plain</t></si>\
+        <si><r><t>ri</t></r><r><rPr><b/></rPr><t xml:space=\"preserve\">ch </t></r>\
+        <rPh sb=\"0\" eb=\"1\"><t>フリ</t></rPh><phoneticPr fontId=\"0\"/></si>\
+        <si><t>a_x0001_b_x005F_x0041_</t></si><si><t/></si><si/>";
+
+    // Spec §9.1, §10.2, [ECMA-376-1] §18.4.8: a `t="s"` Cell names a string
+    // of the Shared Strings Table; rich text flattened without phonetic
+    // guides; `uniqueCount` ignored.
+    #[test]
+    fn shared_strings_give_their_text() {
+        let mut reader = sheet_with_strings(
+            "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>1</v></c><c r=\"B1\" t=\"s\"><v>0</v></c>\
+             <c r=\"C1\" t=\"s\"><v> 2 </v></c><c r=\"D1\" t=\"s\"><v>3</v></c><c r=\"E1\" t=\"s\"><v>4</v></c>\
+             <c r=\"F1\" t=\"s\" s=\"1\"><v/></c><c r=\"G1\" t=\"s\"><v>0</v></c></row>",
+            "",
+            Some(STRINGS),
+            ReadOptions::default(),
+        );
+        assert_eq!(
+            all_rows(&mut reader).unwrap(),
+            [(
+                0,
+                vec![
+                    cell(0, Value::String("rich "), 0),
+                    cell(1, Value::String("plain"), 0),
+                    cell(2, Value::String("a\u{1}b_x0041_"), 0),
+                    cell(3, Value::String(""), 0),
+                    cell(4, Value::String(""), 0),
+                    cell(5, Value::Empty, 1),
+                    cell(6, Value::String("plain"), 0),
+                ]
+            )]
+        );
+    }
+
+    // Spec §9.1: an index past the table, an index that cannot be read, a
+    // missing table and a table that is not well formed are broken files.
+    #[test]
+    fn broken_shared_strings_are_corrupt() {
+        let cases = [
+            (
+                "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>5</v></c></row>",
+                Some(STRINGS),
+                "xl/worksheets/sheet1.xml",
+            ),
+            (
+                "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>-1</v></c></row>",
+                Some(STRINGS),
+                "xl/worksheets/sheet1.xml",
+            ),
+            (
+                "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>",
+                None,
+                "xl/worksheets/sheet1.xml",
+            ),
+            (
+                "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>",
+                Some("<si><t>x</si>"),
+                "xl/sharedStrings.xml",
+            ),
+        ];
+        for (data, strings, part) in cases {
+            let mut reader = sheet_with_strings(data, "", strings, ReadOptions::default());
+            let error = all_rows(&mut reader).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{data} {strings:?}");
+            assert_eq!(error.location().part(), Some(part), "{data} {strings:?}");
+            if part != "xl/sharedStrings.xml" {
+                assert_eq!(error.location().row(), Some(0));
+                assert_eq!(error.location().column(), Some(0));
+            }
+        }
+    }
+
+    // Spec §10.2: the table loads at the first Cell that uses it, so a broken
+    // table no Cell uses does not stop the rows.
+    #[test]
+    fn shared_strings_load_lazily() {
+        let mut reader = sheet_with_strings(
+            "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+            "",
+            Some("<si><t>broken</si>"),
+            ReadOptions::default(),
+        );
+        assert_eq!(all_rows(&mut reader).unwrap().len(), 1);
+    }
+
+    // Spec §10.2: past half of the Memory Budget the strings spill to
+    // temporary files and still read back.
+    #[test]
+    fn shared_strings_spill_past_half_of_the_budget() {
+        let mut strings = String::new();
+        let mut data = String::new();
+        // About 1.2 MB of strings, read from the last to the first.
+        for index in 0..300_u32 {
+            let _ = write!(strings, "<si><t>{index:04}{}</t></si>", "s".repeat(4000));
+            let row = index + 1;
+            let _ = write!(
+                data,
+                "<row r=\"{row}\"><c r=\"A{row}\" t=\"s\"><v>{}</v></c></row>",
+                299 - index
+            );
+        }
+        let mut reader = sheet_with_strings(
+            &data,
+            "",
+            Some(&strings),
+            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+        );
+        let mut count = 0;
+        while let Some(row) = reader.next_row().unwrap() {
+            let Some(Value::String(text)) = row.get(0).map(|cell| cell.value()) else {
+                panic!("no string in row {}", row.index());
+            };
+            assert_eq!(text[..4], format!("{:04}", 299 - row.index()));
+            assert_eq!(text.len(), 4004);
+            count += 1;
+        }
+        assert_eq!(count, 300);
     }
 }

@@ -6,12 +6,11 @@ use std::io::Cursor;
 use std::path::PathBuf;
 
 use cellstream::{
-    CellInput, Date, DateTime, Duration, ErrorKind, ErrorValue, Format, ReadOptions, Reader,
-    SheetVisibility, Value, WriteOptions, open_path,
+    CellInput, Color, Date, DateTime, Duration, ErrorKind, ErrorValue, Format, ReadOptions, Reader,
+    SheetVisibility, Underline, Value, WriteOptions, open_path,
 };
 
-// Spec §5.1, §6, §9.1: what the xlsx writer writes, the reader gives back
-// (Strings wait for the Shared Strings Table, sub-part 4.16).
+// Spec §5.1, §6, §9.1: what the xlsx writer writes, the reader gives back.
 #[test]
 fn xlsx_values_read_back() {
     let date = Date::new(2024, 3, 1).unwrap();
@@ -35,6 +34,20 @@ fn xlsx_values_read_back() {
         .unwrap();
     writer
         .add_row(3, [(1, CellInput::new(-0.25))], None)
+        .unwrap();
+    // Spec §9.1: control characters, `_xHHHH_` text, a carriage return and
+    // a repeated string go through the Shared Strings Table.
+    let texts = ["città ✓", "a\u{1}b", "_x0041_", "line\r\nbreak", " spaced "];
+    writer
+        .add_row(
+            4,
+            texts
+                .iter()
+                .chain(&["città ✓"])
+                .zip(0..)
+                .map(|(text, column)| (column, CellInput::new(*text))),
+            None,
+        )
         .unwrap();
     let file = writer.finish().unwrap();
     let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
@@ -66,26 +79,121 @@ fn xlsx_values_read_back() {
                 ]
             ),
             (3, vec![(1, Value::Number(-0.25))]),
+            (
+                4,
+                texts
+                    .iter()
+                    .chain(&["città ✓"])
+                    .zip(0..)
+                    .map(|(text, column)| (column, Value::String(text)))
+                    .collect()
+            ),
         ]
     );
 }
 
-// Spec §9.1: the rows of Workbooks saved by Excel desktop read to the end
-// (those without a Shared Strings Table until sub-part 4.16).
+// Spec §9.1, §10.2: `excel-07-shared-strings.xlsx`, written by the phase 2
+// checklist and resaved by Excel desktop: 5000 rows with a long string in A
+// and one of seven repeated strings in B; with the smallest Memory Budget
+// the Shared Strings Table spills to disk.
+#[test]
+fn excel_shared_strings_read_back() {
+    for budget in [
+        ReadOptions::default(),
+        ReadOptions::default().memory_budget(1024 * 1024),
+    ] {
+        let mut reader = open_path(fixture("excel-07-shared-strings.xlsx"), budget).unwrap();
+        reader.select_sheet("Strings").unwrap();
+        let mut count = 0_u32;
+        while let Some(row) = reader.next_row().unwrap() {
+            let index = row.index();
+            let repeat = usize::try_from(index % 40 * 100 + 1).unwrap();
+            let long = format!("row {index:05} {}", "x".repeat(repeat));
+            let shared = format!("repeated {}", index % 7);
+            let values: Vec<Value<'_>> = row.cells().map(|(_, cell)| cell.value()).collect();
+            assert_eq!(
+                values,
+                [Value::String(&long), Value::String(&shared)],
+                "row {index}"
+            );
+            count += 1;
+        }
+        assert_eq!(count, 5000);
+    }
+}
+
+// Spec §5.3: the Styles of the Cells of `styles.xlsx`, saved by Excel
+// desktop: the fills in RGB, accent1 with tint (as `styles.ods` shows it)
+// and indexed, and the font of the fixture README.
+#[test]
+fn excel_xlsx_cell_styles_are_read() {
+    let mut reader = open_path(fixture("styles.xlsx"), ReadOptions::default()).unwrap();
+    let sheets = reader.sheets().unwrap().len();
+    let mut ids = Vec::new();
+    for index in 0..sheets {
+        reader.select_sheet(index).unwrap();
+        while let Some(row) = reader.next_row().unwrap() {
+            ids.extend(row.cells().map(|(_, cell)| cell.style()));
+        }
+    }
+    let styles: Vec<cellstream::Style> = ids.iter().map(|id| reader.style(*id).clone()).collect();
+    for fill in [
+        Color::rgb(0xFF, 0xC0, 0x00),
+        Color::rgb(0x44, 0xB3, 0xE1),
+        Color::rgb(0xFF, 0x00, 0x00),
+    ] {
+        assert!(
+            styles.iter().any(|style| style.fill == Some(fill)),
+            "{fill}"
+        );
+    }
+    assert!(styles.iter().any(|style| style.font.bold == Some(true)));
+    assert!(
+        styles
+            .iter()
+            .any(|style| style.font.underline == Some(Underline::Double))
+    );
+    assert!(
+        styles
+            .iter()
+            .any(|style| style.number_format.as_deref() == Some("[mm]:ss"))
+    );
+}
+
+// Spec §9.1: the rows of every xlsx fixture read to the end.
 #[test]
 fn excel_xlsx_rows_read_to_the_end() {
-    for name in [
-        "formulas.xlsx",
-        "column-widths-aptosnarrow11.xlsx",
-        "column-widths-arial10.xlsx",
-        "column-widths-calibri11.xlsx",
-    ] {
-        let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/files/excel");
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| {
+            let extension = std::path::Path::new(name)
+                .extension()
+                .and_then(|e| e.to_str());
+            matches!(extension, Some("xlsx" | "xlsm"))
+        })
+        .collect();
+    names.sort();
+    assert!(names.len() > 20);
+    // Spec §9.0, [MS-OFFCRYPTO] 2.3.4: the one Excel encrypted is refused.
+    let encrypted = "protection-encrypted.xlsx";
+    assert_eq!(
+        kind(open_path(fixture(encrypted), ReadOptions::default())),
+        ErrorKind::Encrypted
+    );
+    for name in names.iter().filter(|name| *name != encrypted) {
+        let mut reader = open_path(fixture(name), ReadOptions::default())
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
         let sheets = reader.sheets().unwrap().len();
         let mut rows = 0;
         for index in 0..sheets {
             reader.select_sheet(index).unwrap();
-            while reader.next_row().unwrap().is_some() {
+            while reader
+                .next_row()
+                .unwrap_or_else(|error| panic!("{name}: {error}"))
+                .is_some()
+            {
                 rows += 1;
             }
         }
