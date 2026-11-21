@@ -600,6 +600,66 @@ fn starts_with_ignoring_case(chars: &[char], text: &str) -> bool {
             .all(|(a, b)| a.eq_ignore_ascii_case(b))
 }
 
+/// The string of a built-in Number Format, from the "All Languages" table of
+/// [ECMA-376] Part 1 18.8.30 numFmt; `General` for an identifier the table
+/// does not list (spec §5.3.1).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the readers use it from sub-parts 4.14 and 4.27")
+)]
+pub(crate) fn built_in_format(id: u16) -> &'static str {
+    match id {
+        1 => "0",
+        2 => "0.00",
+        3 => "#,##0",
+        4 => "#,##0.00",
+        9 => "0%",
+        10 => "0.00%",
+        11 => "0.00E+00",
+        12 => "# ?/?",
+        13 => "# ??/??",
+        14 => "mm-dd-yy",
+        15 => "d-mmm-yy",
+        16 => "d-mmm",
+        17 => "mmm-yy",
+        18 => "h:mm AM/PM",
+        19 => "h:mm:ss AM/PM",
+        20 => "h:mm",
+        21 => "h:mm:ss",
+        22 => "m/d/yy h:mm",
+        37 => "#,##0 ;(#,##0)",
+        38 => "#,##0 ;[Red](#,##0)",
+        39 => "#,##0.00;(#,##0.00)",
+        40 => "#,##0.00;[Red](#,##0.00)",
+        45 => "mm:ss",
+        46 => "[h]:mm:ss",
+        47 => "mmss.0",
+        48 => "##0.0E+0",
+        49 => "@",
+        _ => "General",
+    }
+}
+
+/// What an East Asian built-in Number Format shows, for the identifiers
+/// whose string depends on the language and is not in the file (spec
+/// §5.3.1); `None` for the other identifiers.
+///
+/// In the tables of [ECMA-376] Part 1 18.8.30 for zh-TW, zh-CN, ja-JP and
+/// ko-KR, 32 and 33 are times in every language; 34, 35, 52, 53, 55 and 56
+/// are times in some and dates in others, and count as dates, so a time
+/// alone stays a Number.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the readers use it from sub-parts 4.14 and 4.27")
+)]
+pub(crate) fn built_in_date_kind(id: u16) -> Option<DateKind> {
+    match id {
+        32 | 33 => Some(DateKind::Duration),
+        27..=36 | 50..=58 => Some(DateKind::Date),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -929,6 +989,64 @@ mod tests {
         ) {
             let _ = date_kind(&format);
             let _ = date_kind(&codes);
+        }
+    }
+
+    // Spec §5.3.1, ECMA-376 18.8.30: the built-in formats with a string, as
+    // the "All Languages" table lists them.
+    #[test]
+    fn built_in_identifiers_have_the_strings_of_the_table() {
+        let table = [
+            (0, "General"),
+            (1, "0"),
+            (2, "0.00"),
+            (3, "#,##0"),
+            (4, "#,##0.00"),
+            (9, "0%"),
+            (10, "0.00%"),
+            (11, "0.00E+00"),
+            (12, "# ?/?"),
+            (13, "# ??/??"),
+            (14, "mm-dd-yy"),
+            (15, "d-mmm-yy"),
+            (16, "d-mmm"),
+            (17, "mmm-yy"),
+            (18, "h:mm AM/PM"),
+            (19, "h:mm:ss AM/PM"),
+            (20, "h:mm"),
+            (21, "h:mm:ss"),
+            (22, "m/d/yy h:mm"),
+            (37, "#,##0 ;(#,##0)"),
+            (38, "#,##0 ;[Red](#,##0)"),
+            (39, "#,##0.00;(#,##0.00)"),
+            (40, "#,##0.00;[Red](#,##0.00)"),
+            (45, "mm:ss"),
+            (46, "[h]:mm:ss"),
+            (47, "mmss.0"),
+            (48, "##0.0E+0"),
+            (49, "@"),
+        ];
+        for id in 0..=u16::MAX {
+            let expected = table
+                .iter()
+                .find(|(i, _)| *i == id)
+                .map_or("General", |(_, s)| *s);
+            assert_eq!(built_in_format(id), expected, "{id}");
+        }
+    }
+
+    // Spec §5.3.1: the East Asian identifiers without a string are dates;
+    // 32 and 33 are times in every language, and the ones that are a time in
+    // some languages and a date in others count as dates.
+    #[test]
+    fn east_asian_identifiers_are_dates_or_times() {
+        for id in 0..=u16::MAX {
+            let expected = match id {
+                32 | 33 => Some(DateKind::Duration),
+                27..=36 | 50..=58 => Some(DateKind::Date),
+                _ => None,
+            };
+            assert_eq!(built_in_date_kind(id), expected, "{id}");
         }
     }
 }
