@@ -92,6 +92,7 @@ Ricavati dai record `Formula` del foglio `probes` ([#106](https://github.com/zen
 - **Classi delle Ptg.** Al livello più alto e in un parametro `val`, un riferimento è di classe value (`PtgRef3d` 0x5A, `PtgArea3d` 0x5B, `PtgRef` locale 0x44). In un parametro `ref / val` (SUM, INDEX, VLOOKUP, MATCH, COUNTIF) e `ref` (ISREF, ROWS) è di classe reference (0x3A, 0x3B, `PtgArea` 0x25). In un parametro che accetta una matrice (SUMPRODUCT, MMULT) è di classe array (0x7B), e la classe array scende negli operandi di un operatore (`SUMPRODUCT(A*B)`). `SUM(A1:A3*2)` dà invece `PtgArea3d` di classe value: intersezione implicita, risultato `#VALUE!`. Una funzione che restituisce un riferimento (INDEX, OFFSET, INDIRECT) dentro un parametro `ref / val` è `PtgFuncVar` di classe reference (0x22); al livello più alto è di classe value (0x42/0x41). MMULT dentro SUM è `PtgFunc` di classe array (0x61).
 - **`PtgAttr`.** IF: `PtgAttrIf` dopo la condizione, `PtgAttrGoto` dopo ogni ramo, poi `PtgFuncVar`. CHOOSE: `PtgAttrChoose` con la tabella degli offset e un `PtgAttrGoto` dopo ogni scelta. Gli offset di `rgOffset` si contano dal suo inizio: il primo vale 2·(scelte + 1), quello dopo la scelta n arriva oltre il suo `PtgAttrGoto` (risolve la contraddizione di [MS-XLS] segnalata nella research). SUM con un solo argomento: `PtgAttrSum` (0x19 0x10) al posto di `PtgFuncVar`. Funzioni volatili (NOW, RAND, OFFSET, INDIRECT): `PtgAttrSemi` in testa e `fAlwaysCalc` = 1.
 - **Flag.** `fClearErrors` = 1 su ogni Formula; `chn` contiene valori di Excel (cache, si può scrivere 0).
+- **BOF e ricalcolo.** Il BOF di ogni substream ha `verXLHigh` e `verLastXLSaved` = 8, un valore che la tabella di [MS-XLS] 2.4.21 non elenca (arriva a 7, Excel 2013), `rupBuild` 0x4F5A e `rupYear` 0x07CD. Il Globals Substream contiene `RecalcId` con `dwBuild` = 0x000EEA35: senza, Excel ricalcola tutto all'apertura (checklist della Fase 3).
 - **Token Mem.** Unione tra parentesi, intersezione e `:` con un INDEX: `PtgMemFunc` (0x29) con la lunghezza della sottoespressione.
 - **Spazi.** `PtgAttrSpace` (0x19 0x40) prima del token che segue gli spazi.
 - **Costanti.** Interi 0–65.535: `PtgInt`; gli altri numeri `PtgNum`; `PtgBool`, `PtgErr`, `PtgStr`; argomento mancante `PtgMissArg`; matrice: `PtgArray` di classe array con i valori in `RgbExtra`.
@@ -228,6 +229,13 @@ Gli xls si generano con lo stesso esempio della Fase 1 (`cargo run --release --e
 Verificati prima con l'oracolo LibreOffice (§12): tutti i controlli di `12-formulas.xls` danno `ok` tranne `INDIRECT("data!A1:A3")`, che LibreOffice valuta `#RIF!` perché legge il testo con la propria sintassi (`data.A1:A3`); in Excel deve dare 6.
 
 Infine: risalvare ogni file da Excel come xls con il prefisso `excel-`, con le stesse precauzioni della Fase 1 per i dati personali, e committarli in questa cartella.
+
+**Esito degli xls** (2026-11-21, Excel per Microsoft 365, build 16.0.20527), con i dettagli nel [ticket della Fase 3](https://github.com/zen-sol/cellstream/issues/102):
+- `12` e `14` si aprono puliti e superano la Verifica compatibilità; dopo Ctrl+Alt+F9 nulla cambia;
+- `13` dava "Errore nel file. Possibile perdita di dati". Dividendo il file un caso alla volta, la causa è una Formula `=""`, con il Cached Result stringa vuota o senza, perché il BOF dichiarava `verXLHigh` e `verLastXLSaved` = 0. Con 7 (Excel 2013) o 8 (ciò che scrive Excel 16) si apre pulito; cellstream scrive ora 7 (spec §9.2). Le String lunghe divise in record da 8.224 byte reggono (Q34);
+- foglio *Recalc*: Excel mostra 2, cioè ricalcola all'apertura, con qualunque versione nel BOF: manca `RecalcId` ([#148](https://github.com/zen-sol/cellstream/issues/148));
+- `INDIRECT("data!A1:A3")` dà 6;
+- l'unico `DIFF` è `=SUM(TRANSPOSE(data!A1:A3))`: Excel dà `#VALUE!` (intersezione implicita, l'argomento di TRANSPOSE è di classe value), come nella prova 102 di `formula-probes.xls`. Il 6 atteso veniva da LibreOffice, che calcola TRANSPOSE come matrice.
 
 Gli xlsx si generano con l'esempio della Fase 2 (`cargo run --release --example xlsx_checklist -- C:\percorso\checklist-xlsx`), che aggiunge i file da `11` a `16`. Le coppie da `12` a `16` sono un file scritto da cellstream e una copia riscritta oltre ciò che cellstream scrive, come `08-number-format-128.xlsx`.
 
