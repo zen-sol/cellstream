@@ -19,7 +19,7 @@ use std::fs::File;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
-use self::cell::{CachedResult, formula_records};
+use self::cell::{CachedResult, FormulaCell, formula_records};
 use self::formula::compile;
 use self::links::Links;
 use self::record::{Record, kind, xl_unicode_string};
@@ -275,7 +275,7 @@ impl<W: Write> Writer<W> {
         // added go (§9.2: none may point at no Sheet).
         let links = self.links.len();
         match self.check_row(row, cells, row_style) {
-            Ok((prepared, pending)) => self.commit_row(row, prepared, pending),
+            Ok(checked) => self.commit_row(row, checked),
             Err(error) => {
                 self.links.truncate(links, &mut self.budget);
                 Err(error)
@@ -285,16 +285,12 @@ impl<W: Write> Writer<W> {
 
     /// First pass of [`add_row`](Self::add_row): checks every Cell and
     /// compiles the Formulas, changing nothing but the `XTI` they cite.
-    #[expect(clippy::type_complexity, reason = "the two lists commit_row takes")]
     fn check_row<'a>(
         &mut self,
         row: u32,
         cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
         row_style: Option<StyleId>,
-    ) -> Result<(
-        Vec<(u16, StyleId, Option<u16>, Prepared<'a>)>,
-        Vec<(StyleId, u16, [u8; 20])>,
-    )> {
+    ) -> Result<CheckedRow<'a>> {
         let sheet = self.current.as_ref().ok_or_else(no_sheet)?;
         let location = sheet.location().with_row(row);
         if row > MAX_ROW {
@@ -311,8 +307,8 @@ impl<W: Write> Writer<W> {
             );
         }
         // First pass: check every Cell, change nothing.
-        let mut prepared: Vec<(u16, StyleId, Option<u16>, Prepared<'a>)> = Vec::new();
-        let mut pending: Vec<(StyleId, u16, [u8; 20])> = Vec::new();
+        let mut prepared: Vec<PreparedCell<'a>> = Vec::new();
+        let mut pending: Vec<NewDateXf> = Vec::new();
         let mut previous: Option<u16> = None;
         for (column, input) in cells {
             let at = location.clone().with_column(column);
@@ -341,8 +337,15 @@ impl<W: Write> Writer<W> {
                 XfLookup::Found(_) => {}
                 XfLookup::New(data) => {
                     let format = date_format.unwrap_or(0);
-                    if !pending.iter().any(|p| p.0 == style && p.1 == format) {
-                        pending.push((style, format, data));
+                    if !pending
+                        .iter()
+                        .any(|p| p.style == style && p.format == format)
+                    {
+                        pending.push(NewDateXf {
+                            style,
+                            format,
+                            data,
+                        });
                     }
                 }
                 XfLookup::Unknown => {
@@ -353,10 +356,15 @@ impl<W: Write> Writer<W> {
                     .with_location(at));
                 }
             }
-            prepared.push((column, style, date_format, cell));
+            prepared.push(PreparedCell {
+                column,
+                style,
+                date_format,
+                cell,
+            });
         }
         // Two Styles can share an XF: count the distinct new XFs.
-        let mut new_xfs: Vec<[u8; 20]> = pending.iter().map(|p| p.2).collect();
+        let mut new_xfs: Vec<[u8; 20]> = pending.iter().map(|p| p.data).collect();
         new_xfs.sort_unstable();
         new_xfs.dedup();
         if !self.styles.has_room_for(new_xfs.len()) {
@@ -370,13 +378,16 @@ impl<W: Write> Writer<W> {
         let sheet = self.sheets.len();
         self.cited.add_row(
             (sheet, row),
-            prepared.iter().map(|(column, _, _, cell)| match cell {
-                Prepared::Formula(compiled, _) => (*column, compiled.sheets.as_slice()),
-                _ => (*column, &[][..]),
+            prepared.iter().map(|prepared| match &prepared.cell {
+                Prepared::Formula(compiled, _) => (prepared.column, compiled.sheets.as_slice()),
+                _ => (prepared.column, &[][..]),
             }),
             &mut self.budget,
         )?;
-        Ok((prepared, pending))
+        Ok(CheckedRow {
+            cells: prepared,
+            new_date_xfs: pending,
+        })
     }
 
     /// The record content of `input` and, for a date, its default built-in
@@ -406,19 +417,20 @@ impl<W: Write> Writer<W> {
     }
 
     /// Second pass of [`add_row`](Self::add_row): writes a checked row.
-    fn commit_row(
-        &mut self,
-        row: u32,
-        prepared: Vec<(u16, StyleId, Option<u16>, Prepared<'_>)>,
-        pending: Vec<(StyleId, u16, [u8; 20])>,
-    ) -> Result<()> {
-        for (style, format, data) in pending {
+    fn commit_row(&mut self, row: u32, checked: CheckedRow<'_>) -> Result<()> {
+        for new in checked.new_date_xfs {
             self.styles
-                .add_date_xf(style, format, data, &mut self.budget)?;
+                .add_date_xf(new.style, new.format, new.data, &mut self.budget)?;
         }
         let row16 = u16::try_from(row).unwrap_or(u16::MAX);
-        let mut records = Vec::with_capacity(prepared.len());
-        for (column, style, date_format, cell) in prepared {
+        let mut records = Vec::with_capacity(checked.cells.len());
+        for PreparedCell {
+            column,
+            style,
+            date_format,
+            cell,
+        } in checked.cells
+        {
             let XfLookup::Found(xf) = self.styles.xf(style, date_format) else {
                 return Err(Error::new(
                     ErrorKind::Usage,
@@ -454,13 +466,15 @@ impl<W: Write> Writer<W> {
                     });
                     records.push(CellRecord {
                         column,
-                        records: formula_records(
-                            (row16, column, xf),
+                        records: formula_records(FormulaCell {
+                            row: row16,
+                            column,
+                            xf,
                             result,
-                            (&compiled.rgce, &[]),
+                            rgce: &compiled.rgce,
                             fill,
-                            compiled.volatile,
-                        ),
+                            always_calc: compiled.volatile,
+                        }),
                     });
                     continue;
                 }
@@ -617,6 +631,29 @@ fn check_string(text: &str) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+/// A Cell of a row that passed the checks of `add_row`.
+struct PreparedCell<'a> {
+    column: u16,
+    style: StyleId,
+    /// The built-in Number Format of a date (spec §5.1).
+    date_format: Option<u16>,
+    cell: Prepared<'a>,
+}
+
+/// The XF a date needs in a Style that has none yet (spec §5.1), added when
+/// the row is written.
+struct NewDateXf {
+    style: StyleId,
+    format: u16,
+    data: [u8; 20],
+}
+
+/// A row that passed the checks of `add_row`, ready for `commit_row`.
+struct CheckedRow<'a> {
+    cells: Vec<PreparedCell<'a>>,
+    new_date_xfs: Vec<NewDateXf>,
 }
 
 /// The record content of a Cell without Formula holding `value` and, for a

@@ -69,19 +69,36 @@ pub(crate) enum CachedResult<'a> {
     Error(u8),
 }
 
+/// A Cell with a Formula, as [`formula_records`] writes it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct FormulaCell<'a> {
+    pub(crate) row: u16,
+    pub(crate) column: u16,
+    pub(crate) xf: u16,
+    pub(crate) result: CachedResult<'a>,
+    /// The compiled Formula. No `RgbExtra` follows it: the compiler writes
+    /// no Ptg that needs one (spec §9.2).
+    pub(crate) rgce: &'a [u8],
+    /// Whether the cell format has a fill or center-across-selection
+    /// alignment.
+    pub(crate) fill: bool,
+    /// Whether the Formula calls a volatile function (spec §9.2).
+    pub(crate) always_calc: bool,
+}
+
 /// The records of a Cell with a Formula ([MS-XLS] 2.1.7.20.6 `FORMULA`):
 /// `Formula`, then for a non-empty String result `String` and its
-/// `Continue` records. `rgce` and `extra` are the compiled formula and its `RgbExtra`;
-/// `fill` is whether the cell format has a fill or center-across-selection
-/// alignment; `always_calc` whether the Formula calls a volatile function
-/// (spec §9.2).
-pub(crate) fn formula_records(
-    (row, column, xf): (u16, u16, u16),
-    result: CachedResult<'_>,
-    (rgce, extra): (&[u8], &[u8]),
-    fill: bool,
-    always_calc: bool,
-) -> Vec<Record> {
+/// `Continue` records.
+pub(crate) fn formula_records(cell: FormulaCell<'_>) -> Vec<Record> {
+    let FormulaCell {
+        row,
+        column,
+        xf,
+        result,
+        rgce,
+        fill,
+        always_calc,
+    } = cell;
     // [MS-XLS] 2.4.127 Formula: cell, val, flags, chn, then the
     // CellParsedFormula (2.5.198.3). Spec §9.2: `fClearErrors` always and
     // `fAlwaysCalc` with a volatile function, as Excel writes them.
@@ -106,8 +123,7 @@ pub(crate) fn formula_records(
         .u16(flags)
         .u32(0)
         .u16(cce)
-        .bytes(rgce)
-        .bytes(extra);
+        .bytes(rgce);
     let mut records = vec![formula];
     if let CachedResult::String(text) = result {
         records.extend(string_records(text));
@@ -186,18 +202,30 @@ mod tests {
         );
     }
 
+    /// A Formula Cell at A1 with XF 0 and no flag.
+    fn formula_cell<'a>(result: CachedResult<'a>, rgce: &'a [u8]) -> FormulaCell<'a> {
+        FormulaCell {
+            row: 0,
+            column: 0,
+            xf: 0,
+            result,
+            rgce,
+            fill: false,
+            always_calc: false,
+        }
+    }
+
     // [MS-XLS] 2.4.127 Formula, with the String record of 2.4.268 after a
     // String result (spec §5.2: the empty String too).
     #[test]
     fn formula_record_layout() {
         let rgce = [0x1E, 0x01, 0x00];
-        let records = formula_records(
-            (2, 3, 15),
-            CachedResult::Number(1.0),
-            (&rgce, &[]),
-            false,
-            false,
-        );
+        let records = formula_records(FormulaCell {
+            row: 2,
+            column: 3,
+            xf: 15,
+            ..formula_cell(CachedResult::Number(1.0), &rgce)
+        });
         assert_eq!(records.len(), 1);
         let formula = &records[0];
         assert_eq!(formula.kind, kind::FORMULA);
@@ -206,42 +234,29 @@ mod tests {
         // `fClearErrors` set, as in every Formula of formula-probes.xls.
         expected.extend([0x20, 0, 0, 0, 0, 0, 3, 0, 0x1E, 0x01, 0x00]);
         assert_eq!(formula.data, expected);
-        let filled = formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[9]), true, false);
+        let filled = formula_records(FormulaCell {
+            fill: true,
+            ..formula_cell(CachedResult::Empty, &rgce)
+        });
         assert_eq!(&filled[0].data[14..16], &[0x24, 0]);
         // `fAlwaysCalc` for a volatile function, as `volatile-now`.
-        let volatile = formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[]), false, true);
+        let volatile = formula_records(FormulaCell {
+            always_calc: true,
+            ..formula_cell(CachedResult::Empty, &rgce)
+        });
         assert_eq!(&volatile[0].data[14..16], &[0x21, 0]);
-        assert_eq!(filled[0].data.last(), Some(&9));
         // The empty String is a blank string without String record, as
         // Excel writes `=""`, the same as no result (spec §9.2).
-        let empty = formula_records(
-            (0, 0, 0),
-            CachedResult::String(""),
-            (&rgce, &[]),
-            false,
-            false,
-        );
+        let empty = formula_records(formula_cell(CachedResult::String(""), &rgce));
         assert_eq!(empty.len(), 1);
         assert_eq!(&empty[0].data[6..14], &[3, 0, 0, 0, 0, 0, 0xFF, 0xFF]);
         assert_eq!(
             empty,
-            formula_records((0, 0, 0), CachedResult::Empty, (&rgce, &[]), false, false)
+            formula_records(formula_cell(CachedResult::Empty, &rgce))
         );
-        let text = formula_records(
-            (0, 0, 0),
-            CachedResult::String("a\u{e8}"),
-            (&rgce, &[]),
-            false,
-            false,
-        );
+        let text = formula_records(formula_cell(CachedResult::String("a\u{e8}"), &rgce));
         assert_eq!(text[1].data, [2, 0, 0, b'a', 0xE8]);
-        let text = formula_records(
-            (0, 0, 0),
-            CachedResult::String("a\u{20ac}"),
-            (&rgce, &[]),
-            false,
-            false,
-        );
+        let text = formula_records(formula_cell(CachedResult::String("a\u{20ac}"), &rgce));
         assert_eq!(text[1].data, [2, 0, 1, b'a', 0, 0xAC, 0x20]);
     }
 
