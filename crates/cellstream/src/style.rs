@@ -338,8 +338,8 @@ impl StyleId {
     pub(crate) const DEFAULT: Self = Self(0);
 
     /// The position of the Style in the registry or in the file.
-    pub(crate) fn index(self) -> usize {
-        usize::try_from(self.0).unwrap_or(usize::MAX)
+    pub(crate) fn index(self) -> Option<usize> {
+        usize::try_from(self.0).ok()
     }
 
     /// A `StyleId` out of thin air, for the tests of the File Formats.

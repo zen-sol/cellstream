@@ -210,7 +210,7 @@ pub(crate) struct Styles {
     /// One entry per [`StyleId`], in order.
     by_style: Vec<StyleXf>,
     /// XFs of dates written with a Style without Number Format.
-    date_xfs: HashMap<(usize, u16), u16>,
+    date_xfs: HashMap<(StyleId, u16), u16>,
 }
 
 impl Styles {
@@ -303,12 +303,12 @@ impl Styles {
     /// a date Value, used when the Style has no Number Format. `None` means
     /// a new XF is needed and does not fit, or `style` is unknown.
     pub(crate) fn xf(&self, style: StyleId, date_format: Option<u16>) -> XfLookup {
-        let Some(entry) = self.by_style.get(style.index()) else {
+        let Some(entry) = style.index().and_then(|index| self.by_style.get(index)) else {
             return XfLookup::Unknown;
         };
         match date_format {
             Some(format) if !entry.explicit_format => {
-                if let Some(&xf) = self.date_xfs.get(&(style.index(), format)) {
+                if let Some(&xf) = self.date_xfs.get(&(style, format)) {
                     return XfLookup::Found(xf);
                 }
                 let data = with_format(entry.data, format);
@@ -343,7 +343,7 @@ impl Styles {
         let xf = self.xf_index(data)?;
         budget.reserve(ENTRY_ESTIMATE * 2)?;
         self.intern_xf(data, xf);
-        self.date_xfs.insert((style.index(), format), xf);
+        self.date_xfs.insert((style, format), xf);
         Ok(xf)
     }
 

@@ -1,6 +1,7 @@
 //! Serials of the 1900 Date System, the number of days that xls and xlsx
 //! store for a date (spec §5.1).
 
+use crate::error::fit;
 use crate::{Date, DateTime, Duration, Error, ErrorKind, Result};
 
 /// Days from 1970-01-01 to `date`, in the proleptic Gregorian calendar.
@@ -44,7 +45,7 @@ pub(crate) fn date_serial(date: Date) -> Result<f64> {
     }
     let serial = if days >= 60 { days + 1 } else { days };
     // At most 2,958,465 (9999-12-31): exact in an f64.
-    Ok(f64::from(i32::try_from(serial).unwrap_or(i32::MAX)))
+    Ok(f64::from(fit::<i32, _>(serial, "the serial of a date")?))
 }
 
 /// The serial of `value`: the date serial plus the fraction of the day.
