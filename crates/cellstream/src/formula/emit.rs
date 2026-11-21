@@ -61,18 +61,22 @@ impl Emitter {
                 self.kind(&operand.kind);
                 self.out.push_str(&operand.after);
             }
-            Expr::Prefix { space, op, expr } => {
-                self.out.push_str(space);
-                self.out.push(match op {
-                    PrefixOp::Plus => '+',
-                    PrefixOp::Minus => '-',
-                });
+            Expr::Prefix { ops, expr } => {
+                for (space, op) in ops {
+                    self.out.push_str(space);
+                    self.out.push(match op {
+                        PrefixOp::Plus => '+',
+                        PrefixOp::Minus => '-',
+                    });
+                }
                 self.expr(expr);
             }
-            Expr::Percent { expr, space } => {
+            Expr::Percent { expr, spaces } => {
                 self.expr(expr);
-                self.out.push('%');
-                self.out.push_str(space);
+                for space in spaces {
+                    self.out.push('%');
+                    self.out.push_str(space);
+                }
             }
             Expr::Infix { first, rest } => {
                 self.expr(first);

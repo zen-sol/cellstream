@@ -208,18 +208,20 @@ impl Parser<'_> {
             prefixes.push((space, op));
         }
         let mut expr = self.reference_climb(INTERSECTION, union)?;
-        while let Some((space, op)) = prefixes.pop() {
+        if !prefixes.is_empty() {
             expr = Expr::Prefix {
-                space,
-                op,
+                ops: prefixes,
                 expr: Box::new(expr),
             };
         }
+        let mut spaces = Vec::new();
         while self.eat('%') {
-            let space = self.space();
+            spaces.push(self.space());
+        }
+        if !spaces.is_empty() {
             expr = Expr::Percent {
                 expr: Box::new(expr),
-                space,
+                spaces,
             };
         }
         Ok(expr)
