@@ -11,6 +11,7 @@ use std::io::Write;
 
 use super::record::{Record, kind};
 use crate::columns::runs;
+use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::merges::{Grid, MergedRanges};
 use crate::{CellRange, Error, Result};
@@ -73,7 +74,12 @@ pub(crate) struct SheetSummary {
 impl SheetSummary {
     /// The records before the cell table, for a Sheet whose BOF is at
     /// `start` in the `Workbook` stream.
-    pub(crate) fn head(&self, start: u64) -> Vec<Record> {
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::LimitExceeded`] for a `FilePointer` beyond 4 GiB, which
+    /// the limit of the container prevents.
+    pub(crate) fn head(&self, start: u64) -> Result<Vec<Record>> {
         let mut records = vec![
             bof(0x0010),
             // Index, filled below once the length of the head is known.
@@ -135,18 +141,18 @@ impl SheetSummary {
             .u32(0)
             .u32(first_row)
             .u32(end_row)
-            .u32(file_pointer(def_col_width_at));
+            .u32(file_pointer(def_col_width_at)?);
         for &offset in &self.db_cells {
-            index = index.u32(file_pointer(cell_table + u64::from(offset)));
+            index = index.u32(file_pointer(cell_table + u64::from(offset))?);
         }
         records[1] = index;
-        records
+        Ok(records)
     }
 }
 
 /// [MS-OSHARED] 2.2.1.5 `FilePointer`: the stream stays below 2 GiB.
-fn file_pointer(offset: u64) -> u32 {
-    u32::try_from(offset).unwrap_or(u32::MAX)
+fn file_pointer(offset: u64) -> Result<u32> {
+    fit(offset, "FilePointer")
 }
 
 /// [MS-XLS] 2.4.21 BOF of a substream of type `dt`.
@@ -198,18 +204,23 @@ pub(crate) struct Sheet {
 impl Sheet {
     /// A new Sheet. `selected` is true for the first Sheet of the Workbook.
     /// `widths` are already validated.
-    pub(crate) fn new(name: String, selected: bool, widths: &[(u16, f64)]) -> Self {
-        Self {
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::LimitExceeded`] for a width beyond `coldx`, which the
+    /// validation of the widths prevents.
+    pub(crate) fn new(name: String, selected: bool, widths: &[(u16, f64)]) -> Result<Self> {
+        Ok(Self {
             name,
             selected,
-            col_infos: col_infos(widths),
+            col_infos: col_infos(widths)?,
             merges: MergedRanges::default(),
             block: Block::default(),
             db_cells: Vec::new(),
             used: None,
             last_row: None,
             written: 0,
-        }
+        })
     }
 
     pub(crate) fn name(&self) -> &str {
@@ -270,7 +281,7 @@ impl Sheet {
                 .write_to(&mut self.block.cells)
                 .map_err(|e| Error::io("cannot buffer a row", e))?;
         }
-        let row16 = u16::try_from(row).unwrap_or(u16::MAX);
+        let row16: u16 = fit(row, "rw")?;
         self.block.rows.push((row16, first, last + 1, start));
         self.used = Some(match self.used {
             None => (row, row, first, last),
@@ -305,7 +316,7 @@ impl Sheet {
         // [MS-XLS] 2.4.78 DBCell: back to the first Row record, then from
         // the end of the first Row record to the first cell of each row.
         let rows = self.block.rows.len();
-        let to_first_row = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
+        let to_first_row: u32 = fit(bytes.len(), "dbRtrw")?;
         let mut db_cell = Record::new(kind::DB_CELL).u32(to_first_row);
         let mut previous = None;
         for &(_, _, _, start) in &self.block.rows {
@@ -313,13 +324,16 @@ impl Sheet {
                 None => (rows - 1) * ROW_RECORD_LEN,
                 Some(previous) => start - previous,
             };
+            // A row of more than 65,535 bytes of cells (a long Cached Result
+            // String) goes beyond `rgdb`: decided in #165, sub-part e.
             db_cell = db_cell.u16(u16::try_from(offset).unwrap_or(u16::MAX));
             previous = Some(start);
         }
         db_cell.write_to(&mut bytes).map_err(failed)?;
-        self.db_cells.push(
-            u32::try_from(self.written + bytes.len() as u64 - db_cell.len()).unwrap_or(u32::MAX),
-        );
+        self.db_cells.push(fit(
+            self.written + bytes.len() as u64 - db_cell.len(),
+            "the offset of a DBCell",
+        )?);
         out.write_all(&bytes).map_err(failed)?;
         self.written += bytes.len() as u64;
         budget.release(self.block.reserved);
@@ -356,13 +370,13 @@ impl Sheet {
             .u16(0);
         window2.write_to(&mut tail).map_err(failed)?;
         for chunk in self.merges.ranges().chunks(MERGES_PER_RECORD) {
-            let count = u16::try_from(chunk.len()).unwrap_or(0);
+            let count: u16 = fit(chunk.len(), "cmcs")?;
             let mut record = Record::new(kind::MERGE_CELLS).u16(count);
             for range in chunk {
                 // [MS-XLS] 2.5.208 Ref8.
                 record = record
-                    .u16(u16::try_from(range.first_row()).unwrap_or(u16::MAX))
-                    .u16(u16::try_from(range.last_row()).unwrap_or(u16::MAX))
+                    .u16(fit(range.first_row(), "rwFirst")?)
+                    .u16(fit(range.last_row(), "rwLast")?)
                     .u16(range.first_column())
                     .u16(range.last_column());
             }
@@ -383,11 +397,11 @@ impl Sheet {
 
 /// Spec §5.4: the `ColInfo` records of the widths in characters, adjacent
 /// equal columns in one record, the default width left out.
-fn col_infos(widths: &[(u16, f64)]) -> Vec<Record> {
+fn col_infos(widths: &[(u16, f64)]) -> Result<Vec<Record>> {
     let mut records = Vec::new();
     for (first, last, px) in runs(widths) {
         // coldx = trunc(px / MDW × 256), padding included.
-        let coldx = u16::try_from(u32::from(px) * 256 / 7).unwrap_or(u16::MAX);
+        let coldx: u16 = fit(u32::from(px) * 256 / 7, "coldx")?;
         // [MS-XLS] 2.4.53: fHidden for 0 characters, fUserSet always.
         let flags = if px == 0 { 0b11 } else { 0b10 };
         records.push(
@@ -400,7 +414,7 @@ fn col_infos(widths: &[(u16, f64)]) -> Vec<Record> {
                 .u16(0),
         );
     }
-    records
+    Ok(records)
 }
 
 #[cfg(test)]
@@ -446,7 +460,7 @@ mod tests {
             (8, 100.0),
             (9, 255.0),
         ];
-        let records = col_infos(&widths);
+        let records = col_infos(&widths).unwrap();
         let coldx: Vec<(u16, u16, u16)> = records
             .iter()
             .map(|r| {
@@ -472,7 +486,7 @@ mod tests {
 
     #[test]
     fn equal_adjacent_widths_share_a_record() {
-        let records = col_infos(&[(3, 10.0), (1, 10.0), (2, 10.0), (5, 10.0)]);
+        let records = col_infos(&[(3, 10.0), (1, 10.0), (2, 10.0), (5, 10.0)]).unwrap();
         let ranges: Vec<(u8, u8)> = records.iter().map(|r| (r.data[0], r.data[2])).collect();
         assert_eq!(ranges, [(1, 3), (5, 5)]);
     }
@@ -489,7 +503,7 @@ mod tests {
     #[test]
     fn row_blocks_and_db_cells() {
         let mut budget = budget();
-        let mut sheet = Sheet::new("S".into(), true, &[]);
+        let mut sheet = Sheet::new("S".into(), true, &[]).unwrap();
         let mut out = Vec::new();
         sheet
             .add_row(0, &[cell(0), cell(3)], &mut out, &mut budget)
@@ -514,7 +528,7 @@ mod tests {
     #[test]
     fn merges_are_checked() {
         let mut budget = budget();
-        let mut sheet = Sheet::new("S".into(), false, &[]);
+        let mut sheet = Sheet::new("S".into(), false, &[]).unwrap();
         let range = |r0, c0, r1, c1| CellRange::new(r0, c0, r1, c1).unwrap();
         sheet.check_merge(range(1, 0, 2, 1)).unwrap();
         sheet.add_merge(range(1, 0, 2, 1), &mut budget).unwrap();
@@ -553,7 +567,7 @@ mod tests {
     #[test]
     fn index_points_into_the_stream() {
         let mut budget = budget();
-        let mut sheet = Sheet::new("S".into(), true, &[(1, 20.0)]);
+        let mut sheet = Sheet::new("S".into(), true, &[(1, 20.0)]).unwrap();
         let mut out = Vec::new();
         sheet.add_row(0, &[cell(0)], &mut out, &mut budget).unwrap();
         sheet
@@ -561,7 +575,7 @@ mod tests {
             .unwrap();
         let summary = sheet.close(&mut out, &mut budget).unwrap();
         let start = 1000;
-        let head = summary.head(start);
+        let head = summary.head(start).unwrap();
         let mut stream = vec![0; 1000];
         for record in &head {
             record.write_to(&mut stream).unwrap();

@@ -206,7 +206,7 @@ impl<W: Write> Writer<W> {
             check_widths(column_widths, MAX_COLUMN, "the 256 columns of xls")?;
             this.close_sheet()?;
             let first = this.sheets.is_empty();
-            let sheet = Sheet::new(name.into(), first, column_widths);
+            let sheet = Sheet::new(name.into(), first, column_widths)?;
             this.budget.reserve(sheet.estimate())?;
             this.current = Some(sheet);
             Ok(())
@@ -423,7 +423,7 @@ impl<W: Write> Writer<W> {
             self.styles
                 .add_date_xf(new.style, new.format, new.data, &mut self.budget)?;
         }
-        let row16 = u16::try_from(row).unwrap_or(u16::MAX);
+        let row16: u16 = fit(row, "rw")?;
         let mut records = Vec::with_capacity(checked.cells.len());
         for PreparedCell {
             column,
@@ -540,7 +540,7 @@ impl<W: Write> Writer<W> {
         let mut starts = Vec::with_capacity(self.sheets.len());
         let mut start = globals_len;
         for summary in &self.sheets {
-            let head_len: u64 = summary.head(start).iter().map(Record::len).sum();
+            let head_len: u64 = summary.head(start)?.iter().map(Record::len).sum();
             starts.push(start);
             start += head_len + summary.body_len;
         }
@@ -564,7 +564,7 @@ impl<W: Write> Writer<W> {
             strings.write_to(out, sst_at)?;
             Record::new(kind::EOF).write_to(out).map_err(failed)?;
             for (summary, &start) in sheets.iter().zip(&starts) {
-                for record in summary.head(start) {
+                for record in summary.head(start)? {
                     record.write_to(out).map_err(failed)?;
                 }
                 let copied = io::copy(&mut (&mut body).take(summary.body_len), out)
