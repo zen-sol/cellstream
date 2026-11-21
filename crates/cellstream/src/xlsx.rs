@@ -8,6 +8,7 @@
 mod core;
 mod package;
 mod reader;
+mod shared_strings;
 mod sheet;
 mod sst;
 mod styles;

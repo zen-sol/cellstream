@@ -4,12 +4,13 @@
 use std::io::{BufReader, Read, Seek};
 
 use super::package::MAIN_NS;
+use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
 use crate::memory::MemoryBudget;
 use crate::row::RowBuffer;
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{XmlEvent, XmlReader};
-use crate::zip_source::ZipEntry;
+use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
     Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value,
 };
@@ -25,6 +26,12 @@ pub(super) struct Context<'a> {
     pub(super) date_kinds: &'a [Option<DateKind>],
     pub(super) system: DateSystem,
     pub(super) raw_dates: bool,
+}
+
+/// The Shared Strings Table and the archive it is read from.
+pub(super) struct Strings<'a, R> {
+    pub(super) table: &'a mut SharedStrings,
+    pub(super) zip: &'a mut ZipSource<R>,
 }
 
 /// The reader of the rows of one Sheet.
@@ -97,6 +104,7 @@ impl<R: Read + Seek> SheetReader<R> {
     pub(super) fn next_row(
         &mut self,
         context: &Context<'_>,
+        strings: &mut Strings<'_, R>,
         row: &mut RowBuffer,
         budget: &mut MemoryBudget,
     ) -> Result<bool> {
@@ -275,7 +283,9 @@ impl<R: Read + Seek> SheetReader<R> {
                                     part: &self.part,
                                     row: self.last_row.unwrap_or(0),
                                 };
-                                finish_cell(&state, &self.text, &at, context, row, budget)?;
+                                finish_cell(
+                                    &state, &self.text, &at, context, strings, row, budget,
+                                )?;
                             }
                         }
                         5 => {
@@ -314,11 +324,12 @@ impl<R: Read + Seek> SheetReader<R> {
 }
 
 /// Adds the Cell `state` to `row` if it is present (spec §9.0).
-fn finish_cell(
+fn finish_cell<R: Read + Seek>(
     state: &CellState,
     text: &str,
     place_of: &Where<'_>,
     context: &Context<'_>,
+    strings: &mut Strings<'_, R>,
     row: &mut RowBuffer,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
@@ -333,6 +344,7 @@ fn finish_cell(
         )
     };
     let decoded;
+    let shared;
     let value = match state.kind.as_deref().unwrap_or("n") {
         _ if !state.has_v && !state.has_is => Value::Empty,
         "str" => {
@@ -370,9 +382,25 @@ fn finish_cell(
         "e" => Value::Error(ErrorValue::from_code(text.trim())),
         "d" => iso_value(text.trim())
             .ok_or_else(|| at(&format!("the date {text:?} is not ISO 8601")))?,
-        // Spec §9.1: until the Shared Strings Table is read (sub-part
-        // 4.16), an index has nothing to name.
-        "s" => return Err(at("the index of the Shared Strings Table is out of range")),
+        // Spec §9.1, §10.2: an index of the Shared Strings Table, loaded at
+        // the first Cell that uses it.
+        "s" => {
+            let index: u32 = text
+                .trim()
+                .parse()
+                .map_err(|_| at(&format!("the shared string index {text:?} cannot be read")))?;
+            shared = strings
+                .table
+                .get(index, strings.zip, budget)
+                .map_err(|error| {
+                    if error.kind() == ErrorKind::Corrupt && error.location().part().is_none() {
+                        at(&error.to_string())
+                    } else {
+                        error
+                    }
+                })?;
+            Value::String(&shared)
+        }
         other => return Err(at(&format!("the Cell type {other:?} is unknown"))),
     };
     let style = usize::try_from(state.style)

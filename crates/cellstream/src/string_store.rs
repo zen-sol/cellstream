@@ -6,6 +6,7 @@
 //! the bytes of the strings and their end offsets as fixed-width `u64`, so a
 //! read costs a seek.
 
+use std::borrow::Cow;
 use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -116,13 +117,13 @@ impl StringStore {
         true
     }
 
-    /// The string at `index`.
+    /// The string at `index`: lent when it is in RAM, read when it spilled.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Corrupt`] if no string has that index; [`ErrorKind::Io`]
     /// if reading a spilled string fails.
-    pub(crate) fn get(&mut self, index: u32) -> Result<String> {
+    pub(crate) fn get(&mut self, index: u32) -> Result<Cow<'_, str>> {
         let missing = || {
             Error::new(
                 ErrorKind::Corrupt,
@@ -133,7 +134,7 @@ impl StringStore {
         let Some(&end) = self.ends.get(i) else {
             let spilled = i - self.ends.len();
             return match &mut self.spill {
-                Some(spill) if spilled < spill.count => spill.get(spilled),
+                Some(spill) if spilled < spill.count => spill.get(spilled).map(Cow::Owned),
                 _ => Err(missing()),
             };
         };
@@ -143,7 +144,7 @@ impl StringStore {
         };
         self.text
             .get(start..end)
-            .map(str::to_owned)
+            .map(Cow::Borrowed)
             .ok_or_else(missing)
     }
 }

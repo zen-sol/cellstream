@@ -23,10 +23,6 @@ mod reader;
 mod row;
 mod serial;
 mod sheet_name;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the readers use it from sub-parts 4.16 and 4.26")
-)]
 mod string_store;
 mod style;
 mod temp;
