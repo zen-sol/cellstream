@@ -12,6 +12,7 @@ use std::fmt::Write as _;
 use std::io::Write;
 
 use super::package::{DECLARATION, MAIN_NS};
+use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::number_format::{self, FIRST_CUSTOM_FORMAT};
 use crate::number_text::number_text;
@@ -247,7 +248,7 @@ pub(super) struct Styles {
     /// One entry per [`StyleId`], in order.
     by_style: Vec<StyleXf>,
     /// Cell formats of dates written with a Style without Number Format.
-    date_xfs: HashMap<(usize, u16), u32>,
+    date_xfs: HashMap<(StyleId, u16), u32>,
 }
 
 impl Styles {
@@ -288,6 +289,7 @@ impl Styles {
     /// Adds `style`, already checked, as the next [`StyleId`].
     pub(super) fn add(&mut self, style: &Style, budget: &mut MemoryBudget) -> Result<()> {
         let plan = self.plan(style)?;
+        let xf = self.xf_index(plan.xf)?;
         let strings = plan.font.as_ref().map_or(0, |f| f.name.len())
             + plan.format.as_ref().map_or(0, |f| f.1.len());
         budget.reserve(ENTRY_ESTIMATE * 3 + strings)?;
@@ -307,7 +309,7 @@ impl Styles {
             self.format_ids.insert(format.clone(), id);
             self.formats.push((id, format));
         }
-        let xf = self.intern_xf(plan.xf);
+        self.intern_xf(plan.xf, xf);
         self.by_style.push(StyleXf {
             xf,
             data: plan.xf,
@@ -316,27 +318,34 @@ impl Styles {
         Ok(())
     }
 
-    /// The index of the cell format `data`, adding it if new. The caller
-    /// checked that there is room.
-    fn intern_xf(&mut self, data: Xf) -> u32 {
-        if let Some(&xf) = self.xf_ids.get(&data) {
-            return xf;
+    /// The index of the cell format `data`: its own if it exists, the next
+    /// one otherwise. Nothing changes. The caller checked that there is room.
+    fn xf_index(&self, data: Xf) -> Result<u32> {
+        match self.xf_ids.get(&data) {
+            Some(&xf) => Ok(xf),
+            None => next_id(self.xfs.len()),
         }
-        let xf = u32::try_from(self.xfs.len()).unwrap_or(u32::MAX);
+    }
+
+    /// Adds the cell format `data` with the index
+    /// [`xf_index`](Self::xf_index) gave, if it is new.
+    fn intern_xf(&mut self, data: Xf, xf: u32) {
+        if self.xf_ids.contains_key(&data) {
+            return;
+        }
         self.xfs.push(data);
         self.xf_ids.insert(data, xf);
-        xf
     }
 
     /// The cell format of a Cell with `style`; `date_format` is the built-in
     /// format of a date Value, used when the Style has no Number Format.
     pub(super) fn xf(&self, style: StyleId, date_format: Option<u16>) -> XfLookup {
-        let Some(entry) = self.by_style.get(style.index()) else {
+        let Some(entry) = style.index().and_then(|index| self.by_style.get(index)) else {
             return XfLookup::Unknown;
         };
         match date_format {
             Some(format) if !entry.explicit_format => {
-                if let Some(&xf) = self.date_xfs.get(&(style.index(), format)) {
+                if let Some(&xf) = self.date_xfs.get(&(style, format)) {
                     return XfLookup::Found(xf);
                 }
                 let data = entry.data.with_format(format);
@@ -350,7 +359,7 @@ impl Styles {
     }
 
     /// The index the cell format added `position`-th from now will have.
-    pub(super) fn next_xf(&self, position: usize) -> u32 {
+    pub(super) fn next_xf(&self, position: usize) -> Result<u32> {
         next_id(self.xfs.len() + position)
     }
 
@@ -373,9 +382,10 @@ impl Styles {
         data: Xf,
         budget: &mut MemoryBudget,
     ) -> Result<u32> {
+        let xf = self.xf_index(data)?;
         budget.reserve(ENTRY_ESTIMATE * 2)?;
-        let xf = self.intern_xf(data);
-        self.date_xfs.insert((style.index(), format), xf);
+        self.intern_xf(data, xf);
+        self.date_xfs.insert((style, format), xf);
         Ok(xf)
     }
 
@@ -386,7 +396,7 @@ impl Styles {
             None => (None, 0),
             Some(color) => match self.fill_ids.get(&color) {
                 Some(&id) => (None, id),
-                None => (Some(color), next_id(2 + self.fills.len())),
+                None => (Some(color), next_id(2 + self.fills.len())?),
             },
         };
         let (border, border_id) = if style.borders == Borders::default() {
@@ -394,7 +404,7 @@ impl Styles {
         } else {
             match self.border_ids.get(&style.borders) {
                 Some(&id) => (None, id),
-                None => (Some(style.borders), next_id(1 + self.borders.len())),
+                None => (Some(style.borders), next_id(1 + self.borders.len())?),
             }
         };
         let xf = Xf {
@@ -456,7 +466,7 @@ impl Styles {
         };
         match self.font_ids.get(&key) {
             Some(&id) => Ok((None, id)),
-            None => Ok((Some(key), next_id(self.fonts.len()))),
+            None => Ok((Some(key), next_id(self.fonts.len())?)),
         }
     }
 
@@ -576,8 +586,8 @@ impl<W: Write> Chunks<'_, W> {
 
 /// The index of the next entry of a table; the limits keep it far below
 /// `u32::MAX`.
-fn next_id(len: usize) -> u32 {
-    u32::try_from(len).unwrap_or(u32::MAX)
+fn next_id(len: usize) -> Result<u32> {
+    fit(len, "the index of a style entry")
 }
 
 /// A colour element such as `<color rgb="FFRRGGBB"/>`, opaque (spec §9.1).
@@ -880,10 +890,12 @@ mod tests {
         let mut styles = Styles::new();
         while styles.has_room_for(1) {
             let n = styles.xfs.len();
-            styles.intern_xf(Xf {
-                font: next_id(n),
+            let data = Xf {
+                font: next_id(n).unwrap(),
                 ..Xf::default()
-            });
+            };
+            let xf = styles.xf_index(data).unwrap();
+            styles.intern_xf(data, xf);
         }
         assert_eq!(styles.xfs.len(), 65_430);
         // A new fill needs a new cell format; an existing format does not.

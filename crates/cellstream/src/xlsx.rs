@@ -397,7 +397,9 @@ impl<W: Write> Writer<W> {
                     if !new_dates.iter().any(|d| d.0 == style && d.1 == format) {
                         new_dates.push((style, format, data));
                     }
-                    self.styles.next_xf(position)
+                    self.styles
+                        .next_xf(position)
+                        .map_err(|e| e.with_location(at.clone()))?
                 }
                 XfLookup::Unknown => {
                     return Err(Error::new(
@@ -516,11 +518,16 @@ impl<W: Write> Writer<W> {
                     self.row.push_str("/>");
                     Ok(())
                 }
-                Prepared::String(_) => write!(
-                    self.row,
-                    " t=\"s\"><v>{}</v></c>",
-                    indices.next().copied().unwrap_or(u32::MAX)
-                ),
+                Prepared::String(_) => {
+                    // `commit_row` gives one index per String, in order.
+                    let Some(index) = indices.next() else {
+                        return Err(Error::new(
+                            ErrorKind::Usage,
+                            "a String has no index in the Shared Strings Table: a bug of cellstream",
+                        ));
+                    };
+                    write!(self.row, " t=\"s\"><v>{index}</v></c>")
+                }
                 Prepared::Number(text) => write!(self.row, "><v>{text}</v></c>"),
                 Prepared::Bool(b) => write!(self.row, " t=\"b\"><v>{}</v></c>", u8::from(*b)),
                 // The 8 codes of xlsx need no escape.
