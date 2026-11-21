@@ -237,10 +237,6 @@ pub struct Location {
     offset: Option<u64>,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the File Formats from phase 1")
-)]
 impl Location {
     /// Sets the name of the Sheet.
     #[must_use]

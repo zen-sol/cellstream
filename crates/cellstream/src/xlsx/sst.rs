@@ -7,6 +7,7 @@
 //! up to half of it; then the cache freezes and new strings are appended
 //! even if repeated.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs::File;
@@ -208,9 +209,79 @@ fn looks_escaped(text: &str) -> bool {
         && bytes[6] == b'_'
 }
 
+/// The text of an `ST_Xstring` ([ECMA-376-1] §22.9.2.19): each `_xHHHH_`
+/// becomes the character U+HHHH and a pair of escaped surrogates one
+/// character; an escape that names no character (a lone surrogate) stays as
+/// it is.
+pub(crate) fn decode_xstring(text: &str) -> Cow<'_, str> {
+    if !text.contains("_x") {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('_') {
+        let (before, from) = rest.split_at(at);
+        out.push_str(before);
+        let Some(unit) = escaped_unit(from) else {
+            out.push('_');
+            rest = from.get(1..).unwrap_or_default();
+            continue;
+        };
+        let after = from.get(7..).unwrap_or_default();
+        let low = escaped_unit(after).filter(|low| (0xDC00..0xE000).contains(low));
+        match low {
+            Some(low) if (0xD800..0xDC00).contains(&unit) => {
+                let code = 0x10000 + ((u32::from(unit) - 0xD800) << 10) + (u32::from(low) - 0xDC00);
+                out.extend(char::from_u32(code));
+                rest = after.get(7..).unwrap_or_default();
+            }
+            _ => {
+                match char::from_u32(u32::from(unit)) {
+                    Some(c) => out.push(c),
+                    None => out.push_str(from.get(..7).unwrap_or_default()),
+                }
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    Cow::Owned(out)
+}
+
+/// The UTF-16 unit of the escape `_xHHHH_` at the start of `text`, if any.
+fn escaped_unit(text: &str) -> Option<u16> {
+    if text.starts_with('_') && looks_escaped(text) {
+        u16::from_str_radix(text.get(2..6)?, 16).ok()
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // [ECMA-376-1] §22.9.2.19: `_xHHHH_` names a character, in any case of
+    // the hexadecimal digits; escaped surrogates pair up.
+    #[test]
+    fn xstring_escapes_decode() {
+        for (text, decoded) in [
+            ("plain", "plain"),
+            ("a_x0001_b", "a\u{1}b"),
+            ("_x0041__x0042_", "AB"),
+            ("_x005F_x0041_", "_x0041_"),
+            ("_x00e9_", "é"),
+            ("_xD83D__xDE00_", "😀"),
+            ("_xD83D_", "_xD83D_"),
+            ("_xD83D_x", "_xD83D_x"),
+            ("_x12_", "_x12_"),
+            ("_X0041_", "_X0041_"),
+            ("a_", "a_"),
+            ("é_xZZZZ_é", "é_xZZZZ_é"),
+        ] {
+            assert_eq!(decode_xstring(text), decoded, "{text}");
+        }
+    }
 
     fn si(text: &str) -> String {
         let mut out = String::new();

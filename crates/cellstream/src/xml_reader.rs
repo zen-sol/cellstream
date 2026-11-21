@@ -45,6 +45,13 @@ pub(crate) enum XmlEvent<'a> {
     /// The innermost open element closes.
     End,
     /// A piece of text: the text of an element can come in several pieces.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the rows and the SST read text from sub-part 4.15"
+        )
+    )]
     Text(Cow<'a, str>),
     /// What the readers never need: declarations, comments, processing
     /// instructions.

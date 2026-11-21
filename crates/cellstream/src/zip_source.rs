@@ -97,21 +97,35 @@ impl<R: Read + Seek> ZipSource<R> {
 }
 
 /// Whether the ZIP item name `a` and the part name `b` name the same part:
-/// a leading `/` and the difference between `\` and `/` do not count (spec
-/// §9.1), nor does the case of ASCII letters (ECMA-376 Part 2 §6.2.2.3).
+/// a leading `/`, the difference between `\` and `/` and percent-encoding
+/// (ECMA-376 Part 2 §7.3.4–7.3.5) do not count (spec §9.1), nor does the
+/// case of ASCII letters (§6.2.2.3).
 fn same_part(a: &str, b: &str) -> bool {
-    fn normal(name: &str) -> impl Iterator<Item = u8> + '_ {
+    fn normal(name: &str) -> Vec<u8> {
         let name = name.strip_prefix(['/', '\\']).unwrap_or(name);
-        name.bytes().map(|byte| match byte {
-            b'\\' => b'/',
-            other => other.to_ascii_lowercase(),
-        })
+        let bytes = name.as_bytes();
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut at = 0;
+        while let Some(&byte) = bytes.get(at) {
+            let escaped = (byte == b'%')
+                .then(|| bytes.get(at + 1..at + 3))
+                .flatten()
+                .and_then(|hex| std::str::from_utf8(hex).ok())
+                .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+            let (byte, len) = escaped.map_or((byte, 1), |decoded| (decoded, 3));
+            out.push(match byte {
+                b'\\' => b'/',
+                other => other.to_ascii_lowercase(),
+            });
+            at += len;
+        }
+        out
     }
-    normal(a).eq(normal(b))
+    normal(a) == normal(b)
 }
 
 /// An entry of a [`ZipSource`], read and decompressed on demand. Its errors
-/// carry an [`Error`] ([`Error::into_io`]): [`entry_error`] takes it back.
+/// carry an [`Error`] ([`Error::into_io`]): [`Error::carried_by`] takes it back.
 pub(crate) struct ZipEntry<R> {
     body: Body<R>,
     /// The name of the part, for the errors.
@@ -159,11 +173,6 @@ impl<R: Read + Seek> Read for ZipEntry<R> {
         }
         Ok(read)
     }
-}
-
-/// The [`Error`] of a failed read of a [`ZipEntry`].
-pub(crate) fn entry_error(error: io::Error) -> Error {
-    Error::carried_by(&error).unwrap_or_else(|| Error::io("cannot read the ZIP archive", error))
 }
 
 /// A view of the source with its own position: each entry reads from where
@@ -249,6 +258,12 @@ mod tests {
         zip.finish().unwrap().into_inner()
     }
 
+    /// The [`Error`] of a failed read of a [`ZipEntry`], as the XML reader
+    /// takes it back.
+    fn entry_error(error: io::Error) -> Error {
+        Error::carried_by(&error).unwrap_or_else(|| Error::io("cannot read", error))
+    }
+
     fn read_entry(zip: &mut ZipSource<Cursor<Vec<u8>>>, name: &str) -> Result<Option<Vec<u8>>> {
         let Some(mut entry) = zip.entry(name)? else {
             return Ok(None);
@@ -299,6 +314,32 @@ mod tests {
         }
         // Only ASCII letters fold.
         assert_eq!(read_entry(&mut zip, "xl/ünicode.xml").unwrap(), None);
+    }
+
+    // Spec §9.1, ECMA-376 Part 2 §7.3.4–7.3.5: names compare with `%XX`
+    // decoded on both sides, whether the ZIP stores UTF-8 or percent-encoding.
+    #[test]
+    fn percent_encoding_does_not_count() {
+        let bytes = zip_of(&[
+            ("xl/Fogli%20%C3%A9.xml", CompressionMethod::Stored, b"1"),
+            ("xl/caffè.xml", CompressionMethod::Stored, b"2"),
+            ("xl/100%.xml", CompressionMethod::Stored, b"3"),
+        ]);
+        let mut zip = ZipSource::new(Cursor::new(bytes)).unwrap();
+        for (wanted, content) in [
+            ("xl/Fogli é.xml", b"1"),
+            ("xl/fogli%20%c3%a9.xml", b"1"),
+            ("xl/caff%C3%A8.xml", b"2"),
+            ("xl/caffè.xml", b"2"),
+            ("xl/100%.xml", b"3"),
+            ("xl/100%25.xml", b"3"),
+        ] {
+            assert_eq!(
+                read_entry(&mut zip, wanted).unwrap().unwrap(),
+                content,
+                "{wanted}"
+            );
+        }
     }
 
     // ECMA-376 Part 2 §6.2.2.3: two parts with equivalent names are not
