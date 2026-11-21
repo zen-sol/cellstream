@@ -6,11 +6,16 @@ use std::io::{BufReader, Read, Seek};
 
 use super::package::{MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS};
 use super::sst::decode_xstring;
+use super::stylesheet::{read_stylesheet, read_theme};
 use crate::memory::MemoryBudget;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
+use crate::serial::DateKind;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Error, ErrorKind, Format, Location, ReadOptions, Result};
+use crate::{Error, ErrorKind, Format, Location, ReadOptions, Result, Style, StyleId};
+
+/// The Style of a Cell without format, for an id that names no Style.
+static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
 
 /// The package Relationships part ([ECMA-376-2] §6.5.2.2).
 const PACKAGE_RELATIONSHIPS: &str = "_rels/.rels";
@@ -20,6 +25,10 @@ const OFFICE_DOCUMENT: &str =
 /// The relationship to a Worksheet part ([ECMA-376-1] §12.3.24), Transitional.
 const WORKSHEET: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
+/// The relationship to the Styles part ([ECMA-376-1] §12.3.20), Transitional.
+const STYLES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles";
+/// The relationship to the Theme part ([ECMA-376-1] §14.2.7), Transitional.
+const THEME: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme";
 /// The start of every namespace and relationship type of Strict
 /// ([ECMA-376-1] §12.3.23), which the v1 does not read (spec §9.1).
 const STRICT: &str = "http://purl.oclc.org/ooxml/";
@@ -59,6 +68,14 @@ pub struct Reader<R> {
         expect(dead_code, reason = "the rows read dates from sub-part 4.15")
     )]
     date1904: bool,
+    /// One Style per `cellXfs` entry, never empty (spec §5.3).
+    styles: Vec<Style>,
+    /// What the Number Format of each Style makes of a serial (spec §5.1).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the rows read dates from sub-part 4.15")
+    )]
+    date_kinds: Vec<Option<DateKind>>,
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
     /// The error that made the Reader unusable (spec §8.2).
@@ -72,6 +89,17 @@ impl<R> fmt::Debug for Reader<R> {
             .field("selected", &self.selected)
             .field("poisoned", &self.poisoned.is_some())
             .finish_non_exhaustive()
+    }
+}
+
+impl<R> Reader<R> {
+    /// The Style `id` of a Cell, holding only what differs from the default
+    /// of the Workbook; an id that names no Style gives the default (spec
+    /// §5.3, §8.4).
+    pub fn style(&self, id: StyleId) -> &Style {
+        id.index()
+            .and_then(|index| self.styles.get(index))
+            .unwrap_or(&DEFAULT_STYLE)
     }
 }
 
@@ -120,18 +148,25 @@ impl<R: Read + Seek> Reader<R> {
             &mut budget,
         )?;
         let read = read_workbook(&mut zip, &workbook, &relationships, &mut budget);
+        let styles_part = relationships.target_of(STYLES);
+        let theme_part = relationships.target_of(THEME);
         relationships.release(&mut budget);
         let WorkbookPart {
             sheets,
             parts,
             date1904,
         } = read?;
+        // Spec §9.1: missing Theme and styles.xml are tolerated.
+        let theme = read_theme(&mut zip, theme_part.as_deref(), &mut budget)?;
+        let stylesheet = read_stylesheet(&mut zip, styles_part.as_deref(), &theme, &mut budget)?;
         Ok(Self {
             zip,
             budget,
             sheets,
             parts,
             date1904,
+            styles: stylesheet.styles,
+            date_kinds: stylesheet.date_kinds,
             selected: None,
             poisoned: None,
         })
@@ -308,6 +343,14 @@ impl Relationships {
                 self.list.push(relationship);
             }
         }
+    }
+
+    /// The target of the first relationship of type `kind`.
+    fn target_of(&self, kind: &str) -> Option<String> {
+        self.list
+            .iter()
+            .find(|relationship| relationship.kind == kind)
+            .and_then(|relationship| relationship.target.clone())
     }
 
     fn get(&self, id: &str) -> Option<&Relationship> {
@@ -542,6 +585,7 @@ mod tests {
     use zip::write::SimpleFileOptions;
 
     use super::*;
+    use crate::{Border, BorderStyle, Color, HAlign, Underline, VAlign};
 
     const PACKAGE_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
     const TYPES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -918,5 +962,367 @@ mod tests {
         let error = crate::Reader::open(source, options).err().unwrap();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("xl/workbook.xml"));
+    }
+
+    const THEME_XML: &str = "<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">\
+        <a:themeElements><a:clrScheme name=\"Office\">\
+        <a:dk1><a:sysClr val=\"windowText\" lastClr=\"000000\"/></a:dk1>\
+        <a:lt1><a:sysClr val=\"window\" lastClr=\"FFFFFF\"/></a:lt1>\
+        <a:dk2><a:srgbClr val=\"0E2841\"/></a:dk2><a:lt2><a:srgbClr val=\"E8E8E8\"/></a:lt2>\
+        <a:accent1><a:srgbClr val=\"156082\"/></a:accent1><a:accent2><a:srgbClr val=\"E97132\"/></a:accent2>\
+        <a:accent3><a:srgbClr val=\"196B24\"/></a:accent3><a:accent4><a:srgbClr val=\"0F9ED5\"/></a:accent4>\
+        <a:accent5><a:srgbClr val=\"A02B93\"/></a:accent5><a:accent6><a:srgbClr val=\"4EA72E\"/></a:accent6>\
+        <a:hlink><a:srgbClr val=\"467886\"/></a:hlink><a:folHlink><a:srgbClr val=\"96607D\"/></a:folHlink>\
+        </a:clrScheme></a:themeElements>\
+        <a:objectDefaults><a:clrScheme name=\"Other\"><a:dk1><a:srgbClr val=\"123456\"/></a:dk1></a:clrScheme></a:objectDefaults>\
+        </a:theme>";
+
+    /// A Reader of a Workbook with `styles` as `styles.xml` (none: no part)
+    /// and `theme` as its Theme.
+    fn styled(styles: Option<&str>, theme: Option<&str>) -> Result<Reader<Cursor<Vec<u8>>>> {
+        let mut parts = vec![
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+            ),
+            ("xl/workbook.xml", workbook("<sheets/>")),
+            (
+                "xl/_rels/workbook.xml.rels",
+                rels(&[
+                    ("rId1", "styles", "styles.xml"),
+                    ("rId2", "theme", "theme/theme1.xml"),
+                ]),
+            ),
+        ];
+        if let Some(styles) = styles {
+            parts.push((
+                "xl/styles.xml",
+                format!("<styleSheet xmlns=\"{MAIN_NS}\">{styles}</styleSheet>"),
+            ));
+        }
+        if let Some(theme) = theme {
+            parts.push(("xl/theme/theme1.xml", theme.to_owned()));
+        }
+        Reader::open(zip(&parts), ReadOptions::default())
+    }
+
+    fn style_of(reader: &Reader<Cursor<Vec<u8>>>, index: u32) -> Style {
+        reader.style(StyleId::from_test(index)).clone()
+    }
+
+    const DEFAULT_FONT: &str =
+        "<font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Aptos Narrow\"/></font>";
+
+    // Spec §5.3: a Style holds only what differs from cellXfs[0], the
+    // default of the Workbook; [ECMA-376-1] §18.8.1, §18.8.22, §18.8.33,
+    // §18.8.45.
+    #[test]
+    fn styles_hold_what_differs_from_the_default() {
+        let styles = format!(
+            "<numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"0.0_x0025_\"/></numFmts>\
+             <fonts>{DEFAULT_FONT}\
+             <font><b/><sz val=\"11\"/><color rgb=\"FFFF0000\"/><name val=\"Aptos Narrow\"/></font>\
+             <font><i val=\"1\"/><strike/><u val=\"double\"/><sz val=\"14.5\"/><color theme=\"1\"/><name val=\"Arial\"/></font>\
+             <font><b val=\"0\"/><u val=\"singleAccounting\"/><sz val=\"11\"/><color theme=\"1\"/><name val=\"Aptos Narrow\"/></font>\
+             </fonts>\
+             <fills><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>\
+             <fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFC000\"/><bgColor indexed=\"64\"/></patternFill></fill>\
+             <fill><patternFill patternType=\"darkGray\"><fgColor rgb=\"FF00FF00\"/></patternFill></fill></fills>\
+             <borders><border><left/><right/><top/><bottom/><diagonal/></border>\
+             <border><left style=\"thin\"><color rgb=\"FF0000FF\"/></left><right style=\"slantDashDot\"/>\
+             <top style=\"none\"/><bottom style=\"wavy\"><color rgb=\"FF0000FF\"/></bottom><diagonal/></border></borders>\
+             <cellStyleXfs><xf fontId=\"1\" fillId=\"2\"/></cellStyleXfs>\
+             <cellXfs>\
+             <xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>\
+             <xf fontId=\"1\" applyFont=\"0\"/>\
+             <xf fontId=\"2\" fillId=\"2\" borderId=\"1\"/>\
+             <xf fontId=\"3\" fillId=\"3\"/>\
+             <xf><alignment horizontal=\"centerContinuous\" vertical=\"top\" wrapText=\"1\" shrinkToFit=\"true\" textRotation=\"45\"/></xf>\
+             <xf><alignment horizontal=\"middle\" textRotation=\"135\"/></xf>\
+             <xf><alignment vertical=\"bottom\" textRotation=\"255\"/><protection locked=\"0\" hidden=\"1\"/></xf>\
+             <xf><alignment textRotation=\"200\"/></xf>\
+             <xf numFmtId=\"164\"/><xf numFmtId=\"14\"/><xf numFmtId=\"200\"/>\
+             <xf fontId=\"99\" fillId=\"99\" borderId=\"99\"/>\
+             </cellXfs>"
+        );
+        let reader = styled(Some(&styles), Some(THEME_XML)).unwrap();
+        let red = Color::rgb(0xFF, 0, 0);
+        let blue = Color::rgb(0, 0, 0xFF);
+        let mut expected = vec![Style::default(); 12];
+        expected[1].font.bold = Some(true);
+        expected[1].font.color = Some(red);
+        expected[2].font.name = Some("Arial".into());
+        expected[2].font.size = Some(14.5);
+        expected[2].font.italic = Some(true);
+        expected[2].font.strikethrough = Some(true);
+        expected[2].font.underline = Some(Underline::Double);
+        expected[2].fill = Some(Color::rgb(0xFF, 0xC0, 0));
+        expected[2].borders.left = Some(Border::new(BorderStyle::Thin, Some(blue)));
+        expected[2].borders.right = Some(Border::new(BorderStyle::SlantDashDot, None));
+        expected[3].font.underline = Some(Underline::Single);
+        expected[4].h_align = Some(HAlign::CenterContinuous);
+        expected[4].v_align = Some(VAlign::Top);
+        expected[4].wrap_text = Some(true);
+        expected[4].shrink_to_fit = Some(true);
+        expected[4].rotation = Some(45);
+        expected[5].rotation = Some(-45);
+        expected[6].vertical_text = Some(true);
+        expected[6].locked = Some(false);
+        expected[6].hidden = Some(true);
+        expected[8].number_format = Some("0.0%".into());
+        expected[9].number_format = Some("mm-dd-yy".into());
+        for (index, style) in expected.iter().enumerate() {
+            let index = u32::try_from(index).unwrap();
+            assert_eq!(&style_of(&reader, index), style, "cellXfs[{index}]");
+        }
+        // Spec §8.4: an id past cellXfs gives the default.
+        assert_eq!(style_of(&reader, 12), Style::default());
+        // Spec §5.1: what the Number Formats make of a serial.
+        assert_eq!(reader.date_kinds[8], None);
+        assert_eq!(reader.date_kinds[9], Some(DateKind::Date));
+        assert_eq!(reader.date_kinds[0], None);
+    }
+
+    fn font_colors(colors: &[&str], theme: Option<&str>, extra: &str) -> Vec<Option<Color>> {
+        let mut fonts = String::from(DEFAULT_FONT);
+        let mut xfs = String::from("<xf/>");
+        for (index, color) in colors.iter().enumerate() {
+            let _ = write!(
+                fonts,
+                "<font><sz val=\"11\"/>{color}<name val=\"Aptos Narrow\"/></font>"
+            );
+            let _ = write!(xfs, "<xf fontId=\"{}\"/>", index + 1);
+        }
+        let styles = format!("<fonts>{fonts}</fonts><cellXfs>{xfs}</cellXfs>{extra}");
+        let reader = styled(Some(&styles), theme).unwrap();
+        (1..=colors.len())
+            .map(|index| style_of(&reader, u32::try_from(index).unwrap()).font.color)
+            .collect()
+    }
+
+    // Spec §5.3: theme colours in Excel's order (0/1 and 2/3 swapped, to
+    // confirm in 4.22), a system colour by its lastClr, the tint with HLSMAX
+    // 240, the default palette, theme > rgb > indexed ([MS-OI29500]
+    // 2.1.704 a); auto, indexed 64 and a theme past the scheme are absent.
+    #[test]
+    fn colors_resolve_as_excel_does() {
+        let colors = font_colors(
+            &[
+                "<color theme=\"0\"/>",
+                "<color theme=\"2\"/>",
+                "<color theme=\"3\"/>",
+                "<color theme=\"4\" tint=\"0.39997558519241921\"/>",
+                "<color theme=\"11\" tint=\"x\"/>",
+                "<color indexed=\"10\"/>",
+                "<color indexed=\"2\" rgb=\"FF00FF00\" theme=\"5\"/>",
+                "<color rgb=\"00123456\" indexed=\"10\"/>",
+                "<color auto=\"1\"/>",
+                "<color indexed=\"64\"/>",
+                "<color theme=\"12\"/>",
+                "<color rgb=\"FFFFFF\" tint=\"-0.5\"/>",
+            ],
+            Some(THEME_XML),
+            "",
+        );
+        let rgb = |value: u32| {
+            let [_, r, g, b] = value.to_be_bytes();
+            Some(Color::rgb(r, g, b))
+        };
+        assert_eq!(
+            colors,
+            [
+                rgb(0xFF_FFFF),
+                rgb(0xE8_E8E8),
+                rgb(0x0E_2841),
+                rgb(0x44_B3E1),
+                rgb(0x96_607D),
+                rgb(0xFF_0000),
+                rgb(0xE9_7132),
+                rgb(0x12_3456),
+                None,
+                None,
+                None,
+                rgb(0x7F_7F7F),
+            ]
+        );
+        // The default font, theme 1, is dk1: the same as the default.
+        let reader = styled(
+            Some(&format!(
+                "<fonts>{DEFAULT_FONT}</fonts><cellXfs><xf/></cellXfs>"
+            )),
+            Some(THEME_XML),
+        )
+        .unwrap();
+        assert_eq!(style_of(&reader, 0), Style::default());
+        // Without a Theme part the theme colours are absent.
+        assert_eq!(font_colors(&["<color theme=\"4\"/>"], None, ""), [None]);
+        // [MS-OI29500] 2.1.709: a custom palette replaces the default.
+        let palette =
+            "<colors><indexedColors><rgbColor rgb=\"FF010203\"/></indexedColors></colors>";
+        assert_eq!(
+            font_colors(
+                &["<color indexed=\"0\"/>", "<color indexed=\"10\"/>"],
+                None,
+                palette
+            ),
+            [rgb(0x01_0203), rgb(0xFF_0000)]
+        );
+    }
+
+    // Spec §9.1, [MS-OI29500] 2.1.705 b: Excel ignores what fills 0 and 1
+    // say; styles.xml and the Theme may be missing.
+    #[test]
+    fn reserved_fills_and_missing_parts_give_the_default() {
+        let styles = "<fills><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFF0000\"/></patternFill></fill></fills>\
+                      <cellXfs><xf/><xf fillId=\"0\"/></cellXfs>";
+        let reader = styled(Some(styles), None).unwrap();
+        assert_eq!(style_of(&reader, 1), Style::default());
+        let reader = styled(None, None).unwrap();
+        assert_eq!(style_of(&reader, 0), Style::default());
+        assert_eq!(reader.date_kinds, [None]);
+        let reader = styled(Some(""), None).unwrap();
+        assert_eq!(style_of(&reader, 0), Style::default());
+    }
+
+    // Spec §8, §9.1: a number that cannot be read, a boolean that is not one,
+    // a colour that is not hexadecimal or XML that is not well formed are a
+    // broken file.
+    #[test]
+    fn broken_styles_are_corrupt() {
+        for styles in [
+            "<fonts><font><sz val=\"abc\"/></font></fonts>",
+            "<cellXfs><xf fontId=\"x\"/></cellXfs>",
+            "<cellXfs><xf><alignment wrapText=\"yes\"/></xf></cellXfs>",
+            "<fonts><font><color rgb=\"FFZZ0000\"/></font></fonts>",
+            "<fonts><font></fonts>",
+        ] {
+            let error = styled(Some(styles), None).err().unwrap();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{styles}");
+            assert_eq!(error.location().part(), Some("xl/styles.xml"));
+        }
+        let theme = THEME_XML.replace("0E2841", "0E28GG");
+        let error = styled(Some(""), Some(&theme)).err().unwrap();
+        assert_eq!(error.location().part(), Some("xl/theme/theme1.xml"));
+    }
+
+    // Spec §10.1: the Styles count in the Memory Budget.
+    #[test]
+    fn the_styles_count_in_the_memory_budget() {
+        let name = "n".repeat(500);
+        let mut styles =
+            format!("<numFmts><numFmt numFmtId=\"164\" formatCode=\"{name}\"/></numFmts><cellXfs>");
+        for _ in 0..4000 {
+            styles.push_str("<xf numFmtId=\"164\"/>");
+        }
+        styles.push_str("</cellXfs>");
+        let source = zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+            ),
+            ("xl/workbook.xml", workbook("<sheets/>")),
+            (
+                "xl/_rels/workbook.xml.rels",
+                rels(&[("rId1", "styles", "styles.xml")]),
+            ),
+            (
+                "xl/styles.xml",
+                format!("<styleSheet xmlns=\"{MAIN_NS}\"><cellXfs><xf/></cellXfs></styleSheet>")
+                    .replace("<cellXfs><xf/></cellXfs>", &styles),
+            ),
+        ]);
+        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let error = Reader::open(source, options).err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("xl/styles.xml"));
+    }
+
+    fn dedup<T: PartialEq>(items: impl Iterator<Item = T>) -> Vec<T> {
+        let mut unique = Vec::new();
+        for item in items {
+            if !unique.contains(&item) {
+                unique.push(item);
+            }
+        }
+        unique
+    }
+
+    // Spec §5.3: the Styles of `styles.xlsx`, saved by Excel desktop, as the
+    // fixture README lists them: fills in RGB, accent1 with tint (as
+    // `styles.ods`, saved by Excel, shows it) and indexed; the fonts; the
+    // border styles; the 8 + 5 alignments; the Number Formats.
+    #[test]
+    fn excel_styles_are_read() {
+        let path = format!(
+            "{}/tests/files/excel/styles.xlsx",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let file = std::fs::File::open(path).unwrap();
+        let reader = Reader::open(file, ReadOptions::default()).unwrap();
+        assert_eq!(*reader.style(StyleId::from_test(0)), Style::default());
+        let styles = &reader.styles;
+        let fills: Vec<Color> = styles.iter().filter_map(|style| style.fill).collect();
+        for fill in [
+            Color::rgb(0xFF, 0xC0, 0x00),
+            Color::rgb(0x44, 0xB3, 0xE1),
+            Color::rgb(0xFF, 0x00, 0x00),
+        ] {
+            assert!(fills.contains(&fill), "{fill}");
+        }
+        assert!(styles.iter().any(|s| s.font.bold == Some(true)));
+        assert!(styles.iter().any(|s| s.font.italic == Some(true)));
+        assert!(styles.iter().any(|s| s.font.strikethrough == Some(true)));
+        assert!(
+            styles
+                .iter()
+                .any(|s| s.font.underline == Some(Underline::Single))
+        );
+        assert!(
+            styles
+                .iter()
+                .any(|s| s.font.underline == Some(Underline::Double))
+        );
+        assert!(
+            styles
+                .iter()
+                .any(|s| s.font.color == Some(Color::rgb(0xFF, 0, 0)))
+        );
+        assert!(
+            styles
+                .iter()
+                .any(|s| s.font.name.as_deref() == Some("Arial") && s.font.size == Some(14.0))
+        );
+        let borders = dedup(
+            styles
+                .iter()
+                .flat_map(|s| {
+                    [
+                        s.borders.top,
+                        s.borders.right,
+                        s.borders.bottom,
+                        s.borders.left,
+                    ]
+                })
+                .flatten()
+                .map(|border| border.style),
+        );
+        // The README says 13, but the file has no slantDashDot.
+        assert_eq!(borders.len(), 12);
+        assert!(!borders.contains(&BorderStyle::SlantDashDot));
+        // Every alignment but the defaults, General and Bottom.
+        assert_eq!(dedup(styles.iter().filter_map(|s| s.h_align)).len(), 7);
+        assert_eq!(dedup(styles.iter().filter_map(|s| s.v_align)).len(), 4);
+        assert!(styles.iter().any(|s| s.wrap_text == Some(true)));
+        assert!(styles.iter().any(|s| s.shrink_to_fit == Some(true)));
+        assert!(styles.iter().any(|s| s.locked == Some(false)));
+        let formats: Vec<&str> = styles
+            .iter()
+            .filter_map(|s| s.number_format.as_deref())
+            .collect();
+        for format in ["[mm]:ss", "0.0%", "[$-410]dddd\\ d\\ mmmm\\ yyyy"] {
+            assert!(formats.contains(&format), "{format}");
+        }
     }
 }

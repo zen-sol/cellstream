@@ -10,6 +10,7 @@ mod package;
 mod reader;
 mod sst;
 mod styles;
+mod stylesheet;
 
 use std::cell::Cell;
 use std::fmt::Write as _;

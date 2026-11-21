@@ -500,10 +500,6 @@ enum DateCode {
 /// count; a digit placeholder (but the sub-seconds) or `@` means it is not a
 /// date. `m` is the minute right after an hour or right before a second
 /// ([ECMA-376] Part 1 18.8.31), otherwise the month.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the readers use it from sub-parts 4.14 and 4.27")
-)]
 pub(crate) fn date_kind(format: &str) -> Option<DateKind> {
     let codes = date_codes(format)?;
     let is = |i: Option<usize>, unit: char| {
@@ -603,10 +599,6 @@ fn starts_with_ignoring_case(chars: &[char], text: &str) -> bool {
 /// The string of a built-in Number Format, from the "All Languages" table of
 /// [ECMA-376] Part 1 18.8.30 numFmt; `General` for an identifier the table
 /// does not list (spec §5.3.1).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the readers use it from sub-parts 4.14 and 4.27")
-)]
 pub(crate) fn built_in_format(id: u16) -> &'static str {
     match id {
         1 => "0",
@@ -648,10 +640,6 @@ pub(crate) fn built_in_format(id: u16) -> &'static str {
 /// ko-KR, 32 and 33 are times in every language; 34, 35, 52, 53, 55 and 56
 /// are times in some and dates in others, and count as dates, so a time
 /// alone stays a Number.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the readers use it from sub-parts 4.14 and 4.27")
-)]
 pub(crate) fn built_in_date_kind(id: u16) -> Option<DateKind> {
     match id {
         32 | 33 => Some(DateKind::Duration),
