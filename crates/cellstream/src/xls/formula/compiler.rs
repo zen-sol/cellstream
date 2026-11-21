@@ -282,18 +282,22 @@ impl Compiler<'_> {
         match expr {
             Expr::Operand(operand) => self.operand(&operand.kind, class),
             // [MS-XLS] 2.5.198.104 `unary-expression`: the operand, then the
-            // operator.
-            Expr::Prefix { op, expr, .. } => {
+            // operators from the innermost, the last one written.
+            Expr::Prefix { ops, expr } => {
                 self.expr(expr, class.of_values())?;
-                self.rgce.push(match op {
-                    PrefixOp::Plus => ptg::UPLUS,
-                    PrefixOp::Minus => ptg::UMINUS,
-                });
+                for (_, op) in ops.iter().rev() {
+                    self.rgce.push(match op {
+                        PrefixOp::Plus => ptg::UPLUS,
+                        PrefixOp::Minus => ptg::UMINUS,
+                    });
+                }
                 Ok(())
             }
-            Expr::Percent { expr, .. } => {
+            Expr::Percent { expr, spaces } => {
                 self.expr(expr, class.of_values())?;
-                self.rgce.push(ptg::PERCENT);
+                for _ in spaces {
+                    self.rgce.push(ptg::PERCENT);
+                }
                 Ok(())
             }
             // A chain of operators of the same precedence, left to right.
@@ -1521,6 +1525,22 @@ mod tests {
         let plain = compile_probe("=ABS(1)").unwrap();
         assert!(!plain.volatile);
         assert_eq!(plain.rgce[0], 0x1E);
+    }
+
+    // [MS-XLS] 2.5.198.104 `unary-expression`: the operand, then the
+    // operators from the innermost. A long run of them compiles on a 1 MiB
+    // stack (the main thread of Windows) up to the weight limit.
+    #[test]
+    fn runs_of_unary_operators() {
+        assert_eq!(rgce("=-+1"), [0x1E, 0x01, 0x00, 0x12, 0x13]);
+        assert_eq!(rgce("=1%%"), [0x1E, 0x01, 0x00, 0x14, 0x14]);
+        assert_eq!(rgce("=-1%"), [0x1E, 0x01, 0x00, 0x13, 0x14]);
+        let long = format!("={}1{}", "-".repeat(50_000), "%".repeat(50_000));
+        let handle = std::thread::Builder::new()
+            .stack_size(1 << 20)
+            .spawn(move || compile_probe(&long).map(|_| ()).map_err(|e| e.kind()))
+            .unwrap();
+        assert_eq!(handle.join().unwrap(), Err(ErrorKind::LimitExceeded));
     }
 
     // [MS-XLS] 2.5.198.104 `NESTING_DEPTH`: at most 8 function calls on the

@@ -235,6 +235,37 @@ fn error_messages_give_the_position() {
     );
 }
 
+// Prefix operators and `%` in a row are one node each, not one level per
+// operator: a long run is not nesting, and it parses, emits and drops on a
+// 1 MiB stack (the main thread of Windows) even in a debug build.
+#[test]
+fn runs_of_unary_operators_stay_shallow() {
+    let long = format!("={}1{}", "- +".repeat(20_000), "% ".repeat(20_000));
+    let handle = std::thread::Builder::new()
+        .stack_size(1 << 20)
+        .spawn(move || {
+            let formula = parse(&long).map_err(|error| error.to_string())?;
+            let text = canonical(&formula);
+            let xlsx = super::xlsx_text(&long).map(|_| ()).map_err(|e| e.kind());
+            super::walk(&formula.expr, &mut |_| Ok(())).map_err(|error| error.to_string())?;
+            drop(formula);
+            Ok::<_, String>((text == long, xlsx))
+        })
+        .unwrap();
+    assert_eq!(
+        handle.join().unwrap(),
+        Ok((true, Err(ErrorKind::LimitExceeded)))
+    );
+    let tree = |text: &str| parse(text).map(|formula| formula.expr);
+    assert!(
+        matches!(tree("=- +1"), Ok(Expr::Prefix { ops, .. }) if ops.len() == 2),
+        "{:?}",
+        tree("=- +1")
+    );
+    assert!(matches!(tree("=1%%"), Ok(Expr::Percent { spaces, .. }) if spaces.len() == 2));
+    assert_eq!(round("=- +1 % %"), "=- +1 % %");
+}
+
 #[test]
 fn nesting_is_bounded() {
     let depth = usize::try_from(MAX_NESTING).unwrap_or(usize::MAX);

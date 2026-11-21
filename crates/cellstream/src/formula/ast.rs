@@ -23,14 +23,16 @@ pub(crate) struct Formula {
 pub(crate) enum Expr {
     /// A constant, a reference, a name, a call or a parenthesised expression.
     Operand(Operand),
-    /// `-x` or `+x`, with the whitespace before the operator.
+    /// `-x`, `+x` or a run of them such as `- +x`: the operators in the
+    /// order of the text, each with the whitespace before it. A run is one
+    /// node, so its length does not make the tree deeper.
     Prefix {
-        space: Space,
-        op: PrefixOp,
+        ops: Vec<(Space, PrefixOp)>,
         expr: Box<Expr>,
     },
-    /// `x%`, with the whitespace after the `%`.
-    Percent { expr: Box<Expr>, space: Space },
+    /// `x%` or a run such as `x% %`: the whitespace after each `%`. One node
+    /// for the run, as for [`Expr::Prefix`].
+    Percent { expr: Box<Expr>, spaces: Vec<Space> },
     /// Operators of the same precedence, left to right: `first op1 e1 op2
     /// e2`. A chain instead of nested pairs keeps the tree shallow for long
     /// sums.
@@ -269,7 +271,10 @@ impl Expr {
     pub(crate) fn trailing_space(&mut self) -> &mut Space {
         match self {
             Self::Operand(operand) => &mut operand.after,
-            Self::Percent { space, .. } => space,
+            Self::Percent { expr, spaces } => match spaces.last_mut() {
+                Some(space) => space,
+                None => expr.trailing_space(),
+            },
             Self::Prefix { expr, .. } => expr.trailing_space(),
             Self::Infix { first, rest } => match rest.last_mut() {
                 Some((_, last)) => last.trailing_space(),
