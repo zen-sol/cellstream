@@ -474,7 +474,7 @@ impl<W: Write> Writer<W> {
                             rgce: &compiled.rgce,
                             fill,
                             always_calc: compiled.volatile,
-                        }),
+                        })?,
                     });
                     continue;
                 }
@@ -528,7 +528,7 @@ impl<W: Write> Writer<W> {
         let country = Record::new(kind::COUNTRY).u16(1).u16(1);
         // [MS-XLS] 2.1.7.20.3: `Country *SUPBOOK *LBL … [SHAREDSTRINGS]`.
         let names: Vec<&str> = self.sheets.iter().map(|s| s.name.as_str()).collect();
-        let links = self.links.records(&names);
+        let links = self.links.records(&names)?;
         let sst_at = globals.iter().map(Record::len).sum::<u64>()
             + bound_sheets_len
             + country.len()

@@ -1,7 +1,7 @@
 //! Values as BIFF8 cells: numbers, error codes and the records of a Cell
 //! with a Formula.
 
-use super::record::{MAX_DATA, Record, kind};
+use super::record::{MAX_DATA, Record, field, kind};
 use crate::{Error, ErrorKind, ErrorValue, Result};
 
 /// A Number as an `Xnum` ([MS-XLS] 2.5.342): never infinite, NaN,
@@ -89,7 +89,12 @@ pub(crate) struct FormulaCell<'a> {
 /// The records of a Cell with a Formula ([MS-XLS] 2.1.7.20.6 `FORMULA`):
 /// `Formula`, then for a non-empty String result `String` and its
 /// `Continue` records.
-pub(crate) fn formula_records(cell: FormulaCell<'_>) -> Vec<Record> {
+///
+/// # Errors
+///
+/// [`ErrorKind::LimitExceeded`] for a Formula or a String longer than its
+/// field, which the limits checked before prevent.
+pub(crate) fn formula_records(cell: FormulaCell<'_>) -> Result<Vec<Record>> {
     let FormulaCell {
         row,
         column,
@@ -114,7 +119,7 @@ pub(crate) fn formula_records(cell: FormulaCell<'_>) -> Vec<Record> {
         CachedResult::String("") => CachedResult::Empty,
         other => other,
     };
-    let cce = u16::try_from(rgce.len()).unwrap_or(u16::MAX);
+    let cce: u16 = field(rgce.len(), "cce")?;
     let formula = Record::new(kind::FORMULA)
         .u16(row)
         .u16(column)
@@ -126,9 +131,9 @@ pub(crate) fn formula_records(cell: FormulaCell<'_>) -> Vec<Record> {
         .bytes(rgce);
     let mut records = vec![formula];
     if let CachedResult::String(text) = result {
-        records.extend(string_records(text));
+        records.extend(string_records(text)?);
     }
-    records
+    Ok(records)
 }
 
 /// [MS-XLS] 2.5.133 `FormulaValue`: an `Xnum`, or a type in `byte1`, the
@@ -148,11 +153,11 @@ fn formula_value(result: CachedResult<'_>) -> [u8; 8] {
 /// into `Continue` records when it is longer than a record. As in the SST
 /// (spec §9.2) and in `CrErr` (2.4.64), each `Continue` starts with the
 /// `fHighByte` of the string and splits only between characters.
-fn string_records(text: &str) -> Vec<Record> {
+fn string_records(text: &str) -> Result<Vec<Record>> {
     let units: Vec<u16> = text.encode_utf16().collect();
     let high = units.iter().any(|&unit| unit > 0xFF);
     let width = if high { 2 } else { 1 };
-    let cch = u16::try_from(units.len()).unwrap_or(u16::MAX);
+    let cch: u16 = field(units.len(), "cch")?;
     let mut records = Vec::new();
     let mut record = Record::new(kind::STRING).u16(cch).u8(u8::from(high));
     let mut used = 3;
@@ -170,7 +175,7 @@ fn string_records(text: &str) -> Vec<Record> {
         used += width;
     }
     records.push(record);
-    records
+    Ok(records)
 }
 
 #[cfg(test)]
@@ -225,7 +230,8 @@ mod tests {
             column: 3,
             xf: 15,
             ..formula_cell(CachedResult::Number(1.0), &rgce)
-        });
+        })
+        .unwrap();
         assert_eq!(records.len(), 1);
         let formula = &records[0];
         assert_eq!(formula.kind, kind::FORMULA);
@@ -237,26 +243,28 @@ mod tests {
         let filled = formula_records(FormulaCell {
             fill: true,
             ..formula_cell(CachedResult::Empty, &rgce)
-        });
+        })
+        .unwrap();
         assert_eq!(&filled[0].data[14..16], &[0x24, 0]);
         // `fAlwaysCalc` for a volatile function, as `volatile-now`.
         let volatile = formula_records(FormulaCell {
             always_calc: true,
             ..formula_cell(CachedResult::Empty, &rgce)
-        });
+        })
+        .unwrap();
         assert_eq!(&volatile[0].data[14..16], &[0x21, 0]);
         // The empty String is a blank string without String record, as
         // Excel writes `=""`, the same as no result (spec §9.2).
-        let empty = formula_records(formula_cell(CachedResult::String(""), &rgce));
+        let empty = formula_records(formula_cell(CachedResult::String(""), &rgce)).unwrap();
         assert_eq!(empty.len(), 1);
         assert_eq!(&empty[0].data[6..14], &[3, 0, 0, 0, 0, 0, 0xFF, 0xFF]);
         assert_eq!(
             empty,
-            formula_records(formula_cell(CachedResult::Empty, &rgce))
+            formula_records(formula_cell(CachedResult::Empty, &rgce)).unwrap()
         );
-        let text = formula_records(formula_cell(CachedResult::String("a\u{e8}"), &rgce));
+        let text = formula_records(formula_cell(CachedResult::String("a\u{e8}"), &rgce)).unwrap();
         assert_eq!(text[1].data, [2, 0, 0, b'a', 0xE8]);
-        let text = formula_records(formula_cell(CachedResult::String("a\u{20ac}"), &rgce));
+        let text = formula_records(formula_cell(CachedResult::String("a\u{20ac}"), &rgce)).unwrap();
         assert_eq!(text[1].data, [2, 0, 1, b'a', 0, 0xAC, 0x20]);
     }
 
@@ -269,7 +277,7 @@ mod tests {
             ("x".repeat(32_767), 0, 1),
             ("\u{20ac}".repeat(32_767), 1, 2),
         ] {
-            let records = string_records(&text);
+            let records = string_records(&text).unwrap();
             assert_eq!(records[0].kind, kind::STRING);
             assert!(records.len() > 1);
             assert!(records.iter().all(|record| record.data.len() <= MAX_DATA));

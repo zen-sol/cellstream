@@ -2,8 +2,22 @@
 
 use std::io::{self, Write};
 
+use crate::{Error, ErrorKind, Result};
+
 /// The most data bytes in one record ([MS-XLS] 2.1.4 Record).
 pub(crate) const MAX_DATA: usize = 8224;
+
+/// `n` as the integer of the xls field `field`. The limits checked before
+/// writing keep every count of a Formula in range; past them this is an
+/// error that names the field, never a wrong value.
+pub(crate) fn field<T: TryFrom<usize>>(n: usize, field: &str) -> Result<T> {
+    T::try_from(n).map_err(|_| {
+        Error::new(
+            ErrorKind::LimitExceeded,
+            format!("{field} {n} does not fit its field in xls"),
+        )
+    })
+}
 
 /// Record types ([MS-XLS] 2.3 Record Enumeration); each name is the record
 /// of the same name in [MS-XLS] 2.4.
@@ -197,6 +211,14 @@ pub(crate) fn short_xl_unicode_string(text: &str) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_count_beyond_its_field_is_an_error() {
+        assert_eq!(field::<u8>(255, "cparams").unwrap(), 255);
+        let error = field::<u8>(256, "cparams").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        assert!(error.to_string().contains("cparams 256"), "{error}");
+    }
 
     // [MS-XLS] 2.1.4: type, size, data, little-endian.
     #[test]
