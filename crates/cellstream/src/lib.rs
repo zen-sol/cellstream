@@ -36,6 +36,11 @@ pub mod xls;
 pub mod xlsx;
 mod xml;
 mod zip_archive;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the xlsx reader uses it from sub-part 4.13")
+)]
+mod zip_source;
 
 pub use date::{Date, DateTime, Duration};
 pub use error::{Error, ErrorKind, Location, Result};

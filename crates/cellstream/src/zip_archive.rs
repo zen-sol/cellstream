@@ -1,5 +1,6 @@
-//! The private ZIP writer of xlsx (and later ods): the only module that
-//! knows the `zip` crate (spec §4.6).
+//! The private ZIP writer of xlsx (and later ods): with
+//! [`zip_source`](crate::zip_source) for reading, the only module that knows
+//! the `zip` crate (spec §4.6).
 //!
 //! Streaming to a plain [`Write`] with data descriptors, one entry at a time,
 //! deflate at the default level, every timestamp 1980-01-01 00:00 and never
@@ -109,7 +110,7 @@ impl<W: Write> ZipArchive<W> {
 }
 
 /// The [`Location`] of the part `name`, or none for an empty name.
-fn part(name: &str) -> Location {
+pub(crate) fn part(name: &str) -> Location {
     if name.is_empty() {
         Location::default()
     } else {
