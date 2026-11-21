@@ -79,6 +79,19 @@ impl Error {
         }
     }
 
+    /// An [`std::io::Error`] that carries this error, for a reader that has
+    /// to implement [`std::io::Read`]; [`carried_by`](Self::carried_by) takes
+    /// it back.
+    pub(crate) fn into_io(self) -> std::io::Error {
+        std::io::Error::other(self)
+    }
+
+    /// The error that `error` carries, if it came from
+    /// [`into_io`](Self::into_io).
+    pub(crate) fn carried_by(error: &std::io::Error) -> Option<Self> {
+        error.get_ref()?.downcast_ref::<Self>().map(Self::share)
+    }
+
     /// `true` for the kinds that poison a Reader or a Writer (spec §8.2).
     pub(crate) fn poisons(&self) -> bool {
         matches!(
