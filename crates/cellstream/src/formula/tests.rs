@@ -351,7 +351,19 @@ fn reference_text() -> impl Strategy<Value = String> {
     operand(leaf).prop_recursive(2, 6, 2, |inner| {
         prop_oneof![
             (inner.clone(), inner.clone()).prop_map(|(a, b)| format!("{a}:{b}")),
-            (inner.clone(), inner.clone()).prop_map(|(a, b)| format!("{a} {b}")),
+            // Spec §5.2: a name then a reference on an unquoted Sheet reads
+            // as `My Sheet!A1` and is refused; parentheses keep it an
+            // intersection.
+            (inner.clone(), inner.clone()).prop_map(|(a, b)| {
+                let unquoted = ["Sheet1!", "S1:S3!"]
+                    .iter()
+                    .any(|prefix| b.trim_start().starts_with(prefix));
+                if unquoted {
+                    format!("{a} ({b})")
+                } else {
+                    format!("{a} {b}")
+                }
+            }),
             (inner.clone(), inner.clone()).prop_map(|(a, b)| format!("({a},{b})")),
             operand(inner.clone().prop_map(|a| format!("({a})"))),
             operand(inner.prop_map(|a| format!("INDEX({a},1)"))),
