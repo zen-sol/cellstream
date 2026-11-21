@@ -73,7 +73,12 @@ pub(crate) fn samples() -> Vec<(&'static str, Value<'static>)> {
         ("=SUM('data:Altro foglio'!B1)", n(8.0)),
         ("=SUMPRODUCT(ABS(data!A1:A3))", n(6.0)),
         ("=SUM(ABS(data!A1:A3))", Value::Error(ErrorValue::Value)),
-        ("=SUM(TRANSPOSE(data!A1:A3))", n(6.0)),
+        // The argument of TRANSPOSE has the value class: implicit
+        // intersection, #VALUE! in Excel (phase 3 checklist, probe 102).
+        (
+            "=SUM(TRANSPOSE(data!A1:A3))",
+            Value::Error(ErrorValue::Value),
+        ),
         ("=MDETERM(data!A1:B2)", n(-3.0)),
         ("=SUMPRODUCT(INDEX(data!A1:B3,0,1))", n(6.0)),
         ("=SUMPRODUCT(SUM(data!A1:A3)*data!A1:A3)", n(36.0)),

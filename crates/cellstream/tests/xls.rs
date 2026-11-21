@@ -1148,7 +1148,8 @@ const ORACLE_FORMULAS: &[(&str, &str)] = &[
     // Implicit intersection on a row outside A1:A3: #VALUE!, as Excel
     // computed `class-value-in-refval`; ERROR.TYPE ignores the locale.
     ("=ERROR.TYPE(SUM(ABS(data!A1:A3)))", "3"),
-    ("=SUM(TRANSPOSE(data!A1:A3))", "6"),
+    // `=SUM(TRANSPOSE(data!A1:A3))` is left out: Excel computes #VALUE!
+    // (implicit intersection, phase 3 checklist), LibreOffice 6.
     ("=MDETERM(data!A1:B2)", "-3"),
     ("=SUMPRODUCT(INDEX(data!A1:B3,0,1))", "6"),
     ("=SUMPRODUCT(SUM(data!A1:A3)*data!A1:A3)", "36"),
