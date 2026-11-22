@@ -148,7 +148,9 @@ fn to_hls(color: Color) -> (i32, i32, i32) {
 fn to_rgb(hue: i32, luminance: i32, saturation: i32) -> Color {
     let channel = |value: i32| u8::try_from(value.clamp(0, RGB_MAX)).unwrap_or(u8::MAX);
     if saturation == 0 {
-        let grey = channel(luminance * RGB_MAX / HLS_MAX);
+        // Rounded, as the other channels: Excel makes white with tint -0.5
+        // `808080` (`theme-colors.ods`, spec §5.3).
+        let grey = channel((luminance * RGB_MAX + HLS_MAX / 2) / HLS_MAX);
         return Color::rgb(grey, grey, grey);
     }
     let high = if luminance <= HLS_MAX / 2 {

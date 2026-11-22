@@ -42,6 +42,8 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `protection-encrypted` | xlsx, xls | Password di apertura `cellstream` | La v1 li riconosce e li rifiuta con un errore chiaro |
 | `protection-sheet` | xlsx, xls | Sheet protetto (password `cellstream`), file non cifrato | Si legge normalmente |
 | `macro` | xlsm | Una macro banale in un modulo | Il lettore ignora `vbaProject.bin` |
+| `rich-errors` | xlsx | Etichetta in A, caso in B: `#SPILL!` (`=SEQUENCE(1,2)` bloccata da C2) e `#CALC!` (`=FILTER` vuota) come Cached Result e, incollati come valori, come valori; `=@D2:D4`, `=@INDEX(D2:D4,0)`, `=SUM(F2#)` con `F2` che si espande; `=SUM(D2,` a capo `D3)`; con l'etichetta in G, `@` in Formule che si espandono: `=D2:D4+@F2:F4` (H2) e `=SEQUENCE(@D2:D4)` (J3) | Rich Value degli errori nuovi (`<v>` di ripiego, parti `richData`), forma di `#` e `@` in `<f>`, LF in `<f>` (spec §5.2, §9.1; [Fase 4, 4.22](https://github.com/zen-sol/cellstream/issues/178)). Il testo mostrato e `Formula2` di ogni Cell sono nelle note del log |
+| `theme-colors` | xlsx, ods | Righe 2–13: i 12 `XlThemeColor` (1 dark1 … 12 followed hyperlink); tinte 0, −0,5, −0,25, −0,1, 0,25, 0,4, 0,6, 0,8 come riempimento (B–I) e come colore del font (K–R) | L'ods dà l'RGB che Excel risolve, l'xlsx l'indice di tema e la tinta: HLSMAX 240 (§5.3, 4.8), ordine dell'indice di tema e `sysClr` → `lastClr` (4.14) |
 | `excel-01-…` a `excel-11-…` | xls | I file della checklist della Fase 1 scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse) | Rilettura dal lettore xls della Fase 4: confronto con quanto scritto |
 | `excel-12-…` a `excel-14-…` | xls | I file della checklist della Fase 3 (Formule) scritti da cellstream, con il BOF alla versione 7, e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse) | Rilettura delle Formule dal lettore xls della Fase 4: confronto con quanto scritto, e Ptg ricompilate da Excel |
 | `excel-01-…` a `excel-10-…` | xlsx | I file della checklist della Fase 2 scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse, salvati da `C:\cellstream-fixtures\`); esclusi `08-…-128` (Excel lo ripara) e `10-…-x000D` (uguale all'altro `10`) | Rilettura dal lettore xlsx della Fase 4: confronto con quanto scritto |
@@ -263,3 +265,21 @@ Infine si risalvano come xlsx con il prefisso `excel-` i file che Excel apre sen
 - 65 livelli di funzioni annidate e una costante da 256 caratteri si aprono puliti, con la Formula intera: Excel li accetta in lettura oltre i limiti di cellstream, che restano 64 e 255 ([#152](https://github.com/zen-sol/cellstream/issues/152));
 - `LET` con `xlpm.x` si apre pulito e si mostra come `=LET(x,1,x+1)`; con `_xlpm.x` Excel toglie la Formula. Si resta su `xlpm.` (§9.1).
 - **Ciò che Excel scrive risalvando** (le copie `excel-`): i parametri di `LET` diventano `_xlpm.` (`_xlfn.LET(_xlpm.x,1,_xlpm.x+1)`, lo stesso testo della copia che Excel ripara) e `workbook.xml` dichiara `microsoft.com:LET_WF` in `<xcalcf:calcFeatures>`, che con ogni probabilità rende valido `_xlpm.`. La costante da 256 caratteri diventa `_xlfn._LONGTEXT("…")`, una funzione nascosta fuori dalla tabella di [MS-XLSX] 2.2.3 ([#152](https://github.com/zen-sol/cellstream/issues/152)). Il lettore nasconde `_xlpm.` (spec §5.2).
+
+### Fase 4: `rich-errors` e `theme-colors` (Excel 16.0.20625)
+
+Generate il 22 novembre 2026 con `-Only rich-errors,theme-colors` ([Fase 4, 4.22](https://github.com/zen-sol/cellstream/issues/178)). Il log è `generation-log-rich-errors-theme-colors.json`, con il testo mostrato e la `Formula2` di ogni caso di `rich-errors`.
+
+`rich-errors.xlsx`:
+
+- `#SPILL!` (B2) e `#CALC!` (B4) come Cached Result, e i loro valori incollati (B6, B7): `t="e"`, `vm="1"` o `vm="2"`, `<v>#VALUE!</v>`. B6 e B7 riusano il `vm` di B2 e B4. `xl/richData/rdrichvalue.xml` ha due `<rv>`: struttura `_error` con `errorType` 8 (più `colOffset` 1, `rwOffset` 0, `subType` 1) e struttura `_error` con `errorType` 13 (più `subType` 3). Parti: `xl/metadata.xml`, `xl/richData/rdrichvalue.xml`, `rdrichvaluestructure.xml`, `rdRichValueTypes.xml`.
+- `=SUM(F2#)` è `SUM(_xlfn.ANCHORARRAY(F2))`.
+- `@` sta nel file solo dentro una Formula che si espande: `=D2:D4+@F2:F4` è `D2:D4+_xlfn.SINGLE(F2:F4)` e `=SEQUENCE(@D2:D4)` è `_xlfn.SEQUENCE(_xlfn.SINGLE(D2:D4))` (`t="array"`, `cm="1"`). `=@D2:D4` e `=@INDEX(D2:D4,0)`, che non si espandono, sono `D2:D4` e `INDEX(D2:D4,0)`: Excel mostra l'`@` ma non lo scrive.
+- `=SUM(D2,` a capo `D3)`: in `<f>` c'è un CR LF letterale (byte 0D 0A), che un lettore XML riceve come LF.
+- `#SPILL!` di una Formula bloccata ha `<f t="array" aca="1" ref="B2" ca="1">`: il `ref` è la sola Cell.
+
+`theme-colors.xlsx` e `theme-colors.ods` (riempimenti B2:I13, font K2:R13):
+
+- Con tinta 0 i 12 colori di tema danno nell'ods l'RGB del Theme nell'ordine 0 = `lt1`, 1 = `dk1`, 2 = `lt2`, 3 = `dk2`, poi `accent1`–`accent6`, `hlink`, `folHlink`; `dk1` e `lt1` sono `sysClr` e valgono il loro `lastClr`. Lo `XlThemeColor` 1 di COM (`xlThemeColorDark1`) è l'indice 0, cioè il bianco.
+- Le tinte che Excel scrive sono quantizzate: 0,25 diventa `0.249977111117893` (8191/32767), −0,5 diventa `-0.499984740745262`.
+- HLSMAX 240 con la luminanza tinta troncata e i canali arrotondati riproduce 85 riempimenti su 96; gli 11 diversi (nero con le tinte positive, alcuni accenti a 0,25 e accent6 da 0,4 a 0,8) lo sono di 1–2 per canale ([#214](https://github.com/zen-sol/cellstream/issues/214)). I font danno gli stessi RGB dei riempimenti.
