@@ -8,6 +8,7 @@
 use std::collections::VecDeque;
 use std::io::{Read, Seek};
 
+use super::container::BOF;
 use super::record::kind;
 use super::records::{Records, broken};
 use super::string_table::StringTable;
@@ -16,12 +17,16 @@ use crate::columns::xlsx_pixels;
 use crate::memory::MemoryBudget;
 use crate::row::RowBuffer;
 use crate::serial::{DateKind, DateSystem, serial_value};
-use crate::{Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
+use crate::{CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
 
 /// The `fHidden` bit of the options of [MS-XLS] 2.4.53 `ColInfo`.
 const HIDDEN: u16 = 0x0001;
 /// Bytes accounted for each column width.
 const WIDTH_ESTIMATE: usize = 12;
+/// Bytes accounted for each merged range.
+const RANGE_ESTIMATE: usize = 12;
+/// The size of [MS-XLS] 2.5.208 `Ref8`.
+const REF8: usize = 8;
 /// The last column of the grid of xls (spec §9.0).
 const MAX_COLUMN: u16 = 255;
 /// The size of [MS-XLS] 2.5.218 `RkRec`: an XF index and an `RkNumber`.
@@ -74,6 +79,8 @@ pub(super) struct SheetRows {
     widths: Vec<(u16, u16, u16)>,
     /// The last column of the last `ColInfo`, for the order.
     last_width: Option<u16>,
+    /// The merged ranges, read with the rows (spec §5.5).
+    merges: Vec<CellRange>,
 }
 
 impl SheetRows {
@@ -86,6 +93,7 @@ impl SheetRows {
             done: false,
             widths: Vec::new(),
             last_width: None,
+            merges: Vec::new(),
         }
     }
 
@@ -109,7 +117,7 @@ impl SheetRows {
         let mut current: Option<u16> = None;
         loop {
             let Some(next) = self.queue.front() else {
-                if self.done || !self.read_record(records)? {
+                if self.done || !self.read_record(records, budget)? {
                     self.done = true;
                     return Ok(current.is_some());
                 }
@@ -175,6 +183,9 @@ impl SheetRows {
         loop {
             match records.next()? {
                 Some(kind::COL_INFO) => self.col_info(records, budget)?,
+                Some(record @ (BOF | kind::MERGE_CELLS)) => {
+                    self.take(Some(record), records, budget)?;
+                }
                 Some(
                     record @ (kind::EOF
                     | kind::ROW
@@ -189,7 +200,7 @@ impl SheetRows {
                     | kind::LABEL
                     | kind::RSTRING),
                 ) => {
-                    self.done = !self.take(Some(record), records)?;
+                    self.done = !self.take(Some(record), records, budget)?;
                     return Ok(());
                 }
                 Some(_) => {}
@@ -243,18 +254,110 @@ impl SheetRows {
         Ok(())
     }
 
+    /// Whether the rows reached the EOF of the Sheet.
+    pub(super) fn is_done(&self) -> bool {
+        self.done && self.queue.is_empty()
+    }
+
+    /// The merged ranges read so far.
+    pub(super) fn merges(&self) -> &[CellRange] {
+        &self.merges
+    }
+
+    /// An [MS-XLS] 2.4.168 `MergeCells`: the ranges present count, not
+    /// `cmcs`; as `<mergeCell>` in xlsx (spec §9.1), a range past the grid
+    /// is broken, a backward one is normalised, one of a single Cell is
+    /// skipped.
+    fn merge_cells<R: Read>(
+        &mut self,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let mut cmcs = [0; 2];
+        records.read(&mut cmcs)?;
+        while records.left() >= REF8 {
+            let mut data = [0; REF8];
+            records.read(&mut data)?;
+            let field = |at: usize| u16::from_le_bytes([data[at], data[at + 1]]);
+            let (rows, columns) = ((field(0), field(2)), (field(4), field(6)));
+            let (first_row, last_row) = (rows.0.min(rows.1), rows.0.max(rows.1));
+            let (first_column, last_column) = (columns.0.min(columns.1), columns.0.max(columns.1));
+            if last_column > MAX_COLUMN {
+                return Err(broken(&format!(
+                    "the merged range of columns {first_column} to {last_column} is past the grid"
+                ))
+                .with_location(self.location()));
+            }
+            if (first_row, first_column) == (last_row, last_column) {
+                continue;
+            }
+            let range = CellRange::new(
+                u32::from(first_row),
+                first_column,
+                u32::from(last_row),
+                last_column,
+            );
+            if let Some(range) = range {
+                budget
+                    .reserve(RANGE_ESTIMATE)
+                    .map_err(|error| error.with_location(self.location()))?;
+                self.merges.push(range);
+            }
+        }
+        Ok(())
+    }
+
+    /// Skips the substream whose BOF was just read, up to its EOF, with the
+    /// substreams nested in it.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] if the stream ends first.
+    fn skip_substream<R: Read>(&self, records: &mut Records<R>) -> Result<()> {
+        let mut depth = 1_usize;
+        while depth > 0 {
+            match records.next()? {
+                Some(BOF) => depth += 1,
+                Some(kind::EOF) => depth -= 1,
+                Some(_) => {}
+                None => return Err(self.no_eof()),
+            }
+        }
+        Ok(())
+    }
+
     /// Reads the next record into the queue; `false` at the EOF of the
     /// Sheet.
-    fn read_record<R: Read>(&mut self, records: &mut Records<R>) -> Result<bool> {
+    fn read_record<R: Read>(
+        &mut self,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
         let record = records.next()?;
-        self.take(record, records)
+        self.take(record, records, budget)
     }
 
     /// Puts the data of `record`, just read, into the queue; `false` at the
     /// EOF of the Sheet.
-    fn take<R: Read>(&mut self, record: Option<u16>, records: &mut Records<R>) -> Result<bool> {
+    fn take<R: Read>(
+        &mut self,
+        record: Option<u16>,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
         match record {
             Some(kind::EOF) => Ok(false),
+            // Spec §9.2: a nested substream (an embedded chart) is skipped
+            // to its EOF without touching the Cells.
+            Some(BOF) => {
+                self.skip_substream(records)?;
+                Ok(true)
+            }
+            // [MS-XLS] 2.4.168 MergeCells, after the Cells.
+            Some(kind::MERGE_CELLS) => {
+                self.merge_cells(records, budget)?;
+                Ok(true)
+            }
             // Spec §5.4: the widths come before the data.
             Some(kind::COL_INFO) => Err(Error::new(
                 ErrorKind::Corrupt,

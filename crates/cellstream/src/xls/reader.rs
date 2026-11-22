@@ -295,16 +295,22 @@ impl<R: Read + Seek> Reader<R> {
         ))
     }
 
-    /// The merged ranges of the selected Sheet.
+    /// The merged ranges of the selected Sheet (spec §5.5), after its last
+    /// row: in xls they come after the Cells.
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
-    ///   error poisoned the Reader;
-    /// - [`ErrorKind::UnsupportedFormat`] until they are read (4.29).
+    /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    /// or if an earlier error poisoned the Reader.
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
         self.check_selected()?;
-        Err(not_yet("the merged ranges"))
+        match &self.rows {
+            Some(rows) if rows.is_done() => Ok(rows.merges()),
+            _ => Err(Error::new(
+                ErrorKind::Usage,
+                "merged_ranges comes after the last row of the Sheet",
+            )),
+        }
     }
 
     /// The string at `index` of the Shared Strings Table, loaded the first
@@ -1615,6 +1621,107 @@ mod tests {
                 .collect();
             assert_eq!(shown, expected);
         }
+    }
+
+    // Spec §5.5, §9.2: `merged` saved by Excel desktop as xls and as xlsx
+    // gives the same merged ranges, after the last row.
+    #[test]
+    fn excel_merged_ranges_match_their_xlsx() {
+        let mut xls = Reader::open(fixture("merged.xls"), ReadOptions::default()).unwrap();
+        let mut xlsx =
+            crate::xlsx::Reader::open(fixture("merged.xlsx"), ReadOptions::default()).unwrap();
+        xls.select_sheet(0).unwrap();
+        xlsx.select_sheet(0).unwrap();
+        while xls.next_row().unwrap().is_some() {}
+        while xlsx.next_row().unwrap().is_some() {}
+        let expected = xlsx.merged_ranges().unwrap().to_vec();
+        assert!(expected.len() >= 4);
+        assert_eq!(xls.merged_ranges().unwrap(), expected);
+    }
+
+    /// A [MS-XLS] 2.4.168 `MergeCells` record with `ranges` as (first row,
+    /// last row, first column, last column), and `cmcs` as its count.
+    fn merge_cells(cmcs: u16, ranges: &[[u16; 4]]) -> (u16, Vec<u8>) {
+        let mut data = cmcs.to_le_bytes().to_vec();
+        data.extend(ranges.iter().flatten().flat_map(|v| v.to_le_bytes()));
+        (kind::MERGE_CELLS, data)
+    }
+
+    fn range(first_row: u32, first_column: u16, last_row: u32, last_column: u16) -> CellRange {
+        CellRange::new(first_row, first_column, last_row, last_column).unwrap()
+    }
+
+    // Spec §5.5, §9.2: MergeCells as `<mergeCell>` in xlsx (§9.1): after the
+    // last row; the ranges present count, not `cmcs`; a backward range is
+    // normalised, one of a single Cell skipped, one past the grid broken.
+    #[test]
+    fn merged_ranges_follow_the_rules_of_xlsx() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let sheet = [
+            number(0, 0, 15, 1.0),
+            merge_cells(9, &[[0, 0, 0, 3], [5, 2, 4, 1], [7, 7, 7, 7]]),
+            merge_cells(1, &[[10, 20, 0, 255]]),
+        ];
+        let mut reader = Reader::open(book(&globals, &sheet), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        assert_eq!(reader.merged_ranges().unwrap_err().kind(), ErrorKind::Usage);
+        while reader.next_row().unwrap().is_some() {}
+        assert_eq!(
+            reader.merged_ranges().unwrap(),
+            [range(0, 0, 0, 3), range(2, 1, 5, 4), range(10, 0, 20, 255)]
+        );
+        let sheet = [merge_cells(1, &[[0, 1, 0, 256]])];
+        let error = rows_of(book(&globals, &sheet)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+    }
+
+    // Spec §9.2: a nested substream (an embedded chart, [MS-XLS] 2.1.7.20.5
+    // OBJ, CHART) is skipped up to its EOF without touching the Cells.
+    #[test]
+    fn nested_substreams_are_skipped() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let chart_bof = (kind::BOF, vec![0x00, 0x06, 0x20, 0x00]);
+        let sheet = [
+            number(0, 1, 15, 1.0),
+            chart_bof.clone(),
+            number(0, 0, 15, 9.0),
+            chart_bof,
+            (kind::EOF, Vec::new()),
+            number(5, 5, 15, 9.0),
+            (kind::EOF, Vec::new()),
+            number(1, 0, 15, 2.0),
+        ];
+        let rows = rows_of(book(&globals, &sheet)).unwrap();
+        assert_eq!(
+            shown(&rows),
+            [
+                row(0, &[(1, Value::Number(1.0))]),
+                row(1, &[(0, Value::Number(2.0))])
+            ]
+        );
+    }
+
+    // Spec §5.5: the merged ranges of the phase 1 checklist read back from
+    // `excel-06-merged.xls`, resaved by Excel desktop.
+    #[test]
+    fn written_merged_ranges_read_back() {
+        let mut reader =
+            Reader::open(fixture("excel-06-merged.xls"), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        while reader.next_row().unwrap().is_some() {}
+        let mut ranges = reader.merged_ranges().unwrap().to_vec();
+        ranges.sort_by_key(|r| (r.first_row(), r.first_column()));
+        assert_eq!(
+            ranges,
+            [
+                range(0, 0, 0, 3),
+                range(2, 0, 5, 0),
+                range(2, 2, 4, 4),
+                range(9, 0, 1999, 25)
+            ]
+        );
     }
 
     // Spec §8.4; [MS-XLS] 2.5.129: `ifnt` 4 names no Font, and neither does
