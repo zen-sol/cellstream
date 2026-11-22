@@ -54,6 +54,22 @@ pub(crate) fn error_code(value: &ErrorValue) -> Result<u8> {
     })
 }
 
+/// The Error Value of an [MS-XLS] 2.5.198.2 `BErr`, the inverse of
+/// [`error_code`].
+pub(crate) fn error_value(code: u8) -> Option<ErrorValue> {
+    Some(match code {
+        0x00 => ErrorValue::Null,
+        0x07 => ErrorValue::Div0,
+        0x0F => ErrorValue::Value,
+        0x17 => ErrorValue::Ref,
+        0x1D => ErrorValue::Name,
+        0x24 => ErrorValue::Num,
+        0x2A => ErrorValue::Na,
+        0x2B => ErrorValue::GettingData,
+        _ => return None,
+    })
+}
+
 /// The Cached Result of a Formula, checked (spec §5.2, §9.2).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum CachedResult<'a> {

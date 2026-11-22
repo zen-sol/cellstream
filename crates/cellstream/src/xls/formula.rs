@@ -1,9 +1,12 @@
-//! The functions of the xls formula compiler (spec §9.2): the BIFF8 table of
+//! The Formulas of xls: the compiler and the decompiler of the Ptg tokens
+//! (spec §4.4, §9.2), and the functions of the compiler: the BIFF8 table of
 //! [MS-XLS] 2.5.198.17 Ftab, restricted to the functions ECMA-376-1
 //! §18.17.7 defines.
 
 mod compiler;
 pub(super) use compiler::{Compiled, compile};
+mod decompiler;
+mod ptg;
 #[rustfmt::skip]
 mod functions;
 

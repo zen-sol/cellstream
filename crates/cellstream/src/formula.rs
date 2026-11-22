@@ -9,6 +9,8 @@ mod parser;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use parser::MAX_NESTING;
+
 use self::ast::{
     Area, Argument, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
 };
@@ -144,6 +146,12 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
     .ok()?;
     as_read(&mut formula.expr);
     Some(emit::canonical(&formula))
+}
+
+/// The text of `formula` in Canonical Formula Syntax, with its `=` (spec
+/// §5.2).
+pub(crate) fn canonical(formula: &Formula) -> String {
+    emit::canonical(formula)
 }
 
 /// The last 0-based row of the xlsx grid (spec §9.0).
