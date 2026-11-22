@@ -58,6 +58,9 @@ pub(super) const REF_3D: u8 = 0x1A;
 pub(super) const AREA_3D: u8 = 0x1B;
 /// 2.5.198.87 `PtgRefErr3d`, without its class.
 pub(super) const REF_ERR_3D: u8 = 0x1C;
+/// 2.5.198.30 `PtgAreaErr3d`, without its class.
+#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
+pub(super) const AREA_ERR_3D: u8 = 0x1D;
 /// 2.5.198.26 `PtgAdd`, the first value operator.
 pub(super) const ADD: u8 = 0x03;
 /// 2.5.198.90 `PtgSub`.

@@ -5,6 +5,7 @@ use std::fmt;
 use std::io::{Read, Seek};
 
 use super::container::{BOF, WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
+use super::link_table::LinkTable;
 use super::record::kind;
 use super::records::{Records, broken};
 use super::rows::{Context, SheetRows};
@@ -64,6 +65,9 @@ pub struct Reader<R> {
     properties: Option<DocumentProperties>,
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Option<Error>,
+    /// The links of the Formulas to the Sheets (spec §9.2).
+    #[expect(dead_code, reason = "the decompiler uses them from 4.32")]
+    links: LinkTable,
 }
 
 impl<R> fmt::Debug for Reader<R> {
@@ -95,6 +99,8 @@ struct Globals {
     /// The stream position of the SST record.
     strings: Option<u64>,
     styles: StyleRecords,
+    /// The links of the Formulas to the Sheets (spec §9.2).
+    links: LinkTable,
 }
 
 /// A Sheet of `BoundSheet8`: name, visibility, position and type.
@@ -131,6 +137,7 @@ impl<R: Read + Seek> Reader<R> {
             date1904,
             strings,
             styles,
+            links,
         } = read_globals(&mut stream.records, &mut budget)?;
         let stylesheet = styles.build(&mut budget)?;
         let mut sheets = Vec::new();
@@ -163,6 +170,7 @@ impl<R: Read + Seek> Reader<R> {
             row: RowBuffer::default(),
             properties: None,
             poisoned: None,
+            links,
         })
     }
 
@@ -415,6 +423,7 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
     let mut date1904 = false;
     let mut strings = None;
     let mut styles = StyleRecords::default();
+    let mut links = LinkTable::default();
     loop {
         match records.next()? {
             Some(kind::EOF) => {
@@ -423,9 +432,11 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
                     date1904,
                     strings,
                     styles,
+                    links,
                 });
             }
             Some(kind) if styles.read(kind, records, budget)? => {}
+            Some(kind) if links.read(kind, records, budget)? => {}
             // Spec §10.2: loaded at the first string asked.
             Some(kind::SST) => strings = Some(records.record_start()),
             // Spec §9.2 (user decision 4.25): `FilePass` anywhere in the
@@ -592,6 +603,19 @@ mod tests {
         let mut file = cfb.into_inner();
         file.set_position(0);
         file
+    }
+
+    // Spec §9.2 (user decision 4.31): `SupBook` and `ExternSheet` records
+    // that cannot be read never fail opening; the links count in the Memory
+    // Budget (§10.1).
+    #[test]
+    fn link_records_never_fail_opening() {
+        let broken = [(0x01AE, vec![1]), (0x0017, vec![5, 0, 1])];
+        assert!(Reader::open(workbook(&broken), ReadOptions::default()).is_ok());
+        let many = vec![(0x01AE, vec![1, 0, 1, 4]); 70_000];
+        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let error = Reader::open(workbook(&many), options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 
     // Spec §9.1, §9.2: a Workbook without a Shared Strings Table has no

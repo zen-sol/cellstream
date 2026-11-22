@@ -154,6 +154,53 @@ pub(crate) fn canonical(formula: &Formula) -> String {
     emit::canonical(formula)
 }
 
+/// Whether the Sheet prefix from `first` to `last` needs apostrophes: a
+/// name reads as a cell (`A1`, `R1C1`), or the parser does not read the
+/// bare names back as the same Sheets (spec §9.2, user decision 4.31).
+pub(crate) fn needs_quotes(first: &str, last: Option<&str>) -> bool {
+    if std::iter::once(first).chain(last).any(parser::is_cell_like) {
+        return true;
+    }
+    let bare = Sheets {
+        workbook: None,
+        first: first.to_owned(),
+        last: last.map(str::to_owned),
+        quoted: false,
+    };
+    let a1 = ast::CellRef {
+        column: ast::Column {
+            index: 0,
+            absolute: false,
+        },
+        row: ast::Row {
+            index: 0,
+            absolute: false,
+        },
+    };
+    let text = emit::canonical(&Formula {
+        expr: Expr::Operand(ast::Operand {
+            before: String::new(),
+            kind: OperandKind::Reference(Reference {
+                sheets: Some(bare.clone()),
+                area: Area::Cell(a1),
+            }),
+            after: String::new(),
+        }),
+    });
+    !matches!(
+        parser::parse(&text),
+        Ok(Formula {
+            expr: Expr::Operand(ast::Operand {
+                kind: OperandKind::Reference(Reference {
+                    sheets: Some(read),
+                    ..
+                }),
+                ..
+            }),
+        }) if read == bare
+    )
+}
+
 /// The last 0-based row of the xlsx grid (spec §9.0).
 const MAX_ROW: i64 = 1_048_575;
 /// The last 0-based column of the xlsx grid.
