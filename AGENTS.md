@@ -23,10 +23,10 @@ Alla fine di ogni sessione di grilling, gli spunti di miglioria o di indagine em
 
 Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si divide nel maggior numero possibile di sotto-parti e si propone la divisione all'utente.
 
-- **Una PR per sotto-parte**, aperta da `main` e fusa subito. Mai PR impilate.
+- **Una PR per sotto-parte**, aperta da `main` e fusa subito con `scripts/merge`, che attende la CI. Mai PR impilate.
 - **Un'issue di tracciamento** elenca le sotto-parti come caselle.
 - **Alla fine di ogni sotto-parte**:
-  - si spunta la casella;
+  - si spunta la casella con `python scripts/tick.py ISSUE SOTTOPARTE PR`;
   - si aggiunge un commento di passaggio: cosa è fatto, cosa viene dopo, quali trappole ci sono;
   - si aggiorna ciò che serve per riprendere in un'altra sessione, come la mappa o le issue `futuro`.
 - **Lacune della spec**: una lacuna trovata scrivendo il codice è una domanda per l'utente o un'issue `futuro`, mai una decisione presa da soli.

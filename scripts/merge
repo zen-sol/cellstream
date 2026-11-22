@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Squash-merge a PR once its CI has passed, then return to an updated main.
+#
+#   scripts/merge [PR]   default: the PR of the current branch
+#
+# Right after a push GitHub reports no checks for a few seconds: wait for
+# them to appear before watching them.
+set -uo pipefail
+pr=${1:-}
+
+for _ in $(seq 1 24); do
+  gh pr checks $pr 2>/dev/null | grep -q . && break
+  sleep 5
+done
+if ! gh pr checks $pr --watch --fail-fast -i 15 >/dev/null; then
+  gh pr checks $pr
+  echo "merge: the CI did not pass; nothing merged" >&2
+  exit 1
+fi
+
+gh pr merge $pr --squash --delete-branch >/dev/null 2>&1
+if [ "$(gh pr view $pr --json state -q .state)" != MERGED ]; then
+  echo "merge: gh pr merge failed" >&2
+  exit 1
+fi
+# main may be checked out by another worktree: then only fetch.
+{ git switch -q main 2>/dev/null && git pull -q --ff-only; } || git fetch -q origin
+git log --oneline -1 origin/main
