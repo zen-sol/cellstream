@@ -5,3 +5,4 @@ Cargo.lock.bak
 .idea/
 *.swp
 .claude/settings.local.json
+/.specs/
