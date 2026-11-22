@@ -11,6 +11,7 @@ use super::rows::{Context, SheetRows};
 use super::string_table::StringTable;
 use super::strings::short_xl_unicode_string;
 use super::stylesheet::StyleRecords;
+use super::summary_information;
 use crate::memory::MemoryBudget;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
@@ -59,6 +60,8 @@ pub struct Reader<R> {
     rows: Option<SheetRows>,
     /// The buffer of the current row.
     row: RowBuffer,
+    /// The Document Properties, once read.
+    properties: Option<DocumentProperties>,
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Option<Error>,
 }
@@ -158,6 +161,7 @@ impl<R: Read + Seek> Reader<R> {
             selected: None,
             rows: None,
             row: RowBuffer::default(),
+            properties: None,
             poisoned: None,
         })
     }
@@ -268,15 +272,35 @@ impl<R: Read + Seek> Reader<R> {
         }
     }
 
-    /// The Document Properties of the Workbook.
+    /// The Document Properties of the Workbook (spec §5.6), read the first
+    /// time from the `SummaryInformation` stream: all `None` without it,
+    /// and `None` for a field that cannot be read.
     ///
     /// # Errors
     ///
+    /// - [`ErrorKind::Corrupt`] for a stream whose structure cannot be
+    ///   read, which does not poison the Reader;
     /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
-    /// - [`ErrorKind::UnsupportedFormat`] until they are read (4.30).
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the stream does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn properties(&mut self) -> Result<DocumentProperties> {
         self.check_poisoned()?;
-        Err(not_yet("the Document Properties"))
+        if let Some(properties) = &self.properties {
+            return Ok(properties.clone());
+        }
+        match read_properties(&mut self.stream.compound_file, &mut self.budget) {
+            Ok(properties) => {
+                self.properties = Some(properties.clone());
+                Ok(properties)
+            }
+            Err(error) => {
+                // Spec §8.2: Corrupt from properties() does not poison.
+                if error.poisons() && error.kind() != ErrorKind::Corrupt {
+                    self.poisoned = Some(error.share());
+                }
+                Err(error)
+            }
+        }
     }
 
     /// The explicit column widths of the selected Sheet (spec §5.4), at any
@@ -347,12 +371,34 @@ impl<R: Read + Seek> Reader<R> {
     }
 }
 
-/// The error for what the reader of xls does not read yet.
-fn not_yet(what: &str) -> Error {
-    Error::new(
-        ErrorKind::UnsupportedFormat,
-        format!("reading {what} of xls is not available yet"),
-    )
+/// The Document Properties of the `SummaryInformation` stream of
+/// `compound_file`, all `None` without it (spec §5.6). The stream counts in
+/// the Memory Budget while it is read.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for a stream whose structure cannot be read;
+/// [`ErrorKind::MemoryBudgetExceeded`] if it does not fit;
+/// [`ErrorKind::Io`] if reading fails.
+fn read_properties<R: Read + Seek>(
+    compound_file: &mut ::cfb::CompoundFile<R>,
+    budget: &mut MemoryBudget,
+) -> Result<DocumentProperties> {
+    let name = format!("/{}", summary_information::STREAM_NAME);
+    if !compound_file.is_stream(&name) {
+        return Ok(DocumentProperties::default());
+    }
+    let io = |error| Error::io("cannot read the SummaryInformation stream", error);
+    let mut stream = compound_file.open_stream(&name).map_err(io)?;
+    let len = usize::try_from(stream.len()).unwrap_or(usize::MAX);
+    budget.reserve(len)?;
+    let mut bytes = Vec::with_capacity(len);
+    let read = stream
+        .read_to_end(&mut bytes)
+        .map_err(io)
+        .and_then(|_| summary_information::decode(&bytes));
+    budget.release(len);
+    read
 }
 
 /// The Sheets of `BoundSheet8`, the date system and where the SST is, from
@@ -1722,6 +1768,185 @@ mod tests {
                 range(9, 0, 1999, 25)
             ]
         );
+    }
+
+    // Spec §5.6, §9.2: `properties` saved by Excel desktop as xls (CodePage
+    // 65001, the empty author as four nulls) and as xlsx gives the same
+    // Document Properties.
+    #[test]
+    fn excel_properties_match_their_xlsx() {
+        let mut xls = Reader::open(fixture("properties.xls"), ReadOptions::default()).unwrap();
+        let mut xlsx =
+            crate::xlsx::Reader::open(fixture("properties.xlsx"), ReadOptions::default()).unwrap();
+        let expected = xlsx.properties().unwrap();
+        assert_eq!(expected.author.as_deref(), Some(""));
+        assert_eq!(xls.properties().unwrap(), expected);
+    }
+
+    // Spec §5.6: the Document Properties of the phase 1 checklist read back
+    // from `excel-01-properties.xls`, resaved by Excel desktop, which set
+    // the last author and the modification time; and from the xls Writer,
+    // with a null inside a string (user decision 4.30: it stays).
+    #[test]
+    fn written_properties_read_back() {
+        let mut reader =
+            Reader::open(fixture("excel-01-properties.xls"), ReadOptions::default()).unwrap();
+        let mut expected = DocumentProperties {
+            title: Some("Titolo è € 日本語".into()),
+            subject: Some("Oggetto con emoji 😀".into()),
+            author: Some("Autore Àccentato".into()),
+            keywords: Some("uno, due, tre".into()),
+            description: Some("Descrizione\nsu due righe".into()),
+            last_modified_by: Some("cellstream".into()),
+            created: Some(crate::Timestamp::from_unix_seconds(1_709_296_496)),
+            modified: Some(crate::Timestamp::from_unix_seconds(1_795_115_967)),
+        };
+        assert_eq!(reader.properties().unwrap(), expected);
+
+        expected.title = Some("a\0b".into());
+        expected.last_modified_by = Some(String::new());
+        expected.modified = Some(crate::Timestamp::from_unix_seconds(-11_644_473_600));
+        let options = crate::WriteOptions::default().properties(expected.clone());
+        let mut writer = crate::xls::Writer::create(Vec::new(), options).unwrap();
+        writer.start_sheet("Sheet1", &[]).unwrap();
+        let bytes = Cursor::new(writer.finish().unwrap());
+        let mut reader = Reader::open(bytes, ReadOptions::default()).unwrap();
+        assert_eq!(reader.properties().unwrap(), expected);
+    }
+
+    /// A Compound File with an empty Workbook and `summary` as its
+    /// `SummaryInformation` stream.
+    fn with_summary(summary: &[u8]) -> Cursor<Vec<u8>> {
+        let bytes = workbook(&[]).into_inner();
+        let mut cfb = ::cfb::CompoundFile::open(Cursor::new(bytes)).unwrap();
+        cfb.create_stream("/\u{5}SummaryInformation")
+            .unwrap()
+            .write_all(summary)
+            .unwrap();
+        let mut file = cfb.into_inner();
+        file.set_position(0);
+        file
+    }
+
+    /// A `SummaryInformation` stream ([MS-OLEPS] 2.21) with one property set
+    /// of `properties` as (identifier, typed value).
+    fn summary(properties: &[(u32, Vec<u8>)]) -> Vec<u8> {
+        let mut set = Vec::new();
+        let pairs = 8 + 8 * properties.len();
+        let size = pairs + properties.iter().map(|(_, v)| v.len()).sum::<usize>();
+        set.extend(u32::try_from(size).unwrap().to_le_bytes());
+        set.extend(u32::try_from(properties.len()).unwrap().to_le_bytes());
+        let mut offset = pairs;
+        for (id, value) in properties {
+            set.extend(id.to_le_bytes());
+            set.extend(u32::try_from(offset).unwrap().to_le_bytes());
+            offset += value.len();
+        }
+        for (_, value) in properties {
+            set.extend(value);
+        }
+        let mut stream = vec![0xFE, 0xFF, 0, 0, 0, 0, 0, 0];
+        stream.extend([0; 16]);
+        stream.extend(1_u32.to_le_bytes());
+        stream.extend([
+            0xE0, 0x85, 0x9F, 0xF2, 0xF9, 0x4F, 0x68, 0x10, 0xAB, 0x91, 0x08, 0x00, 0x2B, 0x27,
+            0xB3, 0xD9,
+        ]);
+        stream.extend(48_u32.to_le_bytes());
+        stream.extend(set);
+        stream
+    }
+
+    /// A typed value ([MS-OLEPS] 2.15): `kind`, padding, then `data`, padded
+    /// to 4 bytes.
+    fn typed(kind: u16, data: &[u8]) -> Vec<u8> {
+        let mut value = kind.to_le_bytes().to_vec();
+        value.extend([0, 0]);
+        value.extend(data);
+        value.resize(value.len().div_ceil(4) * 4, 0);
+        value
+    }
+
+    /// A string of `bytes` with its `Size` (or `Length`) field `size`.
+    fn sized(size: u32, bytes: &[u8]) -> Vec<u8> {
+        let mut data = size.to_le_bytes().to_vec();
+        data.extend(bytes);
+        data
+    }
+
+    fn utf16_bytes(text: &str) -> Vec<u8> {
+        text.encode_utf16().flat_map(u16::to_le_bytes).collect()
+    }
+
+    // Spec §5.6 (user decisions 4.30); [MS-OLEPS] 2.5, 2.7, 2.8, 2.18.2:
+    // CodePage 1200 strings are UTF-16, VT_LPWSTR is read too, trailing
+    // nulls go; without CodePage the strings are None and the dates read; a
+    // value past the property set is None.
+    #[test]
+    fn summary_information_strings_and_dates_are_read() {
+        let title = utf16_bytes("Titolo 日本\0\0");
+        let subject = utf16_bytes("wide");
+        let filetime = (11_644_473_600_u64 + 60) * 10_000_000;
+        let stream = summary(&[
+            (1, typed(0x0002, &1200_u16.to_le_bytes())),
+            (
+                2,
+                typed(0x001E, &sized(u32::try_from(title.len()).unwrap(), &title)),
+            ),
+            (3, typed(0x001F, &sized(4, &subject))),
+            (12, typed(0x0040, &filetime.to_le_bytes())),
+            (13, typed(0x0003, &[1, 0, 0, 0])),
+        ]);
+        let mut reader = Reader::open(with_summary(&stream), ReadOptions::default()).unwrap();
+        let properties = reader.properties().unwrap();
+        assert_eq!(properties.title.as_deref(), Some("Titolo 日本"));
+        assert_eq!(properties.subject.as_deref(), Some("wide"));
+        assert_eq!(
+            properties.created,
+            Some(crate::Timestamp::from_unix_seconds(60))
+        );
+        assert_eq!(properties.modified, None);
+
+        let stream = summary(&[
+            (2, typed(0x001E, &sized(2, b"a\0"))),
+            (12, typed(0x0040, &filetime.to_le_bytes())),
+            (4, typed(0x001E, &sized(400, b"past"))),
+        ]);
+        let mut reader = Reader::open(with_summary(&stream), ReadOptions::default()).unwrap();
+        let properties = reader.properties().unwrap();
+        assert_eq!(properties.title, None);
+        assert_eq!(properties.author, None);
+        assert!(properties.created.is_some());
+
+        let mut reader = Reader::open(workbook(&[]), ReadOptions::default()).unwrap();
+        assert_eq!(reader.properties().unwrap(), DocumentProperties::default());
+    }
+
+    // Spec §5.6, §8.2: a SummaryInformation whose structure cannot be read
+    // gives Corrupt from properties() only, without poisoning the Reader.
+    #[test]
+    fn broken_summary_information_is_corrupt_without_poisoning() {
+        let good = summary(&[(1, typed(0x0002, &65001_u16.to_le_bytes()))]);
+        let mut wrong_order = good.clone();
+        wrong_order[0] = 0xFF;
+        let mut other_set = good.clone();
+        other_set[28] = 0;
+        let mut set_past = good.clone();
+        set_past[44] = 0xF0;
+        let mut pairs_past = good.clone();
+        pairs_past[52] = 9;
+        for stream in [
+            good[..40].to_vec(),
+            wrong_order,
+            other_set,
+            set_past,
+            pairs_past,
+        ] {
+            let mut reader = Reader::open(with_summary(&stream), ReadOptions::default()).unwrap();
+            let error = reader.properties().unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+            assert!(reader.sheets().is_ok());
+        }
     }
 
     // Spec §8.4; [MS-XLS] 2.5.129: `ifnt` 4 names no Font, and neither does

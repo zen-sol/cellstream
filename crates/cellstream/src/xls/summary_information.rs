@@ -74,6 +74,129 @@ pub(crate) fn encode(properties: &DocumentProperties) -> Result<Option<Vec<u8>>>
     Ok(Some(stream))
 }
 
+/// The Document Properties of the `SummaryInformation` stream `stream`
+/// (spec §5.6): a field that cannot be read is `None`.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) for a stream whose
+/// structure cannot be read: a header, a property set or its identifiers
+/// past the stream, a byte order other than little endian, a first
+/// property set that is not `SummaryInformation`.
+pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
+    let broken = |why: &str| {
+        crate::Error::new(
+            crate::ErrorKind::Corrupt,
+            format!("the SummaryInformation of the xls is broken: {why}"),
+        )
+        .with_location(crate::Location::default().with_part(STREAM_NAME))
+    };
+    // [MS-OLEPS] 2.21 PropertySetStream.
+    if stream.len() < HEADER_LEN || read_u16(stream, 0) != Some(0xFFFE) {
+        return Err(broken("the header cannot be read"));
+    }
+    if read_u32(stream, 24) == Some(0) || stream.get(28..44) != Some(&FMTID_SUMMARY_INFORMATION) {
+        return Err(broken("the first property set is not SummaryInformation"));
+    }
+    // [MS-OLEPS] 2.20 PropertySet: Size, NumProperties, then the pairs.
+    let set = read_u32(stream, 44)
+        .and_then(|offset| stream.get(usize::try_from(offset).ok()?..))
+        .and_then(|set| {
+            let size = usize::try_from(read_u32(set, 0)?).ok()?;
+            set.get(..size)
+        })
+        .ok_or_else(|| broken("the property set is past the stream"))?;
+    let count = read_u32(set, 4)
+        .and_then(|count| usize::try_from(count).ok())
+        .filter(|&count| count.checked_mul(8).and_then(|n| n.checked_add(8)) <= Some(set.len()))
+        .ok_or_else(|| broken("the property identifiers are past the property set"))?;
+    // The first of two properties with the same identifier wins.
+    let mut values: Vec<(u32, &[u8])> = Vec::with_capacity(count);
+    for pair in 0..count {
+        let at = 8 + 8 * pair;
+        let (Some(id), Some(offset)) = (read_u32(set, at), read_u32(set, at + 4)) else {
+            continue;
+        };
+        if values.iter().any(|(seen, _)| *seen == id) {
+            continue;
+        }
+        if let Some(value) = usize::try_from(offset).ok().and_then(|o| set.get(o..)) {
+            values.push((id, value));
+        }
+    }
+    let value = |id: u32| values.iter().find(|(seen, _)| *seen == id).map(|(_, v)| *v);
+    // [MS-OLEPS] 2.18.2: without it the strings cannot be read (user
+    // decision 4.30).
+    let code_page = value(CODEPAGE)
+        .filter(|v| read_u16(v, 0) == Some(VT_I2))
+        .and_then(|v| read_u16(v, 4));
+    let text = |id: u32| value(id).and_then(|v| string_value(v, code_page));
+    let time = |id: u32| value(id).and_then(filetime);
+    Ok(DocumentProperties {
+        title: text(PIDSI_TITLE),
+        subject: text(PIDSI_SUBJECT),
+        author: text(PIDSI_AUTHOR),
+        keywords: text(PIDSI_KEYWORDS),
+        description: text(PIDSI_COMMENTS),
+        last_modified_by: text(PIDSI_LASTAUTHOR),
+        created: time(PIDSI_CREATE_DTM),
+        modified: time(PIDSI_LASTSAVE_DTM),
+    })
+}
+
+/// The text of a `TypedPropertyValue` ([MS-OLEPS] 2.15): a `VT_LPSTR` in
+/// `code_page` (2.5 `CodePageString`) or a `VT_LPWSTR` in UTF-16 (2.7
+/// `UnicodeString`, user decision 4.30), without its null terminator and
+/// trailing nulls; the nulls inside stay (user decision 4.30). `None` for
+/// another type, a value past the property set or bytes the code page does
+/// not decode.
+fn string_value(value: &[u8], code_page: Option<u16>) -> Option<String> {
+    let size = usize::try_from(read_u32(value, 4)?).ok()?;
+    let text = match read_u16(value, 0)? {
+        VT_LPSTR => {
+            let bytes = value.get(8..8_usize.checked_add(size)?)?;
+            match code_page? {
+                CP_WINUNICODE => utf16(bytes)?,
+                CP_UTF8 => String::from_utf8(bytes.to_vec()).ok()?,
+                _ => return None,
+            }
+        }
+        VT_LPWSTR => utf16(value.get(8..8_usize.checked_add(size.checked_mul(2)?)?)?)?,
+        _ => return None,
+    };
+    Some(text.trim_end_matches('\0').to_owned())
+}
+
+/// UTF-16 little endian; a lone surrogate becomes U+FFFD, as in the
+/// strings of BIFF8 (spec §9.2). `None` for an odd number of bytes.
+fn utf16(bytes: &[u8]) -> Option<String> {
+    let (pairs, []) = bytes.as_chunks::<2>() else {
+        return None;
+    };
+    let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
+    Some(String::from_utf16_lossy(&units))
+}
+
+/// The time of a `VT_FILETIME` ([MS-OLEPS] 2.8), to the second (spec §5.6).
+fn filetime(value: &[u8]) -> Option<crate::Timestamp> {
+    if read_u16(value, 0)? != VT_FILETIME {
+        return None;
+    }
+    let low = read_u32(value, 4)?;
+    let high = read_u32(value, 8)?;
+    let intervals = u64::from(high) << 32 | u64::from(low);
+    let seconds = i64::try_from(intervals / 10_000_000).ok()? - FILETIME_UNIX_EPOCH;
+    Some(crate::Timestamp::from_unix_seconds(seconds))
+}
+
+fn read_u16(bytes: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?))
+}
+
+fn read_u32(bytes: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
+}
+
 /// The bytes of the `PropertySetStream` before `PropertySet 0`.
 const HEADER_LEN: usize = 48;
 
@@ -97,10 +220,13 @@ const PIDSI_LASTSAVE_DTM: u32 = 0x0000_000D;
 // [MS-OLEPS] 2.2 PropertyType.
 const VT_I2: u16 = 0x0002;
 const VT_LPSTR: u16 = 0x001E;
+const VT_LPWSTR: u16 = 0x001F;
 const VT_FILETIME: u16 = 0x0040;
 
 /// UTF-8 ([MS-UCODEREF] 2.2.1), so that every string fits whole.
 const CP_UTF8: u16 = 65001;
+/// UTF-16 ([MS-OLEPS] 2.18.2 `CP_WINUNICODE`).
+const CP_WINUNICODE: u16 = 1200;
 
 /// Seconds from 1601-01-01 to 1970-01-01 ([MS-DTYP] 2.3.3 `FILETIME`).
 const FILETIME_UNIX_EPOCH: i64 = 11_644_473_600;
