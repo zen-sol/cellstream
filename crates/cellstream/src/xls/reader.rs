@@ -9,15 +9,17 @@ use super::record::kind;
 use super::records::{Records, broken};
 use super::string_table::StringTable;
 use super::strings::short_xl_unicode_string;
+use super::stylesheet::StyleRecords;
 use crate::memory::MemoryBudget;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::RowRef;
+use crate::serial::DateKind;
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Location, ReadOptions, Result,
     Style, StyleId,
 };
 
-/// The Style of a Cell without format, until the Styles are read (4.27).
+/// The Style of an id that names no XF (spec §8.4).
 static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
 
 /// [MS-XLS] 2.4.117 `FilePass`.
@@ -31,10 +33,9 @@ const SHEET_ESTIMATE: usize = 64;
 
 /// Streaming Read of an xls Workbook, one Sheet at a time.
 ///
-/// The rows, the Styles, the column widths, the merged ranges and the
-/// Document Properties of xls come in later sub-parts of phase 4: until
-/// then they give [`ErrorKind::UnsupportedFormat`], and every Style is the
-/// default.
+/// The rows, the column widths, the merged ranges and the Document
+/// Properties of xls come in later sub-parts of phase 4: until then they
+/// give [`ErrorKind::UnsupportedFormat`].
 pub struct Reader<R> {
     stream: WorkbookStream<R>,
     #[cfg_attr(
@@ -48,6 +49,14 @@ pub struct Reader<R> {
         expect(dead_code, reason = "the rows use it from sub-part 4.28")
     )]
     strings: StringTable,
+    /// The Styles, one per XF record (spec §5.3).
+    styles: Vec<Style>,
+    /// What the Number Format of each Style makes of a serial (spec §5.1).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the Number Cells use it from sub-part 4.28")
+    )]
+    date_kinds: Vec<Option<DateKind>>,
     sheets: Vec<SheetInfo>,
     /// The stream position of the BOF of each Sheet.
     positions: Vec<u64>,
@@ -71,11 +80,13 @@ impl<R> fmt::Debug for Reader<R> {
 }
 
 impl<R> Reader<R> {
-    /// The Style `id` of a Cell: the default until the Styles of xls are
-    /// read.
+    /// The Style `id` of a Cell, holding only what differs from the default
+    /// of the Workbook; an id that names no XF gives the default (spec
+    /// §5.3, §8.4).
     pub fn style(&self, id: StyleId) -> &Style {
-        let _ = id;
-        &DEFAULT_STYLE
+        id.index()
+            .and_then(|index| self.styles.get(index))
+            .unwrap_or(&DEFAULT_STYLE)
     }
 }
 
@@ -85,6 +96,7 @@ struct Globals {
     date1904: bool,
     /// The stream position of the SST record.
     strings: Option<u64>,
+    styles: StyleRecords,
 }
 
 /// A Sheet of `BoundSheet8`: name, visibility, position and type.
@@ -120,7 +132,9 @@ impl<R: Read + Seek> Reader<R> {
             sheets: bound,
             date1904,
             strings,
+            styles,
         } = read_globals(&mut stream.records, &mut budget)?;
+        let stylesheet = styles.build(&mut budget)?;
         let mut sheets = Vec::new();
         let mut positions = Vec::new();
         for sheet in bound {
@@ -140,6 +154,8 @@ impl<R: Read + Seek> Reader<R> {
                 strings,
                 options.temp_dir.clone().unwrap_or_else(std::env::temp_dir),
             ),
+            styles: stylesheet.styles,
+            date_kinds: stylesheet.date_kinds,
             sheets,
             positions,
             date1904,
@@ -307,6 +323,7 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
     let mut sheets = Vec::new();
     let mut date1904 = false;
     let mut strings = None;
+    let mut styles = StyleRecords::default();
     loop {
         match records.next()? {
             Some(kind::EOF) => {
@@ -314,8 +331,10 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
                     sheets,
                     date1904,
                     strings,
+                    styles,
                 });
             }
+            Some(kind) if styles.read(kind, records, budget)? => {}
             // Spec §10.2: loaded at the first string asked.
             Some(kind::SST) => strings = Some(records.record_start()),
             // Spec §9.2 (user decision 4.25): `FilePass` anywhere in the
@@ -404,6 +423,7 @@ mod tests {
     use std::io::{Cursor, Write};
 
     use super::*;
+    use crate::{Border, BorderStyle, Color, HAlign, Underline, VAlign};
 
     fn fixture(name: &str) -> File {
         File::open(format!(
@@ -462,12 +482,13 @@ mod tests {
         }
     }
 
-    // Spec §9.1, §9.2: a Workbook without a Shared Strings Table has no
-    // string at any index.
-    #[test]
-    fn without_a_shared_strings_table_there_is_no_string() {
+    /// A Compound File whose `Workbook` stream is the Globals Substream with
+    /// `globals` between its BOF and its EOF.
+    fn workbook(globals: &[(u16, Vec<u8>)]) -> Cursor<Vec<u8>> {
         let mut bytes = Vec::new();
-        for (kind, data) in [(0x0809_u16, &[0x00, 0x06, 0x05, 0x00][..]), (0x000A, &[])] {
+        let bof = (kind::BOF, vec![0x00, 0x06, 0x05, 0x00]);
+        let eof = (kind::EOF, Vec::new());
+        for (kind, data) in std::iter::once(&bof).chain(globals).chain([&eof]) {
             bytes.extend(kind.to_le_bytes());
             bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
             bytes.extend(data);
@@ -479,8 +500,345 @@ mod tests {
             .unwrap();
         let mut file = cfb.into_inner();
         file.set_position(0);
-        let mut reader = Reader::open(file, ReadOptions::default()).unwrap();
+        file
+    }
+
+    // Spec §9.1, §9.2: a Workbook without a Shared Strings Table has no
+    // string at any index.
+    #[test]
+    fn without_a_shared_strings_table_there_is_no_string() {
+        let mut reader = Reader::open(workbook(&[]), ReadOptions::default()).unwrap();
         let error = reader.shared_string(0).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt);
+    }
+
+    /// A [MS-XLS] 2.4.122 Font record: `name` in `points`, weight `bls`,
+    /// the flags of its second field, colour `icv` and underline `uls`.
+    fn font(name: &str, points: u16, bls: u16, flags: u16, icv: u16, uls: u8) -> (u16, Vec<u8>) {
+        let mut data = Vec::new();
+        data.extend((points * 20).to_le_bytes());
+        data.extend(flags.to_le_bytes());
+        data.extend(icv.to_le_bytes());
+        data.extend(bls.to_le_bytes());
+        data.extend([0, 0, uls, 0, 0, 0]);
+        data.extend([u8::try_from(name.len()).unwrap(), 0]);
+        data.extend(name.bytes());
+        (kind::FONT, data)
+    }
+
+    /// The four Font records every Workbook starts with: Arial 10, plain.
+    fn default_fonts() -> Vec<(u16, Vec<u8>)> {
+        vec![font("Arial", 10, 400, 0, 0x7FFF, 0); 4]
+    }
+
+    /// The data of a cell XF ([MS-XLS] 2.4.353, 2.5.20) with the Font index
+    /// `font` and the Number Format `format`, locked, bottom aligned, no
+    /// border, no fill.
+    fn cell_xf(font: u16, format: u16) -> [u8; 20] {
+        let mut xf = [0; 20];
+        xf[0..2].copy_from_slice(&font.to_le_bytes());
+        xf[2..4].copy_from_slice(&format.to_le_bytes());
+        xf[4] = 1;
+        xf[6] = 2 << 4;
+        xf[18..20].copy_from_slice(&(0x40_u16 | 0x41 << 7).to_le_bytes());
+        xf
+    }
+
+    /// The 16 XF records every Workbook starts with ([MS-XLS] 2.5.282):
+    /// 15 cell style XFs, then XF 15, the cell without format.
+    fn default_xfs() -> Vec<(u16, Vec<u8>)> {
+        let mut style = cell_xf(0, 0);
+        style[4..6].copy_from_slice(&0xFFF5_u16.to_le_bytes());
+        let mut xfs = vec![(kind::XF, style.to_vec()); 15];
+        xfs.push((kind::XF, cell_xf(0, 0).to_vec()));
+        xfs
+    }
+
+    fn style_of(reader: &Reader<Cursor<Vec<u8>>>, index: u32) -> Style {
+        reader.style(StyleId::from_test(index)).clone()
+    }
+
+    // Spec §5.3: a Style holds only what differs from XF 15, the Cell
+    // without format; [MS-XLS] 2.5.129: from 5 on, `ifnt` counts from 1.
+    #[test]
+    fn styles_hold_what_differs_from_xf_15() {
+        let mut globals = default_fonts();
+        globals.push(font("Arial", 10, 700, 0, 0x7FFF, 0));
+        globals.extend(default_xfs());
+        globals.push((kind::XF, cell_xf(5, 0).to_vec()));
+        let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
+        let mut bold = Style::default();
+        bold.font.bold = Some(true);
+        assert_eq!(style_of(&reader, 16), bold);
+        assert_eq!(style_of(&reader, 15), Style::default());
+        assert_eq!(style_of(&reader, 17), Style::default());
+    }
+
+    /// A Reader of a Workbook with `fonts` after the four default ones, the
+    /// 16 default XFs, then one cell XF per font.
+    fn with_fonts(fonts: Vec<(u16, Vec<u8>)>) -> Reader<Cursor<Vec<u8>>> {
+        let count = u16::try_from(fonts.len()).unwrap();
+        let mut globals = default_fonts();
+        globals.extend(fonts);
+        globals.extend(default_xfs());
+        globals.extend((5..5 + count).map(|ifnt| (kind::XF, cell_xf(ifnt, 0).to_vec())));
+        Reader::open(workbook(&globals), ReadOptions::default()).unwrap()
+    }
+
+    // Spec §5.3; [MS-XLS] 2.4.122 Font, 2.5.161 Icv, 2.5.163 IcvFont.
+    #[test]
+    fn fonts_give_their_attributes() {
+        const ITALIC: u16 = 0x02;
+        const STRIKE: u16 = 0x08;
+        let reader = with_fonts(vec![
+            font("Times New Roman", 14, 400, ITALIC | STRIKE, 0x7FFF, 0),
+            font("Arial", 10, 600, 0, 0x7FFF, 0x01),
+            font("Arial", 10, 400, 0, 0x7FFF, 0x02),
+            font("Arial", 10, 400, 0, 0x7FFF, 0x21),
+            font("Arial", 10, 400, 0, 0x7FFF, 0x22),
+            font("Arial", 10, 400, 0, 0x7FFF, 0x05),
+            // Built-in colour 2, palette colours 0x0A and 0x3F, the system
+            // colour 0x51.
+            font("Arial", 10, 400, 0, 0x02, 0),
+            font("Arial", 10, 400, 0, 0x0A, 0),
+            font("Arial", 10, 400, 0, 0x3F, 0),
+            font("Arial", 10, 400, 0, 0x51, 0),
+        ]);
+        let mut expected = vec![Style::default(); 10];
+        expected[0].font.name = Some("Times New Roman".into());
+        expected[0].font.size = Some(14.0);
+        expected[0].font.italic = Some(true);
+        expected[0].font.strikethrough = Some(true);
+        // User decision 4.27: 600 is not bold.
+        expected[1].font.underline = Some(Underline::Single);
+        expected[2].font.underline = Some(Underline::Double);
+        expected[3].font.underline = Some(Underline::Single);
+        expected[4].font.underline = Some(Underline::Double);
+        expected[6].font.color = Some(Color::rgb(0xFF, 0, 0));
+        expected[7].font.color = Some(Color::rgb(0xFF, 0, 0));
+        expected[8].font.color = Some(Color::rgb(0x33, 0x33, 0x33));
+        for (index, style) in expected.iter().enumerate() {
+            let index = u32::try_from(index).unwrap() + 16;
+            assert_eq!(&style_of(&reader, index), style, "XF {index}");
+        }
+    }
+
+    /// A Reader of a Workbook with the 16 default XFs, then `xfs`.
+    fn with_xfs(xfs: &[[u8; 20]]) -> Reader<Cursor<Vec<u8>>> {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        globals.extend(xfs.iter().map(|xf| (kind::XF, xf.to_vec())));
+        Reader::open(workbook(&globals), ReadOptions::default()).unwrap()
+    }
+
+    /// The default cell XF changed by `change`.
+    fn xf(change: impl FnOnce(&mut [u8; 20])) -> [u8; 20] {
+        let mut xf = cell_xf(0, 0);
+        change(&mut xf);
+        xf
+    }
+
+    /// Writes `value` at bit `shift` of the little-endian `u32` at `at`.
+    fn set_bits(xf: &mut [u8; 20], at: usize, shift: u32, value: u32) {
+        let mut word = u32::from_le_bytes(xf[at..at + 4].try_into().unwrap());
+        word |= value << shift;
+        xf[at..at + 4].copy_from_slice(&word.to_le_bytes());
+    }
+
+    // Spec §5.3; [MS-XLS] 2.4.353 XF, 2.5.20 CellXF, 2.5.15 BorderStyle,
+    // 2.5.159 HorizAlign, 2.5.275 VertAlign, 2.5.289 XFPropTextRotation.
+    #[test]
+    fn xf_records_give_their_attributes() {
+        let reader = with_xfs(&[
+            // Centered across columns, top, wrapped, shrunk, 45°.
+            xf(|xf| {
+                xf[6] = 6 | 1 << 3;
+                xf[7] = 45;
+                xf[8] = 1 << 4;
+            }),
+            // Distributed, 45° clockwise, unlocked and hidden.
+            xf(|xf| {
+                xf[4] = 0x02;
+                xf[6] = 7 | 4 << 4;
+                xf[7] = 135;
+            }),
+            xf(|xf| xf[7] = 255),
+            // An unknown vertical alignment and rotation are absent.
+            xf(|xf| {
+                xf[6] = 6 << 4;
+                xf[7] = 200;
+            }),
+            // Left thin red, right slant dash dot without colour, top
+            // double in palette colour 0x0C, bottom in the unknown style 14.
+            xf(|xf| {
+                set_bits(xf, 10, 0, 1 | 13 << 4 | 6 << 8 | 14 << 12 | 0x0A << 16);
+                set_bits(xf, 14, 0, 0x0C | 0x0C << 7);
+            }),
+            // A solid fill in palette colour 0x0D.
+            xf(|xf| {
+                set_bits(xf, 14, 26, 1);
+                xf[18..20].copy_from_slice(&(0x0D_u16 | 0x41 << 7).to_le_bytes());
+            }),
+            // A pattern and a solid fill in the system foreground colour.
+            xf(|xf| {
+                set_bits(xf, 14, 26, 2);
+                xf[18..20].copy_from_slice(&(0x0D_u16 | 0x41 << 7).to_le_bytes());
+            }),
+            xf(|xf| set_bits(xf, 14, 26, 1)),
+        ]);
+        let mut expected = vec![Style::default(); 8];
+        expected[0].h_align = Some(HAlign::CenterContinuous);
+        expected[0].v_align = Some(VAlign::Top);
+        expected[0].wrap_text = Some(true);
+        expected[0].shrink_to_fit = Some(true);
+        expected[0].rotation = Some(45);
+        expected[1].h_align = Some(HAlign::Distributed);
+        expected[1].v_align = Some(VAlign::Distributed);
+        expected[1].rotation = Some(-45);
+        expected[1].locked = Some(false);
+        expected[1].hidden = Some(true);
+        expected[2].vertical_text = Some(true);
+        expected[2].rotation = None;
+        expected[3].v_align = None;
+        expected[3].rotation = None;
+        let blue = Some(Color::rgb(0, 0, 0xFF));
+        expected[4].borders.left =
+            Some(Border::new(BorderStyle::Thin, Some(Color::rgb(0xFF, 0, 0))));
+        expected[4].borders.right = Some(Border::new(BorderStyle::SlantDashDot, None));
+        expected[4].borders.top = Some(Border::new(BorderStyle::Double, blue));
+        expected[5].fill = Some(Color::rgb(0xFF, 0xFF, 0));
+        for (index, style) in expected.iter().enumerate() {
+            let index = u32::try_from(index).unwrap() + 16;
+            assert_eq!(&style_of(&reader, index), style, "XF {index}");
+        }
+    }
+
+    /// A [MS-XLS] 2.4.126 Format record.
+    fn format(ifmt: u16, code: &str) -> (u16, Vec<u8>) {
+        let mut data = ifmt.to_le_bytes().to_vec();
+        data.extend(u16::try_from(code.len()).unwrap().to_le_bytes());
+        data.push(0);
+        data.extend(code.bytes());
+        (kind::FORMAT, data)
+    }
+
+    // Spec §5.3.1: a Format record wins over the built-in format, the last
+    // of two with the same id wins, an id without definition is General;
+    // spec §5.1: what each format makes of a serial ([MS-XLS] 2.4.126).
+    #[test]
+    fn number_formats_come_from_format_records_or_the_built_in_ones() {
+        let mut globals = default_fonts();
+        globals.push(format(5, "#,##0 \"EUR\""));
+        globals.push(format(164, "0.0"));
+        globals.push(format(164, "dd/mm/yyyy"));
+        globals.extend(default_xfs());
+        for ifmt in [5, 164, 14, 46, 2, 200, 31] {
+            globals.push((kind::XF, cell_xf(0, ifmt).to_vec()));
+        }
+        let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
+        let formats: Vec<_> = (16..23)
+            .map(|index| style_of(&reader, index).number_format)
+            .collect();
+        let expected = [
+            "#,##0 \"EUR\"",
+            "dd/mm/yyyy",
+            "mm-dd-yy",
+            "[h]:mm:ss",
+            "0.00",
+        ];
+        let mut expected: Vec<_> = expected.into_iter().map(|f| Some(f.to_owned())).collect();
+        expected.extend([None, None]);
+        assert_eq!(formats, expected);
+        assert_eq!(
+            reader.date_kinds[15..23],
+            [
+                None,
+                None,
+                Some(DateKind::Date),
+                Some(DateKind::Date),
+                Some(DateKind::Duration),
+                None,
+                None,
+                Some(DateKind::Date)
+            ]
+        );
+    }
+
+    // Spec §5.3 (user decision 4.27): without XF 15 there is no default,
+    // and a Style holds all its attributes.
+    #[test]
+    fn without_xf_15_a_style_holds_all_its_attributes() {
+        let mut globals = default_fonts();
+        globals.push((kind::XF, cell_xf(0, 0).to_vec()));
+        let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
+        let mut expected = Style::default();
+        expected.font.name = Some("Arial".into());
+        expected.font.size = Some(10.0);
+        expected.font.bold = Some(false);
+        expected.font.italic = Some(false);
+        expected.font.strikethrough = Some(false);
+        expected.h_align = Some(HAlign::General);
+        expected.v_align = Some(VAlign::Bottom);
+        expected.wrap_text = Some(false);
+        expected.shrink_to_fit = Some(false);
+        expected.rotation = Some(0);
+        expected.vertical_text = Some(false);
+        expected.locked = Some(true);
+        expected.hidden = Some(false);
+        expected.number_format = Some("General".into());
+        assert_eq!(style_of(&reader, 0), expected);
+        assert_eq!(style_of(&reader, 1), Style::default());
+    }
+
+    // Spec §8.4: a Font, Format or XF record shorter than its fields is
+    // broken; more bytes than its fields are tolerated (spec §9.2).
+    #[test]
+    fn short_style_records_are_broken() {
+        let (_, font_data) = font("Arial", 10, 400, 0, 0x7FFF, 0);
+        let (_, format_data) = format(164, "0.0");
+        for (kind, data) in [
+            (kind::FONT, font_data[..font_data.len() - 1].to_vec()),
+            (kind::FORMAT, format_data[..format_data.len() - 1].to_vec()),
+            (kind::XF, vec![0; 19]),
+        ] {
+            let error =
+                Reader::open(workbook(&[(kind, data)]), ReadOptions::default()).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "record {kind:#06x}");
+        }
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let mut long = cell_xf(0, 14).to_vec();
+        long.extend([0xFF; 4]);
+        globals.push((kind::XF, long));
+        let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
+        assert_eq!(
+            style_of(&reader, 16).number_format.as_deref(),
+            Some("mm-dd-yy")
+        );
+    }
+
+    // Spec §9.2, §10.1: the Styles count in the Memory Budget.
+    #[test]
+    fn styles_count_in_the_memory_budget() {
+        let mut globals = default_fonts();
+        globals.extend(vec![(kind::XF, cell_xf(0, 0).to_vec()); 20_000]);
+        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let error = Reader::open(workbook(&globals), options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert!(Reader::open(workbook(&globals), ReadOptions::default()).is_ok());
+    }
+
+    // Spec §8.4; [MS-XLS] 2.5.129: `ifnt` 4 names no Font, and neither does
+    // one past the Font records: the font stays at the default.
+    #[test]
+    fn a_font_index_without_font_gives_the_default_font() {
+        let mut globals = default_fonts();
+        globals.push(font("Arial", 10, 700, 0, 0x7FFF, 0));
+        globals.extend(default_xfs());
+        globals.push((kind::XF, cell_xf(4, 0).to_vec()));
+        globals.push((kind::XF, cell_xf(6, 0).to_vec()));
+        let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
+        assert_eq!(style_of(&reader, 16), Style::default());
+        assert_eq!(style_of(&reader, 17), Style::default());
     }
 }
