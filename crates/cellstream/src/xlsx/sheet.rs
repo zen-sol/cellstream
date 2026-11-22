@@ -109,7 +109,8 @@ enum Group {
     Own,
     /// A shared Formula: `t="shared"` with an `si`.
     Shared(u32),
-    /// A shared Formula whose `si` cannot be read.
+    /// A Formula that cannot be translated: a shared Formula whose `si`
+    /// cannot be read, or a data table.
     Lost,
 }
 
@@ -283,15 +284,19 @@ impl<R: Read + Seek> SheetReader<R> {
                                     cell.in_f = true;
                                     cell.has_f = true;
                                     // [ECMA-376-1] §18.3.1.40: shared only
-                                    // with `t="shared"` and an `si`.
-                                    let shared =
-                                        element.attribute(None, "t")?.as_deref() == Some("shared");
-                                    if let Some(si) =
-                                        element.attribute(None, "si")?.filter(|_| shared)
-                                    {
-                                        cell.group =
-                                            si.trim().parse().map_or(Group::Lost, Group::Shared);
-                                    }
+                                    // with `t="shared"` and an `si`; a
+                                    // data table is never translated
+                                    // (spec §5.2). Any other `t`, array
+                                    // included, is a Formula of its own.
+                                    let kind = element.attribute(None, "t")?;
+                                    let si = element.attribute(None, "si")?;
+                                    cell.group = match (kind.as_deref(), si) {
+                                        (Some("dataTable"), _) => Group::Lost,
+                                        (Some("shared"), Some(si)) => {
+                                            si.trim().parse().map_or(Group::Lost, Group::Shared)
+                                        }
+                                        _ => Group::Own,
+                                    };
                                 } else if element.is(MAIN_NS, "v") {
                                     cell.in_v = true;
                                     cell.has_v = true;

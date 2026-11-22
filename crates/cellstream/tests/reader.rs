@@ -284,6 +284,51 @@ fn excel_shared_formulas_are_read() {
     }
 }
 
+// Spec §5.2: the array Formulas Excel desktop writes (`formulas.xlsx`: CSE
+// in E1:E5, dynamic in F1:F3) are in the top left Cell; the other Cells
+// have their Cached Result and no Formula.
+#[test]
+fn excel_array_formulas_are_read() {
+    let mut reader = open_path(fixture("formulas.xlsx"), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut cells = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        for column in [4, 5] {
+            if let Some(cell) = row.get(column) {
+                cells.push((
+                    row.index() + 1,
+                    column,
+                    format!("{:?}", cell.value()),
+                    cell.has_formula(),
+                    cell.formula().map(Cow::into_owned),
+                ));
+            }
+        }
+    }
+    let cell = |row: u32, column: u16, n: f64, formula: Option<&str>| {
+        (
+            row,
+            column,
+            format!("{:?}", Value::Number(n)),
+            formula.is_some(),
+            formula.map(str::to_owned),
+        )
+    };
+    assert_eq!(
+        cells,
+        [
+            cell(1, 4, 2.0, Some("A1:A5*2")),
+            cell(1, 5, 1.0, Some("SEQUENCE(3)")),
+            cell(2, 4, 4.0, None),
+            cell(2, 5, 2.0, None),
+            cell(3, 4, 6.0, None),
+            cell(3, 5, 3.0, None),
+            cell(4, 4, 8.0, None),
+            cell(5, 4, 10.0, None),
+        ]
+    );
+}
+
 // Spec §9.1, §10.2: `excel-07-shared-strings.xlsx`, written by the phase 2
 // checklist and resaved by Excel desktop: 5000 rows with a long string in A
 // and one of seven repeated strings in B; with the smallest Memory Budget

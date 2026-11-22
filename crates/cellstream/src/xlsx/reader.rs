@@ -2161,6 +2161,47 @@ mod tests {
         }
     }
 
+    // Spec §5.2, [ECMA-376-1] §18.3.1.40: a data table cannot be
+    // translated, even with a text: `has_formula()` is `true`, `formula()`
+    // `None`.
+    #[test]
+    fn data_tables_give_none() {
+        let cells = all_formulas_of(
+            "<row r=\"2\"><c r=\"B2\"><f t=\"dataTable\" ref=\"B2:B3\" dt2D=\"0\" dtr=\"0\" r1=\"A1\"/><v>1</v></c>\
+             <c r=\"C2\"><f t=\"dataTable\" ref=\"C2:C3\" r1=\"A1\">TABLE(,A1)</f><v>1</v></c></row>\
+             <row r=\"3\"><c r=\"B3\"><v>2</v></c></row>",
+        );
+        assert_eq!(
+            cells,
+            [(1, 1, true, None), (1, 2, true, None), (2, 1, false, None)]
+        );
+    }
+
+    // Spec §5.2: the text of an array Formula is in the top left Cell only,
+    // without braces; the other Cells have no Formula and their own Cached
+    // Result. An empty `<f t="array"/>` is an empty Formula like any other,
+    // and an unknown `t` is a Formula of its own (user decisions, 4.21).
+    #[test]
+    fn array_formulas_are_in_the_top_left_cell() {
+        let cells = all_formulas_of(
+            "<row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:B2\" aca=\"false\">SUM(C1:C2*D1:D2)</f><v>1</v></c>\
+             <c r=\"B1\"><v>2</v></c></row>\
+             <row r=\"2\"><c r=\"A2\"><f t=\"array\"/><v>3</v></c>\
+             <c r=\"B2\"><v>4</v></c><c r=\"C2\"><f t=\"other\">D2+1</f></c></row>",
+        );
+        let some = |f: &str| Some(f.to_owned());
+        assert_eq!(
+            cells,
+            [
+                (0, 0, true, some("SUM(C1:C2*D1:D2)")),
+                (0, 1, false, None),
+                (1, 0, true, None),
+                (1, 1, false, None),
+                (1, 2, true, some("D2+1")),
+            ]
+        );
+    }
+
     const STRINGS: &str = "<si><t>plain</t></si>\
         <si><r><t>ri</t></r><r><rPr><b/></rPr><t xml:space=\"preserve\">ch </t></r>\
         <rPh sb=\"0\" eb=\"1\"><t>フリ</t></rPh><phoneticPr fontId=\"0\"/></si>\
