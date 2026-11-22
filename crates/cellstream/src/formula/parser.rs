@@ -999,6 +999,13 @@ fn is_name(word: &str) -> bool {
         || is_r1c1(&upper))
 }
 
+/// Whether `word` reads as a cell, `A1` or `R1C1` ([MS-XLSX] 2.2.2), in
+/// any case.
+pub(super) fn is_cell_like(word: &str) -> bool {
+    let upper = word.to_ascii_uppercase();
+    is_cell(&upper) || is_r1c1(&upper)
+}
+
 /// Whether `upper` is exactly an `A1-cell` without `$`.
 fn is_cell(upper: &str) -> bool {
     let mut parser = Parser {

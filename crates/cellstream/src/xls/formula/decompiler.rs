@@ -6,10 +6,23 @@ use super::ptg;
 use crate::ErrorValue;
 use crate::formula::ast::{
     Area, CellRef, Column, Constant, Expr, Formula, InfixOp, Operand, OperandKind, PrefixOp,
-    Reference, Row,
+    Reference, Row, Sheets,
 };
-use crate::formula::{MAX_NESTING, canonical};
+use crate::formula::{MAX_NESTING, canonical, needs_quotes};
 use crate::xls::cell::error_value;
+use crate::xls::link_table::LinkTable;
+
+/// What a Formula of the Workbook can point to.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the xls reader reads Formulas from 4.32")
+)]
+pub(in crate::xls) struct Workbook<'a> {
+    /// The names of the Sheets of every `BoundSheet8`, worksheets or not:
+    /// an `XTI` counts them all.
+    pub(in crate::xls) sheets: &'a [String],
+    pub(in crate::xls) links: &'a LinkTable,
+}
 
 /// The Formula of `rgce` in Canonical Formula Syntax, with its `=`; `None`
 /// if it cannot be translated (spec §5.2): a Ptg unknown, cut short or out
@@ -18,7 +31,7 @@ use crate::xls::cell::error_value;
     not(test),
     expect(dead_code, reason = "the xls reader reads Formulas from 4.32")
 )]
-pub(in crate::xls) fn decompile(rgce: &[u8]) -> Option<String> {
+pub(in crate::xls) fn decompile(rgce: &[u8], workbook: &Workbook<'_>) -> Option<String> {
     let mut tokens = Tokens { rest: rgce };
     let mut stack = Stack::default();
     while let Some(ptg) = tokens.u8() {
@@ -84,6 +97,28 @@ pub(in crate::xls) fn decompile(rgce: &[u8]) -> Option<String> {
                     tokens.bytes::<8>()?;
                     constant(Constant::Error(ErrorValue::Ref))
                 }
+                // 2.5.198.85 PtgRef3d, 2.5.198.28 PtgArea3d, 2.5.198.87
+                // PtgRefErr3d and 2.5.198.30 PtgAreaErr3d: the `ixti` of
+                // the Sheets, then the local forms.
+                ptg::REF_3D..=ptg::AREA_ERR_3D => {
+                    let sheets = workbook.sheets(u16::from_le_bytes(tokens.bytes()?))?;
+                    let area = match classed & 0x1F {
+                        ptg::REF_3D => Area::Cell(tokens.cell()?),
+                        ptg::AREA_3D => tokens.area()?,
+                        ptg::REF_ERR_3D => {
+                            tokens.bytes::<4>()?;
+                            Area::Error
+                        }
+                        _ => {
+                            tokens.bytes::<8>()?;
+                            Area::Error
+                        }
+                    };
+                    Item::new(operand(OperandKind::Reference(Reference {
+                        sheets: Some(sheets),
+                        area,
+                    })))
+                }
                 _ => return None,
             },
             _ => return None,
@@ -92,6 +127,30 @@ pub(in crate::xls) fn decompile(rgce: &[u8]) -> Option<String> {
     }
     let expr = stack.pop().filter(|_| stack.items.is_empty())?.expr;
     Some(canonical(&Formula { expr }))
+}
+
+impl Workbook<'_> {
+    /// The Sheet prefix of the `XTI` `ixti`: one Sheet, or the first and
+    /// the last, between apostrophes only where the parser needs them
+    /// (spec §9.2, user decision 4.31). `None` for another Workbook, a
+    /// deleted Sheet or an index out of range.
+    fn sheets(&self, ixti: u16) -> Option<Sheets> {
+        let (first, last) = self.links.own_sheets(ixti)?;
+        let name = |index: usize| self.sheets.get(index).cloned();
+        let first_name = name(first)?;
+        let last_name = if last == first {
+            None
+        } else {
+            Some(name(last)?)
+        };
+        let quoted = needs_quotes(&first_name, last_name.as_deref());
+        Some(Sheets {
+            workbook: None,
+            first: first_name,
+            last: last_name,
+            quoted,
+        })
+    }
 }
 
 /// The operands read and not yet used by an operator.
@@ -407,6 +466,70 @@ fn number(value: f64) -> Option<Item> {
 mod tests {
     use super::super::compiler::tests::{PROBES, excel};
     use super::*;
+    use crate::memory::MemoryBudget;
+    use crate::xls::records::Records;
+
+    const DUMP: &str = include_str!("../../../tests/files/excel/formula-probes-dump.txt");
+
+    /// The bytes of the line of the dump that starts with `name`.
+    fn dumped(name: &str) -> Vec<u8> {
+        let line = DUMP.lines().find(|line| line.starts_with(name)).unwrap();
+        let hex = line.split(' ').nth(1).unwrap();
+        (0..hex.len())
+            .step_by(2)
+            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
+            .collect()
+    }
+
+    /// A stream of the records `(type, data)`.
+    fn stream(records: &[(u16, &[u8])]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        for (kind, data) in records {
+            bytes.extend(kind.to_le_bytes());
+            bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
+            bytes.extend(*data);
+        }
+        bytes
+    }
+
+    /// The links of the records of `stream`.
+    fn links_of(stream: &[u8]) -> LinkTable {
+        let mut records = Records::new(std::io::Cursor::new(stream));
+        let mut budget = MemoryBudget::new(1 << 20).unwrap();
+        let mut links = LinkTable::default();
+        while let Some(kind) = records.next().unwrap() {
+            links.read(kind, &mut records, &mut budget).unwrap();
+        }
+        links
+    }
+
+    /// The Sheets of formula-probes.xls, in the order of their `BoundSheet8`.
+    fn probe_sheets() -> Vec<String> {
+        ["probes", "data", "Altro foglio", "S3"]
+            .map(str::to_owned)
+            .to_vec()
+    }
+
+    /// The links Excel wrote in formula-probes.xls: its `SupBook` and its
+    /// `ExternSheet`, from the dump.
+    fn probe_links() -> LinkTable {
+        links_of(&stream(&[
+            (0x01AE, &dumped("SupBook ")),
+            (0x0017, &dumped("ExternSheet ")),
+        ]))
+    }
+
+    /// `rgce` decompiled in the Workbook of formula-probes.xls.
+    fn decompile(rgce: &[u8]) -> Option<String> {
+        let (sheets, links) = (probe_sheets(), probe_links());
+        super::decompile(
+            rgce,
+            &Workbook {
+                sheets: &sheets,
+                links: &links,
+            },
+        )
+    }
 
     // [MS-XLS] 2.5.198.66 PtgInt.
     #[test]
@@ -785,9 +908,133 @@ mod tests {
         }
     }
 
+    /// A `SupBook` record of `cch`, with `ctab` 1.
+    fn sup_book(cch: u16) -> (u16, Vec<u8>) {
+        (
+            0x01AE,
+            [1u16, cch].iter().flat_map(|v| v.to_le_bytes()).collect(),
+        )
+    }
+
+    /// An `ExternSheet` record of the `XTI` (`iSupBook`, `itabFirst`,
+    /// `itabLast`).
+    fn extern_sheet(xtis: &[(u16, i16, i16)]) -> (u16, Vec<u8>) {
+        let mut data = u16::try_from(xtis.len()).unwrap().to_le_bytes().to_vec();
+        for &(sup_book, first, last) in xtis {
+            data.extend(sup_book.to_le_bytes());
+            data.extend(first.to_le_bytes());
+            data.extend(last.to_le_bytes());
+        }
+        (0x0017, data)
+    }
+
+    /// `rgce` decompiled with the links of `records` and the Sheets `names`.
+    fn decompile_in(rgce: &[u8], names: &[&str], records: &[(u16, Vec<u8>)]) -> Option<String> {
+        let records: Vec<(u16, &[u8])> = records
+            .iter()
+            .map(|(kind, data)| (*kind, data.as_slice()))
+            .collect();
+        let links = links_of(&stream(&records));
+        let sheets: Vec<String> = names.iter().map(|&name| name.to_owned()).collect();
+        super::decompile(
+            rgce,
+            &Workbook {
+                sheets: &sheets,
+                links: &links,
+            },
+        )
+    }
+
+    /// A 3D token `ptg` of class value with `ixti`, then `rest`.
+    fn three_d(ptg: u8, ixti: u16, rest: &[u8]) -> Vec<u8> {
+        tokens(&[&[0x40 | ptg], &ixti.to_le_bytes(), rest])
+    }
+
+    // [MS-XLS] 2.5.198.85 PtgRef3d, 2.5.198.28 PtgArea3d, 2.5.198.87
+    // PtgRefErr3d and 2.5.198.30 PtgAreaErr3d: the `XTI` of the
+    // `ExternSheet` (2.5.344) gives the first and last `BoundSheet8` of a
+    // self-referencing `SupBook` (2.4.271, `cch` 0x0401). Spec §5.2, §9.2:
+    // another Workbook, a deleted Sheet (-1), the Workbook as a whole (-2)
+    // or an index out of range give `None`.
+    #[test]
+    fn references_to_other_sheets() {
+        let a1 = [0, 0, 0, 0xC0];
+        let rows = [0, 0, 0xFF, 0xFF, 0, 0xC0, 1, 0xC0];
+        for (rgce, text) in [
+            // `S3` reads as a cell: Excel writes `'data:S3'!A1` in
+            // excel-11-formulas.xlsx.
+            (three_d(0x1A, 2, &a1), "='data:S3'!A1"),
+            (three_d(0x1A, 3, &a1), "='data:Altro foglio'!A1"),
+            (three_d(0x1B, 0, &rows), "=data!A:B"),
+            (three_d(0x1C, 1, &[0; 4]), "='Altro foglio'!#REF!"),
+            (three_d(0x1D, 2, &[0; 8]), "='data:S3'!#REF!"),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
+        }
+        assert_eq!(decompile(&three_d(0x1A, 4, &a1)), None);
+        assert_eq!(decompile(&three_d(0x1A, 0, &a1[..3])), None);
+        let names = ["Sheet1", "Sheet2"];
+        let links = |xti: (u16, i16, i16)| {
+            vec![
+                sup_book(0x0401),
+                sup_book(0x3A01),
+                (0x01AE, b"\x01\x00\x03\x00\x00abc".to_vec()),
+                extern_sheet(&[xti]),
+            ]
+        };
+        assert_eq!(
+            decompile_in(&three_d(0x1A, 0, &a1), &names, &links((0, 1, 1))).as_deref(),
+            Some("=Sheet2!A1")
+        );
+        for xti in [
+            (1, 0, 0),
+            (2, 0, 0),
+            (3, 0, 0),
+            (0, -1, -1),
+            (0, -2, -2),
+            (0, 0, 2),
+        ] {
+            let rgce = three_d(0x1A, 0, &a1);
+            assert_eq!(decompile_in(&rgce, &names, &links(xti)), None, "{xti:?}");
+        }
+    }
+
+    // Spec §5.2, §9.2 (user decision 4.31): apostrophes only where the
+    // grammar needs them. A bare Sheet name holds the characters of a name
+    // (letters, digits, `_`, `.`, characters beyond ASCII) and is no
+    // reference; otherwise it is quoted, with `'` doubled.
+    #[test]
+    fn sheet_names_are_quoted_only_when_needed() {
+        let names = [
+            "Sheet1", "My Sheet", "it's", "été", "a.b_c", "a-b", "A1", "R1C1", "IV1",
+        ];
+        let xtis: Vec<(u16, i16, i16)> = (0..9).map(|n| (0, n, n)).chain([(0, 0, 1)]).collect();
+        let links = [sup_book(0x0401), extern_sheet(&xtis)];
+        let read = |ixti: u16| decompile_in(&three_d(0x1A, ixti, &[0, 0, 0, 0xC0]), &names, &links);
+        let texts: Vec<Option<String>> = (0..10).map(read).collect();
+        assert_eq!(
+            texts,
+            [
+                "=Sheet1!A1",
+                "='My Sheet'!A1",
+                "='it''s'!A1",
+                "=été!A1",
+                "=a.b_c!A1",
+                "='a-b'!A1",
+                "='A1'!A1",
+                "='R1C1'!A1",
+                "='IV1'!A1",
+                "='Sheet1:My Sheet'!A1",
+            ]
+            .map(|text| Some(text.to_owned()))
+        );
+    }
+
     /// The probes of formula-probes.xls the decompiler reads so far, by
     /// their index in the dump.
-    const READ: &[usize] = &[22, 41, 42, 43, 44, 45, 53, 54, 98, 113];
+    const READ: &[usize] = &[
+        0, 22, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 50, 53, 54, 96, 98, 113,
+    ];
 
     // Spec §5.2: the bytes Excel wrote in formula-probes.xls ([#106]) read
     // back as the text of the probe.

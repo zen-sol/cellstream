@@ -8,6 +8,7 @@
 mod cell;
 mod container;
 mod formula;
+mod link_table;
 mod links;
 mod reader;
 mod record;

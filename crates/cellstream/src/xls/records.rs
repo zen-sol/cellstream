@@ -146,16 +146,32 @@ impl<R: Read> Records<R> {
         )
     )]
     pub(crate) fn read_across(&mut self, buffer: &mut [u8]) -> Result<()> {
+        if self.fill_across(buffer)? {
+            Ok(())
+        } else {
+            Err(broken("the data of a record ends too soon"))
+        }
+    }
+
+    /// Fills `buffer` from the current fragment and the Continue records
+    /// after it; `false` if the data of the record ends first, which leaves
+    /// `buffer` partly filled.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] if the stream ends inside a record,
+    /// [`ErrorKind::Io`] if reading fails.
+    pub(crate) fn fill_across(&mut self, buffer: &mut [u8]) -> Result<bool> {
         let mut done = 0;
         while done < buffer.len() {
             if self.left == 0 && !self.next_fragment()? {
-                return Err(broken("the data of a record ends too soon"));
+                return Ok(false);
             }
             let take = self.left.min(buffer.len() - done);
             self.read(&mut buffer[done..done + take])?;
             done += take;
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Skips `count` bytes of the current fragment and the Continue records
