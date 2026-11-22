@@ -159,6 +159,22 @@ impl StyleRecords {
                 self.reserve(budget, code.len())?;
                 self.formats.push((u16::from_le_bytes(ifmt), code));
             }
+            // [MS-XLS] 2.4.188 Palette: it comes after the XF records, so
+            // the colours resolve in `build`. `ccv` does not count
+            // (principle 3): the colours present, at most 56, replace the
+            // first slots.
+            kind::PALETTE => {
+                let mut ccv = [0; 2];
+                records.read(&mut ccv)?;
+                for slot in &mut self.palette {
+                    let mut rgb = [0; 4];
+                    if records.left() < rgb.len() {
+                        break;
+                    }
+                    records.read(&mut rgb)?;
+                    *slot = Color::rgb(rgb[0], rgb[1], rgb[2]);
+                }
+            }
             // [MS-XLS] 2.4.353 XF.
             kind::XF => {
                 let mut xf = [0; XF_SIZE];
