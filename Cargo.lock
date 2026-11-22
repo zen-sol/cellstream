@@ -80,6 +80,7 @@ name = "cellstream"
 version = "0.0.0"
 dependencies = [
  "cfb",
+ "encoding_rs",
  "flate2",
  "insta",
  "proptest",

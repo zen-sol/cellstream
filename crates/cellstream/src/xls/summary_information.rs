@@ -4,6 +4,8 @@
 //! Always `CodePage` 65001, with `VT_LPSTR` strings in UTF-8, and only the
 //! properties that are set.
 
+use encoding_rs::Encoding;
+
 use crate::error::fit;
 use crate::{DocumentProperties, Result};
 
@@ -158,13 +160,38 @@ fn string_value(value: &[u8], code_page: Option<u16>) -> Option<String> {
             match code_page? {
                 CP_WINUNICODE => utf16(bytes)?,
                 CP_UTF8 => String::from_utf8(bytes.to_vec()).ok()?,
-                _ => return None,
+                other => legacy_encoding(other)?
+                    .decode_without_bom_handling_and_without_replacement(bytes)?
+                    .into_owned(),
             }
         }
         VT_LPWSTR => utf16(value.get(8..8_usize.checked_add(size.checked_mul(2)?)?)?)?,
         _ => return None,
     };
     Some(text.trim_end_matches('\0').to_owned())
+}
+
+/// The encoding of a code page of [MS-UCODEREF] 2.2.1 that `encoding_rs`
+/// knows (spec §5.6); `None` for any other, whose strings are then `None`.
+fn legacy_encoding(code_page: u16) -> Option<&'static Encoding> {
+    Some(match code_page {
+        874 => encoding_rs::WINDOWS_874,
+        932 => encoding_rs::SHIFT_JIS,
+        936 => encoding_rs::GBK,
+        949 => encoding_rs::EUC_KR,
+        950 => encoding_rs::BIG5,
+        1250 => encoding_rs::WINDOWS_1250,
+        1251 => encoding_rs::WINDOWS_1251,
+        1252 => encoding_rs::WINDOWS_1252,
+        1253 => encoding_rs::WINDOWS_1253,
+        1254 => encoding_rs::WINDOWS_1254,
+        1255 => encoding_rs::WINDOWS_1255,
+        1256 => encoding_rs::WINDOWS_1256,
+        1257 => encoding_rs::WINDOWS_1257,
+        1258 => encoding_rs::WINDOWS_1258,
+        10_000 => encoding_rs::MACINTOSH,
+        _ => return None,
+    })
 }
 
 /// UTF-16 little endian; a lone surrogate becomes U+FFFD, as in the
