@@ -975,7 +975,9 @@ mod tests {
                 ("xl/worksheets/sheet3.xml", "<worksheet/>"),
             ],
         );
-        let crate::Reader::Xlsx(mut reader) = open(source).unwrap();
+        let crate::Reader::Xlsx(mut reader) = open(source).unwrap() else {
+            unreachable!("the source is an xlsx");
+        };
         reader.select_sheet("Data").unwrap();
         assert_eq!(reader.selected, Some(1));
         reader.select_sheet("DATA").unwrap();

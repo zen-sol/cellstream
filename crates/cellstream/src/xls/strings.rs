@@ -17,10 +17,6 @@ const HIGH_BYTE: u8 = 0x01;
 ///
 /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) if the data ends
 /// first, [`ErrorKind::Io`](crate::ErrorKind::Io) if reading fails.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the Sheet names use it from sub-part 4.26a")
-)]
 pub(crate) fn short_xl_unicode_string<R: Read>(records: &mut Records<R>) -> Result<String> {
     let mut head = [0; 2];
     records.read(&mut head)?;
@@ -48,10 +44,6 @@ pub(crate) fn xl_unicode_string<R: Read>(records: &mut Records<R>) -> Result<Str
 /// `high` says, going on in the Continue records after the fragment, each
 /// of which restarts with the flags ([MS-XLS] 2.5.293). A lone surrogate
 /// becomes U+FFFD (spec §9.2, user decision 4.26).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the strings use it from sub-part 4.26a")
-)]
 fn characters<R: Read>(records: &mut Records<R>, count: usize, high: bool) -> Result<String> {
     let mut units: Vec<u16> = Vec::with_capacity(count);
     let mut high = high;
