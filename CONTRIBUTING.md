@@ -23,7 +23,7 @@ Qui ci sono solo le regole che nessun tool controlla. Ciò che impongono `Cargo.
 
 - [Conventional Commits](https://www.conventionalcommits.org/) in inglese. Lo scope è il File Format o l'area: `csv`, `xls`, `xlsx`, `ods`, `cfb`, `formula`, `model`, `memory`, `php`, `build`, `ci`, `docs`.
 - Il CHANGELOG si genera dai commit con git-cliff: ci finiscono solo `feat`, `fix`, `perf` e `revert`, quindi il soggetto di questi commit deve avere senso per chi usa la libreria.
-- Ogni modifica passa da un branch e da una PR verso `main`, anche quella di un agente.
+- Ogni modifica passa da un branch e da una PR verso `main`, anche quella di un agente. L'hook in `.githooks/` rifiuta i commit su `main`; si attiva una volta per clone con `git config core.hooksPath .githooks`.
 - Prima del commit, `scripts/check` esegue gli stessi controlli della CI più `cargo doc`; nel ciclo TDD, `scripts/check test [argomenti di cargo test]`.
 
 ## SemVer
