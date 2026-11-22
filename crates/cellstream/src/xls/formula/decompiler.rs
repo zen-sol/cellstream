@@ -3,7 +3,11 @@
 //! order, to a Formula in Canonical Formula Syntax.
 
 use super::ptg;
-use crate::formula::ast::{Constant, Expr, Formula, InfixOp, Operand, OperandKind, PrefixOp};
+use crate::ErrorValue;
+use crate::formula::ast::{
+    Area, CellRef, Column, Constant, Expr, Formula, InfixOp, Operand, OperandKind, PrefixOp,
+    Reference, Row,
+};
 use crate::formula::{MAX_NESTING, canonical};
 use crate::xls::cell::error_value;
 
@@ -36,6 +40,18 @@ pub(in crate::xls) fn decompile(rgce: &[u8]) -> Option<String> {
                 let op = *VALUE_OPERATORS.get(usize::from(ptg - ptg::ADD))?;
                 binary(left, op, right)?
             }
+            // [MS-XLS] 2.5.198.104 `binary-reference-expression`: the
+            // grammar of spec §5.2 takes only references on both sides.
+            ptg::ISECT | ptg::UNION | ptg::RANGE => {
+                let right = stack.pop().filter(|item| item.expr.is_reference())?;
+                let left = stack.pop().filter(|item| item.expr.is_reference())?;
+                let op = match ptg {
+                    ptg::ISECT => InfixOp::Intersection,
+                    ptg::UNION => InfixOp::Union,
+                    _ => InfixOp::Range,
+                };
+                binary(left, op, right)?
+            }
             ptg::UPLUS => stack.pop_item()?.prefix(PrefixOp::Plus)?,
             ptg::UMINUS => stack.pop_item()?.prefix(PrefixOp::Minus)?,
             ptg::PERCENT => stack.pop()?.percent()?,
@@ -51,6 +67,23 @@ pub(in crate::xls) fn decompile(rgce: &[u8]) -> Option<String> {
                     | ptg::ATTR_BAXCEL_SEMI,
                     ..,
                 ] => continue,
+                _ => return None,
+            },
+            // The operands with a class ([MS-XLS] 2.5.198.44 PtgDataType)
+            // in bits 5 and 6, which reading ignores; bit 7 is reserved.
+            classed if classed & 0x60 != 0 && classed & 0x80 == 0 => match classed & 0x1F {
+                ptg::REF => reference(Area::Cell(tokens.cell()?)),
+                ptg::AREA => reference(tokens.area()?),
+                // 2.5.198.86 PtgRefErr and 2.5.198.29 PtgAreaErr, with the
+                // bytes of a RgceLoc or a RgceArea unused.
+                ptg::REF_ERR => {
+                    tokens.bytes::<4>()?;
+                    constant(Constant::Error(ErrorValue::Ref))
+                }
+                ptg::AREA_ERR => {
+                    tokens.bytes::<8>()?;
+                    constant(Constant::Error(ErrorValue::Ref))
+                }
                 _ => return None,
             },
             _ => return None,
@@ -191,6 +224,34 @@ impl Tokens<'_> {
         Some(*bytes)
     }
 
+    /// An [MS-XLS] 2.5.198.109 `RgceLoc`: the row, then the column with
+    /// `fRwRel` and `fColRel`.
+    fn cell(&mut self) -> Option<CellRef> {
+        let row = u16::from_le_bytes(self.bytes()?);
+        let column = u16::from_le_bytes(self.bytes()?);
+        cell(row, column)
+    }
+
+    /// An [MS-XLS] 2.5.198.105 `RgceArea`: the first and last rows, then the
+    /// first and last columns. Spec §9.2 (user decision 4.31): the 65,536
+    /// rows are whole columns, as Excel shows them; the 256 columns whole
+    /// rows; both whole rows.
+    fn area(&mut self) -> Option<Area> {
+        let [first_row, last_row, first_column, last_column] =
+            [(); 4].map(|()| self.bytes().map(u16::from_le_bytes));
+        let first = cell(first_row?, first_column?)?;
+        let last = cell(last_row?, last_column?)?;
+        let all_rows = first.row.index == 0 && last.row.index == u32::from(u16::MAX);
+        let all_columns = first.column.index == 0 && last.column.index == COLUMNS - 1;
+        Some(if all_columns {
+            Area::Rows(first.row, last.row)
+        } else if all_rows {
+            Area::Columns(first.column, last.column)
+        } else {
+            Area::Cells(first, last)
+        })
+    }
+
     /// An [MS-XLS] 2.5.240 `ShortXLUnicodeString`: `cch`, `fHighByte`, then
     /// the characters, one byte each or UTF-16; a lone surrogate becomes
     /// U+FFFD, as in the other strings of xls (spec §9.2).
@@ -282,6 +343,36 @@ fn binary(left: Item, op: InfixOp, right: Item) -> Option<Item> {
         prefix: Vec::new(),
         depth,
     })
+}
+
+/// The columns of xls ([MS-XLS] 2.5.198.109: `col` MUST be at most 0xFF).
+const COLUMNS: u16 = 256;
+
+/// The cell of a row and of the `column` field of an [MS-XLS] 2.5.198.109
+/// `RgceLoc` (2.5.198.105 `RgceArea` holds the same fields), a 2.5.51
+/// `ColRelU`: bits 0–13 the column, bit 14 `colRelative`, bit 15
+/// `rowRelative`. Spec §9.2 (user decision 4.31): a column beyond the 256
+/// of xls gives `None`.
+fn cell(row: u16, column: u16) -> Option<CellRef> {
+    let index = column & 0x3FFF;
+    (index < COLUMNS).then_some(CellRef {
+        column: Column {
+            index,
+            absolute: column & 0x4000 == 0,
+        },
+        row: Row {
+            index: u32::from(row),
+            absolute: column & 0x8000 == 0,
+        },
+    })
+}
+
+/// A reference without a Sheet.
+fn reference(area: Area) -> Item {
+    Item::new(operand(OperandKind::Reference(Reference {
+        sheets: None,
+        area,
+    })))
 }
 
 /// `kind` as an expression, without whitespace.
@@ -559,6 +650,10 @@ mod tests {
             "=#N/A",
             "=0.1+65535+65536+1E+300",
             "=1<2=(3>=4)",
+            "=A1+$B$2*C$3-$D4",
+            "=A1:B2&$B$2:$IV$65536",
+            "=A:A+$C:D+1:1+$2:$3",
+            "=#REF!+-A1%",
         ] {
             let mut budget = crate::memory::MemoryBudget::new(1 << 20).unwrap();
             let compiled =
@@ -569,9 +664,130 @@ mod tests {
         }
     }
 
+    /// A `PtgRef` of class `class` (0x20, 0x40 or 0x60) to `row` and the
+    /// `column` field of a 2.5.198.109 `RgceLoc`, a 2.5.51 `ColRelU`: the
+    /// column with `colRelative` (0x4000) and `rowRelative` (0x8000).
+    fn reference(class: u8, row: u16, column: u16) -> Vec<u8> {
+        let mut rgce = vec![class | 0x04];
+        rgce.extend(row.to_le_bytes());
+        rgce.extend(column.to_le_bytes());
+        rgce
+    }
+
+    // [MS-XLS] 2.5.198.84 PtgRef, of any class, with a 2.5.198.109 RgceLoc:
+    // a relative row or column has no `$`. A column beyond the 256 of xls
+    // gives `None` (spec §9.2, user decision 4.31).
+    #[test]
+    fn cell_references() {
+        let both = 0xC000;
+        for (rgce, text) in [
+            (reference(0x40, 0, both), "=A1"),
+            (reference(0x20, 0, both), "=A1"),
+            (reference(0x60, 0, both), "=A1"),
+            (reference(0x40, 1, 1), "=$B$2"),
+            (reference(0x40, 1, 0x4001), "=B$2"),
+            (reference(0x40, 1, 0x8001), "=$B2"),
+            (reference(0x40, 65_535, both | 255), "=IV65536"),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
+        }
+        for rgce in [
+            reference(0x40, 0, both | 256),
+            reference(0x40, 0, 0x3FFF),
+            reference(0xC0, 0, both),
+            reference(0x40, 0, both)[..4].to_vec(),
+        ] {
+            assert_eq!(decompile(&rgce), None, "{rgce:02X?}");
+        }
+    }
+
+    /// A `PtgArea` of class value: a 2.5.198.105 `RgceArea`, the rows then
+    /// the `column` fields.
+    fn area(rows: [u16; 2], columns: [u16; 2]) -> Vec<u8> {
+        let mut rgce = vec![0x45];
+        for field in [rows[0], rows[1], columns[0], columns[1]] {
+            rgce.extend(field.to_le_bytes());
+        }
+        rgce
+    }
+
+    // [MS-XLS] 2.5.198.27 PtgArea with a 2.5.198.105 RgceArea, each end with
+    // its own `$`. Spec §9.2 (user decision 4.31): rows 0 to 65,535 are
+    // whole columns, as Excel shows `A:A`; columns 0 to 255 whole rows; both
+    // whole rows. 2.5.198.86 PtgRefErr and 2.5.198.29 PtgAreaErr are
+    // `#REF!`.
+    #[test]
+    fn areas_and_reference_errors() {
+        let rel = 0xC000;
+        for (rgce, text) in [
+            (area([0, 1], [rel, rel | 1]), "=A1:B2"),
+            // `$B2:A$1` as Excel writes it (formula-probes.xls, order-mixed).
+            (area([0, 1], [0x4000, 0x8001]), "=A$1:$B2"),
+            (area([1, 0], [rel | 1, rel]), "=B2:A1"),
+            (area([0, 65_535], [rel, rel]), "=A:A"),
+            (area([0, 65_535], [0x8000 | 2, 0x8000]), "=$C:$A"),
+            (area([0, 65_535], [rel | 1, 0x8002]), "=B:$C"),
+            (area([2, 3], [0x8000, 0x8000 | 255]), "=3:4"),
+            (area([2, 3], [0x4000, 0x4000 | 255]), "=$3:$4"),
+            (area([0, 65_535], [rel, rel | 255]), "=1:65536"),
+            (area([0, 65_534], [rel, rel]), "=A1:A65535"),
+            (vec![0x4A, 0, 0, 0, 0], "=#REF!"),
+            (vec![0x2B, 0, 0, 0, 0, 0, 0, 0, 0], "=#REF!"),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
+        }
+        for rgce in [
+            area([0, 1], [rel, rel | 256]),
+            area([0, 1], [rel, rel])[..8].to_vec(),
+            vec![0x4A, 0, 0, 0],
+            vec![0x4B, 0, 0, 0, 0, 0, 0, 0],
+        ] {
+            assert_eq!(decompile(&rgce), None, "{rgce:02X?}");
+        }
+    }
+
+    // [MS-XLS] 2.5.198.104 `binary-reference-expression`: two references,
+    // then 2.5.198.83 PtgRange, 2.5.198.94 PtgUnion or 2.5.198.67 PtgIsect.
+    // They bind tighter than the prefix operators, and as in the parser the
+    // range tighter than the union, the union tighter than the
+    // intersection; an operand that is no reference gives `None` (spec §5.2:
+    // the grammar refuses it).
+    #[test]
+    fn reference_operators() {
+        let at = |column: u16| reference(0x20, 0, 0xC000 | column);
+        let (a, b, c) = (at(0), at(1), at(2));
+        let (range, union, isect) = (&[0x11][..], &[0x10][..], &[0x0F][..]);
+        for (rgce, text) in [
+            (tokens(&[&a, &b, range]), "=A1:B1"),
+            (tokens(&[&a, &b, union]), "=A1,B1"),
+            (tokens(&[&a, &b, isect]), "=A1 B1"),
+            (tokens(&[&a, &b, range, &c, range]), "=A1:B1:C1"),
+            (tokens(&[&a, &b, &c, range, range]), "=A1:(B1:C1)"),
+            (tokens(&[&a, &b, union, &c, range]), "=(A1,B1):C1"),
+            (tokens(&[&a, &b, &c, union, isect]), "=A1 B1,C1"),
+            (tokens(&[&a, &b, isect, &c, union]), "=(A1 B1),C1"),
+            (tokens(&[&a, &b, range, &[0x13]]), "=-A1:B1"),
+            (tokens(&[&a, &b, range, &[0x14]]), "=A1:B1%"),
+            (tokens(&[&a, &b, &[0x03]]), "=A1+B1"),
+            (tokens(&[&a, &b, union, &[0x15], &c, isect]), "=(A1,B1) C1"),
+            (tokens(&[&[0x4A, 0, 0, 0, 0], &a, range]), "=#REF!:A1"),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
+        }
+        for rgce in [
+            tokens(&[&int(1), &a, range]),
+            tokens(&[&a, &int(1), union]),
+            tokens(&[&a, &b, &[0x03], &c, isect]),
+            tokens(&[&a, &[0x13], &b, range]),
+            tokens(&[&a, range]),
+        ] {
+            assert_eq!(decompile(&rgce), None, "{rgce:02X?}");
+        }
+    }
+
     /// The probes of formula-probes.xls the decompiler reads so far, by
     /// their index in the dump.
-    const READ: &[usize] = &[41, 42, 43, 44, 45, 53, 54];
+    const READ: &[usize] = &[22, 41, 42, 43, 44, 45, 53, 54, 98, 113];
 
     // Spec §5.2: the bytes Excel wrote in formula-probes.xls ([#106]) read
     // back as the text of the probe.
