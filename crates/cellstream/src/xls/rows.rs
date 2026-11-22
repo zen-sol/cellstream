@@ -12,11 +12,16 @@ use super::record::kind;
 use super::records::{Records, broken};
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
+use crate::columns::xlsx_pixels;
 use crate::memory::MemoryBudget;
 use crate::row::RowBuffer;
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::{Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
 
+/// The `fHidden` bit of the options of [MS-XLS] 2.4.53 `ColInfo`.
+const HIDDEN: u16 = 0x0001;
+/// Bytes accounted for each column width.
+const WIDTH_ESTIMATE: usize = 12;
 /// The last column of the grid of xls (spec §9.0).
 const MAX_COLUMN: u16 = 255;
 /// The size of [MS-XLS] 2.5.218 `RkRec`: an XF index and an `RkNumber`.
@@ -65,6 +70,10 @@ pub(super) struct SheetRows {
     /// §9.0).
     last: Option<(u16, u16)>,
     done: bool,
+    /// The column widths as (first column, last column, pixels).
+    widths: Vec<(u16, u16, u16)>,
+    /// The last column of the last `ColInfo`, for the order.
+    last_width: Option<u16>,
 }
 
 impl SheetRows {
@@ -75,6 +84,8 @@ impl SheetRows {
             queue: VecDeque::new(),
             last: None,
             done: false,
+            widths: Vec::new(),
+            last_width: None,
         }
     }
 
@@ -146,11 +157,110 @@ impl SheetRows {
         }
     }
 
+    /// Reads the column widths, from the start of the Sheet up to its first
+    /// record of data, which goes to the queue (spec §5.4: the widths come
+    /// before the data).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a `ColInfo` that cannot be read, is
+    /// empty, overlaps or goes back, or for a Sheet without EOF;
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the widths do not fit;
+    /// [`ErrorKind::Io`] if reading fails.
+    pub(super) fn read_widths<R: Read>(
+        &mut self,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        loop {
+            match records.next()? {
+                Some(kind::COL_INFO) => self.col_info(records, budget)?,
+                Some(
+                    record @ (kind::EOF
+                    | kind::ROW
+                    | kind::FORMULA
+                    | kind::NUMBER
+                    | kind::RK
+                    | kind::MUL_RK
+                    | kind::BOOL_ERR
+                    | kind::BLANK
+                    | kind::MUL_BLANK
+                    | kind::LABEL_SST
+                    | kind::LABEL
+                    | kind::RSTRING),
+                ) => {
+                    self.done = !self.take(Some(record), records)?;
+                    return Ok(());
+                }
+                Some(_) => {}
+                None => return Err(self.no_eof()),
+            }
+        }
+    }
+
+    /// The widths read by [`read_widths`](Self::read_widths), as (first
+    /// column, last column, pixels).
+    pub(super) fn widths(&self) -> &[(u16, u16, u16)] {
+        &self.widths
+    }
+
+    /// An [MS-XLS] 2.4.53 `ColInfo`: as `<col>` in xlsx (spec §9.1), a range
+    /// that is empty, overlaps or goes back is broken, one that starts past
+    /// the grid is skipped and one that ends past it stops at it. `coldx` is
+    /// the xlsx `width` × 256 (spec §5.4); `fHidden` is 0 pixels; `fUserSet`
+    /// does not count, like `customWidth` in xlsx.
+    fn col_info<R: Read>(
+        &mut self,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let mut data = [0; 10];
+        records.read(&mut data)?;
+        let field = |at: usize| u16::from_le_bytes([data[at], data[at + 1]]);
+        let (first, last, coldx) = (field(0), field(2), field(4));
+        if first > last || self.last_width.is_some_and(|previous| first <= previous) {
+            return Err(Error::new(
+                ErrorKind::Corrupt,
+                format!(
+                    "the xls is broken: the column widths of columns {first} to {last} are empty, overlap or go back"
+                ),
+            )
+            .with_location(self.location()));
+        }
+        self.last_width = Some(last);
+        if first > MAX_COLUMN {
+            return Ok(());
+        }
+        let pixels = if field(8) & HIDDEN != 0 {
+            0
+        } else {
+            xlsx_pixels(f64::from(coldx) / 256.0).unwrap_or(0)
+        };
+        budget
+            .reserve(WIDTH_ESTIMATE)
+            .map_err(|error| error.with_location(self.location()))?;
+        self.widths.push((first, last.min(MAX_COLUMN), pixels));
+        Ok(())
+    }
+
     /// Reads the next record into the queue; `false` at the EOF of the
     /// Sheet.
     fn read_record<R: Read>(&mut self, records: &mut Records<R>) -> Result<bool> {
-        match records.next()? {
+        let record = records.next()?;
+        self.take(record, records)
+    }
+
+    /// Puts the data of `record`, just read, into the queue; `false` at the
+    /// EOF of the Sheet.
+    fn take<R: Read>(&mut self, record: Option<u16>, records: &mut Records<R>) -> Result<bool> {
+        match record {
             Some(kind::EOF) => Ok(false),
+            // Spec §5.4: the widths come before the data.
+            Some(kind::COL_INFO) => Err(Error::new(
+                ErrorKind::Corrupt,
+                "the xls is broken: the column widths come after the data",
+            )
+            .with_location(self.location())),
             // [MS-XLS] 2.4.180 Number, 2.4.220 RK, 2.4.24 BoolErr, 2.4.20
             // Blank: one Cell, then its value.
             Some(record @ (kind::NUMBER | kind::RK | kind::BOOL_ERR | kind::BLANK)) => {
@@ -222,7 +332,7 @@ impl SheetRows {
                 Ok(true)
             }
             Some(_) => Ok(true),
-            None => Err(broken("a Sheet has no EOF").with_location(self.location())),
+            None => Err(self.no_eof()),
         }
     }
 
@@ -286,6 +396,10 @@ impl SheetRows {
 
     fn location(&self) -> Location {
         Location::default().with_sheet(&self.sheet)
+    }
+
+    fn no_eof(&self) -> Error {
+        broken("a Sheet has no EOF").with_location(self.location())
     }
 
     fn place(&self, cell: &Pending) -> Location {
