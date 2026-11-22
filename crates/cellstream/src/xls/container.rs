@@ -22,8 +22,9 @@ pub(super) const WORKSHEET: u16 = 0x0010;
 
 /// The Workbook stream of a Compound File.
 pub(super) struct WorkbookStream<R> {
-    /// Kept alive: the stream reads through it.
-    _compound_file: ::cfb::CompoundFile<R>,
+    /// The Compound File: the Workbook stream reads through it, and the
+    /// Document Properties are in another of its streams.
+    pub(super) compound_file: ::cfb::CompoundFile<R>,
     pub(super) records: Records<::cfb::Stream<R>>,
 }
 
@@ -64,7 +65,7 @@ pub(super) fn open_workbook_stream<R: Read + Seek>(source: R) -> Result<Workbook
     }
     match read_bof(&mut records, first)? {
         Some(GLOBALS) => Ok(WorkbookStream {
-            _compound_file: compound_file,
+            compound_file,
             records,
         }),
         Some(_) => Err(broken("the first substream is not the Globals Substream")),
