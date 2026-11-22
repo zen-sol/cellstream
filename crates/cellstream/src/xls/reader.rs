@@ -423,7 +423,7 @@ mod tests {
     use std::io::{Cursor, Write};
 
     use super::*;
-    use crate::{Border, BorderStyle, Color, HAlign, Underline, VAlign};
+    use crate::{Border, BorderStyle, Borders, Color, HAlign, Underline, VAlign};
 
     fn fixture(name: &str) -> File {
         File::open(format!(
@@ -826,6 +826,127 @@ mod tests {
         let error = Reader::open(workbook(&globals), options).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert!(Reader::open(workbook(&globals), ReadOptions::default()).is_ok());
+    }
+
+    // Spec §5.3: the colours that the xls Writer puts in its Palette read
+    // back exact ([MS-XLS] 2.4.188 Palette).
+    #[test]
+    fn colours_of_the_palette_read_back_exact() {
+        let fill = Color::rgb(0x12, 0x34, 0x56);
+        let font = Color::rgb(0xFE, 0xDC, 0xBA);
+        let border = Color::rgb(0x01, 0x02, 0x03);
+        let mut style = Style::default();
+        style.font.color = Some(font);
+        style.fill = Some(fill);
+        style.borders.bottom = Some(Border::new(BorderStyle::Thin, Some(border)));
+        let mut writer =
+            crate::xls::Writer::create(Vec::new(), crate::WriteOptions::default()).unwrap();
+        writer.add_style(style.clone()).unwrap();
+        writer.start_sheet("Sheet1", &[]).unwrap();
+        let bytes = writer.finish().unwrap();
+        let reader = Reader::open(Cursor::new(bytes), ReadOptions::default()).unwrap();
+        let styles: Vec<Style> = (0..100).map(|index| style_of(&reader, index)).collect();
+        assert!(styles.contains(&style), "{styles:?}");
+    }
+
+    // Spec §9.2, principle 3: a Palette shorter than its `ccv` replaces only
+    // the slots it has; [MS-XLS] 2.5.161: icv 0 to 7 stay the built-in
+    // colours whatever the Palette.
+    #[test]
+    fn a_short_palette_replaces_only_its_slots() {
+        let mut palette = 56_u16.to_le_bytes().to_vec();
+        palette.extend([0x01, 0x02, 0x03, 0x00, 0x04, 0x05, 0x06, 0x00]);
+        let mut globals = default_fonts();
+        for icv in [0x08, 0x09, 0x0A, 0x00] {
+            globals.push(font("Arial", 10, 400, 0, icv, 0));
+        }
+        globals.extend(default_xfs());
+        globals.extend((5..9).map(|ifnt| (kind::XF, cell_xf(ifnt, 0).to_vec())));
+        globals.push((kind::PALETTE, palette));
+        let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
+        let colors: Vec<_> = (16..20)
+            .map(|index| style_of(&reader, index).font.color)
+            .collect();
+        assert_eq!(
+            colors,
+            [
+                Some(Color::rgb(1, 2, 3)),
+                Some(Color::rgb(4, 5, 6)),
+                Some(Color::rgb(0xFF, 0, 0)),
+                Some(Color::rgb(0, 0, 0)),
+            ]
+        );
+    }
+
+    /// The Styles of the Excel fixture `name`.
+    fn fixture_styles(name: &str) -> Vec<Style> {
+        Reader::open(fixture(name), ReadOptions::default())
+            .unwrap()
+            .styles
+    }
+
+    // Spec §5.3, §9.2: `excel-04-palette-57.xls` (phase 1 checklist,
+    // resaved by Excel desktop) fills 56 Cells with 56 exact colours of its
+    // Palette, and a 57th with the nearest.
+    #[test]
+    fn the_palette_of_excel_gives_exact_colours() {
+        let fills: HashSet<Color> = fixture_styles("excel-04-palette-57.xls")
+            .into_iter()
+            .filter_map(|style| style.fill)
+            .collect();
+        for i in 0..56_u8 {
+            let color = Color::rgb(
+                i.wrapping_mul(37),
+                255 - i.wrapping_mul(4),
+                i.wrapping_mul(97),
+            );
+            assert!(fills.contains(&color), "{color}");
+        }
+    }
+
+    // Spec §5.3, §9.2: `excel-03-styles.xls` (phase 1 checklist, resaved by
+    // Excel desktop) holds the Styles of the checklist; each reads back
+    // holding only what differs from XF 15.
+    #[test]
+    fn the_styles_of_excel_read_back() {
+        let styles = fixture_styles("excel-03-styles.xls");
+        let style = |change: &dyn Fn(&mut Style)| {
+            let mut style = Style::default();
+            change(&mut style);
+            style
+        };
+        let mut expected = vec![
+            style(&|s| s.font.bold = Some(true)),
+            style(&|s| s.font.italic = Some(true)),
+            style(&|s| s.font.underline = Some(Underline::Double)),
+            style(&|s| s.font.strikethrough = Some(true)),
+            style(&|s| {
+                s.font.name = Some("Times New Roman".into());
+                s.font.size = Some(14.0);
+            }),
+            style(&|s| s.font.color = Some(Color::rgb(0xC0, 0, 0))),
+            style(&|s| s.fill = Some(Color::rgb(0xFF, 0xFF, 0))),
+            style(&|s| s.locked = Some(false)),
+            style(&|s| s.hidden = Some(true)),
+            style(&|s| {
+                s.borders.bottom = Some(Border::new(
+                    BorderStyle::Medium,
+                    Some(Color::rgb(0, 0x70, 0xC0)),
+                ));
+            }),
+            style(&|s| s.borders = Borders::all(BorderStyle::SlantDashDot, None)),
+            style(&|s| s.h_align = Some(HAlign::CenterContinuous)),
+            style(&|s| s.v_align = Some(VAlign::Distributed)),
+            style(&|s| s.wrap_text = Some(true)),
+            style(&|s| s.shrink_to_fit = Some(true)),
+            style(&|s| s.rotation = Some(-45)),
+            style(&|s| s.vertical_text = Some(true)),
+            style(&|s| s.number_format = Some("[h]:mm:ss".into())),
+            style(&|s| s.number_format = Some("#,##0.00\\ [$€-410]".into())),
+        ];
+        expected.retain(|style| !styles.contains(style));
+        assert!(expected.is_empty(), "missing: {expected:?}");
+        assert_eq!(styles[15], Style::default());
     }
 
     // Spec §8.4; [MS-XLS] 2.5.129: `ifnt` 4 names no Font, and neither does
