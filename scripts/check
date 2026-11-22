@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The CI checks of .github/workflows/ci.yml, run locally, plus the docs.
+#
+#   scripts/check                  every check, in the order of the CI
+#   scripts/check test [ARGS...]   only `cargo test -q ARGS` (default
+#                                  `-p cellstream`), for the TDD loop
+#
+# Prints one line per passing step; on a failure, only the lines that
+# matter (errors, warnings, panics, assertions, test results).
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+relevant='^(error|warning)|-->|^test result|panicked|^  left|^ right|^failures:|^---- '
+
+if [ "${1:-}" = test ]; then
+  shift
+  [ $# -eq 0 ] && set -- -p cellstream
+  cargo test -q "$@" 2>&1 | grep -E "$relevant"
+  exit "${PIPESTATUS[0]}"
+fi
+
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+
+step() {
+  local name=$1
+  shift
+  if "$@" >"$log" 2>&1; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name"
+    if grep -qE "$relevant" "$log"; then
+      grep -E "$relevant" "$log" | head -60
+    else
+      head -60 "$log"
+    fi
+    exit 1
+  fi
+}
+
+step fmt cargo fmt --all --check
+step deny cargo deny --locked check
+step clippy cargo clippy -q --workspace --all-targets --locked -- -D warnings
+step test cargo test -q --workspace --locked
+step doc env RUSTDOCFLAGS="-D warnings" cargo doc -q --workspace --no-deps
