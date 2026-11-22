@@ -876,13 +876,10 @@ mod tests {
                 ("odd state".to_owned(), SheetVisibility::Visible),
             ]
         );
-        // Spec §6: the rows of xls come in 4.28; first a Sheet is chosen.
+        // Spec §6: first a Sheet is chosen; this one has no Cells.
         assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
         reader.select_sheet("hidden").unwrap();
-        assert_eq!(
-            reader.next_row().unwrap_err().kind(),
-            ErrorKind::UnsupportedFormat
-        );
+        assert!(reader.next_row().unwrap().is_none());
     }
 
     // Spec §8.2, §9.2 (user decisions 4.13, 4.26): a Sheet without name or a

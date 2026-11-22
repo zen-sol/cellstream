@@ -47,6 +47,8 @@ pub(crate) mod kind {
     pub const HIDE_OBJ: u16 = 0x008D;
     pub const PALETTE: u16 = 0x0092;
     pub const SETUP: u16 = 0x00A1;
+    pub const MUL_RK: u16 = 0x00BD;
+    pub const MUL_BLANK: u16 = 0x00BE;
     pub const MMS: u16 = 0x00C1;
     pub const DB_CELL: u16 = 0x00D7;
     pub const BOOK_BOOL: u16 = 0x00DA;
@@ -72,6 +74,7 @@ pub(crate) mod kind {
     pub const ROW: u16 = 0x0208;
     pub const INDEX: u16 = 0x020B;
     pub const DEFAULT_ROW_HEIGHT: u16 = 0x0225;
+    pub const RK: u16 = 0x027E;
     pub const WINDOW2: u16 = 0x023E;
     pub const STYLE: u16 = 0x0293;
     pub const FORMAT: u16 = 0x041E;
