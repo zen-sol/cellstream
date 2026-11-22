@@ -29,8 +29,8 @@ Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si div
   - si spunta la casella con `python scripts/tick.py ISSUE SOTTOPARTE PR`;
   - si aggiunge un commento di passaggio: cosa è fatto, cosa viene dopo, quali trappole ci sono;
   - si aggiorna ciò che serve per riprendere in un'altra sessione, come la mappa o le issue `futuro`.
-- **Lacune della spec**: una lacuna trovata scrivendo il codice è una domanda per l'utente o un'issue `futuro`, mai una decisione presa da soli.
+- **Lacune della spec**: una lacuna trovata scrivendo il codice ferma la sotto-parte. Si chiede all'utente con AskUserQuestion, oppure si apre un'issue `futuro`; la risposta entra nella spec nella stessa PR. Si fa il commit solo quando ogni lacuna ha una risposta.
 
 ## Alla fine di una fase
 
-Alla fine di ogni fase di [§15](docs/spec/v1.md#15-ordine-di-implementazione), prima di iniziare la successiva, si lancia la skill `mattpocock-skills:code-review` sull'intervallo di commit della fase, escluse fixture e documenti. I bug si correggono in una PR dedicata; i punti discutibili sono domande per l'utente; le idee non adottate diventano issue `futuro`.
+Alla fine di ogni fase di [§15](docs/spec/v1.md#15-ordine-di-implementazione), prima di iniziare la successiva, si lancia la skill `mattpocock-skills:code-review` sull'intervallo di commit della fase, escluse fixture e documenti. Nell'asse Spec, ogni comportamento del codice che la spec non descrive è un punto per l'utente. I bug si correggono in una PR dedicata; i punti discutibili sono domande per l'utente; le idee non adottate diventano issue `futuro`.
