@@ -6,6 +6,8 @@
 mod compiler;
 pub(super) use compiler::{Compiled, compile};
 mod decompiler;
+#[rustfmt::skip]
+mod ftab;
 mod ptg;
 #[rustfmt::skip]
 mod functions;
@@ -40,6 +42,22 @@ pub(super) enum Param {
     V,
     /// `ref / val`: either.
     RV,
+}
+
+/// The name of the function `iftab` of Ftab ([MS-XLS] 2.5.198.17) and the
+/// arguments of its `PtgFunc` (`None` for a function of `PtgFuncVar`), for
+/// the decompiler: every function of Ftab but the user-defined 0x00FF (spec
+/// §9.2, user decision 4.31).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the xls reader reads Formulas from 4.32")
+)]
+fn ftab(iftab: u16) -> Option<(&'static str, Option<u8>)> {
+    ftab::FTAB
+        .binary_search_by_key(&iftab, |&(index, ..)| index)
+        .ok()
+        .and_then(|at| ftab::FTAB.get(at))
+        .map(|&(_, name, count)| (name, count))
 }
 
 /// The function named `name`, uppercase, if xls can call it.
@@ -100,6 +118,29 @@ mod tests {
                 .filter(|function| function.fixed)
                 .all(|function| usize::from(function.min) == function.params.len())
         );
+    }
+
+    // [MS-XLS] 2.5.198.17: the table of the decompiler holds every function
+    // of Ftab but 0x00FF, sorted by `iftab`, and agrees with the table of the
+    // compiler on its 246.
+    #[test]
+    fn the_table_of_the_decompiler_is_all_of_ftab() {
+        assert_eq!(ftab::FTAB.len(), 372);
+        assert!(ftab::FTAB.windows(2).all(|pair| pair[0].0 < pair[1].0));
+        assert_eq!(ftab(0x00FF), None);
+        for function in functions::FUNCTIONS {
+            let count = function
+                .fixed
+                .then(|| u8::try_from(function.params.len()).unwrap());
+            assert_eq!(
+                ftab(function.index),
+                Some((function.name, count)),
+                "{}",
+                function.name
+            );
+        }
+        assert_eq!(ftab(375), Some(("ISTHAIDIGIT", Some(1))));
+        assert_eq!(ftab(185), Some(("GET.CELL", None)));
     }
 
     // [MS-XLS] 2.5.198.17: indices, kinds and classes of a few functions.
