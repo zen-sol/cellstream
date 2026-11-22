@@ -93,6 +93,167 @@ fn xlsx_values_read_back() {
     );
 }
 
+/// The Formula and `has_formula` of the Cell at `row`, `column` of the first
+/// Sheet of `reader`.
+fn formula_at<R: std::io::Read + std::io::Seek>(
+    reader: &mut Reader<R>,
+    row: u32,
+    column: u16,
+) -> cellstream::Result<(bool, Option<String>)> {
+    reader.select_sheet(0)?;
+    while let Some(found) = reader.next_row()? {
+        if found.index() == row {
+            let Some(cell) = found.get(column) else {
+                panic!("no Cell at row {row}, column {column}");
+            };
+            return Ok((
+                cell.has_formula(),
+                cell.formula().map(std::borrow::Cow::into_owned),
+            ));
+        }
+    }
+    panic!("no row {row}");
+}
+
+// Spec §5.2, §9.1: the Formulas the xlsx writer writes read back in
+// Canonical Formula Syntax, with spaces, line breaks, prefixes and
+// `_xHHHH_` undone, and their Cached Results.
+#[test]
+fn xlsx_formulas_read_back() {
+    let formulas = [
+        ("=SUM( A2 , A3 )", Value::Number(3.0)),
+        ("=SUM(A2,\r\nA3)", Value::Number(3.0)),
+        ("=CONCAT(\"a\",\"b\")", Value::String("ab")),
+        ("=_xlfn._xlws.FILTER(A2:A3,A2:A3>1)", Value::Number(2.0)),
+        ("=LET(x,1,y,2,x+y)", Value::Number(3.0)),
+        ("=\"_x0041_\"&\"<&>\"", Value::String("_x0041_<&>")),
+        ("='My Sheet'!A1:B2 Data!B2", Value::Empty),
+        ("=1+1", Value::Empty),
+    ];
+    let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer
+        .add_row(
+            0,
+            formulas.iter().zip(0..).map(|((text, value), column)| {
+                (column, CellInput::new(value.clone()).with_formula(text))
+            }),
+            None,
+        )
+        .unwrap();
+    writer.start_sheet("My Sheet", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    reader.select_sheet("Data").unwrap();
+    let row = reader.next_row().unwrap().unwrap();
+    let read: Vec<(u16, Value<'_>, Option<String>)> = row
+        .cells()
+        .map(|(column, cell)| {
+            (
+                column,
+                cell.value(),
+                cell.formula().map(std::borrow::Cow::into_owned),
+            )
+        })
+        .collect();
+    let expected: Vec<(u16, Value<'_>, Option<String>)> = [
+        "SUM( A2 , A3 )",
+        "SUM(A2,\r\nA3)",
+        "CONCAT(\"a\",\"b\")",
+        "FILTER(A2:A3,A2:A3>1)",
+        "LET(x,1,y,2,x+y)",
+        "\"_x0041_\"&\"<&>\"",
+        "'My Sheet'!A1:B2 Data!B2",
+        "1+1",
+    ]
+    .iter()
+    .zip(&formulas)
+    .zip(0..)
+    .map(|((text, (_, value)), column)| (column, value.clone(), Some((*text).to_owned())))
+    .collect();
+    assert_eq!(read, expected);
+}
+
+// Spec §5.2: the Formulas of the phase 3 checklist at the limits of Excel,
+// resaved by Excel desktop (`examples/xlsx_checklist.rs`, `formula_limits`):
+// reading has no limits of Excel but the 64 levels of nesting;
+// `_xlfn._LONGTEXT` and `_xlpm.` come off.
+#[test]
+fn excel_formula_limits_are_read() {
+    let read = |name: &str| {
+        let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+        formula_at(&mut reader, 0, 1).unwrap()
+    };
+    let nested = |levels: usize| format!("{}1{}", "ABS(".repeat(levels), ")".repeat(levels));
+    let arguments = (1..=255)
+        .map(|n: u32| n.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    for (name, formula) in [
+        (
+            "excel-12-formula-8192-characters.xlsx",
+            Some(format!("11{}", "+1".repeat(4_095))),
+        ),
+        ("excel-13-formula-64-levels.xlsx", Some(nested(64))),
+        ("excel-13-formula-65-levels.xlsx", None),
+        (
+            "excel-14-formula-255-arguments.xlsx",
+            Some(format!("SUM({arguments})")),
+        ),
+        (
+            "excel-15-formula-255-character-constant.xlsx",
+            Some(format!("LEN(\"z{}\")", "y".repeat(254))),
+        ),
+        (
+            "excel-15-formula-256-character-constant.xlsx",
+            Some(format!("LEN(\"z{}\")", "y".repeat(255))),
+        ),
+        ("excel-16-let-xlpm.xlsx", Some("LET(x,1,x+1)".to_owned())),
+    ] {
+        assert_eq!(read(name), (true, formula), "{name}");
+    }
+}
+
+// Spec §5.2: the Formulas of the phase 3 checklist resaved by Excel desktop
+// (`excel-11-formulas.xlsx`, Formula in B from row 2): all of them
+// translate, as Excel shows them.
+#[test]
+fn excel_formulas_are_read() {
+    let mut reader = open_path(fixture("excel-11-formulas.xlsx"), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut formulas = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        if let Some(cell) = row.get(1).filter(cellstream::CellRef::has_formula) {
+            let formula = cell.formula();
+            assert!(formula.is_some(), "row {}", row.index() + 1);
+            formulas.push((row.index() + 1, formula.unwrap_or_default().into_owned()));
+        }
+    }
+    assert_eq!(formulas.len(), 70);
+    for (row, text) in [
+        (2, "data!A1"),
+        (17, "COUNTIF(data!A1:A3,\">1\")"),
+        (31, "data!A1:A2 data!A2:A3"),
+        (40, "SUM('data:Altro foglio'!B1)"),
+        (53, "#REF!+1"),
+        (54, "'Altro foglio'!#REF!"),
+        (59, "SUM( data!A1, data!A2 )"),
+        (60, "CONCAT(\"a\",\"b\")"),
+        (61, "XLOOKUP(2,data!A1:A3,data!B1:B3)"),
+        (62, "SUM({1,2;3,4})"),
+        (66, "\"_x0041_\""),
+        (68, "XFE1"),
+        (69, "_xlfn.MYFUNCTION(1)"),
+        (70, "\"\""),
+    ] {
+        assert!(
+            formulas.contains(&(row, text.to_owned())),
+            "row {row}: {:?}",
+            formulas.iter().find(|(at, _)| *at == row)
+        );
+    }
+}
+
 // Spec §9.1, §10.2: `excel-07-shared-strings.xlsx`, written by the phase 2
 // checklist and resaved by Excel desktop: 5000 rows with a long string in A
 // and one of seven repeated strings in B; with the smallest Memory Budget
