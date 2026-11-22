@@ -11,6 +11,7 @@ exclude = ["tests/", "examples/"]
 
 [dependencies]
 cfb = "0.16"
+encoding_rs = "0.8"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 quick-xml = { version = "0.42", default-features = false, features = ["encoding"] }
 tempfile = "3"

@@ -1922,6 +1922,35 @@ mod tests {
         assert_eq!(reader.properties().unwrap(), DocumentProperties::default());
     }
 
+    // Spec §5.6: the code pages of `encoding_rs` ([MS-UCODEREF] 2.2.1);
+    // Excel writes 1252 when the text fits (`values.xls`, with the empty
+    // author as four nulls, as in `values.xlsx`); an unknown code page or
+    // bytes it does not decode give None.
+    #[test]
+    fn legacy_code_pages_are_read() {
+        let mut xls = Reader::open(fixture("values.xls"), ReadOptions::default()).unwrap();
+        let mut xlsx =
+            crate::xlsx::Reader::open(fixture("values.xlsx"), ReadOptions::default()).unwrap();
+        assert_eq!(xls.properties().unwrap(), xlsx.properties().unwrap());
+        for (code_page, bytes, expected) in [
+            (1252_u16, &b"Titolo \xE8 \x80\0"[..], Some("Titolo è €")),
+            (932, &b"\x93\xFA\x96\x7B\0"[..], Some("日本")),
+            (10_000, &b"caf\x8E\0"[..], Some("café")),
+            (1251, &b"\xC0\xE1\0"[..], Some("Аб")),
+            (437, &b"abc\0"[..], None),
+            (932, &b"\x81\0"[..], None),
+        ] {
+            let size = u32::try_from(bytes.len()).unwrap();
+            let stream = summary(&[
+                (1, typed(0x0002, &code_page.to_le_bytes())),
+                (2, typed(0x001E, &sized(size, bytes))),
+            ]);
+            let mut reader = Reader::open(with_summary(&stream), ReadOptions::default()).unwrap();
+            let title = reader.properties().unwrap().title;
+            assert_eq!(title.as_deref(), expected, "code page {code_page}");
+        }
+    }
+
     // Spec §5.6, §8.2: a SummaryInformation whose structure cannot be read
     // gives Corrupt from properties() only, without poisoning the Reader.
     #[test]
