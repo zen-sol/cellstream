@@ -32,8 +32,15 @@ pub(in crate::xls) struct Workbook<'a> {
     not(test),
     expect(dead_code, reason = "the xls reader reads Formulas from 4.32")
 )]
-pub(in crate::xls) fn decompile(rgce: &[u8], workbook: &Workbook<'_>) -> Option<String> {
+pub(in crate::xls) fn decompile(
+    rgce: &[u8],
+    rgb_extra: &[u8],
+    workbook: &Workbook<'_>,
+) -> Option<String> {
     let mut tokens = Tokens { rest: rgce };
+    // [MS-XLS] 2.5.198.103 RgbExtra: the structures in the order of the Ptgs
+    // that ask for them.
+    let mut extra = Tokens { rest: rgb_extra };
     let mut stack = Stack::default();
     while let Some(ptg) = tokens.u8() {
         let item = match ptg {
@@ -98,9 +105,34 @@ pub(in crate::xls) fn decompile(rgce: &[u8], workbook: &Workbook<'_>) -> Option<
             },
             // The operands with a class ([MS-XLS] 2.5.198.44 PtgDataType)
             // in bits 5 and 6, which reading ignores; bit 7 is reserved.
-            classed if classed & 0x60 != 0 && classed & 0x80 == 0 => {
-                with_class(classed & 0x1F, &mut tokens, &mut stack, workbook)?
-            }
+            classed if classed & 0x60 != 0 && classed & 0x80 == 0 => match classed & 0x1F {
+                // 2.5.198.104 `mem-area-expression`: a mem token adds
+                // nothing to the text; its expression follows it.
+                ptg::MEM_AREA => {
+                    tokens.skip(6)?;
+                    // 2.5.198.61 PtgExtraMem: `count`, then as many Ref8U.
+                    let count = usize::from(u16::from_le_bytes(extra.bytes()?));
+                    extra.skip(count * 8)?;
+                    continue;
+                }
+                // `err`, three unused bytes and `cce` for PtgMemErr; four
+                // unused bytes and `cce` for PtgMemNoMem.
+                ptg::MEM_ERR | ptg::MEM_NO_MEM => {
+                    tokens.skip(6)?;
+                    continue;
+                }
+                ptg::MEM_FUNC => {
+                    tokens.skip(2)?;
+                    continue;
+                }
+                // 2.5.198.32 PtgArray: seven unused bytes, the values in
+                // the RgbExtra.
+                ptg::ARRAY => {
+                    tokens.skip(7)?;
+                    Item::new(operand(OperandKind::Array(extra.array()?)))
+                }
+                other => with_class(other, &mut tokens, &mut stack, workbook)?,
+            },
             _ => return None,
         };
         stack.items.push(item);
@@ -366,6 +398,58 @@ impl Tokens<'_> {
         Some(*bytes)
     }
 
+    /// An [MS-XLS] 2.5.198.59 `PtgExtraArray`: the columns and rows less
+    /// one, then the values row by row. Spec §9.2 (user decision 4.31): a
+    /// `SerNil` cannot be translated.
+    fn array(&mut self) -> Option<Vec<Vec<Constant>>> {
+        let [columns] = self.bytes()?;
+        let rows = u16::from_le_bytes(self.bytes()?);
+        let mut values = Vec::new();
+        for _ in 0..=rows {
+            let mut row = Vec::new();
+            for _ in 0..=columns {
+                row.push(self.ser_ar()?);
+            }
+            values.push(row);
+        }
+        Some(values)
+    }
+
+    /// An [MS-XLS] 2.5.198.112 `SerAr`: 2.5.198.116 `SerNum`, 2.5.198.117
+    /// `SerStr`, 2.5.198.113 `SerBool` or 2.5.198.114 `SerErr`.
+    fn ser_ar(&mut self) -> Option<Constant> {
+        Some(match self.u8()? {
+            0x01 => {
+                let value = f64::from_le_bytes(self.bytes()?);
+                if !value.is_finite() {
+                    return None;
+                }
+                Constant::Number(value)
+            }
+            0x02 => Constant::Text(self.unicode_string()?),
+            0x04 => {
+                let [value, ..] = self.bytes::<8>()?;
+                Constant::Bool(match value {
+                    0 => false,
+                    1 => true,
+                    _ => return None,
+                })
+            }
+            0x10 => {
+                let [code, ..] = self.bytes::<8>()?;
+                Constant::Error(error_value(code)?)
+            }
+            _ => return None,
+        })
+    }
+
+    /// An [MS-XLS] 2.5.294 `XLUnicodeString`: `cch` on two bytes, then as a
+    /// `ShortXLUnicodeString`.
+    fn unicode_string(&mut self) -> Option<String> {
+        let count = usize::from(u16::from_le_bytes(self.bytes()?));
+        self.characters(count)
+    }
+
     fn skip(&mut self, count: usize) -> Option<()> {
         self.rest = self.rest.get(count..)?;
         Some(())
@@ -404,6 +488,11 @@ impl Tokens<'_> {
     /// U+FFFD, as in the other strings of xls (spec §9.2).
     fn short_string(&mut self) -> Option<String> {
         let count = usize::from(self.u8()?);
+        self.characters(count)
+    }
+
+    /// `fHighByte`, then `count` characters.
+    fn characters(&mut self, count: usize) -> Option<String> {
         let high = self.u8()? & 0x01 == 1;
         let width = if high { 2 } else { 1 };
         let (chars, rest) = self.rest.split_at_checked(count * width)?;
@@ -610,9 +699,16 @@ mod tests {
 
     /// `rgce` decompiled in the Workbook of formula-probes.xls.
     fn decompile(rgce: &[u8]) -> Option<String> {
+        decompile_with(rgce, &[])
+    }
+
+    /// `rgce` and its `RgbExtra` decompiled in the Workbook of
+    /// formula-probes.xls.
+    fn decompile_with(rgce: &[u8], rgb_extra: &[u8]) -> Option<String> {
         let (sheets, links) = (probe_sheets(), probe_links());
         super::decompile(
             rgce,
+            rgb_extra,
             &Workbook {
                 sheets: &sheets,
                 links: &links,
@@ -1032,6 +1128,7 @@ mod tests {
         let sheets: Vec<String> = names.iter().map(|&name| name.to_owned()).collect();
         super::decompile(
             rgce,
+            &[],
             &Workbook {
                 sheets: &sheets,
                 links: &links,
@@ -1241,11 +1338,114 @@ mod tests {
         assert_eq!(decompile(&tokens(&[&one, &choose[..8]])), None);
     }
 
-    /// The probes of formula-probes.xls the decompiler does not read yet, by
-    /// their index in the dump: mem tokens and array constants (4.31e).
-    const NOT_YET: &[usize] = &[
-        14, 30, 31, 32, 46, 47, 97, 119, 120, 121, 122, 123, 124, 125,
-    ];
+    /// The `RgbExtra` Excel wrote for probe `index`, from the dump.
+    fn extra(index: usize) -> Vec<u8> {
+        let prefix = format!("F r{index} ");
+        let line = DUMP.lines().find(|line| line.starts_with(&prefix)).unwrap();
+        let hex = line
+            .split(' ')
+            .find_map(|field| field.strip_prefix("extra="))
+            .unwrap();
+        (0..hex.len())
+            .step_by(2)
+            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
+            .collect()
+    }
+
+    /// A `PtgArray` of class array.
+    const ARRAY: [u8; 8] = [0x60, 0, 0, 0, 0, 0, 0, 0];
+
+    /// A `SerNum` of an array constant.
+    fn ser_num(value: f64) -> Vec<u8> {
+        tokens(&[&[0x01], &value.to_le_bytes()])
+    }
+
+    // [MS-XLS] 2.5.198.104 `mem-area-expression`: the mem tokens (2.5.198.70
+    // PtgMemArea, 2.5.198.71 PtgMemErr, 2.5.198.73 PtgMemNoMem, 2.5.198.72
+    // PtgMemFunc) add nothing to the text; the 2.5.198.61 PtgExtraMem of a
+    // PtgMemArea in the RgbExtra (2.5.198.103) is skipped.
+    #[test]
+    fn mem_tokens_are_skipped() {
+        let at = |column: u16| reference(0x20, 0, 0xC000 | column);
+        let isect = tokens(&[&at(0), &at(1), &[0x0F]]);
+        let mem_area = [0x46, 0, 0, 0, 0, 11, 0];
+        let ref8 = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        for (rgce, rgcb, text) in [
+            (tokens(&[&[0x49, 11, 0], &isect]), vec![], "=A1 B1"),
+            (
+                tokens(&[&[0x47, 0x17, 0, 0, 0, 11, 0], &isect]),
+                vec![],
+                "=A1 B1",
+            ),
+            (
+                tokens(&[&[0x48, 0, 0, 0, 0, 11, 0], &isect]),
+                vec![],
+                "=A1 B1",
+            ),
+            (tokens(&[&mem_area, &isect]), ref8.to_vec(), "=A1 B1"),
+            (
+                tokens(&[&mem_area, &isect, &ARRAY, &[0x03]]),
+                tokens(&[&ref8, &[0, 0, 0], &ser_num(-1.0)]),
+                "=A1 B1+{-1}",
+            ),
+        ] {
+            assert_eq!(
+                decompile_with(&rgce, &rgcb).as_deref(),
+                Some(text),
+                "{text}"
+            );
+        }
+        assert_eq!(decompile_with(&tokens(&[&mem_area, &isect]), &[1, 0]), None);
+        assert_eq!(decompile(&[0x49, 11]), None);
+    }
+
+    // [MS-XLS] 2.5.198.32 PtgArray, its values in a 2.5.198.59 PtgExtraArray
+    // of the RgbExtra: columns and rows less one, then the SerAr (2.5.198.112)
+    // row by row. Spec §9.2 (user decision 4.31): a SerNil, an unknown SerAr
+    // or values cut short give `None`.
+    #[test]
+    fn array_constants() {
+        // A SerStr of `count` characters, compressed or UTF-16.
+        let ser_str = |count: u8, high: u8, chars: &[u8]| tokens(&[&[0x02, count, 0, high], chars]);
+        let strings = tokens(&[
+            &[1, 0, 0],
+            &ser_str(2, 0, b"a\""),
+            &ser_str(1, 1, &[0xAC, 0x20]),
+        ]);
+        for (rgcb, text) in [
+            (strings, "={\"a\"\"\",\"€\"}"),
+            (
+                tokens(&[
+                    &[1, 1, 0],
+                    &ser_num(1.0),
+                    &ser_num(-2.5),
+                    &ser_num(3.0),
+                    &ser_num(4.0),
+                ]),
+                "={1,-2.5;3,4}",
+            ),
+            (
+                tokens(&[
+                    &[0, 1, 0],
+                    &[0x04, 1, 0, 0, 0, 0, 0, 0, 0],
+                    &[0x10, 0x2A, 0, 0, 0, 0, 0, 0, 0],
+                ]),
+                "={TRUE;#N/A}",
+            ),
+        ] {
+            let read = decompile_with(&ARRAY, &rgcb);
+            assert_eq!(read.as_deref(), Some(text), "{text}");
+        }
+        for rgcb in [
+            vec![],
+            tokens(&[&[0, 0, 0], &[0; 9]]),
+            tokens(&[&[0, 0, 0], &[0x08; 9]]),
+            tokens(&[&[1, 0, 0], &ser_num(1.0)]),
+            tokens(&[&[0, 0, 0], &ser_num(f64::NAN)]),
+        ] {
+            assert_eq!(decompile_with(&ARRAY, &rgcb), None, "{rgcb:02X?}");
+        }
+    }
 
     /// The probes beyond a limit of [MS-XLS] 2.5.198.104 (`nest-9`,
     /// `args-31`): Excel wrote `#VALUE!` instead of the Formula.
@@ -1272,16 +1472,13 @@ mod tests {
     #[test]
     fn probes_of_excel_read_back() {
         for &(index, name, text) in PROBES.iter().chain(DEPARTURES) {
-            if NOT_YET.contains(&index) {
-                continue;
-            }
             let expected = if REPLACED.contains(&index) {
                 "=#VALUE!"
             } else {
                 shown(index, text)
             };
             assert_eq!(
-                decompile(&excel(index)).as_deref(),
+                decompile_with(&excel(index), &extra(index)).as_deref(),
                 Some(expected),
                 "{name}"
             );
