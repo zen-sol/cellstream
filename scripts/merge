@@ -6,7 +6,8 @@
 # Right after a push GitHub reports no checks for a few seconds: wait for
 # them to appear before watching them.
 set -uo pipefail
-pr=${1:-}
+# Resolved now: after the merge gh switches to main, which has no PR.
+pr=${1:-$(gh pr view --json number -q .number)} || exit 1
 
 for _ in $(seq 1 24); do
   gh pr checks $pr 2>/dev/null | grep -q . && break
