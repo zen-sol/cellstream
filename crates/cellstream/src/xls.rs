@@ -12,6 +12,7 @@ mod links;
 mod reader;
 mod record;
 mod records;
+mod rows;
 mod sheet;
 mod sst;
 mod string_table;

@@ -7,13 +7,14 @@ use std::io::{Read, Seek};
 use super::container::{BOF, WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
 use super::record::kind;
 use super::records::{Records, broken};
+use super::rows::{Context, SheetRows};
 use super::string_table::StringTable;
 use super::strings::short_xl_unicode_string;
 use super::stylesheet::StyleRecords;
 use crate::memory::MemoryBudget;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
-use crate::row::RowRef;
-use crate::serial::DateKind;
+use crate::row::{RowBuffer, RowRef};
+use crate::serial::{DateKind, DateSystem};
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Location, ReadOptions, Result,
     Style, StyleId,
@@ -33,15 +34,11 @@ const SHEET_ESTIMATE: usize = 64;
 
 /// Streaming Read of an xls Workbook, one Sheet at a time.
 ///
-/// The rows, the column widths, the merged ranges and the Document
-/// Properties of xls come in later sub-parts of phase 4: until then they
-/// give [`ErrorKind::UnsupportedFormat`].
+/// The column widths, the merged ranges and the Document Properties of xls
+/// come in later sub-parts of phase 4: until then they give
+/// [`ErrorKind::UnsupportedFormat`].
 pub struct Reader<R> {
     stream: WorkbookStream<R>,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the rows use it from sub-part 4.28")
-    )]
     budget: MemoryBudget,
     /// The Shared Strings Table, loaded at the first string asked.
     #[cfg_attr(
@@ -52,11 +49,9 @@ pub struct Reader<R> {
     /// The Styles, one per XF record (spec §5.3).
     styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the Number Cells use it from sub-part 4.28")
-    )]
     date_kinds: Vec<Option<DateKind>>,
+    /// Numbers stay Numbers whatever their Number Format (spec §6).
+    raw_dates: bool,
     sheets: Vec<SheetInfo>,
     /// The stream position of the BOF of each Sheet.
     positions: Vec<u64>,
@@ -64,6 +59,10 @@ pub struct Reader<R> {
     date1904: bool,
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
+    /// The rows of the selected Sheet.
+    rows: Option<SheetRows>,
+    /// The buffer of the current row.
+    row: RowBuffer,
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Option<Error>,
 }
@@ -156,10 +155,13 @@ impl<R: Read + Seek> Reader<R> {
             ),
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
+            raw_dates: options.raw_dates,
             sheets,
             positions,
             date1904,
             selected: None,
+            rows: None,
+            row: RowBuffer::default(),
             poisoned: None,
         })
     }
@@ -190,9 +192,14 @@ impl<R: Read + Seek> Reader<R> {
         self.check_poisoned()?;
         let index = find_sheet(&self.sheets, sheet.into())?;
         self.selected = None;
+        self.rows = None;
         let opened = self.open_sheet(index);
         match &opened {
-            Ok(()) => self.selected = Some(index),
+            Ok(()) => {
+                self.selected = Some(index);
+                let name = self.sheets.get(index).map_or("", SheetInfo::name);
+                self.rows = Some(SheetRows::new(name));
+            }
             Err(error) if error.poisons() => self.poisoned = Some(error.share()),
             Err(_) => {}
         }
@@ -217,17 +224,47 @@ impl<R: Read + Seek> Reader<R> {
         }
     }
 
-    /// The next row of the selected Sheet.
+    /// The next row of the selected Sheet with a present Cell (spec §9.0);
+    /// `None` at the end of the Sheet.
     ///
     /// # Errors
     ///
     /// - [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
     ///   error poisoned the Reader;
-    /// - [`ErrorKind::UnsupportedFormat`] until the rows of xls are read
-    ///   (phase 4, 4.28).
+    /// - [`ErrorKind::Corrupt`] for Cells out of order, a present Cell past
+    ///   the grid, a value that cannot be read or a Sheet without EOF;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the row does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
         self.check_selected()?;
-        Err(not_yet("the rows"))
+        let Some(rows) = self.rows.as_mut() else {
+            return Ok(None);
+        };
+        let context = Context {
+            styles: &self.styles,
+            date_kinds: &self.date_kinds,
+            system: if self.date1904 {
+                DateSystem::Base1904
+            } else {
+                DateSystem::Base1900
+            },
+            raw_dates: self.raw_dates,
+        };
+        match rows.next_row(
+            &mut self.stream.records,
+            &context,
+            &mut self.row,
+            &mut self.budget,
+        ) {
+            Ok(true) => Ok(Some(self.row.as_row())),
+            Ok(false) => Ok(None),
+            Err(error) => {
+                if error.poisons() {
+                    self.poisoned = Some(error.share());
+                }
+                Err(error)
+            }
+        }
     }
 
     /// The Document Properties of the Workbook.
@@ -423,7 +460,7 @@ mod tests {
     use std::io::{Cursor, Write};
 
     use super::*;
-    use crate::{Border, BorderStyle, Borders, Color, HAlign, Underline, VAlign};
+    use crate::{Border, BorderStyle, Borders, Color, HAlign, Underline, VAlign, Value};
 
     fn fixture(name: &str) -> File {
         File::open(format!(
@@ -947,6 +984,365 @@ mod tests {
         expected.retain(|style| !styles.contains(style));
         assert!(expected.is_empty(), "missing: {expected:?}");
         assert_eq!(styles[15], Style::default());
+    }
+
+    /// A Compound File with the Globals Substream (`globals`, then one
+    /// `BoundSheet8` named `Sheet1`) and the worksheet `sheet` after it.
+    fn book(globals: &[(u16, Vec<u8>)], sheet: &[(u16, Vec<u8>)]) -> Cursor<Vec<u8>> {
+        let record = |bytes: &mut Vec<u8>, kind: u16, data: &[u8]| {
+            bytes.extend(kind.to_le_bytes());
+            bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
+            bytes.extend(data);
+        };
+        let bound_sheet = |position: u32| {
+            let mut data = position.to_le_bytes().to_vec();
+            data.extend([0, 0, 6, 0]);
+            data.extend(b"Sheet1");
+            data
+        };
+        let mut bytes = Vec::new();
+        record(&mut bytes, kind::BOF, &[0x00, 0x06, 0x05, 0x00]);
+        for (kind, data) in globals {
+            record(&mut bytes, *kind, data);
+        }
+        let start = bytes.len();
+        record(&mut bytes, kind::BOUND_SHEET8, &bound_sheet(0));
+        record(&mut bytes, kind::EOF, &[]);
+        let position = u32::try_from(bytes.len()).unwrap();
+        bytes[start + 4..start + 8].copy_from_slice(&position.to_le_bytes());
+        record(&mut bytes, kind::BOF, &[0x00, 0x06, 0x10, 0x00]);
+        for (kind, data) in sheet {
+            record(&mut bytes, *kind, data);
+        }
+        record(&mut bytes, kind::EOF, &[]);
+        let mut cfb = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
+        cfb.create_stream("/Workbook")
+            .unwrap()
+            .write_all(&bytes)
+            .unwrap();
+        let mut file = cfb.into_inner();
+        file.set_position(0);
+        file
+    }
+
+    /// The `Cell` structure ([MS-XLS] 2.5.19): row, column, XF.
+    fn cell(row: u16, column: u16, xf: u16) -> Vec<u8> {
+        [row, column, xf]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect()
+    }
+
+    /// A [MS-XLS] 2.4.180 Number record.
+    fn number(row: u16, column: u16, xf: u16, value: f64) -> (u16, Vec<u8>) {
+        let mut data = cell(row, column, xf);
+        data.extend(value.to_le_bytes());
+        (kind::NUMBER, data)
+    }
+
+    /// The rows of the only Sheet of `bytes`, as owned rows.
+    fn rows_of(bytes: Cursor<Vec<u8>>) -> Result<Vec<crate::Row>> {
+        let mut reader = Reader::open(bytes, ReadOptions::default())?;
+        reader.select_sheet(0)?;
+        let mut rows = Vec::new();
+        while let Some(row) = reader.next_row()? {
+            rows.push(row.to_row());
+        }
+        Ok(rows)
+    }
+
+    /// The row `index` with `cells` as (column, Value), all in XF 15.
+    fn row(index: u32, cells: &[(u16, Value<'_>)]) -> String {
+        let cells: Vec<String> = cells.iter().map(|(c, v)| format!("{c}={v:?}")).collect();
+        format!("{index}: {}", cells.join(" "))
+    }
+
+    /// `rows` in the form of [`row`].
+    fn shown(rows: &[crate::Row]) -> Vec<String> {
+        rows.iter()
+            .map(|r| {
+                let cells: Vec<_> = r.cells().map(|(c, cell)| (c, cell.value())).collect();
+                row(r.index(), &cells)
+            })
+            .collect()
+    }
+
+    // Spec §6, §9.0: the rows of a Sheet in order, each with its present
+    // Cells; [MS-XLS] 2.4.180 Number.
+    #[test]
+    fn number_cells_come_in_their_rows() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let sheet = [number(0, 1, 15, 1.5), number(2, 0, 15, -3.0)];
+        let rows = rows_of(book(&globals, &sheet)).unwrap();
+        assert_eq!(
+            shown(&rows),
+            [
+                row(0, &[(1, Value::Number(1.5))]),
+                row(2, &[(0, Value::Number(-3.0))])
+            ]
+        );
+    }
+
+    /// An [MS-XLS] 2.5.217 `RkNumber` of the integer `value`, divided by 100
+    /// with `x100`.
+    fn rk_int(value: i32, x100: bool) -> u32 {
+        u32::from_le_bytes((value << 2 | 2 | i32::from(x100)).to_le_bytes())
+    }
+
+    /// An `RkNumber` of the 30 high bits of `value`.
+    fn rk_float(value: f64) -> u32 {
+        u32::try_from(value.to_bits() >> 32).unwrap() & !3
+    }
+
+    /// A [MS-XLS] 2.4.220 RK record.
+    fn rk(row: u16, column: u16, rk: u32) -> (u16, Vec<u8>) {
+        let mut data = cell(row, column, 15);
+        data.extend(rk.to_le_bytes());
+        (kind::RK, data)
+    }
+
+    // Spec §9.2 (user decision 4.28): the entries of MulRk count, not its
+    // `colLast`; [MS-XLS] 2.4.220 RK, 2.4.175 MulRk, 2.5.217 RkNumber.
+    #[test]
+    fn rk_numbers_are_read() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let mut mul_rk = [1_u16, 2]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<_>>();
+        for value in [rk_int(1, false), rk_float(0.25), rk_int(-250, true)] {
+            mul_rk.extend(15_u16.to_le_bytes());
+            mul_rk.extend(value.to_le_bytes());
+        }
+        mul_rk.extend(9_u16.to_le_bytes());
+        let sheet = [
+            rk(0, 0, rk_int(7, false)),
+            rk(0, 1, rk_int(12_345, true)),
+            rk(0, 2, rk_float(1.5)),
+            rk(0, 3, rk_int(-5, false)),
+            (kind::MUL_RK, mul_rk),
+        ];
+        let rows = rows_of(book(&globals, &sheet)).unwrap();
+        assert_eq!(
+            shown(&rows),
+            [
+                row(
+                    0,
+                    &[
+                        (0, Value::Number(7.0)),
+                        (1, Value::Number(123.45)),
+                        (2, Value::Number(1.5)),
+                        (3, Value::Number(-5.0))
+                    ]
+                ),
+                row(
+                    1,
+                    &[
+                        (2, Value::Number(1.0)),
+                        (3, Value::Number(0.25)),
+                        (4, Value::Number(-2.5))
+                    ]
+                ),
+            ]
+        );
+    }
+
+    /// A [MS-XLS] 2.4.24 `BoolErr` record: `value` with `error` set or not.
+    fn bool_err(row: u16, column: u16, value: u8, error: u8) -> (u16, Vec<u8>) {
+        let mut data = cell(row, column, 15);
+        data.extend([value, error]);
+        (kind::BOOL_ERR, data)
+    }
+
+    /// The globals with the default fonts and XFs, then XF 16 bold.
+    fn globals_with_bold_xf() -> Vec<(u16, Vec<u8>)> {
+        let mut globals = default_fonts();
+        globals.push(font("Arial", 10, 700, 0, 0x7FFF, 0));
+        globals.extend(default_xfs());
+        globals.push((kind::XF, cell_xf(5, 0).to_vec()));
+        globals
+    }
+
+    // Spec §5.1, §9.0: Bool and Error Values; an empty Cell is present only
+    // with a Style that differs from the default. [MS-XLS] 2.4.24 BoolErr,
+    // 2.5.10 Bes, 2.4.20 Blank, 2.4.174 MulBlank (user decision 4.28: its
+    // entries count, not `colLast`).
+    #[test]
+    fn bool_error_and_blank_cells_are_read() {
+        let mut mul_blank = [1_u16, 0, 15, 16, 15, 16]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<_>>();
+        mul_blank.extend(0_u16.to_le_bytes());
+        let sheet = [
+            bool_err(0, 0, 1, 0),
+            bool_err(0, 1, 0, 0),
+            bool_err(0, 2, 0x07, 1),
+            bool_err(0, 3, 0x2B, 1),
+            (kind::BLANK, cell(0, 4, 15)),
+            (kind::BLANK, cell(0, 5, 16)),
+            (kind::MUL_BLANK, mul_blank),
+            (kind::BLANK, cell(2, 0, 15)),
+        ];
+        let mut reader = Reader::open(
+            book(&globals_with_bold_xf(), &sheet),
+            ReadOptions::default(),
+        )
+        .unwrap();
+        reader.select_sheet(0).unwrap();
+        let first = reader.next_row().unwrap().unwrap().to_row();
+        assert_eq!(
+            shown(std::slice::from_ref(&first)),
+            [row(
+                0,
+                &[
+                    (0, Value::Bool(true)),
+                    (1, Value::Bool(false)),
+                    (2, Value::Error(crate::ErrorValue::Div0)),
+                    (3, Value::Error(crate::ErrorValue::GettingData)),
+                    (5, Value::Empty)
+                ]
+            )]
+        );
+        assert_eq!(first.get(5).unwrap().style(), StyleId::from_test(16));
+        let second = reader.next_row().unwrap().unwrap().to_row();
+        assert_eq!(
+            shown(&[second]),
+            [row(1, &[(1, Value::Empty), (3, Value::Empty)])]
+        );
+        assert!(reader.next_row().unwrap().is_none());
+    }
+
+    // Spec §8.4 (user decision 4.28): a BoolErr without a known value and a
+    // Number that is not finite are broken; spec §9.0: Cells out of order
+    // or present past the grid are broken, an empty Cell without Style past
+    // the grid is ignored.
+    #[test]
+    fn broken_cells_are_corrupt() {
+        let cases: [&[(u16, Vec<u8>)]; 9] = [
+            &[bool_err(0, 0, 0x30, 1)],
+            &[bool_err(0, 0, 2, 0)],
+            &[bool_err(0, 0, 0, 2)],
+            &[number(0, 0, 15, f64::NAN)],
+            &[number(0, 0, 15, f64::INFINITY)],
+            &[number(1, 0, 15, 1.0), number(0, 0, 15, 1.0)],
+            &[number(0, 1, 15, 1.0), number(0, 0, 15, 1.0)],
+            &[number(0, 0, 15, 1.0), bool_err(0, 0, 1, 0)],
+            &[number(0, 256, 15, 1.0)],
+        ];
+        for (case, sheet) in cases.iter().enumerate() {
+            let error = rows_of(book(&globals_with_bold_xf(), sheet)).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "case {case}: {error}");
+            assert_eq!(error.location().sheet(), Some("Sheet1"), "case {case}");
+        }
+        let sheet = [number(0, 0, 15, 1.0), (kind::BLANK, cell(0, 300, 15))];
+        let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
+        assert_eq!(shown(&rows), [row(0, &[(0, Value::Number(1.0))])]);
+        let sheet = [(kind::BLANK, cell(0, 300, 16))];
+        let error = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+    }
+
+    // Spec §5.1: a Number in a date format is a Date, a DateTime or a
+    // Duration, in the date system of the Workbook ([MS-XLS] 2.4.77
+    // Date1904); with `raw_dates` it stays a Number (spec §6).
+    #[test]
+    fn numbers_in_date_formats_are_dates() {
+        let sheet = [
+            number(0, 0, 16, 45_352.0),
+            number(0, 1, 17, 45_352.5),
+            rk(0, 2, rk_float(1.5)),
+        ];
+        let sheet = {
+            let mut sheet = sheet.to_vec();
+            // The RK in XF 18, the Duration format.
+            sheet[2].1[4..6].copy_from_slice(&18_u16.to_le_bytes());
+            sheet
+        };
+        for (date1904, first) in [(false, (2024, 3, 1)), (true, (2028, 3, 2))] {
+            let mut globals = default_fonts();
+            if date1904 {
+                globals.push((kind::DATE_1904, vec![1, 0]));
+            }
+            globals.extend(default_xfs());
+            for format in [14, 22, 46] {
+                globals.push((kind::XF, cell_xf(0, format).to_vec()));
+            }
+            let rows = rows_of(book(&globals, &sheet)).unwrap();
+            let (y, m, d) = first;
+            let date = crate::Date::new(y, m, d).unwrap();
+            assert_eq!(
+                shown(&rows),
+                [row(
+                    0,
+                    &[
+                        (0, Value::Date(date)),
+                        (
+                            1,
+                            Value::DateTime(crate::DateTime::new(date, 12, 0, 0, 0).unwrap())
+                        ),
+                        (
+                            2,
+                            Value::Duration(crate::Duration::from_micros(36 * 3_600_000_000))
+                        ),
+                    ]
+                )],
+                "date1904 {date1904}"
+            );
+            let options = ReadOptions::default().raw_dates(true);
+            let mut reader = Reader::open(book(&globals, &sheet), options).unwrap();
+            reader.select_sheet(0).unwrap();
+            let raw = reader.next_row().unwrap().unwrap().to_row();
+            assert_eq!(raw.get(0).unwrap().value(), Value::Number(45_352.0));
+        }
+    }
+
+    /// The Cells of every Sheet of `rows`, as (Sheet, row, column, Value).
+    type Cells = Vec<(usize, u32, u16, String)>;
+
+    /// The Cells of the Excel fixture `name`.xls and `name`.xlsx, without
+    /// those that the xls reader leaves to later sub-parts: Strings (4.28b)
+    /// and Formulas (4.32).
+    fn excel_cells(name: &str) -> (Cells, Cells) {
+        let mut xls =
+            Reader::open(fixture(&format!("{name}.xls")), ReadOptions::default()).unwrap();
+        let mut xlsx =
+            crate::xlsx::Reader::open(fixture(&format!("{name}.xlsx")), ReadOptions::default())
+                .unwrap();
+        let (mut from_xls, mut from_xlsx) = (Vec::new(), Vec::new());
+        for sheet in 0..xls.sheets().unwrap().len() {
+            xls.select_sheet(sheet).unwrap();
+            while let Some(row) = xls.next_row().unwrap() {
+                for (column, cell) in row.cells() {
+                    from_xls.push((sheet, row.index(), column, format!("{:?}", cell.value())));
+                }
+            }
+            xlsx.select_sheet(sheet).unwrap();
+            while let Some(row) = xlsx.next_row().unwrap() {
+                for (column, cell) in row.cells() {
+                    if cell.has_formula() || matches!(cell.value(), Value::String(_)) {
+                        from_xls.retain(|c| (c.0, c.1, c.2) != (sheet, row.index(), column));
+                        continue;
+                    }
+                    from_xlsx.push((sheet, row.index(), column, format!("{:?}", cell.value())));
+                }
+            }
+        }
+        (from_xls, from_xlsx)
+    }
+
+    // Spec §5.1, §9.0, §9.2: the same Workbooks saved by Excel desktop as
+    // xls and as xlsx give the same Values (`values`, `dates-1900`,
+    // `dates-1904`; README of the fixtures).
+    #[test]
+    fn excel_workbooks_give_the_values_of_their_xlsx() {
+        for name in ["values", "dates-1900", "dates-1904"] {
+            let (xls, xlsx) = excel_cells(name);
+            assert!(!xls.is_empty(), "{name}");
+            assert_eq!(xls, xlsx, "{name}");
+        }
     }
 
     // Spec §8.4; [MS-XLS] 2.5.129: `ifnt` 4 names no Font, and neither does
