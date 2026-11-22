@@ -51,13 +51,6 @@ const RICH: u8 = 0x08;
 ///
 /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) if the data ends
 /// first, [`ErrorKind::Io`](crate::ErrorKind::Io) if reading fails.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the Shared Strings Table, which the LabelSst Cells of 4.28 reach"
-    )
-)]
 pub(crate) fn xl_unicode_rich_extended_string<R: Read>(records: &mut Records<R>) -> Result<String> {
     if records.left() == 0 && !records.next_fragment()? {
         return Err(broken("a string is missing"));

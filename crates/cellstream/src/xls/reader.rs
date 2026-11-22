@@ -41,10 +41,6 @@ pub struct Reader<R> {
     stream: WorkbookStream<R>,
     budget: MemoryBudget,
     /// The Shared Strings Table, loaded at the first string asked.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the rows use it from sub-part 4.28")
-    )]
     strings: StringTable,
     /// The Styles, one per XF record (spec §5.3).
     styles: Vec<Style>,
@@ -253,6 +249,7 @@ impl<R: Read + Seek> Reader<R> {
         match rows.next_row(
             &mut self.stream.records,
             &context,
+            &mut self.strings,
             &mut self.row,
             &mut self.budget,
         ) {
@@ -310,10 +307,7 @@ impl<R: Read + Seek> Reader<R> {
     /// [`ErrorKind::Corrupt`] for an index past the table, a missing table
     /// or one that cannot be read; [`ErrorKind::MemoryBudgetExceeded`] if a
     /// string does not fit; [`ErrorKind::Io`] if reading fails.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the LabelSst Cells use it from sub-part 4.28")
-    )]
+    #[cfg(test)]
     pub(crate) fn shared_string(&mut self, index: u32) -> Result<String> {
         self.strings
             .get(index, &mut self.stream.records, &mut self.budget)
@@ -1303,8 +1297,7 @@ mod tests {
     type Cells = Vec<(usize, u32, u16, String)>;
 
     /// The Cells of the Excel fixture `name`.xls and `name`.xlsx, without
-    /// those that the xls reader leaves to later sub-parts: Strings (4.28b)
-    /// and Formulas (4.32).
+    /// the Formulas, which the xls reader leaves to sub-part 4.32.
     fn excel_cells(name: &str) -> (Cells, Cells) {
         let mut xls =
             Reader::open(fixture(&format!("{name}.xls")), ReadOptions::default()).unwrap();
@@ -1322,7 +1315,7 @@ mod tests {
             xlsx.select_sheet(sheet).unwrap();
             while let Some(row) = xlsx.next_row().unwrap() {
                 for (column, cell) in row.cells() {
-                    if cell.has_formula() || matches!(cell.value(), Value::String(_)) {
+                    if cell.has_formula() {
                         from_xls.retain(|c| (c.0, c.1, c.2) != (sheet, row.index(), column));
                         continue;
                     }
@@ -1338,11 +1331,148 @@ mod tests {
     // `dates-1904`; README of the fixtures).
     #[test]
     fn excel_workbooks_give_the_values_of_their_xlsx() {
-        for name in ["values", "dates-1900", "dates-1904"] {
+        for name in [
+            "values",
+            "dates-1900",
+            "dates-1904",
+            "styles",
+            "merged",
+            "properties",
+            "protection-sheet",
+        ] {
             let (xls, xlsx) = excel_cells(name);
             assert!(!xls.is_empty(), "{name}");
             assert_eq!(xls, xlsx, "{name}");
         }
+    }
+
+    /// A [MS-XLS] 2.4.265 SST record with `strings`, all compressed.
+    fn sst(strings: &[&str]) -> (u16, Vec<u8>) {
+        let count = u32::try_from(strings.len()).unwrap();
+        let mut data = [count, count]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<_>>();
+        for text in strings {
+            data.extend(u16::try_from(text.len()).unwrap().to_le_bytes());
+            data.push(0);
+            data.extend(text.bytes());
+        }
+        (kind::SST, data)
+    }
+
+    /// A Cell record with `text` as an [MS-XLS] 2.5.294 `XLUnicodeString`,
+    /// in UTF-16, then `tail`.
+    fn text_cell(kind: u16, row: u16, column: u16, text: &str, tail: &[u8]) -> (u16, Vec<u8>) {
+        let mut data = cell(row, column, 15);
+        let units: Vec<u16> = text.encode_utf16().collect();
+        data.extend(u16::try_from(units.len()).unwrap().to_le_bytes());
+        data.push(1);
+        data.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
+        data.extend(tail);
+        (kind, data)
+    }
+
+    /// A [MS-XLS] 2.4.149 `LabelSst` record.
+    fn label_sst(row: u16, column: u16, index: u32) -> (u16, Vec<u8>) {
+        let mut data = cell(row, column, 15);
+        data.extend(index.to_le_bytes());
+        (kind::LABEL_SST, data)
+    }
+
+    // Spec §9.2 (user decision 4.28): Strings from LabelSst through the
+    // Shared Strings Table, and from Label ([MS-XLS] 2.4.148) and RString
+    // (documentation of OpenOffice.org), whose format runs are ignored; an
+    // index past the table is broken, with the Cell.
+    #[test]
+    fn string_cells_are_read() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        globals.push(sst(&["first", "", "third"]));
+        let runs = [1, 0, 0, 0, 0, 0];
+        let sheet = [
+            label_sst(0, 0, 2),
+            label_sst(0, 1, 1),
+            text_cell(kind::LABEL, 0, 2, "€ label", &[]),
+            text_cell(kind::RSTRING, 1, 0, "日本 rich", &runs),
+            label_sst(1, 1, 0),
+        ];
+        let rows = rows_of(book(&globals, &sheet)).unwrap();
+        assert_eq!(
+            shown(&rows),
+            [
+                row(
+                    0,
+                    &[
+                        (0, Value::String("third")),
+                        (1, Value::String("")),
+                        (2, Value::String("€ label"))
+                    ]
+                ),
+                row(
+                    1,
+                    &[(0, Value::String("日本 rich")), (1, Value::String("first"))]
+                ),
+            ]
+        );
+        let error = rows_of(book(&globals, &[label_sst(4, 3, 3)])).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert_eq!(
+            (error.location().row(), error.location().column()),
+            (Some(4), Some(3))
+        );
+    }
+
+    /// `style` without its colours.
+    fn colourless(mut style: Style) -> Style {
+        style.font.color = None;
+        style.fill = None;
+        for border in [
+            &mut style.borders.top,
+            &mut style.borders.right,
+            &mut style.borders.bottom,
+            &mut style.borders.left,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            border.color = None;
+        }
+        style
+    }
+
+    // Spec §5.3, §9.2: `styles` saved by Excel desktop as xls and as xlsx
+    // gives the same Style on every Cell, except the colours: xls reads the
+    // palette, not the exact colours of XFExt (#222).
+    #[test]
+    fn excel_styles_match_their_xlsx() {
+        let mut xls = Reader::open(fixture("styles.xls"), ReadOptions::default()).unwrap();
+        let mut xlsx =
+            crate::xlsx::Reader::open(fixture("styles.xlsx"), ReadOptions::default()).unwrap();
+        xls.select_sheet(0).unwrap();
+        xlsx.select_sheet(0).unwrap();
+        let (mut ids_xls, mut ids_xlsx) = (Vec::new(), Vec::new());
+        while let Some(row) = xls.next_row().unwrap() {
+            ids_xls.extend(row.cells().map(|(c, cell)| (row.index(), c, cell.style())));
+        }
+        while let Some(row) = xlsx.next_row().unwrap() {
+            ids_xlsx.extend(row.cells().map(|(c, cell)| (row.index(), c, cell.style())));
+        }
+        let from_xls: Vec<_> = ids_xls
+            .into_iter()
+            .map(|(r, c, id)| (r, c, colourless(xls.style(id).clone())))
+            .collect();
+        let from_xlsx: Vec<_> = ids_xlsx
+            .into_iter()
+            .map(|(r, c, id)| (r, c, colourless(xlsx.style(id).clone())))
+            .collect();
+        let differ: Vec<_> = from_xls
+            .iter()
+            .zip(&from_xlsx)
+            .filter(|(a, b)| a != b)
+            .collect();
+        assert!(differ.is_empty(), "{differ:#?}");
+        assert_eq!(from_xls.len(), from_xlsx.len());
     }
 
     // Spec §8.4; [MS-XLS] 2.5.129: `ifnt` 4 names no Font, and neither does

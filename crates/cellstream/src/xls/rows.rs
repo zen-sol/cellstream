@@ -6,10 +6,12 @@
 //! not yet placed wait in a queue, bounded by the size of one record.
 
 use std::collections::VecDeque;
-use std::io::Read;
+use std::io::{Read, Seek};
 
 use super::record::kind;
 use super::records::{Records, broken};
+use super::string_table::StringTable;
+use super::strings::xl_unicode_string;
 use crate::memory::MemoryBudget;
 use crate::row::RowBuffer;
 use crate::serial::{DateKind, DateSystem, serial_value};
@@ -39,6 +41,10 @@ enum Content {
     Number(f64),
     Bool(bool),
     Error(ErrorValue),
+    /// The text of a `Label` or an `RString`.
+    Text(String),
+    /// The index of a `LabelSst` in the Shared Strings Table.
+    Shared(u32),
     Blank,
 }
 
@@ -81,10 +87,11 @@ impl SheetRows {
     /// the grid, a value that cannot be read or a Sheet without EOF;
     /// [`ErrorKind::MemoryBudgetExceeded`] if the row does not fit;
     /// [`ErrorKind::Io`] if reading fails.
-    pub(super) fn next_row<R: Read>(
+    pub(super) fn next_row<R: Read + Seek>(
         &mut self,
         records: &mut Records<R>,
         context: &Context<'_>,
+        strings: &mut StringTable,
         row: &mut RowBuffer,
         budget: &mut MemoryBudget,
     ) -> Result<bool> {
@@ -104,9 +111,25 @@ impl SheetRows {
                 continue;
             };
             self.check_order(&cell)?;
-            let Some((column, value, style)) = present(&cell, context) else {
-                continue;
+            let shared;
+            let (value, style) = if let Content::Shared(index) = cell.content {
+                // Spec §9.2, §10.2: the table loads at the first string
+                // asked; an index past it is broken, with the Cell.
+                shared = strings.get(index, records, budget).map_err(|error| {
+                    if error.kind() == ErrorKind::Corrupt && error.location().row().is_none() {
+                        self.fault(&cell, &error.to_string())
+                    } else {
+                        error
+                    }
+                })?;
+                (Value::String(&shared), style_of(&cell, context).0)
+            } else {
+                match present(&cell, context) {
+                    Some(present) => present,
+                    None => continue,
+                }
             };
+            let column = cell.column;
             // Spec §9.0: a present Cell past the grid is broken.
             if column > MAX_COLUMN {
                 return Err(self.fault(
@@ -165,6 +188,39 @@ impl SheetRows {
             // [MS-XLS] 2.4.175 MulRk, 2.4.174 MulBlank.
             Some(kind::MUL_RK) => self.read_many(records, true),
             Some(kind::MUL_BLANK) => self.read_many(records, false),
+            // [MS-XLS] 2.4.149 LabelSst: the string is read when the Cell is
+            // placed.
+            Some(kind::LABEL_SST) => {
+                let mut data = [0; 10];
+                records.read(&mut data)?;
+                let (row, column, xf) = cell_header(&data);
+                self.queue.push_back(Pending {
+                    row,
+                    column,
+                    xf,
+                    content: Content::Shared(u32::from_le_bytes([
+                        data[6], data[7], data[8], data[9],
+                    ])),
+                });
+                Ok(true)
+            }
+            // Spec §9.2 (user decision 4.28): Label ([MS-XLS] 2.4.148) and
+            // RString (documentation of OpenOffice.org), outside the ABNF of
+            // BIFF8 but written by some producers: a Cell and an
+            // `XLUnicodeString`; the format runs of RString are ignored.
+            Some(kind::LABEL | kind::RSTRING) => {
+                let mut data = [0; 6];
+                records.read(&mut data)?;
+                let (row, column, xf) = cell_header(&data);
+                let text = xl_unicode_string(records)?;
+                self.queue.push_back(Pending {
+                    row,
+                    column,
+                    xf,
+                    content: Content::Text(text),
+                });
+                Ok(true)
+            }
             Some(_) => Ok(true),
             None => Err(broken("a Sheet has no EOF").with_location(self.location())),
         }
@@ -282,23 +338,19 @@ fn rk_number(bytes: &[u8]) -> f64 {
     }
 }
 
-/// The column, Value and Style of `cell` if it is present (spec §9.0).
-fn present(cell: &Pending, context: &Context<'_>) -> Option<(u16, Value<'static>, StyleId)> {
+/// The Value and Style of `cell` if it is present (spec §9.0). The Value
+/// of a `LabelSst`, from the Shared Strings Table, is not here: the caller
+/// reads it.
+fn present<'a>(cell: &'a Pending, context: &Context<'_>) -> Option<(Value<'a>, StyleId)> {
     let xf = usize::from(cell.xf);
-    let (style, styled) = match context.styles.get(xf) {
-        Some(style) => (
-            StyleId::from_index(u32::from(cell.xf)),
-            *style != Style::default(),
-        ),
-        // Spec §8.4: an XF index past the XF records is the default.
-        None => (StyleId::from_index(u32::from(DEFAULT_XF)), false),
-    };
-    let value = match cell.content.clone() {
-        Content::Bool(value) => Value::Bool(value),
-        Content::Error(error) => Value::Error(error),
+    let (style, styled) = style_of(cell, context);
+    let value = match &cell.content {
+        Content::Bool(value) => Value::Bool(*value),
+        Content::Error(error) => Value::Error(error.clone()),
+        Content::Text(text) => Value::String(text),
         Content::Blank if styled => Value::Empty,
-        Content::Blank => return None,
-        Content::Number(number) => {
+        Content::Blank | Content::Shared(_) => return None,
+        &Content::Number(number) => {
             let kind = context
                 .date_kinds
                 .get(xf)
@@ -311,5 +363,17 @@ fn present(cell: &Pending, context: &Context<'_>) -> Option<(u16, Value<'static>
             }
         }
     };
-    Some((cell.column, value, style))
+    Some((value, style))
+}
+
+/// The Style of `cell`, and whether it differs from the default; an XF
+/// index past the XF records is the default (spec §8.4).
+fn style_of(cell: &Pending, context: &Context<'_>) -> (StyleId, bool) {
+    match context.styles.get(usize::from(cell.xf)) {
+        Some(style) => (
+            StyleId::from_index(u32::from(cell.xf)),
+            *style != Style::default(),
+        ),
+        None => (StyleId::from_index(u32::from(DEFAULT_XF)), false),
+    }
 }

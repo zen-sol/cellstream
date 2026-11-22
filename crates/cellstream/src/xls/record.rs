@@ -50,6 +50,7 @@ pub(crate) mod kind {
     pub const MUL_RK: u16 = 0x00BD;
     pub const MUL_BLANK: u16 = 0x00BE;
     pub const MMS: u16 = 0x00C1;
+    pub const RSTRING: u16 = 0x00D6;
     pub const DB_CELL: u16 = 0x00D7;
     pub const BOOK_BOOL: u16 = 0x00DA;
     pub const XF: u16 = 0x00E0;
@@ -69,6 +70,7 @@ pub(crate) mod kind {
     pub const DIMENSIONS: u16 = 0x0200;
     pub const BLANK: u16 = 0x0201;
     pub const NUMBER: u16 = 0x0203;
+    pub const LABEL: u16 = 0x0204;
     pub const BOOL_ERR: u16 = 0x0205;
     pub const STRING: u16 = 0x0207;
     pub const ROW: u16 = 0x0208;
