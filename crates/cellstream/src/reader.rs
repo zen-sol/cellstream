@@ -66,6 +66,10 @@ impl<R: Read + Seek> Reader<R> {
         }
         match format {
             Format::Xlsx => Ok(Self::Xlsx(xlsx::Reader::open(source, options)?)),
+            Format::Xls => {
+                crate::xls::check_workbook_stream(source)?;
+                Err(no_reader(Format::Xls))
+            }
             other => Err(no_reader(other)),
         }
     }
@@ -657,6 +661,140 @@ mod tests {
         }
         let error = detect_format(&mut cfb_with(&["EncryptionInfo"])).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Encrypted);
+    }
+
+    // Spec §9.2, [MS-XLS] 2.4.117: a Workbook with `FilePass` is
+    // encrypted (`protection-encrypted.xls`, password `cellstream`).
+    #[test]
+    fn an_encrypted_xls_is_refused_when_opening() {
+        let error =
+            Reader::open(fixture("protection-encrypted.xls"), ReadOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Encrypted);
+    }
+
+    /// A Compound File with the stream `name` holding records given as
+    /// (type, data).
+    fn xls_with(name: &str, records: &[(u16, &[u8])]) -> Cursor<Vec<u8>> {
+        let mut bytes = Vec::new();
+        for (kind, data) in records {
+            bytes.extend(kind.to_le_bytes());
+            bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
+            bytes.extend(*data);
+        }
+        let mut cfb = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
+        cfb.create_stream(format!("/{name}"))
+            .unwrap()
+            .write_all(&bytes)
+            .unwrap();
+        let mut file = cfb.into_inner();
+        file.set_position(0);
+        file
+    }
+
+    // Spec §9.2 (user decisions, 4.25): the Workbook stream, by any of its
+    // names, must start with the BOF of a BIFF8 Globals Substream and reach
+    // its EOF; BIFF5 and earlier, or a Compound File without the stream,
+    // are not supported; `FilePass` anywhere in the Globals is encrypted.
+    #[test]
+    fn the_workbook_stream_is_biff8() {
+        const BOF8: &[u8] = &[0x00, 0x06, 0x05, 0x00, 0, 0, 0, 0];
+        let kind_of = |name: &str, records: &[(u16, &[u8])]| {
+            Reader::open(xls_with(name, records), ReadOptions::default())
+                .unwrap_err()
+                .kind()
+        };
+        let globals = |middle: (u16, &'static [u8])| [(0x0809, BOF8), middle, (0x000A, &[][..])];
+        // Valid: only the reader of the Globals is missing (4.26).
+        for name in ["Workbook", "WORKBOOK", "Book"] {
+            let records = globals((0x0042, &[0xE4, 0x04]));
+            assert_eq!(kind_of(name, &records), ErrorKind::UnsupportedFormat);
+            crate::xls::check_workbook_stream(xls_with(name, &records)).unwrap();
+        }
+        for (name, records, kind) in [
+            (
+                "Book",
+                &[(0x0809, &[0x00, 0x05, 0x05, 0x00][..]), (0x000A, &[])][..],
+                ErrorKind::UnsupportedFormat,
+            ),
+            (
+                "Book",
+                &[(0x0409, &[0x00, 0x00, 0x10, 0x00][..])],
+                ErrorKind::UnsupportedFormat,
+            ),
+            (
+                "WordDocument",
+                &globals((0x0042, &[0xE4, 0x04])),
+                ErrorKind::UnsupportedFormat,
+            ),
+            (
+                "Workbook",
+                &[(0x0042, &[0xE4, 0x04][..]), (0x000A, &[])],
+                ErrorKind::Corrupt,
+            ),
+            ("Workbook", &[], ErrorKind::Corrupt),
+            (
+                "Workbook",
+                &[(0x0809, &[0x00, 0x06][..]), (0x000A, &[])],
+                ErrorKind::Corrupt,
+            ),
+            (
+                "Workbook",
+                &[(0x0809, &[0x00, 0x06, 0x10, 0x00][..]), (0x000A, &[])],
+                ErrorKind::Corrupt,
+            ),
+            ("Workbook", &[(0x0809, BOF8)], ErrorKind::Corrupt),
+            (
+                "Workbook",
+                &[
+                    (0x0809, BOF8),
+                    (0x0086, &[]),
+                    (0x002F, &[1, 0]),
+                    (0x000A, &[]),
+                ],
+                ErrorKind::Encrypted,
+            ),
+            (
+                "Workbook",
+                &globals((0x002F, &[1, 0])),
+                ErrorKind::Encrypted,
+            ),
+            (
+                "Workbook",
+                &[
+                    (0x0809, BOF8),
+                    (0x0042, &[0xE4, 0x04]),
+                    (0x002F, &[1, 0]),
+                    (0x000A, &[]),
+                ],
+                ErrorKind::Encrypted,
+            ),
+        ] {
+            assert_eq!(kind_of(name, records), kind, "{name} {records:?}");
+        }
+    }
+
+    // Spec §9.2: every xls saved by Excel desktop has a BIFF8 Workbook
+    // stream; only `protection-encrypted.xls` is encrypted.
+    #[test]
+    fn the_xls_of_excel_pass_the_container() {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/excel");
+        let mut seen = 0;
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|extension| extension == "xls") {
+                let result = crate::xls::check_workbook_stream(std::fs::File::open(&path).unwrap());
+                let encrypted = path.ends_with("protection-encrypted.xls");
+                match result {
+                    Ok(()) => assert!(!encrypted),
+                    Err(error) => {
+                        assert!(encrypted, "{}: {error}", path.display());
+                        assert_eq!(error.kind(), ErrorKind::Encrypted);
+                    }
+                }
+                seen += 1;
+            }
+        }
+        assert!(seen > 20);
     }
 
     // Spec §7.2: a Compound File that cannot be read is a broken file.
