@@ -1891,7 +1891,7 @@ mod tests {
     }
 
     // Spec §5.2, §9.0, §9.1: the Formula of `<f>` in Canonical Formula
-    // Syntax, without `=`; its Value is the Cached Result, Empty without
+    // Syntax, with its `=`; its Value is the Cached Result, Empty without
     // `<v>`, and a Cell with a Formula is present even then.
     #[test]
     fn formulas_give_their_text_and_cached_result() {
@@ -1907,15 +1907,15 @@ mod tests {
                     0,
                     "Number(3.0)".to_owned(),
                     true,
-                    Some("SUM(A1:A2)".to_owned())
+                    Some("=SUM(A1:A2)".to_owned())
                 ),
                 (
                     1,
                     "String(\"ab\")".to_owned(),
                     true,
-                    Some("\"a\"&\"b\"".to_owned())
+                    Some("=\"a\"&\"b\"".to_owned())
                 ),
-                (2, "Empty".to_owned(), true, Some("1+1".to_owned())),
+                (2, "Empty".to_owned(), true, Some("=1+1".to_owned())),
                 (3, "Number(4.0)".to_owned(), false, None),
             ]
         );
@@ -1927,13 +1927,13 @@ mod tests {
     #[test]
     fn prefixes_come_off_as_the_emitter_puts_them() {
         for (f, canonical) in [
-            ("_xlfn.CONCAT(\"a\",B1)", "CONCAT(\"a\",B1)"),
-            ("_xlfn._xlws.FILTER(A1:A2,B1:B2)", "FILTER(A1:A2,B1:B2)"),
-            ("_xlfn.MYFUNCTION(1)", "_xlfn.MYFUNCTION(1)"),
-            ("_xlfn.LET(_xlpm.x,1,_xlpm.x+1)", "LET(x,1,x+1)"),
+            ("_xlfn.CONCAT(\"a\",B1)", "=CONCAT(\"a\",B1)"),
+            ("_xlfn._xlws.FILTER(A1:A2,B1:B2)", "=FILTER(A1:A2,B1:B2)"),
+            ("_xlfn.MYFUNCTION(1)", "=_xlfn.MYFUNCTION(1)"),
+            ("_xlfn.LET(_xlpm.x,1,_xlpm.x+1)", "=LET(x,1,x+1)"),
             (
                 "_xlfn.LAMBDA(xlpm.a,_XLPM.b,xlpm.a*_XLPM.b)",
-                "LAMBDA(a,b,a*b)",
+                "=LAMBDA(a,b,a*b)",
             ),
         ] {
             assert_eq!(formula_of(f), (true, Some(canonical.to_owned())), "{f}");
@@ -2133,19 +2133,19 @@ mod tests {
     #[test]
     fn spill_and_implicit_intersection_read_as_excel_shows_them() {
         for (f, canonical) in [
-            ("SUM(_xlfn.ANCHORARRAY(F2))", "SUM(F2#)"),
-            ("D2:D4+_xlfn.SINGLE(F2:F4)", "D2:D4+@F2:F4"),
-            ("_xlfn.SEQUENCE(_xlfn.SINGLE(D2:D4))", "SEQUENCE(@D2:D4)"),
-            ("_xlfn.ANCHORARRAY('My Sheet'!$A$1)", "'My Sheet'!$A$1#"),
-            ("_xlfn.anchorarray(Total)*2", "Total#*2"),
-            ("_xlfn.SINGLE(A1+1)", "@(A1+1)"),
-            ("_xlfn.SINGLE(INDEX(A1:A2,1))", "@INDEX(A1:A2,1)"),
-            ("_xlfn.ANCHORARRAY(A1:B2)", "_xlfn.ANCHORARRAY(A1:B2)"),
+            ("SUM(_xlfn.ANCHORARRAY(F2))", "=SUM(F2#)"),
+            ("D2:D4+_xlfn.SINGLE(F2:F4)", "=D2:D4+@F2:F4"),
+            ("_xlfn.SEQUENCE(_xlfn.SINGLE(D2:D4))", "=SEQUENCE(@D2:D4)"),
+            ("_xlfn.ANCHORARRAY('My Sheet'!$A$1)", "='My Sheet'!$A$1#"),
+            ("_xlfn.anchorarray(Total)*2", "=Total#*2"),
+            ("_xlfn.SINGLE(A1+1)", "=@(A1+1)"),
+            ("_xlfn.SINGLE(INDEX(A1:A2,1))", "=@INDEX(A1:A2,1)"),
+            ("_xlfn.ANCHORARRAY(A1:B2)", "=_xlfn.ANCHORARRAY(A1:B2)"),
             (
                 "_xlfn.ANCHORARRAY(INDEX(A1:A2,1))",
-                "_xlfn.ANCHORARRAY(INDEX(A1:A2,1))",
+                "=_xlfn.ANCHORARRAY(INDEX(A1:A2,1))",
             ),
-            ("_xlfn.SINGLE(1,2)", "_xlfn.SINGLE(1,2)"),
+            ("_xlfn.SINGLE(1,2)", "=_xlfn.SINGLE(1,2)"),
         ] {
             assert_eq!(formula_of(f), (true, Some(canonical.to_owned())), "{f}");
         }
@@ -2160,21 +2160,21 @@ mod tests {
         let long = "y".repeat(300);
         assert_eq!(
             formula_of(&format!("LEN(_xlfn._LONGTEXT(\"{long}\"))")),
-            (true, Some(format!("LEN(\"{long}\")")))
+            (true, Some(format!("=LEN(\"{long}\")")))
         );
         let chunk = "z".repeat(255);
         assert_eq!(
             formula_of(&format!("LEN(_xlfn._LONGTEXT(\"{chunk}\",\"y\"\"\"))")),
-            (true, Some(format!("LEN(\"{chunk}y\"\"\")")))
+            (true, Some(format!("=LEN(\"{chunk}y\"\"\")")))
         );
         // Anything but text constants stays a call.
         assert_eq!(
             formula_of("_xlfn._LONGTEXT(\"a\",A1)"),
-            (true, Some("_xlfn._LONGTEXT(\"a\",A1)".to_owned()))
+            (true, Some("=_xlfn._LONGTEXT(\"a\",A1)".to_owned()))
         );
         assert_eq!(
             formula_of("_xlfn._longtext( \"a\"\"b\" )&amp;1"),
-            (true, Some(" \"a\"\"b\" &1".to_owned()))
+            (true, Some("= \"a\"\"b\" &1".to_owned()))
         );
     }
 
@@ -2197,10 +2197,13 @@ mod tests {
         ] {
             assert_eq!(formula_of(&f), (true, None), "{f}");
         }
-        assert_eq!(formula_of(&nested(64)), (true, Some(nested(64))));
+        assert_eq!(
+            formula_of(&nested(64)),
+            (true, Some(format!("={}", nested(64))))
+        );
         assert_eq!(
             formula_of("SUM(Table1[Col])+Sheet1!Total"),
-            (true, Some("SUM(Table1[Col])+Sheet1!Total".to_owned()))
+            (true, Some("=SUM(Table1[Col])+Sheet1!Total".to_owned()))
         );
     }
 
@@ -2210,10 +2213,10 @@ mod tests {
     #[test]
     fn formula_text_is_decoded_and_line_breaks_are_cr_lf() {
         for (f, canonical) in [
-            ("\"_x0041__x005F_x0041_\"", "\"A_x0041_\""),
-            ("SUM(A1,&#10;B1)", "SUM(A1,\r\nB1)"),
-            ("SUM(A1,\r\n B1)", "SUM(A1,\r\n B1)"),
-            ("SUM(A1,&#13;&#10;B1)", "SUM(A1,\r\nB1)"),
+            ("\"_x0041__x005F_x0041_\"", "=\"A_x0041_\""),
+            ("SUM(A1,&#10;B1)", "=SUM(A1,\r\nB1)"),
+            ("SUM(A1,\r\n B1)", "=SUM(A1,\r\n B1)"),
+            ("SUM(A1,&#13;&#10;B1)", "=SUM(A1,\r\nB1)"),
         ] {
             assert_eq!(formula_of(f), (true, Some(canonical.to_owned())), "{f:?}");
         }
@@ -2253,7 +2256,7 @@ mod tests {
                 )
             })
             .collect();
-        assert_eq!(cells, [(0, true, None), (1, true, Some("A1".to_owned()))]);
+        assert_eq!(cells, [(0, true, None), (1, true, Some("=A1".to_owned()))]);
     }
 
     /// The Formulas of every present Cell of a Sheet whose `<sheetData>`
@@ -2289,9 +2292,9 @@ mod tests {
         assert_eq!(
             cells,
             [
-                (0, 3, true, some("A1*$B$1+A$1+$A1")),
-                (0, 4, true, some("B1*$B$1+B$1+$A1")),
-                (2, 3, true, some("A3*$B$1+A$1+$A3")),
+                (0, 3, true, some("=A1*$B$1+A$1+$A1")),
+                (0, 4, true, some("=B1*$B$1+B$1+$A1")),
+                (2, 3, true, some("=A3*$B$1+A$1+$A3")),
             ]
         );
     }
@@ -2317,12 +2320,12 @@ mod tests {
             cells,
             [
                 (0, 0, true, None),
-                (0, 1, true, some("C1")),
-                (0, 2, true, some("D1")),
+                (0, 1, true, some("=C1")),
+                (0, 2, true, some("=D1")),
                 (0, 3, true, None),
                 (0, 4, true, None),
-                (0, 5, true, some("A1")),
-                (8, 0, true, some("B9")),
+                (0, 5, true, some("=A1")),
+                (8, 0, true, some("=B9")),
             ]
         );
     }
@@ -2342,11 +2345,11 @@ mod tests {
         assert_eq!(
             cells,
             [
-                (0, 1, true, some("SUM(A:B,1:$2,S!A1,Total,$XFD$1)")),
+                (0, 1, true, some("=SUM(A:B,1:$2,S!A1,Total,$XFD$1)")),
                 // A column to the left of A is off the grid.
                 (1, 0, true, None),
-                (1, 1, true, some("SUM(A:B,2:$2,S!A2,Total,$XFD$1)")),
-                (2, 0, true, some("A1048576+XFD1")),
+                (1, 1, true, some("=SUM(A:B,2:$2,S!A2,Total,$XFD$1)")),
+                (2, 0, true, some("=A1048576+XFD1")),
                 // A row below 1,048,576 is off the grid.
                 (3, 0, true, None),
             ]
@@ -2428,11 +2431,11 @@ mod tests {
         assert_eq!(
             cells,
             [
-                (0, 0, true, some("SUM(C1:C2*D1:D2)")),
+                (0, 0, true, some("=SUM(C1:C2*D1:D2)")),
                 (0, 1, false, None),
                 (1, 0, true, None),
                 (1, 1, false, None),
-                (1, 2, true, some("D2+1")),
+                (1, 2, true, some("=D2+1")),
             ]
         );
     }
