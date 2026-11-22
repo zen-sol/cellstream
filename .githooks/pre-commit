@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Every change reaches main through a branch and a PR (CONTRIBUTING.md).
+branch=$(git symbolic-ref --short -q HEAD)
+if [ "$branch" = main ]; then
+  echo "pre-commit: you are on main; create a branch first: git switch -c <name>" >&2
+  exit 1
+fi
