@@ -1,7 +1,7 @@
 //! The records of a BIFF8 stream when reading ([MS-XLS] 2.1.4 Record,
 //! 2.4.58 Continue), one fragment at a time, without buffering.
 
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 
 use super::record::kind;
 use crate::{Error, ErrorKind, Result};
@@ -85,10 +85,6 @@ impl<R: Read> Records<R> {
     ///
     /// [`ErrorKind::Corrupt`] if the stream ends inside a record,
     /// [`ErrorKind::Io`] if reading fails.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the strings use it from sub-part 4.26")
-    )]
     pub(crate) fn next_fragment(&mut self) -> Result<bool> {
         self.skip_fragment()?;
         match self.header()? {
@@ -110,7 +106,10 @@ impl<R: Read> Records<R> {
     /// [`ErrorKind::Io`] if reading fails.
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "the Globals use it from sub-part 4.26")
+        expect(
+            dead_code,
+            reason = "the Shared Strings Table uses it from sub-part 4.26c"
+        )
     )]
     pub(crate) fn read_across(&mut self, buffer: &mut [u8]) -> Result<()> {
         let mut done = 0;
@@ -165,6 +164,31 @@ impl<R: Read> Records<R> {
             }
         }
         Ok(self.ahead)
+    }
+}
+
+impl<R: Read + Seek> Records<R> {
+    /// Moves to the byte `position` of the stream, before the record that
+    /// starts there.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a position past the stream, which the
+    /// Compound File refuses; [`ErrorKind::Io`] if seeking fails.
+    pub(crate) fn seek(&mut self, position: u64) -> Result<()> {
+        self.source
+            .seek(SeekFrom::Start(position))
+            .map_err(|error| {
+                if error.kind() == io::ErrorKind::InvalidInput {
+                    broken(&format!("the position {position} is past the stream"))
+                } else {
+                    Error::io("cannot read the Workbook stream", error)
+                }
+            })?;
+        self.ahead = None;
+        self.left = 0;
+        self.at_end = false;
+        Ok(())
     }
 }
 

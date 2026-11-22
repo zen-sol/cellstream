@@ -10,15 +10,15 @@ use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
 use crate::{
     CellRange, DocumentProperties, Error, ErrorKind, Format, ReadOptions, Result, Row, RowRef,
-    Style, StyleId, xlsx,
+    Style, StyleId, xls, xlsx,
 };
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
 ///
 /// The File Format is recognised from the content, never from the name:
-/// csv must be declared with [`ReadOptions::format`]. xlsx is read; until
-/// the reader of another File Format exists, opening it gives
-/// [`ErrorKind::UnsupportedFormat`].
+/// csv must be declared with [`ReadOptions::format`]. xlsx is read; of xls,
+/// for now, the Sheets ([`xls::Reader`]). Until the reader of another File
+/// Format exists, opening it gives [`ErrorKind::UnsupportedFormat`].
 ///
 /// # Examples
 ///
@@ -31,9 +31,15 @@ use crate::{
 /// ```
 #[non_exhaustive]
 #[derive(Debug)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one Reader per Workbook: its size does not matter, a Box would change the variants"
+)]
 pub enum Reader<R> {
     /// An xlsx Workbook.
     Xlsx(xlsx::Reader<R>),
+    /// An xls Workbook.
+    Xls(xls::Reader<R>),
 }
 
 impl<R: Read + Seek> Reader<R> {
@@ -66,10 +72,7 @@ impl<R: Read + Seek> Reader<R> {
         }
         match format {
             Format::Xlsx => Ok(Self::Xlsx(xlsx::Reader::open(source, options)?)),
-            Format::Xls => {
-                crate::xls::check_workbook_stream(source)?;
-                Err(no_reader(Format::Xls))
-            }
+            Format::Xls => Ok(Self::Xls(xls::Reader::open(source, options)?)),
             other => Err(no_reader(other)),
         }
     }
@@ -83,6 +86,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
         match self {
             Self::Xlsx(reader) => reader.sheets(),
+            Self::Xls(reader) => reader.sheets(),
         }
     }
 
@@ -100,6 +104,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
         match self {
             Self::Xlsx(reader) => reader.select_sheet(sheet),
+            Self::Xls(reader) => reader.select_sheet(sheet),
         }
     }
 
@@ -118,6 +123,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
         match self {
             Self::Xlsx(reader) => reader.next_row(),
+            Self::Xls(reader) => reader.next_row(),
         }
     }
 
@@ -135,6 +141,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn properties(&mut self) -> Result<DocumentProperties> {
         match self {
             Self::Xlsx(reader) => reader.properties(),
+            Self::Xls(reader) => reader.properties(),
         }
     }
 
@@ -148,6 +155,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
         match self {
             Self::Xlsx(reader) => reader.column_widths(),
+            Self::Xls(reader) => reader.column_widths(),
         }
     }
 
@@ -165,6 +173,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
         match self {
             Self::Xlsx(reader) => reader.merged_ranges(),
+            Self::Xls(reader) => reader.merged_ranges(),
         }
     }
 
@@ -253,6 +262,7 @@ impl<R> Reader<R> {
     pub fn format(&self) -> Format {
         match self {
             Self::Xlsx(_) => Format::Xlsx,
+            Self::Xls(_) => Format::Xls,
         }
     }
 
@@ -262,6 +272,7 @@ impl<R> Reader<R> {
     pub fn style(&self, id: StyleId) -> &Style {
         match self {
             Self::Xlsx(reader) => reader.style(id),
+            Self::Xls(reader) => reader.style(id),
         }
     }
 }
@@ -704,11 +715,12 @@ mod tests {
                 .kind()
         };
         let globals = |middle: (u16, &'static [u8])| [(0x0809, BOF8), middle, (0x000A, &[][..])];
-        // Valid: only the reader of the Globals is missing (4.26).
+        // Valid, by any name of the stream: a Workbook without Sheets.
         for name in ["Workbook", "WORKBOOK", "Book"] {
             let records = globals((0x0042, &[0xE4, 0x04]));
-            assert_eq!(kind_of(name, &records), ErrorKind::UnsupportedFormat);
-            crate::xls::check_workbook_stream(xls_with(name, &records)).unwrap();
+            let mut reader =
+                Reader::open(xls_with(name, &records), ReadOptions::default()).unwrap();
+            assert_eq!(reader.sheets().unwrap().len(), 0);
         }
         for (name, records, kind) in [
             (
@@ -773,6 +785,133 @@ mod tests {
         }
     }
 
+    /// A Sheet of [`xls_book`]: name, `hsState`, `dt`, and the records
+    /// after its BOF (none: `lbPlyPos` past the stream).
+    type BookSheet<'a> = (&'a str, u8, u8, Option<&'a [(u16, &'a [u8])]>);
+
+    /// An xls whose Globals Substream has `extra` records and one
+    /// `BoundSheet8` per Sheet, each Sheet a substream after it.
+    fn xls_book(extra: &[(u16, &[u8])], sheets: &[BookSheet<'_>]) -> Cursor<Vec<u8>> {
+        const BOF8: [u8; 4] = [0x00, 0x06, 0x05, 0x00];
+        let record_len = |data: usize| 4 + data;
+        let bound_len = |name: &str| record_len(8 + name.len());
+        let mut globals_len = record_len(BOF8.len()) + record_len(0);
+        globals_len += extra
+            .iter()
+            .map(|(_, data)| record_len(data.len()))
+            .sum::<usize>();
+        globals_len += sheets
+            .iter()
+            .map(|(name, ..)| bound_len(name))
+            .sum::<usize>();
+        let mut bodies: Vec<Vec<(u16, Vec<u8>)>> = Vec::new();
+        let mut positions = Vec::new();
+        let mut at = globals_len;
+        for (_, _, _, body) in sheets {
+            match body {
+                Some(body) => {
+                    positions.push(u32::try_from(at).unwrap());
+                    let mut records = vec![(0x0809, vec![0x00, 0x06, 0x10, 0x00])];
+                    records.extend(body.iter().map(|(kind, data)| (*kind, data.to_vec())));
+                    records.push((0x000A, Vec::new()));
+                    at += records
+                        .iter()
+                        .map(|(_, data)| record_len(data.len()))
+                        .sum::<usize>();
+                    bodies.push(records);
+                }
+                None => positions.push(0x00FF_FFFF),
+            }
+        }
+        let mut records: Vec<(u16, Vec<u8>)> = vec![(0x0809, BOF8.to_vec())];
+        records.extend(extra.iter().map(|(kind, data)| (*kind, data.to_vec())));
+        for ((name, state, kind, _), position) in sheets.iter().zip(&positions) {
+            let mut data = position.to_le_bytes().to_vec();
+            data.extend([*state, *kind, u8::try_from(name.len()).unwrap(), 0]);
+            data.extend(name.bytes());
+            records.push((0x0085, data));
+        }
+        records.push((0x000A, Vec::new()));
+        records.extend(bodies.into_iter().flatten());
+        let borrowed: Vec<(u16, &[u8])> = records
+            .iter()
+            .map(|(kind, data)| (*kind, data.as_slice()))
+            .collect();
+        xls_with("Workbook", &borrowed)
+    }
+
+    // Spec §9.0, §9.2, [MS-XLS] 2.4.28 (user decisions 4.13, 4.26): the
+    // worksheets of BoundSheet8, also hidden ones; chart, macro and dialog
+    // sheets are left out (a dialog sheet by `fDialog` of its WsBool); an
+    // unknown state is visible.
+    #[test]
+    fn xls_sheets_are_the_worksheets() {
+        const WS_BOOL: u16 = 0x0081;
+        let mut reader = Reader::open(
+            xls_book(
+                &[(0x0022, &[1, 0])],
+                &[
+                    ("plain", 0, 0, Some(&[(WS_BOOL, &[0x01, 0x04])])),
+                    ("chart", 0, 2, Some(&[])),
+                    ("dialog", 0, 0, Some(&[(WS_BOOL, &[0x11, 0x04])])),
+                    ("macro", 0, 1, Some(&[])),
+                    ("hidden", 1, 0, Some(&[])),
+                    ("odd state", 3, 0, Some(&[(WS_BOOL, &[0x00, 0x00])])),
+                ],
+            ),
+            ReadOptions::default(),
+        )
+        .unwrap();
+        let sheets: Vec<_> = reader
+            .sheets()
+            .unwrap()
+            .iter()
+            .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
+            .collect();
+        assert_eq!(
+            sheets,
+            [
+                ("plain".to_owned(), SheetVisibility::Visible),
+                ("hidden".to_owned(), SheetVisibility::Hidden),
+                ("odd state".to_owned(), SheetVisibility::Visible),
+            ]
+        );
+        // Spec §6: the rows of xls come in 4.28; first a Sheet is chosen.
+        assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
+        reader.select_sheet("hidden").unwrap();
+        assert_eq!(
+            reader.next_row().unwrap_err().kind(),
+            ErrorKind::UnsupportedFormat
+        );
+    }
+
+    // Spec §8.2, §9.2 (user decisions 4.13, 4.26): a Sheet without name or a
+    // Date1904 other than 0 or 1 break the Workbook; a Sheet that does not
+    // start with the BOF of a worksheet stays listed, and choosing it gives
+    // Corrupt and poisons the Reader.
+    #[test]
+    fn broken_xls_globals_and_sheets() {
+        for (extra, name) in [(&[(0x0022, &[2, 0][..])][..], "a"), (&[], "")] {
+            let error = Reader::open(
+                xls_book(extra, &[(name, 0, 0, Some(&[]))]),
+                ReadOptions::default(),
+            )
+            .unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{name:?}");
+        }
+        let mut reader = Reader::open(
+            xls_book(&[], &[("good", 0, 0, Some(&[])), ("lost", 0, 0, None)]),
+            ReadOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(reader.sheets().unwrap().len(), 2);
+        reader.select_sheet("good").unwrap();
+        let error = reader.select_sheet("lost").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert_eq!(error.location().sheet(), Some("lost"));
+        assert_eq!(reader.sheets().unwrap_err().kind(), ErrorKind::Usage);
+    }
+
     // Spec §9.2: every xls saved by Excel desktop has a BIFF8 Workbook
     // stream; only `protection-encrypted.xls` is encrypted.
     #[test]
@@ -782,10 +921,14 @@ mod tests {
         for entry in std::fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
             if path.extension().is_some_and(|extension| extension == "xls") {
-                let result = crate::xls::check_workbook_stream(std::fs::File::open(&path).unwrap());
+                let result =
+                    Reader::open(std::fs::File::open(&path).unwrap(), ReadOptions::default());
                 let encrypted = path.ends_with("protection-encrypted.xls");
                 match result {
-                    Ok(()) => assert!(!encrypted),
+                    Ok(mut reader) => {
+                        assert!(!encrypted);
+                        assert!(!reader.sheets().unwrap().is_empty(), "{}", path.display());
+                    }
                     Err(error) => {
                         assert!(encrypted, "{}: {error}", path.display());
                         assert_eq!(error.kind(), ErrorKind::Encrypted);

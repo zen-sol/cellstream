@@ -484,6 +484,36 @@ fn excel_rich_errors_are_read() {
     );
 }
 
+// Spec §6, §9.0, §9.2: the Sheets of `sheets.xls`, saved by Excel desktop
+// (fixture README: names with spaces and beyond ASCII, hidden and very
+// hidden), in their order; one is chosen by name. The rows come in 4.28.
+#[test]
+fn excel_xls_sheets_are_listed() {
+    let mut reader = open_path(fixture("sheets.xls"), ReadOptions::default()).unwrap();
+    assert_eq!(reader.format(), Format::Xls);
+    let sheets: Vec<_> = reader
+        .sheets()
+        .unwrap()
+        .iter()
+        .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
+        .collect();
+    let visible = SheetVisibility::Visible;
+    assert_eq!(
+        sheets,
+        [
+            ("first".to_owned(), visible),
+            ("Foglio con spazi".to_owned(), visible),
+            ("àèé 日本".to_owned(), visible),
+            ("empty".to_owned(), visible),
+            ("hidden".to_owned(), SheetVisibility::Hidden),
+            ("veryhidden".to_owned(), SheetVisibility::VeryHidden),
+            ("corner".to_owned(), visible),
+        ]
+    );
+    reader.select_sheet("CORNER").unwrap();
+    reader.select_sheet(2).unwrap();
+}
+
 // Spec §9.1, §10.2: `excel-07-shared-strings.xlsx`, written by the phase 2
 // checklist and resaved by Excel desktop: 5000 rows with a long string in A
 // and one of seven repeated strings in B; with the smallest Memory Budget

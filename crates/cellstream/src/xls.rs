@@ -9,6 +9,7 @@ mod cell;
 mod container;
 mod formula;
 mod links;
+mod reader;
 mod record;
 mod records;
 mod sheet;
@@ -23,9 +24,9 @@ use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
 use self::cell::{CachedResult, FormulaCell, formula_records};
-pub(crate) use self::container::check_workbook_stream;
 use self::formula::compile;
 use self::links::Links;
+pub use self::reader::Reader;
 use self::record::{Record, kind, xl_unicode_string};
 use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
 use self::sst::SharedStrings;
