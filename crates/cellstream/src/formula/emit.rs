@@ -121,6 +121,14 @@ impl Emitter {
                 self.out.push(')');
             }
             OperandKind::Call(call) => self.call(call),
+            OperandKind::Spill(inner) => {
+                self.kind(inner);
+                self.out.push('#');
+            }
+            OperandKind::Single(inner) => {
+                self.out.push('@');
+                self.expr(inner);
+            }
         }
     }
 

@@ -434,6 +434,56 @@ fn theme_tints_are_those_of_excel() {
     );
 }
 
+// Spec §9.1 (4.22, 4.23): the new Error Values Excel desktop writes as Rich
+// Values (`rich-errors.xlsx`: `<v>#VALUE!</v>` with `vm`) read as the error
+// of their `errorType`, as Cached Results and as values; the Formulas with
+// `#` and `@` read as Excel shows them.
+#[test]
+fn excel_rich_errors_are_read() {
+    let mut reader = open_path(fixture("rich-errors.xlsx"), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut cells = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        let at = row.index() + 1;
+        for (column, cell) in row.cells() {
+            if [1, 7, 9].contains(&column) && at > 1 {
+                cells.push((
+                    at,
+                    column,
+                    format!("{:?}", cell.value()),
+                    cell.formula().map(Cow::into_owned),
+                ));
+            }
+        }
+    }
+    let error = |e: ErrorValue| format!("{:?}", Value::Error(e));
+    let number = |n: f64| format!("{:?}", Value::Number(n));
+    let some = |f: &str| Some(f.to_owned());
+    assert_eq!(
+        cells,
+        [
+            (2, 1, error(ErrorValue::Spill), some("SEQUENCE(1,2)")),
+            (2, 7, number(2.0), some("D2:D4+@F2:F4")),
+            (3, 1, number(2.0), some("D2:D4")),
+            (3, 7, number(3.0), None),
+            (3, 9, number(1.0), some("SEQUENCE(@D2:D4)")),
+            (
+                4,
+                1,
+                error(ErrorValue::Calc),
+                some("FILTER(D2:D4,D2:D4>100)")
+            ),
+            (4, 7, number(4.0), None),
+            (4, 9, number(2.0), None),
+            (5, 1, number(6.0), some("SUM(F2#)")),
+            (6, 1, error(ErrorValue::Spill), None),
+            (7, 1, error(ErrorValue::Calc), None),
+            (8, 1, number(3.0), some("SUM(D2,\r\nD3)")),
+            (9, 1, error(ErrorValue::Value), some("INDEX(D2:D4,0)")),
+        ]
+    );
+}
+
 // Spec §9.1, §10.2: `excel-07-shared-strings.xlsx`, written by the phase 2
 // checklist and resaved by Excel desktop: 5000 rows with a long string in A
 // and one of seven repeated strings in B; with the smallest Memory Budget

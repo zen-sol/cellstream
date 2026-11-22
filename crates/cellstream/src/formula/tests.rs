@@ -246,6 +246,15 @@ fn error_messages_give_the_position() {
     );
 }
 
+// Spec §5.2 (#100): `A1#` and `@x`, which reading gives, are refused when
+// written.
+#[test]
+fn spill_and_implicit_intersection_are_refused() {
+    for text in ["=A1#", "=SUM(F2#)", "=@A1:A3", "=D2:D4+@F2:F4", "=@(A1+1)"] {
+        rejects(text);
+    }
+}
+
 // Prefix operators and `%` in a row are one node each, not one level per
 // operator: a long run is not nesting, and it parses, emits and drops on a
 // 1 MiB stack (the main thread of Windows) even in a debug build.

@@ -411,6 +411,11 @@ impl Compiler<'_> {
                 Ok(())
             }
             OperandKind::Call(call) => self.call(call, class),
+            // Spec §5.2: only reading makes them; rewriting them is refused.
+            OperandKind::Spill(_) | OperandKind::Single(_) => Err(Error::new(
+                ErrorKind::InvalidValue,
+                "a formula cannot hold `#` or `@`",
+            )),
         }
     }
 

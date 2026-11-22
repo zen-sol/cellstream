@@ -62,6 +62,12 @@ pub(crate) enum OperandKind {
     StructuredReference(String),
     Paren(Box<Expr>),
     Call(Call),
+    /// `A1#`: the spilled range of a Cell or a name. Only reading makes it,
+    /// from `_xlfn.ANCHORARRAY` (spec §5.2): the parser does not accept it.
+    Spill(Box<OperandKind>),
+    /// `@x`: the implicit intersection. Only reading makes it, from
+    /// `_xlfn.SINGLE` (spec §5.2).
+    Single(Box<Expr>),
 }
 
 /// A constant. A Number is never negative outside an array constant: in an
@@ -255,10 +261,11 @@ impl Expr {
                 OperandKind::Reference(_)
                 | OperandKind::Name(_)
                 | OperandKind::StructuredReference(_)
+                | OperandKind::Spill(_)
                 | OperandKind::Constant(Constant::Error(ErrorValue::Ref)) => true,
                 OperandKind::Paren(inner) => inner.is_reference(),
                 OperandKind::Call(call) => REFERENCE_FUNCTIONS.contains(&call.name.as_str()),
-                OperandKind::Constant(_) | OperandKind::Array(_) => false,
+                OperandKind::Constant(_) | OperandKind::Array(_) | OperandKind::Single(_) => false,
             },
             Self::Infix { rest, .. } => rest
                 .first()

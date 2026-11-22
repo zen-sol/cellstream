@@ -6,6 +6,7 @@ use std::io::{BufReader, Read, Seek};
 
 use super::core::read_properties;
 use super::package::{MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS};
+use super::rich_values::{RichErrors, RichParts};
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
 use super::sst::decode_xstring;
@@ -46,6 +47,15 @@ const SHARED_STRINGS: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings";
 /// The relationship to the Theme part ([ECMA-376-1] §14.2.7), Transitional.
 const THEME: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme";
+/// The relationship to the Metadata part ([ECMA-376-1] §12.3.10), which
+/// Excel writes from the Workbook part (`rich-errors.xlsx`, spec §9.1).
+const METADATA: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata";
+/// The relationships to the Rich Value Data and Structure parts ([MS-XLSX]
+/// 2.1.10, 2.1.11), from the Workbook part as Excel writes them.
+const RICH_VALUES: &str = "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValue";
+const RICH_STRUCTURES: &str =
+    "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValueStructure";
 /// The start of every namespace and relationship type of Strict
 /// ([ECMA-376-1] §12.3.23), which the v1 does not read (spec §9.1).
 const STRICT: &str = "http://purl.oclc.org/ooxml/";
@@ -92,6 +102,9 @@ pub struct Reader<R> {
     properties: Option<DocumentProperties>,
     /// The Shared Strings Table, loaded at the first Cell that uses it.
     strings: SharedStrings,
+    /// The Error Values stored as Rich Values, loaded at the first Cell
+    /// that uses them.
+    rich: RichErrors,
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
     /// The rows of the selected Sheet.
@@ -175,6 +188,11 @@ impl<R: Read + Seek> Reader<R> {
         let styles_part = relationships.target_of(STYLES);
         let theme_part = relationships.target_of(THEME);
         let strings_part = relationships.target_of(SHARED_STRINGS);
+        let rich_parts = RichParts {
+            metadata: relationships.target_of(METADATA),
+            values: relationships.target_of(RICH_VALUES),
+            structures: relationships.target_of(RICH_STRUCTURES),
+        };
         relationships.release(&mut budget);
         let WorkbookPart {
             sheets,
@@ -199,6 +217,7 @@ impl<R: Read + Seek> Reader<R> {
                 strings_part,
                 options.temp_dir.clone().unwrap_or_else(std::env::temp_dir),
             ),
+            rich: RichErrors::new(rich_parts),
             selected: None,
             sheet: None,
             row: RowBuffer::default(),
@@ -238,6 +257,7 @@ impl<R: Read + Seek> Reader<R> {
         };
         let mut strings = Strings {
             table: &mut self.strings,
+            rich: &mut self.rich,
             zip: &mut self.zip,
         };
         match sheet.next_row(&context, &mut strings, &mut self.row, &mut self.budget) {
@@ -1913,6 +1933,217 @@ mod tests {
                 "_xlfn.LAMBDA(xlpm.a,_XLPM.b,xlpm.a*_XLPM.b)",
                 "LAMBDA(a,b,a*b)",
             ),
+        ] {
+            assert_eq!(formula_of(f), (true, Some(canonical.to_owned())), "{f}");
+        }
+    }
+
+    const RICH_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata";
+
+    /// The Values of the first row of a Sheet whose `<sheetData>` holds
+    /// `data`, with the Metadata, Rich Value Data and Rich Value Structure
+    /// parts holding `metadata`, `values` and `structures` (none: no part).
+    fn rich_values_of(
+        data: &str,
+        metadata: Option<&str>,
+        values: Option<&str>,
+        structures: Option<&str>,
+    ) -> Vec<String> {
+        let mut relationships = vec![("rId1", "worksheet", "worksheets/sheet1.xml")];
+        let mut parts = vec![
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+            ),
+            (
+                "xl/workbook.xml",
+                workbook("<sheets><sheet name=\"S\" r:id=\"rId1\"/></sheets>"),
+            ),
+            (
+                "xl/worksheets/sheet1.xml",
+                format!("<worksheet xmlns=\"{MAIN_NS}\"><sheetData>{data}</sheetData></worksheet>"),
+            ),
+        ];
+        for (id, kind, name, content) in [
+            (
+                "rId2",
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata",
+                "metadata.xml",
+                metadata.map(|inside| {
+                    format!(
+                        "<metadata xmlns=\"{MAIN_NS}\" xmlns:xlrd=\"{RICH_NS}\">{inside}</metadata>"
+                    )
+                }),
+            ),
+            (
+                "rId3",
+                "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValue",
+                "richData/rdrichvalue.xml",
+                values.map(|inside| format!("<rvData xmlns=\"{RICH_NS}\">{inside}</rvData>")),
+            ),
+            (
+                "rId4",
+                "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValueStructure",
+                "richData/rdrichvaluestructure.xml",
+                structures.map(|inside| {
+                    format!("<rvStructures xmlns=\"{RICH_NS}\">{inside}</rvStructures>")
+                }),
+            ),
+        ] {
+            if let Some(content) = content {
+                relationships.push((id, kind, name));
+                parts.push((
+                    match name {
+                        "metadata.xml" => "xl/metadata.xml",
+                        "richData/rdrichvalue.xml" => "xl/richData/rdrichvalue.xml",
+                        _ => "xl/richData/rdrichvaluestructure.xml",
+                    },
+                    content,
+                ));
+            }
+        }
+        parts.push(("xl/_rels/workbook.xml.rels", rels(&relationships)));
+        let mut reader = crate::Reader::open(zip(&parts), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        row.cells()
+            .map(|(_, cell)| format!("{:?}", cell.value()))
+            .collect()
+    }
+
+    /// Metadata with the types XLDAPR and XLRICHVALUE, `rich` blocks of
+    /// Rich Values (block i is `<rv>` i) and one value block per Rich
+    /// Value, plus a last one of type XLDAPR.
+    fn rich_metadata(rich: usize) -> String {
+        let mut blocks = String::new();
+        let mut values = String::new();
+        for i in 0..rich {
+            write!(
+                blocks,
+                "<bk><extLst><ext uri=\"{{3e2802c4-a4d2-4d8b-9148-e3be6c30e623}}\"><xlrd:rvb i=\"{i}\"/></ext></extLst></bk>"
+            )
+            .unwrap();
+            write!(values, "<bk><rc t=\"2\" v=\"{i}\"/></bk>").unwrap();
+        }
+        format!(
+            "<metadataTypes count=\"2\"><metadataType name=\"XLDAPR\"/><metadataType name=\"XLRICHVALUE\"/></metadataTypes>\
+             <futureMetadata name=\"XLRICHVALUE\">{blocks}</futureMetadata>\
+             <cellMetadata><bk><rc t=\"1\" v=\"0\"/></bk></cellMetadata>\
+             <valueMetadata>{values}<bk><rc t=\"1\" v=\"0\"/></bk></valueMetadata>"
+        )
+    }
+
+    // Spec §9.1, [MS-XLSX] 2.3.6.1.3 (user decisions 4.23): the `errorType`
+    // of an `_error` Rich Value gives its Error Value; 19 is `#TIMEOUT!`.
+    // External (18), an unknown code, a Rich Value that is not an error,
+    // an `_error` without `errorType`, a block that is not a Rich Value and
+    // a `vm` past the blocks keep the `<v>` fallback.
+    #[test]
+    fn rich_errors_read_their_error_type() {
+        let codes = [4, 8, 9, 10, 11, 12, 13, 14, 17, 19, 18, 99];
+        let mut values = String::new();
+        for code in codes {
+            write!(values, "<rv s=\"0\"><v>{code}</v><v>1</v></rv>").unwrap();
+        }
+        values.push_str("<rv s=\"2\"><v>0</v></rv><rv s=\"1\"><v>0</v></rv>");
+        let structures = "<s t=\"_error\"><k n=\"errorType\" t=\"i\"/><k n=\"subType\" t=\"i\"/></s>\
+            <s t=\"_error\"><k n=\"subType\" t=\"i\"/></s>\
+            <s t=\"_localImage\"><k n=\"_rvRel:LocalImageIdentifier\" t=\"i\"/></s>";
+        let blocks = codes.len() + 2;
+        let mut data = String::from("<row r=\"1\">");
+        for vm in 1..=blocks + 1 {
+            write!(data, "<c t=\"e\" vm=\"{vm}\"><v>#VALUE!</v></c>").unwrap();
+        }
+        data.push_str(
+            "<c t=\"e\" vm=\"99\"><v>#VALUE!</v></c><c t=\"e\" vm=\"x\"><v>#VALUE!</v></c>",
+        );
+        data.push_str("<c t=\"e\"><v>#N/A</v></c></row>");
+        let value = |e: ErrorValue| format!("{:?}", Value::Error(e));
+        let fallback = value(ErrorValue::Value);
+        assert_eq!(
+            rich_values_of(
+                &data,
+                Some(&rich_metadata(blocks)),
+                Some(&values),
+                Some(structures)
+            ),
+            [
+                value(ErrorValue::Name),
+                value(ErrorValue::Spill),
+                value(ErrorValue::Connect),
+                value(ErrorValue::Blocked),
+                value(ErrorValue::Unknown),
+                value(ErrorValue::Field),
+                value(ErrorValue::Calc),
+                value(ErrorValue::Busy),
+                value(ErrorValue::Busy),
+                value(ErrorValue::Other("#TIMEOUT!".to_owned())),
+                fallback.clone(),
+                fallback.clone(),
+                fallback.clone(),
+                fallback.clone(),
+                fallback.clone(),
+                fallback.clone(),
+                fallback,
+                value(ErrorValue::Na),
+            ]
+        );
+    }
+
+    // Spec §9.1 (user decision 4.23): missing or broken Rich Value parts
+    // never fail reading: the Cells keep the `<v>` fallback.
+    #[test]
+    fn broken_rich_values_keep_the_fallback() {
+        let data = "<row r=\"1\"><c t=\"e\" vm=\"1\"><v>#VALUE!</v></c></row>";
+        let structures = "<s t=\"_error\"><k n=\"errorType\" t=\"i\"/></s>";
+        let values = "<rv s=\"0\"><v>8</v></rv>";
+        let metadata = rich_metadata(1);
+        let fallback = vec![format!("{:?}", Value::Error(ErrorValue::Value))];
+        // The complete chain works.
+        assert_eq!(
+            rich_values_of(data, Some(&metadata), Some(values), Some(structures)),
+            [format!("{:?}", Value::Error(ErrorValue::Spill))]
+        );
+        for (metadata, values, structures) in [
+            (None, Some(values), Some(structures)),
+            (Some(metadata.as_str()), None, Some(structures)),
+            (Some(metadata.as_str()), Some(values), None),
+            (
+                Some(metadata.as_str()),
+                Some("<rv s=\"0\"><v>8</rv>"),
+                Some(structures),
+            ),
+            (Some("<valueMetadata><bk>"), Some(values), Some(structures)),
+        ] {
+            assert_eq!(
+                rich_values_of(data, metadata, values, structures),
+                fallback,
+                "{metadata:?} {values:?} {structures:?}"
+            );
+        }
+    }
+
+    // Spec §5.2 (4.22, user decision 4.23): `_xlfn.ANCHORARRAY` and
+    // `_xlfn.SINGLE`, as Excel writes them (`rich-errors.xlsx`), read as
+    // Excel shows them: `#` after a Cell or a name, `@` before an operand,
+    // `@( )` around anything else; any other argument keeps the call.
+    #[test]
+    fn spill_and_implicit_intersection_read_as_excel_shows_them() {
+        for (f, canonical) in [
+            ("SUM(_xlfn.ANCHORARRAY(F2))", "SUM(F2#)"),
+            ("D2:D4+_xlfn.SINGLE(F2:F4)", "D2:D4+@F2:F4"),
+            ("_xlfn.SEQUENCE(_xlfn.SINGLE(D2:D4))", "SEQUENCE(@D2:D4)"),
+            ("_xlfn.ANCHORARRAY('My Sheet'!$A$1)", "'My Sheet'!$A$1#"),
+            ("_xlfn.anchorarray(Total)*2", "Total#*2"),
+            ("_xlfn.SINGLE(A1+1)", "@(A1+1)"),
+            ("_xlfn.SINGLE(INDEX(A1:A2,1))", "@INDEX(A1:A2,1)"),
+            ("_xlfn.ANCHORARRAY(A1:B2)", "_xlfn.ANCHORARRAY(A1:B2)"),
+            (
+                "_xlfn.ANCHORARRAY(INDEX(A1:A2,1))",
+                "_xlfn.ANCHORARRAY(INDEX(A1:A2,1))",
+            ),
+            ("_xlfn.SINGLE(1,2)", "_xlfn.SINGLE(1,2)"),
         ] {
             assert_eq!(formula_of(f), (true, Some(canonical.to_owned())), "{f}");
         }
