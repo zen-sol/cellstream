@@ -10,7 +10,7 @@ mod parser;
 mod tests;
 
 use self::ast::{
-    Area, Argument, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
+    Area, Argument, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
 };
 use crate::row::Shift;
 use crate::{Error, ErrorKind, Result};
@@ -199,10 +199,13 @@ fn move_references(expr: &mut Expr, shift: Shift) -> Option<()> {
                     }
                 }
             }
+            // `Spill` and `Single` are made by `as_read`, after the move.
             OperandKind::Constant(_)
             | OperandKind::Array(_)
             | OperandKind::Name(_)
-            | OperandKind::StructuredReference(_) => {}
+            | OperandKind::StructuredReference(_)
+            | OperandKind::Spill(_)
+            | OperandKind::Single(_) => {}
         },
         Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => move_references(expr, shift)?,
         Expr::Infix { first, rest } => {
@@ -274,6 +277,9 @@ fn as_read(expr: &mut Expr) {
                         as_read(inner);
                     }
                 }
+                if let Some(kind) = spill_or_single(call) {
+                    operand.kind = kind;
+                }
             }
             _ => {}
         },
@@ -285,6 +291,53 @@ fn as_read(expr: &mut Expr) {
             }
         }
     }
+}
+
+/// The call Excel writes for `A1#`, the spilled range (spec §5.2).
+const ANCHOR_ARRAY: &str = "_xlfn.ANCHORARRAY";
+/// The call Excel writes for `@x`, the implicit intersection, inside a
+/// Formula that spills (spec §5.2).
+const SINGLE: &str = "_xlfn.SINGLE";
+
+/// `call` as Excel shows it, if it is `_xlfn.ANCHORARRAY` or `_xlfn.SINGLE`
+/// of one argument (spec §5.2, user decision 4.23): `#` after a Cell or a
+/// name, `@` before an operand or a range, `@( )` around anything else.
+/// `None` keeps the call.
+fn spill_or_single(call: &Call) -> Option<OperandKind> {
+    let [Argument::Expr(argument)] = call.args.as_slice() else {
+        return None;
+    };
+    if call.name.eq_ignore_ascii_case(ANCHOR_ARRAY) {
+        let Expr::Operand(inner) = argument else {
+            return None;
+        };
+        return match &inner.kind {
+            OperandKind::Reference(Reference {
+                area: Area::Cell(_),
+                ..
+            })
+            | OperandKind::Name(_) => Some(OperandKind::Spill(Box::new(inner.kind.clone()))),
+            _ => None,
+        };
+    }
+    if !call.name.eq_ignore_ascii_case(SINGLE) {
+        return None;
+    }
+    let argument = argument.clone();
+    let bare = match &argument {
+        Expr::Operand(_) => true,
+        Expr::Infix { rest, .. } => rest.iter().all(|(op, _)| *op == ast::InfixOp::Range),
+        Expr::Prefix { .. } | Expr::Percent { .. } => false,
+    };
+    Some(OperandKind::Single(Box::new(if bare {
+        argument
+    } else {
+        Expr::Operand(ast::Operand {
+            before: String::new(),
+            kind: OperandKind::Paren(Box::new(argument)),
+            after: String::new(),
+        })
+    })))
 }
 
 /// A Formula ready for `<f>`.

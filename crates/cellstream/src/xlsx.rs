@@ -8,6 +8,7 @@
 mod core;
 mod package;
 mod reader;
+mod rich_values;
 mod shared_strings;
 mod sheet;
 mod sst;

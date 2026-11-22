@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 
 use super::package::MAIN_NS;
+use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
 use crate::columns::xlsx_pixels;
@@ -35,9 +36,11 @@ pub(super) struct Context<'a> {
     pub(super) raw_dates: bool,
 }
 
-/// The Shared Strings Table and the archive it is read from.
+/// The tables loaded on demand, the Shared Strings Table and the Rich
+/// Value errors, and the archive they are read from.
 pub(super) struct Strings<'a, R> {
     pub(super) table: &'a mut SharedStrings,
+    pub(super) rich: &'a mut RichErrors,
     pub(super) zip: &'a mut ZipSource<R>,
 }
 
@@ -100,6 +103,8 @@ struct CellState {
     has_is: bool,
     /// What the `<f>` belongs to.
     group: Group,
+    /// The `vm` of the Cell, a block of `<valueMetadata>` (spec §9.1).
+    value_metadata: Option<u32>,
 }
 
 /// The group of a Formula ([ECMA-376-1] §18.3.1.40).
@@ -274,6 +279,9 @@ impl<R: Read + Seek> SheetReader<R> {
                                 has_v: false,
                                 has_is: false,
                                 group: Group::Own,
+                                value_metadata: element
+                                    .attribute(None, "vm")?
+                                    .and_then(|vm| vm.trim().parse().ok()),
                             });
                             self.text.clear();
                             self.formula.clear();
@@ -718,7 +726,8 @@ fn finish_cell<R: Read + Seek>(
             "0" | "false" => Value::Bool(false),
             other => return Err(at(&format!("the boolean {other:?} cannot be read"))),
         },
-        "e" => Value::Error(ErrorValue::from_code(text.trim())),
+        // Spec §9.1: a new Error Value is a Rich Value, `<v>` a fallback.
+        "e" => Value::Error(error_value(state, text, place_of, strings, budget)?),
         "d" => iso_value(text.trim())
             .ok_or_else(|| at(&format!("the date {text:?} is not ISO 8601")))?,
         // Spec §9.1, §10.2: an index of the Shared Strings Table, loaded at
@@ -771,6 +780,35 @@ fn finish_cell<R: Read + Seek>(
                 Some(state.column),
             ))
         })
+}
+
+/// The Error Value of the `t="e"` Cell `state` with `<v>` `text`: a new
+/// Error Value is a Rich Value named by `vm`, and `<v>` is its fallback
+/// (spec §9.1).
+///
+/// # Errors
+///
+/// [`ErrorKind::MemoryBudgetExceeded`] if the Rich Values do not fit,
+/// [`ErrorKind::Io`] if reading fails.
+fn error_value<R: Read + Seek>(
+    state: &CellState,
+    text: &str,
+    place_of: &Where<'_>,
+    strings: &mut Strings<'_, R>,
+    budget: &mut MemoryBudget,
+) -> Result<ErrorValue> {
+    let rich = match state.value_metadata {
+        Some(vm) => strings.rich.get(vm, strings.zip, budget).map_err(|error| {
+            error.with_location(place(
+                place_of.sheet,
+                place_of.part,
+                Some(place_of.row),
+                Some(state.column),
+            ))
+        })?,
+        None => None,
+    };
+    Ok(rich.unwrap_or_else(|| ErrorValue::from_code(text.trim())))
 }
 
 /// Appends `piece` to `buffer`, accounting its grown capacity in `budget`
