@@ -30,7 +30,15 @@ struct Entry {
     column: u16,
     value: Stored,
     style: StyleId,
-    formula: Option<Range<usize>>,
+    formula: Option<(Range<usize>, Shift)>,
+}
+
+/// How far the Cell of a shared Formula is from its master, by which its
+/// relative references move (spec §5.2).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Shift {
+    pub(crate) rows: i32,
+    pub(crate) columns: i32,
 }
 
 /// The buffer of the current row, reused from row to row: the Cells and
@@ -52,7 +60,8 @@ impl RowBuffer {
     }
 
     /// Appends the Cell at `column` (0-based) to the row; `formula` is the
-    /// text of the file, translated only when asked (spec §5.2).
+    /// text of the file and how far its references move, translated only
+    /// when asked (spec §5.2).
     ///
     /// # Errors
     ///
@@ -64,7 +73,7 @@ impl RowBuffer {
         column: u16,
         value: Value<'_>,
         style: StyleId,
-        formula: Option<&str>,
+        formula: Option<(&str, Shift)>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         if self.cells.last().is_some_and(|last| last.column >= column) {
@@ -78,7 +87,7 @@ impl RowBuffer {
             Value::String(text) => text.len(),
             Value::Error(ErrorValue::Other(text)) => text.len(),
             _ => 0,
-        } + formula.map_or(0, str::len);
+        } + formula.map_or(0, |(text, _)| text.len());
         self.reserve(text_len, budget)?;
         let value = match value {
             Value::String(text) => Stored::String(self.append(text)),
@@ -91,7 +100,7 @@ impl RowBuffer {
             Value::Duration(d) => Stored::Duration(d),
             Value::Empty => Stored::Empty,
         };
-        let formula = formula.map(|formula| self.append(formula));
+        let formula = formula.map(|(text, shift)| (self.append(text), shift));
         self.cells.push(Entry {
             column,
             value,
@@ -283,8 +292,8 @@ impl<'a> CellRef<'a> {
     /// The Formula in Canonical Formula Syntax, without `=`: translated at
     /// each call, `None` if it cannot be translated (spec §5.2).
     pub fn formula(&self) -> Option<Cow<'a, str>> {
-        let range = self.entry.formula.clone()?;
-        crate::xlsx::read_formula(self.text.get(range)?).map(Cow::Owned)
+        let (range, shift) = self.entry.formula.clone()?;
+        crate::xlsx::read_formula(self.text.get(range)?, shift).map(Cow::Owned)
     }
 }
 
@@ -429,7 +438,7 @@ mod tests {
                 0,
                 Value::String("città"),
                 style(1),
-                Some("A2&\"à\""),
+                Some(("A2&\"à\"", Shift::default())),
                 budget,
             )
             .unwrap();
