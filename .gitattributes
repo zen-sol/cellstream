@@ -4,3 +4,4 @@ corpus/files/** -text
 # Shell scripts and git hooks run in bash, which rejects CRLF.
 scripts/* text eol=lf
 .githooks/* text eol=lf
+.claude/hooks/* text eol=lf
