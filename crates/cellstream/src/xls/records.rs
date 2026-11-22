@@ -169,7 +169,7 @@ impl<R: Read> Records<R> {
 }
 
 /// An [`ErrorKind::Corrupt`] error of the Workbook stream.
-fn broken(why: &str) -> Error {
+pub(super) fn broken(why: &str) -> Error {
     Error::new(ErrorKind::Corrupt, format!("the xls is broken: {why}"))
 }
 
