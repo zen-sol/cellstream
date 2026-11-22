@@ -13,6 +13,7 @@ mod record;
 mod records;
 mod sheet;
 mod sst;
+mod strings;
 mod styles;
 mod summary_information;
 
