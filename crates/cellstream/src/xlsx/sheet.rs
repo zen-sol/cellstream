@@ -58,6 +58,9 @@ pub(super) struct SheetReader<R> {
     /// The text of the current `<v>` or `<is>`, accounted in the budget.
     text: String,
     text_reserved: usize,
+    /// The text of the current `<f>`, accounted in the budget.
+    formula: String,
+    formula_reserved: usize,
     /// The part has no more events.
     at_end: bool,
     /// The widths of `<cols>` as (first column, last column, pixels).
@@ -78,12 +81,14 @@ struct CellState {
     column: u32,
     style: u32,
     kind: Option<String>,
-    /// Inside `<v>`, inside `<is>`, inside a `<t>` of `<is>`, inside
-    /// `<rPh>`.
+    /// Inside `<f>`, inside `<v>`, inside `<is>`, inside a `<t>` of
+    /// `<is>`, inside `<rPh>`.
+    in_f: bool,
     in_v: bool,
     in_is: bool,
     in_t: bool,
     in_phonetic: bool,
+    has_f: bool,
     has_v: bool,
     has_is: bool,
 }
@@ -102,6 +107,8 @@ impl<R: Read + Seek> SheetReader<R> {
             last_column: None,
             text: String::new(),
             text_reserved: 0,
+            formula: String::new(),
+            formula_reserved: 0,
             at_end: false,
             widths: Vec::new(),
             merges: Vec::new(),
@@ -228,18 +235,24 @@ impl<R: Read + Seek> SheetReader<R> {
                                 column,
                                 style,
                                 kind: element.attribute(None, "t")?.map(String::from),
+                                in_f: false,
                                 in_v: false,
                                 in_is: false,
                                 in_t: false,
                                 in_phonetic: false,
+                                has_f: false,
                                 has_v: false,
                                 has_is: false,
                             });
                             self.text.clear();
+                            self.formula.clear();
                         }
                         5 => {
                             if let Some(cell) = cell.as_mut() {
-                                if element.is(MAIN_NS, "v") {
+                                if element.is(MAIN_NS, "f") {
+                                    cell.in_f = true;
+                                    cell.has_f = true;
+                                } else if element.is(MAIN_NS, "v") {
                                     cell.in_v = true;
                                     cell.has_v = true;
                                 } else if element.is(MAIN_NS, "is") {
@@ -263,24 +276,25 @@ impl<R: Read + Seek> SheetReader<R> {
                     }
                 }
                 XmlEvent::Text(piece) => {
-                    if cell.as_ref().is_some_and(|cell| cell.in_v || cell.in_t) {
-                        let need = self.text.len().saturating_add(piece.len());
-                        if need > self.text_reserved {
-                            let grown = need.max(self.text_reserved.saturating_mul(2));
-                            budget
-                                .reserve(grown - self.text_reserved)
-                                .map_err(|error| {
-                                    error.with_location(place(
-                                        &self.sheet,
-                                        &self.part,
-                                        self.last_row,
-                                        cell.as_ref().map(|c| c.column),
-                                    ))
-                                })?;
-                            self.text_reserved = grown;
-                            self.text.reserve(grown.saturating_sub(self.text.len()));
-                        }
-                        self.text.push_str(&piece);
+                    let Some(state) = cell.as_ref() else {
+                        continue;
+                    };
+                    let target = if state.in_f {
+                        Some((&mut self.formula, &mut self.formula_reserved))
+                    } else if state.in_v || state.in_t {
+                        Some((&mut self.text, &mut self.text_reserved))
+                    } else {
+                        None
+                    };
+                    if let Some((buffer, reserved)) = target {
+                        append(buffer, reserved, &piece, budget).map_err(|error| {
+                            error.with_location(place(
+                                &self.sheet,
+                                &self.part,
+                                self.last_row,
+                                Some(state.column),
+                            ))
+                        })?;
                     }
                 }
                 XmlEvent::End => {
@@ -305,13 +319,15 @@ impl<R: Read + Seek> SheetReader<R> {
                                     part: &self.part,
                                     row: self.last_row.unwrap_or(0),
                                 };
+                                let formula = state.has_f.then_some(self.formula.as_str());
                                 finish_cell(
-                                    &state, &self.text, &at, context, strings, row, budget,
+                                    &state, &self.text, formula, &at, context, strings, row, budget,
                                 )?;
                             }
                         }
                         5 => {
                             if let Some(cell) = cell.as_mut() {
+                                cell.in_f = false;
                                 cell.in_v = false;
                                 cell.in_is = false;
                             }
@@ -341,8 +357,11 @@ impl<R: Read + Seek> SheetReader<R> {
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.xml.release(budget);
         budget.release(self.text_reserved);
+        budget.release(self.formula_reserved);
         budget.release(self.reserved);
         self.text_reserved = 0;
+        self.formula_reserved = 0;
+        self.formula = String::new();
         self.reserved = 0;
         self.text = String::new();
     }
@@ -528,9 +547,14 @@ impl<R: Read + Seek> SheetReader<R> {
 }
 
 /// Adds the Cell `state` to `row` if it is present (spec §9.0).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the Cell, its texts, where it is and what it is read into"
+)]
 fn finish_cell<R: Read + Seek>(
     state: &CellState,
     text: &str,
+    formula: Option<&str>,
     place_of: &Where<'_>,
     context: &Context<'_>,
     strings: &mut Strings<'_, R>,
@@ -616,7 +640,8 @@ fn finish_cell<R: Read + Seek>(
         .index()
         .and_then(|style| context.styles.get(style))
         .is_some_and(|style| *style != Style::default());
-    if matches!(value, Value::Empty) && !styled {
+    // Spec §9.0: a Cell with a Formula is present.
+    if matches!(value, Value::Empty) && !styled && formula.is_none() {
         return Ok(());
     }
     // Spec §9.0: a present Cell past the grid is broken.
@@ -626,7 +651,7 @@ fn finish_cell<R: Read + Seek>(
         ));
     }
     let column = u16::try_from(state.column).map_err(|_| at("a Cell is past the grid"))?;
-    row.push(column, value, style, None, budget)
+    row.push(column, value, style, formula, budget)
         .map_err(|error| {
             error.with_location(place(
                 place_of.sheet,
@@ -635,6 +660,25 @@ fn finish_cell<R: Read + Seek>(
                 Some(state.column),
             ))
         })
+}
+
+/// Appends `piece` to `buffer`, accounting its grown capacity in `budget`
+/// (`reserved` bytes so far).
+fn append(
+    buffer: &mut String,
+    reserved: &mut usize,
+    piece: &str,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    let need = buffer.len().saturating_add(piece.len());
+    if need > *reserved {
+        let grown = need.max(reserved.saturating_mul(2));
+        budget.reserve(grown - *reserved)?;
+        *reserved = grown;
+        buffer.reserve(grown.saturating_sub(buffer.len()));
+    }
+    buffer.push_str(piece);
+    Ok(())
 }
 
 /// Where a Cell is: its Sheet, part and row.

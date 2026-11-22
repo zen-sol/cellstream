@@ -746,6 +746,7 @@ fn strict() -> Error {
 
 #[cfg(test)]
 mod tests {
+    use std::borrow::Cow;
     use std::fmt::Write as _;
     use std::io::{Cursor, Write};
 
@@ -1838,6 +1839,186 @@ mod tests {
         );
         let error = all_rows(&mut reader).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    /// The Cells of the first row of a Sheet whose `<sheetData>` holds
+    /// `data`, as (column, Value, `has_formula`, Formula).
+    fn formulas_of(data: &str) -> Vec<(u16, String, bool, Option<String>)> {
+        let mut reader = sheet_with(data, "", ReadOptions::default());
+        let row = reader.next_row().unwrap().unwrap();
+        row.cells()
+            .map(|(column, cell)| {
+                (
+                    column,
+                    format!("{:?}", cell.value()),
+                    cell.has_formula(),
+                    cell.formula().map(Cow::into_owned),
+                )
+            })
+            .collect()
+    }
+
+    /// One Cell with Formula `f` and no Cached Result, read back as
+    /// (`has_formula`, Formula).
+    fn formula_of(f: &str) -> (bool, Option<String>) {
+        let cells = formulas_of(&format!("<row r=\"1\"><c r=\"A1\"><f>{f}</f></c></row>"));
+        let (_, _, has, formula) = cells.into_iter().next().unwrap();
+        (has, formula)
+    }
+
+    // Spec §5.2, §9.0, §9.1: the Formula of `<f>` in Canonical Formula
+    // Syntax, without `=`; its Value is the Cached Result, Empty without
+    // `<v>`, and a Cell with a Formula is present even then.
+    #[test]
+    fn formulas_give_their_text_and_cached_result() {
+        let cells = formulas_of(
+            "<row r=\"1\"><c r=\"A1\"><f>sum(A1:A2)</f><v>3</v></c>\
+             <c r=\"B1\" t=\"str\"><f>\"a\"&amp;\"b\"</f><v>ab</v></c>\
+             <c r=\"C1\"><f>1+1</f></c><c r=\"D1\"><v>4</v></c></row>",
+        );
+        assert_eq!(
+            cells,
+            [
+                (
+                    0,
+                    "Number(3.0)".to_owned(),
+                    true,
+                    Some("SUM(A1:A2)".to_owned())
+                ),
+                (
+                    1,
+                    "String(\"ab\")".to_owned(),
+                    true,
+                    Some("\"a\"&\"b\"".to_owned())
+                ),
+                (2, "Empty".to_owned(), true, Some("1+1".to_owned())),
+                (3, "Number(4.0)".to_owned(), false, None),
+            ]
+        );
+    }
+
+    // Spec §5.2: `_xlfn.` and `_xlfn._xlws.` come off the functions of the
+    // table only, as the exact inverse of the emitter; `_xlpm.` and `xlpm.`
+    // always come off.
+    #[test]
+    fn prefixes_come_off_as_the_emitter_puts_them() {
+        for (f, canonical) in [
+            ("_xlfn.CONCAT(\"a\",B1)", "CONCAT(\"a\",B1)"),
+            ("_xlfn._xlws.FILTER(A1:A2,B1:B2)", "FILTER(A1:A2,B1:B2)"),
+            ("_xlfn.MYFUNCTION(1)", "_xlfn.MYFUNCTION(1)"),
+            ("_xlfn.LET(_xlpm.x,1,_xlpm.x+1)", "LET(x,1,x+1)"),
+            (
+                "_xlfn.LAMBDA(xlpm.a,_XLPM.b,xlpm.a*_XLPM.b)",
+                "LAMBDA(a,b,a*b)",
+            ),
+        ] {
+            assert_eq!(formula_of(f), (true, Some(canonical.to_owned())), "{f}");
+        }
+    }
+
+    // Spec §5.2: Excel writes a constant of more than 255 characters as
+    // `_xlfn._LONGTEXT("…")`, in chunks of 255 characters, one per argument
+    // (`excel-15-formula-256-character-constant.xlsx`), and shows the
+    // constant; reading has no limits of Excel.
+    #[test]
+    fn long_text_becomes_its_constant() {
+        let long = "y".repeat(300);
+        assert_eq!(
+            formula_of(&format!("LEN(_xlfn._LONGTEXT(\"{long}\"))")),
+            (true, Some(format!("LEN(\"{long}\")")))
+        );
+        let chunk = "z".repeat(255);
+        assert_eq!(
+            formula_of(&format!("LEN(_xlfn._LONGTEXT(\"{chunk}\",\"y\"\"\"))")),
+            (true, Some(format!("LEN(\"{chunk}y\"\"\")")))
+        );
+        // Anything but text constants stays a call.
+        assert_eq!(
+            formula_of("_xlfn._LONGTEXT(\"a\",A1)"),
+            (true, Some("_xlfn._LONGTEXT(\"a\",A1)".to_owned()))
+        );
+        assert_eq!(
+            formula_of("_xlfn._longtext( \"a\"\"b\" )&amp;1"),
+            (true, Some(" \"a\"\"b\" &1".to_owned()))
+        );
+    }
+
+    // Spec §5.2: a Formula that cannot be translated never fails reading:
+    // `formula()` gives `None`, `has_formula()` `true`. References to other
+    // Workbooks and more than 64 levels of nesting cannot be translated;
+    // structured references stay as written (user decision, 4.19).
+    #[test]
+    fn untranslatable_formulas_give_none() {
+        let nested = |levels: usize| format!("{}A1{}", "ABS(".repeat(levels), ")".repeat(levels));
+        for f in [
+            "[1]Sheet1!A1+1".to_owned(),
+            "'[1]My Sheet'!A1".to_owned(),
+            "SUM([1]!Total)".to_owned(),
+            "[1]Sheet1!Total".to_owned(),
+            "SUM(A1".to_owned(),
+            "A1#".to_owned(),
+            String::new(),
+            nested(65),
+        ] {
+            assert_eq!(formula_of(&f), (true, None), "{f}");
+        }
+        assert_eq!(formula_of(&nested(64)), (true, Some(nested(64))));
+        assert_eq!(
+            formula_of("SUM(Table1[Col])+Sheet1!Total"),
+            (true, Some("SUM(Table1[Col])+Sheet1!Total".to_owned()))
+        );
+    }
+
+    // Spec §9.1: `<f>` is an `ST_Xstring`, whose `_xHHHH_` escapes are
+    // decoded. A lone LF, which XML makes of a CR LF in the file, is read
+    // as the CR LF of the grammar (user decision, 4.19).
+    #[test]
+    fn formula_text_is_decoded_and_line_breaks_are_cr_lf() {
+        for (f, canonical) in [
+            ("\"_x0041__x005F_x0041_\"", "\"A_x0041_\""),
+            ("SUM(A1,&#10;B1)", "SUM(A1,\r\nB1)"),
+            ("SUM(A1,\r\n B1)", "SUM(A1,\r\n B1)"),
+            ("SUM(A1,&#13;&#10;B1)", "SUM(A1,\r\nB1)"),
+        ] {
+            assert_eq!(formula_of(f), (true, Some(canonical.to_owned())), "{f:?}");
+        }
+        assert_eq!(formula_of("SUM(A1,&#13;B1)"), (true, None));
+    }
+
+    // Spec §10.1: the text of `<f>` counts in the Memory Budget.
+    #[test]
+    fn a_huge_formula_exceeds_the_memory_budget() {
+        let f = "1+".repeat(300_000);
+        let mut reader = sheet_with(
+            &format!("<row r=\"1\"><c r=\"A1\"><f>{f}1</f></c></row>"),
+            "",
+            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+        );
+        let error = all_rows(&mut reader).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    // Spec §5.2, §6: the owned rows of `rows()` keep `has_formula()` for a
+    // Formula that cannot be translated.
+    #[test]
+    fn owned_rows_keep_untranslatable_formulas() {
+        let mut reader = sheet_with(
+            "<row r=\"1\"><c r=\"A1\"><f>[1]S!A1</f><v>2</v></c><c r=\"B1\"><f>A1</f><v>2</v></c></row>",
+            "",
+            ReadOptions::default(),
+        );
+        let row = reader.rows().next().unwrap().unwrap();
+        let cells: Vec<_> = row
+            .cells()
+            .map(|(column, cell)| {
+                (
+                    column,
+                    cell.has_formula(),
+                    cell.formula().map(str::to_owned),
+                )
+            })
+            .collect();
+        assert_eq!(cells, [(0, true, None), (1, true, Some("A1".to_owned()))]);
     }
 
     const STRINGS: &str = "<si><t>plain</t></si>\

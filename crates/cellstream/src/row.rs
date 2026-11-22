@@ -51,7 +51,8 @@ impl RowBuffer {
         self.text.clear();
     }
 
-    /// Appends the Cell at `column` (0-based) to the row.
+    /// Appends the Cell at `column` (0-based) to the row; `formula` is the
+    /// text of the file, translated only when asked (spec §5.2).
     ///
     /// # Errors
     ///
@@ -220,6 +221,7 @@ impl<'a> RowRef<'a> {
                     let owned = Cell {
                         value: cell.value().into(),
                         style: cell.style(),
+                        has_formula: cell.has_formula(),
                         formula: cell.formula().map(Cow::into_owned),
                     };
                     (column, owned)
@@ -278,10 +280,11 @@ impl<'a> CellRef<'a> {
         self.entry.formula.is_some()
     }
 
-    /// The Formula in Canonical Formula Syntax, without `=`.
+    /// The Formula in Canonical Formula Syntax, without `=`: translated at
+    /// each call, `None` if it cannot be translated (spec §5.2).
     pub fn formula(&self) -> Option<Cow<'a, str>> {
         let range = self.entry.formula.clone()?;
-        self.text.get(range).map(Cow::Borrowed)
+        crate::xlsx::read_formula(self.text.get(range)?).map(Cow::Owned)
     }
 }
 
@@ -346,6 +349,7 @@ impl Row {
 pub struct Cell {
     value: Owned,
     style: StyleId,
+    has_formula: bool,
     formula: Option<String>,
 }
 
@@ -366,7 +370,7 @@ impl Cell {
     /// `true` if the Cell has a Formula, even one [`formula`](Self::formula)
     /// cannot give as text.
     pub fn has_formula(&self) -> bool {
-        self.formula.is_some()
+        self.has_formula
     }
 
     /// The Formula in Canonical Formula Syntax, without `=`.

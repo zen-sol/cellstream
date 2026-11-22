@@ -86,20 +86,7 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
     let formula = parser::parse(text)?;
     check_common(&formula)?;
     walk(&formula.expr, &mut |kind| match kind {
-        OperandKind::Reference(Reference {
-            sheets: Some(Sheets {
-                workbook: Some(_), ..
-            }),
-            ..
-        })
-        | OperandKind::Name(Name {
-            scope:
-                Scope::Book(_)
-                | Scope::Sheet(Sheets {
-                    workbook: Some(_), ..
-                }),
-            ..
-        }) => Err(Error::new(
+        kind if is_external(kind) => Err(Error::new(
             ErrorKind::InvalidValue,
             "a formula cannot refer to another Workbook: the Workbook has no external links",
         )),
@@ -110,6 +97,118 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
         _ => Ok(()),
     })?;
     Ok(formula)
+}
+
+/// Whether `kind` refers to another Workbook.
+fn is_external(kind: &OperandKind) -> bool {
+    matches!(
+        kind,
+        OperandKind::Reference(Reference {
+            sheets: Some(Sheets {
+                workbook: Some(_),
+                ..
+            }),
+            ..
+        }) | OperandKind::Name(Name {
+            scope: Scope::Book(_)
+                | Scope::Sheet(Sheets {
+                    workbook: Some(_),
+                    ..
+                }),
+            ..
+        })
+    )
+}
+
+/// The Formula of the decoded text of an xlsx `<f>` in Canonical Formula
+/// Syntax, without `=`; `None` if it cannot be translated (spec §5.2):
+/// outside the grammar,
+/// nested more than 64 levels or referring to another Workbook.
+pub(crate) fn from_xlsx(text: &str) -> Option<String> {
+    let mut formula = parser::parse(&format!("={text}")).ok()?;
+    walk(&formula.expr, &mut |kind| {
+        if is_external(kind) {
+            Err(Error::new(ErrorKind::InvalidValue, "another Workbook"))
+        } else {
+            Ok(())
+        }
+    })
+    .ok()?;
+    as_read(&mut formula.expr);
+    let canonical = emit::canonical(&formula);
+    canonical.strip_prefix('=').map(str::to_owned)
+}
+
+/// The parameter prefixes of `LET` and `LAMBDA`, which reading always
+/// removes (spec §5.2).
+const PARAMETER_PREFIXES: [&str; 2] = ["_xlpm.", "xlpm."];
+
+/// The call Excel writes for a text constant of more than 255 characters
+/// (spec §5.2).
+const LONG_TEXT: &str = "_xlfn._LONGTEXT";
+
+/// Rewrites what a file holds as Excel shows it (spec §5.2): names without
+/// `_xlpm.` or `xlpm.`, `_xlfn._LONGTEXT("…")` as its constant.
+fn as_read(expr: &mut Expr) {
+    match expr {
+        Expr::Operand(operand) => match &mut operand.kind {
+            OperandKind::Call(call) if call.name.eq_ignore_ascii_case(LONG_TEXT) => {
+                // The chunks are text constants only, or the call stays.
+                let chunks: Option<Vec<&ast::Operand>> = call
+                    .args
+                    .iter()
+                    .map(|argument| match argument {
+                        Argument::Expr(Expr::Operand(
+                            inner @ ast::Operand {
+                                kind: OperandKind::Constant(Constant::Text(_)),
+                                ..
+                            },
+                        )) => Some(inner),
+                        _ => None,
+                    })
+                    .collect();
+                if let Some(chunks) = chunks.filter(|chunks| !chunks.is_empty()) {
+                    let mut text = String::new();
+                    for chunk in &chunks {
+                        if let OperandKind::Constant(Constant::Text(part)) = &chunk.kind {
+                            text.push_str(part);
+                        }
+                    }
+                    let before = chunks.first().map_or("", |first| first.before.as_str());
+                    let after = chunks.last().map_or("", |last| last.after.as_str());
+                    operand.before = format!("{}{before}", operand.before);
+                    operand.after = format!("{after}{}", operand.after);
+                    operand.kind = OperandKind::Constant(Constant::Text(text));
+                }
+            }
+            OperandKind::Name(name) => {
+                if let Some(bare) = PARAMETER_PREFIXES.iter().find_map(|prefix| {
+                    name.text
+                        .get(..prefix.len())
+                        .filter(|head| head.eq_ignore_ascii_case(prefix))
+                        .and_then(|_| name.text.get(prefix.len()..))
+                }) {
+                    name.text = bare.to_owned();
+                }
+            }
+            OperandKind::Paren(inner) => as_read(inner),
+            OperandKind::Call(call) => {
+                for argument in &mut call.args {
+                    if let Argument::Expr(inner) = argument {
+                        as_read(inner);
+                    }
+                }
+            }
+            _ => {}
+        },
+        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => as_read(expr),
+        Expr::Infix { first, rest } => {
+            as_read(first);
+            for (_, operand) in rest {
+                as_read(operand);
+            }
+        }
+    }
 }
 
 /// A Formula ready for `<f>`.

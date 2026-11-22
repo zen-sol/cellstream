@@ -20,7 +20,7 @@ use std::io::{BufWriter, Write};
 use std::marker::PhantomData;
 
 pub use self::reader::Reader;
-use self::sst::{SharedStrings, push_xstring, si_len};
+use self::sst::{SharedStrings, decode_xstring, push_xstring, si_len};
 use self::styles::{Styles, Xf, XfLookup};
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{check_widths, runs};
@@ -39,6 +39,25 @@ use crate::{
     CellInput, CellRange, DocumentProperties, Error, ErrorKind, ErrorValue, Format, Location,
     Result, Style, StyleId, Value, WriteOptions,
 };
+
+/// The Formula of the text of an `<f>` in Canonical Formula Syntax, without
+/// `=`; `None` if it cannot be translated (spec §5.2). The text is an
+/// `ST_Xstring`, whose `_xHHHH_` escapes are decoded; a lone LF, which XML
+/// end-of-line handling makes of a CR LF ([XML 1.0] §2.11), is the CR LF of
+/// the grammar (spec §9.1).
+pub(crate) fn read_formula(raw: &str) -> Option<String> {
+    let decoded = decode_xstring(raw);
+    let mut text = String::with_capacity(decoded.len());
+    let mut after_cr = false;
+    for c in decoded.chars() {
+        if c == '\n' && !after_cr {
+            text.push('\r');
+        }
+        text.push(c);
+        after_cr = c == '\r';
+    }
+    crate::formula::from_xlsx(&text)
+}
 
 /// The last 0-based row of the grid ([ECMA-376-1] §18.17.5.1, spec §9.0).
 const MAX_ROW: u32 = 1_048_575;
