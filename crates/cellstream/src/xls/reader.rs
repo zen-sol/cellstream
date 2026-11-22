@@ -191,11 +191,7 @@ impl<R: Read + Seek> Reader<R> {
         self.rows = None;
         let opened = self.open_sheet(index);
         match &opened {
-            Ok(()) => {
-                self.selected = Some(index);
-                let name = self.sheets.get(index).map_or("", SheetInfo::name);
-                self.rows = Some(SheetRows::new(name));
-            }
+            Ok(()) => self.selected = Some(index),
             Err(error) if error.poisons() => self.poisoned = Some(error.share()),
             Err(_) => {}
         }
@@ -212,12 +208,20 @@ impl<R: Read + Seek> Reader<R> {
             read_bof(records, record)
         });
         match started {
-            Ok(Some(WORKSHEET)) => Ok(()),
-            Ok(_) => Err(
-                broken("the Sheet does not start with the BOF of a worksheet").with_location(at),
-            ),
-            Err(error) => Err(error.with_location(at)),
+            Ok(Some(WORKSHEET)) => {}
+            Ok(_) => {
+                return Err(
+                    broken("the Sheet does not start with the BOF of a worksheet")
+                        .with_location(at),
+                );
+            }
+            Err(error) => return Err(error.with_location(at)),
         }
+        // Spec §5.4: the widths come first, read here.
+        let mut rows = SheetRows::new(name);
+        rows.read_widths(records, &mut self.budget)?;
+        self.rows = Some(rows);
+        Ok(())
     }
 
     /// The next row of the selected Sheet with a present Cell (spec §9.0);
@@ -275,16 +279,20 @@ impl<R: Read + Seek> Reader<R> {
         Err(not_yet("the Document Properties"))
     }
 
-    /// The explicit column widths of the selected Sheet.
+    /// The explicit column widths of the selected Sheet (spec §5.4), at any
+    /// time after `select_sheet`, which reads them.
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
-    ///   error poisoned the Reader;
-    /// - [`ErrorKind::UnsupportedFormat`] until they are read (4.29).
+    /// [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
+    /// error poisoned the Reader.
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
         self.check_selected()?;
-        Err(not_yet("the column widths"))
+        Ok(ColumnWidths::from_pixels(
+            self.rows
+                .as_ref()
+                .map_or_else(Vec::new, |rows| rows.widths().to_vec()),
+        ))
     }
 
     /// The merged ranges of the selected Sheet.
@@ -1473,6 +1481,140 @@ mod tests {
             .collect();
         assert!(differ.is_empty(), "{differ:#?}");
         assert_eq!(from_xls.len(), from_xlsx.len());
+    }
+
+    // Spec §5.4, §9.2: the widths that Excel saved in
+    // `column-widths-arial10.xls` (README of the fixtures) give the pixels
+    // Excel shows: `coldx` is the xlsx `width` × 256; the default width
+    // writes no ColInfo. The rows still read after the widths.
+    #[test]
+    fn excel_column_widths_give_the_pixels_excel_shows() {
+        let mut reader =
+            Reader::open(fixture("column-widths-arial10.xls"), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let widths = reader.column_widths().unwrap();
+        let pixels: Vec<_> = (0..11).map(|column| widths.get_pixels(column)).collect();
+        assert_eq!(
+            pixels,
+            [
+                Some(0),
+                Some(6),
+                Some(12),
+                Some(19),
+                None,
+                Some(75),
+                Some(114),
+                Some(355),
+                Some(705),
+                Some(1790),
+                None
+            ]
+        );
+        let mut rows = 0;
+        while reader.next_row().unwrap().is_some() {
+            rows += 1;
+        }
+        assert!(rows > 0);
+        assert_eq!(reader.column_widths().unwrap().get_pixels(6), Some(114));
+    }
+
+    /// A [MS-XLS] 2.4.53 `ColInfo` record, hidden or not.
+    fn col_info(first: u16, last: u16, coldx: u16, hidden: bool) -> (u16, Vec<u8>) {
+        let data = [first, last, coldx, 15, u16::from(hidden), 0];
+        (
+            kind::COL_INFO,
+            data.iter().flat_map(|v| v.to_le_bytes()).collect(),
+        )
+    }
+
+    /// The width in pixels of columns 0 to 255 of the only Sheet of
+    /// `bytes`.
+    fn widths_of(bytes: Cursor<Vec<u8>>) -> Result<Vec<Option<u16>>> {
+        let mut reader = Reader::open(bytes, ReadOptions::default())?;
+        reader.select_sheet(0)?;
+        let widths = reader.column_widths()?;
+        Ok((0..=255).map(|column| widths.get_pixels(column)).collect())
+    }
+
+    // Spec §5.4, §9.2: ColInfo as `<col>` in xlsx (§9.1): `fHidden` is 0
+    // pixels, a range that ends past the grid stops at it, one that starts
+    // past it is skipped; empty, overlapping or backward ranges and widths
+    // after the data are broken, in `select_sheet` or in `next_row`.
+    #[test]
+    fn column_widths_follow_the_rules_of_xlsx() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let sheet = [
+            col_info(0, 1, 4169, false),
+            col_info(2, 2, 4169, true),
+            col_info(250, 300, 2742, false),
+            col_info(301, 400, 2742, false),
+            number(0, 0, 15, 1.0),
+        ];
+        let widths = widths_of(book(&globals, &sheet)).unwrap();
+        let mut expected = vec![None; 256];
+        expected[0] = Some(114);
+        expected[1] = Some(114);
+        expected[2] = Some(0);
+        for width in &mut expected[250..] {
+            *width = Some(75);
+        }
+        assert_eq!(widths, expected);
+        for sheet in [
+            [col_info(3, 2, 256, false), col_info(5, 5, 256, false)],
+            [col_info(0, 3, 256, false), col_info(3, 5, 256, false)],
+            [col_info(4, 5, 256, false), col_info(0, 1, 256, false)],
+        ] {
+            let mut reader = Reader::open(book(&globals, &sheet), ReadOptions::default()).unwrap();
+            let error = reader.select_sheet(0).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+            assert_eq!(error.location().sheet(), Some("Sheet1"));
+        }
+        let sheet = [number(0, 0, 15, 1.0), col_info(0, 0, 256, false)];
+        let error = rows_of(book(&globals, &sheet)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+    }
+
+    // Spec §5.4: the widths of the phase 1 checklist read back in
+    // characters, rounded to the pixel as Excel shows them (15.5 is 15.57,
+    // the default 8.43 is no width), from the xls Writer and from
+    // `excel-05-widths.xls`, resaved by Excel desktop.
+    #[test]
+    fn written_widths_read_back() {
+        let widths = [0.0, 0.5, 1.0, 2.0, 8.43, 10.0, 15.5, 50.0, 100.0, 255.0];
+        let columns: Vec<(u16, f64)> = (0..).zip(widths).collect();
+        let mut writer =
+            crate::xls::Writer::create(Vec::new(), crate::WriteOptions::default()).unwrap();
+        writer.start_sheet("Widths", &columns).unwrap();
+        let written = Cursor::new(writer.finish().unwrap());
+        let resaved = Cursor::new(
+            std::fs::read(format!(
+                "{}/tests/files/excel/excel-05-widths.xls",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap(),
+        );
+        let expected = [
+            Some(0.0),
+            Some(0.5),
+            Some(1.0),
+            Some(2.0),
+            None,
+            Some(10.0),
+            Some(15.57),
+            Some(50.0),
+            Some(100.0),
+            Some(255.0),
+        ];
+        for bytes in [written, resaved] {
+            let mut reader = Reader::open(bytes, ReadOptions::default()).unwrap();
+            reader.select_sheet(0).unwrap();
+            let read = reader.column_widths().unwrap();
+            let shown: Vec<_> = (0..10)
+                .map(|column| read.get(column).map(|c| (c * 100.0).round() / 100.0))
+                .collect();
+            assert_eq!(shown, expected);
+        }
     }
 
     // Spec §8.4; [MS-XLS] 2.5.129: `ifnt` 4 names no Font, and neither does
