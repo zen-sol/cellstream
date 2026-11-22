@@ -2,11 +2,12 @@
 //! `CellParsedFormula` ([MS-XLS] 2.5.198.3), Ptg tokens in reverse Polish
 //! order, to a Formula in Canonical Formula Syntax.
 
+use super::ftab;
 use super::ptg;
 use crate::ErrorValue;
 use crate::formula::ast::{
-    Area, CellRef, Column, Constant, Expr, Formula, InfixOp, Operand, OperandKind, PrefixOp,
-    Reference, Row, Sheets,
+    Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Operand, OperandKind,
+    PrefixOp, Reference, Row, Sheets,
 };
 use crate::formula::{MAX_NESTING, canonical, needs_quotes};
 use crate::xls::cell::error_value;
@@ -69,64 +70,106 @@ pub(in crate::xls) fn decompile(rgce: &[u8], workbook: &Workbook<'_>) -> Option<
             ptg::UMINUS => stack.pop_item()?.prefix(PrefixOp::Minus)?,
             ptg::PERCENT => stack.pop()?.percent()?,
             ptg::PAREN => stack.pop()?.paren()?,
-            // Each of these PtgAttr tokens is four bytes long; spaces are not
-            // read back (spec §5.2, user decision 4.31).
+            ptg::MISS_ARG => Item::missing(),
+            // The PtgAttr tokens are four bytes long but PtgAttrChoose. Spaces
+            // are not read back (spec §5.2, user decision 4.31); the jumps
+            // of IF and CHOOSE come before their PtgFuncVar.
             ptg::ATTR => match tokens.bytes::<3>()? {
                 [
                     ptg::ATTR_SEMI
                     | ptg::ATTR_SPACE
                     | ptg::ATTR_SPACE_SEMI
                     | ptg::ATTR_BAXCEL
-                    | ptg::ATTR_BAXCEL_SEMI,
+                    | ptg::ATTR_BAXCEL_SEMI
+                    | ptg::ATTR_IF
+                    | ptg::ATTR_GOTO,
                     ..,
                 ] => continue,
+                // 2.5.198.34 PtgAttrChoose: `cOffset`, then `rgOffset`, one
+                // offset more than `cOffset`.
+                [ptg::ATTR_CHOOSE, low, high] => {
+                    let offsets = usize::from(u16::from_le_bytes([low, high])) + 1;
+                    tokens.skip(offsets * 2)?;
+                    continue;
+                }
+                // 2.5.198.41 PtgAttrSum: SUM of one argument.
+                [ptg::ATTR_SUM, ..] => stack.call("SUM", 1)?,
                 _ => return None,
             },
             // The operands with a class ([MS-XLS] 2.5.198.44 PtgDataType)
             // in bits 5 and 6, which reading ignores; bit 7 is reserved.
-            classed if classed & 0x60 != 0 && classed & 0x80 == 0 => match classed & 0x1F {
-                ptg::REF => reference(Area::Cell(tokens.cell()?)),
-                ptg::AREA => reference(tokens.area()?),
-                // 2.5.198.86 PtgRefErr and 2.5.198.29 PtgAreaErr, with the
-                // bytes of a RgceLoc or a RgceArea unused.
-                ptg::REF_ERR => {
-                    tokens.bytes::<4>()?;
-                    constant(Constant::Error(ErrorValue::Ref))
-                }
-                ptg::AREA_ERR => {
-                    tokens.bytes::<8>()?;
-                    constant(Constant::Error(ErrorValue::Ref))
-                }
-                // 2.5.198.85 PtgRef3d, 2.5.198.28 PtgArea3d, 2.5.198.87
-                // PtgRefErr3d and 2.5.198.30 PtgAreaErr3d: the `ixti` of
-                // the Sheets, then the local forms.
-                ptg::REF_3D..=ptg::AREA_ERR_3D => {
-                    let sheets = workbook.sheets(u16::from_le_bytes(tokens.bytes()?))?;
-                    let area = match classed & 0x1F {
-                        ptg::REF_3D => Area::Cell(tokens.cell()?),
-                        ptg::AREA_3D => tokens.area()?,
-                        ptg::REF_ERR_3D => {
-                            tokens.bytes::<4>()?;
-                            Area::Error
-                        }
-                        _ => {
-                            tokens.bytes::<8>()?;
-                            Area::Error
-                        }
-                    };
-                    Item::new(operand(OperandKind::Reference(Reference {
-                        sheets: Some(sheets),
-                        area,
-                    })))
-                }
-                _ => return None,
-            },
+            classed if classed & 0x60 != 0 && classed & 0x80 == 0 => {
+                with_class(classed & 0x1F, &mut tokens, &mut stack, workbook)?
+            }
             _ => return None,
         };
         stack.items.push(item);
     }
     let expr = stack.pop().filter(|_| stack.items.is_empty())?.expr;
     Some(canonical(&Formula { expr }))
+}
+
+/// The token `ptg` with a class ([MS-XLS] 2.5.198.44 `PtgDataType`), its
+/// first byte without the class.
+fn with_class(
+    ptg: u8,
+    tokens: &mut Tokens<'_>,
+    stack: &mut Stack,
+    workbook: &Workbook<'_>,
+) -> Option<Item> {
+    Some(match ptg {
+        // 2.5.198.62 PtgFunc: the arguments Ftab gives its function.
+        ptg::FUNC => match ftab(u16::from_le_bytes(tokens.bytes()?))? {
+            (name, Some(count)) => stack.call(name, count)?,
+            (_, None) => return None,
+        },
+        // 2.5.198.63 PtgFuncVar: `cparams`, then `tab` with `fCeFunc`, set
+        // for a command of a macro sheet (Cetab).
+        ptg::FUNC_VAR => {
+            let [count] = tokens.bytes()?;
+            let tab = u16::from_le_bytes(tokens.bytes()?);
+            if tab & 0x8000 != 0 {
+                return None;
+            }
+            let (name, _) = ftab(tab)?;
+            stack.call(name, count)?
+        }
+        ptg::REF => reference(Area::Cell(tokens.cell()?)),
+        ptg::AREA => reference(tokens.area()?),
+        // 2.5.198.86 PtgRefErr and 2.5.198.29 PtgAreaErr, with the bytes of
+        // a RgceLoc or a RgceArea unused.
+        ptg::REF_ERR => {
+            tokens.bytes::<4>()?;
+            constant(Constant::Error(ErrorValue::Ref))
+        }
+        ptg::AREA_ERR => {
+            tokens.bytes::<8>()?;
+            constant(Constant::Error(ErrorValue::Ref))
+        }
+        // 2.5.198.85 PtgRef3d, 2.5.198.28 PtgArea3d, 2.5.198.87
+        // PtgRefErr3d and 2.5.198.30 PtgAreaErr3d: the `ixti` of the
+        // Sheets, then the local forms.
+        ptg::REF_3D..=ptg::AREA_ERR_3D => {
+            let sheets = workbook.sheets(u16::from_le_bytes(tokens.bytes()?))?;
+            let area = match ptg {
+                ptg::REF_3D => Area::Cell(tokens.cell()?),
+                ptg::AREA_3D => tokens.area()?,
+                ptg::REF_ERR_3D => {
+                    tokens.bytes::<4>()?;
+                    Area::Error
+                }
+                _ => {
+                    tokens.bytes::<8>()?;
+                    Area::Error
+                }
+            };
+            Item::new(operand(OperandKind::Reference(Reference {
+                sheets: Some(sheets),
+                area,
+            })))
+        }
+        _ => return None,
+    })
 }
 
 impl Workbook<'_> {
@@ -160,14 +203,38 @@ struct Stack {
 }
 
 impl Stack {
-    /// The last operand, its prefix operators still apart.
+    /// The last operand, its prefix operators still apart; `None` for a
+    /// missing argument, which only a function takes.
     fn pop_item(&mut self) -> Option<Item> {
-        self.items.pop()
+        self.items.pop().filter(|item| !item.missing)
     }
 
     /// The last operand, its prefix operators in its expression.
     fn pop(&mut self) -> Option<Item> {
-        self.items.pop().map(Item::folded)
+        self.pop_item().map(Item::folded)
+    }
+
+    /// The call of `name` with the last `count` operands as arguments; a
+    /// call is a level of nesting, as for the parser (spec §5.2).
+    fn call(&mut self, name: &str, count: u8) -> Option<Item> {
+        let at = self.items.len().checked_sub(usize::from(count))?;
+        let mut args = Vec::with_capacity(usize::from(count));
+        let mut depth = 0;
+        for item in self.items.drain(at..) {
+            let (argument, nested) = item.argument()?;
+            args.push(argument);
+            depth = depth.max(nested);
+        }
+        let item = Item::new(operand(OperandKind::Call(Call {
+            name: name.to_owned(),
+            args,
+            space: String::new(),
+        })));
+        Some(Item {
+            depth: depth + 1,
+            ..item
+        })
+        .filter(|item| item.depth <= MAX_NESTING)
     }
 }
 
@@ -180,6 +247,10 @@ struct Item {
     expr: Expr,
     prefix: Vec<PrefixOp>,
     depth: u32,
+    /// A `PtgMissArg`.
+    missing: bool,
+    /// A union outside parentheses, which needs them as an argument.
+    bare_union: bool,
 }
 
 impl Item {
@@ -188,6 +259,16 @@ impl Item {
             expr,
             prefix: Vec::new(),
             depth: 0,
+            missing: false,
+            bare_union: false,
+        }
+    }
+
+    /// [MS-XLS] 2.5.198.74 `PtgMissArg`.
+    fn missing() -> Self {
+        Self {
+            missing: true,
+            ..Self::new(operand(OperandKind::Constant(Constant::Bool(false))))
         }
     }
 
@@ -207,8 +288,21 @@ impl Item {
                 expr: Box::new(self.expr),
             },
             prefix: Vec::new(),
-            depth: self.depth,
+            ..self
         }
+    }
+
+    /// The operand as an argument with its nesting. The parser reads a `,`
+    /// in an argument as its end: a union goes between parentheses.
+    fn argument(self) -> Option<(Argument, u32)> {
+        if self.missing {
+            return Some((Argument::Empty(String::new()), 0));
+        }
+        let mut item = self.folded();
+        if item.bare_union {
+            item = item.paren()?;
+        }
+        Some((Argument::Expr(item.expr), item.depth))
     }
 
     /// The operand between parentheses; `None` beyond the levels of nesting
@@ -217,9 +311,8 @@ impl Item {
         let item = self.folded();
         let depth = item.depth + 1;
         (depth <= MAX_NESTING).then(|| Self {
-            expr: operand(OperandKind::Paren(Box::new(item.expr))),
-            prefix: Vec::new(),
             depth,
+            ..Self::new(operand(OperandKind::Paren(Box::new(item.expr))))
         })
     }
 
@@ -237,30 +330,20 @@ impl Item {
     /// The operand followed by `%`. The parser reads `-x%` as `(-x)%`, so
     /// only an infix chain of values goes between parentheses.
     fn percent(self) -> Option<Self> {
-        let Self { expr, depth, .. } = self.folded();
-        if let Expr::Percent { expr, mut spaces } = expr {
+        let mut item = self.folded();
+        if let Expr::Percent { spaces, .. } = &mut item.expr {
             spaces.push(String::new());
-            return Some(Self {
-                expr: Expr::Percent { expr, spaces },
-                prefix: Vec::new(),
-                depth,
-            });
+            return Some(item);
         }
-        let mut inner = Self {
-            expr,
-            prefix: Vec::new(),
-            depth,
-        };
-        if binding(&inner.expr) < UNARY {
-            inner = inner.paren()?;
+        if binding(&item.expr) < UNARY {
+            item = item.paren()?;
         }
         Some(Self {
             expr: Expr::Percent {
-                expr: Box::new(inner.expr),
+                expr: Box::new(item.expr),
                 spaces: vec![String::new()],
             },
-            prefix: Vec::new(),
-            depth: inner.depth,
+            ..item
         })
     }
 }
@@ -283,8 +366,13 @@ impl Tokens<'_> {
         Some(*bytes)
     }
 
+    fn skip(&mut self, count: usize) -> Option<()> {
+        self.rest = self.rest.get(count..)?;
+        Some(())
+    }
+
     /// An [MS-XLS] 2.5.198.109 `RgceLoc`: the row, then the column with
-    /// `fRwRel` and `fColRel`.
+    /// `colRelative` and `rowRelative`.
     fn cell(&mut self) -> Option<CellRef> {
         let row = u16::from_le_bytes(self.bytes()?);
         let column = u16::from_le_bytes(self.bytes()?);
@@ -382,6 +470,7 @@ fn binary(left: Item, op: InfixOp, right: Item) -> Option<Item> {
         right
     };
     let depth = left.depth.max(right.depth);
+    let bare_union = op == InfixOp::Union || left.bare_union || right.bare_union;
     let expr = match left.expr {
         // The parser keeps the operators of a level in a single chain.
         Expr::Infix { first, mut rest }
@@ -398,9 +487,9 @@ fn binary(left: Item, op: InfixOp, right: Item) -> Option<Item> {
         },
     };
     Some(Item {
-        expr,
-        prefix: Vec::new(),
         depth,
+        bare_union,
+        ..Item::new(expr)
     })
 }
 
@@ -464,7 +553,7 @@ fn number(value: f64) -> Option<Item> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::compiler::tests::{PROBES, excel};
+    use super::super::compiler::tests::{DEPARTURES, PROBES, excel};
     use super::*;
     use crate::memory::MemoryBudget;
     use crate::xls::records::Records;
@@ -777,6 +866,11 @@ mod tests {
             "=A1:B2&$B$2:$IV$65536",
             "=A:A+$C:D+1:1+$2:$3",
             "=#REF!+-A1%",
+            "=SUM(A1:A3,B1)+SUM(C1)-PI()",
+            "=IF(A1>1,\"a\",IF(A2,,1))",
+            "=CHOOSE(2,A1,A2,SUM(A3:A4))",
+            "=NOW()+ROUND(A1,2)",
+            "=INDEX(A1:B3,2,1)+OFFSET(A1,1,0)",
         ] {
             let mut budget = crate::memory::MemoryBudget::new(1 << 20).unwrap();
             let compiled =
@@ -1030,18 +1124,167 @@ mod tests {
         );
     }
 
-    /// The probes of formula-probes.xls the decompiler reads so far, by
-    /// their index in the dump.
-    const READ: &[usize] = &[
-        0, 22, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 50, 53, 54, 96, 98, 113,
+    /// A `PtgFunc` of class value calling `iftab`.
+    fn func(iftab: u16) -> Vec<u8> {
+        tokens(&[&[0x41], &iftab.to_le_bytes()])
+    }
+
+    /// A `PtgFuncVar` of class value calling `tab` with `count` arguments.
+    fn func_var(count: u8, tab: u16) -> Vec<u8> {
+        tokens(&[&[0x42, count], &tab.to_le_bytes()])
+    }
+
+    // [MS-XLS] 2.5.198.104 `function-call`: the arguments, then 2.5.198.62
+    // PtgFunc, with the arguments Ftab (2.5.198.17) gives the function, or
+    // 2.5.198.63 PtgFuncVar with their count; 2.5.198.74 PtgMissArg is a
+    // missing argument. Spec §9.2 (user decision 4.31): any function of
+    // Ftab reads with its name, also those of macro sheets and the Thai
+    // ones; a command of Cetab (`fCeFunc`), an `iftab` outside Ftab or a
+    // PtgFunc of a function with a variable count give `None`.
+    #[test]
+    fn function_calls() {
+        let (one, two, miss) = (int(1), int(2), [0x16]);
+        for (rgce, text) in [
+            (tokens(&[&one, &func(24)]), "=ABS(1)"),
+            (func(19), "=PI()"),
+            (tokens(&[&one, &two, &func_var(2, 4)]), "=SUM(1,2)"),
+            (tokens(&[&one, &miss, &two, &func_var(3, 4)]), "=SUM(1,,2)"),
+            (tokens(&[&miss, &func_var(1, 4)]), "=SUM()"),
+            (tokens(&[&one, &func(375)]), "=ISTHAIDIGIT(1)"),
+            (tokens(&[&one, &func_var(1, 185)]), "=GET.CELL(1)"),
+            (tokens(&[&one, &func(24), &two, &[0x03]]), "=ABS(1)+2"),
+            (tokens(&[&one, &two, &[0x03], &func(24)]), "=ABS(1+2)"),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
+        }
+        for rgce in [
+            tokens(&[&one, &func_var(1, 0x8018)]),
+            tokens(&[&one, &func(0x0FFF)]),
+            tokens(&[&one, &func(4)]),
+            tokens(&[&one, &func_var(2, 4)]),
+            tokens(&[&miss]),
+            tokens(&[&miss, &one, &[0x03]]),
+            tokens(&[&miss, &[0x13]]),
+            func(24)[..2].to_vec(),
+        ] {
+            assert_eq!(decompile(&rgce), None, "{rgce:02X?}");
+        }
+    }
+
+    // Spec §5.2: a union as an argument goes between parentheses, or the
+    // parser would read its `,` as the end of the argument; calls count in
+    // the 64 levels of nesting.
+    #[test]
+    fn calls_nest_and_unions_keep_their_parentheses() {
+        let at = |column: u16| reference(0x20, 0, 0xC000 | column);
+        let (a, b, c) = (at(0), at(1), at(2));
+        let (union, isect) = (&[0x10][..], &[0x0F][..]);
+        for (rgce, text) in [
+            (tokens(&[&a, &b, union, &func(75)]), "=AREAS((A1,B1))"),
+            (
+                tokens(&[&a, &b, &c, union, isect, &func(75)]),
+                "=AREAS((A1 B1,C1))",
+            ),
+            (
+                tokens(&[&a, &b, union, &[0x15], &func(75)]),
+                "=AREAS((A1,B1))",
+            ),
+            (tokens(&[&a, &b, union]), "=A1,B1"),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
+        }
+        let abs = |levels: usize| tokens(&[&int(1), &func(24).repeat(levels)]);
+        let nested = |levels: usize| format!("={}1{}", "ABS(".repeat(levels), ")".repeat(levels));
+        assert_eq!(decompile(&abs(64)), Some(nested(64)));
+        assert_eq!(decompile(&abs(65)), None);
+    }
+
+    // [MS-XLS] 2.5.198.104 `if-expression`, `choose-expression` and
+    // `expression PtgAttrSum`: 2.5.198.36 PtgAttrIf, 2.5.198.35 PtgAttrGoto
+    // and 2.5.198.34 PtgAttrChoose only jump, and 2.5.198.41 PtgAttrSum is
+    // SUM of one argument.
+    #[test]
+    fn attr_tokens_of_functions() {
+        let (one, two) = (int(1), int(2));
+        let jump = |bit: u8| [0x19, bit, 9, 0];
+        let choose = [0x19, 0x04, 2, 0, 6, 0, 10, 0, 14, 0];
+        for (rgce, text) in [
+            (tokens(&[&one, &[0x19, 0x10, 0, 0]]), "=SUM(1)"),
+            (
+                tokens(&[
+                    &one,
+                    &jump(0x02),
+                    &two,
+                    &jump(0x08),
+                    &one,
+                    &jump(0x08),
+                    &func_var(3, 1),
+                ]),
+                "=IF(1,2,1)",
+            ),
+            (
+                tokens(&[
+                    &one,
+                    &choose,
+                    &two,
+                    &jump(0x08),
+                    &one,
+                    &jump(0x08),
+                    &func_var(3, 100),
+                ]),
+                "=CHOOSE(1,2,1)",
+            ),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
+        }
+        assert_eq!(decompile(&[0x19, 0x10, 0, 0]), None);
+        assert_eq!(decompile(&tokens(&[&one, &choose[..8]])), None);
+    }
+
+    /// The probes of formula-probes.xls the decompiler does not read yet, by
+    /// their index in the dump: mem tokens and array constants (4.31e).
+    const NOT_YET: &[usize] = &[
+        14, 30, 31, 32, 46, 47, 97, 119, 120, 121, 122, 123, 124, 125,
     ];
 
+    /// The probes beyond a limit of [MS-XLS] 2.5.198.104 (`nest-9`,
+    /// `args-31`): Excel wrote `#VALUE!` instead of the Formula.
+    const REPLACED: &[usize] = &[59, 61];
+
+    /// The text of a probe as Excel shows it, where it differs from the
+    /// text typed: spaces are not read back (#233), reversed ranges are put
+    /// in order (spec §9.2, Q37), `S3` reads as a cell and gets apostrophes.
+    fn shown(index: usize, typed: &str) -> &str {
+        match index {
+            49 => "=SUM(data!A1,data!A2)",
+            51 => "=SUM('data:S3'!A1)",
+            91 => "=SUM(data!A1:B2)",
+            92 => "=SUM(data!A$1:$B2)",
+            93 => "=SUM(data!A:C)",
+            94 => "=SUM(data!1:3)",
+            95 => "=SUM(A1:B2)",
+            _ => typed,
+        }
+    }
+
     // Spec §5.2: the bytes Excel wrote in formula-probes.xls ([#106]) read
-    // back as the text of the probe.
+    // back as the text of the probe, as Excel shows it.
     #[test]
     fn probes_of_excel_read_back() {
-        for &(index, name, text) in PROBES.iter().filter(|(index, ..)| READ.contains(index)) {
-            assert_eq!(decompile(&excel(index)).as_deref(), Some(text), "{name}");
+        for &(index, name, text) in PROBES.iter().chain(DEPARTURES) {
+            if NOT_YET.contains(&index) {
+                continue;
+            }
+            let expected = if REPLACED.contains(&index) {
+                "=#VALUE!"
+            } else {
+                shown(index, text)
+            };
+            assert_eq!(
+                decompile(&excel(index)).as_deref(),
+                Some(expected),
+                "{name}"
+            );
         }
     }
 }
