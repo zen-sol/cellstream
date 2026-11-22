@@ -29,7 +29,8 @@ def main(args):
         sys.exit(__doc__)
     issue, subpart, pr = args
     body = gh("issue", "view", issue, "--json", "body", "-q", ".body")
-    box = re.compile(rf"^- \[( |x)\] \*\*{re.escape(subpart)}(?=[\s*]).*$", re.M)
+    # A nested sub-part (4.26a) is indented under its parent.
+    box = re.compile(rf"^[ \t]*- \[( |x)\] \*\*{re.escape(subpart)}(?=[\s*]).*$", re.M)
     lines = box.findall(body)
     found = list(box.finditer(body))
     if len(found) != 1:
