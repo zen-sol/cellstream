@@ -6,9 +6,11 @@
 //! complete only at the end (spec §9.2).
 
 mod cell;
+mod container;
 mod formula;
 mod links;
 mod record;
+mod records;
 mod sheet;
 mod sst;
 mod styles;
@@ -20,6 +22,7 @@ use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
 use self::cell::{CachedResult, FormulaCell, formula_records};
+pub(crate) use self::container::check_workbook_stream;
 use self::formula::compile;
 use self::links::Links;
 use self::record::{Record, kind, xl_unicode_string};
