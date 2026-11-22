@@ -49,6 +49,9 @@ pub(super) const REF: u8 = 0x04;
 pub(super) const AREA: u8 = 0x05;
 /// 2.5.198.86 `PtgRefErr`, without its class.
 pub(super) const REF_ERR: u8 = 0x0A;
+/// 2.5.198.29 `PtgAreaErr`, without its class.
+#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
+pub(super) const AREA_ERR: u8 = 0x0B;
 /// 2.5.198.85 `PtgRef3d`, without its class.
 pub(super) const REF_3D: u8 = 0x1A;
 /// 2.5.198.28 `PtgArea3d`, without its class.
