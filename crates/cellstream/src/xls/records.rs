@@ -18,6 +18,19 @@ pub(crate) struct Records<R> {
     left: usize,
     /// The stream has no more records.
     at_end: bool,
+    /// The stream position of the next byte of `source`.
+    position: u64,
+    /// The stream position of the current record.
+    start: u64,
+}
+
+/// Where a [`Records`] is, to come back to it.
+pub(crate) struct Mark {
+    position: u64,
+    start: u64,
+    ahead: Option<(u16, u16)>,
+    left: usize,
+    at_end: bool,
 }
 
 impl<R: Read> Records<R> {
@@ -28,6 +41,25 @@ impl<R: Read> Records<R> {
             ahead: None,
             left: 0,
             at_end: false,
+            position: 0,
+            start: 0,
+        }
+    }
+
+    /// The stream position of the current record, for `lbPlyPos` and the
+    /// Shared Strings Table.
+    pub(crate) fn record_start(&self) -> u64 {
+        self.start
+    }
+
+    /// Where the reader is.
+    pub(crate) fn mark(&self) -> Mark {
+        Mark {
+            position: self.position,
+            start: self.start,
+            ahead: self.ahead,
+            left: self.left,
+            at_end: self.at_end,
         }
     }
 
@@ -47,6 +79,7 @@ impl<R: Read> Records<R> {
             };
             self.ahead = None;
             self.left = usize::from(size);
+            self.start = self.position - 4;
             if record != kind::CONTINUE {
                 return Ok(Some(record));
             }
@@ -74,6 +107,7 @@ impl<R: Read> Records<R> {
         }
         self.source.read_exact(buffer).map_err(cut)?;
         self.left -= buffer.len();
+        self.position += buffer.len() as u64;
         Ok(())
     }
 
@@ -108,7 +142,7 @@ impl<R: Read> Records<R> {
         not(test),
         expect(
             dead_code,
-            reason = "the Shared Strings Table uses it from sub-part 4.26c"
+            reason = "the Formula and String records use it from sub-part 4.32"
         )
     )]
     pub(crate) fn read_across(&mut self, buffer: &mut [u8]) -> Result<()> {
@@ -124,12 +158,39 @@ impl<R: Read> Records<R> {
         Ok(())
     }
 
+    /// Skips `count` bytes of the current fragment and the Continue records
+    /// after it.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] if the data ends first,
+    /// [`ErrorKind::Io`] if reading fails.
+    pub(crate) fn skip_across(&mut self, count: usize) -> Result<()> {
+        let mut left = count;
+        while left > 0 {
+            if self.left == 0 && !self.next_fragment()? {
+                return Err(broken("the data of a record ends too soon"));
+            }
+            let take = self.left.min(left);
+            let skipped = io::copy(&mut (&mut self.source).take(take as u64), &mut io::sink())
+                .map_err(|error| Error::io("cannot read the Workbook stream", error))?;
+            self.position += skipped;
+            if skipped < take as u64 {
+                return Err(broken("the stream ends inside a record"));
+            }
+            self.left -= take;
+            left -= take;
+        }
+        Ok(())
+    }
+
     /// Skips what is left of the current fragment.
     fn skip_fragment(&mut self) -> Result<()> {
         let wanted = self.left as u64;
         let skipped = io::copy(&mut (&mut self.source).take(wanted), &mut io::sink())
             .map_err(|error| Error::io("cannot read the Workbook stream", error))?;
         self.left = 0;
+        self.position += skipped;
         if skipped < wanted {
             return Err(broken("the stream ends inside a record"));
         }
@@ -145,7 +206,10 @@ impl<R: Read> Records<R> {
             while got < header.len() {
                 match self.source.read(&mut header[got..]) {
                     Ok(0) => break,
-                    Ok(n) => got += n,
+                    Ok(n) => {
+                        got += n;
+                        self.position += n as u64;
+                    }
                     Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                     Err(error) => {
                         return Err(Error::io("cannot read the Workbook stream", error));
@@ -188,6 +252,22 @@ impl<R: Read + Seek> Records<R> {
         self.ahead = None;
         self.left = 0;
         self.at_end = false;
+        self.position = position;
+        self.start = position;
+        Ok(())
+    }
+
+    /// Comes back to `mark`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Io`] if seeking fails.
+    pub(crate) fn restore(&mut self, mark: &Mark) -> Result<()> {
+        self.seek(mark.position)?;
+        self.start = mark.start;
+        self.ahead = mark.ahead;
+        self.left = mark.left;
+        self.at_end = mark.at_end;
         Ok(())
     }
 }
@@ -302,5 +382,35 @@ mod tests {
         assert_eq!(records.next().unwrap(), Some(0x00FC));
         assert_eq!(records.left(), 9_000);
         assert_eq!(records.next().unwrap(), Some(0x000A));
+    }
+
+    // Spec §10.2 (4.26c): the reader knows where each record starts, and
+    // can go elsewhere (the Shared Strings Table, loaded in the middle of a
+    // Sheet) and come back to the byte it left.
+    #[test]
+    fn a_reader_comes_back_where_it_was() {
+        let bytes = stream(&[
+            (0x00FC, &[1, 2]),
+            (0x003C, &[3]),
+            (0x0085, &[4, 5, 6]),
+            (0x000A, &[]),
+        ]);
+        let mut records = Records::new(std::io::Cursor::new(bytes));
+        assert_eq!(records.next().unwrap(), Some(0x00FC));
+        assert_eq!(records.record_start(), 0);
+        assert_eq!(records.next().unwrap(), Some(0x0085));
+        assert_eq!(records.record_start(), 11);
+        let mut one = [0; 1];
+        records.read(&mut one).unwrap();
+        let mark = records.mark();
+        records.seek(0).unwrap();
+        assert_eq!(records.next().unwrap(), Some(0x00FC));
+        assert!(records.next_fragment().unwrap());
+        records.restore(&mark).unwrap();
+        let mut two = [0; 2];
+        records.read(&mut two).unwrap();
+        assert_eq!(two, [5, 6]);
+        assert_eq!(records.next().unwrap(), Some(0x000A));
+        assert_eq!(records.record_start(), 18);
     }
 }

@@ -40,6 +40,54 @@ pub(crate) fn xl_unicode_string<R: Read>(records: &mut Records<R>) -> Result<Str
     characters(records, count, head[2] & HIGH_BYTE != 0)
 }
 
+/// The `fExtSt` and `fRichSt` bits of the flags of [MS-XLS] 2.5.293.
+const PHONETIC: u8 = 0x04;
+const RICH: u8 = 0x08;
+
+/// A [MS-XLS] 2.5.293 `XLUnicodeRichExtendedString` at the current
+/// position, without its format runs and phonetic data, which are skipped.
+/// The string can start in the next Continue record. A Continue restarts
+/// with the flags only inside the characters, not inside the runs or the
+/// phonetic data (spec §9.2: `sst-rich-continue.xls`, against the letter of
+/// [MS-XLS] 2.5.293).
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) if the data ends
+/// first, [`ErrorKind::Io`](crate::ErrorKind::Io) if reading fails.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the Shared Strings Table, which the LabelSst Cells of 4.28 reach"
+    )
+)]
+pub(crate) fn xl_unicode_rich_extended_string<R: Read>(records: &mut Records<R>) -> Result<String> {
+    if records.left() == 0 && !records.next_fragment()? {
+        return Err(broken("a string is missing"));
+    }
+    let mut head = [0; 3];
+    records.read(&mut head)?;
+    let count = usize::from(u16::from_le_bytes([head[0], head[1]]));
+    let flags = head[2];
+    let mut runs = 0;
+    if flags & RICH != 0 {
+        let mut value = [0; 2];
+        records.read(&mut value)?;
+        runs = usize::from(u16::from_le_bytes(value));
+    }
+    let mut phonetic = 0;
+    if flags & PHONETIC != 0 {
+        let mut value = [0; 4];
+        records.read(&mut value)?;
+        phonetic = usize::try_from(i32::from_le_bytes(value))
+            .map_err(|_| broken("the phonetic data of a string has a negative size"))?;
+    }
+    let text = characters(records, count, flags & HIGH_BYTE != 0)?;
+    records.skip_across(runs.saturating_mul(4).saturating_add(phonetic))?;
+    Ok(text)
+}
+
 /// `count` characters, one byte each (high byte 0) or two (UTF-16) as
 /// `high` says, going on in the Continue records after the fragment, each
 /// of which restarts with the flags ([MS-XLS] 2.5.293). A lone surrogate
@@ -155,5 +203,33 @@ mod tests {
         )
         .unwrap();
         assert_eq!(lone, "\u{FFFD}x");
+    }
+
+    // [MS-XLS] 2.5.293, spec §9.2 (4.26c, `sst-rich-continue.xls`): the
+    // format runs and the phonetic data are skipped; a Continue restarts
+    // with the flags only inside the characters, not inside rgRun or
+    // ExtRst; a string can start in a new Continue, without flags.
+    #[test]
+    fn rich_extended_strings_skip_runs_and_phonetics() {
+        // "ab" with 2 runs (8 bytes) split after 3 run bytes; then "xyz"
+        // with 4 bytes of ExtRst split after 1; then "é" split before its
+        // character; then "q" starting in a new Continue.
+        let records = [
+            (0x00FC, &[2, 0, 0x08, 2, 0, b'a', b'b', 1, 2, 3][..]),
+            (
+                0x003C,
+                &[4, 5, 6, 7, 8, 3, 0, 0x04, 4, 0, 0, 0, b'x', b'y', b'z', 9][..],
+            ),
+            (0x003C, &[9, 9, 9, 1, 0, 1][..]),
+            (0x003C, &[1, 0xE9, 0x00][..]),
+            (0x003C, &[1, 0, 0, b'q'][..]),
+        ];
+        let bytes = stream(&records);
+        let mut reader = Records::new(Cursor::new(bytes));
+        reader.next().unwrap();
+        let read: Vec<String> = (0..4)
+            .map(|_| xl_unicode_rich_extended_string(&mut reader).unwrap())
+            .collect();
+        assert_eq!(read, ["ab", "xyz", "é", "q"]);
     }
 }
