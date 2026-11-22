@@ -608,6 +608,38 @@ function Build-RichErrors {
     $wb.Close($false)
 }
 
+# --- sst-rich-continue (phase 4, 4.26c) ------------------------------------
+# Where the Continue records of the SST restart with the fHighByte flag
+# when they break inside the format runs (rgRun) or the phonetic data
+# (ExtRst) of an XLUnicodeRichExtendedString: [MS-XLS] 2.5.293 and the
+# OpenOffice.org documentation disagree. Column A: 300 unique rich strings
+# of 120 characters, bold every other pair of characters (about 60 runs,
+# 240 bytes of rgRun each), so many of the SST's breaks fall in rgRun.
+# Column B: 200 strings with a phonetic guide (ExtRst). The texts are
+# deterministic: the reader test rebuilds them.
+function Build-SstRichContinue {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'sst'
+    $filler = 'abcdefghij' * 12
+    for ($r = 1; $r -le 300; $r++) {
+        $text = ('r{0:D4} ' -f $r) + $filler
+        $text = $text.Substring(0, 120)
+        $c = $ws.Cells.Item($r, 1)
+        Set-Value $c ($text)
+        for ($start = 1; $start -le 120; $start += 4) {
+            $c.Characters($start, 2).Font.Bold = $true
+        }
+    }
+    $refused = 0
+    for ($r = 1; $r -le 200; $r++) {
+        $c = $ws.Cells.Item($r, 2)
+        Set-Value $c ("東京$r")
+        try { [void]$c.Phonetics.Add(1, 2, 'トウキョウ') } catch { $refused++ }
+    }
+    if ($refused -gt 0) { $log.notes += "sst-rich-continue: $refused phonetic guides refused by Excel" }
+    Save-All $wb 'sst-rich-continue' @('xls')
+    $wb.Close($false)
+}
+
 # --- theme-colors (phase 4, 4.22) ------------------------------------------
 # Theme colors with tints, as fill (B..I) and as font (K..R), on the 12
 # XlThemeColor values (rows 2..13), saved in xlsx and ods: the ods holds the
@@ -731,6 +763,7 @@ $builders = [ordered]@{
     'styles' = ${function:Build-Styles}; 'merged' = ${function:Build-Merged}; 'column-widths' = ${function:Build-ColumnWidths}
     'properties' = ${function:Build-Properties}; 'sheets' = ${function:Build-Sheets}; 'protection' = ${function:Build-Protection}
     'macro' = ${function:Build-Macro}; 'rich-errors' = ${function:Build-RichErrors}; 'theme-colors' = ${function:Build-ThemeColors}
+    'sst-rich-continue' = ${function:Build-SstRichContinue}
 }
 foreach ($k in $builders.Keys) {
     if (Test-Wanted $k) { Write-Host $k; & $builders[$k] }

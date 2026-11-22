@@ -7,6 +7,7 @@ use std::io::{Read, Seek};
 use super::container::{BOF, WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
 use super::record::kind;
 use super::records::{Records, broken};
+use super::string_table::StringTable;
 use super::strings::short_xl_unicode_string;
 use crate::memory::MemoryBudget;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
@@ -36,11 +37,17 @@ const SHEET_ESTIMATE: usize = 64;
 /// default.
 pub struct Reader<R> {
     stream: WorkbookStream<R>,
-    #[expect(
-        dead_code,
-        reason = "the Styles and the rows use it from sub-parts 4.27 and 4.28"
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the rows use it from sub-part 4.28")
     )]
     budget: MemoryBudget,
+    /// The Shared Strings Table, loaded at the first string asked.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the rows use it from sub-part 4.28")
+    )]
+    strings: StringTable,
     sheets: Vec<SheetInfo>,
     /// The stream position of the BOF of each Sheet.
     positions: Vec<u64>,
@@ -72,6 +79,14 @@ impl<R> Reader<R> {
     }
 }
 
+/// What `open` takes from the Globals Substream.
+struct Globals {
+    sheets: Vec<BoundSheet>,
+    date1904: bool,
+    /// The stream position of the SST record.
+    strings: Option<u64>,
+}
+
 /// A Sheet of `BoundSheet8`: name, visibility, position and type.
 struct BoundSheet {
     name: String,
@@ -101,7 +116,11 @@ impl<R: Read + Seek> Reader<R> {
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.memory_budget)?;
         let mut stream = open_workbook_stream(source)?;
-        let (bound, date1904) = read_globals(&mut stream.records, &mut budget)?;
+        let Globals {
+            sheets: bound,
+            date1904,
+            strings,
+        } = read_globals(&mut stream.records, &mut budget)?;
         let mut sheets = Vec::new();
         let mut positions = Vec::new();
         for sheet in bound {
@@ -117,6 +136,10 @@ impl<R: Read + Seek> Reader<R> {
         Ok(Self {
             stream,
             budget,
+            strings: StringTable::new(
+                strings,
+                options.temp_dir.clone().unwrap_or_else(std::env::temp_dir),
+            ),
             sheets,
             positions,
             date1904,
@@ -226,6 +249,24 @@ impl<R: Read + Seek> Reader<R> {
         Err(not_yet("the merged ranges"))
     }
 
+    /// The string at `index` of the Shared Strings Table, loaded the first
+    /// time (spec §9.2, §10.2), for a `LabelSst` Cell.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for an index past the table, a missing table
+    /// or one that cannot be read; [`ErrorKind::MemoryBudgetExceeded`] if a
+    /// string does not fit; [`ErrorKind::Io`] if reading fails.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the LabelSst Cells use it from sub-part 4.28")
+    )]
+    pub(crate) fn shared_string(&mut self, index: u32) -> Result<String> {
+        self.strings
+            .get(index, &mut self.stream.records, &mut self.budget)
+            .map(std::borrow::Cow::into_owned)
+    }
+
     fn check_selected(&self) -> Result<()> {
         self.check_poisoned()?;
         if self.selected.is_none() {
@@ -253,8 +294,8 @@ fn not_yet(what: &str) -> Error {
     )
 }
 
-/// The Sheets of `BoundSheet8` and the date system, from the Globals
-/// Substream up to its EOF ([MS-XLS] 2.1.7.20.3).
+/// The Sheets of `BoundSheet8`, the date system and where the SST is, from
+/// the Globals Substream up to its EOF ([MS-XLS] 2.1.7.20.3).
 ///
 /// # Errors
 ///
@@ -262,15 +303,21 @@ fn not_yet(what: &str) -> Error {
 /// [`ErrorKind::Corrupt`] for a Sheet without name, a `Date1904` other than
 /// 0 or 1, or a substream without EOF; [`ErrorKind::MemoryBudgetExceeded`]
 /// if the Sheets do not fit; [`ErrorKind::Io`] if reading fails.
-fn read_globals<R: Read>(
-    records: &mut Records<R>,
-    budget: &mut MemoryBudget,
-) -> Result<(Vec<BoundSheet>, bool)> {
+fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) -> Result<Globals> {
     let mut sheets = Vec::new();
     let mut date1904 = false;
+    let mut strings = None;
     loop {
         match records.next()? {
-            Some(kind::EOF) => return Ok((sheets, date1904)),
+            Some(kind::EOF) => {
+                return Ok(Globals {
+                    sheets,
+                    date1904,
+                    strings,
+                });
+            }
+            // Spec §10.2: loaded at the first string asked.
+            Some(kind::SST) => strings = Some(records.record_start()),
             // Spec §9.2 (user decision 4.25): `FilePass` anywhere in the
             // Globals Substream; the headers of the records stay in clear.
             Some(FILE_PASS) => {
@@ -347,5 +394,93 @@ fn is_dialog<R: Read + Seek>(records: &mut Records<R>, position: u64) -> Result<
         Err(error) if error.kind() == ErrorKind::Io => Err(error),
         Err(_) => Ok(false),
         Ok(dialog) => Ok(dialog),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+    use std::fs::File;
+    use std::io::{Cursor, Write};
+
+    use super::*;
+
+    fn fixture(name: &str) -> File {
+        File::open(format!(
+            "{}/tests/files/excel/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
+    }
+
+    // Spec §9.2, §10.2 (4.26c): the Shared Strings Table loads at the first
+    // string asked, after a Sheet is chosen, across its Continue records
+    // (`sst-rich-continue.xls`: 300 rich strings whose runs the Continue
+    // records split, 200 strings beyond ASCII); an index past it is broken.
+    #[test]
+    fn the_shared_strings_of_excel_are_read() {
+        let mut reader =
+            Reader::open(fixture("sst-rich-continue.xls"), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let filler = "abcdefghij".repeat(12);
+        let mut expected: HashSet<String> = (1..=300)
+            .map(|r| format!("r{r:04} {filler}").chars().take(120).collect())
+            .collect();
+        expected.extend((1..=200).map(|r| format!("東京{r}")));
+        let read: HashSet<String> = (0..500)
+            .map(|index| reader.shared_string(index).unwrap())
+            .collect();
+        assert_eq!(read, expected);
+        let error = reader.shared_string(500).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        reader.select_sheet(0).unwrap();
+    }
+
+    // Spec §9.2, §10.2: `excel-07-sst-continue.xls` (phase 1 checklist,
+    // resaved by Excel desktop) holds 5,000 long strings that the Continue
+    // records split inside their characters; with the smallest Memory
+    // Budget the table spills to disk.
+    #[test]
+    fn long_shared_strings_cross_continue_records_and_spill() {
+        let expected: HashSet<String> = (0..5000_usize)
+            .map(|row| {
+                let piece = if row % 2 == 0 { "€" } else { "e" };
+                format!("row {:05} {}", row + 1, piece.repeat(row % 40 * 100 + 1))
+            })
+            .collect();
+        for budget in [None, Some(MemoryBudget::MIN)] {
+            let mut options = ReadOptions::default();
+            if let Some(budget) = budget {
+                options = options.memory_budget(budget);
+            }
+            let mut reader = Reader::open(fixture("excel-07-sst-continue.xls"), options).unwrap();
+            let read: HashSet<String> = (0..5000)
+                .map(|index| reader.shared_string(index).unwrap())
+                .collect();
+            assert_eq!(read, expected);
+            assert!(reader.shared_string(5000).is_err());
+        }
+    }
+
+    // Spec §9.1, §9.2: a Workbook without a Shared Strings Table has no
+    // string at any index.
+    #[test]
+    fn without_a_shared_strings_table_there_is_no_string() {
+        let mut bytes = Vec::new();
+        for (kind, data) in [(0x0809_u16, &[0x00, 0x06, 0x05, 0x00][..]), (0x000A, &[])] {
+            bytes.extend(kind.to_le_bytes());
+            bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
+            bytes.extend(data);
+        }
+        let mut cfb = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
+        cfb.create_stream("/Workbook")
+            .unwrap()
+            .write_all(&bytes)
+            .unwrap();
+        let mut file = cfb.into_inner();
+        file.set_position(0);
+        let mut reader = Reader::open(file, ReadOptions::default()).unwrap();
+        let error = reader.shared_string(0).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
     }
 }

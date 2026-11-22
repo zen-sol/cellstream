@@ -14,6 +14,7 @@ mod record;
 mod records;
 mod sheet;
 mod sst;
+mod string_table;
 mod strings;
 mod styles;
 mod summary_information;
