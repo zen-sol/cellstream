@@ -2021,6 +2021,146 @@ mod tests {
         assert_eq!(cells, [(0, true, None), (1, true, Some("A1".to_owned()))]);
     }
 
+    /// The Formulas of every present Cell of a Sheet whose `<sheetData>`
+    /// holds `data`, as (row, column, `has_formula`, Formula).
+    fn all_formulas_of(data: &str) -> Vec<(u32, u16, bool, Option<String>)> {
+        let mut reader = sheet_with(data, "", ReadOptions::default());
+        let mut cells = Vec::new();
+        while let Some(row) = reader.next_row().unwrap() {
+            let index = row.index();
+            cells.extend(row.cells().map(|(column, cell)| {
+                (
+                    index,
+                    column,
+                    cell.has_formula(),
+                    cell.formula().map(Cow::into_owned),
+                )
+            }));
+        }
+        cells
+    }
+
+    // Spec §5.2, [ECMA-376-1] §18.3.1.40: every Cell of a shared Formula
+    // gives the master's text with its relative references moved by the
+    // Cell's distance from the master (`formulas.xlsx`, D1:D5).
+    #[test]
+    fn shared_formulas_move_their_relative_references() {
+        let cells = all_formulas_of(
+            "<row r=\"1\"><c r=\"D1\"><f t=\"shared\" ref=\"D1:E3\" si=\"0\">A1*$B$1+A$1+$A1</f><v>1</v></c>\
+             <c r=\"E1\"><f t=\"shared\" si=\"0\"/><v>1</v></c></row>\
+             <row r=\"3\"><c r=\"D3\"><f t=\"shared\" si=\"0\"/><v>1</v></c></row>",
+        );
+        let some = |f: &str| Some(f.to_owned());
+        assert_eq!(
+            cells,
+            [
+                (0, 3, true, some("A1*$B$1+A$1+$A1")),
+                (0, 4, true, some("B1*$B$1+B$1+$A1")),
+                (2, 3, true, some("A3*$B$1+A$1+$A3")),
+            ]
+        );
+    }
+
+    // Spec §5.2 (user decision, 4.20), [ECMA-376-1] §18.3.1.40: the master
+    // is the first Cell of the group with a text, wherever its `ref`; the
+    // Cells before it, an `si` without master or that cannot be read give
+    // `None`; the text of a later Cell is ignored. Without `si`, a
+    // `t="shared"` Formula is a Formula of its own.
+    #[test]
+    fn a_shared_formula_comes_from_the_first_text_of_its_group() {
+        let cells = all_formulas_of(
+            "<row r=\"1\"><c r=\"A1\"><f t=\"shared\" si=\"1\"/></c>\
+             <c r=\"B1\"><f t=\"shared\" si=\"1\">C1</f></c>\
+             <c r=\"C1\"><f t=\"shared\" si=\"1\">Z9</f></c>\
+             <c r=\"D1\"><f t=\"shared\" si=\"2\"/></c>\
+             <c r=\"E1\"><f t=\"shared\" si=\"x\">A1</f></c>\
+             <c r=\"F1\"><f t=\"shared\">A1</f></c></row>\
+             <row r=\"9\"><c r=\"A9\"><f t=\"shared\" si=\"1\"/></c></row>",
+        );
+        let some = |f: &str| Some(f.to_owned());
+        assert_eq!(
+            cells,
+            [
+                (0, 0, true, None),
+                (0, 1, true, some("C1")),
+                (0, 2, true, some("D1")),
+                (0, 3, true, None),
+                (0, 4, true, None),
+                (0, 5, true, some("A1")),
+                (8, 0, true, some("B9")),
+            ]
+        );
+    }
+
+    // Spec §5.2: whole columns and rows and references to other Sheets move
+    // too; names do not. A relative reference moved off the grid gives
+    // `None`.
+    #[test]
+    fn shared_formulas_move_every_kind_of_reference() {
+        let cells = all_formulas_of(
+            "<row r=\"1\"><c r=\"B1\"><f t=\"shared\" ref=\"A1:B2\" si=\"0\">SUM(A:B,1:$2,S!A1,Total,$XFD$1)</f></c></row>\
+             <row r=\"2\"><c r=\"A2\"><f t=\"shared\" si=\"0\"/></c><c r=\"B2\"><f t=\"shared\" si=\"0\"/></c></row>\
+             <row r=\"3\"><c r=\"A3\"><f t=\"shared\" ref=\"A3:A4\" si=\"1\">A1048576+XFD1</f></c></row>\
+             <row r=\"4\"><c r=\"A4\"><f t=\"shared\" si=\"1\"/></c></row>",
+        );
+        let some = |f: &str| Some(f.to_owned());
+        assert_eq!(
+            cells,
+            [
+                (0, 1, true, some("SUM(A:B,1:$2,S!A1,Total,$XFD$1)")),
+                // A column to the left of A is off the grid.
+                (1, 0, true, None),
+                (1, 1, true, some("SUM(A:B,2:$2,S!A2,Total,$XFD$1)")),
+                (2, 0, true, some("A1048576+XFD1")),
+                // A row below 1,048,576 is off the grid.
+                (3, 0, true, None),
+            ]
+        );
+    }
+
+    /// A Sheet with `groups` shared Formulas of `len` characters, one master
+    /// per row.
+    fn masters(groups: u32, len: usize) -> String {
+        let f = format!("{}1", "1+".repeat(len / 2));
+        let mut data = String::new();
+        for r in 1..=groups {
+            write!(
+                data,
+                "<row r=\"{r}\"><c r=\"A{r}\"><f t=\"shared\" si=\"{r}\">{f}</f></c></row>"
+            )
+            .unwrap();
+        }
+        data
+    }
+
+    // Spec §5.2, §10.1: the masters of the shared Formulas of the Sheet
+    // stay in RAM, inside the Memory Budget.
+    #[test]
+    fn the_masters_of_shared_formulas_count_in_the_memory_budget() {
+        let mut reader = sheet_with(
+            &masters(3_000, 400),
+            "",
+            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+        );
+        let error = all_rows(&mut reader).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    // Spec §5.2, §6: the masters are those of the current Sheet; choosing
+    // a Sheet gives their memory back.
+    #[test]
+    fn choosing_a_sheet_gives_back_the_masters() {
+        let mut reader = sheet_with(
+            &masters(1_400, 400),
+            "",
+            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+        );
+        for _ in 0..3 {
+            assert_eq!(all_rows(&mut reader).unwrap().len(), 1_400);
+            reader.select_sheet(0).unwrap();
+        }
+    }
+
     const STRINGS: &str = "<si><t>plain</t></si>\
         <si><r><t>ri</t></r><r><rPr><b/></rPr><t xml:space=\"preserve\">ch </t></r>\
         <rPh sb=\"0\" eb=\"1\"><t>フリ</t></rPh><phoneticPr fontId=\"0\"/></si>\

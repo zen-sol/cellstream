@@ -1,6 +1,7 @@
 //! The rows of a Worksheet part when reading ([ECMA-376-1] §18.3.1.73
 //! row, §18.3.1.4 c, §18.18.11 `ST_CellType`; spec §9.0, §9.1).
 
+use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 
 use super::package::MAIN_NS;
@@ -8,7 +9,7 @@ use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
 use crate::columns::xlsx_pixels;
 use crate::memory::MemoryBudget;
-use crate::row::RowBuffer;
+use crate::row::{RowBuffer, Shift};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
@@ -23,6 +24,8 @@ const MAX_ROW: u32 = 1_048_575;
 const MAX_COLUMN: u32 = 16_383;
 /// Bytes accounted for a width range or a merged range (spec §5.5).
 const RANGE_ESTIMATE: usize = 12;
+/// Bytes accounted for a shared Formula master besides its text.
+const MASTER_ESTIMATE: usize = 64;
 
 /// What the rows need from the Workbook.
 pub(super) struct Context<'a> {
@@ -61,6 +64,10 @@ pub(super) struct SheetReader<R> {
     /// The text of the current `<f>`, accounted in the budget.
     formula: String,
     formula_reserved: usize,
+    /// The masters of the shared Formulas by `si`, accounted in the budget
+    /// (spec §5.2).
+    masters: HashMap<u32, Master>,
+    masters_reserved: usize,
     /// The part has no more events.
     at_end: bool,
     /// The widths of `<cols>` as (first column, last column, pixels).
@@ -91,6 +98,26 @@ struct CellState {
     has_f: bool,
     has_v: bool,
     has_is: bool,
+    /// What the `<f>` belongs to.
+    group: Group,
+}
+
+/// The group of a Formula ([ECMA-376-1] §18.3.1.40).
+#[derive(Clone, Copy)]
+enum Group {
+    /// A Formula of its own.
+    Own,
+    /// A shared Formula: `t="shared"` with an `si`.
+    Shared(u32),
+    /// A shared Formula whose `si` cannot be read.
+    Lost,
+}
+
+/// The master of a shared Formula: its text and Cell.
+struct Master {
+    text: String,
+    row: u32,
+    column: u32,
 }
 
 impl<R: Read + Seek> SheetReader<R> {
@@ -109,6 +136,8 @@ impl<R: Read + Seek> SheetReader<R> {
             text_reserved: 0,
             formula: String::new(),
             formula_reserved: 0,
+            masters: HashMap::new(),
+            masters_reserved: 0,
             at_end: false,
             widths: Vec::new(),
             merges: Vec::new(),
@@ -243,6 +272,7 @@ impl<R: Read + Seek> SheetReader<R> {
                                 has_f: false,
                                 has_v: false,
                                 has_is: false,
+                                group: Group::Own,
                             });
                             self.text.clear();
                             self.formula.clear();
@@ -252,6 +282,16 @@ impl<R: Read + Seek> SheetReader<R> {
                                 if element.is(MAIN_NS, "f") {
                                     cell.in_f = true;
                                     cell.has_f = true;
+                                    // [ECMA-376-1] §18.3.1.40: shared only
+                                    // with `t="shared"` and an `si`.
+                                    let shared =
+                                        element.attribute(None, "t")?.as_deref() == Some("shared");
+                                    if let Some(si) =
+                                        element.attribute(None, "si")?.filter(|_| shared)
+                                    {
+                                        cell.group =
+                                            si.trim().parse().map_or(Group::Lost, Group::Shared);
+                                    }
                                 } else if element.is(MAIN_NS, "v") {
                                     cell.in_v = true;
                                     cell.has_v = true;
@@ -314,12 +354,15 @@ impl<R: Read + Seek> SheetReader<R> {
                         }
                         4 => {
                             if let Some(state) = cell.take() {
+                                if state.has_f {
+                                    self.keep_master(&state, budget)?;
+                                }
                                 let at = Where {
                                     sheet: &self.sheet,
                                     part: &self.part,
                                     row: self.last_row.unwrap_or(0),
                                 };
-                                let formula = state.has_f.then_some(self.formula.as_str());
+                                let formula = state.has_f.then(|| self.formula_of(&state));
                                 finish_cell(
                                     &state, &self.text, formula, &at, context, strings, row, budget,
                                 )?;
@@ -362,8 +405,71 @@ impl<R: Read + Seek> SheetReader<R> {
         self.text_reserved = 0;
         self.formula_reserved = 0;
         self.formula = String::new();
+        budget.release(self.masters_reserved);
+        self.masters_reserved = 0;
+        self.masters = HashMap::new();
         self.reserved = 0;
         self.text = String::new();
+    }
+
+    /// Keeps the Formula of the Cell `state` as the master of its group if
+    /// it is the first of the group with a text (spec §5.2, [ECMA-376-1]
+    /// §18.3.1.40).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the master does not fit.
+    fn keep_master(&mut self, state: &CellState, budget: &mut MemoryBudget) -> Result<()> {
+        let Group::Shared(si) = state.group else {
+            return Ok(());
+        };
+        let row = self.last_row.unwrap_or(0);
+        if !self.masters.contains_key(&si) && !self.formula.trim().is_empty() {
+            let bytes = self.formula.len().saturating_add(MASTER_ESTIMATE);
+            budget.reserve(bytes).map_err(|error| {
+                error.with_location(place(
+                    &self.sheet,
+                    &self.part,
+                    Some(row),
+                    Some(state.column),
+                ))
+            })?;
+            self.masters_reserved += bytes;
+            self.masters.insert(
+                si,
+                Master {
+                    text: self.formula.clone(),
+                    row,
+                    column: state.column,
+                },
+            );
+        }
+        Ok(())
+    }
+
+    /// The text and the shift of the Formula of the Cell `state`, which has
+    /// an `<f>` (spec §5.2): a shared Formula is its master's, and its own
+    /// text is ignored. Without a master, the text is empty, which cannot
+    /// be translated.
+    fn formula_of(&self, state: &CellState) -> (&str, Shift) {
+        let lost = ("", Shift::default());
+        let si = match state.group {
+            Group::Own => return (&self.formula, Shift::default()),
+            Group::Lost => return lost,
+            Group::Shared(si) => si,
+        };
+        let Some(master) = self.masters.get(&si) else {
+            return lost;
+        };
+        let distance = |to: u32, from: u32| i32::try_from(i64::from(to) - i64::from(from)).ok();
+        let row = self.last_row.unwrap_or(0);
+        match (
+            distance(row, master.row),
+            distance(state.column, master.column),
+        ) {
+            (Some(rows), Some(columns)) => (&master.text, Shift { rows, columns }),
+            _ => lost,
+        }
     }
 
     /// Reads up to `<sheetData>`: the column widths of `<cols>`
@@ -554,7 +660,7 @@ impl<R: Read + Seek> SheetReader<R> {
 fn finish_cell<R: Read + Seek>(
     state: &CellState,
     text: &str,
-    formula: Option<&str>,
+    formula: Option<(&str, Shift)>,
     place_of: &Where<'_>,
     context: &Context<'_>,
     strings: &mut Strings<'_, R>,

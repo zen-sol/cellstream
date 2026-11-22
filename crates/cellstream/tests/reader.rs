@@ -1,6 +1,7 @@
 //! Opening a Workbook for Streaming Read through the facade (spec §6, §7.2).
 #![expect(clippy::panic, reason = "a test crate: a failure is a failing test")]
 
+use std::borrow::Cow;
 use std::fs::File;
 use std::io::Cursor;
 use std::path::PathBuf;
@@ -251,6 +252,35 @@ fn excel_formulas_are_read() {
             "row {row}: {:?}",
             formulas.iter().find(|(at, _)| *at == row)
         );
+    }
+}
+
+// Spec §5.2: the shared Formulas Excel desktop writes (`formulas.xlsx`,
+// D1:D5; `excel-11-formulas.xlsx`, D2:D41) give each Cell its own Formula.
+#[test]
+fn excel_shared_formulas_are_read() {
+    for (name, first, last, expected) in [
+        (
+            "formulas.xlsx",
+            1,
+            5,
+            (|r: u32| format!("A{r}*10")) as fn(u32) -> String,
+        ),
+        ("excel-11-formulas.xlsx", 2, 41, |r: u32| {
+            format!("IF(B{r}=C{r},\"ok\",\"DIFF\")")
+        }),
+    ] {
+        let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let mut formulas = Vec::new();
+        while let Some(row) = reader.next_row().unwrap() {
+            let at = row.index() + 1;
+            if let Some(cell) = row.get(3).filter(|_| (first..=last).contains(&at)) {
+                formulas.push((at, cell.formula().map(Cow::into_owned)));
+            }
+        }
+        let wanted: Vec<_> = (first..=last).map(|r| (r, Some(expected(r)))).collect();
+        assert_eq!(formulas, wanted, "{name}");
     }
 }
 

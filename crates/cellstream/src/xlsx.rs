@@ -29,6 +29,7 @@ use crate::memory::MemoryBudget;
 use crate::merges::{Grid, MergedRanges};
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::number_text::number_text;
+use crate::row::Shift;
 use crate::serial::{date_serial, date_time_serial, duration_serial};
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
@@ -44,8 +45,8 @@ use crate::{
 /// `=`; `None` if it cannot be translated (spec §5.2). The text is an
 /// `ST_Xstring`, whose `_xHHHH_` escapes are decoded; a lone LF, which XML
 /// end-of-line handling makes of a CR LF ([XML 1.0] §2.11), is the CR LF of
-/// the grammar (spec §9.1).
-pub(crate) fn read_formula(raw: &str) -> Option<String> {
+/// the grammar (spec §9.1). The relative references move by `shift`.
+pub(crate) fn read_formula(raw: &str, shift: Shift) -> Option<String> {
     let decoded = decode_xstring(raw);
     let mut text = String::with_capacity(decoded.len());
     let mut after_cr = false;
@@ -56,7 +57,7 @@ pub(crate) fn read_formula(raw: &str) -> Option<String> {
         text.push(c);
         after_cr = c == '\r';
     }
-    crate::formula::from_xlsx(&text)
+    crate::formula::from_xlsx(&text, shift)
 }
 
 /// The last 0-based row of the grid ([ECMA-376-1] §18.17.5.1, spec §9.0).

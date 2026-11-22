@@ -9,7 +9,10 @@ mod parser;
 #[cfg(test)]
 mod tests;
 
-use self::ast::{Argument, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets};
+use self::ast::{
+    Area, Argument, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
+};
+use crate::row::Shift;
 use crate::{Error, ErrorKind, Result};
 
 /// The prefix a file gives a future function ([MS-XLSX] 2.2.3).
@@ -123,9 +126,14 @@ fn is_external(kind: &OperandKind) -> bool {
 /// The Formula of the decoded text of an xlsx `<f>` in Canonical Formula
 /// Syntax, without `=`; `None` if it cannot be translated (spec §5.2):
 /// outside the grammar,
-/// nested more than 64 levels or referring to another Workbook.
-pub(crate) fn from_xlsx(text: &str) -> Option<String> {
+/// nested more than 64 levels or referring to another Workbook. The
+/// relative references move by `shift`; one moved off the grid gives
+/// `None`.
+pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
     let mut formula = parser::parse(&format!("={text}")).ok()?;
+    if shift != Shift::default() {
+        move_references(&mut formula.expr, shift)?;
+    }
     walk(&formula.expr, &mut |kind| {
         if is_external(kind) {
             Err(Error::new(ErrorKind::InvalidValue, "another Workbook"))
@@ -137,6 +145,74 @@ pub(crate) fn from_xlsx(text: &str) -> Option<String> {
     as_read(&mut formula.expr);
     let canonical = emit::canonical(&formula);
     canonical.strip_prefix('=').map(str::to_owned)
+}
+
+/// The last 0-based row of the xlsx grid (spec §9.0).
+const MAX_ROW: i64 = 1_048_575;
+/// The last 0-based column of the xlsx grid.
+const MAX_COLUMN: i64 = 16_383;
+
+/// Moves the relative references of `expr` by `shift` (spec §5.2); `None`
+/// if one leaves the grid.
+fn move_references(expr: &mut Expr, shift: Shift) -> Option<()> {
+    let row = |row: &mut ast::Row| -> Option<()> {
+        if !row.absolute {
+            let moved = i64::from(row.index) + i64::from(shift.rows);
+            row.index = u32::try_from(moved).ok().filter(|_| moved <= MAX_ROW)?;
+        }
+        Some(())
+    };
+    let column = |column: &mut ast::Column| -> Option<()> {
+        if !column.absolute {
+            let moved = i64::from(column.index) + i64::from(shift.columns);
+            column.index = u16::try_from(moved).ok().filter(|_| moved <= MAX_COLUMN)?;
+        }
+        Some(())
+    };
+    let one_cell = |at: &mut ast::CellRef| -> Option<()> {
+        row(&mut at.row)?;
+        column(&mut at.column)
+    };
+    match expr {
+        Expr::Operand(operand) => match &mut operand.kind {
+            OperandKind::Reference(reference) => match &mut reference.area {
+                Area::Cell(first) => one_cell(first)?,
+                Area::Cells(first, last) => {
+                    one_cell(first)?;
+                    one_cell(last)?;
+                }
+                Area::Columns(first, last) => {
+                    column(first)?;
+                    column(last)?;
+                }
+                Area::Rows(first, last) => {
+                    row(first)?;
+                    row(last)?;
+                }
+                Area::Error => {}
+            },
+            OperandKind::Paren(inner) => move_references(inner, shift)?,
+            OperandKind::Call(call) => {
+                for argument in &mut call.args {
+                    if let Argument::Expr(inner) = argument {
+                        move_references(inner, shift)?;
+                    }
+                }
+            }
+            OperandKind::Constant(_)
+            | OperandKind::Array(_)
+            | OperandKind::Name(_)
+            | OperandKind::StructuredReference(_) => {}
+        },
+        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => move_references(expr, shift)?,
+        Expr::Infix { first, rest } => {
+            move_references(first, shift)?;
+            for (_, operand) in rest {
+                move_references(operand, shift)?;
+            }
+        }
+    }
+    Some(())
 }
 
 /// The parameter prefixes of `LET` and `LAMBDA`, which reading always
