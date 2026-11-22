@@ -5,6 +5,15 @@
 pub(super) const FUNC: u8 = 0x01;
 /// 2.5.198.63 `PtgFuncVar`, without its class.
 pub(super) const FUNC_VAR: u8 = 0x02;
+/// 2.5.198.32 `PtgArray`, without its class.
+#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
+pub(super) const ARRAY: u8 = 0x00;
+/// 2.5.198.70 `PtgMemArea`, without its class.
+#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
+pub(super) const MEM_AREA: u8 = 0x06;
+/// 2.5.198.73 `PtgMemNoMem`, without its class.
+#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
+pub(super) const MEM_NO_MEM: u8 = 0x08;
 /// 2.5.198.71 `PtgMemErr`, without its class.
 pub(super) const MEM_ERR: u8 = 0x07;
 /// 2.5.198.72 `PtgMemFunc`, without its class.
