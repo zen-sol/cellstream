@@ -29,10 +29,6 @@ pub(crate) fn short_xl_unicode_string<R: Read>(records: &mut Records<R>) -> Resu
 ///
 /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) if the data ends
 /// first, [`ErrorKind::Io`](crate::ErrorKind::Io) if reading fails.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the String record uses it from sub-part 4.32")
-)]
 pub(crate) fn xl_unicode_string<R: Read>(records: &mut Records<R>) -> Result<String> {
     let mut head = [0; 3];
     records.read(&mut head)?;

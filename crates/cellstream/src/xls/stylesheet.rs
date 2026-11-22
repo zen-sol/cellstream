@@ -1,0 +1,378 @@
+//! The Styles of an xls Workbook when reading: the Font, Format and XF
+//! records of the Globals Substream ([MS-XLS] 2.4.122, 2.4.126, 2.4.353;
+//! spec §5.3, §9.2).
+//!
+//! Each XF becomes a [`Style`] holding only what differs from XF 15, the
+//! Cell without format ([MS-XLS] 2.5.282). An XF is self-contained: it holds
+//! every value, and `ixfParent` with the `fAtr` bits only say what a change
+//! of the cell style would overwrite ([MS-XLS] 2.5.20), so they are ignored
+//! and the order of the XF records does not matter (user decision 4.27).
+
+use std::io::Read;
+
+use super::record::kind;
+use super::records::Records;
+use super::strings::{short_xl_unicode_string, xl_unicode_string};
+use crate::color::DEFAULT_PALETTE;
+use crate::memory::MemoryBudget;
+use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
+use crate::serial::DateKind;
+use crate::style::difference;
+use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign};
+
+/// [MS-XLS] 2.5.127 `FillPattern`: the solid fill.
+const SOLID: u32 = 1;
+
+/// The colours of a palette ([MS-XLS] 2.4.188 Palette).
+const PALETTE_SIZE: usize = 56;
+
+/// Bytes accounted for each record or Style besides its strings.
+const ENTRY_ESTIMATE: usize = 96;
+/// The fixed part of [MS-XLS] 2.4.122 Font, before `fontName`.
+const FONT_FIXED: usize = 14;
+/// The data of [MS-XLS] 2.4.353 XF.
+const XF_SIZE: usize = 20;
+/// XF 15, the Cell without format ([MS-XLS] 2.5.282).
+const DEFAULT_XF: usize = 15;
+/// [MS-XLS] 2.5.129 `FontIndex`: 4 names no Font record.
+const NO_FONT: u16 = 4;
+
+/// The `fItalic` and `fStrikeOut` bits of [MS-XLS] 2.4.122 Font.
+const ITALIC: u8 = 0x02;
+const STRIKE_OUT: u8 = 0x08;
+/// The first palette colour of [MS-XLS] 2.5.161 Icv, after the 8 built-in
+/// ones.
+const FIRST_PALETTE_ICV: u16 = 0x08;
+
+/// [MS-XLS] 2.5.163 `IcvFont`: the automatic font colour.
+const ICV_FONT_AUTO: u16 = 0x7FFF;
+
+/// What a Font record says.
+#[derive(Clone)]
+struct FontRecord {
+    name: Option<String>,
+    /// In points; none for a height of 0.
+    size: Option<f64>,
+    bold: bool,
+    italic: bool,
+    underline: Option<Underline>,
+    strikethrough: bool,
+    /// An [MS-XLS] 2.5.163 `IcvFont`.
+    icv: u16,
+}
+
+impl Default for FontRecord {
+    /// The font of an index that names no Font record: nothing set.
+    fn default() -> Self {
+        Self {
+            name: None,
+            size: None,
+            bold: false,
+            italic: false,
+            underline: None,
+            strikethrough: false,
+            icv: ICV_FONT_AUTO,
+        }
+    }
+}
+
+/// The Font, Format and XF records of a Globals Substream, as they come.
+pub(super) struct StyleRecords {
+    fonts: Vec<FontRecord>,
+    /// The Number Formats of the Format records, by identifier.
+    formats: Vec<(u16, String)>,
+    /// The colours of the icv values 0x08 to 0x3F.
+    palette: [Color; PALETTE_SIZE],
+    xfs: Vec<[u8; XF_SIZE]>,
+    /// The bytes accounted in the Memory Budget for the records.
+    reserved: usize,
+}
+
+/// The Styles of a Workbook, one per XF record; they stay in the Memory
+/// Budget while the Reader lives.
+pub(super) struct Stylesheet {
+    pub(super) styles: Vec<Style>,
+    /// What the Number Format of each Style makes of a serial (spec §5.1).
+    pub(super) date_kinds: Vec<Option<DateKind>>,
+}
+
+impl Default for StyleRecords {
+    fn default() -> Self {
+        Self {
+            fonts: Vec::new(),
+            formats: Vec::new(),
+            palette: DEFAULT_PALETTE.map(|(r, g, b)| Color::rgb(r, g, b)),
+            xfs: Vec::new(),
+            reserved: 0,
+        }
+    }
+}
+
+impl StyleRecords {
+    /// Reads the current record if it is a Font, Format or XF; `false` for
+    /// any other `kind`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) for a record
+    /// shorter than its fields;
+    /// [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
+    /// if it does not fit; [`ErrorKind::Io`](crate::ErrorKind::Io) if
+    /// reading fails.
+    pub(super) fn read<R: Read>(
+        &mut self,
+        kind: u16,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
+        match kind {
+            // [MS-XLS] 2.4.122 Font.
+            kind::FONT => {
+                let mut fixed = [0; FONT_FIXED];
+                records.read(&mut fixed)?;
+                let name = short_xl_unicode_string(records)?;
+                self.reserve(budget, name.len())?;
+                let field = |at: usize| u16::from_le_bytes([fixed[at], fixed[at + 1]]);
+                let height = field(0);
+                self.fonts.push(FontRecord {
+                    name: Some(name).filter(|name| !name.is_empty()),
+                    size: (height != 0).then(|| f64::from(height) / 20.0),
+                    // User decision 4.27: bold from 700 on (futuro #223).
+                    bold: field(6) >= 700,
+                    italic: fixed[2] & ITALIC != 0,
+                    // Spec §5.3: the accounting underlines are single and
+                    // double (futuro #193); an unknown one is absent.
+                    underline: match fixed[10] {
+                        0x01 | 0x21 => Some(Underline::Single),
+                        0x02 | 0x22 => Some(Underline::Double),
+                        _ => None,
+                    },
+                    strikethrough: fixed[2] & STRIKE_OUT != 0,
+                    icv: field(4),
+                });
+            }
+            // [MS-XLS] 2.4.126 Format.
+            kind::FORMAT => {
+                let mut ifmt = [0; 2];
+                records.read(&mut ifmt)?;
+                let code = xl_unicode_string(records)?;
+                self.reserve(budget, code.len())?;
+                self.formats.push((u16::from_le_bytes(ifmt), code));
+            }
+            // [MS-XLS] 2.4.353 XF.
+            kind::XF => {
+                let mut xf = [0; XF_SIZE];
+                records.read(&mut xf)?;
+                self.reserve(budget, 0)?;
+                self.xfs.push(xf);
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    fn reserve(&mut self, budget: &mut MemoryBudget, strings: usize) -> Result<()> {
+        let len = ENTRY_ESTIMATE + strings;
+        budget.reserve(len)?;
+        self.reserved += len;
+        Ok(())
+    }
+
+    /// The Styles of the XF records, each holding only what differs from
+    /// XF 15; without XF 15 there is no default and each Style holds all
+    /// its attributes (user decision 4.27). The records leave the Memory
+    /// Budget, the Styles enter it.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
+    /// if the Styles do not fit.
+    pub(super) fn build(self, budget: &mut MemoryBudget) -> Result<Stylesheet> {
+        let default = self
+            .xfs
+            .get(DEFAULT_XF)
+            .map_or_else(Style::default, |xf| self.full_style(xf).0);
+        let mut stylesheet = Stylesheet {
+            styles: Vec::with_capacity(self.xfs.len()),
+            date_kinds: Vec::with_capacity(self.xfs.len()),
+        };
+        for xf in &self.xfs {
+            let (full, kind) = self.full_style(xf);
+            let style = difference(full, &default);
+            let len = ENTRY_ESTIMATE
+                + std::mem::size_of::<Style>()
+                + style.font.name.as_ref().map_or(0, String::len)
+                + style.number_format.as_ref().map_or(0, String::len);
+            budget.reserve(len)?;
+            stylesheet.styles.push(style);
+            stylesheet.date_kinds.push(kind);
+        }
+        budget.release(self.reserved);
+        Ok(stylesheet)
+    }
+
+    /// Every attribute of the XF record `xf`, and what its Number Format
+    /// makes of a serial.
+    fn full_style(&self, xf: &[u8; XF_SIZE]) -> (Style, Option<DateKind>) {
+        let font_index = u16::from_le_bytes([xf[0], xf[1]]);
+        // [MS-XLS] 2.5.129: 0 to 3 count from 0, from 5 on from 1; spec
+        // §8.4: no such Font leaves the font at the default.
+        let font = match font_index {
+            NO_FONT => None,
+            0..NO_FONT => self.fonts.get(usize::from(font_index)),
+            _ => self.fonts.get(usize::from(font_index) - 1),
+        }
+        .cloned()
+        .unwrap_or_default();
+        let mut style = Style::default();
+        style.font.name = font.name;
+        style.font.size = font.size;
+        style.font.bold = Some(font.bold);
+        style.font.italic = Some(font.italic);
+        style.font.underline = font.underline;
+        style.font.strikethrough = Some(font.strikethrough);
+        style.font.color = self.color(font.icv);
+        // [MS-XLS] 2.4.353: fLocked, fHidden.
+        style.locked = Some(xf[4] & 0x01 != 0);
+        style.hidden = Some(xf[4] & 0x02 != 0);
+        // [MS-XLS] 2.5.20 CellXF: alc, fWrap, alcV, trot, fShrinkToFit.
+        style.h_align = h_align(xf[6] & 0x07);
+        style.wrap_text = Some(xf[6] & 0x08 != 0);
+        style.v_align = v_align(xf[6] >> 4 & 0x07);
+        (style.rotation, style.vertical_text) = rotation(xf[7]);
+        style.shrink_to_fit = Some(xf[8] & 0x10 != 0);
+        // `width` bits at bit `shift` of the little-endian word at `at`.
+        let bits = |at: usize, shift: u32, width: u32| {
+            let mut word = [0; 4];
+            for (target, byte) in word.iter_mut().zip(xf.iter().skip(at)) {
+                *target = *byte;
+            }
+            u32::from_le_bytes(word) >> shift & ((1 << width) - 1)
+        };
+        let border = |style: u32, icv: u32| {
+            border_style(style).map(|kind| Border::new(kind, self.xf_color(icv)))
+        };
+        style.borders.left = border(bits(10, 0, 4), bits(10, 16, 7));
+        style.borders.right = border(bits(10, 4, 4), bits(10, 23, 7));
+        style.borders.top = border(bits(10, 8, 4), bits(14, 0, 7));
+        style.borders.bottom = border(bits(10, 12, 4), bits(14, 7, 7));
+        // Spec §5.3: only a solid fill, in its foreground colour.
+        style.fill = (bits(14, 26, 6) == SOLID)
+            .then(|| self.xf_color(bits(18, 0, 7)))
+            .flatten();
+        // Spec §5.3.1: a Format record wins over the built-in format, the
+        // last of two with the same identifier.
+        let format_id = u16::from_le_bytes([xf[2], xf[3]]);
+        let custom = self
+            .formats
+            .iter()
+            .rev()
+            .find(|(id, _)| *id == format_id)
+            .map(|(_, code)| code.as_str());
+        let (format, kind) = if let Some(code) = custom {
+            (code, date_kind(code))
+        } else {
+            // The East Asian ids have no string to classify (spec §5.3.1).
+            let format = built_in_format(format_id);
+            (
+                format,
+                built_in_date_kind(format_id).or_else(|| date_kind(format)),
+            )
+        };
+        style.number_format = Some(format.to_owned());
+        (style, kind)
+    }
+
+    /// The colour of an [MS-XLS] 2.5.164 `IcvXF`; 0 is no colour.
+    fn xf_color(&self, icv: u32) -> Option<Color> {
+        match u16::try_from(icv) {
+            Ok(0) | Err(_) => None,
+            Ok(icv) => self.color(icv),
+        }
+    }
+
+    /// The colour of `icv` ([MS-XLS] 2.5.161): 0 to 7 built in, 0x08 to
+    /// 0x3F from the palette; the system colours and the automatic colour
+    /// are absent (spec §5.3).
+    fn color(&self, icv: u16) -> Option<Color> {
+        match icv {
+            0..FIRST_PALETTE_ICV => BUILT_IN_COLORS.get(usize::from(icv)).copied(),
+            _ => self
+                .palette
+                .get(usize::from(icv - FIRST_PALETTE_ICV))
+                .copied(),
+        }
+    }
+}
+
+/// [MS-XLS] 2.5.159 `HorizAlign`.
+fn h_align(alc: u8) -> Option<HAlign> {
+    Some(match alc {
+        0 => HAlign::General,
+        1 => HAlign::Left,
+        2 => HAlign::Center,
+        3 => HAlign::Right,
+        4 => HAlign::Fill,
+        5 => HAlign::Justify,
+        6 => HAlign::CenterContinuous,
+        7 => HAlign::Distributed,
+        _ => return None,
+    })
+}
+
+/// [MS-XLS] 2.5.275 `VertAlign`; an unknown value is absent (spec §9.1).
+fn v_align(alc_v: u8) -> Option<VAlign> {
+    Some(match alc_v {
+        0 => VAlign::Top,
+        1 => VAlign::Center,
+        2 => VAlign::Bottom,
+        3 => VAlign::Justify,
+        4 => VAlign::Distributed,
+        _ => return None,
+    })
+}
+
+/// The rotation and the vertical text of an [MS-XLS] 2.5.289
+/// `XFPropTextRotation`: 0 to 90 counterclockwise, 91 to 180 clockwise, 255
+/// vertical; any other value leaves both absent.
+fn rotation(trot: u8) -> (Option<i16>, Option<bool>) {
+    match trot {
+        0..=90 => (Some(i16::from(trot)), Some(false)),
+        91..=180 => (Some(90 - i16::from(trot)), Some(false)),
+        255 => (None, Some(true)),
+        _ => (None, None),
+    }
+}
+
+/// [MS-XLS] 2.5.15 `BorderStyle`: none for no border or an unknown style.
+fn border_style(dg: u32) -> Option<BorderStyle> {
+    Some(match dg {
+        1 => BorderStyle::Thin,
+        2 => BorderStyle::Medium,
+        3 => BorderStyle::Dashed,
+        4 => BorderStyle::Dotted,
+        5 => BorderStyle::Thick,
+        6 => BorderStyle::Double,
+        7 => BorderStyle::Hair,
+        8 => BorderStyle::MediumDashed,
+        9 => BorderStyle::DashDot,
+        10 => BorderStyle::MediumDashDot,
+        11 => BorderStyle::DashDotDot,
+        12 => BorderStyle::MediumDashDotDot,
+        13 => BorderStyle::SlantDashDot,
+        _ => return None,
+    })
+}
+
+/// The colours of the icv values 0 to 7 ([MS-XLS] 2.5.161), which the
+/// palette does not change.
+const BUILT_IN_COLORS: [Color; 8] = [
+    Color::rgb(0, 0, 0),
+    Color::rgb(0xFF, 0xFF, 0xFF),
+    Color::rgb(0xFF, 0, 0),
+    Color::rgb(0, 0xFF, 0),
+    Color::rgb(0, 0, 0xFF),
+    Color::rgb(0xFF, 0xFF, 0),
+    Color::rgb(0xFF, 0, 0xFF),
+    Color::rgb(0, 0xFF, 0xFF),
+];

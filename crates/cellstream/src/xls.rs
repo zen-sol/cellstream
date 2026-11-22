@@ -17,6 +17,7 @@ mod sst;
 mod string_table;
 mod strings;
 mod styles;
+mod stylesheet;
 mod summary_information;
 
 use std::cell::Cell;

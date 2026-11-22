@@ -503,6 +503,41 @@ impl Hash for Key {
     }
 }
 
+/// `full` without what equals `default`: a Style read from a file holds
+/// only what differs from the default of its Workbook (spec §5.3).
+pub(crate) fn difference(full: Style, default: &Style) -> Style {
+    fn pick<T: PartialEq>(value: Option<T>, default: Option<&T>) -> Option<T> {
+        if value.as_ref() == default {
+            None
+        } else {
+            value
+        }
+    }
+    let mut style = Style::default();
+    style.font.name = pick(full.font.name, default.font.name.as_ref());
+    style.font.size = pick(full.font.size, default.font.size.as_ref());
+    style.font.bold = pick(full.font.bold, default.font.bold.as_ref());
+    style.font.italic = pick(full.font.italic, default.font.italic.as_ref());
+    style.font.underline = pick(full.font.underline, default.font.underline.as_ref());
+    style.font.strikethrough = pick(full.font.strikethrough, default.font.strikethrough.as_ref());
+    style.font.color = pick(full.font.color, default.font.color.as_ref());
+    style.fill = pick(full.fill, default.fill.as_ref());
+    style.borders.top = pick(full.borders.top, default.borders.top.as_ref());
+    style.borders.right = pick(full.borders.right, default.borders.right.as_ref());
+    style.borders.bottom = pick(full.borders.bottom, default.borders.bottom.as_ref());
+    style.borders.left = pick(full.borders.left, default.borders.left.as_ref());
+    style.h_align = pick(full.h_align, default.h_align.as_ref());
+    style.v_align = pick(full.v_align, default.v_align.as_ref());
+    style.wrap_text = pick(full.wrap_text, default.wrap_text.as_ref());
+    style.shrink_to_fit = pick(full.shrink_to_fit, default.shrink_to_fit.as_ref());
+    style.rotation = pick(full.rotation, default.rotation.as_ref());
+    style.vertical_text = pick(full.vertical_text, default.vertical_text.as_ref());
+    style.locked = pick(full.locked, default.locked.as_ref());
+    style.hidden = pick(full.hidden, default.hidden.as_ref());
+    style.number_format = pick(full.number_format, default.number_format.as_ref());
+    style
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
