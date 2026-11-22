@@ -289,7 +289,7 @@ impl<'a> CellRef<'a> {
         self.entry.formula.is_some()
     }
 
-    /// The Formula in Canonical Formula Syntax, without `=`: translated at
+    /// The Formula in Canonical Formula Syntax, with its `=`: translated at
     /// each call, `None` if it cannot be translated (spec §5.2).
     pub fn formula(&self) -> Option<Cow<'a, str>> {
         let (range, shift) = self.entry.formula.clone()?;
@@ -382,7 +382,7 @@ impl Cell {
         self.has_formula
     }
 
-    /// The Formula in Canonical Formula Syntax, without `=`.
+    /// The Formula in Canonical Formula Syntax, with its `=`.
     pub fn formula(&self) -> Option<&str> {
         self.formula.as_deref()
     }
@@ -472,7 +472,7 @@ mod tests {
                     0,
                     Value::String("città"),
                     style(1),
-                    Some(Cow::Borrowed("A2&\"à\""))
+                    Some(Cow::Borrowed("=A2&\"à\""))
                 ),
                 (2, Value::Number(1.5), style(0), None),
                 (
@@ -595,7 +595,7 @@ mod tests {
         assert_eq!(a.value(), Value::String("città"));
         assert_eq!(a.style(), style(1));
         assert!(a.has_formula());
-        assert_eq!(a.formula(), Some("A2&\"à\""));
+        assert_eq!(a.formula(), Some("=A2&\"à\""));
         let columns: Vec<_> = owned.cells().map(|(column, _)| column).collect();
         assert_eq!(columns, [0, 2, 3, 5, 7]);
         assert_eq!(

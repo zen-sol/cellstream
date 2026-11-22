@@ -158,14 +158,14 @@ fn xlsx_formulas_read_back() {
         })
         .collect();
     let expected: Vec<(u16, Value<'_>, Option<String>)> = [
-        "SUM( A2 , A3 )",
-        "SUM(A2,\r\nA3)",
-        "CONCAT(\"a\",\"b\")",
-        "FILTER(A2:A3,A2:A3>1)",
-        "LET(x,1,y,2,x+y)",
-        "\"_x0041_\"&\"<&>\"",
-        "'My Sheet'!A1:B2 Data!B2",
-        "1+1",
+        "=SUM( A2 , A3 )",
+        "=SUM(A2,\r\nA3)",
+        "=CONCAT(\"a\",\"b\")",
+        "=FILTER(A2:A3,A2:A3>1)",
+        "=LET(x,1,y,2,x+y)",
+        "=\"_x0041_\"&\"<&>\"",
+        "='My Sheet'!A1:B2 Data!B2",
+        "=1+1",
     ]
     .iter()
     .zip(&formulas)
@@ -193,23 +193,26 @@ fn excel_formula_limits_are_read() {
     for (name, formula) in [
         (
             "excel-12-formula-8192-characters.xlsx",
-            Some(format!("11{}", "+1".repeat(4_095))),
+            Some(format!("=11{}", "+1".repeat(4_095))),
         ),
-        ("excel-13-formula-64-levels.xlsx", Some(nested(64))),
+        (
+            "excel-13-formula-64-levels.xlsx",
+            Some(format!("={}", nested(64))),
+        ),
         ("excel-13-formula-65-levels.xlsx", None),
         (
             "excel-14-formula-255-arguments.xlsx",
-            Some(format!("SUM({arguments})")),
+            Some(format!("=SUM({arguments})")),
         ),
         (
             "excel-15-formula-255-character-constant.xlsx",
-            Some(format!("LEN(\"z{}\")", "y".repeat(254))),
+            Some(format!("=LEN(\"z{}\")", "y".repeat(254))),
         ),
         (
             "excel-15-formula-256-character-constant.xlsx",
-            Some(format!("LEN(\"z{}\")", "y".repeat(255))),
+            Some(format!("=LEN(\"z{}\")", "y".repeat(255))),
         ),
-        ("excel-16-let-xlpm.xlsx", Some("LET(x,1,x+1)".to_owned())),
+        ("excel-16-let-xlpm.xlsx", Some("=LET(x,1,x+1)".to_owned())),
     ] {
         assert_eq!(read(name), (true, formula), "{name}");
     }
@@ -232,20 +235,20 @@ fn excel_formulas_are_read() {
     }
     assert_eq!(formulas.len(), 70);
     for (row, text) in [
-        (2, "data!A1"),
-        (17, "COUNTIF(data!A1:A3,\">1\")"),
-        (31, "data!A1:A2 data!A2:A3"),
-        (40, "SUM('data:Altro foglio'!B1)"),
-        (53, "#REF!+1"),
-        (54, "'Altro foglio'!#REF!"),
-        (59, "SUM( data!A1, data!A2 )"),
-        (60, "CONCAT(\"a\",\"b\")"),
-        (61, "XLOOKUP(2,data!A1:A3,data!B1:B3)"),
-        (62, "SUM({1,2;3,4})"),
-        (66, "\"_x0041_\""),
-        (68, "XFE1"),
-        (69, "_xlfn.MYFUNCTION(1)"),
-        (70, "\"\""),
+        (2, "=data!A1"),
+        (17, "=COUNTIF(data!A1:A3,\">1\")"),
+        (31, "=data!A1:A2 data!A2:A3"),
+        (40, "=SUM('data:Altro foglio'!B1)"),
+        (53, "=#REF!+1"),
+        (54, "='Altro foglio'!#REF!"),
+        (59, "=SUM( data!A1, data!A2 )"),
+        (60, "=CONCAT(\"a\",\"b\")"),
+        (61, "=XLOOKUP(2,data!A1:A3,data!B1:B3)"),
+        (62, "=SUM({1,2;3,4})"),
+        (66, "=\"_x0041_\""),
+        (68, "=XFE1"),
+        (69, "=_xlfn.MYFUNCTION(1)"),
+        (70, "=\"\""),
     ] {
         assert!(
             formulas.contains(&(row, text.to_owned())),
@@ -264,10 +267,10 @@ fn excel_shared_formulas_are_read() {
             "formulas.xlsx",
             1,
             5,
-            (|r: u32| format!("A{r}*10")) as fn(u32) -> String,
+            (|r: u32| format!("=A{r}*10")) as fn(u32) -> String,
         ),
         ("excel-11-formulas.xlsx", 2, 41, |r: u32| {
-            format!("IF(B{r}=C{r},\"ok\",\"DIFF\")")
+            format!("=IF(B{r}=C{r},\"ok\",\"DIFF\")")
         }),
     ] {
         let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
@@ -317,8 +320,8 @@ fn excel_array_formulas_are_read() {
     assert_eq!(
         cells,
         [
-            cell(1, 4, 2.0, Some("A1:A5*2")),
-            cell(1, 5, 1.0, Some("SEQUENCE(3)")),
+            cell(1, 4, 2.0, Some("=A1:A5*2")),
+            cell(1, 5, 1.0, Some("=SEQUENCE(3)")),
             cell(2, 4, 4.0, None),
             cell(2, 5, 2.0, None),
             cell(3, 4, 6.0, None),
@@ -462,24 +465,24 @@ fn excel_rich_errors_are_read() {
     assert_eq!(
         cells,
         [
-            (2, 1, error(ErrorValue::Spill), some("SEQUENCE(1,2)")),
-            (2, 7, number(2.0), some("D2:D4+@F2:F4")),
-            (3, 1, number(2.0), some("D2:D4")),
+            (2, 1, error(ErrorValue::Spill), some("=SEQUENCE(1,2)")),
+            (2, 7, number(2.0), some("=D2:D4+@F2:F4")),
+            (3, 1, number(2.0), some("=D2:D4")),
             (3, 7, number(3.0), None),
-            (3, 9, number(1.0), some("SEQUENCE(@D2:D4)")),
+            (3, 9, number(1.0), some("=SEQUENCE(@D2:D4)")),
             (
                 4,
                 1,
                 error(ErrorValue::Calc),
-                some("FILTER(D2:D4,D2:D4>100)")
+                some("=FILTER(D2:D4,D2:D4>100)")
             ),
             (4, 7, number(4.0), None),
             (4, 9, number(2.0), None),
-            (5, 1, number(6.0), some("SUM(F2#)")),
+            (5, 1, number(6.0), some("=SUM(F2#)")),
             (6, 1, error(ErrorValue::Spill), None),
             (7, 1, error(ErrorValue::Calc), None),
-            (8, 1, number(3.0), some("SUM(D2,\r\nD3)")),
-            (9, 1, error(ErrorValue::Value), some("INDEX(D2:D4,0)")),
+            (8, 1, number(3.0), some("=SUM(D2,\r\nD3)")),
+            (9, 1, error(ErrorValue::Value), some("=INDEX(D2:D4,0)")),
         ]
     );
 }

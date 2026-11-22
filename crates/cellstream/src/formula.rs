@@ -124,7 +124,7 @@ fn is_external(kind: &OperandKind) -> bool {
 }
 
 /// The Formula of the decoded text of an xlsx `<f>` in Canonical Formula
-/// Syntax, without `=`; `None` if it cannot be translated (spec §5.2):
+/// Syntax, with its `=`; `None` if it cannot be translated (spec §5.2):
 /// outside the grammar,
 /// nested more than 64 levels or referring to another Workbook. The
 /// relative references move by `shift`; one moved off the grid gives
@@ -143,8 +143,7 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
     })
     .ok()?;
     as_read(&mut formula.expr);
-    let canonical = emit::canonical(&formula);
-    canonical.strip_prefix('=').map(str::to_owned)
+    Some(emit::canonical(&formula))
 }
 
 /// The last 0-based row of the xlsx grid (spec §9.0).
