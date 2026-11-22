@@ -1273,10 +1273,12 @@ mod tests {
             .collect()
     }
 
-    // Spec §5.3: theme colours in Excel's order (0/1 and 2/3 swapped, to
-    // confirm in 4.22), a system colour by its lastClr, the tint with HLSMAX
-    // 240, the default palette, theme > rgb > indexed ([MS-OI29500]
-    // 2.1.704 a); auto, indexed 64 and a theme past the scheme are absent.
+    // Spec §5.3: theme colours in Excel's order (0/1 and 2/3 swapped,
+    // confirmed by `theme-colors.ods` in 4.22), a system colour by its
+    // lastClr, the tint with HLSMAX 240 (white with tint -0.5 is `808080`
+    // in `theme-colors.ods`), the default palette, theme > rgb > indexed
+    // ([MS-OI29500] 2.1.704 a); auto, indexed 64 and a theme past the
+    // scheme are absent.
     #[test]
     fn colors_resolve_as_excel_does() {
         let colors = font_colors(
@@ -1315,7 +1317,7 @@ mod tests {
                 None,
                 None,
                 None,
-                rgb(0x7F_7F7F),
+                rgb(0x80_8080),
             ]
         );
         // The default font, theme 1, is dk1: the same as the default.

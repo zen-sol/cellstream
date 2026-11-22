@@ -329,6 +329,111 @@ fn excel_array_formulas_are_read() {
     );
 }
 
+/// The fills of `theme-colors.ods` as Excel desktop resolved them: rows 2–13
+/// are the theme colors in the order of `XlThemeColor` (theme index 0, 1,
+/// 2, 3, 4–11), columns B–I the tints 0, −0.5, −0.25, −0.1, 0.25, 0.4, 0.6,
+/// 0.8.
+const EXCEL_TINTS: [[&str; 8]; 12] = [
+    [
+        "FFFFFF", "808080", "BFBFBF", "E6E6E6", "FFFFFF", "FFFFFF", "FFFFFF", "FFFFFF",
+    ],
+    [
+        "000000", "000000", "000000", "000000", "404040", "666666", "999999", "CCCCCC",
+    ],
+    [
+        "E8E8E8", "747474", "ADADAD", "D0D0D0", "EDEDED", "F0F0F0", "F5F5F5", "FAFAFA",
+    ],
+    [
+        "0E2841", "061320", "0B1D2F", "0D2339", "215C98", "2D7DCE", "70A8E0", "B8D3EF",
+    ],
+    [
+        "156082", "0B3040", "104861", "135673", "229ACE", "44B3E1", "83CCEB", "C0E6F5",
+    ],
+    [
+        "E97132", "7E350E", "BE5014", "E46018", "EE9564", "F1A983", "F7C7AC", "FBE2D5",
+    ],
+    [
+        "196B24", "0D3512", "12501A", "165F20", "2BB73D", "47D359", "83E28E", "C1F0C8",
+    ],
+    [
+        "0F9ED5", "074F69", "0C769E", "0E8DBE", "38BEF1", "61CBF3", "94DCF8", "CAEDFB",
+    ],
+    [
+        "A02B93", "51154A", "782170", "8F2785", "CE4AC1", "D86DCD", "E49EDD", "F2CEEF",
+    ],
+    [
+        "4EA72E", "275317", "3C7D22", "479629", "73CE51", "8ED973", "B5E6A2", "DAF2D0",
+    ],
+    [
+        "467886", "233C43", "345A65", "3F6B78", "68A0B0", "86B3BF", "AECCD5", "D7E6EA",
+    ],
+    [
+        "96607D", "4B303F", "71485E", "875670", "B3869D", "C19DB0", "D6BECB", "EBDEE4",
+    ],
+];
+
+// Spec §5.3 (4.22): the theme colors with tints of `theme-colors.xlsx` give
+// the RGB Excel writes in `theme-colors.ods`, but for 11 of 96 fills (all
+// with a positive tint), off by at most 2 per channel: Excel's exact
+// rounding is not known (futuro issue).
+#[test]
+fn theme_tints_are_those_of_excel() {
+    let mut reader = open_path(fixture("theme-colors.xlsx"), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut fills = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        let at = row.index() + 1;
+        let styles: Vec<_> = row
+            .cells()
+            .filter(|(column, _)| (1..=8).contains(column))
+            .map(|(column, cell)| (column, cell.style()))
+            .collect();
+        for (column, style) in styles {
+            if (2..=13).contains(&at) {
+                fills.push((at, column, reader.style(style).fill));
+            }
+        }
+    }
+    assert_eq!(fills.len(), 96);
+    let mut off = Vec::new();
+    for (row, column, fill) in fills {
+        let excel = EXCEL_TINTS[row as usize - 2][usize::from(column) - 1];
+        let fill = fill.unwrap();
+        let ours = [fill.r(), fill.g(), fill.b()];
+        let channel = |at: usize| u8::from_str_radix(&excel[at..at + 2], 16).unwrap();
+        let theirs = [channel(0), channel(2), channel(4)];
+        if ours != theirs {
+            let gap = ours
+                .iter()
+                .zip(theirs)
+                .map(|(a, b)| a.abs_diff(b))
+                .max()
+                .unwrap();
+            assert!(
+                gap <= 2,
+                "row {row} column {column}: {ours:02X?} vs {excel}"
+            );
+            off.push((row, column));
+        }
+    }
+    assert_eq!(
+        off,
+        [
+            (3, 5),
+            (3, 6),
+            (3, 7),
+            (3, 8),
+            (10, 5),
+            (11, 5),
+            (11, 6),
+            (11, 7),
+            (11, 8),
+            (12, 5),
+            (13, 5)
+        ]
+    );
+}
+
 // Spec §9.1, §10.2: `excel-07-shared-strings.xlsx`, written by the phase 2
 // checklist and resaved by Excel desktop: 5000 rows with a long string in A
 // and one of seven repeated strings in B; with the smallest Memory Budget

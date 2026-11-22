@@ -1,0 +1,25 @@
+﻿{
+    "generatedAt":  "2026-11-22T14:58:48Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+                  "rich-errors B2: shows \u0027########\u0027, Formula2 \u0027=SEQUENCE(1,2)\u0027",
+                  "rich-errors B3: shows \u00272\u0027, Formula2 \u0027=@D2:D4\u0027",
+                  "rich-errors B4: shows \u0027#CALC!\u0027, Formula2 \u0027=FILTER(D2:D4,D2:D4\u003e100)\u0027",
+                  "rich-errors B5: shows \u00276\u0027, Formula2 \u0027=SUM(F2#)\u0027",
+                  "rich-errors B6: shows \u0027########\u0027, Formula2 \u0027#SPILL!\u0027",
+                  "rich-errors B7: shows \u0027#CALC!\u0027, Formula2 \u0027#CALC!\u0027",
+                  "rich-errors B8: shows \u00273\u0027, Formula2 \u0027=SUM(D2,\nD3)\u0027",
+                  "rich-errors B9: shows \u0027#VALORE!\u0027, Formula2 \u0027=@INDEX(D2:D4,0)\u0027",
+                  "rich-errors H2: shows \u00272\u0027, Formula2 \u0027=D2:D4+@F2:F4\u0027",
+                  "rich-errors J3: shows \u00271\u0027, Formula2 \u0027=SEQUENCE(@D2:D4)\u0027"
+              ]
+}

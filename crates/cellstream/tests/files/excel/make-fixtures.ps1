@@ -16,6 +16,8 @@
 param(
     [string[]] $Only = @()
 )
+# `powershell -File` passes `-Only a,b` as the single string "a,b".
+$Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 $ErrorActionPreference = 'Stop'
 $Out = $PSScriptRoot
@@ -33,6 +35,7 @@ $xlContinuous = 1; $xlDash = -4115; $xlDot = -4118; $xlDouble = -4119
 $xlDashDot = 4; $xlDashDotDot = 5; $xlSlantDashDot = 13
 $xlHairline = 1; $xlThin = 2; $xlMedium = -4138; $xlThick = 4
 $xlSheetHidden = 0; $xlSheetVeryHidden = 2
+$xlPasteValues = -4163
 
 # --- Display scaling -------------------------------------------------------
 # Column widths depend on the screen DPI, so Excel must run at 100% (96 DPI).
@@ -560,6 +563,90 @@ function Build-ColumnWidths {
     }
 }
 
+# --- rich-errors (phase 4, 4.22) -------------------------------------------
+# What Excel writes for the facts spec §5.2 and §9.1 leave to this fixture:
+# the new Error Values, stored as Rich Values ([MS-XLSX] 2.3.6.1.3), as a
+# Cached Result and as a value (the fallback <v>, the richData parts); the
+# file form of `A1#` and `@`; a Formula on two lines (LF in <f>, 4.19).
+# A label in A, the case in B; Formula2 gives the dynamic-array meaning.
+function Build-RichErrors {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'errors'
+    Set-Value $ws.Range('A1') ('case'); Set-Value $ws.Range('B1') ('cell')
+    for ($i = 0; $i -lt 3; $i++) { Set-Value $ws.Cells.Item(2 + $i, 4) ($i + 1) }   # D2:D4 = 1, 2, 3
+    $ws.Range('F2').Formula2 = '=SEQUENCE(3)'                                      # spills F2:F4
+    # (row, label, Formula). An [ordered] dictionary would index an integer
+    # key by position, so the rows are a plain list.
+    $rows = @(
+        @(2, 'spill: #SPILL! as Cached Result', '=SEQUENCE(1,2)'),                 # C2 blocks it
+        @(3, 'single: @ on a range', '=@D2:D4'),
+        @(4, 'calc: #CALC! as Cached Result', '=FILTER(D2:D4,D2:D4>100)'),
+        @(5, 'anchor: spill reference F2#', '=SUM(F2#)'),
+        @(8, 'two lines: LF inside the Formula', "=SUM(D2,`nD3)"),
+        @(9, 'single on a function', '=@INDEX(D2:D4,0)')
+    )
+    foreach ($case in $rows) {
+        Set-Value $ws.Cells.Item($case[0], 1) ($case[1])
+        $ws.Cells.Item($case[0], 2).Formula2 = $case[2]
+    }
+    Set-Value $ws.Range('C2') ('blocker')
+    # `@` inside a Formula that spills: there Excel cannot store a legacy
+    # Formula, so `@` must be in the file (`_xlfn.SINGLE`?). Label in G.
+    Set-Value $ws.Range('G2') ('single in a spilling Formula (H2:H4)')
+    $ws.Range('H2').Formula2 = '=D2:D4+@F2:F4'
+    Set-Value $ws.Range('G3') ('single as an argument of a spilling Formula (J3:J4)')
+    $ws.Range('J3').Formula2 = '=SEQUENCE(@D2:D4)'
+    # The new errors as values: Paste Special > Values of the Cells above.
+    Set-Value $ws.Range('A6') ('spill as a value (pasted values of B2)')
+    $ws.Range('B2').Copy() | Out-Null; [void]$ws.Range('B6').PasteSpecial($xlPasteValues)
+    Set-Value $ws.Range('A7') ('calc as a value (pasted values of B4)')
+    $ws.Range('B4').Copy() | Out-Null; [void]$ws.Range('B7').PasteSpecial($xlPasteValues)
+    foreach ($address in @('B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'H2', 'J3')) {
+        $c = $ws.Range($address)
+        $log.notes += "rich-errors ${address}: shows '$($c.Text)', Formula2 '$($c.Formula2)'"
+    }
+    Save-All $wb 'rich-errors' @('xlsx')
+    $wb.Close($false)
+}
+
+# --- theme-colors (phase 4, 4.22) ------------------------------------------
+# Theme colors with tints, as fill (B..I) and as font (K..R), on the 12
+# XlThemeColor values (rows 2..13), saved in xlsx and ods: the ods holds the
+# RGB Excel resolves, the xlsx the theme index and tint. Confirms HLSMAX 240
+# of spec §5.3 (4.8), the order of the theme index and sysClr -> lastClr
+# (4.14).
+function Build-ThemeColors {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'theme'
+    # All doubles: the COM binder keeps the type of the first value assigned
+    # to TintAndShade (see Set-Value), and an integer 0 would make the rest
+    # fail.
+    [double[]] $tints = @(0.0, -0.5, -0.25, -0.1, 0.25, 0.4, 0.6, 0.8)
+    $names = @('dark1', 'light1', 'dark2', 'light2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6', 'hyperlink', 'followed hyperlink')
+    Set-Value $ws.Range('A1') ('XlThemeColor \ tint (fill B..I, font K..R)')
+    for ($t = 0; $t -lt $tints.Count; $t++) {
+        Set-Value $ws.Cells.Item(1, 2 + $t) ([string]$tints[$t])
+        Set-Value $ws.Cells.Item(1, 11 + $t) ([string]$tints[$t])
+    }
+    for ($k = 1; $k -le 12; $k++) {
+        $row = $k + 1
+        Set-Value $ws.Cells.Item($row, 1) ("$k $($names[$k - 1])")
+        for ($t = 0; $t -lt $tints.Count; $t++) {
+            # The UI offers only theme colors 1..10: Excel may refuse 11
+            # and 12 through COM; the log says which ones.
+            try {
+                $fill = $ws.Cells.Item($row, 2 + $t).Interior
+                $fill.ThemeColor = $k; $fill.TintAndShade = $tints[$t]
+            } catch { $log.notes += "theme-colors: fill $k tint $($tints[$t]) refused: $($_.Exception.Message)" }
+            $font = $ws.Cells.Item($row, 11 + $t)
+            Set-Value $font ('Aa')
+            try {
+                $font.Font.ThemeColor = $k; $font.Font.TintAndShade = $tints[$t]
+            } catch { $log.notes += "theme-colors: font $k tint $($tints[$t]) refused: $($_.Exception.Message)" }
+        }
+    }
+    Save-All $wb 'theme-colors' @('xlsx', 'ods')
+    $wb.Close($false)
+}
+
 # --- properties ------------------------------------------------------------
 function Build-Properties {
     $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'properties'
@@ -643,7 +730,7 @@ $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
     'styles' = ${function:Build-Styles}; 'merged' = ${function:Build-Merged}; 'column-widths' = ${function:Build-ColumnWidths}
     'properties' = ${function:Build-Properties}; 'sheets' = ${function:Build-Sheets}; 'protection' = ${function:Build-Protection}
-    'macro' = ${function:Build-Macro}
+    'macro' = ${function:Build-Macro}; 'rich-errors' = ${function:Build-RichErrors}; 'theme-colors' = ${function:Build-ThemeColors}
 }
 foreach ($k in $builders.Keys) {
     if (Test-Wanted $k) { Write-Host $k; & $builders[$k] }
