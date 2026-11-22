@@ -8,6 +8,7 @@
 use std::collections::VecDeque;
 use std::io::{Read, Seek};
 
+use super::cell::error_value;
 use super::container::BOF;
 use super::record::kind;
 use super::records::{Records, broken};
@@ -521,21 +522,6 @@ impl SheetRows {
 fn cell_header(data: &[u8]) -> (u16, u16, u16) {
     let field = |at: usize| u16::from_le_bytes([data[at], data[at + 1]]);
     (field(0), field(2), field(4))
-}
-
-/// The Error Value of an [MS-XLS] 2.5.198.2 `BErr`.
-fn error_value(code: u8) -> Option<ErrorValue> {
-    Some(match code {
-        0x00 => ErrorValue::Null,
-        0x07 => ErrorValue::Div0,
-        0x0F => ErrorValue::Value,
-        0x17 => ErrorValue::Ref,
-        0x1D => ErrorValue::Name,
-        0x24 => ErrorValue::Num,
-        0x2A => ErrorValue::Na,
-        0x2B => ErrorValue::GettingData,
-        _ => return None,
-    })
 }
 
 /// The number of an [MS-XLS] 2.5.217 `RkNumber`: with `fInt` a signed

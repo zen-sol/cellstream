@@ -1,0 +1,584 @@
+//! The decompiler of xls Formulas (spec §5.2, §9.2): the `Rgce` of a
+//! `CellParsedFormula` ([MS-XLS] 2.5.198.3), Ptg tokens in reverse Polish
+//! order, to a Formula in Canonical Formula Syntax.
+
+use super::ptg;
+use crate::formula::ast::{Constant, Expr, Formula, InfixOp, Operand, OperandKind, PrefixOp};
+use crate::formula::{MAX_NESTING, canonical};
+use crate::xls::cell::error_value;
+
+/// The Formula of `rgce` in Canonical Formula Syntax, with its `=`; `None`
+/// if it cannot be translated (spec §5.2): a Ptg unknown, cut short or out
+/// of place.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the xls reader reads Formulas from 4.32")
+)]
+pub(in crate::xls) fn decompile(rgce: &[u8]) -> Option<String> {
+    let mut tokens = Tokens { rest: rgce };
+    let mut stack = Stack::default();
+    while let Some(ptg) = tokens.u8() {
+        let item = match ptg {
+            ptg::STR => constant(Constant::Text(tokens.short_string()?)),
+            ptg::ERR => constant(Constant::Error(error_value(tokens.u8()?)?)),
+            ptg::BOOL => constant(Constant::Bool(match tokens.u8()? {
+                0 => false,
+                1 => true,
+                _ => return None,
+            })),
+            ptg::INT => constant(Constant::Number(f64::from(u16::from_le_bytes(
+                tokens.bytes()?,
+            )))),
+            ptg::NUM => number(f64::from_le_bytes(tokens.bytes()?))?,
+            ptg::ADD..=ptg::NE => {
+                let right = stack.pop()?;
+                let left = stack.pop()?;
+                let op = *VALUE_OPERATORS.get(usize::from(ptg - ptg::ADD))?;
+                binary(left, op, right)?
+            }
+            ptg::UPLUS => stack.pop_item()?.prefix(PrefixOp::Plus)?,
+            ptg::UMINUS => stack.pop_item()?.prefix(PrefixOp::Minus)?,
+            ptg::PERCENT => stack.pop()?.percent()?,
+            ptg::PAREN => stack.pop()?.paren()?,
+            // Each of these PtgAttr tokens is four bytes long; spaces are not
+            // read back (spec §5.2, user decision 4.31).
+            ptg::ATTR => match tokens.bytes::<3>()? {
+                [
+                    ptg::ATTR_SEMI
+                    | ptg::ATTR_SPACE
+                    | ptg::ATTR_SPACE_SEMI
+                    | ptg::ATTR_BAXCEL
+                    | ptg::ATTR_BAXCEL_SEMI,
+                    ..,
+                ] => continue,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        stack.items.push(item);
+    }
+    let expr = stack.pop().filter(|_| stack.items.is_empty())?.expr;
+    Some(canonical(&Formula { expr }))
+}
+
+/// The operands read and not yet used by an operator.
+#[derive(Default)]
+struct Stack {
+    items: Vec<Item>,
+}
+
+impl Stack {
+    /// The last operand, its prefix operators still apart.
+    fn pop_item(&mut self) -> Option<Item> {
+        self.items.pop()
+    }
+
+    /// The last operand, its prefix operators in its expression.
+    fn pop(&mut self) -> Option<Item> {
+        self.items.pop().map(Item::folded)
+    }
+}
+
+/// An operand on the [`Stack`]: an expression, the prefix operators applied
+/// to it so far, the last applied last, and the parentheses and calls
+/// nested in it at most. A run of prefix operators becomes a single
+/// [`Expr::Prefix`] once the operand is used, in the order of the text, so a
+/// long run costs no more than its length.
+struct Item {
+    expr: Expr,
+    prefix: Vec<PrefixOp>,
+    depth: u32,
+}
+
+impl Item {
+    fn new(expr: Expr) -> Self {
+        Self {
+            expr,
+            prefix: Vec::new(),
+            depth: 0,
+        }
+    }
+
+    /// The operand with its prefix operators in its expression.
+    fn folded(self) -> Self {
+        if self.prefix.is_empty() {
+            return self;
+        }
+        Self {
+            expr: Expr::Prefix {
+                ops: self
+                    .prefix
+                    .into_iter()
+                    .rev()
+                    .map(|op| (String::new(), op))
+                    .collect(),
+                expr: Box::new(self.expr),
+            },
+            prefix: Vec::new(),
+            depth: self.depth,
+        }
+    }
+
+    /// The operand between parentheses; `None` beyond the levels of nesting
+    /// of the parser (spec §5.2).
+    fn paren(self) -> Option<Self> {
+        let item = self.folded();
+        let depth = item.depth + 1;
+        (depth <= MAX_NESTING).then(|| Self {
+            expr: operand(OperandKind::Paren(Box::new(item.expr))),
+            prefix: Vec::new(),
+            depth,
+        })
+    }
+
+    /// `op` applied to the operand. The parser reads `-x%` as `(-x)%` and
+    /// `-1+2` as `(-1)+2`: an operand that holds together less than a
+    /// prefix operator goes between parentheses.
+    fn prefix(mut self, op: PrefixOp) -> Option<Self> {
+        if self.prefix.is_empty() && binding(&self.expr) <= UNARY {
+            self = self.paren()?;
+        }
+        self.prefix.push(op);
+        Some(self)
+    }
+
+    /// The operand followed by `%`. The parser reads `-x%` as `(-x)%`, so
+    /// only an infix chain of values goes between parentheses.
+    fn percent(self) -> Option<Self> {
+        let Self { expr, depth, .. } = self.folded();
+        if let Expr::Percent { expr, mut spaces } = expr {
+            spaces.push(String::new());
+            return Some(Self {
+                expr: Expr::Percent { expr, spaces },
+                prefix: Vec::new(),
+                depth,
+            });
+        }
+        let mut inner = Self {
+            expr,
+            prefix: Vec::new(),
+            depth,
+        };
+        if binding(&inner.expr) < UNARY {
+            inner = inner.paren()?;
+        }
+        Some(Self {
+            expr: Expr::Percent {
+                expr: Box::new(inner.expr),
+                spaces: vec![String::new()],
+            },
+            prefix: Vec::new(),
+            depth: inner.depth,
+        })
+    }
+}
+
+/// The Ptg tokens left to read.
+struct Tokens<'a> {
+    rest: &'a [u8],
+}
+
+impl Tokens<'_> {
+    fn u8(&mut self) -> Option<u8> {
+        let (&byte, rest) = self.rest.split_first()?;
+        self.rest = rest;
+        Some(byte)
+    }
+
+    fn bytes<const N: usize>(&mut self) -> Option<[u8; N]> {
+        let (bytes, rest) = self.rest.split_first_chunk::<N>()?;
+        self.rest = rest;
+        Some(*bytes)
+    }
+
+    /// An [MS-XLS] 2.5.240 `ShortXLUnicodeString`: `cch`, `fHighByte`, then
+    /// the characters, one byte each or UTF-16; a lone surrogate becomes
+    /// U+FFFD, as in the other strings of xls (spec §9.2).
+    fn short_string(&mut self) -> Option<String> {
+        let count = usize::from(self.u8()?);
+        let high = self.u8()? & 0x01 == 1;
+        let width = if high { 2 } else { 1 };
+        let (chars, rest) = self.rest.split_at_checked(count * width)?;
+        self.rest = rest;
+        Some(if high {
+            let units: Vec<u16> = chars
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&unit| u16::from_le_bytes(unit))
+                .collect();
+            String::from_utf16_lossy(&units)
+        } else {
+            chars.iter().map(|&byte| char::from(byte)).collect()
+        })
+    }
+}
+
+/// The value operators from `PtgAdd` (0x03) to `PtgNe` (0x0E), in the
+/// order of their first byte ([MS-XLS] 2.5.198.25).
+const VALUE_OPERATORS: [InfixOp; 12] = [
+    InfixOp::Add,
+    InfixOp::Subtract,
+    InfixOp::Multiply,
+    InfixOp::Divide,
+    InfixOp::Power,
+    InfixOp::Concat,
+    InfixOp::Less,
+    InfixOp::LessEqual,
+    InfixOp::Equal,
+    InfixOp::GreaterEqual,
+    InfixOp::Greater,
+    InfixOp::NotEqual,
+];
+
+/// How tightly an expression holds together as an operand, as the parser
+/// of the Canonical Formula Syntax reads it: an infix chain by twice its
+/// level, the prefix operators and `%` between `^` and the reference
+/// operators (ECMA-376-1 §18.17.2.2), an operand above all.
+fn binding(expr: &Expr) -> u8 {
+    match expr {
+        Expr::Infix { rest, .. } => rest.first().map_or(u8::MAX, |(op, _)| 2 * op.level()),
+        Expr::Prefix { .. } | Expr::Percent { .. } => UNARY,
+        Expr::Operand(_) => u8::MAX,
+    }
+}
+
+/// The [`binding`] of the prefix operators and `%`.
+const UNARY: u8 = 2 * crate::formula::ast::POWER + 1;
+
+/// `left op right`, with parentheses around an operand that holds together
+/// less than the operator: on the left less than its level, on the right
+/// as much or less, since the operators of a level read left to right.
+fn binary(left: Item, op: InfixOp, right: Item) -> Option<Item> {
+    let level = 2 * op.level();
+    let left = if binding(&left.expr) < level {
+        left.paren()?
+    } else {
+        left
+    };
+    let right = if binding(&right.expr) <= level {
+        right.paren()?
+    } else {
+        right
+    };
+    let depth = left.depth.max(right.depth);
+    let expr = match left.expr {
+        // The parser keeps the operators of a level in a single chain.
+        Expr::Infix { first, mut rest }
+            if rest
+                .first()
+                .is_some_and(|(chained, _)| chained.level() == op.level()) =>
+        {
+            rest.push((op, right.expr));
+            Expr::Infix { first, rest }
+        }
+        left => Expr::Infix {
+            first: Box::new(left),
+            rest: vec![(op, right.expr)],
+        },
+    };
+    Some(Item {
+        expr,
+        prefix: Vec::new(),
+        depth,
+    })
+}
+
+/// `kind` as an expression, without whitespace.
+fn operand(kind: OperandKind) -> Expr {
+    Expr::Operand(Operand {
+        before: String::new(),
+        kind,
+        after: String::new(),
+    })
+}
+
+fn constant(value: Constant) -> Item {
+    Item::new(operand(OperandKind::Constant(value)))
+}
+
+/// [MS-XLS] 2.5.198.79 `PtgNum`, an `Xnum`: a negative one as a minus
+/// before its absolute value, the form the AST gives a sign. Spec §5.2: NaN
+/// and the infinities cannot be translated.
+fn number(value: f64) -> Option<Item> {
+    if !value.is_finite() {
+        return None;
+    }
+    let item = constant(Constant::Number(value.abs()));
+    if value < 0.0 {
+        item.prefix(PrefixOp::Minus)
+    } else {
+        Some(item)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::compiler::tests::{PROBES, excel};
+    use super::*;
+
+    // [MS-XLS] 2.5.198.66 PtgInt.
+    #[test]
+    fn an_integer() {
+        assert_eq!(decompile(&[0x1E, 1, 0]).as_deref(), Some("=1"));
+    }
+
+    fn num(value: f64) -> Vec<u8> {
+        let mut rgce = vec![0x1F];
+        rgce.extend(value.to_le_bytes());
+        rgce
+    }
+
+    // [MS-XLS] 2.5.198.89 PtgStr (a 2.5.240 ShortXLUnicodeString),
+    // 2.5.198.42 PtgBool, 2.5.198.57 PtgErr and 2.5.198.79 PtgNum, in
+    // Canonical Formula Syntax (spec §5.2).
+    #[test]
+    fn constants() {
+        for (rgce, text) in [
+            (vec![0x17, 3, 0, b'a', b'"', b'b'], "=\"a\"\"b\""),
+            (vec![0x17, 2, 1, 0xAC, 0x20, 0x3D, 0xD8], "=\"€\u{FFFD}\""),
+            (vec![0x17, 1, 0, 0xE0], "=\"à\""),
+            (vec![0x1D, 0], "=FALSE"),
+            (vec![0x1C, 0x07], "=#DIV/0!"),
+            (vec![0x1C, 0x2B], "=#GETTING_DATA"),
+            (num(-2.5), "=-2.5"),
+            (num(-0.0), "=0"),
+            (num(1e-7), "=1E-7"),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{rgce:02X?}");
+        }
+    }
+
+    // Spec §5.2 (user decision 4.31): what cannot be translated gives
+    // `None`, never an error: a Ptg unknown or cut short, a constant out of
+    // its range, tokens that make no single expression.
+    #[test]
+    fn broken_tokens_give_none() {
+        for rgce in [
+            vec![],
+            vec![0x00],
+            vec![0xFF],
+            vec![0x1E, 1],
+            vec![0x17, 2, 0, b'a'],
+            vec![0x17, 1, 1, b'a'],
+            vec![0x1D, 2],
+            vec![0x1C, 0x01],
+            num(f64::NAN),
+            num(f64::INFINITY),
+            num(f64::NEG_INFINITY),
+            vec![0x1E, 1, 0, 0x1E, 2, 0],
+        ] {
+            assert_eq!(decompile(&rgce), None, "{rgce:02X?}");
+        }
+    }
+
+    /// `PtgInt` of `value`.
+    fn int(value: u16) -> Vec<u8> {
+        let mut rgce = vec![0x1E];
+        rgce.extend(value.to_le_bytes());
+        rgce
+    }
+
+    /// The tokens of `parts` one after the other.
+    fn tokens(parts: &[&[u8]]) -> Vec<u8> {
+        parts.concat()
+    }
+
+    // [MS-XLS] 2.5.198.104 `binary-value-expression`: both operands, then
+    // the operator (2.5.198.26 PtgAdd to 2.5.198.78 PtgNe).
+    #[test]
+    fn value_operators() {
+        let (one, two) = (int(1), int(2));
+        for (op, text) in [
+            (0x03, "=1+2"),
+            (0x04, "=1-2"),
+            (0x05, "=1*2"),
+            (0x06, "=1/2"),
+            (0x07, "=1^2"),
+            (0x08, "=1&2"),
+            (0x09, "=1<2"),
+            (0x0A, "=1<=2"),
+            (0x0B, "=1=2"),
+            (0x0C, "=1>=2"),
+            (0x0D, "=1>2"),
+            (0x0E, "=1<>2"),
+        ] {
+            let rgce = tokens(&[&one, &two, &[op]]);
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{op:02X}");
+        }
+        assert_eq!(decompile(&tokens(&[&one, &[0x03]])), None);
+    }
+
+    // Spec §5.2 (user decision 4.31): without a PtgParen, the parentheses
+    // the precedence of ECMA-376-1 §18.17.2.2 needs are added, so the text
+    // keeps the meaning of the tokens; operators of a level read left to
+    // right.
+    #[test]
+    fn precedence_adds_the_parentheses_it_needs() {
+        let (one, two, three) = (int(1), int(2), int(3));
+        let (add, sub, mul, power) = (&[0x03][..], &[0x04][..], &[0x05][..], &[0x07][..]);
+        for (rgce, text) in [
+            (tokens(&[&one, &two, add, &three, mul]), "=(1+2)*3"),
+            (tokens(&[&one, &two, &three, add, mul]), "=1*(2+3)"),
+            (tokens(&[&one, &two, &three, mul, add]), "=1+2*3"),
+            (tokens(&[&one, &two, mul, &three, add]), "=1*2+3"),
+            (tokens(&[&one, &two, sub, &three, sub]), "=1-2-3"),
+            (tokens(&[&one, &two, &three, sub, sub]), "=1-(2-3)"),
+            (tokens(&[&one, &two, power, &three, power]), "=1^2^3"),
+            (tokens(&[&one, &two, &three, power, power]), "=1^(2^3)"),
+            (tokens(&[&one, &two, &three, add, &[0x0B]]), "=1=2+3"),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
+        }
+    }
+
+    // [MS-XLS] 2.5.198.104 `unary-expression` (2.5.198.95 PtgUplus,
+    // 2.5.198.93 PtgUminus, 2.5.198.81 PtgPercent) and
+    // `display-precedence-specifier` (2.5.198.80 PtgParen). The prefix
+    // operators bind tighter than `%`, and both tighter than `^` (spec
+    // §5.2, ECMA-376-1 §18.17.2.2): parentheses only where the tokens need
+    // them.
+    #[test]
+    fn unary_operators_and_parentheses() {
+        let (one, two) = (int(1), int(2));
+        let (plus, minus, percent, paren) = (&[0x12][..], &[0x13][..], &[0x14][..], &[0x15][..]);
+        let (add, power) = (&[0x03][..], &[0x07][..]);
+        for (rgce, text) in [
+            (tokens(&[&one, plus]), "=+1"),
+            (tokens(&[&one, minus]), "=-1"),
+            (tokens(&[&one, percent]), "=1%"),
+            (tokens(&[&one, minus, minus]), "=--1"),
+            (tokens(&[&one, plus, minus]), "=-+1"),
+            (tokens(&[&one, percent, percent]), "=1%%"),
+            (tokens(&[&one, minus, percent]), "=-1%"),
+            (tokens(&[&one, percent, minus]), "=-(1%)"),
+            (tokens(&[&one, &two, add, minus]), "=-(1+2)"),
+            (tokens(&[&one, &two, add, percent]), "=(1+2)%"),
+            (tokens(&[&one, minus, &two, power]), "=-1^2"),
+            (tokens(&[&one, &two, power, minus]), "=-(1^2)"),
+            (tokens(&[&num(-2.0), minus]), "=--2"),
+            (tokens(&[&num(-2.0), percent]), "=-2%"),
+            (tokens(&[&one, &two, add, paren]), "=(1+2)"),
+            (tokens(&[&one, paren, paren]), "=((1))"),
+            (tokens(&[&one, &two, add, paren, &two, &[0x05]]), "=(1+2)*2"),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
+        }
+        for rgce in [vec![0x12], vec![0x14], vec![0x15]] {
+            assert_eq!(decompile(&rgce), None, "{rgce:02X?}");
+        }
+    }
+
+    // [MS-XLS] 2.5.198.37 PtgAttrSemi, 2.5.198.38 PtgAttrSpace, 2.5.198.39
+    // PtgAttrSpaceSemi and 2.5.198.33 PtgAttrBaxcel leave the text as it is:
+    // spaces are not read back (spec §5.2, user decision 4.31).
+    #[test]
+    fn display_and_volatile_tokens_are_skipped() {
+        let (one, two) = (int(1), int(2));
+        let semi = [0x19, 0x01, 0, 0];
+        let space = |kind: u8, count: u8| [0x19, 0x40, kind, count];
+        for (rgce, text) in [
+            (tokens(&[&semi, &one]), "=1"),
+            (tokens(&[&[0x19, 0x41, 0, 2], &one]), "=1"),
+            (tokens(&[&[0x19, 0x20, 0, 0], &one]), "=1"),
+            (tokens(&[&[0x19, 0x21, 0, 0], &one]), "=1"),
+            (
+                tokens(&[
+                    &space(0, 1),
+                    &one,
+                    &space(1, 2),
+                    &two,
+                    &space(6, 1),
+                    &[0x03],
+                ]),
+                "=1+2",
+            ),
+            (
+                tokens(&[&one, &two, &[0x03], &space(2, 1), &space(4, 1), &[0x15]]),
+                "=(1+2)",
+            ),
+        ] {
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{rgce:02X?}");
+        }
+        for rgce in [
+            tokens(&[&[0x19, 0x80, 0, 0], &one]),
+            vec![0x19, 0x40, 0],
+            tokens(&[&semi]),
+        ] {
+            assert_eq!(decompile(&rgce), None, "{rgce:02X?}");
+        }
+    }
+
+    // Spec §5.2: the 64 levels of nesting of the parser hold for the
+    // decompiler too, counting the parentheses it adds; beyond them the
+    // Formula gives `None`. A run of prefix operators or a chain of
+    // operators is no nesting, however long.
+    #[test]
+    fn nesting_stops_at_64_levels() {
+        let one = int(1);
+        let parens = |levels: usize| tokens(&[&one, &vec![0x15; levels]]);
+        let nested = |levels: usize| format!("={}1{}", "(".repeat(levels), ")".repeat(levels));
+        assert_eq!(decompile(&parens(64)), Some(nested(64)));
+        assert_eq!(decompile(&parens(65)), None);
+        // 1-(1-(1-…)): each subtraction on the right adds a level.
+        let subtractions = |levels: usize| {
+            let mut rgce = one.repeat(levels + 1);
+            rgce.extend(vec![0x04; levels]);
+            rgce
+        };
+        let text = decompile(&subtractions(65)).unwrap();
+        assert_eq!(text.matches('(').count(), 64);
+        assert_eq!(decompile(&subtractions(66)), None);
+        // An added parenthesis inside 64 written ones goes beyond.
+        let mixed = tokens(&[&one, &one, &one, &[0x03, 0x04], &[0x15; 64]]);
+        assert_eq!(decompile(&mixed), None);
+        let minus = tokens(&[&one, &vec![0x13; 10_000]]);
+        assert_eq!(decompile(&minus), Some(format!("={}1", "-".repeat(10_000))));
+        // 1+1+…: a chain read left to right.
+        let sum = tokens(&[&one, &tokens(&[&one, &[0x03]]).repeat(9_999)]);
+        assert_eq!(decompile(&sum), Some(format!("={}1", "1+".repeat(9_999))));
+    }
+
+    // Spec §5.2, §9.2: a Formula the compiler writes reads back as written.
+    #[test]
+    fn compiled_formulas_read_back() {
+        for text in [
+            "=1+2*3-4/5^6&\"x\"",
+            "=(1+2)*3",
+            "=1-(2-3)",
+            "=1^(2^3)",
+            "=-1^2",
+            "=-(1^2)",
+            "=--+1",
+            "=1%%",
+            "=-(1%)",
+            "=(-1)%",
+            "=((1))",
+            "=\"a\"\"b\"&\"€\"",
+            "=TRUE<>FALSE",
+            "=#N/A",
+            "=0.1+65535+65536+1E+300",
+            "=1<2=(3>=4)",
+        ] {
+            let mut budget = crate::memory::MemoryBudget::new(1 << 20).unwrap();
+            let compiled =
+                super::super::compile(text, &mut crate::xls::links::Links::default(), &mut budget)
+                    .unwrap();
+            let read = decompile(&compiled.rgce);
+            assert_eq!(read.as_deref(), Some(text), "{text}");
+        }
+    }
+
+    /// The probes of formula-probes.xls the decompiler reads so far, by
+    /// their index in the dump.
+    const READ: &[usize] = &[41, 42, 43, 44, 45, 53, 54];
+
+    // Spec §5.2: the bytes Excel wrote in formula-probes.xls ([#106]) read
+    // back as the text of the probe.
+    #[test]
+    fn probes_of_excel_read_back() {
+        for &(index, name, text) in PROBES.iter().filter(|(index, ..)| READ.contains(index)) {
+            assert_eq!(decompile(&excel(index)).as_deref(), Some(text), "{name}");
+        }
+    }
+}
