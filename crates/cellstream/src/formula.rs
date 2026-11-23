@@ -148,10 +148,34 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
     Some(emit::canonical(&formula))
 }
 
-/// The text of `formula` in Canonical Formula Syntax, with its `=` (spec
-/// §5.2).
-pub(crate) fn canonical(formula: &Formula) -> String {
-    emit::canonical(formula)
+/// The text of a Formula read from a binary file, with its `=`, as Excel
+/// shows it (spec §5.2): the rewrites of reading from xlsx (`_xlpm.`,
+/// `_xlfn._LONGTEXT`, `_xlfn.ANCHORARRAY`, `_xlfn.SINGLE`) apply.
+pub(crate) fn canonical_read(mut formula: Formula) -> String {
+    as_read(&mut formula.expr);
+    emit::canonical(&formula)
+}
+
+/// Whether the parser reads `word` as a defined name ([MS-XLSX] 2.2.2
+/// `name`).
+pub(crate) fn is_name(word: &str) -> bool {
+    parser::is_name(word)
+}
+
+/// The name a call of `word` read from xls keeps (spec §5.2, user decision
+/// 4.31f): Excel gives `_xlfn.` to every function newer than BIFF8, so the
+/// prefix goes from a function of the lists of §9.1, the future function
+/// table or the functions of ECMA-376; then as the parser reads it. `None`
+/// if `word` cannot name a function.
+pub(crate) fn xls_function_name(word: &str) -> Option<String> {
+    let upper = word.to_ascii_uppercase();
+    let known = ["_XLFN._XLWS.", "_XLFN."]
+        .iter()
+        .find_map(|prefix| upper.strip_prefix(prefix))
+        .filter(|bare| {
+            functions::FUNCTIONS.binary_search(bare).is_ok() || future_function(bare).is_some()
+        });
+    parser::function_name(known.unwrap_or(word))
 }
 
 /// Whether the Sheet prefix from `first` to `last` needs apostrophes: a

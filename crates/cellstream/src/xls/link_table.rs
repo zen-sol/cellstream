@@ -25,7 +25,40 @@ pub(super) struct LinkTable {
     own: Vec<bool>,
     /// The `XTI` structures of the `ExternSheet`.
     xtis: Vec<Xti>,
+    /// The defined names of the `Lbl` records, in order; `None` for a
+    /// record that cannot be read.
+    names: Vec<Option<DefinedName>>,
 }
+
+/// A defined name of an [MS-XLS] 2.4.150 `Lbl`.
+#[derive(Debug)]
+pub(super) struct DefinedName {
+    /// The name, a built-in one by its name in the table of 2.4.150.
+    pub(super) text: String,
+    /// The 0-based `BoundSheet8` of a local name.
+    pub(super) sheet: Option<usize>,
+}
+
+/// The built-in names by their index ([MS-XLS] 2.4.150 `Name`).
+const BUILT_IN: [&str; 14] = [
+    "Consolidate_Area",
+    "Auto_Open",
+    "Auto_Close",
+    "Extract",
+    "Database",
+    "Criteria",
+    "Print_Area",
+    "Print_Titles",
+    "Recorder",
+    "Data_Form",
+    "Auto_Activate",
+    "Auto_Deactivate",
+    "Sheet_Title",
+    "_FilterDatabase",
+];
+
+/// `fBuiltin` in the flags of a `Lbl`.
+const F_BUILTIN: u16 = 0x0020;
 
 /// An [MS-XLS] 2.5.344 `XTI`.
 #[derive(Debug, Clone, Copy)]
@@ -82,9 +115,67 @@ impl LinkTable {
                     });
                 }
             }
+            kind::LBL => {
+                let name = Self::defined_name(records)?;
+                let size = name.as_ref().map_or(0, |name| name.text.len());
+                budget.reserve(size.saturating_add(ENTRY_ESTIMATE))?;
+                self.names.push(name);
+            }
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// The name of an [MS-XLS] 2.4.150 `Lbl`: the flags, `chKey`, `cch`,
+    /// `cce`, two reserved bytes, `itab` and four reserved bytes, then the
+    /// `XLUnicodeStringNoCch` (2.5.296). `None` if the record ends first or
+    /// a built-in index is outside the table.
+    fn defined_name<R: Read>(records: &mut Records<R>) -> Result<Option<DefinedName>> {
+        let mut head = [0; 15];
+        if !records.fill_across(&mut head)? {
+            return Ok(None);
+        }
+        let flags = u16::from_le_bytes([head[0], head[1]]);
+        let count = usize::from(head[3]);
+        let itab = u16::from_le_bytes([head[8], head[9]]);
+        let high = head[14] & 1 == 1;
+        let mut bytes = vec![0; if high { 2 * count } else { count }];
+        if !records.fill_across(&mut bytes)? {
+            return Ok(None);
+        }
+        let units: Vec<u16> = if high {
+            let (pairs, _) = bytes.as_chunks::<2>();
+            pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect()
+        } else {
+            bytes.iter().map(|&byte| u16::from(byte)).collect()
+        };
+        // A built-in name is its index or its name.
+        let text = match units.as_slice() {
+            &[index] if flags & F_BUILTIN != 0 => match BUILT_IN.get(usize::from(index)) {
+                Some(name) => (*name).to_owned(),
+                None => return Ok(None),
+            },
+            _ => String::from_utf16_lossy(&units),
+        };
+        Ok(Some(DefinedName {
+            text,
+            sheet: usize::from(itab).checked_sub(1),
+        }))
+    }
+
+    /// Whether `XTI` `ixti` points to the Workbook itself.
+    pub(super) fn own_book(&self, ixti: u16) -> bool {
+        self.xtis
+            .get(usize::from(ixti))
+            .and_then(|xti| self.own.get(usize::from(xti.sup_book)))
+            .is_some_and(|&own| own)
+    }
+
+    /// The defined name of the `Lbl` `index`, counted from 1 ([MS-XLS]
+    /// 2.5.198.76 `PtgName`).
+    pub(super) fn name(&self, index: u32) -> Option<&DefinedName> {
+        let at = usize::try_from(index).ok()?.checked_sub(1)?;
+        self.names.get(at)?.as_ref()
     }
 
     /// The indexes of the first and last `BoundSheet8` of `XTI` `ixti`, if
@@ -103,7 +194,7 @@ impl LinkTable {
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::xls) mod tests {
     use std::io::Cursor;
 
     use super::*;
@@ -181,6 +272,98 @@ mod tests {
         assert_eq!(links.own_sheets(0), None);
     }
 
+    /// An [MS-XLS] 2.4.150 `Lbl` with `flags` (`fBuiltin` is 0x0020), the
+    /// one-based `itab` (0 for the Workbook) and `name`, `fHighByte` first;
+    /// `cch` counts characters, `rgce` holds `formula`.
+    pub(in crate::xls) fn lbl(flags: u16, itab: u16, name: &[u8], formula: &[u8]) -> Vec<u8> {
+        let high = name[0] & 1 == 1;
+        let count = (name.len() - 1) / if high { 2 } else { 1 };
+        let mut bytes = flags.to_le_bytes().to_vec();
+        bytes.push(0);
+        bytes.push(u8::try_from(count).unwrap());
+        bytes.extend(u16::try_from(formula.len()).unwrap().to_le_bytes());
+        bytes.extend([0, 0]);
+        bytes.extend(itab.to_le_bytes());
+        bytes.extend([0; 4]);
+        bytes.extend(name);
+        bytes.extend(formula);
+        bytes
+    }
+
+    fn defined(links: &LinkTable, index: u32) -> Option<(&str, Option<usize>)> {
+        links
+            .name(index)
+            .map(|name| (name.text.as_str(), name.sheet))
+    }
+
+    // [MS-XLS] 2.4.150 Lbl: the names in the order of their records,
+    // counted from 1 as PtgName counts them; `itab` gives the Sheet of a
+    // local name (formula-names.xls: `Local` on its third Sheet).
+    #[test]
+    fn defined_names_in_order() {
+        let links = links_of(
+            &[
+                (kind::LBL, &lbl(0, 0, b"\0Rate", &[0x3A, 0, 0, 0, 0, 0, 0])),
+                (kind::LBL, &lbl(0, 3, b"\0Local", &[])),
+                (
+                    kind::LBL,
+                    &lbl(0, 0, &[1, 0x54, 0, 0xE0, 0, 0x03, 0x26], &[]),
+                ),
+            ],
+            1 << 20,
+        )
+        .unwrap();
+        assert_eq!(defined(&links, 1), Some(("Rate", None)));
+        assert_eq!(defined(&links, 2), Some(("Local", Some(2))));
+        assert_eq!(defined(&links, 3), Some(("Tà☃", None)));
+        assert_eq!(defined(&links, 0), None);
+        assert_eq!(defined(&links, 4), None);
+    }
+
+    // [MS-XLS] 2.4.150: a built-in name is stored as its index (Excel:
+    // Print_Area is 0x06, formula-names.xls) or as its name. Spec §9.2
+    // (user decision 4.31): a Lbl that cannot be read is no error and keeps
+    // its place; the Formulas that use it give None.
+    #[test]
+    fn built_in_and_broken_names() {
+        let links = links_of(
+            &[
+                (kind::LBL, &lbl(0x0020, 1, b"\0\x06", &[])),
+                (kind::LBL, &lbl(0x0021, 2, &[1, 0x0D, 0], &[])),
+                (kind::LBL, &lbl(0x0020, 0, b"\0Print_Area", &[])),
+                (kind::LBL, &lbl(0x0020, 0, b"\0\x0E", &[])),
+                (kind::LBL, &lbl(0, 0, b"\0Rate", &[])[..17]),
+                (kind::LBL, &[0; 10]),
+                (kind::LBL, &lbl(0, 0, b"\0Range3", &[])),
+            ],
+            1 << 20,
+        )
+        .unwrap();
+        assert_eq!(defined(&links, 1), Some(("Print_Area", Some(0))));
+        assert_eq!(defined(&links, 2), Some(("_FilterDatabase", Some(1))));
+        assert_eq!(defined(&links, 3), Some(("Print_Area", None)));
+        assert_eq!(defined(&links, 4), None);
+        assert_eq!(defined(&links, 5), None);
+        assert_eq!(defined(&links, 6), None);
+        assert_eq!(defined(&links, 7), Some(("Range3", None)));
+    }
+
+    // [MS-XLS] 2.1.4: a Lbl goes on in Continue records.
+    #[test]
+    fn names_cross_continue_records() {
+        let record = lbl(0, 0, b"\0Range3", &[]);
+        let links = links_of(
+            &[
+                (kind::LBL, &record[..12]),
+                (CONTINUE, &record[12..17]),
+                (CONTINUE, &record[17..]),
+            ],
+            1 << 20,
+        )
+        .unwrap();
+        assert_eq!(defined(&links, 1), Some(("Range3", None)));
+    }
+
     // Spec §10.1: the links count in the Memory Budget.
     #[test]
     fn links_count_in_the_memory_budget() {
@@ -188,5 +371,9 @@ mod tests {
         let error = links_of(&records, MemoryBudget::MIN).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert!(links_of(&records[..1_000], MemoryBudget::MIN).is_ok());
+        let name = lbl(0, 0, &[0; 256], &[]);
+        let records = vec![(kind::LBL, name.as_slice()); 20_000];
+        let error = links_of(&records, MemoryBudget::MIN).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 }
