@@ -5,6 +5,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use crate::memory::MemoryBudget;
+use crate::xls::FormulaContext;
 use crate::{
     Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, StyleId, Value,
 };
@@ -30,7 +31,31 @@ struct Entry {
     column: u16,
     value: Stored,
     style: StyleId,
-    formula: Option<(Range<usize>, Shift)>,
+    formula: Option<Raw>,
+}
+
+/// A Formula as its file holds it, kept in the row buffer until asked.
+#[derive(Debug, Clone, PartialEq)]
+enum Raw {
+    /// The text of an xlsx `<f>` in the buffer's string, and how far its
+    /// references move.
+    Xlsx(Range<usize>, Shift),
+    /// The `rgce` and the `RgbExtra` of an xls Formula in the buffer's
+    /// bytes.
+    Xls(Range<usize>, Range<usize>),
+}
+
+/// A Formula given to [`RowBuffer::push`], as its file holds it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum FormulaSource<'s> {
+    /// The text of an xlsx `<f>` and how far its references move.
+    Xlsx(&'s str, Shift),
+    /// The Ptg tokens of an xls Formula ([MS-XLS] 2.5.198.3).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the xls reader reads Formula records from 4.32b")
+    )]
+    Xls { rgce: &'s [u8], rgb_extra: &'s [u8] },
 }
 
 /// How far the Cell of a shared Formula is from its master, by which its
@@ -49,6 +74,8 @@ pub(crate) struct RowBuffer {
     index: u32,
     cells: Vec<Entry>,
     text: String,
+    /// The Ptg tokens of the xls Formulas.
+    bytes: Vec<u8>,
 }
 
 impl RowBuffer {
@@ -57,11 +84,11 @@ impl RowBuffer {
         self.index = index;
         self.cells.clear();
         self.text.clear();
+        self.bytes.clear();
     }
 
-    /// Appends the Cell at `column` (0-based) to the row; `formula` is the
-    /// text of the file and how far its references move, translated only
-    /// when asked (spec §5.2).
+    /// Appends the Cell at `column` (0-based) to the row; `formula` is as
+    /// the file holds it, translated only when asked (spec §5.2).
     ///
     /// # Errors
     ///
@@ -73,7 +100,7 @@ impl RowBuffer {
         column: u16,
         value: Value<'_>,
         style: StyleId,
-        formula: Option<(&str, Shift)>,
+        formula: Option<FormulaSource<'_>>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         if self.cells.last().is_some_and(|last| last.column >= column) {
@@ -87,8 +114,17 @@ impl RowBuffer {
             Value::String(text) => text.len(),
             Value::Error(ErrorValue::Other(text)) => text.len(),
             _ => 0,
-        } + formula.map_or(0, |(text, _)| text.len());
-        self.reserve(text_len, budget)?;
+        } + match formula {
+            Some(FormulaSource::Xlsx(text, _)) => text.len(),
+            _ => 0,
+        };
+        let bytes_len = match formula {
+            Some(FormulaSource::Xls { rgce, rgb_extra }) => {
+                rgce.len().saturating_add(rgb_extra.len())
+            }
+            _ => 0,
+        };
+        self.reserve(text_len, bytes_len, budget)?;
         let value = match value {
             Value::String(text) => Stored::String(self.append(text)),
             Value::Error(ErrorValue::Other(text)) => Stored::ErrorOther(self.append(&text)),
@@ -100,7 +136,12 @@ impl RowBuffer {
             Value::Duration(d) => Stored::Duration(d),
             Value::Empty => Stored::Empty,
         };
-        let formula = formula.map(|(text, shift)| (self.append(text), shift));
+        let formula = formula.map(|formula| match formula {
+            FormulaSource::Xlsx(text, shift) => Raw::Xlsx(self.append(text), shift),
+            FormulaSource::Xls { rgce, rgb_extra } => {
+                Raw::Xls(self.append_bytes(rgce), self.append_bytes(rgb_extra))
+            }
+        });
         self.cells.push(Entry {
             column,
             value,
@@ -115,12 +156,26 @@ impl RowBuffer {
         self.cells.is_empty()
     }
 
-    /// The row as the readers lend it.
+    /// The row as the xlsx reader lends it.
     pub(crate) fn as_row(&self) -> RowRef<'_> {
+        self.lent(None)
+    }
+
+    /// The row as the xls reader lends it: its Formulas translate in
+    /// `context`.
+    pub(crate) fn as_xls_row<'a>(&'a self, context: &'a FormulaContext) -> RowRef<'a> {
+        self.lent(Some(context))
+    }
+
+    fn lent<'a>(&'a self, context: Option<&'a FormulaContext>) -> RowRef<'a> {
         RowRef {
             index: self.index,
             cells: &self.cells,
-            text: &self.text,
+            source: Source {
+                text: &self.text,
+                bytes: &self.bytes,
+                context,
+            },
         }
     }
 
@@ -131,9 +186,22 @@ impl RowBuffer {
         start..self.text.len()
     }
 
-    /// Makes room for one more Cell and `text_len` more bytes of text,
-    /// accounting the grown capacity in the budget.
-    fn reserve(&mut self, text_len: usize, budget: &mut MemoryBudget) -> Result<()> {
+    /// Appends `bytes` to the bytes of the row and returns where they are.
+    fn append_bytes(&mut self, bytes: &[u8]) -> Range<usize> {
+        let start = self.bytes.len();
+        self.bytes.extend_from_slice(bytes);
+        start..self.bytes.len()
+    }
+
+    /// Makes room for one more Cell, `text_len` more bytes of text and
+    /// `bytes_len` more bytes of Ptg tokens, accounting the grown capacity
+    /// in the budget.
+    fn reserve(
+        &mut self,
+        text_len: usize,
+        bytes_len: usize,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
         let grown = |capacity: usize, need: usize| {
             if need <= capacity {
                 capacity
@@ -143,13 +211,17 @@ impl RowBuffer {
         };
         let text_need = self.text.len().saturating_add(text_len);
         let cells_need = self.cells.len().saturating_add(1);
+        let bytes_need = self.bytes.len().saturating_add(bytes_len);
         let text = grown(self.text.capacity(), text_need);
         let cells = grown(self.cells.capacity(), cells_need);
-        let bytes = (text - self.text.capacity())
+        let raw = grown(self.bytes.capacity(), bytes_need);
+        let grown_by = (text - self.text.capacity())
+            .saturating_add(raw - self.bytes.capacity())
             .saturating_add((cells - self.cells.capacity()).saturating_mul(size_of::<Entry>()));
-        if bytes > 0 {
-            budget.reserve(bytes)?;
+        if grown_by > 0 {
+            budget.reserve(grown_by)?;
             self.text.reserve_exact(text - self.text.len());
+            self.bytes.reserve_exact(raw - self.bytes.len());
             self.cells.reserve_exact(cells - self.cells.len());
         }
         Ok(())
@@ -176,7 +248,16 @@ impl RowBuffer {
 pub struct RowRef<'a> {
     index: u32,
     cells: &'a [Entry],
+    source: Source<'a>,
+}
+
+/// What the Cells of a lent row read their text and Formulas from.
+#[derive(Debug, Clone, Copy)]
+struct Source<'a> {
     text: &'a str,
+    bytes: &'a [u8],
+    /// The Workbook the Formulas of an xls point to.
+    context: Option<&'a FormulaContext>,
 }
 
 impl<'a> RowRef<'a> {
@@ -187,10 +268,10 @@ impl<'a> RowRef<'a> {
 
     /// The present Cells with their 0-based column, in increasing columns.
     pub fn cells(&self) -> impl Iterator<Item = (u16, CellRef<'a>)> + 'a {
-        let text = self.text;
+        let source = self.source;
         self.cells
             .iter()
-            .map(move |entry| (entry.column, CellRef { entry, text }))
+            .map(move |entry| (entry.column, CellRef { entry, source }))
     }
 
     /// The Cell at `column` (0-based), if present.
@@ -202,7 +283,7 @@ impl<'a> RowRef<'a> {
         let entry = self.cells.get(i)?;
         Some(CellRef {
             entry,
-            text: self.text,
+            source: self.source,
         })
     }
 
@@ -258,13 +339,14 @@ impl<'a> RowRef<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct CellRef<'a> {
     entry: &'a Entry,
-    text: &'a str,
+    source: Source<'a>,
 }
 
 impl<'a> CellRef<'a> {
     /// The Value of the Cell; its text is borrowed from the row.
     pub fn value(&self) -> Value<'a> {
-        let text = |range: &Range<usize>| self.text.get(range.clone()).unwrap_or_default();
+        let all = self.source.text;
+        let text = |range: &Range<usize>| all.get(range.clone()).unwrap_or_default();
         match &self.entry.value {
             Stored::Empty => Value::Empty,
             Stored::String(range) => Value::String(text(range)),
@@ -292,8 +374,16 @@ impl<'a> CellRef<'a> {
     /// The Formula in Canonical Formula Syntax, with its `=`: translated at
     /// each call, `None` if it cannot be translated (spec §5.2).
     pub fn formula(&self) -> Option<Cow<'a, str>> {
-        let (range, shift) = self.entry.formula.clone()?;
-        crate::xlsx::read_formula(self.text.get(range)?, shift).map(Cow::Owned)
+        let Source {
+            text,
+            bytes,
+            context,
+        } = self.source;
+        match self.entry.formula.clone()? {
+            Raw::Xlsx(range, shift) => crate::xlsx::read_formula(text.get(range)?, shift),
+            Raw::Xls(rgce, rgb_extra) => context?.formula(bytes.get(rgce)?, bytes.get(rgb_extra)?),
+        }
+        .map(Cow::Owned)
     }
 }
 
@@ -438,7 +528,7 @@ mod tests {
                 0,
                 Value::String("città"),
                 style(1),
-                Some(("A2&\"à\"", Shift::default())),
+                Some(FormulaSource::Xlsx("A2&\"à\"", Shift::default())),
                 budget,
             )
             .unwrap();

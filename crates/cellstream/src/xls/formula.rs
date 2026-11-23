@@ -6,6 +6,7 @@
 mod compiler;
 pub(super) use compiler::{Compiled, compile};
 mod decompiler;
+pub(crate) use decompiler::FormulaContext;
 #[rustfmt::skip]
 mod ftab;
 mod ptg;
@@ -48,10 +49,6 @@ pub(super) enum Param {
 /// arguments of its `PtgFunc` (`None` for a function of `PtgFuncVar`), for
 /// the decompiler: every function of Ftab but the user-defined 0x00FF (spec
 /// §9.2, user decision 4.31).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the xls reader reads Formulas from 4.32")
-)]
 fn ftab(iftab: u16) -> Option<(&'static str, Option<u8>)> {
     ftab::FTAB
         .binary_search_by_key(&iftab, |&(index, ..)| index)

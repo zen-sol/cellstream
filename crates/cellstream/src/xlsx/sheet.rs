@@ -10,7 +10,7 @@ use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
 use crate::columns::xlsx_pixels;
 use crate::memory::MemoryBudget;
-use crate::row::{RowBuffer, Shift};
+use crate::row::{FormulaSource, RowBuffer, Shift};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
@@ -771,6 +771,7 @@ fn finish_cell<R: Read + Seek>(
         ));
     }
     let column = u16::try_from(state.column).map_err(|_| at("a Cell is past the grid"))?;
+    let formula = formula.map(|(text, shift)| FormulaSource::Xlsx(text, shift));
     row.push(column, value, style, formula, budget)
         .map_err(|error| {
             error.with_location(place(

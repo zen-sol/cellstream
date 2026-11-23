@@ -5,6 +5,7 @@ use std::fmt;
 use std::io::{Read, Seek};
 
 use super::container::{BOF, WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
+use super::formula::FormulaContext;
 use super::link_table::LinkTable;
 use super::record::kind;
 use super::records::{Records, broken};
@@ -65,9 +66,8 @@ pub struct Reader<R> {
     properties: Option<DocumentProperties>,
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Option<Error>,
-    /// The links of the Formulas to the Sheets (spec §9.2).
-    #[expect(dead_code, reason = "the decompiler uses them from 4.32")]
-    links: LinkTable,
+    /// What the Formulas point to (spec §9.2).
+    formulas: FormulaContext,
 }
 
 impl<R> fmt::Debug for Reader<R> {
@@ -140,6 +140,9 @@ impl<R: Read + Seek> Reader<R> {
             links,
         } = read_globals(&mut stream.records, &mut budget)?;
         let stylesheet = styles.build(&mut budget)?;
+        // Spec §9.2: an XTI counts every BoundSheet8, also charts and
+        // macro sheets.
+        let names = bound.iter().map(|sheet| sheet.name.clone()).collect();
         let mut sheets = Vec::new();
         let mut positions = Vec::new();
         for sheet in bound {
@@ -170,7 +173,7 @@ impl<R: Read + Seek> Reader<R> {
             row: RowBuffer::default(),
             properties: None,
             poisoned: None,
-            links,
+            formulas: FormulaContext::new(names, links),
         })
     }
 
@@ -269,7 +272,7 @@ impl<R: Read + Seek> Reader<R> {
             &mut self.row,
             &mut self.budget,
         ) {
-            Ok(true) => Ok(Some(self.row.as_row())),
+            Ok(true) => Ok(Some(self.row.as_xls_row(&self.formulas))),
             Ok(false) => Ok(None),
             Err(error) => {
                 if error.poisons() {

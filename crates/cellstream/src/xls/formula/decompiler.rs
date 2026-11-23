@@ -14,11 +14,36 @@ use crate::xls::cell::error_value;
 use crate::xls::link_table::LinkTable;
 use crate::{Error, ErrorKind};
 
+/// What the Formulas of an xls Workbook point to, kept by the Reader: the
+/// names of all its `BoundSheet8` and its links (spec §9.2).
+#[derive(Debug, Default)]
+pub(crate) struct FormulaContext {
+    sheets: Vec<String>,
+    links: LinkTable,
+}
+
+impl FormulaContext {
+    /// The context of the Sheets `sheets`, every `BoundSheet8` in order,
+    /// and the links `links`.
+    pub(in crate::xls) fn new(sheets: Vec<String>, links: LinkTable) -> Self {
+        Self { sheets, links }
+    }
+
+    /// The Formula of `rgce` and its `RgbExtra` in Canonical Formula
+    /// Syntax, with its `=`; `None` if it cannot be translated (spec §5.2).
+    pub(crate) fn formula(&self, rgce: &[u8], rgb_extra: &[u8]) -> Option<String> {
+        decompile(
+            rgce,
+            rgb_extra,
+            &Workbook {
+                sheets: &self.sheets,
+                links: &self.links,
+            },
+        )
+    }
+}
+
 /// What a Formula of the Workbook can point to.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the xls reader reads Formulas from 4.32")
-)]
 pub(in crate::xls) struct Workbook<'a> {
     /// The names of the Sheets of every `BoundSheet8`, worksheets or not:
     /// an `XTI` counts them all.
@@ -29,10 +54,6 @@ pub(in crate::xls) struct Workbook<'a> {
 /// The Formula of `rgce` in Canonical Formula Syntax, with its `=`; `None`
 /// if it cannot be translated (spec §5.2): a Ptg unknown, cut short or out
 /// of place.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the xls reader reads Formulas from 4.32")
-)]
 pub(in crate::xls) fn decompile(
     rgce: &[u8],
     rgb_extra: &[u8],
@@ -1767,6 +1788,71 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    // Spec §5.2: a Cell of an xls keeps the Ptg tokens of its Formula and
+    // translates them at each call of `formula()`, with the Sheets and links
+    // of its Workbook; one that cannot be translated still has a Formula.
+    #[test]
+    fn the_formulas_of_a_row_translate_when_asked() {
+        use crate::row::{FormulaSource, RowBuffer};
+        use crate::{StyleId, Value};
+
+        let context = FormulaContext::new(probe_sheets(), probe_links());
+        let mut budget = MemoryBudget::new(1 << 20).unwrap();
+        let mut row = RowBuffer::default();
+        row.start(4);
+        let sum = excel(3);
+        let cells: [(u16, &[u8]); 3] = [(0, &sum), (1, &[0x1E, 1, 0]), (2, &[0xFF])];
+        for (column, rgce) in cells {
+            let formula = FormulaSource::Xls {
+                rgce,
+                rgb_extra: &[],
+            };
+            row.push(
+                column,
+                Value::Number(6.0),
+                StyleId::DEFAULT,
+                Some(formula),
+                &mut budget,
+            )
+            .unwrap();
+        }
+        row.push(3, Value::Number(1.0), StyleId::DEFAULT, None, &mut budget)
+            .unwrap();
+        let view = row.as_xls_row(&context);
+        let formulas: Vec<(bool, Option<String>)> = view
+            .cells()
+            .map(|(_, cell)| (cell.has_formula(), cell.formula().map(Into::into)))
+            .collect();
+        assert_eq!(
+            formulas,
+            [
+                (true, Some("=SUM(data!A1:A3)".to_owned())),
+                (true, Some("=1".to_owned())),
+                (true, None),
+                (false, None),
+            ]
+        );
+        let owned = view.to_row();
+        assert_eq!(owned.get(0).unwrap().formula(), Some("=SUM(data!A1:A3)"));
+        // Spec §10.1: the bytes of the Formulas count in the Memory Budget.
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let huge = vec![0x15; MemoryBudget::MIN];
+        let formula = FormulaSource::Xls {
+            rgce: &huge,
+            rgb_extra: &[],
+        };
+        let error = row
+            .push(
+                9,
+                Value::Empty,
+                StyleId::DEFAULT,
+                Some(formula),
+                &mut budget,
+            )
+            .unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::MemoryBudgetExceeded);
     }
 
     const NAMES_DUMP: &str = include_str!("../../../tests/files/excel/formula-names-dump.txt");
