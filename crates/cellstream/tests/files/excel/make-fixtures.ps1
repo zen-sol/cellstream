@@ -742,6 +742,94 @@ function Build-FormulaNames {
     Remove-Item $otherPath -Force
 }
 
+# --- shared-formulas (phase 4, 4.33) ---------------------------------------
+# When and how Excel writes ShrFmla and PtgExp in xls: which formulas it
+# shares, how PtgRefN/PtgAreaN hold negative offsets, and what it does with the
+# Ptgs [MS-XLS] 2.5.198.118 forbids in a shared formula (other Sheets, names,
+# union, intersection, Mem tokens, array constants). One probe per block of
+# `shared`: C the id, D the text of the top left formula, E:F three rows filled
+# from E with Ctrl+R and Ctrl+D (FillRight, FillDown), as a person would. Data
+# in A:B and H:I. formulas.xls shows that Range.Formula on a range is not
+# shared at the first save, so the workbook is also reopened and saved again
+# (shared-formulas-resaved.xls).
+function Build-SharedFormulas {
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'shared'
+    $data = $wb.Worksheets.Add([Type]::Missing, $ws); $data.Name = 'data'
+    $data2 = $wb.Worksheets.Add([Type]::Missing, $data); $data2.Name = 'data2'
+    for ($i = 1; $i -le 120; $i++) {
+        Set-Value $ws.Cells.Item($i, 1) ($i)
+        Set-Value $ws.Cells.Item($i, 2) ($i * 2)
+        Set-Value $ws.Cells.Item($i, 8) ($i * 3)
+        Set-Value $ws.Cells.Item($i, 9) ($i * 4)
+    }
+    foreach ($sheet in @($data, $data2)) {
+        for ($i = 1; $i -le 10; $i++) {
+            for ($j = 1; $j -le 3; $j++) { Set-Value $sheet.Cells.Item($i, $j) ($i * 10 + $j) }
+        }
+    }
+    [void]$wb.Names.Add('Rate', '=data!$A$1')
+
+    # Each probe: the formula of the top left Cell of its block at row $r.
+    $probes = [ordered]@{
+        'rel-left-up'     = { param($r) "=A$($r - 1)" }
+        'rel-right-down'  = { param($r) "=H$($r + 1)" }
+        'mixed'           = { param($r) "=`$A$r+A`$1+`$A`$1" }
+        'area'            = { param($r) "=SUM(A$($r - 1):B$r)" }
+        'area-mixed'      = { param($r) "=SUM(`$A$($r):B`$2)" }
+        'whole-columns'   = { param($r) '=SUM(A:A)' }
+        'whole-rows'      = { param($r) "=SUM($($r):$($r))" }
+        'abs-only'        = { param($r) '=$A$1*2' }
+        'no-reference'    = { param($r) '=1+2' }
+        'other-sheet'     = { param($r) '=data!A1' }
+        'other-sheet-area' = { param($r) '=SUM(data!A1:B2)' }
+        'three-d'         = { param($r) '=SUM(data:data2!A1)' }
+        'name'            = { param($r) "=Rate+A$r" }
+        'string-result'   = { param($r) "=IF(A$r>0,`"p`"&A$r,`"n`")" }
+        'union'           = { param($r) "=SUM((A$r,B$r))" }
+        'intersection'    = { param($r) "=SUM(A$($r):B$r B$($r):B$($r + 1))" }
+        'array-constant'  = { param($r) "=SUM(A$r*{1,2})" }
+        'mem-func'        = { param($r) "=SUM(INDEX(A$($r):B$($r + 1),1,1):B$($r + 1))" }
+        'edge-row'        = { param($r) '=A65535' }
+        'edge-column'     = { param($r) '=IV1' }
+        'gap'             = { param($r) "=A$r*10" }
+        'overwritten'     = { param($r) "=A$r*100" }
+        'range-formula'   = { param($r) "=A$r*1000" }
+        'pair'            = { param($r) "=B$r+1" }
+    }
+    $r = 2
+    foreach ($id in $probes.Keys) {
+        $text = & $probes[$id] $r
+        $ws.Cells.Item($r, 3).Formula = "'$id"
+        $ws.Cells.Item($r, 4).Formula = "'$text"
+        try {
+            switch ($id) {
+                'range-formula' { $ws.Range("E$($r):F$($r + 2)").Formula = $text }
+                'pair' { $ws.Range("E$r").Formula = $text; $ws.Range("E$($r):E$($r + 1)").FillDown() }
+                default {
+                    $ws.Range("E$r").Formula = $text
+                    $ws.Range("E$($r):F$r").FillRight()
+                    $ws.Range("E$($r):F$($r + 2)").FillDown()
+                }
+            }
+            if ($id -eq 'gap') { $ws.Range("F$($r + 1)").ClearContents() }
+            if ($id -eq 'overwritten') { $ws.Range("E$($r + 1)").Formula = '=1+1' }
+        } catch {
+            $log.notes += "shared-formulas: Excel refused $id ($text)"
+            Write-Warning "shared-formulas: Excel refused $id"
+        }
+        $r += 4
+    }
+    $xl.CalculateFull()
+    $ws.Activate()
+    Save-All $wb 'shared-formulas' @('xls')
+    $wb.Close($false)
+
+    $again = $xl.Workbooks.Open((Join-Path $Out 'shared-formulas.xls'))
+    Save-As $again 'shared-formulas-resaved.xls' $xlExcel8
+    $again.Close($false)
+}
+
 # --- theme-colors (phase 4, 4.22) ------------------------------------------
 # Theme colors with tints, as fill (B..I) and as font (K..R), on the 12
 # XlThemeColor values (rows 2..13), saved in xlsx and ods: the ods holds the
@@ -866,6 +954,7 @@ $builders = [ordered]@{
     'properties' = ${function:Build-Properties}; 'sheets' = ${function:Build-Sheets}; 'protection' = ${function:Build-Protection}
     'macro' = ${function:Build-Macro}; 'rich-errors' = ${function:Build-RichErrors}; 'theme-colors' = ${function:Build-ThemeColors}
     'sst-rich-continue' = ${function:Build-SstRichContinue}; 'formula-names' = ${function:Build-FormulaNames}
+    'shared-formulas' = ${function:Build-SharedFormulas}
 }
 foreach ($k in $builders.Keys) {
     if (Test-Wanted $k) { Write-Host $k; & $builders[$k] }
