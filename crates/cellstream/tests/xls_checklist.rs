@@ -226,18 +226,54 @@ fn checklist_files_read_back_from_excel() {
         ("08-tiny-ministream.xls", xls_checklist::tiny, unchanged),
         ("11-limits.xls", xls_checklist::limits, unchanged),
     ];
+    let report = report(&files).unwrap();
+    assert!(report.is_empty(), "{report}");
+}
+
+/// The differences between each file of `files` and its fixture, after the
+/// changes Excel makes; empty if they read alike.
+fn report(files: &[Checked]) -> xls_checklist::Result<String> {
     let mut report = String::new();
-    for (name, write, excel_changes) in files {
-        let (written, excel) = compare(name, write, excel_changes).unwrap();
+    for &(name, write, excel_changes) in files {
+        let (written, excel) = compare(name, write, excel_changes)?;
         if !written.is_empty() || !excel.is_empty() {
             writeln!(
                 report,
                 "== {name}\nwritten only:\n  {}\nexcel only:\n  {}",
                 written.join("\n  "),
                 excel.join("\n  ")
-            )
-            .unwrap();
+            )?;
         }
     }
+    Ok(report)
+}
+
+// Spec §5.2, §9.2: the Formulas of the phase 3 checklist, written by
+// cellstream and resaved by Excel desktop, read back alike, texts and
+// Cached Results, but for the Sheet `Recalc` of `12-formulas.xls`: its
+// `=1+1`, written with the wrong Cached Result 5, Excel recalculated to 2
+// (README of the fixtures).
+#[test]
+fn formula_checklist_files_read_back_from_excel() {
+    let recalculated = |lines: &mut [String]| {
+        let wrong = "cell 1 0 1 Number(5.0) Some(\"=1+1\") ";
+        let line = lines.iter_mut().find(|line| line.starts_with(wrong));
+        let line = line.expect("the Formula of Recalc");
+        *line = line.replace("Number(5.0)", "Number(2.0)");
+    };
+    let files: [Checked; 3] = [
+        ("12-formulas.xls", xls_checklist::formulas, recalculated),
+        (
+            "13-formula-results.xls",
+            xls_checklist::formula_results,
+            unchanged,
+        ),
+        (
+            "14-formula-limits.xls",
+            xls_checklist::formula_limits,
+            unchanged,
+        ),
+    ];
+    let report = report(&files).unwrap();
     assert!(report.is_empty(), "{report}");
 }
