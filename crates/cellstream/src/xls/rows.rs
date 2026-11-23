@@ -10,7 +10,7 @@ use std::io::{Read, Seek};
 
 use super::cell::error_value;
 use super::container::BOF;
-use super::formula::SharedFormulas;
+use super::formula::{FormulaMasters, MasterKind};
 use super::record::kind;
 use super::records::{Records, broken};
 use super::string_table::StringTable;
@@ -102,10 +102,10 @@ pub(super) struct SheetRows {
     last_width: Option<u16>,
     /// The merged ranges, read with the rows (spec §5.5).
     merges: Vec<CellRange>,
-    /// The masters of the shared Formulas (spec §5.2).
-    shared: SharedFormulas,
+    /// The masters of the shared and array Formulas (spec §5.2).
+    masters: FormulaMasters,
     /// The row and column of the Formula record just read, which a
-    /// `ShrFmla` follows.
+    /// `ShrFmla` or an `Array` follows.
     last_formula: Option<(u16, u16)>,
     /// What the widths and the merged ranges accounted in the budget.
     reserved: usize,
@@ -122,21 +122,21 @@ impl SheetRows {
             widths: Vec::new(),
             last_width: None,
             merges: Vec::new(),
-            shared: SharedFormulas::default(),
+            masters: FormulaMasters::default(),
             last_formula: None,
             reserved: 0,
         }
     }
 
-    /// The masters of the shared Formulas read so far.
-    pub(super) fn shared(&self) -> &SharedFormulas {
-        &self.shared
+    /// The masters of the shared and array Formulas read so far.
+    pub(super) fn masters(&self) -> &FormulaMasters {
+        &self.masters
     }
 
     /// Gives back what the widths, the merged ranges and the masters of the
-    /// shared Formulas accounted in `budget`, when a Sheet is chosen.
+    /// Formulas accounted in `budget`, when a Sheet is chosen.
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
-        self.shared.release(budget);
+        self.masters.release(budget);
         budget.release(self.reserved);
         self.reserved = 0;
         self.widths = Vec::new();
@@ -206,9 +206,12 @@ impl SheetRows {
                 row.start(u32::from(cell.row));
                 current = Some(cell.row);
             }
-            let formula = cell.formula.as_ref().map(|ptgs| {
+            let formula = cell.formula.as_ref().and_then(|ptgs| {
                 let (rgce, rgb_extra) = ptgs.bytes.split_at(ptgs.extra);
-                FormulaSource::Xls { rgce, rgb_extra }
+                // Spec §5.2: an array Formula has no text but in its top
+                // left Cell.
+                (!self.masters.in_array(rgce, cell.row, column))
+                    .then_some(FormulaSource::Xls { rgce, rgb_extra })
             });
             row.push(column, value, style, formula, budget)
                 .map_err(|error| error.with_location(self.place(&cell)))?;
@@ -400,10 +403,14 @@ impl SheetRows {
         let after_formula = self.last_formula.take();
         match record {
             Some(kind::EOF) => Ok(false),
-            // [MS-XLS] 2.4.260 ShrFmla, right after the Formula of its first
-            // Cell; after another record it is ignored.
+            // [MS-XLS] 2.4.260 ShrFmla and 2.4.4 Array, right after the
+            // Formula of their first Cell; after another record ignored.
             Some(SHR_FMLA) => {
-                self.shr_fmla(after_formula, records, budget)?;
+                self.master(MasterKind::Shared, after_formula, records, budget)?;
+                Ok(true)
+            }
+            Some(ARRAY) => {
+                self.master(MasterKind::Array, after_formula, records, budget)?;
                 Ok(true)
             }
             // Spec §9.2: a nested substream (an embedded chart) is skipped
@@ -539,18 +546,21 @@ impl SheetRows {
         Ok(cell)
     }
 
-    /// An [MS-XLS] 2.4.260 `ShrFmla` after the Formula of the Cell at
-    /// `master`: `ref`, a reserved byte and `cUse`, then the
-    /// `SharedParsedFormula` (`cce`, `rgce`, `RgbExtra`), kept as the master
-    /// of that Cell. Spec §9.2 (user decision 4.33): `ref` is ignored; a
-    /// `cce` past the record keeps no Ptg, so the Formulas of the group
-    /// cannot be translated. Without a Formula before it, it is ignored.
+    /// An [MS-XLS] 2.4.260 `ShrFmla` (`ref`, a reserved byte and `cUse`,
+    /// then a `SharedParsedFormula`) or 2.4.4 `Array` (`ref`, the flags and
+    /// four unused bytes, then an `ArrayParsedFormula`) after the Formula of
+    /// the Cell at `master`: its `cce`, `rgce` and `RgbExtra` are kept as the
+    /// master of that Cell. Spec §9.2 (user decisions 4.33, 4.34): `ref` is
+    /// ignored; a `cce` past the record keeps no Ptg, so the Formulas of the
+    /// group cannot be translated. Without a Formula before it, it is
+    /// ignored.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::MemoryBudgetExceeded`] if the master does not fit.
-    fn shr_fmla<R: Read>(
+    fn master<R: Read>(
         &mut self,
+        kind: MasterKind,
         master: Option<(u16, u16)>,
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
@@ -560,17 +570,22 @@ impl SheetRows {
         let Some((row, column)) = master else {
             return Ok(());
         };
-        let cce = match ptgs.get(8..10) {
+        // The offset of `cce`.
+        let at = match kind {
+            MasterKind::Shared => 8,
+            MasterKind::Array => 12,
+        };
+        let cce = match ptgs.get(at..at + 2) {
             Some(&[low, high]) => usize::from(u16::from_le_bytes([low, high])),
             _ => usize::MAX,
         };
-        let mut ptgs = ptgs.split_off(ptgs.len().min(10));
+        let mut ptgs = ptgs.split_off(ptgs.len().min(at + 2));
         if cce > ptgs.len() {
             ptgs.clear();
         }
         let extra = cce.min(ptgs.len());
-        self.shared
-            .keep(row, column, ptgs, extra, budget)
+        self.masters
+            .keep(kind, (row, column), ptgs, extra, budget)
             .map_err(|error| {
                 error.with_location(self.location().with_row(u32::from(row)).with_column(column))
             })
@@ -608,17 +623,19 @@ impl SheetRows {
     /// (`FORMULA = Formula [Array / Table / ShrFmla / SUB] [String
     /// *Continue]`), as an `XLUnicodeString` that goes on in `Continue`
     /// records. Spec §9.2 (user decision 4.32): without it, broken. A
-    /// `ShrFmla` there is the master of `cell`.
+    /// `ShrFmla` or an `Array` there is the master of `cell`.
     fn string_result<R: Read>(
         &mut self,
         cell: &Pending,
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
     ) -> Result<String> {
+        let at = Some((cell.row, cell.column));
         loop {
             match records.next()? {
-                Some(ARRAY | TABLE) => {}
-                Some(SHR_FMLA) => self.shr_fmla(Some((cell.row, cell.column)), records, budget)?,
+                Some(TABLE) => {}
+                Some(SHR_FMLA) => self.master(MasterKind::Shared, at, records, budget)?,
+                Some(ARRAY) => self.master(MasterKind::Array, at, records, budget)?,
                 Some(kind::STRING) => {
                     return xl_unicode_string(records).map_err(|error| {
                         if error.kind() == ErrorKind::Corrupt {

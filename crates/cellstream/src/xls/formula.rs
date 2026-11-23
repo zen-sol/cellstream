@@ -18,30 +18,41 @@ use std::collections::HashMap;
 use crate::memory::MemoryBudget;
 use crate::{Error, ErrorKind, Result};
 
-/// Bytes accounted for a shared Formula master besides its Ptg tokens.
+/// Bytes accounted for a Formula master besides its Ptg tokens.
 const MASTER_ESTIMATE: usize = 64;
 
-/// The masters of the shared Formulas of the current Sheet ([MS-XLS]
-/// 2.4.260 `ShrFmla`), by the row and column of the Formula they follow,
-/// in RAM inside the Memory Budget (spec §5.2).
+/// What a master holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum MasterKind {
+    /// A shared Formula ([MS-XLS] 2.4.260 `ShrFmla`), read for each Cell.
+    Shared,
+    /// An array Formula ([MS-XLS] 2.4.4 `Array`), whose text only its top
+    /// left Cell has (spec §5.2).
+    Array,
+}
+
+/// The masters of the shared and array Formulas of the current Sheet, by
+/// the row and column of the Formula they follow, in RAM inside the Memory
+/// Budget (spec §5.2).
 #[derive(Debug, Default)]
-pub(crate) struct SharedFormulas {
-    /// The `rgce` and the `RgbExtra` of each master, split at the index.
-    masters: HashMap<(u16, u16), (Vec<u8>, usize)>,
+pub(crate) struct FormulaMasters {
+    /// The kind of each master, and its `rgce` and `RgbExtra`, split at the
+    /// index.
+    masters: HashMap<(u16, u16), (MasterKind, Vec<u8>, usize)>,
     reserved: usize,
 }
 
-impl SharedFormulas {
+impl FormulaMasters {
     /// Keeps `ptgs`, an `rgce` with its `RgbExtra` from `extra` on, as the
-    /// master of the Cell at `row`, `column`.
+    /// master of kind `kind` of the Cell at `row`, `column`.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::MemoryBudgetExceeded`] if the master does not fit.
     pub(super) fn keep(
         &mut self,
-        row: u16,
-        column: u16,
+        kind: MasterKind,
+        (row, column): (u16, u16),
         ptgs: Vec<u8>,
         extra: usize,
         budget: &mut MemoryBudget,
@@ -49,15 +60,28 @@ impl SharedFormulas {
         let bytes = ptgs.len().saturating_add(MASTER_ESTIMATE);
         budget.reserve(bytes)?;
         self.reserved = self.reserved.saturating_add(bytes);
-        self.masters.insert((row, column), (ptgs, extra));
+        self.masters.insert((row, column), (kind, ptgs, extra));
         Ok(())
     }
 
-    /// The `rgce` and the `RgbExtra` of the master of the Cell at `row`,
-    /// `column`.
-    fn get(&self, row: u16, column: u16) -> Option<(&[u8], &[u8])> {
-        let (ptgs, extra) = self.masters.get(&(row, column))?;
-        Some(ptgs.split_at(*extra))
+    /// The kind, the `rgce` and the `RgbExtra` of the master of the Cell at
+    /// `row`, `column`.
+    fn get(&self, row: u16, column: u16) -> Option<(MasterKind, &[u8], &[u8])> {
+        let (kind, ptgs, extra) = self.masters.get(&(row, column))?;
+        let (rgce, rgb_extra) = ptgs.split_at(*extra);
+        Some((*kind, rgce, rgb_extra))
+    }
+
+    /// Whether `rgce`, the Ptg tokens of the Cell at `row`, `column`, give
+    /// no Formula: a Cell of an array Formula other than its top left one
+    /// (spec §5.2; the `ref` is ignored, user decision 4.34).
+    pub(super) fn in_array(&self, rgce: &[u8], row: u16, column: u16) -> bool {
+        exp(rgce).is_some_and(|at| {
+            at != (row, column)
+                && self
+                    .get(at.0, at.1)
+                    .is_some_and(|(kind, ..)| kind == MasterKind::Array)
+        })
     }
 
     /// Gives back what the masters accounted in `budget`.
@@ -65,6 +89,19 @@ impl SharedFormulas {
         budget.release(self.reserved);
         self.reserved = 0;
         self.masters = HashMap::new();
+    }
+}
+
+/// The Cell an `rgce` that is a lone [MS-XLS] 2.5.198.58 `PtgExp` points to:
+/// `ptg` 0x01 in 7 bits, the eighth reserved and ignored, then the row and
+/// the column.
+fn exp(rgce: &[u8]) -> Option<(u16, u16)> {
+    match *rgce {
+        [first, row_low, row_high, column_low, column_high] if first & 0x7F == ptg::EXP => Some((
+            u16::from_le_bytes([row_low, row_high]),
+            u16::from_le_bytes([column_low, column_high]),
+        )),
+        _ => None,
     }
 }
 

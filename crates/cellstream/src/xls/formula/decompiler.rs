@@ -3,7 +3,7 @@
 //! order, to a Formula in Canonical Formula Syntax.
 
 use super::ptg;
-use super::{SharedFormulas, ftab};
+use super::{FormulaMasters, MasterKind, exp, ftab};
 use crate::ErrorValue;
 use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, Operand,
@@ -32,13 +32,14 @@ impl FormulaContext {
     /// The Formula of `rgce` and its `RgbExtra`, in the Cell at `row` and
     /// `column` (0-based), in Canonical Formula Syntax, with its `=`; `None`
     /// if it cannot be translated (spec §5.2). A lone [MS-XLS] 2.5.198.58
-    /// `PtgExp` gives the master of `shared` it points to, read for this
-    /// Cell; without one, `None`.
+    /// `PtgExp` gives the master of `shared` it points to: a shared Formula
+    /// read for this Cell, an array Formula in its top left Cell only;
+    /// without one, `None`.
     pub(crate) fn formula(
         &self,
         rgce: &[u8],
         rgb_extra: &[u8],
-        shared: &SharedFormulas,
+        shared: &FormulaMasters,
         row: u32,
         column: u16,
     ) -> Option<String> {
@@ -46,18 +47,22 @@ impl FormulaContext {
             sheets: &self.sheets,
             links: &self.links,
         };
-        // `ptg` is 0x01 in 7 bits, the eighth reserved and ignored.
-        if let [first, row_low, row_high, column_low, column_high] = *rgce
-            && first & 0x7F == ptg::EXP
-        {
-            let (rgce, rgb_extra) = shared.get(
-                u16::from_le_bytes([row_low, row_high]),
-                u16::from_le_bytes([column_low, column_high]),
-            )?;
-            let origin = (u16::try_from(row).ok()?, column);
-            return decompile(rgce, rgb_extra, &workbook, Some(origin));
+        let Some((master_row, master_column)) = exp(rgce) else {
+            return decompile(rgce, rgb_extra, &workbook, None);
+        };
+        let at = (u16::try_from(row).ok()?, column);
+        match shared.get(master_row, master_column)? {
+            (MasterKind::Shared, rgce, rgb_extra) => {
+                decompile(rgce, rgb_extra, &workbook, Some(at))
+            }
+            // Spec §5.2: the text of an array Formula is in its top left
+            // Cell; another Cell gets here only when read before its Array
+            // record (user decision 4.34).
+            (MasterKind::Array, rgce, rgb_extra) if at == (master_row, master_column) => {
+                decompile(rgce, rgb_extra, &workbook, None)
+            }
+            (MasterKind::Array, ..) => None,
         }
-        decompile(rgce, rgb_extra, &workbook, None)
     }
 }
 
@@ -2008,7 +2013,7 @@ mod tests {
         }
         row.push(3, Value::Number(1.0), StyleId::DEFAULT, None, &mut budget)
             .unwrap();
-        let shared = SharedFormulas::default();
+        let shared = FormulaMasters::default();
         let view = row.as_xls_row(&context, &shared);
         let formulas: Vec<(bool, Option<String>)> = view
             .cells()

@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use crate::memory::MemoryBudget;
-use crate::xls::{FormulaContext, SharedFormulas};
+use crate::xls::{FormulaContext, FormulaMasters};
 use crate::{
     Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, StyleId, Value,
 };
@@ -162,12 +162,12 @@ impl RowBuffer {
     pub(crate) fn as_xls_row<'a>(
         &'a self,
         context: &'a FormulaContext,
-        shared: &'a SharedFormulas,
+        shared: &'a FormulaMasters,
     ) -> RowRef<'a> {
         self.lent(Some((context, shared)))
     }
 
-    fn lent<'a>(&'a self, xls: Option<(&'a FormulaContext, &'a SharedFormulas)>) -> RowRef<'a> {
+    fn lent<'a>(&'a self, xls: Option<(&'a FormulaContext, &'a FormulaMasters)>) -> RowRef<'a> {
         RowRef {
             index: self.index,
             cells: &self.cells,
@@ -262,7 +262,7 @@ struct Source<'a> {
     bytes: &'a [u8],
     /// The Workbook the Formulas of an xls point to, and the masters of the
     /// shared ones of the Sheet.
-    xls: Option<(&'a FormulaContext, &'a SharedFormulas)>,
+    xls: Option<(&'a FormulaContext, &'a FormulaMasters)>,
 }
 
 impl<'a> RowRef<'a> {

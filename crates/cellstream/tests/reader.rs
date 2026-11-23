@@ -409,15 +409,48 @@ fn excel_shared_formulas_of_xls_read_as_their_copies() {
     );
 }
 
-// Spec §5.2: the array Formulas Excel desktop writes (`formulas.xlsx`: CSE
-// in E1:E5, dynamic in F1:F3) are in the top left Cell; the other Cells
-// have their Cached Result and no Formula.
+// Spec §5.2, §9.2: the array Formulas Excel desktop writes (`formulas.xlsx`
+// and `formulas.xls`: CSE in E1:E5, dynamic in F1:F3) are in the top left
+// Cell; the other Cells have their Cached Result and no Formula.
 #[test]
 fn excel_array_formulas_are_read() {
-    let mut reader = open_path(fixture("formulas.xlsx"), ReadOptions::default()).unwrap();
-    reader.select_sheet(0).unwrap();
+    for name in ["formulas.xlsx", "formulas.xls"] {
+        let cells = array_cells(name).unwrap();
+        let cell = |row: u32, column: u16, n: f64, formula: Option<&str>| {
+            (
+                row,
+                column,
+                format!("{:?}", Value::Number(n)),
+                formula.is_some(),
+                formula.map(str::to_owned),
+            )
+        };
+        assert_eq!(
+            cells,
+            [
+                cell(1, 4, 2.0, Some("=A1:A5*2")),
+                cell(1, 5, 1.0, Some("=SEQUENCE(3)")),
+                cell(2, 4, 4.0, None),
+                cell(2, 5, 2.0, None),
+                cell(3, 4, 6.0, None),
+                cell(3, 5, 3.0, None),
+                cell(4, 4, 8.0, None),
+                cell(5, 4, 10.0, None),
+            ],
+            "{name}"
+        );
+    }
+}
+
+/// A Cell as (row from 1, column, Value, `has_formula`, Formula).
+type ArrayCell = (u32, u16, String, bool, Option<String>);
+
+/// The Cells of columns E and F of the first Sheet of the fixture `name`.
+fn array_cells(name: &str) -> cellstream::Result<Vec<ArrayCell>> {
+    let mut reader = open_path(fixture(name), ReadOptions::default())?;
+    reader.select_sheet(0)?;
     let mut cells = Vec::new();
-    while let Some(row) = reader.next_row().unwrap() {
+    while let Some(row) = reader.next_row()? {
         for column in [4, 5] {
             if let Some(cell) = row.get(column) {
                 cells.push((
@@ -430,28 +463,7 @@ fn excel_array_formulas_are_read() {
             }
         }
     }
-    let cell = |row: u32, column: u16, n: f64, formula: Option<&str>| {
-        (
-            row,
-            column,
-            format!("{:?}", Value::Number(n)),
-            formula.is_some(),
-            formula.map(str::to_owned),
-        )
-    };
-    assert_eq!(
-        cells,
-        [
-            cell(1, 4, 2.0, Some("=A1:A5*2")),
-            cell(1, 5, 1.0, Some("=SEQUENCE(3)")),
-            cell(2, 4, 4.0, None),
-            cell(2, 5, 2.0, None),
-            cell(3, 4, 6.0, None),
-            cell(3, 5, 3.0, None),
-            cell(4, 4, 8.0, None),
-            cell(5, 4, 10.0, None),
-        ]
-    );
+    Ok(cells)
 }
 
 /// The fills of `theme-colors.ods` as Excel desktop resolved them: rows 2–13
