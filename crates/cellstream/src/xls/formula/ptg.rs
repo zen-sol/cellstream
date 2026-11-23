@@ -6,19 +6,14 @@ pub(super) const FUNC: u8 = 0x01;
 /// 2.5.198.63 `PtgFuncVar`, without its class.
 pub(super) const FUNC_VAR: u8 = 0x02;
 /// 2.5.198.76 `PtgName`, without its class.
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const NAME: u8 = 0x03;
 /// 2.5.198.77 `PtgNameX`, without its class.
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const NAME_X: u8 = 0x19;
 /// 2.5.198.32 `PtgArray`, without its class.
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const ARRAY: u8 = 0x00;
 /// 2.5.198.70 `PtgMemArea`, without its class.
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const MEM_AREA: u8 = 0x06;
 /// 2.5.198.73 `PtgMemNoMem`, without its class.
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const MEM_NO_MEM: u8 = 0x08;
 /// 2.5.198.71 `PtgMemErr`, without its class.
 pub(super) const MEM_ERR: u8 = 0x07;
@@ -45,16 +40,12 @@ pub(super) const ATTR_GOTO: u8 = 0x08;
 pub(super) const ATTR_SUM: u8 = 0x10;
 /// The second byte of `PtgAttrBaxcel` (2.5.198.33), without and with
 /// `bitSemi`: the result goes to a variable of a macro sheet.
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const ATTR_BAXCEL: u8 = 0x20;
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const ATTR_BAXCEL_SEMI: u8 = 0x21;
 /// The second byte of `PtgAttrSpace` (2.5.198.38): spaces or line breaks
 /// shown.
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const ATTR_SPACE: u8 = 0x40;
 /// The second byte of `PtgAttrSpaceSemi` (2.5.198.39): both.
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const ATTR_SPACE_SEMI: u8 = 0x41;
 /// 2.5.198.74 `PtgMissArg`.
 pub(super) const MISS_ARG: u8 = 0x16;
@@ -65,7 +56,6 @@ pub(super) const AREA: u8 = 0x05;
 /// 2.5.198.86 `PtgRefErr`, without its class.
 pub(super) const REF_ERR: u8 = 0x0A;
 /// 2.5.198.29 `PtgAreaErr`, without its class.
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const AREA_ERR: u8 = 0x0B;
 /// 2.5.198.85 `PtgRef3d`, without its class.
 pub(super) const REF_3D: u8 = 0x1A;
@@ -74,7 +64,6 @@ pub(super) const AREA_3D: u8 = 0x1B;
 /// 2.5.198.87 `PtgRefErr3d`, without its class.
 pub(super) const REF_ERR_3D: u8 = 0x1C;
 /// 2.5.198.30 `PtgAreaErr3d`, without its class.
-#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const AREA_ERR_3D: u8 = 0x1D;
 /// 2.5.198.26 `PtgAdd`, the first value operator.
 pub(super) const ADD: u8 = 0x03;
