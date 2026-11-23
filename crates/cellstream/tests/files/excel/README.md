@@ -94,13 +94,20 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 - Righe terminate da CRLF, a capo dentro un campo come LF da solo; virgolette solo se servono; CRLF anche dopo l'ultima riga.
 - Excel scrive il **testo mostrato a schermo**, non il valore: decimali con la virgola (`-7,25`), `General` con al massimo 5 cifre significative in notazione scientifica (`9,0072E+15`, `2,2251E-308`: perdita di dati), `VERO`/`FALSO`, Error Value localizzati (`#VALORE!`, `#N/D`), date e ore formattate (`21/01/2025`, `36:00:00`). L'apostrofo di `'00123` sparisce.
 
-### Le checklist xls riscritte e rilette (Fase 4, 4.35)
+### Le checklist riscritte e rilette (Fase 4, 4.24 e 4.35)
 
 Il test `tests/xls_checklist.rs` riscrive i file della checklist della Fase 1 con le stesse funzioni dell'esempio (`examples/common/xls_checklist.rs`) e li confronta, letti, con le `excel-NN-*.xls` risalvate da Excel ([Fase 4, 4.35](https://github.com/zen-sol/cellstream/issues/178)): Value, Style, Formule, larghezze, celle unite e Document Properties coincidono, tranne ciò che Excel cambia salvando:
 
 - **Document Properties**: `modified` diventa l'ora del salvataggio, e anche `created` se mancava; in `01-properties.xls`, l'unico con le informazioni personali, l'autore dell'ultima modifica diventa `cellstream`.
 - **Number Format** di `03-styles.xls`: il formato personalizzato `mm-dd-yy` diventa `mm\-dd\-yy`, e `dd/mm/yyyy` diventa il formato predefinito 14 (la data breve dell'Excel italiano), che si legge `mm-dd-yy` dalla tabella di ECMA (spec §5.3.1). Le Cell restano Date.
 - **`09-fat-109.xls` e `10-fat-110.xls`**: 18.530 e 18.699 righe di 20 numeri, la Cell alla riga r e colonna c vale r × 20 + c; il test le confronta con questa regola, perché riscriverle con la ricerca dell'esempio è troppo lento.
+
+In xlsx (`tests/xlsx_checklist.rs`, [Fase 4, 4.24](https://github.com/zen-sol/cellstream/issues/178)), con `examples/common/xlsx_checklist.rs`, gli stessi confronti sui file della Fase 2 (`01`–`10`) e della Fase 3 (`11`–`16`, comprese le copie oltre i limiti che Excel apre) danno, oltre alle proprietà e ai due Number Format di `03-styles` (righe 102 e 103):
+
+- **`#GETTING_DATA`** di `02-values.xlsx` è salvato da Excel come `#N/A` (in xls resta `#GETTING_DATA`).
+- **La descrizione** di `10-carriage-return-entity.xlsx`, col ritorno a capo, non c'è più: Controlla documento > Rimuovi tutto l'ha tolta insieme ai dati personali. Il ritorno a capo nella Cell si rilegge.
+- **Formule di `11-formulas.xlsx`** riscritte da Excel: `data!B2:A1` diventa `data!A1:B2`; `data:S3!A1` diventa `'data:S3'!A1` (`S3` si legge come una cella; il lettore xls dà già gli apici); in `=SUM( data!A1 , data!A2 )` sparisce lo spazio prima della `,`; `DATA!A1` prende le minuscole dello Sheet; `=""` scritto senza Cached Result torna con la stringa vuota.
+- **Ricalcolo**: oltre al foglio *Recalc*, la copia con la costante da 256 caratteri dà 256 (cellstream aveva lasciato il 255 dell'originale).
 
 ### Formule in xls (`formula-probes.xls`, Excel 16.0.20527)
 
