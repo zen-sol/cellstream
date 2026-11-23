@@ -122,7 +122,11 @@ fn formula_checklist_files_read_back_from_excel() {
             xlsx_checklist::formula_limits,
             constant,
         ),
-        ("16-let-xlpm.xlsx", xlsx_checklist::formula_limits, unchanged),
+        (
+            "16-let-xlpm.xlsx",
+            xlsx_checklist::formula_limits,
+            unchanged,
+        ),
     ];
     let report = report(&files).unwrap();
     assert!(report.is_empty(), "{report}");
