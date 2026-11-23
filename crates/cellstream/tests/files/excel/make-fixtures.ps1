@@ -140,6 +140,13 @@ function Set-NumberFormat($range, [string] $format) {
     [void]$range.GetType().InvokeMember('NumberFormat', [Reflection.BindingFlags]::SetProperty, $null, $range, @($format), $null, $EnUs, $null)
 }
 
+# FormulaArray, unlike Formula, is parsed in the caller's locale: on an Italian
+# Windows `SUM` becomes an unknown name and `,` is refused (array-formulas,
+# 2026-11-23). Passing en-US through IDispatch makes it English.
+function Set-FormulaArray($range, [string] $formula) {
+    [void]$range.GetType().InvokeMember('FormulaArray', [Reflection.BindingFlags]::SetProperty, $null, $range, @($formula), $null, $EnUs, $null)
+}
+
 # PowerShell 5.1's COM binder caches the type of the first value assigned to a
 # property and then fails with "invalid cast" when a later value has another
 # type (string, then number). InvokeMember bypasses that cache.
@@ -285,7 +292,7 @@ function Build-Formulas {
     $ws.Range('C11').Formula = '=SUM(A1:A2 A2:A3)'               # intersection
     $ws.Range('C12').Formula = '=SUM((A1,A3))'                  # union
     $ws.Range('D1:D5').Formula = '=A1*10'                       # shared formula
-    $ws.Range('E1:E5').FormulaArray = '=A1:A5*2'                 # CSE array
+    Set-FormulaArray $ws.Range('E1:E5') '=A1:A5*2'               # CSE array
     $ws.Range('F1').Formula2 = '=SEQUENCE(3)'                    # dynamic array, spills F1:F3
     Save-All $wb 'formulas' @('xlsx', 'ods', 'xls')
     $wb.Close($false)
@@ -830,6 +837,65 @@ function Build-SharedFormulas {
     $again.Close($false)
 }
 
+# --- array-formulas (phase 4, 4.34) ----------------------------------------
+# How Excel writes data tables (Table, PtgTbl) and array formulas (Array,
+# PtgExp) in xls, and the same workbook in xlsx (t="dataTable", t="array")
+# for a comparison. Sheet `arrays`: data in A1:B10; in F:J three data tables
+# on the input cells H1 and H2 (one variable by column, one by row, two
+# variables); in K:L array formulas.
+function Build-ArrayFormulas {
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'arrays'
+    $data = $wb.Worksheets.Add([Type]::Missing, $ws); $data.Name = 'data'
+    for ($i = 1; $i -le 10; $i++) {
+        Set-Value $ws.Cells.Item($i, 1) ($i)
+        Set-Value $ws.Cells.Item($i, 2) ($i * 2)
+        Set-Value $data.Cells.Item($i, 1) ($i * 100)
+    }
+    Set-Value $ws.Range('H1') (1)
+    Set-Value $ws.Range('H2') (2)
+
+    # One variable, column input: inputs F3:F6, formula G2, results G3:G6.
+    for ($i = 1; $i -le 4; $i++) { Set-Value $ws.Cells.Item(2 + $i, 6) ($i) }
+    $ws.Range('G2').Formula = '=$H$1*10'
+    [void]$ws.Range('F2:G6').Table([Type]::Missing, $ws.Range('H1'))
+    # One variable, row input: inputs G9:J9, formula F10, results G10:J10.
+    for ($i = 1; $i -le 4; $i++) { Set-Value $ws.Cells.Item(9, 6 + $i) ($i) }
+    $ws.Range('F10').Formula = '=$H$1+100'
+    [void]$ws.Range('F9:J10').Table($ws.Range('H1'))
+    # Two variables: row inputs G13:I13, column inputs F14:F16, formula F13.
+    for ($i = 1; $i -le 3; $i++) {
+        Set-Value $ws.Cells.Item(13, 6 + $i) ($i)
+        Set-Value $ws.Cells.Item(13 + $i, 6) ($i * 10)
+    }
+    $ws.Range('F13').Formula = '=$H$1*$H$2'
+    [void]$ws.Range('F13:I16').Table($ws.Range('H1'), $ws.Range('H2'))
+
+    # A refused array is logged and skipped, so the others are still saved.
+    $arrays = @(
+        @('K1:L3', '=A1:B3*2', 'array'),                        # several columns
+        @('K5', '=SUM(A1:A3*B1:B3)', 'array'),                  # 1x1
+        @('K7:K8', '=IF(A1:A2>1,"big","small")', 'array'),     # String results
+        @('K10:K11', '=data!A1:A2+1', 'array'),                 # other Sheet
+        @('K13', '=SEQUENCE(2,2)', 'dynamic'),                  # spills K13:L14
+        @('K16:K18', '=TRANSPOSE(A1:C1)', 'array')              # wider than the source
+    )
+    foreach ($a in $arrays) {
+        try {
+            if ($a[2] -eq 'dynamic') { $ws.Range($a[0]).Formula2 = $a[1] }
+            else { Set-FormulaArray $ws.Range($a[0]) $a[1] }
+        } catch {
+            $log.notes += "array-formulas: Excel refused $($a[0]) $($a[1]): $($_.Exception.Message)"
+            Write-Warning "array-formulas: Excel refused $($a[0]) $($a[1])"
+        }
+    }
+
+    $xl.CalculateFull()
+    $ws.Activate()
+    Save-All $wb 'array-formulas' @('xlsx', 'xls')
+    $wb.Close($false)
+}
+
 # --- theme-colors (phase 4, 4.22) ------------------------------------------
 # Theme colors with tints, as fill (B..I) and as font (K..R), on the 12
 # XlThemeColor values (rows 2..13), saved in xlsx and ods: the ods holds the
@@ -954,7 +1020,7 @@ $builders = [ordered]@{
     'properties' = ${function:Build-Properties}; 'sheets' = ${function:Build-Sheets}; 'protection' = ${function:Build-Protection}
     'macro' = ${function:Build-Macro}; 'rich-errors' = ${function:Build-RichErrors}; 'theme-colors' = ${function:Build-ThemeColors}
     'sst-rich-continue' = ${function:Build-SstRichContinue}; 'formula-names' = ${function:Build-FormulaNames}
-    'shared-formulas' = ${function:Build-SharedFormulas}
+    'shared-formulas' = ${function:Build-SharedFormulas}; 'array-formulas' = ${function:Build-ArrayFormulas}
 }
 foreach ($k in $builders.Keys) {
     if (Test-Wanted $k) { Write-Host $k; & $builders[$k] }
