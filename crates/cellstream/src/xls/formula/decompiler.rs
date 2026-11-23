@@ -1772,10 +1772,63 @@ mod tests {
         }
     }
 
-    // Spec §5.2: the bytes Excel wrote in formula-probes.xls ([#106]) read
-    // back as the text of the probe, as Excel shows it.
+    /// The Cells of column C of the Sheet `sheet` of the Excel fixture
+    /// `file`, through the Reader: (row, Value, Formula).
+    fn column_c(file: &str, sheet: &str) -> Vec<(u32, String, Option<String>)> {
+        let path = format!("{}/tests/files/excel/{file}", env!("CARGO_MANIFEST_DIR"));
+        let source = std::io::Cursor::new(std::fs::read(path).unwrap());
+        let mut reader = crate::xls::Reader::open(source, crate::ReadOptions::default()).unwrap();
+        reader.select_sheet(sheet).unwrap();
+        let mut cells = Vec::new();
+        while let Some(row) = reader.next_row().unwrap() {
+            if let Some(cell) = row.get(2) {
+                let value = match cell.value() {
+                    crate::Value::String(text) => text.to_owned(),
+                    other => format!("{other:?}"),
+                };
+                cells.push((row.index(), value, cell.formula().map(Into::into)));
+            }
+        }
+        cells
+    }
+
+    // Spec §5.2, §9.2: every probe of formula-probes.xls ([#106]) reads
+    // back through the Reader as Excel shows it, with its Cached Result:
+    // the long Strings go on in Continue records.
     #[test]
     fn probes_of_excel_read_back() {
+        let cells = column_c("formula-probes.xls", "probes");
+        let mut probes: Vec<&(usize, &str, &str)> = PROBES.iter().chain(DEPARTURES).collect();
+        probes.sort_unstable();
+        assert_eq!(cells.len(), probes.len());
+        for ((row, _, formula), &&(index, name, text)) in cells.iter().zip(&probes) {
+            let expected = if REPLACED.contains(&index) {
+                "=#VALUE!"
+            } else {
+                shown(index, text)
+            };
+            assert_eq!(usize::try_from(*row).unwrap(), index, "{name}");
+            assert_eq!(formula.as_deref(), Some(expected), "{name}");
+        }
+        let value = |name: &str| {
+            let at = probes
+                .iter()
+                .position(|&&(_, probe, _)| probe == name)
+                .unwrap();
+            cells[at].1.clone()
+        };
+        assert_eq!(value("result-long-compressed"), "x".repeat(32_767));
+        assert_eq!(value("result-long-wide"), "€".repeat(20_000));
+        assert_eq!(value("result-empty-string"), "");
+        assert_eq!(value("result-bool"), "Bool(true)");
+        assert_eq!(value("result-error"), "Error(Na)");
+    }
+
+    // Spec §5.2: the bytes Excel wrote in formula-probes.xls ([#106]) read
+    // back as the text of the probe, as Excel shows it, also with the
+    // links and RgbExtra of the dump.
+    #[test]
+    fn probes_of_the_dump_read_back() {
         for &(index, name, text) in PROBES.iter().chain(DEPARTURES) {
             let expected = if REPLACED.contains(&index) {
                 "=#VALUE!"
@@ -1855,16 +1908,6 @@ mod tests {
         assert_eq!(error.kind(), crate::ErrorKind::MemoryBudgetExceeded);
     }
 
-    const NAMES_DUMP: &str = include_str!("../../../tests/files/excel/formula-names-dump.txt");
-
-    /// The hexadecimal `hex` as bytes.
-    fn unhex(hex: &str) -> Vec<u8> {
-        (0..hex.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
-            .collect()
-    }
-
     /// What formula-names.xls holds after Excel saved it: the probes of
     /// `Build-FormulaNames` in make-fixtures.ps1 by row, the text Excel
     /// shows, `None` where the Formula cannot be read. The Sheet `gone`
@@ -1918,51 +1961,17 @@ mod tests {
         (34, "space-names", Some("=Rate+Answer")),
     ];
 
-    // Spec §5.2, §9.2: every Formula of formula-names.xls reads back as
-    // Excel shows it, with the SupBook, ExternName, ExternSheet and Lbl
-    // records Excel wrote.
+    // Spec §5.2, §9.2: every Formula of formula-names.xls reads back
+    // through the Reader as Excel shows it, with the SupBook, ExternName,
+    // ExternSheet and Lbl records Excel wrote.
     #[test]
     fn names_of_excel_read_back() {
-        let mut records = Vec::new();
-        let mut formulas = Vec::new();
-        for line in NAMES_DUMP.lines() {
-            let mut fields = line.split(' ');
-            let kind = match fields.next().unwrap() {
-                "SupBook" => 0x01AE,
-                "ExternName" => 0x0023,
-                "ExternSheet" => 0x0017,
-                "Lbl" => 0x0018,
-                "F" => {
-                    let row: u16 = fields.next().unwrap()[1..].parse().unwrap();
-                    let rgce = fields
-                        .find_map(|field| field.strip_prefix("rgce="))
-                        .unwrap();
-                    formulas.push((row, unhex(rgce)));
-                    continue;
-                }
-                _ => continue,
-            };
-            records.push((kind, unhex(fields.next().unwrap())));
-        }
-        let records: Vec<(u16, &[u8])> = records
-            .iter()
-            .map(|(kind, data)| (*kind, data.as_slice()))
-            .collect();
-        let links = links_of(&stream(&records));
-        let sheets = ["names", "data", "Altro foglio"].map(str::to_owned);
-        let workbook = Workbook {
-            sheets: &sheets,
-            links: &links,
-        };
-        let rows: Vec<u16> = formulas.iter().map(|&(row, _)| row).collect();
-        let expected: Vec<u16> = NAMES_READ.iter().map(|&(row, _, _)| row).collect();
+        let cells = column_c("formula-names.xls", "names");
+        let rows: Vec<u32> = cells.iter().map(|&(row, ..)| row).collect();
+        let expected: Vec<u32> = NAMES_READ.iter().map(|&(row, ..)| u32::from(row)).collect();
         assert_eq!(rows, expected);
-        for ((_, rgce), &(_, name, text)) in formulas.iter().zip(NAMES_READ) {
-            assert_eq!(
-                super::decompile(rgce, &[], &workbook).as_deref(),
-                text,
-                "{name}"
-            );
+        for ((_, _, formula), &(_, name, text)) in cells.iter().zip(NAMES_READ) {
+            assert_eq!(formula.as_deref(), text, "{name}");
         }
     }
 }
