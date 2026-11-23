@@ -116,6 +116,69 @@ fn formula_at<R: std::io::Read + std::io::Seek>(
     panic!("no row {row}");
 }
 
+// Spec §5.2, §9.2: the Formulas the xls writer writes read back in
+// Canonical Formula Syntax with their Cached Results; a String longer than
+// a record goes on in Continue records, and an Empty Cached Result reads
+// back as the empty String (both are "blank string" in xls).
+#[test]
+fn xls_formulas_read_back() {
+    let long = "€".repeat(20_000);
+    let formulas = [
+        ("=SUM(A2,A3)", Value::Number(3.0), Value::Number(3.0)),
+        ("=\"ab\"&\"c\"", Value::String("abc"), Value::String("abc")),
+        (
+            "=REPT(\"€\",20000)",
+            Value::String(&long),
+            Value::String(&long),
+        ),
+        ("=1<2", Value::Bool(true), Value::Bool(true)),
+        (
+            "=1/0",
+            Value::Error(ErrorValue::Div0),
+            Value::Error(ErrorValue::Div0),
+        ),
+        ("=\"\"", Value::String(""), Value::String("")),
+        ("=1+1", Value::Empty, Value::String("")),
+        (
+            "='My Sheet'!A1:B2 Data!B2",
+            Value::Number(0.0),
+            Value::Number(0.0),
+        ),
+    ];
+    let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer
+        .add_row(
+            0,
+            formulas.iter().zip(0..).map(|((text, value, _), column)| {
+                (column, CellInput::new(value.clone()).with_formula(text))
+            }),
+            None,
+        )
+        .unwrap();
+    writer.start_sheet("My Sheet", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    reader.select_sheet("Data").unwrap();
+    let row = reader.next_row().unwrap().unwrap();
+    let read: Vec<(u16, Value<'_>, Option<String>)> = row
+        .cells()
+        .map(|(column, cell)| {
+            (
+                column,
+                cell.value(),
+                cell.formula().map(std::borrow::Cow::into_owned),
+            )
+        })
+        .collect();
+    let expected: Vec<(u16, Value<'_>, Option<String>)> = formulas
+        .iter()
+        .zip(0..)
+        .map(|((text, _, value), column)| (column, value.clone(), Some((*text).to_owned())))
+        .collect();
+    assert_eq!(read, expected);
+}
+
 // Spec §5.2, §9.1: the Formulas the xlsx writer writes read back in
 // Canonical Formula Syntax, with spaces, line breaks, prefixes and
 // `_xHHHH_` undone, and their Cached Results.
