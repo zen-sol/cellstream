@@ -53,6 +53,10 @@ pub(super) const MISS_ARG: u8 = 0x16;
 pub(super) const REF: u8 = 0x04;
 /// 2.5.198.27 `PtgArea`, without its class.
 pub(super) const AREA: u8 = 0x05;
+/// 2.5.198.88 `PtgRefN`, without its class.
+pub(super) const REF_N: u8 = 0x0C;
+/// 2.5.198.31 `PtgAreaN`, without its class.
+pub(super) const AREA_N: u8 = 0x0D;
 /// 2.5.198.86 `PtgRefErr`, without its class.
 pub(super) const REF_ERR: u8 = 0x0A;
 /// 2.5.198.29 `PtgAreaErr`, without its class.

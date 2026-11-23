@@ -39,6 +39,7 @@ impl FormulaContext {
                 sheets: &self.sheets,
                 links: &self.links,
             },
+            None,
         )
     }
 }
@@ -53,11 +54,12 @@ pub(in crate::xls) struct Workbook<'a> {
 
 /// The Formula of `rgce` in Canonical Formula Syntax, with its `=`; `None`
 /// if it cannot be translated (spec §5.2): a Ptg unknown, cut short or out
-/// of place.
+/// of place. A shared Formula is read for the Cell at `origin`.
 pub(in crate::xls) fn decompile(
     rgce: &[u8],
     rgb_extra: &[u8],
     workbook: &Workbook<'_>,
+    origin: Option<Origin>,
 ) -> Option<String> {
     let mut tokens = Tokens { rest: rgce };
     // [MS-XLS] 2.5.198.103 RgbExtra: the structures in the order of the Ptgs
@@ -153,7 +155,7 @@ pub(in crate::xls) fn decompile(
                     tokens.skip(7)?;
                     Item::new(operand(OperandKind::Array(extra.array()?)))
                 }
-                other => with_class(other, &mut tokens, &mut stack, workbook)?,
+                other => with_class(other, &mut tokens, &mut stack, workbook, origin)?,
             },
             _ => return None,
         };
@@ -178,6 +180,7 @@ fn with_class(
     tokens: &mut Tokens<'_>,
     stack: &mut Stack,
     workbook: &Workbook<'_>,
+    origin: Option<Origin>,
 ) -> Option<Item> {
     Some(match ptg {
         // 2.5.198.62 PtgFunc: the arguments Ftab gives its function.
@@ -227,8 +230,13 @@ fn with_class(
             };
             name(&defined.text, sheet)
         }
-        ptg::REF => reference(Area::Cell(tokens.cell()?)),
-        ptg::AREA => reference(tokens.area()?),
+        ptg::REF => reference(Area::Cell(tokens.cell(None)?)),
+        ptg::AREA => reference(tokens.area(None)?),
+        // 2.5.198.88 PtgRefN and 2.5.198.31 PtgAreaN, offsets from the Cell
+        // of a shared Formula; elsewhere out of place (spec §9.2, user
+        // decision 4.33).
+        ptg::REF_N => reference(Area::Cell(tokens.cell(Some(origin?))?)),
+        ptg::AREA_N => reference(tokens.area(Some(origin?))?),
         // 2.5.198.86 PtgRefErr and 2.5.198.29 PtgAreaErr, with the bytes of
         // a RgceLoc or a RgceArea unused.
         ptg::REF_ERR => {
@@ -245,8 +253,8 @@ fn with_class(
         ptg::REF_3D..=ptg::AREA_ERR_3D => {
             let sheets = workbook.sheets(u16::from_le_bytes(tokens.bytes()?))?;
             let area = match ptg {
-                ptg::REF_3D => Area::Cell(tokens.cell()?),
-                ptg::AREA_3D => tokens.area()?,
+                ptg::REF_3D => Area::Cell(tokens.cell(None)?),
+                ptg::AREA_3D => tokens.area(None)?,
                 ptg::REF_ERR_3D => {
                     tokens.bytes::<4>()?;
                     Area::Error
@@ -540,22 +548,27 @@ impl Tokens<'_> {
     }
 
     /// An [MS-XLS] 2.5.198.109 `RgceLoc`: the row, then the column with
-    /// `colRelative` and `rowRelative`.
-    fn cell(&mut self) -> Option<CellRef> {
+    /// `colRelative` and `rowRelative`; with an `origin`, a 2.5.198.111
+    /// `RgceLocRel` of the Cell there.
+    fn cell(&mut self, origin: Option<Origin>) -> Option<CellRef> {
         let row = u16::from_le_bytes(self.bytes()?);
         let column = u16::from_le_bytes(self.bytes()?);
+        let (row, column) = moved(row, column, origin);
         cell(row, column)
     }
 
     /// An [MS-XLS] 2.5.198.105 `RgceArea`: the first and last rows, then the
-    /// first and last columns. Spec §9.2 (user decision 4.31): the 65,536
-    /// rows are whole columns, as Excel shows them; the 256 columns whole
-    /// rows; both whole rows.
-    fn area(&mut self) -> Option<Area> {
+    /// first and last columns; with an `origin`, a 2.5.198.106 `RgceAreaRel`
+    /// of the Cell there. Spec §9.2 (user decision 4.31): the 65,536 rows
+    /// are whole columns, as Excel shows them; the 256 columns whole rows;
+    /// both whole rows.
+    fn area(&mut self, origin: Option<Origin>) -> Option<Area> {
         let [first_row, last_row, first_column, last_column] =
             [(); 4].map(|()| self.bytes().map(u16::from_le_bytes));
-        let first = cell(first_row?, first_column?)?;
-        let last = cell(last_row?, last_column?)?;
+        let (first_row, first_column) = moved(first_row?, first_column?, origin);
+        let (last_row, last_column) = moved(last_row?, last_column?, origin);
+        let first = cell(first_row, first_column)?;
+        let last = cell(last_row, last_column)?;
         let all_rows = first.row.index == 0 && last.row.index == u32::from(u16::MAX);
         let all_columns = first.column.index == 0 && last.column.index == COLUMNS - 1;
         Some(if all_columns {
@@ -727,6 +740,30 @@ fn cell(row: u16, column: u16) -> Option<CellRef> {
     })
 }
 
+/// The row and column (0-based) of the Cell a shared Formula is read for.
+pub(in crate::xls) type Origin = (u16, u16);
+
+/// The row and the `column` field of an [MS-XLS] 2.5.198.111 `RgceLocRel`
+/// read for the Cell at `origin`: a relative row or column, a 2.5.50
+/// `ColRelNegU` offset, moves from it modulo 65,536 × 256 (spec §5.2). The
+/// relative bits stay, for the `$`. Without an `origin`, as they are.
+fn moved(row: u16, column: u16, origin: Option<Origin>) -> (u16, u16) {
+    let Some((from_row, from_column)) = origin else {
+        return (row, column);
+    };
+    let row = if column & 0x8000 == 0 {
+        row
+    } else {
+        row.wrapping_add(from_row)
+    };
+    let column = if column & 0x4000 == 0 {
+        column
+    } else {
+        (column & 0xC000) | (from_column.wrapping_add(column & 0x3FFF) % COLUMNS)
+    };
+    (row, column)
+}
+
 /// The `iftab` of a function called by name ([MS-XLS] 2.5.198.17 Ftab).
 const BY_NAME: u16 = 0x00FF;
 
@@ -859,6 +896,7 @@ mod tests {
                 sheets: &sheets,
                 links: &links,
             },
+            None,
         )
     }
 
@@ -1205,6 +1243,85 @@ mod tests {
         }
     }
 
+    /// `rgce` of a shared Formula decompiled for the Cell at `row` and
+    /// `column` (0-based) in the Workbook of formula-probes.xls.
+    fn decompile_at(rgce: &[u8], row: u16, column: u16) -> Option<String> {
+        let (sheets, links) = (probe_sheets(), probe_links());
+        super::decompile(
+            rgce,
+            &[],
+            &Workbook {
+                sheets: &sheets,
+                links: &links,
+            },
+            Some((row, column)),
+        )
+    }
+
+    // [MS-XLS] 2.5.198.88 PtgRefN and 2.5.198.31 PtgAreaN, of any class, in
+    // the `ShrFmla` of shared-formulas-resaved.xls: a relative row or column
+    // is an offset from the Cell, moved modulo 65,536 × 256 (spec §5.2), with
+    // the column offset in the low 8 bits as Excel writes it (`FC`, -4) or
+    // in all 14 (`3FFC`). The absolute parts stay.
+    #[test]
+    fn shared_references_move_with_the_cell() {
+        let hex = |text: &str| {
+            (0..text.len())
+                .step_by(2)
+                .map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap())
+                .collect::<Vec<u8>>()
+        };
+        for (rgce, row, column, text) in [
+            // rel-left-up: `=A{r-1}` from E.
+            ("4CFFFFFCC0", 1, 4, "=A1"),
+            ("4CFFFFFCC0", 3, 5, "=B3"),
+            ("2CFFFFFCFF", 1, 4, "=A1"),
+            ("6CFFFFFCC0", 0, 0, "=IS65536"),
+            // rel-right-down: `=H{r+1}`.
+            ("4C010003C0", 5, 4, "=H7"),
+            ("4C010003C0", 65_535, 255, "=C1"),
+            // mixed: `=$A{r}+A$1+$A$1`.
+            ("4C000000804C0000FC4003440000000003", 9, 4, "=$A10+A$1+$A$1"),
+            (
+                "4C000000804C0000FC4003440000000003",
+                11,
+                5,
+                "=$A12+B$1+$A$1",
+            ),
+            // area: `=SUM(A{r-1}:B{r})`.
+            ("2DFFFF0000FCC0FDC019100000", 13, 4, "=SUM(A13:B14)"),
+            ("2DFFFF0000FCC0FDC019100000", 15, 5, "=SUM(B15:C16)"),
+            // whole-columns and whole-rows.
+            ("2D0000FFFFFC40FC4019100000", 21, 5, "=SUM(B:B)"),
+            ("6D0000FFFFFC40FC4019100000", 21, 4, "=SUM(A:A)"),
+            ("2D000000000080FF8019100000", 25, 4, "=SUM(26:26)"),
+            // abs-only, a PtgRef that does not move.
+            ("44000000001E020005", 30, 5, "=$A$1*2"),
+            // string-result: `=IF(A{r}>0,"p"&A{r},"n")`.
+            (
+                "4C0000FCC01E00000D19020E00170100704C0000FCC00819080B001701006E1908030042030100",
+                54,
+                5,
+                "=IF(B55>0,\"p\"&B55,\"n\")",
+            ),
+        ] {
+            assert_eq!(
+                decompile_at(&hex(rgce), row, column).as_deref(),
+                Some(text),
+                "{rgce} at {row},{column}"
+            );
+        }
+        // An absolute column beyond the 256 of xls, or a token cut short.
+        for rgce in ["4C00000001", "4C000000", "2D0000FFFFFC40FC"] {
+            assert_eq!(decompile_at(&hex(rgce), 1, 1), None, "{rgce}");
+        }
+        // Spec §9.2 (user decision 4.33): out of a shared Formula they are
+        // out of place.
+        for rgce in ["4CFFFFFCC0", "2DFFFF0000FCC0FDC019100000"] {
+            assert_eq!(decompile(&hex(rgce)), None, "{rgce}");
+        }
+    }
+
     // [MS-XLS] 2.5.198.104 `binary-reference-expression`: two references,
     // then 2.5.198.83 PtgRange, 2.5.198.94 PtgUnion or 2.5.198.67 PtgIsect.
     // They bind tighter than the prefix operators, and as in the parser the
@@ -1279,6 +1396,7 @@ mod tests {
                 sheets: &sheets,
                 links: &links,
             },
+            None,
         )
     }
 
