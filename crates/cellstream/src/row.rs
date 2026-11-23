@@ -51,10 +51,6 @@ pub(crate) enum FormulaSource<'s> {
     /// The text of an xlsx `<f>` and how far its references move.
     Xlsx(&'s str, Shift),
     /// The Ptg tokens of an xls Formula ([MS-XLS] 2.5.198.3).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the xls reader reads Formula records from 4.32b")
-    )]
     Xls { rgce: &'s [u8], rgb_extra: &'s [u8] },
 }
 

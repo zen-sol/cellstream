@@ -36,10 +36,6 @@ const DIALOG: u8 = 0x10;
 const SHEET_ESTIMATE: usize = 64;
 
 /// Streaming Read of an xls Workbook, one Sheet at a time.
-///
-/// The column widths, the merged ranges and the Document Properties of xls
-/// come in later sub-parts of phase 4: until then they give
-/// [`ErrorKind::UnsupportedFormat`].
 pub struct Reader<R> {
     stream: WorkbookStream<R>,
     budget: MemoryBudget,
@@ -1296,6 +1292,112 @@ mod tests {
         assert!(reader.next_row().unwrap().is_none());
     }
 
+    /// A [MS-XLS] 2.4.127 Formula record at `row`, `column` in XF 15, with
+    /// the `FormulaValue` `value` and the `CellParsedFormula` of `rgce`,
+    /// whose `cce` is `cce`.
+    fn formula(row: u16, column: u16, value: [u8; 8], cce: u16, rgce: &[u8]) -> (u16, Vec<u8>) {
+        let mut data = cell(row, column, 15);
+        data.extend(value);
+        data.extend([0; 6]);
+        data.extend(cce.to_le_bytes());
+        data.extend(rgce);
+        (kind::FORMULA, data)
+    }
+
+    /// A `FormulaValue` that is not a number: `kind`, then `byte3`.
+    fn other(kind: u8, byte3: u8) -> [u8; 8] {
+        [kind, 0, byte3, 0, 0, 0, 0xFF, 0xFF]
+    }
+
+    /// A [MS-XLS] 2.4.268 String record with `text`, compressed.
+    fn string(text: &str) -> (u16, Vec<u8>) {
+        let mut data = u16::try_from(text.len()).unwrap().to_le_bytes().to_vec();
+        data.push(0);
+        data.extend(text.bytes());
+        (kind::STRING, data)
+    }
+
+    /// The Values and Formulas of the rows of `rows`.
+    fn formulas_of(rows: &[crate::Row]) -> Vec<(u32, u16, Value<'_>, Option<&str>)> {
+        rows.iter()
+            .flat_map(|row| {
+                row.cells()
+                    .map(|(column, cell)| (row.index(), column, cell.value(), cell.formula()))
+            })
+            .collect()
+    }
+
+    // [MS-XLS] 2.4.127 Formula and 2.5.133 FormulaValue: a Number, a Bool,
+    // an Error Value, a blank string, or a String in the String record
+    // (2.4.268) after it, past an Array, Table or ShrFmla record. Spec
+    // §5.2: the Formula translates when asked; one that cannot (a PtgExp
+    // until 4.33, a `cce` past the record) is still there.
+    #[test]
+    fn formula_cells_are_read() {
+        let six = 6.0_f64.to_le_bytes();
+        let sheet = [
+            formula(0, 0, six, 3, &[0x1E, 6, 0]),
+            formula(0, 1, other(1, 1), 2, &[0x1D, 1]),
+            formula(0, 2, other(2, 0x07), 2, &[0x1C, 0x07]),
+            formula(0, 3, other(3, 0), 3, &[0x17, 0, 0]),
+            formula(0, 4, other(0, 0), 4, &[0x17, 1, 0, b'x']),
+            string("ab"),
+            formula(0, 5, other(0, 0), 4, &[0x17, 1, 0, b'y']),
+            (0x0221, vec![0; 14]),
+            string("cd"),
+            formula(1, 0, six, 5, &[0x01, 0, 0, 0, 0]),
+            formula(1, 1, six, 9, &[0x1E, 6, 0]),
+            (kind::STRING, vec![1, 0, 0, b'z']),
+        ];
+        let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
+        assert_eq!(
+            formulas_of(&rows),
+            [
+                (0, 0, Value::Number(6.0), Some("=6")),
+                (0, 1, Value::Bool(true), Some("=TRUE")),
+                (
+                    0,
+                    2,
+                    Value::Error(crate::ErrorValue::Div0),
+                    Some("=#DIV/0!")
+                ),
+                (0, 3, Value::String(""), Some("=\"\"")),
+                (0, 4, Value::String("ab"), Some("=\"x\"")),
+                (0, 5, Value::String("cd"), Some("=\"y\"")),
+                (1, 0, Value::Number(6.0), None),
+                (1, 1, Value::Number(6.0), None),
+            ]
+        );
+        assert!(rows[1].get(0).unwrap().has_formula());
+    }
+
+    // Spec §9.2 (user decisions 4.32): a FormulaValue of an unknown type, a
+    // boolean other than 0 and 1, an error code outside BErr or a number
+    // that is not finite is broken, as in BoolErr and Number; so is a
+    // String Cached Result without its String record.
+    #[test]
+    fn broken_formula_cells_are_corrupt() {
+        let a1 = [0x1E, 1, 0];
+        let cases: [&[(u16, Vec<u8>)]; 7] = [
+            &[formula(0, 0, other(4, 0), 3, &a1)],
+            &[formula(0, 0, other(1, 2), 3, &a1)],
+            &[formula(0, 0, other(2, 0x30), 3, &a1)],
+            &[formula(0, 0, f64::INFINITY.to_le_bytes(), 3, &a1)],
+            &[formula(0, 0, other(0, 0), 3, &a1)],
+            &[formula(0, 0, other(0, 0), 3, &a1), number(0, 1, 15, 1.0)],
+            &[
+                formula(0, 0, other(0, 0), 3, &a1),
+                (kind::STRING, vec![5, 0, 0, b'a']),
+            ],
+        ];
+        for (case, sheet) in cases.iter().enumerate() {
+            let error = rows_of(book(&globals_with_bold_xf(), sheet)).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "case {case}: {error}");
+            assert_eq!(error.location().row(), Some(0), "case {case}: {error}");
+            assert_eq!(error.location().column(), Some(0), "case {case}: {error}");
+        }
+    }
+
     // Spec §8.4 (user decision 4.28): a BoolErr without a known value and a
     // Number that is not finite are broken; spec §9.0: Cells out of order
     // or present past the grid are broken, an empty Cell without Style past
@@ -1383,8 +1485,8 @@ mod tests {
     /// The Cells of every Sheet of `rows`, as (Sheet, row, column, Value).
     type Cells = Vec<(usize, u32, u16, String)>;
 
-    /// The Cells of the Excel fixture `name`.xls and `name`.xlsx, without
-    /// the Formulas, which the xls reader leaves to sub-part 4.32.
+    /// The Cells of the Excel fixture `name`.xls and `name`.xlsx, each with
+    /// its Value and Formula.
     fn excel_cells(name: &str) -> (Cells, Cells) {
         let mut xls =
             Reader::open(fixture(&format!("{name}.xls")), ReadOptions::default()).unwrap();
@@ -1394,19 +1496,17 @@ mod tests {
         let (mut from_xls, mut from_xlsx) = (Vec::new(), Vec::new());
         for sheet in 0..xls.sheets().unwrap().len() {
             xls.select_sheet(sheet).unwrap();
+            let shown =
+                |cell: crate::CellRef<'_>| format!("{:?} {:?}", cell.value(), cell.formula());
             while let Some(row) = xls.next_row().unwrap() {
                 for (column, cell) in row.cells() {
-                    from_xls.push((sheet, row.index(), column, format!("{:?}", cell.value())));
+                    from_xls.push((sheet, row.index(), column, shown(cell)));
                 }
             }
             xlsx.select_sheet(sheet).unwrap();
             while let Some(row) = xlsx.next_row().unwrap() {
                 for (column, cell) in row.cells() {
-                    if cell.has_formula() {
-                        from_xls.retain(|c| (c.0, c.1, c.2) != (sheet, row.index(), column));
-                        continue;
-                    }
-                    from_xlsx.push((sheet, row.index(), column, format!("{:?}", cell.value())));
+                    from_xlsx.push((sheet, row.index(), column, shown(cell)));
                 }
             }
         }

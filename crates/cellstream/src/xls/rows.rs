@@ -16,7 +16,7 @@ use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use crate::columns::xlsx_pixels;
 use crate::memory::MemoryBudget;
-use crate::row::RowBuffer;
+use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::{CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
 
@@ -66,7 +66,26 @@ struct Pending {
     column: u16,
     xf: u16,
     content: Content,
+    /// The Ptg tokens of a Formula: `rgce`, then its `RgbExtra` from
+    /// `extra` on.
+    formula: Option<Ptgs>,
 }
+
+/// The [MS-XLS] 2.5.198.3 `CellParsedFormula` of a Formula record.
+#[derive(Debug, Clone)]
+struct Ptgs {
+    bytes: Vec<u8>,
+    extra: usize,
+}
+
+/// [MS-XLS] 2.4.2 `Array`, 2.4.319 `Table` and 2.4.260 `ShrFmla`, which
+/// can come between a Formula and its String record.
+const ARRAY: u16 = 0x0221;
+const TABLE: u16 = 0x0236;
+const SHR_FMLA: u16 = 0x04BC;
+
+/// The `fExprO` of a [MS-XLS] 2.5.133 `FormulaValue` that is not a number.
+const NOT_A_NUMBER: [u8; 2] = [0xFF, 0xFF];
 
 /// The reading of the rows of one Sheet.
 pub(super) struct SheetRows {
@@ -161,7 +180,11 @@ impl SheetRows {
                 row.start(u32::from(cell.row));
                 current = Some(cell.row);
             }
-            row.push(column, value, style, None, budget)
+            let formula = cell.formula.as_ref().map(|ptgs| {
+                let (rgce, rgb_extra) = ptgs.bytes.split_at(ptgs.extra);
+                FormulaSource::Xls { rgce, rgb_extra }
+            });
+            row.push(column, value, style, formula, budget)
                 .map_err(|error| error.with_location(self.place(&cell)))?;
         }
     }
@@ -382,6 +405,7 @@ impl SheetRows {
                     column,
                     xf,
                     content: Content::Blank,
+                    formula: None,
                 };
                 cell.content = match record {
                     kind::NUMBER => {
@@ -415,6 +439,7 @@ impl SheetRows {
                     content: Content::Shared(u32::from_le_bytes([
                         data[6], data[7], data[8], data[9],
                     ])),
+                    formula: None,
                 });
                 Ok(true)
             }
@@ -432,11 +457,94 @@ impl SheetRows {
                     column,
                     xf,
                     content: Content::Text(text),
+                    formula: None,
                 });
+                Ok(true)
+            }
+            Some(kind::FORMULA) => {
+                let cell = self.formula(records)?;
+                self.queue.push_back(cell);
                 Ok(true)
             }
             Some(_) => Ok(true),
             None => Err(self.no_eof()),
+        }
+    }
+
+    /// An [MS-XLS] 2.4.127 `Formula`: the Cell, the `FormulaValue`, the
+    /// flags and `chn`, then the `CellParsedFormula`. A `cce` past the
+    /// record keeps no Ptg, so the Formula cannot be translated (spec
+    /// §5.2); a String Cached Result comes from the String record after it.
+    fn formula<R: Read>(&self, records: &mut Records<R>) -> Result<Pending> {
+        let mut head = [0; 22];
+        records.read(&mut head)?;
+        let (row, column, xf) = cell_header(&head);
+        let mut rest = vec![0; records.left()];
+        records.read(&mut rest)?;
+        let cce = usize::from(u16::from_le_bytes([head[20], head[21]]));
+        if cce > rest.len() {
+            rest.clear();
+        }
+        let mut cell = Pending {
+            row,
+            column,
+            xf,
+            content: Content::Blank,
+            formula: Some(Ptgs {
+                extra: cce.min(rest.len()),
+                bytes: rest,
+            }),
+        };
+        cell.content = self.formula_value(&cell, &head[6..14], records)?;
+        Ok(cell)
+    }
+
+    /// The Cached Result of a [MS-XLS] 2.5.133 `FormulaValue`. Spec §9.2
+    /// (user decisions 4.32): an unknown type or value, or a number that is
+    /// not finite, is broken, as in `BoolErr` and `Number`; the blank
+    /// string is the empty String (spec §5.2).
+    fn formula_value<R: Read>(
+        &self,
+        cell: &Pending,
+        value: &[u8],
+        records: &mut Records<R>,
+    ) -> Result<Content> {
+        if value[6..8] != NOT_A_NUMBER {
+            let number = f64::from_le_bytes(value.try_into().unwrap_or_default());
+            if !number.is_finite() {
+                return Err(self.fault(cell, "a number is not finite"));
+            }
+            return Ok(Content::Number(number));
+        }
+        match value[0] {
+            0 => self.string_result(cell, records).map(Content::Text),
+            1 => self.bool_err(cell, value[2], 0),
+            2 => self.bool_err(cell, value[2], 1),
+            3 => Ok(Content::Text(String::new())),
+            other => Err(self.fault(cell, &format!("the type {other} of a result is unknown"))),
+        }
+    }
+
+    /// The text of the [MS-XLS] 2.4.268 `String` record after the Formula
+    /// of `cell`, past an `Array`, `Table` or `ShrFmla` record
+    /// (`FORMULA = Formula [Array / Table / ShrFmla / SUB] [String
+    /// *Continue]`), as an `XLUnicodeString` that goes on in `Continue`
+    /// records. Spec §9.2 (user decision 4.32): without it, broken.
+    fn string_result<R: Read>(&self, cell: &Pending, records: &mut Records<R>) -> Result<String> {
+        loop {
+            match records.next()? {
+                Some(ARRAY | TABLE | SHR_FMLA) => {}
+                Some(kind::STRING) => {
+                    return xl_unicode_string(records).map_err(|error| {
+                        if error.kind() == ErrorKind::Corrupt {
+                            self.fault(cell, &error.to_string())
+                        } else {
+                            error
+                        }
+                    });
+                }
+                _ => return Err(self.fault(cell, "a String result has no String record")),
+            }
         }
     }
 
@@ -462,6 +570,7 @@ impl SheetRows {
                 } else {
                     Content::Blank
                 },
+                formula: None,
             });
             column = column.saturating_add(1);
         }
