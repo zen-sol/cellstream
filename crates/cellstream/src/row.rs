@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use crate::memory::MemoryBudget;
-use crate::xls::FormulaContext;
+use crate::xls::{FormulaContext, SharedFormulas};
 use crate::{
     Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, StyleId, Value,
 };
@@ -158,19 +158,24 @@ impl RowBuffer {
     }
 
     /// The row as the xls reader lends it: its Formulas translate in
-    /// `context`.
-    pub(crate) fn as_xls_row<'a>(&'a self, context: &'a FormulaContext) -> RowRef<'a> {
-        self.lent(Some(context))
+    /// `context`, the shared ones from the masters of `shared`.
+    pub(crate) fn as_xls_row<'a>(
+        &'a self,
+        context: &'a FormulaContext,
+        shared: &'a SharedFormulas,
+    ) -> RowRef<'a> {
+        self.lent(Some((context, shared)))
     }
 
-    fn lent<'a>(&'a self, context: Option<&'a FormulaContext>) -> RowRef<'a> {
+    fn lent<'a>(&'a self, xls: Option<(&'a FormulaContext, &'a SharedFormulas)>) -> RowRef<'a> {
         RowRef {
             index: self.index,
             cells: &self.cells,
             source: Source {
+                row: self.index,
                 text: &self.text,
                 bytes: &self.bytes,
-                context,
+                xls,
             },
         }
     }
@@ -250,10 +255,14 @@ pub struct RowRef<'a> {
 /// What the Cells of a lent row read their text and Formulas from.
 #[derive(Debug, Clone, Copy)]
 struct Source<'a> {
+    /// The 0-based index of the row, where the shared Formulas of an xls
+    /// are read.
+    row: u32,
     text: &'a str,
     bytes: &'a [u8],
-    /// The Workbook the Formulas of an xls point to.
-    context: Option<&'a FormulaContext>,
+    /// The Workbook the Formulas of an xls point to, and the masters of the
+    /// shared ones of the Sheet.
+    xls: Option<(&'a FormulaContext, &'a SharedFormulas)>,
 }
 
 impl<'a> RowRef<'a> {
@@ -371,13 +380,23 @@ impl<'a> CellRef<'a> {
     /// each call, `None` if it cannot be translated (spec §5.2).
     pub fn formula(&self) -> Option<Cow<'a, str>> {
         let Source {
+            row,
             text,
             bytes,
-            context,
+            xls,
         } = self.source;
         match self.entry.formula.clone()? {
             Raw::Xlsx(range, shift) => crate::xlsx::read_formula(text.get(range)?, shift),
-            Raw::Xls(rgce, rgb_extra) => context?.formula(bytes.get(rgce)?, bytes.get(rgb_extra)?),
+            Raw::Xls(rgce, rgb_extra) => {
+                let (context, shared) = xls?;
+                context.formula(
+                    bytes.get(rgce)?,
+                    bytes.get(rgb_extra)?,
+                    shared,
+                    row,
+                    self.entry.column,
+                )
+            }
         }
         .map(Cow::Owned)
     }

@@ -321,10 +321,13 @@ fn excel_formulas_are_read() {
     }
 }
 
-// Spec §5.2: the shared Formulas Excel desktop writes (`formulas.xlsx`,
-// D1:D5; `excel-11-formulas.xlsx`, D2:D41) give each Cell its own Formula.
+// Spec §5.2, §9.2: the shared Formulas Excel desktop writes
+// (`formulas.xlsx`, D1:D5; `excel-11-formulas.xlsx`, D2:D41; the two
+// ShrFmla of `excel-12-formulas.xls`, D2:D41 and D44:D52) give each Cell its
+// own Formula.
 #[test]
 fn excel_shared_formulas_are_read() {
+    let check = |r: u32| format!("=IF(B{r}=C{r},\"ok\",\"DIFF\")");
     for (name, first, last, expected) in [
         (
             "formulas.xlsx",
@@ -332,9 +335,9 @@ fn excel_shared_formulas_are_read() {
             5,
             (|r: u32| format!("=A{r}*10")) as fn(u32) -> String,
         ),
-        ("excel-11-formulas.xlsx", 2, 41, |r: u32| {
-            format!("=IF(B{r}=C{r},\"ok\",\"DIFF\")")
-        }),
+        ("excel-11-formulas.xlsx", 2, 41, check),
+        ("excel-12-formulas.xls", 2, 41, check),
+        ("excel-12-formulas.xls", 44, 52, check),
     ] {
         let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
         reader.select_sheet(0).unwrap();
@@ -348,6 +351,62 @@ fn excel_shared_formulas_are_read() {
         let wanted: Vec<_> = (first..=last).map(|r| (r, Some(expected(r)))).collect();
         assert_eq!(formulas, wanted, "{name}");
     }
+}
+
+/// A Cell as (row, column, Value, Formula).
+type Shown = (u32, u16, String, Option<String>);
+/// The Cells of a block and the texts of column D by row.
+type Blocks = (Vec<Shown>, Vec<(u32, String)>);
+
+/// The Cells of columns E and F of the Sheet `shared` of the fixture
+/// `name`, and the texts of column D by row.
+fn shared_blocks(name: &str) -> cellstream::Result<Blocks> {
+    let mut reader = open_path(fixture(name), ReadOptions::default())?;
+    reader.select_sheet("shared")?;
+    let (mut cells, mut texts) = (Vec::new(), Vec::new());
+    while let Some(row) = reader.next_row()? {
+        if let Some(Value::String(text)) = row.get(3).map(|cell| cell.value()) {
+            texts.push((row.index(), text.to_owned()));
+        }
+        for column in [4, 5] {
+            if let Some(cell) = row.get(column) {
+                cells.push((
+                    row.index(),
+                    column,
+                    format!("{:?}", cell.value()),
+                    cell.formula().map(Cow::into_owned),
+                ));
+            }
+        }
+    }
+    Ok((cells, texts))
+}
+
+// Spec §5.2, §9.2: `shared-formulas-resaved.xls` holds as ShrFmla the
+// blocks that the first save, `shared-formulas.xls`, holds as ordinary
+// Formulas (README of the fixtures): every Cell reads the same Formula and
+// Cached Result, and the first Cell of each block the text Excel was given
+// in column D.
+#[test]
+fn excel_shared_formulas_of_xls_read_as_their_copies() {
+    let (shared, texts) = shared_blocks("shared-formulas-resaved.xls").unwrap();
+    let (ordinary, _) = shared_blocks("shared-formulas.xls").unwrap();
+    assert_eq!(shared.len(), 139);
+    assert_eq!(shared, ordinary);
+    assert_eq!(texts.len(), 24);
+    let differ: Vec<_> = texts
+        .iter()
+        .filter_map(|(row, text)| {
+            let first = shared.iter().find(|cell| cell.0 == *row && cell.1 == 4)?;
+            (first.3.as_deref() != Some(text.as_str())).then(|| (text.as_str(), first.3.clone()))
+        })
+        .collect();
+    // Excel itself turns the area of `area-mixed` the right way round when
+    // the Formula is entered.
+    assert_eq!(
+        differ,
+        [("=SUM($A18:B$2)", Some("=SUM($A$2:B18)".to_owned()))]
+    );
 }
 
 // Spec §5.2: the array Formulas Excel desktop writes (`formulas.xlsx`: CSE

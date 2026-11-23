@@ -1,6 +1,8 @@
 //! The first byte of each Ptg ([MS-XLS] 2.5.198.25), for the compiler and
 //! the decompiler.
 
+/// 2.5.198.58 `PtgExp`, alone in the `rgce` of a Cell of a shared Formula.
+pub(super) const EXP: u8 = 0x01;
 /// 2.5.198.62 `PtgFunc`, without its class.
 pub(super) const FUNC: u8 = 0x01;
 /// 2.5.198.63 `PtgFuncVar`, without its class.

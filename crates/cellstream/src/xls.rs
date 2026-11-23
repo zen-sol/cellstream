@@ -28,8 +28,8 @@ use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
 use self::cell::{CachedResult, FormulaCell, formula_records};
-pub(crate) use self::formula::FormulaContext;
 use self::formula::compile;
+pub(crate) use self::formula::{FormulaContext, SharedFormulas};
 use self::links::Links;
 pub use self::reader::Reader;
 use self::record::{Record, kind, xl_unicode_string};

@@ -13,7 +13,60 @@ mod ptg;
 #[rustfmt::skip]
 mod functions;
 
+use std::collections::HashMap;
+
+use crate::memory::MemoryBudget;
 use crate::{Error, ErrorKind, Result};
+
+/// Bytes accounted for a shared Formula master besides its Ptg tokens.
+const MASTER_ESTIMATE: usize = 64;
+
+/// The masters of the shared Formulas of the current Sheet ([MS-XLS]
+/// 2.4.260 `ShrFmla`), by the row and column of the Formula they follow,
+/// in RAM inside the Memory Budget (spec §5.2).
+#[derive(Debug, Default)]
+pub(crate) struct SharedFormulas {
+    /// The `rgce` and the `RgbExtra` of each master, split at the index.
+    masters: HashMap<(u16, u16), (Vec<u8>, usize)>,
+    reserved: usize,
+}
+
+impl SharedFormulas {
+    /// Keeps `ptgs`, an `rgce` with its `RgbExtra` from `extra` on, as the
+    /// master of the Cell at `row`, `column`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the master does not fit.
+    pub(super) fn keep(
+        &mut self,
+        row: u16,
+        column: u16,
+        ptgs: Vec<u8>,
+        extra: usize,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let bytes = ptgs.len().saturating_add(MASTER_ESTIMATE);
+        budget.reserve(bytes)?;
+        self.reserved = self.reserved.saturating_add(bytes);
+        self.masters.insert((row, column), (ptgs, extra));
+        Ok(())
+    }
+
+    /// The `rgce` and the `RgbExtra` of the master of the Cell at `row`,
+    /// `column`.
+    fn get(&self, row: u16, column: u16) -> Option<(&[u8], &[u8])> {
+        let (ptgs, extra) = self.masters.get(&(row, column))?;
+        Some(ptgs.split_at(*extra))
+    }
+
+    /// Gives back what the masters accounted in `budget`.
+    pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
+        budget.release(self.reserved);
+        self.reserved = 0;
+        self.masters = HashMap::new();
+    }
+}
 
 /// A function of the Ftab table.
 #[derive(Debug, PartialEq, Eq)]

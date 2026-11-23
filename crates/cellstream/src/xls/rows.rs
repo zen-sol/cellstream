@@ -10,6 +10,7 @@ use std::io::{Read, Seek};
 
 use super::cell::error_value;
 use super::container::BOF;
+use super::formula::SharedFormulas;
 use super::record::kind;
 use super::records::{Records, broken};
 use super::string_table::StringTable;
@@ -101,6 +102,11 @@ pub(super) struct SheetRows {
     last_width: Option<u16>,
     /// The merged ranges, read with the rows (spec §5.5).
     merges: Vec<CellRange>,
+    /// The masters of the shared Formulas (spec §5.2).
+    shared: SharedFormulas,
+    /// The row and column of the Formula record just read, which a
+    /// `ShrFmla` follows.
+    last_formula: Option<(u16, u16)>,
 }
 
 impl SheetRows {
@@ -114,7 +120,20 @@ impl SheetRows {
             widths: Vec::new(),
             last_width: None,
             merges: Vec::new(),
+            shared: SharedFormulas::default(),
+            last_formula: None,
         }
+    }
+
+    /// The masters of the shared Formulas read so far.
+    pub(super) fn shared(&self) -> &SharedFormulas {
+        &self.shared
+    }
+
+    /// Gives back what the masters of the shared Formulas accounted in
+    /// `budget`, when another Sheet is chosen.
+    pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
+        self.shared.release(budget);
     }
 
     /// Fills `row` with the next row that has a present Cell; `false` at
@@ -369,8 +388,15 @@ impl SheetRows {
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
     ) -> Result<bool> {
+        let after_formula = self.last_formula.take();
         match record {
             Some(kind::EOF) => Ok(false),
+            // [MS-XLS] 2.4.260 ShrFmla, right after the Formula of its first
+            // Cell; after another record it is ignored.
+            Some(SHR_FMLA) => {
+                self.shr_fmla(after_formula, records, budget)?;
+                Ok(true)
+            }
             // Spec §9.2: a nested substream (an embedded chart) is skipped
             // to its EOF without touching the Cells.
             Some(BOF) => {
@@ -462,7 +488,8 @@ impl SheetRows {
                 Ok(true)
             }
             Some(kind::FORMULA) => {
-                let cell = self.formula(records)?;
+                let cell = self.formula(records, budget)?;
+                self.last_formula = Some((cell.row, cell.column));
                 self.queue.push_back(cell);
                 Ok(true)
             }
@@ -475,7 +502,11 @@ impl SheetRows {
     /// flags and `chn`, then the `CellParsedFormula`. A `cce` past the
     /// record keeps no Ptg, so the Formula cannot be translated (spec
     /// §5.2); a String Cached Result comes from the String record after it.
-    fn formula<R: Read>(&self, records: &mut Records<R>) -> Result<Pending> {
+    fn formula<R: Read>(
+        &mut self,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<Pending> {
         let mut head = [0; 22];
         records.read(&mut head)?;
         let (row, column, xf) = cell_header(&head);
@@ -495,8 +526,45 @@ impl SheetRows {
                 bytes: rest,
             }),
         };
-        cell.content = self.formula_value(&cell, &head[6..14], records)?;
+        cell.content = self.formula_value(&cell, &head[6..14], records, budget)?;
         Ok(cell)
+    }
+
+    /// An [MS-XLS] 2.4.260 `ShrFmla` after the Formula of the Cell at
+    /// `master`: `ref`, a reserved byte and `cUse`, then the
+    /// `SharedParsedFormula` (`cce`, `rgce`, `RgbExtra`), kept as the master
+    /// of that Cell. Spec §9.2 (user decision 4.33): `ref` is ignored; a
+    /// `cce` past the record keeps no Ptg, so the Formulas of the group
+    /// cannot be translated. Without a Formula before it, it is ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the master does not fit.
+    fn shr_fmla<R: Read>(
+        &mut self,
+        master: Option<(u16, u16)>,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let mut ptgs = vec![0; records.left()];
+        records.read(&mut ptgs)?;
+        let Some((row, column)) = master else {
+            return Ok(());
+        };
+        let cce = match ptgs.get(8..10) {
+            Some(&[low, high]) => usize::from(u16::from_le_bytes([low, high])),
+            _ => usize::MAX,
+        };
+        let mut ptgs = ptgs.split_off(ptgs.len().min(10));
+        if cce > ptgs.len() {
+            ptgs.clear();
+        }
+        let extra = cce.min(ptgs.len());
+        self.shared
+            .keep(row, column, ptgs, extra, budget)
+            .map_err(|error| {
+                error.with_location(self.location().with_row(u32::from(row)).with_column(column))
+            })
     }
 
     /// The Cached Result of a [MS-XLS] 2.5.133 `FormulaValue`. Spec §9.2
@@ -504,10 +572,11 @@ impl SheetRows {
     /// not finite, is broken, as in `BoolErr` and `Number`; the blank
     /// string is the empty String (spec §5.2).
     fn formula_value<R: Read>(
-        &self,
+        &mut self,
         cell: &Pending,
         value: &[u8],
         records: &mut Records<R>,
+        budget: &mut MemoryBudget,
     ) -> Result<Content> {
         if value[6..8] != NOT_A_NUMBER {
             let number = f64::from_le_bytes(value.try_into().unwrap_or_default());
@@ -517,7 +586,7 @@ impl SheetRows {
             return Ok(Content::Number(number));
         }
         match value[0] {
-            0 => self.string_result(cell, records).map(Content::Text),
+            0 => self.string_result(cell, records, budget).map(Content::Text),
             1 => self.bool_err(cell, value[2], 0),
             2 => self.bool_err(cell, value[2], 1),
             3 => Ok(Content::Text(String::new())),
@@ -529,11 +598,18 @@ impl SheetRows {
     /// of `cell`, past an `Array`, `Table` or `ShrFmla` record
     /// (`FORMULA = Formula [Array / Table / ShrFmla / SUB] [String
     /// *Continue]`), as an `XLUnicodeString` that goes on in `Continue`
-    /// records. Spec §9.2 (user decision 4.32): without it, broken.
-    fn string_result<R: Read>(&self, cell: &Pending, records: &mut Records<R>) -> Result<String> {
+    /// records. Spec §9.2 (user decision 4.32): without it, broken. A
+    /// `ShrFmla` there is the master of `cell`.
+    fn string_result<R: Read>(
+        &mut self,
+        cell: &Pending,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<String> {
         loop {
             match records.next()? {
-                Some(ARRAY | TABLE | SHR_FMLA) => {}
+                Some(ARRAY | TABLE) => {}
+                Some(SHR_FMLA) => self.shr_fmla(Some((cell.row, cell.column)), records, budget)?,
                 Some(kind::STRING) => {
                     return xl_unicode_string(records).map_err(|error| {
                         if error.kind() == ErrorKind::Corrupt {
