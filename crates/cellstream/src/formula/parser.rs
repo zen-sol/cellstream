@@ -500,6 +500,16 @@ impl Parser<'_> {
         if self.peek() == Some('[') {
             return self.structured_reference(start);
         }
+        // A function name with spaces before its `(` is a call the grammar
+        // does not allow, not a name in an intersection.
+        if is_function_word(&word)
+            && self
+                .rest()
+                .trim_start_matches([' ', '\r', '\n'])
+                .starts_with('(')
+        {
+            return Err(self.expected_at(start, "a function name right before '('"));
+        }
         if !is_name(&word) {
             return Err(self.expected_at(start, "a reference, a name or a function call"));
         }
@@ -973,27 +983,34 @@ fn function_name(word: &str) -> Option<String> {
     is_name(word).then(|| word.to_owned())
 }
 
+/// Whether `word` is in the function or command list, in any case.
+fn is_function_word(word: &str) -> bool {
+    let upper = word.to_ascii_uppercase();
+    let bare = upper.strip_suffix('?').unwrap_or(&upper);
+    contains(functions::FUNCTIONS, &upper) || contains(functions::COMMANDS, bare)
+}
+
 fn contains(list: &[&str], upper: &str) -> bool {
     list.binary_search(&upper).is_ok()
 }
 
 /// [MS-XLSX] 2.2.2 `name`, with its exclusions: not `TRUE` or `FALSE`, not a
-/// cell reference, not in a function or command list, not an R1C1 reference.
+/// cell reference, not a prefixed function of the grammar, not an R1C1
+/// reference. A name in the function or command list is a name too, as
+/// Excel takes it (spec §5.2, user decision 4.31f0): the caller tells a
+/// call by the `(` after it.
 fn is_name(word: &str) -> bool {
     let mut chars = word.chars();
     if !chars.next().is_some_and(is_name_start) || !chars.all(is_name_char) {
         return false;
     }
     let upper = word.to_ascii_uppercase();
-    let bare = upper.strip_suffix('?').unwrap_or(&upper);
     let worksheet_only = upper
         .strip_prefix("_XLFN._XLWS.")
         .is_some_and(|name| contains(functions::WORKSHEET_ONLY, name));
     !(upper == "TRUE"
         || upper == "FALSE"
         || is_cell(&upper)
-        || contains(functions::FUNCTIONS, &upper)
-        || contains(functions::COMMANDS, bare)
         || contains(functions::FUTURE_GRAMMAR, &upper)
         || worksheet_only
         || is_r1c1(&upper))

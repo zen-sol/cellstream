@@ -133,21 +133,25 @@ fn sheet_prefixes() {
     rejects("=!A1");
 }
 
-// [MS-XLSX] 2.2.2 `name` and its exclusions.
+// [MS-XLSX] 2.2.2 `name` and its exclusions. Spec §5.2 (user decision
+// 4.31f0): a function or command name not followed by `(` is a name, as
+// Excel takes it (formula-names.xls: the defined name `Rate`, which is
+// also RATE).
 #[test]
 fn names() {
     assert_eq!(round("=Tax*2"), "=Tax*2");
     assert_eq!(round("=_x.y?"), "=_x.y?");
     assert_eq!(round("=\\back"), "=\\back");
     assert_eq!(round("=città"), "=città");
-    rejects("=SUM");
-    rejects("=sum");
+    assert_eq!(round("=Rate*2"), "=Rate*2");
+    assert_eq!(round("=sum"), "=sum");
+    assert_eq!(round("=ALERT?"), "=ALERT?");
+    assert_eq!(round("=SUM(Rate,Sheet1!rate)"), "=SUM(Rate,Sheet1!rate)");
     rejects("=R1C1");
     // `R5` is the cell in column R, not an R1C1 reference.
     assert_eq!(round("=R5"), "=R5");
     rejects("=c3r2");
     rejects("=_xlfn.XLOOKUP");
-    rejects("=ALERT?");
 }
 
 // [MS-XLSX] 2.2.2 `function-call` and spec §5.2 on prefixes.
