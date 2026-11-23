@@ -29,6 +29,9 @@ pub(super) enum MasterKind {
     /// An array Formula ([MS-XLS] 2.4.4 `Array`), whose text only its top
     /// left Cell has (spec §5.2).
     Array,
+    /// A data table ([MS-XLS] 2.4.319 `Table`), whose Formula only its
+    /// first Cell has, as in xlsx (spec §5.2, user decision 4.34).
+    Table,
 }
 
 /// The masters of the shared and array Formulas of the current Sheet, by
@@ -73,15 +76,18 @@ impl FormulaMasters {
     }
 
     /// Whether `rgce`, the Ptg tokens of the Cell at `row`, `column`, give
-    /// no Formula: a Cell of an array Formula other than its top left one
-    /// (spec §5.2; the `ref` is ignored, user decision 4.34).
-    pub(super) fn in_array(&self, rgce: &[u8], row: u16, column: u16) -> bool {
-        exp(rgce).is_some_and(|at| {
-            at != (row, column)
-                && self
-                    .get(at.0, at.1)
-                    .is_some_and(|(kind, ..)| kind == MasterKind::Array)
-        })
+    /// no Formula: a Cell of an array Formula or of a data table other than
+    /// the first one (spec §5.2; the `ref` is ignored, user decisions 4.34).
+    pub(super) fn not_first(&self, rgce: &[u8], row: u16, column: u16) -> bool {
+        let (wanted, at) = match lone(rgce) {
+            Some((ptg::EXP, at)) => (MasterKind::Array, at),
+            Some((ptg::TBL, at)) => (MasterKind::Table, at),
+            _ => return false,
+        };
+        at != (row, column)
+            && self
+                .get(at.0, at.1)
+                .is_some_and(|(kind, ..)| kind == wanted)
     }
 
     /// Gives back what the masters accounted in `budget`.
@@ -92,15 +98,30 @@ impl FormulaMasters {
     }
 }
 
-/// The Cell an `rgce` that is a lone [MS-XLS] 2.5.198.58 `PtgExp` points to:
-/// `ptg` 0x01 in 7 bits, the eighth reserved and ignored, then the row and
-/// the column.
+/// The Cell an `rgce` that is a lone [MS-XLS] 2.5.198.58 `PtgExp` points to.
 fn exp(rgce: &[u8]) -> Option<(u16, u16)> {
+    match lone(rgce) {
+        Some((ptg::EXP, at)) => Some(at),
+        _ => None,
+    }
+}
+
+/// The Ptg of an `rgce` that is a lone 2.5.198.58 `PtgExp` or 2.5.198.92
+/// `PtgTbl`, and the Cell it points to: `ptg` in 7 bits, the eighth
+/// reserved and ignored, then the row and the column.
+fn lone(rgce: &[u8]) -> Option<(u8, (u16, u16))> {
     match *rgce {
-        [first, row_low, row_high, column_low, column_high] if first & 0x7F == ptg::EXP => Some((
-            u16::from_le_bytes([row_low, row_high]),
-            u16::from_le_bytes([column_low, column_high]),
-        )),
+        [first, row_low, row_high, column_low, column_high]
+            if matches!(first & 0x7F, ptg::EXP | ptg::TBL) =>
+        {
+            Some((
+                first & 0x7F,
+                (
+                    u16::from_le_bytes([row_low, row_high]),
+                    u16::from_le_bytes([column_low, column_high]),
+                ),
+            ))
+        }
         _ => None,
     }
 }

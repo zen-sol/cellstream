@@ -61,7 +61,8 @@ impl FormulaContext {
             (MasterKind::Array, rgce, rgb_extra) if at == (master_row, master_column) => {
                 decompile(rgce, rgb_extra, &workbook, None)
             }
-            (MasterKind::Array, ..) => None,
+            // A data table has no text (spec §5.2).
+            (MasterKind::Array | MasterKind::Table, ..) => None,
         }
     }
 }
