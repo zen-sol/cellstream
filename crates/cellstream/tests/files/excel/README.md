@@ -94,6 +94,14 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 - Righe terminate da CRLF, a capo dentro un campo come LF da solo; virgolette solo se servono; CRLF anche dopo l'ultima riga.
 - Excel scrive il **testo mostrato a schermo**, non il valore: decimali con la virgola (`-7,25`), `General` con al massimo 5 cifre significative in notazione scientifica (`9,0072E+15`, `2,2251E-308`: perdita di dati), `VERO`/`FALSO`, Error Value localizzati (`#VALORE!`, `#N/D`), date e ore formattate (`21/01/2025`, `36:00:00`). L'apostrofo di `'00123` sparisce.
 
+### Le checklist xls riscritte e rilette (Fase 4, 4.35)
+
+Il test `tests/xls_checklist.rs` riscrive i file della checklist della Fase 1 con le stesse funzioni dell'esempio (`examples/common/xls_checklist.rs`) e li confronta, letti, con le `excel-NN-*.xls` risalvate da Excel ([Fase 4, 4.35](https://github.com/zen-sol/cellstream/issues/178)): Value, Style, Formule, larghezze, celle unite e Document Properties coincidono, tranne ciò che Excel cambia salvando:
+
+- **Document Properties**: `modified` diventa l'ora del salvataggio, e anche `created` se mancava; in `01-properties.xls`, l'unico con le informazioni personali, l'autore dell'ultima modifica diventa `cellstream`.
+- **Number Format** di `03-styles.xls`: il formato personalizzato `mm-dd-yy` diventa `mm\-dd\-yy`, e `dd/mm/yyyy` diventa il formato predefinito 14 (la data breve dell'Excel italiano), che si legge `mm-dd-yy` dalla tabella di ECMA (spec §5.3.1). Le Cell restano Date.
+- **`09-fat-109.xls` e `10-fat-110.xls`**: 18.530 e 18.699 righe di 20 numeri, la Cell alla riga r e colonna c vale r × 20 + c; il test le confronta con questa regola, perché riscriverle con la ricerca dell'esempio è troppo lento.
+
 ### Formule in xls (`formula-probes.xls`, Excel 16.0.20527)
 
 Ricavati dai record `Formula` del foglio `probes` ([#106](https://github.com/zen-sol/cellstream/issues/106)); la riga N è la prova N dello script, nell'ordine in cui la elenca.
