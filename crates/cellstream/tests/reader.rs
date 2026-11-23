@@ -1036,3 +1036,118 @@ fn a_declared_format_that_does_not_match_is_a_usage_error() {
         ErrorKind::Usage
     );
 }
+
+/// Reads all of the xls at `path`: the Document Properties, then each Sheet
+/// with its column widths, every Cell with its Value and Formula, and its
+/// merged ranges. Gives the Cells whose Formula cannot be translated, as
+/// (Sheet, row, column).
+fn read_all(path: &std::path::Path) -> cellstream::Result<Vec<(String, u32, u16)>> {
+    let mut reader = open_path(path, ReadOptions::default())?;
+    reader.properties()?;
+    let names: Vec<String> = reader
+        .sheets()?
+        .iter()
+        .map(|sheet| sheet.name().to_owned())
+        .collect();
+    let mut untranslated = Vec::new();
+    for (at, name) in names.iter().enumerate() {
+        reader.select_sheet(at)?;
+        reader.column_widths()?;
+        while let Some(row) = reader.next_row()? {
+            for (column, cell) in row.cells() {
+                let _ = cell.value();
+                if cell.has_formula() && cell.formula().is_none() {
+                    untranslated.push((name.clone(), row.index(), column));
+                }
+            }
+        }
+        reader.merged_ranges()?;
+    }
+    Ok(untranslated)
+}
+
+// Spec §9.2: every xls fixture saved by Excel desktop reads to the end,
+// all its Sheets, without error; the encrypted one gives `Encrypted`. The
+// only Formulas that cannot be translated are those spec §5.2 sends to
+// `None`: other Workbooks and a deleted Sheet (`formula-names.xls`), the
+// first Cells of data tables (`array-formulas.xls`).
+#[test]
+fn every_xls_fixture_reads_to_the_end() {
+    let mut untranslated = Vec::new();
+    let mut files = 0;
+    for entry in std::fs::read_dir(fixture("")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|ext| ext != "xls") {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        files += 1;
+        match read_all(&path) {
+            Ok(cells) => {
+                untranslated.extend(cells.into_iter().map(|(s, r, c)| (name.clone(), s, r, c)));
+            }
+            Err(error) if name == "protection-encrypted.xls" => {
+                assert_eq!(error.kind(), ErrorKind::Encrypted);
+            }
+            Err(error) => panic!("{name}: {error}"),
+        }
+    }
+    assert!(files >= 30, "{files}");
+    let mut shown: Vec<String> = untranslated
+        .iter()
+        .map(|(file, sheet, row, column)| format!("{file} {sheet} {row} {column}"))
+        .collect();
+    shown.sort();
+    assert_eq!(
+        shown,
+        [
+            // The data tables in G3, G10 and G14.
+            "array-formulas.xls arrays 13 6",
+            "array-formulas.xls arrays 2 6",
+            "array-formulas.xls arrays 9 6",
+            // ext-cell, ext-area, ext-name, gone-cell, gone-area.
+            "formula-names.xls names 24 2",
+            "formula-names.xls names 25 2",
+            "formula-names.xls names 26 2",
+            "formula-names.xls names 27 2",
+            "formula-names.xls names 28 2",
+        ]
+    );
+}
+
+// Spec §9.2: `excel-rgdb-overflow.xls`, whose first row holds 65,613 bytes
+// of Cells, so that Excel writes 0 in the `rgdb` of its DBCell (README of
+// the fixtures): the reader does not use the DBCell, and the rows read as
+// written, the String Cached Result of 32,767 `€` across its Continue
+// records.
+#[test]
+fn a_row_past_the_rgdb_of_excel_reads() {
+    let mut reader = open_path(fixture("excel-rgdb-overflow.xls"), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut rows = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        for (column, cell) in row.cells() {
+            rows.push((
+                row.index(),
+                column,
+                format!("{:?}", cell.value()),
+                cell.formula().map(Cow::into_owned),
+            ));
+        }
+    }
+    let euros = "€".repeat(32_767);
+    let shown = |value: Value<'_>| format!("{value:?}");
+    assert_eq!(
+        rows,
+        [
+            (
+                0,
+                0,
+                shown(Value::String(&euros)),
+                Some("=REPT(\"€\",32767)".to_owned())
+            ),
+            (1, 0, shown(Value::Number(1.0)), None),
+            (2, 0, shown(Value::Number(2.0)), None),
+        ]
+    );
+}
