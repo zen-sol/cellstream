@@ -107,6 +107,8 @@ pub(super) struct SheetRows {
     /// The row and column of the Formula record just read, which a
     /// `ShrFmla` follows.
     last_formula: Option<(u16, u16)>,
+    /// What the widths and the merged ranges accounted in the budget.
+    reserved: usize,
 }
 
 impl SheetRows {
@@ -122,6 +124,7 @@ impl SheetRows {
             merges: Vec::new(),
             shared: SharedFormulas::default(),
             last_formula: None,
+            reserved: 0,
         }
     }
 
@@ -130,10 +133,14 @@ impl SheetRows {
         &self.shared
     }
 
-    /// Gives back what the masters of the shared Formulas accounted in
-    /// `budget`, when another Sheet is chosen.
+    /// Gives back what the widths, the merged ranges and the masters of the
+    /// shared Formulas accounted in `budget`, when a Sheet is chosen.
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.shared.release(budget);
+        budget.release(self.reserved);
+        self.reserved = 0;
+        self.widths = Vec::new();
+        self.merges = Vec::new();
     }
 
     /// Fills `row` with the next row that has a present Cell; `false` at
@@ -293,6 +300,7 @@ impl SheetRows {
         budget
             .reserve(WIDTH_ESTIMATE)
             .map_err(|error| error.with_location(self.location()))?;
+        self.reserved += WIDTH_ESTIMATE;
         self.widths.push((first, last.min(MAX_COLUMN), pixels));
         Ok(())
     }
@@ -344,6 +352,7 @@ impl SheetRows {
                 budget
                     .reserve(RANGE_ESTIMATE)
                     .map_err(|error| error.with_location(self.location()))?;
+                self.reserved += RANGE_ESTIMATE;
                 self.merges.push(range);
             }
         }

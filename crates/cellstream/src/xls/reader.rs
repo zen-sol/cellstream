@@ -233,7 +233,10 @@ impl<R: Read + Seek> Reader<R> {
         }
         // Spec §5.4: the widths come first, read here.
         let mut rows = SheetRows::new(name);
-        rows.read_widths(records, &mut self.budget)?;
+        if let Err(error) = rows.read_widths(records, &mut self.budget) {
+            rows.release(&mut self.budget);
+            return Err(error);
+        }
         self.rows = Some(rows);
         Ok(())
     }
@@ -2023,6 +2026,33 @@ mod tests {
                 range(9, 0, 1999, 25)
             ]
         );
+    }
+
+    // Spec §5.5, §10.1: the merged ranges of a Sheet count in the Memory
+    // Budget, and choosing a Sheet gives their memory back, as in xlsx.
+    #[test]
+    fn choosing_a_sheet_gives_back_the_merged_ranges() {
+        let sheet: Vec<_> = (0..40_u16)
+            .map(|record| {
+                let ranges: Vec<[u16; 4]> = (0..1_000)
+                    .map(|at| {
+                        let row = record * 1_000 + at;
+                        [row, row, 0, 1]
+                    })
+                    .collect();
+                merge_cells(1_000, &ranges)
+            })
+            .collect();
+        let mut reader = Reader::open(
+            book(&globals_with_bold_xf(), &sheet),
+            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+        )
+        .unwrap();
+        for _ in 0..3 {
+            reader.select_sheet(0).unwrap();
+            while reader.next_row().unwrap().is_some() {}
+            assert_eq!(reader.merged_ranges().unwrap().len(), 40_000);
+        }
     }
 
     // Spec §5.6, §9.2: `properties` saved by Excel desktop as xls (CodePage
