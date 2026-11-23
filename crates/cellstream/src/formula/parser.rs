@@ -962,7 +962,7 @@ fn push(left: Expr, op: InfixOp, right: Expr) -> Expr {
 /// The name a call keeps (spec §5.2): a known function in uppercase, a future
 /// function without the prefix its table entry gives it; any other valid name
 /// as written. `None` if `word` cannot name a function.
-fn function_name(word: &str) -> Option<String> {
+pub(super) fn function_name(word: &str) -> Option<String> {
     let upper = word.to_ascii_uppercase();
     let bare = upper.strip_suffix('?').unwrap_or(&upper);
     if contains(functions::FUNCTIONS, &upper) || contains(functions::COMMANDS, bare) {
@@ -999,7 +999,7 @@ fn contains(list: &[&str], upper: &str) -> bool {
 /// reference. A name in the function or command list is a name too, as
 /// Excel takes it (spec §5.2, user decision 4.31f0): the caller tells a
 /// call by the `(` after it.
-fn is_name(word: &str) -> bool {
+pub(super) fn is_name(word: &str) -> bool {
     let mut chars = word.chars();
     if !chars.next().is_some_and(is_name_start) || !chars.all(is_name_char) {
         return false;

@@ -6,12 +6,13 @@ use super::ftab;
 use super::ptg;
 use crate::ErrorValue;
 use crate::formula::ast::{
-    Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Operand, OperandKind,
-    PrefixOp, Reference, Row, Sheets,
+    Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, Operand,
+    OperandKind, PrefixOp, Reference, Row, Scope, Sheets,
 };
-use crate::formula::{MAX_NESTING, canonical, needs_quotes};
+use crate::formula::{MAX_NESTING, canonical_read, is_name, needs_quotes, walk, xls_function_name};
 use crate::xls::cell::error_value;
 use crate::xls::link_table::LinkTable;
+use crate::{Error, ErrorKind};
 
 /// What a Formula of the Workbook can point to.
 #[cfg_attr(
@@ -138,7 +139,15 @@ pub(in crate::xls) fn decompile(
         stack.items.push(item);
     }
     let expr = stack.pop().filter(|_| stack.items.is_empty())?.expr;
-    Some(canonical(&Formula { expr }))
+    // Spec §5.2: the parser must read each name back.
+    walk(&expr, &mut |kind| match kind {
+        OperandKind::Name(Name { text, .. }) if !is_name(text) => {
+            Err(Error::new(ErrorKind::InvalidValue, "not a name"))
+        }
+        _ => Ok(()),
+    })
+    .ok()?;
+    Some(canonical_read(Formula { expr }))
 }
 
 /// The token `ptg` with a class ([MS-XLS] 2.5.198.44 `PtgDataType`), its
@@ -163,8 +172,33 @@ fn with_class(
             if tab & 0x8000 != 0 {
                 return None;
             }
+            if tab == BY_NAME {
+                return stack.call_by_name(count);
+            }
             let (name, _) = ftab(tab)?;
             stack.call(name, count)?
+        }
+        // 2.5.198.76 PtgName: the `Lbl` by its index from 1, as written,
+        // without its Sheet (spec §9.2, user decision 4.31f).
+        ptg::NAME => {
+            let defined = workbook.links.name(u32::from_le_bytes(tokens.bytes()?))?;
+            name(&defined.text, None)
+        }
+        // 2.5.198.77 PtgNameX: to the Workbook itself, Excel writes the
+        // index of a `Lbl`, not of an `ExternName`, for a local name with
+        // its Sheet (formula-names.xls: `'Altro foglio'!Local`).
+        ptg::NAME_X => {
+            let ixti = u16::from_le_bytes(tokens.bytes()?);
+            let index = u32::from_le_bytes(tokens.bytes()?);
+            if !workbook.links.own_book(ixti) {
+                return None;
+            }
+            let defined = workbook.links.name(index)?;
+            let sheet = match defined.sheet {
+                Some(at) => Some(workbook.sheets.get(at)?.as_str()),
+                None => None,
+            };
+            name(&defined.text, sheet)
         }
         ptg::REF => reference(Area::Cell(tokens.cell()?)),
         ptg::AREA => reference(tokens.area()?),
@@ -267,6 +301,29 @@ impl Stack {
             ..item
         })
         .filter(|item| item.depth <= MAX_NESTING)
+    }
+
+    /// The call of a function by name ([MS-XLS] 2.5.198.63 `PtgFuncVar`,
+    /// `tab` 0x00FF): the first of the last `count` operands is the name,
+    /// the others the arguments. The name keeps the form the parser gives
+    /// it (spec §5.2): a future function loses its prefix.
+    fn call_by_name(&mut self, count: u8) -> Option<Item> {
+        let at = self.items.len().checked_sub(usize::from(count))?;
+        let first = self.items.get(at).filter(|item| item.prefix.is_empty())?;
+        let Expr::Operand(Operand {
+            kind:
+                OperandKind::Name(Name {
+                    scope: Scope::Workbook,
+                    text,
+                }),
+            ..
+        }) = &first.expr
+        else {
+            return None;
+        };
+        let function = xls_function_name(text)?;
+        self.items.remove(at);
+        self.call(&function, count - 1)
     }
 }
 
@@ -553,11 +610,30 @@ fn binary(left: Item, op: InfixOp, right: Item) -> Option<Item> {
     } else {
         left
     };
-    let right = if binding(&right.expr) <= level {
+    let mut right = if binding(&right.expr) <= level {
         right.paren()?
     } else {
         right
     };
+    // Spec §5.2: the parser does not read a name, a space and a Sheet
+    // prefix without apostrophes as an intersection (`Range3 data!A2`).
+    if op == InfixOp::Intersection
+        && last_operand(&left.expr).is_some_and(|last| matches!(last.kind, OperandKind::Name(_)))
+        && let Some(Operand {
+            kind:
+                OperandKind::Reference(Reference {
+                    sheets: Some(sheets),
+                    ..
+                })
+                | OperandKind::Name(Name {
+                    scope: Scope::Sheet(sheets),
+                    ..
+                }),
+            ..
+        }) = first_operand(&mut right.expr)
+    {
+        sheets.quoted = true;
+    }
     let depth = left.depth.max(right.depth);
     let bare_union = op == InfixOp::Union || left.bare_union || right.bare_union;
     let expr = match left.expr {
@@ -582,6 +658,26 @@ fn binary(left: Item, op: InfixOp, right: Item) -> Option<Item> {
     })
 }
 
+/// The operand at the end of the text of `expr`, if it ends with one.
+fn last_operand(expr: &Expr) -> Option<&Operand> {
+    match expr {
+        Expr::Operand(operand) => Some(operand),
+        Expr::Infix { rest, .. } => last_operand(&rest.last()?.1),
+        Expr::Prefix { expr, .. } => last_operand(expr),
+        Expr::Percent { .. } => None,
+    }
+}
+
+/// The operand at the start of the text of `expr`, if it starts with one.
+fn first_operand(expr: &mut Expr) -> Option<&mut Operand> {
+    match expr {
+        Expr::Operand(operand) => Some(operand),
+        Expr::Infix { first, .. } => first_operand(first),
+        Expr::Percent { expr, .. } => first_operand(expr),
+        Expr::Prefix { .. } => None,
+    }
+}
+
 /// The columns of xls ([MS-XLS] 2.5.198.109: `col` MUST be at most 0xFF).
 const COLUMNS: u16 = 256;
 
@@ -602,6 +698,28 @@ fn cell(row: u16, column: u16) -> Option<CellRef> {
             absolute: column & 0x8000 == 0,
         },
     })
+}
+
+/// The `iftab` of a function called by name ([MS-XLS] 2.5.198.17 Ftab).
+const BY_NAME: u16 = 0x00FF;
+
+/// The defined name `text`, after the `sheet` of a local name if given.
+/// Whether the parser reads it back is checked at the end: a function
+/// called by name is not a name to the parser.
+fn name(text: &str, sheet: Option<&str>) -> Item {
+    let scope = match sheet {
+        Some(sheet) => Scope::Sheet(Sheets {
+            workbook: None,
+            first: sheet.to_owned(),
+            last: None,
+            quoted: needs_quotes(sheet, None),
+        }),
+        None => Scope::Workbook,
+    };
+    Item::new(operand(OperandKind::Name(Name {
+        scope,
+        text: text.to_owned(),
+    })))
 }
 
 /// A reference without a Sheet.
@@ -645,6 +763,7 @@ mod tests {
     use super::super::compiler::tests::{DEPARTURES, PROBES, excel};
     use super::*;
     use crate::memory::MemoryBudget;
+    use crate::xls::link_table::tests::lbl;
     use crate::xls::records::Records;
 
     const DUMP: &str = include_str!("../../../tests/files/excel/formula-probes-dump.txt");
@@ -1268,6 +1387,139 @@ mod tests {
         }
     }
 
+    /// The Sheets and names of the name tests: the `Lbl` records of `names`
+    /// (`itab`, name), a self-referencing `SupBook`, another Workbook's, and
+    /// the `XTI` 0 for the Workbook itself (-2), 1 for the other Workbook.
+    fn decompile_names(rgce: &[u8], names: &[(u16, &str)]) -> Option<String> {
+        let mut records = vec![
+            sup_book(0x0401),
+            sup_book(5),
+            extern_sheet(&[(0, -2, -2), (1, 0, 0)]),
+        ];
+        for &(itab, name) in names {
+            // Compressed: one byte per character, U+0000 to U+00FF.
+            let mut text = vec![0];
+            text.extend(name.chars().map(|c| u8::try_from(u32::from(c)).unwrap()));
+            records.push((0x0018, lbl(0, itab, &text, &[])));
+        }
+        decompile_in(rgce, &["names", "data", "Altro foglio"], &records)
+    }
+
+    /// A 2.5.198.76 `PtgName` of class reference to `Lbl` `index`.
+    fn name(index: u32) -> Vec<u8> {
+        tokens(&[&[0x23], &index.to_le_bytes()])
+    }
+
+    /// A 2.5.198.77 `PtgNameX` of class value to `XTI` `ixti` and `index`.
+    fn name_x(ixti: u16, index: u32) -> Vec<u8> {
+        tokens(&[&[0x59], &ixti.to_le_bytes(), &index.to_le_bytes()])
+    }
+
+    const NAMES: [(u16, &str); 4] = [(0, "Rate"), (3, "Local"), (1, "Local"), (0, "Tàssa")];
+
+    // [MS-XLS] 2.5.198.76 PtgName: the `Lbl` (2.4.150) by its index from 1.
+    // Spec §9.2 (user decision 4.31f): a name reads as written, without its
+    // Sheet through PtgName (formula-names.xls: `=Local`); through a
+    // PtgNameX to the Workbook itself, Excel's form of `names!Local` and
+    // `'Altro foglio'!Local` (against 2.5.198.77, which counts ExternName
+    // records), with the Sheet of its `itab`. A name that cannot be found
+    // or read back, or a PtgNameX to another Workbook, gives `None`.
+    #[test]
+    fn defined_names() {
+        for (rgce, text) in [
+            (name(1), "=Rate"),
+            (name(2), "=Local"),
+            (tokens(&[&name(1), &int(2), &[0x05]]), "=Rate*2"),
+            (name(4), "=Tàssa"),
+            (name_x(0, 2), "='Altro foglio'!Local"),
+            (name_x(0, 3), "=names!Local"),
+            (name_x(0, 1), "=Rate"),
+        ] {
+            assert_eq!(
+                decompile_names(&rgce, &NAMES).as_deref(),
+                Some(text),
+                "{text}"
+            );
+        }
+        for rgce in [
+            name(0),
+            name(5),
+            name_x(1, 1),
+            name_x(2, 1),
+            name_x(0, 5),
+            name(1)[..3].to_vec(),
+        ] {
+            assert_eq!(decompile_names(&rgce, &NAMES), None, "{rgce:02X?}");
+        }
+        for unreadable in ["A1", "R1C1", "TRUE", "1x", "a b", ""] {
+            assert_eq!(
+                decompile_names(&name(1), &[(0, unreadable)]),
+                None,
+                "{unreadable}"
+            );
+        }
+    }
+
+    // [MS-XLS] 2.5.198.63 PtgFuncVar with `tab` 0x00FF: a function called
+    // by name, the name first among the `cparams` arguments. Excel stores a
+    // function newer than BIFF8 as a hidden `Lbl` `_xlfn.…` and an unknown
+    // one as a `Lbl` without formula, both through PtgName
+    // (formula-names.xls, against spec §5.2, which said PtgNameX). Spec
+    // §5.2 (user decision 4.31f): `_xlfn.` goes from a known function, as
+    // Excel gives it to every function newer than BIFF8 (IFERROR); an
+    // unknown one keeps it. `_xlfn.SINGLE` is `@` and `_xlpm.` goes.
+    #[test]
+    fn functions_called_by_name() {
+        let names = [
+            (0, "_xlfn.CONCAT"),
+            (0, "MYFUNC"),
+            (0, "_xlfn.NEWFN"),
+            (0, "_xlfn.SINGLE"),
+            (0, "_xlfn.LET"),
+            (0, "_xlpm.x"),
+            (0, "Rate"),
+            (0, "_xlfn.IFERROR"),
+            (0, "_xlfn._xlws.FILTER"),
+            (0, "_xlfn.SUM"),
+        ];
+        let call = |args: &[&[u8]], count: u8| {
+            let mut parts = args.to_vec();
+            let tail = func_var(count, 0x00FF);
+            parts.push(&tail);
+            tokens(&parts)
+        };
+        let (one, x) = (int(1), name(6));
+        for (rgce, text) in [
+            (call(&[&name(1), &one, &int(2)], 3), "=CONCAT(1,2)"),
+            (call(&[&name(2), &one], 2), "=MYFUNC(1)"),
+            (call(&[&name(2)], 1), "=MYFUNC()"),
+            (call(&[&name(3), &one], 2), "=_xlfn.NEWFN(1)"),
+            (call(&[&name(8), &one, &one], 3), "=IFERROR(1,1)"),
+            (call(&[&name(9), &one, &one], 3), "=FILTER(1,1)"),
+            (call(&[&name(10), &one], 2), "=SUM(1)"),
+            (call(&[&name(4), &reference(0x20, 0, 0xC000)], 2), "=@A1"),
+            (
+                call(&[&name(5), &x, &one, &x, &one, &[0x03]], 4),
+                "=LET(x,1,x+1)",
+            ),
+        ] {
+            assert_eq!(
+                decompile_names(&rgce, &names).as_deref(),
+                Some(text),
+                "{text}"
+            );
+        }
+        for rgce in [
+            call(&[&one, &one], 2),
+            call(&[&one, &name(2)], 2),
+            call(&[], 0),
+            call(&[&tokens(&[&name(2), &[0x15]]), &one], 2),
+            call(&[&name(11), &one], 2),
+        ] {
+            assert_eq!(decompile_names(&rgce, &names), None, "{rgce:02X?}");
+        }
+    }
+
     // Spec §5.2: a union as an argument goes between parentheses, or the
     // parser would read its `,` as the end of the argument; calls count in
     // the 64 levels of nesting.
@@ -1480,6 +1732,116 @@ mod tests {
             assert_eq!(
                 decompile_with(&excel(index), &extra(index)).as_deref(),
                 Some(expected),
+                "{name}"
+            );
+        }
+    }
+
+    const NAMES_DUMP: &str = include_str!("../../../tests/files/excel/formula-names-dump.txt");
+
+    /// The hexadecimal `hex` as bytes.
+    fn unhex(hex: &str) -> Vec<u8> {
+        (0..hex.len())
+            .step_by(2)
+            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
+            .collect()
+    }
+
+    /// What formula-names.xls holds after Excel saved it: the probes of
+    /// `Build-FormulaNames` in make-fixtures.ps1 by row, the text Excel
+    /// shows, `None` where the Formula cannot be read. The Sheet `gone`
+    /// was deleted after the Formulas were typed.
+    const NAMES_READ: &[(u16, &str, Option<&str>)] = &[
+        (0, "name-workbook", Some("=Rate")),
+        (1, "name-range", Some("=SUM(Range3)")),
+        (2, "name-const", Some("=Answer+1")),
+        (3, "name-of-name", Some("=Double")),
+        (4, "name-dot", Some("=my.rate")),
+        (5, "name-non-ascii", Some("=Tàssa")),
+        (6, "name-backslash", Some("=\\back")),
+        (7, "name-hidden", Some("=Hidden")),
+        (8, "name-sheet", Some("=Local")),
+        (9, "name-sheet-explicit", Some("=names!Local")),
+        (10, "name-sheet-other", Some("='Altro foglio'!Local")),
+        (11, "name-sheet-only-other", Some("='Altro foglio'!Other")),
+        (12, "name-print-area", Some("=ROWS(Print_Area)")),
+        (13, "name-on-gone", Some("=OnGone")),
+        (14, "name-undefined", Some("=Nowhere+1")),
+        // The parser does not read `Range3 data!A2` (spec §5.2): the Sheet
+        // takes its apostrophes.
+        (15, "name-isect-sheet", Some("=SUM(Range3 'data'!A2)")),
+        (
+            16,
+            "name-isect-quoted",
+            Some("=SUM(Range3 'Altro foglio'!A2)"),
+        ),
+        (17, "fn-iferror", Some("=IFERROR(1/0,2)")),
+        (18, "fn-concat", Some("=CONCAT(\"a\",\"b\")")),
+        (19, "fn-xlookup", Some("=XLOOKUP(2,data!A1:A3,data!B1:B3)")),
+        // Analysis ToolPak through PtgNameX: sub-part 4.31g.
+        (20, "fn-edate", None),
+        (21, "fn-networkdays", None),
+        (22, "fn-unknown", Some("=MYFUNC(1)")),
+        (23, "fn-unknown-two", Some("=MYFUNC(2)+OTHERFUNC()")),
+        // Another Workbook (spec §5.2).
+        (24, "ext-cell", None),
+        (25, "ext-area", None),
+        (26, "ext-name", None),
+        // Excel shows `=#REF!A1`: a deleted Sheet gives None (spec §9.2).
+        (27, "gone-cell", None),
+        (28, "gone-area", None),
+        (29, "gone-3d", Some("=SUM('data:Altro foglio'!A1)")),
+        // Spaces are not read back (spec §9.2, #233).
+        (30, "space-args", Some("=SUM(1,2)")),
+        (31, "space-ops", Some("=1+2")),
+        (32, "space-newline", Some("=1+2")),
+        (33, "space-before-paren", Some("=SUM(1,2)")),
+        (34, "space-names", Some("=Rate+Answer")),
+    ];
+
+    // Spec §5.2, §9.2: every Formula of formula-names.xls reads back as
+    // Excel shows it, with the SupBook, ExternName, ExternSheet and Lbl
+    // records Excel wrote.
+    #[test]
+    fn names_of_excel_read_back() {
+        let mut records = Vec::new();
+        let mut formulas = Vec::new();
+        for line in NAMES_DUMP.lines() {
+            let mut fields = line.split(' ');
+            let kind = match fields.next().unwrap() {
+                "SupBook" => 0x01AE,
+                "ExternName" => 0x0023,
+                "ExternSheet" => 0x0017,
+                "Lbl" => 0x0018,
+                "F" => {
+                    let row: u16 = fields.next().unwrap()[1..].parse().unwrap();
+                    let rgce = fields
+                        .find_map(|field| field.strip_prefix("rgce="))
+                        .unwrap();
+                    formulas.push((row, unhex(rgce)));
+                    continue;
+                }
+                _ => continue,
+            };
+            records.push((kind, unhex(fields.next().unwrap())));
+        }
+        let records: Vec<(u16, &[u8])> = records
+            .iter()
+            .map(|(kind, data)| (*kind, data.as_slice()))
+            .collect();
+        let links = links_of(&stream(&records));
+        let sheets = ["names", "data", "Altro foglio"].map(str::to_owned);
+        let workbook = Workbook {
+            sheets: &sheets,
+            links: &links,
+        };
+        let rows: Vec<u16> = formulas.iter().map(|&(row, _)| row).collect();
+        let expected: Vec<u16> = NAMES_READ.iter().map(|&(row, _, _)| row).collect();
+        assert_eq!(rows, expected);
+        for ((_, rgce), &(_, name, text)) in formulas.iter().zip(NAMES_READ) {
+            assert_eq!(
+                super::decompile(rgce, &[], &workbook).as_deref(),
+                text,
                 "{name}"
             );
         }

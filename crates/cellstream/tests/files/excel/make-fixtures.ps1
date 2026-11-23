@@ -640,6 +640,108 @@ function Build-SstRichContinue {
     $wb.Close($false)
 }
 
+# --- formula-names (phase 4, 4.31f) ----------------------------------------
+# How Excel stores names in xls: Lbl and PtgName for names of the Workbook and
+# of a Sheet (also built-in ones: Print_Area, Print_Titles, _FilterDatabase),
+# ExternName and PtgNameX for functions Excel 97 did not have (_xlfn.),
+# Analysis ToolPak, unknown functions and another Workbook; a reference to a
+# deleted Sheet; spaces (issue #233). Same layout as formula-probes: one probe
+# per row of `names`, A the id, B the text, C the formula.
+# The other Workbook is saved next to this one, so Excel stores a relative
+# path, and deleted at the end: only its name travels in the SupBook.
+function Build-FormulaNames {
+    $otherName = 'formula-names-other.xls'
+    $otherPath = Join-Path $Out $otherName
+    $other = New-Book; $ext = $other.Worksheets.Item(1); $ext.Name = 'ext'
+    Set-Value $ext.Range('A1') (7); Set-Value $ext.Range('A2') (8)
+    [void]$other.Names.Add('ExtName', '=ext!$A$1')
+    Save-As $other $otherName $xlExcel8
+
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'names'
+    $data = $wb.Worksheets.Add([Type]::Missing, $ws); $data.Name = 'data'
+    $alt = $wb.Worksheets.Add([Type]::Missing, $data); $alt.Name = 'Altro foglio'
+    $gone = $wb.Worksheets.Add([Type]::Missing, $alt); $gone.Name = 'gone'
+    foreach ($sheet in @($data, $alt, $gone)) {
+        for ($i = 1; $i -le 3; $i++) {
+            Set-Value $sheet.Cells.Item($i, 1) ($i)
+            Set-Value $sheet.Cells.Item($i, 2) ($i + 3)
+        }
+    }
+    [void]$wb.Names.Add('Rate', '=data!$A$1')
+    [void]$wb.Names.Add('Range3', '=data!$A$1:$A$3')
+    [void]$wb.Names.Add('Answer', '=42')
+    [void]$wb.Names.Add('Double', '=Rate*2')
+    [void]$wb.Names.Add('my.rate', '=data!$A$2')
+    [void]$wb.Names.Add('Tàssa', '=data!$A$3')
+    [void]$wb.Names.Add('\back', '=data!$B$1')
+    [void]$wb.Names.Add('Hidden', '=data!$B$2', $false)
+    [void]$wb.Names.Add('OnGone', '=gone!$A$1')
+    [void]$ws.Names.Add('Local', '=data!$B$3')
+    [void]$alt.Names.Add('Local', '=data!$A$1')
+    [void]$alt.Names.Add('Other', '=data!$B$1')
+    $ws.PageSetup.PrintArea = '$A$1:$C$40'
+    $ws.PageSetup.PrintTitleRows = '$1:$1'
+    [void]$data.Range('A1:B3').AutoFilter()
+
+    $probes = [ordered]@{
+        'name-workbook'       = '=Rate'
+        'name-range'          = '=SUM(Range3)'
+        'name-const'          = '=Answer+1'
+        'name-of-name'        = '=Double'
+        'name-dot'            = '=my.rate'
+        'name-non-ascii'      = '=Tàssa'
+        'name-backslash'      = '=\back'
+        'name-hidden'         = '=Hidden'
+        'name-sheet'          = '=Local'
+        'name-sheet-explicit' = '=names!Local'
+        'name-sheet-other'    = '=''Altro foglio''!Local'
+        'name-sheet-only-other' = '=''Altro foglio''!Other'
+        'name-print-area'     = '=ROWS(Print_Area)'
+        'name-on-gone'        = '=OnGone'
+        'name-undefined'      = '=Nowhere+1'
+        'name-isect-sheet'    = '=SUM(Range3 data!A2)'
+        'name-isect-quoted'   = '=SUM(Range3 ''Altro foglio''!A2)'
+        'fn-iferror'          = '=IFERROR(1/0,2)'
+        'fn-concat'           = '=CONCAT("a","b")'
+        'fn-xlookup'          = '=XLOOKUP(2,data!A1:A3,data!B1:B3)'
+        'fn-edate'            = '=EDATE(data!A1,1)'
+        'fn-networkdays'      = '=NETWORKDAYS(1,10)'
+        'fn-unknown'          = '=MYFUNC(1)'
+        'fn-unknown-two'      = '=MYFUNC(2)+OTHERFUNC()'
+        'ext-cell'            = "='[$otherName]ext'!A1"
+        'ext-area'            = "=SUM('[$otherName]ext'!A1:A2)"
+        'ext-name'            = "='$otherName'!ExtName"
+        'gone-cell'           = '=gone!A1'
+        'gone-area'           = '=SUM(gone!A1:A2)'
+        'gone-3d'             = '=SUM(data:gone!A1)'
+        'space-args'          = '=SUM( 1 , 2 )'
+        'space-ops'           = '= 1 +  2'
+        'space-newline'       = "=1+`n2"
+        'space-before-paren'  = '=SUM(1,2 )'
+        'space-names'         = '=Rate + Answer'
+    }
+    $row = 1
+    foreach ($id in $probes.Keys) {
+        $ws.Cells.Item($row, 1).Formula = "'$id"
+        $ws.Cells.Item($row, 2).Formula = "'" + $probes[$id]
+        try {
+            $ws.Cells.Item($row, 3).Formula = $probes[$id]
+        } catch {
+            $log.notes += "formula-names: Excel refused $id ($($probes[$id]))"
+            Write-Warning "formula-names: Excel refused $id"
+        }
+        $row++
+    }
+    $gone.Delete()
+    $xl.CalculateFull()
+    $ws.Activate()
+    Save-All $wb 'formula-names' @('xls')
+    $wb.Close($false)
+    $other.Close($false)
+    Remove-Item $otherPath -Force
+}
+
 # --- theme-colors (phase 4, 4.22) ------------------------------------------
 # Theme colors with tints, as fill (B..I) and as font (K..R), on the 12
 # XlThemeColor values (rows 2..13), saved in xlsx and ods: the ods holds the
@@ -763,7 +865,7 @@ $builders = [ordered]@{
     'styles' = ${function:Build-Styles}; 'merged' = ${function:Build-Merged}; 'column-widths' = ${function:Build-ColumnWidths}
     'properties' = ${function:Build-Properties}; 'sheets' = ${function:Build-Sheets}; 'protection' = ${function:Build-Protection}
     'macro' = ${function:Build-Macro}; 'rich-errors' = ${function:Build-RichErrors}; 'theme-colors' = ${function:Build-ThemeColors}
-    'sst-rich-continue' = ${function:Build-SstRichContinue}
+    'sst-rich-continue' = ${function:Build-SstRichContinue}; 'formula-names' = ${function:Build-FormulaNames}
 }
 foreach ($k in $builders.Keys) {
     if (Test-Wanted $k) { Write-Host $k; & $builders[$k] }

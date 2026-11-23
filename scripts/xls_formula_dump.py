@@ -2,10 +2,10 @@
 
 Usage: python -I scripts/xls_formula_dump.py formula-probes.xls > formula-probes-dump.txt
 
-Prints the SupBook and ExternSheet records, then each Formula record with its
-fields and Rgce, followed by its String and Continue records (spec §9.2,
-issue #106). Line N of the Formula records is probe N of Build-FormulaProbes
-in make-fixtures.ps1 (row rN).
+Prints the SupBook, ExternName, ExternSheet and Lbl records, then each
+Formula record with its fields and Rgce, followed by its String and Continue
+records (spec §9.2, issue #106). Line N of the Formula records is probe N of
+Build-FormulaProbes (or Build-FormulaNames) in make-fixtures.ps1 (row rN).
 
 The container is read with a minimal reader of [MS-CFB] 2.2–2.6 (header,
 DIFAT in the header, FAT, directory, a stream of at least 4,096 bytes), the
@@ -78,6 +78,10 @@ def main(path):
             print("SupBook", hexa(body))
         elif kind == 0x0017:
             print("ExternSheet", hexa(body))
+        elif kind == 0x0023:
+            print("ExternName", hexa(body))
+        elif kind == 0x0018:
+            print("Lbl", hexa(body))
         elif kind == 0x0006:
             row, col = struct.unpack_from("<HH", body, 0)
             val, flags, chn, cce = body[6:14], *struct.unpack_from("<H", body, 14), body[16:20], *struct.unpack_from("<H", body, 20)

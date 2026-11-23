@@ -5,6 +5,12 @@
 pub(super) const FUNC: u8 = 0x01;
 /// 2.5.198.63 `PtgFuncVar`, without its class.
 pub(super) const FUNC_VAR: u8 = 0x02;
+/// 2.5.198.76 `PtgName`, without its class.
+#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
+pub(super) const NAME: u8 = 0x03;
+/// 2.5.198.77 `PtgNameX`, without its class.
+#[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
+pub(super) const NAME_X: u8 = 0x19;
 /// 2.5.198.32 `PtgArray`, without its class.
 #[cfg_attr(not(test), expect(dead_code, reason = "decompiler, read from 4.32"))]
 pub(super) const ARRAY: u8 = 0x00;
