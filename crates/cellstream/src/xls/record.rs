@@ -26,6 +26,7 @@ pub(crate) mod kind {
     pub const WIN_PROTECT: u16 = 0x0019;
     pub const EXTERN_SHEET: u16 = 0x0017;
     pub const LBL: u16 = 0x0018;
+    pub const EXTERN_NAME: u16 = 0x0023;
     pub const DATE_1904: u16 = 0x0022;
     pub const PRINT_ROW_COL: u16 = 0x002A;
     pub const PRINT_GRID: u16 = 0x002B;

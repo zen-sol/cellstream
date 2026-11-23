@@ -190,6 +190,12 @@ fn with_class(
         ptg::NAME_X => {
             let ixti = u16::from_le_bytes(tokens.bytes()?);
             let index = u32::from_le_bytes(tokens.bytes()?);
+            // To the add-ins, the function of an ExternName, as the file
+            // names it (spec §9.2, user decision 4.31g). Another Workbook
+            // gives `None`.
+            if let Some(function) = workbook.links.add_in_function(ixti, index) {
+                return Some(name(function, None));
+            }
             if !workbook.links.own_book(ixti) {
                 return None;
             }
@@ -763,7 +769,7 @@ mod tests {
     use super::super::compiler::tests::{DEPARTURES, PROBES, excel};
     use super::*;
     use crate::memory::MemoryBudget;
-    use crate::xls::link_table::tests::lbl;
+    use crate::xls::link_table::tests::{add_in_name, lbl};
     use crate::xls::records::Records;
 
     const DUMP: &str = include_str!("../../../tests/files/excel/formula-probes-dump.txt");
@@ -1387,15 +1393,20 @@ mod tests {
         }
     }
 
+    /// The functions of the add-in `SupBook` of the name tests.
+    const ADD_IN: [&str; 4] = ["DATA.MESE", "EDATE", "_xlfn.NEWFN", "a b"];
+
     /// The Sheets and names of the name tests: the `Lbl` records of `names`
-    /// (`itab`, name), a self-referencing `SupBook`, another Workbook's, and
-    /// the `XTI` 0 for the Workbook itself (-2), 1 for the other Workbook.
+    /// (`itab`, name), a self-referencing `SupBook`, another Workbook's, an
+    /// add-in `SupBook` with the `ExternName` records of [`ADD_IN`], and the
+    /// `XTI` 0 for the Workbook itself (-2), 1 for the other Workbook, 2
+    /// for the add-ins.
     fn decompile_names(rgce: &[u8], names: &[(u16, &str)]) -> Option<String> {
-        let mut records = vec![
-            sup_book(0x0401),
-            sup_book(5),
-            extern_sheet(&[(0, -2, -2), (1, 0, 0)]),
-        ];
+        let mut records = vec![sup_book(0x0401), sup_book(5), sup_book(0x3A01)];
+        for function in ADD_IN {
+            records.push((0x0023, add_in_name(function)));
+        }
+        records.push(extern_sheet(&[(0, -2, -2), (1, 0, 0), (2, -2, -2)]));
         for &(itab, name) in names {
             // Compressed: one byte per character, U+0000 to U+00FF.
             let mut text = vec![0];
@@ -1445,7 +1456,7 @@ mod tests {
             name(0),
             name(5),
             name_x(1, 1),
-            name_x(2, 1),
+            name_x(3, 1),
             name_x(0, 5),
             name(1)[..3].to_vec(),
         ] {
@@ -1517,6 +1528,27 @@ mod tests {
             call(&[&name(11), &one], 2),
         ] {
             assert_eq!(decompile_names(&rgce, &names), None, "{rgce:02X?}");
+        }
+    }
+
+    // [MS-XLS] 2.5.198.77 PtgNameX to an XTI of the add-in SupBook: the
+    // function of its ExternName, called with PtgFuncVar 0x00FF
+    // (formula-names.xls: EDATE as `DATA.MESE` from an Italian Excel). Spec
+    // §9.2 (user decision 4.31g): the name of the file, with the prefix rule
+    // of xls; a name the parser does not read gives `None`.
+    #[test]
+    fn add_in_functions_called_by_name() {
+        let one = int(1);
+        let call = |index: u32| tokens(&[&name_x(2, index), &one, &func_var(2, 0x00FF)]);
+        for (rgce, text) in [
+            (call(1), "=DATA.MESE(1)"),
+            (call(2), "=EDATE(1)"),
+            (call(3), "=_xlfn.NEWFN(1)"),
+        ] {
+            assert_eq!(decompile_names(&rgce, &[]).as_deref(), Some(text), "{text}");
+        }
+        for rgce in [call(4), call(5), call(0)] {
+            assert_eq!(decompile_names(&rgce, &[]), None, "{rgce:02X?}");
         }
     }
 
@@ -1778,9 +1810,10 @@ mod tests {
         (17, "fn-iferror", Some("=IFERROR(1/0,2)")),
         (18, "fn-concat", Some("=CONCAT(\"a\",\"b\")")),
         (19, "fn-xlookup", Some("=XLOOKUP(2,data!A1:A3,data!B1:B3)")),
-        // Analysis ToolPak through PtgNameX: sub-part 4.31g.
-        (20, "fn-edate", None),
-        (21, "fn-networkdays", None),
+        // Analysis ToolPak: the names of the file, Italian here (spec §9.2,
+        // user decision 4.31g).
+        (20, "fn-edate", Some("=DATA.MESE(data!A1,1)")),
+        (21, "fn-networkdays", Some("=GIORNI.LAVORATIVI.TOT(1,10)")),
         (22, "fn-unknown", Some("=MYFUNC(1)")),
         (23, "fn-unknown-two", Some("=MYFUNC(2)+OTHERFUNC()")),
         // Another Workbook (spec §5.2).

@@ -21,13 +21,57 @@ const SELF_REFERENCING: u16 = 0x0401;
 /// translated (spec §9.2, user decision 4.31).
 #[derive(Debug, Default)]
 pub(super) struct LinkTable {
-    /// Whether each `SupBook`, in order, references the Workbook itself.
-    own: Vec<bool>,
+    /// The `SupBook` records, in order.
+    books: Vec<SupBook>,
     /// The `XTI` structures of the `ExternSheet`.
     xtis: Vec<Xti>,
     /// The defined names of the `Lbl` records, in order; `None` for a
     /// record that cannot be read.
     names: Vec<Option<DefinedName>>,
+}
+
+/// An [MS-XLS] 2.4.271 `SupBook`.
+#[derive(Debug)]
+struct SupBook {
+    link: Link,
+    /// The functions of the `ExternName` records of an add-in; `None` for
+    /// a record that cannot be read.
+    functions: Vec<Option<String>>,
+}
+
+/// What a `SupBook` references.
+#[derive(Debug, PartialEq, Eq)]
+enum Link {
+    /// The Workbook itself.
+    Own,
+    /// The add-ins, whose functions are called by name.
+    AddIn,
+    /// Another Workbook, a DDE or OLE source, or a record cut short.
+    Other,
+}
+
+/// The `cch` of a `SupBook` that references add-ins.
+const ADD_IN: u16 = 0x3A01;
+
+/// `count` characters of an [MS-XLS] 2.5.296 `XLUnicodeStringNoCch` or the
+/// rest of a 2.5.240 `ShortXLUnicodeString`, after the flags `flags`, as
+/// UTF-16; `None` if the record ends first.
+fn characters<R: Read>(
+    records: &mut Records<R>,
+    count: usize,
+    flags: u8,
+) -> Result<Option<Vec<u16>>> {
+    let high = flags & 1 == 1;
+    let mut bytes = vec![0; if high { 2 * count } else { count }];
+    if !records.fill_across(&mut bytes)? {
+        return Ok(None);
+    }
+    Ok(Some(if high {
+        let (pairs, _) = bytes.as_chunks::<2>();
+        pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect()
+    } else {
+        bytes.iter().map(|&byte| u16::from(byte)).collect()
+    }))
 }
 
 /// A defined name of an [MS-XLS] 2.4.150 `Lbl`.
@@ -86,12 +130,45 @@ impl LinkTable {
         match kind {
             // [MS-XLS] 2.4.271 SupBook: `ctab`, then `cch`, 0x0401 for the
             // Workbook itself. A record too short for them links nothing.
+            // 0x3A01 for add-ins.
             kind::SUP_BOOK => {
                 budget.reserve(ENTRY_ESTIMATE)?;
                 let mut head = [0; 4];
-                let own = records.fill_across(&mut head)?
-                    && u16::from_le_bytes([head[2], head[3]]) == SELF_REFERENCING;
-                self.own.push(own);
+                let link = if records.fill_across(&mut head)? {
+                    match u16::from_le_bytes([head[2], head[3]]) {
+                        SELF_REFERENCING => Link::Own,
+                        ADD_IN => Link::AddIn,
+                        _ => Link::Other,
+                    }
+                } else {
+                    Link::Other
+                };
+                self.books.push(SupBook {
+                    link,
+                    functions: Vec::new(),
+                });
+            }
+            // [MS-XLS] 2.4.105 ExternName: after an add-in SupBook, the flags,
+            // then a 2.5.1 AddinUdf: four reserved bytes and `udfName`, a
+            // ShortXLUnicodeString. The names of other SupBooks are not kept.
+            kind::EXTERN_NAME => {
+                let Some(book) = self
+                    .books
+                    .last_mut()
+                    .filter(|book| book.link == Link::AddIn)
+                else {
+                    return Ok(true);
+                };
+                let mut head = [0; 8];
+                let name = if records.fill_across(&mut head)? {
+                    characters(records, usize::from(head[6]), head[7])?
+                        .map(|units| String::from_utf16_lossy(&units))
+                } else {
+                    None
+                };
+                let size = name.as_ref().map_or(0, String::len);
+                budget.reserve(size.saturating_add(ENTRY_ESTIMATE))?;
+                book.functions.push(name);
             }
             // [MS-XLS] 2.4.106 ExternSheet: `cXTI`, then the XTIs. The count
             // only bounds the reading, which stops where the data ends; the
@@ -136,18 +213,9 @@ impl LinkTable {
             return Ok(None);
         }
         let flags = u16::from_le_bytes([head[0], head[1]]);
-        let count = usize::from(head[3]);
         let itab = u16::from_le_bytes([head[8], head[9]]);
-        let high = head[14] & 1 == 1;
-        let mut bytes = vec![0; if high { 2 * count } else { count }];
-        if !records.fill_across(&mut bytes)? {
+        let Some(units) = characters(records, usize::from(head[3]), head[14])? else {
             return Ok(None);
-        }
-        let units: Vec<u16> = if high {
-            let (pairs, _) = bytes.as_chunks::<2>();
-            pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect()
-        } else {
-            bytes.iter().map(|&byte| u16::from(byte)).collect()
         };
         // A built-in name is its index or its name.
         let text = match units.as_slice() {
@@ -163,12 +231,23 @@ impl LinkTable {
         }))
     }
 
+    /// The `SupBook` of `XTI` `ixti`.
+    fn book(&self, ixti: u16) -> Option<&SupBook> {
+        let xti = self.xtis.get(usize::from(ixti))?;
+        self.books.get(usize::from(xti.sup_book))
+    }
+
     /// Whether `XTI` `ixti` points to the Workbook itself.
     pub(super) fn own_book(&self, ixti: u16) -> bool {
-        self.xtis
-            .get(usize::from(ixti))
-            .and_then(|xti| self.own.get(usize::from(xti.sup_book)))
-            .is_some_and(|&own| own)
+        self.book(ixti).is_some_and(|book| book.link == Link::Own)
+    }
+
+    /// The function of the `ExternName` `index`, counted from 1, of the
+    /// add-in `SupBook` of `XTI` `ixti` ([MS-XLS] 2.5.198.77 `PtgNameX`).
+    pub(super) fn add_in_function(&self, ixti: u16, index: u32) -> Option<&str> {
+        let book = self.book(ixti).filter(|book| book.link == Link::AddIn)?;
+        let at = usize::try_from(index).ok()?.checked_sub(1)?;
+        book.functions.get(at)?.as_deref()
     }
 
     /// The defined name of the `Lbl` `index`, counted from 1 ([MS-XLS]
@@ -184,7 +263,7 @@ impl LinkTable {
     /// index out of range.
     pub(super) fn own_sheets(&self, ixti: u16) -> Option<(usize, usize)> {
         let xti = self.xtis.get(usize::from(ixti))?;
-        if !*self.own.get(usize::from(xti.sup_book))? {
+        if !self.own_book(ixti) {
             return None;
         }
         let first = usize::try_from(xti.first).ok()?;
@@ -348,6 +427,59 @@ pub(in crate::xls) mod tests {
         assert_eq!(defined(&links, 7), Some(("Range3", None)));
     }
 
+    /// An [MS-XLS] 2.4.105 `ExternName` of an add-in: the flags, then an
+    /// `AddinUdf` (2.5.1) with `name` compressed and an empty `unused`.
+    pub(in crate::xls) fn add_in_name(name: &str) -> Vec<u8> {
+        let mut bytes = vec![0; 6];
+        bytes.push(u8::try_from(name.len()).unwrap());
+        bytes.push(0);
+        bytes.extend(name.bytes());
+        bytes.extend([0, 0]);
+        bytes
+    }
+
+    // [MS-XLS] 2.4.271 SupBook with `cch` 0x3A01 references add-ins; its
+    // ExternName records (2.4.105, 2.5.1 AddinUdf) name the functions, from
+    // 1 within the SupBook, as an XTI of it reaches them (formula-names.xls:
+    // `DATA.MESE`, the Italian EDATE). The names of another Workbook's
+    // SupBook, or past the end, give nothing.
+    #[test]
+    fn add_in_functions() {
+        const ADD_IN: &[u8] = &[1, 0, 0x01, 0x3A];
+        let other: &[u8] = &[1, 0, 1, 0, 0, b'x', 1, 0, 0, b'a'];
+        let edate = add_in_name("DATA.MESE");
+        let network = add_in_name("NETWORKDAYS");
+        let ext = add_in_name("ExtName");
+        let links = links_of(
+            &[
+                (kind::SUP_BOOK, OWN),
+                (kind::SUP_BOOK, other),
+                (kind::EXTERN_NAME, &ext),
+                (kind::SUP_BOOK, ADD_IN),
+                (kind::EXTERN_NAME, &edate),
+                (kind::EXTERN_NAME, &[0; 5]),
+                (kind::EXTERN_NAME, &network),
+                (
+                    kind::EXTERN_SHEET,
+                    &[
+                        3, 0, 0, 0, 0xFE, 0xFF, 0xFE, 0xFF, 1, 0, 0xFE, 0xFF, 0xFE, 0xFF, 2, 0,
+                        0xFE, 0xFF, 0xFE, 0xFF,
+                    ],
+                ),
+            ],
+            1 << 20,
+        )
+        .unwrap();
+        assert_eq!(links.add_in_function(2, 1), Some("DATA.MESE"));
+        assert_eq!(links.add_in_function(2, 2), None);
+        assert_eq!(links.add_in_function(2, 3), Some("NETWORKDAYS"));
+        assert_eq!(links.add_in_function(2, 4), None);
+        assert_eq!(links.add_in_function(2, 0), None);
+        assert_eq!(links.add_in_function(1, 1), None);
+        assert_eq!(links.add_in_function(0, 1), None);
+        assert_eq!(links.add_in_function(3, 1), None);
+    }
+
     // [MS-XLS] 2.1.4: a Lbl goes on in Continue records.
     #[test]
     fn names_cross_continue_records() {
@@ -373,6 +505,11 @@ pub(in crate::xls) mod tests {
         assert!(links_of(&records[..1_000], MemoryBudget::MIN).is_ok());
         let name = lbl(0, 0, &[0; 256], &[]);
         let records = vec![(kind::LBL, name.as_slice()); 20_000];
+        let error = links_of(&records, MemoryBudget::MIN).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        let function = add_in_name(&"x".repeat(255));
+        let mut records = vec![(kind::SUP_BOOK, [1, 0, 0x01, 0x3A].as_slice())];
+        records.extend(vec![(kind::EXTERN_NAME, function.as_slice()); 20_000]);
         let error = links_of(&records, MemoryBudget::MIN).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
