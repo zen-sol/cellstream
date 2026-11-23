@@ -274,7 +274,7 @@ impl<R: Read + Seek> Reader<R> {
             &mut self.row,
             &mut self.budget,
         ) {
-            Ok(true) => Ok(Some(self.row.as_xls_row(&self.formulas, rows.shared()))),
+            Ok(true) => Ok(Some(self.row.as_xls_row(&self.formulas, rows.masters()))),
             Ok(false) => Ok(None),
             Err(error) => {
                 if error.poisons() {
@@ -1446,6 +1446,80 @@ mod tests {
             ]
         );
         assert!(rows[4].get(0).unwrap().has_formula());
+    }
+
+    /// A [MS-XLS] 2.4.4 Array record over `rows` and `columns`, with the
+    /// `ArrayParsedFormula` of `rgce`, whose `cce` is `cce`.
+    fn array(rows: [u16; 2], columns: [u8; 2], cce: u16, rgce: &[u8]) -> (u16, Vec<u8>) {
+        let mut data: Vec<u8> = rows.iter().flat_map(|r| r.to_le_bytes()).collect();
+        data.extend(columns);
+        data.extend([0; 6]);
+        data.extend(cce.to_le_bytes());
+        data.extend(rgce);
+        (0x0221, data)
+    }
+
+    // [MS-XLS] 2.4.4 Array after the Formula of the top left Cell, before
+    // its String record; 2.5.198.58 PtgExp in each Cell. Spec §5.2, §9.2:
+    // the top left Cell gives the text, the others no Formula and their
+    // own Cached Result; the `ref` is ignored. A Cell read before its Array
+    // record, or an Array whose `cce` goes past it, has a Formula that
+    // cannot be translated (user decisions 4.34).
+    #[test]
+    fn array_formulas_are_read() {
+        let n = |value: f64| value.to_le_bytes();
+        let two = [0x1E, 2, 0];
+        let sheet = [
+            formula(0, 0, n(2.0), 5, &exp(0, 0)),
+            array([0, 1], [0, 1], 3, &two),
+            formula(0, 1, n(2.0), 5, &exp(0, 0)),
+            formula(1, 0, n(2.0), 5, &exp(0, 0)),
+            formula(1, 1, n(2.0), 5, &exp(0, 0)),
+            formula(1, 2, n(2.0), 5, &exp(0, 0)),
+            formula(2, 0, other(0, 0), 5, &exp(2, 0)),
+            array([2, 2], [0, 1], 4, &[0x17, 1, 0, b'x']),
+            string("x"),
+            formula(2, 1, other(0, 0), 5, &exp(2, 0)),
+            string("y"),
+            formula(3, 0, n(3.0), 5, &exp(4, 0)),
+            formula(4, 0, n(3.0), 5, &exp(4, 0)),
+            array([3, 4], [0, 0], 3, &[0x1E, 3, 0]),
+            formula(5, 0, n(5.0), 5, &exp(5, 0)),
+            array([5, 5], [0, 0], 50, &two),
+        ];
+        let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
+        let read: Vec<_> = rows
+            .iter()
+            .flat_map(|row| {
+                row.cells().map(|(column, cell)| {
+                    (
+                        row.index(),
+                        column,
+                        format!("{:?}", cell.value()),
+                        cell.has_formula(),
+                        cell.formula().map(str::to_owned),
+                    )
+                })
+            })
+            .collect();
+        let cell = |row: u32, column: u16, value: &str, has: bool, text: Option<&str>| {
+            (row, column, value.to_owned(), has, text.map(str::to_owned))
+        };
+        assert_eq!(
+            read,
+            [
+                cell(0, 0, "Number(2.0)", true, Some("=2")),
+                cell(0, 1, "Number(2.0)", false, None),
+                cell(1, 0, "Number(2.0)", false, None),
+                cell(1, 1, "Number(2.0)", false, None),
+                cell(1, 2, "Number(2.0)", false, None),
+                cell(2, 0, "String(\"x\")", true, Some("=\"x\"")),
+                cell(2, 1, "String(\"y\")", false, None),
+                cell(3, 0, "Number(3.0)", true, None),
+                cell(4, 0, "Number(3.0)", true, Some("=3")),
+                cell(5, 0, "Number(5.0)", true, None),
+            ]
+        );
     }
 
     /// A Sheet with `groups` shared Formulas of about `len` bytes of Ptgs,

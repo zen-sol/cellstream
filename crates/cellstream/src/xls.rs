@@ -29,7 +29,7 @@ use std::marker::PhantomData;
 
 use self::cell::{CachedResult, FormulaCell, formula_records};
 use self::formula::compile;
-pub(crate) use self::formula::{FormulaContext, SharedFormulas};
+pub(crate) use self::formula::{FormulaContext, FormulaMasters};
 use self::links::Links;
 pub use self::reader::Reader;
 use self::record::{Record, kind, xl_unicode_string};
