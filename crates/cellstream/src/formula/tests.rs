@@ -124,6 +124,10 @@ fn sheet_prefixes() {
     assert_eq!(round("=Tax 'Sheet2'!A1"), "=Tax 'Sheet2'!A1");
     assert_eq!(round("=(Tax) Sheet2!A1"), "=(Tax) Sheet2!A1");
     assert_eq!(round("=A1:B2 Sheet2!A1"), "=A1:B2 Sheet2!A1");
+    // The same with a range whose left end is a name: `nm_a:Sheet1!A1`
+    // reads as a Sheet prefix (a proptest case); parentheses keep it.
+    rejects("=nm_a nm_a:Sheet1!A1");
+    assert_eq!(round("=nm_a (nm_a:Sheet1!A1)"), "=nm_a (nm_a:Sheet1!A1)");
     assert_eq!(round("=Tax Region"), "=Tax Region");
     rejects("='My Sheet!A1");
     rejects("=''It'!A1");
@@ -351,6 +355,17 @@ fn operand(text: impl Strategy<Value = String>) -> impl Strategy<Value = String>
     (space(), text, space()).prop_map(|(before, text, after)| format!("{before}{text}{after}"))
 }
 
+/// Whether the reference text `text` starts with a Sheet prefix without
+/// apostrophes, also after a name and `:` (`nm_a:Sheet1!A1`).
+fn unquoted_sheet(text: &str) -> bool {
+    let first = text
+        .trim_start()
+        .split([' ', '(', ','])
+        .next()
+        .unwrap_or("");
+    first.contains('!') && !first.starts_with('\'')
+}
+
 /// A reference expression as text.
 fn reference_text() -> impl Strategy<Value = String> {
     let leaf = prop_oneof![
@@ -363,15 +378,23 @@ fn reference_text() -> impl Strategy<Value = String> {
     ];
     operand(leaf).prop_recursive(2, 6, 2, |inner| {
         prop_oneof![
-            (inner.clone(), inner.clone()).prop_map(|(a, b)| format!("{a}:{b}")),
+            // `nm_a nm_a:Sheet1!A1` would read `nm_a nm_a:Sheet1` as a
+            // Sheet prefix: an unquoted Sheet after `:` goes between
+            // parentheses.
+            (inner.clone(), inner.clone()).prop_map(|(a, b)| {
+                if unquoted_sheet(&b) {
+                    format!("{a}:({b})")
+                } else {
+                    format!("{a}:{b}")
+                }
+            }),
             // Spec §5.2: a name then a reference on an unquoted Sheet reads
-            // as `My Sheet!A1` and is refused; parentheses keep it an
+            // as `My Sheet!A1` and is refused, also when the reference is
+            // the end of a range that starts with a name (`nm_a:Sheet1!A1`
+            // reads as a Sheet prefix); parentheses keep it an
             // intersection.
             (inner.clone(), inner.clone()).prop_map(|(a, b)| {
-                let unquoted = ["Sheet1!", "S1:S3!"]
-                    .iter()
-                    .any(|prefix| b.trim_start().starts_with(prefix));
-                if unquoted {
+                if unquoted_sheet(&b) {
                     format!("{a} ({b})")
                 } else {
                     format!("{a} {b}")
