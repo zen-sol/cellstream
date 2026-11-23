@@ -2,8 +2,8 @@
 //! `CellParsedFormula` ([MS-XLS] 2.5.198.3), Ptg tokens in reverse Polish
 //! order, to a Formula in Canonical Formula Syntax.
 
-use super::ftab;
 use super::ptg;
+use super::{SharedFormulas, ftab};
 use crate::ErrorValue;
 use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, Operand,
@@ -29,18 +29,35 @@ impl FormulaContext {
         Self { sheets, links }
     }
 
-    /// The Formula of `rgce` and its `RgbExtra` in Canonical Formula
-    /// Syntax, with its `=`; `None` if it cannot be translated (spec §5.2).
-    pub(crate) fn formula(&self, rgce: &[u8], rgb_extra: &[u8]) -> Option<String> {
-        decompile(
-            rgce,
-            rgb_extra,
-            &Workbook {
-                sheets: &self.sheets,
-                links: &self.links,
-            },
-            None,
-        )
+    /// The Formula of `rgce` and its `RgbExtra`, in the Cell at `row` and
+    /// `column` (0-based), in Canonical Formula Syntax, with its `=`; `None`
+    /// if it cannot be translated (spec §5.2). A lone [MS-XLS] 2.5.198.58
+    /// `PtgExp` gives the master of `shared` it points to, read for this
+    /// Cell; without one, `None`.
+    pub(crate) fn formula(
+        &self,
+        rgce: &[u8],
+        rgb_extra: &[u8],
+        shared: &SharedFormulas,
+        row: u32,
+        column: u16,
+    ) -> Option<String> {
+        let workbook = Workbook {
+            sheets: &self.sheets,
+            links: &self.links,
+        };
+        // `ptg` is 0x01 in 7 bits, the eighth reserved and ignored.
+        if let [first, row_low, row_high, column_low, column_high] = *rgce
+            && first & 0x7F == ptg::EXP
+        {
+            let (rgce, rgb_extra) = shared.get(
+                u16::from_le_bytes([row_low, row_high]),
+                u16::from_le_bytes([column_low, column_high]),
+            )?;
+            let origin = (u16::try_from(row).ok()?, column);
+            return decompile(rgce, rgb_extra, &workbook, Some(origin));
+        }
+        decompile(rgce, rgb_extra, &workbook, None)
     }
 }
 
@@ -1991,7 +2008,8 @@ mod tests {
         }
         row.push(3, Value::Number(1.0), StyleId::DEFAULT, None, &mut budget)
             .unwrap();
-        let view = row.as_xls_row(&context);
+        let shared = SharedFormulas::default();
+        let view = row.as_xls_row(&context, &shared);
         let formulas: Vec<(bool, Option<String>)> = view
             .cells()
             .map(|(_, cell)| (cell.has_formula(), cell.formula().map(Into::into)))

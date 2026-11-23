@@ -199,7 +199,10 @@ impl<R: Read + Seek> Reader<R> {
         self.check_poisoned()?;
         let index = find_sheet(&self.sheets, sheet.into())?;
         self.selected = None;
-        self.rows = None;
+        // Spec §5.2: the masters are those of the current Sheet.
+        if let Some(mut previous) = self.rows.take() {
+            previous.release(&mut self.budget);
+        }
         let opened = self.open_sheet(index);
         match &opened {
             Ok(()) => self.selected = Some(index),
@@ -268,7 +271,7 @@ impl<R: Read + Seek> Reader<R> {
             &mut self.row,
             &mut self.budget,
         ) {
-            Ok(true) => Ok(Some(self.row.as_xls_row(&self.formulas))),
+            Ok(true) => Ok(Some(self.row.as_xls_row(&self.formulas, rows.shared()))),
             Ok(false) => Ok(None),
             Err(error) => {
                 if error.poisons() {
@@ -1331,7 +1334,7 @@ mod tests {
     // an Error Value, a blank string, or a String in the String record
     // (2.4.268) after it, past an Array, Table or ShrFmla record. Spec
     // §5.2: the Formula translates when asked; one that cannot (a PtgExp
-    // until 4.33, a `cce` past the record) is still there.
+    // without its master, a `cce` past the record) is still there.
     #[test]
     fn formula_cells_are_read() {
         let six = 6.0_f64.to_le_bytes();
@@ -1369,6 +1372,131 @@ mod tests {
             ]
         );
         assert!(rows[1].get(0).unwrap().has_formula());
+    }
+
+    /// A [MS-XLS] 2.5.198.58 `PtgExp` to the Cell at `row`, `column`.
+    fn exp(row: u16, column: u16) -> Vec<u8> {
+        let mut rgce = vec![0x01];
+        rgce.extend(row.to_le_bytes());
+        rgce.extend(column.to_le_bytes());
+        rgce
+    }
+
+    /// A [MS-XLS] 2.4.260 `ShrFmla` record over `rows` and `columns`, with
+    /// the `SharedParsedFormula` of `rgce`, whose `cce` is `cce`.
+    fn shr_fmla(rows: [u16; 2], columns: [u8; 2], cce: u16, rgce: &[u8]) -> (u16, Vec<u8>) {
+        let mut data: Vec<u8> = rows.iter().flat_map(|r| r.to_le_bytes()).collect();
+        data.extend(columns);
+        data.extend([0, 1]);
+        data.extend(cce.to_le_bytes());
+        data.extend(rgce);
+        (0x04BC, data)
+    }
+
+    // [MS-XLS] 2.4.260 ShrFmla after the Formula of the first Cell of the
+    // group, before its String record; 2.5.198.58 PtgExp in each Cell of
+    // the group, the first one too. Spec §5.2, §9.2: each Cell gives the
+    // Formula with its PtgRefN moved; the `ref` is ignored (user decision
+    // 4.33). A PtgExp to a Cell without ShrFmla, a ShrFmla after another
+    // record or one whose `cce` goes past it give `None`.
+    #[test]
+    fn shared_formulas_are_read() {
+        let six = 6.0_f64.to_le_bytes();
+        // `=A1*2` from B1: column -1, then `* 2`.
+        let twice = [0x4C, 0, 0, 0xFF, 0xC0, 0x1E, 2, 0, 0x05];
+        // `=B1` from B2: row -1.
+        let above = [0x4C, 0xFF, 0xFF, 0x00, 0xC0];
+        let sheet = [
+            formula(0, 1, six, 5, &exp(0, 1)),
+            shr_fmla([0, 1], [1, 1], 9, &twice),
+            formula(1, 1, six, 5, &exp(0, 1)),
+            formula(2, 1, other(0, 0), 5, &exp(2, 1)),
+            shr_fmla([2, 3], [1, 2], 5, &above),
+            string("s"),
+            formula(3, 1, six, 5, &exp(2, 1)),
+            formula(3, 2, six, 5, &exp(2, 1)),
+            formula(3, 3, six, 5, &exp(2, 1)),
+            formula(4, 0, six, 5, &exp(9, 9)),
+            formula(4, 1, six, 5, &exp(4, 1)),
+            number(4, 2, 15, 1.0),
+            shr_fmla([4, 4], [2, 3], 5, &above),
+            formula(4, 3, six, 5, &exp(4, 2)),
+            formula(5, 0, six, 5, &exp(5, 0)),
+            shr_fmla([5, 5], [0, 0], 50, &above),
+        ];
+        let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
+        let n = Value::Number(6.0);
+        assert_eq!(
+            formulas_of(&rows),
+            [
+                (0, 1, n.clone(), Some("=A1*2")),
+                (1, 1, n.clone(), Some("=A2*2")),
+                (2, 1, Value::String("s"), Some("=B2")),
+                (3, 1, n.clone(), Some("=B3")),
+                (3, 2, n.clone(), Some("=C3")),
+                (3, 3, n.clone(), Some("=D3")),
+                (4, 0, n.clone(), None),
+                (4, 1, n.clone(), None),
+                (4, 2, Value::Number(1.0), None),
+                (4, 3, n.clone(), None),
+                (5, 0, n, None),
+            ]
+        );
+        assert!(rows[4].get(0).unwrap().has_formula());
+    }
+
+    /// A Sheet with `groups` shared Formulas of about `len` bytes of Ptgs,
+    /// one group of one Cell per row.
+    fn masters(groups: u16, len: usize) -> Vec<(u16, Vec<u8>)> {
+        let mut rgce = vec![0x1E, 1, 0];
+        while rgce.len() < len {
+            rgce.extend([0x1E, 1, 0, 0x03]);
+        }
+        let cce = u16::try_from(rgce.len()).unwrap();
+        (0..groups)
+            .flat_map(|row| {
+                [
+                    formula(row, 0, 1.0_f64.to_le_bytes(), 5, &exp(row, 0)),
+                    shr_fmla([row, row], [0, 0], cce, &rgce),
+                ]
+            })
+            .collect()
+    }
+
+    // Spec §5.2, §10.1: the masters of the shared Formulas of the Sheet
+    // stay in RAM, inside the Memory Budget; choosing a Sheet gives their
+    // memory back.
+    #[test]
+    fn the_masters_of_shared_formulas_count_in_the_memory_budget() {
+        let options = || ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let mut reader = Reader::open(
+            book(&globals_with_bold_xf(), &masters(3_000, 400)),
+            options(),
+        )
+        .unwrap();
+        reader.select_sheet(0).unwrap();
+        let error = loop {
+            match reader.next_row() {
+                Ok(Some(_)) => {}
+                Ok(None) => panic!("the masters fit"),
+                Err(error) => break error,
+            }
+        };
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+
+        let mut reader = Reader::open(
+            book(&globals_with_bold_xf(), &masters(1_400, 400)),
+            options(),
+        )
+        .unwrap();
+        for _ in 0..3 {
+            reader.select_sheet(0).unwrap();
+            let mut count = 0;
+            while reader.next_row().unwrap().is_some() {
+                count += 1;
+            }
+            assert_eq!(count, 1_400);
+        }
     }
 
     // Spec §9.2 (user decisions 4.32): a FormulaValue of an unknown type, a

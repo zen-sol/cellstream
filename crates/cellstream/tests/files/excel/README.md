@@ -160,6 +160,7 @@ Generate il 23 novembre 2026 con `-Only shared-formulas` ([Fase 4, 4.33](https:/
 - **Cosa condivide.** Riferimenti relativi, misti e assoluti, aree, colonne e righe intere, `PtgRef` solo assoluti (`=$A$1*2`), Formule senza riferimenti (`=1+2`), un nome con un riferimento relativo (`PtgName` e `PtgRefN`), IF con risultato String.
 - **Cosa non condivide**, anche risalvato, rispettando [MS-XLS] 2.5.198.118: riferimenti ad altri Sheet e 3D, unione, intersezione, costante matrice, token Mem; inoltre `=SUM($A2:B$2)` (area con la prima riga relativa e l'ultima assoluta), il blocco con un buco, quello con una Cell sovrascritta, la coppia di due Cell, i blocchi che escono dalla griglia di xls.
 - **Bordi.** Copiati oltre la griglia di xls, `A65537` e `IW1` diventano `PtgRefErr`.
+- **Aree al contrario.** `=SUM($A18:B$2)`, digitata con la prima riga sotto l'ultima, Excel la salva già girata: `=SUM($A$2:B18)`, l'unica Formula di E che non rilegge il testo di D.
 
 ## Checklist di apertura dell'output di cellstream
 
