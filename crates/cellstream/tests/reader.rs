@@ -1070,15 +1070,17 @@ fn read_all(path: &std::path::Path) -> cellstream::Result<Vec<(String, u32, u16)
 /// §9): gives how many there are, and the Cells whose Formula cannot be
 /// translated, as "file Sheet row column", sorted. The encrypted fixture
 /// must give `Encrypted`; any other error fails.
-fn read_every_fixture(extension: &str) -> (usize, Vec<String>) {
+fn read_every_fixture(extension: &str) -> std::io::Result<(usize, Vec<String>)> {
     let mut untranslated = Vec::new();
     let mut files = 0;
-    for entry in std::fs::read_dir(fixture("")).unwrap() {
-        let path = entry.unwrap().path();
+    for entry in std::fs::read_dir(fixture(""))? {
+        let path = entry?.path();
         if path.extension().is_none_or(|ext| ext != extension) {
             continue;
         }
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
         files += 1;
         match read_all(&path) {
             Ok(cells) => untranslated.extend(
@@ -1093,7 +1095,7 @@ fn read_every_fixture(extension: &str) -> (usize, Vec<String>) {
         }
     }
     untranslated.sort();
-    (files, untranslated)
+    Ok((files, untranslated))
 }
 
 // Spec §9.2: every xls fixture saved by Excel desktop reads to the end,
@@ -1103,7 +1105,7 @@ fn read_every_fixture(extension: &str) -> (usize, Vec<String>) {
 // first Cells of data tables (`array-formulas.xls`).
 #[test]
 fn every_xls_fixture_reads_to_the_end() {
-    let (files, shown) = read_every_fixture("xls");
+    let (files, shown) = read_every_fixture("xls").unwrap();
     assert!(files >= 30, "{files}");
     assert_eq!(
         shown,
@@ -1129,7 +1131,7 @@ fn every_xls_fixture_reads_to_the_end() {
 // beyond the cap of 64 levels.
 #[test]
 fn every_xlsx_fixture_reads_to_the_end() {
-    let (files, shown) = read_every_fixture("xlsx");
+    let (files, shown) = read_every_fixture("xlsx").unwrap();
     assert!(files >= 30, "{files}");
     assert_eq!(
         shown,
