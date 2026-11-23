@@ -1066,6 +1066,36 @@ fn read_all(path: &std::path::Path) -> cellstream::Result<Vec<(String, u32, u16)
     Ok(untranslated)
 }
 
+/// Reads to the end every fixture with the extension `extension` (spec
+/// §9): gives how many there are, and the Cells whose Formula cannot be
+/// translated, as "file Sheet row column", sorted. The encrypted fixture
+/// must give `Encrypted`; any other error fails.
+fn read_every_fixture(extension: &str) -> (usize, Vec<String>) {
+    let mut untranslated = Vec::new();
+    let mut files = 0;
+    for entry in std::fs::read_dir(fixture("")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|ext| ext != extension) {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        files += 1;
+        match read_all(&path) {
+            Ok(cells) => untranslated.extend(
+                cells
+                    .into_iter()
+                    .map(|(sheet, row, column)| format!("{name} {sheet} {row} {column}")),
+            ),
+            Err(error) if name.starts_with("protection-encrypted.") => {
+                assert_eq!(error.kind(), ErrorKind::Encrypted);
+            }
+            Err(error) => panic!("{name}: {error}"),
+        }
+    }
+    untranslated.sort();
+    (files, untranslated)
+}
+
 // Spec §9.2: every xls fixture saved by Excel desktop reads to the end,
 // all its Sheets, without error; the encrypted one gives `Encrypted`. The
 // only Formulas that cannot be translated are those spec §5.2 sends to
@@ -1073,31 +1103,8 @@ fn read_all(path: &std::path::Path) -> cellstream::Result<Vec<(String, u32, u16)
 // first Cells of data tables (`array-formulas.xls`).
 #[test]
 fn every_xls_fixture_reads_to_the_end() {
-    let mut untranslated = Vec::new();
-    let mut files = 0;
-    for entry in std::fs::read_dir(fixture("")).unwrap() {
-        let path = entry.unwrap().path();
-        if path.extension().is_none_or(|ext| ext != "xls") {
-            continue;
-        }
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        files += 1;
-        match read_all(&path) {
-            Ok(cells) => {
-                untranslated.extend(cells.into_iter().map(|(s, r, c)| (name.clone(), s, r, c)));
-            }
-            Err(error) if name == "protection-encrypted.xls" => {
-                assert_eq!(error.kind(), ErrorKind::Encrypted);
-            }
-            Err(error) => panic!("{name}: {error}"),
-        }
-    }
+    let (files, shown) = read_every_fixture("xls");
     assert!(files >= 30, "{files}");
-    let mut shown: Vec<String> = untranslated
-        .iter()
-        .map(|(file, sheet, row, column)| format!("{file} {sheet} {row} {column}"))
-        .collect();
-    shown.sort();
     assert_eq!(
         shown,
         [
@@ -1111,6 +1118,27 @@ fn every_xls_fixture_reads_to_the_end() {
             "formula-names.xls names 26 2",
             "formula-names.xls names 27 2",
             "formula-names.xls names 28 2",
+        ]
+    );
+}
+
+// Spec §9.1: every xlsx fixture saved by Excel desktop reads to the end,
+// all its Sheets, without error; the encrypted one gives `Encrypted`. The
+// only Formulas that cannot be translated are those spec §5.2 sends to
+// `None`: the data tables (`t="dataTable"`) and the 65 nested functions
+// beyond the cap of 64 levels.
+#[test]
+fn every_xlsx_fixture_reads_to_the_end() {
+    let (files, shown) = read_every_fixture("xlsx");
+    assert!(files >= 30, "{files}");
+    assert_eq!(
+        shown,
+        [
+            // The data tables in G3, G10 and G14.
+            "array-formulas.xlsx arrays 13 6",
+            "array-formulas.xlsx arrays 2 6",
+            "array-formulas.xlsx arrays 9 6",
+            "excel-13-formula-65-levels.xlsx Formula 0 1",
         ]
     );
 }
