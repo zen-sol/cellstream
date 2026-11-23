@@ -4,7 +4,8 @@ Usage: python -I scripts/xls_formula_dump.py formula-probes.xls > formula-probes
 
 Prints the SupBook, ExternName, ExternSheet and Lbl records, then each
 Formula record with its fields and Rgce, followed by its String and Continue
-records (spec §9.2, issue #106). Line N of the Formula records is probe N of
+records (spec §9.2, issue #106), and by its ShrFmla, Array or Table
+record. Line N of the Formula records is probe N of
 Build-FormulaProbes (or Build-FormulaNames) in make-fixtures.ps1 (row rN).
 
 The container is read with a minimal reader of [MS-CFB] 2.2–2.6 (header,
@@ -89,6 +90,15 @@ def main(path):
             extra = body[22 + cce:]
             print(f"F r{row} c{col} val={hexa(val)} flags=0x{flags:04X} chn={hexa(chn)} rgce={hexa(rgce)} extra={hexa(extra)}")
             after_string = False
+            continue
+        elif kind == 0x04BC:
+            first_row, last_row, first_col, last_col, _, use, cce = struct.unpack_from("<HHBBBBH", body, 0)
+            rgce = body[10:10 + cce]
+            extra = body[10 + cce:]
+            print(f"  ShrFmla r{first_row}:r{last_row} c{first_col}:c{last_col} cUse={use} rgce={hexa(rgce)} extra={hexa(extra)}")
+            continue
+        elif kind in (0x0221, 0x0236):
+            print(f"  {'Array' if kind == 0x0221 else 'Table'} {hexa(body)}")
             continue
         elif kind == 0x0207:
             print(f"  String len={len(body)} head={hexa(body[:8])}")
