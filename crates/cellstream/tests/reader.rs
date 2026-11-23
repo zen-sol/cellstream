@@ -466,6 +466,35 @@ fn array_cells(name: &str) -> cellstream::Result<Vec<ArrayCell>> {
     Ok(cells)
 }
 
+/// Every Cell of the Sheet `arrays` of the fixture `name`.
+fn all_cells(name: &str) -> cellstream::Result<Vec<ArrayCell>> {
+    let mut reader = open_path(fixture(name), ReadOptions::default())?;
+    reader.select_sheet("arrays")?;
+    let mut cells = Vec::new();
+    while let Some(row) = reader.next_row()? {
+        for (column, cell) in row.cells() {
+            cells.push((
+                row.index() + 1,
+                column,
+                format!("{:?}", cell.value()),
+                cell.has_formula(),
+                cell.formula().map(Cow::into_owned),
+            ));
+        }
+    }
+    Ok(cells)
+}
+
+// Spec §5.2, §9.2: the data tables and the array Formulas Excel desktop
+// writes (`array-formulas`, README of the fixtures) read the same in xls
+// and in xlsx.
+#[test]
+fn excel_array_formulas_and_data_tables_read_the_same_in_xls_and_xlsx() {
+    let xls = all_cells("array-formulas.xls").unwrap();
+    let xlsx = all_cells("array-formulas.xlsx").unwrap();
+    assert_eq!(xls, xlsx);
+}
+
 /// The fills of `theme-colors.ods` as Excel desktop resolved them: rows 2–13
 /// are the theme colors in the order of `XlThemeColor` (theme index 0, 1,
 /// 2, 3, 4–11), columns B–I the tints 0, −0.5, −0.25, −0.1, 0.25, 0.4, 0.6,

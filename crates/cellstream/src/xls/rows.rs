@@ -210,7 +210,7 @@ impl SheetRows {
                 let (rgce, rgb_extra) = ptgs.bytes.split_at(ptgs.extra);
                 // Spec §5.2: an array Formula has no text but in its top
                 // left Cell.
-                (!self.masters.in_array(rgce, cell.row, column))
+                (!self.masters.not_first(rgce, cell.row, column))
                     .then_some(FormulaSource::Xls { rgce, rgb_extra })
             });
             row.push(column, value, style, formula, budget)
@@ -413,6 +413,11 @@ impl SheetRows {
                 self.master(MasterKind::Array, after_formula, records, budget)?;
                 Ok(true)
             }
+            // [MS-XLS] 2.4.319 Table, likewise.
+            Some(TABLE) => {
+                self.master(MasterKind::Table, after_formula, records, budget)?;
+                Ok(true)
+            }
             // Spec §9.2: a nested substream (an embedded chart) is skipped
             // to its EOF without touching the Cells.
             Some(BOF) => {
@@ -550,10 +555,10 @@ impl SheetRows {
     /// then a `SharedParsedFormula`) or 2.4.4 `Array` (`ref`, the flags and
     /// four unused bytes, then an `ArrayParsedFormula`) after the Formula of
     /// the Cell at `master`: its `cce`, `rgce` and `RgbExtra` are kept as the
-    /// master of that Cell. Spec §9.2 (user decisions 4.33, 4.34): `ref` is
-    /// ignored; a `cce` past the record keeps no Ptg, so the Formulas of the
-    /// group cannot be translated. Without a Formula before it, it is
-    /// ignored.
+    /// master of that Cell. A 2.4.319 `Table` keeps no Ptg: a data table has
+    /// no text. Spec §9.2 (user decisions 4.33, 4.34): `ref` is ignored; a
+    /// `cce` past the record keeps no Ptg, so the Formulas of the group
+    /// cannot be translated. Without a Formula before it, it is ignored.
     ///
     /// # Errors
     ///
@@ -570,20 +575,27 @@ impl SheetRows {
         let Some((row, column)) = master else {
             return Ok(());
         };
-        // The offset of `cce`.
+        // The offset of `cce`; a Table keeps nothing.
         let at = match kind {
-            MasterKind::Shared => 8,
-            MasterKind::Array => 12,
+            MasterKind::Shared => Some(8),
+            MasterKind::Array => Some(12),
+            MasterKind::Table => None,
         };
-        let cce = match ptgs.get(at..at + 2) {
-            Some(&[low, high]) => usize::from(u16::from_le_bytes([low, high])),
-            _ => usize::MAX,
+        let (ptgs, extra) = match at {
+            Some(at) => {
+                let cce = match ptgs.get(at..at + 2) {
+                    Some(&[low, high]) => usize::from(u16::from_le_bytes([low, high])),
+                    _ => usize::MAX,
+                };
+                let mut ptgs = ptgs.split_off(ptgs.len().min(at + 2));
+                if cce > ptgs.len() {
+                    ptgs.clear();
+                }
+                let extra = cce.min(ptgs.len());
+                (ptgs, extra)
+            }
+            None => (Vec::new(), 0),
         };
-        let mut ptgs = ptgs.split_off(ptgs.len().min(at + 2));
-        if cce > ptgs.len() {
-            ptgs.clear();
-        }
-        let extra = cce.min(ptgs.len());
         self.masters
             .keep(kind, (row, column), ptgs, extra, budget)
             .map_err(|error| {
@@ -623,7 +635,7 @@ impl SheetRows {
     /// (`FORMULA = Formula [Array / Table / ShrFmla / SUB] [String
     /// *Continue]`), as an `XLUnicodeString` that goes on in `Continue`
     /// records. Spec §9.2 (user decision 4.32): without it, broken. A
-    /// `ShrFmla` or an `Array` there is the master of `cell`.
+    /// `ShrFmla`, an `Array` or a `Table` there is the master of `cell`.
     fn string_result<R: Read>(
         &mut self,
         cell: &Pending,
@@ -633,7 +645,7 @@ impl SheetRows {
         let at = Some((cell.row, cell.column));
         loop {
             match records.next()? {
-                Some(TABLE) => {}
+                Some(TABLE) => self.master(MasterKind::Table, at, records, budget)?,
                 Some(SHR_FMLA) => self.master(MasterKind::Shared, at, records, budget)?,
                 Some(ARRAY) => self.master(MasterKind::Array, at, records, budget)?,
                 Some(kind::STRING) => {

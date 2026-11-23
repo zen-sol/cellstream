@@ -1522,6 +1522,64 @@ mod tests {
         );
     }
 
+    /// A [MS-XLS] 2.5.198.92 `PtgTbl` to the data table whose first Cell is
+    /// at `row`, `column`.
+    fn tbl(row: u16, column: u16) -> Vec<u8> {
+        let mut rgce = vec![0x02];
+        rgce.extend(row.to_le_bytes());
+        rgce.extend(column.to_le_bytes());
+        rgce
+    }
+
+    // [MS-XLS] 2.4.319 Table after the Formula of the first Cell of a data
+    // table, before its String record; 2.5.198.92 PtgTbl in each Cell.
+    // Spec §5.2, §9.2 (user decision 4.34): as in xlsx, only the first Cell
+    // has a Formula, which cannot be translated; the others have none. A
+    // Cell read before its Table record keeps its Formula.
+    #[test]
+    fn data_tables_are_read() {
+        let n = |value: f64| value.to_le_bytes();
+        let table = (0x0236, vec![0; 16]);
+        let sheet = [
+            formula(1, 1, n(1.0), 5, &tbl(1, 1)),
+            table.clone(),
+            formula(1, 2, n(2.0), 5, &tbl(1, 1)),
+            formula(2, 1, n(3.0), 5, &tbl(1, 1)),
+            formula(3, 0, n(4.0), 5, &tbl(4, 1)),
+            formula(4, 1, other(0, 0), 5, &tbl(4, 1)),
+            table,
+            string("t"),
+        ];
+        let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
+        let read: Vec<_> = rows
+            .iter()
+            .flat_map(|row| {
+                row.cells().map(|(column, cell)| {
+                    (
+                        row.index(),
+                        column,
+                        format!("{:?}", cell.value()),
+                        cell.has_formula(),
+                        cell.formula().map(str::to_owned),
+                    )
+                })
+            })
+            .collect();
+        let cell = |row: u32, column: u16, value: &str, has: bool| {
+            (row, column, value.to_owned(), has, None)
+        };
+        assert_eq!(
+            read,
+            [
+                cell(1, 1, "Number(1.0)", true),
+                cell(1, 2, "Number(2.0)", false),
+                cell(2, 1, "Number(3.0)", false),
+                cell(3, 0, "Number(4.0)", true),
+                cell(4, 1, "String(\"t\")", true),
+            ]
+        );
+    }
+
     /// A Sheet with `groups` shared Formulas of about `len` bytes of Ptgs,
     /// one group of one Cell per row.
     fn masters(groups: u16, len: usize) -> Vec<(u16, Vec<u8>)> {
