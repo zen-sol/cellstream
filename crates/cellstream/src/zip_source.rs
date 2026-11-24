@@ -39,6 +39,14 @@ impl<R: Read + Seek> ZipSource<R> {
         Ok(Self { archive, source })
     }
 
+    /// Whether the archive has an entry for the part `name`, matched as in
+    /// [`same_part`].
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.archive
+            .file_names()
+            .any(|found| found.is_ok_and(|found| same_part(&found, name)))
+    }
+
     /// The entry of the part `name`, or none if the archive has no such
     /// entry. Names match as in [`same_part`].
     ///

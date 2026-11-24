@@ -8,6 +8,7 @@ use std::path::Path;
 use crate::columns::characters;
 use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
+use crate::zip_source::ZipSource;
 use crate::{
     CellRange, DocumentProperties, Error, ErrorKind, Format, ReadOptions, Result, Row, RowRef,
     Style, StyleId, xls, xlsx,
@@ -414,22 +415,12 @@ fn compound_file_format<R: Read + Seek>(source: &mut R) -> Result<Option<Format>
 
 /// xlsx or ods from the names in the central directory of a ZIP, if either.
 fn zip_format<R: Read + Seek>(source: &mut R) -> Result<Option<Format>> {
-    let archive = zip::ZipArchive::new(source).map_err(|error| match error {
-        zip::result::ZipError::Io(source) => Error::io("cannot read the ZIP of the input", source),
-        other => Error::new(
-            ErrorKind::Corrupt,
-            format!("the ZIP cannot be read: {other}"),
-        ),
-    })?;
-    // Spec §9.1: part names tolerate a different case.
-    let has = |wanted: &str| {
-        archive
-            .file_names()
-            .any(|name| name.is_ok_and(|name| name.eq_ignore_ascii_case(wanted)))
-    };
-    Ok(if has("[Content_Types].xml") {
+    // Spec §4.6: only `zip_source` knows the `zip` crate; spec §9.1: the
+    // part names match with the tolerances of reading.
+    let zip = ZipSource::new(source)?;
+    Ok(if zip.has("[Content_Types].xml") {
         Some(Format::Xlsx)
-    } else if has("mimetype") {
+    } else if zip.has("mimetype") {
         Some(Format::Ods)
     } else {
         None
@@ -654,6 +645,12 @@ mod tests {
         assert_eq!(
             detect_format(&mut zip_with(&["mimetype", "content.xml"])).unwrap(),
             Format::Ods
+        );
+        // Spec §9.1: the part names of the ZIP match with their tolerances,
+        // as when the parts are read.
+        assert_eq!(
+            detect_format(&mut zip_with(&["/[content_types].XML"])).unwrap(),
+            Format::Xlsx
         );
         assert_eq!(
             detect_format(&mut cfb_with(&["Workbook"])).unwrap(),
