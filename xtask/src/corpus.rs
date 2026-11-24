@@ -3,6 +3,8 @@
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 use sha2::{Digest, Sha256};
 use toml::{Table, Value};
@@ -145,38 +147,55 @@ pub fn fetch_command(root: &Path) -> Result<(), String> {
 
 /// Saves every file of `manifest` missing from `dir`, or different from its
 /// sha256, as `dir/<source>/<path>`. A file that fails is not saved; the
-/// others go on, and the error lists every failure.
+/// others go on, and the error lists every failure, in the order of the
+/// manifest. Eight downloads run at once.
 pub fn fetch(
     manifest: &Manifest,
     dir: &Path,
-    download: impl Fn(&str) -> Result<Vec<u8>, String>,
+    download: impl Fn(&str) -> Result<Vec<u8>, String> + Sync,
 ) -> Result<(), String> {
-    let mut failures = Vec::new();
-    for source in &manifest.source {
-        for file in &source.files {
-            let Some(target) = target(dir, source, &file.path) else {
-                failures.push(format!(
-                    "{}/{}: not a relative path",
-                    source.name, file.path
-                ));
-                continue;
-            };
-            if std::fs::read(&target).is_ok_and(|bytes| sha256(&bytes) == file.sha256) {
-                continue;
-            }
-            let result = download(&source.url(&file.path)).and_then(|bytes| {
-                let actual = sha256(&bytes);
-                if actual == file.sha256 {
-                    save(&target, &bytes)
-                } else {
-                    Err(format!("sha256 {actual}, expected {}", file.sha256))
+    let files: Vec<(&Source, &File)> = manifest
+        .source
+        .iter()
+        .flat_map(|source| source.files.iter().map(move |file| (source, file)))
+        .collect();
+    let fetch_one = |(source, file): (&Source, &File)| -> Result<(), String> {
+        let target =
+            target(dir, source, &file.path).ok_or_else(|| "not a relative path".to_owned())?;
+        if std::fs::read(&target).is_ok_and(|bytes| sha256(&bytes) == file.sha256) {
+            return Ok(());
+        }
+        let bytes = download(&source.url(&file.path))?;
+        let actual = sha256(&bytes);
+        if actual != file.sha256 {
+            return Err(format!("sha256 {actual}, expected {}", file.sha256));
+        }
+        save(&target, &bytes)
+    };
+    let next = AtomicUsize::new(0);
+    let failed = Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                loop {
+                    let at = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(&(source, file)) = files.get(at) else {
+                        break;
+                    };
+                    if let Err(error) = fetch_one((source, file)) {
+                        let failure = format!("{}/{}: {error}", source.name, file.path);
+                        failed
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .push((at, failure));
+                    }
                 }
             });
-            if let Err(error) = result {
-                failures.push(format!("{}/{}: {error}", source.name, file.path));
-            }
         }
-    }
+    });
+    let mut failed = failed.into_inner().unwrap_or_else(PoisonError::into_inner);
+    failed.sort();
+    let failures: Vec<String> = failed.into_iter().map(|(_, failure)| failure).collect();
     if failures.is_empty() {
         Ok(())
     } else {
@@ -386,6 +405,8 @@ files = [
             "{error}"
         );
         assert!(error.contains("demo/tests/c.xls: 404"), "{error}");
+        // In the order of the manifest, whatever thread failed first.
+        assert!(error.find("a b.xlsx") < error.find("c.xls"), "{error}");
     }
 
     #[test]
@@ -395,17 +416,18 @@ files = [
         std::fs::create_dir_all(dir.path().join("demo/tests")).unwrap();
         std::fs::write(dir.path().join("demo/tests/a b.xlsx"), b"a").unwrap();
         std::fs::write(dir.path().join("demo/tests/b.xls"), b"stale").unwrap();
-        let asked = std::cell::RefCell::new(Vec::new());
+        let asked = Mutex::new(Vec::new());
 
         fetch(&manifest, dir.path(), |url| {
             asked
-                .borrow_mut()
+                .lock()
+                .unwrap()
                 .push(url.rsplit('/').next().unwrap().to_owned());
             serve(url)
         })
         .unwrap();
 
-        assert_eq!(asked.into_inner(), ["b.xls"]);
+        assert_eq!(asked.into_inner().unwrap(), ["b.xls"]);
         assert_eq!(
             std::fs::read(dir.path().join("demo/tests/b.xls")).unwrap(),
             b"b"

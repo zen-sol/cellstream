@@ -1,0 +1,55 @@
+name: Corpus
+
+# The snapshots of the corpus (spec 12), apart from the CI: about two
+# minutes, run only when what they check changes (user decision, #178). On
+# main, a change of the manifest refreshes the cache of the corpus that PR
+# runs restore: a cache saved by a PR is seen by that PR only.
+on:
+  pull_request:
+    paths:
+      - crates/cellstream/src/**
+      - crates/cellstream/Cargo.toml
+      - crates/cellstream/tests/corpus.rs
+      - crates/cellstream/tests/common/dump.rs
+      - crates/cellstream/tests/snapshots/corpus/**
+      - corpus/manifest.toml
+      - xtask/**
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/corpus.yml
+  push:
+    branches: [main]
+    paths:
+      - corpus/manifest.toml
+      - .github/workflows/corpus.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  corpus:
+    name: corpus snapshots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Restore the corpus
+        id: corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: corpus/files
+          key: corpus-${{ hashFiles('corpus/manifest.toml') }}
+      - name: Fetch the corpus
+        if: steps.corpus.outputs.cache-hit != 'true'
+        run: cargo xtask corpus fetch
+      - run: cargo test -p cellstream --test corpus --locked
