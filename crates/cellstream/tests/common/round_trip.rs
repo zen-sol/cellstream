@@ -203,9 +203,8 @@ fn read(bytes: Vec<u8>) -> Result<Workbook, String> {
 /// `workbook` with the losses of `format` that spec §12 declares: what it
 /// reads back, but for the precision of the serials, which [`same`] allows.
 pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
-    assert_eq!(
-        format,
-        Format::Xlsx,
+    assert!(
+        matches!(format, Format::Xlsx | Format::Xls),
         "the losses of {format:?} are not known yet"
     );
     let sheets = workbook
@@ -215,7 +214,7 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
             let cells = sheet
                 .cells
                 .iter()
-                .map(|(&at, cell)| (at, normalized(cell, sheet.row_styles.get(&at.0))))
+                .map(|(&at, cell)| (at, normalized(format, cell, sheet.row_styles.get(&at.0))))
                 // §9.0, §9.1: an Empty Cell whose Style holds only the
                 // defaults is not written, or not present when read.
                 // A Cell with a Formula is always present.
@@ -272,7 +271,7 @@ fn characters(pixels: u16) -> f64 {
     }
 }
 
-fn normalized(cell: &Cell, row_style: Option<&Style>) -> Cell {
+fn normalized(format: Format, cell: &Cell, row_style: Option<&Style>) -> Cell {
     // §5.3: the Style of the row is the Style of each Cell without its own.
     let mut style = cell
         .style
@@ -308,7 +307,7 @@ fn normalized(cell: &Cell, row_style: Option<&Style>) -> Cell {
     });
     Cell {
         value,
-        style: Some(without_xlsx_defaults(style)),
+        style: Some(without_defaults(format, style)),
         formula,
     }
 }
@@ -450,16 +449,22 @@ fn date_after_1899_12_31(days: i64) -> Option<Date> {
     Date::new(year, month, day)
 }
 
-/// `style` without the attributes equal to the default of an xlsx that
-/// cellstream wrote (§5.3): `cellXfs[0]` with the font Calibri 11 (§9.1)
-/// and the defaults of ECMA-376 for the rest.
-fn without_xlsx_defaults(style: Style) -> Style {
+/// `style` without the attributes equal to the default of a Workbook that
+/// cellstream wrote in `format` (§5.3): in xlsx `cellXfs[0]` with the font
+/// Calibri 11 (§9.1), in xls the XF 15 with the font Arial 10 (§9.2); the
+/// defaults of the format for the rest.
+fn without_defaults(format: Format, style: Style) -> Style {
     fn drop<T: PartialEq>(value: Option<T>, default: &T) -> Option<T> {
         value.filter(|value| value != default)
     }
+    let (font, size) = if format == Format::Xls {
+        ("Arial", 10.0)
+    } else {
+        ("Calibri", 11.0)
+    };
     let mut out = style;
-    out.font.name = out.font.name.filter(|name| name != "Calibri");
-    out.font.size = drop(out.font.size, &11.0);
+    out.font.name = out.font.name.filter(|name| name != font);
+    out.font.size = drop(out.font.size, &size);
     out.font.bold = drop(out.font.bold, &false);
     out.font.italic = drop(out.font.italic, &false);
     out.font.strikethrough = drop(out.font.strikethrough, &false);
@@ -692,9 +697,9 @@ type SheetParts = (
 /// every Value, some with a Style of their own and some in a row with a
 /// Style, taken from a few Styles so that they repeat; Formulas that cite
 /// the Sheets; widths, merged ranges and Document Properties.
-pub(crate) fn workbook() -> impl Strategy<Value = Workbook> {
-    names().prop_flat_map(|names| {
-        let sheets = prop::collection::vec(sheet(prefixes(&names)), names.len());
+pub(crate) fn workbook(format: Format) -> impl Strategy<Value = Workbook> {
+    names().prop_flat_map(move |names| {
+        let sheets = prop::collection::vec(sheet(format, prefixes(&names)), names.len());
         let styles = prop::collection::vec(style(), 4);
         (Just(names), sheets, styles, properties()).prop_map(
             |(names, sheets, styles, properties)| {
@@ -786,31 +791,46 @@ fn xml_char(c: char) -> bool {
         || u32::from(c) > 0xFFFF
 }
 
-/// The parts of a Sheet whose Formulas cite the Sheets with `prefixes`.
-fn sheet(prefixes: Vec<String>) -> impl Strategy<Value = SheetParts> {
-    let row = || prop_oneof![4 => 0_u32..30, 1 => Just(1_048_575_u32)];
-    let column = || prop_oneof![4 => 0_u16..20, 1 => Just(16_383_u16)];
+/// The last row and the last column of the grid of `format` (§9.0).
+fn last_cell(format: Format) -> (u32, u16) {
+    if format == Format::Xls {
+        (65_535, 255)
+    } else {
+        (1_048_575, 16_383)
+    }
+}
+
+/// The parts of a Sheet of `format` whose Formulas cite the Sheets with
+/// `prefixes`. Styles and Formulas are xlsx only, until the xls round trip
+/// learns their losses (4.37b, 4.37c).
+fn sheet(format: Format, prefixes: Vec<String>) -> impl Strategy<Value = SheetParts> {
+    let (last_row, last_column) = last_cell(format);
+    let row = move || prop_oneof![4 => 0_u32..30, 1 => Just(last_row)];
+    let column = move || prop_oneof![4 => 0_u16..20, 1 => Just(last_column)];
+    let xlsx = format == Format::Xlsx;
     let cell = (
         value(),
-        prop::option::of(0_usize..4),
-        prop::option::weighted(0.3, formula(prefixes)),
+        prop::option::of(0_usize..4).prop_map(move |style| style.filter(|_| xlsx)),
+        prop::option::weighted(0.3, formula(prefixes))
+            .prop_map(move |formula| formula.filter(|_| xlsx)),
     );
     let cells = prop::collection::btree_map((row(), column()), cell, 0..30);
-    let row_styles = prop::collection::btree_map(row(), 0_usize..4, 0..5);
+    let row_styles = prop::collection::btree_map(row(), 0_usize..4, 0..if xlsx { 5 } else { 1 });
     let width = prop_oneof![
         prop::sample::select(vec![0.0, 0.5, 1.0, 8.43, 15.5, 255.0]),
         0.0_f64..=255.0,
     ];
     let widths = prop::collection::btree_map(column(), width, 0..6);
-    (cells, row_styles, widths, merges())
+    (cells, row_styles, widths, merges(format))
 }
 
 /// Merged ranges of two Cells or more that do not overlap, one of them
-/// sometimes at the corner of the grid (§5.5).
-fn merges() -> impl Strategy<Value = Vec<CellRange>> {
+/// sometimes at the corner of the grid of `format` (§5.5).
+fn merges(format: Format) -> impl Strategy<Value = Vec<CellRange>> {
+    let (last_row, last_column) = last_cell(format);
     let range = prop_oneof![
         5 => (0_u32..30, 0_u16..20, 0_u32..3, 0_u16..3),
-        1 => Just((1_048_574, 16_382, 1, 1)),
+        1 => Just((last_row - 1, last_column - 1, 1, 1)),
     ];
     prop::collection::vec(range, 0..6).prop_map(|ranges| {
         let mut kept: Vec<CellRange> = Vec::new();
