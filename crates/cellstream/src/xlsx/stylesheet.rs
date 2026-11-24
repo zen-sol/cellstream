@@ -460,11 +460,23 @@ impl FontSpec {
                 Some(_) => None,
             };
         } else if is("sz") {
-            self.size = number(element, "val", part)?;
+            // [ECMA-376-1] §18.4.11 sz; spec §9.1: a size that is not a
+            // finite number of points above 0 cannot be read.
+            let size: Option<f64> = number(element, "val", part)?;
+            if size.is_some_and(|size| !(size.is_finite() && size > 0.0)) {
+                return Err(corrupt(
+                    part,
+                    &format!("the font size {size:?} cannot be read"),
+                ));
+            }
+            self.size = size;
         } else if is("color") {
             self.color = ColorSpec::of(element, part)?;
         } else if is("name") {
-            self.name = element.attribute(None, "val")?.map(String::from);
+            // [ECMA-376-1] §18.8.29: `CT_FontName/@val` is an ST_Xstring.
+            self.name = element
+                .attribute(None, "val")?
+                .map(|name| decode_xstring(&name).into_owned());
         }
         Ok(())
     }
@@ -692,16 +704,15 @@ fn v_align(name: &str) -> Option<VAlign> {
     })
 }
 
-/// The colour of `ARGB` or `RGB` hexadecimal digits; the alpha is dropped
+/// The colour of `ARGB` or `RGB` hexadecimal digits ([ECMA-376-1]
+/// §18.18.86 `ST_UnsignedIntHex`); the alpha is checked, then dropped
 /// (spec §5.3).
 fn parse_rgb(text: &str) -> Option<Color> {
     let text = text.trim();
-    let rgb = match text.len() {
-        8 => text.get(2..)?,
-        6 => text,
-        _ => return None,
-    };
-    let value = u32::from_str_radix(rgb, 16).ok()?;
+    if !matches!(text.len(), 6 | 8) || !text.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    let value = u32::from_str_radix(text, 16).ok()?;
     let [_, r, g, b] = value.to_be_bytes();
     Some(Color::rgb(r, g, b))
 }

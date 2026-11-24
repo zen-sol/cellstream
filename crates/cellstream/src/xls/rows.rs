@@ -458,13 +458,9 @@ impl SheetRows {
                 cell.content = match record {
                     kind::NUMBER => {
                         let number = f64::from_le_bytes(data[6..14].try_into().unwrap_or_default());
-                        // Spec §8.4 (user decision 4.28), as in xlsx (§9.1).
-                        if !number.is_finite() {
-                            return Err(self.fault(&cell, "a number is not finite"));
-                        }
-                        Content::Number(number)
+                        self.finite(&cell, number)?
                     }
-                    kind::RK => Content::Number(rk_number(&data[6..10])),
+                    kind::RK => self.finite(&cell, rk_number(&data[6..10]))?,
                     kind::BOOL_ERR => self.bool_err(&cell, data[6], data[7])?,
                     _ => Content::Blank,
                 };
@@ -511,7 +507,6 @@ impl SheetRows {
             }
             Some(kind::FORMULA) => {
                 let cell = self.formula(records, budget)?;
-                self.last_formula = Some((cell.row, cell.column));
                 self.queue.push_back(cell);
                 Ok(true)
             }
@@ -548,7 +543,13 @@ impl SheetRows {
                 bytes: rest,
             }),
         };
-        cell.content = self.formula_value(&cell, &head[6..14], records, budget)?;
+        let value = &head[6..14];
+        cell.content = self.formula_value(&cell, value, records, budget)?;
+        // Spec §9.2: a ShrFmla, Array or Table right after the Formula, or
+        // between it and its String record, is the master of its Cell;
+        // after the String record it comes after another record.
+        let string_read = value[6..8] == NOT_A_NUMBER && value[0] == 0;
+        self.last_formula = (!string_read).then_some((row, column));
         Ok(cell)
     }
 
@@ -676,20 +677,35 @@ impl SheetRows {
         while records.left() >= size + 2 {
             let mut entry = [0; RK_REC];
             records.read(&mut entry[..size])?;
-            self.queue.push_back(Pending {
+            let mut cell = Pending {
                 row,
                 column,
                 xf: u16::from_le_bytes([entry[0], entry[1]]),
-                content: if numbers {
-                    Content::Number(rk_number(&entry[2..6]))
-                } else {
-                    Content::Blank
-                },
+                content: Content::Blank,
                 formula: None,
-            });
+            };
+            if numbers {
+                cell.content = self.finite(&cell, rk_number(&entry[2..6]))?;
+            }
+            self.queue.push_back(cell);
             column = column.saturating_add(1);
         }
         Ok(true)
+    }
+
+    /// The Number `number` of `cell`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] if it is not finite (spec §8.4, user decision
+    /// 4.28, as in xlsx §9.1): an infinity or a NaN of a `Number`, or of the
+    /// 30 high bits of an [MS-XLS] 2.5.217 `RkNumber`.
+    fn finite(&self, cell: &Pending, number: f64) -> Result<Content> {
+        if number.is_finite() {
+            Ok(Content::Number(number))
+        } else {
+            Err(self.fault(cell, "a number is not finite"))
+        }
     }
 
     /// The value of a `BoolErr` ([MS-XLS] 2.5.10 Bes): `value` is the
@@ -768,7 +784,13 @@ fn rk_number(bytes: &[u8]) -> f64 {
 /// of a `LabelSst`, from the Shared Strings Table, is not here: the caller
 /// reads it.
 fn present<'a>(cell: &'a Pending, context: &Context<'_>) -> Option<(Value<'a>, StyleId)> {
-    let xf = usize::from(cell.xf);
+    // Spec §8.4, §9.2: an XF index past the XF records is XF 15, for the
+    // date too.
+    let xf = if usize::from(cell.xf) < context.styles.len() {
+        usize::from(cell.xf)
+    } else {
+        usize::from(DEFAULT_XF)
+    };
     let (style, styled) = style_of(cell, context);
     let value = match &cell.content {
         Content::Bool(value) => Value::Bool(*value),

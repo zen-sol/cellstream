@@ -363,6 +363,10 @@ impl<R: Read + Seek> SheetReader<R> {
                         2 if self.in_data => {
                             self.in_data = false;
                             self.done = true;
+                            // Spec §5.4, §5.5 (#296): the rest of the part
+                            // is read now, so widths after the rows are
+                            // Corrupt from the last `next_row`.
+                            self.merged_ranges(budget)?;
                             return Ok(false);
                         }
                         3 if in_row => {
@@ -730,15 +734,19 @@ fn finish_cell<R: Read + Seek>(
     };
     let decoded;
     let shared;
-    let value = match state.kind.as_deref().unwrap_or("n") {
-        _ if !state.has_v && !state.has_is => Value::Empty,
+    // [ECMA-376-1] §18.18.11 ST_CellType; spec §9.1: any other `t` is
+    // Corrupt, with or without a value.
+    let kind = state.kind.as_deref().unwrap_or("n");
+    let known = matches!(kind, "n" | "b" | "e" | "s" | "str" | "inlineStr" | "d");
+    let value = match kind {
+        _ if known && !state.has_v && !state.has_is => Value::Empty,
         // Spec §9.1 (user decision): an `inlineStr` with its text in `<v>`
         // instead of `<is>` reads too.
         "str" | "inlineStr" => {
             decoded = decode_xstring(text);
             Value::String(&decoded)
         }
-        _ if text.trim().is_empty() => Value::Empty,
+        _ if known && text.trim().is_empty() => Value::Empty,
         "n" => {
             let number: f64 = text
                 .trim()

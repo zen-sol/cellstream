@@ -1205,6 +1205,18 @@ mod tests {
     const DEFAULT_FONT: &str =
         "<font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Aptos Narrow\"/></font>";
 
+    // Spec §9.1, [ECMA-376-1] §18.8.29: `name/@val` (`CT_FontName`) is an
+    // `ST_Xstring`: its `_xHHHH_` escapes are decoded, as in `formatCode`.
+    #[test]
+    fn a_font_name_is_an_xstring() {
+        let styles = format!(
+            "<fonts>{DEFAULT_FONT}<font><name val=\"A_x0026_B\"/></font></fonts>\
+             <cellXfs><xf/><xf fontId=\"1\"/></cellXfs>"
+        );
+        let reader = styled(Some(&styles), None).unwrap();
+        assert_eq!(style_of(&reader, 1).font.name.as_deref(), Some("A&B"));
+    }
+
     // Spec §5.3: a Style holds only what differs from cellXfs[0], the
     // default of the Workbook; [ECMA-376-1] §18.8.1, §18.8.22, §18.8.33,
     // §18.8.45; §18.3.1.15 colours, §18.18.3 borders, §18.18.40 and
@@ -1389,6 +1401,12 @@ mod tests {
     fn broken_styles_are_corrupt() {
         for styles in [
             "<fonts><font><sz val=\"abc\"/></font></fonts>",
+            // Spec §9.1, [ECMA-376-1] §18.4.11: a size that is not finite
+            // or not positive.
+            "<fonts><font><sz val=\"NaN\"/></font></fonts>",
+            "<fonts><font><sz val=\"inf\"/></font></fonts>",
+            "<fonts><font><sz val=\"0\"/></font></fonts>",
+            "<fonts><font><sz val=\"-3\"/></font></fonts>",
             "<cellXfs><xf fontId=\"x\"/></cellXfs>",
             "<cellXfs><xf><alignment wrapText=\"yes\"/></xf></cellXfs>",
             "<fonts><font></fonts>",
@@ -1415,6 +1433,10 @@ mod tests {
                 "<color theme=\"3\"/>",
                 "<color indexed=\"0\"/>",
                 "<color indexed=\"1\"/>",
+                // [ECMA-376-1] §18.18.86: the alpha is hexadecimal too,
+                // and there is no sign.
+                "<color rgb=\"ZZFF0000\" indexed=\"12\"/>",
+                "<color rgb=\"FF+F0000\" indexed=\"12\"/>",
             ],
             Some(&theme),
             palette,
@@ -1426,7 +1448,9 @@ mod tests {
                 Some(Color::rgb(0xFF, 0, 0)),
                 None,
                 None,
-                Some(Color::rgb(1, 2, 3))
+                Some(Color::rgb(1, 2, 3)),
+                Some(Color::rgb(0, 0, 0xFF)),
+                Some(Color::rgb(0, 0, 0xFF)),
             ]
         );
     }
@@ -1847,6 +1871,10 @@ mod tests {
             "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-03-01Z</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-02-30</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"x\"><v>1</v></c></row>",
+            // Spec §9.1: an unknown `t` is Corrupt also without a value.
+            "<row r=\"1\"><c r=\"A1\" t=\"x\"/></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"x\"><v/></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"x\"><v> </v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" s=\"x\"><v>1</v></c></row>",
         ] {
@@ -2838,9 +2866,11 @@ mod tests {
             "<mergeCells><mergeCell/></mergeCells>",
             "<cols><col min=\"1\" max=\"1\" width=\"9\"/></cols>",
         ] {
+            // Spec §5.4, §5.5 (#296): the last `next_row` reads the rest of
+            // the part, so it gives the error, even if `merged_ranges` is
+            // never called.
             let mut reader = worksheet(&format!("<sheetData/>{tail}")).unwrap();
-            assert!(reader.next_row().unwrap().is_none());
-            let error = reader.merged_ranges().err().unwrap();
+            let error = reader.next_row().err().unwrap();
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{tail}");
             assert_eq!(reader.sheets().err().unwrap().kind(), ErrorKind::Usage);
         }

@@ -848,6 +848,8 @@ mod tests {
                 set_bits(xf, 14, 26, 2);
                 xf[18..20].copy_from_slice(&(0x0D_u16 | 0x41 << 7).to_le_bytes());
             }),
+            // A solid fill in icv 0: [MS-XLS] 2.5.164 IcvXF starts at 0x01,
+            // so no colour (spec §9.2).
             xf(|xf| set_bits(xf, 14, 26, 1)),
         ]);
         let mut expected = vec![Style::default(); 8];
@@ -1470,6 +1472,12 @@ mod tests {
             formula(4, 3, six, 5, &exp(4, 2)),
             formula(5, 0, six, 5, &exp(5, 0)),
             shr_fmla([5, 5], [0, 0], 50, &above),
+            // After the String record the ShrFmla comes after another
+            // record: ignored.
+            formula(6, 0, other(0, 0), 5, &exp(6, 0)),
+            string("t"),
+            shr_fmla([6, 7], [0, 0], 5, &above),
+            formula(7, 0, six, 5, &exp(6, 0)),
         ];
         let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
         let n = Value::Number(6.0);
@@ -1486,7 +1494,9 @@ mod tests {
                 (4, 1, n.clone(), None),
                 (4, 2, Value::Number(1.0), None),
                 (4, 3, n.clone(), None),
-                (5, 0, n, None),
+                (5, 0, n.clone(), None),
+                (6, 0, Value::String("t"), None),
+                (7, 0, n, None),
             ]
         );
         assert!(rows[4].get(0).unwrap().has_formula());
@@ -1706,17 +1716,27 @@ mod tests {
     }
 
     // Spec §8.4 (user decision 4.28): a BoolErr without a known value and a
-    // Number that is not finite are broken; spec §9.0: Cells out of order
-    // or present past the grid are broken, an empty Cell without Style past
-    // the grid is ignored.
+    // Number, an RK or a MulRk entry that is not finite ([MS-XLS] 2.5.217:
+    // the 30 high bits of an f64 can be an infinity or a NaN) are broken;
+    // spec §9.0: Cells out of order or present past the grid are broken, an
+    // empty Cell without Style past the grid is ignored.
     #[test]
     fn broken_cells_are_corrupt() {
-        let cases: [&[(u16, Vec<u8>)]; 9] = [
+        let mut mul_rk = [0_u16, 0, 15]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<_>>();
+        mul_rk.extend(0x7FF8_0000_u32.to_le_bytes());
+        mul_rk.extend(0_u16.to_le_bytes());
+        let cases: [&[(u16, Vec<u8>)]; 12] = [
             &[bool_err(0, 0, 0x30, 1)],
             &[bool_err(0, 0, 2, 0)],
             &[bool_err(0, 0, 0, 2)],
             &[number(0, 0, 15, f64::NAN)],
             &[number(0, 0, 15, f64::INFINITY)],
+            &[rk(0, 0, 0x7FF0_0000)],
+            &[rk(0, 0, 0xFFF8_0000)],
+            &[(kind::MUL_RK, mul_rk)],
             &[number(1, 0, 15, 1.0), number(0, 0, 15, 1.0)],
             &[number(0, 1, 15, 1.0), number(0, 0, 15, 1.0)],
             &[number(0, 0, 15, 1.0), bool_err(0, 0, 1, 0)],
@@ -1733,6 +1753,18 @@ mod tests {
         let sheet = [(kind::BLANK, cell(0, 300, 16))];
         let error = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt);
+    }
+
+    // Spec §8.4, §9.2: an XF index past the XF records is XF 15, for the
+    // Style and for what its Number Format makes of a serial.
+    #[test]
+    fn an_xf_past_the_records_reads_dates_as_xf_15() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        globals[default_fonts().len() + 15] = (kind::XF, cell_xf(0, 14).to_vec());
+        let rows = rows_of(book(&globals, &[number(0, 0, 99, 45_352.0)])).unwrap();
+        let date = crate::Date::new(2024, 3, 1).unwrap();
+        assert_eq!(shown(&rows), [row(0, &[(0, Value::Date(date))])]);
     }
 
     // Spec §5.1: a Number in a date format is a Date, a DateTime or a
