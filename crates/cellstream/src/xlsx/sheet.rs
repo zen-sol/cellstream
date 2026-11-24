@@ -363,6 +363,10 @@ impl<R: Read + Seek> SheetReader<R> {
                         2 if self.in_data => {
                             self.in_data = false;
                             self.done = true;
+                            // Spec §5.4, §5.5 (#296): the rest of the part
+                            // is read now, so widths after the rows are
+                            // Corrupt from the last `next_row`.
+                            self.merged_ranges(budget)?;
                             return Ok(false);
                         }
                         3 if in_row => {

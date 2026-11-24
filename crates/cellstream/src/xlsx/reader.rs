@@ -2866,9 +2866,11 @@ mod tests {
             "<mergeCells><mergeCell/></mergeCells>",
             "<cols><col min=\"1\" max=\"1\" width=\"9\"/></cols>",
         ] {
+            // Spec §5.4, §5.5 (#296): the last `next_row` reads the rest of
+            // the part, so it gives the error, even if `merged_ranges` is
+            // never called.
             let mut reader = worksheet(&format!("<sheetData/>{tail}")).unwrap();
-            assert!(reader.next_row().unwrap().is_none());
-            let error = reader.merged_ranges().err().unwrap();
+            let error = reader.next_row().err().unwrap();
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{tail}");
             assert_eq!(reader.sheets().err().unwrap().kind(), ErrorKind::Usage);
         }
