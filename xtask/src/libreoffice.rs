@@ -455,7 +455,12 @@ fn convert(soffice: &str, profile: &Path, path: &Path, csv: &Path) -> Result<(),
     }
     let _ = std::fs::remove_dir_all(csv);
     std::fs::create_dir_all(csv).map_err(|error| error.to_string())?;
-    let mut child = Command::new(soffice)
+    let mut command = Command::new(soffice);
+    // On Unix soffice leads a process group of its own, so a timeout kills
+    // the process it starts too.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut child = command
         .arg(format!("-env:UserInstallation={}", file_url(profile)?))
         .args(["--headless", "--convert-to", CSV_FILTER, "--outdir"])
         .arg(file_url(csv)?)
@@ -474,13 +479,21 @@ fn convert(soffice: &str, profile: &Path, path: &Path, csv: &Path) -> Result<(),
         }
         if started.elapsed() > TIMEOUT {
             // soffice starts a process of its own: the whole tree goes.
-            if cfg!(windows) {
-                let _ = Command::new("taskkill")
-                    .args(["/F", "/T", "/PID", &child.id().to_string()])
+            let pid = child.id().to_string();
+            let tree = if cfg!(windows) {
+                Command::new("taskkill")
+                    .args(["/F", "/T", "/PID", &pid])
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
-                    .status();
-            }
+                    .status()
+            } else {
+                Command::new("kill")
+                    .args(["-KILL", "--", &format!("-{pid}")])
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status()
+            };
+            drop(tree);
             let _ = child.kill();
             let _ = child.wait();
             return Err(format!("LibreOffice: no csv after {} s", TIMEOUT.as_secs()));

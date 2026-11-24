@@ -40,7 +40,8 @@ if ! scripts/check; then
   exit 1
 fi
 
-gh pr merge $pr --squash --delete-branch >/dev/null 2>&1
+# Its messages go to stderr: a failure shows why.
+gh pr merge $pr --squash --delete-branch >/dev/null
 if [ "$(gh pr view $pr --json state -q .state)" != MERGED ]; then
   echo "merge: gh pr merge failed" >&2
   exit 1
