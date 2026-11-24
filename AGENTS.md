@@ -23,7 +23,7 @@ Alla fine di ogni sessione di grilling, gli spunti di miglioria o di indagine em
 
 Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si divide nel maggior numero possibile di sotto-parti e si propone la divisione all'utente.
 
-- **Una PR per sotto-parte**, aperta da `main` e fusa subito con `scripts/merge`, che attende la CI. Mai PR impilate.
+- **Una PR per sotto-parte**, aperta da `main` e fusa subito con `scripts/merge`, che esegue `scripts/check` in locale sulla testa della PR (la CI di GitHub parte solo a mano). Mai PR impilate.
 - **Un'issue di tracciamento** elenca le sotto-parti come caselle.
 - **Alla fine di ogni sotto-parte**:
   - si spunta la casella con `python scripts/tick.py ISSUE SOTTOPARTE PR`;

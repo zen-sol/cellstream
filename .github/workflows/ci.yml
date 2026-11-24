@@ -1,17 +1,10 @@
 name: CI
 
-# Every PR is checked before scripts/merge squashes it, and the merge
-# refuses a PR not based on the current main, so a push to main only runs
-# to refresh the dependency cache that PR runs restore.
+# The checks of every PR run locally (scripts/merge runs scripts/check) to
+# save the Actions minutes of the private repo: this workflow is kept for
+# a check on Linux, started by hand (user decision, 2026-11-24).
 on:
-  pull_request:
-  push:
-    branches: [main]
-    paths:
-      - Cargo.lock
-      - rust-toolchain.toml
-      - deny.toml
-      - .github/workflows/**
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

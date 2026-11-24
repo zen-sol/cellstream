@@ -1,31 +1,42 @@
 #!/usr/bin/env bash
-# Squash-merge a PR once its CI has passed, then return to an updated main.
+# Squash-merge a PR once scripts/check has passed on its head, here on the
+# local machine, then return to an updated main.
 #
 #   scripts/merge [PR]   default: the PR of the current branch
 #
-# Right after a push GitHub reports no checks for a few seconds: wait for
-# them to appear before watching them.
+# The checks run locally, not on GitHub, to save the Actions minutes of the
+# private repo (user decision, 2026-11-24): the working tree must be clean
+# and at the head of the PR, and `corpus/files/` must be there, or the
+# corpus test would pass without reading anything.
 set -uo pipefail
+cd "$(dirname "$0")/.."
 # Resolved now: after the merge gh switches to main, which has no PR.
 pr=${1:-$(gh pr view --json number -q .number)} || exit 1
 
-# The CI does not run again on main after the merge: refuse a PR whose
-# branch does not contain the current main.
-git fetch -q origin main
 head=$(gh pr view $pr --json headRefOid -q .headRefOid) || exit 1
-git fetch -q origin "$head" 2>/dev/null
-if ! git merge-base --is-ancestor origin/main "$head"; then
+if [ "$(git rev-parse HEAD)" != "$head" ]; then
+  echo "merge: HEAD is not the head of PR $pr; check out its branch and push it" >&2
+  exit 1
+fi
+if [ -n "$(git status --porcelain)" ]; then
+  echo "merge: the working tree is not clean; commit or stash first" >&2
+  exit 1
+fi
+if [ ! -d corpus/files ]; then
+  echo "merge: corpus/files is missing; run cargo xtask corpus fetch" >&2
+  exit 1
+fi
+
+# Nothing runs again on main after the merge: refuse a PR whose branch does
+# not contain the current main.
+git fetch -q origin main
+if ! git merge-base --is-ancestor origin/main HEAD; then
   echo "merge: the PR is not based on the current main; rebase it first" >&2
   exit 1
 fi
 
-for _ in $(seq 1 24); do
-  gh pr checks $pr 2>/dev/null | grep -q . && break
-  sleep 5
-done
-if ! gh pr checks $pr --watch --fail-fast -i 15 >/dev/null; then
-  gh pr checks $pr
-  echo "merge: the CI did not pass; nothing merged" >&2
+if ! scripts/check; then
+  echo "merge: scripts/check did not pass; nothing merged" >&2
   exit 1
 fi
 
