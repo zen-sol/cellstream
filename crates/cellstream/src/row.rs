@@ -328,7 +328,8 @@ impl<'a> RowRef<'a> {
 ///
 /// fn describe(cell: CellRef<'_>) -> String {
 ///     match cell.formula() {
-///         Some(formula) => format!("={formula}"),
+///         // The Formula comes with its `=`.
+///         Some(formula) => formula.into_owned(),
 ///         None => format!("{:?}", cell.value()),
 ///     }
 /// }
