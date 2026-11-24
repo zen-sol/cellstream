@@ -35,4 +35,4 @@ jobs:
       - name: Fetch the corpus
         if: steps.corpus.outputs.cache-hit != 'true'
         run: cargo xtask corpus fetch
-      - run: cargo test -p cellstream --test corpus --locked
+      - run: cargo test -p cellstream --test corpus --test budget --locked

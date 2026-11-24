@@ -37,7 +37,7 @@ fn snapshot(path: &Path) -> String {
         });
         push(format!("{} s{n}", &line[..at]));
     };
-    let result = dump::dump(path, |line| {
+    let result = dump::dump(path, cellstream::ReadOptions::default(), |line| {
         lines(line, &mut |line| {
             let is_cell = line.starts_with("cell ");
             if cells < SHOWN_CELLS || (rest_lines == 0 && !is_cell) {
