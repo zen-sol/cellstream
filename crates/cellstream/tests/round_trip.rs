@@ -16,6 +16,23 @@ fn the_last_date_time_reads_back_as_a_date_time() {
     assert!(result.is_ok(), "{result:?}");
 }
 
+// Spec §5.3, §9.0: an Empty Cell whose Style holds only the defaults of the
+// Workbook is not a present Cell, like one that was never written.
+#[test]
+fn an_empty_cell_with_a_default_style_reads_like_no_cell() {
+    let mut workbook = round_trip::one_cell(round_trip::Owned::Empty);
+    let mut style = cellstream::Style::default();
+    style.font.bold = Some(false);
+    style.locked = Some(true);
+    for sheet in &mut workbook.sheets {
+        for cell in sheet.cells.values_mut() {
+            cell.style = Some(style.clone());
+        }
+    }
+    let result = round_trip::check(Format::Xlsx, &workbook);
+    assert!(result.is_ok(), "{result:?}");
+}
+
 proptest! {
     // Spec §12, round trip: an xlsx written by cellstream reads back as it
     // was written, but for the losses that `normalize_for` declares (§5.1,
