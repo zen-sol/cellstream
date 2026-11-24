@@ -11,4 +11,5 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1719863414 })
 property modified Some(Timestamp { seconds: 1719863598 })
 sheet 0 v1 Visible
-error Corrupt: the xlsx is broken: the Cell type "inlineStr" is unknown (sheet 'v1', cell A1, part 'xl/worksheets/sheet1.xml')
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("v2") None s0
