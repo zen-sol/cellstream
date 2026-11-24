@@ -1,0 +1,12 @@
+# The test corpus (spec §12): the xlsx, xlsm and xls files of other projects,
+# downloaded into corpus/files/<name>/<path> by `cargo xtask corpus fetch`.
+# Only the files, never their test code nor their expected values.
+#
+# One [[source]] per project, written by `cargo xtask corpus pin`:
+#
+#   [[source]]
+#   name = "folder under corpus/files/"
+#   repo = "owner/repo on GitHub"
+#   commit = "the pinned commit"
+#   license = "SPDX license of the repo"
+#   files = [{ path = "path in the repo", sha256 = "..." }]
