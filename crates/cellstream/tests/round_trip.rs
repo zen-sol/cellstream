@@ -35,8 +35,9 @@ fn an_empty_cell_with_a_default_style_reads_like_no_cell() {
 
 proptest! {
     // Spec §12, round trip: an xlsx written by cellstream reads back as it
-    // was written, but for the losses that `normalize_for` declares (§5.1,
-    // §9.1).
+    // was written, but for the losses that `normalize_for` declares: Values
+    // (§5.1, §9.1), Styles (§5.3) and Formulas with their Cached Result
+    // (§5.2).
     #[test]
     fn xlsx_reads_back_what_it_wrote(workbook in round_trip::workbook()) {
         round_trip::check(Format::Xlsx, &workbook)?;
