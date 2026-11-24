@@ -873,8 +873,20 @@ enum Merge {
 /// (spec §9.1).
 fn parse_range(reference: &str) -> Option<Merge> {
     let (first, last) = reference.split_once(':').unwrap_or((reference, reference));
-    let (row_a, column_a) = parse_reference(first.trim())?;
-    let (row_b, column_b) = parse_reference(last.trim())?;
+    let (first, last) = (first.trim(), last.trim());
+    let letters = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphabetic());
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    // Spec §5.5 (user decision): whole columns (`A:A`) or whole rows
+    // (`1:2`) cover them over the grid.
+    let ((row_a, column_a), (row_b, column_b)) = if letters(first) && letters(last) {
+        let column = |part: &str| parse_reference(&format!("{part}1")).map(|(_, c)| c);
+        ((0, column(first)?), (MAX_ROW, column(last)?))
+    } else if digits(first) && digits(last) {
+        let row = |part: &str| parse_reference(&format!("A{part}")).map(|(r, _)| r);
+        ((row(first)?, 0), (row(last)?, MAX_COLUMN))
+    } else {
+        (parse_reference(first)?, parse_reference(last)?)
+    };
     let (first_row, last_row) = (row_a.min(row_b), row_a.max(row_b));
     let (first_column, last_column) = (column_a.min(column_b), column_a.max(column_b));
     if last_row > MAX_ROW || last_column > MAX_COLUMN {

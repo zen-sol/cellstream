@@ -12,4 +12,10 @@ property created Some(Timestamp { seconds: 1642218788 })
 property modified Some(Timestamp { seconds: 1642218942 })
 sheet 0 Columns Visible
 width 0 0..=3 61
-error Corrupt: the xlsx is broken: the merged range "A:A" cannot be read (sheet 'Columns', part 'xl/worksheets/sheet1.xml')
+merge 0 CellRange { first_row: 0, last_row: 1048575, first_column: 0, last_column: 0 }
+merge 0 CellRange { first_row: 0, last_row: 1048575, first_column: 1, last_column: 3 }
+merge 0 CellRange { first_row: 1, last_row: 3, first_column: 4, last_column: 4 }
+sheet 1 Rows Visible
+merge 1 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 16383 }
+merge 1 CellRange { first_row: 1, last_row: 3, first_column: 0, last_column: 16383 }
+merge 1 CellRange { first_row: 4, last_row: 4, first_column: 1, last_column: 3 }

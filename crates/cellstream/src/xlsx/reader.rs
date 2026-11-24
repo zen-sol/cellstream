@@ -2750,6 +2750,29 @@ mod tests {
         assert_eq!(reader.merged_ranges().unwrap(), []);
     }
 
+    // Spec §5.5 (4.39c6, user decision): a merged range of whole columns or
+    // whole rows covers them over the grid (PhpSpreadsheet
+    // `issue.2501.b.xlsx`: `A:A`).
+    #[test]
+    fn merged_whole_columns_and_rows_cover_the_grid() {
+        let mut reader = worksheet(
+            "<sheetData/><mergeCells><mergeCell ref=\"A:A\"/><mergeCell ref=\"D:B\"/>\
+             <mergeCell ref=\"1:2\"/><mergeCell ref=\"7:7\"/></mergeCells>",
+        )
+        .unwrap();
+        assert!(reader.next_row().unwrap().is_none());
+        let range = |a, b, c, d| CellRange::new(a, b, c, d).unwrap();
+        assert_eq!(
+            reader.merged_ranges().unwrap(),
+            [
+                range(0, 0, 1_048_575, 0),
+                range(0, 1, 1_048_575, 3),
+                range(0, 0, 1, 16_383),
+                range(6, 0, 6, 16_383),
+            ]
+        );
+    }
+
     // Spec §5.4, §9.1: a merged range that cannot be read or past the grid,
     // and widths after the rows, are broken files.
     #[test]
