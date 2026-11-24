@@ -166,36 +166,71 @@ fn check(format: &str) -> std::result::Result<(), String> {
     Ok(())
 }
 
+/// A piece of a format whose characters are not codes.
+#[derive(Clone, Copy)]
+enum Piece {
+    /// Closed, of this many characters.
+    Closed(usize),
+    /// Never closed.
+    Open,
+}
+
+impl Piece {
+    /// The characters of a closed piece.
+    fn closed_len(self) -> Option<usize> {
+        match self {
+            Self::Closed(len) => Some(len),
+            Self::Open => None,
+        }
+    }
+}
+
+/// The piece at the start of `rest` whose characters are not codes
+/// ([MS-XLS] 2.4.126): a quoted text, the character after `\`, `*` or `_`,
+/// or a `[...]`; `None` when `rest` starts no such piece. The writer's
+/// check, the reader's date codes and the split into sections share it.
+fn hidden_piece(rest: &[char]) -> Option<Piece> {
+    let close = |end: char| {
+        rest[1..]
+            .iter()
+            .position(|&c| c == end)
+            .map_or(Piece::Open, |at| Piece::Closed(at + 2))
+    };
+    match rest.first()? {
+        '"' => Some(close('"')),
+        '[' => Some(close(']')),
+        '\\' | '*' | '_' if rest.len() >= 2 => Some(Piece::Closed(2)),
+        '\\' | '*' | '_' => Some(Piece::Open),
+        _ => None,
+    }
+}
+
+/// The error of a piece of [`hidden_piece`] never closed, starting with `c`.
+fn never_closed(c: char) -> String {
+    match c {
+        '"' => "a quote is never closed".into(),
+        '[' => "a square bracket is never closed".into(),
+        _ => format!("{c:?} ends the format without a character after it"),
+    }
+}
+
 /// Splits on `;` outside quotes, brackets and escapes.
 fn split_sections(format: &str) -> std::result::Result<Vec<&str>, String> {
+    let chars: Vec<(usize, char)> = format.char_indices().collect();
+    let only: Vec<char> = chars.iter().map(|&(_, c)| c).collect();
     let mut sections = Vec::new();
     let mut start = 0;
-    let mut chars = format.char_indices();
-    while let Some((i, c)) = chars.next() {
-        match c {
-            '"' => {
-                if !chars.by_ref().any(|(_, c)| c == '"') {
-                    return Err("a quote is never closed".into());
-                }
-            }
-            '[' => {
-                if !chars.by_ref().any(|(_, c)| c == ']') {
-                    return Err("a square bracket is never closed".into());
-                }
-            }
-            '\\' | '*' | '_' => {
-                if chars.next().is_none() {
-                    return Err(format!(
-                        "{c:?} ends the format without a character after it"
-                    ));
-                }
-            }
-            ';' => {
-                sections.push(&format[start..i]);
-                start = i + 1;
-            }
-            _ => {}
+    let mut i = 0;
+    while let Some(&(at, c)) = chars.get(i) {
+        if let Some(piece) = hidden_piece(&only[i..]) {
+            i += piece.closed_len().ok_or_else(|| never_closed(c))?;
+            continue;
         }
+        if c == ';' {
+            sections.push(&format[start..at]);
+            start = at + 1;
+        }
+        i += 1;
     }
     sections.push(&format[start..]);
     Ok(sections)
@@ -209,26 +244,25 @@ fn tokenize(section: &str) -> std::result::Result<Vec<Token>, String> {
     while i < chars.len() {
         let c = chars[i];
         let rest = &chars[i..];
+        let hidden = || {
+            hidden_piece(rest)
+                .and_then(Piece::closed_len)
+                .ok_or_else(|| never_closed(c))
+        };
         let (token, len) = match c {
             '"' => {
                 // LITERAL-STRING: at least one character between the quotes.
-                let len = rest[1..]
-                    .iter()
-                    .position(|&c| c == '"')
-                    .ok_or("a quote is never closed")?;
-                if len == 0 {
+                let len = hidden()?;
+                if len == 2 {
                     return Err("a quoted text is empty".into());
                 }
-                (Token::Literal, len + 2)
+                (Token::Literal, len)
             }
-            '\\' | '*' | '_' => (Token::Literal, 2),
+            '\\' | '*' | '_' => (Token::Literal, hidden()?),
             '[' => {
-                let len = rest
-                    .iter()
-                    .position(|&c| c == ']')
-                    .ok_or("a square bracket is never closed")?;
-                let inside: String = rest[1..len].iter().collect();
-                (bracket(&inside)?, len + 1)
+                let len = hidden()?;
+                let inside: String = rest[1..len - 1].iter().collect();
+                (bracket(&inside)?, len)
             }
             'E' => match rest.get(1) {
                 Some('+' | '-') => (Token::Exponent, 2),
@@ -540,18 +574,17 @@ fn date_codes(format: &str) -> Option<Vec<DateCode>> {
         let mut code = None;
         match c.to_ascii_lowercase() {
             ';' => break,
-            // A quote never closed runs to the end.
-            '"' => {
-                len = rest[1..]
-                    .iter()
-                    .position(|&c| c == '"')
-                    .map_or(rest.len(), |p| p + 2);
+            // A quote never closed runs to the end, a bracket never closed
+            // is a character.
+            '"' | '\\' | '*' | '_' => {
+                len = hidden_piece(rest)
+                    .and_then(Piece::closed_len)
+                    .unwrap_or(rest.len());
             }
-            '\\' | '*' | '_' => len = 2,
             '[' => {
-                if let Some(end) = rest.iter().position(|&c| c == ']') {
-                    len = end + 1;
-                    code = elapsed(&rest[1..end]);
+                if let Some(end) = hidden_piece(rest).and_then(Piece::closed_len) {
+                    len = end;
+                    code = elapsed(&rest[1..end - 1]);
                 }
             }
             'a' if starts_with_ignoring_case(rest, "am/pm") => len = 5,
