@@ -458,13 +458,9 @@ impl SheetRows {
                 cell.content = match record {
                     kind::NUMBER => {
                         let number = f64::from_le_bytes(data[6..14].try_into().unwrap_or_default());
-                        // Spec §8.4 (user decision 4.28), as in xlsx (§9.1).
-                        if !number.is_finite() {
-                            return Err(self.fault(&cell, "a number is not finite"));
-                        }
-                        Content::Number(number)
+                        self.finite(&cell, number)?
                     }
-                    kind::RK => Content::Number(rk_number(&data[6..10])),
+                    kind::RK => self.finite(&cell, rk_number(&data[6..10]))?,
                     kind::BOOL_ERR => self.bool_err(&cell, data[6], data[7])?,
                     _ => Content::Blank,
                 };
@@ -676,20 +672,35 @@ impl SheetRows {
         while records.left() >= size + 2 {
             let mut entry = [0; RK_REC];
             records.read(&mut entry[..size])?;
-            self.queue.push_back(Pending {
+            let mut cell = Pending {
                 row,
                 column,
                 xf: u16::from_le_bytes([entry[0], entry[1]]),
-                content: if numbers {
-                    Content::Number(rk_number(&entry[2..6]))
-                } else {
-                    Content::Blank
-                },
+                content: Content::Blank,
                 formula: None,
-            });
+            };
+            if numbers {
+                cell.content = self.finite(&cell, rk_number(&entry[2..6]))?;
+            }
+            self.queue.push_back(cell);
             column = column.saturating_add(1);
         }
         Ok(true)
+    }
+
+    /// The Number `number` of `cell`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] if it is not finite (spec §8.4, user decision
+    /// 4.28, as in xlsx §9.1): an infinity or a NaN of a `Number`, or of the
+    /// 30 high bits of an [MS-XLS] 2.5.217 `RkNumber`.
+    fn finite(&self, cell: &Pending, number: f64) -> Result<Content> {
+        if number.is_finite() {
+            Ok(Content::Number(number))
+        } else {
+            Err(self.fault(cell, "a number is not finite"))
+        }
     }
 
     /// The value of a `BoolErr` ([MS-XLS] 2.5.10 Bes): `value` is the

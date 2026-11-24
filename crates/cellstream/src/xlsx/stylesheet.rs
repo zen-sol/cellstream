@@ -464,7 +464,10 @@ impl FontSpec {
             // finite number of points above 0 cannot be read.
             let size: Option<f64> = number(element, "val", part)?;
             if size.is_some_and(|size| !(size.is_finite() && size > 0.0)) {
-                return Err(corrupt(part, &format!("the font size {size:?} cannot be read")));
+                return Err(corrupt(
+                    part,
+                    &format!("the font size {size:?} cannot be read"),
+                ));
             }
             self.size = size;
         } else if is("color") {

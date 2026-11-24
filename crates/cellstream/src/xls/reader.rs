@@ -1706,17 +1706,27 @@ mod tests {
     }
 
     // Spec §8.4 (user decision 4.28): a BoolErr without a known value and a
-    // Number that is not finite are broken; spec §9.0: Cells out of order
-    // or present past the grid are broken, an empty Cell without Style past
-    // the grid is ignored.
+    // Number, an RK or a MulRk entry that is not finite ([MS-XLS] 2.5.217:
+    // the 30 high bits of an f64 can be an infinity or a NaN) are broken;
+    // spec §9.0: Cells out of order or present past the grid are broken, an
+    // empty Cell without Style past the grid is ignored.
     #[test]
     fn broken_cells_are_corrupt() {
-        let cases: [&[(u16, Vec<u8>)]; 9] = [
+        let mut mul_rk = [0_u16, 0, 15]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<_>>();
+        mul_rk.extend(0x7FF8_0000_u32.to_le_bytes());
+        mul_rk.extend(0_u16.to_le_bytes());
+        let cases: [&[(u16, Vec<u8>)]; 12] = [
             &[bool_err(0, 0, 0x30, 1)],
             &[bool_err(0, 0, 2, 0)],
             &[bool_err(0, 0, 0, 2)],
             &[number(0, 0, 15, f64::NAN)],
             &[number(0, 0, 15, f64::INFINITY)],
+            &[rk(0, 0, 0x7FF0_0000)],
+            &[rk(0, 0, 0xFFF8_0000)],
+            &[(kind::MUL_RK, mul_rk)],
             &[number(1, 0, 15, 1.0), number(0, 0, 15, 1.0)],
             &[number(0, 1, 15, 1.0), number(0, 0, 15, 1.0)],
             &[number(0, 0, 15, 1.0), bool_err(0, 0, 1, 0)],
