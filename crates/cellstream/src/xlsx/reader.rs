@@ -1820,6 +1820,17 @@ mod tests {
         );
     }
 
+    // Spec §9.1 (4.39c4, user decision): an empty `s` is the default
+    // Style, as if missing (calamine `empty_s_attribute.xlsx`): an Empty
+    // Cell with it is no Cell at all.
+    #[test]
+    fn an_empty_style_index_is_the_default_style() {
+        let rows =
+            rows_of("<row r=\"1\"><c r=\"A1\" s=\"\"><v>1</v></c><c r=\"B1\" s=\" \"/></row>")
+                .unwrap();
+        assert_eq!(rows, [(0, vec![cell(0, Value::Number(1.0), 0)])]);
+    }
+
     // Spec §9.1 (4.39c3, user decision): an `inlineStr` with its text in
     // `<v>` instead of `<is>` reads as a String, like `t="str"` (POI
     // `52575_main.xlsx`, written by LibreOffice, and

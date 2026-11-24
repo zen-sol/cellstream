@@ -254,7 +254,10 @@ impl<R: Read + Seek> SheetReader<R> {
                                 ));
                             }
                             self.last_column = Some(column);
+                            // Spec §9.1 (user decision): an empty `s` is the
+                            // default Style.
                             let style = match element.attribute(None, "s")? {
+                                Some(s) if s.trim().is_empty() => 0,
                                 Some(s) => s.trim().parse().map_err(|_| {
                                     fault(
                                         &self.sheet,

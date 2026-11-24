@@ -11,4 +11,14 @@ property last_modified_by Some("Jose Londoño Botero")
 property created Some(Timestamp { seconds: 1713645302 })
 property modified Some(Timestamp { seconds: 1713645371 })
 sheet 0 Sheet1 Visible
-error Corrupt: the xlsx is broken: the Style index "" cannot be read (sheet 'Sheet1', row 1, part 'xl/worksheets/sheet1.xml')
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Name") None s0
+cell 0 0 1 String("Value") None s0
+cell 0 1 0 String("John") None s0
+cell 0 1 1 Number(1.0) None s0
+cell 0 2 0 String("Sophia") None s0
+cell 0 2 1 Number(2.0) None s0
+cell 0 3 0 String("Peter") None s0
+cell 0 3 1 Number(3.0) None s0
+cell 0 4 0 String("Sam") None s0
+cell 0 4 1 Number(4.0) None s0
