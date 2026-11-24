@@ -171,11 +171,13 @@ impl<R: BufRead> XmlReader<R> {
                 return Err(corrupt("the part ends before its root element closes"));
             }
             Event::Eof => XmlEvent::Eof,
-            // ECMA-376 Part 2 §6.2.5 a): UTF-8 or UTF-16 only.
+            // ECMA-376 Part 2 §6.2.5 a): UTF-8 or UTF-16 only, UTF-16 also
+            // under the labels of its two byte orders.
             Event::Decl(declaration) => match declaration.encoding() {
                 Some(Ok(name))
-                    if !name.eq_ignore_ascii_case("UTF-8")
-                        && !name.eq_ignore_ascii_case("UTF-16") =>
+                    if !["UTF-8", "UTF-16", "UTF-16BE", "UTF-16LE"]
+                        .iter()
+                        .any(|label| name.eq_ignore_ascii_case(label)) =>
                 {
                     return Err(corrupt(&format!(
                         "the encoding {name:?} is neither UTF-8 nor UTF-16"
@@ -538,6 +540,23 @@ mod tests {
         let xml = "\u{FEFF}<?xml version=\"1.0\" encoding=\"utf-8\"?><t>é</t>";
         assert_eq!(text_of(xml.as_bytes()).unwrap(), "é");
         assert_eq!(text_of("<t>é</t>".as_bytes()).unwrap(), "é");
+    }
+
+    // ECMA-376 Part 2 §6.2.5 a): UTF-16 also under the labels of its two
+    // byte orders, with or without the byte order mark (XML 1.0 Appendix
+    // F); PhpSpreadsheet `utf16be.xlsx` and `utf16be.bom.xlsx` (corpus).
+    #[test]
+    fn utf_16_reads_under_the_labels_of_its_byte_orders() {
+        for (label, unit) in [
+            ("UTF-16BE", u16::to_be_bytes as fn(u16) -> [u8; 2]),
+            ("utf-16le", u16::to_le_bytes),
+        ] {
+            let xml = format!("<?xml version=\"1.0\" encoding=\"{label}\"?><t>é€😀</t>");
+            let bom = unit(0xFEFF);
+            assert_eq!(text_of(&utf16(&xml, bom, unit)).unwrap(), "é€😀", "{label}");
+            let bare = &utf16(&xml, bom, unit)[2..];
+            assert_eq!(text_of(bare).unwrap(), "é€😀", "{label} without BOM");
+        }
     }
 
     // ECMA-376 Part 2 §6.2.5 a): another declared encoding, or bytes that are
