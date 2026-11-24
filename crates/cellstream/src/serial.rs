@@ -63,8 +63,19 @@ pub(crate) fn date_time_serial(value: DateTime) -> Result<f64> {
         reason = "below 86,400,000,000, exact in an f64"
     )]
     let micros = micros as f64;
-    Ok(date_serial(value.date())? + micros / MICROS_PER_DAY)
+    let serial = date_serial(value.date())? + micros / MICROS_PER_DAY;
+    // In the last microseconds of 9999 the sum rounds to 2,958,466, which is
+    // 10000-01-01 and reads back as a Number: the serial just before keeps
+    // the DateTime, at the precision of the serial (spec §5.1).
+    Ok(if serial >= LAST_SERIAL {
+        f64::from_bits(LAST_SERIAL.to_bits() - 1)
+    } else {
+        serial
+    })
 }
+
+/// 10000-01-01, the first serial after the last date (spec §5.1).
+const LAST_SERIAL: f64 = 2_958_466.0;
 
 const MICROS_PER_DAY: f64 = 86_400_000_000.0;
 
