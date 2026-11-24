@@ -1,27 +1,10 @@
 name: Corpus
 
-# The snapshots of the corpus (spec 12), apart from the CI: about two
-# minutes, run only when what they check changes (user decision, #178). On
-# main, a change of the manifest refreshes the cache of the corpus that PR
-# runs restore: a cache saved by a PR is seen by that PR only.
+# The snapshots of the corpus (spec 12) on Linux, started by hand: every
+# PR runs them locally through scripts/merge, to save the Actions minutes
+# of the private repo (user decision, 2026-11-24).
 on:
-  pull_request:
-    paths:
-      - crates/cellstream/src/**
-      - crates/cellstream/Cargo.toml
-      - crates/cellstream/tests/corpus.rs
-      - crates/cellstream/tests/common/dump.rs
-      - crates/cellstream/tests/snapshots/corpus/**
-      - corpus/manifest.toml
-      - xtask/**
-      - Cargo.lock
-      - rust-toolchain.toml
-      - .github/workflows/corpus.yml
-  push:
-    branches: [main]
-    paths:
-      - corpus/manifest.toml
-      - .github/workflows/corpus.yml
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
