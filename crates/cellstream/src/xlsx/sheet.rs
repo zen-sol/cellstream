@@ -499,7 +499,6 @@ impl<R: Read + Seek> SheetReader<R> {
     /// [`ErrorKind::Io`] if reading fails.
     pub(super) fn read_widths(&mut self, budget: &mut MemoryBudget) -> Result<()> {
         let mut in_cols = false;
-        let mut last: Option<u32> = None;
         loop {
             match self.xml.next(budget)? {
                 XmlEvent::Start(element) => {
@@ -507,7 +506,7 @@ impl<R: Read + Seek> SheetReader<R> {
                     match self.depth {
                         2 if element.is(MAIN_NS, "sheetData") => {
                             self.in_data = true;
-                            return Ok(());
+                            return self.sort_widths();
                         }
                         2 => in_cols = element.is(MAIN_NS, "cols"),
                         3 if in_cols && element.is(MAIN_NS, "col") => {
@@ -525,13 +524,14 @@ impl<R: Read + Seek> SheetReader<R> {
                             let (Some(min), Some(max)) = (number("min")?, number("max")?) else {
                                 return Err(at("a column has no min or max"));
                             };
-                            // Spec §9.1: from 1, not past max, in order.
-                            if min == 0 || min > max || last.is_some_and(|last| min <= last) {
-                                return Err(at(&format!(
-                                    "the columns {min} to {max} are empty, overlap or go back"
-                                )));
+                            // Spec §9.1: from 1; one with min past max is
+                            // ignored (user decision).
+                            if min == 0 {
+                                return Err(at("a column starts at 0"));
                             }
-                            last = Some(max);
+                            if min > max {
+                                continue;
+                            }
                             let hidden = match element
                                 .attribute(None, "hidden")?
                                 .as_deref()
@@ -582,10 +582,32 @@ impl<R: Read + Seek> SheetReader<R> {
                 XmlEvent::Eof => {
                     self.done = true;
                     self.at_end = true;
-                    return Ok(());
+                    return self.sort_widths();
                 }
                 XmlEvent::Text(_) | XmlEvent::Other => {}
             }
+        }
+    }
+
+    /// Sorts the widths read (spec §9.1, user decision: `<col>` out of
+    /// order are accepted).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] if two ranges with a width overlap.
+    fn sort_widths(&mut self) -> Result<()> {
+        self.widths.sort_unstable_by_key(|&(first, _, _)| first);
+        match self.widths.windows(2).find(|pair| pair[1].0 <= pair[0].1) {
+            Some(pair) => Err(Error::new(
+                ErrorKind::Corrupt,
+                format!(
+                    "the xlsx is broken: the columns {} to {} overlap others",
+                    u32::from(pair[1].0) + 1,
+                    u32::from(pair[1].1) + 1
+                ),
+            )
+            .with_location(place(&self.sheet, &self.part, None, None))),
+            None => Ok(()),
         }
     }
 

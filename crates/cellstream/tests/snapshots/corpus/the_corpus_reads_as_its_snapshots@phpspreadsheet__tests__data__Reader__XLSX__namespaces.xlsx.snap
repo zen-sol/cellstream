@@ -11,4 +11,27 @@ property last_modified_by None
 property created Some(Timestamp { seconds: 1492574076 })
 property modified Some(Timestamp { seconds: 1492574076 })
 sheet 0 transactions Visible
-error Corrupt: the xlsx is broken: the columns 1 to 1 are empty, overlap or go back (sheet 'transactions', part 'xl/worksheets/sheet.xml')
+width 0 0 91
+width 0 1 34
+width 0 2 37
+width 0 3 96
+width 0 4 82
+width 0 5 56
+width 0 6 50
+width 0 7 83
+width 0 8 104
+width 0 9 60
+width 0 10 63
+width 0 11..=16383 64
+style 0 Style { font: Font { name: Some("Arial"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("TransactionDate") None s0
+cell 0 0 1 String("Text") None s0
+cell 0 0 2 String("Type") None s0
+cell 0 0 3 String("Currency Amount") None s0
+cell 0 0 4 String("Currency Rate") None s0
+cell 0 0 5 String("Currency") None s0
+cell 0 0 6 String("Amount") None s0
+cell 0 0 7 String("Merchant Area") None s0
+cell 0 0 8 String("Merchant Category") None s0
+cell 0 0 9 String("BookDate") None s0
+cell 0 0 10 String("ValueDate") None s0

@@ -2703,15 +2703,29 @@ mod tests {
         );
     }
 
-    // Spec §9.1: a `<col>` that cannot be read, empty, overlapping or going
-    // back is a broken file, found by `select_sheet`.
+    // Spec §9.1 (4.39c7, user decision): `<col>` out of order are sorted
+    // (PhpSpreadsheet `namespaces.xlsx`), one with min past max is ignored
+    // (`sec9c78.xlsx`).
+    #[test]
+    fn cols_out_of_order_are_sorted_and_backwards_ignored() {
+        let mut reader = worksheet(
+            "<cols><col min=\"5\" max=\"6\" width=\"10.7109375\"/>\
+             <col min=\"9\" max=\"8\" width=\"9\"/><col min=\"1\" max=\"1\" width=\"0\"/></cols>\
+             <sheetData/>",
+        )
+        .unwrap();
+        let pixels: Vec<(u16, u16)> = reader.column_widths().unwrap().iter_pixels().collect();
+        assert_eq!(pixels, [(0, 0), (4, 75), (5, 75)]);
+    }
+
+    // Spec §9.1: a `<col>` that cannot be read, empty or overlapping another
+    // with a width is a broken file, found by `select_sheet`.
     #[test]
     fn broken_cols_are_corrupt() {
         for cols in [
             "<col min=\"0\" max=\"1\" width=\"9\"/>",
-            "<col min=\"3\" max=\"2\" width=\"9\"/>",
             "<col min=\"1\" max=\"3\" width=\"9\"/><col min=\"3\" max=\"4\" width=\"9\"/>",
-            "<col min=\"5\" max=\"5\" width=\"9\"/><col min=\"1\" max=\"1\" width=\"9\"/>",
+            "<col min=\"3\" max=\"4\" width=\"9\"/><col min=\"1\" max=\"3\" width=\"9\"/>",
             "<col min=\"1\" max=\"1\" width=\"-1\"/>",
             "<col min=\"1\" max=\"1\" width=\"abc\"/>",
             "<col max=\"1\" width=\"9\"/>",
