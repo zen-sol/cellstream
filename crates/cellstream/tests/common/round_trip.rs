@@ -62,6 +62,15 @@ impl Owned {
 pub(crate) struct Cell {
     pub(crate) value: Owned,
     pub(crate) style: Option<Style>,
+    pub(crate) formula: Option<Formula>,
+}
+
+/// The text of a Formula and the text it reads back with, which the
+/// generator builds with it (§5.2); read, the two are the same.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Formula {
+    pub(crate) text: String,
+    pub(crate) canonical: String,
 }
 
 /// A Sheet: its name, its Cells by row and column and, written, the
@@ -98,6 +107,9 @@ fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
         let mut rows: BTreeMap<u32, Vec<(u16, CellInput<'_>)>> = BTreeMap::new();
         for (&(row, column), cell) in &sheet.cells {
             let mut input = CellInput::new(cell.value.as_value());
+            if let Some(formula) = &cell.formula {
+                input = input.with_formula(&formula.text);
+            }
             if let Some(style) = &cell.style {
                 input = input.with_style(writer.add_style(style.clone())?);
             }
@@ -130,15 +142,25 @@ fn read(bytes: Vec<u8>) -> Result<Workbook, String> {
         while let Some(row) = reader.next_row().map_err(text)? {
             for (column, cell) in row.cells() {
                 let value = Owned::from_value(&cell.value())?;
-                cells.push(((row.index(), column), value, cell.style()));
+                let formula = if cell.has_formula() {
+                    let text = cell.formula().ok_or("a Formula that reads as None")?;
+                    Some(Formula {
+                        text: text.to_string(),
+                        canonical: text.into_owned(),
+                    })
+                } else {
+                    None
+                };
+                cells.push(((row.index(), column), value, cell.style(), formula));
             }
         }
         let cells = cells
             .into_iter()
-            .map(|(at, value, style)| {
+            .map(|(at, value, style, formula)| {
                 let cell = Cell {
                     value,
                     style: Some(reader.style(style).clone()),
+                    formula,
                 };
                 (at, cell)
             })
@@ -170,8 +192,11 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                 .map(|(&at, cell)| (at, normalized(cell, sheet.row_styles.get(&at.0))))
                 // §9.0, §9.1: an Empty Cell whose Style holds only the
                 // defaults is not written, or not present when read.
+                // A Cell with a Formula is always present.
                 .filter(|(_, cell)| {
-                    cell.value != Owned::Empty || cell.style != Some(Style::default())
+                    cell.value != Owned::Empty
+                        || cell.style != Some(Style::default())
+                        || cell.formula.is_some()
                 })
                 .collect();
             Sheet {
@@ -192,8 +217,9 @@ fn normalized(cell: &Cell, row_style: Option<&Style>) -> Cell {
         .or_else(|| row_style.cloned())
         .unwrap_or_default();
     let value = match &cell.value {
-        // §9.1: the empty string is written as an Empty Cell.
-        Owned::String(text) if text.is_empty() => Owned::Empty,
+        // §9.1: the empty string is written as an Empty Cell, but as the
+        // Cached Result of a Formula it stays the empty string (§5.2).
+        Owned::String(text) if text.is_empty() && cell.formula.is_none() => Owned::Empty,
         // §9.1: negative zero is written `0`.
         Owned::Number(number) if *number == 0.0 => Owned::Number(0.0),
         // §5.1: an `Other` holding a known code is that code.
@@ -212,9 +238,15 @@ fn normalized(cell: &Cell, row_style: Option<&Style>) -> Cell {
         style.number_format = default_format.map(str::to_owned);
     }
     let value = retyped(value, kind_of(style.number_format.as_deref()));
+    // §5.2: the Formula reads back in its canonical text.
+    let formula = cell.formula.as_ref().map(|formula| Formula {
+        text: formula.canonical.clone(),
+        canonical: formula.canonical.clone(),
+    });
     Cell {
         value,
         style: Some(without_xlsx_defaults(style)),
+        formula,
     }
 }
 
@@ -397,6 +429,7 @@ fn same(expected: &Workbook, read: &Workbook) -> Result<(), TestCaseError> {
         prop_assert_eq!(at(expected), at(read), "Sheet {}", expected.name);
         for ((at, expected), read) in expected.cells.iter().zip(read.cells.values()) {
             prop_assert_eq!(&expected.style, &read.style, "Cell {:?}", at);
+            prop_assert_eq!(&expected.formula, &read.formula, "Cell {:?}", at);
             prop_assert!(
                 same_value(&expected.value, &read.value),
                 "Cell {:?}: written {:?}, read {:?}",
@@ -534,7 +567,11 @@ pub(crate) fn last_date_time() -> Owned {
 
 /// A Workbook of one Sheet with `value` in A1.
 pub(crate) fn one_cell(value: Owned) -> Workbook {
-    let cell = Cell { value, style: None };
+    let cell = Cell {
+        value,
+        style: None,
+        formula: None,
+    };
     Workbook {
         sheets: vec![Sheet {
             name: "Sheet1".to_owned(),
@@ -550,16 +587,25 @@ pub(crate) fn one_cell(value: Owned) -> Workbook {
 pub(crate) fn workbook() -> impl Strategy<Value = Workbook> {
     let row = || prop_oneof![4 => 0_u32..30, 1 => Just(1_048_575_u32)];
     let position = (row(), prop_oneof![4 => 0_u16..20, 1 => Just(16_383_u16)]);
-    let cells =
-        prop::collection::btree_map(position, (value(), prop::option::of(0_usize..4)), 0..30);
+    let cell = (
+        value(),
+        prop::option::of(0_usize..4),
+        prop::option::weighted(0.3, formula()),
+    );
+    let cells = prop::collection::btree_map(position, cell, 0..30);
     let row_styles = prop::collection::btree_map(row(), 0_usize..4, 0..5);
     let styles = prop::collection::vec(style(), 4);
     (cells, row_styles, styles).prop_map(|(cells, row_styles, styles)| {
         let cells = cells
             .into_iter()
-            .map(|(at, (value, style))| {
+            .map(|(at, (value, style, formula))| {
                 let style = style.map(|index| styles[index].clone());
-                (at, Cell { value, style })
+                let cell = Cell {
+                    value,
+                    style,
+                    formula,
+                };
+                (at, cell)
             })
             .collect();
         let row_styles = row_styles
@@ -574,6 +620,133 @@ pub(crate) fn workbook() -> impl Strategy<Value = Workbook> {
             }],
         }
     })
+}
+
+/// A piece of a Formula: the text written and the text it reads back with.
+type Piece = (String, String);
+
+/// A Formula that the writers accept (§5.2), with the canonical text it
+/// reads back with: function names, references, booleans and error codes in
+/// uppercase, Numbers in their shortest form, the rest as written.
+fn formula() -> impl Strategy<Value = Formula> {
+    let leaf = prop_oneof![
+        number_text(),
+        prop::sample::select(vec!["\"a\"\"b\"", "\"\"", "\"some text\"", "{1,2;3,4}"])
+            .prop_map(|text| (text.to_owned(), text.to_owned())),
+        cased(&["TRUE", "FALSE", "#N/A", "#DIV/0!", "#REF!"]),
+        reference(),
+        prop::sample::select(vec!["my_name", "Rate", "_total", "Name.With.Dots"])
+            .prop_map(|name| (name.to_owned(), name.to_owned())),
+    ];
+    let expression = leaf.prop_recursive(3, 16, 4, |inner| {
+        // §5.2: an unknown function keeps the case it was written with.
+        let functions = prop_oneof![
+            4 => cased(&[
+                "SUM", "AVERAGE", "IF", "CONCAT", "ROUND", "MAX", "XLOOKUP", "TEXTJOIN",
+            ]),
+            1 => cased(&["MYFUNC", "UDF.TOTAL"]).prop_map(|(text, _)| (text.clone(), text)),
+        ];
+        let separator = prop::sample::select(vec![",", ", "]);
+        let call = (
+            functions,
+            prop::collection::vec(inner.clone(), 0..4),
+            separator,
+        )
+            .prop_map(|((name, upper), arguments, separator)| {
+                let (written, canonical): (Vec<_>, Vec<_>) = arguments.into_iter().unzip();
+                (
+                    format!("{name}({})", written.join(separator)),
+                    format!("{upper}({})", canonical.join(separator)),
+                )
+            });
+        let operator = prop::sample::select(vec![
+            "+", "-", "*", "/", "^", "&", "=", "<>", "<", ">", "<=", ">=",
+        ]);
+        let space = prop::sample::select(vec!["", " ", "\r\n"]);
+        let binary = (inner.clone(), operator, space, inner.clone()).prop_map(
+            |((a, a_upper), operator, space, (b, b_upper))| {
+                (
+                    format!("{a}{space}{operator}{space}{b}"),
+                    format!("{a_upper}{space}{operator}{space}{b_upper}"),
+                )
+            },
+        );
+        prop_oneof![
+            call,
+            binary,
+            inner
+                .clone()
+                .prop_map(|(text, upper)| (format!("-{text}"), format!("-{upper}"))),
+            inner
+                .clone()
+                .prop_map(|(text, upper)| (format!("{text}%"), format!("{upper}%"))),
+            inner.prop_map(|(text, upper)| (format!("({text})"), format!("({upper})"))),
+        ]
+    });
+    expression.prop_map(|(text, canonical)| Formula {
+        text: format!("={text}"),
+        canonical: format!("={canonical}"),
+    })
+}
+
+/// One of `words`, each letter in either case, and the word in uppercase.
+fn cased(words: &[&'static str]) -> impl Strategy<Value = Piece> + use<> {
+    (prop::sample::select(words.to_vec()), any::<u64>()).prop_map(|(word, bits)| {
+        let written = word
+            .chars()
+            .enumerate()
+            .map(|(at, c)| {
+                if bits >> (at % 64) & 1 == 1 {
+                    c.to_ascii_lowercase()
+                } else {
+                    c
+                }
+            })
+            .collect();
+        (written, word.to_owned())
+    })
+}
+
+/// A Number as written, and in its shortest form.
+fn number_text() -> impl Strategy<Value = Piece> {
+    prop::sample::select(vec![
+        ("1", "1"),
+        ("2.5", "2.5"),
+        ("100", "100"),
+        ("1E+21", "1E+21"),
+        ("1E-7", "1E-7"),
+        ("1.50", "1.5"),
+        (".5", "0.5"),
+        ("1e3", "1000"),
+        ("007", "7"),
+    ])
+    .prop_map(|(text, canonical)| (text.to_owned(), canonical.to_owned()))
+}
+
+/// A reference to a Cell, an area, columns or rows, with or without `$`
+/// and the prefix of the Sheet, which keeps its case (§5.2).
+fn reference() -> impl Strategy<Value = Piece> {
+    let column = || cased(&["A", "B", "Z", "AA", "XFD"]);
+    let row = || prop::sample::select(vec!["1", "2", "10", "1048576"]);
+    let dollar = || prop::sample::select(vec!["", "$"]);
+    let cell = || {
+        (dollar(), column(), dollar(), row()).prop_map(|(d1, (c, c_upper), d2, r)| {
+            (format!("{d1}{c}{d2}{r}"), format!("{d1}{c_upper}{d2}{r}"))
+        })
+    };
+    let area = prop_oneof![
+        cell(),
+        (cell(), cell()).prop_map(|((a, a_upper), (b, b_upper))| {
+            (format!("{a}:{b}"), format!("{a_upper}:{b_upper}"))
+        }),
+        (column(), column()).prop_map(|((a, a_upper), (b, b_upper))| {
+            (format!("{a}:{b}"), format!("{a_upper}:{b_upper}"))
+        }),
+        (row(), row()).prop_map(|(a, b)| (format!("{a}:{b}"), format!("{a}:{b}"))),
+    ];
+    let sheet = prop::sample::select(vec!["", "Sheet1!", "sheet1!", "'Sheet1'!"]);
+    (sheet, area)
+        .prop_map(|(sheet, (text, upper))| (format!("{sheet}{text}"), format!("{sheet}{upper}")))
 }
 
 /// A Style that the xlsx writer accepts (§5.3, §9.1), every attribute
