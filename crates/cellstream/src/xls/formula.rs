@@ -15,7 +15,7 @@ mod functions;
 
 use std::collections::HashMap;
 
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::{Error, ErrorKind, Result};
 
 /// Bytes accounted for a Formula master besides its Ptg tokens.
@@ -42,7 +42,7 @@ pub(crate) struct FormulaMasters {
     /// The kind of each master, and its `rgce` and `RgbExtra`, split at the
     /// index.
     masters: HashMap<(u16, u16), (MasterKind, Vec<u8>, usize)>,
-    reserved: usize,
+    charge: Charge,
 }
 
 impl FormulaMasters {
@@ -61,8 +61,7 @@ impl FormulaMasters {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let bytes = ptgs.len().saturating_add(MASTER_ESTIMATE);
-        budget.reserve(bytes)?;
-        self.reserved = self.reserved.saturating_add(bytes);
+        self.charge.add(budget, bytes)?;
         self.masters.insert((row, column), (kind, ptgs, extra));
         Ok(())
     }
@@ -92,8 +91,7 @@ impl FormulaMasters {
 
     /// Gives back what the masters accounted in `budget`.
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
-        budget.release(self.reserved);
-        self.reserved = 0;
+        self.charge.clear(budget);
         self.masters = HashMap::new();
     }
 }

@@ -11,7 +11,7 @@ use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
 use crate::columns::xlsx_pixels;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::row::{FormulaSource, RowBuffer, Shift};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{XmlEvent, XmlReader};
@@ -65,14 +65,14 @@ pub(super) struct SheetReader<R> {
     last_column: Option<u32>,
     /// The text of the current `<v>` or `<is>`, accounted in the budget.
     text: String,
-    text_reserved: usize,
+    text_charge: Charge,
     /// The text of the current `<f>`, accounted in the budget.
     formula: String,
-    formula_reserved: usize,
+    formula_charge: Charge,
     /// The masters of the shared Formulas by `si`, accounted in the budget
     /// (spec §5.2).
     masters: HashMap<u32, Master>,
-    masters_reserved: usize,
+    masters_charge: Charge,
     /// The part has no more events.
     at_end: bool,
     /// The widths of `<cols>` as (first column, last column, pixels).
@@ -81,7 +81,7 @@ pub(super) struct SheetReader<R> {
     merges: Vec<CellRange>,
     merges_read: bool,
     /// The bytes of `widths` and `merges` accounted in the budget.
-    reserved: usize,
+    ranges_charge: Charge,
 }
 
 /// The Cell being read.
@@ -141,16 +141,16 @@ impl<R: Read + Seek> SheetReader<R> {
             last_row: None,
             last_column: None,
             text: String::new(),
-            text_reserved: 0,
+            text_charge: Charge::default(),
             formula: String::new(),
-            formula_reserved: 0,
+            formula_charge: Charge::default(),
             masters: HashMap::new(),
-            masters_reserved: 0,
+            masters_charge: Charge::default(),
             at_end: false,
             widths: Vec::new(),
             merges: Vec::new(),
             merges_read: false,
-            reserved: 0,
+            ranges_charge: Charge::default(),
         }
     }
 
@@ -338,14 +338,14 @@ impl<R: Read + Seek> SheetReader<R> {
                         continue;
                     };
                     let target = if state.in_f {
-                        Some((&mut self.formula, &mut self.formula_reserved))
+                        Some((&mut self.formula, &mut self.formula_charge))
                     } else if state.in_v || state.in_t {
-                        Some((&mut self.text, &mut self.text_reserved))
+                        Some((&mut self.text, &mut self.text_charge))
                     } else {
                         None
                     };
-                    if let Some((buffer, reserved)) = target {
-                        append(buffer, reserved, &piece, budget).map_err(|error| {
+                    if let Some((buffer, charge)) = target {
+                        charge.push_str(buffer, &piece, budget).map_err(|error| {
                             error.with_location(place(
                                 &self.sheet,
                                 &self.part,
@@ -417,17 +417,13 @@ impl<R: Read + Seek> SheetReader<R> {
     /// Gives back what the reader accounted in `budget`.
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.xml.release(budget);
-        budget.release(self.text_reserved);
-        budget.release(self.formula_reserved);
-        budget.release(self.reserved);
-        self.text_reserved = 0;
-        self.formula_reserved = 0;
-        self.formula = String::new();
-        budget.release(self.masters_reserved);
-        self.masters_reserved = 0;
-        self.masters = HashMap::new();
-        self.reserved = 0;
+        self.text_charge.clear(budget);
         self.text = String::new();
+        self.formula_charge.clear(budget);
+        self.formula = String::new();
+        self.masters_charge.clear(budget);
+        self.masters = HashMap::new();
+        self.ranges_charge.clear(budget);
     }
 
     /// Keeps the Formula of the Cell `state` as the master of its group if
@@ -444,7 +440,7 @@ impl<R: Read + Seek> SheetReader<R> {
         let row = self.last_row.unwrap_or(0);
         if !self.masters.contains_key(&si) && !self.formula.trim().is_empty() {
             let bytes = self.formula.len().saturating_add(MASTER_ESTIMATE);
-            budget.reserve(bytes).map_err(|error| {
+            self.masters_charge.add(budget, bytes).map_err(|error| {
                 error.with_location(place(
                     &self.sheet,
                     &self.part,
@@ -452,7 +448,6 @@ impl<R: Read + Seek> SheetReader<R> {
                     Some(state.column),
                 ))
             })?;
-            self.masters_reserved += bytes;
             self.masters.insert(
                 si,
                 Master {
@@ -569,10 +564,16 @@ impl<R: Read + Seek> SheetReader<R> {
                                 .filter(|&first| u32::from(first) <= MAX_COLUMN);
                             let end = u16::try_from(max.min(MAX_COLUMN + 1) - 1).ok();
                             if let (Some(pixels), Some(first), Some(end)) = (pixels, first, end) {
-                                budget.reserve(RANGE_ESTIMATE).map_err(|error| {
-                                    error.with_location(place(&self.sheet, &self.part, None, None))
-                                })?;
-                                self.reserved += RANGE_ESTIMATE;
+                                self.ranges_charge.add(budget, RANGE_ESTIMATE).map_err(
+                                    |error| {
+                                        error.with_location(place(
+                                            &self.sheet,
+                                            &self.part,
+                                            None,
+                                            None,
+                                        ))
+                                    },
+                                )?;
                                 self.widths.push((first, end, pixels));
                             }
                         }
@@ -668,10 +669,16 @@ impl<R: Read + Seek> SheetReader<R> {
                                 at(&format!("the merged range {reference:?} cannot be read"))
                             })?;
                             if let Merge::Range(range) = range {
-                                budget.reserve(RANGE_ESTIMATE).map_err(|error| {
-                                    error.with_location(place(&self.sheet, &self.part, None, None))
-                                })?;
-                                self.reserved += RANGE_ESTIMATE;
+                                self.ranges_charge.add(budget, RANGE_ESTIMATE).map_err(
+                                    |error| {
+                                        error.with_location(place(
+                                            &self.sheet,
+                                            &self.part,
+                                            None,
+                                            None,
+                                        ))
+                                    },
+                                )?;
                                 self.merges.push(range);
                             }
                         }
@@ -835,25 +842,6 @@ fn error_value<R: Read + Seek>(
         None => None,
     };
     Ok(rich.unwrap_or_else(|| ErrorValue::from_code(text.trim())))
-}
-
-/// Appends `piece` to `buffer`, accounting its grown capacity in `budget`
-/// (`reserved` bytes so far).
-fn append(
-    buffer: &mut String,
-    reserved: &mut usize,
-    piece: &str,
-    budget: &mut MemoryBudget,
-) -> Result<()> {
-    let need = buffer.len().saturating_add(piece.len());
-    if need > *reserved {
-        let grown = need.max(reserved.saturating_mul(2));
-        budget.reserve(grown - *reserved)?;
-        *reserved = grown;
-        buffer.reserve(grown.saturating_sub(buffer.len()));
-    }
-    buffer.push_str(piece);
-    Ok(())
 }
 
 /// Where a Cell is: its Sheet, part and row.

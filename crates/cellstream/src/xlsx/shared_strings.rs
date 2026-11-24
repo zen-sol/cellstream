@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use super::corrupt;
 use super::package::MAIN_NS;
 use super::sst::decode_xstring;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::string_store::StringStore;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
@@ -75,10 +75,10 @@ fn load<R: Read + Seek>(
     };
     let mut xml = XmlReader::new(BufReader::new(entry), part);
     let mut text = String::new();
-    let mut reserved = 0;
-    let read = parse(&mut xml, part, store, &mut text, &mut reserved, budget);
+    let mut charge = Charge::default();
+    let read = parse(&mut xml, part, store, &mut text, &mut charge, budget);
     xml.release(budget);
-    budget.release(reserved);
+    charge.clear(budget);
     read.map_err(|error| {
         if error.location().part().is_some() {
             error
@@ -93,7 +93,7 @@ fn parse<B: BufRead>(
     part: &str,
     store: &mut StringStore,
     text: &mut String,
-    reserved: &mut usize,
+    charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     let mut depth = 0_usize;
@@ -122,14 +122,7 @@ fn parse<B: BufRead>(
             }
             XmlEvent::Text(piece) => {
                 if in_si && in_t {
-                    let need = text.len().saturating_add(piece.len());
-                    if need > *reserved {
-                        let grown = need.max(reserved.saturating_mul(2));
-                        budget.reserve(grown - *reserved)?;
-                        *reserved = grown;
-                        text.reserve(grown.saturating_sub(text.len()));
-                    }
-                    text.push_str(&piece);
+                    charge.push_str(text, &piece, budget)?;
                 }
             }
             XmlEvent::End => {

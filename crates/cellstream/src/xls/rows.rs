@@ -16,7 +16,7 @@ use super::records::{Records, broken, u16_at};
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use crate::columns::xlsx_pixels;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::{CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
@@ -108,7 +108,7 @@ pub(super) struct SheetRows {
     /// `ShrFmla` or an `Array` follows.
     last_formula: Option<(u16, u16)>,
     /// What the widths and the merged ranges accounted in the budget.
-    reserved: usize,
+    ranges_charge: Charge,
 }
 
 impl SheetRows {
@@ -124,7 +124,7 @@ impl SheetRows {
             merges: Vec::new(),
             masters: FormulaMasters::default(),
             last_formula: None,
-            reserved: 0,
+            ranges_charge: Charge::default(),
         }
     }
 
@@ -137,8 +137,7 @@ impl SheetRows {
     /// Formulas accounted in `budget`, when a Sheet is chosen.
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.masters.release(budget);
-        budget.release(self.reserved);
-        self.reserved = 0;
+        self.ranges_charge.clear(budget);
         self.widths = Vec::new();
         self.merges = Vec::new();
     }
@@ -299,10 +298,9 @@ impl SheetRows {
         } else {
             xlsx_pixels(f64::from(coldx) / 256.0).unwrap_or(0)
         };
-        budget
-            .reserve(WIDTH_ESTIMATE)
+        self.ranges_charge
+            .add(budget, WIDTH_ESTIMATE)
             .map_err(|error| error.with_location(self.location()))?;
-        self.reserved += WIDTH_ESTIMATE;
         self.widths.push((first, last.min(MAX_COLUMN), pixels));
         Ok(())
     }
@@ -351,10 +349,9 @@ impl SheetRows {
                 last_column,
             );
             if let Some(range) = range {
-                budget
-                    .reserve(RANGE_ESTIMATE)
+                self.ranges_charge
+                    .add(budget, RANGE_ESTIMATE)
                     .map_err(|error| error.with_location(self.location()))?;
-                self.reserved += RANGE_ESTIMATE;
                 self.merges.push(range);
             }
         }

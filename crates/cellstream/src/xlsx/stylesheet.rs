@@ -14,13 +14,15 @@ use super::corrupt;
 use super::package::MAIN_NS;
 use super::sst::decode_xstring;
 use crate::color::{apply_tint, indexed_color};
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
 use crate::style::difference;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Border, BorderStyle, Color, HAlign, Location, Result, Style, Underline, VAlign};
+use crate::{
+    Border, BorderStyle, Color, Error, HAlign, Location, Result, Style, Underline, VAlign,
+};
 
 /// The namespace of `DrawingML`, where the Theme keeps its colours.
 const DRAWING_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -45,9 +47,6 @@ pub(super) struct Stylesheet {
     pub(super) styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     pub(super) date_kinds: Vec<Option<DateKind>>,
-    /// The bytes accounted in the Memory Budget, kept while the Reader
-    /// lives.
-    pub(super) reserved: usize,
 }
 
 impl Stylesheet {
@@ -57,7 +56,6 @@ impl Stylesheet {
         Self {
             styles: vec![Style::default()],
             date_kinds: vec![None],
-            reserved: 0,
         }
     }
 }
@@ -244,7 +242,9 @@ struct Lists {
     xfs: Vec<XfSpec>,
     /// The custom palette; a slot that is not hexadecimal has no colour.
     palette: Vec<Option<Color>>,
-    reserved: usize,
+    /// The bytes of the lists in the budget, given back once the Styles are
+    /// built.
+    charge: Charge,
 }
 
 /// The part of `styles.xml` being read.
@@ -284,7 +284,7 @@ pub(super) fn read_stylesheet<R: Read + Seek>(
     let read = parse_stylesheet(&mut xml, part, budget, &mut lists);
     xml.release(budget);
     let built = read.and_then(|()| build(&lists, theme, part, budget));
-    budget.release(lists.reserved);
+    lists.charge.clear(budget);
     built
 }
 
@@ -336,9 +336,7 @@ fn parse_stylesheet<B: BufRead>(
                             .map_or_else(String::new, |code| decode_xstring(&code).into_owned());
                         lists.reserve(budget, part, code.len())?;
                         if let Some(old) = lists.num_fmts.insert(id, code) {
-                            let len = ENTRY_ESTIMATE + old.len();
-                            budget.release(len);
-                            lists.reserved -= len;
+                            lists.charge.give_back(budget, ENTRY_ESTIMATE + old.len());
                         }
                     }
                     (3, Section::Fonts) if element.is(MAIN_NS, "font") => {
@@ -437,12 +435,9 @@ fn parse_stylesheet<B: BufRead>(
 impl Lists {
     /// Accounts one more entry of `extra` bytes.
     fn reserve(&mut self, budget: &mut MemoryBudget, part: &str, extra: usize) -> Result<()> {
-        let len = ENTRY_ESTIMATE + extra;
-        budget
-            .reserve(len)
-            .map_err(|error| error.with_location(Location::default().with_part(part)))?;
-        self.reserved += len;
-        Ok(())
+        self.charge
+            .add(budget, ENTRY_ESTIMATE + extra)
+            .map_err(|error| error.with_location(Location::default().with_part(part)))
     }
 }
 
@@ -543,28 +538,30 @@ fn build(
     // these bytes. The default lives while the Styles are built.
     let style_len =
         |xf| (ENTRY_ESTIMATE + std::mem::size_of::<Style>()).saturating_add(strings_len(xf, lists));
-    let default_len = style_len(first);
-    budget
-        .reserve(default_len)
-        .map_err(|error| error.with_location(Location::default().with_part(part)))?;
+    let at_part = |error: Error| error.with_location(Location::default().with_part(part));
+    let mut default_charge = Charge::default();
+    default_charge
+        .add(budget, style_len(first))
+        .map_err(at_part)?;
     let default = full_style(first, lists, theme).0;
+    // The Styles stay with the Reader: their charge is given back only if
+    // building them fails.
+    let mut charge = Charge::default();
     let mut stylesheet = Stylesheet {
         styles: Vec::new(),
         date_kinds: Vec::new(),
-        reserved: 0,
     };
     for xf in &lists.xfs {
-        let len = style_len(xf);
-        if let Err(error) = budget.reserve(len) {
-            budget.release(stylesheet.reserved.saturating_add(default_len));
-            return Err(error.with_location(Location::default().with_part(part)));
+        if let Err(error) = charge.add(budget, style_len(xf)) {
+            charge.clear(budget);
+            default_charge.clear(budget);
+            return Err(at_part(error));
         }
-        stylesheet.reserved += len;
         let (full, kind) = full_style(xf, lists, theme);
         stylesheet.styles.push(difference(full, &default));
         stylesheet.date_kinds.push(kind);
     }
-    budget.release(default_len);
+    default_charge.clear(budget);
     Ok(stylesheet)
 }
 

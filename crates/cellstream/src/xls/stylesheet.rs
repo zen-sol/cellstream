@@ -8,13 +8,14 @@
 //! of the cell style would overwrite ([MS-XLS] 2.5.20), so they are ignored
 //! and the order of the XF records does not matter (user decision 4.27).
 
+use std::collections::BTreeMap;
 use std::io::Read;
 
 use super::record::kind;
 use super::records::{Records, u16_at};
 use super::strings::{short_xl_unicode_string, xl_unicode_string};
 use crate::color::DEFAULT_PALETTE;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
 use crate::style::difference;
@@ -79,13 +80,14 @@ impl Default for FontRecord {
 /// The Font, Format and XF records of a Globals Substream, as they come.
 pub(super) struct StyleRecords {
     fonts: Vec<FontRecord>,
-    /// The Number Formats of the Format records, by identifier.
-    formats: Vec<(u16, String)>,
+    /// The Number Formats of the Format records, by identifier; the last of
+    /// two with the same identifier wins (spec §5.3.1).
+    formats: BTreeMap<u16, String>,
     /// The colours of the icv values 0x08 to 0x3F.
     palette: [Color; PALETTE_SIZE],
     xfs: Vec<[u8; XF_SIZE]>,
-    /// The bytes accounted in the Memory Budget for the records.
-    reserved: usize,
+    /// The bytes of the records in the Memory Budget.
+    charge: Charge,
 }
 
 /// The Styles of a Workbook, one per XF record; they stay in the Memory
@@ -100,10 +102,10 @@ impl Default for StyleRecords {
     fn default() -> Self {
         Self {
             fonts: Vec::new(),
-            formats: Vec::new(),
+            formats: BTreeMap::new(),
             palette: DEFAULT_PALETTE.map(|(r, g, b)| Color::rgb(r, g, b)),
             xfs: Vec::new(),
-            reserved: 0,
+            charge: Charge::default(),
         }
     }
 }
@@ -156,7 +158,9 @@ impl StyleRecords {
                 records.read(&mut ifmt)?;
                 let code = xl_unicode_string(records)?;
                 self.reserve(budget, code.len())?;
-                self.formats.push((u16::from_le_bytes(ifmt), code));
+                if let Some(old) = self.formats.insert(u16::from_le_bytes(ifmt), code) {
+                    self.charge.give_back(budget, ENTRY_ESTIMATE + old.len());
+                }
             }
             // [MS-XLS] 2.4.188 Palette: it comes after the XF records, so
             // the colours resolve in `build`. `ccv` does not count
@@ -187,10 +191,7 @@ impl StyleRecords {
     }
 
     fn reserve(&mut self, budget: &mut MemoryBudget, strings: usize) -> Result<()> {
-        let len = ENTRY_ESTIMATE + strings;
-        budget.reserve(len)?;
-        self.reserved += len;
-        Ok(())
+        self.charge.add(budget, ENTRY_ESTIMATE + strings)
     }
 
     /// The Styles of the XF records, each holding only what differs from
@@ -202,43 +203,66 @@ impl StyleRecords {
     ///
     /// [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
     /// if the Styles do not fit.
-    pub(super) fn build(self, budget: &mut MemoryBudget) -> Result<Stylesheet> {
-        let default = self
-            .xfs
-            .get(DEFAULT_XF)
-            .map_or_else(Style::default, |xf| self.full_style(xf).0);
+    pub(super) fn build(mut self, budget: &mut MemoryBudget) -> Result<Stylesheet> {
+        // Each Style is counted before its strings are copied: it keeps at
+        // most these bytes. The default lives while the Styles are built.
+        let style_len = |records: &Self, xf| {
+            (ENTRY_ESTIMATE + std::mem::size_of::<Style>()).saturating_add(records.strings_len(xf))
+        };
+        let mut default_charge = Charge::default();
+        let default = match self.xfs.get(DEFAULT_XF) {
+            Some(xf) => {
+                default_charge.add(budget, style_len(&self, xf))?;
+                self.full_style(xf).0
+            }
+            None => Style::default(),
+        };
+        // The Styles stay with the Reader: their charge is never given back.
+        let mut charge = Charge::default();
         let mut stylesheet = Stylesheet {
-            styles: Vec::with_capacity(self.xfs.len()),
-            date_kinds: Vec::with_capacity(self.xfs.len()),
+            styles: Vec::new(),
+            date_kinds: Vec::new(),
         };
         for xf in &self.xfs {
+            charge.add(budget, style_len(&self, xf))?;
             let (full, kind) = self.full_style(xf);
-            let style = difference(full, &default);
-            let len = ENTRY_ESTIMATE
-                + std::mem::size_of::<Style>()
-                + style.font.name.as_ref().map_or(0, String::len)
-                + style.number_format.as_ref().map_or(0, String::len);
-            budget.reserve(len)?;
-            stylesheet.styles.push(style);
+            stylesheet.styles.push(difference(full, &default));
             stylesheet.date_kinds.push(kind);
         }
-        budget.release(self.reserved);
+        default_charge.clear(budget);
+        self.charge.clear(budget);
         Ok(stylesheet)
+    }
+
+    /// The Font of the XF record `xf`: [MS-XLS] 2.5.129, 0 to 3 count from
+    /// 0, from 5 on from 1; none for no such Font (spec §8.4).
+    fn font(&self, xf: &[u8; XF_SIZE]) -> Option<&FontRecord> {
+        match u16::from_le_bytes([xf[0], xf[1]]) {
+            NO_FONT => None,
+            index @ 0..NO_FONT => self.fonts.get(usize::from(index)),
+            index => self.fonts.get(usize::from(index) - 1),
+        }
+    }
+
+    /// The bytes of the strings that the Style of `xf` can hold, the font
+    /// name and the Number Format, known before the Style is built.
+    fn strings_len(&self, xf: &[u8; XF_SIZE]) -> usize {
+        let name = self
+            .font(xf)
+            .and_then(|font| font.name.as_ref())
+            .map_or(0, String::len);
+        let format_id = u16::from_le_bytes([xf[2], xf[3]]);
+        let format = self
+            .formats
+            .get(&format_id)
+            .map_or_else(|| built_in_format(format_id).len(), String::len);
+        name.saturating_add(format)
     }
 
     /// Every attribute of the XF record `xf`, and what its Number Format
     /// makes of a serial.
     fn full_style(&self, xf: &[u8; XF_SIZE]) -> (Style, Option<DateKind>) {
-        let font_index = u16::from_le_bytes([xf[0], xf[1]]);
-        // [MS-XLS] 2.5.129: 0 to 3 count from 0, from 5 on from 1; spec
-        // §8.4: no such Font leaves the font at the default.
-        let font = match font_index {
-            NO_FONT => None,
-            0..NO_FONT => self.fonts.get(usize::from(font_index)),
-            _ => self.fonts.get(usize::from(font_index) - 1),
-        }
-        .cloned()
-        .unwrap_or_default();
+        let font = self.font(xf).cloned().unwrap_or_default();
         let mut style = Style::default();
         style.font.name = font.name;
         style.font.size = font.size;
@@ -278,14 +302,8 @@ impl StyleRecords {
         // Spec §5.3.1: a Format record wins over the built-in format, the
         // last of two with the same identifier.
         let format_id = u16::from_le_bytes([xf[2], xf[3]]);
-        let custom = self
-            .formats
-            .iter()
-            .rev()
-            .find(|(id, _)| *id == format_id)
-            .map(|(_, code)| code.as_str());
-        let (format, kind) = if let Some(code) = custom {
-            (code, date_kind(code))
+        let (format, kind) = if let Some(code) = self.formats.get(&format_id) {
+            (code.as_str(), date_kind(code))
         } else {
             // The East Asian ids have no string to classify (spec §5.3.1).
             let format = built_in_format(format_id);

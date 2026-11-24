@@ -12,7 +12,7 @@ use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
 use super::sst::decode_xstring;
 use super::stylesheet::{read_stylesheet, read_theme};
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
@@ -439,7 +439,7 @@ struct Relationship {
 /// The relationships of a part, sorted by id, accounted in the budget.
 struct Relationships {
     list: Vec<Relationship>,
-    reserved: usize,
+    charge: Charge,
 }
 
 impl Relationships {
@@ -457,7 +457,7 @@ impl Relationships {
     ) -> Result<Self> {
         let mut relationships = Self {
             list: Vec::new(),
-            reserved: 0,
+            charge: Charge::default(),
         };
         let read = relationships.fill(zip, part, source, budget);
         if let Err(error) = read {
@@ -525,10 +525,9 @@ impl Relationships {
                     + relationship.kind.len()
                     + relationship.target.as_ref().map_or(0, String::len)
                     + ENTRY_ESTIMATE;
-                budget
-                    .reserve(len)
+                self.charge
+                    .add(budget, len)
                     .map_err(|error| error.with_location(Location::default().with_part(part)))?;
-                self.reserved += len;
                 self.list.push(relationship);
             }
         }
@@ -579,8 +578,8 @@ impl Relationships {
         ))
     }
 
-    fn release(self, budget: &mut MemoryBudget) {
-        budget.release(self.reserved);
+    fn release(mut self, budget: &mut MemoryBudget) {
+        self.charge.clear(budget);
     }
 }
 
@@ -606,18 +605,20 @@ fn read_workbook<R: Read + Seek>(
         parts: Vec::new(),
         date1904: false,
     };
-    let mut reserved = 0;
+    // The Sheets stay with the Reader: the charge is given back only if
+    // reading fails.
+    let mut charge = Charge::default();
     let read = parse_workbook(
         &mut xml,
         part,
         relationships,
         budget,
         &mut workbook,
-        &mut reserved,
+        &mut charge,
     );
     xml.release(budget);
     if let Err(error) = read {
-        budget.release(reserved);
+        charge.clear(budget);
         return Err(error);
     }
     Ok(workbook)
@@ -629,7 +630,7 @@ fn parse_workbook<B: std::io::BufRead>(
     relationships: &Relationships,
     budget: &mut MemoryBudget,
     workbook: &mut WorkbookPart,
-    reserved: &mut usize,
+    charge: &mut Charge,
 ) -> Result<()> {
     let mut depth = 0_usize;
     let mut in_sheets = false;
@@ -698,10 +699,9 @@ fn parse_workbook<B: std::io::BufRead>(
         };
         if let Some((name, visibility, target)) = sheet {
             let len = name.len() + target.as_ref().map_or(0, String::len) + ENTRY_ESTIMATE;
-            budget
-                .reserve(len)
+            charge
+                .add(budget, len)
                 .map_err(|error| error.with_location(Location::default().with_part(part)))?;
-            *reserved += len;
             workbook.sheets.push(SheetInfo::new(name, visibility));
             workbook.parts.push(target);
         }

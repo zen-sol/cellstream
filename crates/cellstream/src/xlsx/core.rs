@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Read, Seek};
 use super::corrupt;
 use super::iso8601::{self, digits};
 use super::package::DECLARATION;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::serial::{civil_from_days, days_from_unix_epoch};
 use crate::xml::{check_xml_text, push_text};
 use crate::xml_reader::{XmlEvent, XmlReader};
@@ -125,10 +125,10 @@ pub(super) fn read_properties<R: Read + Seek>(
     };
     let mut xml = XmlReader::new(BufReader::new(entry), part);
     let mut texts: [Option<String>; 8] = Default::default();
-    let mut reserved = 0;
-    let read = parse_properties(&mut xml, part, &mut texts, &mut reserved, budget);
+    let mut charge = Charge::default();
+    let read = parse_properties(&mut xml, part, &mut texts, &mut charge, budget);
     xml.release(budget);
-    budget.release(reserved);
+    charge.clear(budget);
     read?;
     let [
         title,
@@ -156,7 +156,7 @@ fn parse_properties<B: BufRead>(
     xml: &mut XmlReader<B>,
     part: &str,
     texts: &mut [Option<String>; 8],
-    reserved: &mut usize,
+    charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     let mut depth = 0_usize;
@@ -188,10 +188,10 @@ fn parse_properties<B: BufRead>(
                     .and_then(|at| texts.get_mut(at))
                     .and_then(Option::as_mut)
                 {
-                    budget.reserve(piece.len()).map_err(|error| {
+                    charge.add(budget, piece.len()).map_err(|error| {
                         error.with_location(Location::default().with_part(part))
                     })?;
-                    *reserved += piece.len();
+                    text.reserve_exact(piece.len());
                     text.push_str(&piece);
                 }
             }
