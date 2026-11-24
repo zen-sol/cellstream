@@ -1,0 +1,248 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.3093.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 工作表1 Visible
+width 0 0 172
+width 0 1..=55 59
+width 0 56..=57 53
+width 0 58 59
+width 0 59..=60 53
+width 0 61 59
+width 0 62..=64 53
+width 0 65..=67 64
+width 0 68..=76 53
+width 0 77..=88 64
+width 0 89..=91 71
+width 0 92..=100 64
+width 0 101..=103 71
+width 0 104..=112 64
+width 0 113..=115 71
+width 0 116..=124 64
+width 0 125..=127 71
+width 0 128..=136 64
+width 0 137..=139 71
+width 0 140 64
+width 0 141..=255 63
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 0 String("日期") None s0
+style 1 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 1 String("93年6月") None s1
+cell 0 0 2 String("93年7月") None s1
+style 2 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 3 String("93年8月") None s2
+cell 0 0 4 String("93年9月") None s2
+style 3 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 223, g: 167, b: 166 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 5 String("93年10月") None s3
+style 4 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 223, g: 167, b: 166 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 6 String("93年11月") None s4
+style 5 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 123, g: 160, b: 205 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 7 String("93年12月") None s5
+cell 0 0 8 String("94年1月") None s5
+style 6 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 9 String("94年2月") None s6
+cell 0 0 10 String("94年3月") None s6
+cell 0 0 11 String("94年4月") None s6
+cell 0 0 12 String("94年5月") None s6
+cell 0 0 13 String("94年6月") None s6
+cell 0 0 14 String("94年7月") None s6
+cell 0 0 15 String("94年8月") None s6
+cell 0 0 16 String("94年9月") None s6
+cell 0 0 17 String("94年10月") None s6
+cell 0 0 18 String("94年11月") None s6
+cell 0 0 19 String("94年12月") None s6
+cell 0 0 20 String("95年1月") None s6
+cell 0 0 21 String("95年2月") None s6
+cell 0 0 22 String("95年3月") None s6
+cell 0 0 23 String("95年4月") None s6
+cell 0 0 24 String("95年5月") None s6
+cell 0 0 25 String("95年6月") None s6
+cell 0 0 26 String("95年7月") None s6
+cell 0 0 27 String("95年8月") None s6
+cell 0 0 28 String("95年9月") None s6
+cell 0 0 29 String("95年10月") None s6
+cell 0 0 30 String("95年11月") None s6
+cell 0 0 31 String("95年12月") None s6
+cell 0 0 32 String("96年1月") None s6
+cell 0 0 33 String("96年2月") None s6
+cell 0 0 34 String("96年3月") None s6
+cell 0 0 35 String("96年4月") None s6
+cell 0 0 36 String("96年5月") None s6
+cell 0 0 37 String("96年6月") None s6
+cell 0 0 38 String("96年7月") None s6
+cell 0 0 39 String("96年8月") None s6
+cell 0 0 40 String("96年9月") None s6
+cell 0 0 41 String("96年10月") None s6
+cell 0 0 42 String("96年11月") None s6
+cell 0 0 43 String("96年12月") None s6
+cell 0 0 44 String("97年1月") None s6
+cell 0 0 45 String("97年2月") None s6
+cell 0 0 46 String("97年3月") None s6
+cell 0 0 47 String("97年4月") None s6
+cell 0 0 48 String("97年5月") None s6
+cell 0 0 49 String("97年6月") None s6
+cell 0 0 50 String("97年7月") None s6
+cell 0 0 51 String("97年8月") None s6
+cell 0 0 52 String("97年9月") None s6
+cell 0 0 53 String("97年10月") None s6
+cell 0 0 54 String("97年11月") None s6
+cell 0 0 55 String("97年12月") None s6
+cell 0 0 56 String("98年1月") None s6
+cell 0 0 57 String("98年2月") None s6
+cell 0 0 58 String("98年3月") None s6
+cell 0 0 59 String("98年4月") None s6
+cell 0 0 60 String("98年5月") None s6
+cell 0 0 61 String("98年6月") None s6
+cell 0 0 62 String("98年7月") None s6
+cell 0 0 63 String("98年8月") None s6
+cell 0 0 64 String("98年9月") None s6
+cell 0 0 65 String("98年10月") None s6
+cell 0 0 66 String("98年11月") None s6
+cell 0 0 67 String("98年12月") None s6
+cell 0 0 68 String("99年1月") None s6
+cell 0 0 69 String("99年2月") None s6
+cell 0 0 70 String("99年3月") None s6
+cell 0 0 71 String("99年4月") None s6
+cell 0 0 72 String("99年5月") None s6
+cell 0 0 73 String("99年6月") None s6
+cell 0 0 74 String("99年7月") None s6
+cell 0 0 75 String("99年8月") None s6
+cell 0 0 76 String("99年9月") None s6
+cell 0 0 77 String("99年10月") None s6
+cell 0 0 78 String("99年11月") None s6
+cell 0 0 79 String("99年12月") None s6
+cell 0 0 80 String("100年1月") None s6
+cell 0 0 81 String("100年2月") None s6
+cell 0 0 82 String("100年3月") None s6
+cell 0 0 83 String("100年4月") None s6
+cell 0 0 84 String("100年5月") None s6
+cell 0 0 85 String("100年6月") None s6
+cell 0 0 86 String("100年7月") None s6
+cell 0 0 87 String("100年8月") None s6
+cell 0 0 88 String("100年9月") None s6
+cell 0 0 89 String("100年10月") None s6
+cell 0 0 90 String("100年11月") None s6
+cell 0 0 91 String("100年12月") None s6
+cell 0 0 92 String("101年1月") None s6
+cell 0 0 93 String("101年2月") None s6
+cell 0 0 94 String("101年3月") None s6
+cell 0 0 95 String("101年4月") None s6
+cell 0 0 96 String("101年5月") None s6
+cell 0 0 97 String("101年6月") None s6
+cell 0 0 98 String("101年7月") None s6
+cell 0 0 99 String("101年8月") None s6
+cell 0 0 100 String("101年9月") None s6
+cell 0 0 101 String("101年10月") None s6
+cell 0 0 102 String("101年11月") None s6
+cell 0 0 103 String("101年12月") None s6
+cell 0 0 104 String("102年1月") None s6
+cell 0 0 105 String("102年2月") None s6
+cell 0 0 106 String("102年3月") None s6
+cell 0 0 107 String("102年4月") None s6
+cell 0 0 108 String("102年5月") None s6
+cell 0 0 109 String("102年6月") None s6
+cell 0 0 110 String("102年7月") None s6
+cell 0 0 111 String("102年8月") None s6
+cell 0 0 112 String("102年9月") None s6
+cell 0 0 113 String("102年10月") None s6
+cell 0 0 114 String("102年11月") None s6
+cell 0 0 115 String("102年12月") None s6
+cell 0 0 116 String("103年1月") None s6
+cell 0 0 117 String("103年2月") None s6
+cell 0 0 118 String("103年3月") None s6
+cell 0 0 119 String("103年4月") None s6
+cell 0 0 120 String("103年5月") None s6
+cell 0 0 121 String("103年6月") None s6
+cell 0 0 122 String("103年7月") None s6
+cell 0 0 123 String("103年8月") None s6
+cell 0 0 124 String("103年9月") None s6
+cell 0 0 125 String("103年10月") None s6
+cell 0 0 126 String("103年11月") None s6
+cell 0 0 127 String("103年12月") None s6
+cell 0 0 128 String("104年1月") None s6
+cell 0 0 129 String("104年2月") None s6
+cell 0 0 130 String("104年3月") None s6
+cell 0 0 131 String("104年4月") None s6
+cell 0 0 132 String("104年5月") None s6
+cell 0 0 133 String("104年6月") None s6
+cell 0 0 134 String("104年7月") None s6
+cell 0 0 135 String("104年8月") None s6
+cell 0 0 136 String("104年9月") None s6
+cell 0 0 137 String("104年10月") None s6
+cell 0 0 138 String("104年11月") None s6
+cell 0 0 139 String("104年12月") None s6
+cell 0 0 140 String("105年1月") None s6
+cell 0 1 0 String("中國信託商業銀行") None s0
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 1 Number(2899508.0) None s7
+cell 0 1 2 Number(3022360.0) None s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 3 Number(3087925.0) None s8
+cell 0 1 4 Number(3076550.0) None s8
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 223, g: 167, b: 166 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 5 Number(3025241.0) None s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 223, g: 167, b: 166 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 6 Number(3191664.0) None s10
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 123, g: 160, b: 205 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 7 Number(3408438.0) None s11
+cell 0 1 8 Number(3178928.0) None s11
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 170, g: 170, b: 170 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 9 Number(2292971.0) None s12
+cell 0 1 10 Number(3207777.0) None s12
+cell 0 1 11 Number(2819545.0) None s12
+cell 0 1 12 Number(3277639.0) None s12
+cell 0 1 13 Number(3229315.0) None s12
+cell 0 1 14 Number(3273087.0) None s12
+cell 0 1 15 Number(3714540.0) None s12
+cell 0 1 16 Number(3309399.0) None s12
+cell 0 1 17 Number(3021826.0) None s12
+cell 0 1 18 Number(2579198.0) None s12
+cell 0 1 19 Number(2189989.0) None s12
+cell 0 1 20 Number(1691791.0) None s12
+cell 0 1 21 Number(1321269.0) None s12
+cell 0 1 22 Number(1833938.0) None s12
+cell 0 1 23 Number(1197714.0) None s12
+cell 0 1 24 Number(1628113.0) None s12
+cell 0 1 25 Number(1188410.0) None s12
+cell 0 1 26 Number(945076.0) None s12
+cell 0 1 27 Number(941634.0) None s12
+cell 0 1 28 Number(842544.0) None s12
+cell 0 1 29 Number(925717.0) None s12
+cell 0 1 30 Number(1098850.0) None s12
+cell 0 1 31 Number(1158287.0) None s12
+cell 0 1 32 Number(1185347.0) None s12
+cell 0 1 33 Number(817117.0) None s12
+cell 0 1 34 Number(881342.0) None s12
+cell 0 1 35 Number(1172355.0) None s12
+cell 0 1 36 Number(1698764.0) None s12
+cell 0 1 37 Number(1485687.0) None s12
+cell 0 1 38 Number(1837178.0) None s12
+cell 0 1 39 Number(2194074.0) None s12
+cell 0 1 40 Number(1741918.0) None s12
+cell 0 1 41 Number(2123479.0) None s12
+cell 0 1 42 Number(2032161.0) None s12
+cell 0 1 43 Number(2101168.0) None s12
+cell 0 1 44 Number(2469210.0) None s12
+cell 0 1 45 Number(1733843.0) None s12
+cell 0 1 46 Number(2412010.0) None s12
+cell 0 1 47 Number(2001077.0) None s12
+cell 0 1 48 Number(2050548.0) None s12
+cell 0 1 49 Number(1981111.0) None s12
+cell 0 1 50 Number(2269849.0) None s12
+cell 0 1 51 Number(2134202.0) None s12
+cell 0 1 52 Number(2951536.0) None s12
+cell 0 1 53 Number(1663567.0) None s12
+cell 0 1 54 Number(868602.0) None s12
+cell 0 1 55 Number(984885.0) None s12
+cell 0 1 56 Number(623644.0) None s12
+cell 0 1 57 Number(592277.0) None s12
+cell 0 1 58 Number(902191.0) None s12
+… 6715 more lines, 6709 Cells, sha256 68d26dba8942ba7a1ddb52891f387230e29abe76be74d220a140c6ad06df5fe3

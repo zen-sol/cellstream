@@ -1,0 +1,24 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/tests/testthat/sheets/dates-1904.xls
+---
+property title None
+property subject None
+property author Some("Hadley Wickham")
+property keywords None
+property description None
+property last_modified_by Some("Hadley Wickham")
+property created Some(Timestamp { seconds: 1426530301 })
+property modified Some(Timestamp { seconds: 1426530397 })
+sheet 0 Sheet1 Visible
+width 0 3 90
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy") }
+cell 0 0 0 Date(Date { year: 2000, month: 1, day: 1 }) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yy") }
+cell 0 0 1 Date(Date { year: 2000, month: 1, day: 1 }) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm") }
+cell 0 0 2 Date(Date { year: 2000, month: 1, day: 1 }) None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmmm\\ d\\,\\ yyyy") }
+cell 0 0 3 Date(Date { year: 2000, month: 1, day: 1 }) None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy h:mm") }
+cell 0 0 4 DateTime(DateTime { date: Date { year: 2000, month: 1, day: 1 }, hour: 0, minute: 0, second: 0, microsecond: 0 }) None s4

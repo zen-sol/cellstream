@@ -1,0 +1,29 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/whitespace_trim.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 inlineStr Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("  trimmed value  ") None s0
+cell 0 0 1 String("\t\n value with tabs \n") None s0
+cell 0 0 2 String(" \t\n") None s0
+cell 0 0 3 String("clean text") None s0
+cell 0 1 0 String("  line1\nline2  ") None s0
+cell 0 1 1 String("  line1\nline2  ") None s0
+cell 0 2 0 String("日期 时间") None s0
+sheet 1 SharedStrings Visible
+cell 1 0 0 String("  trimmed value") None s0
+cell 1 0 1 String("  preserved value  ") None s0
+cell 1 0 2 String(" \t\n") None s0
+cell 1 0 3 String("clean text") None s0
+cell 1 1 0 String("  line1\nline2  ") None s0
+cell 1 1 1 String("  line1\nline2  ") None s0
+cell 1 2 0 String("日期 时间") None s0

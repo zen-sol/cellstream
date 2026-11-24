@@ -1,0 +1,254 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/samples/templates/21d_FitToHeightPdf.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1672795939 })
+property modified Some(Timestamp { seconds: 1672795977 })
+sheet 0 Week1 Visible
+width 0 0 161
+width 0 1 306
+width 0 2..=9 87
+width 0 10..=25 61
+style 0 Style { font: Font { name: None, size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 Empty None s0
+style 1 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 Empty None s2
+cell 0 2 3 Empty None s1
+cell 0 2 4 Empty None s1
+style 3 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 2 5 String("Employee No:") None s3
+style 4 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 2 6 Empty None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 7 Empty None s5
+cell 0 2 8 Empty None s1
+cell 0 2 9 Empty None s1
+cell 0 3 0 Empty None s1
+cell 0 3 1 Empty None s1
+cell 0 3 2 Empty None s1
+cell 0 3 3 Empty None s1
+cell 0 3 4 Empty None s1
+style 6 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 5 Empty None s6
+style 7 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 6 Empty None s7
+cell 0 3 7 Empty None s7
+cell 0 3 8 Empty None s1
+cell 0 3 9 Empty None s1
+cell 0 4 0 Empty None s1
+cell 0 4 1 Empty None s1
+cell 0 4 2 Empty None s2
+cell 0 4 3 Empty None s1
+cell 0 4 4 Empty None s1
+cell 0 4 5 String("Period Beginning:") None s3
+style 8 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-1009]d\\-mmm\\-yy") }
+cell 0 4 6 Date(Date { year: 2022, month: 11, day: 26 }) None s8
+cell 0 4 7 Empty None s5
+cell 0 4 8 Empty None s1
+cell 0 4 9 Empty None s1
+cell 0 5 0 Empty None s1
+cell 0 5 1 Empty None s1
+cell 0 5 2 Empty None s1
+cell 0 5 3 Empty None s1
+cell 0 5 4 Empty None s1
+cell 0 5 5 Empty None s3
+style 9 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yy") }
+cell 0 5 6 Empty None s9
+style 10 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 5 7 Empty None s10
+cell 0 5 8 Empty None s1
+cell 0 5 9 Empty None s1
+cell 0 6 0 Empty None s1
+cell 0 6 1 Empty None s1
+cell 0 6 2 Empty None s1
+cell 0 6 3 Empty None s1
+cell 0 6 4 Empty None s1
+cell 0 6 5 String("Period Ending:") None s3
+cell 0 6 6 Date(Date { year: 2022, month: 12, day: 2 }) Some("=G5+6") s8
+cell 0 6 7 Empty None s5
+cell 0 6 8 Empty None s1
+cell 0 6 9 Empty None s1
+style 11 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 Empty None s11
+cell 0 7 1 Empty None s11
+cell 0 7 2 Empty None s1
+cell 0 7 3 Empty None s1
+cell 0 7 4 Empty None s1
+cell 0 7 5 Empty None s1
+cell 0 7 6 Empty None s1
+cell 0 7 7 Empty None s1
+cell 0 7 8 Empty None s1
+cell 0 7 9 Empty None s1
+style 12 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 0 String("Name :") None s12
+style 13 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 1 Empty None s13
+style 14 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 2 Empty None s14
+style 15 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 3 String("Saturday") None s15
+style 16 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 4 String("Sunday") None s16
+cell 0 8 5 String("Monday") None s16
+cell 0 8 6 String("Tuesday") None s16
+cell 0 8 7 String("Wednesday") None s16
+cell 0 8 8 String("Thursday") None s16
+style 17 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 9 String("Friday") None s17
+style 18 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-1009]d\\-mmm\\-yy") }
+cell 0 9 3 Date(Date { year: 2022, month: 11, day: 26 }) Some("=G5") s18
+style 19 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-1009]d\\-mmm\\-yy") }
+cell 0 9 4 Date(Date { year: 2022, month: 11, day: 27 }) Some("=D10+1") s19
+cell 0 9 5 Date(Date { year: 2022, month: 11, day: 28 }) Some("=E10+1") s19
+cell 0 9 6 Date(Date { year: 2022, month: 11, day: 29 }) Some("=F10+1") s19
+cell 0 9 7 Date(Date { year: 2022, month: 11, day: 30 }) Some("=G10+1") s19
+cell 0 9 8 Date(Date { year: 2022, month: 12, day: 1 }) Some("=H10+1") s19
+style 20 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-1009]d\\-mmm\\-yy") }
+cell 0 9 9 Date(Date { year: 2022, month: 12, day: 2 }) Some("=I10+1") s20
+style 21 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 0 String("Project #") None s21
+style 22 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 1 String("Project Description") None s22
+style 23 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 2 String("TOTAL") None s23
+style 24 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 3 Empty None s24
+style 25 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 4 Empty None s25
+cell 0 10 5 Empty None s25
+cell 0 10 6 Empty None s25
+cell 0 10 7 Empty None s25
+cell 0 10 8 Empty None s25
+style 26 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 9 Empty None s26
+style 27 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 0 String("Project1") None s27
+style 28 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 1 String("Doing Something") None s28
+style 29 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)") }
+cell 0 11 2 Number(36.0) Some("=SUM(D12:J12)") s29
+style 30 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 11 3 Empty None s30
+style 31 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 11 4 Empty None s31
+cell 0 11 5 Number(11.0) None s31
+cell 0 11 6 Number(13.0) None s31
+cell 0 11 7 Number(12.0) None s31
+cell 0 11 8 Empty None s31
+style 32 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 11 9 Empty None s32
+style 33 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 0 String("Project2") None s33
+style 34 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 1 String("Doing Something Else") None s34
+style 35 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)") }
+cell 0 12 2 Number(14.0) Some("=SUM(D13:J13)") s35
+cell 0 12 3 Empty None s30
+cell 0 12 4 Empty None s31
+cell 0 12 5 Empty None s31
+cell 0 12 6 Empty None s31
+cell 0 12 7 Empty None s31
+cell 0 12 8 Number(14.0) None s31
+cell 0 12 9 Empty None s32
+cell 0 13 0 Empty None s33
+cell 0 13 1 Empty None s34
+cell 0 13 2 Number(0.0) Some("=SUM(D14:J14)") s35
+cell 0 13 3 Empty None s30
+cell 0 13 4 Empty None s31
+cell 0 13 5 Empty None s31
+cell 0 13 6 Empty None s31
+cell 0 13 7 Empty None s31
+cell 0 13 8 Empty None s31
+cell 0 13 9 Empty None s32
+cell 0 14 0 Empty None s33
+cell 0 14 1 Empty None s34
+cell 0 14 2 Number(0.0) Some("=SUM(D15:J15)") s35
+cell 0 14 3 Empty None s30
+cell 0 14 4 Empty None s31
+cell 0 14 5 Empty None s31
+cell 0 14 6 Empty None s31
+cell 0 14 7 Empty None s31
+cell 0 14 8 Empty None s31
+cell 0 14 9 Empty None s32
+cell 0 15 0 Empty None s33
+cell 0 15 1 Empty None s34
+cell 0 15 2 Number(0.0) Some("=SUM(D16:J16)") s35
+cell 0 15 3 Empty None s30
+cell 0 15 4 Empty None s31
+cell 0 15 5 Empty None s31
+cell 0 15 6 Empty None s31
+cell 0 15 7 Empty None s31
+cell 0 15 8 Empty None s31
+cell 0 15 9 Empty None s32
+cell 0 16 0 Empty None s33
+cell 0 16 1 Empty None s34
+cell 0 16 2 Number(0.0) Some("=SUM(D17:J17)") s35
+cell 0 16 3 Empty None s30
+cell 0 16 4 Empty None s31
+cell 0 16 5 Empty None s31
+cell 0 16 6 Empty None s31
+cell 0 16 7 Empty None s31
+cell 0 16 8 Empty None s31
+cell 0 16 9 Empty None s32
+cell 0 17 0 Empty None s33
+cell 0 17 1 Empty None s34
+cell 0 17 2 Number(0.0) Some("=SUM(D18:J18)") s35
+cell 0 17 3 Empty None s30
+cell 0 17 4 Empty None s31
+cell 0 17 5 Empty None s31
+cell 0 17 6 Empty None s31
+cell 0 17 7 Empty None s31
+cell 0 17 8 Empty None s31
+cell 0 17 9 Empty None s32
+cell 0 18 0 Empty None s33
+cell 0 18 1 Empty None s34
+cell 0 18 2 Number(0.0) Some("=SUM(D19:J19)") s35
+cell 0 18 3 Empty None s30
+cell 0 18 4 Empty None s31
+cell 0 18 5 Empty None s31
+cell 0 18 6 Empty None s31
+cell 0 18 7 Empty None s31
+cell 0 18 8 Empty None s31
+cell 0 18 9 Empty None s32
+cell 0 19 0 Empty None s33
+cell 0 19 1 Empty None s34
+cell 0 19 2 Number(0.0) Some("=SUM(D20:J20)") s35
+cell 0 19 3 Empty None s30
+cell 0 19 4 Empty None s31
+cell 0 19 5 Empty None s31
+cell 0 19 6 Empty None s31
+cell 0 19 7 Empty None s31
+cell 0 19 8 Empty None s31
+cell 0 19 9 Empty None s32
+cell 0 20 0 Empty None s33
+cell 0 20 1 Empty None s34
+cell 0 20 2 Number(0.0) Some("=SUM(D21:J21)") s35
+cell 0 20 3 Empty None s30
+cell 0 20 4 Empty None s31
+cell 0 20 5 Empty None s31
+cell 0 20 6 Empty None s31
+cell 0 20 7 Empty None s31
+cell 0 20 8 Empty None s31
+cell 0 20 9 Empty None s32
+cell 0 21 0 Empty None s33
+cell 0 21 1 Empty None s34
+cell 0 21 2 Number(0.0) Some("=SUM(D22:J22)") s35
+cell 0 21 3 Empty None s30
+cell 0 21 4 Empty None s31
+cell 0 21 5 Empty None s31
+cell 0 21 6 Empty None s31
+cell 0 21 7 Empty None s31
+cell 0 21 8 Empty None s31
+cell 0 21 9 Empty None s32
+cell 0 22 0 Empty None s33
+cell 0 22 1 Empty None s34
+cell 0 22 2 Number(0.0) Some("=SUM(D23:J23)") s35
+… 110 more lines, 86 Cells, sha256 dd401a9d95f39e2565c8513b0ecc0a68e4e08d9f99aadda313cd7faf4d9e1ae8

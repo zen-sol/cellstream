@@ -1,0 +1,472 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/58896.xlsx
+---
+property title None
+property subject None
+property author Some("Apache POI")
+property keywords None
+property description None
+property last_modified_by Some("Gili")
+property created Some(Timestamp { seconds: 1455199976 })
+property modified Some(Timestamp { seconds: 1457276878 })
+sheet 0 Sheet0 Visible
+width 0 0 79
+width 0 1 72
+width 0 2 257
+width 0 5 36
+width 0 6 68
+width 0 7 65
+width 0 8 58
+width 0 9 50
+width 0 10 79
+width 0 11 59
+width 0 12 72
+width 0 15 36
+width 0 16 68
+width 0 17 65
+width 0 18 58
+width 0 19 50
+width 0 20 79
+width 0 21 59
+width 0 22 72
+width 0 25 36
+width 0 26 68
+width 0 27 65
+width 0 28 58
+width 0 29 50
+width 0 30 79
+width 0 31 59
+width 0 32 72
+width 0 35 36
+width 0 36 68
+width 0 37 65
+width 0 38 58
+width 0 39 50
+width 0 40 79
+width 0 41 59
+width 0 42 72
+width 0 45 36
+width 0 46 68
+width 0 47 65
+width 0 48..=49 58
+width 0 50 79
+width 0 51 59
+width 0 52 72
+width 0 55 36
+width 0 56 68
+width 0 57 65
+width 0 58..=59 58
+width 0 60 79
+width 0 61 59
+width 0 62 72
+width 0 65 36
+width 0 66 68
+width 0 67 65
+width 0 68..=69 58
+width 0 70 79
+width 0 71 59
+width 0 72 72
+width 0 75 36
+width 0 76 68
+width 0 77 65
+width 0 78..=79 58
+width 0 80 79
+width 0 81 59
+width 0 82 72
+width 0 85 36
+width 0 86 68
+width 0 87 65
+width 0 88..=89 58
+width 0 90 79
+width 0 91 59
+width 0 92 72
+width 0 95 36
+width 0 96 68
+width 0 97 65
+width 0 98..=99 58
+width 0 100 79
+width 0 101 59
+width 0 102 72
+width 0 105 36
+width 0 106 68
+width 0 107 65
+width 0 108..=109 58
+width 0 110 79
+width 0 111 59
+width 0 112 72
+width 0 115 36
+width 0 116 68
+width 0 117 65
+width 0 118..=119 58
+width 0 120 79
+width 0 121 59
+width 0 122 72
+width 0 125 36
+width 0 126 68
+width 0 127 65
+width 0 128..=129 58
+width 0 130 79
+width 0 131 59
+width 0 132 72
+width 0 135 36
+width 0 136 68
+width 0 137 65
+width 0 138..=139 58
+width 0 140 79
+width 0 141 59
+width 0 142 72
+width 0 145 36
+width 0 146 68
+width 0 147 65
+width 0 148..=149 58
+width 0 150 79
+width 0 151 59
+width 0 152 72
+width 0 155 36
+width 0 156 68
+width 0 157 65
+width 0 158..=159 58
+width 0 160 79
+width 0 161 59
+width 0 162 72
+width 0 165 36
+width 0 166 68
+width 0 167 65
+width 0 168..=169 58
+width 0 170 79
+width 0 171 59
+width 0 172 72
+width 0 175 36
+width 0 176 68
+width 0 177 65
+width 0 178..=179 58
+width 0 180 79
+width 0 181 59
+width 0 182 72
+width 0 185 36
+width 0 186 68
+width 0 187 65
+width 0 188..=189 58
+width 0 190 79
+width 0 191 59
+width 0 192 72
+width 0 195 36
+width 0 196 68
+width 0 197 65
+width 0 198..=199 58
+width 0 200 79
+width 0 201 59
+width 0 202 72
+width 0 205 36
+width 0 206 68
+width 0 207 65
+width 0 208..=209 58
+width 0 210 79
+width 0 211 59
+width 0 212 72
+width 0 215 36
+width 0 216 68
+width 0 217 65
+width 0 218..=219 58
+width 0 220 79
+width 0 221 59
+width 0 222 72
+width 0 225 36
+width 0 226 68
+width 0 227 65
+width 0 228..=229 58
+width 0 230 79
+width 0 231 59
+width 0 232 72
+width 0 235 36
+width 0 236 68
+width 0 237 65
+width 0 238..=239 58
+width 0 240 79
+width 0 241 59
+width 0 242 72
+width 0 245 36
+width 0 246 68
+width 0 247 65
+width 0 248..=249 58
+width 0 250 79
+width 0 251 59
+width 0 252 72
+width 0 255 36
+width 0 256 68
+width 0 257 65
+width 0 258..=259 58
+width 0 260 79
+width 0 261 59
+width 0 262 72
+width 0 265 36
+width 0 266 68
+width 0 267 65
+width 0 268..=269 58
+width 0 270 79
+width 0 271 59
+width 0 272 72
+width 0 275 36
+width 0 276 68
+width 0 277 65
+width 0 278..=279 58
+width 0 280 79
+width 0 281 59
+width 0 282 72
+width 0 285 36
+width 0 286 68
+width 0 287 65
+width 0 288..=289 58
+width 0 290 79
+width 0 291 59
+width 0 292 72
+width 0 295 36
+width 0 296 68
+width 0 297 65
+width 0 298..=299 58
+width 0 300 79
+width 0 301 65
+width 0 302 72
+width 0 305 36
+width 0 306 68
+width 0 307 65
+width 0 308..=309 58
+width 0 310 79
+width 0 311 65
+width 0 312 72
+width 0 315 36
+width 0 316 68
+width 0 317 62
+width 0 318 65
+width 0 319 58
+width 0 320 79
+width 0 321 59
+width 0 322 72
+width 0 325 36
+width 0 326 68
+width 0 327 62
+width 0 328 65
+width 0 329 58
+width 0 330 79
+width 0 331 59
+width 0 332 72
+width 0 335 36
+width 0 336 68
+width 0 337 62
+width 0 338..=339 58
+width 0 340 79
+width 0 341 62
+width 0 342 72
+width 0 345 22
+width 0 346 68
+width 0 347 23
+width 0 348 58
+width 0 349..=350 50
+width 0 351 62
+width 0 352 58
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Iteration") None s0
+cell 0 0 1 String("Entry") None s0
+cell 0 0 2 String("toString") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(100.0) None s1
+cell 0 1 1 Number(9.0) None s1
+cell 0 1 2 String("49:$80,945.96:-$4,912.90:$77,616.32") None s1
+cell 0 1 5 Number(35.0) None s1
+cell 0 1 6 String("Employee") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\\$#,##0;[Red]\\-\\$#,##0") }
+cell 0 1 7 Number(128000.0) None s2
+cell 0 1 8 Number(0.0) None s2
+cell 0 1 9 Number(4197.0) None s2
+cell 0 1 10 Number(0.0) None s2
+cell 0 1 11 Number(27505.75) None s2
+cell 0 1 12 Number(31702.75) None s2
+cell 0 1 15 Number(36.0) None s1
+cell 0 1 16 String("Employee") None s1
+cell 0 1 17 Number(128000.0) None s2
+cell 0 1 18 Number(10800.0) None s2
+cell 0 1 19 Number(4402.74) None s2
+cell 0 1 20 Number(9200.0) None s2
+cell 0 1 21 Number(44334.18) None s2
+cell 0 1 22 Number(68736.91) None s2
+cell 0 1 25 Number(37.0) None s1
+cell 0 1 26 String("Employee") None s1
+cell 0 1 27 Number(128000.0) None s2
+cell 0 1 28 Number(11329.41) None s2
+cell 0 1 29 Number(4618.56) None s2
+cell 0 1 30 Number(3250.98) None s2
+cell 0 1 31 Number(63351.47) None s2
+cell 0 1 32 Number(82550.41) None s2
+cell 0 1 35 Number(38.0) None s1
+cell 0 1 36 String("Employee") None s1
+cell 0 1 37 Number(128000.0) None s2
+cell 0 1 38 Number(11884.78) None s2
+cell 0 1 39 Number(4904.96) None s2
+cell 0 1 40 Number(3410.34) None s2
+cell 0 1 41 Number(75549.77) None s2
+cell 0 1 42 Number(95749.84) None s2
+cell 0 1 45 Number(39.0) None s1
+cell 0 1 46 String("Employee") None s1
+cell 0 1 47 Number(128000.0) None s2
+cell 0 1 48 Number(12467.36) None s2
+cell 0 1 49 Number(5145.39) None s2
+cell 0 1 50 Number(3577.52) None s2
+cell 0 1 51 Number(87808.07) None s2
+cell 0 1 52 Number(108998.34) None s2
+cell 0 1 55 Number(40.0) None s1
+cell 0 1 56 String("Employee") None s1
+cell 0 1 57 Number(128000.0) None s2
+cell 0 1 58 Number(19405.51) None s2
+cell 0 1 59 Number(5397.62) None s2
+cell 0 1 60 Number(3752.88) None s2
+cell 0 1 61 Number(77297.72) None s2
+cell 0 1 62 Number(105853.74) None s2
+cell 0 1 65 Number(41.0) None s1
+cell 0 1 66 String("Employee") None s1
+cell 0 1 67 Number(128000.0) None s2
+cell 0 1 68 Number(34156.76) None s2
+cell 0 1 69 Number(8066.21) None s2
+cell 0 1 70 Number(3936.85) None s2
+cell 0 1 71 Number(60457.06) None s2
+cell 0 1 72 Number(106616.88) None s2
+cell 0 1 75 Number(42.0) None s1
+cell 0 1 76 String("Employee") None s1
+cell 0 1 77 Number(128000.0) None s2
+cell 0 1 78 Number(43631.11) None s2
+cell 0 1 79 Number(12861.61) None s2
+cell 0 1 80 Number(4129.83) None s2
+cell 0 1 81 Number(44772.8) None s2
+cell 0 1 82 Number(105395.35) None s2
+cell 0 1 85 Number(43.0) None s1
+cell 0 1 86 String("Employee") None s1
+cell 0 1 87 Number(128000.0) None s2
+cell 0 1 88 Number(48269.89) None s2
+cell 0 1 89 Number(6192.08) None s2
+cell 0 1 90 Number(4332.27) None s2
+cell 0 1 91 Number(43573.16) None s2
+cell 0 1 92 Number(102367.41) None s2
+cell 0 1 95 Number(44.0) None s1
+cell 0 1 96 String("Employee") None s1
+cell 0 1 97 Number(128000.0) None s2
+cell 0 1 98 Number(51148.06) None s2
+cell 0 1 99 Number(6495.62) None s2
+cell 0 1 100 Number(4544.64) None s2
+cell 0 1 101 Number(36118.02) None s2
+cell 0 1 102 Number(98306.33) None s2
+cell 0 1 105 Number(45.0) None s1
+cell 0 1 106 String("Employee") None s1
+cell 0 1 107 Number(128000.0) None s2
+cell 0 1 108 Number(57355.32) None s2
+cell 0 1 109 Number(6814.03) None s2
+cell 0 1 110 Number(1267.42) None s2
+cell 0 1 111 Number(31856.5) None s2
+cell 0 1 112 Number(97293.27) None s2
+cell 0 1 115 Number(46.0) None s1
+cell 0 1 116 String("Employee") None s1
+cell 0 1 117 Number(128000.0) None s2
+cell 0 1 118 Number(69266.85) None s2
+cell 0 1 119 Number(7148.05) None s2
+cell 0 1 120 Number(1329.55) None s2
+cell 0 1 121 Number(19889.22) None s2
+cell 0 1 122 Number(97633.67) None s2
+cell 0 1 125 Number(47.0) None s1
+cell 0 1 126 String("Employee") None s1
+cell 0 1 127 Number(128000.0) None s2
+cell 0 1 128 Number(64162.29) None s2
+cell 0 1 129 Number(2598.44) None s2
+cell 0 1 130 Number(994.72) None s2
+cell 0 1 131 Number(22649.0) None s2
+cell 0 1 132 Number(90404.45) None s2
+cell 0 1 135 Number(48.0) None s1
+cell 0 1 136 String("Employee") None s1
+cell 0 1 137 Number(128000.0) None s2
+cell 0 1 138 Number(63507.5) None s2
+cell 0 1 139 Number(2725.82) None s2
+cell 0 1 140 Number(3043.48) None s2
+cell 0 1 141 Number(15459.38) None s2
+cell 0 1 142 Number(84736.18) None s2
+cell 0 1 145 Number(49.0) None s1
+cell 0 1 146 String("Employee") None s1
+cell 0 1 147 Number(128000.0) None s2
+cell 0 1 148 Number(66620.61) None s2
+cell 0 1 149 Number(2859.44) None s2
+cell 0 1 150 Number(9192.67) None s2
+cell 0 1 151 Number(2273.24) None s2
+cell 0 1 152 Number(80945.96) None s2
+cell 0 1 155 Number(50.0) None s1
+cell 0 1 156 String("Employee") None s1
+cell 0 1 157 Number(128000.0) None s2
+cell 0 1 158 Number(69886.33) None s2
+cell 0 1 159 Number(2999.61) None s2
+cell 0 1 160 Number(9643.29) None s2
+cell 0 1 161 Number(-4912.9) None s2
+cell 0 1 162 Number(77616.32) None s2
+cell 0 2 5 String("Description") None s0
+cell 0 2 11 String("Amount") None s0
+cell 0 2 12 String("Penalty") None s0
+cell 0 2 15 String("Description") None s0
+cell 0 2 21 String("Amount") None s0
+cell 0 2 22 String("Penalty") None s0
+cell 0 2 25 String("Description") None s0
+cell 0 2 31 String("Amount") None s0
+cell 0 2 32 String("Penalty") None s0
+cell 0 2 35 String("Description") None s0
+cell 0 2 41 String("Amount") None s0
+cell 0 2 42 String("Penalty") None s0
+cell 0 2 45 String("Description") None s0
+cell 0 2 51 String("Amount") None s0
+cell 0 2 52 String("Penalty") None s0
+cell 0 2 55 String("Description") None s0
+cell 0 2 61 String("Amount") None s0
+cell 0 2 62 String("Penalty") None s0
+cell 0 2 65 String("Description") None s0
+cell 0 2 71 String("Amount") None s0
+cell 0 2 72 String("Penalty") None s0
+cell 0 2 75 String("Description") None s0
+cell 0 2 81 String("Amount") None s0
+cell 0 2 82 String("Penalty") None s0
+cell 0 2 85 String("Description") None s0
+cell 0 2 91 String("Amount") None s0
+cell 0 2 92 String("Penalty") None s0
+cell 0 2 95 String("Description") None s0
+cell 0 2 101 String("Amount") None s0
+cell 0 2 102 String("Penalty") None s0
+cell 0 2 105 String("Description") None s0
+cell 0 2 111 String("Amount") None s0
+cell 0 2 112 String("Penalty") None s0
+cell 0 2 115 String("Description") None s0
+cell 0 2 121 String("Amount") None s0
+cell 0 2 122 String("Penalty") None s0
+cell 0 2 125 String("Description") None s0
+cell 0 2 131 String("Amount") None s0
+cell 0 2 132 String("Penalty") None s0
+cell 0 2 135 String("Description") None s0
+cell 0 2 141 String("Amount") None s0
+cell 0 2 142 String("Penalty") None s0
+cell 0 2 145 String("Description") None s0
+cell 0 2 151 String("Amount") None s0
+cell 0 2 152 String("Penalty") None s0
+cell 0 2 155 String("Description") None s0
+cell 0 2 161 String("Amount") None s0
+cell 0 2 162 String("Penalty") None s0
+cell 0 3 5 String("Filed income taxes") None s1
+cell 0 3 11 Number(150.0) None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[Red]#,##0;\\-#,##0;0") }
+cell 0 3 12 Number(0.0) None s3
+cell 0 3 15 String("Filed income taxes") None s1
+cell 0 3 21 Number(150.0) None s2
+cell 0 3 22 Number(0.0) None s3
+cell 0 3 25 String("Filed income taxes") None s1
+cell 0 3 31 Number(150.0) None s2
+cell 0 3 32 Number(0.0) None s3
+cell 0 3 35 String("Filed income taxes") None s1
+cell 0 3 41 Number(150.0) None s2
+cell 0 3 42 Number(0.0) None s3
+cell 0 3 45 String("Filed income taxes") None s1
+cell 0 3 51 Number(150.0) None s2
+cell 0 3 52 Number(0.0) None s3
+cell 0 3 55 String("Filed income taxes") None s1
+cell 0 3 61 Number(150.0) None s2
+cell 0 3 62 Number(0.0) None s3
+… 9776 more lines, 8301 Cells, sha256 2bb649c18bb663ec8502bb55b50b0f43b6605684993f721bac2b02162206f6eb

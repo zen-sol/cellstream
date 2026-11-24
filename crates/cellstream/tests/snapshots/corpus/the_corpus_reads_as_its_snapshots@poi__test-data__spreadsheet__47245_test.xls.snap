@@ -1,0 +1,25 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/47245_test.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 TS_All Prods  Visible
+width 0 0 5
+width 0 1 4
+width 0 2 224
+width 0 3 28
+width 0 4 27
+width 0 5..=7 60
+width 0 8 46
+width 0 9 9
+width 0 10..=15 60
+width 0 16 27
+width 0 17 33
+error Corrupt: the xls is broken: a Cell does not come after the previous one (sheet 'TS_All Prods ', cell C2)

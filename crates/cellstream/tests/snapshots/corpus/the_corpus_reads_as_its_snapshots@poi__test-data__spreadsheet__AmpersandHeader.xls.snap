@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/AmpersandHeader.xls
+---
+property title None
+property subject None
+property author Some("Viru Gajanayake")
+property keywords None
+property description None
+property last_modified_by Some("Viru Gajanayake")
+property created Some(Timestamp { seconds: 1633763069 })
+property modified Some(Timestamp { seconds: 1633763266 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

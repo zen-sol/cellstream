@@ -1,0 +1,41 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/tests/testthat/sheets/geometry.xlsx
+---
+property title None
+property subject None
+property author Some("Microsoft Office User")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1491114107 })
+property modified Some(Timestamp { seconds: 1492230166 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("var1") None s0
+cell 0 2 2 String("var2") None s0
+cell 0 2 3 String("var3") None s0
+cell 0 3 1 String("aa") None s0
+cell 0 3 2 String("bb") None s0
+cell 0 3 3 String("cc") None s0
+cell 0 4 1 String("dd") None s0
+cell 0 4 2 String("ee") None s0
+cell 0 4 3 String("ff") None s0
+cell 0 5 1 String("gg") None s0
+cell 0 5 2 String("hh") None s0
+cell 0 5 3 String("ii") None s0
+sheet 1 warning_B6 Visible
+cell 1 2 1 String("var1") None s0
+cell 1 3 1 Number(1234.0) None s0
+cell 1 4 1 Number(2345.0) None s0
+cell 1 5 1 String("wtf") None s0
+sheet 2 warning_AT6 Visible
+cell 2 2 45 String("var1") None s0
+cell 2 3 45 Number(1234.0) None s0
+cell 2 4 45 Number(2345.0) None s0
+cell 2 5 45 String("wtf") None s0
+sheet 3 warning_AKE6 Visible
+cell 3 2 966 String("var3") None s0
+cell 3 3 966 Number(1234.0) None s0
+cell 3 4 966 Number(2345.0) None s0
+cell 3 5 966 String("wtf") None s0

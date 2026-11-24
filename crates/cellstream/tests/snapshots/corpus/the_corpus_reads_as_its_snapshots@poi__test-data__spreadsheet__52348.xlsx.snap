@@ -1,0 +1,277 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/52348.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 balance Visible
+width 0 0 23
+width 0 1 12
+width 0 2 82
+width 0 3 12
+width 0 4 82
+width 0 5 12
+width 0 6 105
+width 0 7 12
+width 0 8 93
+width 0 9..=10 12
+width 0 11 58
+width 0 12 47
+width 0 13 12
+width 0 14 93
+width 0 15 12
+width 0 16 17
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 0 0 Empty None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+cell 0 0 10 Empty None s0
+cell 0 0 11 Empty None s0
+cell 0 0 12 Empty None s0
+cell 0 0 13 Empty None s0
+cell 0 0 14 Empty None s0
+cell 0 0 15 Empty None s0
+cell 0 0 16 Empty None s0
+cell 0 1 0 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), right: None, bottom: None, left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 1 Empty None s1
+style 2 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("Category") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), right: None, bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 3 Empty None s3
+cell 0 1 4 String("Account") None s2
+style 4 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 5 String("Balance") None s4
+style 5 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 6 Empty None s5
+cell 0 1 7 Empty None s5
+cell 0 1 8 Empty None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 9 Empty None s6
+cell 0 1 10 String("Transaction") None s4
+cell 0 1 11 Empty None s5
+cell 0 1 12 Empty None s5
+cell 0 1 13 Empty None s5
+cell 0 1 14 Empty None s5
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 15 Empty None s7
+cell 0 1 16 Empty None s0
+cell 0 2 0 Empty None s0
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 2 1 Empty None s8
+style 9 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 2 2 Empty None s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 2 3 Empty None s10
+cell 0 2 4 Empty None s9
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 2 5 Empty None s11
+style 12 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 6 String("Opening") None s12
+cell 0 2 7 Empty None s11
+style 13 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 8 String("Ending") None s13
+style 14 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 2 9 Empty None s14
+cell 0 2 10 Empty None s11
+cell 0 2 11 String("Debit") None s12
+style 15 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 2 12 Empty None s15
+cell 0 2 13 Empty None s11
+style 16 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 14 String("Credit") None s16
+style 17 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 2 15 Empty None s17
+cell 0 2 16 Empty None s0
+cell 0 3 0 Empty None s0
+style 18 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 3 1 Empty None s18
+style 19 Style { font: Font { name: Some("DejaVu Sans"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 2 String("Food") None s19
+style 20 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 3 3 Empty None s20
+cell 0 3 4 String("City Bank") None s19
+cell 0 3 5 Empty None s20
+cell 0 3 6 Number(1000.0) None s19
+cell 0 3 7 Empty None s20
+cell 0 3 8 Number(800.0) None s19
+style 21 Style { font: Font { name: Some("DejaVu Sans"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 3 9 Empty None s21
+cell 0 3 10 Empty None s20
+style 22 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#") }
+cell 0 3 11 Number(200.0) None s22
+style 23 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 3 12 Empty None s23
+cell 0 3 13 Empty None s20
+style 24 Style { font: Font { name: Some("DejaVu Sans"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#0.#") }
+cell 0 3 14 Number(0.0) None s24
+style 25 Style { font: Font { name: Some("DejaVu Sans"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 3 15 Empty None s25
+cell 0 3 16 Empty None s0
+cell 0 4 0 Empty None s0
+cell 0 4 1 Empty None s18
+cell 0 4 2 String("Food") None s19
+cell 0 4 3 Empty None s20
+cell 0 4 4 String("J.P Morgan") None s19
+cell 0 4 5 Empty None s20
+cell 0 4 6 Number(500.0) None s19
+cell 0 4 7 Empty None s20
+cell 0 4 8 Number(400.0) None s19
+cell 0 4 9 Empty None s21
+cell 0 4 10 Empty None s20
+cell 0 4 11 Number(100.0) None s22
+cell 0 4 12 Empty None s23
+cell 0 4 13 Empty None s20
+cell 0 4 14 Number(0.0) None s24
+cell 0 4 15 Empty None s25
+cell 0 4 16 Empty None s0
+cell 0 5 0 Empty None s0
+cell 0 5 1 Empty None s18
+cell 0 5 2 String("Gas") None s19
+cell 0 5 3 Empty None s20
+cell 0 5 4 String("J.P Morgan") None s19
+cell 0 5 5 Empty None s20
+cell 0 5 6 Number(400.0) None s19
+cell 0 5 7 Empty None s20
+cell 0 5 8 Number(200.0) None s19
+cell 0 5 9 Empty None s21
+cell 0 5 10 Empty None s20
+cell 0 5 11 Number(200.0) None s22
+cell 0 5 12 Empty None s23
+cell 0 5 13 Empty None s20
+cell 0 5 14 Number(0.0) None s24
+cell 0 5 15 Empty None s25
+cell 0 5 16 Empty None s0
+cell 0 6 0 Empty None s0
+cell 0 6 1 Empty None s18
+cell 0 6 2 String("Clothes") None s19
+cell 0 6 3 Empty None s20
+cell 0 6 4 String("City Bank") None s19
+cell 0 6 5 Empty None s20
+cell 0 6 6 Number(800.0) None s19
+cell 0 6 7 Empty None s20
+cell 0 6 8 Number(700.0) None s19
+cell 0 6 9 Empty None s21
+cell 0 6 10 Empty None s20
+cell 0 6 11 Number(100.0) None s22
+cell 0 6 12 Empty None s23
+cell 0 6 13 Empty None s20
+cell 0 6 14 Number(0.0) None s24
+cell 0 6 15 Empty None s25
+cell 0 6 16 Empty None s0
+cell 0 7 0 Empty None s0
+cell 0 7 1 Empty None s18
+cell 0 7 2 String("Payrol") None s19
+cell 0 7 3 Empty None s20
+cell 0 7 4 String("City Bank") None s19
+cell 0 7 5 Empty None s20
+cell 0 7 6 Number(700.0) None s19
+cell 0 7 7 Empty None s20
+cell 0 7 8 Number(1700.0) None s19
+cell 0 7 9 Empty None s21
+cell 0 7 10 Empty None s20
+cell 0 7 11 Number(0.0) None s22
+cell 0 7 12 Empty None s23
+cell 0 7 13 Empty None s20
+cell 0 7 14 Number(1000.0) None s24
+cell 0 7 15 Empty None s25
+cell 0 7 16 Empty None s0
+cell 0 8 0 Empty None s0
+cell 0 8 1 Empty None s18
+cell 0 8 2 String("Business") None s19
+cell 0 8 3 Empty None s20
+cell 0 8 4 String("J.P Morgan") None s19
+cell 0 8 5 Empty None s20
+cell 0 8 6 Number(700.0) None s19
+cell 0 8 7 Empty None s20
+cell 0 8 8 Number(1700.0) None s19
+cell 0 8 9 Empty None s21
+cell 0 8 10 Empty None s20
+cell 0 8 11 Number(0.0) None s22
+cell 0 8 12 Empty None s23
+cell 0 8 13 Empty None s20
+cell 0 8 14 Number(1000.0) None s24
+cell 0 8 15 Empty None s25
+cell 0 8 16 Empty None s0
+cell 0 9 0 Empty None s0
+style 26 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 1 Empty None s26
+style 27 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 2 String("Totals") None s27
+style 28 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 3 Empty None s28
+cell 0 9 4 String("-") None s27
+cell 0 9 5 Empty None s28
+cell 0 9 6 String("-") None s27
+cell 0 9 7 Empty None s28
+style 29 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 8 String("-") None s29
+style 30 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 9 Empty None s30
+cell 0 9 10 Empty None s28
+cell 0 9 11 Number(600.25) None s29
+style 31 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 12 Empty None s31
+cell 0 9 13 Empty None s28
+style 32 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 14 Number(2000.0) None s32
+style 33 Style { font: Font { name: Some("DejaVu Sans"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 15 Empty None s33
+cell 0 9 16 Empty None s0
+cell 0 10 0 Empty None s0
+cell 0 10 1 Empty None s0
+cell 0 10 2 Empty None s0
+cell 0 10 3 Empty None s0
+cell 0 10 4 Empty None s0
+cell 0 10 5 Empty None s0
+cell 0 10 6 Empty None s0
+cell 0 10 7 Empty None s0
+cell 0 10 8 Empty None s0
+cell 0 10 9 Empty None s0
+cell 0 10 10 Empty None s0
+cell 0 10 11 Empty None s0
+cell 0 10 12 Empty None s0
+cell 0 10 13 Empty None s0
+cell 0 10 14 Empty None s0
+cell 0 10 15 Empty None s0
+cell 0 10 16 Empty None s0
+merge 0 CellRange { first_row: 1, last_row: 2, first_column: 2, last_column: 2 }
+merge 0 CellRange { first_row: 1, last_row: 2, first_column: 4, last_column: 4 }
+merge 0 CellRange { first_row: 1, last_row: 1, first_column: 5, last_column: 8 }
+merge 0 CellRange { first_row: 1, last_row: 1, first_column: 10, last_column: 14 }
+merge 0 CellRange { first_row: 2, last_row: 2, first_column: 8, last_column: 9 }
+merge 0 CellRange { first_row: 2, last_row: 2, first_column: 11, last_column: 12 }
+merge 0 CellRange { first_row: 2, last_row: 2, first_column: 14, last_column: 15 }
+merge 0 CellRange { first_row: 3, last_row: 3, first_column: 8, last_column: 9 }
+merge 0 CellRange { first_row: 3, last_row: 3, first_column: 11, last_column: 12 }
+merge 0 CellRange { first_row: 3, last_row: 3, first_column: 14, last_column: 15 }
+merge 0 CellRange { first_row: 4, last_row: 4, first_column: 8, last_column: 9 }
+merge 0 CellRange { first_row: 4, last_row: 4, first_column: 11, last_column: 12 }
+merge 0 CellRange { first_row: 4, last_row: 4, first_column: 14, last_column: 15 }
+merge 0 CellRange { first_row: 5, last_row: 5, first_column: 8, last_column: 9 }
+merge 0 CellRange { first_row: 5, last_row: 5, first_column: 11, last_column: 12 }
+merge 0 CellRange { first_row: 5, last_row: 5, first_column: 14, last_column: 15 }
+merge 0 CellRange { first_row: 6, last_row: 6, first_column: 8, last_column: 9 }
+merge 0 CellRange { first_row: 6, last_row: 6, first_column: 11, last_column: 12 }
+merge 0 CellRange { first_row: 6, last_row: 6, first_column: 14, last_column: 15 }
+merge 0 CellRange { first_row: 7, last_row: 7, first_column: 8, last_column: 9 }
+merge 0 CellRange { first_row: 7, last_row: 7, first_column: 11, last_column: 12 }
+merge 0 CellRange { first_row: 7, last_row: 7, first_column: 14, last_column: 15 }
+merge 0 CellRange { first_row: 8, last_row: 8, first_column: 8, last_column: 9 }
+merge 0 CellRange { first_row: 8, last_row: 8, first_column: 11, last_column: 12 }
+merge 0 CellRange { first_row: 8, last_row: 8, first_column: 14, last_column: 15 }
+merge 0 CellRange { first_row: 9, last_row: 9, first_column: 8, last_column: 9 }
+merge 0 CellRange { first_row: 9, last_row: 9, first_column: 14, last_column: 15 }

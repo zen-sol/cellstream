@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/drawingOneCellAnchor.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("User")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("User")
+property created Some(Timestamp { seconds: 1641791576 })
+property modified Some(Timestamp { seconds: 1641791975 })
+sheet 0 Лист1 Visible
+width 0 0 193
+sheet 1 Лист2 Visible
+sheet 2 Лист3 Visible

@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/51470.xlsx
+---
+property title None
+property subject None
+property author Some("kduraisa")
+property keywords None
+property description None
+property last_modified_by Some("kduraisa")
+property created Some(Timestamp { seconds: 1309783077 })
+property modified Some(Timestamp { seconds: 1309783460 })
+sheet 0 Pricing Details Visible

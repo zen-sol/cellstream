@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/DBCSSheetName.xls
+---
+property title None
+property subject None
+property author Some("madhuks")
+property keywords None
+property description None
+property last_modified_by Some("madhuks")
+property created Some(Timestamp { seconds: 1114692823 })
+property modified Some(Timestamp { seconds: 1114692862 })
+sheet 0 जा Visible
+sheet 1 एक Visible
+sheet 2 Sheet3 Visible

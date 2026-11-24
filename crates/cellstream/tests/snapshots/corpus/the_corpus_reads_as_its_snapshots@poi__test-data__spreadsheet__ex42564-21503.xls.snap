@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/ex42564-21503.xls
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords None
+property description Some("")
+property last_modified_by Some("W7504414")
+property created Some(Timestamp { seconds: 1092322278 })
+property modified Some(Timestamp { seconds: 1202372326 })
+sheet 0 Sheet2 Visible
+width 0 0..=255 64

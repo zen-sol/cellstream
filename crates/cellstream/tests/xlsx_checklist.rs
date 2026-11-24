@@ -6,6 +6,8 @@
 
 #[path = "common/checklist.rs"]
 mod checklist;
+#[path = "common/dump.rs"]
+mod dump;
 #[path = "../examples/common/formulas.rs"]
 mod formulas;
 #[expect(dead_code, reason = "the tests write each file on its own")]

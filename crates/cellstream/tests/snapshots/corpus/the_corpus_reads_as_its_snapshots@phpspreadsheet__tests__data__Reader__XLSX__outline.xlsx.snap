@@ -1,0 +1,43 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/outline.xlsx
+---
+property title None
+property subject None
+property author Some("Owen Leibman")
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1757654817 })
+property modified Some(Timestamp { seconds: 1757655626 })
+sheet 0 Sheet2 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Month") None s0
+cell 0 0 1 String("Sales") None s0
+cell 0 1 0 String("Jan") None s0
+cell 0 1 1 Number(100.0) None s0
+cell 0 2 0 String("Jan") None s0
+cell 0 2 1 Number(200.0) None s0
+cell 0 3 0 String("Jan") None s0
+cell 0 3 1 Number(300.0) None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 0 String("Jan Total") None s1
+cell 0 4 1 Number(600.0) Some("=SUBTOTAL(9,B2:B4)") s0
+cell 0 5 0 String("Feb") None s0
+cell 0 5 1 Number(101.0) None s0
+cell 0 6 0 String("Feb") None s0
+cell 0 6 1 Number(201.0) None s0
+cell 0 7 0 String("Feb Total") None s1
+cell 0 7 1 Number(302.0) Some("=SUBTOTAL(9,B6:B7)") s0
+cell 0 8 0 String("Mar") None s0
+cell 0 8 1 Number(102.0) None s0
+cell 0 9 0 String("Mar") None s0
+cell 0 9 1 Number(202.0) None s0
+cell 0 10 0 String("Mar") None s0
+cell 0 10 1 Number(302.0) None s0
+cell 0 11 0 String("Mar") None s0
+cell 0 11 1 Number(402.0) None s0
+cell 0 12 0 String("Mar Total") None s1
+cell 0 12 1 Number(1008.0) Some("=SUBTOTAL(9,B9:B12)") s0
+cell 0 14 0 String("Grand Total") None s1
+cell 0 14 1 Number(1910.0) Some("=SUBTOTAL(9,B2:B14)") s0

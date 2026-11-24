@@ -1,0 +1,237 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/46250.xls
+---
+property title None
+property subject None
+property author Some("Justin Neal")
+property keywords None
+property description None
+property last_modified_by Some("Matthew Koch")
+property created Some(Timestamp { seconds: 926018697 })
+property modified Some(Timestamp { seconds: 1347162098 })
+sheet 0 Item Info Hidden
+width 0 0..=1 68
+width 0 2 105
+width 0 3 257
+width 0 4 140
+width 0 5 137
+width 0 6 0
+width 0 7 38
+width 0 8 68
+width 0 9..=255 64
+style 0 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("UNFI") None s0
+cell 0 0 1 String("NB") None s0
+style 1 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("00000\\-00000") }
+cell 0 0 2 String("UPC") None s1
+style 2 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 3 String("Long Description") None s2
+style 3 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0\\-00000\\-00000\\-0") }
+cell 0 0 4 String("12 UPC") None s3
+style 4 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 5 String("Amy's Category") None s4
+cell 0 0 6 String("SCH Category") None s4
+cell 0 0 7 String("Pack") None s4
+cell 0 0 8 String("Size") None s4
+style 5 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(20278.0) None s5
+cell 0 1 1 String("033-795") None s5
+style 6 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("00000\\-00000") }
+cell 0 1 2 Number(4227200558.0) None s6
+style 7 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 3 String("LIS Refried Black Beans") None s7
+style 8 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0\\-00000\\-00000\\-0") }
+cell 0 1 4 Number(42272005581.0) None s8
+style 9 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 5 String("Beans") None s9
+cell 0 1 7 Number(12.0) None s9
+cell 0 1 8 String("15.4 OZ") None s9
+cell 0 2 0 Number(20279.0) None s5
+cell 0 2 1 String("033-787") None s5
+cell 0 2 2 Number(4227200589.0) None s6
+cell 0 2 3 String("LIS Traditional Refried Beas") None s7
+cell 0 2 4 Number(42272005895.0) None s8
+cell 0 2 5 String("Beans") None s9
+cell 0 2 7 Number(12.0) None s9
+cell 0 2 8 String("15.4 OZ") None s9
+cell 0 3 0 Number(20280.0) None s5
+cell 0 3 1 String("033-829") None s5
+cell 0 3 2 Number(4227200587.0) None s6
+cell 0 3 3 String("LIS Medium Chili") None s7
+cell 0 3 4 Number(42272005871.0) None s8
+cell 0 3 5 String("Chili") None s9
+cell 0 3 7 Number(12.0) None s9
+cell 0 3 8 String("14.7 OZ") None s9
+cell 0 4 0 Number(20281.0) None s5
+cell 0 4 1 String("033-837") None s5
+cell 0 4 2 Number(4227200588.0) None s6
+cell 0 4 3 String("LIS Spicy Chili") None s7
+cell 0 4 4 Number(42272005888.0) None s8
+cell 0 4 5 String("Chili") None s9
+cell 0 4 7 Number(12.0) None s9
+cell 0 4 8 String("14.7 OZ") None s9
+cell 0 5 0 Number(23711.0) None s5
+cell 0 5 1 String("033-811") None s5
+cell 0 5 2 Number(4227200583.0) None s6
+cell 0 5 3 String("LIS Lentil Soup") None s7
+cell 0 5 4 Number(42272005833.0) None s8
+cell 0 5 5 String("Soup") None s9
+cell 0 5 7 Number(12.0) None s9
+cell 0 5 8 String("14.5 OZ") None s9
+cell 0 6 0 Number(23712.0) None s5
+cell 0 6 1 String("033-803") None s5
+cell 0 6 2 Number(4227200584.0) None s6
+cell 0 6 3 String("LIS Split Pea Soup") None s7
+cell 0 6 4 Number(42272005840.0) None s8
+cell 0 6 5 String("Soup") None s9
+cell 0 6 7 Number(12.0) None s9
+cell 0 6 8 String("14.1 OZ") None s9
+cell 0 7 0 Number(23713.0) None s5
+cell 0 7 1 String("033-654") None s5
+cell 0 7 2 Number(4227200585.0) None s6
+cell 0 7 3 String("LIS Minestrone Soup") None s7
+cell 0 7 4 Number(42272005857.0) None s8
+cell 0 7 5 String("Soup") None s9
+cell 0 7 7 Number(12.0) None s9
+cell 0 7 8 String("14.1 OZ") None s9
+cell 0 8 0 Number(23714.0) None s5
+cell 0 8 1 String("033-662") None s5
+cell 0 8 2 Number(4227200586.0) None s6
+cell 0 8 3 String("LIS Chunky Tomato Bisque Soup") None s7
+cell 0 8 4 Number(42272005864.0) None s8
+cell 0 8 5 String("Soup") None s9
+cell 0 8 7 Number(12.0) None s9
+cell 0 8 8 String("14.5 OZ") None s9
+cell 0 9 0 String("DC") None s5
+cell 0 9 1 String("DC") None s5
+style 10 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("00000\\-00000") }
+cell 0 9 2 Number(4227200509.0) None s10
+style 11 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 3 String("Potato Leek Soup") None s11
+style 12 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0\\-00000\\-00000\\-0") }
+cell 0 9 4 Number(42272005093.0) None s12
+style 13 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 5 String("Soup") None s13
+cell 0 9 6 Empty None s13
+cell 0 9 7 Number(12.0) None s13
+cell 0 9 8 String("14.1 OZ") None s13
+cell 0 10 0 String("DC") None s5
+cell 0 10 1 String("DC") None s5
+cell 0 10 2 Number(4227200539.0) None s10
+cell 0 10 3 String("Corn Chowder Soup") None s11
+cell 0 10 4 Number(42272005390.0) None s12
+cell 0 10 5 String("Soup") None s13
+cell 0 10 6 Empty None s13
+cell 0 10 7 Number(12.0) None s13
+cell 0 10 8 String("14.1 OZ") None s13
+cell 0 11 0 Number(23718.0) None s5
+cell 0 11 1 String("033-464") None s5
+cell 0 11 2 Number(4227200540.0) None s10
+cell 0 11 3 String("Chunky Vegetable Soup") None s11
+cell 0 11 4 Number(42272005406.0) None s12
+cell 0 11 5 String("Soup") None s13
+cell 0 11 6 Empty None s13
+cell 0 11 7 Number(12.0) None s13
+cell 0 11 8 String("14.3 OZ") None s13
+cell 0 12 0 Number(23719.0) None s5
+cell 0 12 1 String("033-472") None s5
+cell 0 12 2 Number(4227200547.0) None s10
+cell 0 12 3 String("Fire Roasted Vegetable Soup") None s11
+cell 0 12 4 Number(42272005475.0) None s12
+cell 0 12 5 String("Soup") None s13
+cell 0 12 6 Empty None s13
+cell 0 12 7 Number(12.0) None s13
+cell 0 12 8 String("14.3 OZ") None s13
+cell 0 13 0 Number(23722.0) None s5
+cell 0 13 1 String("032-383") None s5
+cell 0 13 2 Number(4227200530.0) None s6
+cell 0 13 3 String("Black Bean Chili") None s7
+cell 0 13 4 Number(42272005307.0) None s8
+cell 0 13 5 String("Chili") None s9
+cell 0 13 7 Number(12.0) None s9
+cell 0 13 8 String("14.7 OZ") None s9
+cell 0 14 0 Number(23723.0) None s5
+cell 0 14 1 String("032-805") None s5
+cell 0 14 2 Number(4227200514.0) None s10
+cell 0 14 3 String("Alphabet Soup") None s11
+cell 0 14 4 Number(42272005147.0) None s12
+cell 0 14 5 String("Soup") None s13
+cell 0 14 6 Empty None s13
+cell 0 14 7 Number(12.0) None s13
+cell 0 14 8 String("14.1 OZ") None s13
+cell 0 15 0 String("DC") None s5
+cell 0 15 1 String("DC") None s5
+cell 0 15 2 Number(4227200534.0) None s10
+cell 0 15 3 String("Butternut Squash Soup") None s11
+cell 0 15 4 Number(42272005345.0) None s12
+cell 0 15 5 String("Soup") None s13
+cell 0 15 6 Empty None s13
+cell 0 15 7 Number(12.0) None s13
+cell 0 15 8 String("14.1 OZ") None s13
+cell 0 16 0 Number(23725.0) None s5
+cell 0 16 1 String("032-821") None s5
+cell 0 16 2 Number(4227200550.0) None s6
+cell 0 16 3 String("Traditional Refried Beans") None s7
+cell 0 16 4 Number(42272005505.0) None s8
+cell 0 16 5 String("Beans") None s9
+cell 0 16 7 Number(12.0) None s9
+cell 0 16 8 String("15.4 OZ") None s9
+cell 0 17 0 Number(23726.0) None s5
+cell 0 17 1 String("032-847") None s5
+cell 0 17 2 Number(4227200552.0) None s6
+cell 0 17 3 String("Refried Beans w Green Chilis") None s7
+cell 0 17 4 Number(42272005529.0) None s8
+cell 0 17 5 String("Beans") None s9
+cell 0 17 7 Number(12.0) None s9
+cell 0 17 8 String("15.4 OZ") None s9
+cell 0 18 0 Number(23727.0) None s5
+cell 0 18 1 String("032-839") None s5
+cell 0 18 2 Number(4227200551.0) None s6
+cell 0 18 3 String("Refried Black Beans") None s7
+cell 0 18 4 Number(42272005512.0) None s8
+cell 0 18 5 String("Beans") None s9
+cell 0 18 7 Number(12.0) None s9
+cell 0 18 8 String("15.4 OZ") None s9
+cell 0 19 0 Number(23728.0) None s5
+cell 0 19 1 String("033-563") None s5
+cell 0 19 2 Number(4227200400.0) None s6
+cell 0 19 3 String("Medium Salsa") None s7
+cell 0 19 4 Number(42272004003.0) None s8
+cell 0 19 5 String("Salsa") None s9
+cell 0 19 7 Number(6.0) None s9
+cell 0 19 8 String("17.5 OZ") None s9
+cell 0 20 0 Number(23729.0) None s5
+cell 0 20 1 String("033-571") None s5
+cell 0 20 2 Number(4227200401.0) None s6
+cell 0 20 3 String("Mild Salsa") None s7
+cell 0 20 4 Number(42272004010.0) None s8
+cell 0 20 5 String("Salsa") None s9
+cell 0 20 7 Number(6.0) None s9
+cell 0 20 8 String("17.5 OZ") None s9
+cell 0 21 0 Number(23730.0) None s5
+cell 0 21 1 String("033-589") None s5
+cell 0 21 2 Number(4227200402.0) None s6
+cell 0 21 3 String("Black Bean & Corn Salsa") None s7
+cell 0 21 4 Number(42272004027.0) None s8
+cell 0 21 5 String("Salsa") None s9
+cell 0 21 7 Number(12.0) None s9
+cell 0 21 8 String("17.5 OZ") None s9
+cell 0 22 0 Number(23731.0) None s5
+cell 0 22 1 String("033-233") None s5
+cell 0 22 2 Number(4227200580.0) None s10
+cell 0 22 3 String("LIS Butternut Squash Soup") None s11
+cell 0 22 4 Number(42272005802.0) None s12
+cell 0 22 5 String("Soup") None s13
+cell 0 22 6 Empty None s13
+cell 0 22 7 Number(12.0) None s13
+cell 0 22 8 String("14.1 OZ") None s13
+cell 0 23 0 Number(23732.0) None s5
+cell 0 23 1 String("033-241") None s5
+cell 0 23 2 Number(4227200581.0) None s10
+cell 0 23 3 String("LIS Cream of Tomato Soup") None s11
+cell 0 23 4 Number(42272005819.0) None s12
+cell 0 23 5 String("Soup") None s13
+cell 0 23 6 Empty None s13
+cell 0 23 7 Number(12.0) None s13
+… 1613 more lines, 1524 Cells, sha256 db36ceb93d5d53050b42907456fae36bda7a0ae815e8446374b170de1e7fa5a3

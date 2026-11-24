@@ -1,0 +1,23 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/xlsx/sheet_with_custom_date_formats_and_no_apply_number_format.xlsx
+---
+property title None
+property subject None
+property author Some("Adrien")
+property keywords None
+property description None
+property last_modified_by Some("Adrien")
+property created Some(Timestamp { seconds: 1463766638 })
+property modified Some(Timestamp { seconds: 1463782204 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(42382.0) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("GENERAL") }
+cell 0 0 1 Number(42382.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("MM/DD/YYYY") }
+cell 0 0 2 Date(Date { year: 2016, month: 1, day: 13 }) None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("MM/dd/YYYY") }
+cell 0 0 3 Date(Date { year: 2016, month: 1, day: 13 }) None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("H:MM:SS") }
+cell 0 0 4 Duration(Duration { micros: 17005000000 }) None s4

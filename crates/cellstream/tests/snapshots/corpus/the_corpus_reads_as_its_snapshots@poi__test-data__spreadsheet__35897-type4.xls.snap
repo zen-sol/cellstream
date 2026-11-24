@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/35897-type4.xls
+---
+error Encrypted: the xls is encrypted: reading it needs the password

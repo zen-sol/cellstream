@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6483562584932352.xls
+---
+error Corrupt: the Compound File cannot be read: Malformed FAT (FAT has 117 entries, but file has only 25 sectors)

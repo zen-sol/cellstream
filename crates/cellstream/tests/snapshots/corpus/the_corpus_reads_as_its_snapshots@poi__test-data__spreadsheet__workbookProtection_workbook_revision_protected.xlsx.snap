@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/workbookProtection_workbook_revision_protected.xlsx
+---
+property title None
+property subject None
+property author Some("Riccardo")
+property keywords None
+property description None
+property last_modified_by Some("Riccardo")
+property created Some(Timestamp { seconds: 1254824895 })
+property modified Some(Timestamp { seconds: 1254825280 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

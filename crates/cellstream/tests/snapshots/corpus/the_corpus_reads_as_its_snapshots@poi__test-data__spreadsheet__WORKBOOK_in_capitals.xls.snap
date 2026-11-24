@@ -1,0 +1,242 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/WORKBOOK_in_capitals.xls
+---
+property title Some("KAG Inventarliste Ampega Fonds 551")
+property subject None
+property author Some("Crystal Decisions")
+property keywords None
+property description Some("Powered by Crystal")
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+width 0 0 8
+width 0 1 174
+width 0 2 101
+width 0 3 47
+width 0 4 110
+width 0 5 104
+width 0 6 146
+width 0 7 102
+width 0 8 96
+width 0 9 143
+width 0 10..=255 48
+style 0 Style { font: Font { name: Some("Arial"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("Inventarliste für GALIPLAN Aktien Global AMI*") None s0
+cell 0 1 2 Empty None s0
+cell 0 1 3 Empty None s0
+cell 0 1 4 Empty None s0
+cell 0 1 5 Empty None s0
+cell 0 1 6 Empty None s0
+cell 0 1 7 Empty None s0
+style 1 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("per 27.10.2006") None s1
+cell 0 2 2 Empty None s1
+cell 0 2 3 Empty None s1
+cell 0 2 4 Empty None s1
+cell 0 2 5 Empty None s1
+cell 0 2 6 Empty None s1
+cell 0 2 7 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 String("Fondsvermögen") None s2
+cell 0 5 2 Empty None s2
+style 3 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 5 3 Number(8182539.17) None s3
+cell 0 5 4 Empty None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 5 Empty None s4
+cell 0 6 1 Empty None s2
+cell 0 6 2 Empty None s2
+cell 0 6 3 Empty None s3
+cell 0 6 4 Empty None s3
+cell 0 6 5 Empty None s4
+style 5 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 1 String("Umlaufende Anteile") None s5
+cell 0 7 2 Empty None s5
+style 6 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 7 3 Number(81599.0) None s6
+cell 0 7 4 Empty None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 5 Empty None s7
+cell 0 8 1 String("Anteilwert") None s5
+cell 0 8 2 Empty None s5
+cell 0 8 3 Number(100.28) None s6
+cell 0 8 4 Empty None s6
+cell 0 8 5 Empty None s7
+cell 0 9 1 String("Aufschlag") None s5
+cell 0 9 2 Empty None s5
+cell 0 9 3 Number(5.0) None s6
+cell 0 9 4 Empty None s6
+cell 0 9 5 Empty None s7
+cell 0 10 1 String("Ausgabepreis") None s5
+cell 0 10 2 Empty None s5
+cell 0 10 3 Number(105.29) None s6
+cell 0 10 4 Empty None s6
+cell 0 10 5 Empty None s7
+cell 0 11 1 String("Barvermögen") None s2
+cell 0 11 2 Empty None s2
+cell 0 11 3 Number(437118.63) None s3
+cell 0 11 4 Empty None s3
+cell 0 11 5 Empty None s4
+cell 0 12 1 String("Initial Margin FTK FW") None s5
+cell 0 12 2 Empty None s5
+cell 0 12 3 Number(0.0) None s6
+cell 0 12 4 Empty None s6
+cell 0 12 5 Empty None s7
+cell 0 13 1 String("Variation Margin FTK FW") None s5
+cell 0 13 2 Empty None s5
+cell 0 13 3 Number(162483.6) None s6
+cell 0 13 4 Empty None s6
+cell 0 13 5 Empty None s7
+cell 0 14 1 String("Variation Margin FTK BW") None s5
+cell 0 14 2 Empty None s5
+cell 0 14 3 Number(59112.5) None s6
+cell 0 14 4 Empty None s6
+cell 0 14 5 Empty None s7
+style 8 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 1 String("WP-Name") None s8
+style 9 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 2 String("ISIN") None s9
+cell 0 17 3 String("Whg.") None s9
+cell 0 17 4 String("Anzahl") None s9
+cell 0 17 5 String("Bewertungskurs") None s9
+cell 0 17 6 String("Volumen in Depotwhg.") None s9
+cell 0 17 7 String("Fremdwhg.kurs") None s9
+cell 0 17 8 String("Einstandskurs") None s9
+style 10 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 9 String("Buchwert DW") None s10
+cell 0 18 1 String("Aktien Inland") None s8
+style 11 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 18 6 Number(3005922.49) None s11
+style 12 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 19 1 String("Celesio AG") None s12
+style 13 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 19 2 String("DE000CLS1001") None s13
+cell 0 19 3 String("EUR") None s13
+style 14 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 19 4 Number(500.0) None s14
+style 15 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.0000") }
+cell 0 19 5 Number(41.14) None s15
+cell 0 19 6 Number(20570.0) None s14
+cell 0 19 7 Number(1.0) None s15
+cell 0 19 8 Number(42.420519999999996) None s14
+style 16 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 19 9 Number(21210.260000000002) None s16
+cell 0 20 1 String("E.ON AG ADR") None s12
+cell 0 20 2 String("US2687801033") None s13
+cell 0 20 3 String("USD") None s13
+cell 0 20 4 Number(600.0) None s14
+cell 0 20 5 Number(39.7) None s15
+cell 0 20 6 Number(18784.75) None s14
+cell 0 20 7 Number(1.26805) None s15
+cell 0 20 8 Number(39.7419) None s14
+cell 0 20 9 Number(18821.65) None s16
+cell 0 21 1 String("Suess Microtec AG") None s12
+cell 0 21 2 String("DE0007226706") None s13
+cell 0 21 3 String("EUR") None s13
+cell 0 21 4 Number(2600.0) None s14
+cell 0 21 5 Number(7.91) None s15
+cell 0 21 6 Number(20566.0) None s14
+cell 0 21 7 Number(1.0) None s15
+cell 0 21 8 Number(8.094319) None s14
+cell 0 21 9 Number(21045.23) None s16
+cell 0 22 1 String("STRATEC Biomedical Systems AG") None s12
+cell 0 22 2 String("DE0007289001") None s13
+cell 0 22 3 String("EUR") None s13
+cell 0 22 4 Number(4100.0) None s14
+cell 0 22 5 Number(20.990000000000002) None s15
+cell 0 22 6 Number(86059.0) None s14
+cell 0 22 7 Number(1.0) None s15
+cell 0 22 8 Number(20.270246) None s14
+cell 0 22 9 Number(83108.01) None s16
+cell 0 23 1 Empty None s12
+cell 0 24 1 String("Jungheinrich AG") None s12
+cell 0 24 2 String("DE0006219934") None s13
+cell 0 24 3 String("EUR") None s13
+cell 0 24 4 Number(1000.0) None s14
+cell 0 24 5 Number(24.7) None s15
+cell 0 24 6 Number(24700.0) None s14
+cell 0 24 7 Number(1.0) None s15
+cell 0 24 8 Number(20.589019999999998) None s14
+cell 0 24 9 Number(20589.02) None s16
+cell 0 25 1 String("Gildemeister AG") None s12
+cell 0 25 2 String("DE0005878003") None s13
+cell 0 25 3 String("EUR") None s13
+cell 0 25 4 Number(7900.0) None s14
+cell 0 25 5 Number(7.8) None s15
+cell 0 25 6 Number(61620.0) None s14
+cell 0 25 7 Number(1.0) None s15
+cell 0 25 8 Number(7.7922519999999995) None s14
+cell 0 25 9 Number(61558.79) None s16
+cell 0 26 1 String("Deutsche Börse AG") None s12
+cell 0 26 2 String("DE0005810055") None s13
+cell 0 26 3 String("EUR") None s13
+cell 0 26 4 Number(150.0) None s14
+cell 0 26 5 Number(125.59) None s15
+cell 0 26 6 Number(18838.5) None s14
+cell 0 26 7 Number(1.0) None s15
+cell 0 26 8 Number(100.96860000000001) None s14
+cell 0 26 9 Number(15145.29) None s16
+cell 0 27 1 String("ThyssenKrupp AG") None s12
+cell 0 27 2 String("DE0007500001") None s13
+cell 0 27 3 String("EUR") None s13
+cell 0 27 4 Number(4800.0) None s14
+cell 0 27 5 Number(30.12) None s15
+cell 0 27 6 Number(144576.0) None s14
+cell 0 27 7 Number(1.0) None s15
+cell 0 27 8 Number(21.875165) None s14
+cell 0 27 9 Number(105000.79000000001) None s16
+cell 0 28 1 String("Commerzbank AG") None s12
+cell 0 28 2 String("DE0008032004") None s13
+cell 0 28 3 String("EUR") None s13
+cell 0 28 4 Number(1490.0) None s14
+cell 0 28 5 Number(27.95) None s15
+cell 0 28 6 Number(41645.5) None s14
+cell 0 28 7 Number(1.0) None s15
+cell 0 28 8 Number(27.265442999999998) None s14
+cell 0 28 9 Number(40625.51) None s16
+cell 0 29 1 String("Salzgitter AG") None s12
+cell 0 29 2 String("DE0006202005") None s13
+cell 0 29 3 String("EUR") None s13
+cell 0 29 4 Number(1850.0) None s14
+cell 0 29 5 Number(85.15) None s15
+cell 0 29 6 Number(157527.5) None s14
+cell 0 29 7 Number(1.0) None s15
+cell 0 29 8 Number(57.453914) None s14
+cell 0 29 9 Number(106289.74) None s16
+cell 0 30 1 String("Volkswagen AG St.") None s12
+cell 0 30 2 String("DE0007664005") None s13
+cell 0 30 3 String("EUR") None s13
+cell 0 30 4 Number(1830.0) None s14
+cell 0 30 5 Number(78.7) None s15
+cell 0 30 6 Number(144021.0) None s14
+cell 0 30 7 Number(1.0) None s15
+cell 0 30 8 Number(47.826175000000006) None s14
+cell 0 30 9 Number(87521.90000000001) None s16
+cell 0 31 1 String("Deutsche Bank AG") None s12
+cell 0 31 2 String("DE0005140008") None s13
+cell 0 31 3 String("EUR") None s13
+cell 0 31 4 Number(1150.0) None s14
+cell 0 31 5 Number(98.55) None s15
+cell 0 31 6 Number(113332.5) None s14
+cell 0 31 7 Number(1.0) None s15
+cell 0 31 8 Number(88.101287) None s14
+cell 0 31 9 Number(101316.48) None s16
+cell 0 32 1 String("BASF AG") None s12
+cell 0 32 2 String("DE0005151005") None s13
+cell 0 32 3 String("EUR") None s13
+cell 0 32 4 Number(300.0) None s14
+cell 0 32 5 Number(68.92) None s15
+cell 0 32 6 Number(20676.0) None s14
+cell 0 32 7 Number(1.0) None s15
+cell 0 32 8 Number(67.818533) None s14
+cell 0 32 9 Number(20345.56) None s16
+cell 0 33 1 String("Lufthansa AG Vz.") None s12
+cell 0 33 2 String("DE0008232125") None s13
+cell 0 33 3 String("EUR") None s13
+cell 0 33 4 Number(8000.0) None s14
+cell 0 33 5 Number(17.7) None s15
+cell 0 33 6 Number(141600.0) None s14
+cell 0 33 7 Number(1.0) None s15
+… 1945 more lines, 1889 Cells, sha256 c48cabd2920cd5ef859a0ac70fa18cd15ba222028d4d1599bdfe3f95514ce97a

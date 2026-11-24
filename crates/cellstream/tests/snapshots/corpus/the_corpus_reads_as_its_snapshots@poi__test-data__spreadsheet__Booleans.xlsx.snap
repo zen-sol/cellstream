@@ -1,0 +1,24 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/Booleans.xlsx
+---
+property title None
+property subject None
+property author Some("Nick Burch")
+property keywords None
+property description None
+property last_modified_by Some("Nick Burch")
+property created Some(Timestamp { seconds: 1199878324 })
+property modified Some(Timestamp { seconds: 1199878505 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Bool(true) Some("=TRUE()") s0
+cell 0 0 2 String("true from f") None s0
+cell 0 1 0 Bool(true) None s0
+cell 0 1 2 String("true from copy") None s0
+cell 0 3 0 Bool(false) Some("=FALSE()") s0
+cell 0 3 2 String("false from f") None s0
+cell 0 4 0 Bool(false) None s0
+cell 0 4 2 String("false from copy") None s0
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

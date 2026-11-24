@@ -1,0 +1,22 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.5087.xlsx
+---
+property title None
+property subject None
+property author Some("Owen Leibman")
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1793738524 })
+property modified Some(Timestamp { seconds: 1794123556 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(2.0) Some("=k_2") s0
+cell 0 1 0 String("hello") Some("=k_hello") s0
+cell 0 2 0 Number(-2.5) Some("=k_neg2point5") s0
+cell 0 3 0 Bool(true) Some("=k_true") s0
+cell 0 4 0 Number(42.0) Some("='X ''Q1'' '!$A$1") s0
+cell 0 5 0 Number(42.0) Some("=weirdsheetname") s0
+sheet 1 X 'Q1'  Visible
+cell 1 0 0 Number(42.0) None s0

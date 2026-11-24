@@ -1,0 +1,248 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/51670.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 SBNReport Visible
+width 0 0 120
+width 0 1 48
+width 0 2 36
+width 0 3 7
+width 0 4 72
+width 0 5 5
+width 0 6 67
+width 0 7 5
+width 0 8 84
+width 0 9 7
+width 0 10 96
+width 0 11 17
+width 0 12 24
+width 0 13 72
+width 0 14 7
+width 0 15 131
+width 0 16 1
+width 0 17 2
+width 0 18 77
+width 0 19..=20 2
+width 0 21 77
+width 0 22 2
+width 0 23 1
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Empty None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+cell 0 0 10 Empty None s0
+cell 0 0 11 Empty None s0
+cell 0 0 12 Empty None s0
+cell 0 0 13 Empty None s0
+cell 0 0 14 Empty None s0
+cell 0 0 15 Empty None s0
+cell 0 0 16 Empty None s0
+cell 0 0 17 Empty None s0
+cell 0 0 18 Empty None s0
+cell 0 0 19 Empty None s0
+cell 0 0 20 Empty None s0
+cell 0 0 21 Empty None s0
+cell 0 0 22 Empty None s0
+cell 0 0 23 Empty None s0
+style 1 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Date Printed : 01/08/2011") None s1
+cell 0 1 1 Empty None s1
+cell 0 1 2 Empty None s1
+cell 0 1 3 Empty None s0
+cell 0 1 4 Empty None s0
+cell 0 1 5 Empty None s0
+style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(13.95), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 6 String("Share Repurchase Report") None s2
+cell 0 1 7 Empty None s2
+cell 0 1 8 Empty None s2
+cell 0 1 9 Empty None s2
+cell 0 1 10 Empty None s2
+cell 0 1 11 Empty None s2
+cell 0 1 12 Empty None s2
+cell 0 1 13 Empty None s2
+cell 0 1 14 Empty None s0
+cell 0 1 15 Empty None s0
+cell 0 1 16 Empty None s0
+cell 0 1 17 Empty None s0
+cell 0 1 18 Empty None s0
+cell 0 1 19 Empty None s0
+cell 0 1 20 Empty None s0
+cell 0 1 21 Empty None s0
+cell 0 1 22 Empty None s0
+cell 0 1 23 Empty None s0
+cell 0 2 0 Empty None s1
+cell 0 2 1 Empty None s1
+cell 0 2 2 Empty None s1
+cell 0 2 3 Empty None s0
+style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 4 String("Trading Date (yyyy/mm/dd)") None s3
+cell 0 2 5 Empty None s0
+cell 0 2 6 Empty None s2
+cell 0 2 7 Empty None s2
+cell 0 2 8 Empty None s2
+cell 0 2 9 Empty None s2
+cell 0 2 10 Empty None s2
+cell 0 2 11 Empty None s2
+cell 0 2 12 Empty None s2
+cell 0 2 13 Empty None s2
+cell 0 2 14 Empty None s0
+style 4 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 15 String("Purchase\nMethod") None s4
+cell 0 2 16 Empty None s4
+style 5 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 17 String("Number of such securities purchased on the Exchange in the Year to Date (since Ord. Resolution)") None s5
+cell 0 2 18 Empty None s5
+cell 0 2 19 Empty None s0
+cell 0 2 20 String("% of Issued Share Capital at Time Ord. Resolution Passed Acquired on the Exchange Since Date of Resolution") None s5
+cell 0 2 21 Empty None s5
+cell 0 2 22 Empty None s5
+cell 0 2 23 Empty None s0
+cell 0 3 0 String("Company") None s3
+cell 0 3 1 String("Stock\nCode") None s5
+cell 0 3 2 String("Sec.\nType") None s4
+cell 0 3 3 Empty None s4
+cell 0 3 4 Empty None s3
+cell 0 3 5 String("Shares\nPurchased") None s5
+cell 0 3 6 Empty None s5
+cell 0 3 7 Empty None s0
+cell 0 3 8 String("Unit or\nHighest\nPrice ($)") None s5
+cell 0 3 9 Empty None s0
+cell 0 3 10 String("Lowest\nUnit\nPrice ($)") None s5
+cell 0 3 11 Empty None s0
+cell 0 3 12 String("Total Paid\n($)") None s4
+cell 0 3 13 Empty None s4
+cell 0 3 14 Empty None s0
+cell 0 3 15 Empty None s4
+cell 0 3 16 Empty None s4
+cell 0 3 17 Empty None s5
+cell 0 3 18 Empty None s5
+cell 0 3 19 Empty None s0
+cell 0 3 20 Empty None s5
+cell 0 3 21 Empty None s5
+cell 0 3 22 Empty None s5
+cell 0 3 23 Empty None s0
+cell 0 4 0 Empty None s3
+cell 0 4 1 Empty None s5
+cell 0 4 2 Empty None s4
+cell 0 4 3 Empty None s4
+cell 0 4 4 Empty None s0
+cell 0 4 5 Empty None s5
+cell 0 4 6 Empty None s5
+cell 0 4 7 Empty None s0
+cell 0 4 8 Empty None s5
+cell 0 4 9 Empty None s0
+cell 0 4 10 Empty None s5
+cell 0 4 11 Empty None s0
+cell 0 4 12 Empty None s4
+cell 0 4 13 Empty None s4
+cell 0 4 14 Empty None s0
+cell 0 4 15 Empty None s0
+cell 0 4 16 Empty None s0
+style 6 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 17 String("(a)") None s6
+cell 0 4 18 Empty None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 19 Empty None s7
+cell 0 4 20 Empty None s7
+cell 0 4 21 Empty None s7
+cell 0 4 22 Empty None s7
+cell 0 4 23 Empty None s0
+cell 0 5 0 Empty None s7
+cell 0 5 1 Empty None s7
+cell 0 5 2 Empty None s7
+cell 0 5 3 Empty None s7
+cell 0 5 4 Empty None s7
+cell 0 5 5 Empty None s7
+cell 0 5 6 Empty None s7
+cell 0 5 7 Empty None s7
+cell 0 5 8 Empty None s7
+cell 0 5 9 Empty None s7
+cell 0 5 10 Empty None s7
+cell 0 5 11 Empty None s7
+cell 0 5 12 Empty None s7
+cell 0 5 13 Empty None s7
+cell 0 5 14 Empty None s7
+cell 0 5 15 Empty None s7
+cell 0 5 16 Empty None s0
+cell 0 5 17 Empty None s6
+cell 0 5 18 Empty None s6
+cell 0 5 19 Empty None s7
+cell 0 5 20 Empty None s7
+cell 0 5 21 Empty None s7
+cell 0 5 22 Empty None s7
+cell 0 5 23 Empty None s0
+cell 0 6 0 Empty None s0
+cell 0 6 1 Empty None s0
+cell 0 6 2 Empty None s0
+cell 0 6 3 Empty None s0
+cell 0 6 4 Empty None s0
+cell 0 6 5 Empty None s0
+cell 0 6 6 Empty None s0
+cell 0 6 7 Empty None s0
+cell 0 6 8 Empty None s0
+cell 0 6 9 Empty None s0
+cell 0 6 10 Empty None s0
+cell 0 6 11 Empty None s0
+cell 0 6 12 Empty None s0
+cell 0 6 13 Empty None s0
+cell 0 6 14 Empty None s0
+cell 0 6 15 Empty None s0
+cell 0 6 16 Empty None s0
+cell 0 6 17 Empty None s0
+cell 0 6 18 Empty None s0
+cell 0 6 19 Empty None s0
+cell 0 6 20 Empty None s0
+cell 0 6 21 Empty None s0
+cell 0 6 22 Empty None s0
+cell 0 6 23 Empty None s0
+style 8 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("CASH FIN SER GP") None s8
+style 9 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 1 String("510") None s9
+style 10 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 2 String("ORD") None s10
+cell 0 7 3 Empty None s10
+cell 0 7 4 String("2011/07/29") None s8
+cell 0 7 5 String("1,350,000") None s9
+cell 0 7 6 Empty None s9
+cell 0 7 7 String("HKD 0.18") None s9
+cell 0 7 8 Empty None s9
+cell 0 7 9 Empty None s9
+cell 0 7 10 String("HKD 0.176") None s9
+cell 0 7 11 String("HKD 239,046.00") None s9
+cell 0 7 12 Empty None s9
+cell 0 7 13 Empty None s9
+cell 0 7 14 Empty None s9
+cell 0 7 15 String("Exchange") None s10
+cell 0 7 16 Empty None s10
+cell 0 7 17 Empty None s10
+cell 0 7 18 String("13,086,000") None s9
+cell 0 7 19 Empty None s9
+cell 0 7 20 Empty None s9
+cell 0 7 21 String("0.365") None s9
+cell 0 7 22 Empty None s9
+cell 0 7 23 Empty None s8
+cell 0 8 0 String("HSBCDRAGON FUND") None s8
+cell 0 8 1 String("820") None s9
+cell 0 8 2 String("FUND") None s10
+cell 0 8 3 Empty None s10
+cell 0 8 4 String("2011/07/29") None s8
+cell 0 8 5 String("8,500") None s9
+cell 0 8 6 Empty None s9
+cell 0 8 7 String("HKD 7.9547") None s9
+… 357 more lines, 280 Cells, sha256 f98c069ede1c9787450e93f106cf02982fb8112f0c5653693ba39dcc5ef3d42f

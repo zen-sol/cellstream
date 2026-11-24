@@ -1,0 +1,86 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/IfNaTestCaseData.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some("Ross")
+property created Some(Timestamp { seconds: 1203280472 })
+property modified Some(Timestamp { seconds: 1627495243 })
+sheet 0 Read Me Visible
+width 0 0 760
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("This spreadsheet contains various test cases for the IFNA function.") None s0
+cell 0 1 0 String("Name of the main junit test class which uses this spreadsheet:") None s0
+cell 0 2 0 String("org.apache.poi.ss.formula.functions.TestIfnaFromSpreadsheet") None s0
+cell 0 3 0 String("(The content of cell 'Read Me'!A3 is confirmed by the test)") None s0
+cell 0 5 0 String("Every sheet besides this first one contains formula evaluation test cases in a standardised format.") None s0
+cell 0 6 0 String("On row 4 of each sheet, in columns B,C,D there are the column headings \"Formula\", \"Expected Result\" and \"Comment\"") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("The test iterates down from row 5 onward  until a the text \"<end>\" is found in column A.   Rows with \"<skip>\" in column A are ignored (useful for currently unsupported behaviour).  Otherwise column A can be used for commenting the group of rows below. ") None s1
+cell 0 8 0 String("If the evaluated result of column B does not match the expected result in column C, the junit test will report a failure.  Test failures get annotated with the section and row comments, if any.") None s1
+cell 0 9 0 String("Besides the first 4 columns, row 5 onwards, the junit test does not inspect any other cells in the sheet.  The other cells can be used freely to set up test data.") None s1
+cell 0 10 0 String("Care should be taken to not only make the values in column C match those in column B, but also to make sure column C contains only simple literal values.  This can be achieved easily by 'pasting special' from column B to C, selecting the 'as values' option.") None s1
+sheet 1 Ifna Visible
+width 1 0 45
+width 1 1 112
+width 1 2 107
+width 1 3 313
+width 1 4 63
+width 1 5 54
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 1 String("Sheet Comment:") None s2
+cell 1 0 2 String("Tests for IFNA(test-value,default-value)") None s0
+cell 1 1 1 Empty None s2
+cell 1 3 1 String("Formula") None s2
+cell 1 3 2 String("Expected Result") None s2
+cell 1 3 3 String("Comment") None s2
+cell 1 3 4 String("Test data") None s2
+cell 1 3 5 String("Default") None s2
+cell 1 4 1 Number(-1.0) Some("=IFNA(E5,F5)") s0
+cell 1 4 2 Number(-1.0) None s0
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 4 3 String("Testing numeric values") None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 4 4 Number(-1.0) None s4
+cell 1 4 5 Number(42.0) None s0
+cell 1 5 1 Number(42.0) Some("=IFNA(E6,F6)") s0
+cell 1 5 2 Number(42.0) None s0
+cell 1 5 3 String("Testing an N/A value with a numeric default") None s3
+cell 1 5 4 Error(Na) Some("=NA()") s4
+cell 1 5 5 Number(42.0) None s0
+cell 1 6 1 Error(Div0) Some("=IFNA(E7,F7)") s0
+cell 1 6 2 Error(Div0) None s0
+cell 1 6 3 String("Testing a division-by-zero error") None s3
+cell 1 6 4 Error(Div0) Some("=1/0") s4
+cell 1 6 5 Number(42.0) None s0
+cell 1 7 1 Number(0.0) Some("=IFNA(E8,F8)") s0
+cell 1 7 2 Number(0.0) None s0
+cell 1 7 3 String("Testing a blank value") None s3
+cell 1 7 4 Empty None s4
+cell 1 7 5 Number(42.0) None s0
+cell 1 8 1 String("\"a1\"") Some("=IFNA(E9,F9)") s0
+cell 1 8 2 String("\"a1\"") None s0
+cell 1 8 3 String("Testing a string value") None s3
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 8 4 String("\"a1\"") None s5
+cell 1 8 5 String("\"a2\"") None s0
+cell 1 9 1 String("\"a2\"") Some("=IFNA(E10,F10)") s0
+cell 1 9 2 String("\"a2\"") None s0
+cell 1 9 3 String("Testing an N/A value with a string default") None s3
+cell 1 9 4 Error(Na) Some("=NA()") s5
+cell 1 9 5 String("\"a2\"") None s0
+cell 1 10 1 Number(42.0) Some("=IFNA(E11,F11)") s0
+cell 1 10 2 Number(42.0) None s0
+cell 1 10 3 String("Testing a numeric value with an error in the default") None s3
+cell 1 10 4 Number(42.0) None s5
+cell 1 10 5 Error(Div0) Some("=1/0") s0
+cell 1 11 1 Error(Div0) Some("=IFNA(E12,F12)") s0
+cell 1 11 2 Error(Div0) None s0
+cell 1 11 3 String("Testing an N/A value with an error in the default") None s3
+cell 1 11 4 Error(Na) Some("=NA()") s5
+cell 1 11 5 Error(Div0) Some("=1/0") s0
+cell 1 12 0 String("<end>") None s0

@@ -1,0 +1,74 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/58747.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("openpyxl")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("sergio.nalin")
+property created Some(Timestamp { seconds: 1450184000 })
+property modified Some(Timestamp { seconds: 1450344064 })
+sheet 0 Orders Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Created on") None s0
+cell 0 0 1 String("Created by") None s0
+cell 0 0 2 String("Customer") None s0
+cell 0 0 3 String("Order #") None s0
+cell 0 0 4 String("Category") None s0
+cell 0 0 5 String("Item Number") None s0
+cell 0 0 6 String("QTY") None s0
+cell 0 0 7 String("Item Number") None s0
+cell 0 0 8 String("QTY") None s0
+cell 0 0 9 String("Tires to Load") None s0
+cell 0 0 10 String("Tires to Pickup") None s0
+cell 0 0 11 String("Service Location") None s0
+cell 0 0 12 String("Timeframe at Location - start") None s0
+cell 0 0 13 String("Timeframe at Location - end") None s0
+cell 0 0 14 String("Tags") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\\-mm\\-dd\\ h:mm") }
+cell 0 1 0 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 15 }, hour: 22, minute: 50, second: 8, microsecond: 0 }) None s1
+cell 0 1 1 String("Justin VanDervort") None s0
+cell 0 1 2 String("Bob dipshit") None s0
+cell 0 1 3 String("4") None s0
+cell 0 1 4 String("Active") None s0
+cell 0 1 5 String("a234") None s0
+cell 0 1 6 Number(2.0) None s0
+cell 0 1 7 String("a454") None s0
+cell 0 1 8 Number(1.0) None s0
+cell 0 1 9 Number(3.0) None s0
+cell 0 1 10 Number(3.0) None s0
+cell 0 1 11 String("19 Front St, Binghamton, NY 13905, USA") None s0
+cell 0 1 12 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 16 }, hour: 11, minute: 0, second: 0, microsecond: 1 }) None s1
+cell 0 1 13 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 16 }, hour: 13, minute: 44, second: 59, microsecond: 999999 }) None s1
+cell 0 2 0 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 15 }, hour: 23, minute: 33, second: 36, microsecond: 0 }) None s1
+cell 0 2 1 String("Justin VanDervort") None s0
+cell 0 2 2 String("Bob dipshit") None s0
+cell 0 2 3 String("5") None s0
+cell 0 2 4 String("Active") None s0
+cell 0 2 5 String("test") None s0
+cell 0 2 6 Number(2.0) None s0
+cell 0 2 9 Number(2.0) None s0
+cell 0 2 10 Number(2.0) None s0
+cell 0 2 11 String("196 Robinson St, Binghamton, NY 13904, USA") None s0
+cell 0 2 12 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 16 }, hour: 11, minute: 0, second: 0, microsecond: 1 }) None s1
+cell 0 2 13 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 16 }, hour: 15, minute: 59, second: 59, microsecond: 999999 }) None s1
+cell 0 3 0 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 14 }, hour: 16, minute: 2, second: 54, microsecond: 0 }) None s1
+cell 0 3 1 String("Justin VanDervort") None s0
+cell 0 3 2 String("Jim ") None s0
+cell 0 3 3 String("1") None s0
+cell 0 3 4 String("Active") None s0
+cell 0 3 9 Number(0.0) None s0
+cell 0 3 11 String("185 Shady Hill Rd, Apalachin, NY 13732, USA") None s0
+cell 0 3 12 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 16 }, hour: 14, minute: 0, second: 0, microsecond: 1 }) None s1
+cell 0 3 13 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 16 }, hour: 17, minute: 0, second: 0, microsecond: 1 }) None s1
+cell 0 4 0 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 15 }, hour: 22, minute: 28, second: 21, microsecond: 0 }) None s1
+cell 0 4 1 String("Justin VanDervort") None s0
+cell 0 4 2 String("Jim ") None s0
+cell 0 4 3 String("2") None s0
+cell 0 4 4 String("Pending") None s0
+cell 0 4 9 Number(0.0) None s0
+cell 0 4 11 String("19 Kneeland Ave, Binghamton, NY 13905, USA") None s0
+cell 0 4 12 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 16 }, hour: 14, minute: 0, second: 0, microsecond: 1 }) None s1
+cell 0 4 13 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 16 }, hour: 21, minute: 0, second: 0, microsecond: 0 }) None s1

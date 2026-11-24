@@ -1,0 +1,46 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/54436.xlsx
+---
+property title None
+property subject None
+property author Some("Yuri Kruglov")
+property keywords None
+property description None
+property last_modified_by Some("Yuri Kruglov")
+property created Some(Timestamp { seconds: 1357912055 })
+property modified Some(Timestamp { seconds: 1357914355 })
+sheet 0 Sheet1 Visible
+width 0 0 91
+width 0 1 87
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Category") None s0
+cell 0 0 1 String("Question") None s0
+cell 0 0 2 String("Score") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Category 1") None s1
+cell 0 1 1 String("Question 1") None s1
+cell 0 1 2 Number(1.0) None s1
+cell 0 2 0 String("Category 1") None s1
+cell 0 2 1 String("Question 2") None s1
+cell 0 2 2 Number(2.0) None s1
+cell 0 3 0 String("Category 2") None s1
+cell 0 3 1 String("Question 3") None s1
+cell 0 3 2 Number(3.0) None s1
+cell 0 4 0 String("Category 2") None s1
+cell 0 4 1 String("Question 4") None s1
+cell 0 4 2 Number(4.0) None s1
+cell 0 5 0 String("Category 2") None s1
+cell 0 5 1 String("Question 5") None s1
+cell 0 5 2 Number(5.0) None s1
+cell 0 7 0 String("Row Labels") None s1
+cell 0 7 1 String("Sum of Score") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 0 String("Category 1") None s2
+cell 0 8 1 Number(3.0) None s1
+cell 0 9 0 String("Category 2") None s2
+cell 0 9 1 Number(12.0) None s1
+cell 0 10 0 String("Grand Total") None s2
+cell 0 10 1 Number(15.0) None s1
+cell 0 13 0 Number(3.0) Some("=GETPIVOTDATA(\"Sum of Score\",A8, \"Category\", \"Category 1\")") s1
+cell 0 14 0 String("$placeholder") None s1

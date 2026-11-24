@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/oleloop.xls
+---
+error Corrupt: the Compound File cannot be read: CFB version 0 is not supported

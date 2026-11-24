@@ -1,0 +1,126 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/DateTimeToNumberTestCases.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some("Kozlov,Yegor")
+property created Some(Timestamp { seconds: 1203280472 })
+property modified Some(Timestamp { seconds: 1552749169 })
+sheet 0 Read Me Visible
+width 0 0 760
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("This spreadsheet contains various test cases for convertation of datetime string to number") None s0
+cell 0 1 0 String("Name of the main junit test class which uses this spreadsheet:") None s0
+cell 0 2 0 String("org.apache.poi.ss.formula.functions.TestDateTimeToNumberFromSpreadsheet") None s0
+cell 0 3 0 String("(The content of cell 'Read Me'!A3 is confirmed by the test)") None s0
+cell 0 5 0 String("Every sheet besides this first one contains formula evaluation test cases in a standardised format.") None s0
+cell 0 6 0 String("On row 4 of each sheet, in columns B,C,D there are the column headings \"Formula\", \"Expected Result\" and \"Comment\"") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("The test iterates down from row 5 onward  until a the text \"<end>\" is found in column A.   Rows with \"<skip>\" in column A are ignored (useful for currently unsupported behaviour).  Otherwise column A can be used for commenting the group of rows below. ") None s1
+cell 0 8 0 String("If the evaluated result of column B does not match the expected result in column C, the junit test will report a failure.  Test failures get annotated with the section and row comments, if any.") None s1
+cell 0 9 0 String("Besides the first 4 columns, row 5 onwards, the junit test does not inspect any other cells in the sheet.  The other cells can be used freely to set up test data.") None s1
+cell 0 10 0 String("Care should be taken to not only make the values in column C match those in column B, but also to make sure column C contains only simple literal values.  This can be achieved easily by 'pasting special' from column B to C, selecting the 'as values' option.") None s1
+cell 0 11 0 Number(4.0) None s0
+sheet 1 DateTime Visible
+width 1 0 45
+width 1 1 112
+width 1 2 347
+width 1 3 177
+width 1 4 117
+width 1 5 96
+width 1 6 117
+width 1 8 15
+width 1 9..=12 28
+width 1 13 15
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 1 String("Sheet Comment:") None s2
+cell 1 2 1 String("Formula") None s2
+cell 1 2 2 String("Expected Result") None s2
+cell 1 2 3 String("Comment") None s2
+cell 1 2 4 String("Precision") None s2
+cell 1 2 5 String("Samples") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 1 3 4 Empty None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm:ss AM/PM") }
+cell 1 3 5 Duration(Duration { micros: 56589000000 }) None s4
+cell 1 4 1 Number(0.6549652777777778) Some("=F5+0") s0
+cell 1 4 2 Number(0.654965278) None s0
+cell 1 4 4 Number(1e-6) None s0
+cell 1 4 5 String("15:43:09") Some("=TEXT(F4,\"hh:mm:ss\")") s0
+cell 1 5 1 Number(0.6548611111111111) Some("=F6+0") s0
+cell 1 5 2 Number(0.654861111) None s0
+cell 1 5 4 Number(1e-6) None s0
+cell 1 5 5 String("15:43") Some("=TEXT(F4,\"hh:mm\")") s0
+cell 1 6 1 Number(15.0) Some("=F7+0") s0
+cell 1 6 2 Number(15.0) None s0
+cell 1 6 4 Number(1e-6) None s0
+cell 1 6 5 String("15") Some("=TEXT(F4,\"hh\")") s0
+cell 1 7 1 Number(15.43) Some("=F8+0") s0
+cell 1 7 2 Number(15.43) None s0
+cell 1 7 4 Number(1e-6) None s0
+cell 1 7 5 String("15.43") Some("=TEXT(F4,\"hh.mm\")") s0
+cell 1 8 1 Error(Value) Some("=F9+0") s0
+cell 1 8 2 Error(Value) None s0
+cell 1 8 4 Number(1e-6) None s0
+cell 1 8 5 String("15.43.09") Some("=TEXT(F4,\"hh.mm.ss\")") s0
+cell 1 9 1 Error(Value) Some("=F10+0") s0
+cell 1 9 2 Error(Value) None s0
+cell 1 9 4 Number(1e-6) None s0
+cell 1 9 5 String("15-43") Some("=TEXT(F4,\"hh-mm\")") s0
+cell 1 10 1 Number(0.6548611111111111) Some("=F11+0") s0
+cell 1 10 2 Number(0.654861111) None s0
+cell 1 10 4 Number(1e-6) None s0
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 1 10 5 String("3:43 PM") Some("=TEXT(F4,\"H:MM AM/PM\")") s5
+cell 1 11 1 Number(0.6549652777777778) Some("=F12+0") s0
+cell 1 11 2 Number(0.654965278) None s0
+cell 1 11 4 Number(1e-6) None s0
+cell 1 11 5 String("3:43:09 PM") Some("=TEXT(F5,\"H:MM:ss AM/PM\")") s5
+cell 1 12 4 Empty None s3
+cell 1 13 4 Empty None s3
+cell 1 13 5 Date(Date { year: 2019, month: 1, day: 18 }) None s5
+cell 1 14 1 Number(2019.0) Some("=F15+0") s0
+cell 1 14 2 Number(2019.0) None s0
+cell 1 14 4 Number(1e-6) None s0
+cell 1 14 5 String("2019") Some("=TEXT(F14,\"yyyy\")") s0
+cell 1 15 1 Number(2019.01) Some("=F16+0") s0
+cell 1 15 2 Number(2019.01) None s0
+cell 1 15 4 Number(1e-6) None s0
+cell 1 15 5 String("2019.01") Some("=TEXT(F14,\"yyyy.mm\")") s0
+cell 1 16 1 Error(Value) Some("=F17+0") s0
+cell 1 16 2 Error(Value) None s0
+cell 1 16 4 Number(1e-6) None s0
+cell 1 16 5 String("2019/01") Some("=TEXT(F14,\"yyyy/mm\")") s0
+cell 1 17 1 Error(Value) Some("=F18+0") s0
+cell 1 17 2 Error(Value) None s0
+cell 1 17 4 Number(1e-6) None s0
+cell 1 17 5 String("18/01/2019") Some("=TEXT(F14,\"dd/mm/yyyy\")") s0
+cell 1 18 1 Number(43483.0) Some("=F19+0") s0
+cell 1 18 2 Number(43483.0) None s0
+cell 1 18 4 Number(1e-6) None s0
+cell 1 18 5 String("01/18/2019") Some("=TEXT(F14,\"mm/dd/yyyy\")") s0
+cell 1 19 1 Number(43483.0) Some("=F20+0") s0
+cell 1 19 2 Number(43483.0) None s0
+cell 1 19 4 Number(1e-6) None s0
+cell 1 19 5 String("18-Jan-2019") Some("=TEXT(F14,\"dd-mmm-yyyy\")") s0
+cell 1 20 1 Number(43483.0) Some("=F21+0") s0
+cell 1 20 2 Number(43483.0) None s0
+cell 1 20 4 Number(1e-6) None s0
+cell 1 20 5 String("18 Jan 2019") Some("=TEXT(F14,\"dd mmm yyyy\")") s0
+cell 1 22 2 Empty None s3
+cell 1 23 2 Empty None s3
+cell 1 24 2 Empty None s3
+cell 1 25 2 Empty None s3
+cell 1 26 2 Empty None s3
+cell 1 27 2 Empty None s3
+cell 1 28 2 Empty None s3
+cell 1 29 2 Empty None s3
+cell 1 30 2 Empty None s3
+cell 1 32 0 String("<end>") None s0
+cell 1 32 2 Empty None s3
+cell 1 33 2 Empty None s3
+cell 1 34 2 Empty None s3

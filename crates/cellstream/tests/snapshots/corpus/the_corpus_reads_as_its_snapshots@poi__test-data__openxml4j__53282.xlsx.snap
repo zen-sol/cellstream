@@ -1,0 +1,131 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/openxml4j/53282.xlsx
+---
+property title None
+property subject None
+property author Some("Linda Jones")
+property keywords None
+property description None
+property last_modified_by Some("Nidadavolu, Lakshmi")
+property created Some(Timestamp { seconds: 1312439578 })
+property modified Some(Timestamp { seconds: 1337710121 })
+sheet 0 Sheet1 Visible
+width 0 0 45
+width 0 1 227
+width 0 2 204
+width 0 3 214
+width 0 4 153
+width 0 5 135
+width 0 6 71
+width 0 7 76
+width 0 8 86
+width 0 9 98
+width 0 10 84
+width 0 11 115
+width 0 12 59
+width 0 13..=14 193
+width 0 15 44
+width 0 16 67
+width 0 17..=16383 64
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Store#") None s0
+cell 0 0 1 String("Store Name") None s0
+cell 0 0 2 String("Address Line 1") None s0
+cell 0 0 3 String("Address Line 2") None s0
+cell 0 0 4 String("Address Line 3 ") None s0
+cell 0 0 5 String("City or County") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 6 Empty None s1
+cell 0 0 9 Empty None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 14 String("nobody@nowhere.uk\u{a0}") None s2
+cell 0 0 16 Empty None s1
+style 3 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Empty None s3
+cell 0 1 1 Empty None s3
+cell 0 1 2 Empty None s3
+cell 0 1 3 Empty None s3
+cell 0 1 4 Empty None s3
+cell 0 1 5 Empty None s3
+cell 0 1 7 Empty None s3
+cell 0 1 8 Empty None s3
+cell 0 1 9 Empty None s3
+cell 0 1 10 Empty None s3
+cell 0 1 11 Empty None s3
+cell 0 1 12 Empty None s3
+cell 0 1 13 Empty None s3
+cell 0 1 14 String("nobody@nowhere.com") None s2
+cell 0 1 15 Empty None s3
+cell 0 1 16 Empty None s3
+cell 0 1 17 Empty None s3
+cell 0 2 0 Empty None s3
+cell 0 2 1 Empty None s3
+cell 0 2 2 Empty None s3
+cell 0 2 3 Empty None s3
+cell 0 2 4 Empty None s3
+cell 0 2 5 Empty None s3
+cell 0 2 7 Empty None s3
+cell 0 2 8 Empty None s3
+cell 0 2 9 Empty None s3
+cell 0 2 10 Empty None s3
+cell 0 2 11 Empty None s3
+cell 0 2 12 Empty None s3
+cell 0 2 13 Empty None s3
+cell 0 2 14 Empty None s2
+cell 0 2 15 Empty None s3
+cell 0 2 16 Empty None s3
+cell 0 2 17 Empty None s3
+cell 0 3 0 Empty None s3
+cell 0 3 1 Empty None s3
+cell 0 3 2 Empty None s3
+cell 0 3 3 Empty None s3
+cell 0 3 4 Empty None s3
+cell 0 3 5 Empty None s3
+cell 0 3 7 Empty None s3
+cell 0 3 8 Empty None s3
+cell 0 3 9 Empty None s3
+cell 0 3 10 Empty None s3
+cell 0 3 11 Empty None s3
+cell 0 3 12 Empty None s3
+cell 0 3 13 Empty None s3
+cell 0 3 14 Empty None s2
+cell 0 3 15 Empty None s3
+cell 0 3 16 Empty None s3
+cell 0 3 17 Empty None s3
+cell 0 4 0 Empty None s3
+cell 0 4 1 Empty None s3
+cell 0 4 2 Empty None s3
+cell 0 4 3 Empty None s3
+cell 0 4 4 Empty None s3
+cell 0 4 5 Empty None s3
+cell 0 4 7 Empty None s3
+cell 0 4 8 Empty None s3
+cell 0 4 9 Empty None s3
+cell 0 4 10 Empty None s3
+cell 0 4 11 Empty None s3
+cell 0 4 12 Empty None s3
+cell 0 4 13 Empty None s3
+cell 0 4 14 Empty None s2
+cell 0 4 15 Empty None s3
+cell 0 4 16 Empty None s3
+cell 0 4 17 Empty None s3
+cell 0 5 0 Empty None s3
+cell 0 5 1 Empty None s3
+cell 0 5 2 Empty None s3
+cell 0 5 3 Empty None s3
+cell 0 5 4 Empty None s3
+cell 0 5 5 Empty None s3
+cell 0 5 7 Empty None s3
+cell 0 5 8 Empty None s3
+cell 0 5 9 Empty None s3
+cell 0 5 10 Empty None s3
+cell 0 5 11 Empty None s3
+cell 0 5 12 Empty None s3
+cell 0 5 13 Empty None s3
+cell 0 5 14 Empty None s2
+cell 0 5 15 Empty None s3
+cell 0 5 16 Empty None s3
+cell 0 5 17 Empty None s3
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

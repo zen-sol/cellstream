@@ -1,0 +1,193 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/inst/extdata/deaths.xlsx
+---
+property title None
+property subject None
+property author Some("Microsoft Office User")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1491663906 })
+property modified Some(Timestamp { seconds: 1492147194 })
+sheet 0 arts Visible
+width 0 0 121
+width 0 1 79
+width 0 2 42
+width 0 3 62
+width 0 4 94
+width 0 5 103
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Lots of people") None s0
+cell 0 1 0 String("simply cannot resist writing") None s0
+cell 0 1 5 String("some notes") None s0
+cell 0 2 0 String("at") None s0
+cell 0 2 1 String("the") None s0
+cell 0 2 2 String("top") None s0
+cell 0 2 4 String("of") None s0
+cell 0 2 5 String("their spreadsheets") None s0
+cell 0 3 0 String("or") None s0
+cell 0 3 1 String("merging") None s0
+cell 0 3 5 String("cells") None s0
+cell 0 4 0 String("Name") None s0
+cell 0 4 1 String("Profession") None s0
+cell 0 4 2 String("Age") None s0
+cell 0 4 3 String("Has kids") None s0
+cell 0 4 4 String("Date of birth") None s0
+cell 0 4 5 String("Date of death") None s0
+cell 0 5 0 String("David Bowie") None s0
+cell 0 5 1 String("musician") None s0
+cell 0 5 2 Number(69.0) Some("=DATEDIF(E6,F6,\"y\")") s0
+cell 0 5 3 Bool(true) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 5 4 Date(Date { year: 1947, month: 1, day: 8 }) None s1
+cell 0 5 5 Date(Date { year: 2016, month: 1, day: 10 }) None s1
+cell 0 6 0 String("Carrie Fisher") None s0
+cell 0 6 1 String("actor") None s0
+cell 0 6 2 Number(60.0) Some("=DATEDIF(E7,F7,\"y\")") s0
+cell 0 6 3 Bool(true) None s0
+cell 0 6 4 Date(Date { year: 1956, month: 10, day: 21 }) None s1
+cell 0 6 5 Date(Date { year: 2016, month: 12, day: 27 }) None s1
+cell 0 7 0 String("Chuck Berry") None s0
+cell 0 7 1 String("musician") None s0
+cell 0 7 2 Number(90.0) Some("=DATEDIF(E8,F8,\"y\")") s0
+cell 0 7 3 Bool(true) None s0
+cell 0 7 4 Date(Date { year: 1926, month: 10, day: 18 }) None s1
+cell 0 7 5 Date(Date { year: 2017, month: 3, day: 18 }) None s1
+cell 0 8 0 String("Bill Paxton") None s0
+cell 0 8 1 String("actor") None s0
+cell 0 8 2 Number(61.0) Some("=DATEDIF(E9,F9,\"y\")") s0
+cell 0 8 3 Bool(true) None s0
+cell 0 8 4 Date(Date { year: 1955, month: 5, day: 17 }) None s1
+cell 0 8 5 Date(Date { year: 2017, month: 2, day: 25 }) None s1
+cell 0 9 0 String("Prince") None s0
+cell 0 9 1 String("musician") None s0
+cell 0 9 2 Number(57.0) Some("=DATEDIF(E10,F10,\"y\")") s0
+cell 0 9 3 Bool(true) None s0
+cell 0 9 4 Date(Date { year: 1958, month: 6, day: 7 }) None s1
+cell 0 9 5 Date(Date { year: 2016, month: 4, day: 21 }) None s1
+cell 0 10 0 String("Alan Rickman") None s0
+cell 0 10 1 String("actor") None s0
+cell 0 10 2 Number(69.0) Some("=DATEDIF(E11,F11,\"y\")") s0
+cell 0 10 3 Bool(false) None s0
+cell 0 10 4 Date(Date { year: 1946, month: 2, day: 21 }) None s1
+cell 0 10 5 Date(Date { year: 2016, month: 1, day: 14 }) None s1
+cell 0 11 0 String("Florence Henderson") None s0
+cell 0 11 1 String("actor") None s0
+cell 0 11 2 Number(82.0) Some("=DATEDIF(E12,F12,\"y\")") s0
+cell 0 11 3 Bool(true) None s0
+cell 0 11 4 Date(Date { year: 1934, month: 2, day: 14 }) None s1
+cell 0 11 5 Date(Date { year: 2016, month: 11, day: 24 }) None s1
+cell 0 12 0 String("Harper Lee") None s0
+cell 0 12 1 String("author") None s0
+cell 0 12 2 Number(89.0) Some("=DATEDIF(E13,F13,\"y\")") s0
+cell 0 12 3 Bool(false) None s0
+cell 0 12 4 Date(Date { year: 1926, month: 4, day: 28 }) None s1
+cell 0 12 5 Date(Date { year: 2016, month: 2, day: 19 }) None s1
+cell 0 13 0 String("Zsa Zsa Gábor") None s0
+cell 0 13 1 String("actor") None s0
+cell 0 13 2 Number(99.0) Some("=DATEDIF(E14,F14,\"y\")") s0
+cell 0 13 3 Bool(true) None s0
+cell 0 13 4 Date(Date { year: 1917, month: 2, day: 6 }) None s1
+cell 0 13 5 Date(Date { year: 2016, month: 12, day: 18 }) None s1
+cell 0 14 0 String("George Michael") None s0
+cell 0 14 1 String("musician") None s0
+cell 0 14 2 Number(53.0) Some("=DATEDIF(E15,F15,\"y\")") s0
+cell 0 14 3 Bool(false) None s0
+cell 0 14 4 Date(Date { year: 1963, month: 6, day: 25 }) None s1
+cell 0 14 5 Date(Date { year: 2016, month: 12, day: 25 }) None s1
+cell 0 15 0 String("Some") None s0
+cell 0 16 1 String("also like to write stuff") None s0
+cell 0 17 2 String("at the") None s0
+cell 0 17 3 String("bottom,") None s0
+cell 0 18 5 String("too!") None s0
+merge 0 CellRange { first_row: 3, last_row: 3, first_column: 1, last_column: 4 }
+sheet 1 other Visible
+width 1 2..=3 38
+width 1 4 86
+width 1 5 90
+cell 1 0 0 String("For the sake") None s0
+cell 1 1 1 String("of consistency") None s0
+cell 1 1 4 String("in the") None s0
+cell 1 1 5 String("data layout,") None s0
+cell 1 2 0 String("which is really") None s0
+cell 1 2 4 String("a") None s0
+cell 1 2 5 String("beautiful thing,") None s0
+cell 1 3 0 String("I will") None s0
+cell 1 3 1 String("keep making notes") None s0
+cell 1 3 5 String("up here.") None s0
+cell 1 4 0 String("Name") None s0
+cell 1 4 1 String("Profession") None s0
+cell 1 4 2 String("Age") None s0
+cell 1 4 3 String("Has kids") None s0
+cell 1 4 4 String("Date of birth") None s0
+cell 1 4 5 String("Date of death") None s0
+cell 1 5 0 String("Vera Rubin") None s0
+cell 1 5 1 String("scientist") None s0
+cell 1 5 2 Number(88.0) Some("=DATEDIF(E6,F6,\"y\")") s0
+cell 1 5 3 Bool(true) None s0
+cell 1 5 4 Date(Date { year: 1928, month: 7, day: 23 }) None s1
+cell 1 5 5 Date(Date { year: 2016, month: 12, day: 25 }) None s1
+cell 1 6 0 String("Mohamed Ali") None s0
+cell 1 6 1 String("athlete") None s0
+cell 1 6 2 Number(74.0) Some("=DATEDIF(E7,F7,\"y\")") s0
+cell 1 6 3 Bool(true) None s0
+cell 1 6 4 Date(Date { year: 1942, month: 1, day: 17 }) None s1
+cell 1 6 5 Date(Date { year: 2016, month: 6, day: 3 }) None s1
+cell 1 7 0 String("Morley Safer") None s0
+cell 1 7 1 String("journalist") None s0
+cell 1 7 2 Number(84.0) Some("=DATEDIF(E8,F8,\"y\")") s0
+cell 1 7 3 Bool(true) None s0
+cell 1 7 4 Date(Date { year: 1931, month: 11, day: 8 }) None s1
+cell 1 7 5 Date(Date { year: 2016, month: 5, day: 19 }) None s1
+cell 1 8 0 String("Fidel Castro") None s0
+cell 1 8 1 String("politician") None s0
+cell 1 8 2 Number(90.0) Some("=DATEDIF(E9,F9,\"y\")") s0
+cell 1 8 3 Bool(true) None s0
+cell 1 8 4 Date(Date { year: 1926, month: 8, day: 13 }) None s1
+cell 1 8 5 Date(Date { year: 2016, month: 11, day: 25 }) None s1
+cell 1 9 0 String("Antonin Scalia") None s0
+cell 1 9 1 String("lawyer") None s0
+cell 1 9 2 Number(79.0) Some("=DATEDIF(E10,F10,\"y\")") s0
+cell 1 9 3 Bool(true) None s0
+cell 1 9 4 Date(Date { year: 1936, month: 3, day: 11 }) None s1
+cell 1 9 5 Date(Date { year: 2016, month: 2, day: 13 }) None s1
+cell 1 10 0 String("Jo Cox") None s0
+cell 1 10 1 String("politician") None s0
+cell 1 10 2 Number(41.0) Some("=DATEDIF(E11,F11,\"y\")") s0
+cell 1 10 3 Bool(true) None s0
+cell 1 10 4 Date(Date { year: 1974, month: 6, day: 22 }) None s1
+cell 1 10 5 Date(Date { year: 2016, month: 6, day: 16 }) None s1
+cell 1 11 0 String("Janet Reno") None s0
+cell 1 11 1 String("lawyer") None s0
+cell 1 11 2 Number(78.0) Some("=DATEDIF(E12,F12,\"y\")") s0
+cell 1 11 3 Bool(false) None s0
+cell 1 11 4 Date(Date { year: 1938, month: 7, day: 21 }) None s1
+cell 1 11 5 Date(Date { year: 2016, month: 11, day: 7 }) None s1
+cell 1 12 0 String("Gwen Ifill") None s0
+cell 1 12 1 String("journalist") None s0
+cell 1 12 2 Number(61.0) Some("=DATEDIF(E13,F13,\"y\")") s0
+cell 1 12 3 Bool(false) None s0
+cell 1 12 4 Date(Date { year: 1955, month: 9, day: 29 }) None s1
+cell 1 12 5 Date(Date { year: 2016, month: 11, day: 14 }) None s1
+cell 1 13 0 String("John Glenn") None s0
+cell 1 13 1 String("astronaut") None s0
+cell 1 13 2 Number(95.0) Some("=DATEDIF(E14,F14,\"y\")") s0
+cell 1 13 3 Bool(true) None s0
+cell 1 13 4 Date(Date { year: 1921, month: 7, day: 28 }) None s1
+cell 1 13 5 Date(Date { year: 2016, month: 12, day: 8 }) None s1
+cell 1 14 0 String("Pat Summit") None s0
+cell 1 14 1 String("coach") None s0
+cell 1 14 2 Number(64.0) Some("=DATEDIF(E15,F15,\"y\")") s0
+cell 1 14 3 Bool(true) None s0
+cell 1 14 4 Date(Date { year: 1952, month: 6, day: 14 }) None s1
+cell 1 14 5 Date(Date { year: 2016, month: 6, day: 28 }) None s1
+cell 1 15 0 String("This") None s0
+cell 1 16 1 String("has been really fun, but") None s0
+cell 1 17 0 String("we're signing") None s0
+cell 1 18 2 String("off") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 18 4 String("now!") None s2
+cell 1 18 5 Empty None s2
+merge 1 CellRange { first_row: 3, last_row: 3, first_column: 1, last_column: 4 }
+merge 1 CellRange { first_row: 18, last_row: 18, first_column: 4, last_column: 5 }

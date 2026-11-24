@@ -1,0 +1,237 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/external_name.xls
+---
+property title None
+property subject None
+property author Some(" Leo Thornley")
+property keywords None
+property description None
+property last_modified_by Some("Kevin Forbes")
+property created Some(Timestamp { seconds: 1251979919 })
+property modified Some(Timestamp { seconds: 1253817934 })
+sheet 0 Instructions Visible
+width 0 0 790
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("IF YOU CHOOSE TO USE THIS TEMPLATE AS YOUR YTP THE FOLLOWING INSTRUCTIONS WILL HELP GUIDE YOU:") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("1.  Fill in your competitions, identify major/minor importance of them") None s1
+cell 0 3 0 String("2.  Determine the preparation and competitive periods and the amount of time off during the year (ie the Macro Cycles)") None s1
+cell 0 4 0 String("Macro cycles are usually named PREPARATORY PERIOD, PRE-COMPETITIVE, COMPETITIVE AND TRANSITION/RECOVERY or similar") None s1
+cell 0 5 0 String("3.  Establish the training camps, recovery periods and times you want the athlete to peak") None s1
+cell 0 6 0 String("4.  Establish the meso cycles within the preparation and competitive periods (eg during your preparatory period you may ") None s1
+cell 0 7 0 String("have a 4 week meso cycle where the focus is aerobic endurance and building muscle)") None s1
+cell 0 8 0 String("5.  Fill in your priorities for technical/tactical development and establish periods of emphasis for these areas throughut the year ") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 0 String("eg landing a jump or releasing the stone etc") None s2
+cell 0 10 0 String("6.  Fill in your priorities for physical development and strength and conditioning and establish periods of emphasis throughout the year") None s1
+cell 0 11 0 String("eg aerobic endurance, speed, lactic work etc") None s2
+cell 0 12 0 String("7.  If possible determine the hours or volume of training per month/week.") None s1
+sheet 1 CG YTP Template Visible
+width 1 0 94
+width 1 1 243
+width 1 2..=130 33
+style 3 Style { font: Font { name: None, size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("Canada Games") None s3
+cell 1 0 1 Empty None s3
+style 4 Style { font: Font { name: None, size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 2 Empty None s4
+cell 1 0 3 Empty None s4
+style 5 Style { font: Font { name: Some("Helv"), size: Some(22.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 4 Empty None s5
+cell 1 0 5 Empty None s5
+cell 1 0 6 Empty None s5
+style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 7 Empty None s6
+cell 1 0 8 Empty None s5
+cell 1 0 9 Empty None s5
+cell 1 0 10 Empty None s5
+cell 1 0 11 Empty None s5
+cell 1 0 12 Empty None s5
+cell 1 0 13 Empty None s5
+cell 1 0 14 Empty None s5
+cell 1 0 15 Empty None s5
+cell 1 0 16 Empty None s5
+cell 1 0 17 Empty None s5
+cell 1 0 18 Empty None s5
+cell 1 0 19 Empty None s5
+cell 1 0 20 Empty None s5
+cell 1 0 21 Empty None s5
+cell 1 0 22 Empty None s5
+cell 1 0 23 Empty None s5
+cell 1 0 24 Empty None s5
+cell 1 0 25 Empty None s5
+cell 1 0 26 Empty None s5
+cell 1 0 27 Empty None s5
+cell 1 0 28 Empty None s5
+cell 1 0 29 Empty None s5
+cell 1 0 30 Empty None s5
+cell 1 0 31 Empty None s5
+cell 1 0 32 Empty None s5
+cell 1 0 33 Empty None s5
+cell 1 0 34 Empty None s5
+cell 1 0 35 Empty None s5
+cell 1 0 36 Empty None s5
+cell 1 0 37 Empty None s5
+cell 1 0 38 Empty None s5
+cell 1 0 39 Empty None s5
+cell 1 0 40 Empty None s5
+cell 1 0 41 Empty None s5
+cell 1 0 42 Empty None s5
+cell 1 0 43 Empty None s5
+cell 1 0 44 Empty None s5
+cell 1 0 45 Empty None s5
+cell 1 0 46 Empty None s5
+cell 1 0 47 Empty None s5
+cell 1 0 48 Empty None s5
+cell 1 0 49 Empty None s5
+cell 1 0 50 Empty None s5
+cell 1 0 51 Empty None s5
+cell 1 0 52 Empty None s5
+cell 1 0 53 Empty None s5
+style 7 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 0 Empty None s7
+cell 1 1 1 Empty None s7
+style 8 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 2 Empty None s8
+style 9 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 3 Empty None s9
+style 10 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 4 Empty None s10
+cell 1 1 5 Empty None s10
+cell 1 1 6 Empty None s10
+cell 1 1 7 Empty None s10
+cell 1 1 8 Empty None s10
+cell 1 1 9 Empty None s10
+cell 1 1 10 Empty None s10
+cell 1 1 11 Empty None s10
+cell 1 1 12 Empty None s10
+cell 1 1 13 Empty None s10
+cell 1 1 14 Empty None s10
+cell 1 1 15 Empty None s10
+cell 1 1 16 Empty None s10
+cell 1 1 17 Empty None s10
+cell 1 1 18 Empty None s10
+cell 1 1 19 Empty None s10
+cell 1 1 20 Empty None s10
+cell 1 1 21 Empty None s10
+cell 1 1 22 Empty None s10
+cell 1 1 23 Empty None s10
+cell 1 1 24 Empty None s10
+cell 1 1 25 Empty None s10
+cell 1 1 26 Empty None s10
+cell 1 1 27 Empty None s10
+cell 1 1 28 Empty None s10
+cell 1 1 29 Empty None s10
+cell 1 1 30 Empty None s10
+cell 1 1 31 Empty None s10
+cell 1 1 32 Empty None s10
+cell 1 1 33 Empty None s10
+cell 1 1 34 Empty None s10
+cell 1 1 35 Empty None s10
+cell 1 1 36 Empty None s10
+cell 1 1 37 Empty None s10
+cell 1 1 38 Empty None s10
+cell 1 1 39 Empty None s10
+cell 1 1 40 Empty None s10
+cell 1 1 41 Empty None s10
+cell 1 1 42 Empty None s10
+cell 1 1 43 Empty None s10
+cell 1 1 44 Empty None s10
+cell 1 1 45 Empty None s10
+cell 1 1 46 Empty None s10
+cell 1 1 47 Empty None s10
+cell 1 1 48 Empty None s10
+cell 1 1 49 Empty None s10
+cell 1 1 50 Empty None s10
+cell 1 1 51 Empty None s10
+cell 1 1 52 Empty None s10
+cell 1 1 53 Empty None s10
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy") }
+cell 1 1 81 Empty None s11
+cell 1 1 82 Empty None s11
+style 12 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 2 0 String("Dates") None s12
+style 13 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 2 1 String("Months") None s13
+style 14 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-409]mmm\\-yy;@") }
+cell 1 2 2 Date(Date { year: 2008, month: 10, day: 1 }) None s14
+style 15 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-409]mmm\\-yy;@") }
+cell 1 2 3 Empty None s15
+cell 1 2 4 Empty None s15
+style 16 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-409]mmm\\-yy;@") }
+cell 1 2 5 Empty None s16
+cell 1 2 6 Date(Date { year: 2008, month: 11, day: 9 }) None s14
+cell 1 2 7 Empty None s15
+cell 1 2 8 Empty None s15
+cell 1 2 9 Empty None s16
+style 17 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-409]mmm\\-yy;@") }
+cell 1 2 10 Date(Date { year: 2008, month: 12, day: 11 }) None s17
+cell 1 2 11 Empty None s17
+cell 1 2 12 Empty None s17
+cell 1 2 13 Empty None s17
+cell 1 2 14 Empty None s17
+cell 1 2 15 Date(Date { year: 2009, month: 1, day: 13 }) None s17
+cell 1 2 16 Empty None s17
+cell 1 2 17 Empty None s17
+cell 1 2 18 Empty None s17
+cell 1 2 19 Date(Date { year: 2009, month: 2, day: 17 }) None s17
+cell 1 2 20 Empty None s17
+cell 1 2 21 Empty None s17
+cell 1 2 22 Empty None s17
+cell 1 2 23 Date(Date { year: 2009, month: 3, day: 18 }) None s17
+cell 1 2 24 Empty None s17
+cell 1 2 25 Empty None s17
+cell 1 2 26 Empty None s17
+cell 1 2 27 Empty None s17
+cell 1 2 28 Date(Date { year: 2009, month: 4, day: 1 }) None s17
+cell 1 2 29 Empty None s17
+cell 1 2 30 Empty None s17
+cell 1 2 31 Empty None s17
+cell 1 2 32 Date(Date { year: 2009, month: 5, day: 21 }) None s17
+cell 1 2 33 Empty None s17
+cell 1 2 34 Empty None s17
+cell 1 2 35 Empty None s17
+cell 1 2 36 Date(Date { year: 2009, month: 6, day: 23 }) None s17
+cell 1 2 37 Empty None s17
+cell 1 2 38 Empty None s17
+cell 1 2 39 Empty None s17
+cell 1 2 40 Empty None s17
+cell 1 2 41 Date(Date { year: 2009, month: 7, day: 24 }) None s17
+cell 1 2 42 Empty None s17
+cell 1 2 43 Empty None s17
+cell 1 2 44 Empty None s17
+cell 1 2 45 Date(Date { year: 2009, month: 8, day: 25 }) None s17
+cell 1 2 46 Empty None s17
+cell 1 2 47 Empty None s17
+cell 1 2 48 Empty None s17
+cell 1 2 49 Empty None s17
+cell 1 2 50 Date(Date { year: 2009, month: 9, day: 27 }) None s17
+cell 1 2 51 Empty None s17
+cell 1 2 52 Empty None s17
+cell 1 2 53 Empty None s17
+cell 1 2 54 Date(Date { year: 2009, month: 10, day: 9 }) None s17
+cell 1 2 55 Empty None s17
+cell 1 2 56 Empty None s17
+cell 1 2 57 Empty None s17
+cell 1 2 58 Date(Date { year: 2009, month: 11, day: 9 }) None s14
+cell 1 2 59 Empty None s15
+cell 1 2 60 Empty None s15
+cell 1 2 61 Empty None s15
+cell 1 2 62 Empty None s16
+cell 1 2 63 Date(Date { year: 2009, month: 12, day: 9 }) None s17
+cell 1 2 64 Empty None s17
+cell 1 2 65 Empty None s17
+cell 1 2 66 Empty None s17
+cell 1 2 67 Date(Date { year: 2010, month: 1, day: 1 }) None s17
+cell 1 2 68 Empty None s17
+cell 1 2 69 Empty None s17
+cell 1 2 70 Empty None s17
+cell 1 2 71 Date(Date { year: 2010, month: 2, day: 1 }) None s17
+cell 1 2 72 Empty None s17
+cell 1 2 73 Empty None s17
+cell 1 2 74 Empty None s17
+cell 1 2 75 Date(Date { year: 2010, month: 3, day: 1 }) None s17
+cell 1 2 76 Empty None s17
+cell 1 2 77 Empty None s17
+… 11553 more lines, 11238 Cells, sha256 1f625737e899885921aa47e7f190e8fcf43d2cde77314f57e00860c87f6130f6

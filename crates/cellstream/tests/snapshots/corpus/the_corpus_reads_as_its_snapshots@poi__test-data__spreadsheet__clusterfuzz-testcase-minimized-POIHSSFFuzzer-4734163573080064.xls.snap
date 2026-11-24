@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4734163573080064.xls
+---
+error Corrupt: the Compound File cannot be read: DIFAT refers to sector 4288347904, but sector count is only 13

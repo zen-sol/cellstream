@@ -1,0 +1,111 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/samples/templates/32complexChartreadwrite.xlsx
+---
+property title None
+property subject None
+property author Some("Mark Baker")
+property keywords None
+property description None
+property last_modified_by Some("Mark")
+property created Some(Timestamp { seconds: 1265838439 })
+property modified Some(Timestamp { seconds: 1329489602 })
+sheet 0 Data Visible
+width 0 0 67
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("Financial Period") None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+cell 0 0 10 Empty None s0
+cell 0 0 11 Empty None s0
+cell 0 0 12 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Empty None s1
+cell 0 1 1 Number(2008.0) None s0
+cell 0 1 2 Empty None s0
+cell 0 1 3 Empty None s0
+cell 0 1 4 Empty None s0
+cell 0 1 5 Number(2009.0) None s0
+cell 0 1 6 Empty None s0
+cell 0 1 7 Empty None s0
+cell 0 1 8 Empty None s0
+cell 0 1 9 Number(2010.0) None s0
+cell 0 1 10 Empty None s0
+cell 0 1 11 Empty None s0
+cell 0 1 12 Empty None s0
+cell 0 2 0 Empty None s1
+cell 0 2 1 String("Qtr 1") None s1
+cell 0 2 2 String("Qtr 2") None s1
+cell 0 2 3 String("Qtr 3") None s1
+cell 0 2 4 String("Qtr 4") None s1
+cell 0 2 5 String("Qtr 1") None s1
+cell 0 2 6 String("Qtr 2") None s1
+cell 0 2 7 String("Qtr 3") None s1
+cell 0 2 8 String("Qtr 4") None s1
+cell 0 2 9 String("Qtr 1") None s1
+cell 0 2 10 String("Qtr 2") None s1
+cell 0 2 11 String("Qtr 3") None s1
+cell 0 2 12 String("Qtr 4") None s1
+cell 0 3 0 String("Budget") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 Number(1100.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 2 Number(3250.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 3 Number(2420.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 4 Number(2540.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 5 Number(1200.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 6 Number(2560.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 7 Number(2810.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 8 Number(2050.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 9 Number(1610.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 10 Number(3330.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 11 Number(3110.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 3 12 Number(750.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 0 String("Projected") None s1
+cell 0 4 1 Number(1890.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 2 Number(1590.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 3 Number(970.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 4 Number(1230.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 5 Number(2880.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 6 Number(1000.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 7 Number(1120.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 8 Number(820.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 9 Number(2110.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 10 Number(1150.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 11 Number(1670.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 4 12 Number(3270.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 0 String("Actual") None s1
+cell 0 5 1 Number(1200.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 2 Number(2720.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 3 Number(690.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 4 Number(3470.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 5 Number(1330.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 6 Number(2140.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 7 Number(2540.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 8 Number(910.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 9 Number(2710.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 10 Number(2520.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 11 Number(950.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 5 12 Number(1650.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 0 String("Forecast") None s1
+cell 0 6 1 Number(1460.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 2 Number(3440.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 3 Number(1380.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 4 Number(3270.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 5 Number(560.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 6 Number(1000.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 7 Number(3060.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 8 Number(2400.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 9 Number(1630.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 10 Number(2320.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 11 Number(510.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+cell 0 6 12 Number(1360.0) Some("=(RANDBETWEEN(-50,250)+100)*10") s2
+merge 0 CellRange { first_row: 1, last_row: 1, first_column: 1, last_column: 4 }
+merge 0 CellRange { first_row: 1, last_row: 1, first_column: 5, last_column: 8 }
+merge 0 CellRange { first_row: 1, last_row: 1, first_column: 9, last_column: 12 }
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 1, last_column: 12 }

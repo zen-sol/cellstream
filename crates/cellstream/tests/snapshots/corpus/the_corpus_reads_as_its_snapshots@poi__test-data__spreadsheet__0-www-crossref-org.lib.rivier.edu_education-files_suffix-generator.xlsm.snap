@@ -1,0 +1,236 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/0-www-crossref-org.lib.rivier.edu_education-files_suffix-generator.xlsm
+---
+property title Some("")
+property subject Some("")
+property author Some("Paul Davis")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1561382491 })
+property modified Some(Timestamp { seconds: 1568293974 })
+sheet 0 Form Visible
+width 0 0 365
+width 0 1 126
+width 0 2 76
+width 0 3 127
+width 0 4..=16383 76
+style 0 Style { font: Font { name: None, size: Some(20.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Suffix generator instructions") None s0
+style 1 Style { font: Font { name: None, size: Some(16.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Enter your prefix in C5, enter the number of DOIs you wish to generate in C6. Click submit, and your DOIs will be listed below. Click reset to start again.") None s1
+style 2 Style { font: Font { name: None, size: Some(22.0), bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 Empty None s2
+style 3 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 String("Prefix") None s3
+style 4 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 3 1 Empty None s4
+style 5 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 0 String("Number of DOIs to create (max 1000)") None s5
+style 6 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 4 1 Empty None s6
+sheet 1 Data_sheet Hidden
+width 1 0 85
+width 1 1 131
+width 1 2 175
+width 1 5 118
+width 1 6 936
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("Prefix") None s7
+cell 1 0 1 String("Random Suffix") None s7
+cell 1 0 2 String("DOI") None s7
+cell 1 0 5 String("Formulas") None s7
+style 8 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 227, b: 213 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 1 1 0 Empty None s8
+style 9 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 73, g: 73, b: 73 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 1 Empty None s9
+cell 1 1 5 String("Random Generator") None s7
+cell 1 1 6 String("=CHAR(RANDBETWEEN(65,90))&CHAR(RANDBETWEEN(65,90))&CHAR(RANDBETWEEN(65,90))&CHAR(RANDBETWEEN(65,90))&RANDBETWEEN(1000,9999)") None s7
+cell 1 2 0 Empty None s8
+cell 1 2 1 Empty None s9
+cell 1 2 5 String("DOI Creator") None s7
+cell 1 2 6 String("=A:A&\"/\"&B:B") None s7
+cell 1 3 0 Empty None s8
+cell 1 3 1 Empty None s9
+cell 1 3 5 String("Prefix") None s7
+cell 1 3 6 Number(0.0) Some("=prefix") s7
+cell 1 4 0 Empty None s8
+cell 1 4 1 Empty None s9
+cell 1 4 2 Number(100.0) None s7
+cell 1 4 5 String("No of DOIs") None s7
+cell 1 4 6 Number(0.0) Some("=noofdois") s7
+cell 1 5 0 Empty None s8
+cell 1 5 1 Empty None s9
+cell 1 6 0 Empty None s8
+cell 1 6 1 Empty None s9
+cell 1 7 0 Empty None s8
+cell 1 7 1 Empty None s9
+cell 1 8 0 Empty None s8
+cell 1 8 1 Empty None s9
+cell 1 9 0 Empty None s8
+cell 1 9 1 Empty None s9
+cell 1 10 0 Empty None s8
+cell 1 10 1 Empty None s9
+cell 1 11 0 Empty None s8
+cell 1 11 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 12 0 Empty None s8
+cell 1 12 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 13 0 Empty None s8
+cell 1 13 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 14 0 Empty None s8
+cell 1 14 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 15 0 Empty None s8
+cell 1 15 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 16 0 Empty None s8
+cell 1 16 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 17 0 Empty None s8
+style 10 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 73, g: 73, b: 73 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 1 17 1 Empty None s10
+cell 1 17 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 18 0 Empty None s8
+cell 1 18 1 Empty None s10
+cell 1 18 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 19 0 Empty None s8
+cell 1 19 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 20 0 Empty None s8
+cell 1 20 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 21 0 Empty None s8
+cell 1 21 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 22 0 Empty None s8
+cell 1 22 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 23 0 Empty None s8
+cell 1 23 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 24 0 Empty None s8
+cell 1 24 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 25 0 Empty None s8
+cell 1 25 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 26 0 Empty None s8
+cell 1 26 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 27 0 Empty None s8
+cell 1 27 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 28 0 Empty None s8
+cell 1 28 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 29 0 Empty None s8
+cell 1 29 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 30 0 Empty None s8
+cell 1 30 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 31 0 Empty None s8
+cell 1 31 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 32 0 Empty None s8
+cell 1 32 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 33 0 Empty None s8
+cell 1 33 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 34 0 Empty None s8
+cell 1 34 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 35 0 Empty None s8
+cell 1 35 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 36 0 Empty None s8
+cell 1 36 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 37 0 Empty None s8
+cell 1 37 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 38 0 Empty None s8
+cell 1 38 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 39 0 Empty None s8
+cell 1 39 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 40 0 Empty None s8
+cell 1 40 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 41 0 Empty None s8
+cell 1 41 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 42 0 Empty None s8
+cell 1 42 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 43 0 Empty None s8
+cell 1 43 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 44 0 Empty None s8
+cell 1 44 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 45 0 Empty None s8
+cell 1 45 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 46 0 Empty None s8
+cell 1 46 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 47 0 Empty None s8
+cell 1 47 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 48 0 Empty None s8
+cell 1 48 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 49 0 Empty None s8
+cell 1 49 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 50 0 Empty None s8
+cell 1 50 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 51 0 Empty None s8
+cell 1 51 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 52 0 Empty None s8
+cell 1 52 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 53 0 Empty None s8
+cell 1 53 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 54 0 Empty None s8
+cell 1 54 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 55 0 Empty None s8
+cell 1 55 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 56 0 Empty None s8
+cell 1 56 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 57 0 Empty None s8
+cell 1 57 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 58 0 Empty None s8
+cell 1 58 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 59 0 Empty None s8
+cell 1 59 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 60 0 Empty None s8
+cell 1 60 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 61 0 Empty None s8
+cell 1 61 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 62 0 Empty None s8
+cell 1 62 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 63 0 Empty None s8
+cell 1 63 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 64 0 Empty None s8
+cell 1 64 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 65 0 Empty None s8
+cell 1 65 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 66 0 Empty None s8
+cell 1 66 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 67 0 Empty None s8
+cell 1 67 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 68 0 Empty None s8
+cell 1 68 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 69 0 Empty None s8
+cell 1 69 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 70 0 Empty None s8
+cell 1 70 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 71 0 Empty None s8
+cell 1 71 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 72 0 Empty None s8
+cell 1 72 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 73 0 Empty None s8
+cell 1 73 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 74 0 Empty None s8
+cell 1 74 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 75 0 Empty None s8
+cell 1 75 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 76 0 Empty None s8
+cell 1 76 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 77 0 Empty None s8
+cell 1 77 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 78 0 Empty None s8
+cell 1 78 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 79 0 Empty None s8
+cell 1 79 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 80 0 Empty None s8
+cell 1 80 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 81 0 Empty None s8
+cell 1 81 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 82 0 Empty None s8
+cell 1 82 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 83 0 Empty None s8
+cell 1 83 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 84 0 Empty None s8
+cell 1 84 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 85 0 Empty None s8
+cell 1 85 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 86 0 Empty None s8
+cell 1 86 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 87 0 Empty None s8
+cell 1 87 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 88 0 Empty None s8
+cell 1 88 2 String("/") Some("=A:A&\"/\"&B:B") s7
+cell 1 89 0 Empty None s8
+cell 1 89 2 String("/") Some("=A:A&\"/\"&B:B") s7
+… 28 more lines, 25 Cells, sha256 012cebe49c58286abe7300dda9a9a7a0710696b4ff338842291f5836e1633535

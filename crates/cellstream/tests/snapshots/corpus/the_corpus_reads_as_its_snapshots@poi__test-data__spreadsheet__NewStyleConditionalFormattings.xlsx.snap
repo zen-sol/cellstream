@@ -1,0 +1,222 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/NewStyleConditionalFormattings.xlsx
+---
+property title None
+property subject None
+property author Some("Nick Burch")
+property keywords None
+property description None
+property last_modified_by Some("Nick Burch")
+property created Some(Timestamp { seconds: 1436647692 })
+property modified Some(Timestamp { seconds: 1436733942 })
+sheet 0 CF Visible
+width 0 2 102
+width 0 3 107
+width 0 4 76
+width 0 5 87
+width 0 6 91
+width 0 19 90
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Values") None s0
+cell 0 0 2 String("Highlight +ve") None s0
+cell 0 0 3 String("Highlight 10-30") None s0
+cell 0 0 4 String("Data Bars") None s0
+cell 0 0 5 String("Colours R->G") None s0
+cell 0 0 6 String("Colours BWR") None s0
+cell 0 0 7 String("Icons - Default") None s0
+cell 0 0 8 String("Icons - 3 signs") None s0
+cell 0 0 9 String("Icons - 3 traffic lights 2") None s0
+cell 0 0 10 String("Icons - 4 traffic lights") None s0
+cell 0 0 11 String("Icons - 3 symbols") None s0
+cell 0 0 12 String("Icons - 3 flags") None s0
+cell 0 0 13 String("Icons - 3 symbols 2") None s0
+cell 0 0 14 String("Icons - 3 arrows") None s0
+cell 0 0 15 String("Icons - 5 arrows grey") None s0
+cell 0 0 16 String("Icons - 3 stars (ext)") None s0
+cell 0 0 17 String("Icons - 4 ratings") None s0
+cell 0 0 18 String("Icons - 5 ratings") None s0
+cell 0 0 19 String("Custom Icon+Format") None s0
+cell 0 0 20 String("Mixed icons") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(1.0) None s1
+cell 0 1 2 Number(1.0) Some("=$A2") s1
+cell 0 1 3 Number(1.0) Some("=$A2") s1
+cell 0 1 4 Number(1.0) Some("=$A2") s1
+cell 0 1 5 Number(1.0) Some("=$A2") s1
+cell 0 1 6 Number(1.0) Some("=$A2") s1
+cell 0 1 7 Number(1.0) Some("=$A2") s1
+cell 0 1 8 Number(1.0) Some("=$A2") s1
+cell 0 1 9 Number(1.0) Some("=$A2") s1
+cell 0 1 10 Number(1.0) Some("=$A2") s1
+cell 0 1 11 Number(1.0) Some("=$A2") s1
+cell 0 1 12 Number(1.0) Some("=$A2") s1
+cell 0 1 13 Number(1.0) Some("=$A2") s1
+cell 0 1 14 Number(1.0) Some("=$A2") s1
+cell 0 1 15 Number(1.0) Some("=$A2") s1
+cell 0 1 16 Number(1.0) Some("=$A2") s1
+cell 0 1 17 Number(1.0) Some("=$A2") s1
+cell 0 1 18 Number(1.0) Some("=$A2") s1
+cell 0 1 19 Number(1.0) Some("=$A2") s1
+cell 0 1 20 Number(1.0) Some("=$A2") s1
+cell 0 2 0 Number(10.0) None s1
+cell 0 2 2 Number(10.0) Some("=$A3") s1
+cell 0 2 3 Number(10.0) Some("=$A3") s1
+cell 0 2 4 Number(10.0) Some("=$A3") s1
+cell 0 2 5 Number(10.0) Some("=$A3") s1
+cell 0 2 6 Number(10.0) Some("=$A3") s1
+cell 0 2 7 Number(10.0) Some("=$A3") s1
+cell 0 2 8 Number(10.0) Some("=$A3") s1
+cell 0 2 9 Number(10.0) Some("=$A3") s1
+cell 0 2 10 Number(10.0) Some("=$A3") s1
+cell 0 2 11 Number(10.0) Some("=$A3") s1
+cell 0 2 12 Number(10.0) Some("=$A3") s1
+cell 0 2 13 Number(10.0) Some("=$A3") s1
+cell 0 2 14 Number(10.0) Some("=$A3") s1
+cell 0 2 15 Number(10.0) Some("=$A3") s1
+cell 0 2 16 Number(10.0) Some("=$A3") s1
+cell 0 2 17 Number(10.0) Some("=$A3") s1
+cell 0 2 18 Number(10.0) Some("=$A3") s1
+cell 0 2 19 Number(10.0) Some("=$A3") s1
+cell 0 2 20 Number(10.0) Some("=$A3") s1
+cell 0 3 0 Number(15.0) None s1
+cell 0 3 2 Number(15.0) Some("=$A4") s1
+cell 0 3 3 Number(15.0) Some("=$A4") s1
+cell 0 3 4 Number(15.0) Some("=$A4") s1
+cell 0 3 5 Number(15.0) Some("=$A4") s1
+cell 0 3 6 Number(15.0) Some("=$A4") s1
+cell 0 3 7 Number(15.0) Some("=$A4") s1
+cell 0 3 8 Number(15.0) Some("=$A4") s1
+cell 0 3 9 Number(15.0) Some("=$A4") s1
+cell 0 3 10 Number(15.0) Some("=$A4") s1
+cell 0 3 11 Number(15.0) Some("=$A4") s1
+cell 0 3 12 Number(15.0) Some("=$A4") s1
+cell 0 3 13 Number(15.0) Some("=$A4") s1
+cell 0 3 14 Number(15.0) Some("=$A4") s1
+cell 0 3 15 Number(15.0) Some("=$A4") s1
+cell 0 3 16 Number(15.0) Some("=$A4") s1
+cell 0 3 17 Number(15.0) Some("=$A4") s1
+cell 0 3 18 Number(15.0) Some("=$A4") s1
+cell 0 3 19 Number(15.0) Some("=$A4") s1
+cell 0 3 20 Number(15.0) Some("=$A4") s1
+cell 0 4 0 Number(20.0) None s1
+cell 0 4 2 Number(20.0) Some("=$A5") s1
+cell 0 4 3 Number(20.0) Some("=$A5") s1
+cell 0 4 4 Number(20.0) Some("=$A5") s1
+cell 0 4 5 Number(20.0) Some("=$A5") s1
+cell 0 4 6 Number(20.0) Some("=$A5") s1
+cell 0 4 7 Number(20.0) Some("=$A5") s1
+cell 0 4 8 Number(20.0) Some("=$A5") s1
+cell 0 4 9 Number(20.0) Some("=$A5") s1
+cell 0 4 10 Number(20.0) Some("=$A5") s1
+cell 0 4 11 Number(20.0) Some("=$A5") s1
+cell 0 4 12 Number(20.0) Some("=$A5") s1
+cell 0 4 13 Number(20.0) Some("=$A5") s1
+cell 0 4 14 Number(20.0) Some("=$A5") s1
+cell 0 4 15 Number(20.0) Some("=$A5") s1
+cell 0 4 16 Number(20.0) Some("=$A5") s1
+cell 0 4 17 Number(20.0) Some("=$A5") s1
+cell 0 4 18 Number(20.0) Some("=$A5") s1
+cell 0 4 19 Number(20.0) Some("=$A5") s1
+cell 0 4 20 Number(20.0) Some("=$A5") s1
+cell 0 5 0 Number(25.0) None s1
+cell 0 5 2 Number(25.0) Some("=$A6") s1
+cell 0 5 3 Number(25.0) Some("=$A6") s1
+cell 0 5 4 Number(25.0) Some("=$A6") s1
+cell 0 5 5 Number(25.0) Some("=$A6") s1
+cell 0 5 6 Number(25.0) Some("=$A6") s1
+cell 0 5 7 Number(25.0) Some("=$A6") s1
+cell 0 5 8 Number(25.0) Some("=$A6") s1
+cell 0 5 9 Number(25.0) Some("=$A6") s1
+cell 0 5 10 Number(25.0) Some("=$A6") s1
+cell 0 5 11 Number(25.0) Some("=$A6") s1
+cell 0 5 12 Number(25.0) Some("=$A6") s1
+cell 0 5 13 Number(25.0) Some("=$A6") s1
+cell 0 5 14 Number(25.0) Some("=$A6") s1
+cell 0 5 15 Number(25.0) Some("=$A6") s1
+cell 0 5 16 Number(25.0) Some("=$A6") s1
+cell 0 5 17 Number(25.0) Some("=$A6") s1
+cell 0 5 18 Number(25.0) Some("=$A6") s1
+cell 0 5 19 Number(25.0) Some("=$A6") s1
+cell 0 5 20 Number(25.0) Some("=$A6") s1
+cell 0 6 0 Number(30.0) None s1
+cell 0 6 2 Number(30.0) Some("=$A7") s1
+cell 0 6 3 Number(30.0) Some("=$A7") s1
+cell 0 6 4 Number(30.0) Some("=$A7") s1
+cell 0 6 5 Number(30.0) Some("=$A7") s1
+cell 0 6 6 Number(30.0) Some("=$A7") s1
+cell 0 6 7 Number(30.0) Some("=$A7") s1
+cell 0 6 8 Number(30.0) Some("=$A7") s1
+cell 0 6 9 Number(30.0) Some("=$A7") s1
+cell 0 6 10 Number(30.0) Some("=$A7") s1
+cell 0 6 11 Number(30.0) Some("=$A7") s1
+cell 0 6 12 Number(30.0) Some("=$A7") s1
+cell 0 6 13 Number(30.0) Some("=$A7") s1
+cell 0 6 14 Number(30.0) Some("=$A7") s1
+cell 0 6 15 Number(30.0) Some("=$A7") s1
+cell 0 6 16 Number(30.0) Some("=$A7") s1
+cell 0 6 17 Number(30.0) Some("=$A7") s1
+cell 0 6 18 Number(30.0) Some("=$A7") s1
+cell 0 6 19 Number(30.0) Some("=$A7") s1
+cell 0 6 20 Number(30.0) Some("=$A7") s1
+cell 0 7 0 Number(34.0) None s1
+cell 0 7 2 Number(34.0) Some("=$A8") s1
+cell 0 7 3 Number(34.0) Some("=$A8") s1
+cell 0 7 4 Number(34.0) Some("=$A8") s1
+cell 0 7 5 Number(34.0) Some("=$A8") s1
+cell 0 7 6 Number(34.0) Some("=$A8") s1
+cell 0 7 7 Number(34.0) Some("=$A8") s1
+cell 0 7 8 Number(34.0) Some("=$A8") s1
+cell 0 7 9 Number(34.0) Some("=$A8") s1
+cell 0 7 10 Number(34.0) Some("=$A8") s1
+cell 0 7 11 Number(34.0) Some("=$A8") s1
+cell 0 7 12 Number(34.0) Some("=$A8") s1
+cell 0 7 13 Number(34.0) Some("=$A8") s1
+cell 0 7 14 Number(34.0) Some("=$A8") s1
+cell 0 7 15 Number(34.0) Some("=$A8") s1
+cell 0 7 16 Number(34.0) Some("=$A8") s1
+cell 0 7 17 Number(34.0) Some("=$A8") s1
+cell 0 7 18 Number(34.0) Some("=$A8") s1
+cell 0 7 19 Number(34.0) Some("=$A8") s1
+cell 0 7 20 Number(34.0) Some("=$A8") s1
+cell 0 8 0 Number(35.0) None s1
+cell 0 8 2 Number(35.0) Some("=$A9") s1
+cell 0 8 3 Number(35.0) Some("=$A9") s1
+cell 0 8 4 Number(35.0) Some("=$A9") s1
+cell 0 8 5 Number(35.0) Some("=$A9") s1
+cell 0 8 6 Number(35.0) Some("=$A9") s1
+cell 0 8 7 Number(35.0) Some("=$A9") s1
+cell 0 8 8 Number(35.0) Some("=$A9") s1
+cell 0 8 9 Number(35.0) Some("=$A9") s1
+cell 0 8 10 Number(35.0) Some("=$A9") s1
+cell 0 8 11 Number(35.0) Some("=$A9") s1
+cell 0 8 12 Number(35.0) Some("=$A9") s1
+cell 0 8 13 Number(35.0) Some("=$A9") s1
+cell 0 8 14 Number(35.0) Some("=$A9") s1
+cell 0 8 15 Number(35.0) Some("=$A9") s1
+cell 0 8 16 Number(35.0) Some("=$A9") s1
+cell 0 8 17 Number(35.0) Some("=$A9") s1
+cell 0 8 18 Number(35.0) Some("=$A9") s1
+cell 0 8 19 Number(35.0) Some("=$A9") s1
+cell 0 8 20 Number(35.0) Some("=$A9") s1
+cell 0 9 0 Number(40.0) None s1
+cell 0 9 2 Number(40.0) Some("=$A10") s1
+cell 0 9 3 Number(40.0) Some("=$A10") s1
+cell 0 9 4 Number(40.0) Some("=$A10") s1
+cell 0 9 5 Number(40.0) Some("=$A10") s1
+cell 0 9 6 Number(40.0) Some("=$A10") s1
+cell 0 9 7 Number(40.0) Some("=$A10") s1
+cell 0 9 8 Number(40.0) Some("=$A10") s1
+cell 0 9 9 Number(40.0) Some("=$A10") s1
+cell 0 9 10 Number(40.0) Some("=$A10") s1
+cell 0 9 11 Number(40.0) Some("=$A10") s1
+cell 0 9 12 Number(40.0) Some("=$A10") s1
+cell 0 9 13 Number(40.0) Some("=$A10") s1
+cell 0 9 14 Number(40.0) Some("=$A10") s1
+cell 0 9 15 Number(40.0) Some("=$A10") s1
+cell 0 9 16 Number(40.0) Some("=$A10") s1
+cell 0 9 17 Number(40.0) Some("=$A10") s1
+cell 0 9 18 Number(40.0) Some("=$A10") s1
+cell 0 9 19 Number(40.0) Some("=$A10") s1
+cell 0 9 20 Number(40.0) Some("=$A10") s1
+… 140 more lines, 140 Cells, sha256 f9d2301173a197e883f3a8db25bae97a4f22cf2aea985df59ff42e58ae369642

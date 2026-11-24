@@ -1,0 +1,80 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.4063.xlsx
+---
+property title Some("Untitled Spreadsheet")
+property subject Some("")
+property author Some("Unknown Creator")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Unknown Creator")
+property created Some(Timestamp { seconds: 1717585867 })
+property modified Some(Timestamp { seconds: 1717585867 })
+sheet 0 Inglese Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String(" ") None s0
+cell 0 0 1 String("it-IT") None s0
+cell 0 0 2 String("en-GB") None s0
+cell 0 1 0 String(" ") None s0
+cell 0 1 1 String("Italiano") None s0
+cell 0 1 2 String("English") None s0
+cell 0 2 0 String("Id") None s0
+cell 0 2 1 String("Italian") None s0
+cell 0 2 2 String("English") None s0
+cell 0 3 0 String("38816") None s0
+cell 0 3 1 String("Figura") None s0
+cell 0 3 2 String(" ") None s0
+cell 0 4 0 String("38817") None s0
+cell 0 4 1 String("Tabella") None s0
+cell 0 4 2 String(" ") None s0
+cell 0 5 0 String("1196") None s0
+cell 0 5 1 String("Note") None s0
+cell 0 5 2 String("Notes") None s0
+cell 0 6 0 String("91") None s0
+cell 0 6 1 String("Stampa titolo") None s0
+cell 0 6 2 String("Print title") None s0
+cell 0 7 0 String("92") None s0
+cell 0 7 1 String("Distribuzione contenuto") None s0
+cell 0 7 2 String("Content fit") None s0
+cell 0 8 0 String("93") None s0
+cell 0 8 1 String("Numero di colonne") None s0
+cell 0 8 2 String("Numero di colonne") None s0
+cell 0 9 0 String("1048") None s0
+cell 0 9 1 String("Tipo layout") None s0
+cell 0 9 2 String("Tipo layout") None s0
+cell 0 10 0 String("27233") None s0
+cell 0 10 1 String(" ") None s0
+cell 0 10 2 String(" ") None s0
+cell 0 11 0 String("38868") None s0
+cell 0 11 1 String(" ") None s0
+cell 0 11 2 String(" ") None s0
+cell 0 12 0 String("38815") None s0
+cell 0 12 1 String(" ") None s0
+cell 0 12 2 String(" ") None s0
+cell 0 13 0 String("38869") None s0
+cell 0 13 1 String("aa") None s0
+cell 0 13 2 String(" ") None s0
+cell 0 14 0 String("38870") None s0
+cell 0 14 1 String("bb") None s0
+cell 0 14 2 String(" ") None s0
+cell 0 15 0 String("220") None s0
+cell 0 15 1 String("C") None s0
+cell 0 15 2 String("C") None s0
+cell 0 16 0 String("226") None s0
+cell 0 16 1 String("") None s0
+cell 0 16 2 String("\u{a0}") None s0
+cell 0 17 0 String("38871") None s0
+cell 0 17 1 String("dd") None s0
+cell 0 17 2 String(" ") None s0
+cell 0 18 0 String("217") None s0
+cell 0 18 1 String("A") None s0
+cell 0 18 2 String("A") None s0
+cell 0 19 0 String("4341") None s0
+cell 0 19 1 String("F") None s0
+cell 0 19 2 String("F") None s0
+cell 0 20 0 String("38872") None s0
+cell 0 20 1 String("s") None s0
+cell 0 20 2 String(" ") None s0
+cell 0 21 0 String("38873") None s0
+cell 0 21 1 String("gg") None s0
+cell 0 21 2 String(" ") None s0

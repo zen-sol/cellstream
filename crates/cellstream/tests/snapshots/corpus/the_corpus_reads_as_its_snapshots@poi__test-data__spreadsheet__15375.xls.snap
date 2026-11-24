@@ -1,0 +1,230 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/15375.xls
+---
+property title None
+property subject None
+property author Some("MMcMasters")
+property keywords None
+property description None
+property last_modified_by Some("Chris Haddad")
+property created Some(Timestamp { seconds: 1037708024 })
+property modified Some(Timestamp { seconds: 1042649348 })
+sheet 0 Sheet1 Visible
+width 0 1 107
+width 0 2 19
+width 0 3..=5 89
+width 0 6 19
+width 0 7..=9 89
+width 0 10 19
+width 0 11..=13 103
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+cell 0 0 10 Empty None s0
+cell 0 0 11 Empty None s0
+cell 0 0 12 Empty None s0
+cell 0 0 13 Empty None s0
+cell 0 1 1 Empty None s0
+cell 0 1 2 Empty None s0
+cell 0 1 3 Empty None s0
+cell 0 1 4 Empty None s0
+cell 0 1 5 Empty None s0
+cell 0 1 6 Empty None s0
+cell 0 1 7 Empty None s0
+cell 0 1 8 Empty None s0
+cell 0 1 9 Empty None s0
+cell 0 1 10 Empty None s0
+cell 0 1 11 Empty None s0
+cell 0 1 12 Empty None s0
+cell 0 1 13 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 2 1 Empty None s1
+cell 0 2 2 Empty None s0
+cell 0 2 3 Empty None s0
+cell 0 2 4 Empty None s0
+cell 0 2 5 Empty None s0
+cell 0 2 6 Empty None s0
+cell 0 2 7 Empty None s0
+cell 0 2 8 Empty None s0
+cell 0 2 9 Empty None s0
+cell 0 2 10 Empty None s0
+cell 0 2 11 Empty None s0
+cell 0 2 12 Empty None s0
+cell 0 2 13 Empty None s0
+style 2 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 1 Empty None s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 Empty None s3
+style 4 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 1 Empty None s4
+cell 0 7 3 Empty None s0
+cell 0 7 4 Empty None s0
+cell 0 7 5 Empty None s0
+cell 0 7 7 Empty None s0
+cell 0 7 8 Empty None s0
+cell 0 7 9 Empty None s0
+cell 0 7 11 Empty None s0
+cell 0 7 12 Empty None s0
+cell 0 7 13 Empty None s0
+cell 0 8 3 Empty None s0
+cell 0 8 4 Empty None s0
+cell 0 8 5 Empty None s0
+cell 0 8 7 Empty None s0
+cell 0 8 8 Empty None s0
+cell 0 8 9 Empty None s0
+cell 0 8 11 Empty None s0
+cell 0 8 12 Empty None s0
+cell 0 8 13 Empty None s0
+cell 0 9 1 Empty None s3
+cell 0 9 3 Empty None s0
+cell 0 9 4 Empty None s0
+cell 0 9 5 Empty None s0
+cell 0 9 7 Empty None s0
+cell 0 9 8 Empty None s0
+cell 0 9 9 Empty None s0
+cell 0 9 11 Empty None s0
+cell 0 9 12 Empty None s0
+cell 0 9 13 Empty None s0
+cell 0 10 3 Empty None s0
+cell 0 10 4 Empty None s0
+cell 0 10 5 Empty None s0
+cell 0 10 7 Empty None s0
+cell 0 10 8 Empty None s0
+cell 0 10 9 Empty None s0
+cell 0 10 11 Empty None s0
+cell 0 10 12 Empty None s0
+cell 0 10 13 Empty None s0
+cell 0 11 3 Empty None s0
+cell 0 11 4 Empty None s0
+cell 0 11 5 Empty None s0
+cell 0 11 7 Empty None s0
+cell 0 11 8 Empty None s0
+cell 0 11 9 Empty None s0
+cell 0 11 11 Empty None s0
+cell 0 11 12 Empty None s0
+cell 0 11 13 Empty None s0
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 14 1 String("Delaware") None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 14 3 Number(100.0) None s6
+cell 0 14 4 Number(155.0) None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 14 5 Number(0.05) None s7
+cell 0 14 7 Number(90.0) None s5
+cell 0 14 8 Number(120.0) None s5
+cell 0 14 9 Number(0.04) None s7
+cell 0 14 11 Number(10.0) Some("=D15-H15") s5
+cell 0 14 12 Number(35.0) Some("=E15-I15") s5
+cell 0 14 13 Number(0.010000000000000002) Some("=F15-J15") s7
+cell 0 15 1 String("Maryland") None s5
+cell 0 15 3 Number(200.0) None s6
+cell 0 15 4 Number(200.0) None s6
+cell 0 15 5 Number(0.06) None s7
+cell 0 15 7 Number(150.0) None s5
+cell 0 15 8 Number(380.0) None s5
+cell 0 15 9 Number(0.06) None s7
+cell 0 15 11 Number(50.0) Some("=D16-H16") s5
+cell 0 15 12 Number(-180.0) Some("=E16-I16") s5
+cell 0 15 13 Number(0.0) Some("=F16-J16") s7
+cell 0 16 1 String("Florida") None s5
+cell 0 16 3 Number(150.0) None s6
+cell 0 16 4 Number(400.0) None s6
+cell 0 16 5 Number(0.04) None s7
+cell 0 16 7 Number(140.0) None s5
+cell 0 16 8 Number(160.0) None s5
+cell 0 16 9 Number(0.02) None s7
+cell 0 16 11 Number(10.0) Some("=D17-H17") s5
+cell 0 16 12 Number(240.0) Some("=E17-I17") s5
+cell 0 16 13 Number(0.02) Some("=F17-J17") s7
+cell 0 18 1 String("Total NGD") None s5
+cell 0 18 3 Number(450.0) Some("=SUM(D15:D17)") s5
+cell 0 18 4 Number(755.0) Some("=SUM(E15:E17)") s5
+cell 0 18 5 Number(0.0375) Some("=SUM(F15:F17)/4") s7
+cell 0 18 7 Number(380.0) Some("=SUM(H15:H17)") s5
+cell 0 18 8 Number(660.0) Some("=SUM(I15:I17)") s5
+cell 0 18 9 Number(0.030000000000000002) Some("=SUM(J15:J17)/4") s7
+cell 0 18 11 Number(70.0) Some("=SUM(L15:L17)") s5
+cell 0 18 12 Number(95.0) Some("=SUM(M15:M17)") s5
+cell 0 18 13 Number(0.007500000000000001) Some("=SUM(N15:N17)/4") s7
+cell 0 21 1 Empty None s4
+cell 0 21 7 Empty None s0
+cell 0 21 8 Empty None s0
+cell 0 21 9 Empty None s0
+cell 0 21 11 Empty None s0
+cell 0 21 12 Empty None s0
+cell 0 21 13 Empty None s0
+cell 0 22 1 Empty None s3
+cell 0 22 7 Empty None s0
+cell 0 22 8 Empty None s0
+cell 0 22 9 Empty None s0
+cell 0 22 11 Empty None s0
+cell 0 22 12 Empty None s0
+cell 0 22 13 Empty None s0
+cell 0 23 1 Empty None s3
+cell 0 23 3 Empty None s0
+cell 0 23 4 Empty None s0
+cell 0 23 5 Empty None s0
+cell 0 23 7 Empty None s0
+cell 0 23 8 Empty None s0
+cell 0 23 9 Empty None s0
+cell 0 23 11 Empty None s0
+cell 0 23 12 Empty None s0
+cell 0 23 13 Empty None s0
+cell 0 24 1 Empty None s3
+cell 0 24 3 Empty None s0
+cell 0 24 4 Empty None s0
+cell 0 24 5 Empty None s0
+cell 0 24 7 Empty None s0
+cell 0 24 8 Empty None s0
+cell 0 24 9 Empty None s0
+cell 0 24 11 Empty None s0
+cell 0 24 12 Empty None s0
+cell 0 24 13 Empty None s0
+cell 0 25 7 Empty None s0
+cell 0 25 8 Empty None s0
+cell 0 25 9 Empty None s0
+cell 0 25 11 Empty None s0
+cell 0 25 12 Empty None s0
+cell 0 25 13 Empty None s0
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 26 1 Empty None s8
+cell 0 26 7 Empty None s0
+cell 0 26 11 Empty None s0
+cell 0 26 12 Empty None s0
+cell 0 26 13 Empty None s0
+cell 0 27 1 Empty None s8
+cell 0 27 7 Empty None s0
+cell 0 27 11 Empty None s0
+cell 0 27 12 Empty None s0
+cell 0 27 13 Empty None s0
+cell 0 28 1 Empty None s8
+cell 0 28 7 Empty None s0
+cell 0 28 8 Empty None s0
+cell 0 28 9 Empty None s0
+cell 0 28 11 Empty None s0
+cell 0 28 12 Empty None s0
+cell 0 28 13 Empty None s0
+cell 0 29 1 Empty None s8
+cell 0 29 7 Empty None s0
+cell 0 29 8 Empty None s0
+cell 0 29 9 Empty None s0
+cell 0 29 11 Empty None s0
+cell 0 29 12 Empty None s0
+cell 0 29 13 Empty None s0
+cell 0 30 1 Empty None s8
+cell 0 30 7 Empty None s0
+cell 0 30 8 Empty None s0
+cell 0 30 9 Empty None s0
+cell 0 30 11 Empty None s0
+cell 0 30 12 Empty None s0
+cell 0 30 13 Empty None s0
+cell 0 31 7 Empty None s0
+… 740 more lines, 708 Cells, sha256 2559deb518f9af533dea0eed8b1988744e29f01ecc50326ab4af3cd06dd43e41

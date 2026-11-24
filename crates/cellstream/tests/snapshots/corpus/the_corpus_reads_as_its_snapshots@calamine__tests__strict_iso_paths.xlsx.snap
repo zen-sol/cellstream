@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/strict_iso_paths.xlsx
+---
+error UnsupportedFormat: the Workbook is xlsx Strict, which cellstream does not read

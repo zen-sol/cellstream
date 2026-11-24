@@ -1,0 +1,86 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.3767.xlsx
+---
+property title None
+property subject None
+property author Some("Roland Jungwirth")
+property keywords None
+property description None
+property last_modified_by Some("Roland Jungwirth")
+property created Some(Timestamp { seconds: 1697120873 })
+property modified Some(Timestamp { seconds: 1697448916 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Year") None s0
+cell 0 0 1 String("Red") None s0
+cell 0 0 2 String("Green") None s0
+cell 0 0 3 String("Blue") None s0
+cell 0 0 4 String("Yellow") None s0
+cell 0 0 5 String("Gray") None s0
+cell 0 0 6 String("Brown") None s0
+cell 0 0 7 String("Black") None s0
+cell 0 0 8 String("Purple") None s0
+cell 0 1 0 String("Point A") None s0
+cell 0 1 1 Number(1336060.0) None s0
+cell 0 1 2 Number(400361.0) None s0
+cell 0 1 3 Number(1001582.0) None s0
+cell 0 1 4 Number(997974.0) None s0
+cell 0 1 5 Number(1968113.0) None s0
+cell 0 1 6 Number(393032.0) None s0
+cell 0 1 7 Number(979198.0) None s0
+cell 0 1 8 Number(1080887.0) None s0
+cell 0 2 0 String("Point B") None s0
+cell 0 2 1 Number(1538156.0) None s0
+cell 0 2 2 Number(366849.0) None s0
+cell 0 2 3 Number(1119450.0) None s0
+cell 0 2 4 Number(941795.0) None s0
+cell 0 2 5 Number(1538156.0) None s0
+cell 0 2 6 Number(366849.0) None s0
+cell 0 2 7 Number(1119450.0) None s0
+cell 0 2 8 Number(941795.0) None s0
+cell 0 3 0 String("Point C") None s0
+cell 0 3 1 Number(1576579.0) None s0
+cell 0 3 2 Number(440514.0) None s0
+cell 0 3 3 Number(993360.0) None s0
+cell 0 3 4 Number(930593.0) None s0
+cell 0 3 5 Number(393032.0) None s0
+cell 0 3 6 Number(979198.0) None s0
+cell 0 3 7 Number(1080887.0) None s0
+cell 0 3 8 Number(434552.0) None s0
+cell 0 4 0 String("Point D") None s0
+cell 0 4 1 Number(1600652.0) None s0
+cell 0 4 2 Number(434552.0) None s0
+cell 0 4 3 Number(1004163.0) None s0
+cell 0 4 4 Number(897127.0) None s0
+cell 0 4 5 Number(997974.0) None s0
+cell 0 4 6 Number(1001582.0) None s0
+cell 0 4 7 Number(366849.0) None s0
+cell 0 4 8 Number(393032.0) None s0
+cell 0 5 0 String("Point E") None s0
+cell 0 5 1 Number(1968113.0) None s0
+cell 0 5 2 Number(393032.0) None s0
+cell 0 5 3 Number(979198.0) None s0
+cell 0 5 4 Number(1080887.0) None s0
+cell 0 5 5 Number(393032.0) None s0
+cell 0 5 6 Number(1119450.0) None s0
+cell 0 5 7 Number(440514.0) None s0
+cell 0 5 8 Number(1576579.0) None s0
+cell 0 6 0 String("Point F") None s0
+cell 0 6 1 Number(1901067.0) None s0
+cell 0 6 2 Number(517206.0) None s0
+cell 0 6 3 Number(916965.0) None s0
+cell 0 6 4 Number(1056036.0) None s0
+cell 0 6 5 Number(366849.0) None s0
+cell 0 6 6 Number(993360.0) None s0
+cell 0 6 7 Number(434552.0) None s0
+cell 0 6 8 Number(1600652.0) None s0
+cell 0 7 0 String("Point G") None s0
+cell 0 7 1 Number(1001582.0) None s0
+cell 0 7 2 Number(997974.0) None s0
+cell 0 7 3 Number(993360.0) None s0
+cell 0 7 4 Number(1538156.0) None s0
+cell 0 7 5 Number(979198.0) None s0
+cell 0 7 6 Number(434552.0) None s0
+cell 0 7 7 Number(1538156.0) None s0
+cell 0 7 8 Number(1968113.0) None s0

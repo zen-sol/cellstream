@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/49761.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet0 Visible
+error Corrupt: the xls is broken: a number is not finite (sheet 'Sheet0', cell A1)

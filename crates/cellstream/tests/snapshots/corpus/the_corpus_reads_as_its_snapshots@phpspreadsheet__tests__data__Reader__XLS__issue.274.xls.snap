@@ -1,0 +1,18 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/issue.274.xls
+---
+property title None
+property subject None
+property author Some("Maxim Bulygin")
+property keywords None
+property description None
+property last_modified_by Some("Maxim Bulygin")
+property created Some(Timestamp { seconds: 1510641982 })
+property modified Some(Timestamp { seconds: 1510642368 })
+sheet 0 Sheet1 Visible
+width 0 0..=255 60
+sheet 1 Sheet2 Visible
+width 1 0..=255 60
+sheet 2 Sheet3 Visible
+width 2 0..=255 60

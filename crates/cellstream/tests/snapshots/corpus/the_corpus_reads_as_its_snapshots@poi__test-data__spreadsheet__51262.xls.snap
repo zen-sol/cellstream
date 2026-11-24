@@ -1,0 +1,23 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/51262.xls
+---
+property title None
+property subject None
+property author Some("uat-b3820070")
+property keywords None
+property description None
+property last_modified_by Some("B3820707")
+property created Some(Timestamp { seconds: 1213878392 })
+property modified Some(Timestamp { seconds: 1306293509 })
+sheet 0 Sheet1 Visible
+width 0 0 63
+width 0 1 167
+width 0 2..=255 63
+style 0 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("abcxyz") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 Empty None s1
+cell 0 3 1 String("abcxyz") None s0
+style 2 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 Empty None s2

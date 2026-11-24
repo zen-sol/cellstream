@@ -1,0 +1,37 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/HsGetVal.xlsx
+---
+property title None
+property subject None
+property author Some("Kenneth Lau")
+property keywords None
+property description None
+property last_modified_by Some("Kenneth Lau")
+property created Some(Timestamp { seconds: 1478311280 })
+property modified Some(Timestamp { seconds: 1478657643 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 0 0 Empty None s0
+cell 0 0 1 String("Product") None s0
+cell 0 0 2 String("Market") None s0
+cell 0 0 3 String("Scenario") None s0
+cell 0 1 0 Empty None s0
+cell 0 1 1 String("Measures") None s0
+cell 0 1 2 Empty None s0
+cell 0 1 3 Empty None s0
+cell 0 2 0 String("Year") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 255, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 2 1 String("#Missing") None s1
+cell 0 2 2 Empty None s0
+cell 0 2 3 Empty None s0
+cell 0 3 0 Empty None s0
+cell 0 3 1 Empty None s0
+cell 0 3 2 Empty None s0
+cell 0 3 3 Empty None s0
+cell 0 4 0 Empty None s0
+cell 0 4 1 String("#Missing") None s0
+cell 0 4 2 String("#Missing") None s0
+cell 0 4 3 Empty None s0
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

@@ -1,0 +1,242 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/36947.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some(" ")
+property created Some(Timestamp { seconds: 1127083530 })
+property modified Some(Timestamp { seconds: 1128401191 })
+sheet 0 Sheet1 Visible
+width 0 0 41
+width 0 1 187
+width 0 2 117
+width 0 3 34
+width 0 4 53
+width 0 5 69
+width 0 6..=10 52
+width 0 11 50
+width 0 12..=15 52
+width 0 16 61
+width 0 17 71
+width 0 18 64
+width 0 19..=23 52
+width 0 24..=255 64
+style 0 Style { font: Font { name: Some("ＭＳ Ｐゴシック"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(0.0) None s0
+style 1 Style { font: Font { name: Some("ＭＳ Ｐゴシック"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Number(1.0) None s1
+style 2 Style { font: Font { name: Some("ＭＳ Ｐゴシック"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 Number(2.0) Some("=1+B1") s2
+cell 0 0 3 Number(3.0) Some("=1+C1") s2
+cell 0 0 4 Number(4.0) Some("=1+D1") s2
+cell 0 0 5 Number(5.0) Some("=1+E1") s2
+cell 0 0 6 Number(6.0) Some("=1+F1") s2
+cell 0 0 7 Number(7.0) Some("=1+G1") s2
+cell 0 0 8 Number(8.0) Some("=1+H1") s2
+cell 0 0 9 Number(9.0) Some("=1+I1") s2
+cell 0 0 10 Number(10.0) Some("=1+J1") s2
+cell 0 0 11 Number(11.0) Some("=1+K1") s2
+cell 0 0 12 Number(12.0) Some("=1+L1") s2
+cell 0 0 13 Number(13.0) Some("=1+M1") s2
+cell 0 0 14 Number(14.0) Some("=1+N1") s2
+cell 0 0 15 Number(15.0) Some("=1+O1") s2
+cell 0 0 16 Number(16.0) Some("=1+P1") s2
+cell 0 0 17 Number(17.0) Some("=1+Q1") s2
+cell 0 0 18 Number(18.0) Some("=1+R1") s2
+cell 0 0 19 Number(19.0) Some("=1+S1") s2
+cell 0 0 20 Number(20.0) Some("=1+T1") s2
+cell 0 0 21 Number(21.0) Some("=1+U1") s2
+cell 0 0 22 Number(22.0) Some("=1+V1") s2
+cell 0 0 23 Number(23.0) Some("=1+W1") s2
+cell 0 0 24 Number(24.0) Some("=1+X1") s2
+cell 0 0 25 Number(25.0) Some("=1+Y1") s2
+cell 0 0 26 Number(26.0) Some("=1+Z1") s2
+cell 0 0 27 Number(27.0) Some("=1+AA1") s2
+cell 0 0 28 Number(28.0) Some("=1+AB1") s2
+cell 0 0 29 Number(29.0) Some("=1+AC1") s2
+cell 0 0 30 Number(30.0) Some("=1+AD1") s2
+cell 0 1 0 Number(1.0) None s0
+style 3 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("PINNACLE CODE ") None s3
+style 4 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 Empty None s4
+style 5 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 3 Empty None s5
+cell 0 1 4 Empty None s5
+style 6 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 5 String("CD") None s6
+cell 0 1 6 String("CF") None s4
+cell 0 1 7 String("CE") None s4
+cell 0 1 8 String("DB") None s4
+cell 0 1 9 String("DA") None s4
+cell 0 1 10 Empty None s4
+cell 0 1 11 Empty None s4
+cell 0 1 12 Empty None s4
+cell 0 1 13 Empty None s4
+cell 0 1 14 String("CB") None s4
+cell 0 1 15 Empty None s4
+cell 0 1 16 Empty None s4
+cell 0 1 17 Empty None s6
+cell 0 1 18 String("CH") None s4
+cell 0 1 19 Empty None s4
+cell 0 1 20 Empty None s4
+cell 0 1 21 String("RG") None s4
+cell 0 1 22 Empty None s4
+cell 0 1 23 Empty None s4
+cell 0 1 24 Empty None s4
+cell 0 1 25 Empty None s4
+cell 0 1 26 Empty None s4
+cell 0 1 27 Empty None s4
+cell 0 1 28 Empty None s4
+cell 0 1 29 Empty None s4
+cell 0 1 30 Empty None s4
+cell 0 2 0 Number(2.0) Some("=A2+1") s0
+style 7 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 Empty None s7
+style 8 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 String("JAPAN") None s8
+style 9 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 3 String("M") None s9
+cell 0 2 4 String("SHAPE") None s9
+style 10 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 5 String("BONNET") None s10
+style 11 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(CenterContinuous), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 6 String("FENDER") None s11
+cell 0 2 7 Empty None s11
+cell 0 2 8 String("DOOR") None s11
+cell 0 2 9 Empty None s11
+cell 0 2 10 Empty None s11
+cell 0 2 11 Empty None s11
+cell 0 2 12 String("SLIDE DOOR") None s11
+cell 0 2 13 Empty None s11
+cell 0 2 14 String("BUMPER") None s11
+cell 0 2 15 Empty None s11
+cell 0 2 16 String("GRILL/") None s9
+cell 0 2 17 String("TRUNK/") None s10
+cell 0 2 18 String("LH ") None s11
+cell 0 2 19 String("RH") None s11
+cell 0 2 20 Empty None s11
+cell 0 2 21 String("TAIL") None s11
+cell 0 2 22 Empty None s11
+cell 0 2 23 Empty None s11
+cell 0 2 24 String("      RADIATOR") None s8
+cell 0 2 25 Empty None s8
+cell 0 2 26 String("A/C") None s8
+cell 0 2 27 String("RADIATOR") None s8
+cell 0 2 28 String("A/C") None s8
+cell 0 2 29 String("UPPER") None s8
+cell 0 2 30 String("LOWER ") None s8
+cell 0 3 0 Number(3.0) Some("=A3+1") s0
+cell 0 3 1 Empty None s7
+cell 0 3 2 String("MODEL") None s8
+cell 0 3 3 Empty None s9
+cell 0 3 4 Empty None s9
+style 12 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 5 Empty None s12
+cell 0 3 6 String("R") None s9
+cell 0 3 7 String("L") None s9
+cell 0 3 8 String("F/R") None s9
+cell 0 3 9 String("F/L") None s9
+cell 0 3 10 String("R/R") None s9
+cell 0 3 11 String("R/L") None s9
+cell 0 3 12 String("R") None s9
+cell 0 3 13 String("L") None s9
+cell 0 3 14 String("F") None s9
+cell 0 3 15 String("  R ") None s8
+cell 0 3 16 String("MASK") None s9
+cell 0 3 17 String("R/GATE") None s10
+cell 0 3 18 String("HEAD") None s9
+cell 0 3 19 String("HEAD") None s9
+style 13 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 20 String(" TAIL") None s13
+cell 0 3 21 String("LH") None s9
+cell 0 3 22 String("TH") None s13
+cell 0 3 23 String("CLEAR") None s9
+cell 0 3 24 String("AUTO") None s8
+cell 0 3 25 String("MAUAUL") None s8
+cell 0 3 26 String("CONDENSOR") None s8
+cell 0 3 27 String("FAN") None s8
+cell 0 3 28 String("FAN") None s8
+cell 0 3 29 String("PANEL") None s8
+cell 0 3 30 String("PANEL") None s8
+cell 0 4 0 Number(4.0) Some("=A4+1") s0
+cell 0 4 1 String("COROLLA") None s7
+cell 0 4 2 String("AE81 EARLY") None s8
+cell 0 4 3 Number(0.0) None s9
+cell 0 4 4 String("4D") None s9
+cell 0 4 5 Empty None s12
+cell 0 4 6 Empty None s9
+cell 0 4 7 Empty None s9
+cell 0 4 8 Empty None s8
+cell 0 4 9 Empty None s8
+cell 0 4 10 Empty None s8
+cell 0 4 11 Empty None s8
+cell 0 4 12 Empty None s8
+cell 0 4 13 Empty None s8
+cell 0 4 14 Empty None s9
+cell 0 4 15 Empty None s9
+cell 0 4 16 Empty None s8
+cell 0 4 17 Empty None s12
+cell 0 4 18 Empty None s8
+cell 0 4 19 Empty None s8
+cell 0 4 20 Empty None s8
+cell 0 4 21 Empty None s8
+cell 0 4 22 Empty None s8
+cell 0 4 23 Empty None s8
+cell 0 4 24 Empty None s8
+cell 0 4 25 Empty None s8
+cell 0 4 26 Empty None s8
+cell 0 4 27 Empty None s8
+cell 0 4 28 Empty None s8
+cell 0 4 29 Empty None s8
+cell 0 4 30 Empty None s8
+cell 0 5 0 Number(5.0) Some("=A5+1") s0
+cell 0 5 1 String("       \"     SECA") None s7
+cell 0 5 2 String("AE81 EARLY") None s8
+cell 0 5 3 Number(0.0) None s9
+cell 0 5 4 String("5D") None s9
+cell 0 5 5 Empty None s12
+cell 0 5 6 Empty None s9
+cell 0 5 7 Empty None s9
+cell 0 5 8 Empty None s8
+cell 0 5 9 Empty None s8
+cell 0 5 10 Empty None s8
+cell 0 5 11 Empty None s8
+cell 0 5 12 Empty None s8
+cell 0 5 13 Empty None s8
+cell 0 5 14 Empty None s9
+cell 0 5 15 Empty None s9
+cell 0 5 16 Empty None s8
+cell 0 5 17 Empty None s12
+cell 0 5 18 Empty None s8
+cell 0 5 19 Empty None s8
+cell 0 5 20 Empty None s8
+cell 0 5 21 Empty None s8
+cell 0 5 22 Empty None s8
+cell 0 5 23 Empty None s8
+cell 0 5 24 Empty None s8
+cell 0 5 25 Empty None s8
+cell 0 5 26 Empty None s8
+cell 0 5 27 Empty None s8
+cell 0 5 28 Empty None s8
+cell 0 5 29 Empty None s8
+cell 0 5 30 Empty None s8
+cell 0 6 0 Number(6.0) Some("=A6+1") s0
+cell 0 6 1 String("       \"") None s7
+cell 0 6 2 String("AE81 LATE") None s8
+cell 0 6 3 Number(1.0) None s9
+cell 0 6 4 String("4D") None s9
+cell 0 6 5 Empty None s12
+cell 0 6 6 Empty None s9
+cell 0 6 7 Empty None s9
+cell 0 6 8 Empty None s8
+cell 0 6 9 Empty None s8
+cell 0 6 10 Empty None s8
+cell 0 6 11 Empty None s8
+cell 0 6 12 Empty None s8
+cell 0 6 13 Empty None s8
+… 13667 more lines, 13655 Cells, sha256 2fa5471d80b0d20a70c3e6a42148bb0f00bf3ba7943f4c73bae8fbaf9956386e

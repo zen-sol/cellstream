@@ -1,0 +1,44 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/conditional_formatting_with_formula_on_second_sheet.xlsx
+---
+property title None
+property subject None
+property author Some("Claudia Bacci")
+property keywords None
+property description None
+property last_modified_by Some("Chiara Marcheschi")
+property created Some(Timestamp { seconds: 1480701677 })
+property modified Some(Timestamp { seconds: 1490688739 })
+sheet 0 Sheet1 Visible
+sheet 1 Sales Plan Visible
+width 1 0 114
+style 0 Style { font: Font { name: Some("Tahoma"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 68, g: 84, b: 106 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 214, g: 220, b: 228 }) }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("Foooooooooooo") None s0
+cell 1 1 0 String("NotFoo") None s0
+cell 1 1 1 Empty None s0
+cell 1 1 2 Empty None s0
+cell 1 1 3 Empty None s0
+cell 1 1 4 Empty None s0
+style 1 Style { font: Font { name: Some("Tahoma"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 68, g: 84, b: 106 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 2 0 Empty None s1
+cell 1 3 0 Empty None s1
+cell 1 4 0 Empty None s1
+cell 1 5 0 Empty None s1
+cell 1 6 0 Empty None s1
+cell 1 7 0 Empty None s1
+cell 1 8 0 Empty None s1
+cell 1 9 0 Empty None s1
+cell 1 10 0 Empty None s1
+cell 1 11 0 Empty None s1
+cell 1 12 0 Empty None s1
+cell 1 13 0 Empty None s1
+cell 1 14 0 Empty None s1
+cell 1 15 0 Empty None s1
+cell 1 16 0 Empty None s1
+cell 1 17 0 Empty None s1
+cell 1 18 0 Empty None s1
+cell 1 19 0 Empty None s1
+cell 1 20 0 Empty None s1
+cell 1 21 0 Empty None s1
+cell 1 22 0 Empty None s1

@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/44643.xls
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: -2177427600 })
+property modified Some(Timestamp { seconds: 1205962613 })
+sheet 0 thesaurus Visible
+width 0 0..=255 64

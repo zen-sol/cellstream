@@ -1,0 +1,78 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/BOOK_in_capitals.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 301. exposures by cpty and agreement_301_NTTX_EXCEL.rpt Visible
+style 0 Style { font: Font { name: Some("Arial"), size: Some(15.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 128, b: 128 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("301. Exposures by Counterparty and Agreement Detail") None s0
+style 1 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("Counterparty:") None s1
+style 2 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("COMAC CAPITAL LLP O/B/O COMAC MASTER FUND LIMITED") None s2
+cell 0 3 0 String("Primary GCI:") None s1
+cell 0 3 1 String("335746476") None s2
+cell 0 4 0 String("COPER:") None s1
+cell 0 4 1 String("161631643") None s2
+cell 0 5 0 String("Master ID:") None s1
+style 3 Style { font: Font { name: Some("Arial"), size: Some(9.75), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 String("99359") None s3
+cell 0 6 0 String("CSD:") None s1
+cell 0 6 1 String("ATS99359") None s2
+cell 0 7 0 String("Principal:") None s1
+cell 0 7 1 String("Merrill Lynch International") None s2
+cell 0 8 0 String("Management Center Description:") None s1
+cell 0 8 1 String("111 ML UK Regular") None s2
+cell 0 9 0 String("Report Date: ") None s1
+style 4 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("dd\"-\"mmm\"-\"yyyy") }
+cell 0 9 1 Date(Date { year: 2013, month: 1, day: 16 }) None s4
+style 5 Style { font: Font { name: Some("Arial"), size: Some(8.25), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 0 String("Contract ID ") None s5
+cell 0 13 1 String("Back Office Number") None s5
+cell 0 13 2 String("ProductID") None s5
+cell 0 13 3 String("Trade Date ") None s5
+cell 0 13 4 String("Effective Date") None s5
+cell 0 13 5 String("Maturity Date") None s5
+cell 0 13 6 String("Commodity Code") None s5
+cell 0 13 7 String("Strike") None s5
+cell 0 13 8 String("Contract Rate") None s5
+cell 0 13 9 String("Buy/Sell") None s5
+cell 0 13 10 String("Ccy1") None s5
+style 6 Style { font: Font { name: Some("Arial"), size: Some(8.25), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 11 String("Notional 1") None s6
+cell 0 13 12 String("Ccy2") None s5
+cell 0 13 13 String("Notional 2") None s5
+cell 0 13 14 String("Initial Margin CCY") None s5
+cell 0 13 15 String("Prin Initial Margin Amount") None s5
+cell 0 13 16 String("Cpty Initial Margin Amount") None s5
+cell 0 13 17 String("Independent Amount CCY") None s5
+cell 0 13 18 String("Prin Independent Amount") None s5
+cell 0 13 19 String("Cpty Independent Amount") None s5
+cell 0 13 20 String("Market Value Ccy") None s5
+cell 0 13 21 String("Market Value Amount") None s5
+cell 0 13 22 String("Collateral Agreement  Ccy") None s5
+cell 0 13 23 String("Market Value Amount in CA Ccy") None s5
+cell 0 13 24 String("Market Value Date") None s5
+cell 0 13 25 String("Put/Call") None s5
+cell 0 13 26 String("Unit") None s5
+cell 0 13 27 String("Major Deal") None s5
+cell 0 13 28 String("Commodity Type") None s5
+cell 0 13 29 String("Price Source") None s5
+cell 0 13 30 String("Booking Unit") None s5
+cell 0 13 31 String("Link Trade Count") None s5
+cell 0 13 32 String("Credit Approval") None s5
+cell 0 15 0 String("Agreement:") None s1
+cell 0 15 1 String("COMAC MASTE..LIMITED CSA2") None s1
+cell 0 18 0 String(" Agreement Level Amounts") None s5
+cell 0 21 10 String("No Positions to Report ") None s1
+style 7 Style { font: Font { name: Some("Arial"), size: Some(8.25), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmm\" \"d\", \"yyyy") }
+cell 0 22 0 Date(Date { year: 2013, month: 1, day: 16 }) None s7
+style 8 Style { font: Font { name: Some("Arial"), size: Some(8.25), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("hh\":\"mm AM/PM") }
+cell 0 22 1 Duration(Duration { micros: 19533000000 }) None s8

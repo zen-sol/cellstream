@@ -1,0 +1,82 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/47034.xls
+---
+property title None
+property subject Some("DTTN Excel Form")
+property author Some("Business Implementation Team")
+property keywords None
+property description None
+property last_modified_by Some("matthewl")
+property created Some(Timestamp { seconds: 1108946406 })
+property modified Some(Timestamp { seconds: 1239788925 })
+sheet 0 Xpath Visible
+width 0 0..=255 104
+sheet 1 Validation Visible
+width 1 0 28
+width 1 1 41
+width 1 2..=3 74
+width 1 4 78
+width 1 5 130
+width 1 6 75
+width 1 7 79
+width 1 8 99
+width 1 9 98
+sheet 2 Grouping Visible
+width 2 0 79
+width 2 2 157
+width 2 3..=4 167
+width 2 5 139
+width 2 6 146
+sheet 3 CodeLists Visible
+sheet 4 Label Visible
+width 4 2 256
+width 4 3 169
+sheet 5 Message Visible
+width 5 1 112
+width 5 2 151
+sheet 6 Map Visible
+width 6 1 182
+width 6 2..=255 187
+sheet 7 HouseShippingInstruction Visible
+width 7 0 44
+width 7 1 15
+width 7 2 104
+width 7 3 158
+width 7 4 82
+width 7 5 90
+width 7 6 94
+width 7 7 102
+width 7 8 71
+width 7 9 54
+width 7 10 89
+width 7 11 62
+width 7 12 83
+width 7 13 82
+width 7 15 105
+width 7 16..=17 71
+width 7 18 81
+width 7 19 57
+width 7 20 111
+width 7 21 120
+width 7 22 107
+width 7 23 170
+width 7 24 145
+width 7 25..=26 138
+width 7 27 144
+width 7 28 164
+width 7 29 168
+width 7 30 127
+width 7 31 168
+width 7 32 132
+width 7 33 161
+width 7 34 174
+width 7 35 135
+width 7 36..=45 158
+width 7 46 44
+width 7 47..=255 124
+sheet 8 Others Visible
+width 8 0 144
+width 8 1 50
+width 8 237..=250 0
+sheet 9 ChangeHistory Visible

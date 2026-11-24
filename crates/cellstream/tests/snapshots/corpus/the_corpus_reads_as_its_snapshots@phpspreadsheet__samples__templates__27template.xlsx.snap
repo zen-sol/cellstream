@@ -1,0 +1,20 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/samples/templates/27template.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1666371124 })
+property modified Some(Timestamp { seconds: 1723684382 })
+sheet 0 Ark1 Visible
+style 0 Style { font: Font { name: Some("Arial Black"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("GIF") None s0
+cell 0 1 5 String("JPEG") None s0
+cell 0 1 10 String("PNG") None s0
+cell 0 1 15 String("JPEG Transparency") None s0
+cell 0 15 1 String("JPEG") None s0
+cell 0 15 6 Empty None s0

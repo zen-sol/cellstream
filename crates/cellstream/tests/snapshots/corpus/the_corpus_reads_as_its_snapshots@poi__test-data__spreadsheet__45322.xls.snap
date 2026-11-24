@@ -1,0 +1,246 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/45322.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet0 Visible
+width 0 0..=1 77
+width 0 2 98
+width 0 3 217
+width 0 4 56
+width 0 5 217
+width 0 6 77
+width 0 7 98
+width 0 8 217
+width 0 9 77
+width 0 10 63
+width 0 11 217
+width 0 12 77
+width 0 13 63
+width 0 14 98
+width 0 15 105
+width 0 16 84
+width 0 17 91
+width 0 18..=19 42
+width 0 20 56
+width 0 21 84
+width 0 22 70
+width 0 23 98
+width 0 24 77
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 12 String("J.B. Hunt Transport - Drivers with Miles") None s0
+style 1 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("COCA COLA CO-GA LEGACY/STMT   ") None s1
+cell 0 2 6 String("Invoice Number : DRAFT") None s1
+cell 0 3 0 String("3791 BROWNS MILL RD SE") None s1
+cell 0 3 6 String("Invoice Date : 2008-07-01") None s1
+cell 0 4 0 String("") None s1
+cell 0 4 6 String("Period Ending : 2008-06-28") None s1
+cell 0 5 0 String("ATLANTA,GA-30354 ") None s1
+cell 0 6 0 String("Mike Wolf") None s1
+cell 0 7 0 String("               ") None s1
+style 2 Style { font: Font { name: None, size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 0 }) }, fill: Some(Color { r: 153, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 0 String("DRIVER") None s2
+cell 0 8 1 String("TRACTOR") None s2
+cell 0 8 2 String("DISPATCH_DATE") None s2
+cell 0 8 3 String("BOL") None s2
+cell 0 8 4 String("TRIP_ID") None s2
+cell 0 8 5 String("ROUTE_CLASS") None s2
+cell 0 8 6 String("TRAILER") None s2
+cell 0 8 7 String("DELIVERY_DATE") None s2
+cell 0 8 8 String("ORIG_CITY") None s2
+cell 0 8 9 String("ORIG_STATE") None s2
+cell 0 8 10 String("ORIG_ZIP") None s2
+cell 0 8 11 String("DEST_CITY") None s2
+cell 0 8 12 String("DEST_STATE") None s2
+cell 0 8 13 String("DEST_ZIP") None s2
+cell 0 8 14 String("BOBTAIL_MILES") None s2
+cell 0 8 15 String("DEADHEAD_MILES") None s2
+cell 0 8 16 String("EMPTY_MILES") None s2
+cell 0 8 17 String("LOADED_MILES") None s2
+cell 0 8 18 String("BKH_F") None s2
+cell 0 8 19 String("OSC_F") None s2
+cell 0 8 20 String("DSP_NBR") None s2
+cell 0 8 21 String("DIR_CLS_TYP") None s2
+cell 0 8 22 String("BKH_REV_A") None s2
+cell 0 8 23 String("BKH_REV_CRD_A") None s2
+cell 0 8 24 String("PERD_END_D") None s2
+style 3 Style { font: Font { name: None, size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 0 String("AUGJ5") None s3
+cell 0 9 1 String("344249") None s3
+style 4 Style { font: Font { name: None, size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 9 2 Date(Date { year: 2008, month: 6, day: 23 }) None s4
+cell 0 9 3 String("1429501") None s3
+cell 0 9 4 String("1829267") None s3
+cell 0 9 5 String("ATLGA CLEVELANDTN 37311") None s3
+cell 0 9 6 String("751300") None s3
+cell 0 9 7 Date(Date { year: 2008, month: 6, day: 23 }) None s4
+cell 0 9 8 String("ATLANTA") None s3
+cell 0 9 9 String("GA") None s3
+cell 0 9 10 String("30354") None s3
+cell 0 9 11 String("CLEVELAND") None s3
+cell 0 9 12 String("TN") None s3
+cell 0 9 13 String("37311") None s3
+style 5 Style { font: Font { name: None, size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#0") }
+cell 0 9 14 Number(0.0) None s5
+style 6 Style { font: Font { name: None, size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#0.00") }
+cell 0 9 15 Number(0.0) None s6
+cell 0 9 16 Number(16.0) None s6
+cell 0 9 17 Number(154.0) None s6
+cell 0 9 18 String("N") None s3
+cell 0 9 19 String("N") None s3
+style 7 Style { font: Font { name: None, size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 20 Number(1.0) None s7
+cell 0 9 21 String("OUTBOUND") None s3
+cell 0 9 22 Number(0.0) None s5
+style 8 Style { font: Font { name: None, size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#0.0000") }
+cell 0 9 23 Number(0.0) None s8
+cell 0 9 24 Number(39627.999999988424) None s3
+cell 0 10 0 String("AUGJ5") None s3
+cell 0 10 1 String("344249") None s3
+cell 0 10 2 Date(Date { year: 2008, month: 6, day: 23 }) None s4
+cell 0 10 3 String("1429265") None s3
+cell 0 10 4 String("1855169") None s3
+cell 0 10 5 String("CHATN COLLEGEPARKGA 30337") None s3
+cell 0 10 6 String("751300") None s3
+cell 0 10 7 Date(Date { year: 2008, month: 6, day: 24 }) None s4
+cell 0 10 8 String("CHATTANOOGA") None s3
+cell 0 10 9 String("TN") None s3
+cell 0 10 10 String("37406") None s3
+cell 0 10 11 String("COLLEGE PARK") None s3
+cell 0 10 12 String("GA") None s3
+cell 0 10 13 String("30337") None s3
+cell 0 10 14 Number(0.0) None s5
+cell 0 10 15 Number(0.0) None s6
+cell 0 10 16 Number(24.0) None s6
+cell 0 10 17 Number(133.0) None s6
+cell 0 10 18 String("Y") None s3
+cell 0 10 19 String("N") None s3
+cell 0 10 20 Number(1.0) None s7
+cell 0 10 21 String("INBOUND") None s3
+cell 0 10 22 Number(183.105) None s5
+cell 0 10 23 Number(0.0) None s8
+cell 0 10 24 Number(39627.999999988424) None s3
+cell 0 11 0 String("AUGJ5") None s3
+cell 0 11 1 String("344249") None s3
+cell 0 11 2 Date(Date { year: 2008, month: 6, day: 24 }) None s4
+cell 0 11 3 String("1429265") None s3
+cell 0 11 4 String("1855169") None s3
+cell 0 11 5 String("CHATN COLLEGEPARKGA 30337") None s3
+cell 0 11 6 String("751300") None s3
+cell 0 11 7 Date(Date { year: 2008, month: 6, day: 24 }) None s4
+cell 0 11 8 String("CHATTANOOGA") None s3
+cell 0 11 9 String("TN") None s3
+cell 0 11 10 String("37406") None s3
+cell 0 11 11 String("COLLEGE PARK") None s3
+cell 0 11 12 String("GA") None s3
+cell 0 11 13 String("30337") None s3
+cell 0 11 14 Number(0.0) None s5
+cell 0 11 15 Number(0.0) None s6
+cell 0 11 16 Number(0.0) None s6
+cell 0 11 17 Number(8.0) None s6
+cell 0 11 18 String("Y") None s3
+cell 0 11 19 String("N") None s3
+cell 0 11 20 Number(2.0) None s7
+cell 0 11 21 String("INBOUND") None s3
+cell 0 11 22 Number(14.085) None s5
+cell 0 11 23 Number(0.0) None s8
+cell 0 11 24 Number(39627.999999988424) None s3
+cell 0 12 0 String("AUGJ5") None s3
+cell 0 12 1 String("344249") None s3
+cell 0 12 2 Date(Date { year: 2008, month: 6, day: 24 }) None s4
+cell 0 12 3 String("1430395") None s3
+cell 0 12 4 String("1858088") None s3
+cell 0 12 5 String("ATLGA COLLEGEPARKGA 30337") None s3
+cell 0 12 6 String("751299") None s3
+cell 0 12 7 Date(Date { year: 2008, month: 6, day: 24 }) None s4
+cell 0 12 8 String("ATLANTA") None s3
+cell 0 12 9 String("GA") None s3
+cell 0 12 10 String("30354") None s3
+cell 0 12 11 String("COLLEGE PARK") None s3
+cell 0 12 12 String("GA") None s3
+cell 0 12 13 String("30337") None s3
+cell 0 12 14 Number(0.0) None s5
+cell 0 12 15 Number(0.0) None s6
+cell 0 12 16 Number(8.0) None s6
+cell 0 12 17 Number(0.0) None s6
+cell 0 12 18 String("N") None s3
+cell 0 12 19 String("N") None s3
+cell 0 12 20 Number(1.0) None s7
+cell 0 12 21 String("OUTBOUND") None s3
+cell 0 12 22 Number(0.0) None s5
+cell 0 12 23 Number(0.0) None s8
+cell 0 12 24 Number(39627.999999988424) None s3
+cell 0 13 0 String("AUGJ5") None s3
+cell 0 13 1 String("344249") None s3
+cell 0 13 2 Date(Date { year: 2008, month: 6, day: 24 }) None s4
+cell 0 13 3 String("1431345") None s3
+cell 0 13 4 String("1861764") None s3
+cell 0 13 5 String("ATLGA ATLANTAGA 30336") None s3
+cell 0 13 6 String("751333") None s3
+cell 0 13 7 Date(Date { year: 2008, month: 6, day: 25 }) None s4
+cell 0 13 8 String("ATLANTA") None s3
+cell 0 13 9 String("GA") None s3
+cell 0 13 10 String("30354") None s3
+cell 0 13 11 String("ATLANTA") None s3
+cell 0 13 12 String("GA") None s3
+cell 0 13 13 String("30336") None s3
+cell 0 13 14 Number(0.0) None s5
+cell 0 13 15 Number(0.0) None s6
+cell 0 13 16 Number(8.0) None s6
+cell 0 13 17 Number(21.0) None s6
+cell 0 13 18 String("N") None s3
+cell 0 13 19 String("N") None s3
+cell 0 13 20 Number(1.0) None s7
+cell 0 13 21 String("OUTBOUND") None s3
+cell 0 13 22 Number(0.0) None s5
+cell 0 13 23 Number(0.0) None s8
+cell 0 13 24 Number(39627.999999988424) None s3
+cell 0 14 0 String("AUGJ5") None s3
+cell 0 14 1 String("344249") None s3
+cell 0 14 2 Date(Date { year: 2008, month: 6, day: 25 }) None s4
+cell 0 14 3 String("1431458") None s3
+cell 0 14 4 String("1861769") None s3
+cell 0 14 5 String("ATLGA ATLANTAGA 30336") None s3
+cell 0 14 6 String("751326") None s3
+cell 0 14 7 Date(Date { year: 2008, month: 6, day: 25 }) None s4
+cell 0 14 8 String("ATLANTA") None s3
+cell 0 14 9 String("GA") None s3
+cell 0 14 10 String("30354") None s3
+cell 0 14 11 String("ATLANTA") None s3
+cell 0 14 12 String("GA") None s3
+cell 0 14 13 String("30336") None s3
+cell 0 14 14 Number(0.0) None s5
+cell 0 14 15 Number(0.0) None s6
+cell 0 14 16 Number(21.0) None s6
+cell 0 14 17 Number(21.0) None s6
+cell 0 14 18 String("N") None s3
+cell 0 14 19 String("N") None s3
+cell 0 14 20 Number(1.0) None s7
+cell 0 14 21 String("OUTBOUND") None s3
+cell 0 14 22 Number(0.0) None s5
+cell 0 14 23 Number(0.0) None s8
+cell 0 14 24 Number(39627.999999988424) None s3
+cell 0 15 0 String("AUGJ5") None s3
+cell 0 15 1 String("344249") None s3
+cell 0 15 2 Date(Date { year: 2008, month: 6, day: 25 }) None s4
+cell 0 15 3 String("1431347") None s3
+cell 0 15 4 String("1861778") None s3
+cell 0 15 5 String("ATLGA ATLANTAGA 30336") None s3
+cell 0 15 6 String("751337") None s3
+cell 0 15 7 Date(Date { year: 2008, month: 6, day: 25 }) None s4
+cell 0 15 8 String("ATLANTA") None s3
+cell 0 15 9 String("GA") None s3
+cell 0 15 10 String("30354") None s3
+cell 0 15 11 String("ATLANTA") None s3
+cell 0 15 12 String("GA") None s3
+cell 0 15 13 String("30336") None s3
+cell 0 15 14 Number(0.0) None s5
+… 4298 more lines, 4285 Cells, sha256 6b44ea2150414026e97555a62e2730626a7c1138cb3ab106e65b8bd98e511968

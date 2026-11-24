@@ -1,0 +1,232 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/NumberFormatApproxTests.xlsx
+---
+property title None
+property subject None
+property author Some("Ken Arnold")
+property keywords None
+property description None
+property last_modified_by Some("Ken Arnold")
+property created Some(Timestamp { seconds: 1257292037 })
+property modified Some(Timestamp { seconds: 1259183339 })
+sheet 0 Flags Visible
+width 0 0 75
+width 0 1 119
+width 0 2 244
+width 0 3..=16383 75
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 0 String("Flag Name") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 1 String("Value") None s1
+cell 0 0 2 String("Description") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 0 String("Title") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 1 String("Approximate Number Format Tests") None s3
+cell 0 2 0 String("Categories") None s2
+cell 0 2 1 Empty None s2
+cell 0 2 2 String("Run only tests that have this category") None s3
+cell 0 3 0 String("AllColors") None s2
+cell 0 3 1 String("True") None s3
+cell 0 3 2 String("Run the test with all standard colors specified") None s3
+sheet 1 Tests Visible
+width 1 0 140
+width 1 1 128
+width 1 2 103
+width 1 3 91
+width 1 4..=16383 75
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("Result (expected)") None s4
+cell 1 0 1 String("Format") None s4
+cell 1 0 2 String("Value") None s4
+cell 1 0 3 String("Categories") None s4
+style 5 Style { font: Font { name: Some("Lucida Sans Typewriter"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 1 1 0 String("|1e5|") Some("=TEXT(C2, B2)") s5
+cell 1 1 1 String("|#,e-#|") None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 2 Number(123456.789) None s6
+cell 1 1 3 String("Exponents") None s2
+cell 1 2 0 String("|1e5|") Some("=TEXT(C3, B3)") s5
+cell 1 2 1 String("|#e-#,|") None s5
+cell 1 2 2 Number(123456.789) None s6
+cell 1 2 3 String("Exponents") None s2
+cell 1 3 0 String("|1%e5|") Some("=TEXT(C4, B4)") s5
+cell 1 3 1 String("|#%e-#|") None s5
+cell 1 3 2 Number(123456.789) None s6
+cell 1 3 3 String("Exponents") None s2
+cell 1 4 0 String("|1e5%|") Some("=TEXT(C5, B5)") s5
+cell 1 4 1 String("|#e-#%|") None s5
+cell 1 4 2 Number(123456.789) None s6
+cell 1 4 3 String("Exponents") None s2
+cell 1 5 0 String("|1|e|5|") Some("=TEXT(C6, B6)") s5
+cell 1 5 1 String("|#|e-|#|") None s5
+cell 1 5 2 Number(123456.789) None s6
+cell 1 5 3 String("Exponents") None s2
+cell 1 6 0 String("|1.2|e|5|") Some("=TEXT(C7, B7)") s5
+cell 1 6 1 String("|#.#|e-|#|") None s5
+cell 1 6 2 Number(123456.789) None s6
+cell 1 6 3 String("Exponents") None s2
+cell 1 7 0 String("|12.3457|e|4|") Some("=TEXT(C8, B8)") s5
+cell 1 7 1 String("|####.####|e-|#|") None s5
+cell 1 7 2 Number(123456.789) None s6
+cell 1 7 3 String("Exponents") None s2
+cell 1 8 0 String("|123456.789|e|0|") Some("=TEXT(C9, B9)") s5
+cell 1 8 1 String("|#######.####|e-|#|") None s5
+cell 1 8 2 Number(123456.789) None s6
+cell 1 8 3 String("Exponents") None s2
+cell 1 9 0 String("|123,456.789|e|0|") Some("=TEXT(C10, B10)") s5
+cell 1 9 1 String("|#,######.####|e-|#|") None s5
+cell 1 9 2 Number(123456.789) None s6
+cell 1 9 3 String("Exponents") None s2
+cell 1 10 0 String("|1|e|5|") Some("=TEXT(C11, B11)") s5
+cell 1 10 1 String("|0|e-|0|") None s5
+cell 1 10 2 Number(123456.789) None s6
+cell 1 10 3 String("Exponents") None s2
+cell 1 11 0 String("|1.2|e|5|") Some("=TEXT(C12, B12)") s5
+cell 1 11 1 String("|0.0|e-|0|") None s5
+cell 1 11 2 Number(123456.789) None s6
+cell 1 11 3 String("Exponents") None s2
+cell 1 12 0 String("|0012.3457|e|4|") Some("=TEXT(C13, B13)") s5
+cell 1 12 1 String("|0000.0000|e-|0|") None s5
+cell 1 12 2 Number(123456.789) None s6
+cell 1 12 3 String("Exponents") None s2
+cell 1 13 0 String("|0123456.7890|e|0|") Some("=TEXT(C14, B14)") s5
+cell 1 13 1 String("|0000000.0000|e-|0|") None s5
+cell 1 13 2 Number(123456.789) None s6
+cell 1 13 3 String("Exponents") None s2
+cell 1 14 0 String("|0,123,456.7890|e|0|") Some("=TEXT(C15, B15)") s5
+cell 1 14 1 String("|0,000000.0000|e-|0|") None s5
+cell 1 14 2 Number(123456.789) None s6
+cell 1 14 3 String("Exponents") None s2
+cell 1 15 0 String("|1|e|5|") Some("=TEXT(C16, B16)") s5
+cell 1 15 1 String("|?|e-|?|") None s5
+cell 1 15 2 Number(123456.789) None s6
+cell 1 15 3 String("Exponents") None s2
+cell 1 16 0 String("|1.2|e|5|") Some("=TEXT(C17, B17)") s5
+cell 1 16 1 String("|?.?|e-|?|") None s5
+cell 1 16 2 Number(123456.789) None s6
+cell 1 16 3 String("Exponents") None s2
+cell 1 17 0 String("|  12.3457|e|4|") Some("=TEXT(C18, B18)") s5
+cell 1 17 1 String("|????.????|e-|?|") None s5
+cell 1 17 2 Number(123456.789) None s6
+cell 1 17 3 String("Exponents") None s2
+cell 1 18 0 String("| 123456.789 |e|0|") Some("=TEXT(C19, B19)") s5
+cell 1 18 1 String("|???????.????|e-|?|") None s5
+cell 1 18 2 Number(123456.789) None s6
+cell 1 18 3 String("Exponents") None s2
+cell 1 19 0 String("|  123,456.789 |e|0|") Some("=TEXT(C20, B20)") s5
+cell 1 19 1 String("|?,??????.????|e-|?|") None s5
+cell 1 19 2 Number(123456.789) None s6
+cell 1 19 3 String("Exponents") None s2
+cell 1 20 0 String("|1e+5|") Some("=TEXT(C21, B21)") s5
+cell 1 20 1 String("|#,e+#|") None s5
+cell 1 20 2 Number(123456.789) None s6
+cell 1 20 3 String("Exponents") None s2
+cell 1 21 0 String("|1e+5|") Some("=TEXT(C22, B22)") s5
+cell 1 21 1 String("|#e+#,|") None s5
+cell 1 21 2 Number(123456.789) None s6
+cell 1 21 3 String("Exponents") None s2
+cell 1 22 0 String("|1%e+5|") Some("=TEXT(C23, B23)") s5
+cell 1 22 1 String("|#%e+#|") None s5
+cell 1 22 2 Number(123456.789) None s6
+cell 1 22 3 String("Exponents") None s2
+cell 1 23 0 String("|1e+5%|") Some("=TEXT(C24, B24)") s5
+cell 1 23 1 String("|#e+#%|") None s5
+cell 1 23 2 Number(123456.789) None s6
+cell 1 23 3 String("Exponents") None s2
+cell 1 24 0 String("|1|e|+5|") Some("=TEXT(C25, B25)") s5
+cell 1 24 1 String("|#|e+|#|") None s5
+cell 1 24 2 Number(123456.789) None s6
+cell 1 24 3 String("Exponents") None s2
+cell 1 25 0 String("|1.2|e|+5|") Some("=TEXT(C26, B26)") s5
+cell 1 25 1 String("|#.#|e+|#|") None s5
+cell 1 25 2 Number(123456.789) None s6
+cell 1 25 3 String("Exponents") None s2
+cell 1 26 0 String("|12.3457|e|+4|") Some("=TEXT(C27, B27)") s5
+cell 1 26 1 String("|####.####|e+|#|") None s5
+cell 1 26 2 Number(123456.789) None s6
+cell 1 26 3 String("Exponents") None s2
+cell 1 27 0 String("|123456.789|e|+0|") Some("=TEXT(C28, B28)") s5
+cell 1 27 1 String("|#######.####|e+|#|") None s5
+cell 1 27 2 Number(123456.789) None s6
+cell 1 27 3 String("Exponents") None s2
+cell 1 28 0 String("|123,456.789|e|+0|") Some("=TEXT(C29, B29)") s5
+cell 1 28 1 String("|#,######.####|e+|#|") None s5
+cell 1 28 2 Number(123456.789) None s6
+cell 1 28 3 String("Exponents") None s2
+cell 1 29 0 String("|1|e|+5|") Some("=TEXT(C30, B30)") s5
+cell 1 29 1 String("|0|e+|0|") None s5
+cell 1 29 2 Number(123456.789) None s6
+cell 1 29 3 String("Exponents") None s2
+cell 1 30 0 String("|1.2|e|+5|") Some("=TEXT(C31, B31)") s5
+cell 1 30 1 String("|0.0|e+|0|") None s5
+cell 1 30 2 Number(123456.789) None s6
+cell 1 30 3 String("Exponents") None s2
+cell 1 31 0 String("|0012.3457|e|+4|") Some("=TEXT(C32, B32)") s5
+cell 1 31 1 String("|0000.0000|e+|0|") None s5
+cell 1 31 2 Number(123456.789) None s6
+cell 1 31 3 String("Exponents") None s2
+cell 1 32 0 String("|0123456.7890|e|+0|") Some("=TEXT(C33, B33)") s5
+cell 1 32 1 String("|0000000.0000|e+|0|") None s5
+cell 1 32 2 Number(123456.789) None s6
+cell 1 32 3 String("Exponents") None s2
+cell 1 33 0 String("|0,123,456.7890|e|+0|") Some("=TEXT(C34, B34)") s5
+cell 1 33 1 String("|0,000000.0000|e+|0|") None s5
+cell 1 33 2 Number(123456.789) None s6
+cell 1 33 3 String("Exponents") None s2
+cell 1 34 0 String("|1|e|+5|") Some("=TEXT(C35, B35)") s5
+cell 1 34 1 String("|?|e+|?|") None s5
+cell 1 34 2 Number(123456.789) None s6
+cell 1 34 3 String("Exponents") None s2
+cell 1 35 0 String("|1.2|e|+5|") Some("=TEXT(C36, B36)") s5
+cell 1 35 1 String("|?.?|e+|?|") None s5
+cell 1 35 2 Number(123456.789) None s6
+cell 1 35 3 String("Exponents") None s2
+cell 1 36 0 String("|  12.3457|e|+4|") Some("=TEXT(C37, B37)") s5
+cell 1 36 1 String("|????.????|e+|?|") None s5
+cell 1 36 2 Number(123456.789) None s6
+cell 1 36 3 String("Exponents") None s2
+cell 1 37 0 String("| 123456.789 |e|+0|") Some("=TEXT(C38, B38)") s5
+cell 1 37 1 String("|???????.????|e+|?|") None s5
+cell 1 37 2 Number(123456.789) None s6
+cell 1 37 3 String("Exponents") None s2
+cell 1 38 0 String("|  123,456.789 |e|+0|") Some("=TEXT(C39, B39)") s5
+cell 1 38 1 String("|?,??????.????|e+|?|") None s5
+cell 1 38 2 Number(123456.789) None s6
+cell 1 38 3 String("Exponents") None s2
+cell 1 39 0 String("|1.2|E|5|") Some("=TEXT(C40, B40)") s5
+cell 1 39 1 String("|#.#|E-|#|") None s5
+cell 1 39 2 Number(123456.789) None s6
+cell 1 39 3 String("Exponents") None s2
+cell 1 40 0 String("|1.2|E|+5|") Some("=TEXT(C41, B41)") s5
+cell 1 40 1 String("|#.#|E+|#|") None s5
+cell 1 40 2 Number(123456.789) None s6
+cell 1 40 3 String("Exponents") None s2
+cell 1 41 0 String("|1e-5|") Some("=TEXT(C42, B42)") s5
+cell 1 41 1 String("|#,e-#|") None s5
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00000000E+00") }
+cell 1 41 2 Number(1.23456789e-5) None s7
+cell 1 41 3 String("Exponents, Debug") None s2
+cell 1 42 0 String("|1e-5|") Some("=TEXT(C43, B43)") s5
+cell 1 42 1 String("|#e-#,|") None s5
+cell 1 42 2 Number(1.23456789e-5) None s7
+cell 1 42 3 String("Exponents") None s2
+cell 1 43 0 String("|1%e-5|") Some("=TEXT(C44, B44)") s5
+cell 1 43 1 String("|#%e-#|") None s5
+cell 1 43 2 Number(1.23456789e-5) None s7
+cell 1 43 3 String("Exponents") None s2
+cell 1 44 0 String("|1e-5%|") Some("=TEXT(C45, B45)") s5
+cell 1 44 1 String("|#e-#%|") None s5
+cell 1 44 2 Number(1.23456789e-5) None s7
+cell 1 44 3 String("Exponents") None s2
+cell 1 45 0 String("|1|e|-5|") Some("=TEXT(C46, B46)") s5
+cell 1 45 1 String("|#|e-|#|") None s5
+cell 1 45 2 Number(1.23456789e-5) None s7
+cell 1 45 3 String("Exponents") None s2
+cell 1 46 0 String("|1.2|e|-5|") Some("=TEXT(C47, B47)") s5
+cell 1 46 1 String("|#.#|e-|#|") None s5
+cell 1 46 2 Number(1.23456789e-5) None s7
+cell 1 46 3 String("Exponents") None s2
+cell 1 47 0 String("|1234.5679|e|-8|") Some("=TEXT(C48, B48)") s5
+… 808 more lines, 808 Cells, sha256 7f73fae5442cc7c808a374ffe0a7dab016f3b55a62f0320d64577587a7ae2fd4

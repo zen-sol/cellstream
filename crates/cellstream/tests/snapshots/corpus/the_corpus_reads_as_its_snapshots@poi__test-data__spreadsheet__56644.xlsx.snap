@@ -1,0 +1,254 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/56644.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1158364800 })
+property modified Some(Timestamp { seconds: 1403162029 })
+sheet 0 samplelist Visible
+width 0 0 106
+width 0 1 131
+width 0 2 111
+width 0 3 115
+width 0 4 119
+width 0 5 144
+width 0 6 133
+width 0 7 120
+width 0 8 125
+width 0 9 159
+width 0 10 142
+width 0 11..=16383 61
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Customer") None s0
+style 1 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("Invoice Address") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 4 Empty None s3
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 5 String("IMPORTANT NOTES:") None s4
+cell 0 0 6 Empty None s3
+cell 0 0 7 Empty None s3
+cell 0 0 8 Empty None s3
+cell 0 0 9 Empty None s3
+cell 0 0 10 Empty None s3
+cell 0 0 11 Empty None s3
+cell 0 0 12 Empty None s3
+cell 0 0 13 Empty None s3
+cell 0 0 14 Empty None s3
+cell 0 0 15 Empty None s3
+cell 0 0 16 Empty None s3
+cell 0 0 17 Empty None s3
+cell 0 0 18 Empty None s3
+cell 0 0 19 Empty None s3
+cell 0 0 20 Empty None s3
+cell 0 0 21 Empty None s3
+cell 0 0 22 Empty None s3
+cell 0 0 23 Empty None s3
+cell 0 0 24 Empty None s3
+cell 0 0 25 Empty None s3
+cell 0 0 26 Empty None s3
+cell 0 0 27 Empty None s3
+cell 0 0 28 Empty None s3
+cell 0 0 29 Empty None s3
+cell 0 0 30 Empty None s3
+cell 0 0 31 Empty None s3
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Last Name") None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 1 Empty None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("As at left") None s7
+cell 0 1 5 String("!! Please save in .xlsx format") None s4
+cell 0 1 7 Empty None s4
+cell 0 2 0 String("First Name") None s5
+cell 0 2 1 Empty None s7
+cell 0 2 5 String("See cell comments for format") None s7
+cell 0 3 0 String("Organisation") None s5
+cell 0 3 1 Empty None s7
+cell 0 3 5 String("Example in red") None s7
+cell 0 4 0 String("Institute") None s5
+cell 0 4 1 Empty None s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 218, g: 238, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 5 String("LEAVE BLUE COLUMNS  BLANK  ") None s8
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 218, g: 238, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 6 Empty None s9
+cell 0 5 0 String("Address 1") None s5
+cell 0 5 1 Empty None s7
+cell 0 5 4 Empty None s4
+cell 0 6 0 String("Address 2") None s5
+cell 0 6 1 Empty None s7
+style 10 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 5 String("Compulsary fields") None s10
+cell 0 7 0 String("Town") None s5
+cell 0 7 1 Empty None s7
+cell 0 7 5 String("Last Name,  First Name") None s5
+cell 0 8 0 String("Postal Code") None s5
+cell 0 8 1 Empty None s7
+cell 0 8 5 String("Address, Invoice Address (if new or changed)") None s5
+cell 0 9 0 String("Country") None s5
+cell 0 9 1 Empty None s7
+cell 0 9 5 String("Code, Material") None s5
+cell 0 10 0 String("phone") None s5
+cell 0 10 1 Empty None s7
+cell 0 10 5 Empty None s5
+cell 0 11 0 String("email") None s5
+cell 0 11 1 Empty None s7
+cell 0 11 5 String("Optional fields ") None s10
+cell 0 12 0 String("web ") None s5
+cell 0 12 1 Empty None s7
+cell 0 12 5 String("Code #, Description 1 and 2") None s5
+cell 0 13 5 String("Due Date (when urgent)") None s5
+cell 0 13 9 Empty None s7
+style 11 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 14 0 String("Project") None s11
+cell 0 14 5 String("Fraction, Weight") None s5
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 15 0 String("Name") None s12
+cell 0 15 1 String(" CUSTOMER_DATE") None s7
+cell 0 16 0 String("Description") None s12
+cell 0 16 1 Empty None s7
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 16 3 Empty None s13
+cell 0 16 5 String("MENU to choose (click on Cell):") None s4
+cell 0 17 0 String("Due Date") None s12
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 17 1 Empty None s14
+cell 0 17 2 Empty None s13
+cell 0 17 3 Empty None s13
+cell 0 17 4 Empty None s13
+cell 0 17 5 String("Material, Fraction") None s4
+cell 0 18 4 Empty None s13
+cell 0 19 0 String("Samples") None s11
+cell 0 19 9 String("Preparation") None s2
+style 15 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 0 String("Code") None s15
+cell 0 20 1 String("Code #") None s15
+cell 0 20 2 String("Description 1") None s15
+cell 0 20 3 String("Description 2") None s15
+style 16 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 218, g: 238, b: 243 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 4 String("Sample Type") None s16
+cell 0 20 5 String("Material") None s15
+cell 0 20 6 String("Fraction") None s15
+cell 0 20 7 String("Weight") None s15
+cell 0 20 8 String("Sample #") None s16
+cell 0 20 9 String("Step 1 Method") None s16
+style 17 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 218, g: 238, b: 243 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 10 String("Step 2 Method") None s17
+style 18 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 21 0 String("sample code") None s18
+cell 0 21 1 String("site ") None s18
+cell 0 21 2 String("core") None s18
+cell 0 21 3 String("depth") None s18
+style 19 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 218, g: 238, b: 243 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 21 4 String("sample") None s19
+cell 0 21 5 String("bone") None s18
+cell 0 21 6 String("<32 um") None s18
+style 20 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 21 7 Empty None s20
+cell 0 21 8 Empty None s16
+cell 0 21 9 String("collagene") None s19
+style 21 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 218, g: 238, b: 243 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 21 10 String("undefined") None s21
+style 22 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 21 11 Empty None s22
+cell 0 21 12 Empty None s22
+cell 0 21 13 Empty None s22
+cell 0 21 14 Empty None s22
+cell 0 21 15 Empty None s22
+cell 0 21 16 Empty None s22
+cell 0 21 17 Empty None s22
+cell 0 21 18 Empty None s22
+cell 0 21 19 Empty None s22
+cell 0 21 20 Empty None s22
+cell 0 21 21 Empty None s22
+cell 0 21 22 Empty None s22
+cell 0 21 23 Empty None s22
+cell 0 21 24 Empty None s22
+cell 0 21 25 Empty None s22
+cell 0 21 26 Empty None s22
+cell 0 21 27 Empty None s22
+cell 0 21 28 Empty None s22
+cell 0 21 29 Empty None s22
+cell 0 21 30 Empty None s22
+cell 0 21 31 Empty None s22
+cell 0 21 32 Empty None s22
+style 23 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 22 0 Empty None s23
+cell 0 22 1 Empty None s23
+cell 0 22 2 Empty None s23
+cell 0 22 3 Empty None s23
+style 24 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 218, g: 238, b: 243 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 22 4 Empty None s24
+cell 0 22 5 String("Select from menu") None s15
+cell 0 22 6 String("Select from menu") None s15
+style 25 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 22 7 Empty None s25
+cell 0 22 8 Empty None s24
+cell 0 22 9 String("Select from menu") None s16
+cell 0 22 10 String("Select from menu") None s17
+cell 0 22 32 Empty None s5
+cell 0 23 0 Empty None s23
+cell 0 23 1 Empty None s23
+cell 0 23 2 Empty None s23
+cell 0 23 3 Empty None s23
+cell 0 23 4 Empty None s24
+cell 0 23 5 Empty None s15
+cell 0 23 6 Empty None s15
+style 26 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 23 7 Empty None s26
+cell 0 23 8 Empty None s24
+cell 0 23 9 Empty None s16
+cell 0 23 10 Empty None s17
+style 27 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 23 11 Empty None s27
+cell 0 23 12 Empty None s27
+cell 0 23 13 Empty None s27
+cell 0 23 14 Empty None s27
+cell 0 23 15 Empty None s27
+cell 0 23 16 Empty None s27
+cell 0 23 17 Empty None s27
+cell 0 23 18 Empty None s27
+cell 0 23 19 Empty None s27
+cell 0 23 20 Empty None s27
+cell 0 23 21 Empty None s27
+cell 0 23 22 Empty None s27
+cell 0 23 23 Empty None s27
+cell 0 23 24 Empty None s27
+cell 0 23 25 Empty None s27
+cell 0 23 26 Empty None s27
+cell 0 23 27 Empty None s27
+cell 0 23 28 Empty None s27
+cell 0 23 29 Empty None s27
+cell 0 23 30 Empty None s27
+cell 0 23 31 Empty None s27
+cell 0 23 32 Empty None s27
+cell 0 24 0 Empty None s23
+cell 0 24 1 Empty None s23
+cell 0 24 2 Empty None s23
+cell 0 24 3 Empty None s23
+cell 0 24 4 Empty None s24
+cell 0 24 5 Empty None s15
+cell 0 24 6 Empty None s15
+cell 0 24 7 Empty None s26
+cell 0 24 8 Empty None s24
+cell 0 24 9 Empty None s16
+cell 0 24 10 Empty None s17
+cell 0 24 11 Empty None s27
+cell 0 24 12 Empty None s27
+cell 0 24 13 Empty None s27
+cell 0 24 14 Empty None s27
+cell 0 24 15 Empty None s27
+cell 0 24 16 Empty None s27
+cell 0 24 17 Empty None s27
+cell 0 24 18 Empty None s27
+cell 0 24 19 Empty None s27
+cell 0 24 20 Empty None s27
+cell 0 24 21 Empty None s27
+… 2268 more lines, 2263 Cells, sha256 bf66a05c26ac2188b1d5a9e751ec9ea163e1e33e2a621c253592a5e0c5d2e34b

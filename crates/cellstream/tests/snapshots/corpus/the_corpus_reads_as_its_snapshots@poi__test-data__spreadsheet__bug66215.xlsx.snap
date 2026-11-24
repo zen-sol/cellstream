@@ -1,0 +1,46 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/bug66215.xlsx
+---
+property title None
+property subject None
+property author Some("Axel Richter")
+property keywords None
+property description None
+property last_modified_by Some("Axel Richter")
+property created Some(Timestamp { seconds: 1433528374 })
+property modified Some(Timestamp { seconds: 1660575531 })
+sheet 0 Tabelle2 Visible
+width 0 1 75
+width 0 2 77
+width 0 3 73
+width 0 4 77
+width 0 5 93
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("Partners") None s0
+cell 0 2 2 String("Quantity") None s0
+cell 0 2 3 String("Amount") None s0
+cell 0 2 4 String("Total") None s0
+cell 0 2 5 String("Percentage") None s0
+cell 0 3 1 String("a") None s0
+cell 0 3 2 Number(2.0) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0.00\\ \"€\"_-;\\-* #,##0.00\\ \"€\"_-;_-* \"-\"??\\ \"€\"_-;_-@_-") }
+cell 0 3 3 Number(123.0) None s1
+cell 0 3 4 Number(246.0) Some("=Tabelle1[[#This Row],[Quantity]]*Tabelle1[[#This Row],[Amount]]") s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 3 5 Number(0.08216432865731463) Some("=Tabelle1[[#This Row],[Total]]/Tabelle1[[#Totals],[Total]]") s2
+cell 0 4 1 String("b") None s0
+cell 0 4 2 Number(3.0) None s0
+cell 0 4 3 Number(456.0) None s1
+cell 0 4 4 Number(1368.0) Some("=Tabelle1[[#This Row],[Quantity]]*Tabelle1[[#This Row],[Amount]]") s1
+cell 0 4 5 Number(0.45691382765531063) Some("=Tabelle1[[#This Row],[Total]]/Tabelle1[[#Totals],[Total]]") s2
+cell 0 5 1 String("c") None s0
+cell 0 5 2 Number(4.0) None s0
+cell 0 5 3 Number(345.0) None s1
+cell 0 5 4 Number(1380.0) Some("=Tabelle1[[#This Row],[Quantity]]*Tabelle1[[#This Row],[Amount]]") s1
+cell 0 5 5 Number(0.46092184368737477) Some("=Tabelle1[[#This Row],[Total]]/Tabelle1[[#Totals],[Total]]") s2
+cell 0 6 1 String("Ergebnis") None s0
+cell 0 6 2 Number(9.0) Some("=SUBTOTAL(109,Tabelle1[Quantity])") s0
+cell 0 6 3 Number(308.0) Some("=SUBTOTAL(101,Tabelle1[Amount])") s1
+cell 0 6 4 Number(2994.0) Some("=SUBTOTAL(109,Tabelle1[Total])") s1
+cell 0 6 5 Number(1.0) Some("=SUBTOTAL(109,Tabelle1[Percentage])") s2

@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/53109.xls
+---
+property title None
+property subject None
+property author Some("k-shunji")
+property keywords None
+property description None
+property last_modified_by Some("k-shunji")
+property created Some(Timestamp { seconds: 1334800652 })
+property modified Some(Timestamp { seconds: 1334815943 })
+sheet 0 Sheet1 Visible
+merge 0 CellRange { first_row: 7, last_row: 14, first_column: 2, last_column: 5 }
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

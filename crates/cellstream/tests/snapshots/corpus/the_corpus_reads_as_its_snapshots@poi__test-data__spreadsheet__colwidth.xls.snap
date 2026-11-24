@@ -1,0 +1,34 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/colwidth.xls
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("Yegor Kozlov")
+property created Some(Timestamp { seconds: 845336008 })
+property modified Some(Timestamp { seconds: 1207130581 })
+sheet 0 Sheet1 Visible
+width 0 0 10
+width 0 1 15
+width 0 2 20
+width 0 3 25
+width 0 4 30
+width 0 5 35
+width 0 6 40
+width 0 7 45
+width 0 8 50
+width 0 9 55
+width 0 10 60
+width 0 11 65
+width 0 12 70
+width 0 13 75
+width 0 14 80
+width 0 15 85
+width 0 16 90
+width 0 17 95
+width 0 18 100
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

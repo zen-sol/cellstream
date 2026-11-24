@@ -1,0 +1,36 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Calculation/DefinedNames/NamedFormulae.xlsx
+---
+property title Some("Untitled Spreadsheet")
+property subject Some("")
+property author Some("Unknown Creator")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Mark Baker")
+property created Some(Timestamp { seconds: 1594466157 })
+property modified Some(Timestamp { seconds: 1594491115 })
+sheet 0 Worksheet Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Charge Rate/hour:") None s0
+cell 0 0 1 Number(7.5) None s0
+cell 0 2 0 String("Date") None s0
+cell 0 2 1 String("Hours") None s0
+cell 0 2 2 String("Charge") None s0
+cell 0 3 0 String("2020-0-06") None s0
+cell 0 3 1 Number(7.5) None s0
+cell 0 3 2 Number(56.25) Some("=DAILY_CHARGE") s0
+cell 0 4 0 String("2020-0-07") None s0
+cell 0 4 1 Number(7.25) None s0
+cell 0 4 2 Number(54.375) Some("=DAILY_CHARGE") s0
+cell 0 5 0 String("2020-0-08") None s0
+cell 0 5 1 Number(6.5) None s0
+cell 0 5 2 Number(48.75) Some("=DAILY_CHARGE") s0
+cell 0 6 0 String("2020-0-09") None s0
+cell 0 6 1 Number(7.0) None s0
+cell 0 6 2 Number(52.5) Some("=DAILY_CHARGE") s0
+cell 0 7 0 String("2020-0-10") None s0
+cell 0 7 1 Number(5.5) None s0
+cell 0 7 2 Number(41.25) Some("=DAILY_CHARGE") s0
+cell 0 9 1 Number(33.75) Some("=COLUMN_TOTALS") s0
+cell 0 9 2 Number(253.125) Some("=COLUMN_TOTALS") s0

@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/61300.xls
+---
+error Corrupt: the xls is broken: the stream ends inside a record

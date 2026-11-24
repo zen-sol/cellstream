@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/41546.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("noji")
+property created Some(Timestamp { seconds: 1169607671 })
+property modified Some(Timestamp { seconds: 1170665008 })
+sheet 0 Sheet1 Visible

@@ -1,0 +1,12 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/xlsx/file_with_no_sheets_in_workbook_xml.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1414117739 })
+property modified None

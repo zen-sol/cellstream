@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/cfb_dir_short_chunk_panic.xls
+---
+error Corrupt: the Compound File cannot be read: Malformed FAT (FAT has 9 entries, but file has only 8 sectors)

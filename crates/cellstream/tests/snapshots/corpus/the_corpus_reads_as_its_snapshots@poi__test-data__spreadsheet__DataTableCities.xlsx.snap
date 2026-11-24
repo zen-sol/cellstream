@@ -1,0 +1,221 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/DataTableCities.xlsx
+---
+property title None
+property subject None
+property author Some("Javen Foster-O'Neal")
+property keywords None
+property description None
+property last_modified_by Some("Javen Foster-O'Neal")
+property created Some(Timestamp { seconds: 1465599051 })
+property modified Some(Timestamp { seconds: 1465602769 })
+sheet 0 Formula Visible
+width 0 3 107
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("Big City Average Location") None s0
+cell 0 2 3 String("Total city proper population in world's 12 largest cities") Some("=\"Total city proper population in world's \"&COUNTA(BigCity[City])&\" largest cities\"") s0
+cell 0 3 0 String("Latitude") None s0
+cell 0 3 1 String("Longitude") None s0
+cell 0 3 3 String("Source: https://en.wikipedia.org/wiki/World%27s_largest_cities") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00\"°\"") }
+cell 0 4 0 Number(25.396666666666672) Some("=BigCity[[#Totals],[Latitude]]") s1
+cell 0 4 1 Number(70.46666666666665) Some("=BigCity[[#Totals],[Longitude]]") s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_)") }
+cell 0 4 3 Number(198905700.0) Some("=BigCity[[#Totals],[Population]]") s2
+cell 0 6 0 String("Big City Average Location") None s0
+cell 0 6 3 String("Total city population in 12 random cities") Some("=\"Total city population in \"&COUNTA(BigCity[City])&\" random cities\"") s0
+cell 0 7 0 String("Latitude") None s0
+cell 0 7 1 String("Longitude") None s0
+cell 0 8 0 Number(22.274166666666662) Some("=SmallCity[[#Totals],[Latitude]]") s1
+cell 0 8 1 Number(-39.26833333333334) Some("=SmallCity[[#Totals],[Longitude]]") s1
+cell 0 8 3 Number(15322400.0) Some("=SmallCity[[#Totals],[Population]]") s2
+sheet 1 Table Visible
+width 1 1 112
+width 1 2 119
+width 1 3 73
+width 1 4 84
+width 1 5 107
+width 1 8 159
+width 1 9 73
+width 1 10 84
+width 1 11 90
+cell 1 0 2 String("Big Cities") None s0
+cell 1 0 8 String("Small Cities") None s0
+cell 1 1 2 String("City") None s0
+cell 1 1 3 String("Latitude") None s0
+cell 1 1 4 String("Longitude") None s0
+cell 1 1 5 String("Population") None s0
+cell 1 1 8 String("City") None s0
+cell 1 1 9 String("Latitude") None s0
+cell 1 1 10 String("Longitude") None s0
+cell 1 1 11 String("Population") None s0
+cell 1 2 2 String("Shanghai, China") None s0
+cell 1 2 3 Number(31.23) None s1
+cell 1 2 4 Number(121.5) None s1
+cell 1 2 5 Number(24256800.0) None s2
+cell 1 2 8 String("Pyongyang, North Korea") None s0
+cell 1 2 9 Number(39.02) None s1
+cell 1 2 10 Number(125.74) None s1
+cell 1 2 11 Number(2581000.0) None s2
+cell 1 3 2 String("Karachi, Pakistan") None s0
+cell 1 3 3 Number(24.86) None s1
+cell 1 3 4 Number(67.01) None s1
+cell 1 3 5 Number(23500000.0) None s2
+cell 1 3 8 String("Buenos Aires, Argentina") None s0
+cell 1 3 9 Number(-34.6) None s1
+cell 1 3 10 Number(-58.38) None s1
+cell 1 3 11 Number(2890000.0) None s2
+cell 1 4 2 String("Beijing, China") None s0
+cell 1 4 3 Number(39.93) None s1
+cell 1 4 4 Number(116.4) None s1
+cell 1 4 5 Number(21516000.0) None s2
+cell 1 4 8 String("Seattle, Washington, USA") None s0
+cell 1 4 9 Number(47.61) None s1
+cell 1 4 10 Number(-122.33) None s1
+cell 1 4 11 Number(609000.0) None s2
+cell 1 5 2 String("São Paulo, Brazil") None s0
+cell 1 5 3 Number(-23.53) None s1
+cell 1 5 4 Number(-46.63) None s1
+cell 1 5 5 Number(21292900.0) None s2
+cell 1 5 8 String("Toronto, Canada") None s0
+cell 1 5 9 Number(43.7) None s1
+cell 1 5 10 Number(-79.4) None s1
+cell 1 5 11 Number(2615000.0) None s2
+cell 1 6 2 String("Delhi, India") None s0
+cell 1 6 3 Number(28.67) None s1
+cell 1 6 4 Number(77.21) None s1
+cell 1 6 5 Number(16788000.0) None s2
+cell 1 6 8 String("Auckland, New Zealand") None s0
+cell 1 6 9 Number(-36.84) None s1
+cell 1 6 10 Number(174.74) None s1
+cell 1 6 11 Number(1454000.0) None s2
+cell 1 7 2 String("Lagos, Nigeria") None s0
+cell 1 7 3 Number(6.45) None s1
+cell 1 7 4 Number(3.47) None s1
+cell 1 7 5 Number(16060000.0) None s2
+cell 1 7 8 String("Miami, Florida, USA") None s0
+cell 1 7 9 Number(25.78) None s1
+cell 1 7 10 Number(-80.21) None s1
+cell 1 7 11 Number(400000.0) None s2
+cell 1 8 2 String("Istanbul, Turkey") None s0
+cell 1 8 3 Number(41.1) None s1
+cell 1 8 4 Number(29.0) None s1
+cell 1 8 5 Number(14657000.0) None s2
+cell 1 8 8 String("Havana, Cuba") None s0
+cell 1 8 9 Number(23.13) None s1
+cell 1 8 10 Number(-82.38) None s1
+cell 1 8 11 Number(2106000.0) None s2
+cell 1 9 2 String("Tokyo, Japan") None s0
+cell 1 9 3 Number(35.67) None s1
+cell 1 9 4 Number(139.8) None s1
+cell 1 9 5 Number(13298000.0) None s2
+cell 1 9 8 String("Fairbanks, Alaska, USA") None s0
+cell 1 9 9 Number(64.84) None s1
+cell 1 9 10 Number(-147.72) None s1
+cell 1 9 11 Number(32000.0) None s2
+cell 1 10 2 String("Mumbai, India") None s0
+cell 1 10 3 Number(18.96) None s1
+cell 1 10 4 Number(72.82) None s1
+cell 1 10 5 Number(12478000.0) None s2
+cell 1 10 8 String("Longyearbyen, Svalbard") None s0
+cell 1 10 9 Number(78.22) None s1
+cell 1 10 10 Number(15.55) None s1
+cell 1 10 11 Number(2600.0) None s2
+cell 1 11 2 String("Moscow, Russia") None s0
+cell 1 11 3 Number(55.75) None s1
+cell 1 11 4 Number(37.62) None s1
+cell 1 11 5 Number(12198000.0) None s2
+cell 1 11 8 String("Johannesburg, South Africa") None s0
+cell 1 11 9 Number(-26.2) None s1
+cell 1 11 10 Number(28.0) None s1
+cell 1 11 11 Number(957000.0) None s2
+cell 1 12 2 String("Guangzhou, China") None s0
+cell 1 12 3 Number(23.12) None s1
+cell 1 12 4 Number(113.3) None s1
+cell 1 12 5 Number(12081000.0) None s2
+cell 1 12 8 String("Cancun, Mexico") None s0
+cell 1 12 9 Number(21.16) None s1
+cell 1 12 10 Number(-86.85) None s1
+cell 1 12 11 Number(722800.0) None s2
+cell 1 13 2 String("Shenzhen, China") None s0
+cell 1 13 3 Number(22.55) None s1
+cell 1 13 4 Number(114.1) None s1
+cell 1 13 5 Number(10780000.0) None s2
+cell 1 13 8 String("Oahu, Hawaii, USA") None s0
+cell 1 13 9 Number(21.47) None s1
+cell 1 13 10 Number(-157.98) None s1
+cell 1 13 11 Number(953000.0) None s2
+cell 1 14 2 String("Total") None s0
+cell 1 14 3 Number(25.396666666666672) Some("=SUBTOTAL(101,BigCity[Latitude])") s1
+cell 1 14 4 Number(70.46666666666665) Some("=SUBTOTAL(101,BigCity[Longitude])") s1
+cell 1 14 5 Number(198905700.0) Some("=SUBTOTAL(109,BigCity[Population])") s2
+cell 1 14 8 String("Total") None s0
+cell 1 14 9 Number(22.274166666666662) Some("=SUBTOTAL(101,SmallCity[Latitude])") s1
+cell 1 14 10 Number(-39.26833333333334) Some("=SUBTOTAL(101,SmallCity[Longitude])") s1
+cell 1 14 11 Number(15322400.0) Some("=SUBTOTAL(109,SmallCity[Population])") s2
+sheet 2 PivotTable Visible
+width 2 1 119
+width 2 2 105
+width 2 3 116
+width 2 4..=36 123
+width 2 37 140
+width 2 38 152
+width 2 39 158
+cell 2 4 1 String("Row Labels") None s0
+cell 2 4 2 String("Sum of Latitude") None s0
+cell 2 4 3 String("Sum of Longitude") None s0
+cell 2 4 4 String("Sum of Population") None s0
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 5 1 String("Beijing, China") None s3
+cell 2 5 2 Number(39.93) None s0
+cell 2 5 3 Number(116.4) None s0
+cell 2 5 4 Number(21516000.0) None s0
+cell 2 6 1 String("Delhi, India") None s3
+cell 2 6 2 Number(28.67) None s0
+cell 2 6 3 Number(77.21) None s0
+cell 2 6 4 Number(16788000.0) None s0
+cell 2 7 1 String("Guangzhou, China") None s3
+cell 2 7 2 Number(23.12) None s0
+cell 2 7 3 Number(113.3) None s0
+cell 2 7 4 Number(12081000.0) None s0
+cell 2 8 1 String("Istanbul, Turkey") None s3
+cell 2 8 2 Number(41.1) None s0
+cell 2 8 3 Number(29.0) None s0
+cell 2 8 4 Number(14657000.0) None s0
+cell 2 9 1 String("Karachi, Pakistan") None s3
+cell 2 9 2 Number(24.86) None s0
+cell 2 9 3 Number(67.01) None s0
+cell 2 9 4 Number(23500000.0) None s0
+cell 2 10 1 String("Lagos, Nigeria") None s3
+cell 2 10 2 Number(6.45) None s0
+cell 2 10 3 Number(3.47) None s0
+cell 2 10 4 Number(16060000.0) None s0
+cell 2 11 1 String("Moscow, Russia") None s3
+cell 2 11 2 Number(55.75) None s0
+cell 2 11 3 Number(37.62) None s0
+cell 2 11 4 Number(12198000.0) None s0
+cell 2 12 1 String("Mumbai, India") None s3
+cell 2 12 2 Number(18.96) None s0
+cell 2 12 3 Number(72.82) None s0
+cell 2 12 4 Number(12478000.0) None s0
+cell 2 13 1 String("São Paulo, Brazil") None s3
+cell 2 13 2 Number(-23.53) None s0
+cell 2 13 3 Number(-46.63) None s0
+cell 2 13 4 Number(21292900.0) None s0
+cell 2 14 1 String("Shanghai, China") None s3
+cell 2 14 2 Number(31.23) None s0
+cell 2 14 3 Number(121.5) None s0
+cell 2 14 4 Number(24256800.0) None s0
+cell 2 15 1 String("Shenzhen, China") None s3
+cell 2 15 2 Number(22.55) None s0
+cell 2 15 3 Number(114.1) None s0
+cell 2 15 4 Number(10780000.0) None s0
+cell 2 16 1 String("Tokyo, Japan") None s3
+cell 2 16 2 Number(35.67) None s0
+cell 2 16 3 Number(139.8) None s0
+cell 2 16 4 Number(13298000.0) None s0
+cell 2 17 1 String("Grand Total") None s3
+cell 2 17 2 Number(304.76) None s0
+cell 2 17 3 Number(845.6000000000001) None s0
+cell 2 17 4 Number(198905700.0) None s0

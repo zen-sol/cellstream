@@ -1,0 +1,173 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/DataValidationEvaluations.xlsx
+---
+property title None
+property subject None
+property author Some("Greg Woolsey")
+property keywords None
+property description None
+property last_modified_by Some("Greg Woolsey")
+property created Some(Timestamp { seconds: 1485839628 })
+property modified Some(Timestamp { seconds: 1485985594 })
+sheet 0 Sheet1 Visible
+width 0 0 342
+width 0 1 215
+width 0 2 139
+width 0 4 75
+width 0 5 88
+width 0 7 109
+width 0 8 75
+style 0 Style { font: Font { name: None, size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 91, g: 155, b: 213 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Data Validation Tests") None s0
+style 1 Style { font: Font { name: None, size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 91, g: 155, b: 213 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("Values") None s1
+cell 0 0 2 String("Expected Valid") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 227, b: 213 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 4 Empty None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 5 String("List Values") None s3
+cell 0 0 7 String("Date Start") None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 0 8 Date(Date { year: 1999, month: 1, day: 1 }) None s4
+cell 0 1 0 String("Any with value") None s3
+cell 0 1 1 String("any") None s3
+cell 0 1 2 Bool(true) None s3
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 227, b: 213 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 4 Empty None s5
+cell 0 1 5 Number(1.0) None s3
+cell 0 1 7 String("Date End") None s3
+cell 0 1 8 Date(Date { year: 2060, month: 12, day: 31 }) None s4
+cell 0 2 0 String("text length without value, empty allowed") None s3
+cell 0 2 2 Bool(true) None s3
+cell 0 2 4 Empty None s5
+cell 0 2 5 Number(1.1) None s3
+cell 0 2 7 String("Time Start") None s3
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm AM/PM") }
+cell 0 2 8 Duration(Duration { micros: 32400000000 }) None s6
+cell 0 3 0 String("text length without value, empty not allowed") None s3
+cell 0 3 2 Bool(false) None s3
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 227, b: 213 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 4 Empty None s7
+cell 0 3 5 Number(1.2) None s3
+cell 0 3 7 String("Time End") None s3
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm") }
+cell 0 3 8 Duration(Duration { micros: 50400000000 }) None s8
+cell 0 4 0 String("Integer valid") None s3
+cell 0 4 1 Number(1.0) None s3
+cell 0 4 2 Bool(true) None s3
+cell 0 4 5 Number(1.3) None s3
+cell 0 4 7 String("formula true") None s3
+cell 0 4 8 Bool(true) None s3
+cell 0 5 0 String("Integer text") None s3
+cell 0 5 1 String("any") None s3
+cell 0 5 2 Bool(false) None s3
+cell 0 5 5 Number(1.4) None s3
+cell 0 5 7 String("formula false") None s3
+cell 0 5 8 Bool(false) None s3
+cell 0 6 0 String("Integer non-int") None s3
+cell 0 6 1 Number(9.1) None s3
+cell 0 6 2 Bool(false) None s3
+cell 0 6 5 Number(1.5) None s3
+cell 0 6 7 String("formula error") None s3
+cell 0 6 8 Error(Div0) Some("=1/0") s3
+cell 0 7 0 String("Decimal valid") None s3
+cell 0 7 1 Number(1.1) None s3
+cell 0 7 2 Bool(true) None s3
+cell 0 7 5 Number(1.6) None s3
+cell 0 7 7 String("formula text") None s3
+cell 0 7 8 String("text") None s3
+cell 0 8 0 String("Decimal text") None s3
+cell 0 8 1 String("any") None s3
+cell 0 8 2 Bool(false) None s3
+cell 0 8 5 Number(1.7) None s3
+cell 0 8 7 String("formula number") None s3
+cell 0 8 8 Number(-1.0) None s3
+cell 0 9 0 String("List valid text different case") None s3
+cell 0 9 1 String("TEST") None s3
+cell 0 9 2 Bool(true) None s3
+cell 0 9 5 Number(1.8) None s3
+cell 0 9 7 String("formula number") None s3
+cell 0 9 8 Number(0.0) None s3
+cell 0 10 0 String("List invalid text") None s3
+cell 0 10 1 String("invalid") None s3
+cell 0 10 2 Bool(false) None s3
+cell 0 10 5 String("Test") None s3
+cell 0 10 7 String("formula number") None s3
+cell 0 10 8 Number(1.0) None s3
+cell 0 11 0 String("List invalid boolean") None s3
+cell 0 11 1 Bool(true) None s3
+cell 0 11 2 Bool(false) None s3
+cell 0 11 5 Bool(false) None s3
+cell 0 12 0 String("List valid boolean") None s3
+cell 0 12 1 Bool(false) None s3
+cell 0 12 2 Bool(true) None s3
+cell 0 12 5 Duration(Duration { micros: 28800000000 }) None s6
+cell 0 13 0 String("List valid number") None s3
+cell 0 13 1 Number(1.1) None s3
+cell 0 13 2 Bool(true) None s3
+cell 0 14 0 String("list invalid number") None s3
+cell 0 14 1 Number(1.9) None s3
+cell 0 14 2 Bool(false) None s3
+cell 0 15 0 String("list text number with number options") None s3
+cell 0 15 1 String("1.1") None s3
+cell 0 15 2 Bool(false) None s3
+cell 0 16 0 String("date valid, different format than constant constants") None s3
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy h:mm") }
+cell 0 16 1 DateTime(DateTime { date: Date { year: 2000, month: 1, day: 1 }, hour: 15, minute: 0, second: 0, microsecond: 0 }) None s9
+cell 0 16 2 Bool(true) None s3
+cell 0 17 0 String("date valid, different format than range cells") None s3
+cell 0 17 1 DateTime(DateTime { date: Date { year: 2010, month: 5, day: 23 }, hour: 20, minute: 0, second: 0, microsecond: 0 }) None s9
+cell 0 17 2 Bool(true) None s3
+cell 0 18 0 String("date out of range") None s3
+cell 0 18 1 Date(Date { year: 1998, month: 1, day: 1 }) None s4
+cell 0 18 2 Bool(false) None s3
+cell 0 19 0 String("time valid, different format than range constants") None s3
+cell 0 19 1 Duration(Duration { micros: 50400000000 }) None s6
+cell 0 19 2 Bool(true) None s3
+cell 0 20 0 String("time valid, different format than range cells") None s3
+cell 0 20 1 Duration(Duration { micros: 46800000000 }) None s8
+cell 0 20 2 Bool(true) None s3
+cell 0 21 0 String("text length invalid") None s3
+cell 0 21 1 String("too short") None s3
+cell 0 21 2 Bool(false) None s3
+cell 0 22 0 String("text length valid") None s3
+cell 0 22 1 String("this is long enough to pass") None s3
+cell 0 22 2 Bool(true) None s3
+cell 0 23 0 String("text length valid with multi-byte unicode characters") None s3
+cell 0 23 1 String("ﷺ﴾﴿Ѿ▼ᵚḊʥ12") None s3
+cell 0 23 2 Bool(true) None s3
+cell 0 23 3 String("24 bytes, 10 characters") None s3
+cell 0 24 0 String("formula boolean true result") None s3
+cell 0 24 1 String("valid") None s3
+cell 0 24 2 Bool(true) None s3
+cell 0 25 0 String("formula boolean false result") None s3
+cell 0 25 1 String("invalid") None s3
+cell 0 25 2 Bool(false) None s3
+cell 0 26 0 String("formula error result") None s3
+cell 0 26 1 String("error") None s3
+cell 0 26 2 Bool(false) None s3
+cell 0 27 0 String("formula text result (should be invalid)") None s3
+cell 0 27 1 String("invalid") None s3
+cell 0 27 2 Bool(false) None s3
+cell 0 28 0 String("decimal valid value, > invalid cell ref value") None s3
+cell 0 28 1 Number(9.7) None s3
+cell 0 28 2 Bool(false) None s3
+cell 0 29 0 String("decimal valid value, >  empty cell ref value") None s3
+cell 0 29 1 Number(10.7) None s3
+cell 0 29 2 Bool(true) None s3
+cell 0 30 0 String("decimal too big value, > blank < valid # cell") None s3
+cell 0 30 1 Number(10.7) None s3
+cell 0 30 2 Bool(true) None s3
+cell 0 31 0 String("decimal valid value, > valid # cell < blank") None s3
+cell 0 31 1 Number(11.7) None s3
+cell 0 31 2 Bool(true) None s3
+cell 0 32 0 String("formula numeric result") None s3
+cell 0 32 1 String("numeric formula") None s3
+cell 0 32 2 Bool(true) None s3
+cell 0 33 0 String("formula numeric result") None s3
+cell 0 33 1 String("numeric formula") None s3
+cell 0 33 2 Bool(false) None s3
+cell 0 34 0 String("formula numeric result") None s3
+cell 0 34 1 String("numeric formula") None s3
+cell 0 34 2 Bool(true) None s3

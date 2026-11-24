@@ -1,0 +1,272 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/sumifs.xls
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1158364800 })
+property modified Some(Timestamp { seconds: 1327146321 })
+sheet 0 Example 1 Visible
+width 0 0 172
+width 0 1 129
+width 0 2 183
+width 0 3..=255 64
+style 0 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Quantity Sold") None s0
+cell 0 0 1 String("Product") None s0
+cell 0 0 2 String("Salesperson") None s0
+style 1 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(5.0) None s1
+cell 0 1 1 String("Apples") None s1
+cell 0 1 2 Number(1.0) None s1
+style 2 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 Number(4.0) None s2
+cell 0 2 1 String("Apples") None s2
+cell 0 2 2 Number(2.0) None s2
+cell 0 3 0 Number(15.0) None s1
+cell 0 3 1 String("Artichokes") None s1
+cell 0 3 2 Number(1.0) None s1
+cell 0 4 0 Number(3.0) None s2
+cell 0 4 1 String("Artichokes") None s2
+cell 0 4 2 Number(2.0) None s2
+cell 0 5 0 Number(22.0) None s1
+cell 0 5 1 String("Bananas") None s1
+cell 0 5 2 Number(1.0) None s1
+cell 0 6 0 Number(12.0) None s2
+cell 0 6 1 String("Bananas") None s2
+cell 0 6 2 Number(2.0) None s2
+cell 0 7 0 Number(10.0) None s1
+cell 0 7 1 String("Carrots") None s1
+cell 0 7 2 Number(1.0) None s1
+cell 0 8 0 Number(33.0) None s2
+cell 0 8 1 String("Carrots") None s2
+cell 0 8 2 Number(2.0) None s2
+style 3 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 0 String("Formula") None s3
+cell 0 9 1 String("Description") None s3
+cell 0 9 2 String("Result") None s3
+cell 0 10 0 String("\"=SUMIFS(A2:A9, B2:B9, \"=A*\", C2:C9, 1)\"") None s2
+cell 0 10 1 String("Adds the total number of products sold that begin with \"A\" and that were sold by Salesperson 1.") None s2
+cell 0 10 2 Number(20.0) Some("=SUMIFS(A2:A9,B2:B9,\"=A*\",C2:C9,1)") s2
+cell 0 11 0 String("\"=SUMIFS(A2:A9, B2:B9, \"<>Bananas\", C2:C9, 1)\"") None s1
+cell 0 11 1 String("Adds the total number of products (not including Bananas) sold by Salesperson 1.") None s1
+cell 0 11 2 Number(30.0) Some("=SUMIFS(A2:A9,B2:B9,\"<>Bananas\",C2:C9,1)") s1
+sheet 1 Example 2 Visible
+width 1 0 189
+width 1 1 100
+width 1 2 90
+width 1 3 64
+width 1 4 125
+width 1 5..=255 64
+cell 1 0 0 String("Totals") None s0
+cell 1 0 1 String("Account 1") None s0
+cell 1 0 2 String("Account 2") None s0
+cell 1 0 3 String("Account 3") None s0
+cell 1 0 4 String("Account 4") None s0
+cell 1 1 0 String("Amount in dollars") None s1
+cell 1 1 1 Number(100.0) None s1
+cell 1 1 2 Number(390.0) None s1
+cell 1 1 3 Number(8321.0) None s1
+cell 1 1 4 Number(500.0) None s1
+cell 1 2 0 String("Interest paid (2000)") None s2
+style 4 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 1 2 1 Number(0.01) None s4
+style 5 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+cell 1 2 2 Number(0.005) None s5
+cell 1 2 3 Number(0.03) None s4
+cell 1 2 4 Number(0.04) None s4
+cell 1 3 0 String("Interest paid (2001)") None s1
+style 6 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 1 3 1 Number(0.01) None s6
+style 7 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+cell 1 3 2 Number(0.013) None s7
+cell 1 3 3 Number(0.021) None s7
+cell 1 3 4 Number(0.02) None s6
+cell 1 4 0 String("Interest paid (2002)") None s2
+cell 1 4 1 Number(0.005) None s5
+cell 1 4 2 Number(0.03) None s4
+cell 1 4 3 Number(0.01) None s4
+cell 1 4 4 Number(0.04) None s4
+cell 1 5 0 String("Formula") None s3
+cell 1 5 1 String("Description") None s3
+cell 1 5 2 String("Result") None s3
+cell 1 6 0 String("\"=SUMIFS(B2:E2, B3:E3, \">3%\", B4:E4, \">=2%\")\"") None s2
+cell 1 6 1 String("Total amounts from each bank account where the interest was greater than 3% for the year 2000 and greater than or equal to 2% for the year 2001.") None s2
+cell 1 6 2 Number(500.0) Some("=SUMIFS(B2:E2,B3:E3,\">3%\",B4:E4,\">=2%\")") s2
+cell 1 7 0 String("\"=SUMIFS(B2:E2, B5:E5, \">=1%\", B5:E5, \"<=3%\", B4:E4, \">1%\")\"") None s1
+cell 1 7 1 String("Total amounts from each bank account where the interest was between 1% and 3% for the year 2002 and greater than 1% for the year 2001.") None s1
+style 8 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 7 2 Number(8711.0) Some("=SUMIFS(B2:E2,B5:E5,\">=1%\",B5:E5,\"<=3%\",B4:E4,\">1%\")") s8
+sheet 2 Example 3 Visible
+width 2 0 222
+width 2 1 183
+width 2 2 89
+width 2 3..=255 64
+cell 2 0 0 String("Daily Measurements") None s0
+cell 2 0 1 String("First Day") None s0
+cell 2 0 2 String("Second Day") None s0
+cell 2 0 3 String("Third Day") None s0
+cell 2 0 4 String("Fourth Day") None s0
+cell 2 1 0 String("Rain (total inches)") None s1
+style 9 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 1 1 Number(3.3) None s9
+cell 2 1 2 Number(0.8) None s9
+cell 2 1 3 Number(5.5) None s9
+cell 2 1 4 Number(5.5) None s9
+cell 2 2 0 String("Average temperature (degrees)") None s2
+style 10 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 2 1 Number(55.0) None s10
+cell 2 2 2 Number(39.0) None s10
+cell 2 2 3 Number(39.0) None s10
+cell 2 2 4 Number(57.5) None s10
+cell 2 3 0 String("Average wind speed (miles per hour)") None s1
+cell 2 3 1 Number(6.5) None s9
+cell 2 3 2 Number(19.5) None s9
+cell 2 3 3 Number(6.0) None s9
+cell 2 3 4 Number(6.5) None s9
+cell 2 4 0 String("Formula") None s0
+cell 2 4 1 String("Description") None s0
+cell 2 4 2 String("Result") None s0
+style 11 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 5 0 String("\"=SUMIFS(B2:E2, B3:E3, \">=40\", B4:E4, \"<10\")\"") None s11
+cell 2 5 1 String("Adds the total amount of rainfall for days when the average temperature was at least 40 degrees Fahrenheit and the average wind speed was less than 10 miles per hour.") None s11
+cell 2 5 2 Number(8.8) Some("=SUMIFS(B2:E2,B3:E3,\">=40\",B4:E4,\"<10\")") s11
+cell 2 6 0 Empty None s2
+style 12 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 6 1 String("Only cells B2 and E2 are summed because, for each column (B through E), the values in both rows 3 and 4 must meet criteria1 and criteria2, respectively. Cells B3 and B4 meet both criteria, as do E3 and E4. However, neither C3 nor C4 meet either criteria. Finally, although D4 meets criteria2, D3 fails to meet criteria1.") None s12
+cell 2 6 2 Empty None s2
+merge 2 CellRange { first_row: 5, last_row: 6, first_column: 0, last_column: 0 }
+sheet 3 Example 4 Visible
+width 3 0 313
+width 3 1 151
+width 3 2 103
+width 3 3 86
+width 3 4 112
+width 3 5..=255 64
+cell 3 0 0 String("Morning and Evening Measurements") None s0
+style 13 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 3 0 1 String("First Day") None s13
+cell 3 0 2 String("Second Day") None s13
+cell 3 0 3 String("Third Day") None s13
+cell 3 0 4 String("Fourth Day") None s13
+cell 3 1 0 String("AM: rain (total inches)") None s1
+cell 3 1 1 Number(1.3) None s9
+cell 3 1 2 Number(0.0) None s9
+cell 3 1 3 Number(1.5) None s9
+cell 3 1 4 Number(3.0) None s9
+cell 3 2 0 String("PM: rain (total inches)") None s2
+cell 3 2 1 Number(2.0) None s10
+cell 3 2 2 Number(0.8) None s10
+cell 3 2 3 Number(4.0) None s10
+cell 3 2 4 Number(2.5) None s10
+cell 3 3 0 String("AM: average temperature (degrees)") None s1
+cell 3 3 1 Number(56.0) None s9
+cell 3 3 2 Number(44.0) None s9
+cell 3 3 3 Number(40.0) None s9
+cell 3 3 4 Number(38.0) None s9
+cell 3 4 0 String("PM: average temperature (degrees)") None s2
+cell 3 4 1 Number(54.0) None s10
+cell 3 4 2 Number(34.0) None s10
+cell 3 4 3 Number(38.0) None s10
+cell 3 4 4 Number(77.0) None s10
+cell 3 5 0 String("AM: average wind speed (miles per hour)") None s1
+cell 3 5 1 Number(13.0) None s9
+cell 3 5 2 Number(6.0) None s9
+cell 3 5 3 Number(8.0) None s9
+cell 3 5 4 Number(1.0) None s9
+cell 3 6 0 String("PM: average wind speed (miles per hour)") None s2
+cell 3 6 1 Number(0.0) None s10
+cell 3 6 2 Number(33.0) None s10
+cell 3 6 3 Number(4.0) None s10
+cell 3 6 4 Number(12.0) None s10
+cell 3 7 0 String("Formula") None s3
+style 14 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 3 7 1 String("Description") None s14
+cell 3 7 2 String("Result") None s14
+style 15 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 3 7 3 Empty None s15
+cell 3 7 4 Empty None s15
+cell 3 8 0 String("\"=SUMIFS(B2:E3, B4:E5, \">=40\", B6:E7, \"<10\")\"") None s11
+style 16 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 3 8 1 String("Adds the total amount of rainfall for 12-hour periods when the average temperature was at least 40 degrees Fahrenheit and the average wind speed was less than 10 miles per hour.") None s16
+style 17 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 3 8 2 Number(3.5) Some("=SUMIFS(B2:E3,B4:E5,\">=40\",B6:E7,\"<10\")") s17
+cell 3 8 3 Empty None s15
+cell 3 8 4 Empty None s15
+style 18 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 3 9 0 Empty None s18
+cell 3 9 1 String("Only cells B3, C2, and D2 are summed, because their corresponding cells meet both criteria. The corresponding cells for B3 are B5 and B7, the corresponding cells for C2 are C4 and C6, and the corresponding cells for D2 are D4 and D6.") None s16
+cell 3 9 2 Empty None s15
+cell 3 9 3 Empty None s15
+cell 3 9 4 Empty None s15
+cell 3 10 0 Empty None s2
+style 19 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 3 10 1 String("As an example of data excluded from the operation, the corresponding cells of B2 (B4 and B6) do not meet both criteria; specifically, cell B6 fails because its value (13) is greater than criteria2 (10).") None s19
+cell 3 10 2 Empty None s15
+cell 3 10 3 Empty None s15
+cell 3 10 4 Empty None s15
+merge 3 CellRange { first_row: 8, last_row: 10, first_column: 0, last_column: 0 }
+sheet 4 Example 5 Visible
+width 4 0 471
+width 4 1 336
+width 4 2 142
+width 4 3 104
+width 4 4 87
+width 4 5 79
+width 4 6 97
+width 4 7 87
+width 4 8..=255 64
+cell 4 0 0 String("Homes") None s0
+cell 4 0 1 String("Square Feet") None s0
+cell 4 0 2 String("Bedrooms") None s0
+cell 4 0 3 String("Baths") None s0
+cell 4 0 4 String("Garage") None s0
+cell 4 0 5 String("Year built") None s0
+cell 4 0 6 String("Price") None s0
+style 20 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 150, g: 150, b: 150 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 150, g: 150, b: 150 }) }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 4 0 7 String("G") None s20
+cell 4 1 0 String("House1") None s1
+cell 4 1 1 Number(1200.0) None s9
+cell 4 1 2 Number(2.0) None s9
+cell 4 1 3 Number(1.0) None s9
+cell 4 1 4 String("yes") None s9
+cell 4 1 5 Number(1940.0) None s9
+style 21 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0_);[Red]\\(\"$\"#,##0\\)") }
+cell 4 1 6 Number(125000.0) None s21
+cell 4 2 0 String("House2") None s2
+cell 4 2 1 Number(1580.0) None s10
+cell 4 2 2 Number(3.0) None s10
+cell 4 2 3 Number(1.5) None s10
+cell 4 2 4 String("no") None s10
+cell 4 2 5 Number(1965.0) None s10
+style 22 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0_);[Red]\\(\"$\"#,##0\\)") }
+cell 4 2 6 Number(217000.0) None s22
+cell 4 3 0 String("House3") None s1
+cell 4 3 1 Number(2200.0) None s9
+cell 4 3 2 Number(4.0) None s9
+cell 4 3 3 Number(3.0) None s9
+cell 4 3 4 String("yes") None s9
+cell 4 3 5 Number(2003.0) None s9
+cell 4 3 6 Number(376000.0) None s21
+cell 4 4 0 String("House4") None s2
+cell 4 4 1 Number(1750.0) None s10
+cell 4 4 2 Number(3.0) None s10
+cell 4 4 3 Number(2.5) None s10
+cell 4 4 4 String("yes") None s10
+cell 4 4 5 Number(2001.0) None s10
+cell 4 4 6 Number(249000.0) None s22
+cell 4 5 0 String("House5") None s1
+cell 4 5 1 Number(2140.0) None s9
+cell 4 5 2 Number(4.0) None s9
+cell 4 5 3 Number(3.0) None s9
+cell 4 5 4 String("yes") None s9
+cell 4 5 5 Number(1998.0) None s9
+cell 4 5 6 Number(199000.0) None s21
+cell 4 6 0 String(">2") Some("=\">\"&ROUND(SUM(1,1),0)") s2
+cell 4 6 1 String("yes") Some("=\"yes\"") s10
+cell 4 6 2 String("y*") Some("=\"y*\"") s10
+… 22 more lines, 20 Cells, sha256 2d0b92f4e52e7e1a392f74a8b229359cdd6ad0e12173e59783359bcaef2d4458

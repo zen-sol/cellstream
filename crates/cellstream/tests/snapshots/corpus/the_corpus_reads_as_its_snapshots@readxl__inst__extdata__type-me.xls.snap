@@ -1,0 +1,91 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/inst/extdata/type-me.xls
+---
+property title None
+property subject None
+property author Some("Hadley Wickham")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1426685703 })
+property modified Some(Timestamp { seconds: 1492152651 })
+sheet 0 logical_coercion Visible
+width 0 0 97
+width 0 1 199
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("maybe boolean?") None s0
+cell 0 0 1 String("description") None s0
+cell 0 1 1 String("empty") None s0
+cell 0 2 0 Number(0.0) None s0
+cell 0 2 1 String("0 (numeric)") None s0
+cell 0 3 0 Number(1.0) None s0
+cell 0 3 1 String("1 (numeric)") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 4 0 Date(Date { year: 2016, month: 1, day: 1 }) None s1
+cell 0 4 1 String("datetime") None s0
+cell 0 5 0 Bool(true) None s0
+cell 0 5 1 String("boolean true") None s0
+cell 0 6 0 Bool(false) None s0
+cell 0 6 1 String("boolean false") None s0
+cell 0 7 0 String("cabbage") None s0
+cell 0 7 1 String("\"cabbage\"") None s0
+cell 0 8 0 String("true") Some("=\"true\"") s0
+cell 0 8 1 String("the string \"true\"") None s0
+cell 0 9 0 String("F") None s0
+cell 0 9 1 String("the letter \"F\"") None s0
+cell 0 10 0 String("False") None s0
+cell 0 10 1 String("\"False\" preceded by single quote") None s0
+sheet 1 numeric_coercion Visible
+width 1 0 105
+width 1 1 125
+cell 1 0 0 String("maybe numeric?") None s0
+cell 1 0 1 String("explanation") None s0
+cell 1 1 1 String("empty") None s0
+cell 1 2 0 Bool(true) None s0
+cell 1 2 1 String("boolean true") None s0
+cell 1 3 0 Bool(false) None s0
+cell 1 3 1 String("boolean false") None s0
+cell 1 4 0 Date(Date { year: 2014, month: 12, day: 23 }) None s1
+cell 1 4 1 String("datetime") None s0
+cell 1 5 0 String("123456") Some("=\"123456\"") s0
+cell 1 5 1 String("the string \"123456\"") None s0
+cell 1 6 0 Number(123456.0) None s0
+cell 1 6 1 String("the number 123456") None s0
+cell 1 7 0 String("cabbage") None s0
+cell 1 7 1 String("\"cabbage\"") None s0
+sheet 2 date_coercion Visible
+width 2 0 159
+width 2 1 136
+cell 2 0 0 String("maybe a datetime?") None s0
+cell 2 0 1 String("explanation") None s0
+cell 2 1 1 String("empty") None s0
+cell 2 2 0 Date(Date { year: 2016, month: 5, day: 23 }) None s1
+cell 2 2 1 String("date only format") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm\\/dd\\/yyyy\\ hh:mm:ss\\ AM/PM") }
+cell 2 3 0 DateTime(DateTime { date: Date { year: 2016, month: 4, day: 28 }, hour: 11, minute: 30, second: 0, microsecond: 0 }) None s2
+cell 2 3 1 String("date and time format") None s0
+cell 2 4 0 Bool(true) None s0
+cell 2 4 1 String("boolean true") None s0
+cell 2 5 0 String("cabbage") None s0
+cell 2 5 1 String("\"cabbage\"") None s0
+cell 2 6 0 Number(4.3) None s0
+cell 2 6 1 String("4.3 (numeric)") None s0
+cell 2 7 0 Number(39448.0) None s0
+cell 2 7 1 String("another numeric") None s0
+sheet 3 text_coercion Visible
+width 3 0 77
+width 3 1 104
+cell 3 0 0 String("text") None s0
+cell 3 0 1 String("explanation") None s0
+cell 3 1 1 String("empty") None s0
+cell 3 2 0 String("cabbage") None s0
+cell 3 2 1 String("\"cabbage\"") None s0
+cell 3 3 0 Bool(true) None s0
+cell 3 3 1 String("boolean true") None s0
+cell 3 4 0 Number(1.3) None s0
+cell 3 4 1 String("numeric") None s0
+cell 3 5 0 Date(Date { year: 2016, month: 9, day: 24 }) None s1
+cell 3 5 1 String("datetime") None s0
+cell 3 6 0 Number(36436153.0) None s0
+cell 3 6 1 String("another numeric") None s0

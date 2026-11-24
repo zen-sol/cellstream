@@ -1,0 +1,37 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/tests/testthat/sheets/skipping.xlsx
+---
+property title None
+property subject None
+property author Some("Microsoft Office User")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1485557863 })
+property modified Some(Timestamp { seconds: 1485805272 })
+sheet 0 two_blank_rows Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("var1") None s0
+cell 0 2 1 String("var2") None s0
+cell 0 4 0 String("v2,1") None s0
+cell 0 4 1 String("v2,2") None s0
+cell 0 6 0 String("v4,1") None s0
+cell 0 6 1 String("v4,2") None s0
+sheet 1 occupied_row_and_blank_row Visible
+cell 1 0 0 String("blah blah") None s0
+cell 1 2 0 String("var1") None s0
+cell 1 2 1 String("var2") None s0
+cell 1 4 0 String("v2,1") None s0
+cell 1 4 1 String("v2,2") None s0
+cell 1 6 0 String("v4,1") None s0
+cell 1 6 1 String("v4,2") None s0
+sheet 2 two_occupied_rows Visible
+cell 2 0 0 String("blah blah") None s0
+cell 2 1 1 String("yada yada") None s0
+cell 2 2 0 String("var1") None s0
+cell 2 2 1 String("var2") None s0
+cell 2 4 0 String("v2,1") None s0
+cell 2 4 1 String("v2,2") None s0
+cell 2 6 0 String("v4,1") None s0
+cell 2 6 1 String("v4,2") None s0

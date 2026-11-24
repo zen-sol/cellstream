@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/sec36jj.bomb-rels.xlsx
+---
+error MemoryBudgetExceeded: an XML event does not fit in the memory budget (part '_rels/.rels', offset 38)

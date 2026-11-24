@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/xlsx/attack_quadratic_blowup.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1414117587 })
+property modified None
+sheet 0 Sheet1 Visible
+error Corrupt: the XML is not well formed: the entity &x; is not defined (part 'xl/sharedStrings.xml', offset 8232)

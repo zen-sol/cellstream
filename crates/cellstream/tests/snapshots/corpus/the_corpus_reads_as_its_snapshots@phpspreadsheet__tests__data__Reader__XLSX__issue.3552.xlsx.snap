@@ -1,0 +1,240 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.3552.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("wedge")
+property created Some(Timestamp { seconds: 1642160052 })
+property modified Some(Timestamp { seconds: 1683196566 })
+sheet 0 Feuil1 Visible
+width 0 0..=1 102
+width 0 2 109
+width 0 3 176
+width 0 4 144
+width 0 5 88
+width 0 6..=9 83
+width 0 10..=11 109
+width 0 12 144
+style 0 Style { font: Font { name: Some("Montserrat"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 368 0 Empty None s0
+cell 0 368 1 Empty None s0
+cell 0 368 2 Empty None s0
+cell 0 368 3 Empty None s0
+cell 0 368 4 Empty None s0
+cell 0 368 5 Empty None s0
+cell 0 368 6 Empty None s0
+cell 0 368 7 Empty None s0
+cell 0 368 8 Empty None s0
+cell 0 368 9 Empty None s0
+cell 0 368 10 Empty None s0
+cell 0 368 11 Empty None s0
+cell 0 368 12 Empty None s0
+style 1 Style { font: Font { name: Some("Montserrat"), size: Some(24.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 146, g: 219, b: 208 }), borders: Borders { top: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), right: None, bottom: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), left: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 369 0 Empty None s1
+style 2 Style { font: Font { name: Some("Montserrat"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 146, g: 219, b: 208 }), borders: Borders { top: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), right: None, bottom: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 369 1 Empty None s2
+cell 0 369 2 Empty None s2
+cell 0 369 3 Empty None s2
+cell 0 369 4 Empty None s2
+cell 0 369 5 Empty None s2
+cell 0 369 6 Empty None s2
+cell 0 369 7 Empty None s2
+cell 0 369 8 Empty None s2
+cell 0 369 9 Empty None s2
+cell 0 369 10 Empty None s2
+cell 0 369 11 Empty None s2
+cell 0 369 12 Empty None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 146, g: 219, b: 208 }), borders: Borders { top: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), right: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), bottom: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 369 13 Empty None s3
+style 4 Style { font: Font { name: Some("Montserrat"), size: Some(18.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 370 0 Empty None s4
+cell 0 370 1 Empty None s0
+cell 0 370 2 Empty None s0
+cell 0 370 3 Empty None s0
+cell 0 370 4 Empty None s0
+cell 0 370 5 Empty None s0
+cell 0 370 6 Empty None s0
+cell 0 370 7 Empty None s0
+cell 0 370 8 Empty None s0
+cell 0 370 9 Empty None s0
+cell 0 370 10 Empty None s0
+cell 0 370 11 Empty None s0
+cell 0 370 12 Empty None s0
+style 5 Style { font: Font { name: Some("Montserrat"), size: Some(16.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 371 0 Empty None s5
+style 6 Style { font: Font { name: Some("Montserrat"), size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 371 1 Empty None s6
+style 7 Style { font: Font { name: Some("Montserrat"), size: Some(16.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 371 2 Empty None s7
+cell 0 371 3 Empty None s7
+cell 0 371 4 Empty None s7
+cell 0 371 5 Empty None s7
+cell 0 371 6 Empty None s7
+cell 0 371 7 Empty None s7
+style 8 Style { font: Font { name: Some("Montserrat"), size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 371 8 Empty None s8
+cell 0 371 9 Empty None s8
+cell 0 371 10 Empty None s7
+cell 0 371 11 Empty None s0
+cell 0 371 12 Empty None s0
+cell 0 372 0 Empty None s7
+cell 0 372 1 Empty None s6
+cell 0 372 2 Empty None s7
+cell 0 372 3 Empty None s7
+cell 0 372 4 Empty None s7
+cell 0 372 5 Empty None s7
+cell 0 372 6 Empty None s7
+cell 0 372 7 Empty None s7
+cell 0 372 8 Empty None s7
+cell 0 372 9 Empty None s5
+cell 0 372 10 Empty None s7
+cell 0 372 11 Empty None s0
+cell 0 372 12 Empty None s0
+cell 0 373 0 Empty None s7
+cell 0 373 1 Empty None s7
+cell 0 373 2 Empty None s7
+cell 0 373 3 Empty None s7
+cell 0 373 4 Empty None s7
+cell 0 373 5 Empty None s7
+cell 0 373 6 Empty None s7
+cell 0 373 7 Empty None s7
+cell 0 373 8 Empty None s6
+style 9 Style { font: Font { name: Some("Montserrat"), size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 373 9 Empty None s9
+cell 0 373 10 Empty None s7
+cell 0 373 11 Empty None s0
+cell 0 373 12 Empty None s0
+cell 0 374 0 Empty None s7
+cell 0 374 1 Empty None s7
+cell 0 374 2 Empty None s7
+cell 0 374 3 Empty None s7
+cell 0 374 4 Empty None s7
+cell 0 374 5 Empty None s7
+cell 0 374 6 Empty None s7
+cell 0 374 7 Empty None s7
+cell 0 374 8 Empty None s6
+cell 0 374 9 Empty None s6
+cell 0 374 10 Empty None s7
+cell 0 374 11 Empty None s0
+cell 0 374 12 Empty None s0
+cell 0 375 0 Empty None s7
+cell 0 375 1 Empty None s7
+cell 0 375 2 Empty None s7
+cell 0 375 3 Empty None s7
+cell 0 375 4 Empty None s7
+cell 0 375 5 Empty None s7
+cell 0 375 6 Empty None s7
+cell 0 375 7 Empty None s7
+cell 0 375 8 Empty None s6
+cell 0 375 9 Empty None s6
+cell 0 375 10 Empty None s7
+cell 0 375 11 Empty None s0
+cell 0 375 12 Empty None s0
+cell 0 376 0 Empty None s7
+cell 0 376 1 Empty None s7
+cell 0 376 2 Empty None s7
+cell 0 376 3 Empty None s7
+cell 0 376 4 Empty None s7
+cell 0 376 5 Empty None s7
+cell 0 376 6 Empty None s7
+cell 0 376 7 Empty None s7
+cell 0 376 8 Empty None s7
+cell 0 376 9 Empty None s7
+cell 0 376 10 Empty None s7
+cell 0 376 11 Empty None s0
+cell 0 376 12 Empty None s0
+cell 0 377 0 Empty None s6
+cell 0 377 1 Empty None s7
+cell 0 377 2 Empty None s7
+cell 0 377 3 Empty None s7
+cell 0 377 4 Empty None s7
+cell 0 377 5 Empty None s6
+cell 0 377 6 Empty None s7
+cell 0 377 7 Empty None s7
+cell 0 377 8 Empty None s7
+cell 0 377 9 Empty None s7
+cell 0 377 10 Empty None s7
+cell 0 377 11 Empty None s0
+cell 0 377 12 Empty None s0
+cell 0 377 13 Empty None s0
+style 10 Style { font: Font { name: Some("Montserrat"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), right: None, bottom: None, left: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 378 0 Empty None s10
+style 11 Style { font: Font { name: Some("Montserrat"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 378 1 Empty None s11
+cell 0 378 2 Empty None s11
+style 12 Style { font: Font { name: Some("Montserrat"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), right: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 378 3 Empty None s12
+style 13 Style { font: Font { name: Some("Montserrat"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 378 4 Empty None s13
+cell 0 378 5 Empty None s10
+cell 0 378 6 Empty None s11
+cell 0 378 7 Empty None s11
+cell 0 378 8 Empty None s11
+cell 0 378 9 Empty None s11
+cell 0 378 10 Empty None s11
+cell 0 378 11 Empty None s11
+cell 0 378 12 Empty None s11
+cell 0 378 13 Empty None s12
+style 14 Style { font: Font { name: Some("Montserrat"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 379 0 Empty None s14
+cell 0 379 1 Empty None s13
+cell 0 379 2 Empty None s13
+style 15 Style { font: Font { name: Some("Montserrat"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 379 3 Empty None s15
+cell 0 379 4 Empty None s13
+style 16 Style { font: Font { name: Some("Montserrat"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thick, color: Some(Color { r: 73, g: 195, b: 177 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 379 5 Empty None s16
+style 17 Style { font: Font { name: Some("Montserrat"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 379 6 Empty None s17
+cell 0 379 7 Empty None s13
+cell 0 379 8 Empty None s13
+cell 0 379 9 Empty None s13
+cell 0 379 10 Empty None s13
+cell 0 379 11 Empty None s13
+cell 0 379 12 Empty None s13
+cell 0 379 13 Empty None s15
+cell 0 380 0 Empty None s14
+cell 0 380 1 Empty None s13
+cell 0 380 2 Empty None s13
+cell 0 380 3 Empty None s15
+cell 0 380 4 Empty None s13
+cell 0 380 5 Empty None s14
+cell 0 380 6 Empty None s17
+cell 0 380 7 Empty None s13
+cell 0 380 8 Empty None s13
+cell 0 380 9 Empty None s13
+cell 0 380 10 Empty None s13
+cell 0 380 11 Empty None s13
+cell 0 380 12 Empty None s13
+cell 0 380 13 Empty None s15
+cell 0 381 0 Empty None s14
+cell 0 381 1 Empty None s13
+cell 0 381 2 Empty None s13
+cell 0 381 3 Empty None s15
+cell 0 381 4 Empty None s13
+cell 0 381 5 Empty None s14
+cell 0 381 6 Empty None s13
+cell 0 381 7 Empty None s13
+cell 0 381 8 Empty None s13
+cell 0 381 9 Empty None s13
+cell 0 381 10 Empty None s13
+cell 0 381 11 Empty None s13
+cell 0 381 12 Empty None s13
+cell 0 381 13 Empty None s15
+cell 0 382 0 Empty None s14
+cell 0 382 1 Empty None s13
+cell 0 382 2 Empty None s13
+cell 0 382 3 Empty None s15
+cell 0 382 4 Empty None s13
+cell 0 382 5 Empty None s14
+cell 0 382 6 Empty None s13
+cell 0 382 7 Empty None s13
+cell 0 382 8 Empty None s13
+cell 0 382 9 Empty None s13
+cell 0 382 10 Empty None s13
+cell 0 382 11 Empty None s13
+… 2873 more lines, 2789 Cells, sha256 d1dbe32237f61ebcbafab80797429dd3db378b9d26297a28d4795720b2427157

@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Writer/XLSX/drawing_on_2nd_page.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1588353851 })
+property modified Some(Timestamp { seconds: 1588366755 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet1 (2) Visible

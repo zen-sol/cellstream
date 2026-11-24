@@ -1,0 +1,23 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/70005-countifs.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords None
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1776810415 })
+property modified Some(Timestamp { seconds: 1776811612 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("foo") None s0
+cell 0 0 1 String("foo") None s0
+cell 0 0 2 String("bar") None s0
+cell 0 0 3 String("baz") None s0
+cell 0 0 4 String("bar") None s0
+cell 0 2 0 Number(3.0) Some("=SUM(COUNTIFS(A1:F1, {\"bar\",\"baz\"}))") s0
+cell 0 2 3 Number(3.0) Some("=SUM(COUNTIFS(A1:F1, {\"bar\",\"baz\"}))") s0
+cell 0 3 0 Number(4.0) Some("=SUM(COUNTIFS(A1:F1, {\"foo\",\"bar\"}))") s0
+cell 0 3 3 Number(4.0) Some("=SUM(COUNTIFS(A1:F1, {\"foo\",\"bar\"}))") s0

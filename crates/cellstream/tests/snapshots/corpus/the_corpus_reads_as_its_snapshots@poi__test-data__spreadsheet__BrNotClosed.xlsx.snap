@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/BrNotClosed.xlsx
+---
+property title None
+property subject None
+property author Some("Windows User")
+property keywords None
+property description None
+property last_modified_by Some("Windows User")
+property created Some(Timestamp { seconds: 1269951003 })
+property modified Some(Timestamp { seconds: 1269984807 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

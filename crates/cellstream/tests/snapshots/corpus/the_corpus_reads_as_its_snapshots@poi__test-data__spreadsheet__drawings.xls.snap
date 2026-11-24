@@ -1,0 +1,20 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/drawings.xls
+---
+property title None
+property subject None
+property author Some("evgeniy")
+property keywords None
+property description None
+property last_modified_by Some("evgeniy")
+property created Some(Timestamp { seconds: 1339503917 })
+property modified Some(Timestamp { seconds: 1342971929 })
+sheet 0 rectangles Visible
+sheet 1 groups Visible
+sheet 2 pictures Visible
+sheet 3 text Visible
+sheet 4 comments Visible
+sheet 5 polygon Visible
+sheet 6 picture Visible
+sheet 7 embedded Visible

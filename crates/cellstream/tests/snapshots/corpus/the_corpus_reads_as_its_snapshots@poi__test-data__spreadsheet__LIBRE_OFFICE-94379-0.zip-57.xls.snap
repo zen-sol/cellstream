@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/LIBRE_OFFICE-94379-0.zip-57.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1146743388 })
+property modified Some(Timestamp { seconds: 1146054276 })
+sheet 0 Tabelle1 Visible
+width 0 0..=255 73

@@ -1,0 +1,247 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/mv-calculator-final-2-20-2013.xlsm
+---
+property title None
+property subject None
+property author Some("mchou")
+property keywords None
+property description None
+property last_modified_by Some("AMANDA SCHNITZER")
+property created Some(Timestamp { seconds: 1332781454 })
+property modified Some(Timestamp { seconds: 1360961659 })
+sheet 0 Sheet2 Hidden
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Formats") None s0
+cell 0 0 1 Number(0.0) None s0
+cell 0 1 1 Number(0.0) None s0
+cell 0 2 0 String("Y") None s0
+cell 0 2 1 Number(0.0) None s0
+cell 0 3 0 String("N") None s0
+cell 0 5 0 String("Platinum") None s0
+cell 0 6 0 String("Gold") None s0
+cell 0 7 0 String("Silver") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 9 0 Number(1.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0_);[Red]\\(\"$\"#,##0\\)") }
+cell 0 10 0 Number(0.0) None s2
+sheet 1 User Guide Visible
+width 1 0 39
+width 1 1 738
+style 3 Style { font: Font { name: Some("Cambria"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 205, g: 236, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 1 String("Introduction") None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 2 1 String("The Minimum Value Calculator (MV Calculator) is designed to give an estimate of network liability for a given plan design.  This build of the MV Calculator uses data from a large national commercial database to build continuance tables for Employer-Sponsored Health Plans.") None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 3 1 Empty None s5
+cell 1 4 1 String("Data Properties") None s3
+cell 1 5 1 String("The MV Calculator uses 2009 data, where enrollees are either continuously enrolled for 12 months, exit the dataset due to death (as identified by inpatient discharge), or enter the dataset due to birth. Only enrollees with identifiable plan structures are included; the dataset is limited to PPO employer-sponsored health plans. Plans with incomplete drug or medical claims are excluded (defined as drug cost comprising under 7.5% of total claims cost, or over 50% of total claims cost). This data is then projected forward to 2014 values at a growth rate of 6.5% per year.") None s5
+cell 1 6 1 String("For additional detail on the methodology used to construct the calculator, please refer to the accompanying methodology document.") None s4
+cell 1 7 1 Empty None s5
+cell 1 8 1 String("Usage") None s3
+cell 1 9 1 String("The MV Calculator allows users to specify several plan design features.  Please note that any data entered into greyed out boxes will not be counted towards the final calculation.") None s4
+cell 1 10 1 Empty None s5
+style 6 Style { font: Font { name: Some("Cambria"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Hair, color: None }), left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 11 1 String("User Inputs for Plan Parameters") None s6
+cell 1 12 1 Empty None s5
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 13 1 String("Use Integrated Medical and Drug Deductible") None s7
+cell 1 14 1 String("Select this option if the plan for which you are estimating AV has an integrated deductible for medical and drug spending.") None s5
+cell 1 15 1 Empty None s5
+cell 1 16 1 String("Apply Inpatient Copay per Day and Apply Skilled Nursing Facility Copay per Day") None s7
+cell 1 17 1 String("Select these options if you would like copays to be applied per day for either inpatient or skilled nursing facility services.") None s5
+cell 1 18 1 Empty None s5
+cell 1 19 1 String("Use Separate OOP Maximum for Medical and Drug Spending") None s7
+cell 1 20 1 String("Select this option to designate separate out-of-pocket (OOP) maximums for medical and drug spending.  This option is only available if you do not select an integrated medical and drug deductible.") None s5
+cell 1 21 1 Empty None s5
+cell 1 22 1 String("Grandfathered Plan Option") None s7
+cell 1 23 1 String("Select this option to indicate a grandfathered plan. Doing so removes restrictions on the OOP maximum and cost sharing for preventive care. ") None s5
+cell 1 24 1 Empty None s5
+cell 1 25 1 String("HSA/HRA Options") None s7
+cell 1 26 1 String("HSA employer contributions and HRA amounts first made available for the benefit year will be added to the numerator as a benefit to first-dollar spending.  This amount leaves both the deductible and the maximum out of pocket (MOOP) unchanged. For example, if before HSA/HRA considerations a plan had a $500 deductible and a $1500 MOOP, and there was an annual employer's HSA contribution of $200, then the first $200 of spending would be covered, the deductible would be $500 (applying in the $200-$500 range), and the MOOP would remain unchanged at $1500. Please refer to regulation for types of HRAs that count towards the calculation of minimum value. ") None s5
+cell 1 27 1 Empty None s5
+cell 1 28 1 String("Narrow Network Options") None s7
+cell 1 29 1 String("To calculate the AV of a plan with “narrow” network utilization or point of service cost-sharing structure, enable the blended network option.  This requires you to fill out two cost share designs for the general benefit portion (deductible, co-insurance and MOOP) and for service-level cost-sharing.  The user must input what proportion of claims cost is anticipated to be utilized in each tier. These proportions should add up to 100%.") None s5
+cell 1 30 1 Empty None s5
+cell 1 31 1 String("Tier 1 Plan Design and Tier 2 Plan Design ") None s7
+cell 1 32 1 String("Select the deductible, general coinsurance rate (for services that will not be “carved out”), and MOOP limit.  Note that the MOOP should be greater than or equal to the deductible amount, but no greater than $6500, because higher amounts are likely to exceed the federal limit in 2014. Include separate OOP maximums for drug expenses and medical expenses if the OOP maximum separate option was selected. Fill in these values for Tier 1 only, unless the plan is a blended network plan. In that case, fill out specifications for Tier 1 and Tier 2.") None s4
+cell 1 33 1 Empty None s4
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 34 1 String("Carve-outs for Self Insured Employer Sponsored Plans") None s8
+cell 1 35 1 String("To indicate a service carve-out, select the \"Service Not Covered\" option. Doing so removes the benefit from the spending distributions, but does not alter the denominator of the MV calculation in any way.  ") None s4
+cell 1 36 1 Empty None s5
+cell 1 37 1 String("Options for Specific Benefit Types") None s6
+cell 1 38 1 Empty None s5
+cell 1 39 1 String("Subject to Deductible and Copay, if separate") None s7
+cell 1 40 1 String("Depending on whether or not a service is \"Subject to Deductible\" and the value entered into the “Copay, if Separate” field, a variety of plan designs may be accommodated.  If “Subject to Deductible” is checked, and no copay is entered, the cost of the service is covered by the enrollee and applied to the deductible at 100%.  If “Subject to Deductible” is checked and a copay is entered, the enrollee pays both the copay and the remainder of the cost, with the latter going towards the deductible.  If “Subject to Deductible” is not checked, and no copay or coinsurance is entered, the service is assumed to be covered at 100% by the plan in the deductible range.  If “Subject to Deductible” is not checked and a copay is entered, the cost of the service is covered by the plan except for the copay amount, which is covered by the enrollee.") None s5
+cell 1 41 1 Empty None s5
+cell 1 42 1 String("Subject to Coinsurance and Copay, if Different") None s7
+cell 1 43 1 String("If a service is selected to be \"Subject to Coinsurance\" and no custom rate is entered, the general coinsurance rate will be applied. Otherwise, the custom rate will be used.  If “Subject to Coinsurance” is not selected, then the copay rate will determine the cost of that service in the coinsurance range.") None s4
+cell 1 44 1 Empty None s5
+cell 1 45 1 String("Benefit Type Details") None s6
+cell 1 46 1 Empty None s5
+cell 1 47 1 String("Primary Care and Specialist Office Visits") None s7
+cell 1 48 1 String("If special cost-sharing provisions are indicated for Primary Care and/or Specialist Office Visits, certain office visits will be split into their component parts only if those office visits include services that do not have special cost-sharing provisions (not having special cost-sharing provisions is defined as being Subject to Deductible, Subject to Coinsurance, with no special coinsurance rate and no copay).  This is applicable to X-rays, and the component parts are Primary Care Office Visit, Specialist Office Visit, and Other. For example, if Primary Care office visits are not subject to the deductible and have a $20 copay, but X-rays are subject to the deductible and general coinsurance, a Primary Care office visit that includes an X-ray will be split into two services, a Primary Care office visit and an X-ray.") None s5
+cell 1 49 1 Empty None s5
+cell 1 50 1 String("Outpatient - Facility and Outpatient – Professional Visits") None s7
+cell 1 51 1 String("If special cost-sharing provisions are indicated for Outpatient - Facility and/or Outpatient - Professional claims, certain services including both an Outpatient-Facility and Outpatient-Professional component will be split into their component parts if the cost-share provisions for the Outpatient-Facility and Outpatient-Professional portions of the service are different. The services subject to this potential splitting into component parts are Mental/Behavioral Health and Substance Abuse Disorder Outpatient Services, Imaging, Rehabilitative Speech Therapy, Occupational Therapy and Physical Therapy, and Laboratory Outpatient and Professional Services, and the component parts are Outpatient - Facility, Outpatient - Professional, and Other.") None s5
+cell 1 52 1 Empty None s5
+cell 1 53 1 String("Other Benefit Type Notes") None s7
+style 9 Style { font: Font { name: Some("Symbol"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 54 1 String("·\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Prescription benefits cannot be subjected to both a different co-insurance rate and separate copay.") None s9
+cell 1 55 1 String("·\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Preventive care visits are defined as those services covered at 100%, per section 2713 of the Affordable Care Act.") None s9
+cell 1 56 1 String("·\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Well-baby preventive care visits are included in preventive care, per section 2713 of the Affordable Care Act.") None s9
+cell 1 57 1 String("•\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}Well-baby non-preventive care visits are included in Primary Care\u{a0}.") None s4
+cell 1 58 1 String("•\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}Emergency room services, all inpatient hospital services, and outpatient surgery physician/surgical services are          ") None s4
+cell 1 59 1 String("        aggregated to the stay level. ") None s4
+cell 1 60 1 String("•\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}Emergency room services and all inpatient hospital services include both physician and facility components. ") None s4
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 61 1 Empty None s10
+cell 1 62 1 String("Options for Additional Benefit Design Limits") None s6
+cell 1 63 1 Empty None s5
+cell 1 64 1 String("Set a Maximum on Specialty Rx Coinsurance Payments") None s7
+cell 1 65 1 String("Select this option to limit the amount of coinsurance on specialty prescription drugs by capping the maximum coinsurance payment on specialty drugs at a set amount.  Enter the maximum coinsurance payments allowed for specialty prescription drugs.") None s5
+cell 1 66 1 Empty None s5
+cell 1 67 1 String("Set a Maximum Number of Days for Charging an IP Copay") None s7
+cell 1 68 1 String("Select this option to limit the number of days on which a patient can be charged a copay for an inpatient stay, if the option to charge inpatient stays by day is selected.  Enter the maximum number of days allowed.") None s5
+cell 1 69 1 String(" ") None s5
+cell 1 70 1 String("Begin Primary Care Cost-Sharing After a Set Number of Visits") None s7
+cell 1 71 1 String("Select this option to begin primary care cost sharing after a certain number of (fully covered) visits have occurred.  Enter the maximum number of visits allowed.") None s5
+cell 1 72 1 Empty None s5
+cell 1 73 1 String("Begin Primary Care Deductible/Coinsurance After a Set Number of Copays") None s7
+cell 1 74 1 String("Select this option to begin subjecting primary care visits to the deductible or coinsurance rates only after a certain number of primary care visits with copay have occurred.  Enter the maximum number of visits allowed.") None s5
+cell 1 75 1 Empty None s5
+cell 1 76 1 String("Final Step: Pressing the Calculate Button") None s6
+cell 1 77 1 String("Once all parameters are entered, pressing the calculate button will begin the calculation. ") None s5
+cell 1 78 1 Empty None s5
+cell 1 79 1 String("Frequently Asked Questions") None s3
+cell 1 80 1 Empty None s5
+cell 1 81 1 String("Q: How do I enter a typical drug benefit design, e.g. copays for the first three tiers and coinsurance for the specialty drug? (e.g. $10/$20/$50/75%)") None s5
+cell 1 82 1 String("A: Deselect \"Use Integrated Medical and Drug Deductible,\" set drug deductible to desired amount (often $0) and set the specialty coinsurance rate (75%) under the general drug coinsurance rate. Next, enter the copays ($10/$20/$50) in the appropriate fields in the Drug Benefit section, deselecting \"Subject to Deductible\" and \"Subject to Coinsurance.\" Finally, select \"Subject to Deductible\" and \"Subject to Coinsurance\" for Specialty Drugs.") None s5
+cell 1 83 1 Empty None s5
+cell 1 84 1 String("Q: How do I specify a copay during the deductible range and a coinsurance rate during the coinsurance range for drug benefits?") None s5
+cell 1 85 1 String("A: To prevent misinterpretation of results where one intends a typical drug benefit as specified above, a separate copay and deductible for prescription fields is not directly supported.  However, a design with a copay applying during the deductible range in conjunction with coinsurance in the coinsurance range is possible by following the typical benefit drug instructions, with the exception of selecting \"Subject to Coinsurance\" for the drugs with copays.") None s5
+cell 1 86 1 Empty None s5
+cell 1 87 1 String("Q: How do I specify copays that should be paid in conjunction with coinsurance in the cost-sharing range?") None s5
+cell 1 88 1 String("A: This feature is not supported at this time.") None s5
+cell 1 89 1 Empty None s5
+cell 1 90 1 String("Q: Changing copay and MOOP structure does not seem to affect AV by more than 0.1.") None s5
+cell 1 91 1 String("A: Ensure that all appropriate \"Subject to deductible\" and \"Subject to coinsurance\" boxes are selected.") None s5
+cell 1 92 1 Empty None s5
+cell 1 93 1 String("Notes to Users") None s3
+cell 1 94 1 Empty None s5
+cell 1 95 1 String("Effect of Changing Copays for Inpatient Hospital Services") None s7
+cell 1 96 1 String("Changing copays for inpatient hospital services typically does not have a large effect on calculated actuarial value.  There is relatively little use of these services below the MOOP in the underlying utilization data, so plan-covered spending is not greatly affected by changes in the amount of beneficiary cost-sharing.") None s5
+cell 1 97 1 Empty None s5
+cell 1 98 1 String("Effect of Specifying Option to Use Service Unit Cost if Less than Copay") None s7
+cell 1 99 1 String("The MV compares average service cost at the specified level of spending to the copay when implementing this logic.  Therefore, this option affects the calculation only if the average service cost is less than the copay, even if the copay exceeds service cost for some individuals.  For example, while most generic prescription costs are low and would therefore be less than the typical generic copay, average generic costs include some high-cost generics and may not exceed the copay.") None s5
+cell 1 100 1 Empty None s5
+cell 1 101 1 String("Lack of Copay Option for Outpatient ") None s7
+cell 1 102 1 String("The national claims database does not include data on outpatient professional and facilities services at the stay level.  Because copays are applied per stay, the calculator cannot support the option to enter a copay for these services.") None s5
+cell 1 103 1 Empty None s5
+cell 1 104 1 String("Do not Specify 100% General Coinsurance Unless Specifying a Copay Plan") None s7
+cell 1 105 1 String("Please specify 100% general coinsurance only for copay based plans. Specifying 100% general coinsurance for non copay based plans may lead to inappropriate results due to the calculation of the point at which maximum out of pocket spending is hit. ") None s5
+sheet 2 Enrollment Restrictions Hidden
+width 2 0 62
+width 2 1 143
+width 2 2 87
+width 2 3..=16383 62
+style 11 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 1 1 String("Enrollment Restrictions Applied to Small Group Rx PPO/PoS Plans before Building Continuance Tables") None s11
+style 12 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 2 1 String("Not including 12 month or newborn enrollment restriction") None s12
+cell 2 3 1 String("All Small Group PPO/PoS plans with over 50 members in the Small Group Market with Positive Rx Enrollment:") None s11
+cell 2 4 1 Empty None s11
+style 13 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 219, g: 229, b: 241 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 4 3 String("Enrollment Composition") None s13
+style 14 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 219, g: 229, b: 241 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 4 4 Empty None s14
+cell 2 4 5 Empty None s14
+cell 2 4 6 Empty None s14
+cell 2 4 7 Empty None s14
+cell 2 4 8 Empty None s14
+cell 2 4 9 Empty None s14
+cell 2 4 10 Empty None s14
+cell 2 4 11 Empty None s14
+cell 2 4 12 Empty None s14
+cell 2 4 13 Empty None s14
+style 15 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 219, g: 229, b: 241 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 4 14 Empty None s15
+cell 2 5 1 Empty None s11
+style 16 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 219, g: 229, b: 241 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 5 3 String("Ages 0 to 6") None s16
+style 17 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 219, g: 229, b: 241 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 5 4 Empty None s17
+style 18 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 219, g: 229, b: 241 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 5 5 String("Ages 7 to 18") None s18
+style 19 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 219, g: 229, b: 241 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 5 6 Empty None s19
+cell 2 5 7 String("Ages 19 to 25") None s18
+cell 2 5 8 Empty None s19
+cell 2 5 9 String("Ages 26 to 40") None s18
+cell 2 5 10 Empty None s19
+cell 2 5 11 String("Ages 41 to 54") None s18
+cell 2 5 12 Empty None s19
+cell 2 5 13 String("Ages 55 to 64") None s18
+cell 2 5 14 Empty None s19
+cell 2 6 1 String("# PCCs") None s13
+cell 2 6 2 String("# Members") None s14
+cell 2 6 3 String("Male") None s13
+cell 2 6 4 String("Female") None s14
+cell 2 6 5 String("Male") None s13
+cell 2 6 6 String("Female") None s15
+cell 2 6 7 String("Male") None s13
+cell 2 6 8 String("Female") None s15
+cell 2 6 9 String("Male") None s13
+cell 2 6 10 String("Female") None s15
+cell 2 6 11 String("Male") None s13
+cell 2 6 12 String("Female") None s15
+cell 2 6 13 String("Male") None s13
+cell 2 6 14 String("Female") None s15
+style 20 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 2 7 1 Number(25740.0) None s20
+style 21 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 2 7 2 Number(2333641.0) None s21
+style 22 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 2 7 3 Number(0.0414292515) None s22
+style 23 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 2 7 4 Number(0.039603778) None s23
+cell 2 7 5 Number(0.08468012) None s22
+style 24 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 2 7 6 Number(0.0807407823) None s24
+cell 2 7 7 Number(0.052754901) None s22
+cell 2 7 8 Number(0.0507524508) None s24
+cell 2 7 9 Number(0.1301442681) None s22
+cell 2 7 10 Number(0.126952689) None s24
+cell 2 7 11 Number(0.1332240049) None s22
+cell 2 7 12 Number(0.1314066731) None s24
+cell 2 7 13 Number(0.0647104675) None s22
+cell 2 7 14 Number(0.063534194) None s24
+cell 2 9 1 String("# PCCs with 100% Zero Spending: 299") None s11
+cell 2 10 1 String("# PCCs with Negative Empirical AV overall: 1") None s11
+cell 2 11 1 String("# Members Excluded due to Restriction: 28,312") None s11
+cell 2 13 1 String("Enrollment Composition After Excluding Plans with Zero Spending") None s11
+cell 2 14 1 Empty None s11
+cell 2 14 3 String("Enrollment Composition") None s13
+cell 2 14 4 Empty None s14
+cell 2 14 5 Empty None s14
+cell 2 14 6 Empty None s14
+cell 2 14 7 Empty None s14
+cell 2 14 8 Empty None s14
+cell 2 14 9 Empty None s14
+cell 2 14 10 Empty None s14
+cell 2 14 11 Empty None s14
+cell 2 14 12 Empty None s14
+cell 2 14 13 Empty None s14
+cell 2 14 14 Empty None s15
+cell 2 15 1 Empty None s11
+cell 2 15 3 String("Ages 0 to 6") None s16
+cell 2 15 4 Empty None s17
+cell 2 15 5 String("Ages 7 to 18") None s18
+cell 2 15 6 Empty None s19
+cell 2 15 7 String("Ages 19 to 25") None s18
+cell 2 15 8 Empty None s19
+cell 2 15 9 String("Ages 26 to 40") None s18
+cell 2 15 10 Empty None s19
+cell 2 15 11 String("Ages 41 to 54") None s18
+… 32123 more lines, 31787 Cells, sha256 745bd8bc268dcd02901504ed1ac3733fe619d8bb0902418b5f495b9f4080fb4a

@@ -1,0 +1,41 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/issues.xls
+---
+property title None
+property subject None
+property author Some("Johann Tuffe (jtuffe010814)")
+property keywords None
+property description None
+property last_modified_by Some("Johann Tuffe (jtuffe010814)")
+property created Some(Timestamp { seconds: 1476785990 })
+property modified Some(Timestamp { seconds: 1492585008 })
+sheet 0 datatypes Visible
+width 0 0 75
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 1 0 Number(1.5) None s0
+cell 0 2 0 String("ab") Some("=CONCATENATE(\"a\",\"b\")") s0
+cell 0 3 0 Bool(false) Some("=A1>A2") s0
+cell 0 4 0 String("test") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 5 0 Date(Date { year: 2016, month: 10, day: 20 }) None s1
+sheet 1 Sheet1 Visible
+cell 1 1 0 Number(0.0) Some("=B1+OneRange") s0
+sheet 2 issue2 Visible
+cell 2 0 0 Number(1.0) None s0
+cell 2 0 1 String("a") None s0
+cell 2 1 0 Number(2.0) None s0
+cell 2 1 1 String("b") None s0
+cell 2 2 0 Number(3.0) None s0
+cell 2 2 1 String("c") None s0
+sheet 3 issue5 Visible
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 3 0 0 Number(0.5) None s2
+sheet 4 issue6 Visible
+width 4 0 75
+cell 4 0 0 Number(1.0) None s0
+cell 4 1 0 Number(2.0) None s0
+cell 4 2 0 String("ab") Some("=CONCATENATE(\"a\",\"b\")") s0
+cell 4 3 0 Bool(false) Some("=A1>A2") s0
+cell 4 5 0 Empty None s1

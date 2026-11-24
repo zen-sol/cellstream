@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/sec9c78.xlsx
+---
+property title None
+property subject None
+property author Some("Owen Leibman")
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1793063152 })
+property modified Some(Timestamp { seconds: 1793063210 })
+sheet 0 Sheet1 Visible
+error Corrupt: the xlsx is broken: the columns 5 to 1 are empty, overlap or go back (sheet 'Sheet1', part 'xl/worksheets/sheet1.xml')

@@ -1,0 +1,98 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/shared_formulas.xls
+---
+property title None
+property subject Some("DTTN Excel Form")
+property author Some("Business Implementation Team")
+property keywords None
+property description None
+property last_modified_by Some("Yegor Kozlov")
+property created Some(Timestamp { seconds: 1108946406 })
+property modified Some(Timestamp { seconds: 1283612328 })
+sheet 0 Label Visible
+width 0 0 191
+width 0 1 176
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Currently Using") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("ProductionOrderConfirmation") Some("=B2") s1
+cell 0 1 1 String("ProductionOrderConfirmation") None s1
+cell 0 2 0 String("RequiredAcceptanceDate") Some("=B3") s1
+cell 0 2 1 String("RequiredAcceptanceDate") None s1
+cell 0 3 0 String("Header") Some("=B4") s1
+cell 0 3 1 String("Header") None s1
+cell 0 4 0 String("UniqueDocumentNumberID") Some("=B5") s1
+cell 0 4 1 String("UniqueDocumentNumberID") None s1
+cell 0 5 0 String("ExpiryDateTime") Some("=B6") s1
+cell 0 5 1 String("ExpiryDateTime") None s1
+cell 0 6 0 String("IssuingParty") Some("=B7") s1
+cell 0 6 1 String("IssuingParty") None s1
+cell 0 7 0 String("DEA") Some("=B8") s1
+cell 0 7 1 String("DEA") None s1
+cell 0 8 0 String("ID") Some("=B9") s1
+cell 0 8 1 String("ID") None s1
+cell 0 9 0 String("FinalRecipientDEA") Some("=B10") s1
+cell 0 9 1 String("FinalRecipientDEA") None s1
+cell 0 10 0 String("ID") Some("=B11") s1
+cell 0 10 1 String("ID") None s1
+cell 0 11 0 String("RequirementPackaging") Some("=B12") s1
+cell 0 11 1 String("RequirementPackaging") None s1
+cell 0 12 0 String("LineItemNumberID") Some("=B13") s1
+cell 0 12 1 String("LineItemNumberID") None s1
+cell 0 13 0 String("Description") Some("=B14") s1
+cell 0 13 1 String("Description") None s1
+cell 0 14 0 String("ID") Some("=B15") s1
+cell 0 14 1 String("ID") None s1
+cell 0 15 0 String("Code") Some("=B16") s1
+cell 0 15 1 String("Code") None s1
+cell 0 16 0 String("Description") Some("=B17") s1
+cell 0 16 1 String("Description") None s1
+cell 0 17 0 String("ProductionOrderLineItem") Some("=B18") s1
+cell 0 17 1 String("ProductionOrderLineItem") None s1
+cell 0 18 0 String("LineItemNumberID") Some("=B19") s1
+cell 0 18 1 String("LineItemNumberID") None s1
+cell 0 19 0 String("Quantity") Some("=B20") s1
+cell 0 19 1 String("Quantity") None s1
+cell 0 20 0 String("quantityUnitCode") Some("=B21") s1
+cell 0 20 1 String("quantityUnitCode") None s1
+cell 0 21 0 String("ProductItem") Some("=B22") s1
+cell 0 21 1 String("ProductItem") None s1
+cell 0 22 0 String("Description") Some("=B23") s1
+cell 0 22 1 String("Description") None s1
+cell 0 23 0 String("Payment") Some("=B24") s1
+cell 0 23 1 String("Payment") None s1
+cell 0 24 0 String("TotalAmount") Some("=B25") s1
+cell 0 24 1 String("TotalAmount") None s1
+cell 0 25 0 String("OtherReference") Some("=B26") s1
+cell 0 25 1 String("OtherReference") None s1
+cell 0 26 0 String("ID") Some("=B27") s1
+cell 0 26 1 String("ID") None s1
+cell 0 27 0 String("ReferenceType") Some("=B28") s1
+cell 0 27 1 String("ReferenceType") None s1
+cell 0 28 0 String("Code") Some("=B29") s1
+cell 0 28 1 String("Code") None s1
+cell 0 29 0 String("OtherReference") Some("=B30") s1
+cell 0 29 1 String("OtherReference") None s1
+cell 0 30 0 String("ID") Some("=B31") s1
+cell 0 30 1 String("ID") None s1
+cell 0 31 0 String("ReferenceType") Some("=B32") s1
+cell 0 31 1 String("ReferenceType") None s1
+cell 0 32 0 String("Code") Some("=B33") s1
+cell 0 32 1 String("Code") None s1
+cell 0 33 0 String("OtherReference") Some("=B34") s1
+cell 0 33 1 String("OtherReference") None s1
+cell 0 34 0 String("ID") Some("=B35") s1
+cell 0 34 1 String("ID") None s1
+cell 0 35 0 String("ReferenceType") Some("=B36") s1
+cell 0 35 1 String("ReferenceType") None s1
+cell 0 36 0 String("Code") Some("=B37") s1
+cell 0 36 1 String("Code") None s1
+cell 0 37 0 String("OtherReference") Some("=B38") s1
+cell 0 37 1 String("OtherReference") None s1
+cell 0 38 0 String("ID") Some("=B39") s1
+cell 0 38 1 String("ID") None s1
+cell 0 39 0 String("ReferenceType") Some("=B40") s1
+cell 0 39 1 String("ReferenceType") None s1
+cell 0 40 0 String("Code") Some("=B41") s1
+cell 0 40 1 String("Code") None s1

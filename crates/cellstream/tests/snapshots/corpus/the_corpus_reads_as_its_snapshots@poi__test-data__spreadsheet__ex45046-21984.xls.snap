@@ -1,0 +1,63 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/ex45046-21984.xls
+---
+property title None
+property subject None
+property author Some("Bernhard Schwager")
+property keywords None
+property description None
+property last_modified_by Some("Bernhard Schwager")
+property created Some(Timestamp { seconds: 1211292296 })
+property modified Some(Timestamp { seconds: 1211295623 })
+sheet 0 Tabelle1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 3 Number(1.0) None s0
+cell 0 0 4 Number(2.0) None s0
+cell 0 0 5 Number(3.0) None s0
+cell 0 0 6 Number(4.0) None s0
+cell 0 0 7 Number(5.0) None s0
+cell 0 0 8 Number(6.0) None s0
+cell 0 0 9 Number(7.0) None s0
+cell 0 0 10 Number(8.0) None s0
+cell 0 0 11 Number(9.0) None s0
+cell 0 0 12 Number(10.0) None s0
+cell 0 0 13 Number(11.0) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 1 3 Date(Date { year: 2008, month: 2, day: 1 }) None s1
+cell 0 1 4 Date(Date { year: 2008, month: 3, day: 1 }) None s1
+cell 0 1 5 Date(Date { year: 2008, month: 4, day: 1 }) None s1
+cell 0 1 6 Date(Date { year: 2008, month: 5, day: 1 }) None s1
+cell 0 1 7 Date(Date { year: 2008, month: 6, day: 1 }) None s1
+cell 0 1 8 Date(Date { year: 2008, month: 7, day: 1 }) None s1
+cell 0 1 9 Date(Date { year: 2008, month: 8, day: 1 }) None s1
+cell 0 1 10 Date(Date { year: 2008, month: 9, day: 1 }) None s1
+cell 0 1 11 Date(Date { year: 2008, month: 10, day: 1 }) None s1
+cell 0 1 12 Date(Date { year: 2008, month: 11, day: 1 }) None s1
+cell 0 1 13 Date(Date { year: 2008, month: 12, day: 1 }) None s1
+cell 0 4 2 Number(747.0) None s0
+cell 0 4 3 Number(2.0) Some("=ipcSummenproduktIntern($C5,D$2,$A$9,D$1)") s0
+cell 0 4 4 Number(4.0) Some("=ipcSummenproduktIntern($C5,E$2,$A$9,E$1)") s0
+cell 0 4 5 Number(6.0) Some("=ipcSummenproduktIntern($C5,F$2,$A$9,F$1)") s0
+cell 0 4 6 Number(8.0) Some("=ipcSummenproduktIntern($C5,G$2,$A$9,G$1)") s0
+cell 0 4 7 Number(10.0) Some("=ipcSummenproduktIntern($C5,H$2,$A$9,H$1)") s0
+cell 0 4 8 Number(12.0) Some("=ipcSummenproduktIntern($C5,I$2,$A$9,I$1)") s0
+cell 0 4 9 Number(14.0) Some("=ipcSummenproduktIntern($C5,J$2,$A$9,J$1)") s0
+cell 0 4 10 Number(16.0) Some("=ipcSummenproduktIntern($C5,K$2,$A$9,K$1)") s0
+cell 0 4 11 Number(18.0) Some("=ipcSummenproduktIntern($C5,L$2,$A$9,L$1)") s0
+cell 0 4 12 Number(20.0) Some("=ipcSummenproduktIntern($C5,M$2,$A$9,M$1)") s0
+cell 0 4 13 Number(22.0) Some("=ipcSummenproduktIntern($C5,N$2,$A$9,N$1)") s0
+cell 0 5 3 Number(2.0) Some("=ipcSummenproduktIntern($C6,D$2,$A$9,D$1)") s0
+cell 0 5 4 Number(4.0) Some("=ipcSummenproduktIntern($C6,E$2,$A$9,E$1)") s0
+cell 0 5 5 Number(6.0) Some("=ipcSummenproduktIntern($C6,F$2,$A$9,F$1)") s0
+cell 0 5 6 Number(8.0) Some("=ipcSummenproduktIntern($C6,G$2,$A$9,G$1)") s0
+cell 0 5 7 Number(10.0) Some("=ipcSummenproduktIntern($C6,H$2,$A$9,H$1)") s0
+cell 0 5 8 Number(12.0) Some("=ipcSummenproduktIntern($C6,I$2,$A$9,I$1)") s0
+cell 0 5 9 Number(14.0) Some("=ipcSummenproduktIntern($C6,J$2,$A$9,J$1)") s0
+cell 0 5 10 Number(16.0) Some("=ipcSummenproduktIntern($C6,K$2,$A$9,K$1)") s0
+cell 0 5 11 Number(18.0) Some("=ipcSummenproduktIntern($C6,L$2,$A$9,L$1)") s0
+cell 0 5 12 Number(20.0) Some("=ipcSummenproduktIntern($C6,M$2,$A$9,M$1)") s0
+cell 0 5 13 Number(22.0) Some("=ipcSummenproduktIntern($C6,N$2,$A$9,N$1)") s0
+cell 0 8 0 String("Text") None s0
+sheet 1 Tabelle2 Visible
+sheet 2 Tabelle3 Visible

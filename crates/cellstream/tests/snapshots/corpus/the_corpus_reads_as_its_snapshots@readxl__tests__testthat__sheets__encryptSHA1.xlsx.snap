@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/tests/testthat/sheets/encryptSHA1.xlsx
+---
+error Encrypted: the xlsx is encrypted: reading it needs the password

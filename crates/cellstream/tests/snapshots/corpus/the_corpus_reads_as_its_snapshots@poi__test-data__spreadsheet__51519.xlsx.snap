@@ -1,0 +1,90 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/51519.xlsx
+---
+property title None
+property subject None
+property author Some("Windows ユーザー")
+property keywords None
+property description None
+property last_modified_by Some("wenguan")
+property created Some(Timestamp { seconds: 1381769829 })
+property modified Some(Timestamp { seconds: 1382341005 })
+sheet 0 Sheet1 Visible
+width 0 1..=2 129
+width 0 3 549
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("RecordSpec") None s0
+cell 0 0 1 String("Name") None s0
+cell 0 0 2 String("CompanyName") None s0
+cell 0 0 3 String("Comment") None s0
+cell 0 1 0 Number(1.0) None s0
+cell 0 1 1 String("豊田") None s0
+cell 0 1 2 String("豊田車会社") None s0
+cell 0 1 3 String("豊田製品戦略事業統括本部とよたかいしゃトヨタコメント") None s0
+cell 0 2 0 Number(2.0) None s0
+cell 0 2 1 String("日本オラクル") None s0
+cell 0 2 2 String("オラクル日本会社") None s0
+cell 0 2 3 String("オラクル日本会社製品戦略事業統括本部にんきたいへんがあるジャパンオラクルシステム") None s0
+cell 0 3 0 Number(3.0) None s0
+cell 0 3 1 String("日本") None s0
+cell 0 3 2 String("会社") None s0
+cell 0 3 3 String("製品") None s0
+cell 0 4 0 Number(4.0) None s0
+cell 0 4 1 String("システム") None s0
+cell 0 4 2 String("事業") None s0
+cell 0 4 3 String("戦略") None s0
+cell 0 5 0 Number(5.0) None s0
+cell 0 5 1 String("ジャパン") None s0
+cell 0 5 2 String("統括") None s0
+cell 0 5 3 String("本部") None s0
+cell 0 6 0 Number(6.0) None s0
+cell 0 6 1 String("ある") None s0
+cell 0 6 2 String("トヨタ") None s0
+cell 0 6 3 String("コメント") None s0
+cell 0 7 0 Number(7.0) None s0
+cell 0 7 1 String("たいへん") None s0
+cell 0 7 2 String("人気") None s0
+cell 0 7 3 String("にんき") None s0
+cell 0 8 0 Number(8.0) None s0
+cell 0 8 1 String("本田") None s0
+cell 0 8 2 String("本田車株式会社") None s0
+cell 0 8 3 String("製品戦略事業統括本部") None s0
+cell 0 9 0 Number(9.0) None s0
+cell 0 9 1 String("カイシャ") None s0
+cell 0 9 2 String("じぎょう") None s0
+cell 0 9 3 String("製品戦略事業統括本部") None s0
+cell 0 10 0 Number(10.0) None s0
+cell 0 10 1 String("かいしゃ") None s0
+cell 0 10 2 String("ジキョウ") None s0
+cell 0 10 3 String("製品戦略事業統括本部") None s0
+cell 0 11 0 Number(11.0) None s0
+cell 0 11 1 String("株式会社") None s0
+cell 0 11 2 String("ホンダ株式会社") None s0
+cell 0 11 3 String("現代の代表的な企業形態の一。株主は株式の引受価額を限度とする有限の出資義務を負うだけとなる") None s0
+cell 0 12 0 Number(12.0) None s0
+cell 0 12 1 String("ほんだ") None s0
+cell 0 12 2 String("大雨、台風情報") None s0
+cell 0 12 3 String("大型で強い台風26号は午前8時現在、暴風域を伴ったまま銚子市の東南東約40キロを、時速65キロで北東に進んでいるとみられる。台風は今後速度を速め、また、強風域が広がっているため、16日の東日本や北日本では広い範囲で急激に風の強まるおそれがあるとして、気象庁は暴風と高波に厳重に警戒を呼びかけている。北海道と東北の太平洋側では、16日昼過ぎを中心に高潮による浸水や冠水にも警戒が必要だ。(ウェザーマップ)") None s0
+cell 0 13 0 Number(13.0) None s0
+cell 0 13 1 String("西湖") None s0
+cell 0 13 2 String("龍井") None s0
+cell 0 13 3 String("龍井茶") None s0
+cell 0 14 0 Number(14.0) None s0
+cell 0 14 1 String("福建") None s0
+cell 0 14 2 String("鉄観音") None s0
+cell 0 14 3 String("烏龍茶鉄観音") None s0
+cell 0 15 0 Number(15.0) None s0
+cell 0 15 1 String("福観建") None s0
+cell 0 15 2 String("西龍湖") None s0
+cell 0 15 3 String("大茶雨、台龍風情音報") None s0
+cell 0 16 0 Number(16.0) None s0
+cell 0 16 1 String("田車本") None s0
+cell 0 16 2 String("本田車株式会社") None s0
+cell 0 16 3 String("製品戦略事業統括本部") None s0
+cell 0 17 0 Number(17.0) None s0
+cell 0 17 1 String("福観建") None s0
+cell 0 17 2 String("西龍湖") None s0
+cell 0 17 3 String("大茶雨台龍風情音報") None s0
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

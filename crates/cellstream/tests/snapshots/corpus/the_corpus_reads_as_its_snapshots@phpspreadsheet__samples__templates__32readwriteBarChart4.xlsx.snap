@@ -1,0 +1,32 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/samples/templates/32readwriteBarChart4.xlsx
+---
+property title Some("Untitled Spreadsheet")
+property subject Some("")
+property author Some("Unknown Creator")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1656354955 })
+property modified Some(Timestamp { seconds: 1656670730 })
+sheet 0 Worksheet Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Number(2010.0) None s0
+cell 0 0 2 Number(2011.0) None s0
+cell 0 0 3 Number(2012.0) None s0
+cell 0 1 0 String("Q1") None s0
+cell 0 1 1 Number(12.0) None s0
+cell 0 1 2 Number(15.0) None s0
+cell 0 1 3 Number(21.0) None s0
+cell 0 2 0 String("Q2") None s0
+cell 0 2 1 Number(56.0) None s0
+cell 0 2 2 Number(73.0) None s0
+cell 0 2 3 Number(86.0) None s0
+cell 0 3 0 String("Q3") None s0
+cell 0 3 1 Number(52.0) None s0
+cell 0 3 2 Number(61.0) None s0
+cell 0 3 3 Number(69.0) None s0
+cell 0 4 0 String("Q4") None s0
+cell 0 4 1 Number(30.0) None s0
+cell 0 4 2 Number(32.0) None s0

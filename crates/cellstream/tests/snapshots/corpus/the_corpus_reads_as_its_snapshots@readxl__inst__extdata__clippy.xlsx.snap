@@ -1,0 +1,38 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/inst/extdata/clippy.xlsx
+---
+property title None
+property subject None
+property author Some("Microsoft Office User")
+property keywords None
+property description None
+property last_modified_by Some("Jennifer Bryan")
+property created Some(Timestamp { seconds: 1487325610 })
+property modified Some(Timestamp { seconds: 1531194162 })
+sheet 0 list-column Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("name") None s0
+cell 0 0 1 String("value") None s0
+cell 0 1 0 String("Name") None s0
+cell 0 1 1 String("Clippy") None s0
+cell 0 2 0 String("Species") None s0
+cell 0 2 1 String("paperclip") None s0
+cell 0 3 0 String("Approx date of death") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 3 1 Date(Date { year: 2007, month: 1, day: 1 }) None s1
+cell 0 4 0 String("Weight in grams") None s0
+cell 0 4 1 Number(0.9) None s0
+sheet 1 two-row-header Visible
+cell 1 0 0 String("name") None s0
+cell 1 0 1 String("species") None s0
+cell 1 0 2 String("death") None s0
+cell 1 0 3 String("weight") None s0
+cell 1 1 0 String("(at birth)") None s0
+cell 1 1 1 String("(office supply type)") None s0
+cell 1 1 2 String("(date is approximate)") None s0
+cell 1 1 3 String("(in grams)") None s0
+cell 1 2 0 String("Clippy") None s0
+cell 1 2 1 String("paperclip") None s0
+cell 1 2 2 Date(Date { year: 2007, month: 1, day: 1 }) None s1
+cell 1 2 3 Number(0.9) None s0

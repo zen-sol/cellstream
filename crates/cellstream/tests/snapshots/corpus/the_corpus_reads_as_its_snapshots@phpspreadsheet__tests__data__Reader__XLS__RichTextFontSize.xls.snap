@@ -1,0 +1,233 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/RichTextFontSize.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("Administrator")
+property created Some(Timestamp { seconds: 1646119866 })
+property modified Some(Timestamp { seconds: 1646184012 })
+sheet 0 橱柜柜体 Visible
+width 0 0 35
+width 0 1 43
+width 0 2 77
+width 0 3 36
+width 0 4..=5 35
+width 0 6 29
+width 0 7 28
+width 0 8 36
+width 0 9 42
+width 0 10..=13 50
+width 0 14 78
+style 0 Style { font: Font { name: Some("宋体"), size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("橱柜柜体清单") None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+cell 0 0 10 Empty None s0
+cell 0 0 11 Empty None s0
+cell 0 0 12 Empty None s0
+cell 0 0 13 Empty None s0
+cell 0 0 14 Empty None s0
+style 1 Style { font: Font { name: Some("宋体"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("订货分店") None s1
+cell 0 1 1 Empty None s1
+style 2 Style { font: Font { name: Some("宋体"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("未命名-橱柜") None s2
+cell 0 1 3 String("合同号") None s1
+cell 0 1 4 Empty None s1
+cell 0 1 5 String("Z雄都事业部2202001-20-5(负一楼吧台)") None s2
+cell 0 1 6 Empty None s2
+cell 0 1 7 Empty None s2
+cell 0 1 8 Empty None s2
+cell 0 1 9 Empty None s2
+cell 0 1 10 String("安装区域") None s1
+style 3 Style { font: Font { name: Some("宋体"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 1 11 String("") None s3
+cell 0 1 12 Empty None s3
+cell 0 1 13 Empty None s3
+cell 0 1 14 Empty None s3
+cell 0 2 0 String("设计师") None s1
+cell 0 2 1 Empty None s1
+cell 0 2 2 Empty None s2
+cell 0 2 3 String("收货人") None s1
+cell 0 2 4 Empty None s1
+cell 0 2 5 String("cupboard") None s2
+cell 0 2 6 Empty None s2
+cell 0 2 7 Empty None s2
+cell 0 2 8 Empty None s2
+cell 0 2 9 Empty None s2
+cell 0 2 10 String("收货电话") None s1
+cell 0 2 11 String("") None s3
+cell 0 2 12 Empty None s3
+cell 0 2 13 Empty None s3
+cell 0 2 14 Empty None s3
+cell 0 3 0 String("收货地址") None s1
+cell 0 3 1 Empty None s1
+cell 0 3 2 Empty None s2
+cell 0 3 3 Empty None s2
+cell 0 3 4 Empty None s2
+cell 0 3 5 Empty None s2
+cell 0 3 6 Empty None s2
+cell 0 3 7 Empty None s2
+cell 0 3 8 Empty None s2
+cell 0 3 9 Empty None s2
+cell 0 3 10 Empty None s2
+cell 0 3 11 Empty None s2
+cell 0 3 12 Empty None s2
+cell 0 3 13 Empty None s2
+cell 0 3 14 Empty None s2
+cell 0 4 0 String("客户姓名") None s1
+cell 0 4 1 Empty None s1
+cell 0 4 2 String("刘支援") None s2
+cell 0 4 3 String("客户电话") None s1
+cell 0 4 4 Empty None s1
+cell 0 4 5 Empty None s2
+cell 0 4 6 Empty None s2
+cell 0 4 7 Empty None s2
+cell 0 4 8 Empty None s2
+cell 0 4 9 Empty None s2
+cell 0 4 10 String("安装日期") None s1
+cell 0 4 11 String("") None s3
+cell 0 4 12 Empty None s3
+cell 0 4 13 Empty None s3
+cell 0 4 14 Empty None s3
+cell 0 5 0 String("客户地址") None s1
+cell 0 5 1 Empty None s1
+cell 0 5 2 Empty None s2
+cell 0 5 3 Empty None s2
+cell 0 5 4 Empty None s2
+cell 0 5 5 Empty None s2
+cell 0 5 6 Empty None s2
+cell 0 5 7 Empty None s2
+cell 0 5 8 Empty None s2
+cell 0 5 9 Empty None s2
+cell 0 5 10 Empty None s2
+cell 0 5 11 Empty None s2
+cell 0 5 12 Empty None s2
+cell 0 5 13 Empty None s2
+cell 0 5 14 Empty None s2
+cell 0 6 0 String("物流方式") None s1
+cell 0 6 1 Empty None s1
+cell 0 6 2 Empty None s2
+cell 0 6 3 String("工艺类型") None s1
+cell 0 6 4 Empty None s1
+cell 0 6 5 Empty None s2
+cell 0 6 6 Empty None s2
+cell 0 6 7 Empty None s2
+cell 0 6 8 Empty None s2
+cell 0 6 9 Empty None s2
+cell 0 6 10 String("拆单人") None s1
+cell 0 6 11 String("") None s3
+cell 0 6 12 Empty None s3
+cell 0 6 13 Empty None s3
+cell 0 6 14 Empty None s3
+cell 0 7 0 String("柜体系列") None s1
+cell 0 7 1 Empty None s1
+cell 0 7 2 Empty None s2
+cell 0 7 3 String("柜体颜色") None s1
+cell 0 7 4 Empty None s1
+cell 0 7 5 Empty None s2
+cell 0 7 6 Empty None s2
+cell 0 7 7 Empty None s2
+cell 0 7 8 Empty None s2
+cell 0 7 9 Empty None s2
+cell 0 7 10 String("套数") None s1
+cell 0 7 11 String("") None s3
+cell 0 7 12 Empty None s3
+cell 0 7 13 Empty None s3
+cell 0 7 14 Empty None s3
+style 4 Style { font: Font { name: Some("宋体"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 0 String("标准柜体部分") None s4
+cell 0 8 1 Empty None s4
+cell 0 8 2 Empty None s4
+cell 0 8 3 Empty None s4
+cell 0 8 4 Empty None s4
+cell 0 8 5 Empty None s4
+cell 0 8 6 Empty None s4
+cell 0 8 7 Empty None s4
+cell 0 8 8 Empty None s4
+cell 0 8 9 Empty None s4
+cell 0 8 10 Empty None s4
+cell 0 8 11 Empty None s4
+cell 0 8 12 Empty None s4
+cell 0 8 13 Empty None s4
+cell 0 8 14 Empty None s4
+style 5 Style { font: Font { name: Some("宋体"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 0 String("序号") None s5
+cell 0 9 1 String("地柜名称") None s5
+cell 0 9 2 Empty None s5
+cell 0 9 3 String("宽") None s5
+cell 0 9 4 String("深") None s5
+cell 0 9 5 String("高") None s5
+cell 0 9 6 String("数量") None s5
+cell 0 9 7 String("隔板") None s5
+cell 0 9 8 String("切角宽") None s5
+cell 0 9 9 String("切角深") None s5
+cell 0 9 10 String("侧板下挖") None s5
+cell 0 9 11 String("抽屉类型") None s5
+cell 0 9 12 String("柜体系列") None s5
+cell 0 9 13 String("柜体颜色") None s5
+cell 0 9 14 String("备注") None s5
+cell 0 10 0 String("1") None s2
+cell 0 10 1 String("双开门地柜") None s2
+cell 0 10 2 Empty None s2
+style 6 Style { font: Font { name: Some("宋体"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 10 3 Number(850.0) None s6
+cell 0 10 4 Number(385.0) None s6
+cell 0 10 5 Number(690.0) None s6
+cell 0 10 6 String("1") None s2
+cell 0 10 7 String("1") None s2
+cell 0 10 8 Empty None s2
+cell 0 10 9 Empty None s2
+cell 0 10 10 Empty None s2
+style 7 Style { font: Font { name: Some("宋体"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.0") }
+cell 0 10 11 String("") None s7
+cell 0 10 12 String("双翼实木") None s7
+cell 0 10 13 String("玛雅灰木纹") None s7
+cell 0 10 14 String("") None s7
+cell 0 11 0 String("2") None s2
+cell 0 11 1 String("双开水槽柜") None s2
+cell 0 11 2 Empty None s2
+cell 0 11 3 Number(850.0) None s6
+cell 0 11 4 Number(490.0) None s6
+cell 0 11 5 Number(690.0) None s6
+cell 0 11 6 String("1") None s2
+cell 0 11 7 String("0") None s2
+cell 0 11 8 Empty None s2
+cell 0 11 9 Empty None s2
+cell 0 11 10 Empty None s2
+cell 0 11 11 String("") None s7
+cell 0 11 12 String("防水板") None s7
+cell 0 11 13 String("聚氨酯") None s7
+cell 0 11 14 String("硬背板") None s7
+cell 0 12 0 String("3") None s2
+cell 0 12 1 String("右转角右开门地柜") None s2
+cell 0 12 2 Empty None s2
+cell 0 12 3 Number(700.0) None s6
+cell 0 12 4 Number(385.0) None s6
+cell 0 12 5 Number(690.0) None s6
+cell 0 12 6 String("1") None s2
+cell 0 12 7 String("1") None s2
+cell 0 12 8 Empty None s2
+cell 0 12 9 Empty None s2
+cell 0 12 10 Empty None s2
+cell 0 12 11 String("") None s7
+cell 0 12 12 String("双翼实木") None s7
+cell 0 12 13 String("玛雅灰木纹") None s7
+cell 0 12 14 String("") None s7
+cell 0 13 0 String("序号") None s5
+cell 0 13 1 String("吊柜名称") None s5
+cell 0 13 2 Empty None s5
+cell 0 13 3 String("宽") None s5
+cell 0 13 4 String("深") None s5
+… 2254 more lines, 1799 Cells, sha256 c3fa4fbdb3ef84a081d72afe7ca7a24a98746559eca4abb0f1322ecfdc350db4

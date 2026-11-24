@@ -1,0 +1,20 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/sheet_names_order.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords None
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1483281012 })
+property modified None
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible
+sheet 3 Sheet4 Visible
+sheet 4 Sheet5 Visible
+sheet 5 Sheet6 Visible
+sheet 6 Sheet7 Visible
+sheet 7 Sheet8 Visible

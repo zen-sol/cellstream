@@ -1,0 +1,245 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/FormulaEvalTestData.xls
+---
+property title Some("")
+property subject Some("")
+property author Some("adeshmukh")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("nick")
+property created Some(Timestamp { seconds: 1115819208 })
+property modified Some(Timestamp { seconds: 1615762068 })
+sheet 0 EverythingTests Visible
+width 0 0 30
+width 0 1 86
+width 0 2 124
+width 0 3 92
+width 0 4 114
+width 0 5 86
+width 0 6 100
+width 0 7 63
+width 0 8 130
+width 0 9..=27 63
+width 0 28..=34 41
+width 0 35..=36 37
+width 0 37..=255 63
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 1 Empty None s0
+cell 0 1 2 Empty None s0
+cell 0 1 3 Empty None s0
+cell 0 1 4 Empty None s0
+cell 0 1 5 Empty None s0
+cell 0 1 6 Empty None s0
+cell 0 1 7 Empty None s0
+cell 0 1 8 Empty None s0
+cell 0 1 9 Empty None s0
+cell 0 1 10 Empty None s0
+cell 0 1 11 Empty None s0
+cell 0 1 12 Empty None s0
+cell 0 2 1 Empty None s0
+cell 0 2 2 Empty None s0
+cell 0 2 3 Empty None s0
+cell 0 2 4 Empty None s0
+cell 0 2 5 Empty None s0
+cell 0 2 6 Empty None s0
+cell 0 2 7 Empty None s0
+cell 0 2 8 Empty None s0
+cell 0 2 9 Empty None s0
+cell 0 2 10 Empty None s0
+cell 0 2 11 Empty None s0
+cell 0 2 12 Empty None s0
+cell 0 3 1 Empty None s0
+cell 0 3 2 Empty None s0
+cell 0 3 3 Empty None s0
+cell 0 3 4 Empty None s0
+cell 0 3 5 Empty None s0
+cell 0 3 6 Empty None s0
+cell 0 3 7 Empty None s0
+cell 0 3 8 Empty None s0
+cell 0 3 9 Empty None s0
+cell 0 3 10 Empty None s0
+cell 0 3 11 Empty None s0
+cell 0 3 12 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: Some(true), locked: Some(false), hidden: None, number_format: None }
+cell 0 5 0 String("DATA SECTION") None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 5 1 String("INTEGRAL") None s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 5 2 String("DOUBLE") None s3
+cell 0 5 3 String("BLANK") None s3
+cell 0 5 4 String("STRING") None s3
+cell 0 5 5 String("REF") None s3
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 5 6 String("AREA (rows)") None s4
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 5 7 Empty None s5
+cell 0 5 8 Empty None s5
+cell 0 5 9 Empty None s2
+cell 0 5 10 String("AREA (cols)") None s4
+cell 0 5 11 Empty None s5
+cell 0 5 12 Empty None s5
+cell 0 5 13 Empty None s5
+cell 0 5 14 Empty None s2
+cell 0 5 15 String("AREA (AREA)") None s4
+cell 0 5 16 Empty None s5
+cell 0 5 17 Empty None s5
+cell 0 5 18 Empty None s2
+style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 5 19 String("FINANCE DATA") None s6
+style 7 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 5 20 Empty None s7
+cell 0 5 21 Empty None s7
+cell 0 5 22 Empty None s7
+cell 0 5 23 Empty None s7
+cell 0 5 24 Empty None s7
+cell 0 5 25 Empty None s7
+style 8 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 26 String("ERRORS") None s8
+style 9 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 5 37 String("IRR/NPV") None s9
+cell 0 5 38 String("MIRR") None s9
+cell 0 5 43 String("Percentile") None s9
+style 10 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: Some(true), locked: Some(false), hidden: None, number_format: None }
+cell 0 6 0 Empty None s10
+cell 0 6 1 Number(0.0) None s9
+cell 0 6 2 Number(0.0) None s9
+cell 0 6 3 Empty None s9
+cell 0 6 4 String("") Some("=\"\"") s9
+cell 0 6 5 Number(0.0) Some("=B7") s9
+cell 0 6 6 Number(1.0) None s9
+cell 0 6 7 Number(2.0) None s9
+cell 0 6 8 Number(3.0) None s9
+cell 0 6 9 Number(4.0) None s9
+cell 0 6 10 Number(1.0) None s9
+cell 0 6 11 Number(1.001) None s9
+cell 0 6 12 String("alphanum") None s9
+cell 0 6 13 String("blanksIncl") None s9
+cell 0 6 14 String("E8") None s9
+cell 0 6 15 Number(1.0) None s9
+cell 0 6 16 Number(2.0) None s9
+cell 0 6 17 Number(3.0) None s9
+cell 0 6 18 Number(4.0) None s9
+cell 0 6 19 String("r") None s9
+cell 0 6 20 String("n") None s9
+cell 0 6 21 String("y") None s9
+cell 0 6 22 String("p") None s9
+cell 0 6 23 String("t") None s9
+cell 0 6 24 String("f") None s9
+cell 0 6 26 Error(Null) None s0
+cell 0 6 28 Number(0.0) None s0
+cell 0 6 29 Number(1.0) None s0
+cell 0 6 30 Number(2.0) None s0
+cell 0 6 31 Number(3.0) None s0
+cell 0 6 32 Number(4.0) None s0
+cell 0 6 33 Number(5.0) None s0
+cell 0 6 34 Number(6.0) None s0
+cell 0 6 35 Number(7.0) None s0
+cell 0 6 36 Number(8.0) None s0
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0") }
+cell 0 6 37 Number(-70000.0) None s11
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 38 Number(-120000.0) None s12
+cell 0 6 39 Number(-7500.0) None s12
+cell 0 6 40 Number(-10000.0) None s12
+cell 0 6 41 Number(10000.0) None s12
+cell 0 6 42 Number(-10000.0) None s12
+cell 0 6 43 Number(1.0) None s12
+cell 0 7 0 Empty None s10
+style 13 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 7 1 Number(1.0) None s13
+cell 0 7 2 Number(1e-5) None s13
+cell 0 7 3 Empty None s13
+cell 0 7 4 String("nospaces") None s13
+cell 0 7 5 Number(1.0) Some("=B8") s13
+cell 0 7 6 Number(1.001) None s13
+cell 0 7 7 Number(2.999) None s13
+cell 0 7 8 Number(3.5) None s13
+cell 0 7 9 Number(4.5) None s13
+cell 0 7 10 Number(2.0) None s13
+cell 0 7 11 Number(2.9999) None s13
+cell 0 7 12 Number(3.0) None s13
+cell 0 7 13 Empty None s13
+cell 0 7 14 Number(545.0) None s13
+cell 0 7 15 Number(9999.9999) None s13
+cell 0 7 16 Number(23.3333) None s13
+style 14 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("d-mmm") }
+cell 0 7 17 Number(0.6666666666666666) Some("=2/3") s14
+cell 0 7 18 Number(1000.001) None s13
+style 15 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 7 19 Number(1.0) None s15
+cell 0 7 20 Number(10.0) None s15
+cell 0 7 21 Number(100.0) None s15
+cell 0 7 22 Number(10000.0) None s15
+cell 0 7 23 Number(0.0) None s15
+cell 0 7 26 Error(Div0) None s15
+cell 0 7 28 Number(8.0) None s15
+cell 0 7 29 Number(9.0) None s15
+cell 0 7 30 Number(10.0) None s15
+cell 0 7 31 Number(11.0) None s15
+cell 0 7 32 Number(12.0) None s15
+cell 0 7 33 Number(13.0) None s15
+cell 0 7 34 Number(14.0) None s15
+cell 0 7 35 Number(15.0) None s15
+cell 0 7 36 Number(16.0) None s15
+style 16 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0") }
+cell 0 7 37 Number(12000.0) None s16
+style 17 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 150, g: 150, b: 150 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 38 Number(39000.0) None s17
+cell 0 7 39 Number(3000.0) None s17
+cell 0 7 40 Number(3400.0) None s17
+cell 0 7 41 Number(3400.0) None s17
+cell 0 7 42 Number(-3400.0) None s17
+cell 0 7 43 Number(3.0) None s17
+cell 0 8 0 Empty None s10
+cell 0 8 1 Number(2.0) None s9
+cell 0 8 2 Number(1.1) None s9
+cell 0 8 3 Empty None s9
+cell 0 8 4 String("sp ace s") None s9
+cell 0 8 5 Number(9999999999.0) Some("=B11") s9
+cell 0 8 6 Number(2.3456) None s9
+cell 0 8 7 Number(3.4567) None s9
+cell 0 8 8 Number(5.6789) None s9
+cell 0 8 9 Number(6.789) None s9
+cell 0 8 10 Number(3.0) None s9
+cell 0 8 11 Number(3.5) None s9
+cell 0 8 12 String("ric") None s9
+cell 0 8 13 Number(345.0) None s9
+cell 0 8 14 Number(454.0) None s9
+cell 0 8 15 String("refsIncl") None s9
+cell 0 8 16 Number(2.0) Some("=H7") s9
+cell 0 8 17 Number(3.5) Some("=I8") s9
+cell 0 8 18 String("") Some("=E7") s9
+cell 0 8 19 Number(1.0) None s0
+cell 0 8 20 Number(10.0) None s0
+cell 0 8 21 Number(100.0) None s0
+cell 0 8 22 Number(10000.0) None s0
+cell 0 8 23 Number(1.0) None s0
+cell 0 8 26 Error(Value) None s0
+cell 0 8 28 Number(16.0) None s0
+cell 0 8 29 Number(17.0) None s0
+cell 0 8 30 Number(18.0) None s0
+cell 0 8 31 Number(19.0) None s0
+cell 0 8 32 Number(20.0) None s0
+cell 0 8 33 Number(21.0) None s0
+cell 0 8 34 Number(22.0) None s0
+cell 0 8 35 Number(23.0) None s0
+cell 0 8 36 Number(24.0) None s0
+cell 0 8 37 Number(15000.0) None s11
+cell 0 8 38 Number(30000.0) None s12
+cell 0 8 39 Number(5000.0) None s12
+cell 0 8 40 Number(6500.0) None s12
+cell 0 8 41 Number(6500.0) None s12
+cell 0 8 42 Number(-6500.0) None s12
+cell 0 8 43 Number(2.0) None s12
+cell 0 9 0 Empty None s10
+cell 0 9 1 Number(534.0) None s13
+cell 0 9 2 Number(1.00001) None s13
+cell 0 9 3 Empty None s13
+cell 0 9 4 String("endsWithSpace ") None s13
+cell 0 9 5 Number(1e-5) Some("=C8") s13
+cell 0 9 6 String("alphanum") None s13
+cell 0 9 7 Number(3.0) None s13
+cell 0 9 8 String("ric") None s13
+cell 0 9 9 String("row") None s13
+… 4795 more lines, 4741 Cells, sha256 8a258ddef780e54c2ff046d3fe8e2393c98cb66afac9ba6e9064f28834a9bf65

@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/crash-274d6342e4842d61be0fb48eaadad6208ae767ae.xlsx
+---
+error Corrupt: the ZIP cannot be read: invalid Zip archive: Invalid CDFH offset in EOCD

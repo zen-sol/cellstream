@@ -1,0 +1,78 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/SharedFormulaTest.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("ace")
+property created Some(Timestamp { seconds: 1200583311 })
+property modified Some(Timestamp { seconds: 1200583311 })
+sheet 0 0 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(2.0) Some("=A$1*2") s0
+cell 0 0 128 Number(2.0) Some("=DZ1*2") s0
+cell 0 0 129 Number(1.0) None s0
+cell 0 1 0 Number(2.0) None s0
+cell 0 1 1 Number(2.0) Some("=A$1*2") s0
+cell 0 1 128 Number(4.0) Some("=DZ2*2") s0
+cell 0 1 129 Number(2.0) None s0
+cell 0 2 0 Number(3.0) None s0
+cell 0 2 1 Number(2.0) Some("=A$1*2") s0
+cell 0 2 128 Number(6.0) Some("=DZ3*2") s0
+cell 0 2 129 Number(3.0) None s0
+cell 0 3 0 Number(4.0) None s0
+cell 0 3 1 Number(2.0) Some("=A$1*2") s0
+cell 0 3 128 Number(8.0) Some("=DZ4*2") s0
+cell 0 3 129 Number(4.0) None s0
+cell 0 4 0 Number(5.0) None s0
+cell 0 4 1 Number(2.0) Some("=A$1*2") s0
+cell 0 4 128 Number(10.0) Some("=DZ5*2") s0
+cell 0 4 129 Number(5.0) None s0
+cell 0 5 0 Number(6.0) None s0
+cell 0 5 1 Number(2.0) Some("=A$1*2") s0
+cell 0 5 128 Number(12.0) Some("=DZ6*2") s0
+cell 0 5 129 Number(6.0) None s0
+cell 0 6 0 Number(7.0) None s0
+cell 0 6 1 Number(2.0) Some("=A$1*2") s0
+cell 0 6 128 Number(14.0) Some("=DZ7*2") s0
+cell 0 6 129 Number(7.0) None s0
+cell 0 7 0 Number(8.0) None s0
+cell 0 7 1 Number(2.0) Some("=A$1*2") s0
+cell 0 7 128 Number(16.0) Some("=DZ8*2") s0
+cell 0 7 129 Number(8.0) None s0
+cell 0 10 0 Number(1.0) None s0
+cell 0 10 1 Number(2.0) None s0
+cell 0 10 2 Number(3.0) None s0
+cell 0 10 3 Number(4.0) None s0
+cell 0 10 4 Number(5.0) None s0
+cell 0 10 5 Number(6.0) None s0
+cell 0 10 6 Number(7.0) None s0
+cell 0 10 7 Number(8.0) None s0
+cell 0 11 0 Number(2.0) Some("=$A11*2") s0
+cell 0 11 1 Number(2.0) Some("=$A11*2") s0
+cell 0 11 2 Number(2.0) Some("=$A11*2") s0
+cell 0 11 3 Number(2.0) Some("=$A11*2") s0
+cell 0 11 4 Number(2.0) Some("=$A11*2") s0
+cell 0 11 5 Number(2.0) Some("=$A11*2") s0
+cell 0 11 6 Number(2.0) Some("=$A11*2") s0
+cell 0 11 7 Number(2.0) Some("=$A11*2") s0
+cell 0 32768 0 Number(2.0) Some("=A32770*2") s0
+cell 0 32768 1 Number(4.0) Some("=B32770*2") s0
+cell 0 32768 2 Number(6.0) Some("=C32770*2") s0
+cell 0 32768 3 Number(8.0) Some("=D32770*2") s0
+cell 0 32768 4 Number(10.0) Some("=E32770*2") s0
+cell 0 32768 5 Number(12.0) Some("=F32770*2") s0
+cell 0 32768 6 Number(14.0) Some("=G32770*2") s0
+cell 0 32768 7 Number(16.0) Some("=H32770*2") s0
+cell 0 32769 0 Number(1.0) None s0
+cell 0 32769 1 Number(2.0) None s0
+cell 0 32769 2 Number(3.0) None s0
+cell 0 32769 3 Number(4.0) None s0
+cell 0 32769 4 Number(5.0) None s0
+cell 0 32769 5 Number(6.0) None s0
+cell 0 32769 6 Number(7.0) None s0
+cell 0 32769 7 Number(8.0) None s0

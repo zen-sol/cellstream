@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/56557.xlsx
+---
+property title None
+property subject None
+property author Some("Jonas Berglin")
+property keywords None
+property description None
+property last_modified_by Some("Jonas Berglin")
+property created Some(Timestamp { seconds: 1400840564 })
+property modified Some(Timestamp { seconds: 1400840631 })
+sheet 0 Data Visible

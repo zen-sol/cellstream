@@ -1,0 +1,34 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.4416.smallauto.xlsx
+---
+property title None
+property subject None
+property author Some("Owen Leibman")
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1742833845 })
+property modified Some(Timestamp { seconds: 1742840695 })
+sheet 0 Sheet1 Visible
+width 0 0 116
+width 0 1 42
+width 0 2 80
+width 0 3 288
+width 0 4 45
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("wide") None s0
+cell 0 0 1 String("narrow") None s0
+cell 0 0 2 String("wide") None s0
+cell 0 0 3 String("wide") None s0
+cell 0 0 4 String("narrow") None s0
+cell 0 4 0 String("wide5") None s0
+cell 0 4 1 String("n5") None s0
+cell 0 4 2 String("wide5") None s0
+cell 0 4 3 String("wide5") None s0
+cell 0 4 4 String("n5") None s0
+cell 0 5 0 String("wide6") None s0
+cell 0 5 1 String("n6") None s0
+cell 0 5 2 String("wide6") None s0
+cell 0 5 3 String("wide6") None s0
+cell 0 5 4 String("n6") None s0

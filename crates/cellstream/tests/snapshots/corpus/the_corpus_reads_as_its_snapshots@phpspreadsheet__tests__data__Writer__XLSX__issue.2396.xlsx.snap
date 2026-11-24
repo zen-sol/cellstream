@@ -1,0 +1,19 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Writer/XLSX/issue.2396.xlsx
+---
+property title None
+property subject None
+property author Some("Microsoft Office User")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1636819907 })
+property modified Some(Timestamp { seconds: 1636819954 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible
+sheet 3 Sheet4 Visible
+sheet 4 Sheet5 Visible
+sheet 5 Sheet6 Visible
+sheet 6 Sheet7 Visible

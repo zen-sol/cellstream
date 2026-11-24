@@ -1,0 +1,25 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4977868385681408.xls
+---
+property title None
+property subject None
+property author Some("duc")
+property keywords None
+property description None
+property last_modified_by Some("duc")
+property created Some(Timestamp { seconds: 1212380898 })
+property modified Some(Timestamp { seconds: 1212579002 })
+sheet 0 Sheet1 Visible
+width 0 0 366
+width 0 1..=30 70
+width 0 31..=255 64
+style 0 Style { font: Font { name: Some("arial"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("PADS FIGURE: (chn_8_via_sub_35v2_0.bmp)") None s0
+style 1 Style { font: Font { name: Some("arial"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("FIGURE1: chn_8_via_sub_35v2_0.bmp") None s1
+cell 0 2 0 Empty None s0
+cell 0 4 0 String("LAYOUT FIGURE: ") None s0
+style 2 Style { font: Font { name: Some("arial"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 0 String("DRAWING1: chn_apm_lpadfrm_60v2_0.bmp") None s2
+cell 0 6 0 Empty None s1

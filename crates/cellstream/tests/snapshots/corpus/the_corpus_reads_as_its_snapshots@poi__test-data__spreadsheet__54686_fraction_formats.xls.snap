@@ -1,0 +1,228 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/54686_fraction_formats.xls
+---
+property title None
+property subject None
+property author Some("Allison, Timothy B.")
+property keywords None
+property description None
+property last_modified_by Some("Allison, Timothy B.")
+property created Some(Timestamp { seconds: 1371123266 })
+property modified Some(Timestamp { seconds: 1371129340 })
+sheet 0 Sheet1 Visible
+width 0 5 98
+width 0 12 108
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Numerator") None s0
+cell 0 0 1 String("Denominator") None s0
+cell 0 0 2 String("Double") None s0
+cell 0 0 3 String("1Digit") None s0
+cell 0 0 4 String("2Digit") None s0
+cell 0 0 5 String("3Digit") None s0
+cell 0 0 6 String("Half") None s0
+cell 0 0 7 String("Quarter") None s0
+cell 0 0 8 String("Eight") None s0
+cell 0 0 9 String("Sixteenth") None s0
+cell 0 0 10 String("Tenth") None s0
+cell 0 0 11 String("100th") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 153, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 128, g: 128, b: 128 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 128, g: 128, b: 128 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 128, g: 128, b: 128 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 128, g: 128, b: 128 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 12 String("Tika-1132") None s1
+cell 0 1 0 Number(4051.0) None s0
+cell 0 1 1 Number(8750153.0) None s0
+cell 0 1 2 Number(0.00046296333332685726) Some("=A2/B2") s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("# ?/?") }
+cell 0 1 3 Number(0.00046296333332685726) Some("=$C2") s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("# ??/??") }
+cell 0 1 4 Number(0.00046296333332685726) Some("=$C2") s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#\\ ???/???") }
+cell 0 1 5 Number(0.00046296333332685726) Some("=$C2") s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#\\ ?/2") }
+cell 0 1 6 Number(0.00046296333332685726) Some("=$C2") s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#\\ ?/4") }
+cell 0 1 7 Number(0.00046296333332685726) Some("=$C2") s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#\\ ?/8") }
+cell 0 1 8 Number(0.00046296333332685726) Some("=$C2") s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#\\ ??/16") }
+cell 0 1 9 Number(0.00046296333332685726) Some("=$C2") s8
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#\\ ?/10") }
+cell 0 1 10 Number(0.00046296333332685726) Some("=$C2") s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#\\ ??/100") }
+cell 0 1 11 Number(0.00046296333332685726) Some("=$C2") s10
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#\\ ??/?????????") }
+cell 0 1 12 Number(0.00046296333332685726) Some("=C2") s11
+cell 0 2 0 Number(-105.0) None s0
+cell 0 2 1 Number(100.0) None s0
+cell 0 2 2 Number(-1.05) Some("=A3/B3") s0
+cell 0 2 3 Number(-1.05) Some("=$C3") s2
+cell 0 2 4 Number(-1.05) Some("=$C3") s3
+cell 0 2 5 Number(-1.05) Some("=$C3") s4
+cell 0 2 6 Number(-1.05) Some("=$C3") s5
+cell 0 2 7 Number(-1.05) Some("=$C3") s6
+cell 0 2 8 Number(-1.05) Some("=$C3") s7
+cell 0 2 9 Number(-1.05) Some("=$C3") s8
+cell 0 2 10 Number(-1.05) Some("=$C3") s9
+cell 0 2 11 Number(-1.05) Some("=$C3") s10
+cell 0 2 12 Number(-1.05) Some("=C3") s11
+cell 0 3 0 Number(-104.0) Some("=A3+1") s0
+cell 0 3 1 Number(100.0) None s0
+cell 0 3 2 Number(-1.04) Some("=A4/B4") s0
+cell 0 3 3 Number(-1.04) Some("=$C4") s2
+cell 0 3 4 Number(-1.04) Some("=$C4") s3
+cell 0 3 5 Number(-1.04) Some("=$C4") s4
+cell 0 3 6 Number(-1.04) Some("=$C4") s5
+cell 0 3 7 Number(-1.04) Some("=$C4") s6
+cell 0 3 8 Number(-1.04) Some("=$C4") s7
+cell 0 3 9 Number(-1.04) Some("=$C4") s8
+cell 0 3 10 Number(-1.04) Some("=$C4") s9
+cell 0 3 11 Number(-1.04) Some("=$C4") s10
+cell 0 3 12 Number(-1.04) Some("=C4") s11
+cell 0 4 0 Number(-103.0) Some("=A4+1") s0
+cell 0 4 1 Number(100.0) None s0
+cell 0 4 2 Number(-1.03) Some("=A5/B5") s0
+cell 0 4 3 Number(-1.03) Some("=$C5") s2
+cell 0 4 4 Number(-1.03) Some("=$C5") s3
+cell 0 4 5 Number(-1.03) Some("=$C5") s4
+cell 0 4 6 Number(-1.03) Some("=$C5") s5
+cell 0 4 7 Number(-1.03) Some("=$C5") s6
+cell 0 4 8 Number(-1.03) Some("=$C5") s7
+cell 0 4 9 Number(-1.03) Some("=$C5") s8
+cell 0 4 10 Number(-1.03) Some("=$C5") s9
+cell 0 4 11 Number(-1.03) Some("=$C5") s10
+cell 0 4 12 Number(-1.03) Some("=C5") s11
+cell 0 5 0 Number(-102.0) Some("=A5+1") s0
+cell 0 5 1 Number(100.0) None s0
+cell 0 5 2 Number(-1.02) Some("=A6/B6") s0
+cell 0 5 3 Number(-1.02) Some("=$C6") s2
+cell 0 5 4 Number(-1.02) Some("=$C6") s3
+cell 0 5 5 Number(-1.02) Some("=$C6") s4
+cell 0 5 6 Number(-1.02) Some("=$C6") s5
+cell 0 5 7 Number(-1.02) Some("=$C6") s6
+cell 0 5 8 Number(-1.02) Some("=$C6") s7
+cell 0 5 9 Number(-1.02) Some("=$C6") s8
+cell 0 5 10 Number(-1.02) Some("=$C6") s9
+cell 0 5 11 Number(-1.02) Some("=$C6") s10
+cell 0 5 12 Number(-1.02) Some("=C6") s11
+cell 0 6 0 Number(-101.0) Some("=A6+1") s0
+cell 0 6 1 Number(100.0) None s0
+cell 0 6 2 Number(-1.01) Some("=A7/B7") s0
+cell 0 6 3 Number(-1.01) Some("=$C7") s2
+cell 0 6 4 Number(-1.01) Some("=$C7") s3
+cell 0 6 5 Number(-1.01) Some("=$C7") s4
+cell 0 6 6 Number(-1.01) Some("=$C7") s5
+cell 0 6 7 Number(-1.01) Some("=$C7") s6
+cell 0 6 8 Number(-1.01) Some("=$C7") s7
+cell 0 6 9 Number(-1.01) Some("=$C7") s8
+cell 0 6 10 Number(-1.01) Some("=$C7") s9
+cell 0 6 11 Number(-1.01) Some("=$C7") s10
+cell 0 6 12 Number(-1.01) Some("=C7") s11
+cell 0 7 0 Number(-100.0) Some("=A7+1") s0
+cell 0 7 1 Number(100.0) None s0
+cell 0 7 2 Number(-1.0) Some("=A8/B8") s0
+cell 0 7 3 Number(-1.0) Some("=$C8") s2
+cell 0 7 4 Number(-1.0) Some("=$C8") s3
+cell 0 7 5 Number(-1.0) Some("=$C8") s4
+cell 0 7 6 Number(-1.0) Some("=$C8") s5
+cell 0 7 7 Number(-1.0) Some("=$C8") s6
+cell 0 7 8 Number(-1.0) Some("=$C8") s7
+cell 0 7 9 Number(-1.0) Some("=$C8") s8
+cell 0 7 10 Number(-1.0) Some("=$C8") s9
+cell 0 7 11 Number(-1.0) Some("=$C8") s10
+cell 0 7 12 Number(-1.0) Some("=C8") s11
+cell 0 8 0 Number(-99.0) Some("=A8+1") s0
+cell 0 8 1 Number(100.0) None s0
+cell 0 8 2 Number(-0.99) Some("=A9/B9") s0
+cell 0 8 3 Number(-0.99) Some("=$C9") s2
+cell 0 8 4 Number(-0.99) Some("=$C9") s3
+cell 0 8 5 Number(-0.99) Some("=$C9") s4
+cell 0 8 6 Number(-0.99) Some("=$C9") s5
+cell 0 8 7 Number(-0.99) Some("=$C9") s6
+cell 0 8 8 Number(-0.99) Some("=$C9") s7
+cell 0 8 9 Number(-0.99) Some("=$C9") s8
+cell 0 8 10 Number(-0.99) Some("=$C9") s9
+cell 0 8 11 Number(-0.99) Some("=$C9") s10
+cell 0 8 12 Number(-0.99) Some("=C9") s11
+cell 0 9 0 Number(-98.0) Some("=A9+1") s0
+cell 0 9 1 Number(100.0) None s0
+cell 0 9 2 Number(-0.98) Some("=A10/B10") s0
+cell 0 9 3 Number(-0.98) Some("=$C10") s2
+cell 0 9 4 Number(-0.98) Some("=$C10") s3
+cell 0 9 5 Number(-0.98) Some("=$C10") s4
+cell 0 9 6 Number(-0.98) Some("=$C10") s5
+cell 0 9 7 Number(-0.98) Some("=$C10") s6
+cell 0 9 8 Number(-0.98) Some("=$C10") s7
+cell 0 9 9 Number(-0.98) Some("=$C10") s8
+cell 0 9 10 Number(-0.98) Some("=$C10") s9
+cell 0 9 11 Number(-0.98) Some("=$C10") s10
+cell 0 9 12 Number(-0.98) Some("=C10") s11
+cell 0 10 0 Number(-97.0) Some("=A10+1") s0
+cell 0 10 1 Number(100.0) None s0
+cell 0 10 2 Number(-0.97) Some("=A11/B11") s0
+cell 0 10 3 Number(-0.97) Some("=$C11") s2
+cell 0 10 4 Number(-0.97) Some("=$C11") s3
+cell 0 10 5 Number(-0.97) Some("=$C11") s4
+cell 0 10 6 Number(-0.97) Some("=$C11") s5
+cell 0 10 7 Number(-0.97) Some("=$C11") s6
+cell 0 10 8 Number(-0.97) Some("=$C11") s7
+cell 0 10 9 Number(-0.97) Some("=$C11") s8
+cell 0 10 10 Number(-0.97) Some("=$C11") s9
+cell 0 10 11 Number(-0.97) Some("=$C11") s10
+cell 0 10 12 Number(-0.97) Some("=C11") s11
+cell 0 11 0 Number(-96.0) Some("=A11+1") s0
+cell 0 11 1 Number(100.0) None s0
+cell 0 11 2 Number(-0.96) Some("=A12/B12") s0
+cell 0 11 3 Number(-0.96) Some("=$C12") s2
+cell 0 11 4 Number(-0.96) Some("=$C12") s3
+cell 0 11 5 Number(-0.96) Some("=$C12") s4
+cell 0 11 6 Number(-0.96) Some("=$C12") s5
+cell 0 11 7 Number(-0.96) Some("=$C12") s6
+cell 0 11 8 Number(-0.96) Some("=$C12") s7
+cell 0 11 9 Number(-0.96) Some("=$C12") s8
+cell 0 11 10 Number(-0.96) Some("=$C12") s9
+cell 0 11 11 Number(-0.96) Some("=$C12") s10
+cell 0 11 12 Number(-0.96) Some("=C12") s11
+cell 0 12 0 Number(-95.0) Some("=A12+1") s0
+cell 0 12 1 Number(100.0) None s0
+cell 0 12 2 Number(-0.95) Some("=A13/B13") s0
+cell 0 12 3 Number(-0.95) Some("=$C13") s2
+cell 0 12 4 Number(-0.95) Some("=$C13") s3
+cell 0 12 5 Number(-0.95) Some("=$C13") s4
+cell 0 12 6 Number(-0.95) Some("=$C13") s5
+cell 0 12 7 Number(-0.95) Some("=$C13") s6
+cell 0 12 8 Number(-0.95) Some("=$C13") s7
+cell 0 12 9 Number(-0.95) Some("=$C13") s8
+cell 0 12 10 Number(-0.95) Some("=$C13") s9
+cell 0 12 11 Number(-0.95) Some("=$C13") s10
+cell 0 12 12 Number(-0.95) Some("=C13") s11
+cell 0 13 0 Number(-94.0) Some("=A13+1") s0
+cell 0 13 1 Number(100.0) None s0
+cell 0 13 2 Number(-0.94) Some("=A14/B14") s0
+cell 0 13 3 Number(-0.94) Some("=$C14") s2
+cell 0 13 4 Number(-0.94) Some("=$C14") s3
+cell 0 13 5 Number(-0.94) Some("=$C14") s4
+cell 0 13 6 Number(-0.94) Some("=$C14") s5
+cell 0 13 7 Number(-0.94) Some("=$C14") s6
+cell 0 13 8 Number(-0.94) Some("=$C14") s7
+cell 0 13 9 Number(-0.94) Some("=$C14") s8
+cell 0 13 10 Number(-0.94) Some("=$C14") s9
+cell 0 13 11 Number(-0.94) Some("=$C14") s10
+cell 0 13 12 Number(-0.94) Some("=C14") s11
+cell 0 14 0 Number(-93.0) Some("=A14+1") s0
+cell 0 14 1 Number(100.0) None s0
+cell 0 14 2 Number(-0.93) Some("=A15/B15") s0
+cell 0 14 3 Number(-0.93) Some("=$C15") s2
+cell 0 14 4 Number(-0.93) Some("=$C15") s3
+cell 0 14 5 Number(-0.93) Some("=$C15") s4
+cell 0 14 6 Number(-0.93) Some("=$C15") s5
+cell 0 14 7 Number(-0.93) Some("=$C15") s6
+cell 0 14 8 Number(-0.93) Some("=$C15") s7
+cell 0 14 9 Number(-0.93) Some("=$C15") s8
+cell 0 14 10 Number(-0.93) Some("=$C15") s9
+cell 0 14 11 Number(-0.93) Some("=$C15") s10
+cell 0 14 12 Number(-0.93) Some("=C15") s11
+cell 0 15 0 Number(-92.0) Some("=A15+1") s0
+cell 0 15 1 Number(100.0) None s0
+cell 0 15 2 Number(-0.92) Some("=A16/B16") s0
+cell 0 15 3 Number(-0.92) Some("=$C16") s2
+cell 0 15 4 Number(-0.92) Some("=$C16") s3
+… 4588 more lines, 4586 Cells, sha256 a1db9939cdfd22911c12bc59f7f09ede1d9453698fffbcb914fee12995a418d2

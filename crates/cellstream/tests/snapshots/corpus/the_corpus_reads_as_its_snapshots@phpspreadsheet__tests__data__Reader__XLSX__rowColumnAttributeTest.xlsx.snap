@@ -1,0 +1,55 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/rowColumnAttributeTest.xlsx
+---
+property title None
+property subject None
+property author Some("Mark Baker")
+property keywords None
+property description None
+property last_modified_by Some("Mark Baker")
+property created Some(Timestamp { seconds: 1561143812 })
+property modified Some(Timestamp { seconds: 1561146302 })
+sheet 0 Sheet1 Visible
+width 0 0 32
+width 0 1 46
+width 0 2 60
+width 0 3 74
+width 0 4 0
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(2.0) None s0
+cell 0 0 2 Number(3.0) None s0
+cell 0 0 3 Number(4.0) None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 String("R") None s0
+cell 0 1 0 Number(5.0) None s0
+cell 0 1 1 Number(6.0) None s0
+cell 0 1 2 Number(7.0) None s0
+cell 0 1 3 Number(8.0) None s0
+cell 0 1 4 Empty None s0
+cell 0 1 5 String("S") None s0
+cell 0 2 0 Number(9.0) None s0
+cell 0 2 1 String("A") None s0
+cell 0 2 2 String("B") None s0
+cell 0 2 3 String("C") None s0
+cell 0 2 4 Empty None s0
+cell 0 2 5 String("T") None s0
+cell 0 3 0 String("D") None s0
+cell 0 3 1 String("E") None s0
+cell 0 3 2 String("F") None s0
+cell 0 3 3 String("G") None s0
+cell 0 3 4 Empty None s0
+cell 0 3 5 String("U") None s0
+cell 0 4 0 Empty None s0
+cell 0 4 1 Empty None s0
+cell 0 4 2 Empty None s0
+cell 0 4 3 Empty None s0
+cell 0 4 4 Empty None s0
+cell 0 4 5 Empty None s0
+cell 0 5 0 String("Z") None s0
+cell 0 5 1 String("Y") None s0
+cell 0 5 2 String("X") None s0
+cell 0 5 3 String("W") None s0
+cell 0 5 4 Empty None s0
+cell 0 5 5 String("V") None s0

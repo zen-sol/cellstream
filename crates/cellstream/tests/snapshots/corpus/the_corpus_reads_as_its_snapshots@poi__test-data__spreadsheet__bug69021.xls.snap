@@ -1,0 +1,235 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/bug69021.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+width 0 0..=1 74
+width 0 2 1055
+width 0 3 145
+width 0 4 43
+width 0 5 179
+style 0 Style { font: Font { name: Some("黑体"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("*动作*") None s0
+style 1 Style { font: Font { name: Some("黑体"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("*方法*") None s1
+style 2 Style { font: Font { name: Some("黑体"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("*元素*") None s2
+style 3 Style { font: Font { name: Some("黑体"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 3 String("*值*") None s3
+style 4 Style { font: Font { name: Some("黑体"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 4 String("*执行*") None s4
+style 5 Style { font: Font { name: Some("黑体"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 5 String("*注释*") None s5
+cell 0 1 0 Empty None s0
+cell 0 1 1 Empty None s1
+cell 0 1 2 Empty None s2
+cell 0 1 3 Empty None s3
+cell 0 1 4 Empty None s4
+cell 0 1 5 Empty None s5
+style 6 Style { font: Font { name: Some("黑体"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("switch") None s6
+style 7 Style { font: Font { name: Some("黑体"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 Empty None s7
+cell 0 2 2 Empty None s7
+cell 0 2 3 String("title:首页") None s6
+cell 0 2 4 Empty None s7
+cell 0 2 5 String("转换【窗口】【首页】") None s6
+style 8 Style { font: Font { name: Some("黑体"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 Empty None s8
+style 9 Style { font: Font { name: Some("黑体"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 Empty None s9
+cell 0 3 2 Empty None s9
+cell 0 3 3 Empty None s8
+cell 0 3 4 Empty None s9
+cell 0 3 5 Empty None s8
+cell 0 4 0 String("click") None s8
+cell 0 4 1 String("xpath") None s8
+cell 0 4 2 String("//*[@fieldid=\"首页_top-area\"]//*[@fieldid=\"global-search\"]//*[contains(@class,\"icon-sousuo1\")]") None s8
+style 10 Style { font: Font { name: Some("黑体"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 3 Empty None s10
+cell 0 4 4 Empty None s9
+cell 0 4 5 String("点击 - 搜索【图标】") None s8
+cell 0 5 0 String("click") None s8
+cell 0 5 1 String("xpath") None s8
+cell 0 5 2 String("//*[@fieldid=\"首页_top-area\"]//*[@fieldid=\"global-search\"]//*[contains(@class,\"icon-sousuo1\")]") None s8
+cell 0 5 3 Empty None s10
+cell 0 5 4 Empty None s9
+cell 0 5 5 String("点击 - 搜索【图标】") None s8
+cell 0 6 0 String("click") None s8
+cell 0 6 1 String("xpath") None s8
+cell 0 6 2 String("//*[@fieldid=\"首页_top-area\"]//*[@fieldid=\"global-search\"]//input") None s8
+cell 0 6 3 Empty None s10
+cell 0 6 4 Empty None s9
+cell 0 6 5 String("click input") None s8
+cell 0 7 0 String("key") None s8
+cell 0 7 1 Empty None s8
+cell 0 7 2 Empty None s8
+cell 0 7 3 String("C_a") None s10
+cell 0 7 4 Empty None s9
+cell 0 7 5 Empty None s8
+cell 0 8 0 String("input") None s8
+cell 0 8 1 String("xpath") None s8
+cell 0 8 2 String("//*[@fieldid=\"首页_top-area\"]//*[@fieldid=\"global-search\"]//input") None s8
+cell 0 8 3 String("地点-集团") None s8
+cell 0 8 4 Empty None s9
+cell 0 8 5 String("【输入】 - 地点-集团") None s8
+cell 0 9 0 String("click") None s8
+cell 0 9 1 String("xpath") None s8
+cell 0 9 2 String("//*[contains(@class,\"fieldid_global-search_select\") and not(contains(@class,\"hidden\"))]//*[text()=\"地点-集团\"]") None s8
+cell 0 9 3 Empty None s10
+cell 0 9 4 Empty None s9
+cell 0 9 5 String("点击【节点】 - 地点-集团") None s8
+cell 0 10 0 String("switch") None s6
+cell 0 10 1 Empty None s7
+cell 0 10 2 Empty None s7
+cell 0 10 3 String("title:地点-集团") None s6
+cell 0 10 4 Empty None s7
+cell 0 10 5 String("转换【窗口】【地点-集团】") None s6
+cell 0 11 0 String("switch") None s6
+cell 0 11 1 String("xpath") None s6
+cell 0 11 2 String("//iframe[@fieldid=\"main_iframe\"]") None s6
+style 11 Style { font: Font { name: Some("黑体"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 3 Empty None s11
+cell 0 11 4 Empty None s7
+cell 0 11 5 String("进入【框架】") None s6
+cell 0 12 0 Empty None s8
+cell 0 12 1 Empty None s8
+cell 0 12 2 Empty None s8
+cell 0 12 3 Empty None s10
+cell 0 12 4 Empty None s9
+cell 0 12 5 Empty None s8
+cell 0 13 0 String("click") None s8
+cell 0 13 1 String("xpath") None s8
+cell 0 13 2 String("//*[@fieldid=\"header-area\"]//*[@fieldid=\"add_btn\"]") None s8
+cell 0 13 3 Empty None s10
+cell 0 13 4 Empty None s9
+cell 0 13 5 String("点击 - 新增【按钮】") None s8
+cell 0 14 0 String("click") None s8
+cell 0 14 1 String("xpath") None s8
+cell 0 14 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"code\"]//input") None s8
+cell 0 14 3 Empty None s10
+cell 0 14 4 Empty None s9
+cell 0 14 5 String("click input") None s8
+cell 0 15 0 String("input") None s8
+cell 0 15 1 String("xpath") None s8
+cell 0 15 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"code\"]//input") None s8
+cell 0 15 3 String("yexgnc") None s8
+cell 0 15 4 Empty None s9
+cell 0 15 5 String("【输入】 - yexgnc") None s8
+cell 0 16 0 String("click") None s8
+cell 0 16 1 String("xpath") None s8
+cell 0 16 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"name\"]//input") None s8
+cell 0 16 3 Empty None s10
+cell 0 16 4 Empty None s9
+cell 0 16 5 String("click input") None s8
+cell 0 17 0 String("input") None s8
+cell 0 17 1 String("xpath") None s8
+cell 0 17 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"name\"]//input") None s8
+cell 0 17 3 String("南昌") None s8
+cell 0 17 4 Empty None s9
+cell 0 17 5 String("【输入】 - 南昌") None s8
+cell 0 18 0 String("click") None s8
+cell 0 18 1 String("xpath") None s8
+cell 0 18 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"pk_areacl\"]") None s8
+cell 0 18 3 Empty None s10
+cell 0 18 4 Empty None s9
+cell 0 18 5 String("click..") None s8
+cell 0 19 0 String("click") None s8
+cell 0 19 1 String("xpath") None s8
+cell 0 19 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"pk_areacl\"]//*[contains(@class,\"icon-refer\")]") None s8
+cell 0 19 3 Empty None s10
+cell 0 19 4 Empty None s9
+cell 0 19 5 String("点开【参照】") None s8
+cell 0 20 0 String("click") None s8
+cell 0 20 1 String("xpath") None s8
+cell 0 20 2 String("//*[@fieldid=\"pk_areacl_refer-window\" and contains(@style,\"flex\")]//*[@fieldid=\"pk_areacl_tree\"]//*[@fieldid=\"地区分类_node\"]//*[@fieldid=\"tree-title\"]") None s8
+cell 0 20 3 Empty None s10
+cell 0 20 4 Empty None s9
+cell 0 20 5 String("点击【节点】 - 地区分类") None s8
+cell 0 21 0 String("click") None s8
+cell 0 21 1 String("xpath") None s8
+cell 0 21 2 String("//*[@fieldid=\"pk_areacl_refer-window\"]//*[@fieldid=\"pk_areacl_tree\"]//*[@fieldid=\"yexg1_node\"]//*[@fieldid=\"tree-title\"]") None s8
+cell 0 21 3 Empty None s10
+cell 0 21 4 Empty None s9
+cell 0 21 5 String("点击【节点】 - yexg1 yexg1") None s8
+cell 0 22 0 String("click") None s8
+cell 0 22 1 String("xpath") None s8
+cell 0 22 2 String("//*[@fieldid=\"pk_areacl_refer-window\"]//*[@fieldid=\"bottom-area\"]//*[@fieldid=\"sure_btn\"]") None s8
+cell 0 22 3 Empty None s10
+cell 0 22 4 Empty None s9
+cell 0 22 5 String("点击 - 确定【按钮】") None s8
+cell 0 23 0 String("click") None s8
+cell 0 23 1 String("xpath") None s8
+cell 0 23 2 String("//*[@fieldid=\"header-area\"]//*[@fieldid=\"save_btn\"]") None s8
+cell 0 23 3 Empty None s10
+cell 0 23 4 Empty None s9
+cell 0 23 5 String("点击 - 保存【按钮】") None s8
+cell 0 24 0 Empty None s8
+cell 0 24 1 Empty None s8
+cell 0 24 2 Empty None s8
+cell 0 24 3 Empty None s10
+cell 0 24 4 Empty None s9
+cell 0 24 5 Empty None s8
+style 12 Style { font: Font { name: Some("黑体"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 25 0 Empty None s12
+cell 0 25 1 Empty None s12
+cell 0 25 2 Empty None s12
+style 13 Style { font: Font { name: Some("黑体"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 25 3 Empty None s13
+style 14 Style { font: Font { name: Some("黑体"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 25 4 Empty None s14
+style 15 Style { font: Font { name: Some("黑体"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 25 5 String("新增") None s15
+cell 0 26 0 Empty None s8
+cell 0 26 1 Empty None s8
+cell 0 26 2 Empty None s8
+cell 0 26 3 Empty None s10
+cell 0 26 4 Empty None s9
+cell 0 26 5 Empty None s8
+cell 0 27 0 String("click") None s8
+cell 0 27 1 String("xpath") None s8
+cell 0 27 2 String("//*[@fieldid=\"header-area\"]//*[@fieldid=\"add_btn\"]") None s8
+cell 0 27 3 Empty None s10
+cell 0 27 4 Empty None s9
+cell 0 27 5 String("点击 - 新增【按钮】") None s8
+cell 0 28 0 String("click") None s8
+cell 0 28 1 String("xpath") None s8
+cell 0 28 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"code\"]//input") None s8
+cell 0 28 3 Empty None s10
+cell 0 28 4 Empty None s9
+cell 0 28 5 String("click input") None s8
+cell 0 29 0 String("input") None s8
+cell 0 29 1 String("xpath") None s8
+cell 0 29 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"code\"]//input") None s8
+cell 0 29 3 String("yexgbj") None s8
+cell 0 29 4 Empty None s9
+cell 0 29 5 String("【输入】 - yexgbj") None s8
+cell 0 30 0 String("click") None s8
+cell 0 30 1 String("xpath") None s8
+cell 0 30 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"name\"]//input") None s8
+cell 0 30 3 Empty None s10
+cell 0 30 4 Empty None s9
+cell 0 30 5 String("click input") None s8
+cell 0 31 0 String("input") None s8
+cell 0 31 1 String("xpath") None s8
+cell 0 31 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"name\"]//input") None s8
+cell 0 31 3 String("北京") None s8
+cell 0 31 4 Empty None s9
+cell 0 31 5 String("【输入】 - 北京") None s8
+cell 0 32 0 String("click") None s8
+cell 0 32 1 String("xpath") None s8
+cell 0 32 2 String("//*[@fieldid=\"head_form-area\"]//*[@fieldid=\"pk_areacl\"]//input[contains(@class,\"refer-input\")]") None s8
+cell 0 32 3 Empty None s10
+cell 0 32 4 Empty None s9
+cell 0 32 5 String("click input") None s8
+cell 0 33 0 String("click") None s8
+cell 0 33 1 String("xpath") None s8
+… 139 more lines, 130 Cells, sha256 e1f8f378ccaf3b66d6f6f4cc0b453d7e3ad0ea673f738a03ca467de83e654ac8

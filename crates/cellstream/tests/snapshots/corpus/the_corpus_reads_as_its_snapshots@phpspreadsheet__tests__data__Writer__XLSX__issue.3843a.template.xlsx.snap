@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Writer/XLSX/issue.3843a.template.xlsx
+---
+error UnsupportedFormat: the Workbook is xlsx Strict, which cellstream does not read

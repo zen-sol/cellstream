@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/picture.xls
+---
+property title None
+property subject None
+property author Some("Jack")
+property keywords None
+property description None
+property last_modified_by Some("Jack")
+property created Some(Timestamp { seconds: 1675836728 })
+property modified Some(Timestamp { seconds: 1675836784 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible

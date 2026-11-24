@@ -1,0 +1,34 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/intercept.xls
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1158364800 })
+property modified Some(Timestamp { seconds: 1356698192 })
+sheet 0 Example 1 Visible
+width 0 0 187
+width 0 1 179
+width 0 2..=255 64
+style 0 Style { font: Font { name: Some("Segoe UI"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Known y") None s0
+cell 0 0 1 String("Known x") None s0
+style 1 Style { font: Font { name: Some("Segoe UI"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(2.0) None s1
+cell 0 1 1 Number(6.0) None s1
+cell 0 2 0 Number(3.0) None s0
+cell 0 2 1 Number(5.0) None s0
+cell 0 3 0 Number(9.0) None s1
+cell 0 3 1 Number(11.0) None s1
+cell 0 4 0 Number(1.0) None s0
+cell 0 4 1 Number(7.0) None s0
+cell 0 5 0 Number(8.0) None s1
+cell 0 5 1 Number(5.0) None s1
+cell 0 6 0 String("Formula") None s0
+cell 0 6 1 String("Description (Result)") None s0
+cell 0 7 0 Number(0.04838709677419217) Some("=INTERCEPT(A2:A6,B2:B6)") s1
+cell 0 7 1 String("Point at which a line will intersect the y-axis by using the x-values and y-values above (0.0483871)") None s1

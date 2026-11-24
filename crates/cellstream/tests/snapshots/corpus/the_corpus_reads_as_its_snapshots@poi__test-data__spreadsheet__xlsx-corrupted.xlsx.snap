@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/xlsx-corrupted.xlsx
+---
+error Corrupt: the XML is not well formed: text outside the root element (part '_rels/.rels', offset 48)

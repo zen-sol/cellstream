@@ -1,0 +1,74 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/ForShifting.xls
+---
+property title None
+property subject None
+property author Some("Nick Burch")
+property keywords None
+property description None
+property last_modified_by Some(" ")
+property created Some(Timestamp { seconds: 1199808547 })
+property modified Some(Timestamp { seconds: 1221593508 })
+sheet 0 Sheet1 Visible
+width 0 0 98
+width 0 1 84
+width 0 2..=4 87
+width 0 5..=6 89
+width 0 7 25
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("cell A1") None s0
+cell 0 0 1 Number(71.0) None s0
+cell 0 0 4 Number(1.0) Some("=ROW(D1)") s0
+cell 0 0 5 Number(171.0) Some("=100+B1") s0
+cell 0 0 6 Number(1.0) Some("=COUNT(D1:E1)") s0
+cell 0 0 8 Number(11.0) None s0
+cell 0 1 0 String("cell A2") None s0
+cell 0 1 1 Number(72.0) None s0
+cell 0 1 4 Number(2.0) Some("=ROW(D2)") s0
+cell 0 1 5 Number(172.0) Some("=100+B2") s0
+cell 0 1 6 Number(1.0) Some("=COUNT(D2:E2)") s0
+cell 0 1 8 Number(12.0) None s0
+cell 0 2 0 String("cell A3") None s0
+cell 0 2 1 Number(73.0) None s0
+cell 0 2 4 Number(3.0) Some("=ROW(D3)") s0
+cell 0 2 5 Number(173.0) Some("=100+B3") s0
+cell 0 2 6 Number(1.0) Some("=COUNT(D3:E3)") s0
+cell 0 2 8 Number(13.0) None s0
+cell 0 3 0 String("cell A4") None s0
+cell 0 3 1 Number(74.0) None s0
+cell 0 3 4 Number(4.0) Some("=ROW(D4)") s0
+cell 0 3 5 Number(174.0) Some("=100+B4") s0
+cell 0 3 6 Number(1.0) Some("=COUNT(D4:E4)") s0
+cell 0 3 8 Number(14.0) None s0
+cell 0 4 0 String("cell A5") None s0
+cell 0 4 1 Number(75.0) None s0
+cell 0 4 4 Number(5.0) Some("=ROW(D5)") s0
+cell 0 4 5 Number(175.0) Some("=100+B5") s0
+cell 0 4 6 Number(1.0) Some("=COUNT(D5:E5)") s0
+cell 0 4 8 Number(15.0) None s0
+cell 0 6 1 Number(271.0) Some("=200+B1") s0
+cell 0 7 1 Number(272.0) Some("=200+B2") s0
+cell 0 8 1 Number(273.0) Some("=200+B3") s0
+cell 0 14 0 Number(0.0) Some("=A12") s0
+cell 0 17 0 String("Range/Area formulas") None s0
+cell 0 18 0 String("1 to 2") None s0
+cell 0 18 1 String("1 to 5") None s0
+cell 0 18 2 String("2 to 5") None s0
+cell 0 18 3 String("3 to 5") None s0
+cell 0 19 0 Number(23.0) Some("=SUM(NR_1_2)") s0
+cell 0 19 1 Number(65.0) Some("=SUM(NR_1_5)") s0
+cell 0 19 2 Number(54.0) Some("=SUM(NR_2_5)") s0
+cell 0 19 3 Number(42.0) Some("=SUM(NR_3_5)") s0
+cell 0 20 0 Number(23.0) Some("=SUM(I1:I2)") s0
+cell 0 20 1 Number(65.0) Some("=SUM(I1:I5)") s0
+cell 0 20 2 Number(54.0) Some("=SUM(I2:I5)") s0
+cell 0 20 3 Number(42.0) Some("=SUM(I3:I5)") s0
+sheet 1 Sheet2 Visible
+width 1 0 86
+width 1 1 75
+cell 1 0 0 Number(371.0) Some("=300+Sheet1!B1") s0
+cell 1 1 0 Number(372.0) Some("=300+Sheet1!B2") s0
+cell 1 2 0 Number(373.0) Some("=300+Sheet1!B3") s0
+cell 1 11 0 Number(300.0) Some("=300+Sheet1!B12") s0
+sheet 2 Sheet3 Visible

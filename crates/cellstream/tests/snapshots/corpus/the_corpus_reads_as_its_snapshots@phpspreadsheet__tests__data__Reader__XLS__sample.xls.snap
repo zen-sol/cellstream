@@ -1,0 +1,39 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/sample.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet Visible
+width 0 0 119
+width 0 1 103
+width 0 2 81
+width 0 3 117
+width 0 4 85
+width 0 5 53
+width 0 6 60
+width 0 7 122
+width 0 8 131
+width 0 9 61
+width 0 10..=11 75
+width 0 12 103
+width 0 13 56
+width 0 14 52
+width 0 15 107
+width 0 16 111
+width 0 17 149
+width 0 18 94
+width 0 19 75
+width 0 20 88
+width 0 21 179
+style 0 Style { font: Font { name: Some("Tahoma"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 211, g: 211, b: 211 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 169, g: 169, b: 169 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 169, g: 169, b: 169 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 169, g: 169, b: 169 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 169, g: 169, b: 169 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 0 String("Title") None s0
+style 1 Style { font: Font { name: Some("Tahoma"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 169, g: 169, b: 169 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 169, g: 169, b: 169 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 169, g: 169, b: 169 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 169, g: 169, b: 169 }) }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 0 String("Administering Medications") None s1
+error Corrupt: the xls is broken: a Cell does not come after the previous one (sheet 'Sheet', cell B1)

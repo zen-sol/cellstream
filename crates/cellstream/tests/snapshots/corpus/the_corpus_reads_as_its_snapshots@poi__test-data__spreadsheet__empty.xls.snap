@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/empty.xls
+---
+property title None
+property subject None
+property author Some("evgeniy")
+property keywords None
+property description None
+property last_modified_by Some("evgeniy")
+property created Some(Timestamp { seconds: 1340644163 })
+property modified Some(Timestamp { seconds: 1340644221 })
+sheet 0 Лист1 Visible
+sheet 1 Лист2 Visible
+sheet 2 Лист3 Visible

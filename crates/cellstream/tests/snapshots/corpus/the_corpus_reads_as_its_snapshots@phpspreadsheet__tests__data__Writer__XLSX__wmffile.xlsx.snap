@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Writer/XLSX/wmffile.xlsx
+---
+property title None
+property subject None
+property author Some("佐藤裕")
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1613123077 })
+property modified Some(Timestamp { seconds: 1626454657 })
+sheet 0 Sheet1 Visible

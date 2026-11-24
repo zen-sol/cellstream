@@ -1,0 +1,241 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/src/PhpSpreadsheet/Calculation/locale/Translations.xlsx
+---
+property title Some("PhpSpreadsheet Test Document")
+property subject Some("PhpSpreadsheet Test Document")
+property author Some("Maarten Balliauw")
+property keywords Some("office PhpSpreadsheet php")
+property description Some("Test document for PhpSpreadsheet, generated using PHP classes.")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1619868195 })
+property modified Some(Timestamp { seconds: 1762731282 })
+sheet 0 Excel Localisation Visible
+width 0 0 73
+width 0 3 56
+width 0 4 88
+width 0 5 120
+width 0 6 83
+width 0 7 71
+width 0 8 76
+width 0 11 64
+width 0 12 67
+width 0 13 85
+width 0 14 108
+width 0 15 85
+width 0 16 116
+width 0 17 73
+width 0 18 125
+width 0 19 71
+width 0 20 155
+width 0 21 87
+width 0 22 109
+width 0 23 73
+width 0 24 78
+width 0 25 83
+width 0 27 67
+width 0 28 69
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("en") None s0
+cell 0 0 2 String("eu") None s0
+cell 0 0 3 String("ca") None s0
+cell 0 0 4 String("hr") None s0
+cell 0 0 5 String("cs") None s0
+cell 0 0 6 String("da") None s0
+cell 0 0 7 String("nl") None s0
+cell 0 0 8 String("fi") None s0
+cell 0 0 9 String("fr") None s0
+cell 0 0 10 String("gl") None s0
+cell 0 0 11 String("de") None s0
+cell 0 0 12 String("el") None s0
+cell 0 0 13 String("hu") None s0
+cell 0 0 14 String("id") None s0
+cell 0 0 15 String("it") None s0
+cell 0 0 16 String("nb") None s0
+cell 0 0 17 String("pl") None s0
+cell 0 0 18 String("pt_br") None s0
+cell 0 0 19 String("pt") None s0
+cell 0 0 20 String("ro") None s0
+cell 0 0 21 String("ru") None s0
+cell 0 0 22 String("sk") None s0
+cell 0 0 23 String("sl") None s0
+cell 0 0 24 String("es") None s0
+cell 0 0 25 String("sv") None s0
+cell 0 0 26 String("tr") None s0
+cell 0 0 27 String("en_uk") None s0
+cell 0 0 28 String("bg") None s0
+cell 0 1 2 String("Euskara") None s0
+cell 0 1 3 String("Català") None s0
+cell 0 1 4 String("Hrvatski jezik") None s0
+cell 0 1 5 String("Ceština") None s0
+cell 0 1 6 String("Dansk") None s0
+cell 0 1 7 String("Nederlands") None s0
+cell 0 1 8 String("Suomi") None s0
+cell 0 1 9 String("Français") None s0
+cell 0 1 10 String("Galego") None s0
+cell 0 1 11 String("Deutsch") None s0
+cell 0 1 12 String("Ελληνικά") None s0
+cell 0 1 13 String("Magyar") None s0
+cell 0 1 14 String("Bahasa Indonesia") None s0
+cell 0 1 15 String("Italiano") None s0
+cell 0 1 16 String("Norsk Bokmål") None s0
+cell 0 1 17 String("Jezyk polski") None s0
+cell 0 1 18 String("Português Brasileiro") None s0
+cell 0 1 19 String("Português") None s0
+cell 0 1 20 String("Română, Moldovenească") None s0
+cell 0 1 21 String("русский язык") None s0
+cell 0 1 22 String("Slovenčina") None s0
+cell 0 1 23 String("Slovenščina") None s0
+cell 0 1 24 String("Español") None s0
+cell 0 1 25 String("Svenska") None s0
+cell 0 1 26 String("Türkçe") None s0
+cell 0 1 27 String("English-UK") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 28 String("български") None s1
+cell 0 2 1 String("English") None s0
+cell 0 2 2 String("Basque") None s0
+cell 0 2 3 String("Catalan") None s0
+cell 0 2 4 String("Croatian") None s0
+cell 0 2 5 String("Czech") None s0
+cell 0 2 6 String("Danish") None s0
+cell 0 2 7 String("Dutch") None s0
+cell 0 2 8 String("Finnish") None s0
+cell 0 2 9 String("French") None s0
+cell 0 2 10 String("Galician") None s0
+cell 0 2 11 String("German") None s0
+cell 0 2 12 String("Greek") None s0
+cell 0 2 13 String("Hungarian") None s0
+cell 0 2 14 String("Indonesian") None s0
+cell 0 2 15 String("Italian") None s0
+cell 0 2 16 String("Norwegian Bokmål") None s0
+cell 0 2 17 String("Polish") None s0
+cell 0 2 18 String("Brazilian Portuguese") None s0
+cell 0 2 19 String("Portuguese") None s0
+cell 0 2 20 String("Romanian") None s0
+cell 0 2 21 String("Russian") None s0
+cell 0 2 22 String("Slovak") None s0
+cell 0 2 23 String("Slovenian") None s0
+cell 0 2 24 String("Spanish") None s0
+cell 0 2 25 String("Swedish") None s0
+cell 0 2 26 String("Turkish") None s0
+cell 0 2 27 String("English-UK") None s0
+cell 0 2 28 String("Bulgarian") None s0
+cell 0 3 0 String("Argument Separator") None s0
+cell 0 4 1 String(",") None s0
+cell 0 4 5 String(";") None s0
+cell 0 4 6 String(";") None s0
+cell 0 4 7 String(";") None s0
+cell 0 4 8 String(";") None s0
+cell 0 4 9 String(";") None s0
+cell 0 4 11 String(";") None s0
+cell 0 4 13 String(";") None s0
+cell 0 4 15 String(";") None s0
+cell 0 4 16 String(";") None s0
+cell 0 4 17 String(";") None s0
+cell 0 4 18 String(";") None s0
+cell 0 4 19 String(";") None s0
+cell 0 4 21 String(";") None s0
+cell 0 4 24 String(";") None s0
+cell 0 4 25 String(";") None s0
+cell 0 4 26 String(";") None s0
+cell 0 4 27 String(",") None s0
+cell 0 4 28 String(";") None s0
+cell 0 6 0 String("Error Codes") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("#NULL!") None s2
+cell 0 7 1 String("NULL") None s2
+cell 0 7 2 String("#NULUA!") None s2
+cell 0 7 3 String("#NUL!") None s2
+cell 0 7 6 String("#NUL!") None s2
+cell 0 7 7 String("#LEEG!") None s2
+cell 0 7 8 String("#TYHJÄ!") None s2
+cell 0 7 9 String("#NUL!") None s2
+cell 0 7 10 String("#NUL!") None s2
+cell 0 7 12 String("#ΚΕΝΟ!") None s2
+cell 0 7 13 String("#NULLA!") None s2
+cell 0 7 17 String("#ZERO!") None s2
+cell 0 7 18 String("#NULO!") None s2
+cell 0 7 19 String("#NULO!") None s2
+cell 0 7 20 String("#NUL!") None s2
+cell 0 7 21 String("#ПУСТО!") None s2
+cell 0 7 22 String("#NEPLATNÝ!") None s2
+cell 0 7 23 String("#NIČ!") None s2
+cell 0 7 24 String("#¡NULO!") None s2
+cell 0 7 25 String("#SKÄRNING!") None s2
+cell 0 7 26 String("#BOŞ!") None s2
+cell 0 7 28 String("#ПРАЗНО!") None s2
+cell 0 8 0 String("#DIV/0!") None s2
+cell 0 8 1 String("DIV0") None s2
+cell 0 8 2 String("#ZATI/0!") None s2
+cell 0 8 3 String("#DIJ/0!") None s2
+cell 0 8 5 String("#DĚLENÍ_NULOU!") None s2
+cell 0 8 7 String("#DEEL/0!") None s2
+cell 0 8 8 String("#JAKO/0!") None s2
+cell 0 8 12 String("#ΔΙΑΙΡ./0!") None s2
+cell 0 8 13 String("#ZÉRÓOSZTÓ!") None s2
+cell 0 8 17 String("#DZIEL/0!") None s2
+cell 0 8 21 String("#ДЕЛ/0!") None s2
+cell 0 8 22 String("#DELENIENULOU!") None s2
+cell 0 8 23 String("#DEL/0!") None s2
+cell 0 8 24 String("#¡DIV/0!") None s2
+cell 0 8 25 String("#DIVISION/0!") None s2
+cell 0 8 26 String("#SAYI/0!") None s2
+cell 0 8 28 String("#ДЕЛ/0!") None s2
+cell 0 9 0 String("#VALUE!") None s2
+cell 0 9 1 String("VALUE") None s2
+cell 0 9 2 String("#BALIOA!") None s2
+cell 0 9 3 String("#VALOR!") None s2
+cell 0 9 4 String("#VRIJEDNOST!") None s2
+cell 0 9 5 String("#HODNOTA!") None s2
+cell 0 9 6 String("#VÆRDI!") None s2
+cell 0 9 7 String("#WAARDE!") None s2
+cell 0 9 8 String("#ARVO!") None s2
+cell 0 9 9 String("#VALEUR!") None s2
+cell 0 9 10 String("#VALOR!") None s2
+cell 0 9 11 String("#WERT!") None s2
+cell 0 9 12 String("#ΤΙΜΗ!") None s2
+cell 0 9 13 String("#ÉRTÉK!") None s2
+cell 0 9 14 String("#NILAI!") None s2
+cell 0 9 15 String("#VALORE!") None s2
+cell 0 9 16 String("#VERDI!") None s2
+cell 0 9 17 String("#ARG!") None s2
+cell 0 9 18 String("#VALOR!") None s2
+cell 0 9 19 String("#VALOR!") None s2
+cell 0 9 20 String("#VALOARE!") None s2
+cell 0 9 21 String("#ЗНАЧ!") None s2
+cell 0 9 22 String("#HODNOTA!") None s2
+cell 0 9 23 String("#VREDN!") None s2
+cell 0 9 24 String("#¡VALOR!") None s2
+cell 0 9 25 String("#VÄRDEFEL!") None s2
+cell 0 9 26 String("#DEĞER!") None s2
+cell 0 9 28 String("#СТОЙНОСТ!") None s2
+cell 0 10 0 String("#REF!") None s2
+cell 0 10 1 String("REF") None s2
+cell 0 10 2 String("#ERREF!") None s2
+cell 0 10 5 String("#ODKAZ!") None s2
+cell 0 10 6 String("#REFERENCE!") None s2
+cell 0 10 7 String("#VERW!") None s2
+cell 0 10 8 String("#VIITTAUS!") None s2
+cell 0 10 11 String("#BEZUG!") None s2
+cell 0 10 12 String("#ΑΝΑΦ!") None s2
+cell 0 10 13 String("#HIV!") None s2
+cell 0 10 15 String("#RIF!") None s2
+cell 0 10 17 String("#ADR!") None s2
+cell 0 10 21 String("#ССЫЛКА!") None s2
+cell 0 10 22 String("#ODKAZ!") None s2
+cell 0 10 23 String("#SKLIC!") None s2
+cell 0 10 24 String("#¡REF!") None s2
+cell 0 10 25 String("#REFERENS!") None s2
+cell 0 10 26 String("#BAŞV!") None s2
+cell 0 10 28 String("#РЕФ!") None s2
+cell 0 11 0 String("#NAME?") None s2
+cell 0 11 1 String("NAME") None s2
+cell 0 11 2 String("#IZENA?") None s2
+cell 0 11 3 String("#NOM?") None s2
+cell 0 11 4 String("#NAZIV?") None s2
+cell 0 11 5 String("#NÁZEV?") None s2
+cell 0 11 6 String("#NAVN?") None s2
+cell 0 11 7 String("#NAAM?") None s2
+cell 0 11 8 String("#NIMI?") None s2
+cell 0 11 9 String("#NOM?") None s2
+… 8870 more lines, 8849 Cells, sha256 dc88cb1fb51ec0b2ef4a34d49230ee212404ca0e660df96666c306a15a7862f7

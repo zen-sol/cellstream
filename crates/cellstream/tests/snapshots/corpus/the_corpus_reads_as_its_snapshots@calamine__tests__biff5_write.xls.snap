@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/biff5_write.xls
+---
+error UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read

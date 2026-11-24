@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/agile-encrypted-excel.xlsx
+---
+error Corrupt: the Compound File cannot be read: Malformed directory (name ordering, "TransformInfo" vs "StrongEncryptionDataSpace")

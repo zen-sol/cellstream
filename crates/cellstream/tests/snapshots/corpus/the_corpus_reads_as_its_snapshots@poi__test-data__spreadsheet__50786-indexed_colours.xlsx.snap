@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/50786-indexed_colours.xlsx
+---
+property title None
+property subject None
+property author Some("valevsk")
+property keywords None
+property description None
+property last_modified_by Some("Nick Burch")
+property created Some(Timestamp { seconds: 1292252464 })
+property modified Some(Timestamp { seconds: 1298049698 })
+sheet 0 1 Visible
+style 0 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm") }
+cell 0 2 1 String("test\u{a0}") None s0

@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.2501.b.xlsx
+---
+property title None
+property subject None
+property author Some("Owen Leibman")
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1642218788 })
+property modified Some(Timestamp { seconds: 1642218942 })
+sheet 0 Columns Visible
+width 0 0..=3 61
+error Corrupt: the xlsx is broken: the merged range "A:A" cannot be read (sheet 'Columns', part 'xl/worksheets/sheet1.xml')

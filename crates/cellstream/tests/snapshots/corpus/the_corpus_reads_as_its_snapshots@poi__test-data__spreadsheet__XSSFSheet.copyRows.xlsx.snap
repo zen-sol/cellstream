@@ -1,0 +1,126 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/XSSFSheet.copyRows.xlsx
+---
+property title None
+property subject None
+property author Some("Javen Foster-O'Neal")
+property keywords None
+property description None
+property last_modified_by Some("Javen Foster-O'Neal")
+property created Some(Timestamp { seconds: 1441325241 })
+property modified Some(Timestamp { seconds: 1441339515 })
+sheet 0 Sheet1 Visible
+width 0 0 165
+width 0 1 105
+width 0 2 59
+width 0 6 105
+width 0 10..=13 68
+width 0 15 85
+width 0 17 82
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("Style") None s0
+cell 0 0 2 String("Blank") None s0
+cell 0 0 3 String("Error") None s0
+cell 0 0 4 String("Date") None s0
+cell 0 0 5 String("Boolean") None s0
+cell 0 0 6 String("String") None s0
+cell 0 0 7 String("Int") None s0
+cell 0 0 8 String("Float") None s0
+cell 0 0 9 String("Cell Formula") None s0
+cell 0 0 10 String("Cell Formula with Reference") None s0
+cell 0 0 11 String("Cell Formula with Reference spanning multiple rows") None s0
+cell 0 0 12 String("Cell Formula with Area Reference") None s0
+cell 0 0 13 String("Array Formula") None s0
+cell 0 0 14 String("Data Format") None s0
+cell 0 0 15 String("Merged") None s0
+cell 0 0 17 String("Merged across multiple rows") None s0
+cell 0 1 0 String("Source row ->") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("Red") None s1
+cell 0 1 3 Error(Na) None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 1 4 Date(Date { year: 2000, month: 1, day: 1 }) None s2
+cell 0 1 5 Bool(true) None s0
+cell 0 1 6 String("Hello") None s0
+cell 0 1 7 Number(15.0) None s0
+cell 0 1 8 Number(12.5) None s0
+cell 0 1 9 Number(7.0) Some("=5+2") s0
+cell 0 1 10 Number(22.0) Some("=J2+H$2") s0
+cell 0 1 11 String("Hello World") Some("=G2&\" \"&G3") s0
+cell 0 1 12 Number(75.0) Some("=SUM(H2:I3)") s0
+cell 0 1 13 Number(61.0) Some("=SUM(H2:J2*{1,2,3})") s0
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00_);[Red]\\(\"$\"#,##0.00\\)") }
+cell 0 1 14 Number(100.2) None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 15 String("Merged cells") None s4
+cell 0 1 16 Empty None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 17 String("Merged cells across multiple rows") None s5
+cell 0 1 18 Empty None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 48, g: 84, b: 150 }) }, fill: Some(Color { r: 248, g: 202, b: 171 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("Blue") None s6
+cell 0 2 3 Error(Name) None s0
+cell 0 2 4 Date(Date { year: 2000, month: 1, day: 2 }) None s2
+cell 0 2 5 Bool(false) None s0
+cell 0 2 6 String("World") None s0
+cell 0 2 7 Number(42.0) None s0
+cell 0 2 8 Number(5.5) None s0
+cell 0 2 9 Number(24.0) Some("=6+18") s0
+cell 0 2 10 Number(39.0) Some("=J3+H$2") s0
+cell 0 2 11 String("World ") Some("=G3&\" \"&G4") s0
+cell 0 2 12 Number(75.0) Some("=SUM($H2:I$3)") s0
+cell 0 2 13 Number(125.0) Some("=SUM(H3:J3*{1,2,3})") s0
+cell 0 2 14 Number(100.2) None s3
+cell 0 2 15 String("Merged cells") None s4
+cell 0 2 16 Empty None s4
+cell 0 2 17 Empty None s5
+cell 0 2 18 Empty None s5
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 0 String("sheet.copyRows(1, 8, 1)\nDestination row ->") None s7
+cell 0 6 1 String("Should be overwritten") None s0
+cell 0 6 2 String("Should be overwritten") None s0
+cell 0 6 3 String("Should be overwritten") None s0
+cell 0 6 4 String("Should be overwritten") None s0
+cell 0 6 5 String("Should be overwritten") None s0
+cell 0 6 6 String("Should be overwritten") None s0
+cell 0 6 7 String("Should be overwritten") None s0
+cell 0 6 9 String("Should be overwritten") None s0
+cell 0 6 10 String("Should be overwritten") None s0
+cell 0 6 11 String("Should be overwritten") None s0
+cell 0 6 13 String("Should be overwritten") None s0
+cell 0 6 14 String("Should be overwritten") None s0
+cell 0 6 15 String("Should be overwritten and merged") None s0
+cell 0 6 17 String("Should NOT be overwritten") None s0
+cell 0 9 0 String("sheet.copyRows(1, 8, 2)") None s7
+cell 0 9 1 String("Should be overwritten") None s0
+cell 0 9 2 String("Should be overwritten") None s0
+cell 0 9 3 String("Should be overwritten") None s0
+cell 0 9 4 String("Should be overwritten") None s0
+cell 0 9 5 String("Should be overwritten") None s0
+cell 0 9 6 String("Should be overwritten") None s0
+cell 0 9 7 String("Should be overwritten") None s0
+cell 0 9 9 String("Should be overwritten") None s0
+cell 0 9 10 String("Should be overwritten") None s0
+cell 0 9 11 String("Should be overwritten") None s0
+cell 0 9 13 String("Should be overwritten") None s0
+cell 0 9 14 String("Should be overwritten") None s0
+cell 0 9 15 String("Should be overwritten and merged") None s0
+cell 0 9 17 String("Should be overwritten") None s0
+cell 0 10 0 String("\nDestination row ->") None s7
+cell 0 10 1 String("Should be overwritten") None s0
+cell 0 10 2 String("Should be overwritten") None s0
+cell 0 10 3 String("Should be overwritten") None s0
+cell 0 10 4 String("Should be overwritten") None s0
+cell 0 10 5 String("Should be overwritten") None s0
+cell 0 10 6 String("Should be overwritten") None s0
+cell 0 10 7 String("Should be overwritten") None s0
+cell 0 10 9 String("Should be overwritten") None s0
+cell 0 10 10 String("Should be overwritten") None s0
+cell 0 10 13 String("Should be overwritten") None s0
+cell 0 10 14 String("Should be overwritten") None s0
+cell 0 10 15 String("Should be overwritten and merged") None s0
+cell 0 10 17 String("Should be overwritten") None s0
+merge 0 CellRange { first_row: 1, last_row: 1, first_column: 15, last_column: 16 }
+merge 0 CellRange { first_row: 1, last_row: 2, first_column: 17, last_column: 18 }
+merge 0 CellRange { first_row: 2, last_row: 2, first_column: 15, last_column: 16 }

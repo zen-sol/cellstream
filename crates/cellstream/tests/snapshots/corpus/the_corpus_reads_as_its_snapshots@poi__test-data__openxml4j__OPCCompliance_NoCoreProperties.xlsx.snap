@@ -1,0 +1,36 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/openxml4j/OPCCompliance_NoCoreProperties.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Lorem") None s0
+cell 0 0 1 Number(111.0) None s0
+cell 0 1 0 String("ipsum") None s0
+cell 0 1 1 Number(222.0) None s0
+cell 0 2 0 String("dolor") None s0
+cell 0 2 1 Number(333.0) None s0
+cell 0 3 0 String("sit") None s0
+cell 0 3 1 Number(444.0) None s0
+cell 0 4 0 String("amet") None s0
+cell 0 4 1 Number(555.0) None s0
+cell 0 5 0 String("consectetuer") None s0
+cell 0 5 1 Number(666.0) None s0
+cell 0 6 0 String("adipiscing") None s0
+cell 0 6 1 Number(777.0) None s0
+cell 0 7 0 String("elit") None s0
+cell 0 7 1 Number(888.0) None s0
+cell 0 8 0 String("Nunc") None s0
+cell 0 8 1 Number(999.0) None s0
+cell 0 9 0 String("at") None s0
+cell 0 9 1 Number(4995.0) Some("=SUM(B1:B9)") s0
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

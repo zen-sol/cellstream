@@ -1,0 +1,40 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/WithThreeCharts.xls
+---
+property title None
+property subject None
+property author Some("Nick Burch")
+property keywords None
+property description None
+property last_modified_by Some("Nick Burch")
+property created Some(Timestamp { seconds: 1199899624 })
+property modified Some(Timestamp { seconds: 1207231681 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(10.0) None s0
+cell 0 0 3 Number(5.0) None s0
+cell 0 0 4 Number(25.0) Some("=D1*D1") s0
+cell 0 1 0 Number(2.0) None s0
+cell 0 1 1 Number(12.0) None s0
+cell 0 1 3 Number(6.0) None s0
+cell 0 1 4 Number(36.0) Some("=D2*D2") s0
+cell 0 2 0 Number(3.0) None s0
+cell 0 2 1 Number(14.0) None s0
+cell 0 2 3 Number(7.0) None s0
+cell 0 2 4 Number(49.0) Some("=D3*D3") s0
+cell 0 3 0 Number(4.0) None s0
+cell 0 3 1 Number(9.0) None s0
+cell 0 3 3 Number(8.0) None s0
+cell 0 3 4 Number(64.0) Some("=D4*D4") s0
+cell 0 4 0 Number(5.0) None s0
+cell 0 4 1 Number(15.0) None s0
+cell 0 4 3 Number(9.0) None s0
+cell 0 4 4 Number(81.0) Some("=D5*D5") s0
+cell 0 5 0 Number(6.0) None s0
+cell 0 5 1 Number(17.0) None s0
+cell 0 5 3 Number(10.0) None s0
+cell 0 5 4 Number(100.0) Some("=D6*D6") s0
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

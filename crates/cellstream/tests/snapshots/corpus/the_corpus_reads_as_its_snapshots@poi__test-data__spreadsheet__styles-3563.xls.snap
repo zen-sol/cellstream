@@ -1,0 +1,257 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/styles-3563.xls
+---
+property title None
+property subject None
+property author Some("Yerema")
+property keywords None
+property description None
+property last_modified_by Some("Сағи Жазира")
+property created Some(Timestamp { seconds: 1221104085 })
+property modified Some(Timestamp { seconds: 1463389064 })
+sheet 0 районы  Visible
+width 0 0 31
+width 0 1 119
+width 0 2 96
+width 0 3..=4 117
+width 0 5 75
+width 0 6 93
+width 0 7 90
+width 0 8 113
+width 0 9..=10 117
+width 0 11 69
+width 0 12 111
+width 0 13 106
+width 0 14 102
+width 0 15 114
+width 0 16 87
+width 0 17..=255 64
+style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("2016 жылғы 1 мамырға") None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+cell 0 0 10 Empty None s0
+cell 0 0 11 Empty None s0
+cell 0 0 12 Empty None s0
+cell 0 0 13 Empty None s0
+style 1 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 14 Empty None s1
+cell 0 0 15 Empty None s1
+cell 0 0 16 Empty None s1
+cell 0 0 17 Empty None s1
+cell 0 1 0 String("Оңтүстік Қазақстан облысы бойынша бюджеттің атқарылуы туралы ") None s0
+cell 0 1 1 Empty None s0
+cell 0 1 2 Empty None s0
+cell 0 1 3 Empty None s0
+cell 0 1 4 Empty None s0
+cell 0 1 5 Empty None s0
+cell 0 1 6 Empty None s0
+cell 0 1 7 Empty None s0
+cell 0 1 8 Empty None s0
+cell 0 1 9 Empty None s0
+cell 0 1 10 Empty None s0
+cell 0 1 11 Empty None s0
+cell 0 1 12 Empty None s0
+cell 0 1 13 Empty None s0
+cell 0 1 14 Empty None s1
+cell 0 1 15 Empty None s1
+cell 0 1 16 Empty None s1
+cell 0 1 17 Empty None s1
+cell 0 2 0 String("МӘЛІМЕТ") None s0
+cell 0 2 1 Empty None s0
+cell 0 2 2 Empty None s0
+cell 0 2 3 Empty None s0
+cell 0 2 4 Empty None s0
+cell 0 2 5 Empty None s0
+cell 0 2 6 Empty None s0
+cell 0 2 7 Empty None s0
+cell 0 2 8 Empty None s0
+cell 0 2 9 Empty None s0
+cell 0 2 10 Empty None s0
+cell 0 2 11 Empty None s0
+cell 0 2 12 Empty None s0
+cell 0 2 13 Empty None s0
+cell 0 2 14 Empty None s1
+cell 0 2 15 Empty None s1
+cell 0 2 16 Empty None s1
+cell 0 2 17 Empty None s1
+cell 0 3 0 Empty None s1
+style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 Empty None s2
+cell 0 3 2 Empty None s2
+cell 0 3 3 Empty None s2
+cell 0 3 4 Empty None s2
+cell 0 3 5 Empty None s2
+cell 0 3 6 Empty None s2
+cell 0 3 7 Empty None s2
+style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.0") }
+cell 0 3 8 Empty None s3
+cell 0 3 9 Empty None s3
+cell 0 3 10 Empty None s3
+style 4 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 3 11 Empty None s4
+cell 0 3 12 Empty None s4
+cell 0 3 13 String("мың теңге") None s2
+cell 0 3 14 Empty None s1
+cell 0 3 15 Empty None s1
+cell 0 3 16 Empty None s1
+cell 0 3 17 Empty None s1
+style 5 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 0 String("№") None s5
+style 6 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 1 String("Атауы") None s6
+style 7 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 2 String("КІРІСТЕР (жергілікті)") None s7
+style 8 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 3 Empty None s8
+cell 0 4 4 Empty None s8
+cell 0 4 5 Empty None s8
+cell 0 4 6 Empty None s8
+style 9 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 7 Empty None s9
+cell 0 4 8 String("ШЫҒЫСТАР") None s7
+cell 0 4 9 Empty None s8
+cell 0 4 10 Empty None s8
+cell 0 4 11 Empty None s8
+cell 0 4 12 Empty None s9
+style 10 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 13 String("Колма-қол бақылау шотындағы қалдық") None s10
+cell 0 4 14 Empty None s1
+cell 0 4 15 Empty None s1
+cell 0 4 16 Empty None s1
+cell 0 4 17 Empty None s1
+style 11 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 0 Empty None s11
+style 12 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 Empty None s12
+style 13 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 2 String("2016 жылғы жылдық жоспар") None s13
+cell 0 5 3 String("2016 жылғы                  1 мамырға жоспар") None s13
+cell 0 5 4 String("2016 жылғы                   1 мамырға нақты түскені ") None s13
+cell 0 5 5 String("орындау %  ") None s13
+cell 0 5 6 String("Айырма") None s13
+cell 0 5 7 String("Жылдық жоспардың орындалу         %  ") None s13
+cell 0 5 8 String("2016 жылғы жылдық жоспар") None s13
+cell 0 5 9 String("2016 жылғы                   1 мамырға жоспар") None s13
+cell 0 5 10 String("2016 жылғы                 1 мамырға игерілгені ") None s13
+cell 0 5 11 String("игеру %  ") None s13
+cell 0 5 12 String("Айырма") None s13
+style 14 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 13 Empty None s14
+cell 0 5 14 Empty None s1
+cell 0 5 15 Empty None s1
+cell 0 5 16 Empty None s1
+cell 0 5 17 Empty None s1
+style 15 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 0 Number(1.0) None s15
+style 16 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 1 String("Бәйдібек") None s16
+style 17 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 6 2 Number(415582.0) None s17
+cell 0 6 3 Number(119659.0) None s17
+style 18 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.0") }
+cell 0 6 4 Number(191646.14825) None s18
+style 19 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.0") }
+cell 0 6 5 Number(160.16024557283615) Some("=E7/D7*100") s19
+cell 0 6 6 Number(71987.14825) Some("=E7-D7") s19
+cell 0 6 7 Number(46.11512246680559) Some("=SUM(E7/C7*100)") s19
+cell 0 6 8 Number(8371016.0) None s17
+cell 0 6 9 Number(2676561.0) None s17
+cell 0 6 10 Number(2628518.21956) None s19
+cell 0 6 11 Number(98.2050556501421) Some("=K7/J7*100") s19
+cell 0 6 12 Number(-48042.780439999886) Some("=K7-J7") s19
+style 20 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.0") }
+cell 0 6 13 Number(145695.5941300001) None s20
+style 21 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.0") }
+cell 0 6 14 Empty None s21
+cell 0 6 15 Empty None s21
+cell 0 6 16 Empty None s21
+cell 0 6 17 Empty None s1
+style 22 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.0") }
+cell 0 6 20 Empty None s22
+style 23 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 6 21 Empty None s23
+cell 0 7 0 Number(2.0) None s15
+style 24 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 1 String("Казығұрт") None s24
+cell 0 7 2 Number(1146599.0) None s17
+cell 0 7 3 Number(258132.0) None s17
+cell 0 7 4 Number(293386.19977) None s18
+cell 0 7 5 Number(113.65743099267043) Some("=E8/D8*100") s19
+cell 0 7 6 Number(35254.19977000001) Some("=E8-D8") s19
+cell 0 7 7 Number(25.587515754854138) Some("=SUM(E8/C8*100)") s19
+cell 0 7 8 Number(14897148.0) None s17
+cell 0 7 9 Number(4111429.0) None s17
+cell 0 7 10 Number(4062565.20665) None s19
+cell 0 7 11 Number(98.81151314178112) Some("=K8/J8*100") s19
+cell 0 7 12 Number(-48863.793349999934) Some("=K8-J8") s19
+cell 0 7 13 Number(673349.2764299996) None s18
+cell 0 7 14 Empty None s21
+cell 0 7 15 Empty None s21
+cell 0 7 16 Empty None s21
+cell 0 7 17 Empty None s1
+cell 0 7 20 Empty None s22
+cell 0 7 21 Empty None s23
+cell 0 8 0 Number(3.0) None s15
+cell 0 8 1 String("Мақтаарал") None s24
+cell 0 8 2 Number(1671521.0) None s17
+cell 0 8 3 Number(552829.0) None s17
+cell 0 8 4 Number(702564.6504) None s18
+cell 0 8 5 Number(127.08534653572805) Some("=E9/D9*100") s19
+cell 0 8 6 Number(149735.65040000004) Some("=E9-D9") s19
+cell 0 8 7 Number(42.03145819885003) Some("=SUM(E9/C9*100)") s19
+cell 0 8 8 Number(31201886.0) None s17
+cell 0 8 9 Number(10365700.0) None s17
+cell 0 8 10 Number(10183466.26394) None s19
+cell 0 8 11 Number(98.24195436815653) Some("=K9/J9*100") s19
+cell 0 8 12 Number(-182233.7360599991) Some("=K9-J9") s19
+cell 0 8 13 Number(372571.8610199988) None s18
+cell 0 8 14 Empty None s21
+cell 0 8 15 Empty None s21
+cell 0 8 16 Empty None s21
+cell 0 8 17 Empty None s1
+cell 0 8 20 Empty None s22
+cell 0 8 21 Empty None s23
+cell 0 9 0 Number(4.0) None s15
+cell 0 9 1 String("Ордабасы") None s24
+cell 0 9 2 Number(780715.0) None s17
+cell 0 9 3 Number(223790.0) None s17
+cell 0 9 4 Number(323784.04482) None s18
+cell 0 9 5 Number(144.68208803789267) Some("=E10/D10*100") s19
+cell 0 9 6 Number(99994.04482000001) Some("=E10-D10") s19
+cell 0 9 7 Number(41.4727582818314) Some("=SUM(E10/C10*100)") s19
+cell 0 9 8 Number(14521258.0) None s17
+cell 0 9 9 Number(4249496.0) None s17
+cell 0 9 10 Number(4112802.69036) None s19
+cell 0 9 11 Number(96.78330536986033) Some("=K10/J10*100") s19
+cell 0 9 12 Number(-136693.3096400001) Some("=K10-J10") s19
+cell 0 9 13 Number(323402.28450000053) None s18
+cell 0 9 14 Empty None s21
+cell 0 9 15 Empty None s21
+cell 0 9 16 Empty None s21
+cell 0 9 17 Empty None s1
+style 25 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0") }
+cell 0 9 19 Empty None s25
+cell 0 9 20 Empty None s22
+cell 0 9 21 Empty None s23
+cell 0 10 0 Number(5.0) None s15
+style 26 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 1 String("Отырар") None s26
+cell 0 10 2 Number(890165.0) None s17
+cell 0 10 3 Number(307637.0) None s17
+cell 0 10 4 Number(380196.19571) None s18
+cell 0 10 5 Number(123.58597818532881) Some("=E11/D11*100") s19
+cell 0 10 6 Number(72559.19571) Some("=E11-D11") s19
+cell 0 10 7 Number(42.71075538916943) Some("=SUM(E11/C11*100)") s19
+cell 0 10 8 Number(11778534.0) None s17
+cell 0 10 9 Number(3224517.0) None s17
+cell 0 10 10 Number(3172039.9665) None s19
+… 2400 more lines, 2369 Cells, sha256 f5a3ad51ffd3b5801734577c69c5bc61d611f75f935b653410925c250889e52f

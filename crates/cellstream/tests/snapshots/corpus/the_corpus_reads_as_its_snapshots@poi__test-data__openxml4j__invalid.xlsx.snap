@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/openxml4j/invalid.xlsx
+---
+error UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared

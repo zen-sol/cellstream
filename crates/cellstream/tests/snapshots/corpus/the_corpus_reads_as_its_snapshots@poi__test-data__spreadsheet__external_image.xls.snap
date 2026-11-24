@@ -1,0 +1,269 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/external_image.xls
+---
+property title None
+property subject None
+property author Some("williamr.smith")
+property keywords None
+property description None
+property last_modified_by Some("williamr.smith")
+property created Some(Timestamp { seconds: 1310138107 })
+property modified Some(Timestamp { seconds: 1396965215 })
+sheet 0 STEP #1 Visible
+width 0 0 12
+width 0 1 64
+width 0 2 78
+width 0 3 85
+width 0 4 71
+width 0 5 90
+width 0 6..=9 64
+width 0 10 72
+width 0 11 69
+width 0 12 67
+width 0 13..=14 64
+width 0 15..=16 7
+width 0 17..=255 64
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: None, bottom: None, left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("SCHOLARSHIP SEARCH TIPS SPREADSHEET") None s0
+style 1 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 Empty None s1
+cell 0 1 3 Empty None s1
+cell 0 1 4 Empty None s1
+cell 0 1 5 Empty None s1
+cell 0 1 6 Empty None s1
+cell 0 1 7 Empty None s1
+cell 0 1 8 Empty None s1
+cell 0 1 9 Empty None s1
+cell 0 1 10 Empty None s1
+cell 0 1 11 Empty None s1
+cell 0 1 12 Empty None s1
+cell 0 1 13 Empty None s1
+cell 0 1 14 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 128 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 15 Empty None s2
+style 3 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("ACADEMIC YEAR 2013-2014 - 2014-2015") None s3
+style 4 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 Empty None s4
+cell 0 2 3 Empty None s4
+cell 0 2 4 Empty None s4
+cell 0 2 5 Empty None s4
+cell 0 2 6 Empty None s4
+cell 0 2 7 Empty None s4
+cell 0 2 8 Empty None s4
+cell 0 2 9 Empty None s4
+cell 0 2 10 Empty None s4
+cell 0 2 11 Empty None s4
+cell 0 2 12 Empty None s4
+cell 0 2 13 Empty None s4
+cell 0 2 14 Empty None s4
+style 5 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 15 Empty None s5
+style 6 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 Empty None s6
+cell 0 3 2 Empty None s6
+cell 0 3 3 Empty None s6
+cell 0 3 4 Empty None s6
+cell 0 3 5 Empty None s6
+cell 0 3 6 Empty None s6
+cell 0 3 7 Empty None s6
+cell 0 3 8 Empty None s6
+cell 0 3 9 Empty None s6
+cell 0 3 10 Empty None s6
+cell 0 3 11 Empty None s6
+cell 0 3 12 Empty None s6
+cell 0 3 13 Empty None s6
+cell 0 3 14 Empty None s6
+cell 0 3 15 Empty None s6
+style 7 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: None, bottom: None, left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 1 String("TODAY'S DATE =") None s7
+style 8 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 2 Empty None s8
+style 9 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-F800]dddd\\,\\ mmmm\\ dd\\,\\ yyyy") }
+cell 0 4 3 DateTime(DateTime { date: Date { year: 2014, month: 4, day: 8 }, hour: 9, minute: 50, second: 45, microsecond: 20000 }) Some("=NOW()") s9
+cell 0 4 4 Empty None s9
+cell 0 4 5 Empty None s9
+style 10 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-F800]dddd\\,\\ mmmm\\ dd\\,\\ yyyy") }
+cell 0 4 6 Empty None s10
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 16 Empty None s11
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 204, g: 204, b: 255 }) }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 17 Empty None s12
+cell 0 4 24 Empty None s11
+style 13 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 Empty None s13
+style 14 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 2 Empty None s14
+style 15 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-F800]dddd\\,\\ mmmm\\ dd\\,\\ yyyy") }
+cell 0 5 3 Empty None s15
+cell 0 5 4 Empty None s15
+cell 0 5 5 Empty None s15
+style 16 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-F800]dddd\\,\\ mmmm\\ dd\\,\\ yyyy") }
+cell 0 5 6 Empty None s16
+cell 0 5 16 Empty None s11
+cell 0 5 17 Empty None s12
+cell 0 5 24 Empty None s11
+cell 0 6 16 Empty None s11
+cell 0 6 17 Empty None s12
+style 17 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 1 String("WELCOME TO THE SCHOLARSHIP SEARCH TIPS SPREADSHEET!            ") None s17
+cell 0 7 2 Empty None s17
+cell 0 7 3 Empty None s17
+cell 0 7 4 Empty None s17
+cell 0 7 5 Empty None s17
+cell 0 7 6 Empty None s17
+cell 0 7 7 Empty None s17
+cell 0 7 8 Empty None s17
+cell 0 7 9 Empty None s17
+cell 0 7 10 Empty None s17
+cell 0 7 11 Empty None s17
+cell 0 7 12 Empty None s17
+cell 0 7 13 Empty None s17
+cell 0 7 14 Empty None s17
+cell 0 7 15 Empty None s17
+cell 0 7 16 Empty None s11
+cell 0 7 17 Empty None s12
+style 18 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 1 Empty None s18
+cell 0 8 16 Empty None s11
+cell 0 8 17 Empty None s12
+style 19 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 255 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 255 }) }), left: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 1 String("LEARN THE 'GOLDEN RULE' FOR FINANCIAL AID FROM SUPER COLLEGE.COM!") None s19
+style 20 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 255 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 255 }) }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 2 Empty None s20
+cell 0 9 3 Empty None s20
+cell 0 9 4 Empty None s20
+cell 0 9 5 Empty None s20
+cell 0 9 6 Empty None s20
+cell 0 9 7 Empty None s20
+cell 0 9 8 Empty None s20
+cell 0 9 9 Empty None s20
+style 21 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 255 }) }), right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 255 }) }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 10 String("(CLICK HERE: 10 STEP GUIDE)") None s21
+cell 0 9 11 Empty None s21
+style 22 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 255 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 255 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 255 }) }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 12 Empty None s22
+style 23 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 16 Empty None s23
+style 24 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 204, g: 204, b: 255 }) }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 17 Empty None s24
+cell 0 10 1 Empty None s18
+cell 0 10 16 Empty None s11
+cell 0 10 17 Empty None s12
+cell 0 11 1 String("KEEP ALL SCHOLARSHIP SEARCH AND APPLICATION INFORMATION IN ONE PLACE, INCLUDING:") None s17
+cell 0 11 2 Empty None s17
+cell 0 11 3 Empty None s17
+cell 0 11 4 Empty None s17
+cell 0 11 5 Empty None s17
+cell 0 11 6 Empty None s17
+cell 0 11 7 Empty None s17
+cell 0 11 8 Empty None s17
+cell 0 11 9 Empty None s17
+cell 0 11 10 Empty None s17
+cell 0 11 16 Empty None s11
+cell 0 11 17 Empty None s12
+cell 0 12 1 Empty None s18
+cell 0 12 16 Empty None s11
+cell 0 12 17 Empty None s12
+cell 0 13 1 Empty None s11
+style 25 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 2 String("* SCHOLARSHIP NAMES,") None s25
+cell 0 13 3 Empty None s25
+cell 0 13 4 Empty None s25
+cell 0 13 5 Empty None s25
+cell 0 13 6 Empty None s25
+style 26 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 8 String("SCHOLARSHIP VIDEOS                     (CLICK HERE TO VIEW VIDEOS PROVIDED BY FASTWEB)") None s26
+style 27 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 9 Empty None s27
+style 28 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 10 Empty None s28
+cell 0 13 16 Empty None s11
+cell 0 13 17 Empty None s12
+cell 0 14 2 String("* ORGANIZATION NAMES,") None s25
+cell 0 14 3 Empty None s25
+cell 0 14 4 Empty None s25
+cell 0 14 5 Empty None s25
+cell 0 14 6 Empty None s25
+style 29 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 14 8 Empty None s29
+style 30 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 14 9 Empty None s30
+style 31 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 14 10 Empty None s31
+cell 0 14 16 Empty None s11
+cell 0 14 17 Empty None s12
+cell 0 15 2 String("* SCHOLARSHIP DEADLINES,") None s25
+cell 0 15 3 Empty None s25
+cell 0 15 4 Empty None s25
+cell 0 15 5 Empty None s25
+cell 0 15 6 Empty None s25
+cell 0 15 8 Empty None s29
+cell 0 15 9 Empty None s30
+cell 0 15 10 Empty None s31
+cell 0 15 16 Empty None s11
+cell 0 15 17 Empty None s12
+cell 0 16 2 String("* SCHOLARSHIP ELIGIBILITY REQUIREMENTS,") None s25
+cell 0 16 3 Empty None s25
+cell 0 16 4 Empty None s25
+cell 0 16 5 Empty None s25
+cell 0 16 6 Empty None s25
+style 32 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 16 8 Empty None s32
+style 33 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 16 9 Empty None s33
+style 34 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 16 10 Empty None s34
+cell 0 16 16 Empty None s11
+cell 0 16 17 Empty None s12
+cell 0 17 2 String("* AND OTHER IMPORTANT INFORMATION.") None s25
+cell 0 17 3 Empty None s25
+cell 0 17 4 Empty None s25
+cell 0 17 5 Empty None s25
+cell 0 17 6 Empty None s25
+cell 0 17 16 Empty None s11
+cell 0 17 17 Empty None s12
+style 35 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 204, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 18 2 Empty None s35
+cell 0 18 16 Empty None s11
+cell 0 18 17 Empty None s12
+style 36 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: None, bottom: None, left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 19 1 String("TIPS FOR INCREASING YOUR CHANCES OF WINNING:") None s36
+style 37 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 19 2 Empty None s37
+cell 0 19 3 Empty None s37
+cell 0 19 4 Empty None s37
+cell 0 19 5 Empty None s37
+cell 0 19 6 Empty None s37
+cell 0 19 7 Empty None s37
+cell 0 19 8 Empty None s37
+cell 0 19 9 Empty None s37
+cell 0 19 10 Empty None s37
+cell 0 19 11 Empty None s37
+cell 0 19 12 Empty None s37
+cell 0 19 13 Empty None s37
+cell 0 19 14 Empty None s37
+style 38 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 102, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 19 15 Empty None s38
+cell 0 19 16 Empty None s23
+cell 0 19 17 Empty None s24
+style 39 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 128 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 1 String("» START EARLY!!«") None s39
+style 40 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 128 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 2 Empty None s40
+cell 0 20 3 Empty None s40
+cell 0 20 4 Empty None s40
+cell 0 20 5 Empty None s40
+cell 0 20 6 Empty None s40
+cell 0 20 7 Empty None s40
+cell 0 20 8 Empty None s40
+cell 0 20 9 Empty None s40
+cell 0 20 10 Empty None s40
+cell 0 20 11 Empty None s40
+cell 0 20 12 Empty None s40
+cell 0 20 13 Empty None s40
+cell 0 20 14 Empty None s40
+style 41 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 0, g: 0, b: 128 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 15 Empty None s41
+… 2122 more lines, 1806 Cells, sha256 867fcd4689ae45cdc50e7873316ad199142c4221ba598a573d5adb515c1f265d

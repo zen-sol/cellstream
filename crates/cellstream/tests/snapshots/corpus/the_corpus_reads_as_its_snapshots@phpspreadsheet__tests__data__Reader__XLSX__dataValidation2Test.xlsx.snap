@@ -1,0 +1,65 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/dataValidation2Test.xlsx
+---
+property title None
+property subject None
+property author Some("dlantier@j2s.net")
+property keywords None
+property description None
+property last_modified_by Some("David Lantier")
+property created Some(Timestamp { seconds: 1621262039 })
+property modified Some(Timestamp { seconds: 1621432495 })
+sheet 0 Feuil1 Visible
+width 0 0 155
+width 0 1..=2 168
+width 0 4 288
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Exemple d'utilisation de cellules avec popup (liste dans la même feuille)") None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 1 0 Empty None s0
+cell 0 1 1 Empty None s0
+cell 0 1 2 Empty None s0
+cell 0 1 4 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("Ci-dessous, la liste des valeurs autorisées = un range de 3 couleurs") None s1
+cell 0 2 1 String("Ci dessous, une cellule qui propose un popup avec les 3 couleurs et accepte d'être vide") None s1
+cell 0 2 2 String("Idem, mais n'acccepte pas d'être vide") None s1
+cell 0 2 4 String("Formules") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 4 Number(1.0) None s2
+cell 0 4 0 String("bleu") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 1 String("rouge") None s3
+cell 0 4 2 String("jaune") None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 242, b: 202 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 4 Number(3.666666666666667) Some("=E4/2+SUM(E4:E4)+0.5+AVERAGEA(E4, E6, E4)") s4
+cell 0 4 5 String("interne à la feuille") None s2
+cell 0 5 0 String("rouge") None s2
+cell 0 5 4 Number(3.0) Some("=SUM(Feuil2!B2:B3)") s4
+cell 0 5 5 String("externe à la feuille") None s2
+cell 0 6 0 String("jaune") None s2
+cell 0 9 0 String("Exemple d'utilisation de cellules avec popup (liste dans feuille 2)") None s0
+cell 0 9 1 Empty None s0
+cell 0 9 2 Empty None s0
+cell 0 10 0 Empty None s0
+cell 0 10 1 Empty None s0
+cell 0 10 2 Empty None s0
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 0 String("voir Feuil2") None s5
+cell 0 11 1 String("Ci dessous, une cellule qui propose un popup avec les 3 couleurs et accepte d'être vide") None s1
+cell 0 11 2 String("Idem, mais n'acccepte pas d'être vide") None s1
+cell 0 13 1 String("bleu") None s3
+cell 0 13 2 String("orange") None s3
+sheet 1 Feuil2 Visible
+width 1 0 174
+width 1 1 143
+cell 1 0 0 String("Ci-dessous, la liste des valeurs autorisées = un range de 3 couleurs") None s1
+cell 1 0 1 String("valeurs pour la formule") None s1
+cell 1 1 1 Number(1.0) None s2
+cell 1 2 0 String("vert") None s2
+cell 1 2 1 Number(2.0) None s2
+cell 1 3 0 String("bleu") None s2
+cell 1 4 0 String("orange") None s2

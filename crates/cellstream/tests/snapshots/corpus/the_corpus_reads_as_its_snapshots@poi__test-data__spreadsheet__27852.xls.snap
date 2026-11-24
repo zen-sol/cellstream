@@ -1,0 +1,23 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/27852.xls
+---
+property title None
+property subject None
+property author Some("bcopy")
+property keywords None
+property description None
+property last_modified_by Some("bcopy")
+property created Some(Timestamp { seconds: 1079973488 })
+property modified Some(Timestamp { seconds: 1079974225 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 Number(10.0) None s0
+cell 0 3 2 Number(10.0) None s0
+cell 0 4 2 Number(5.0) None s0
+cell 0 5 2 Number(10.0) None s0
+cell 0 5 4 String("john") None s0
+cell 0 6 2 Number(35.0) Some("=getColumnSum(SumArea,1)") s0
+cell 0 6 4 String("Hello john") Some("=getHello(nameArea)") s0
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

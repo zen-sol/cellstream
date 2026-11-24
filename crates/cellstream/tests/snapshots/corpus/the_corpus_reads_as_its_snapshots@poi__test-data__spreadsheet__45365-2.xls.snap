@@ -1,0 +1,219 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/45365-2.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some(" ")
+property created Some(Timestamp { seconds: 1216806744 })
+property modified Some(Timestamp { seconds: 1216806814 })
+sheet 0 Bos-Walpole-MSC_1 Visible
+width 0 0 383
+width 0 1..=24 77
+width 0 25..=255 64
+style 0 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Equipment") None s0
+cell 0 0 1 String("Hour_0") None s0
+cell 0 0 2 String("Hour_1") None s0
+cell 0 0 3 String("Hour_2") None s0
+cell 0 0 4 String("Hour_3") None s0
+cell 0 0 5 String("Hour_4") None s0
+cell 0 0 6 String("Hour_5") None s0
+cell 0 0 7 String("Hour_6") None s0
+cell 0 0 8 String("Hour_7") None s0
+cell 0 0 9 String("Hour_8") None s0
+cell 0 0 10 String("Hour_9") None s0
+cell 0 0 11 String("Hour_10") None s0
+cell 0 0 12 String("Hour_11") None s0
+cell 0 0 13 String("Hour_12") None s0
+cell 0 0 14 String("Hour_13") None s0
+cell 0 0 15 String("Hour_14") None s0
+cell 0 0 16 String("Hour_15") None s0
+cell 0 0 17 String("Hour_16") None s0
+cell 0 0 18 String("Hour_17") None s0
+cell 0 0 19 String("Hour_18") None s0
+cell 0 0 20 String("Hour_19") None s0
+cell 0 0 21 String("Hour_20") None s0
+cell 0 0 22 String("Hour_21") None s0
+cell 0 0 23 String("Hour_22") None s0
+cell 0 0 24 String("Hour_23") None s0
+cell 0 1 0 String("ECP BHCA") None s0
+cell 0 1 1 Number(94565.0) None s0
+cell 0 1 2 Number(67931.0) None s0
+cell 0 1 3 Number(50705.0) None s0
+cell 0 1 4 Number(42897.0) None s0
+cell 0 1 5 Number(39313.0) None s0
+cell 0 1 6 Number(46928.0) None s0
+cell 0 1 7 Number(97430.0) None s0
+cell 0 1 8 Number(170279.0) None s0
+cell 0 1 9 Number(216723.0) None s0
+cell 0 1 10 Number(257083.0) None s0
+cell 0 1 11 Number(286514.0) None s0
+cell 0 1 12 Number(311459.0) None s0
+cell 0 1 13 Number(336778.0) None s0
+cell 0 1 14 Number(332851.0) None s0
+cell 0 1 15 Number(388141.0) None s0
+cell 0 1 16 Number(403030.0) None s0
+cell 0 1 17 Number(405950.0) None s0
+cell 0 1 18 Number(400982.0) None s0
+cell 0 1 19 Number(372710.0) None s0
+cell 0 1 20 Number(367229.0) None s0
+cell 0 1 21 Number(345819.0) None s0
+cell 0 1 22 Number(323826.0) None s0
+cell 0 1 23 Number(244537.0) None s0
+cell 0 1 24 Number(161580.0) None s0
+style 1 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 2 0 String("SMS BHCA") None s1
+cell 0 2 1 Number(28946.0) None s0
+cell 0 2 2 Number(15159.0) None s0
+cell 0 2 3 Number(7727.0) None s0
+cell 0 2 4 Number(4701.0) None s0
+cell 0 2 5 Number(3185.0) None s0
+cell 0 2 6 Number(4539.0) None s0
+cell 0 2 7 Number(22113.0) None s0
+cell 0 2 8 Number(46786.0) None s0
+cell 0 2 9 Number(52865.0) None s0
+cell 0 2 10 Number(68096.0) None s0
+cell 0 2 11 Number(81001.0) None s0
+cell 0 2 12 Number(91416.0) None s0
+cell 0 2 13 Number(97515.0) None s0
+cell 0 2 14 Number(99683.0) None s0
+cell 0 2 15 Number(119225.0) None s0
+cell 0 2 16 Number(116698.0) None s0
+cell 0 2 17 Number(114838.0) None s0
+cell 0 2 18 Number(117843.0) None s0
+cell 0 2 19 Number(117588.0) None s0
+cell 0 2 20 Number(123451.0) None s0
+cell 0 2 21 Number(128417.0) None s0
+cell 0 2 22 Number(123397.0) None s0
+cell 0 2 23 Number(98977.0) None s0
+cell 0 2 24 Number(59748.0) None s0
+cell 0 3 0 String("5E-1 BHCA") None s0
+cell 0 3 1 Number(96716.0) None s0
+cell 0 3 2 Number(69122.0) None s0
+cell 0 3 3 Number(51378.0) None s0
+cell 0 3 4 Number(43308.0) None s0
+cell 0 3 5 Number(39706.0) None s0
+cell 0 3 6 Number(47685.0) None s0
+cell 0 3 7 Number(99808.0) None s0
+cell 0 3 8 Number(175593.0) None s0
+cell 0 3 9 Number(225281.0) None s0
+cell 0 3 10 Number(268155.0) None s0
+cell 0 3 11 Number(299176.0) None s0
+cell 0 3 12 Number(325075.0) None s0
+cell 0 3 13 Number(352033.0) None s0
+cell 0 3 14 Number(347545.0) None s0
+cell 0 3 15 Number(404526.0) None s0
+cell 0 3 16 Number(420114.0) None s0
+cell 0 3 17 Number(423066.0) None s0
+cell 0 3 18 Number(418271.0) None s0
+cell 0 3 19 Number(387819.0) None s0
+cell 0 3 20 Number(380847.0) None s0
+cell 0 3 21 Number(357423.0) None s0
+cell 0 3 22 Number(333632.0) None s0
+cell 0 3 23 Number(251619.0) None s0
+cell 0 3 24 Number(165926.0) None s0
+cell 0 4 0 String("ECP DLN") None s0
+cell 0 4 1 Number(5.0) None s0
+cell 0 4 2 Number(4.0) None s0
+cell 0 4 3 Number(3.0) None s0
+cell 0 4 4 Number(4.0) None s0
+cell 0 4 5 Number(3.0) None s0
+cell 0 4 6 Number(3.0) None s0
+cell 0 4 7 Number(5.0) None s0
+cell 0 4 8 Number(7.0) None s0
+cell 0 4 9 Number(9.0) None s0
+cell 0 4 10 Number(10.0) None s0
+cell 0 4 11 Number(11.0) None s0
+cell 0 4 12 Number(11.0) None s0
+cell 0 4 13 Number(12.0) None s0
+cell 0 4 14 Number(12.0) None s0
+cell 0 4 15 Number(13.0) None s0
+cell 0 4 16 Number(13.0) None s0
+cell 0 4 17 Number(13.0) None s0
+cell 0 4 18 Number(13.0) None s0
+cell 0 4 19 Number(12.0) None s0
+cell 0 4 20 Number(12.0) None s0
+cell 0 4 21 Number(11.0) None s0
+cell 0 4 22 Number(11.0) None s0
+cell 0 4 23 Number(9.0) None s0
+cell 0 4 24 Number(7.0) None s0
+cell 0 5 0 String("BH Voice Erlangs for MSC") None s0
+cell 0 5 1 Number(1663.0) None s0
+cell 0 5 2 Number(898.0) None s0
+cell 0 5 3 Number(502.0) None s0
+cell 0 5 4 Number(308.0) None s0
+cell 0 5 5 Number(239.0) None s0
+cell 0 5 6 Number(336.0) None s0
+cell 0 5 7 Number(1034.0) None s0
+cell 0 5 8 Number(2315.0) None s0
+cell 0 5 9 Number(3778.0) None s0
+cell 0 5 10 Number(4535.0) None s0
+cell 0 5 11 Number(4918.0) None s0
+cell 0 5 12 Number(5308.0) None s0
+cell 0 5 13 Number(5795.0) None s0
+cell 0 5 14 Number(5485.0) None s0
+cell 0 5 15 Number(6165.0) None s0
+cell 0 5 16 Number(6878.0) None s0
+cell 0 5 17 Number(7374.0) None s0
+cell 0 5 18 Number(7593.0) None s0
+cell 0 5 19 Number(6634.0) None s0
+cell 0 5 20 Number(7012.0) None s0
+cell 0 5 21 Number(6767.0) None s0
+cell 0 5 22 Number(6738.0) None s0
+cell 0 5 23 Number(5155.0) None s0
+cell 0 5 24 Number(3189.0) None s0
+cell 0 6 0 String("BH Data Erlangs for MSC") None s0
+cell 0 6 1 Number(275.0) None s0
+cell 0 6 2 Number(254.0) None s0
+cell 0 6 3 Number(237.0) None s0
+cell 0 6 4 Number(226.0) None s0
+cell 0 6 5 Number(219.0) None s0
+cell 0 6 6 Number(228.0) None s0
+cell 0 6 7 Number(264.0) None s0
+cell 0 6 8 Number(310.0) None s0
+cell 0 6 9 Number(345.0) None s0
+cell 0 6 10 Number(359.0) None s0
+cell 0 6 11 Number(385.0) None s0
+cell 0 6 12 Number(383.0) None s0
+cell 0 6 13 Number(394.0) None s0
+cell 0 6 14 Number(393.0) None s0
+cell 0 6 15 Number(409.0) None s0
+cell 0 6 16 Number(416.0) None s0
+cell 0 6 17 Number(406.0) None s0
+cell 0 6 18 Number(405.0) None s0
+cell 0 6 19 Number(396.0) None s0
+cell 0 6 20 Number(398.0) None s0
+cell 0 6 21 Number(404.0) None s0
+cell 0 6 22 Number(382.0) None s0
+cell 0 6 23 Number(371.0) None s0
+cell 0 6 24 Number(334.0) None s0
+cell 0 7 0 String("Fwd SCH Blocks %") None s0
+cell 0 7 1 Number(0.0) None s0
+cell 0 7 2 Number(0.126997) None s0
+cell 0 7 3 Number(0.181403) None s0
+cell 0 7 4 Number(0.0) None s0
+cell 0 7 5 Number(0.003431) None s0
+cell 0 7 6 Number(0.0) None s0
+cell 0 7 7 Number(0.0) None s0
+cell 0 7 8 Number(0.000884) None s0
+cell 0 7 9 Number(0.032893) None s0
+cell 0 7 10 Number(0.044292) None s0
+cell 0 7 11 Number(0.106606) None s0
+cell 0 7 12 Number(0.103024) None s0
+cell 0 7 13 Number(0.225575) None s0
+cell 0 7 14 Number(0.158227) None s0
+cell 0 7 15 Number(0.47424) None s0
+cell 0 7 16 Number(0.311935) None s0
+cell 0 7 17 Number(0.511768) None s0
+cell 0 7 18 Number(0.435735) None s0
+cell 0 7 19 Number(0.163476) None s0
+cell 0 7 20 Number(0.199983) None s0
+cell 0 7 21 Number(0.201803) None s0
+cell 0 7 22 Number(0.304285) None s0
+cell 0 7 23 Number(0.050524) None s0
+cell 0 7 24 Number(0.00269) None s0
+… 16398 more lines, 16398 Cells, sha256 e469eea5713a55941183f56e4a3ba6e2d12f27ef5473a3dd7f36e8295e343cf3

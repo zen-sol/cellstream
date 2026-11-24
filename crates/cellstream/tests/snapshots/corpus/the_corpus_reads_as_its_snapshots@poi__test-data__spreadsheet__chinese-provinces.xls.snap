@@ -1,0 +1,22 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/chinese-provinces.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 provinces Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Provinces in China") None s0
+cell 0 0 1 String("Chinese Name") None s0
+cell 0 1 0 String("Anhui") None s0
+cell 0 1 1 String("安徽省") None s0
+cell 0 2 0 String("Beijing") None s0
+cell 0 2 1 String("北京市") None s0
+cell 0 3 0 String("Chongqing") None s0
+cell 0 3 1 String("重庆市") None s0

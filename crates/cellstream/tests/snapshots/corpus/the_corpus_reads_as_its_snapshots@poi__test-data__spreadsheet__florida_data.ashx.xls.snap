@@ -1,0 +1,301 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/florida_data.ashx.xls
+---
+property title None
+property subject None
+property author Some("Meagan Batdorff")
+property keywords None
+property description None
+property last_modified_by Some("JRGLASSBURN")
+property created Some(Timestamp { seconds: 1244658442 })
+property modified Some(Timestamp { seconds: 1291817945 })
+sheet 0 AllStateCharterData07 Visible
+width 0 0 54
+width 0 1 75
+width 0 2..=3 54
+width 0 4 180
+width 0 5 90
+width 0 6 86
+width 0 7 54
+width 0 8 77
+width 0 9 75
+width 0 10 78
+width 0 11 81
+width 0 12..=13 86
+width 0 14 78
+width 0 15 81
+width 0 16 78
+width 0 17 86
+width 0 18..=23 78
+width 0 24 81
+width 0 25..=26 78
+width 0 27 76
+width 0 28..=33 77
+width 0 34 84
+width 0 35..=37 78
+width 0 38 84
+width 0 39..=58 76
+width 0 59 84
+width 0 60..=61 83
+width 0 62 72
+width 0 63..=70 82
+width 0 71 84
+width 0 72 82
+width 0 73 77
+width 0 74 76
+width 0 75..=81 77
+width 0 82 76
+width 0 83 77
+width 0 84..=85 78
+width 0 86..=88 77
+width 0 89..=90 76
+width 0 91..=93 77
+width 0 94 78
+width 0 95 76
+width 0 96 78
+width 0 97 76
+width 0 98..=100 78
+width 0 101 76
+width 0 102..=104 78
+width 0 105..=111 76
+width 0 112 77
+width 0 113 108
+width 0 114 78
+width 0 115..=255 75
+style 0 Style { font: Font { name: Some("Arial"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 0 0 String("FY 2006-07 Florida Charter School Revenue Data") None s0
+style 1 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)") }
+cell 0 0 5 Empty None s1
+cell 0 0 7 Empty None s1
+cell 0 0 8 Empty None s1
+cell 0 1 5 Empty None s1
+cell 0 1 7 Empty None s1
+cell 0 1 8 Empty None s1
+style 2 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 0 String("School Info.") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 Empty None s3
+cell 0 2 2 Empty None s3
+cell 0 2 3 Empty None s3
+cell 0 2 4 Empty None s3
+cell 0 2 5 Empty None s3
+cell 0 2 6 Empty None s3
+cell 0 2 7 Empty None s3
+cell 0 2 8 Empty None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 9 Empty None s4
+style 5 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 153, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 10 String("Federal Revenues") None s5
+style 6 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 153, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 11 Empty None s6
+cell 0 2 12 Empty None s6
+cell 0 2 13 Empty None s6
+cell 0 2 14 Empty None s6
+cell 0 2 15 Empty None s6
+cell 0 2 16 Empty None s6
+cell 0 2 17 Empty None s6
+cell 0 2 18 Empty None s6
+cell 0 2 19 Empty None s6
+cell 0 2 20 Empty None s6
+cell 0 2 21 Empty None s6
+cell 0 2 22 Empty None s6
+cell 0 2 23 Empty None s6
+cell 0 2 24 Empty None s6
+cell 0 2 25 Empty None s6
+cell 0 2 26 Empty None s6
+style 7 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 153, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 27 Empty None s7
+style 8 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 153, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 28 Empty None s8
+cell 0 2 29 Empty None s8
+cell 0 2 30 Empty None s8
+cell 0 2 31 String("State Revenues") None s8
+cell 0 2 32 Empty None s8
+cell 0 2 33 Empty None s8
+cell 0 2 34 Empty None s8
+cell 0 2 35 Empty None s8
+cell 0 2 36 Empty None s8
+cell 0 2 37 Empty None s8
+style 9 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 153, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 38 Empty None s9
+style 10 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 39 Empty None s10
+cell 0 2 40 Empty None s8
+cell 0 2 41 Empty None s8
+cell 0 2 42 Empty None s8
+cell 0 2 43 Empty None s8
+cell 0 2 44 Empty None s8
+cell 0 2 45 Empty None s10
+cell 0 2 46 Empty None s10
+cell 0 2 47 Empty None s8
+cell 0 2 48 Empty None s8
+cell 0 2 49 Empty None s10
+cell 0 2 50 Empty None s8
+cell 0 2 51 Empty None s8
+cell 0 2 52 Empty None s8
+cell 0 2 53 Empty None s8
+cell 0 2 54 Empty None s8
+cell 0 2 55 Empty None s8
+cell 0 2 56 Empty None s8
+cell 0 2 57 Empty None s8
+cell 0 2 58 Empty None s9
+cell 0 2 59 String("For State and Local Calculation Purposes Only") None s2
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 60 Empty None s11
+cell 0 2 61 Empty None s11
+cell 0 2 62 Empty None s11
+cell 0 2 63 Empty None s11
+cell 0 2 64 Empty None s11
+cell 0 2 65 Empty None s11
+cell 0 2 66 Empty None s11
+cell 0 2 67 Empty None s11
+cell 0 2 68 Empty None s11
+cell 0 2 69 Empty None s11
+cell 0 2 70 Empty None s11
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 71 Empty None s12
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 72 String("Indeterminate Revenues") None s13
+cell 0 2 73 Empty None s3
+cell 0 2 74 Empty None s3
+cell 0 2 75 Empty None s3
+cell 0 2 76 Empty None s3
+cell 0 2 77 Empty None s3
+cell 0 2 78 Empty None s3
+cell 0 2 79 Empty None s3
+cell 0 2 80 Empty None s3
+cell 0 2 81 Empty None s3
+cell 0 2 82 Empty None s3
+cell 0 2 83 Empty None s3
+cell 0 2 84 Empty None s4
+style 14 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 85 String("Local Revenues") None s14
+style 15 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 86 Empty None s15
+cell 0 2 87 Empty None s15
+cell 0 2 88 Empty None s15
+cell 0 2 89 Empty None s15
+cell 0 2 90 Empty None s15
+style 16 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 91 Empty None s16
+cell 0 2 92 Empty None s16
+cell 0 2 93 Empty None s4
+style 17 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 94 String("Other Revenues") None s17
+style 18 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 95 Empty None s18
+cell 0 2 96 Empty None s18
+cell 0 2 97 Empty None s18
+cell 0 2 98 Empty None s18
+cell 0 2 99 Empty None s18
+cell 0 2 100 Empty None s18
+cell 0 2 101 Empty None s18
+cell 0 2 102 Empty None s18
+cell 0 2 103 Empty None s18
+cell 0 2 104 Empty None s18
+style 19 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 105 Empty None s19
+cell 0 2 106 Empty None s19
+cell 0 2 107 Empty None s19
+cell 0 2 108 Empty None s19
+cell 0 2 109 Empty None s19
+cell 0 2 110 Empty None s19
+cell 0 2 111 Empty None s19
+style 20 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 112 Empty None s20
+style 21 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 2 113 String("Total Revenues") None s21
+cell 0 2 114 String("Total PPR") None s21
+style 22 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 0 Empty None s22
+style 23 Style { font: Font { name: Some("Arial"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 1 String("District") None s23
+cell 0 3 2 String("Sch") None s23
+cell 0 3 3 String("MSID") None s23
+cell 0 3 4 String("School") None s23
+style 24 Style { font: Font { name: Some("Arial"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)") }
+cell 0 3 5 String("Type") None s24
+cell 0 3 6 String("Year") None s23
+cell 0 3 7 String("PreK") None s24
+cell 0 3 8 String("Total Enrollment") None s24
+cell 0 3 9 String("Audit") None s23
+style 25 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 153, g: 204, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 10 String("Medicaid") None s25
+cell 0 3 11 String("Federal Start-up Grant") None s25
+cell 0 3 12 String("IDEA") None s25
+cell 0 3 13 String("Title I") None s25
+cell 0 3 14 String("Dissemination Grant") None s25
+cell 0 3 15 String("National School Lunch/Breakfast/Commodities") None s25
+cell 0 3 16 String("FEMA") None s25
+cell 0 3 17 String("Federal Sources") None s25
+cell 0 3 18 String("ERATE") None s25
+cell 0 3 19 String("Safe & Drug Free Schools") None s25
+cell 0 3 20 String("GEAR-UP") None s25
+cell 0 3 21 String("Operating Grants") None s25
+cell 0 3 22 String("National Science Foundation") None s25
+cell 0 3 23 String("Other") None s25
+cell 0 3 24 String("Implementation Grant") None s25
+cell 0 3 25 String("Supplemental Instruction") None s25
+cell 0 3 26 String("Adult-Ed") None s25
+style 26 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 153, g: 204, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 27 String("Federal Total") None s26
+style 27 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 153, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 28 String("A+ Funds") None s27
+style 28 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 153, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 29 String("Transportation") None s28
+cell 0 3 30 String("FLSchool Recognition Award") None s28
+cell 0 3 31 String("Discretionary Lottery Funds") None s28
+cell 0 3 32 String("SAI Category") None s28
+cell 0 3 33 String("CSP - Instructional Materials") None s28
+cell 0 3 34 String("Class Reduction") None s28
+cell 0 3 35 String("State Recognition Program") None s28
+cell 0 3 36 String("Teacher Lead") None s28
+cell 0 3 37 String("Other State Revenue") None s28
+cell 0 3 38 String("Capital Outlay") None s28
+style 29 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 39 String("Early Childhood Ed.") None s29
+cell 0 3 40 String("Excellent Teaching Program") None s28
+cell 0 3 41 String("Advanced Placement") None s28
+cell 0 3 42 String("Learn and Serve Grant") None s28
+cell 0 3 43 String("Teacher Training") None s28
+cell 0 3 44 String("Reading First Grant") None s28
+cell 0 3 45 String("VPK State Funded (Pre-K Program)") None s29
+cell 0 3 46 String("Early Readiness") None s29
+cell 0 3 47 String("Reading Coach/Math Coach") None s28
+cell 0 3 48 String("Library Media Materials/Science Lab") None s28
+cell 0 3 49 String("Adults w Disabilities") None s29
+cell 0 3 50 String("Workforce Development") None s28
+cell 0 3 51 String("A+ Bonus") None s28
+cell 0 3 52 String("National Board") None s28
+cell 0 3 53 String("Micro Society") None s28
+cell 0 3 54 String("Community coordinated care") None s28
+cell 0 3 55 String("State After-school") None s28
+cell 0 3 56 String("Food services") None s28
+cell 0 3 57 String("State FEFP revenues") None s28
+style 30 Style { font: Font { name: Some("Arial"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 153, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 58 String("State Revenue Total") None s30
+style 31 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 59 String("FEFP") None s31
+cell 0 3 60 String("Sparsity Supplement (lab schools only)") None s31
+cell 0 3 61 String("Lab school discretionary contribution") None s31
+cell 0 3 62 String("Declining Enrollment Supplement") None s31
+cell 0 3 63 String("Discretionary Tax Equal Allocation/Compression") None s31
+cell 0 3 64 String("Safe Schools") None s31
+cell 0 3 65 String("Reading Program") None s31
+cell 0 3 66 String("Supp. Acad. Instrc.") None s31
+cell 0 3 67 String("ESE Guar. Allocation") None s31
+cell 0 3 68 String("Merit Program (STAR)") None s31
+cell 0 3 69 String("Other FEFP (WFTE Share)") None s31
+style 32 Style { font: Font { name: Some("Arial"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 70 String("Total FEFP Only") None s32
+cell 0 3 71 String("\"State Sources\", District funding, not defined or FTE") None s31
+style 33 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 72 String("Federal, State, and Local Revenue") None s33
+style 34 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 3 73 String("\"special revenue fund\"") None s34
+cell 0 3 74 String("Other State appropriations") None s34
+cell 0 3 75 String("Grants and program Income") None s34
+cell 0 3 76 String("Local Sources") None s34
+cell 0 3 77 String("\"Contributions and Other\" / Operating grants") None s34
+… 61272 more lines, 60805 Cells, sha256 f51de837c1c180e07b88ec5d7eb39d6c095e8501089bc62a79aa34600cd94b9d

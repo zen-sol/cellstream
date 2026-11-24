@@ -1,0 +1,231 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/47847.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("Chao")
+property created Some(Timestamp { seconds: 1173322952 })
+property modified Some(Timestamp { seconds: 1253079562 })
+sheet 0 Input_File Visible
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 0 String("Status") None s0
+cell 0 0 1 String("Cycle") None s0
+cell 0 0 2 String("Test Plan") None s0
+cell 0 0 3 String("TestCaseID") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 4 String("Client") None s1
+cell 0 0 5 String("Test Type") None s1
+cell 0 0 6 String("Rule #") None s1
+cell 0 0 7 String("Fund") None s1
+cell 0 0 8 String("Invest Type") None s1
+cell 0 0 9 String("Trans Type") None s1
+cell 0 0 10 String("BRN") None s0
+cell 0 0 11 String("Trade Date Rule") None s0
+cell 0 0 12 String("Settle Date Rule") None s0
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 13 String("XML Template Name") None s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 14 String("XML Trade FileName") None s3
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 15 String("Level") None s4
+cell 0 0 16 String("Trade Details") None s1
+cell 0 0 17 String("Client Queue") None s4
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 18 String("Exception Details") None s5
+cell 0 0 19 String("Trade Object Status") None s3
+cell 0 0 20 String("Trade Object Status ActValue") None s3
+cell 0 0 21 String("Trade Object Status Result") None s0
+cell 0 0 22 String("RKS Status") None s3
+cell 0 0 23 String("RKS Status ActValue") None s3
+cell 0 0 24 String("RKS Status Result") None s3
+cell 0 0 25 String("TP Status") None s3
+cell 0 0 26 String("TP Status ActValue") None s3
+cell 0 0 27 String("TP Status Result") None s3
+cell 0 0 28 String("Trade Confirmation") None s3
+cell 0 0 29 String("Trade Confirmation ActValue") None s3
+cell 0 0 30 String("Trade Confirmation Result") None s3
+cell 0 0 31 String("Trade Settlement Status") None s3
+cell 0 0 32 String("Trade Settlement ActValue") None s3
+cell 0 0 33 String("Trade Settlement Result") None s3
+cell 0 0 34 String("Trade Notification Status") None s3
+cell 0 0 35 String("Trade Notification Status ActValue") None s3
+cell 0 0 36 String("Trade Notification Status Result") None s3
+cell 0 0 37 String("Check") None s2
+cell 0 0 38 String("VP1Name") None s3
+cell 0 0 39 String("VP1ExpValue") None s3
+cell 0 0 40 String("VP1ActValue") None s3
+cell 0 0 41 String("VP1Result") None s3
+cell 0 0 42 String("VP2Name") None s3
+cell 0 0 43 String("VP2ExpValue") None s3
+cell 0 0 44 String("VP2ActValue") None s3
+cell 0 0 45 String("VP2Result") None s3
+cell 0 0 46 String("VP3Name") None s3
+cell 0 0 47 String("VP3ExpValue") None s3
+cell 0 0 48 String("VP3ActValue") None s3
+style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 49 String("VP3Result") None s6
+cell 0 0 50 String("VP4Name") None s3
+cell 0 0 51 String("VP4ExpValue") None s3
+cell 0 0 52 String("VP4ActValue") None s3
+cell 0 0 53 String("VP4Result") None s3
+cell 0 0 54 String("VP5Name") None s3
+cell 0 0 55 String("VP5ExpValue") None s3
+cell 0 0 56 String("VP5ActValue") None s3
+cell 0 0 57 String("VP5Result") None s3
+cell 0 0 58 String("VP6Name") None s3
+cell 0 0 59 String("VP6ExpValue") None s3
+cell 0 0 60 String("VP6ActValue") None s3
+cell 0 0 61 String("VP6Result") None s3
+cell 0 0 62 String("VP7Name") None s3
+cell 0 0 63 String("VP7ExpValue") None s3
+cell 0 0 64 String("VP7ActValue") None s3
+cell 0 0 65 String("VP7Result") None s3
+cell 0 0 66 String("VP8Name") None s3
+cell 0 0 67 String("VP8ExpValue") None s3
+cell 0 0 68 String("VP8ActValue") None s3
+cell 0 0 69 String("VP8Result") None s3
+cell 0 0 70 String("VP9Name") None s3
+cell 0 0 71 String("VP9ExpValue") None s3
+cell 0 0 72 String("VP9ActValue") None s3
+cell 0 0 73 String("VP9Result") None s3
+cell 0 0 74 String("VP10Name") None s3
+cell 0 0 75 String("VP10ExpValue") None s3
+cell 0 0 76 String("VP10ActValue") None s3
+cell 0 0 77 String("VP10Result") None s3
+cell 0 0 78 String("XML Element Name1") None s3
+cell 0 0 79 String("Placeholder Token1") None s3
+cell 0 0 80 String("XML Element Value1") None s3
+cell 0 0 81 String("XML Element Name2") None s3
+cell 0 0 82 String("Placeholder Token2") None s3
+cell 0 0 83 String("XML Element Value2") None s3
+cell 0 0 84 String("XML Element Name3") None s3
+cell 0 0 85 String("Placeholder Token3") None s3
+cell 0 0 86 String("XML Element Value3") None s3
+cell 0 0 87 String("XML Element Name4") None s3
+cell 0 0 88 String("Placeholder Token4") None s3
+cell 0 0 89 String("XML Element Value4") None s3
+cell 0 0 90 String("XML Element Name5") None s3
+cell 0 0 91 String("Placeholder Token5") None s3
+cell 0 0 92 String("XML Element Value5") None s3
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 0 Empty None s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("N") None s8
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 2 String("TP") None s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 3 String("TC0002S") None s10
+cell 0 1 4 String("AX") None s9
+cell 0 1 5 String("E") None s9
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 6 String("IM0002") None s11
+cell 0 1 7 String("X501") None s9
+cell 0 1 8 String("FI") None s9
+cell 0 1 9 String("B") None s9
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 204, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 10 Empty None s12
+cell 0 1 11 String("CURR") None s9
+cell 0 1 12 String("CURR") None s9
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 13 String("UA1_AXA_FI_buy") None s13
+cell 0 1 14 Empty None s12
+cell 0 1 15 String("Block") None s13
+cell 0 1 16 String("TradeDetails") None s13
+cell 0 1 17 String("CTI(AXA) TIM") None s13
+cell 0 1 18 Empty None s13
+cell 0 1 19 String("Complete") None s13
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 204, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 20 Empty None s14
+cell 0 1 21 Empty None s14
+cell 0 1 22 String("Complete") None s13
+cell 0 1 23 Empty None s14
+cell 0 1 24 Empty None s14
+cell 0 1 25 String("Validated") None s13
+cell 0 1 26 Empty None s14
+cell 0 1 27 Empty None s14
+style 15 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy h:mm") }
+cell 0 1 28 String("Pre-Matched") None s15
+cell 0 1 29 Empty None s14
+cell 0 1 30 Empty None s14
+cell 0 1 31 String("Complete") None s15
+cell 0 1 32 Empty None s14
+cell 0 1 33 Empty None s14
+cell 0 1 34 String("Complete") None s15
+cell 0 1 35 Empty None s14
+cell 0 1 36 Empty None s14
+cell 0 1 37 String("Default") None s11
+style 16 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 38 String("Sender ID") None s16
+cell 0 1 39 String("AXAIMTFM") None s16
+cell 0 1 40 Empty None s14
+cell 0 1 41 Empty None s14
+cell 0 1 42 Empty None s16
+cell 0 1 43 Empty None s16
+cell 0 1 44 Empty None s14
+cell 0 1 45 Empty None s14
+cell 0 1 46 Empty None s16
+cell 0 1 47 Empty None s16
+cell 0 1 48 Empty None s14
+cell 0 1 49 Empty None s14
+cell 0 1 50 Empty None s11
+cell 0 1 51 Empty None s11
+cell 0 1 52 Empty None s14
+cell 0 1 53 Empty None s14
+cell 0 1 54 Empty None s11
+cell 0 1 55 Empty None s11
+cell 0 1 56 Empty None s14
+cell 0 1 57 Empty None s14
+cell 0 1 58 Empty None s11
+cell 0 1 59 Empty None s11
+cell 0 1 60 Empty None s14
+cell 0 1 61 Empty None s14
+cell 0 1 62 Empty None s11
+cell 0 1 63 Empty None s11
+cell 0 1 64 Empty None s14
+cell 0 1 65 Empty None s14
+cell 0 1 66 Empty None s11
+cell 0 1 67 Empty None s11
+cell 0 1 68 Empty None s14
+cell 0 1 69 Empty None s14
+cell 0 1 70 Empty None s11
+cell 0 1 71 Empty None s11
+cell 0 1 72 Empty None s14
+cell 0 1 73 Empty None s14
+cell 0 1 74 Empty None s11
+cell 0 1 75 Empty None s11
+cell 0 1 76 Empty None s14
+cell 0 1 77 Empty None s14
+cell 0 1 78 Empty None s11
+cell 0 1 79 Empty None s11
+cell 0 1 80 Empty None s16
+cell 0 1 81 Empty None s11
+cell 0 1 82 Empty None s11
+cell 0 1 83 Empty None s16
+cell 0 1 84 Empty None s11
+cell 0 1 85 Empty None s11
+cell 0 1 86 Empty None s11
+cell 0 1 87 Empty None s11
+cell 0 1 88 Empty None s11
+cell 0 1 89 Empty None s11
+cell 0 1 90 Empty None s11
+cell 0 1 91 Empty None s11
+cell 0 1 92 Empty None s11
+cell 0 2 0 Empty None s7
+cell 0 2 1 String("N") None s8
+cell 0 2 2 String("TP") None s9
+cell 0 2 3 String("TC0438S") None s10
+cell 0 2 4 Empty None s9
+cell 0 2 5 String("S") None s9
+cell 0 2 6 String("IM0438") None s11
+cell 0 2 7 String("X501") None s9
+cell 0 2 8 String("FI") None s9
+cell 0 2 9 String("B") None s9
+cell 0 2 10 Empty None s12
+cell 0 2 11 String("CURR") None s9
+cell 0 2 12 String("CURR") None s9
+cell 0 2 13 String("UA1_AXA_FI_buy") None s13
+… 21910 more lines, 21882 Cells, sha256 548ebee92c3bc191591174d3c990491f1cda8e5516bfd4a07fc0308263a35a97

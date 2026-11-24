@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/PhpSpreadsheetTests/Calculation/Functions/Web/blue_square.png.xlsx
+---
+property title None
+property subject None
+property author Some("Microsoft Office User")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1624287598 })
+property modified Some(Timestamp { seconds: 1624287679 })
+sheet 0 Sheet1 Visible

@@ -1,0 +1,32 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/problematic_formats.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1753927686 })
+property modified Some(Timestamp { seconds: 1753975884 })
+sheet 0 Sheet1 Visible
+width 0 0 134
+style 0 Style { font: Font { name: Some("Calibri"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 32, g: 139, b: 183 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Double, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("1. General Assumptions") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 32, g: 139, b: 183 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Double, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Empty None s1
+cell 0 0 2 Empty None s1
+cell 0 0 3 Empty None s1
+cell 0 0 4 Empty None s1
+cell 0 0 5 Empty None s1
+cell 0 0 6 Empty None s1
+cell 0 0 7 Empty None s1
+cell 0 0 8 Empty None s1
+cell 0 0 9 Empty None s1
+cell 0 0 10 Empty None s1
+cell 0 0 11 Empty None s1
+cell 0 0 12 Empty None s1
+cell 0 0 13 Empty None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 133, b: 178 }) }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("\"$\"#,##0_);[Red]\\(\"$\"#,##0\\)") }
+cell 0 1 0 Number(3395956.0) None s2

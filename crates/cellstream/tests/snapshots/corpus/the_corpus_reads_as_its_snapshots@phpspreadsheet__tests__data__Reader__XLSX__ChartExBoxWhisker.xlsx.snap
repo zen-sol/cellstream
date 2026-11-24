@@ -1,0 +1,32 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/ChartExBoxWhisker.xlsx
+---
+property title Some("Untitled Spreadsheet")
+property subject Some("")
+property author Some("Unknown Creator")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Unknown Creator")
+property created Some(Timestamp { seconds: 1790351503 })
+property modified Some(Timestamp { seconds: 1790351503 })
+sheet 0 Worksheet Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Group A") None s0
+cell 0 0 1 String("Group B") None s0
+cell 0 0 2 String("Group C") None s0
+cell 0 1 0 Number(12.0) None s0
+cell 0 1 1 Number(8.0) None s0
+cell 0 1 2 Number(15.0) None s0
+cell 0 2 0 Number(15.0) None s0
+cell 0 2 1 Number(11.0) None s0
+cell 0 2 2 Number(19.0) None s0
+cell 0 3 0 Number(18.0) None s0
+cell 0 3 1 Number(14.0) None s0
+cell 0 3 2 Number(23.0) None s0
+cell 0 4 0 Number(21.0) None s0
+cell 0 4 1 Number(17.0) None s0
+cell 0 4 2 Number(27.0) None s0
+cell 0 5 0 Number(25.0) None s0
+cell 0 5 1 Number(22.0) None s0
+cell 0 5 2 Number(31.0) None s0

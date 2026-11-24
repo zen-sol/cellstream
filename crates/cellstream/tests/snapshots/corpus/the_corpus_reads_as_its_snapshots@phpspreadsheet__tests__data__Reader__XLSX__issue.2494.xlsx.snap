@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.2494.xlsx
+---
+error Corrupt: the xlsx is broken: the colour "FF" is not hexadecimal (part 'xl/styles.xml')

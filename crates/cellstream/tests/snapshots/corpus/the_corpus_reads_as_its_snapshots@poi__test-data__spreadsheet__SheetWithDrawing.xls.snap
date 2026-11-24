@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/SheetWithDrawing.xls
+---
+property title None
+property subject None
+property author Some("Microsoft Corporation")
+property keywords None
+property description None
+property last_modified_by Some("rob-local")
+property created Some(Timestamp { seconds: 845336008 })
+property modified Some(Timestamp { seconds: 1114959762 })
+sheet 0 Sheet1 Visible

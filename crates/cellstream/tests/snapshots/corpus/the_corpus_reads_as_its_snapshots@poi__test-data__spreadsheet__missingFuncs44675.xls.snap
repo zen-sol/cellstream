@@ -1,0 +1,44 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/missingFuncs44675.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some(" ")
+property created Some(Timestamp { seconds: 1206384374 })
+property modified Some(Timestamp { seconds: 1207083989 })
+sheet 0 funcs Visible
+width 0 2 68
+width 0 3 85
+width 0 4 84
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(0.0) Some("=DATEDIF(NOW(),NOW(),\"d\")") s0
+cell 0 0 2 String("FruitName") None s0
+cell 0 0 3 String("TreeHeight") None s0
+cell 0 0 4 String("HarvestYield") None s0
+cell 0 0 6 String("FruitName") None s0
+cell 0 0 7 String("TreeHeight") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00_);[Red]\\(\"$\"#,##0.00\\)") }
+cell 0 1 0 Number(0.0) Some("=DDB(1,1,1,1,1)") s1
+cell 0 1 2 String("Apple") None s0
+cell 0 1 3 Number(15.0) None s0
+cell 0 1 4 Number(2.0) None s0
+cell 0 1 6 String("=Apple") None s0
+cell 0 1 7 String(">10") None s0
+cell 0 2 0 Number(0.7853981633974483) Some("=ATAN(1)") s0
+cell 0 2 2 String("Banana") None s0
+cell 0 2 3 Number(15.0) None s0
+cell 0 2 4 Number(3.0) None s0
+cell 0 3 0 String("$1.00") Some("=USDOLLAR(1)") s0
+cell 0 3 2 String("Apple") None s0
+cell 0 3 3 Number(15.0) None s0
+cell 0 3 4 Number(4.0) None s0
+cell 0 4 0 String("abc") Some("=DBCS(\"abc\")") s0
+cell 0 4 2 String("Apple") None s0
+cell 0 4 3 Number(5.0) None s0
+cell 0 4 4 Number(5.0) None s0
+cell 0 5 0 Bool(false) Some("=ISNONTEXT(\"abc\")") s0
+cell 0 6 0 Number(8.0) Some("=DPRODUCT(C1:E5,\"HarvestYield\",G1:H2)") s0

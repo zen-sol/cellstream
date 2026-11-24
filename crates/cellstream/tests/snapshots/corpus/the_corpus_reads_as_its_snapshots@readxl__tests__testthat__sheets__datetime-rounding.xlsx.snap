@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/tests/testthat/sheets/datetime-rounding.xlsx
+---
+property title None
+property subject None
+property author Some("Microsoft Office User")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1489252969 })
+property modified Some(Timestamp { seconds: 1489293706 })
+sheet 0 Sheet1 Visible
+width 0 0..=1 152
+width 0 2 145
+width 0 5..=6 145
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("dttm") None s0
+cell 0 0 1 String("dttm_string") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm\\/dd\\/yyyy\\ hh:mm:ss\\ AM/PM") }
+cell 0 1 0 DateTime(DateTime { date: Date { year: 2016, month: 4, day: 28 }, hour: 11, minute: 30, second: 0, microsecond: 0 }) None s1
+cell 0 1 1 String("2016-04-28 11:30:00") Some("=TEXT(A2,\"yyyy-mm-dd hh:mm:ss\")") s0
+cell 0 2 0 DateTime(DateTime { date: Date { year: 2016, month: 3, day: 23 }, hour: 9, minute: 50, second: 0, microsecond: 0 }) None s1
+cell 0 2 1 String("2016-03-23 09:50:00") Some("=TEXT(A3,\"yyyy-mm-dd hh:mm:ss\")") s0
+cell 0 3 0 DateTime(DateTime { date: Date { year: 2017, month: 1, day: 2 }, hour: 11, minute: 30, second: 0, microsecond: 0 }) None s1
+cell 0 3 1 String("2017-01-02 11:30:00") Some("=TEXT(A4,\"yyyy-mm-dd hh:mm:ss\")") s0
+cell 0 4 0 DateTime(DateTime { date: Date { year: 2017, month: 1, day: 3 }, hour: 11, minute: 30, second: 0, microsecond: 0 }) None s1
+cell 0 4 1 String("2017-01-03 11:30:00") Some("=TEXT(A5,\"yyyy-mm-dd hh:mm:ss\")") s0

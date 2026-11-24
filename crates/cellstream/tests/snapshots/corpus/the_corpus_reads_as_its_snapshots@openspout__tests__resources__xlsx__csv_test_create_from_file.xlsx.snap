@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/xlsx/csv_test_create_from_file.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords None
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1539706140 })
+property modified None
+sheet 0 Tabelle1 Visible
+width 0 0..=1024 81

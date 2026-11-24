@@ -1,0 +1,27 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/NewlineInFormulas.xlsx
+---
+property title None
+property subject None
+property author Some("Tommy Li")
+property keywords None
+property description None
+property last_modified_by Some("Marcel May")
+property created Some(Timestamp { seconds: 1291933896 })
+property modified Some(Timestamp { seconds: 1316674595 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(3.0) Some("=SUM(\r\n1,2\r\n)") s0
+cell 0 0 1 Number(1.0) None s0
+cell 0 1 1 Number(2.0) None s0
+cell 0 2 1 Number(3.0) Some("=B1\r\n+B2") s0
+cell 0 3 1 Number(5.0) Some("=B2\r\n+B3") s0
+cell 0 4 1 Number(8.0) Some("=B3\r\n+B4") s0
+cell 0 5 1 Number(13.0) Some("=B4\r\n+B5") s0
+cell 0 6 1 Number(21.0) Some("=B5\r\n+B6") s0
+cell 0 7 1 Number(34.0) Some("=B6\r\n+B7") s0
+cell 0 8 1 Number(55.0) Some("=B7\r\n+B8") s0
+cell 0 9 1 Number(89.0) Some("=B8\r\n+B9") s0
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

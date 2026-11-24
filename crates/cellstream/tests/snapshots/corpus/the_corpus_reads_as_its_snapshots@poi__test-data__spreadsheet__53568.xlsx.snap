@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/53568.xlsx
+---
+property title None
+property subject None
+property author Some("Ivy Leung")
+property keywords None
+property description None
+property last_modified_by Some("Raymond Chiu")
+property created Some(Timestamp { seconds: 1348213389 })
+property modified Some(Timestamp { seconds: 1349371012 })
+sheet 0 IMAGE Visible
+sheet 1 IMAGE3 Visible
+sheet 2 EMPTY_SHEET Visible
+sheet 3 IMAGE4 Visible

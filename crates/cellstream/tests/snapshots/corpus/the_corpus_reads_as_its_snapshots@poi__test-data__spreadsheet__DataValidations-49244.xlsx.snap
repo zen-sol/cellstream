@@ -1,0 +1,162 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/DataValidations-49244.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1158364800 })
+property modified Some(Timestamp { seconds: 1273347667 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("Explicit") None s0
+cell 0 0 2 String("Formula") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 3 String("UK") None s1
+cell 0 0 4 String("IN") None s1
+cell 0 0 5 String("IT") None s1
+cell 0 1 0 String("List Validation") None s0
+cell 0 1 1 String("IN") None s1
+cell 0 1 2 String("UK") None s1
+cell 0 2 3 String("Constant value in formulae") None s0
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 4 String("Cells Referenced in Formulae") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 5 Empty None s3
+cell 0 4 0 String("Integer Constraints") None s0
+cell 0 5 0 String("Greater than") None s1
+cell 0 5 1 Number(1.0) None s1
+cell 0 5 2 Number(2.0) None s1
+cell 0 5 3 Number(0.0) None s1
+cell 0 5 4 Number(1.0) None s1
+cell 0 6 2 Number(4.0) None s1
+cell 0 7 0 String("Greater than equal to") None s1
+cell 0 7 1 Number(2.0) None s1
+cell 0 7 2 Number(3.0) None s1
+cell 0 7 3 Number(2.0) None s1
+cell 0 7 4 Number(3.0) None s1
+cell 0 8 2 Number(4.0) None s1
+cell 0 8 3 Number(2.0) None s1
+cell 0 8 4 Number(3.0) None s1
+cell 0 9 0 String("Less than") None s1
+cell 0 9 1 Number(1.0) None s1
+cell 0 9 2 Number(2.0) None s1
+cell 0 9 3 Number(4.0) None s1
+cell 0 9 4 Number(5.0) None s1
+cell 0 10 0 String("Less than equal to") None s1
+cell 0 10 1 Number(5.0) None s1
+cell 0 10 2 Number(6.0) None s1
+cell 0 10 3 Number(6.0) None s1
+cell 0 10 4 Number(7.0) None s1
+cell 0 11 0 String("Equal to") None s1
+cell 0 11 1 Number(8.0) None s1
+cell 0 11 2 Number(9.0) None s1
+cell 0 11 3 Number(8.0) None s1
+cell 0 11 4 Number(9.0) None s1
+cell 0 12 0 String("Not Equal to") None s1
+cell 0 12 1 Number(1.0) None s1
+cell 0 12 2 Number(3.0) None s1
+cell 0 12 3 Number(10.0) None s1
+cell 0 12 4 Number(11.0) None s1
+cell 0 13 0 String("Between") None s1
+cell 0 13 1 Number(1.0) None s1
+cell 0 13 2 Number(5.0) None s1
+cell 0 13 3 String("1,5") None s1
+cell 0 13 4 Number(5.0) None s1
+cell 0 13 5 Number(10.0) None s1
+cell 0 14 0 String("Not Between") None s1
+cell 0 14 1 Number(0.0) None s1
+cell 0 14 2 Number(4.0) None s1
+cell 0 16 3 String("Constant value in formulae") None s0
+cell 0 16 4 String("Cells Referenced in Formulae") None s2
+cell 0 16 5 Empty None s3
+cell 0 17 0 String("Decimal Constraint") None s0
+cell 0 18 0 String("Greater than") None s1
+cell 0 18 1 Number(0.1) None s1
+cell 0 18 2 Number(1.1) None s1
+cell 0 18 3 Number(0.05) None s1
+cell 0 18 4 Number(1.05) None s1
+cell 0 19 0 String("Greater than equal to") None s1
+cell 0 19 1 Number(2.05) None s1
+cell 0 19 2 Number(3.05) None s1
+cell 0 19 3 Number(2.05) None s1
+cell 0 19 4 Number(3.05) None s1
+cell 0 20 0 String("Less than") None s1
+cell 0 20 1 Number(1.1) None s1
+cell 0 20 2 Number(2.5) None s1
+cell 0 20 3 Number(4.05) None s1
+cell 0 20 4 Number(5.05) None s1
+cell 0 21 0 String("Less than equal to") None s1
+cell 0 21 1 Number(5.05) None s1
+cell 0 21 2 Number(6.5) None s1
+cell 0 21 3 Number(6.05) None s1
+cell 0 21 4 Number(7.05) None s1
+cell 0 22 0 String("Equal to") None s1
+cell 0 22 1 Number(8.01) None s1
+cell 0 22 2 Number(9.01) None s1
+cell 0 22 3 Number(8.01) None s1
+cell 0 22 4 Number(9.01) None s1
+cell 0 23 0 String("Not Equal to") None s1
+cell 0 23 1 Number(1.001) None s1
+cell 0 23 2 Number(2.01) None s1
+cell 0 23 3 Number(1.01) None s1
+cell 0 23 4 Number(2.02) None s1
+cell 0 24 0 String("Between") None s1
+cell 0 24 1 Number(1.01) None s1
+cell 0 24 2 Number(5.01) None s1
+cell 0 24 3 String("1.01,4.99") None s1
+cell 0 24 4 Number(5.01) None s1
+cell 0 24 5 Number(9.99) None s1
+cell 0 25 0 String("Not Between") None s1
+cell 0 25 1 Number(1.009) None s1
+cell 0 25 2 Number(5.009) None s1
+cell 0 26 3 String("Constant value in formulae") None s0
+cell 0 27 0 String("Text Length") None s0
+cell 0 27 4 String("Cells Referenced in Formulae") None s2
+cell 0 27 5 Empty None s3
+cell 0 28 0 String("Greater than") None s1
+cell 0 28 1 String(" ") None s1
+cell 0 28 2 String("BC") None s1
+cell 0 28 3 Number(0.0) None s1
+cell 0 28 4 Number(1.0) None s1
+cell 0 29 0 String("Greater than equal to") None s1
+cell 0 29 1 String("AB") None s1
+cell 0 29 2 String("ABC") None s1
+cell 0 29 3 Number(2.0) None s1
+cell 0 29 4 Number(3.0) None s1
+cell 0 30 0 String("Less than") None s1
+cell 0 30 1 String("ABC") None s1
+cell 0 30 2 String("ABCD") None s1
+cell 0 30 3 Number(4.0) None s1
+cell 0 30 4 Number(5.0) None s1
+cell 0 31 0 String("Less than equal to") None s1
+cell 0 31 1 String("ABCDEF") None s1
+cell 0 31 2 String("ABCDEF") None s1
+cell 0 31 3 Number(6.0) None s1
+cell 0 31 4 Number(7.0) None s1
+cell 0 32 0 String("Equal to") None s1
+cell 0 32 1 String("ABCDEFGH") None s1
+cell 0 32 2 String("abcdefghi") None s1
+cell 0 32 3 Number(8.0) None s1
+cell 0 32 4 Number(9.0) None s1
+cell 0 33 0 String("Not Equal to") None s1
+cell 0 33 1 String("abcdefghijk") None s1
+cell 0 33 2 String("abcdefghijkl") None s1
+cell 0 33 3 Number(10.0) None s1
+cell 0 33 4 Number(11.0) None s1
+cell 0 34 0 String("Between") None s1
+cell 0 34 1 String("ab") None s1
+cell 0 34 2 String("abcdef") None s1
+cell 0 34 3 String("1,5") None s1
+cell 0 34 4 Number(5.0) None s1
+cell 0 34 5 Number(10.0) None s1
+cell 0 35 0 String("Not Between") None s1
+cell 0 35 1 String("abcdefghijk") None s1
+cell 0 35 2 String("abcd") None s1
+cell 0 38 0 Empty None s0
+merge 0 CellRange { first_row: 27, last_row: 27, first_column: 4, last_column: 5 }
+merge 0 CellRange { first_row: 16, last_row: 16, first_column: 4, last_column: 5 }
+merge 0 CellRange { first_row: 2, last_row: 2, first_column: 4, last_column: 5 }

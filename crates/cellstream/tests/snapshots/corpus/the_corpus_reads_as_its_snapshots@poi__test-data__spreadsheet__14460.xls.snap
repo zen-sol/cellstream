@@ -1,0 +1,36 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/14460.xls
+---
+property title None
+property subject None
+property author Some("Ernest Ezis")
+property keywords None
+property description None
+property last_modified_by Some("Dennis Doubleday")
+property created Some(Timestamp { seconds: 1035385909 })
+property modified Some(Timestamp { seconds: 1037059847 })
+sheet 0 Summary Visible
+width 0 0..=1 73
+width 0 2..=4 89
+width 0 5..=10 73
+style 0 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("Base Spend") None s0
+style 1 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 1 4 Number(0.0) None s1
+style 2 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 Empty None s2
+style 3 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 String("Price Up") None s3
+style 4 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_)") }
+cell 0 2 3 Number(0.0) None s4
+cell 0 2 4 Empty None s3
+cell 0 3 1 Empty None s2
+cell 0 3 2 String("Price Down") None s3
+cell 0 3 3 Number(0.0) None s4
+cell 0 3 4 Empty None s3
+cell 0 4 1 Empty None s2
+cell 0 4 2 String("Net Price") None s3
+style 5 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_)") }
+cell 0 4 3 Number(0.0) Some("=D3+PriceDown") s5
+cell 0 4 4 Empty None s3

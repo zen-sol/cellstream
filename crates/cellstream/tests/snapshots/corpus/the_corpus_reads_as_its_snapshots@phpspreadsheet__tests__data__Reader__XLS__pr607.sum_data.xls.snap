@@ -1,0 +1,44 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/pr607.sum_data.xls
+---
+property title None
+property subject None
+property author Some("Microsoft Office-Benutzer")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office-Benutzer")
+property created Some(Timestamp { seconds: 1531926254 })
+property modified Some(Timestamp { seconds: 1532099080 })
+sheet 0 Test Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(3.0) Some("=SUM(A1+2)") s0
+cell 0 0 2 Number(4.0) Some("=SUM(A1:B1)") s0
+cell 0 1 0 Number(2.0) Some("=SUM(A1+1)") s0
+cell 0 1 1 Number(4.0) Some("=SUM(A2+2)") s0
+cell 0 1 2 Number(6.0) Some("=SUM(A2:B2)") s0
+cell 0 2 0 Number(3.0) Some("=SUM(A2+1)") s0
+cell 0 2 1 Number(5.0) Some("=SUM(A3+2)") s0
+cell 0 2 2 Number(8.0) Some("=SUM(A3:B3)") s0
+cell 0 3 0 Number(4.0) Some("=SUM(A3+1)") s0
+cell 0 3 1 Number(6.0) Some("=SUM(A4+2)") s0
+cell 0 3 2 Number(10.0) Some("=SUM(A4:B4)") s0
+cell 0 4 0 Number(5.0) Some("=SUM(A4+1)") s0
+cell 0 4 1 Number(7.0) Some("=SUM(A5+2)") s0
+cell 0 4 2 Number(12.0) Some("=SUM(A5:B5)") s0
+cell 0 5 0 Number(6.0) Some("=SUM(A5+1)") s0
+cell 0 5 1 Number(8.0) Some("=SUM(A6+2)") s0
+cell 0 5 2 Number(14.0) Some("=SUM(A6:B6)") s0
+cell 0 6 0 Number(7.0) Some("=SUM(A6+1)") s0
+cell 0 6 1 Number(9.0) Some("=SUM(A7+2)") s0
+cell 0 6 2 Number(16.0) Some("=SUM(A7:B7)") s0
+cell 0 7 0 Number(8.0) Some("=SUM(A7+1)") s0
+cell 0 7 1 Number(10.0) Some("=SUM(A8+2)") s0
+cell 0 7 2 Number(18.0) Some("=SUM(A8:B8)") s0
+cell 0 8 0 Number(9.0) Some("=SUM(A8+1)") s0
+cell 0 8 1 Number(11.0) Some("=SUM(A9+2)") s0
+cell 0 8 2 Number(20.0) Some("=SUM(A9:B9)") s0
+cell 0 9 0 Number(10.0) Some("=SUM(A9+1)") s0
+cell 0 9 1 Number(12.0) Some("=SUM(A10+2)") s0
+cell 0 9 2 Number(22.0) Some("=SUM(A10:B10)") s0

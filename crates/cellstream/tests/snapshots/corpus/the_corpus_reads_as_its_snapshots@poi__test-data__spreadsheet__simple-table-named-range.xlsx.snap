@@ -1,0 +1,24 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/simple-table-named-range.xlsx
+---
+property title None
+property subject None
+property author Some("Johannes")
+property keywords None
+property description None
+property last_modified_by Some("Johannes")
+property created Some(Timestamp { seconds: 1509437313 })
+property modified Some(Timestamp { seconds: 1509437480 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("a") None s0
+cell 0 2 2 String("b") None s0
+cell 0 2 3 String("c") None s0
+cell 0 3 1 Number(1.0) None s0
+cell 0 3 2 Number(2.0) None s0
+cell 0 3 3 Number(3.0) None s0
+cell 0 4 1 Number(2.0) None s0
+cell 0 4 2 Number(4.0) None s0
+cell 0 4 3 Number(6.0) None s0
+cell 0 6 1 Number(9.0) Some("=total") s0

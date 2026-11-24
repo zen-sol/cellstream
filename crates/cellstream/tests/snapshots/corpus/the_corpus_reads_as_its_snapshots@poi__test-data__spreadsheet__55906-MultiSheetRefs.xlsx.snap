@@ -1,0 +1,39 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/55906-MultiSheetRefs.xlsx
+---
+property title None
+property subject None
+property author Some("Nick Burch")
+property keywords None
+property description None
+property last_modified_by Some("Nick Burch")
+property created Some(Timestamp { seconds: 1406233181 })
+property modified Some(Timestamp { seconds: 1406296681 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(11.0) None s0
+cell 0 0 2 String("Hello!") None s0
+cell 0 0 4 String("Sh1") None s0
+cell 0 2 0 Number(66.0) Some("=SUM(Sheet1:Sheet3!A1)") s0
+cell 0 2 1 Number(22.0) Some("=AVERAGE(Sheet1:Sheet3!A1)") s0
+cell 0 2 2 Number(3.0) Some("=COUNTA(Sheet1:Sheet3!C1)") s0
+cell 0 2 3 Number(0.0) Some("=COUNTA(Sheet1:Sheet3!D1)") s0
+cell 0 2 4 Number(3.0) Some("=COUNTA(Sheet1:Sheet3!E1)") s0
+cell 0 2 7 Number(110.0) Some("=SUM(Sheet1:Sheet3!A1:B2)") s0
+cell 0 2 8 Number(27.5) Some("=AVERAGE(Sheet1:Sheet3!A1:B2)") s0
+cell 0 3 1 Number(11.0) Some("=MIN(Sheet1:Sheet3!A$1)") s0
+cell 0 3 8 Number(11.0) Some("=MIN(Sheet1:Sheet3!A$1:B$2)") s0
+cell 0 4 1 Number(33.0) Some("=MAX(Sheet1:Sheet3!A$1)") s0
+cell 0 4 8 Number(44.0) Some("=MAX(Sheet1:Sheet3!A$1:B$2)") s0
+cell 0 5 1 Number(3.0) Some("=COUNT(Sheet1:Sheet3!A$1)") s0
+cell 0 5 8 Number(4.0) Some("=COUNT(Sheet1:Sheet3!$A$1:$B$2)") s0
+sheet 1 Sheet2 Visible
+cell 1 0 0 Number(22.0) None s0
+cell 1 0 1 Number(44.0) None s0
+cell 1 0 2 String("Middle!") None s0
+cell 1 0 4 String("Sh2") None s0
+sheet 2 Sheet3 Visible
+cell 2 0 0 Number(33.0) None s0
+cell 2 0 2 String("Bye!") None s0
+cell 2 0 4 String("Sh3") None s0

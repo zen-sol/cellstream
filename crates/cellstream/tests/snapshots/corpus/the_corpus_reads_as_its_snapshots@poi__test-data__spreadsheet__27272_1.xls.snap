@@ -1,0 +1,18 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/27272_1.xls
+---
+property title None
+property subject None
+property author Some("St. Paul Fire & Marine Insurance")
+property keywords None
+property description None
+property last_modified_by Some("St. Paul Fire & Marine Insurance")
+property created Some(Timestamp { seconds: 1077833802 })
+property modified Some(Timestamp { seconds: 1077834211 })
+sheet 0 Compliance Visible
+width 0 0 661
+width 0 1 77
+width 0 2 93
+width 0 3..=249 77
+width 0 250..=255 64

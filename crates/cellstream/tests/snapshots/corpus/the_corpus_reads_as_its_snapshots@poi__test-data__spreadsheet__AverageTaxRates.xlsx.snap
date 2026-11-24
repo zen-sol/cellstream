@@ -1,0 +1,245 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/AverageTaxRates.xlsx
+---
+property title Some(" ")
+property subject Some(" ")
+property author Some(" ")
+property keywords Some(" ")
+property description Some(" ")
+property last_modified_by Some("slevinv")
+property created Some(Timestamp { seconds: 1165362836 })
+property modified Some(Timestamp { seconds: 1165391123 })
+sheet 0 Avgtxfull Visible
+width 0 0 103
+width 0 1 0
+width 0 2..=10 63
+width 0 11 67
+width 0 12..=16383 64
+style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Empty None s0
+style 1 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("(iii) AVERAGE TAX RATES ON ANNUAL EARNINGS IN % TERMS*") None s1
+cell 0 0 3 Empty None s0
+style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 4 Empty None s2
+cell 0 0 5 Empty None s2
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s2
+cell 0 0 9 Empty None s0
+cell 0 0 10 Empty None s0
+cell 0 0 11 Empty None s0
+cell 0 0 12 Empty None s0
+cell 0 0 13 Empty None s0
+cell 0 0 14 Empty None s0
+cell 0 0 15 Empty None s0
+cell 0 0 16 Empty None s0
+cell 0 0 17 Empty None s0
+cell 0 0 18 Empty None s0
+cell 0 0 19 Empty None s0
+style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Empty None s3
+cell 0 1 1 Empty None s0
+cell 0 1 2 Empty None s0
+cell 0 1 3 Empty None s0
+cell 0 1 4 Empty None s0
+cell 0 1 5 Empty None s0
+cell 0 1 6 Empty None s0
+cell 0 1 7 Empty None s0
+style 4 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 0 1 8 Empty None s4
+cell 0 1 9 Empty None s0
+cell 0 1 10 Empty None s0
+cell 0 1 11 Empty None s0
+cell 0 1 12 Empty None s0
+cell 0 1 13 Empty None s0
+cell 0 1 14 Empty None s0
+cell 0 1 15 Empty None s0
+cell 0 1 16 Empty None s0
+cell 0 1 17 Empty None s0
+cell 0 1 18 Empty None s0
+cell 0 1 19 Empty None s0
+style 5 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("FULL RATE PRSI") None s5
+style 6 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 Empty None s6
+style 7 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 String("SINGLE") None s7
+style 8 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 3 Empty None s8
+cell 0 2 4 Empty None s8
+cell 0 2 5 Empty None s8
+cell 0 2 6 Empty None s8
+cell 0 2 7 Empty None s8
+cell 0 2 8 Empty None s8
+cell 0 2 9 Empty None s8
+cell 0 2 10 Empty None s8
+cell 0 2 11 Empty None s8
+style 9 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 12 Empty None s9
+style 10 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 String("€") None s10
+style 11 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 String("£") None s11
+style 12 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 2 Number(1997.0) None s12
+cell 0 3 3 Number(1998.0) None s12
+cell 0 3 4 Number(1999.0) None s12
+cell 0 3 5 Number(2000.0) None s12
+cell 0 3 6 Number(2001.0) None s12
+style 13 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 7 Number(2002.0) None s13
+cell 0 3 8 Number(2003.0) None s10
+cell 0 3 9 Number(2004.0) None s10
+cell 0 3 10 Number(2005.0) None s10
+cell 0 3 11 Number(2006.0) None s10
+cell 0 3 12 Number(2007.0) None s10
+style 14 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 4 0 Number(6000.0) None s14
+style 15 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 4 1 Number(4726.0) None s15
+style 16 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 0 4 2 Number(0.0617) None s16
+cell 0 4 3 Number(0.0393) None s16
+cell 0 4 4 Number(0.0) None s16
+cell 0 4 5 Number(0.0) None s16
+cell 0 4 6 Number(0.0) None s16
+style 17 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 0 4 7 Number(0.0) None s17
+cell 0 4 8 Empty None s16
+cell 0 4 9 Empty None s16
+cell 0 4 10 Empty None s16
+cell 0 4 11 Empty None s16
+cell 0 4 12 Empty None s16
+style 18 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 0 String("€") None s18
+cell 0 5 2 Number(1997.0) None s12
+cell 0 5 3 Number(1998.0) None s12
+cell 0 5 4 Number(1999.0) None s12
+cell 0 5 5 Number(2000.0) None s12
+cell 0 5 6 Number(2001.0) None s12
+cell 0 5 7 Number(2002.0) None s13
+cell 0 5 8 Empty None s16
+cell 0 5 9 Empty None s16
+cell 0 5 10 Empty None s16
+cell 0 5 11 Empty None s16
+cell 0 5 12 Empty None s16
+cell 0 6 0 Number(15000.0) None s14
+cell 0 6 1 Number(9451.0) None s15
+cell 0 6 2 Number(0.2302) None s16
+cell 0 6 3 Number(0.2075) None s16
+cell 0 6 4 Number(0.18) None s16
+cell 0 6 5 Number(0.139) None s16
+cell 0 6 6 Number(0.095) None s16
+cell 0 6 7 Number(0.077) None s17
+cell 0 6 8 Number(0.068) None s16
+cell 0 6 9 Number(0.052) None s16
+cell 0 6 10 Number(0.032) None s16
+cell 0 6 11 Number(0.0) None s16
+cell 0 6 12 Number(0.0) None s16
+cell 0 7 0 Number(20000.0) None s14
+cell 0 7 1 Number(15751.0) None s15
+cell 0 7 2 Number(0.2846) None s16
+cell 0 7 3 Number(0.2576) None s16
+cell 0 7 4 Number(0.2354) None s16
+cell 0 7 5 Number(0.1906) None s16
+cell 0 7 6 Number(0.152) None s16
+cell 0 7 7 Number(0.138) None s17
+cell 0 7 8 Number(0.13079200000000002) None s16
+cell 0 7 9 Number(0.119) None s16
+cell 0 7 10 Number(0.084) None s16
+cell 0 7 11 Number(0.071) None s16
+cell 0 7 12 Number(0.051) None s16
+cell 0 8 0 Number(25000.0) None s14
+cell 0 8 1 Number(19689.0) None s15
+cell 0 8 2 Number(0.3372) None s16
+cell 0 8 3 Number(0.3116) None s16
+cell 0 8 4 Number(0.2933) None s16
+cell 0 8 5 Number(0.2395) None s16
+cell 0 8 6 Number(0.173) None s16
+cell 0 8 7 Number(0.162) None s17
+cell 0 8 8 Number(0.1566336) None s16
+cell 0 8 9 Number(0.147) None s16
+cell 0 8 10 Number(0.135) None s16
+cell 0 8 11 Number(0.125) None s16
+cell 0 8 12 Number(0.109) None s16
+cell 0 9 0 Number(30000.0) None s14
+cell 0 9 1 Number(23627.0) None s15
+cell 0 9 2 Number(0.3714) None s16
+cell 0 9 3 Number(0.3476) None s16
+cell 0 9 4 Number(0.3319) None s16
+cell 0 9 5 Number(0.2837) None s16
+cell 0 9 6 Number(0.222) None s16
+cell 0 9 7 Number(0.193) None s17
+cell 0 9 8 Number(0.188528) None s16
+cell 0 9 9 Number(0.181) None s16
+cell 0 9 10 Number(0.16) None s16
+cell 0 9 11 Number(0.147) None s16
+cell 0 9 12 Number(0.134) None s16
+cell 0 10 0 Number(40000.0) None s14
+cell 0 10 1 Number(31503.0) None s15
+cell 0 10 2 Number(0.4057) None s16
+cell 0 10 3 Number(0.3838) None s16
+cell 0 10 4 Number(0.3729) None s16
+cell 0 10 5 Number(0.3331) None s16
+cell 0 10 6 Number(0.283) None s16
+cell 0 10 7 Number(0.264) None s17
+cell 0 10 8 Number(0.261396) None s16
+cell 0 10 9 Number(0.255) None s16
+cell 0 10 10 Number(0.24) None s16
+cell 0 10 11 Number(0.219) None s16
+cell 0 10 12 Number(0.197) None s16
+cell 0 11 0 Number(60000.0) None s14
+cell 0 11 1 Number(47254.0) None s15
+cell 0 11 2 Number(0.4389) None s17
+cell 0 11 3 Number(0.418) None s17
+cell 0 11 4 Number(0.4099) None s17
+cell 0 11 5 Number(0.3767) None s17
+cell 0 11 6 Number(0.336) None s17
+cell 0 11 7 Number(0.324) None s17
+cell 0 11 8 Number(0.3225653333333333) None s17
+cell 0 11 9 Number(0.32) None s17
+cell 0 11 10 Number(0.311) None s16
+cell 0 11 11 Number(0.298) None s17
+cell 0 11 12 Number(0.281) None s16
+cell 0 12 0 Number(100000.0) None s14
+style 19 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 1 Empty None s19
+cell 0 12 2 Number(0.465) None s16
+cell 0 12 3 Number(0.444) None s16
+cell 0 12 4 Number(0.439) None s16
+cell 0 12 5 Number(0.411) None s16
+cell 0 12 6 Number(0.379) None s16
+cell 0 12 7 Number(0.371) None s16
+cell 0 12 8 Number(0.37) None s16
+style 20 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 0 12 9 Number(0.369) None s20
+style 21 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 0 12 10 Number(0.3633) None s21
+cell 0 12 11 Number(0.356) None s21
+cell 0 12 12 Number(0.342) None s21
+style 22 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 13 0 Number(120000.0) None s22
+style 23 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 1 Empty None s23
+style 24 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 0 13 2 Number(0.4712) None s24
+cell 0 13 3 Number(0.4509) None s24
+cell 0 13 4 Number(0.446) None s24
+cell 0 13 5 Number(0.419) None s24
+cell 0 13 6 Number(0.389) None s24
+cell 0 13 7 Number(0.383) None s24
+cell 0 13 8 Number(0.382) None s24
+cell 0 13 9 Number(0.381) None s24
+cell 0 13 10 Number(0.376) None s24
+cell 0 13 11 Number(0.37) None s24
+style 25 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 0 13 12 Number(0.357) None s25
+cell 0 14 0 Empty None s15
+cell 0 14 1 Empty None s19
+cell 0 14 2 Empty None s4
+cell 0 14 3 Empty None s4
+cell 0 14 4 Empty None s4
+cell 0 14 5 Empty None s4
+cell 0 14 6 Empty None s4
+… 1193 more lines, 1160 Cells, sha256 86a3704f69719119a62cb272380362808bece906c656a3da775bfdb592a942e8

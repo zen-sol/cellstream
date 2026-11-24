@@ -1,0 +1,26 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/right-to-left.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1626779527 })
+property modified Some(Timestamp { seconds: 1626782548 })
+sheet 0 English Visible
+width 0 0 125
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("text") None s0
+cell 0 1 0 Number(123.0) None s0
+cell 0 2 0 String("cell with comment") None s0
+cell 0 3 0 String("Hebrew and Arabic") None s0
+sheet 1 عربى Visible
+width 1 0 121
+cell 1 0 0 String("نص") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-3000401]0") }
+cell 1 1 0 Number(123.0) None s1
+cell 1 2 0 String("text with comment") None s0
+cell 1 3 0 String(" ע\u{5b4}ב\u{5b0}ר\u{5b4}ית and ا\u{64e}ل\u{652}ع\u{64e}ر\u{64e}ب\u{650}ي\u{64e}\u{651}ة\u{64f}") None s0

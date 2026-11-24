@@ -1,0 +1,19 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/xmldsign/bug58630.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1158828742 })
+property modified Some(Timestamp { seconds: 1448030549 })
+sheet 0 to be deleted Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("a") None s0
+sheet 1 keep Visible
+cell 1 0 0 String("b") None s0
+sheet 2 maybe deleted Visible
+cell 2 0 0 String("c") None s0

@@ -1,0 +1,232 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/MatchFunctionTestCaseData.xls
+---
+property title None
+property subject None
+property author Some("cedric")
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1203280472 })
+property modified Some(Timestamp { seconds: 1609350393 })
+sheet 0 Read Me Visible
+width 0 0 760
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("This spreadsheet contains various test cases for lookup functions: VLOOKUP, HLOOKUP, LOOKUP and MATCH") None s0
+cell 0 1 0 String("Name of the main junit test class which uses this spreadsheet:") None s0
+cell 0 2 0 String("org.apache.poi.ss.formula.functions.TestMatchFunctionsFromSpreadsheet") None s0
+cell 0 3 0 String("(The content of cell 'Read Me'!A3 is confirmed by the test)") None s0
+cell 0 5 0 String("Every sheet besides this first one contains formula evaluation test cases in a standardised format.") None s0
+cell 0 6 0 String("On row 4 of each sheet, in columns B,C,D there are the column headings \"Formula\", \"Expected Result\" and \"Comment\"") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("The test iterates down from row 5 onward  until a the text \"<end>\" is found in column A.   Rows with \"<skip>\" in column A are ignored (useful for currently unsupported behaviour).  Otherwise column A can be used for commenting the group of rows below. ") None s1
+cell 0 8 0 String("If the evaluated result of column B does not match the expected result in column C, the junit test will report a failure.  Test failures get annotated with the section and row comments, if any.") None s1
+cell 0 9 0 String("Besides the first 4 columns, row 5 onwards, the junit test does not inspect any other cells in the sheet.  The other cells can be used freely to set up test data.") None s1
+cell 0 10 0 String("Care should be taken to not only make the values in column C match those in column B, but also to make sure column C contains only simple literal values.  This can be achieved easily by 'pasting special' from column B to C, selecting the 'as values' option.") None s1
+sheet 1 Match Visible
+width 1 0 225
+width 1 1 112
+width 1 2 332
+width 1 3 68
+width 1 4 89
+width 1 5 98
+width 1 6 19
+width 1 7 85
+width 1 8 77
+width 1 9 98
+width 1 10..=13 28
+width 1 14 15
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 1 String("Sheet Comment:") None s2
+cell 1 0 2 String("Simple tests of MATCH using basic argument values") None s0
+cell 1 1 7 String("lookup table") None s2
+cell 1 1 8 String("Match type") None s2
+cell 1 2 1 String("Formula") None s2
+cell 1 2 2 String("Expected Result") None s2
+cell 1 2 3 String("Comment") None s2
+cell 1 2 4 String("Value lookup") None s2
+cell 1 2 5 String("Match Type") None s2
+cell 1 2 7 String("Albert") None s0
+cell 1 2 8 Number(1.0) None s0
+cell 1 2 9 String("Largest value") None s0
+cell 1 3 0 String("Simple wildcards Exact value") None s2
+cell 1 3 5 String("Exact value") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 1 3 7 String("Charles") None s3
+cell 1 3 8 Number(0.0) None s0
+cell 1 3 9 String("Exact value") None s0
+cell 1 4 1 Number(3.0) Some("=MATCH(E5,H3:H8,F5)") s0
+cell 1 4 2 Number(3.0) None s0
+cell 1 4 4 String("ed*") None s0
+cell 1 4 5 Number(0.0) None s0
+cell 1 4 7 String("Ed") None s0
+cell 1 4 8 Number(-1.0) None s0
+cell 1 4 9 String("Smallest value") None s0
+cell 1 5 1 Number(4.0) Some("=MATCH(E6,H3:H8,F6)") s0
+cell 1 5 2 Number(4.0) None s0
+cell 1 5 4 String("??eg") None s0
+cell 1 5 5 Number(0.0) None s0
+cell 1 5 7 String("Greg") None s0
+cell 1 6 1 Number(4.0) Some("=MATCH(E7,H3:H8,F7)") s0
+cell 1 6 2 Number(4.0) None s0
+cell 1 6 4 String("G?eg") None s0
+cell 1 6 5 Number(0.0) None s0
+cell 1 6 7 String("Ian") None s0
+cell 1 7 1 Number(4.0) Some("=MATCH(E8,H3:H8,F8)") s0
+cell 1 7 2 Number(4.0) None s0
+cell 1 7 4 String("G*?eg") None s0
+cell 1 7 5 Number(0.0) None s0
+cell 1 7 7 String("Cedric") None s0
+cell 1 8 1 Number(5.0) Some("=MATCH(E9,H3:H8,F9)") s0
+cell 1 8 2 Number(5.0) None s0
+cell 1 8 4 String("*Ian*") None s0
+cell 1 8 5 Number(0.0) None s0
+cell 1 9 1 Number(5.0) Some("=MATCH(E10,H3:H8,F10)") s0
+cell 1 9 2 Number(5.0) None s0
+cell 1 9 4 String("Ian*") None s0
+cell 1 9 5 Number(0.0) None s0
+cell 1 11 0 String("Complex Wildcards Exact value") None s2
+cell 1 12 1 Number(3.0) Some("=MATCH(E13&\"*\",H3:H8,F13)") s0
+cell 1 12 2 Number(3.0) None s0
+cell 1 12 4 String("ed") None s0
+cell 1 12 5 Number(0.0) None s0
+cell 1 13 1 Number(4.0) Some("=MATCH(\"??\"&E14,H3:H8,F14)") s0
+cell 1 13 2 Number(4.0) None s0
+cell 1 13 4 String("eg") None s0
+cell 1 13 5 Number(0.0) None s0
+cell 1 14 1 Number(4.0) Some("=MATCH(\"G\"&\"?\"&E15,H3:H8,F15)") s0
+cell 1 14 2 Number(4.0) None s0
+cell 1 14 4 String("eg") None s0
+cell 1 14 5 Number(0.0) None s0
+cell 1 15 1 Number(4.0) Some("=MATCH(\"G\"&\"*?\"&E16,H3:H8,F16)") s0
+cell 1 15 2 Number(4.0) None s0
+cell 1 15 4 String("eg") None s0
+cell 1 15 5 Number(0.0) None s0
+cell 1 16 1 Number(5.0) Some("=MATCH(\"*\"&E17&\"*\",H3:H8,F17)") s0
+cell 1 16 2 Number(5.0) None s0
+cell 1 16 4 String("Ian") None s0
+cell 1 16 5 Number(0.0) None s0
+cell 1 17 1 Number(5.0) Some("=MATCH(E18&\"*\",H3:H8,F18)") s0
+cell 1 17 2 Number(5.0) None s0
+cell 1 17 4 String("Ian") None s0
+cell 1 17 5 Number(0.0) None s0
+cell 1 18 1 Number(4.0) Some("=MATCH(E19&\"*\",H4:H9,F19)") s0
+cell 1 18 2 Number(4.0) None s0
+cell 1 18 4 String("Ian") None s0
+cell 1 18 5 Number(0.0) None s0
+cell 1 20 0 String("Simple wildcards Smallest value") None s2
+cell 1 20 5 String("Smallest value") None s2
+cell 1 21 0 String("<skip>") None s0
+cell 1 21 1 Number(3.0) Some("=MATCH(E22,H3:H8,F22)") s0
+cell 1 21 2 Error(Na) Some("=NA()") s0
+cell 1 21 4 String("ed*") None s0
+cell 1 21 5 Number(-1.0) None s0
+cell 1 22 0 String("<skip>") None s0
+cell 1 22 1 Number(4.0) Some("=MATCH(E23,H3:H8,F23)") s0
+cell 1 22 2 Number(6.0) None s0
+cell 1 22 4 String("??eg") None s0
+cell 1 22 5 Number(-1.0) None s0
+cell 1 23 0 String("<skip>") None s0
+cell 1 23 1 Number(4.0) Some("=MATCH(E24,H3:H8,F24)") s0
+cell 1 23 2 Error(Na) Some("=NA()") s0
+cell 1 23 4 String("G?eg") None s0
+cell 1 23 5 Number(-1.0) None s0
+cell 1 24 0 String("<skip>") None s0
+cell 1 24 1 Number(4.0) Some("=MATCH(E25,H3:H8,F25)") s0
+cell 1 24 2 Error(Na) Some("=NA()") s0
+cell 1 24 4 String("G*?eg") None s0
+cell 1 24 5 Number(-1.0) None s0
+cell 1 25 0 String("<skip>") None s0
+cell 1 25 1 Number(5.0) Some("=MATCH(E26,H3:H8,F26)") s0
+cell 1 25 2 Number(6.0) None s0
+cell 1 25 4 String("*Ian*") None s0
+cell 1 25 5 Number(-1.0) None s0
+cell 1 26 0 String("<skip>") None s0
+cell 1 26 1 Number(5.0) Some("=MATCH(E27,H3:H8,F27)") s0
+cell 1 26 2 Error(Na) Some("=NA()") s0
+cell 1 26 4 String("Ian*") None s0
+cell 1 26 5 Number(-1.0) None s0
+cell 1 28 0 String("Complex Wildcards Smallest value") None s2
+cell 1 29 0 String("<skip>") None s0
+cell 1 29 1 Number(3.0) Some("=MATCH(E30&\"*\",H3:H8,F30)") s0
+cell 1 29 2 Error(Na) Some("=NA()") s0
+cell 1 29 4 String("ed") None s0
+cell 1 29 5 Number(-1.0) None s0
+cell 1 30 0 String("<skip>") None s0
+cell 1 30 1 Number(4.0) Some("=MATCH(\"??\"&E31,H3:H8,F31)") s0
+cell 1 30 2 Number(6.0) None s0
+cell 1 30 4 String("eg") None s0
+cell 1 30 5 Number(-1.0) None s0
+cell 1 31 0 String("<skip>") None s0
+cell 1 31 1 Number(4.0) Some("=MATCH(\"G\"&\"?\"&E32,H3:H8,F32)") s0
+cell 1 31 2 Error(Na) Some("=NA()") s0
+cell 1 31 4 String("eg") None s0
+cell 1 31 5 Number(-1.0) None s0
+cell 1 32 0 String("<skip>") None s0
+cell 1 32 1 Number(4.0) Some("=MATCH(\"G\"&\"*?\"&E33,H3:H8,F33)") s0
+cell 1 32 2 Error(Na) Some("=NA()") s0
+cell 1 32 4 String("eg") None s0
+cell 1 32 5 Number(-1.0) None s0
+cell 1 33 0 String("<skip>") None s0
+cell 1 33 1 Number(5.0) Some("=MATCH(\"*\"&E34&\"*\",H3:H8,F34)") s0
+cell 1 33 2 Number(6.0) None s0
+cell 1 33 4 String("Ian") None s0
+cell 1 33 5 Number(-1.0) None s0
+cell 1 34 0 String("<skip>") None s0
+cell 1 34 1 Number(5.0) Some("=MATCH(E35&\"*\",H3:H8,F35)") s0
+cell 1 34 2 Error(Na) Some("=NA()") s0
+cell 1 34 4 String("Ian") None s0
+cell 1 34 5 Number(-1.0) None s0
+cell 1 35 0 String("<skip>") None s0
+cell 1 35 1 Number(5.0) Some("=MATCH(E36&\"*\",H3:H8,F36)") s0
+cell 1 35 2 Error(Na) Some("=NA()") s0
+cell 1 35 4 String("Ian") None s0
+cell 1 35 5 Number(-1.0) None s0
+cell 1 37 0 String("Simple wildcards Largest value") None s2
+cell 1 37 5 String("Largest value") None s2
+cell 1 38 0 String("<skip>") None s0
+cell 1 38 1 Number(3.0) Some("=MATCH(E39,H3:H8,F39)") s0
+cell 1 38 2 Number(3.0) None s0
+cell 1 38 4 String("ed*") None s0
+cell 1 38 5 Number(1.0) None s0
+cell 1 39 0 String("<skip>") None s0
+cell 1 39 1 Number(4.0) Some("=MATCH(E40,H3:H8,F40)") s0
+cell 1 39 2 Error(Na) Some("=NA()") s0
+cell 1 39 4 String("??eg") None s0
+cell 1 39 5 Number(1.0) None s0
+cell 1 40 0 String("<skip>") None s0
+cell 1 40 1 Number(4.0) Some("=MATCH(E41,H3:H8,F41)") s0
+cell 1 40 2 Number(3.0) None s0
+cell 1 40 4 String("G?eg") None s0
+cell 1 40 5 Number(1.0) None s0
+cell 1 41 0 String("<skip>") None s0
+cell 1 41 1 Number(4.0) Some("=MATCH(E42,H3:H8,F42)") s0
+cell 1 41 2 Number(3.0) None s0
+cell 1 41 4 String("G*?eg") None s0
+cell 1 41 5 Number(1.0) None s0
+cell 1 42 0 String("<skip>") None s0
+cell 1 42 1 Number(5.0) Some("=MATCH(E43,H3:H8,F43)") s0
+cell 1 42 2 Error(Na) Some("=NA()") s0
+cell 1 42 4 String("*Ian*") None s0
+cell 1 42 5 Number(1.0) None s0
+cell 1 43 0 String("<skip>") None s0
+cell 1 43 1 Number(5.0) Some("=MATCH(E44,H3:H8,F44)") s0
+cell 1 43 2 Number(6.0) None s0
+cell 1 43 4 String("Ian*") None s0
+cell 1 43 5 Number(1.0) None s0
+cell 1 45 0 String("Complex Wildcards Largest value") None s2
+cell 1 46 0 String("<skip>") None s0
+cell 1 46 1 Number(3.0) Some("=MATCH(E47&\"*\",H3:H8,F47)") s0
+cell 1 46 2 Number(3.0) None s0
+cell 1 46 4 String("ed") None s0
+cell 1 46 5 Number(1.0) None s0
+cell 1 47 0 String("<skip>") None s0
+cell 1 47 1 Number(4.0) Some("=MATCH(\"??\"&E48,H3:H8,F48)") s0
+cell 1 47 2 Error(Na) Some("=NA()") s0
+cell 1 47 4 String("eg") None s0
+cell 1 47 5 Number(1.0) None s0
+cell 1 48 0 String("<skip>") None s0
+cell 1 48 1 Number(4.0) Some("=MATCH(\"G\"&\"?\"&E49,H3:H8,F49)") s0
+cell 1 48 2 Number(3.0) None s0
+… 27 more lines, 27 Cells, sha256 e28bc7ff1b9309975382382f2c3ade228013c64485bac75c2dca388499dd4fd4

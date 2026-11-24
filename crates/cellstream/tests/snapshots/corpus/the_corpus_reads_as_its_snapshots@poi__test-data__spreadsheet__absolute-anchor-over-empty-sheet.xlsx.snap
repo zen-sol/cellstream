@@ -1,0 +1,18 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/absolute-anchor-over-empty-sheet.xlsx
+---
+property title None
+property subject None
+property author Some("Perez, Jacobo")
+property keywords None
+property description None
+property last_modified_by Some("Perez, Jacobo")
+property created Some(Timestamp { seconds: 1778766546 })
+property modified Some(Timestamp { seconds: 1779697880 })
+sheet 0 picture Visible
+width 0 0 306
+width 0 12 71
+width 0 13 83
+width 0 14..=15 93
+width 0 16..=32 84

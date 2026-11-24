@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/pr.4687.excel.badendian.xls
+---
+error Corrupt: the Compound File cannot be read: Invalid CFB byte order mark (expected 0xFFFE, found 0xFEFF)

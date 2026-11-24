@@ -1,0 +1,217 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/conditionalFormattingIconSet.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1694963947 })
+property modified Some(Timestamp { seconds: 1754619390 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("type: 3Arrows\nreverse: false\nshowValue: false") None s0
+cell 0 0 1 String("type: 3ArrowsGray\nreverse: true\nshowValue: false") None s0
+cell 0 0 2 String("type: 3Flags\nreverse: false\nshowValue: true") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 3 String("type: 3TrafficLights1") None s1
+cell 0 0 4 String("type: 3TrafficLights2") None s1
+cell 0 0 5 String("type: 3Signs") None s1
+cell 0 0 6 String("type: 3Symbols") None s1
+cell 0 0 7 String("type: 3Symbols2") None s1
+cell 0 0 8 String("type: 4Arrows") None s1
+cell 0 0 9 String("type: 4ArrowsGray") None s1
+cell 0 0 10 String("type: 4RedToBlack") None s1
+cell 0 0 11 String("type: 4Rating") None s1
+cell 0 0 12 String("type: 4TrafficLights") None s1
+cell 0 0 13 String("type: 5Arrows") None s1
+cell 0 0 14 String("type: 5ArrowsGray") None s1
+cell 0 0 15 String("type: 5Rating") None s1
+cell 0 0 16 String("type: 5Quarters") None s1
+cell 0 0 17 String("type: 3Stars") None s1
+cell 0 0 18 String("type: 3Triangles") None s1
+cell 0 0 19 String("type: 5Boxes") None s1
+cell 0 0 20 String("type: NoIcons\ncustom: true") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(1.0) None s2
+cell 0 1 1 Number(1.0) None s2
+cell 0 1 2 Number(1.0) None s2
+cell 0 1 3 Number(1.0) None s2
+cell 0 1 4 Number(1.0) None s2
+cell 0 1 5 Number(1.0) None s2
+cell 0 1 6 Number(1.0) None s2
+cell 0 1 7 Number(1.0) None s2
+cell 0 1 8 Number(1.0) None s2
+cell 0 1 9 Number(1.0) None s2
+cell 0 1 10 Number(1.0) None s2
+cell 0 1 11 Number(1.0) None s2
+cell 0 1 12 Number(1.0) None s2
+cell 0 1 13 Number(1.0) None s2
+cell 0 1 14 Number(1.0) None s2
+cell 0 1 15 Number(1.0) None s2
+cell 0 1 16 Number(1.0) None s2
+cell 0 1 17 Number(1.0) None s2
+cell 0 1 18 Number(1.0) None s2
+cell 0 1 19 Number(1.0) None s2
+cell 0 1 20 Number(1.0) None s2
+cell 0 2 0 Number(2.0) None s2
+cell 0 2 1 Number(2.0) None s2
+cell 0 2 2 Number(2.0) None s2
+cell 0 2 3 Number(2.0) None s2
+cell 0 2 4 Number(2.0) None s2
+cell 0 2 5 Number(2.0) None s2
+cell 0 2 6 Number(2.0) None s2
+cell 0 2 7 Number(2.0) None s2
+cell 0 2 8 Number(2.0) None s2
+cell 0 2 9 Number(2.0) None s2
+cell 0 2 10 Number(2.0) None s2
+cell 0 2 11 Number(2.0) None s2
+cell 0 2 12 Number(2.0) None s2
+cell 0 2 13 Number(2.0) None s2
+cell 0 2 14 Number(2.0) None s2
+cell 0 2 15 Number(2.0) None s2
+cell 0 2 16 Number(2.0) None s2
+cell 0 2 17 Number(2.0) None s2
+cell 0 2 18 Number(2.0) None s2
+cell 0 2 19 Number(2.0) None s2
+cell 0 2 20 Number(2.0) None s2
+cell 0 3 0 Number(8.0) None s2
+cell 0 3 1 Number(8.0) None s2
+cell 0 3 2 Number(8.0) None s2
+cell 0 3 3 Number(8.0) None s2
+cell 0 3 4 Number(8.0) None s2
+cell 0 3 5 Number(8.0) None s2
+cell 0 3 6 Number(8.0) None s2
+cell 0 3 7 Number(8.0) None s2
+cell 0 3 8 Number(8.0) None s2
+cell 0 3 9 Number(8.0) None s2
+cell 0 3 10 Number(8.0) None s2
+cell 0 3 11 Number(8.0) None s2
+cell 0 3 12 Number(8.0) None s2
+cell 0 3 13 Number(8.0) None s2
+cell 0 3 14 Number(8.0) None s2
+cell 0 3 15 Number(8.0) None s2
+cell 0 3 16 Number(8.0) None s2
+cell 0 3 17 Number(8.0) None s2
+cell 0 3 18 Number(8.0) None s2
+cell 0 3 19 Number(8.0) None s2
+cell 0 3 20 Number(8.0) None s2
+cell 0 4 0 Number(4.0) None s2
+cell 0 4 1 Number(4.0) None s2
+cell 0 4 2 Number(4.0) None s2
+cell 0 4 3 Number(4.0) None s2
+cell 0 4 4 Number(4.0) None s2
+cell 0 4 5 Number(4.0) None s2
+cell 0 4 6 Number(4.0) None s2
+cell 0 4 7 Number(4.0) None s2
+cell 0 4 8 Number(4.0) None s2
+cell 0 4 9 Number(4.0) None s2
+cell 0 4 10 Number(4.0) None s2
+cell 0 4 11 Number(4.0) None s2
+cell 0 4 12 Number(4.0) None s2
+cell 0 4 13 Number(4.0) None s2
+cell 0 4 14 Number(4.0) None s2
+cell 0 4 15 Number(4.0) None s2
+cell 0 4 16 Number(4.0) None s2
+cell 0 4 17 Number(4.0) None s2
+cell 0 4 18 Number(4.0) None s2
+cell 0 4 19 Number(4.0) None s2
+cell 0 4 20 Number(4.0) None s2
+cell 0 5 0 Number(5.0) None s2
+cell 0 5 1 Number(5.0) None s2
+cell 0 5 2 Number(5.0) None s2
+cell 0 5 3 Number(5.0) None s2
+cell 0 5 4 Number(5.0) None s2
+cell 0 5 5 Number(5.0) None s2
+cell 0 5 6 Number(5.0) None s2
+cell 0 5 7 Number(5.0) None s2
+cell 0 5 8 Number(5.0) None s2
+cell 0 5 9 Number(5.0) None s2
+cell 0 5 10 Number(5.0) None s2
+cell 0 5 11 Number(5.0) None s2
+cell 0 5 12 Number(5.0) None s2
+cell 0 5 13 Number(5.0) None s2
+cell 0 5 14 Number(5.0) None s2
+cell 0 5 15 Number(5.0) None s2
+cell 0 5 16 Number(5.0) None s2
+cell 0 5 17 Number(5.0) None s2
+cell 0 5 18 Number(5.0) None s2
+cell 0 5 19 Number(5.0) None s2
+cell 0 5 20 Number(5.0) None s2
+cell 0 6 0 Number(6.0) None s2
+cell 0 6 1 Number(6.0) None s2
+cell 0 6 2 Number(6.0) None s2
+cell 0 6 3 Number(6.0) None s2
+cell 0 6 4 Number(6.0) None s2
+cell 0 6 5 Number(6.0) None s2
+cell 0 6 6 Number(6.0) None s2
+cell 0 6 7 Number(6.0) None s2
+cell 0 6 8 Number(6.0) None s2
+cell 0 6 9 Number(6.0) None s2
+cell 0 6 10 Number(6.0) None s2
+cell 0 6 11 Number(6.0) None s2
+cell 0 6 12 Number(6.0) None s2
+cell 0 6 13 Number(6.0) None s2
+cell 0 6 14 Number(6.0) None s2
+cell 0 6 15 Number(6.0) None s2
+cell 0 6 16 Number(6.0) None s2
+cell 0 6 17 Number(6.0) None s2
+cell 0 6 18 Number(6.0) None s2
+cell 0 6 19 Number(6.0) None s2
+cell 0 6 20 Number(6.0) None s2
+cell 0 7 0 Number(7.0) None s2
+cell 0 7 1 Number(7.0) None s2
+cell 0 7 2 Number(7.0) None s2
+cell 0 7 3 Number(7.0) None s2
+cell 0 7 4 Number(7.0) None s2
+cell 0 7 5 Number(7.0) None s2
+cell 0 7 6 Number(7.0) None s2
+cell 0 7 7 Number(7.0) None s2
+cell 0 7 8 Number(7.0) None s2
+cell 0 7 9 Number(7.0) None s2
+cell 0 7 10 Number(7.0) None s2
+cell 0 7 11 Number(7.0) None s2
+cell 0 7 12 Number(7.0) None s2
+cell 0 7 13 Number(7.0) None s2
+cell 0 7 14 Number(7.0) None s2
+cell 0 7 15 Number(7.0) None s2
+cell 0 7 16 Number(7.0) None s2
+cell 0 7 17 Number(7.0) None s2
+cell 0 7 18 Number(7.0) None s2
+cell 0 7 19 Number(7.0) None s2
+cell 0 7 20 Number(7.0) None s2
+cell 0 8 0 Number(3.0) None s2
+cell 0 8 1 Number(3.0) None s2
+cell 0 8 2 Number(3.0) None s2
+cell 0 8 3 Number(3.0) None s2
+cell 0 8 4 Number(3.0) None s2
+cell 0 8 5 Number(3.0) None s2
+cell 0 8 6 Number(3.0) None s2
+cell 0 8 7 Number(3.0) None s2
+cell 0 8 8 Number(3.0) None s2
+cell 0 8 9 Number(3.0) None s2
+cell 0 8 10 Number(3.0) None s2
+cell 0 8 11 Number(3.0) None s2
+cell 0 8 12 Number(3.0) None s2
+cell 0 8 13 Number(3.0) None s2
+cell 0 8 14 Number(3.0) None s2
+cell 0 8 15 Number(3.0) None s2
+cell 0 8 16 Number(3.0) None s2
+cell 0 8 17 Number(3.0) None s2
+cell 0 8 18 Number(3.0) None s2
+cell 0 8 19 Number(3.0) None s2
+cell 0 8 20 Number(3.0) None s2
+cell 0 9 0 Number(9.0) None s2
+cell 0 9 1 Number(9.0) None s2
+cell 0 9 2 Number(9.0) None s2
+cell 0 9 3 Number(9.0) None s2
+cell 0 9 4 Number(9.0) None s2
+cell 0 9 5 Number(9.0) None s2
+cell 0 9 6 Number(9.0) None s2
+cell 0 9 7 Number(9.0) None s2
+cell 0 9 8 Number(9.0) None s2
+cell 0 9 9 Number(9.0) None s2
+cell 0 9 10 Number(9.0) None s2
+… 31 more lines, 31 Cells, sha256 cccdd55bbf9f7c182578ed515e78b5056f16f797c5a75da600eb26b29118dfc6

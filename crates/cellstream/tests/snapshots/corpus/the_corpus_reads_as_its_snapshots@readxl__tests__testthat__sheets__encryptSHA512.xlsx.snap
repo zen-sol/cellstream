@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/tests/testthat/sheets/encryptSHA512.xlsx
+---
+error Corrupt: the Compound File cannot be read: Malformed FAT (FAT has 128 entries, but file has only 23 sectors)

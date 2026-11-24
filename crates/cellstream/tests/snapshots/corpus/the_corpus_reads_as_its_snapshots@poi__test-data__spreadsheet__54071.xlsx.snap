@@ -1,0 +1,35 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/54071.xlsx
+---
+property title None
+property subject None
+property author Some("Apache POI")
+property keywords None
+property description None
+property last_modified_by Some("谢江")
+property created Some(Timestamp { seconds: 1351563840 })
+property modified Some(Timestamp { seconds: 1351588303 })
+sheet 0 双11商品导入定制打标时间模板 Visible
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Bottom), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("time") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\\-m\\-d\\ hh:mm:ss") }
+cell 0 1 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 59, microsecond: 0 }) None s1
+cell 0 2 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 59, microsecond: 0 }) None s1
+cell 0 3 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 59, microsecond: 0 }) None s1
+cell 0 4 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 59, microsecond: 0 }) None s1
+cell 0 5 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 59, microsecond: 0 }) None s1
+cell 0 6 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 59, microsecond: 0 }) None s1
+cell 0 7 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 59, microsecond: 0 }) None s1
+cell 0 8 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 59, microsecond: 0 }) None s1
+cell 0 9 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 59, microsecond: 0 }) None s1
+cell 0 10 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 58, microsecond: 995000 }) None s1
+cell 0 11 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 58, microsecond: 995000 }) None s1
+cell 0 12 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 58, microsecond: 995000 }) None s1
+cell 0 13 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 58, microsecond: 995000 }) None s1
+cell 0 14 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 58, microsecond: 995000 }) None s1
+cell 0 15 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 58, microsecond: 995000 }) None s1
+cell 0 16 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 58, microsecond: 995000 }) None s1
+cell 0 17 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 58, microsecond: 995000 }) None s1
+cell 0 18 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 58, microsecond: 995000 }) None s1
+cell 0 19 0 DateTime(DateTime { date: Date { year: 2012, month: 11, day: 11 }, hour: 23, minute: 59, second: 58, microsecond: 995000 }) None s1

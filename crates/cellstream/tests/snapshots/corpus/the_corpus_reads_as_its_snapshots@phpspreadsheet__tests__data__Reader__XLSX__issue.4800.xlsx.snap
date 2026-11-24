@@ -1,0 +1,17 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.4800.xlsx
+---
+property title Some("Untitled Spreadsheet")
+property subject Some("")
+property author Some("Unknown Creator")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Unknown Creator")
+property created Some(Timestamp { seconds: 1770413311 })
+property modified Some(Timestamp { seconds: 1770413311 })
+sheet 0 test_px Visible
+sheet 1 test_pt Visible
+sheet 2 test_in Visible
+sheet 3 test_cm Visible
+sheet 4 test_mm Visible

@@ -1,0 +1,243 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/19599-1.xls
+---
+property title None
+property subject None
+property author Some("Steve Shaw")
+property keywords None
+property description None
+property last_modified_by Some("David Parsons")
+property created Some(Timestamp { seconds: 945084512 })
+property modified Some(Timestamp { seconds: 1052243774 })
+sheet 0 customer Visible
+width 0 0 36
+width 0 1 30
+width 0 2 262
+width 0 3 83
+width 0 4 112
+width 0 5 96
+width 0 6 115
+width 0 7 93
+width 0 8 115
+width 0 9..=255 65
+style 0 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("FILTRONIC COMTEK LTD P.C.B PARTS LIST") None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+style 1 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("TYPE CODE:       CA894") None s1
+style 2 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Empty None s2
+cell 0 1 2 Empty None s2
+style 3 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 3 Empty None s3
+cell 0 1 4 String(" COMPILED BY: ") None s1
+style 4 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 5 String("A.HARBOTTLE") None s4
+style 5 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 6 Empty None s5
+style 6 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 192, g: 192, b: 192 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 7 String("(Stamp)") None s6
+style 7 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 8 Empty None s7
+cell 0 2 0 String("DESCRIPTION:     Apollo LNA") None s1
+cell 0 2 1 Empty None s2
+cell 0 2 2 Empty None s2
+cell 0 2 3 Empty None s3
+cell 0 2 4 String(" APPROVED BY:      ") None s1
+cell 0 2 5 Empty None s4
+cell 0 2 6 Empty None s5
+style 8 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 7 Empty None s8
+style 9 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 8 Empty None s9
+cell 0 3 0 String("OPERATING TEMP:  -40°C TO +55°C") None s1
+cell 0 3 1 Empty None s2
+cell 0 3 2 Empty None s2
+cell 0 3 3 Empty None s3
+cell 0 3 4 String(" PROD ENG: ") None s1
+cell 0 3 5 Empty None s4
+cell 0 3 6 Empty None s5
+cell 0 3 7 Empty None s8
+cell 0 3 8 Empty None s9
+cell 0 4 0 String("DRAWING No.:     0231324V1") None s1
+cell 0 4 1 Empty None s2
+cell 0 4 2 Empty None s2
+cell 0 4 3 Empty None s3
+style 10 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yy") }
+cell 0 4 4 String(" ISSUE:1") None s10
+style 11 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yy") }
+cell 0 4 5 String(" DATE:20 Nov 2002 17:48") None s11
+cell 0 4 6 Empty None s3
+style 12 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 7 Empty None s12
+style 13 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 8 Empty None s13
+style 14 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 5 0 Empty None s14
+cell 0 5 1 Empty None s14
+style 15 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Right), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 6 0 String("ITEM") None s15
+cell 0 6 1 String("QTY") None s15
+style 16 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 2 String("COMPONENT DESCRIPTION") None s16
+cell 0 6 3 String("FILTRONIC    PART No.") None s16
+cell 0 6 4 String("PCB IDENT") None s16
+cell 0 6 5 String("APPROVED MANUFACTURER") None s16
+cell 0 6 6 String("PART No.") None s16
+cell 0 6 7 String("APPROVED MANUFACTURER") None s16
+cell 0 6 8 String("PART No.") None s16
+style 17 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 7 0 Number(1.0) None s17
+cell 0 7 1 Number(1.0) None s17
+style 18 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 2 String("Taclam/Neltec , 0.5oz cu, 0.8mm thick") None s18
+cell 0 7 3 String("023-1324-1") None s18
+cell 0 7 4 String("A1") None s18
+cell 0 7 5 Empty None s18
+cell 0 7 6 Empty None s18
+cell 0 7 7 Empty None s18
+cell 0 7 8 Empty None s18
+cell 0 8 0 Number(2.0) None s17
+cell 0 8 1 Number(2.0) None s17
+cell 0 8 2 String("CAP-10pF-1206-+/-5%-50V(MIN)-LOW_ESR") None s18
+cell 0 8 3 String("568-0241") None s18
+cell 0 8 4 String("C1-2") None s18
+cell 0 8 5 String("TEKELEC") None s18
+cell 0 8 6 String("501R18L100JVE") None s18
+cell 0 8 7 Empty None s18
+cell 0 8 8 Empty None s18
+cell 0 9 0 Number(3.0) None s17
+cell 0 9 1 Number(50.0) None s17
+cell 0 9 2 String("CAP-10pF-0603-5%-50V-COG") None s18
+cell 0 9 3 String("568-0134") None s18
+cell 0 9 4 String("C3, C5, C7, C11, C15-16, C18, C27, C31-32, C34, C36, C39, C46, C50, C52-54, C56, C66, C82-83, C85, C89-90, C95, C98, C108, C110, C114-117, C119, C121-126, C129, C135-141, C148-149") None s18
+cell 0 9 5 String("KYOCERA") None s18
+cell 0 9 6 String("06035A100JAT2A") None s18
+cell 0 9 7 String("PHILIPS") None s18
+cell 0 9 8 String("0603CG100J9B***") None s18
+cell 0 10 0 Number(4.0) None s17
+cell 0 10 1 Number(12.0) None s17
+cell 0 10 2 String("CAP-33nF-0805-10%-50V-X7R") None s18
+cell 0 10 3 String("568-0072") None s18
+cell 0 10 4 String("C4, C6, C8, C12, C33, C37-38, C48-49, C51, C67-68") None s18
+cell 0 10 5 String("KYOCERA") None s18
+cell 0 10 6 String("08055C333KAT2A") None s18
+cell 0 10 7 String("PHILIPS") None s18
+cell 0 10 8 String("08052R333K9B***") None s18
+cell 0 11 0 Number(5.0) None s17
+cell 0 11 1 Number(8.0) None s17
+cell 0 11 2 String("CAP-10pF-1206-5%-50V-COG") None s18
+cell 0 11 3 String("568-0087") None s18
+cell 0 11 4 String("C9, C13, C25-26, C30, C45, C91-92") None s18
+cell 0 11 5 String("KYOCERA") None s18
+cell 0 11 6 String("12065A100JAT2A") None s18
+cell 0 11 7 String("PHILIPS") None s18
+cell 0 11 8 String("1206CG100J9B***") None s18
+cell 0 12 0 Number(6.0) None s17
+cell 0 12 1 Number(20.0) None s17
+cell 0 12 2 String("CAP-100nF-0805-10%-50V-X7R") None s18
+cell 0 12 3 String("568-0040") None s18
+cell 0 12 4 String("C10, C17, C19-20, C24, C35, C44, C55, C75, C84, C96, C99-105, C147, C150") None s18
+cell 0 12 5 String("KYOCERA") None s18
+cell 0 12 6 String("08055C104KAT2A") None s18
+cell 0 12 7 String("PHILIPS") None s18
+cell 0 12 8 String("08052R104K9B***") None s18
+cell 0 13 0 Number(7.0) None s17
+cell 0 13 1 Number(3.0) None s17
+cell 0 13 2 String("CAP-330nF-1206-10%-50V-X7R") None s18
+cell 0 13 3 String("568-0218") None s18
+cell 0 13 4 String("C14, C120, C146") None s18
+cell 0 13 5 String("KYOCERA") None s18
+cell 0 13 6 String("12065C334KAT2A") None s18
+cell 0 13 7 String("PHILIPS") None s18
+cell 0 13 8 String("12062R334K9B***") None s18
+cell 0 14 0 Number(8.0) None s17
+cell 0 14 1 Number(10.0) None s17
+cell 0 14 2 String("CAP-10nF-0603-10%-50V-X7R") None s18
+cell 0 14 3 String("568-0163") None s18
+cell 0 14 4 String("C21-23, C57, C69-70, C109, C132, C144, C157") None s18
+cell 0 14 5 String("KYOCERA") None s18
+cell 0 14 6 String("06035C103KAT2A") None s18
+cell 0 14 7 String("PHILIPS") None s18
+cell 0 14 8 String("06032R103K9B***") None s18
+cell 0 15 0 Number(9.0) None s17
+cell 0 15 1 Number(2.0) None s17
+cell 0 15 2 String("CAP-1.2pF-1206-+/-0.1pF-50V-COG") None s18
+cell 0 15 3 String("568-0246") None s18
+cell 0 15 4 String("C28-29") None s18
+cell 0 15 5 String("SYFER") None s18
+cell 0 15 6 String("1206J0501P20BCT") None s18
+cell 0 15 7 String("AVX") None s18
+cell 0 15 8 String("12065A1R2BAT4A") None s18
+cell 0 16 0 Number(10.0) None s17
+cell 0 16 1 Number(27.0) None s17
+cell 0 16 2 Empty None s18
+cell 0 16 3 String("COMPONENTS NOT FITTED") None s18
+cell 0 16 4 String("C40-43, C62-63, C76, C160, C164, C167, D10, J1, L11-12, L19, R64, R77, R80, R82-83, R85, R88, R94, R97-99, V1") None s18
+cell 0 16 5 Empty None s18
+cell 0 16 6 Empty None s18
+cell 0 16 7 Empty None s18
+cell 0 16 8 Empty None s18
+cell 0 17 0 Number(11.0) None s17
+cell 0 17 1 Number(2.0) None s17
+cell 0 17 2 String("CAP-1.5pF-1206-+/-0.1pF-50V-COG") None s18
+cell 0 17 3 String("568-0229") None s18
+cell 0 17 4 String("C47, C65") None s18
+cell 0 17 5 String("SYFER") None s18
+cell 0 17 6 String("1206J0501P50BCT") None s18
+cell 0 17 7 String("AVX") None s18
+cell 0 17 8 String("12065A1R5BAT4A") None s18
+cell 0 18 0 Number(12.0) None s17
+cell 0 18 1 Number(1.0) None s17
+cell 0 18 2 String("CAP-1nF-0805-5%-50V-COG") None s18
+cell 0 18 3 String("568-0024") None s18
+cell 0 18 4 String("C58") None s18
+cell 0 18 5 String("KYOCERA") None s18
+cell 0 18 6 String("08055A102JAT2A") None s18
+cell 0 18 7 String("PHILIPS") None s18
+cell 0 18 8 String("0805CG102J9B***") None s18
+cell 0 19 0 Number(13.0) None s17
+cell 0 19 1 Number(2.0) None s17
+cell 0 19 2 String("CAP-8.2pF-0603-5%-50V-COG") None s18
+cell 0 19 3 String("568-0203") None s18
+cell 0 19 4 String("C59-60") None s18
+cell 0 19 5 String("KYOCERA") None s18
+cell 0 19 6 String("06035A8R2JAT2A") None s18
+cell 0 19 7 String("PHILIPS") None s18
+cell 0 19 8 String("0603CG8R2J9B***") None s18
+cell 0 20 0 Number(14.0) None s17
+cell 0 20 1 Number(5.0) None s17
+cell 0 20 2 String("CAP-1.8pF-0805-+/-0.1pF-50V-COG") None s18
+cell 0 20 3 String("568-0227") None s18
+cell 0 20 4 String("C61, C64, C79-81") None s18
+cell 0 20 5 String("SYFER") None s18
+cell 0 20 6 String("0805J0501P80BCT") None s18
+cell 0 20 7 String("AVX") None s18
+cell 0 20 8 String("08055A1R8BAT4A") None s18
+cell 0 21 0 Number(15.0) None s17
+cell 0 21 1 Number(7.0) None s17
+cell 0 21 2 String("CAP-10uF-CASEC-20%-35V-TANT") None s18
+cell 0 21 3 String("568-0217") None s18
+cell 0 21 4 String("C71-74, C111-112, C168") None s18
+cell 0 21 5 String("AVX") None s18
+cell 0 21 6 String("TAJC106M035X") None s18
+cell 0 21 7 String("NEC") None s18
+cell 0 21 8 String("NRC106M35") None s18
+cell 0 22 0 Number(16.0) None s17
+cell 0 22 1 Number(5.0) None s17
+cell 0 22 2 String("CAP-4.7uF-CASEC-20%-25V-TANT") None s18
+cell 0 22 3 String("568-0060") None s18
+cell 0 22 4 String("C77, C118, C133-134, C145") None s18
+cell 0 22 5 String("AVX") None s18
+cell 0 22 6 String("TAJC475M025") None s18
+cell 0 22 7 String("NEC") None s18
+cell 0 22 8 String("NRC475M25") None s18
+… 2984 more lines, 2945 Cells, sha256 339566f3b6e22557347111676dc4d66673f2ea18e99d58aca1d767edbf22d9c1

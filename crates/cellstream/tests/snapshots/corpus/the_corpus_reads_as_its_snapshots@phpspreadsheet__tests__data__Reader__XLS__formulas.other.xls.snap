@@ -1,0 +1,70 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/formulas.other.xls
+---
+property title None
+property subject None
+property author Some("Owen Leibman")
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1676897815 })
+property modified Some(Timestamp { seconds: 1676917075 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(2.0) None s0
+cell 0 1 0 Number(3.0) None s0
+cell 0 1 1 Number(4.0) None s0
+cell 0 2 0 Number(5.0) None s0
+cell 0 2 1 Number(6.0) None s0
+cell 0 3 0 Number(7.0) None s0
+cell 0 3 1 Number(8.0) None s0
+cell 0 4 0 Number(134.0) Some("=SUM(MMULT(A1:B2,A3:B4))") s0
+cell 0 4 1 Empty None s0
+cell 0 5 0 Number(1.4999999999999991) Some("=PRODUCT(MINVERSE(A1:B2))") s0
+cell 0 5 1 Empty None s0
+cell 0 6 0 Empty None s0
+cell 0 6 1 Empty None s0
+cell 0 7 0 Empty None s0
+cell 0 7 1 Empty None s0
+cell 0 8 0 String("x") None s0
+cell 0 8 1 String("y") None s0
+cell 0 9 0 Number(1.0) None s0
+cell 0 9 1 Number(2.0) None s0
+cell 0 10 0 Number(2.0) None s0
+cell 0 10 1 Number(4.0) None s0
+cell 0 11 0 Number(3.0) None s0
+cell 0 11 1 Number(7.0) None s0
+cell 0 12 0 Number(4.0) None s0
+cell 0 12 1 Number(11.0) None s0
+cell 0 13 0 Number(5.0) None s0
+cell 0 13 1 Number(17.0) None s0
+cell 0 14 0 Number(6.0) None s0
+cell 0 14 1 Number(25.0) None s0
+cell 0 15 0 Number(7.0) None s0
+cell 0 15 1 Number(35.0) None s0
+cell 0 16 0 Number(8.0) None s0
+cell 0 16 1 Number(47.0) None s0
+cell 0 17 0 Number(9.0) None s0
+cell 0 17 1 Number(62.0) None s0
+cell 0 18 0 Number(10.0) None s0
+cell 0 18 1 Number(80.0) None s0
+cell 0 19 0 Empty None s0
+cell 0 19 1 Empty None s0
+cell 0 20 0 Number(306.85403235594026) Some("=SUM(GROWTH(B10:B19,A10:A19))") s0
+cell 0 20 1 Empty None s0
+cell 0 21 0 Number(-8.854545454545466) Some("=SUM(LINEST(B10:B19,A10:A19))") s0
+cell 0 21 1 Empty None s0
+cell 0 22 0 Number(3.3991844781853113) Some("=SUM(LOGEST(B10:B19,A10:A19))") s0
+cell 0 22 1 Empty None s0
+cell 0 23 0 Number(-8.854545454545448) Some("=MIN(TREND(B10:B19,A10:A19))") s0
+cell 0 23 1 Empty None s0
+cell 0 24 0 Empty None s0
+cell 0 24 1 Empty None s0
+cell 0 25 0 Empty None s0
+cell 0 25 1 Empty None s0
+cell 0 26 0 String("$A$14") Some("=CELL(\"address\",A14)") s0
+cell 0 26 1 Empty None s0
+cell 0 27 0 Number(24.0) Some("=PRODUCT(FREQUENCY(A10:A19,B2))") s0
+cell 0 27 1 Empty None s0
