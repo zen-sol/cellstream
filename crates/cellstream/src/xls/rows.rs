@@ -784,7 +784,13 @@ fn rk_number(bytes: &[u8]) -> f64 {
 /// of a `LabelSst`, from the Shared Strings Table, is not here: the caller
 /// reads it.
 fn present<'a>(cell: &'a Pending, context: &Context<'_>) -> Option<(Value<'a>, StyleId)> {
-    let xf = usize::from(cell.xf);
+    // Spec §8.4, §9.2: an XF index past the XF records is XF 15, for the
+    // date too.
+    let xf = if usize::from(cell.xf) < context.styles.len() {
+        usize::from(cell.xf)
+    } else {
+        usize::from(DEFAULT_XF)
+    };
     let (style, styled) = style_of(cell, context);
     let value = match &cell.content {
         Content::Bool(value) => Value::Bool(*value),

@@ -1755,6 +1755,18 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::Corrupt);
     }
 
+    // Spec §8.4, §9.2: an XF index past the XF records is XF 15, for the
+    // Style and for what its Number Format makes of a serial.
+    #[test]
+    fn an_xf_past_the_records_reads_dates_as_xf_15() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        globals[default_fonts().len() + 15] = (kind::XF, cell_xf(0, 14).to_vec());
+        let rows = rows_of(book(&globals, &[number(0, 0, 99, 45_352.0)])).unwrap();
+        let date = crate::Date::new(2024, 3, 1).unwrap();
+        assert_eq!(shown(&rows), [row(0, &[(0, Value::Date(date))])]);
+    }
+
     // Spec §5.1: a Number in a date format is a Date, a DateTime or a
     // Duration, in the date system of the Workbook ([MS-XLS] 2.4.77
     // Date1904); with `raw_dates` it stays a Number (spec §6).
