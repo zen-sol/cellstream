@@ -694,13 +694,9 @@ fn finish_cell<R: Read + Seek>(
     let shared;
     let value = match state.kind.as_deref().unwrap_or("n") {
         _ if !state.has_v && !state.has_is => Value::Empty,
-        "str" => {
-            decoded = decode_xstring(text);
-            Value::String(&decoded)
-        }
-        // Spec §9.1 (user decision): its text in `<v>` instead of `<is>`
-        // reads too.
-        "inlineStr" => {
+        // Spec §9.1 (user decision): an `inlineStr` with its text in `<v>`
+        // instead of `<is>` reads too.
+        "str" | "inlineStr" => {
             decoded = decode_xstring(text);
             Value::String(&decoded)
         }
