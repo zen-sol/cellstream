@@ -848,6 +848,8 @@ mod tests {
                 set_bits(xf, 14, 26, 2);
                 xf[18..20].copy_from_slice(&(0x0D_u16 | 0x41 << 7).to_le_bytes());
             }),
+            // A solid fill in icv 0: [MS-XLS] 2.5.164 IcvXF starts at 0x01,
+            // so no colour (spec §9.2).
             xf(|xf| set_bits(xf, 14, 26, 1)),
         ]);
         let mut expected = vec![Style::default(); 8];

@@ -316,7 +316,8 @@ impl StyleRecords {
         (style, kind)
     }
 
-    /// The colour of an [MS-XLS] 2.5.164 `IcvXF`; 0 is no colour.
+    /// The colour of an [MS-XLS] 2.5.164 `IcvXF`, of a border or a fill; 0
+    /// is no colour, since an `IcvXF` starts at 0x01 (spec §9.2).
     fn xf_color(&self, icv: u32) -> Option<Color> {
         match u16::try_from(icv) {
             Ok(0) | Err(_) => None,
