@@ -388,6 +388,10 @@ fn normalized(
         Owned::Number(number) if *number == 0.0 => Owned::Number(0.0),
         // §5.1: an `Other` holding a known code is that code.
         Owned::Error(error) => Owned::Error(ErrorValue::from_code(error.code())),
+        // §9.2: xls writes an Empty Cached Result as the empty string.
+        Owned::Empty if format == Format::Xls && cell.formula.is_some() => {
+            Owned::String(String::new())
+        }
         other => other.clone(),
     };
     // §5.1: without a Number Format a date takes ID 14, 22 or 46, which
@@ -786,6 +790,10 @@ const NAMES: [&str; 8] = [
 /// The names of [`NAMES`] that a reference can use without quotes.
 const PLAIN: [&str; 3] = ["Sheet1", "Data", "x"];
 
+/// The names of [`NAMES`] that xls reads back without quotes: those the
+/// parser reads bare (§9.2, decision of 4.31), `2024` too.
+const BARE: [&str; 4] = ["Sheet1", "Data", "x", "2024"];
+
 /// The Cells of a Sheet with the index of their Style, the rows with the
 /// index of their Style, the widths and the merged ranges.
 type SheetParts = (
@@ -867,24 +875,40 @@ fn names() -> impl Strategy<Value = Vec<String>> {
     })
 }
 
-/// The prefixes a reference can take with the Sheets `names`: none, each
-/// Sheet of [`NAMES`] quoted, the plain ones also without quotes, and a 3D
-/// range between two of them.
-fn prefixes(names: &[String]) -> Vec<String> {
+/// The prefixes a reference can take with the Sheets `names`, as written
+/// and as xls reads them back: none, each Sheet of [`NAMES`] quoted, the
+/// plain ones also without quotes and in lowercase, and a 3D range between
+/// two of them. xls keeps the Sheets, not the text: it reads back the name
+/// of the Sheet, quoted only when the parser needs it (§9.2).
+fn prefixes(names: &[String]) -> Vec<Piece> {
     let known: Vec<&String> = names
         .iter()
         .filter(|name| NAMES.contains(&name.as_str()))
         .collect();
-    let quoted = |name: &str| name.replace('\'', "''");
-    let mut prefixes = vec![String::new()];
+    let escaped = |name: &str| name.replace('\'', "''");
+    let plain = |name: &str| PLAIN.contains(&name);
+    let bare = |name: &str| BARE.contains(&name);
+    let mut prefixes = vec![(String::new(), String::new())];
     for name in &known {
-        prefixes.push(format!("'{}'!", quoted(name)));
-        if PLAIN.contains(&name.as_str()) {
-            prefixes.push(format!("{name}!"));
+        let read = if bare(name) {
+            format!("{name}!")
+        } else {
+            format!("'{}'!", escaped(name))
+        };
+        prefixes.push((format!("'{}'!", escaped(name)), read.clone()));
+        if plain(name) {
+            prefixes.push((format!("{name}!"), read.clone()));
+            prefixes.push((format!("{}!", name.to_lowercase()), read));
         }
     }
     if let [first, second, ..] = known.as_slice() {
-        prefixes.push(format!("'{}:{}'!", quoted(first), quoted(second)));
+        let range = format!("{}:{}", escaped(first), escaped(second));
+        let read = if bare(first) && bare(second) {
+            format!("{range}!")
+        } else {
+            format!("'{range}'!")
+        };
+        prefixes.push((format!("'{range}'!"), read));
     }
     prefixes
 }
@@ -932,19 +956,16 @@ fn styles(format: Format) -> impl Strategy<Value = Style> {
 }
 
 /// The parts of a Sheet of `format` whose Formulas cite the Sheets with
-/// `prefixes`. Formulas are xlsx only, until the xls round trip learns
-/// their losses (4.37c).
-fn sheet(format: Format, prefixes: Vec<String>) -> impl Strategy<Value = SheetParts> {
+/// `prefixes`.
+fn sheet(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetParts> {
     let (last_row, last_column) = last_cell(format);
     let row = move || prop_oneof![4 => 0_u32..30, 1 => Just(last_row)];
     let column = move || prop_oneof![4 => 0_u16..20, 1 => Just(last_column)];
-    let xlsx = format == Format::Xlsx;
     let count = style_count(format);
     let cell = (
         value(),
         prop::option::of(0..count),
-        prop::option::weighted(0.3, formula(prefixes))
-            .prop_map(move |formula| formula.filter(|_| xlsx)),
+        prop::option::weighted(0.3, formula(format, prefixes)),
     );
     let cells = prop::collection::btree_map((row(), column()), cell, 0..30);
     let row_styles = prop::collection::btree_map(row(), 0..count, 0..5);
@@ -1051,50 +1072,50 @@ fn property_text() -> impl Strategy<Value = String> {
 /// A piece of a Formula: the text written and the text it reads back with.
 type Piece = (String, String);
 
-/// A Formula that the writers accept (§5.2), with the canonical text it
-/// reads back with: function names, references, booleans and error codes in
-/// uppercase, Numbers in their shortest form, the rest as written. Its
-/// references take the prefixes `prefixes`.
-fn formula(prefixes: Vec<String>) -> impl Strategy<Value = Formula> {
+/// A Formula that the writers of `format` accept (§5.2), with the canonical
+/// text it reads back with: function names, references, booleans and error
+/// codes in uppercase, Numbers in their shortest form, the rest as written.
+/// Its references take the prefixes `prefixes`. In xls (§9.2) only the
+/// functions of BIFF8 with their number of arguments, no names nor arrays,
+/// and the text reads back without spaces and with the ranges turned
+/// around.
+fn formula(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = Formula> {
+    let xls = format == Format::Xls;
+    let mut constants = vec!["\"a\"\"b\"", "\"\"", "\"some text\""];
+    if !xls {
+        constants.push("{1,2;3,4}");
+    }
+    let constant =
+        prop::sample::select(constants).prop_map(|text| (text.to_owned(), text.to_owned()));
+    let names = prop::sample::select(vec!["my_name", "Rate", "_total", "Name.With.Dots"])
+        .prop_map(|name| (name.to_owned(), name.to_owned()));
+    // §9.2: xls writes no names.
+    let names_weight = u32::from(!xls);
     let leaf = prop_oneof![
-        number_text(),
-        prop::sample::select(vec!["\"a\"\"b\"", "\"\"", "\"some text\"", "{1,2;3,4}"])
-            .prop_map(|text| (text.to_owned(), text.to_owned())),
-        cased(&["TRUE", "FALSE", "#N/A", "#DIV/0!", "#REF!"]),
-        reference(prefixes),
-        prop::sample::select(vec!["my_name", "Rate", "_total", "Name.With.Dots"])
-            .prop_map(|name| (name.to_owned(), name.to_owned())),
+        1 => number_text(),
+        1 => constant,
+        1 => cased(&["TRUE", "FALSE", "#N/A", "#DIV/0!", "#REF!"]),
+        1 => reference(format, prefixes),
+        names_weight => names,
     ];
-    let expression = leaf.prop_recursive(3, 16, 4, |inner| {
-        // §5.2: an unknown function keeps the case it was written with.
-        let functions = prop_oneof![
-            4 => cased(&[
-                "SUM", "AVERAGE", "IF", "CONCAT", "ROUND", "MAX", "XLOOKUP", "TEXTJOIN",
-            ]),
-            1 => cased(&["MYFUNC", "UDF.TOTAL"]).prop_map(|(text, _)| (text.clone(), text)),
-        ];
+    let expression = leaf.prop_recursive(3, 16, 4, move |inner| {
         let separator = prop::sample::select(vec![",", ", "]);
-        let call = (
-            functions,
-            prop::collection::vec(inner.clone(), 0..4),
-            separator,
-        )
-            .prop_map(|((name, upper), arguments, separator)| {
-                let (written, canonical): (Vec<_>, Vec<_>) = arguments.into_iter().unzip();
-                (
-                    format!("{name}({})", written.join(separator)),
-                    format!("{upper}({})", canonical.join(separator)),
-                )
-            });
+        let call = if xls {
+            biff8_call(inner.clone(), separator).boxed()
+        } else {
+            xlsx_call(inner.clone(), separator).boxed()
+        };
         let operator = prop::sample::select(vec![
             "+", "-", "*", "/", "^", "&", "=", "<>", "<", ">", "<=", ">=",
         ]);
         let space = prop::sample::select(vec!["", " ", "\r\n"]);
         let binary = (inner.clone(), operator, space, inner.clone()).prop_map(
-            |((a, a_upper), operator, space, (b, b_upper))| {
+            move |((a, a_upper), operator, space, (b, b_upper))| {
+                // §9.2: xls keeps no spaces.
+                let kept = if xls { "" } else { space };
                 (
                     format!("{a}{space}{operator}{space}{b}"),
-                    format!("{a_upper}{space}{operator}{space}{b_upper}"),
+                    format!("{a_upper}{kept}{operator}{kept}{b_upper}"),
                 )
             },
         );
@@ -1116,22 +1137,82 @@ fn formula(prefixes: Vec<String>) -> impl Strategy<Value = Formula> {
     })
 }
 
+/// A call of the functions of xlsx (§5.2): known, future and unknown ones,
+/// which keep the case they were written with, with up to three arguments.
+fn xlsx_call(
+    argument: BoxedStrategy<Piece>,
+    separator: impl Strategy<Value = &'static str>,
+) -> impl Strategy<Value = Piece> {
+    let functions = prop_oneof![
+        4 => cased(&[
+            "SUM", "AVERAGE", "IF", "CONCAT", "ROUND", "MAX", "XLOOKUP", "TEXTJOIN",
+        ]),
+        1 => cased(&["MYFUNC", "UDF.TOTAL"]).prop_map(|(text, _)| (text.clone(), text)),
+    ];
+    (functions, prop::collection::vec(argument, 0..4), separator).prop_map(
+        |((name, upper), arguments, separator)| {
+            let (written, canonical): (Vec<_>, Vec<_>) = arguments.into_iter().unzip();
+            (
+                format!("{name}({})", written.join(separator)),
+                format!("{upper}({})", canonical.join(separator)),
+            )
+        },
+    )
+}
+
+/// A call of a function of BIFF8 with as many arguments as it takes
+/// (§9.2), read back without the spaces after the commas.
+fn biff8_call(
+    argument: BoxedStrategy<Piece>,
+    separator: impl Strategy<Value = &'static str>,
+) -> impl Strategy<Value = Piece> {
+    let functions = prop::sample::select(vec![
+        ("SUM", 1, 3),
+        ("AVERAGE", 1, 3),
+        ("IF", 2, 3),
+        ("ROUND", 2, 2),
+        ("MAX", 1, 3),
+        ("ABS", 1, 1),
+        ("LEN", 1, 1),
+        ("CONCATENATE", 1, 3),
+        ("NOW", 0, 0),
+    ]);
+    let case = any::<u64>();
+    (
+        functions,
+        case,
+        prop::collection::vec(argument, 3),
+        0_usize..=3,
+        separator,
+    )
+        .prop_map(|((name, least, most), case, arguments, count, separator)| {
+            let (written, canonical): (Vec<_>, Vec<_>) =
+                arguments.into_iter().take(count.clamp(least, most)).unzip();
+            (
+                format!("{}({})", with_case(name, case), written.join(separator)),
+                format!("{name}({})", canonical.join(",")),
+            )
+        })
+}
+
+/// `word` with each letter in lowercase where `bits` has a 1.
+fn with_case(word: &str, bits: u64) -> String {
+    word.chars()
+        .enumerate()
+        .map(|(at, c)| {
+            if bits >> (at % 64) & 1 == 1 {
+                c.to_ascii_lowercase()
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
 /// One of `words`, each letter in either case, and the word in uppercase.
 fn cased(words: &[&'static str]) -> impl Strategy<Value = Piece> + use<> {
-    (prop::sample::select(words.to_vec()), any::<u64>()).prop_map(|(word, bits)| {
-        let written = word
-            .chars()
-            .enumerate()
-            .map(|(at, c)| {
-                if bits >> (at % 64) & 1 == 1 {
-                    c.to_ascii_lowercase()
-                } else {
-                    c
-                }
-            })
-            .collect();
-        (written, word.to_owned())
-    })
+    (prop::sample::select(words.to_vec()), any::<u64>())
+        .prop_map(|(word, bits)| (with_case(word, bits), word.to_owned()))
 }
 
 /// A Number as written, and in its shortest form.
@@ -1150,30 +1231,113 @@ fn number_text() -> impl Strategy<Value = Piece> {
     .prop_map(|(text, canonical)| (text.to_owned(), canonical.to_owned()))
 }
 
-/// A reference to a Cell, an area, columns or rows, with or without `$`
-/// and one of `prefixes`, which keeps its case and its quotes (§5.2).
-fn reference(prefixes: Vec<String>) -> impl Strategy<Value = Piece> {
-    let column = || cased(&["A", "B", "Z", "AA", "XFD"]);
-    let row = || prop::sample::select(vec!["1", "2", "10", "1048576"]);
-    let dollar = || prop::sample::select(vec!["", "$"]);
-    let cell = || {
-        (dollar(), column(), dollar(), row()).prop_map(|(d1, (c, c_upper), d2, r)| {
-            (format!("{d1}{c}{d2}{r}"), format!("{d1}{c_upper}{d2}{r}"))
-        })
+/// A Cell of a reference: `$` of the column, the column as written and in
+/// uppercase, `$` of the row, the row.
+type CellParts = (
+    &'static str,
+    String,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+/// A reference to a Cell, an area, columns or rows of the grid of `format`,
+/// with or without `$` and one of `prefixes`. xlsx keeps the prefix as
+/// written (§5.2); xls reads back the Sheet's own name and turns the
+/// ranges written backwards around, each end of a dimension with its `$`
+/// (§9.2).
+fn reference(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = Piece> {
+    let xls = format == Format::Xls;
+    let (columns, rows) = if xls {
+        (["A", "B", "Z", "AA", "IV"], ["1", "2", "10", "65536"])
+    } else {
+        (["A", "B", "Z", "AA", "XFD"], ["1", "2", "10", "1048576"])
     };
+    // The column as written, in either case, and its word in uppercase.
+    let column = move || {
+        (prop::sample::select(columns.to_vec()), any::<u64>())
+            .prop_map(|(word, bits)| (with_case(word, bits), word))
+    };
+    let row = move || prop::sample::select(rows.to_vec());
+    let dollar = || prop::sample::select(vec!["", "$"]);
+    let cell = move || {
+        (dollar(), column(), dollar(), row())
+            .prop_map(|(d1, (c, c_upper), d2, r)| (d1, c, d2, r, c_upper))
+    };
+    let text = |(d1, c, d2, r, _): &CellParts| format!("{d1}{c}{d2}{r}");
+    let upper = |(d1, _, d2, r, c): &CellParts| format!("{d1}{c}{d2}{r}");
     let area = prop_oneof![
-        cell(),
-        (cell(), cell()).prop_map(|((a, a_upper), (b, b_upper))| {
-            (format!("{a}:{b}"), format!("{a_upper}:{b_upper}"))
+        cell().prop_map(move |a| (text(&a), upper(&a))),
+        (cell(), cell()).prop_map(move |(a, b)| {
+            let written = format!("{}:{}", text(&a), text(&b));
+            if !xls {
+                return (written, format!("{}:{}", upper(&a), upper(&b)));
+            }
+            // §9.2: each dimension from its lower end, with its `$`.
+            let (c1, c2) = ordered((a.4, a.0), (b.4, b.0), column_index);
+            let (r1, r2) = ordered((a.3, a.2), (b.3, b.2), row_index);
+            (written, xls_area(c1, c2, r1, r2))
         }),
-        (column(), column()).prop_map(|((a, a_upper), (b, b_upper))| {
-            (format!("{a}:{b}"), format!("{a_upper}:{b_upper}"))
+        (column(), column()).prop_map(move |((a, a_upper), (b, b_upper))| {
+            let written = format!("{a}:{b}");
+            if !xls {
+                return (written, format!("{a_upper}:{b_upper}"));
+            }
+            // Whole columns are rows 1 to 65,536, absolute.
+            let (c1, c2) = ordered((a_upper, ""), (b_upper, ""), column_index);
+            (written, xls_area(c1, c2, ("1", "$"), ("65536", "$")))
         }),
-        (row(), row()).prop_map(|(a, b)| (format!("{a}:{b}"), format!("{a}:{b}"))),
+        (row(), row()).prop_map(move |(a, b)| {
+            let written = format!("{a}:{b}");
+            if !xls {
+                return (written.clone(), written);
+            }
+            // Whole rows are columns A to IV, absolute.
+            let (r1, r2) = ordered((a, ""), (b, ""), row_index);
+            (written, xls_area(("A", "$"), ("IV", "$"), r1, r2))
+        }),
     ];
     let sheet = prop::sample::select(prefixes);
-    (sheet, area)
-        .prop_map(|(sheet, (text, upper))| (format!("{sheet}{text}"), format!("{sheet}{upper}")))
+    (sheet, area).prop_map(move |((written, read), (text, upper))| {
+        let prefix = if xls { read } else { written.clone() };
+        (format!("{written}{text}"), format!("{prefix}{upper}"))
+    })
+}
+
+/// The text xls reads back for the area from column `c1` to `c2` and from
+/// row `r1` to `r2`, each with its `$` (§9.2): all the rows are whole
+/// columns, all the columns whole rows, and both whole rows.
+fn xls_area(c1: (&str, &str), c2: (&str, &str), r1: (&str, &str), r2: (&str, &str)) -> String {
+    let (all_rows, all_columns) = (r1.0 == "1" && r2.0 == "65536", c1.0 == "A" && c2.0 == "IV");
+    let columns = format!("{}{}:{}{}", c1.1, c1.0, c2.1, c2.0);
+    let rows = format!("{}{}:{}{}", r1.1, r1.0, r2.1, r2.0);
+    match (all_rows, all_columns) {
+        (true, false) => columns,
+        (_, true) => rows,
+        (false, false) => format!(
+            "{}{}{}{}:{}{}{}{}",
+            c1.1, c1.0, r1.1, r1.0, c2.1, c2.0, r2.1, r2.0
+        ),
+    }
+}
+
+/// `a` and `b` from the lower `key` to the higher.
+fn ordered<T, U>(a: (T, U), b: (T, U), key: impl Fn(T) -> u32) -> ((T, U), (T, U))
+where
+    T: Copy,
+{
+    if key(b.0) < key(a.0) { (b, a) } else { (a, b) }
+}
+
+/// The index of a column written in letters, from 1.
+fn column_index(column: &str) -> u32 {
+    column
+        .bytes()
+        .fold(0, |index, letter| index * 26 + u32::from(letter - b'A') + 1)
+}
+
+fn row_index(row: &str) -> u32 {
+    row.parse().unwrap_or(0)
 }
 
 /// A Style that the xlsx writer accepts (§5.3, §9.1), every attribute
