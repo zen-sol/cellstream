@@ -82,7 +82,7 @@ pub(crate) fn xl_unicode_rich_extended_string<R: Read>(records: &mut Records<R>)
 /// of which restarts with the flags ([MS-XLS] 2.5.293). A lone surrogate
 /// becomes U+FFFD (spec §9.2, user decision 4.26).
 fn characters<R: Read>(records: &mut Records<R>, count: usize, high: bool) -> Result<String> {
-    let mut units: Vec<u16> = Vec::with_capacity(count);
+    let mut units: Vec<u16> = Vec::new();
     let mut high = high;
     let mut bytes = Vec::new();
     while units.len() < count {

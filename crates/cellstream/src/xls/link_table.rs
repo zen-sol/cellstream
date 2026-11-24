@@ -58,12 +58,15 @@ const ADD_IN: u16 = 0x3A01;
 /// UTF-16; `None` if the record ends first.
 fn characters<R: Read>(
     records: &mut Records<R>,
-    count: usize,
+    count: u8,
     flags: u8,
 ) -> Result<Option<Vec<u16>>> {
     let high = flags & 1 == 1;
-    let mut bytes = vec![0; if high { 2 * count } else { count }];
-    if !records.fill_across(&mut bytes)? {
+    // At most 255 characters of two bytes: no allocation from the count.
+    let mut buffer = [0; 2 * 255];
+    let size = usize::from(count) * if high { 2 } else { 1 };
+    let bytes = &mut buffer[..size];
+    if !records.fill_across(bytes)? {
         return Ok(None);
     }
     Ok(Some(if high {
@@ -161,7 +164,7 @@ impl LinkTable {
                 };
                 let mut head = [0; 8];
                 let name = if records.fill_across(&mut head)? {
-                    characters(records, usize::from(head[6]), head[7])?
+                    characters(records, head[6], head[7])?
                         .map(|units| String::from_utf16_lossy(&units))
                 } else {
                     None
@@ -215,7 +218,7 @@ impl LinkTable {
         }
         let flags = u16::from_le_bytes([head[0], head[1]]);
         let itab = u16::from_le_bytes([head[8], head[9]]);
-        let Some(units) = characters(records, usize::from(head[3]), head[14])? else {
+        let Some(units) = characters(records, head[3], head[14])? else {
             return Ok(None);
         };
         // A built-in name is its index or its name.

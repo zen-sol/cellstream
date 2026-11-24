@@ -413,7 +413,7 @@ fn read_properties<R: Read + Seek>(
     let mut stream = compound_file.open_stream(&name).map_err(io)?;
     let len = usize::try_from(stream.len()).unwrap_or(usize::MAX);
     budget.reserve(len)?;
-    let mut bytes = Vec::with_capacity(len);
+    let mut bytes = Vec::new();
     let read = stream
         .read_to_end(&mut bytes)
         .map_err(io)
