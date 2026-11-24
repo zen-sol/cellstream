@@ -1,9 +1,17 @@
 name: CI
 
+# Every PR is checked before scripts/merge squashes it, and the merge
+# refuses a PR not based on the current main, so a push to main only runs
+# to refresh the dependency cache that PR runs restore.
 on:
   pull_request:
   push:
     branches: [main]
+    paths:
+      - Cargo.lock
+      - rust-toolchain.toml
+      - deny.toml
+      - .github/workflows/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
