@@ -1468,10 +1468,11 @@ mod tests {
     // wins, and the one it replaces leaves the Memory Budget.
     #[test]
     fn a_replaced_number_format_leaves_the_budget() {
-        let mut formats: String = (0..4000)
-            .map(|index| format!("<numFmt numFmtId=\"164\" formatCode=\"{index:0>500}\"/>"))
-            .collect();
-        formats.insert_str(0, "<numFmts>");
+        let mut formats = String::from("<numFmts>");
+        for index in 0..4000 {
+            let code = format!("{index:0>500}");
+            formats.extend(["<numFmt numFmtId=\"164\" formatCode=\"", &code, "\"/>"]);
+        }
         formats.push_str("</numFmts><cellXfs><xf/><xf numFmtId=\"164\"/></cellXfs>");
         let source = zip(&[
             ("[Content_Types].xml", "<Types/>".to_owned()),
