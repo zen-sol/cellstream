@@ -4,7 +4,7 @@
 //! accept, the writing, the reading and the comparison, shared by the
 //! round trips of each File Format.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Cursor;
 
 use cellstream::{
@@ -207,6 +207,7 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
         matches!(format, Format::Xlsx | Format::Xls),
         "the losses of {format:?} are not known yet"
     );
+    let palette = (format == Format::Xls).then(|| Palette::of(workbook));
     let sheets = workbook
         .sheets
         .iter()
@@ -214,7 +215,10 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
             let cells = sheet
                 .cells
                 .iter()
-                .map(|(&at, cell)| (at, normalized(format, cell, sheet.row_styles.get(&at.0))))
+                .map(|(&at, cell)| {
+                    let row_style = sheet.row_styles.get(&at.0);
+                    (at, normalized(format, palette.as_ref(), cell, row_style))
+                })
                 // §9.0, §9.1: an Empty Cell whose Style holds only the
                 // defaults is not written, or not present when read.
                 // A Cell with a Formula is always present.
@@ -247,6 +251,92 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
     }
 }
 
+/// The custom palette of an xls (§5.3): the first 56 distinct colours, in
+/// the order in which `write` registers the Styles and, in a Style, font,
+/// fill, then the borders top, right, bottom and left.
+struct Palette(Vec<Color>);
+
+impl Palette {
+    const SLOTS: usize = 56;
+
+    fn of(workbook: &Workbook) -> Self {
+        let mut palette = Self(Vec::new());
+        for sheet in &workbook.sheets {
+            // `write` adds the Styles of the Cells, then those of the rows
+            // that have Cells.
+            for cell in sheet.cells.values() {
+                if let Some(style) = &cell.style {
+                    palette.add(style);
+                }
+            }
+            let rows: BTreeSet<u32> = sheet.cells.keys().map(|&(row, _)| row).collect();
+            for row in rows {
+                if let Some(style) = sheet.row_styles.get(&row) {
+                    palette.add(style);
+                }
+            }
+        }
+        palette
+    }
+
+    fn add(&mut self, style: &Style) {
+        for color in colors(style) {
+            if self.0.len() < Self::SLOTS && !self.0.contains(&color) {
+                self.0.push(color);
+            }
+        }
+    }
+
+    /// `color` itself if it has a slot, else the nearest slot in RGB, the
+    /// lowest of equals (§5.3).
+    fn map(&self, color: Color) -> Color {
+        if self.0.contains(&color) {
+            return color;
+        }
+        let distance = |slot: &Color| {
+            let d = |a: u8, b: u8| (i32::from(a) - i32::from(b)).pow(2);
+            d(slot.r(), color.r()) + d(slot.g(), color.g()) + d(slot.b(), color.b())
+        };
+        // `min_by_key` keeps the first of equal keys: the lowest slot.
+        self.0.iter().copied().min_by_key(distance).unwrap_or(color)
+    }
+
+    fn apply(&self, style: &mut Style) {
+        let map = |color: &mut Option<Color>| *color = color.map(|color| self.map(color));
+        map(&mut style.font.color);
+        map(&mut style.fill);
+        for border in [
+            &mut style.borders.top,
+            &mut style.borders.right,
+            &mut style.borders.bottom,
+            &mut style.borders.left,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            map(&mut border.color);
+        }
+    }
+}
+
+/// The colours of `style` in the order of the palette (§5.3).
+fn colors(style: &Style) -> impl Iterator<Item = Color> {
+    let borders = [
+        style.borders.top,
+        style.borders.right,
+        style.borders.bottom,
+        style.borders.left,
+    ];
+    [style.font.color, style.fill]
+        .into_iter()
+        .chain(
+            borders
+                .into_iter()
+                .map(|border| border.and_then(|b| b.color)),
+        )
+        .flatten()
+}
+
 /// The pixels of a width of `chars` characters (§5.4).
 #[expect(
     clippy::cast_possible_truncation,
@@ -271,13 +361,25 @@ fn characters(pixels: u16) -> f64 {
     }
 }
 
-fn normalized(format: Format, cell: &Cell, row_style: Option<&Style>) -> Cell {
+fn normalized(
+    format: Format,
+    palette: Option<&Palette>,
+    cell: &Cell,
+    row_style: Option<&Style>,
+) -> Cell {
     // §5.3: the Style of the row is the Style of each Cell without its own.
     let mut style = cell
         .style
         .clone()
         .or_else(|| row_style.cloned())
         .unwrap_or_default();
+    if let Some(palette) = palette {
+        palette.apply(&mut style);
+    }
+    // §9.2: xls writes the size of the font in twips.
+    if format == Format::Xls {
+        style.font.size = style.font.size.map(|size| (size * 20.0).round() / 20.0);
+    }
     let value = match &cell.value {
         // §9.1: the empty string is written as an Empty Cell, but as the
         // Cached Result of a Formula it stays the empty string (§5.2).
@@ -695,12 +797,14 @@ type SheetParts = (
 
 /// A Workbook that the writers accept: one to four Sheets with Cells of
 /// every Value, some with a Style of their own and some in a row with a
-/// Style, taken from a few Styles so that they repeat; Formulas that cite
-/// the Sheets; widths, merged ranges and Document Properties.
+/// Style, taken from a few Styles so that they repeat (in xls more, so that
+/// their colours can pass the 56 of the palette); Formulas that cite the
+/// Sheets; widths, merged ranges and Document Properties.
 pub(crate) fn workbook(format: Format) -> impl Strategy<Value = Workbook> {
     names().prop_flat_map(move |names| {
+        let count = style_count(format);
         let sheets = prop::collection::vec(sheet(format, prefixes(&names)), names.len());
-        let styles = prop::collection::vec(style(), 4);
+        let styles = prop::collection::vec(styles(format), count);
         (Just(names), sheets, styles, properties()).prop_map(
             |(names, sheets, styles, properties)| {
                 let sheets = names
@@ -800,22 +904,50 @@ fn last_cell(format: Format) -> (u32, u16) {
     }
 }
 
+/// The Styles of a Workbook of `format`: in xls enough, half of them full
+/// of colours, to pass the 56 slots of the palette (§5.3).
+fn style_count(format: Format) -> usize {
+    if format == Format::Xls { 24 } else { 4 }
+}
+
+/// A Style of `format`: in xls half of them with six colours, so that the
+/// Workbook passes the 56 slots of the palette.
+fn styles(format: Format) -> impl Strategy<Value = Style> {
+    let colorful = (style(), prop::collection::vec(color(), 6)).prop_map(|(mut style, colors)| {
+        style.font.color = Some(colors[0]);
+        style.fill = Some(colors[1]);
+        let sides = [
+            &mut style.borders.top,
+            &mut style.borders.right,
+            &mut style.borders.bottom,
+            &mut style.borders.left,
+        ];
+        for (side, &color) in sides.into_iter().zip(&colors[2..]) {
+            *side = Some(Border::new(BorderStyle::Thin, Some(color)));
+        }
+        style
+    });
+    let colorful_weight = u32::from(format == Format::Xls);
+    prop_oneof![1 => style(), colorful_weight => colorful]
+}
+
 /// The parts of a Sheet of `format` whose Formulas cite the Sheets with
-/// `prefixes`. Styles and Formulas are xlsx only, until the xls round trip
-/// learns their losses (4.37b, 4.37c).
+/// `prefixes`. Formulas are xlsx only, until the xls round trip learns
+/// their losses (4.37c).
 fn sheet(format: Format, prefixes: Vec<String>) -> impl Strategy<Value = SheetParts> {
     let (last_row, last_column) = last_cell(format);
     let row = move || prop_oneof![4 => 0_u32..30, 1 => Just(last_row)];
     let column = move || prop_oneof![4 => 0_u16..20, 1 => Just(last_column)];
     let xlsx = format == Format::Xlsx;
+    let count = style_count(format);
     let cell = (
         value(),
-        prop::option::of(0_usize..4).prop_map(move |style| style.filter(|_| xlsx)),
+        prop::option::of(0..count),
         prop::option::weighted(0.3, formula(prefixes))
             .prop_map(move |formula| formula.filter(|_| xlsx)),
     );
     let cells = prop::collection::btree_map((row(), column()), cell, 0..30);
-    let row_styles = prop::collection::btree_map(row(), 0_usize..4, 0..if xlsx { 5 } else { 1 });
+    let row_styles = prop::collection::btree_map(row(), 0..count, 0..5);
     let width = prop_oneof![
         prop::sample::select(vec![0.0, 0.5, 1.0, 8.43, 15.5, 255.0]),
         0.0_f64..=255.0,
