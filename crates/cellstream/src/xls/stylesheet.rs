@@ -11,7 +11,7 @@
 use std::io::Read;
 
 use super::record::kind;
-use super::records::Records;
+use super::records::{Records, u16_at};
 use super::strings::{short_xl_unicode_string, xl_unicode_string};
 use crate::color::DEFAULT_PALETTE;
 use crate::memory::MemoryBudget;
@@ -132,13 +132,12 @@ impl StyleRecords {
                 records.read(&mut fixed)?;
                 let name = short_xl_unicode_string(records)?;
                 self.reserve(budget, name.len())?;
-                let field = |at: usize| u16::from_le_bytes([fixed[at], fixed[at + 1]]);
-                let height = field(0);
+                let height = u16_at(&fixed, 0);
                 self.fonts.push(FontRecord {
                     name: Some(name).filter(|name| !name.is_empty()),
                     size: (height != 0).then(|| f64::from(height) / 20.0),
                     // User decision 4.27: bold from 700 on (futuro #223).
-                    bold: field(6) >= 700,
+                    bold: u16_at(&fixed, 6) >= 700,
                     italic: fixed[2] & ITALIC != 0,
                     // Spec §5.3: the accounting underlines are single and
                     // double (futuro #193); an unknown one is absent.
@@ -148,7 +147,7 @@ impl StyleRecords {
                         _ => None,
                     },
                     strikethrough: fixed[2] & STRIKE_OUT != 0,
-                    icv: field(4),
+                    icv: u16_at(&fixed, 4),
                 });
             }
             // [MS-XLS] 2.4.126 Format.

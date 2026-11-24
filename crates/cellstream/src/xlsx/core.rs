@@ -5,13 +5,15 @@
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek};
 
+use super::corrupt;
+use super::iso8601::{self, digits};
 use super::package::DECLARATION;
 use crate::memory::MemoryBudget;
-use crate::serial::days_from_unix_epoch;
+use crate::serial::{civil_from_days, days_from_unix_epoch};
 use crate::xml::{check_xml_text, push_text};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Date, DocumentProperties, Error, ErrorKind, Location, Result, Timestamp};
+use crate::{DocumentProperties, Location, Result, Timestamp};
 
 /// Checks the rule of spec §9.0: every string property holds only
 /// characters of XML 1.0.
@@ -85,27 +87,6 @@ fn w3cdtf(value: Timestamp) -> String {
         of_day / 60 % 60,
         of_day % 60
     )
-}
-
-/// The proleptic Gregorian date `days` after 1970-01-01, inverse of the
-/// "days from civil" algorithm: years start in March so that the leap day
-/// is the last day of the year.
-fn civil_from_days(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let day_of_era = z - era * 146_097;
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_from_march = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
-    let month = if month_from_march < 10 {
-        month_from_march + 3
-    } else {
-        month_from_march - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    (year, month, day)
 }
 
 /// The namespaces of the Core Properties part ([ECMA-376-2] Annex E).
@@ -187,11 +168,7 @@ fn parse_properties<B: BufRead>(
                 depth += 1;
                 match depth {
                     1 if !element.is(CORE_NS, "coreProperties") => {
-                        return Err(Error::new(
-                            ErrorKind::Corrupt,
-                            "the xlsx is broken: the root is not coreProperties",
-                        )
-                        .with_location(Location::default().with_part(part)));
+                        return Err(corrupt(part, "the root is not coreProperties"));
                     }
                     2 => {
                         // Spec §9.1: of a repeated property the first counts.
@@ -240,18 +217,7 @@ fn parse_w3cdtf(text: &str) -> Option<Timestamp> {
         Some((date, time)) => (date, Some(time)),
         None => (text, None),
     };
-    let mut parts = date.split('-');
-    let year = digits(parts.next()?, 4)?;
-    let month = parts.next().map_or(Some(1), |month| digits(month, 2))?;
-    let day = parts.next().map_or(Some(1), |day| digits(day, 2))?;
-    if parts.next().is_some() {
-        return None;
-    }
-    let date = Date::new(
-        u16::try_from(year).ok()?,
-        u8::try_from(month).ok()?,
-        u8::try_from(day).ok()?,
-    )?;
+    let date = iso8601::date(date, true)?;
     let mut seconds = days_from_unix_epoch(date).checked_mul(86_400)?;
     if let Some(time) = time {
         let (clock, offset) = match time.find(['Z', '+', '-']) {
@@ -296,15 +262,6 @@ fn zone_offset(zone: &str) -> Option<i64> {
         "+" => Some(offset),
         "-" => Some(-offset),
         _ => None,
-    }
-}
-
-/// The number in exactly `len` ASCII digits.
-fn digits(text: &str, len: usize) -> Option<u32> {
-    if text.len() == len && text.bytes().all(|digit| digit.is_ascii_digit()) {
-        text.parse().ok()
-    } else {
-        None
     }
 }
 

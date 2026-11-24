@@ -5,6 +5,7 @@ use std::fmt;
 use std::io::{BufReader, Read, Seek};
 
 use super::core::read_properties;
+use super::corrupt;
 use super::package::{MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS};
 use super::rich_values::{RichErrors, RichParts};
 use super::shared_strings::SharedStrings;
@@ -750,12 +751,6 @@ fn missing(part: &str) -> Error {
         .with_location(Location::default().with_part(part))
 }
 
-/// An [`ErrorKind::Corrupt`] error on the part `part`.
-fn corrupt(part: &str, why: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
-        .with_location(Location::default().with_part(part))
-}
-
 /// The error for an xlsx Strict Workbook (spec §9.1).
 fn strict() -> Error {
     Error::new(
@@ -1473,11 +1468,10 @@ mod tests {
     // wins, and the one it replaces leaves the Memory Budget.
     #[test]
     fn a_replaced_number_format_leaves_the_budget() {
-        let mut formats = String::from("<numFmts>");
-        for index in 0..4000 {
-            let code = format!("{index:0>500}");
-            formats.push_str(&format!("<numFmt numFmtId=\"164\" formatCode=\"{code}\"/>"));
-        }
+        let mut formats: String = (0..4000)
+            .map(|index| format!("<numFmt numFmtId=\"164\" formatCode=\"{index:0>500}\"/>"))
+            .collect();
+        formats.insert_str(0, "<numFmts>");
         formats.push_str("</numFmts><cellXfs><xf/><xf numFmtId=\"164\"/></cellXfs>");
         let source = zip(&[
             ("[Content_Types].xml", "<Types/>".to_owned()),

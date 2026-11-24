@@ -189,10 +189,21 @@ fn date_time_from_serial(serial: f64, system: DateSystem) -> Option<(Date, i64)>
 
 /// The date `days` after 1970-01-01, if it is in years 1 to 9999.
 fn date_from_unix_days(days: i64) -> Option<Date> {
-    // The inverse of `days_from_unix_epoch`: years start in March.
-    let days = days + 719_468;
-    let era = days.div_euclid(146_097);
-    let day_of_era = days - era * 146_097;
+    let (year, month, day) = civil_from_days(days);
+    Date::new(
+        u16::try_from(year).ok()?,
+        u8::try_from(month).ok()?,
+        u8::try_from(day).ok()?,
+    )
+}
+
+/// The proleptic Gregorian year, month and day `days` after 1970-01-01,
+/// the inverse of [`days_from_unix_epoch`]: years start in March so that
+/// the leap day is the last day of the year.
+pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let day_of_era = z - era * 146_097;
     let year_of_era =
         (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
@@ -204,11 +215,7 @@ fn date_from_unix_days(days: i64) -> Option<Date> {
         month_from_march - 9
     };
     let year = year_of_era + era * 400 + i64::from(month <= 2);
-    Date::new(
-        u16::try_from(year).ok()?,
-        u8::try_from(month).ok()?,
-        u8::try_from(day).ok()?,
-    )
+    (year, month, day)
 }
 
 /// `date` at `micros` microseconds after midnight; `None` past one day.

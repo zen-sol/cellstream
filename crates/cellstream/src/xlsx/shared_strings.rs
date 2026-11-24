@@ -6,13 +6,14 @@ use std::borrow::Cow;
 use std::io::{BufRead, BufReader, Read, Seek};
 use std::path::PathBuf;
 
+use super::corrupt;
 use super::package::MAIN_NS;
 use super::sst::decode_xstring;
 use crate::memory::MemoryBudget;
 use crate::string_store::StringStore;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Error, ErrorKind, Location, Result};
+use crate::{Location, Result};
 
 /// The Shared Strings Table, loaded on demand.
 pub(super) struct SharedStrings {
@@ -106,11 +107,7 @@ fn parse<B: BufRead>(
                 depth += 1;
                 match depth {
                     1 if !element.is(MAIN_NS, "sst") => {
-                        return Err(Error::new(
-                            ErrorKind::Corrupt,
-                            "the xlsx is broken: the root is not sst",
-                        )
-                        .with_location(Location::default().with_part(part)));
+                        return Err(corrupt(part, "the root is not sst"));
                     }
                     2 if element.is(MAIN_NS, "si") => {
                         in_si = true;

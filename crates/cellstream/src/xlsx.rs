@@ -6,6 +6,7 @@
 //! [`finish`](Writer::finish), in the order of spec §9.1.
 
 mod core;
+mod iso8601;
 mod package;
 mod reader;
 mod rich_values;
@@ -41,6 +42,17 @@ use crate::{
     CellInput, CellRange, DocumentProperties, Error, ErrorKind, ErrorValue, Format, Location,
     Result, Style, StyleId, Value, WriteOptions,
 };
+
+/// The [`ErrorKind::Corrupt`] error of an xlsx that cannot be read, for
+/// `why`; the caller adds where.
+fn broken(why: &str) -> Error {
+    Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
+}
+
+/// The [`ErrorKind::Corrupt`] error of the part `part`, for `why`.
+fn corrupt(part: &str, why: &str) -> Error {
+    broken(why).with_location(Location::default().with_part(part))
+}
 
 /// The Formula of the text of an `<f>` in Canonical Formula Syntax, without
 /// `=`; `None` if it cannot be translated (spec §5.2). The text is an

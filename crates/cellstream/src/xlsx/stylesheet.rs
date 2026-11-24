@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Seek};
 
+use super::corrupt;
 use super::package::MAIN_NS;
 use super::sst::decode_xstring;
 use crate::color::{apply_tint, indexed_color};
@@ -19,10 +20,7 @@ use crate::serial::DateKind;
 use crate::style::difference;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{
-    Border, BorderStyle, Color, Error, ErrorKind, HAlign, Location, Result, Style, Underline,
-    VAlign,
-};
+use crate::{Border, BorderStyle, Color, HAlign, Location, Result, Style, Underline, VAlign};
 
 /// The namespace of `DrawingML`, where the Theme keeps its colours.
 const DRAWING_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -746,10 +744,4 @@ fn flag(element: &Element<'_>, name: &str, part: &str) -> Result<Option<bool>> {
             &format!("{name} is {other:?}, not a boolean"),
         )),
     }
-}
-
-/// An [`ErrorKind::Corrupt`] error on the part `part`.
-fn corrupt(part: &str, why: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
-        .with_location(Location::default().with_part(part))
 }

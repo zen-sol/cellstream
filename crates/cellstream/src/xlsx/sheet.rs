@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 
+use super::broken;
+use super::iso8601::{self, digits};
 use super::package::MAIN_NS;
 use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
@@ -15,8 +17,8 @@ use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    CellRange, ColumnWidths, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location,
-    Result, Style, StyleId, Value,
+    CellRange, ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
+    Style, StyleId, Value,
 };
 
 /// The last 0-based row of the grid (spec §9.0).
@@ -511,8 +513,12 @@ impl<R: Read + Seek> SheetReader<R> {
                         2 => in_cols = element.is(MAIN_NS, "cols"),
                         3 if in_cols && element.is(MAIN_NS, "col") => {
                             let at = |why: &str| {
-                                Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
-                                    .with_location(place(&self.sheet, &self.part, None, None))
+                                broken(why).with_location(place(
+                                    &self.sheet,
+                                    &self.part,
+                                    None,
+                                    None,
+                                ))
                             };
                             let number = |name: &str| -> Result<Option<u32>> {
                                 element.attribute(None, name)?.map_or(Ok(None), |text| {
@@ -598,14 +604,11 @@ impl<R: Read + Seek> SheetReader<R> {
     fn sort_widths(&mut self) -> Result<()> {
         self.widths.sort_unstable_by_key(|&(first, _, _)| first);
         match self.widths.windows(2).find(|pair| pair[1].0 <= pair[0].1) {
-            Some(pair) => Err(Error::new(
-                ErrorKind::Corrupt,
-                format!(
-                    "the xlsx is broken: the columns {} to {} overlap others",
-                    u32::from(pair[1].0) + 1,
-                    u32::from(pair[1].1) + 1
-                ),
-            )
+            Some(pair) => Err(broken(&format!(
+                "the columns {} to {} overlap others",
+                u32::from(pair[1].0) + 1,
+                u32::from(pair[1].1) + 1
+            ))
             .with_location(place(&self.sheet, &self.part, None, None))),
             None => Ok(()),
         }
@@ -651,8 +654,7 @@ impl<R: Read + Seek> SheetReader<R> {
                 XmlEvent::Start(element) => {
                     self.depth += 1;
                     let at = |why: &str| {
-                        Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
-                            .with_location(place(&self.sheet, &self.part, None, None))
+                        broken(why).with_location(place(&self.sheet, &self.part, None, None))
                     };
                     match self.depth {
                         // Spec §5.4: the widths come before the rows.
@@ -875,12 +877,7 @@ fn place(sheet: &str, part: &str, row: Option<u32>, column: Option<u32>) -> Loca
 
 /// An [`ErrorKind::Corrupt`] error at a row or a Cell.
 fn fault(sheet: &str, part: &str, row: u32, column: Option<u32>, why: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}")).with_location(place(
-        sheet,
-        part,
-        Some(row),
-        column,
-    ))
+    broken(why).with_location(place(sheet, part, Some(row), column))
 }
 
 /// What a `<mergeCell>` merges.
@@ -897,13 +894,13 @@ fn parse_range(reference: &str) -> Option<Merge> {
     let (first, last) = reference.split_once(':').unwrap_or((reference, reference));
     let (first, last) = (first.trim(), last.trim());
     let letters = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphabetic());
-    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let numeric = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
     // Spec §5.5 (user decision): whole columns (`A:A`) or whole rows
     // (`1:2`) cover them over the grid.
     let ((row_a, column_a), (row_b, column_b)) = if letters(first) && letters(last) {
         let column = |part: &str| parse_reference(&format!("{part}1")).map(|(_, c)| c);
         ((0, column(first)?), (MAX_ROW, column(last)?))
-    } else if digits(first) && digits(last) {
+    } else if numeric(first) && numeric(last) {
         let row = |part: &str| parse_reference(&format!("A{part}")).map(|(r, _)| r);
         ((row(first)?, 0), (row(last)?, MAX_COLUMN))
     } else {
@@ -964,7 +961,7 @@ fn iso_value(text: &str) -> Option<Value<'static>> {
         None => (Some(text), None),
     };
     let date = match date {
-        Some(date) => Some(iso_date(date)?),
+        Some(date) => Some(iso8601::date(date, false)?),
         None => None,
     };
     let time = match time {
@@ -986,22 +983,6 @@ fn iso_value(text: &str) -> Option<Value<'static>> {
     })
 }
 
-/// `YYYY-MM-DD`.
-fn iso_date(text: &str) -> Option<Date> {
-    let mut parts = text.split('-');
-    let year = fixed_digits(parts.next()?, 4)?;
-    let month = fixed_digits(parts.next()?, 2)?;
-    let day = fixed_digits(parts.next()?, 2)?;
-    if parts.next().is_some() {
-        return None;
-    }
-    Date::new(
-        u16::try_from(year).ok()?,
-        u8::try_from(month).ok()?,
-        u8::try_from(day).ok()?,
-    )
-}
-
 /// `hh:mm`, `hh:mm:ss` or `hh:mm:ss.fff…` (at most microseconds kept); a
 /// time zone is not allowed.
 fn iso_time(text: &str) -> Option<(u8, u8, u8, u32)> {
@@ -1010,10 +991,10 @@ fn iso_time(text: &str) -> Option<(u8, u8, u8, u32)> {
         None => (text, None),
     };
     let mut parts = clock.split(':');
-    let hour = u8::try_from(fixed_digits(parts.next()?, 2)?).ok()?;
-    let minute = u8::try_from(fixed_digits(parts.next()?, 2)?).ok()?;
+    let hour = u8::try_from(digits(parts.next()?, 2)?).ok()?;
+    let minute = u8::try_from(digits(parts.next()?, 2)?).ok()?;
     let second = match parts.next() {
-        Some(second) => u8::try_from(fixed_digits(second, 2)?).ok()?,
+        Some(second) => u8::try_from(digits(second, 2)?).ok()?,
         None if fraction.is_none() => 0,
         None => return None,
     };
@@ -1035,13 +1016,4 @@ fn iso_time(text: &str) -> Option<(u8, u8, u8, u32)> {
         }
     };
     Some((hour, minute, second, micros))
-}
-
-/// The number in exactly `len` ASCII digits.
-fn fixed_digits(text: &str, len: usize) -> Option<u32> {
-    if text.len() == len && text.bytes().all(|digit| digit.is_ascii_digit()) {
-        text.parse().ok()
-    } else {
-        None
-    }
 }
