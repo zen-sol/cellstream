@@ -56,11 +56,7 @@ const ADD_IN: u16 = 0x3A01;
 /// `count` characters of an [MS-XLS] 2.5.296 `XLUnicodeStringNoCch` or the
 /// rest of a 2.5.240 `ShortXLUnicodeString`, after the flags `flags`, as
 /// UTF-16; `None` if the record ends first.
-fn characters<R: Read>(
-    records: &mut Records<R>,
-    count: u8,
-    flags: u8,
-) -> Result<Option<Vec<u16>>> {
+fn characters<R: Read>(records: &mut Records<R>, count: u8, flags: u8) -> Result<Option<Vec<u16>>> {
     let high = flags & 1 == 1;
     // At most 255 characters of two bytes: no allocation from the count.
     let mut buffer = [0; 2 * 255];

@@ -162,7 +162,8 @@ impl<R: Read + Seek> Reader<R> {
         // The copies live as long as the Reader: they count apart from the
         // BoundSheet8 names, which go to `sheets` or are released below.
         let copies = bound.iter().fold(0, |sum: usize, sheet| {
-            sum.saturating_add(sheet.name.len()).saturating_add(NAME_ESTIMATE)
+            sum.saturating_add(sheet.name.len())
+                .saturating_add(NAME_ESTIMATE)
         });
         budget.reserve(copies)?;
         let names = bound.iter().map(|sheet| sheet.name.clone()).collect();
