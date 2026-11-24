@@ -25,7 +25,9 @@ pub(crate) fn fixture(name: &str) -> PathBuf {
 /// Every line of the dump of the Workbook at `path`.
 fn dump(path: &Path) -> cellstream::Result<Vec<String>> {
     let mut lines = Vec::new();
-    crate::dump::dump(path, |line| lines.push(line))?;
+    crate::dump::dump(path, cellstream::ReadOptions::default(), |line| {
+        lines.push(line);
+    })?;
     Ok(lines)
 }
 

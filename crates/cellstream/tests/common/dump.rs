@@ -5,12 +5,17 @@ use std::path::Path;
 
 use cellstream::{ReadOptions, open_path};
 
-/// Calls `line` with every fact of the Workbook at `path`, in order: the
-/// Document Properties, then for each Sheet its name and visibility, its
-/// column widths, each Cell with its Value, Formula and Style by value, and
-/// its merged ranges. Stops at the first error, which it returns.
-pub(crate) fn dump(path: &Path, mut line: impl FnMut(String)) -> cellstream::Result<()> {
-    let mut reader = open_path(path, ReadOptions::default())?;
+/// Calls `line` with every fact of the Workbook at `path`, read with
+/// `options`, in order: the Document Properties, then for each Sheet its
+/// name and visibility, its column widths, each Cell with its Value,
+/// Formula and Style by value, and its merged ranges. Stops at the first
+/// error, which it returns.
+pub(crate) fn dump(
+    path: &Path,
+    options: ReadOptions,
+    mut line: impl FnMut(String),
+) -> cellstream::Result<()> {
+    let mut reader = open_path(path, options)?;
     let sheets: Vec<_> = reader
         .sheets()?
         .iter()
