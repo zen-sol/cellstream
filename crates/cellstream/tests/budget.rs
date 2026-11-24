@@ -3,7 +3,11 @@
 //! default budget, or stops with `MemoryBudgetExceeded` after the same
 //! facts: a smaller budget never changes what is read, nor turns into
 //! another error.
-#![expect(clippy::panic, reason = "a test crate: a failure is a failing test")]
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "the helpers of a test crate: a failure is a failing test"
+)]
 
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -97,12 +101,9 @@ fn unique(row: u32) -> String {
     format!("{row:06} {}", "x".repeat(60))
 }
 
-// Spec §10.2: past half the budget the Shared Strings Table of an xls
-// spills to disk, and every string still reads back. 20,000 strings of 67
-// bytes are 1.3 MB: with a temporary directory that does not exist, the
-// same read is an `Io` error, so the strings did go to disk.
-#[test]
-fn the_shared_strings_of_an_xls_spill_to_disk() {
+/// An xls whose Shared Strings Table spills to disk with the smallest
+/// budget: 20,000 unique strings of 67 bytes, 1.3 MB.
+fn xls_with_unique_strings() -> Vec<u8> {
     let mut writer = Writer::create(Vec::new(), Format::Xls, WriteOptions::default()).unwrap();
     writer.start_sheet("S", &[]).unwrap();
     for row in 0..20_000 {
@@ -111,9 +112,29 @@ fn the_shared_strings_of_an_xls_spill_to_disk() {
             .add_row(row, [(0, CellInput::new(text.as_str()))], None)
             .unwrap();
     }
-    let file = writer.finish().unwrap();
+    writer.finish().unwrap()
+}
+
+/// Workbooks whose Shared Strings Table spills to disk with the smallest
+/// budget, in xlsx and xls: the 5000 long strings of the Excel fixture
+/// `excel-07-shared-strings.xlsx`, and [`xls_with_unique_strings`].
+fn spilling_workbooks() -> [(&'static str, Vec<u8>); 2] {
+    let xlsx = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/files/excel/excel-07-shared-strings.xlsx");
+    [
+        ("xlsx", std::fs::read(xlsx).unwrap()),
+        ("xls", xls_with_unique_strings()),
+    ]
+}
+
+// Spec §10.2: past half the budget the Shared Strings Table of an xls
+// spills to disk, and every string still reads back. That they did go to
+// disk, `a_missing_temp_dir_poisons_the_reader_when_strings_spill` shows.
+#[test]
+fn the_shared_strings_of_an_xls_spill_to_disk() {
+    let file = xls_with_unique_strings();
     let options = ReadOptions::default().memory_budget(SMALLEST);
-    let mut reader = Reader::open(Cursor::new(file.clone()), options.clone()).unwrap();
+    let mut reader = Reader::open(Cursor::new(file), options).unwrap();
     reader.select_sheet(0).unwrap();
     let mut rows = 0;
     while let Some(row) = reader.next_row().unwrap() {
@@ -123,15 +144,44 @@ fn the_shared_strings_of_an_xls_spill_to_disk() {
         rows += 1;
     }
     assert_eq!(rows, 20_000);
-    let dir = tempfile::tempdir().unwrap();
-    let missing = options.temp_dir(dir.path().join("missing"));
-    let mut reader = Reader::open(Cursor::new(file), missing).unwrap();
-    reader.select_sheet(0).unwrap();
-    let error = std::iter::from_fn(|| reader.next_row().transpose().map(Result::err))
-        .flatten()
-        .next()
-        .expect("the strings spill");
-    assert_eq!(error.kind(), ErrorKind::Io);
+}
+
+// Spec §8.2, §10.3: the spill of the Shared Strings Table is lazy, so a
+// temporary directory that does not exist is an `Io` error only when the
+// strings spill; it poisons the Reader.
+#[test]
+fn a_missing_temp_dir_poisons_the_reader_when_strings_spill() {
+    for (format, file) in spilling_workbooks() {
+        let dir = tempfile::tempdir().unwrap();
+        let options = ReadOptions::default()
+            .memory_budget(SMALLEST)
+            .temp_dir(dir.path().join("missing"));
+        let mut reader = Reader::open(Cursor::new(file), options).unwrap();
+        let error = read_error(&mut reader).expect("the strings spill");
+        assert_eq!(error.kind(), ErrorKind::Io, "{format}: {error}");
+        let later = reader.sheets().unwrap_err();
+        assert_eq!(later.kind(), ErrorKind::Usage, "{format}");
+        let source = std::error::Error::source(&later).unwrap();
+        let source = source.downcast_ref::<cellstream::Error>().unwrap();
+        assert_eq!(source.kind(), ErrorKind::Io, "{format}");
+    }
+}
+
+// Spec §10.3: the temporary files of the spill are anonymous: once the
+// Reader is gone, none is left in the temporary directory.
+#[test]
+fn the_spill_leaves_no_temporary_file() {
+    for (format, file) in spilling_workbooks() {
+        let dir = tempfile::tempdir().unwrap();
+        let options = ReadOptions::default()
+            .memory_budget(SMALLEST)
+            .temp_dir(dir.path());
+        let mut reader = Reader::open(Cursor::new(file), options).unwrap();
+        assert!(read_error(&mut reader).is_none(), "{format}");
+        drop(reader);
+        let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
+        assert!(left.is_empty(), "{format}: {left:?}");
+    }
 }
 
 /// The files under `dir` with one of `extensions`, at any depth.
