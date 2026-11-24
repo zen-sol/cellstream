@@ -470,7 +470,10 @@ impl FontSpec {
         } else if is("color") {
             self.color = ColorSpec::of(element, part)?;
         } else if is("name") {
-            self.name = element.attribute(None, "val")?.map(String::from);
+            // [ECMA-376-1] §18.8.29: `CT_FontName/@val` is an ST_Xstring.
+            self.name = element
+                .attribute(None, "val")?
+                .map(|name| decode_xstring(&name).into_owned());
         }
         Ok(())
     }

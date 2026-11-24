@@ -1205,6 +1205,18 @@ mod tests {
     const DEFAULT_FONT: &str =
         "<font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Aptos Narrow\"/></font>";
 
+    // Spec §9.1, [ECMA-376-1] §18.8.29: `name/@val` (`CT_FontName`) is an
+    // `ST_Xstring`: its `_xHHHH_` escapes are decoded, as in `formatCode`.
+    #[test]
+    fn a_font_name_is_an_xstring() {
+        let styles = format!(
+            "<fonts>{DEFAULT_FONT}<font><name val=\"A_x0026_B\"/></font></fonts>\
+             <cellXfs><xf/><xf fontId=\"1\"/></cellXfs>"
+        );
+        let reader = styled(Some(&styles), None).unwrap();
+        assert_eq!(style_of(&reader, 1).font.name.as_deref(), Some("A&B"));
+    }
+
     // Spec §5.3: a Style holds only what differs from cellXfs[0], the
     // default of the Workbook; [ECMA-376-1] §18.8.1, §18.8.22, §18.8.33,
     // §18.8.45; §18.3.1.15 colours, §18.18.3 borders, §18.18.40 and
