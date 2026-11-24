@@ -698,16 +698,15 @@ fn v_align(name: &str) -> Option<VAlign> {
     })
 }
 
-/// The colour of `ARGB` or `RGB` hexadecimal digits; the alpha is dropped
+/// The colour of `ARGB` or `RGB` hexadecimal digits ([ECMA-376-1]
+/// §18.18.86 `ST_UnsignedIntHex`); the alpha is checked, then dropped
 /// (spec §5.3).
 fn parse_rgb(text: &str) -> Option<Color> {
     let text = text.trim();
-    let rgb = match text.len() {
-        8 => text.get(2..)?,
-        6 => text,
-        _ => return None,
-    };
-    let value = u32::from_str_radix(rgb, 16).ok()?;
+    if !matches!(text.len(), 6 | 8) || !text.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    let value = u32::from_str_radix(text, 16).ok()?;
     let [_, r, g, b] = value.to_be_bytes();
     Some(Color::rgb(r, g, b))
 }

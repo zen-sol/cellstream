@@ -1421,6 +1421,10 @@ mod tests {
                 "<color theme=\"3\"/>",
                 "<color indexed=\"0\"/>",
                 "<color indexed=\"1\"/>",
+                // [ECMA-376-1] §18.18.86: the alpha is hexadecimal too,
+                // and there is no sign.
+                "<color rgb=\"ZZFF0000\" indexed=\"12\"/>",
+                "<color rgb=\"FF+F0000\" indexed=\"12\"/>",
             ],
             Some(&theme),
             palette,
@@ -1432,7 +1436,9 @@ mod tests {
                 Some(Color::rgb(0xFF, 0, 0)),
                 None,
                 None,
-                Some(Color::rgb(1, 2, 3))
+                Some(Color::rgb(1, 2, 3)),
+                Some(Color::rgb(0, 0, 0xFF)),
+                Some(Color::rgb(0, 0, 0xFF)),
             ]
         );
     }
