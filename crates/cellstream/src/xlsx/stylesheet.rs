@@ -460,7 +460,13 @@ impl FontSpec {
                 Some(_) => None,
             };
         } else if is("sz") {
-            self.size = number(element, "val", part)?;
+            // [ECMA-376-1] §18.4.11 sz; spec §9.1: a size that is not a
+            // finite number of points above 0 cannot be read.
+            let size: Option<f64> = number(element, "val", part)?;
+            if size.is_some_and(|size| !(size.is_finite() && size > 0.0)) {
+                return Err(corrupt(part, &format!("the font size {size:?} cannot be read")));
+            }
+            self.size = size;
         } else if is("color") {
             self.color = ColorSpec::of(element, part)?;
         } else if is("name") {

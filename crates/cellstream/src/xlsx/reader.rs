@@ -1389,6 +1389,12 @@ mod tests {
     fn broken_styles_are_corrupt() {
         for styles in [
             "<fonts><font><sz val=\"abc\"/></font></fonts>",
+            // Spec §9.1, [ECMA-376-1] §18.4.11: a size that is not finite
+            // or not positive.
+            "<fonts><font><sz val=\"NaN\"/></font></fonts>",
+            "<fonts><font><sz val=\"inf\"/></font></fonts>",
+            "<fonts><font><sz val=\"0\"/></font></fonts>",
+            "<fonts><font><sz val=\"-3\"/></font></fonts>",
             "<cellXfs><xf fontId=\"x\"/></cellXfs>",
             "<cellXfs><xf><alignment wrapText=\"yes\"/></xf></cellXfs>",
             "<fonts><font></fonts>",
