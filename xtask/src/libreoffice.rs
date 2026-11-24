@@ -2,6 +2,7 @@
 //! `LibreOffice` headless, run by hand at the first acceptance of the corpus
 //! snapshots (spec §12).
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -377,13 +378,14 @@ pub fn compare_command(root: &Path, work: &Path, report: &Path) -> Result<(), St
     Ok(())
 }
 
-type Outcome = Result<Vec<(String, Finding)>, String>;
+type Outcome = Result<Vec<SheetFinding>, String>;
 
 /// The counts and the text of the report, from the outcome of each file in
 /// the order of the manifest.
 fn render<'a>(outcomes: impl ExactSizeIterator<Item = (&'a str, Outcome)>) -> (String, String) {
     let files = outcomes.len();
-    let (mut differing, mut differences, mut uncomparable) = (0, 0, 0);
+    let (mut differing, mut differences, mut in_formulas, mut uncomparable, mut no_csv) =
+        (0, 0, 0, 0, 0);
     let mut not_compared = String::new();
     let mut text = String::new();
     for (name, outcome) in outcomes {
@@ -395,20 +397,36 @@ fn render<'a>(outcomes: impl ExactSizeIterator<Item = (&'a str, Outcome)>) -> (S
             Ok(findings) => {
                 differing += 1;
                 let _ = writeln!(text, "{name}");
-                for (sheet, finding) in findings {
-                    if finding.comparable {
-                        differences += 1;
-                    } else {
-                        uncomparable += 1;
-                    }
+                for line in findings {
+                    let (sheet, finding, formula) = match line {
+                        SheetFinding::NoCsv(sheet) => {
+                            no_csv += 1;
+                            let _ = writeln!(text, "  {sheet}: no csv");
+                            continue;
+                        }
+                        SheetFinding::Cell {
+                            sheet,
+                            finding,
+                            formula,
+                        } => (sheet, finding, formula),
+                    };
+                    let mark = match (finding.comparable, formula) {
+                        (false, _) => {
+                            uncomparable += 1;
+                            "(not comparable) "
+                        }
+                        (true, true) => {
+                            in_formulas += 1;
+                            "(formula) "
+                        }
+                        (true, false) => {
+                            differences += 1;
+                            ""
+                        }
+                    };
                     let _ = writeln!(
                         text,
-                        "  {}{sheet}!{}: {} | {:?}",
-                        if finding.comparable {
-                            ""
-                        } else {
-                            "(not comparable) "
-                        },
+                        "  {mark}{sheet}!{}: {} | {:?}",
                         a1(finding.row, finding.column),
                         finding.ours,
                         finding.theirs
@@ -420,7 +438,8 @@ fn render<'a>(outcomes: impl ExactSizeIterator<Item = (&'a str, Outcome)>) -> (S
     let not_compared_count = not_compared.lines().count();
     let summary = format!(
         "{files} files, {not_compared_count} not compared, {differing} with findings: \
-         {differences} differences, {uncomparable} not comparable"
+         {differences} differences, {in_formulas} in Cells with a Formula, \
+         {uncomparable} not comparable, {no_csv} Sheets without csv"
     );
     let _ = write!(text, "\nNot compared:\n{not_compared}");
     (summary, text)
@@ -436,19 +455,11 @@ fn convert(soffice: &str, profile: &Path, path: &Path, csv: &Path) -> Result<(),
     }
     let _ = std::fs::remove_dir_all(csv);
     std::fs::create_dir_all(csv).map_err(|error| error.to_string())?;
-    let absolute = std::path::absolute(profile).map_err(|error| error.to_string())?;
-    let url = format!(
-        "file:///{}",
-        absolute
-            .to_string_lossy()
-            .replace('\\', "/")
-            .trim_start_matches('/')
-    );
     let mut child = Command::new(soffice)
-        .arg(format!("-env:UserInstallation={url}"))
+        .arg(format!("-env:UserInstallation={}", file_url(profile)?))
         .args(["--headless", "--convert-to", CSV_FILTER, "--outdir"])
-        .arg(csv)
-        .arg(path)
+        .arg(file_url(csv)?)
+        .arg(file_url(path)?)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -502,7 +513,7 @@ const SETTINGS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 
 /// The findings of every Sheet of the workbook at `path`, with the name of
 /// their Sheet. `LibreOffice` names the csv of a Sheet `<stem>-<Sheet>.csv`.
-fn compare_file(path: &Path, csv: &Path) -> Result<Vec<(String, Finding)>, String> {
+fn compare_file(path: &Path, csv: &Path) -> Outcome {
     let ours = |error: cellstream::Error| format!("cellstream: {error}");
     let mut reader = open_path(path, ReadOptions::default()).map_err(ours)?;
     let names: Vec<String> = reader
@@ -517,22 +528,62 @@ fn compare_file(path: &Path, csv: &Path) -> Result<Vec<(String, Finding)>, Strin
     let mut findings = Vec::new();
     for (at, name) in names.iter().enumerate() {
         let file = csv.join(format!("{stem}-{name}.csv"));
-        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            findings.push(SheetFinding::NoCsv(name.clone()));
+            continue;
+        };
         let mut comparison = SheetComparison::new(text.trim_start_matches('\u{feff}'));
+        // A Cell with a Formula may differ because LibreOffice computes it
+        // again: the report marks it.
+        let mut formulas = BTreeSet::new();
         reader.select_sheet(at).map_err(ours)?;
         while let Some(row) = reader.next_row().map_err(ours)? {
             for (column, cell) in row.cells() {
                 comparison.cell(row.index(), column, &cell.value());
+                if cell.formula().is_some() {
+                    formulas.insert((row.index() as usize, usize::from(column)));
+                }
             }
         }
-        findings.extend(
-            comparison
-                .finish()
-                .into_iter()
-                .map(|finding| (name.clone(), finding)),
-        );
+        findings.extend(comparison.finish().into_iter().map(|finding| {
+            let formula = formulas.contains(&(finding.row, finding.column));
+            SheetFinding::Cell {
+                sheet: name.clone(),
+                finding,
+                formula,
+            }
+        }));
     }
     Ok(findings)
+}
+
+/// A line of the report for a file.
+enum SheetFinding {
+    /// A Cell that differs or cannot be compared, with its Sheet and
+    /// whether it has a Formula.
+    Cell {
+        sheet: String,
+        finding: Finding,
+        formula: bool,
+    },
+    /// A Sheet `LibreOffice` wrote no csv for.
+    NoCsv(String),
+}
+
+/// The URL `LibreOffice` reads for a local path: a bare path with `%` in
+/// its name would be decoded as a URL.
+fn file_url(path: &Path) -> Result<String, String> {
+    let absolute = std::path::absolute(path).map_err(|error| error.to_string())?;
+    let text = absolute.to_string_lossy().replace('\\', "/");
+    let mut url = "file:///".to_owned();
+    for byte in text.trim_start_matches('/').bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~/:".contains(&byte) {
+            url.push(char::from(byte));
+        } else {
+            let _ = write!(url, "%{byte:02X}");
+        }
+    }
+    Ok(url)
 }
 
 /// `B3` for row 2, column 1.
@@ -758,6 +809,16 @@ mod tests {
                 "Duration(Duration { micros: 3600000000 })",
                 "01:00:01"
             )]
+        );
+    }
+
+    #[test]
+    fn a_path_reaches_libreoffice_as_a_url_with_its_percent_encoded() {
+        let url = file_url(Path::new("/corpus/maldives%20august è.xls")).unwrap();
+        assert!(
+            url.starts_with("file:///")
+                && url.ends_with("/corpus/maldives%2520august%20%C3%A8.xls"),
+            "{url}"
         );
     }
 
