@@ -2392,6 +2392,23 @@ mod tests {
         }
     }
 
+    // Spec §5.6: of two properties with the same identifier the first
+    // wins, also when its value is past the property set.
+    #[test]
+    fn the_first_of_two_properties_wins_even_unreadable() {
+        let code_page = (1, typed(0x0002, &65001_u16.to_le_bytes()));
+        let first = (2, typed(0x001E, &sized(6, b"first\0")));
+        let second = (2, typed(0x001E, &sized(7, b"second\0")));
+        let stream = summary(&[code_page.clone(), first.clone(), second.clone()]);
+        let mut reader = Reader::open(with_summary(&stream), ReadOptions::default()).unwrap();
+        assert_eq!(reader.properties().unwrap().title.as_deref(), Some("first"));
+        let mut stream = summary(&[code_page, first, second]);
+        // The offset of the second pair, the first title.
+        stream[48 + 8 + 8 + 4..48 + 8 + 8 + 8].copy_from_slice(&0xFFFF_FF00_u32.to_le_bytes());
+        let mut reader = Reader::open(with_summary(&stream), ReadOptions::default()).unwrap();
+        assert_eq!(reader.properties().unwrap().title, None);
+    }
+
     // Spec §5.6, §8.2: a SummaryInformation whose structure cannot be read
     // gives Corrupt from properties() only, without poisoning the Reader.
     #[test]
