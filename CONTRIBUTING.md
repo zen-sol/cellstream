@@ -25,6 +25,7 @@ Qui ci sono solo le regole che nessun tool controlla. Ciò che impongono `Cargo.
 - Il CHANGELOG si genera dai commit con git-cliff: ci finiscono solo `feat`, `fix`, `perf` e `revert`, quindi il soggetto di questi commit deve avere senso per chi usa la libreria.
 - Ogni modifica passa da un branch e da una PR verso `main`, anche quella di un agente. L'hook in `.githooks/` rifiuta i commit su `main`; si attiva una volta per clone con `git config core.hooksPath .githooks`.
 - Prima del commit, `scripts/check` esegue gli stessi controlli della CI più `cargo doc`, e con `corpus/files/` presente anche il corpus; `scripts/merge` lo riesegue sulla testa della PR prima di fonderla, perché la CI di GitHub parte solo a mano; nel ciclo TDD, `scripts/check test [argomenti di cargo test]`.
+- Alla fine di una fase, `scripts/check --linux` esegue gli stessi controlli in Ubuntu 24.04 sotto WSL2, sul commit HEAD (le modifiche non committate restano fuori), in un clone in `~/cellstream` con una copia di `corpus/files/`. Si prepara una volta: `wsl --install -d Ubuntu-24.04` da amministratore; in Ubuntu `sudo apt install -y build-essential pkg-config`, [rustup](https://rustup.rs) con `--default-toolchain none` (la toolchain viene da `rust-toolchain.toml`) e `cargo install cargo-deny --locked`.
 
 ## SemVer
 

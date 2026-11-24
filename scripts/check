@@ -4,6 +4,7 @@
 #   scripts/check                  every check, in the order of the CI
 #   scripts/check test [ARGS...]   only `cargo test -q ARGS` (default
 #                                  `-p cellstream`), for the TDD loop
+#   scripts/check --linux          every check in WSL2, at the end of a phase
 #
 # Prints one line per passing step; on a failure, only the lines that
 # matter (errors, warnings, panics, assertions, test results).
@@ -11,6 +12,35 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 relevant='^(error|warning)|-->|^test result|panicked|^  left|^ right|^failures:|^---- '
+
+if [ "${1:-}" = --linux ]; then
+  # From Git Bash on Windows: every check in Ubuntu 24.04 under WSL2, the
+  # image of the old GitHub runner, on the committed HEAD of this clone
+  # (uncommitted changes are not checked). The clone in ~/cellstream lives
+  # on the Linux filesystem, since /mnt/c is slow; the corpus is mirrored
+  # there from corpus/files. The commit is fetched from the common .git
+  # directory, since the .git file of a worktree holds a Windows path.
+  # shellcheck disable=SC2016 # expanded by the bash inside WSL
+  linux='
+    set -eu
+    repo=$(wslpath "$1")
+    corpus=$(wslpath "$3")
+    git() { command git -c safe.directory="*" "$@"; }
+    [ -d cellstream ] || git clone -q "$repo" cellstream
+    cd cellstream
+    git fetch -q "$repo" "$2"
+    git checkout -q --detach "$2"
+    git clean -fdq
+    mkdir -p corpus/files
+    rsync -a --delete "$corpus/" corpus/files/
+    echo "linux $(git log --oneline -1)"
+    exec scripts/check
+  '
+  MSYS_NO_PATHCONV=1 exec wsl.exe -d Ubuntu-24.04 --cd '~' \
+    --exec bash -lc "$linux" _ \
+    "$(git rev-parse --path-format=absolute --git-common-dir)" \
+    "$(git rev-parse HEAD)" "$(pwd -W)/corpus/files"
+fi
 
 if [ "${1:-}" = test ]; then
   shift
