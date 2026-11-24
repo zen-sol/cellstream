@@ -11,7 +11,7 @@ use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-use crate::memory::MemoryBudget;
+use crate::memory::{MemoryBudget, grown};
 use crate::temp::temp_file;
 use crate::{Error, ErrorKind, Result};
 
@@ -218,16 +218,6 @@ impl Spill {
         self.text.seek(SeekFrom::Start(start)).map_err(failed)?;
         self.text.get_mut().read_exact(&mut text).map_err(failed)?;
         String::from_utf8(text).map_err(|_| inconsistent())
-    }
-}
-
-/// The capacity for `need` elements: `capacity` if it is enough, otherwise
-/// double it (at least `need`).
-fn grown(capacity: usize, need: usize) -> usize {
-    if need <= capacity {
-        capacity
-    } else {
-        need.max(capacity.saturating_mul(2))
     }
 }
 

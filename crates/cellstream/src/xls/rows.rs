@@ -12,11 +12,12 @@ use super::cell::error_value;
 use super::container::BOF;
 use super::formula::{FormulaMasters, MasterKind};
 use super::record::kind;
-use super::records::{Records, broken};
+use super::records::{Records, broken, u16_at};
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use crate::columns::xlsx_pixels;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
+use crate::reader::WidthRange;
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::{CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
@@ -96,8 +97,8 @@ pub(super) struct SheetRows {
     /// §9.0).
     last: Option<(u16, u16)>,
     done: bool,
-    /// The column widths as (first column, last column, pixels).
-    widths: Vec<(u16, u16, u16)>,
+    /// The column widths.
+    widths: Vec<WidthRange>,
     /// The last column of the last `ColInfo`, for the order.
     last_width: Option<u16>,
     /// The merged ranges, read with the rows (spec §5.5).
@@ -108,7 +109,7 @@ pub(super) struct SheetRows {
     /// `ShrFmla` or an `Array` follows.
     last_formula: Option<(u16, u16)>,
     /// What the widths and the merged ranges accounted in the budget.
-    reserved: usize,
+    ranges_charge: Charge,
 }
 
 impl SheetRows {
@@ -124,7 +125,7 @@ impl SheetRows {
             merges: Vec::new(),
             masters: FormulaMasters::default(),
             last_formula: None,
-            reserved: 0,
+            ranges_charge: Charge::default(),
         }
     }
 
@@ -137,8 +138,7 @@ impl SheetRows {
     /// Formulas accounted in `budget`, when a Sheet is chosen.
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.masters.release(budget);
-        budget.release(self.reserved);
-        self.reserved = 0;
+        self.ranges_charge.clear(budget);
         self.widths = Vec::new();
         self.merges = Vec::new();
     }
@@ -264,7 +264,7 @@ impl SheetRows {
 
     /// The widths read by [`read_widths`](Self::read_widths), as (first
     /// column, last column, pixels).
-    pub(super) fn widths(&self) -> &[(u16, u16, u16)] {
+    pub(super) fn widths(&self) -> &[WidthRange] {
         &self.widths
     }
 
@@ -280,8 +280,7 @@ impl SheetRows {
     ) -> Result<()> {
         let mut data = [0; 10];
         records.read(&mut data)?;
-        let field = |at: usize| u16::from_le_bytes([data[at], data[at + 1]]);
-        let (first, last, coldx) = (field(0), field(2), field(4));
+        let (first, last, coldx) = (u16_at(&data, 0), u16_at(&data, 2), u16_at(&data, 4));
         if first > last || self.last_width.is_some_and(|previous| first <= previous) {
             return Err(Error::new(
                 ErrorKind::Corrupt,
@@ -295,16 +294,19 @@ impl SheetRows {
         if first > MAX_COLUMN {
             return Ok(());
         }
-        let pixels = if field(8) & HIDDEN != 0 {
+        let pixels = if u16_at(&data, 8) & HIDDEN != 0 {
             0
         } else {
             xlsx_pixels(f64::from(coldx) / 256.0).unwrap_or(0)
         };
-        budget
-            .reserve(WIDTH_ESTIMATE)
+        self.ranges_charge
+            .add(budget, WIDTH_ESTIMATE)
             .map_err(|error| error.with_location(self.location()))?;
-        self.reserved += WIDTH_ESTIMATE;
-        self.widths.push((first, last.min(MAX_COLUMN), pixels));
+        self.widths.push(WidthRange {
+            first,
+            last: last.min(MAX_COLUMN),
+            pixels,
+        });
         Ok(())
     }
 
@@ -332,7 +334,7 @@ impl SheetRows {
         while records.left() >= REF8 {
             let mut data = [0; REF8];
             records.read(&mut data)?;
-            let field = |at: usize| u16::from_le_bytes([data[at], data[at + 1]]);
+            let field = |at: usize| u16_at(&data, at);
             let (rows, columns) = ((field(0), field(2)), (field(4), field(6)));
             let (first_row, last_row) = (rows.0.min(rows.1), rows.0.max(rows.1));
             let (first_column, last_column) = (columns.0.min(columns.1), columns.0.max(columns.1));
@@ -352,10 +354,9 @@ impl SheetRows {
                 last_column,
             );
             if let Some(range) = range {
-                budget
-                    .reserve(RANGE_ESTIMATE)
+                self.ranges_charge
+                    .add(budget, RANGE_ESTIMATE)
                     .map_err(|error| error.with_location(self.location()))?;
-                self.reserved += RANGE_ESTIMATE;
                 self.merges.push(range);
             }
         }
@@ -742,9 +743,8 @@ impl SheetRows {
 }
 
 /// The row, column and XF of [MS-XLS] 2.5.19 Cell at the start of `data`.
-fn cell_header(data: &[u8]) -> (u16, u16, u16) {
-    let field = |at: usize| u16::from_le_bytes([data[at], data[at + 1]]);
-    (field(0), field(2), field(4))
+fn cell_header<const N: usize>(data: &[u8; N]) -> (u16, u16, u16) {
+    (u16_at(data, 0), u16_at(data, 2), u16_at(data, 4))
 }
 
 /// The number of an [MS-XLS] 2.5.217 `RkNumber`: with `fInt` a signed

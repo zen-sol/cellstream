@@ -7,20 +7,15 @@
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+use crate::files::fixture;
 
 pub(crate) type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
 /// A file of a checklist: its name, how it is written into a folder, and
 /// the changes Excel makes to what it reads.
 pub(crate) type Checked = (&'static str, fn(&Path) -> Result, fn(&mut [String]));
-
-pub(crate) fn fixture(name: &str) -> PathBuf {
-    PathBuf::from(format!(
-        "{}/tests/files/excel/{name}",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-}
 
 /// Every line of the dump of the Workbook at `path`.
 fn dump(path: &Path) -> cellstream::Result<Vec<String>> {

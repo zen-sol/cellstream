@@ -2,7 +2,6 @@
 //! `Io` error, never a panic nor another kind of error.
 
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
 
 use cellstream::{ErrorKind, ReadOptions, Reader};
 use proptest::prelude::*;
@@ -10,6 +9,11 @@ use proptest::prelude::*;
 #[path = "common/dump.rs"]
 #[expect(dead_code, reason = "the sources here are not paths")]
 mod dump;
+#[path = "common/files.rs"]
+#[expect(dead_code, reason = "only the fixtures")]
+mod files;
+
+use files::fixture;
 
 /// A Workbook in memory that fails at byte `fail_at`: once it has given
 /// `fail_at` bytes, counted over every read wherever it seeks, a read that
@@ -36,13 +40,6 @@ impl Seek for FailingRead {
     fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
         self.data.seek(to)
     }
-}
-
-/// The fixture `name` saved by Excel desktop.
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/files/excel")
-        .join(name)
 }
 
 /// Fixtures with Document Properties, Shared Strings, Styles, Formulas and

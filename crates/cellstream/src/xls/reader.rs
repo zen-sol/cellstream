@@ -34,8 +34,29 @@ const WORKSHEET_OR_DIALOG: u8 = 0x00;
 const DIALOG: u8 = 0x10;
 /// Bytes accounted for a Sheet besides its name.
 const SHEET_ESTIMATE: usize = 64;
+/// Bytes accounted for the copy of a Sheet name besides its text.
+const NAME_ESTIMATE: usize = 24;
 
 /// Streaming Read of an xls Workbook, one Sheet at a time.
+///
+/// # Examples
+///
+/// ```
+/// use std::io::Cursor;
+///
+/// use cellstream::{ReadOptions, SheetVisibility, WriteOptions};
+///
+/// let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default())?;
+/// writer.start_sheet("Data", &[])?;
+/// let file = writer.finish()?;
+///
+/// let mut reader = cellstream::xls::Reader::open(Cursor::new(file), ReadOptions::default())?;
+/// let sheets = reader.sheets()?;
+/// assert_eq!(sheets[0].name(), "Data");
+/// assert_eq!(sheets[0].visibility(), SheetVisibility::Visible);
+/// reader.select_sheet("data")?;
+/// # Ok::<(), cellstream::Error>(())
+/// ```
 pub struct Reader<R> {
     stream: WorkbookStream<R>,
     budget: MemoryBudget,
@@ -123,7 +144,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Io`] if reading the source fails.
     #[expect(
         clippy::needless_pass_by_value,
-        reason = "the signature of xlsx::Reader::open; the rows of 4.28 keep the options"
+        reason = "the signature of spec §6, like xlsx::Reader::open"
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.memory_budget)?;
@@ -138,6 +159,13 @@ impl<R: Read + Seek> Reader<R> {
         let stylesheet = styles.build(&mut budget)?;
         // Spec §9.2: an XTI counts every BoundSheet8, also charts and
         // macro sheets.
+        // The copies live as long as the Reader: they count apart from the
+        // BoundSheet8 names, which go to `sheets` or are released below.
+        let copies = bound.iter().fold(0, |sum: usize, sheet| {
+            sum.saturating_add(sheet.name.len())
+                .saturating_add(NAME_ESTIMATE)
+        });
+        budget.reserve(copies)?;
         let names = bound.iter().map(|sheet| sheet.name.clone()).collect();
         let mut sheets = Vec::new();
         let mut positions = Vec::new();
@@ -405,7 +433,7 @@ fn read_properties<R: Read + Seek>(
     let mut stream = compound_file.open_stream(&name).map_err(io)?;
     let len = usize::try_from(stream.len()).unwrap_or(usize::MAX);
     budget.reserve(len)?;
-    let mut bytes = Vec::with_capacity(len);
+    let mut bytes = Vec::new();
     let read = stream
         .read_to_end(&mut bytes)
         .map_err(io)
@@ -621,6 +649,22 @@ mod tests {
         let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
         let error = Reader::open(workbook(&many), options).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    // Spec §9.2, §10.1: the names of every BoundSheet8, charts too, stay
+    // with the Reader for the Formulas, and count in the Memory Budget.
+    #[test]
+    fn the_names_kept_for_the_formulas_count_in_the_memory_budget() {
+        let chart = |count: usize| {
+            let mut data = vec![0, 0, 0, 0, 0, 2, 255, 0];
+            data.extend([b'c'; 255]);
+            vec![(kind::BOUND_SHEET8, data); count]
+        };
+        let options = || ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        assert!(Reader::open(workbook(&chart(1)), options()).is_ok());
+        let error = Reader::open(workbook(&chart(2500)), options()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert!(Reader::open(workbook(&chart(2500)), ReadOptions::default()).is_ok());
     }
 
     // Spec §9.1, §9.2: a Workbook without a Shared Strings Table has no
@@ -2366,6 +2410,23 @@ mod tests {
             let title = reader.properties().unwrap().title;
             assert_eq!(title.as_deref(), expected, "code page {code_page}");
         }
+    }
+
+    // Spec §5.6: of two properties with the same identifier the first
+    // wins, also when its value is past the property set.
+    #[test]
+    fn the_first_of_two_properties_wins_even_unreadable() {
+        let code_page = (1, typed(0x0002, &65001_u16.to_le_bytes()));
+        let first = (2, typed(0x001E, &sized(6, b"first\0")));
+        let second = (2, typed(0x001E, &sized(7, b"second\0")));
+        let stream = summary(&[code_page.clone(), first.clone(), second.clone()]);
+        let mut reader = Reader::open(with_summary(&stream), ReadOptions::default()).unwrap();
+        assert_eq!(reader.properties().unwrap().title.as_deref(), Some("first"));
+        let mut stream = summary(&[code_page, first, second]);
+        // The offset of the second pair, the first title.
+        stream[48 + 8 + 8 + 4..48 + 8 + 8 + 8].copy_from_slice(&0xFFFF_FF00_u32.to_le_bytes());
+        let mut reader = Reader::open(with_summary(&stream), ReadOptions::default()).unwrap();
+        assert_eq!(reader.properties().unwrap().title, None);
     }
 
     // Spec §5.6, §8.2: a SummaryInformation whose structure cannot be read

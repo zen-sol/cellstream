@@ -5,13 +5,14 @@ use std::fmt;
 use std::io::{BufReader, Read, Seek};
 
 use super::core::read_properties;
+use super::corrupt;
 use super::package::{MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS};
 use super::rich_values::{RichErrors, RichParts};
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
 use super::sst::decode_xstring;
 use super::stylesheet::{read_stylesheet, read_theme};
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
@@ -438,7 +439,7 @@ struct Relationship {
 /// The relationships of a part, sorted by id, accounted in the budget.
 struct Relationships {
     list: Vec<Relationship>,
-    reserved: usize,
+    charge: Charge,
 }
 
 impl Relationships {
@@ -456,7 +457,7 @@ impl Relationships {
     ) -> Result<Self> {
         let mut relationships = Self {
             list: Vec::new(),
-            reserved: 0,
+            charge: Charge::default(),
         };
         let read = relationships.fill(zip, part, source, budget);
         if let Err(error) = read {
@@ -524,10 +525,9 @@ impl Relationships {
                     + relationship.kind.len()
                     + relationship.target.as_ref().map_or(0, String::len)
                     + ENTRY_ESTIMATE;
-                budget
-                    .reserve(len)
+                self.charge
+                    .add(budget, len)
                     .map_err(|error| error.with_location(Location::default().with_part(part)))?;
-                self.reserved += len;
                 self.list.push(relationship);
             }
         }
@@ -578,8 +578,8 @@ impl Relationships {
         ))
     }
 
-    fn release(self, budget: &mut MemoryBudget) {
-        budget.release(self.reserved);
+    fn release(mut self, budget: &mut MemoryBudget) {
+        self.charge.clear(budget);
     }
 }
 
@@ -605,18 +605,20 @@ fn read_workbook<R: Read + Seek>(
         parts: Vec::new(),
         date1904: false,
     };
-    let mut reserved = 0;
+    // The Sheets stay with the Reader: the charge is given back only if
+    // reading fails.
+    let mut charge = Charge::default();
     let read = parse_workbook(
         &mut xml,
         part,
         relationships,
         budget,
         &mut workbook,
-        &mut reserved,
+        &mut charge,
     );
     xml.release(budget);
     if let Err(error) = read {
-        budget.release(reserved);
+        charge.clear(budget);
         return Err(error);
     }
     Ok(workbook)
@@ -628,7 +630,7 @@ fn parse_workbook<B: std::io::BufRead>(
     relationships: &Relationships,
     budget: &mut MemoryBudget,
     workbook: &mut WorkbookPart,
-    reserved: &mut usize,
+    charge: &mut Charge,
 ) -> Result<()> {
     let mut depth = 0_usize;
     let mut in_sheets = false;
@@ -697,10 +699,9 @@ fn parse_workbook<B: std::io::BufRead>(
         };
         if let Some((name, visibility, target)) = sheet {
             let len = name.len() + target.as_ref().map_or(0, String::len) + ENTRY_ESTIMATE;
-            budget
-                .reserve(len)
+            charge
+                .add(budget, len)
                 .map_err(|error| error.with_location(Location::default().with_part(part)))?;
-            *reserved += len;
             workbook.sheets.push(SheetInfo::new(name, visibility));
             workbook.parts.push(target);
         }
@@ -747,12 +748,6 @@ fn resolve_target(source: &str, target: &str) -> Option<String> {
 /// The error for the missing part `part`.
 fn missing(part: &str) -> Error {
     Error::new(ErrorKind::Corrupt, "a part of the package is missing")
-        .with_location(Location::default().with_part(part))
-}
-
-/// An [`ErrorKind::Corrupt`] error on the part `part`.
-fn corrupt(part: &str, why: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
         .with_location(Location::default().with_part(part))
 }
 
@@ -853,7 +848,8 @@ mod tests {
 
     // Spec §9.0; [ECMA-376-1] §18.2.19, §18.18.68: the worksheets in the
     // order of the file, with their visibility; a chartsheet, a dialogsheet
-    // and a macro sheet are not Sheets.
+    // and a macro sheet are not Sheets. The parts come from the
+    // relationships ([ECMA-376-1] §12.3.23 Workbook, §12.3.24 Worksheet).
     #[test]
     fn sheets_are_the_worksheets_in_order() {
         let source = package(
@@ -921,7 +917,8 @@ mod tests {
 
     // Spec §9.1, [ECMA-376-2] §6.4, §6.5.2: targets are relative to the
     // folder of the source part, or absolute; `\`, `.`, `..`, case and
-    // percent-encoding are tolerated.
+    // percent-encoding are tolerated. The relationships of the package
+    // (§6.5.2.2) and of a part (§6.5.2.3), each a §6.5.3 Relationship.
     #[test]
     fn targets_resolve_against_the_source_part() {
         let source = package(
@@ -1092,8 +1089,8 @@ mod tests {
         }
     }
 
-    // Spec §9.1: xlsx Strict is recognised from the relationship type or the
-    // namespace of the Workbook part, and refused.
+    // Spec §9.1, [ECMA-376-1] §12.3.23: xlsx Strict is recognised from the
+    // relationship type or the namespace of the Workbook part, and refused.
     #[test]
     fn strict_is_unsupported() {
         let strict_rel = "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument";
@@ -1210,7 +1207,9 @@ mod tests {
 
     // Spec §5.3: a Style holds only what differs from cellXfs[0], the
     // default of the Workbook; [ECMA-376-1] §18.8.1, §18.8.22, §18.8.33,
-    // §18.8.45.
+    // §18.8.45; §18.3.1.15 colours, §18.18.3 borders, §18.18.40 and
+    // §18.18.88 alignments, §18.18.85 underlines; [MS-OI29500] 2.1.721:
+    // the cell style under an xf is not applied.
     #[test]
     fn styles_hold_what_differs_from_the_default() {
         let styles = format!(
@@ -1300,7 +1299,9 @@ mod tests {
     // lastClr, the tint with HLSMAX 240 (white with tint -0.5 is `808080`
     // in `theme-colors.ods`), the default palette, theme > rgb > indexed
     // ([MS-OI29500] 2.1.704 a); auto, indexed 64 and a theme past the
-    // scheme are absent.
+    // scheme are absent. The Theme part ([ECMA-376-1] §14.2.7), its
+    // §20.1.6.2 clrScheme of §20.1.2.3.32 srgbClr and sysClr
+    // ([MS-OI29500] 2.1.1242).
     #[test]
     fn colors_resolve_as_excel_does() {
         let colors = font_colors(
@@ -1367,7 +1368,8 @@ mod tests {
     }
 
     // Spec §9.1, [MS-OI29500] 2.1.705 b: Excel ignores what fills 0 and 1
-    // say; styles.xml and the Theme may be missing.
+    // say, and [ECMA-376-1] §18.8.32 a pattern other than solid; styles.xml
+    // (§12.3.20) and the Theme may be missing.
     #[test]
     fn reserved_fills_and_missing_parts_give_the_default() {
         let styles = "<fills><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFF0000\"/></patternFill></fill></fills>\
@@ -1460,6 +1462,41 @@ mod tests {
         let error = Reader::open(source, options).err().unwrap();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("xl/styles.xml"));
+    }
+
+    // Spec §5.3.1, §10.1: of two numFmt with the same identifier the last
+    // wins, and the one it replaces leaves the Memory Budget.
+    #[test]
+    fn a_replaced_number_format_leaves_the_budget() {
+        let mut formats = String::from("<numFmts>");
+        for index in 0..4000 {
+            let code = format!("{index:0>500}");
+            formats.extend(["<numFmt numFmtId=\"164\" formatCode=\"", &code, "\"/>"]);
+        }
+        formats.push_str("</numFmts><cellXfs><xf/><xf numFmtId=\"164\"/></cellXfs>");
+        let source = zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+            ),
+            ("xl/workbook.xml", workbook("<sheets/>")),
+            (
+                "xl/_rels/workbook.xml.rels",
+                rels(&[("rId1", "styles", "styles.xml")]),
+            ),
+            (
+                "xl/styles.xml",
+                format!("<styleSheet xmlns=\"{MAIN_NS}\">{formats}</styleSheet>"),
+            ),
+        ]);
+        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let reader = Reader::open(source, options).unwrap();
+        let last = format!("{:0>500}", 3999);
+        assert_eq!(
+            reader.style(StyleId::from_index(1)).number_format,
+            Some(last)
+        );
     }
 
     fn dedup<T: PartialEq>(items: impl Iterator<Item = T>) -> Vec<T> {
@@ -1648,8 +1685,9 @@ mod tests {
         (column, format!("{value:?}"), style)
     }
 
-    // Spec §9.1, [ECMA-376-1] §18.3.1.4, §18.18.11: the types of a Cell;
-    // `_xHHHH_` decoded; rich text flattened without phonetic guides.
+    // Spec §9.1, [ECMA-376-1] §18.3.1.73, §18.3.1.4, §18.18.11: the types
+    // of a Cell; `_xHHHH_` decoded; rich text flattened without phonetic
+    // guides (§18.4.6 rPh).
     #[test]
     fn cells_give_their_values() {
         let rows = rows_of(
@@ -2125,7 +2163,9 @@ mod tests {
     // of an `_error` Rich Value gives its Error Value; 19 is `#TIMEOUT!`.
     // External (18), an unknown code, a Rich Value that is not an error,
     // an `_error` without `errorType`, a block that is not a Rich Value and
-    // a `vm` past the blocks keep the `<v>` fallback.
+    // a `vm` past the blocks keep the `<v>` fallback. The parts:
+    // [ECMA-376-1] §12.3.10 Metadata, §18.9; [MS-XLSX] 2.1.10, 2.1.11,
+    // 2.4.77, 2.6.163, 2.6.175, 2.6.176, 2.6.180.
     #[test]
     fn rich_errors_read_their_error_type() {
         let codes = [4, 8, 9, 10, 11, 12, 13, 14, 17, 19, 18, 99];
@@ -2531,8 +2571,9 @@ mod tests {
         <si><t>a_x0001_b_x005F_x0041_</t></si><si><t/></si><si/>";
 
     // Spec §9.1, §10.2, [ECMA-376-1] §18.4.8: a `t="s"` Cell names a string
-    // of the Shared Strings Table; rich text flattened without phonetic
-    // guides; `uniqueCount` ignored.
+    // of the Shared Strings Table (§12.3.15, §18.4.9); rich text (§18.4.4
+    // r, §18.4.12 t) flattened without phonetic guides (§18.4.6);
+    // `uniqueCount` ignored.
     #[test]
     fn shared_strings_give_their_text() {
         let mut reader = sheet_with_strings(
@@ -2661,7 +2702,7 @@ mod tests {
         Ok(reader)
     }
 
-    // Spec §5.4, [ECMA-376-1] §18.3.1.13: the widths of `<cols>` in pixels
+    // Spec §5.4, [ECMA-376-1] §18.3.1.17, §18.3.1.13: the widths of `<cols>` in pixels
     // and characters, ranges kept; hidden is 0, without width null, past the
     // grid cut, past 255 characters 255; available before and after rows.
     #[test]

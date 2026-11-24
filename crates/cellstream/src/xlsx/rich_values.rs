@@ -7,7 +7,7 @@
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::package::MAIN_NS;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{ErrorKind, ErrorValue, Result};
@@ -92,10 +92,8 @@ fn error_of(error_type: i64) -> Option<ErrorValue> {
 }
 
 /// Counts one more entry of a table in `budget`.
-fn count(reserved: &mut usize, budget: &mut MemoryBudget) -> Result<()> {
-    budget.reserve(ENTRY_ESTIMATE)?;
-    *reserved += ENTRY_ESTIMATE;
-    Ok(())
+fn count(charge: &mut Charge, budget: &mut MemoryBudget) -> Result<()> {
+    charge.add(budget, ENTRY_ESTIMATE)
 }
 
 /// The table by `vm - 1`, which stays accounted in `budget`.
@@ -109,7 +107,8 @@ fn load<R: Read + Seek>(
     else {
         return Ok(Vec::new());
     };
-    let mut scratch = 0;
+    // The tables of the three parts, given back once the table is built.
+    let mut scratch = Charge::default();
     let read = (|| {
         let keys = read_part(zip, structures, budget, |xml, budget| {
             error_keys(xml, &mut scratch, budget)
@@ -121,9 +120,11 @@ fn load<R: Read + Seek>(
             value_blocks(xml, &mut scratch, budget)
         })?;
         let mut table = Vec::with_capacity(blocks.len());
-        let mut kept = 0;
+        // The table stays with the Reader: its charge is never given back,
+        // the budget goes when the Reader closes.
+        let mut table_charge = Charge::default();
         for rv in blocks {
-            count(&mut kept, budget)?;
+            count(&mut table_charge, budget)?;
             table.push(
                 rv.and_then(|rv| error_types.get(rv).copied().flatten())
                     .and_then(error_of),
@@ -131,7 +132,7 @@ fn load<R: Read + Seek>(
         }
         Ok(table)
     })();
-    budget.release(scratch);
+    scratch.clear(budget);
     read
 }
 
@@ -158,7 +159,7 @@ fn read_part<R: Read + Seek, T: Default>(
 /// `errorType` if the structure is `_error`.
 fn error_keys<B: BufRead>(
     xml: &mut XmlReader<B>,
-    reserved: &mut usize,
+    charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<Vec<Option<usize>>> {
     let mut keys = Vec::new();
@@ -169,7 +170,7 @@ fn error_keys<B: BufRead>(
             XmlEvent::Start(element) => {
                 depth += 1;
                 if depth == 2 && element.is(RICH_NS, "s") {
-                    count(reserved, budget)?;
+                    count(charge, budget)?;
                     let error = element.attribute(None, "t")?.as_deref() == Some("_error");
                     keys.push(error.then_some(usize::MAX));
                     position = 0;
@@ -200,7 +201,7 @@ fn error_keys<B: BufRead>(
 fn error_types<B: BufRead>(
     xml: &mut XmlReader<B>,
     keys: &[Option<usize>],
-    reserved: &mut usize,
+    charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<Vec<Option<i64>>> {
     let mut types: Vec<Option<i64>> = Vec::new();
@@ -216,7 +217,7 @@ fn error_types<B: BufRead>(
             XmlEvent::Start(element) => {
                 depth += 1;
                 if depth == 2 && element.is(RICH_NS, "rv") {
-                    count(reserved, budget)?;
+                    count(charge, budget)?;
                     types.push(None);
                     key = element
                         .attribute(None, "s")?
@@ -256,7 +257,7 @@ fn error_types<B: BufRead>(
 /// Rich Value.
 fn value_blocks<B: BufRead>(
     xml: &mut XmlReader<B>,
-    reserved: &mut usize,
+    charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<Vec<Option<usize>>> {
     // The metadata types, 1-based; the `rvb` of the `XLRICHVALUE` blocks;
@@ -276,15 +277,15 @@ fn value_blocks<B: BufRead>(
                     in_rich_future = element.is(MAIN_NS, "futureMetadata")
                         && element.attribute(None, "name")?.as_deref() == Some(RICH_VALUE_TYPE);
                 } else if depth == 3 && element.is(MAIN_NS, "metadataType") {
-                    count(reserved, budget)?;
+                    count(charge, budget)?;
                     types
                         .push(element.attribute(None, "name")?.as_deref() == Some(RICH_VALUE_TYPE));
                 } else if depth == 3 && element.is(MAIN_NS, "bk") {
                     if in_rich_future {
-                        count(reserved, budget)?;
+                        count(charge, budget)?;
                         rich.push(None);
                     } else if in_values {
-                        count(reserved, budget)?;
+                        count(charge, budget)?;
                         records.push(None);
                     }
                 } else if in_rich_future && element.is(RICH_NS, "rvb") {

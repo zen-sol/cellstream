@@ -4,13 +4,16 @@
 use std::borrow::Cow;
 use std::fs::File;
 use std::io::Cursor;
-use std::path::PathBuf;
+#[path = "common/files.rs"]
+#[expect(dead_code, reason = "no smallest budget here")]
+mod files;
 
 use cellstream::{
     CellInput, CellRange, Color, Date, DateTime, DocumentProperties, Duration, ErrorKind,
     ErrorValue, Format, ReadOptions, Reader, SheetVisibility, Timestamp, Underline, Value,
     WriteOptions, open_path,
 };
+use files::{files, fixture};
 
 // Spec §5.1, §6, §9.1: what the xlsx writer writes, the reader gives back.
 #[test]
@@ -751,18 +754,11 @@ fn excel_xlsx_cell_styles_are_read() {
 // Spec §9.1: the rows of every xlsx fixture read to the end.
 #[test]
 fn excel_xlsx_rows_read_to_the_end() {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/files/excel");
-    let mut names: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .filter(|name| {
-            let extension = std::path::Path::new(name)
-                .extension()
-                .and_then(|e| e.to_str());
-            matches!(extension, Some("xlsx" | "xlsm"))
-        })
+    let names: Vec<String> = files(&fixture(""), &["xlsx", "xlsm"])
+        .iter()
+        .filter_map(|path| path.file_name())
+        .map(|name| name.to_string_lossy().into_owned())
         .collect();
-    names.sort();
     assert!(names.len() > 20);
     // Spec §9.0, [MS-OFFCRYPTO] 2.3.4: the one Excel encrypted is refused.
     let encrypted = "protection-encrypted.xlsx";
@@ -937,12 +933,6 @@ fn excel_xlsx_sheets_are_listed_and_selected() {
     }
 }
 
-fn fixture(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/files/excel")
-        .join(name)
-}
-
 fn kind<T>(result: cellstream::Result<T>) -> ErrorKind {
     match result {
         Ok(_) => panic!("opening succeeded"),
@@ -1070,19 +1060,14 @@ fn read_all(path: &std::path::Path) -> cellstream::Result<Vec<(String, u32, u16)
 /// §9): gives how many there are, and the Cells whose Formula cannot be
 /// translated, as "file Sheet row column", sorted. The encrypted fixture
 /// must give `Encrypted`; any other error fails.
-fn read_every_fixture(extension: &str) -> std::io::Result<(usize, Vec<String>)> {
+fn read_every_fixture(extension: &str) -> (usize, Vec<String>) {
     let mut untranslated = Vec::new();
-    let mut files = 0;
-    for entry in std::fs::read_dir(fixture(""))? {
-        let path = entry?.path();
-        if path.extension().is_none_or(|ext| ext != extension) {
-            continue;
-        }
+    let paths = files(&fixture(""), &[extension]);
+    for path in &paths {
         let name = path
             .file_name()
             .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-        files += 1;
-        match read_all(&path) {
+        match read_all(path) {
             Ok(cells) => untranslated.extend(
                 cells
                     .into_iter()
@@ -1095,7 +1080,7 @@ fn read_every_fixture(extension: &str) -> std::io::Result<(usize, Vec<String>)> 
         }
     }
     untranslated.sort();
-    Ok((files, untranslated))
+    (paths.len(), untranslated)
 }
 
 // Spec §9.2: every xls fixture saved by Excel desktop reads to the end,
@@ -1105,8 +1090,8 @@ fn read_every_fixture(extension: &str) -> std::io::Result<(usize, Vec<String>)> 
 // first Cells of data tables (`array-formulas.xls`).
 #[test]
 fn every_xls_fixture_reads_to_the_end() {
-    let (files, shown) = read_every_fixture("xls").unwrap();
-    assert!(files >= 30, "{files}");
+    let (count, shown) = read_every_fixture("xls");
+    assert!(count >= 30, "{count}");
     assert_eq!(
         shown,
         [
@@ -1131,8 +1116,8 @@ fn every_xls_fixture_reads_to_the_end() {
 // beyond the cap of 64 levels.
 #[test]
 fn every_xlsx_fixture_reads_to_the_end() {
-    let (files, shown) = read_every_fixture("xlsx").unwrap();
-    assert!(files >= 30, "{files}");
+    let (count, shown) = read_every_fixture("xlsx");
+    assert!(count >= 30, "{count}");
     assert_eq!(
         shown,
         [

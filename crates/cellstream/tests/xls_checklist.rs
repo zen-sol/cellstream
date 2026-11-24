@@ -10,6 +10,9 @@ use cellstream::{ReadOptions, Value, open_path};
 mod checklist;
 #[path = "common/dump.rs"]
 mod dump;
+#[path = "common/files.rs"]
+#[expect(dead_code, reason = "only the fixtures")]
+mod files;
 #[path = "../examples/common/formulas.rs"]
 mod formulas;
 #[expect(
@@ -19,7 +22,8 @@ mod formulas;
 #[path = "../examples/common/xls_checklist.rs"]
 mod xls_checklist;
 
-use checklist::{Checked, fixture, number_format, recalculated, report, unchanged};
+use checklist::{Checked, number_format, recalculated, report, unchanged};
+use files::fixture;
 
 // [MS-CFB] 2.2, 2.5: `09-fat-109.xls` and `10-fat-110.xls`, written by
 // `write_rows` with the most rows of 20 numbers that fit in 109 FAT sectors

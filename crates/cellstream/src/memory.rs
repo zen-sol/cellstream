@@ -86,9 +86,115 @@ impl MemoryBudget {
     }
 }
 
+/// The bytes that one structure holds in the Memory Budget, given back
+/// together when it is emptied or dropped by its owner.
+#[derive(Debug, Default)]
+pub(crate) struct Charge(usize);
+
+impl Charge {
+    /// Accounts `bytes` more.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if they do not fit; nothing is
+    /// accounted.
+    pub(crate) fn add(&mut self, budget: &mut MemoryBudget, bytes: usize) -> Result<()> {
+        budget.reserve(bytes)?;
+        self.0 = self.0.saturating_add(bytes);
+        Ok(())
+    }
+
+    /// Gives back `bytes` of this charge, at most what it holds.
+    pub(crate) fn give_back(&mut self, budget: &mut MemoryBudget, bytes: usize) {
+        let bytes = bytes.min(self.0);
+        budget.release(bytes);
+        self.0 -= bytes;
+    }
+
+    /// Gives back everything this charge holds.
+    pub(crate) fn clear(&mut self, budget: &mut MemoryBudget) {
+        budget.release(self.0);
+        self.0 = 0;
+    }
+
+    /// The bytes held.
+    pub(crate) fn bytes(&self) -> usize {
+        self.0
+    }
+
+    /// Appends `piece` to `buffer`, whose capacity this charge holds: the
+    /// capacity grows by doubling, and exactly as accounted.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the grown capacity does not
+    /// fit; `buffer` is left as it was.
+    pub(crate) fn push_str(
+        &mut self,
+        buffer: &mut String,
+        piece: &str,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let need = buffer.len().saturating_add(piece.len());
+        let capacity = grown(self.0, need);
+        if capacity > self.0 {
+            self.add(budget, capacity - self.0)?;
+            buffer.reserve_exact(capacity.saturating_sub(buffer.len()));
+        }
+        buffer.push_str(piece);
+        Ok(())
+    }
+}
+
+/// The capacity for `need` elements: `capacity` if it is enough, otherwise
+/// double it, at least `need`.
+pub(crate) fn grown(capacity: usize, need: usize) -> usize {
+    if need <= capacity {
+        capacity
+    } else {
+        need.max(capacity.saturating_mul(2))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Spec §10.1: a charge holds what it added and gives it back.
+    #[test]
+    fn a_charge_gives_back_what_it_holds() {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut charge = Charge::default();
+        charge.add(&mut budget, 100).unwrap();
+        charge.add(&mut budget, 50).unwrap();
+        charge.give_back(&mut budget, 30);
+        assert_eq!((charge.bytes(), budget.used()), (120, 120));
+        charge.give_back(&mut budget, 1000);
+        assert_eq!((charge.bytes(), budget.used()), (0, 0));
+        charge.add(&mut budget, 10).unwrap();
+        let error = charge.add(&mut budget, MemoryBudget::MIN).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(charge.bytes(), 10);
+        charge.clear(&mut budget);
+        assert_eq!(budget.used(), 0);
+    }
+
+    // Spec §10.1: a buffer grows by doubling, as accounted.
+    #[test]
+    fn a_charged_buffer_doubles() {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut charge = Charge::default();
+        let mut buffer = String::new();
+        charge.push_str(&mut buffer, "abc", &mut budget).unwrap();
+        assert_eq!(charge.bytes(), 3);
+        charge.push_str(&mut buffer, "d", &mut budget).unwrap();
+        assert_eq!(charge.bytes(), 6);
+        assert!(buffer.capacity() <= 6 && buffer == "abcd");
+        assert_eq!(budget.used(), 6);
+        assert_eq!(grown(4, 3), 4);
+        assert_eq!(grown(4, 5), 8);
+        assert_eq!(grown(4, 20), 20);
+    }
 
     #[test]
     fn below_one_mib_is_a_usage_error() {

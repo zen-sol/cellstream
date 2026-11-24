@@ -7,20 +7,21 @@
 //! change of the cell style would overwrite ([MS-OI29500] 2.1.721 a, d, e),
 //! are ignored.
 
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Seek};
 
+use super::corrupt;
 use super::package::MAIN_NS;
 use super::sst::decode_xstring;
 use crate::color::{apply_tint, indexed_color};
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
 use crate::style::difference;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{
-    Border, BorderStyle, Color, Error, ErrorKind, HAlign, Location, Result, Style, Underline,
-    VAlign,
+    Border, BorderStyle, Color, Error, HAlign, Location, Result, Style, Underline, VAlign,
 };
 
 /// The namespace of `DrawingML`, where the Theme keeps its colours.
@@ -46,9 +47,6 @@ pub(super) struct Stylesheet {
     pub(super) styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     pub(super) date_kinds: Vec<Option<DateKind>>,
-    /// The bytes accounted in the Memory Budget, kept while the Reader
-    /// lives.
-    pub(super) reserved: usize,
 }
 
 impl Stylesheet {
@@ -58,7 +56,6 @@ impl Stylesheet {
         Self {
             styles: vec![Style::default()],
             date_kinds: vec![None],
-            reserved: 0,
         }
     }
 }
@@ -235,7 +232,9 @@ struct XfSpec {
 /// What `styles.xml` lists, before resolution.
 #[derive(Default)]
 struct Lists {
-    num_fmts: Vec<(u32, String)>,
+    /// The formats of `numFmt` by identifier; the last of two with the
+    /// same identifier wins.
+    num_fmts: BTreeMap<u32, String>,
     fonts: Vec<FontSpec>,
     /// The colour of each fill, none when it is not solid.
     fills: Vec<Option<ColorSpec>>,
@@ -243,7 +242,9 @@ struct Lists {
     xfs: Vec<XfSpec>,
     /// The custom palette; a slot that is not hexadecimal has no colour.
     palette: Vec<Option<Color>>,
-    reserved: usize,
+    /// The bytes of the lists in the budget, given back once the Styles are
+    /// built.
+    charge: Charge,
 }
 
 /// The part of `styles.xml` being read.
@@ -283,7 +284,7 @@ pub(super) fn read_stylesheet<R: Read + Seek>(
     let read = parse_stylesheet(&mut xml, part, budget, &mut lists);
     xml.release(budget);
     let built = read.and_then(|()| build(&lists, theme, part, budget));
-    budget.release(lists.reserved);
+    lists.charge.clear(budget);
     built
 }
 
@@ -334,7 +335,9 @@ fn parse_stylesheet<B: BufRead>(
                             .attribute(None, "formatCode")?
                             .map_or_else(String::new, |code| decode_xstring(&code).into_owned());
                         lists.reserve(budget, part, code.len())?;
-                        lists.num_fmts.push((id, code));
+                        if let Some(old) = lists.num_fmts.insert(id, code) {
+                            lists.charge.give_back(budget, ENTRY_ESTIMATE + old.len());
+                        }
                     }
                     (3, Section::Fonts) if element.is(MAIN_NS, "font") => {
                         lists.reserve(budget, part, 0)?;
@@ -432,12 +435,9 @@ fn parse_stylesheet<B: BufRead>(
 impl Lists {
     /// Accounts one more entry of `extra` bytes.
     fn reserve(&mut self, budget: &mut MemoryBudget, part: &str, extra: usize) -> Result<()> {
-        let len = ENTRY_ESTIMATE + extra;
-        budget
-            .reserve(len)
-            .map_err(|error| error.with_location(Location::default().with_part(part)))?;
-        self.reserved += len;
-        Ok(())
+        self.charge
+            .add(budget, ENTRY_ESTIMATE + extra)
+            .map_err(|error| error.with_location(Location::default().with_part(part)))
     }
 }
 
@@ -534,27 +534,34 @@ fn build(
     let Some(first) = lists.xfs.first() else {
         return Ok(Stylesheet::default_only());
     };
+    // Each Style is counted before its strings are copied: it keeps at most
+    // these bytes. The default lives while the Styles are built.
+    let style_len =
+        |xf| (ENTRY_ESTIMATE + std::mem::size_of::<Style>()).saturating_add(strings_len(xf, lists));
+    let at_part = |error: Error| error.with_location(Location::default().with_part(part));
+    let mut default_charge = Charge::default();
+    default_charge
+        .add(budget, style_len(first))
+        .map_err(at_part)?;
     let default = full_style(first, lists, theme).0;
+    // The Styles stay with the Reader: their charge is given back only if
+    // building them fails.
+    let mut charge = Charge::default();
     let mut stylesheet = Stylesheet {
         styles: Vec::new(),
         date_kinds: Vec::new(),
-        reserved: 0,
     };
     for xf in &lists.xfs {
-        let (full, kind) = full_style(xf, lists, theme);
-        let style = difference(full, &default);
-        let len = ENTRY_ESTIMATE
-            + std::mem::size_of::<Style>()
-            + style.font.name.as_ref().map_or(0, String::len)
-            + style.number_format.as_ref().map_or(0, String::len);
-        if let Err(error) = budget.reserve(len) {
-            budget.release(stylesheet.reserved);
-            return Err(error.with_location(Location::default().with_part(part)));
+        if let Err(error) = charge.add(budget, style_len(xf)) {
+            charge.clear(budget);
+            default_charge.clear(budget);
+            return Err(at_part(error));
         }
-        stylesheet.reserved += len;
-        stylesheet.styles.push(style);
+        let (full, kind) = full_style(xf, lists, theme);
+        stylesheet.styles.push(difference(full, &default));
         stylesheet.date_kinds.push(kind);
     }
+    default_charge.clear(budget);
     Ok(stylesheet)
 }
 
@@ -605,22 +612,36 @@ fn full_style(xf: &XfSpec, lists: &Lists, theme: &ThemeColors) -> (Style, Option
     style.locked = Some(xf.locked);
     style.hidden = Some(xf.hidden);
     // Spec §5.3.1: a format of the file wins over the built-in one.
-    let custom = lists
-        .num_fmts
-        .iter()
-        .rev()
-        .find(|(id, _)| *id == xf.num_fmt)
-        .map(|(_, code)| code.as_str());
-    let id = u16::try_from(xf.num_fmt).unwrap_or(u16::MAX);
-    let (format, kind) = if let Some(code) = custom {
-        (code, date_kind(code))
+    let (format, kind) = if let Some(code) = lists.num_fmts.get(&xf.num_fmt) {
+        (code.as_str(), date_kind(code))
     } else {
         // The East Asian ids have no string to classify (spec §5.3.1).
+        let id = built_in_id(xf);
         let format = built_in_format(id);
         (format, built_in_date_kind(id).or_else(|| date_kind(format)))
     };
     style.number_format = Some(format.to_owned());
     (style, kind)
+}
+
+/// The identifier of the built-in Number Format of `xf`.
+fn built_in_id(xf: &XfSpec) -> u16 {
+    u16::try_from(xf.num_fmt).unwrap_or(u16::MAX)
+}
+
+/// The bytes of the strings that the Style of `xf` can hold, the font name
+/// and the Number Format, known before the Style is built.
+fn strings_len(xf: &XfSpec, lists: &Lists) -> usize {
+    let name = usize::try_from(xf.font)
+        .ok()
+        .and_then(|index| lists.fonts.get(index))
+        .and_then(|font| font.name.as_ref())
+        .map_or(0, String::len);
+    let format = lists
+        .num_fmts
+        .get(&xf.num_fmt)
+        .map_or_else(|| built_in_format(built_in_id(xf)).len(), String::len);
+    name.saturating_add(format)
 }
 
 /// [ECMA-376-1] §18.18.3 `ST_BorderStyle`; none for an unknown name.
@@ -720,10 +741,4 @@ fn flag(element: &Element<'_>, name: &str, part: &str) -> Result<Option<bool>> {
             &format!("{name} is {other:?}, not a boolean"),
         )),
     }
-}
-
-/// An [`ErrorKind::Corrupt`] error on the part `part`.
-fn corrupt(part: &str, why: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
-        .with_location(Location::default().with_part(part))
 }

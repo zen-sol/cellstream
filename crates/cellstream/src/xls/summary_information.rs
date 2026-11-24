@@ -112,21 +112,17 @@ pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
         .and_then(|count| usize::try_from(count).ok())
         .filter(|&count| count.checked_mul(8).and_then(|n| n.checked_add(8)) <= Some(set.len()))
         .ok_or_else(|| broken("the property identifiers are past the property set"))?;
-    // The first of two properties with the same identifier wins.
-    let mut values: Vec<(u32, &[u8])> = Vec::with_capacity(count);
-    for pair in 0..count {
-        let at = 8 + 8 * pair;
-        let (Some(id), Some(offset)) = (read_u32(set, at), read_u32(set, at + 4)) else {
-            continue;
-        };
-        if values.iter().any(|(seen, _)| *seen == id) {
-            continue;
-        }
-        if let Some(value) = usize::try_from(offset).ok().and_then(|o| set.get(o..)) {
-            values.push((id, value));
-        }
-    }
-    let value = |id: u32| values.iter().find(|(seen, _)| *seen == id).map(|(_, v)| *v);
+    // Spec §5.6: the first of two properties with the same identifier
+    // wins, even when its value cannot be read. One pass over the pairs
+    // for each of the few identifiers read: linear in the pairs.
+    let value = |id: u32| {
+        (0..count)
+            .map(|pair| 8 + 8 * pair)
+            .find(|&at| read_u32(set, at) == Some(id))
+            .and_then(|at| read_u32(set, at + 4))
+            .and_then(|offset| usize::try_from(offset).ok())
+            .and_then(|offset| set.get(offset..))
+    };
     // [MS-OLEPS] 2.18.2: without it the strings cannot be read (user
     // decision 4.30).
     let code_page = value(CODEPAGE)

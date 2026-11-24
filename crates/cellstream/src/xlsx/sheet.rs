@@ -4,19 +4,22 @@
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 
+use super::broken;
+use super::iso8601::{self, digits};
 use super::package::MAIN_NS;
 use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
 use crate::columns::xlsx_pixels;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
+use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer, Shift};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    CellRange, ColumnWidths, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location,
-    Result, Style, StyleId, Value,
+    CellRange, ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
+    Style, StyleId, Value,
 };
 
 /// The last 0-based row of the grid (spec §9.0).
@@ -63,23 +66,23 @@ pub(super) struct SheetReader<R> {
     last_column: Option<u32>,
     /// The text of the current `<v>` or `<is>`, accounted in the budget.
     text: String,
-    text_reserved: usize,
+    text_charge: Charge,
     /// The text of the current `<f>`, accounted in the budget.
     formula: String,
-    formula_reserved: usize,
+    formula_charge: Charge,
     /// The masters of the shared Formulas by `si`, accounted in the budget
     /// (spec §5.2).
     masters: HashMap<u32, Master>,
-    masters_reserved: usize,
+    masters_charge: Charge,
     /// The part has no more events.
     at_end: bool,
     /// The widths of `<cols>` as (first column, last column, pixels).
-    widths: Vec<(u16, u16, u16)>,
+    widths: Vec<WidthRange>,
     /// The merged ranges of `<mergeCells>`, read after the rows.
     merges: Vec<CellRange>,
     merges_read: bool,
     /// The bytes of `widths` and `merges` accounted in the budget.
-    reserved: usize,
+    ranges_charge: Charge,
 }
 
 /// The Cell being read.
@@ -139,16 +142,16 @@ impl<R: Read + Seek> SheetReader<R> {
             last_row: None,
             last_column: None,
             text: String::new(),
-            text_reserved: 0,
+            text_charge: Charge::default(),
             formula: String::new(),
-            formula_reserved: 0,
+            formula_charge: Charge::default(),
             masters: HashMap::new(),
-            masters_reserved: 0,
+            masters_charge: Charge::default(),
             at_end: false,
             widths: Vec::new(),
             merges: Vec::new(),
             merges_read: false,
-            reserved: 0,
+            ranges_charge: Charge::default(),
         }
     }
 
@@ -336,14 +339,14 @@ impl<R: Read + Seek> SheetReader<R> {
                         continue;
                     };
                     let target = if state.in_f {
-                        Some((&mut self.formula, &mut self.formula_reserved))
+                        Some((&mut self.formula, &mut self.formula_charge))
                     } else if state.in_v || state.in_t {
-                        Some((&mut self.text, &mut self.text_reserved))
+                        Some((&mut self.text, &mut self.text_charge))
                     } else {
                         None
                     };
-                    if let Some((buffer, reserved)) = target {
-                        append(buffer, reserved, &piece, budget).map_err(|error| {
+                    if let Some((buffer, charge)) = target {
+                        charge.push_str(buffer, &piece, budget).map_err(|error| {
                             error.with_location(place(
                                 &self.sheet,
                                 &self.part,
@@ -415,17 +418,13 @@ impl<R: Read + Seek> SheetReader<R> {
     /// Gives back what the reader accounted in `budget`.
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.xml.release(budget);
-        budget.release(self.text_reserved);
-        budget.release(self.formula_reserved);
-        budget.release(self.reserved);
-        self.text_reserved = 0;
-        self.formula_reserved = 0;
-        self.formula = String::new();
-        budget.release(self.masters_reserved);
-        self.masters_reserved = 0;
-        self.masters = HashMap::new();
-        self.reserved = 0;
+        self.text_charge.clear(budget);
         self.text = String::new();
+        self.formula_charge.clear(budget);
+        self.formula = String::new();
+        self.masters_charge.clear(budget);
+        self.masters = HashMap::new();
+        self.ranges_charge.clear(budget);
     }
 
     /// Keeps the Formula of the Cell `state` as the master of its group if
@@ -442,7 +441,7 @@ impl<R: Read + Seek> SheetReader<R> {
         let row = self.last_row.unwrap_or(0);
         if !self.masters.contains_key(&si) && !self.formula.trim().is_empty() {
             let bytes = self.formula.len().saturating_add(MASTER_ESTIMATE);
-            budget.reserve(bytes).map_err(|error| {
+            self.masters_charge.add(budget, bytes).map_err(|error| {
                 error.with_location(place(
                     &self.sheet,
                     &self.part,
@@ -450,7 +449,6 @@ impl<R: Read + Seek> SheetReader<R> {
                     Some(state.column),
                 ))
             })?;
-            self.masters_reserved += bytes;
             self.masters.insert(
                 si,
                 Master {
@@ -511,8 +509,12 @@ impl<R: Read + Seek> SheetReader<R> {
                         2 => in_cols = element.is(MAIN_NS, "cols"),
                         3 if in_cols && element.is(MAIN_NS, "col") => {
                             let at = |why: &str| {
-                                Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
-                                    .with_location(place(&self.sheet, &self.part, None, None))
+                                broken(why).with_location(place(
+                                    &self.sheet,
+                                    &self.part,
+                                    None,
+                                    None,
+                                ))
                             };
                             let number = |name: &str| -> Result<Option<u32>> {
                                 element.attribute(None, name)?.map_or(Ok(None), |text| {
@@ -563,11 +565,21 @@ impl<R: Read + Seek> SheetReader<R> {
                                 .filter(|&first| u32::from(first) <= MAX_COLUMN);
                             let end = u16::try_from(max.min(MAX_COLUMN + 1) - 1).ok();
                             if let (Some(pixels), Some(first), Some(end)) = (pixels, first, end) {
-                                budget.reserve(RANGE_ESTIMATE).map_err(|error| {
-                                    error.with_location(place(&self.sheet, &self.part, None, None))
-                                })?;
-                                self.reserved += RANGE_ESTIMATE;
-                                self.widths.push((first, end, pixels));
+                                self.ranges_charge.add(budget, RANGE_ESTIMATE).map_err(
+                                    |error| {
+                                        error.with_location(place(
+                                            &self.sheet,
+                                            &self.part,
+                                            None,
+                                            None,
+                                        ))
+                                    },
+                                )?;
+                                self.widths.push(WidthRange {
+                                    first,
+                                    last: end,
+                                    pixels,
+                                });
                             }
                         }
                         _ => {}
@@ -596,16 +608,12 @@ impl<R: Read + Seek> SheetReader<R> {
     ///
     /// [`ErrorKind::Corrupt`] if two ranges with a width overlap.
     fn sort_widths(&mut self) -> Result<()> {
-        self.widths.sort_unstable_by_key(|&(first, _, _)| first);
-        match self.widths.windows(2).find(|pair| pair[1].0 <= pair[0].1) {
-            Some(pair) => Err(Error::new(
-                ErrorKind::Corrupt,
-                format!(
-                    "the xlsx is broken: the columns {} to {} overlap others",
-                    u32::from(pair[1].0) + 1,
-                    u32::from(pair[1].1) + 1
-                ),
-            )
+        match sort_widths(&mut self.widths) {
+            Some(range) => Err(broken(&format!(
+                "the columns {} to {} overlap others",
+                u32::from(range.first) + 1,
+                u32::from(range.last) + 1
+            ))
             .with_location(place(&self.sheet, &self.part, None, None))),
             None => Ok(()),
         }
@@ -651,8 +659,7 @@ impl<R: Read + Seek> SheetReader<R> {
                 XmlEvent::Start(element) => {
                     self.depth += 1;
                     let at = |why: &str| {
-                        Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}"))
-                            .with_location(place(&self.sheet, &self.part, None, None))
+                        broken(why).with_location(place(&self.sheet, &self.part, None, None))
                     };
                     match self.depth {
                         // Spec §5.4: the widths come before the rows.
@@ -666,10 +673,16 @@ impl<R: Read + Seek> SheetReader<R> {
                                 at(&format!("the merged range {reference:?} cannot be read"))
                             })?;
                             if let Merge::Range(range) = range {
-                                budget.reserve(RANGE_ESTIMATE).map_err(|error| {
-                                    error.with_location(place(&self.sheet, &self.part, None, None))
-                                })?;
-                                self.reserved += RANGE_ESTIMATE;
+                                self.ranges_charge.add(budget, RANGE_ESTIMATE).map_err(
+                                    |error| {
+                                        error.with_location(place(
+                                            &self.sheet,
+                                            &self.part,
+                                            None,
+                                            None,
+                                        ))
+                                    },
+                                )?;
                                 self.merges.push(range);
                             }
                         }
@@ -835,25 +848,6 @@ fn error_value<R: Read + Seek>(
     Ok(rich.unwrap_or_else(|| ErrorValue::from_code(text.trim())))
 }
 
-/// Appends `piece` to `buffer`, accounting its grown capacity in `budget`
-/// (`reserved` bytes so far).
-fn append(
-    buffer: &mut String,
-    reserved: &mut usize,
-    piece: &str,
-    budget: &mut MemoryBudget,
-) -> Result<()> {
-    let need = buffer.len().saturating_add(piece.len());
-    if need > *reserved {
-        let grown = need.max(reserved.saturating_mul(2));
-        budget.reserve(grown - *reserved)?;
-        *reserved = grown;
-        buffer.reserve(grown.saturating_sub(buffer.len()));
-    }
-    buffer.push_str(piece);
-    Ok(())
-}
-
 /// Where a Cell is: its Sheet, part and row.
 struct Where<'a> {
     sheet: &'a str,
@@ -875,12 +869,7 @@ fn place(sheet: &str, part: &str, row: Option<u32>, column: Option<u32>) -> Loca
 
 /// An [`ErrorKind::Corrupt`] error at a row or a Cell.
 fn fault(sheet: &str, part: &str, row: u32, column: Option<u32>, why: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, format!("the xlsx is broken: {why}")).with_location(place(
-        sheet,
-        part,
-        Some(row),
-        column,
-    ))
+    broken(why).with_location(place(sheet, part, Some(row), column))
 }
 
 /// What a `<mergeCell>` merges.
@@ -897,13 +886,13 @@ fn parse_range(reference: &str) -> Option<Merge> {
     let (first, last) = reference.split_once(':').unwrap_or((reference, reference));
     let (first, last) = (first.trim(), last.trim());
     let letters = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphabetic());
-    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let numeric = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
     // Spec §5.5 (user decision): whole columns (`A:A`) or whole rows
     // (`1:2`) cover them over the grid.
     let ((row_a, column_a), (row_b, column_b)) = if letters(first) && letters(last) {
         let column = |part: &str| parse_reference(&format!("{part}1")).map(|(_, c)| c);
         ((0, column(first)?), (MAX_ROW, column(last)?))
-    } else if digits(first) && digits(last) {
+    } else if numeric(first) && numeric(last) {
         let row = |part: &str| parse_reference(&format!("A{part}")).map(|(r, _)| r);
         ((row(first)?, 0), (row(last)?, MAX_COLUMN))
     } else {
@@ -964,7 +953,7 @@ fn iso_value(text: &str) -> Option<Value<'static>> {
         None => (Some(text), None),
     };
     let date = match date {
-        Some(date) => Some(iso_date(date)?),
+        Some(date) => Some(iso8601::date(date, false)?),
         None => None,
     };
     let time = match time {
@@ -986,22 +975,6 @@ fn iso_value(text: &str) -> Option<Value<'static>> {
     })
 }
 
-/// `YYYY-MM-DD`.
-fn iso_date(text: &str) -> Option<Date> {
-    let mut parts = text.split('-');
-    let year = fixed_digits(parts.next()?, 4)?;
-    let month = fixed_digits(parts.next()?, 2)?;
-    let day = fixed_digits(parts.next()?, 2)?;
-    if parts.next().is_some() {
-        return None;
-    }
-    Date::new(
-        u16::try_from(year).ok()?,
-        u8::try_from(month).ok()?,
-        u8::try_from(day).ok()?,
-    )
-}
-
 /// `hh:mm`, `hh:mm:ss` or `hh:mm:ss.fff…` (at most microseconds kept); a
 /// time zone is not allowed.
 fn iso_time(text: &str) -> Option<(u8, u8, u8, u32)> {
@@ -1010,10 +983,10 @@ fn iso_time(text: &str) -> Option<(u8, u8, u8, u32)> {
         None => (text, None),
     };
     let mut parts = clock.split(':');
-    let hour = u8::try_from(fixed_digits(parts.next()?, 2)?).ok()?;
-    let minute = u8::try_from(fixed_digits(parts.next()?, 2)?).ok()?;
+    let hour = u8::try_from(digits(parts.next()?, 2)?).ok()?;
+    let minute = u8::try_from(digits(parts.next()?, 2)?).ok()?;
     let second = match parts.next() {
-        Some(second) => u8::try_from(fixed_digits(second, 2)?).ok()?,
+        Some(second) => u8::try_from(digits(second, 2)?).ok()?,
         None if fraction.is_none() => 0,
         None => return None,
     };
@@ -1035,13 +1008,4 @@ fn iso_time(text: &str) -> Option<(u8, u8, u8, u32)> {
         }
     };
     Some((hour, minute, second, micros))
-}
-
-/// The number in exactly `len` ASCII digits.
-fn fixed_digits(text: &str, len: usize) -> Option<u32> {
-    if text.len() == len && text.bytes().all(|digit| digit.is_ascii_digit()) {
-        text.parse().ok()
-    } else {
-        None
-    }
 }

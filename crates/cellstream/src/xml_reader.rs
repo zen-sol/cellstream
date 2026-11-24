@@ -15,7 +15,7 @@ use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesRef, BytesStart, Event};
 use quick_xml::name::{NamespaceResolver, ResolveResult};
 
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::{Error, ErrorKind, Location, Result};
 
 /// The most elements open at once (spec §9.1): the stack of open elements
@@ -28,8 +28,8 @@ pub(crate) struct XmlReader<R> {
     xml: NsReader<Budgeted<DecodingReader<R>>>,
     /// The bytes of the current event.
     buf: Vec<u8>,
-    /// The bytes of `buf` accounted in the Memory Budget.
-    reserved: usize,
+    /// The capacity of `buf` in the Memory Budget.
+    charge: Charge,
     /// The name of the part, for the errors.
     part: String,
     /// The elements open now.
@@ -73,7 +73,7 @@ impl<R: BufRead> XmlReader<R> {
         Self {
             xml,
             buf: Vec::new(),
-            reserved: 0,
+            charge: Charge::default(),
             part: part.to_owned(),
             depth: 0,
             root_closed: false,
@@ -91,18 +91,17 @@ impl<R: BufRead> XmlReader<R> {
         self.buf.clear();
         // The buffer of the previous event stays accounted until `release`.
         let capacity = self.buf.capacity();
-        if capacity > self.reserved {
-            budget
-                .reserve(capacity - self.reserved)
+        if capacity > self.charge.bytes() {
+            self.charge
+                .add(budget, capacity - self.charge.bytes())
                 .map_err(|error| error.with_location(Location::default().with_part(&self.part)))?;
-            self.reserved = capacity;
         }
         // The buffer can grow to twice the bytes it holds, so an event may
         // take half of the room: the buffer it already has plus what is free.
         let room = budget
             .limit()
             .saturating_sub(budget.used())
-            .saturating_add(self.reserved);
+            .saturating_add(self.charge.bytes());
         self.xml.get_mut().left = room / 2;
         let event = match self.xml.read_event_into(&mut self.buf) {
             Ok(event) => event,
@@ -194,8 +193,7 @@ impl<R: BufRead> XmlReader<R> {
 impl<R> XmlReader<R> {
     /// Gives back to `budget` the buffer of the events and frees it.
     pub(crate) fn release(&mut self, budget: &mut MemoryBudget) {
-        budget.release(self.reserved);
-        self.reserved = 0;
+        self.charge.clear(budget);
         self.buf = Vec::new();
     }
 }

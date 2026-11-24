@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use crate::memory::MemoryBudget;
+use crate::memory::{MemoryBudget, grown};
 use crate::xls::{FormulaContext, FormulaMasters};
 use crate::{
     Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, StyleId, Value,
@@ -203,13 +203,6 @@ impl RowBuffer {
         bytes_len: usize,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let grown = |capacity: usize, need: usize| {
-            if need <= capacity {
-                capacity
-            } else {
-                need.max(capacity.saturating_mul(2))
-            }
-        };
         let text_need = self.text.len().saturating_add(text_len);
         let cells_need = self.cells.len().saturating_add(1);
         let bytes_need = self.bytes.len().saturating_add(bytes_len);
