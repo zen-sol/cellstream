@@ -174,6 +174,7 @@ impl LinkTable {
             // only bounds the reading, which stops where the data ends; the
             // last ExternSheet wins.
             kind::EXTERN_SHEET => {
+                budget.release(self.xtis.len().saturating_mul(ENTRY_ESTIMATE));
                 self.xtis.clear();
                 let mut count = [0; 2];
                 if !records.fill_across(&mut count)? {
@@ -349,6 +350,30 @@ pub(in crate::xls) mod tests {
         )
         .unwrap();
         assert_eq!(links.own_sheets(0), None);
+    }
+
+    // [MS-XLS] 2.4.106 ExternSheet: the last one wins, and the XTIs it
+    // replaces leave the Memory Budget (spec §10.1).
+    #[test]
+    fn a_replaced_extern_sheet_leaves_the_budget() {
+        let used = |records: &[(u16, &[u8])]| {
+            let bytes = stream(records);
+            let mut records = Records::new(Cursor::new(bytes));
+            let mut budget = MemoryBudget::new(1 << 20).unwrap();
+            let mut links = LinkTable::default();
+            while let Some(kind) = records.next().unwrap() {
+                links.read(kind, &mut records, &mut budget).unwrap();
+            }
+            budget.used()
+        };
+        let xtis: &[u8] = &[2, 0, 0, 0, 1, 0, 1, 0, 0, 0, 2, 0, 2, 0];
+        let once = used(&[(kind::SUP_BOOK, OWN), (kind::EXTERN_SHEET, xtis)]);
+        let twice = used(&[
+            (kind::SUP_BOOK, OWN),
+            (kind::EXTERN_SHEET, xtis),
+            (kind::EXTERN_SHEET, xtis),
+        ]);
+        assert_eq!(twice, once);
     }
 
     /// An [MS-XLS] 2.4.150 `Lbl` with `flags` (`fBuiltin` is 0x0020), the

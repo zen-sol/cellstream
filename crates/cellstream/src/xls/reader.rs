@@ -34,6 +34,8 @@ const WORKSHEET_OR_DIALOG: u8 = 0x00;
 const DIALOG: u8 = 0x10;
 /// Bytes accounted for a Sheet besides its name.
 const SHEET_ESTIMATE: usize = 64;
+/// Bytes accounted for the copy of a Sheet name besides its text.
+const NAME_ESTIMATE: usize = 24;
 
 /// Streaming Read of an xls Workbook, one Sheet at a time.
 pub struct Reader<R> {
@@ -138,6 +140,12 @@ impl<R: Read + Seek> Reader<R> {
         let stylesheet = styles.build(&mut budget)?;
         // Spec §9.2: an XTI counts every BoundSheet8, also charts and
         // macro sheets.
+        // The copies live as long as the Reader: they count apart from the
+        // BoundSheet8 names, which go to `sheets` or are released below.
+        let copies = bound.iter().fold(0, |sum: usize, sheet| {
+            sum.saturating_add(sheet.name.len()).saturating_add(NAME_ESTIMATE)
+        });
+        budget.reserve(copies)?;
         let names = bound.iter().map(|sheet| sheet.name.clone()).collect();
         let mut sheets = Vec::new();
         let mut positions = Vec::new();
@@ -621,6 +629,22 @@ mod tests {
         let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
         let error = Reader::open(workbook(&many), options).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    // Spec §9.2, §10.1: the names of every BoundSheet8, charts too, stay
+    // with the Reader for the Formulas, and count in the Memory Budget.
+    #[test]
+    fn the_names_kept_for_the_formulas_count_in_the_memory_budget() {
+        let chart = |count: usize| {
+            let mut data = vec![0, 0, 0, 0, 0, 2, 255, 0];
+            data.extend([b'c'; 255]);
+            vec![(kind::BOUND_SHEET8, data); count]
+        };
+        let options = || ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        assert!(Reader::open(workbook(&chart(1)), options()).is_ok());
+        let error = Reader::open(workbook(&chart(2500)), options()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert!(Reader::open(workbook(&chart(2500)), ReadOptions::default()).is_ok());
     }
 
     // Spec §9.1, §9.2: a Workbook without a Shared Strings Table has no
