@@ -1470,6 +1470,12 @@ mod tests {
             formula(4, 3, six, 5, &exp(4, 2)),
             formula(5, 0, six, 5, &exp(5, 0)),
             shr_fmla([5, 5], [0, 0], 50, &above),
+            // After the String record the ShrFmla comes after another
+            // record: ignored.
+            formula(6, 0, other(0, 0), 5, &exp(6, 0)),
+            string("t"),
+            shr_fmla([6, 7], [0, 0], 5, &above),
+            formula(7, 0, six, 5, &exp(6, 0)),
         ];
         let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
         let n = Value::Number(6.0);
@@ -1486,7 +1492,9 @@ mod tests {
                 (4, 1, n.clone(), None),
                 (4, 2, Value::Number(1.0), None),
                 (4, 3, n.clone(), None),
-                (5, 0, n, None),
+                (5, 0, n.clone(), None),
+                (6, 0, Value::String("t"), None),
+                (7, 0, n, None),
             ]
         );
         assert!(rows[4].get(0).unwrap().has_formula());

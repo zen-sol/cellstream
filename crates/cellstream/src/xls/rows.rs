@@ -507,7 +507,6 @@ impl SheetRows {
             }
             Some(kind::FORMULA) => {
                 let cell = self.formula(records, budget)?;
-                self.last_formula = Some((cell.row, cell.column));
                 self.queue.push_back(cell);
                 Ok(true)
             }
@@ -544,7 +543,13 @@ impl SheetRows {
                 bytes: rest,
             }),
         };
-        cell.content = self.formula_value(&cell, &head[6..14], records, budget)?;
+        let value = &head[6..14];
+        cell.content = self.formula_value(&cell, value, records, budget)?;
+        // Spec §9.2: a ShrFmla, Array or Table right after the Formula, or
+        // between it and its String record, is the master of its Cell;
+        // after the String record it comes after another record.
+        let string_read = value[6..8] == NOT_A_NUMBER && value[0] == 0;
+        self.last_formula = (!string_read).then_some((row, column));
         Ok(cell)
     }
 
