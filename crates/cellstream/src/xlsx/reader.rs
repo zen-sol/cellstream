@@ -1777,7 +1777,9 @@ mod tests {
             "<row r=\"1\"><c r=\"A1\"><v>INF</v></c></row>",
             "<row r=\"1\"><c r=\"A1\"><v>1e999</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"b\"><v>2</v></c></row>",
-            "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-03-01T10:00:00Z</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-03-01T10:00:00+01:00</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>10:00:00Z</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-03-01Z</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-02-30</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"x\"><v>1</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>",
@@ -1794,6 +1796,28 @@ mod tests {
         // Spec §9.0: empty content past the grid without a Style is ignored.
         let past = rows_of("<row r=\"1048577\"><c r=\"XFE1048577\"/></row>").unwrap();
         assert_eq!(past.len(), 0);
+    }
+
+    // Spec §5.1 (4.39c2, user decision): a `t="d"` date and time in UTC,
+    // with the `Z` of ISO 8601 (OpenSpout `sheet_with_all_cell_types.xlsx`),
+    // reads as its DateTime without the zone.
+    #[test]
+    fn an_iso_date_time_in_utc_reads_without_its_zone() {
+        let rows =
+            rows_of("<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2015-06-03T13:21:58Z</v></c></row>")
+                .unwrap();
+        let date = Date::new(2015, 6, 3).unwrap();
+        assert_eq!(
+            rows,
+            [(
+                0,
+                vec![cell(
+                    0,
+                    Value::DateTime(DateTime::new(date, 13, 21, 58, 0).unwrap()),
+                    0
+                )]
+            )]
+        );
     }
 
     // Spec §6: rows come from the selected Sheet; another selection starts
