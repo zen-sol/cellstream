@@ -21,6 +21,8 @@ pub struct Source {
     /// `owner/repo` on GitHub.
     pub repo: String,
     pub commit: String,
+    /// The SPDX license of the repo, as GitHub reports it.
+    pub license: String,
     pub files: Vec<File>,
 }
 
@@ -52,6 +54,7 @@ impl Manifest {
                     name: string(source, "name")?,
                     repo: string(source, "repo")?,
                     commit: string(source, "commit")?,
+                    license: string(source, "license")?,
                     files,
                 })
             })
@@ -59,7 +62,43 @@ impl Manifest {
             .ok_or_else(|| error("a source or a file misses a key"))?;
         Ok(Self { source })
     }
+
+    /// The text of `corpus/manifest.toml`: the header, then one section
+    /// per source.
+    pub fn render(&self) -> String {
+        let quote = |text: &str| Value::String(text.to_owned()).to_string();
+        let mut text = HEADER.to_owned();
+        for source in &self.source {
+            let _ = write!(
+                text,
+                "\n[[source]]\nname = {}\nrepo = {}\ncommit = {}\nlicense = {}\nfiles = [\n",
+                quote(&source.name),
+                quote(&source.repo),
+                quote(&source.commit),
+                quote(&source.license),
+            );
+            for file in &source.files {
+                let _ = writeln!(
+                    text,
+                    "    {{ path = {}, sha256 = {} }},",
+                    quote(&file.path),
+                    quote(&file.sha256)
+                );
+            }
+            text.push_str("]\n");
+        }
+        text
+    }
 }
+
+const HEADER: &str = "\
+# The test corpus (spec §12): the xlsx, xlsm and xls files of other projects,
+# downloaded into corpus/files/<name>/<path> by `cargo xtask corpus fetch`.
+# Only the files, never their test code nor their expected values.
+#
+# Written by `cargo xtask corpus pin <owner/repo>`, one [[source]] per
+# project, pinned to the head of its default branch; never edited by hand.
+";
 
 /// The tables of the array `key`, none when it is missing.
 fn tables<'a>(table: &'a Table, key: &str) -> Option<impl Iterator<Item = &'a Table>> {
@@ -80,13 +119,13 @@ fn string(table: &Table, key: &str) -> Option<String> {
 }
 
 impl Source {
-    /// The raw URL of `file` at the pinned commit.
-    fn url(&self, file: &File) -> String {
+    /// The raw URL of the file at `path` at the pinned commit.
+    fn url(&self, path: &str) -> String {
         let mut url = format!(
             "https://raw.githubusercontent.com/{}/{}/",
             self.repo, self.commit
         );
-        for byte in file.path.bytes() {
+        for byte in path.bytes() {
             if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
                 url.push(char::from(byte));
             } else {
@@ -115,7 +154,7 @@ pub fn fetch(
     let mut failures = Vec::new();
     for source in &manifest.source {
         for file in &source.files {
-            let Some(target) = target(dir, source, file) else {
+            let Some(target) = target(dir, source, &file.path) else {
                 failures.push(format!(
                     "{}/{}: not a relative path",
                     source.name, file.path
@@ -125,7 +164,15 @@ pub fn fetch(
             if std::fs::read(&target).is_ok_and(|bytes| sha256(&bytes) == file.sha256) {
                 continue;
             }
-            if let Err(error) = fetch_file(&source.url(file), &target, &file.sha256, &download) {
+            let result = download(&source.url(&file.path)).and_then(|bytes| {
+                let actual = sha256(&bytes);
+                if actual == file.sha256 {
+                    save(&target, &bytes)
+                } else {
+                    Err(format!("sha256 {actual}, expected {}", file.sha256))
+                }
+            });
+            if let Err(error) = result {
                 failures.push(format!("{}/{}: {error}", source.name, file.path));
             }
         }
@@ -141,26 +188,103 @@ pub fn fetch(
     }
 }
 
-fn target(dir: &Path, source: &Source, file: &File) -> Option<PathBuf> {
-    let path = Path::new(&file.path);
+/// Writes the section of `repo` into `manifest`, pinned to the head of its
+/// default branch, with every xlsx, xlsm and xls of its tree; saves the
+/// files into `dir` on the way. GitHub lists only the paths: no file other
+/// than a spreadsheet is downloaded (clean-room, spec §3). `license`
+/// replaces the one of GitHub, and is needed when GitHub cannot tell it.
+pub fn pin(
+    manifest: &mut Manifest,
+    repo: &str,
+    license: Option<&str>,
+    dir: &Path,
+    download: impl Fn(&str) -> Result<Vec<u8>, String>,
+) -> Result<(), String> {
+    let api = |path: &str| -> Result<serde_json::Value, String> {
+        let url = format!("https://api.github.com/repos/{repo}{path}");
+        serde_json::from_slice(&download(&url)?).map_err(|error| format!("{url}: {error}"))
+    };
+    let missing = |key: &str| format!("{repo}: GitHub gave no {key}");
+    let info = api("")?;
+    let license = license
+        .or_else(|| info["license"]["spdx_id"].as_str())
+        .filter(|license| *license != "NOASSERTION")
+        .ok_or_else(|| {
+            format!(
+                "GitHub cannot tell the license of {repo}: \
+                 give it as `cargo xtask corpus pin {repo} <SPDX>`"
+            )
+        })?
+        .to_owned();
+    let branch = info["default_branch"]
+        .as_str()
+        .ok_or_else(|| missing("default branch"))?;
+    let commit = api(&format!("/commits/{branch}"))?["sha"]
+        .as_str()
+        .ok_or_else(|| missing("commit"))?
+        .to_owned();
+    let tree = api(&format!("/git/trees/{commit}?recursive=1"))?;
+    if tree["truncated"] != false {
+        return Err(format!("{repo}: GitHub truncated the tree"));
+    }
+    let mut paths: Vec<&str> = tree["tree"]
+        .as_array()
+        .ok_or_else(|| missing("tree"))?
+        .iter()
+        .filter(|entry| entry["type"] == "blob")
+        .filter_map(|entry| entry["path"].as_str())
+        .filter(|path| {
+            let extension = path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+            matches!(extension.as_deref(), Some("xlsx" | "xlsm" | "xls"))
+        })
+        .collect();
+    paths.sort_unstable();
+
+    let mut source = Source {
+        name: repo.rsplit('/').next().unwrap_or(repo).to_ascii_lowercase(),
+        repo: repo.to_owned(),
+        commit,
+        license,
+        files: Vec::new(),
+    };
+    for path in paths {
+        let failed = |error: String| format!("{}/{path}: {error}", source.name);
+        let target =
+            target(dir, &source, path).ok_or_else(|| failed("not a relative path".to_owned()))?;
+        let bytes = download(&source.url(path)).map_err(failed)?;
+        save(&target, &bytes).map_err(failed)?;
+        source.files.push(File {
+            path: path.to_owned(),
+            sha256: sha256(&bytes),
+        });
+    }
+    manifest.source.retain(|other| other.name != source.name);
+    manifest.source.push(source);
+    manifest.source.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(())
+}
+
+/// Pins `repo` in `root/manifest.toml`, saving its files into `root/files`.
+pub fn pin_command(root: &Path, repo: &str, license: Option<&str>) -> Result<(), String> {
+    let path = root.join("manifest.toml");
+    let text =
+        std::fs::read_to_string(&path).map_err(|error| format!("corpus/manifest.toml: {error}"))?;
+    let mut manifest = Manifest::parse(&text)?;
+    pin(&mut manifest, repo, license, &root.join("files"), curl)?;
+    std::fs::write(&path, manifest.render())
+        .map_err(|error| format!("corpus/manifest.toml: {error}"))
+}
+
+fn target(dir: &Path, source: &Source, path: &str) -> Option<PathBuf> {
     let relative = |path: &Path| {
         path.components()
             .all(|part| matches!(part, Component::Normal(_)))
     };
+    let path = Path::new(path);
     (relative(Path::new(&source.name)) && relative(path)).then(|| dir.join(&source.name).join(path))
 }
 
-fn fetch_file(
-    url: &str,
-    target: &Path,
-    expected: &str,
-    download: impl Fn(&str) -> Result<Vec<u8>, String>,
-) -> Result<(), String> {
-    let bytes = download(url)?;
-    let actual = sha256(&bytes);
-    if actual != expected {
-        return Err(format!("sha256 {actual}, expected {expected}"));
-    }
+fn save(target: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
@@ -300,5 +424,150 @@ files = [
             "{error}"
         );
         assert!(!dir.path().join("b.xls").exists());
+    }
+
+    const PINNED: &str = "89abcdef0123456789abcdef0123456789abcdef";
+
+    // The GitHub REST API: the repo, the head of its default branch, the
+    // recursive tree; then the raw files at the pinned commit.
+    fn github(url: &str) -> Result<Vec<u8>, String> {
+        let raw = format!("https://raw.githubusercontent.com/owner/Demo/{PINNED}/");
+        let body = match url {
+            "https://api.github.com/repos/owner/Demo" => {
+                r#"{"default_branch": "trunk", "license": {"spdx_id": "Apache-2.0"}}"#
+            }
+            "https://api.github.com/repos/owner/Demo/commits/trunk" => {
+                &format!(r#"{{"sha": "{PINNED}"}}"#)
+            }
+            u if u
+                == format!(
+                    "https://api.github.com/repos/owner/Demo/git/trees/{PINNED}?recursive=1"
+                ) =>
+            {
+                r#"{"truncated": false, "tree": [
+                    {"path": "src/lib.rs", "type": "blob"},
+                    {"path": "data/z.xls", "type": "blob"},
+                    {"path": "data/b.XLSM", "type": "blob"},
+                    {"path": "data/a b.xlsx", "type": "blob"},
+                    {"path": "data/sub.xlsx", "type": "tree"},
+                    {"path": "data/c.xlsb", "type": "blob"}
+                ]}"#
+            }
+            u if u == format!("{raw}data/a%20b.xlsx") => "a",
+            u if u == format!("{raw}data/b.XLSM") => "b",
+            u if u == format!("{raw}data/z.xls") => "abc",
+            _ => return Err(format!("404 {url}")),
+        };
+        Ok(body.as_bytes().to_vec())
+    }
+
+    #[test]
+    fn pin_writes_the_section_of_the_repo_with_its_spreadsheets() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut manifest = Manifest { source: Vec::new() };
+
+        pin(&mut manifest, "owner/Demo", None, dir.path(), github).unwrap();
+
+        assert_eq!(
+            manifest.render(),
+            format!(
+                r#"{HEADER}
+[[source]]
+name = "demo"
+repo = "owner/Demo"
+commit = "{PINNED}"
+license = "Apache-2.0"
+files = [
+    {{ path = "data/a b.xlsx", sha256 = "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb" }},
+    {{ path = "data/b.XLSM", sha256 = "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d" }},
+    {{ path = "data/z.xls", sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" }},
+]
+"#
+            )
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("demo/data/z.xls")).unwrap(),
+            b"abc"
+        );
+    }
+
+    #[test]
+    fn pin_replaces_the_section_of_the_repo_and_keeps_the_others_in_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut manifest = Manifest::parse(
+            &MANIFEST
+                .replace("\"demo\"", "\"zeta\"")
+                .replace("owner/demo", "owner/zeta"),
+        )
+        .unwrap();
+        pin(&mut manifest, "owner/Demo", None, dir.path(), github).unwrap();
+        manifest.source[0].commit = "old".to_owned();
+
+        pin(&mut manifest, "owner/Demo", None, dir.path(), github).unwrap();
+
+        let names: Vec<_> = manifest
+            .source
+            .iter()
+            .map(|s| (&*s.name, &*s.commit))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("demo", PINNED),
+                ("zeta", "0123456789abcdef0123456789abcdef01234567")
+            ]
+        );
+        let again = Manifest::parse(&manifest.render()).unwrap();
+        assert_eq!(again.render(), manifest.render());
+    }
+
+    // GitHub cannot always tell the license (NOASSERTION, or none): then it
+    // must be given, and a given license wins.
+    #[test]
+    fn pin_asks_for_the_license_github_cannot_tell() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut manifest = Manifest { source: Vec::new() };
+        let unknown = |url: &str| {
+            github(url).map(|body| {
+                String::from_utf8(body)
+                    .unwrap()
+                    .replace("Apache-2.0", "NOASSERTION")
+                    .into_bytes()
+            })
+        };
+
+        let error = pin(&mut manifest, "owner/Demo", None, dir.path(), unknown).unwrap_err();
+        assert!(error.contains("corpus pin owner/Demo <SPDX>"), "{error}");
+        assert!(manifest.source.is_empty());
+
+        pin(
+            &mut manifest,
+            "owner/Demo",
+            Some("MIT"),
+            dir.path(),
+            unknown,
+        )
+        .unwrap();
+        pin(&mut manifest, "owner/Demo", Some("MIT"), dir.path(), github).unwrap();
+        assert_eq!(manifest.source[0].license, "MIT");
+    }
+
+    #[test]
+    fn pin_refuses_a_truncated_tree() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut manifest = Manifest { source: Vec::new() };
+
+        let error = pin(&mut manifest, "owner/Demo", None, dir.path(), |url| {
+            github(url).map(|body| {
+                String::from_utf8(body)
+                    .unwrap()
+                    .replace(r#""truncated": false"#, r#""truncated": true"#)
+                    .into_bytes()
+            })
+        })
+        .unwrap_err();
+
+        assert!(error.contains("truncated"), "{error}");
+        assert!(manifest.source.is_empty());
     }
 }
