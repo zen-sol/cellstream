@@ -36,6 +36,8 @@ unused-allowed-license = "allow"
 [bans]
 multiple-versions = "deny"
 wildcards = "deny"
+# A path dependency of a crate that is not published (xtask) has no version.
+allow-wildcard-paths = true
 
 [sources]
 unknown-registry = "deny"

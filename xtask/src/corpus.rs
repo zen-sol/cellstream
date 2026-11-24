@@ -294,7 +294,9 @@ pub fn pin_command(root: &Path, repo: &str, license: Option<&str>) -> Result<(),
         .map_err(|error| format!("corpus/manifest.toml: {error}"))
 }
 
-fn target(dir: &Path, source: &Source, path: &str) -> Option<PathBuf> {
+/// Where a file of `source` goes under `dir`; `None` for a path that would
+/// leave its folder.
+pub fn target(dir: &Path, source: &Source, path: &str) -> Option<PathBuf> {
     let relative = |path: &Path| {
         path.components()
             .all(|part| matches!(part, Component::Normal(_)))

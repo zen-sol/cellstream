@@ -4,9 +4,13 @@
 //!   from `corpus/files/` and checks their sha256 (spec §12);
 //! - `corpus pin <owner/repo> [SPDX]`: pins a GitHub repo in the manifest,
 //!   with every xlsx, xlsm and xls of its default branch; the license is
-//!   needed when GitHub cannot tell it.
+//!   needed when GitHub cannot tell it;
+//! - `corpus compare`: compares the Values cellstream reads with the csv
+//!   export of `LibreOffice` (`CELLSTREAM_SOFFICE`), report in
+//!   `target/libreoffice-compare.txt`.
 
 mod corpus;
+mod libreoffice;
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -20,7 +24,18 @@ fn main() -> ExitCode {
         ["corpus", "fetch"] => corpus::fetch_command(&root),
         ["corpus", "pin", repo] => corpus::pin_command(&root, repo, None),
         ["corpus", "pin", repo, license] => corpus::pin_command(&root, repo, Some(license)),
-        _ => Err("usage: cargo xtask corpus fetch | corpus pin <owner/repo> [SPDX]".to_owned()),
+        ["corpus", "compare"] => {
+            let target = root.join("../target");
+            libreoffice::compare_command(
+                &root,
+                &target.join("libreoffice-compare"),
+                &target.join("libreoffice-compare.txt"),
+            )
+        }
+        _ => Err(
+            "usage: cargo xtask corpus fetch | corpus pin <owner/repo> [SPDX] | corpus compare"
+                .to_owned(),
+        ),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
