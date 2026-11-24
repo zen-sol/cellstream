@@ -1469,6 +1469,41 @@ mod tests {
         assert_eq!(error.location().part(), Some("xl/styles.xml"));
     }
 
+    // Spec §5.3.1, §10.1: of two numFmt with the same identifier the last
+    // wins, and the one it replaces leaves the Memory Budget.
+    #[test]
+    fn a_replaced_number_format_leaves_the_budget() {
+        let mut formats = String::from("<numFmts>");
+        for index in 0..4000 {
+            let code = format!("{index:0>500}");
+            formats.push_str(&format!("<numFmt numFmtId=\"164\" formatCode=\"{code}\"/>"));
+        }
+        formats.push_str("</numFmts><cellXfs><xf/><xf numFmtId=\"164\"/></cellXfs>");
+        let source = zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+            ),
+            ("xl/workbook.xml", workbook("<sheets/>")),
+            (
+                "xl/_rels/workbook.xml.rels",
+                rels(&[("rId1", "styles", "styles.xml")]),
+            ),
+            (
+                "xl/styles.xml",
+                format!("<styleSheet xmlns=\"{MAIN_NS}\">{formats}</styleSheet>"),
+            ),
+        ]);
+        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let reader = Reader::open(source, options).unwrap();
+        let last = format!("{:0>500}", 3999);
+        assert_eq!(
+            reader.style(StyleId::from_index(1)).number_format,
+            Some(last)
+        );
+    }
+
     fn dedup<T: PartialEq>(items: impl Iterator<Item = T>) -> Vec<T> {
         let mut unique = Vec::new();
         for item in items {

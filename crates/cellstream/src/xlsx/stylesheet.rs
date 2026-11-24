@@ -7,6 +7,7 @@
 //! change of the cell style would overwrite ([MS-OI29500] 2.1.721 a, d, e),
 //! are ignored.
 
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::package::MAIN_NS;
@@ -235,7 +236,9 @@ struct XfSpec {
 /// What `styles.xml` lists, before resolution.
 #[derive(Default)]
 struct Lists {
-    num_fmts: Vec<(u32, String)>,
+    /// The formats of `numFmt` by identifier; the last of two with the
+    /// same identifier wins.
+    num_fmts: BTreeMap<u32, String>,
     fonts: Vec<FontSpec>,
     /// The colour of each fill, none when it is not solid.
     fills: Vec<Option<ColorSpec>>,
@@ -334,7 +337,11 @@ fn parse_stylesheet<B: BufRead>(
                             .attribute(None, "formatCode")?
                             .map_or_else(String::new, |code| decode_xstring(&code).into_owned());
                         lists.reserve(budget, part, code.len())?;
-                        lists.num_fmts.push((id, code));
+                        if let Some(old) = lists.num_fmts.insert(id, code) {
+                            let len = ENTRY_ESTIMATE + old.len();
+                            budget.release(len);
+                            lists.reserved -= len;
+                        }
                     }
                     (3, Section::Fonts) if element.is(MAIN_NS, "font") => {
                         lists.reserve(budget, part, 0)?;
@@ -534,6 +541,14 @@ fn build(
     let Some(first) = lists.xfs.first() else {
         return Ok(Stylesheet::default_only());
     };
+    // Each Style is counted before its strings are copied: it keeps at most
+    // these bytes. The default lives while the Styles are built.
+    let style_len =
+        |xf| (ENTRY_ESTIMATE + std::mem::size_of::<Style>()).saturating_add(strings_len(xf, lists));
+    let default_len = style_len(first);
+    budget
+        .reserve(default_len)
+        .map_err(|error| error.with_location(Location::default().with_part(part)))?;
     let default = full_style(first, lists, theme).0;
     let mut stylesheet = Stylesheet {
         styles: Vec::new(),
@@ -541,20 +556,17 @@ fn build(
         reserved: 0,
     };
     for xf in &lists.xfs {
-        let (full, kind) = full_style(xf, lists, theme);
-        let style = difference(full, &default);
-        let len = ENTRY_ESTIMATE
-            + std::mem::size_of::<Style>()
-            + style.font.name.as_ref().map_or(0, String::len)
-            + style.number_format.as_ref().map_or(0, String::len);
+        let len = style_len(xf);
         if let Err(error) = budget.reserve(len) {
-            budget.release(stylesheet.reserved);
+            budget.release(stylesheet.reserved.saturating_add(default_len));
             return Err(error.with_location(Location::default().with_part(part)));
         }
         stylesheet.reserved += len;
-        stylesheet.styles.push(style);
+        let (full, kind) = full_style(xf, lists, theme);
+        stylesheet.styles.push(difference(full, &default));
         stylesheet.date_kinds.push(kind);
     }
+    budget.release(default_len);
     Ok(stylesheet)
 }
 
@@ -605,22 +617,36 @@ fn full_style(xf: &XfSpec, lists: &Lists, theme: &ThemeColors) -> (Style, Option
     style.locked = Some(xf.locked);
     style.hidden = Some(xf.hidden);
     // Spec §5.3.1: a format of the file wins over the built-in one.
-    let custom = lists
-        .num_fmts
-        .iter()
-        .rev()
-        .find(|(id, _)| *id == xf.num_fmt)
-        .map(|(_, code)| code.as_str());
-    let id = u16::try_from(xf.num_fmt).unwrap_or(u16::MAX);
-    let (format, kind) = if let Some(code) = custom {
-        (code, date_kind(code))
+    let (format, kind) = if let Some(code) = lists.num_fmts.get(&xf.num_fmt) {
+        (code.as_str(), date_kind(code))
     } else {
         // The East Asian ids have no string to classify (spec §5.3.1).
+        let id = built_in_id(xf);
         let format = built_in_format(id);
         (format, built_in_date_kind(id).or_else(|| date_kind(format)))
     };
     style.number_format = Some(format.to_owned());
     (style, kind)
+}
+
+/// The identifier of the built-in Number Format of `xf`.
+fn built_in_id(xf: &XfSpec) -> u16 {
+    u16::try_from(xf.num_fmt).unwrap_or(u16::MAX)
+}
+
+/// The bytes of the strings that the Style of `xf` can hold, the font name
+/// and the Number Format, known before the Style is built.
+fn strings_len(xf: &XfSpec, lists: &Lists) -> usize {
+    let name = usize::try_from(xf.font)
+        .ok()
+        .and_then(|index| lists.fonts.get(index))
+        .and_then(|font| font.name.as_ref())
+        .map_or(0, String::len);
+    let format = lists
+        .num_fmts
+        .get(&xf.num_fmt)
+        .map_or_else(|| built_in_format(built_in_id(xf)).len(), String::len);
+    name.saturating_add(format)
 }
 
 /// [ECMA-376-1] §18.18.3 `ST_BorderStyle`; none for an unknown name.
