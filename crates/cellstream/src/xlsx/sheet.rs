@@ -922,7 +922,9 @@ fn parse_reference(reference: &str) -> Option<(u32, u32)> {
 /// anything else.
 fn iso_value(text: &str) -> Option<Value<'static>> {
     let (date, time) = match text.split_once('T') {
-        Some((date, time)) => (Some(date), Some(time)),
+        // Spec §5.1 (user decision): a date and time in UTC drops its `Z`;
+        // any other zone stays unread.
+        Some((date, time)) => (Some(date), Some(time.strip_suffix('Z').unwrap_or(time))),
         None if text.contains(':') => (None, Some(text)),
         None => (Some(text), None),
     };
