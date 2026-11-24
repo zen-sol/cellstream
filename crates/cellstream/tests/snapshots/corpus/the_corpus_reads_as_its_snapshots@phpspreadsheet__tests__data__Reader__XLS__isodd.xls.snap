@@ -1,0 +1,17 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/isodd.xls
+---
+property title Some("Untitled Spreadsheet")
+property subject None
+property author Some("Unknown Creator")
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1715784306 })
+property modified Some(Timestamp { seconds: 1715785824 })
+sheet 0 Worksheet Visible
+width 0 0..=2 64
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Bool(true) Some("=ISODD(5)") s0
+cell 0 0 1 Bool(false) Some("=ISEVEN(5)") s0

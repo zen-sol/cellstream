@@ -1,0 +1,35 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/samples/templates/32readwriteScatterChart8.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1654063655 })
+property modified Some(Timestamp { seconds: 1657830813 })
+sheet 0 Worksheet Visible
+width 0 0 71
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("metric1") None s0
+cell 0 0 2 String("metric2") None s0
+cell 0 0 3 String("metric3") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy/mm/dd;@") }
+cell 0 1 0 Date(Date { year: 2021, month: 1, day: 1 }) None s1
+cell 0 1 1 Number(12.1) None s0
+cell 0 1 2 Number(15.1) None s0
+cell 0 1 3 Number(21.1) None s0
+cell 0 2 0 Date(Date { year: 2021, month: 4, day: 1 }) None s1
+cell 0 2 1 Number(56.2) None s0
+cell 0 2 2 Number(73.2) None s0
+cell 0 2 3 Number(86.2) None s0
+cell 0 3 0 Date(Date { year: 2021, month: 7, day: 1 }) None s1
+cell 0 3 1 Number(52.2) None s0
+cell 0 3 2 Number(61.2) None s0
+cell 0 3 3 Number(69.2) None s0
+cell 0 4 0 Date(Date { year: 2021, month: 10, day: 1 }) None s1
+cell 0 4 1 Number(30.2) None s0
+cell 0 4 2 Number(32.2) None s0
+cell 0 4 3 Number(24.2) None s0

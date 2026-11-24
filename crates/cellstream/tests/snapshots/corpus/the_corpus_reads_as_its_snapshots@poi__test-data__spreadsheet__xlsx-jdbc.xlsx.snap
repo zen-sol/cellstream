@@ -1,0 +1,20 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/xlsx-jdbc.xlsx
+---
+property title None
+property subject None
+property author Some("Apache POI")
+property keywords None
+property description None
+property last_modified_by Some("Yegor Kozlov")
+property created Some(Timestamp { seconds: 1243080244 })
+property modified Some(Timestamp { seconds: 1243065846 })
+sheet 0 Sheet_number_1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Column_1") None s0
+cell 0 0 1 String("Column_2_Extended") None s0
+cell 0 0 2 String("Column_3") None s0
+cell 0 1 0 String("A Very large string in column 1 AAAAAAAAAAAAAAAAAAAAA") None s0
+cell 0 1 1 String("foo") None s0
+cell 0 1 2 String("bar") None s0

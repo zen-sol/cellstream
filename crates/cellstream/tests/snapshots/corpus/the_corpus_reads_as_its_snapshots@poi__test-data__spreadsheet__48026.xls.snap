@@ -1,0 +1,258 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/48026.xls
+---
+property title Some("Carrefour")
+property subject Some("Leaflet Monitor")
+property author Some("Aleš Müller")
+property keywords None
+property description None
+property last_modified_by Some("Tomáš Procházka")
+property created Some(Timestamp { seconds: 994769480 })
+property modified Some(Timestamp { seconds: 1256029692 })
+sheet 0 vyrobky_20040908 Visible
+width 0 0 107
+width 0 1 52
+width 0 2 48
+width 0 3..=4 61
+width 0 5 277
+width 0 6 43
+width 0 7 37
+width 0 8 44
+width 0 9..=10 52
+width 0 11 175
+width 0 12 30
+width 0 13 42
+width 0 14 76
+width 0 15 48
+width 0 16 64
+width 0 17 12
+width 0 18..=22 0
+width 0 23 110
+width 0 24..=25 66
+width 0 26 64
+width 0 27 66
+width 0 28..=255 64
+style 0 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Assortment_category") None s0
+style 1 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("Leaflet__") None s1
+cell 0 0 2 String("Republic") None s1
+style 2 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d/m/yyyy;@") }
+cell 0 0 3 String("Date_from") None s2
+cell 0 0 4 String("Date_to") None s2
+style 3 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 5 String("Product") None s3
+style 4 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 6 String("Volume") None s4
+cell 0 0 7 String("Unit") None s4
+style 5 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 8 String("Price_info") None s5
+style 6 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 0 9 String("Price_Action") None s6
+style 7 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 0 10 String("Price_Off_Action") None s7
+style 8 Style { font: Font { name: Some("Sans EE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 11 String("Note") None s8
+cell 0 0 12 String("Akce") None s1
+cell 0 0 13 String("Akce2") None s1
+style 9 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 14 String("Code_article") None s9
+style 10 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 15 String("Vyhoda") None s10
+style 11 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 192, g: 192, b: 192 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 23 Empty None s11
+cell 0 0 24 Empty None s11
+cell 0 0 25 Empty None s11
+style 12 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 192, g: 192, b: 192 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 26 Empty None s12
+style 13 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(7.0) None s13
+style 14 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("sk") None s14
+style 15 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d/m/yyyy;@") }
+cell 0 1 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 1 4 Date(Date { year: 2009, month: 11, day: 2 }) None s15
+style 16 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 5 String("Ryža guľatozrnná 1 kg") None s16
+cell 0 1 6 Number(1.0) None s14
+cell 0 1 7 String("kg") None s14
+style 17 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 1 9 Number(23.8) None s17
+cell 0 1 10 Number(35.85) None s17
+cell 0 1 11 Empty None s16
+cell 0 1 12 Number(3.0) None s14
+style 18 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 14 String("2110Norma-Ryza") None s18
+style 19 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 15 String("-33 %") None s19
+style 20 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm") }
+cell 0 1 16 Empty None s20
+cell 0 2 0 Number(3.0) None s13
+cell 0 2 2 String("sk") None s14
+cell 0 2 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 2 4 Date(Date { year: 2009, month: 11, day: 2 }) None s15
+cell 0 2 5 String("Džús 100% 1 l") None s16
+cell 0 2 6 Number(1.0) None s14
+cell 0 2 7 String("l") None s14
+cell 0 2 9 Number(16.57) None s17
+cell 0 2 10 Number(20.79) None s17
+cell 0 2 11 String("pomaranč alebo jablko") None s16
+cell 0 2 12 Number(3.0) None s14
+cell 0 2 14 String("CAR100Pomaranc") None s18
+cell 0 2 15 String("-20%") None s19
+cell 0 3 0 Number(4.0) None s13
+cell 0 3 2 String("sk") None s14
+cell 0 3 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 3 4 Date(Date { year: 2009, month: 11, day: 2 }) None s15
+cell 0 3 5 String("Pangasius 1000 g") None s16
+cell 0 3 6 Number(1000.0) None s14
+cell 0 3 7 String("g") None s14
+cell 0 3 9 Number(99.11) None s17
+cell 0 3 10 Number(159.07) None s17
+cell 0 3 11 String("mrazený") None s16
+cell 0 3 14 String("filetpangas") None s18
+cell 0 3 15 String("-37%") None s19
+cell 0 4 0 Number(3.0) None s13
+cell 0 4 2 String("sk") None s14
+cell 0 4 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 4 4 Date(Date { year: 2009, month: 11, day: 2 }) None s15
+cell 0 4 5 String("Karpatské Brandy KB 40% 0,7 l") None s16
+cell 0 4 6 Number(0.7) None s14
+cell 0 4 7 String("l") None s14
+cell 0 4 9 Number(187.99) None s17
+cell 0 4 10 Number(246.73) None s17
+cell 0 4 11 String("1 l 8,91 € / 268,42 Sk") None s16
+cell 0 4 14 String("KarpatskeKB07") None s18
+cell 0 4 15 String("-23%") None s19
+cell 0 4 16 Empty None s20
+cell 0 5 0 Number(2.0) None s13
+cell 0 5 2 String("sk") None s14
+cell 0 5 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 5 4 Date(Date { year: 2009, month: 10, day: 27 }) None s15
+cell 0 5 5 String("Dusená šunka") None s16
+cell 0 5 6 Number(100.0) None s14
+cell 0 5 7 String("g") None s14
+cell 0 5 9 Number(12.95) None s17
+cell 0 5 10 Number(17.77) None s17
+cell 0 5 11 String("Cena za 100 g") None s16
+cell 0 5 12 Number(2.0) None s14
+cell 0 5 14 String("prazska_sunka_2507") None s18
+cell 0 5 15 String("-27%") None s19
+cell 0 6 0 Number(2.0) None s13
+cell 0 6 2 String("sk") None s14
+cell 0 6 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 6 4 Date(Date { year: 2009, month: 10, day: 27 }) None s15
+cell 0 6 5 String("Kriváň saláma") None s16
+cell 0 6 6 Number(100.0) None s14
+cell 0 6 7 String("g") None s14
+cell 0 6 9 Number(17.47) None s17
+cell 0 6 10 Number(23.8) None s17
+cell 0 6 11 String("Cena za 100 g") None s16
+cell 0 6 12 Number(2.0) None s14
+cell 0 6 14 String("salamkrivan_1212") None s18
+cell 0 6 15 String("-26%") None s19
+cell 0 7 0 Number(2.0) None s13
+cell 0 7 2 String("sk") None s14
+cell 0 7 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 7 4 Date(Date { year: 2009, month: 10, day: 27 }) None s15
+cell 0 7 5 String("Spišské párky zo Spiša") None s16
+cell 0 7 6 Number(100.0) None s14
+cell 0 7 7 String("g") None s14
+cell 0 7 9 Number(14.76) None s17
+cell 0 7 10 Number(21.99) None s17
+cell 0 7 11 String("Cena za 100 g") None s16
+cell 0 7 12 Number(2.0) None s14
+style 21 Style { font: Font { name: Some("Arial CE"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 14 String("spisparkykomp_2507") None s21
+cell 0 7 15 String("-32%") None s19
+cell 0 8 0 Number(5.0) None s13
+cell 0 8 2 String("sk") None s14
+cell 0 8 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 8 4 Date(Date { year: 2009, month: 10, day: 27 }) None s15
+cell 0 8 5 String("Banány") None s16
+cell 0 8 6 Number(1.0) None s14
+cell 0 8 7 String("kg") None s14
+cell 0 8 9 Number(29.82) None s17
+cell 0 8 10 Number(35.85) None s17
+cell 0 8 11 String("Karajina pôvodu: Kostarika. Cena za 1 kg.") None s16
+cell 0 8 12 Number(2.0) None s14
+cell 0 8 14 String("bananykomp") None s21
+cell 0 8 15 String("-16%") None s19
+cell 0 9 0 Number(5.0) None s13
+cell 0 9 2 String("sk") None s14
+cell 0 9 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 9 4 Date(Date { year: 2009, month: 10, day: 27 }) None s15
+cell 0 9 5 String("Slovenské paradajky") None s16
+cell 0 9 6 Number(1.0) None s14
+cell 0 9 7 String("kg") None s14
+cell 0 9 9 Number(38.86) None s17
+cell 0 9 10 Number(47.9) None s17
+cell 0 9 11 String("Cena za 1 kg") None s16
+cell 0 9 12 Number(2.0) None s14
+cell 0 9 14 String("rajcatakompnew") None s21
+cell 0 9 15 String("-18%") None s19
+cell 0 10 0 Number(1.0) None s13
+cell 0 10 2 String("sk") None s14
+cell 0 10 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 10 4 Date(Date { year: 2009, month: 10, day: 27 }) None s15
+cell 0 10 5 String("Senická tehla 45 %") None s16
+cell 0 10 6 Number(100.0) None s14
+cell 0 10 7 String("g") None s14
+cell 0 10 9 Number(11.75) None s17
+cell 0 10 10 Number(15.06) None s17
+cell 0 10 11 String("Cena za 100 g") None s16
+cell 0 10 12 Number(2.0) None s14
+cell 0 10 14 String("eidam45komp_2111") None s21
+cell 0 10 15 String("-22%") None s19
+cell 0 11 0 Number(2.0) None s13
+cell 0 11 2 String("sk") None s14
+cell 0 11 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 11 4 Date(Date { year: 2009, month: 10, day: 27 }) None s15
+cell 0 11 5 String("Bravčové stehno") None s16
+cell 0 11 6 Number(1.0) None s14
+cell 0 11 7 String("kg") None s14
+cell 0 11 9 Number(120.2) None s17
+cell 0 11 10 Number(138.28) None s17
+cell 0 11 11 String("Cena za 1 kg") None s16
+cell 0 11 12 Number(2.0) None s14
+cell 0 11 14 String("kyta") None s18
+cell 0 11 15 String("-13%") None s19
+cell 0 12 0 Number(2.0) None s13
+cell 0 12 2 String("sk") None s14
+cell 0 12 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 12 4 Date(Date { year: 2009, month: 10, day: 27 }) None s15
+cell 0 12 5 String("Hovädzia falošná sviečková") None s16
+cell 0 12 6 Number(1.0) None s14
+cell 0 12 7 String("kg") None s14
+cell 0 12 9 Number(210.58) None s17
+cell 0 12 10 Number(278.97) None s17
+cell 0 12 11 String("Cena za 1 kg") None s16
+cell 0 12 12 Number(2.0) None s14
+cell 0 12 14 String("falosnasvieckova") None s18
+cell 0 12 15 String("-24%") None s19
+cell 0 13 0 Number(6.0) None s13
+cell 0 13 2 String("sk") None s14
+cell 0 13 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 13 4 Date(Date { year: 2009, month: 10, day: 27 }) None s15
+cell 0 13 5 String("Žemľa pletená 250 g") None s16
+cell 0 13 6 Number(250.0) None s14
+cell 0 13 7 String("g") None s14
+cell 0 13 9 Number(8.74) None s17
+cell 0 13 10 Number(15.97) None s17
+cell 0 13 11 String("1 kg 1,16 € / 34,95 Sk") None s16
+cell 0 13 12 Number(2.0) None s14
+cell 0 13 14 String("houskapletkomp") None s18
+cell 0 13 15 String("-45%") None s19
+cell 0 14 0 Number(2.0) None s13
+cell 0 14 2 String("sk") None s14
+cell 0 14 3 Date(Date { year: 2009, month: 10, day: 21 }) None s15
+cell 0 14 4 Date(Date { year: 2009, month: 11, day: 2 }) None s15
+cell 0 14 5 String("Hungária 350 g") None s16
+cell 0 14 6 Number(350.0) None s14
+cell 0 14 7 String("g") None s14
+cell 0 14 9 Number(120.2) None s17
+cell 0 14 11 String("1 kg 11,40 € / 343,43 Sk") None s16
+cell 0 14 14 String("Hungaria350gSz") None s18
+cell 0 15 0 Number(2.0) None s13
+… 929 more lines, 895 Cells, sha256 194b3a9a1bea0b53fee507b699080cd348620485f69b5980e9b86692b142848b

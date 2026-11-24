@@ -1,0 +1,239 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/46535.xlsx
+---
+property title None
+property subject Some("DTTN Excel Form")
+property author Some("Business Implementation Team")
+property keywords None
+property description None
+property last_modified_by Some("Yegor Kozlov")
+property created Some(Timestamp { seconds: 1108946406 })
+property modified Some(Timestamp { seconds: 1233999904 })
+sheet 0 Test Visible
+width 0 0 99
+width 0 1 146
+width 0 2 203
+width 0 3 100
+width 0 4..=5 61
+width 0 6 56
+width 0 7 59
+width 0 8 103
+width 0 9 123
+width 0 10..=12 40
+width 0 13 46
+width 0 14 253
+width 0 15 156
+width 0 16..=17 117
+width 0 18..=16383 64
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("ABD") None s0
+cell 0 0 1 String("HKG") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 165, g: 165, b: 165 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 63, g: 63, b: 63 }) }), right: Some(Border { style: Double, color: Some(Color { r: 63, g: 63, b: 63 }) }), bottom: Some(Border { style: Double, color: Some(Color { r: 63, g: 63, b: 63 }) }), left: Some(Border { style: Double, color: Some(Color { r: 63, g: 63, b: 63 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("Hong Kong International") Some("=IF(ISERROR(VLOOKUP(A1,AirportCode,2,FALSE)),\"\",VLOOKUP(B1,AirportCode,2,FALSE))") s1
+cell 0 0 4 String("Abadan") Some("=IF(ISERROR(VLOOKUP(B1,AirportCode,2,FALSE)),\"\",VLOOKUP(A1,AirportCode,2,FALSE))") s1
+cell 0 0 5 Empty None s1
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 4, last_column: 5 }
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 6, last_column: 7 }
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 10, last_column: 11 }
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 12, last_column: 14 }
+sheet 1 CodeLists Visible
+width 1 0 56
+width 1 1 231
+style 2 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("Code") None s2
+cell 1 0 1 String("Code name") None s2
+cell 1 1 0 String("AAB") None s0
+cell 1 1 1 String("Arrabury") None s0
+cell 1 2 0 String("AAE") None s0
+cell 1 2 1 String("Annaba Les Salines") None s0
+cell 1 3 0 String("AAK") None s0
+cell 1 3 1 String("Aranuka") None s0
+cell 1 4 0 String("AAL") None s0
+cell 1 4 1 String("Aalborg") None s0
+cell 1 5 0 String("AAO") None s0
+cell 1 5 1 String("Anaco") None s0
+cell 1 6 0 String("AAQ") None s0
+cell 1 6 1 String("Anapa") None s0
+cell 1 7 0 String("AAR") None s0
+cell 1 7 1 String("Aarhus Tirstrup") None s0
+cell 1 8 0 String("AAT") None s0
+cell 1 8 1 String("Altay") None s0
+cell 1 9 0 String("AAY") None s0
+cell 1 9 1 String("Al Ghaydah") None s0
+cell 1 10 0 String("ABA") None s0
+cell 1 10 1 String("Abakan") None s0
+cell 1 11 0 String("ABD") None s0
+cell 1 11 1 String("Abadan") None s0
+cell 1 12 0 String("ABE") None s0
+cell 1 12 1 String("Allentown Lehigh Valley International") None s0
+cell 1 13 0 String("ABI") None s0
+cell 1 13 1 String("Abilene") None s0
+cell 1 14 0 String("ABJ") None s0
+cell 1 14 1 String("Abidjan Felix Houphouet Boigny") None s0
+cell 1 15 0 String("ABK") None s0
+cell 1 15 1 String("Kabri Dar") None s0
+cell 1 16 0 String("ABL") None s0
+cell 1 16 1 String("Ambler") None s0
+cell 1 17 0 String("ABM") None s0
+cell 1 17 1 String("Bamaga") None s0
+cell 1 18 0 String("ABQ") None s0
+cell 1 18 1 String("Albuquerque International") None s0
+cell 1 19 0 String("ABR") None s0
+cell 1 19 1 String("Aberdeen") None s0
+cell 1 20 0 String("ABS") None s0
+cell 1 20 1 String("Abu Simbel") None s0
+cell 1 21 0 String("ABT") None s0
+cell 1 21 1 String("Al-Baha Al-Aqiq") None s0
+cell 1 22 0 String("ABU") None s0
+cell 1 22 1 String("Atambua") None s0
+cell 1 23 0 String("ABV") None s0
+cell 1 23 1 String("Abuja International") None s0
+cell 1 24 0 String("ABY") None s0
+cell 1 24 1 String("Albany Dougherty County") None s0
+cell 1 25 0 String("ABZ") None s0
+cell 1 25 1 String("Aberdeen Dyce") None s0
+cell 1 26 0 String("ACA") None s0
+cell 1 26 1 String("Acapulco Alvarez International") None s0
+cell 1 27 0 String("ACC") None s0
+cell 1 27 1 String("Accra Kotoka") None s0
+cell 1 28 0 String("ACD") None s0
+cell 1 28 1 String("Acandi") None s0
+cell 1 29 0 String("ACE") None s0
+cell 1 29 1 String("Lanzarote") None s0
+cell 1 30 0 String("ACI") None s0
+cell 1 30 1 String("Alderney The Blaye") None s0
+cell 1 31 0 String("ACK") None s0
+cell 1 31 1 String("Nantucket Memorial") None s0
+cell 1 32 0 String("ACR") None s0
+cell 1 32 1 String("Araracuara") None s0
+cell 1 33 0 String("ACT") None s0
+cell 1 33 1 String("Waco") None s0
+cell 1 34 0 String("ACV") None s0
+cell 1 34 1 String("Arcata") None s0
+cell 1 35 0 String("ACY") None s0
+cell 1 35 1 String("Atlantic City Intl") None s0
+cell 1 36 0 String("ADA") None s0
+cell 1 36 1 String("Adana") None s0
+cell 1 37 0 String("ADB") None s0
+cell 1 37 1 String("Izmir Adnan Menderes") None s0
+cell 1 38 0 String("ADD") None s0
+cell 1 38 1 String("Addis Ababa Bole") None s0
+cell 1 39 0 String("ADK") None s0
+cell 1 39 1 String("Adak Island NS") None s0
+cell 1 40 0 String("ADL") None s0
+cell 1 40 1 String("Adelaide") None s0
+cell 1 41 0 String("ADQ") None s0
+cell 1 41 1 String("Kodiak") None s0
+cell 1 42 0 String("ADY") None s0
+cell 1 42 1 String("Alldays") None s0
+cell 1 43 0 String("ADZ") None s0
+cell 1 43 1 String("San Andres Island") None s0
+cell 1 44 0 String("AEA") None s0
+cell 1 44 1 String("Abemama Atoll") None s0
+cell 1 45 0 String("AEO") None s0
+cell 1 45 1 String("Aioun El Atrouss") None s0
+cell 1 46 0 String("AEP") None s0
+cell 1 46 1 String("Buenos Aires Arpt. Jorge Newbery") None s0
+cell 1 47 0 String("AER") None s0
+cell 1 47 1 String("Adler/Sochi") None s0
+cell 1 48 0 String("AES") None s0
+cell 1 48 1 String("Aalesund Vigra") None s0
+cell 1 49 0 String("AET") None s0
+cell 1 49 1 String("Allakaket") None s0
+cell 1 50 0 String("AEY") None s0
+cell 1 50 1 String("Akureyri") None s0
+cell 1 51 0 String("AFA") None s0
+cell 1 51 1 String("San Rafael") None s0
+cell 1 52 0 String("AGA") None s0
+cell 1 52 1 String("Agadir Almassira") None s0
+cell 1 53 0 String("AGB") None s0
+cell 1 53 1 String("Munich Augsburg - Muehlhausen") None s0
+cell 1 54 0 String("AGE") None s0
+cell 1 54 1 String("Wangerooge Flugplatz") None s0
+cell 1 55 0 String("AGF") None s0
+cell 1 55 1 String("Agen La Garenne") None s0
+cell 1 56 0 String("AGH") None s0
+cell 1 56 1 String("Angelholm/Helsingborg Angelholm") None s0
+cell 1 57 0 String("AGJ") None s0
+cell 1 57 1 String("Aguni") None s0
+cell 1 58 0 String("AGL") None s0
+cell 1 58 1 String("Wanigela") None s0
+cell 1 59 0 String("AGN") None s0
+cell 1 59 1 String("Angoon") None s0
+cell 1 60 0 String("AGP") None s0
+cell 1 60 1 String("Malaga") None s0
+cell 1 61 0 String("AGR") None s0
+cell 1 61 1 String("Agra Kheria") None s0
+cell 1 62 0 String("AGS") None s0
+cell 1 62 1 String("Augusta Bush Field") None s0
+cell 1 63 0 String("AGU") None s0
+cell 1 63 1 String("Aguascalientes Aguascalients") None s0
+cell 1 64 0 String("AGV") None s0
+cell 1 64 1 String("Acarigua") None s0
+cell 1 65 0 String("AGX") None s0
+cell 1 65 1 String("Agatti Island") None s0
+cell 1 66 0 String("AGZ") None s0
+cell 1 66 1 String("Aggeneys") None s0
+cell 1 67 0 String("AHB") None s0
+cell 1 67 1 String("Abha") None s0
+cell 1 68 0 String("AHN") None s0
+cell 1 68 1 String("Athens") None s0
+cell 1 69 0 String("AHO") None s0
+cell 1 69 1 String("Alghero Fertilia") None s0
+cell 1 70 0 String("AHU") None s0
+cell 1 70 1 String("Al Hoceima Charif Al Idrissi") None s0
+cell 1 71 0 String("AIA") None s0
+cell 1 71 1 String("Alliance") None s0
+cell 1 72 0 String("AIC") None s0
+cell 1 72 1 String("Airok") None s0
+cell 1 73 0 String("AIM") None s0
+cell 1 73 1 String("Ailuk Island") None s0
+cell 1 74 0 String("AIS") None s0
+cell 1 74 1 String("Arorae Island") None s0
+cell 1 75 0 String("AIT") None s0
+cell 1 75 1 String("Aitutaki") None s0
+cell 1 76 0 String("AIU") None s0
+cell 1 76 1 String("Atiu Island") None s0
+cell 1 77 0 String("AIY") None s0
+cell 1 77 1 String("Atlantic City Bader Field") None s0
+cell 1 78 0 String("AJA") None s0
+cell 1 78 1 String("Ajaccio Campo Dell Oro") None s0
+cell 1 79 0 String("AJF") None s0
+cell 1 79 1 String("Jouf") None s0
+cell 1 80 0 String("AJL") None s0
+cell 1 80 1 String("Aizawl") None s0
+cell 1 81 0 String("AJN") None s0
+cell 1 81 1 String("Anjouan Ouani") None s0
+cell 1 82 0 String("AJR") None s0
+cell 1 82 1 String("Arvidsjaur") None s0
+cell 1 83 0 String("AJU") None s0
+cell 1 83 1 String("Aracaju") None s0
+cell 1 84 0 String("AKB") None s0
+cell 1 84 1 String("Atka") None s0
+cell 1 85 0 String("AKF") None s0
+cell 1 85 1 String("Kufrah") None s0
+cell 1 86 0 String("AKG") None s0
+cell 1 86 1 String("Anguganak") None s0
+cell 1 87 0 String("AKI") None s0
+cell 1 87 1 String("Akiak") None s0
+cell 1 88 0 String("AKJ") None s0
+cell 1 88 1 String("Asahikawa") None s0
+cell 1 89 0 String("AKK") None s0
+cell 1 89 1 String("Akhiok SPB") None s0
+cell 1 90 0 String("AKL") None s0
+cell 1 90 1 String("Auckland International") None s0
+cell 1 91 0 String("AKN") None s0
+cell 1 91 1 String("King Salmon") None s0
+cell 1 92 0 String("AKP") None s0
+cell 1 92 1 String("Anaktuvuk") None s0
+cell 1 93 0 String("AKS") None s0
+cell 1 93 1 String("Auki Gwaunaru'u") None s0
+cell 1 94 0 String("AKU") None s0
+cell 1 94 1 String("Aksu") None s0
+cell 1 95 0 String("AKV") None s0
+cell 1 95 1 String("Akulivik") None s0
+cell 1 96 0 String("AKX") None s0
+cell 1 96 1 String("Aktyubinsk") None s0
+cell 1 97 0 String("ALA") None s0
+… 7205 more lines, 7148 Cells, sha256 57fcf51c8710f96bc0f5b4443b968332763275a3f9b8d9ba0e0210226c923584

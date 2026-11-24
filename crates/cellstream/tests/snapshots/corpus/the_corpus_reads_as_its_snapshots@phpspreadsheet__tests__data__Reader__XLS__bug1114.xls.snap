@@ -1,0 +1,331 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/bug1114.xls
+---
+property title Some("Untitled Spreadsheet")
+property subject None
+property author Some("Unknown Creator")
+property keywords None
+property description None
+property last_modified_by Some("Unknown Creator")
+property created Some(Timestamp { seconds: 1573468801 })
+property modified Some(Timestamp { seconds: 1573468801 })
+sheet 0 Sheet 1 Visible
+width 0 0 140
+width 0 1 88
+width 0 2 128
+width 0 3 208
+width 0 4 344
+width 0 5 78
+width 0 6..=13 122
+width 0 14..=15 245
+width 0 16 360
+width 0 17 342
+width 0 18 316
+width 0 19 333
+width 0 20 307
+width 0 21 421
+width 0 22..=23 316
+width 0 24 280
+width 0 25 1785
+width 0 26 289
+width 0 27..=28 1785
+width 0 29 289
+width 0 30 280
+width 0 31 272
+width 0 32 377
+width 0 33 1785
+width 0 34 298
+width 0 35 1785
+width 0 36 316
+width 0 37 360
+width 0 38 245
+width 0 39..=41 280
+width 0 42..=48 175
+width 0 49 360
+width 0 50 351
+width 0 51 342
+width 0 52 254
+width 0 53 210
+width 0 54 236
+width 0 55 1785
+width 0 56 254
+width 0 57 289
+width 0 58..=60 210
+width 0 61 228
+width 0 62 245
+width 0 63 333
+width 0 64..=65 289
+width 0 66 377
+width 0 67 245
+width 0 68 1600
+width 0 69 263
+width 0 70 219
+width 0 71 351
+width 0 72 298
+width 0 73..=75 210
+width 0 76..=77 1785
+width 0 78..=82 175
+width 0 83 333
+width 0 84 351
+width 0 85..=86 368
+width 0 87 386
+width 0 88 333
+width 0 89 280
+width 0 90 342
+width 0 91 316
+width 0 92 342
+width 0 93 201
+width 0 94..=99 166
+width 0 100 236
+width 0 101 228
+width 0 102 245
+width 0 103 254
+width 0 104 166
+width 0 105 289
+width 0 106 236
+width 0 107 298
+width 0 108 316
+width 0 109 298
+width 0 110 307
+width 0 111..=112 263
+width 0 113 201
+width 0 114..=119 166
+width 0 120..=124 298
+width 0 125 333
+width 0 126..=127 289
+width 0 128 404
+width 0 129 272
+width 0 130 395
+width 0 131..=132 298
+width 0 133..=134 324
+width 0 135..=137 236
+width 0 138..=145 166
+width 0 146 360
+width 0 147 386
+width 0 148 368
+width 0 149 201
+width 0 150 228
+width 0 151 201
+width 0 152..=156 166
+width 0 157..=160 236
+width 0 161 351
+width 0 162..=163 201
+width 0 164..=166 192
+width 0 167 219
+width 0 168 245
+width 0 169 280
+width 0 170 272
+width 0 171 263
+width 0 172 377
+width 0 173 289
+width 0 174 298
+width 0 175 307
+width 0 176 298
+width 0 177 307
+width 0 178..=184 324
+width 0 185..=192 298
+width 0 193..=194 307
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("LanguageCountry") None s0
+cell 0 0 1 String("CodeValue") None s0
+cell 0 0 2 String("Fundname") None s0
+cell 0 0 3 String("SubFundName") None s0
+cell 0 0 4 String("CompanyName") None s0
+cell 0 0 5 String("UniqueID") None s0
+cell 0 0 6 String("KIID_HEADER_1") None s0
+cell 0 0 7 String("KIID_HEADER_2") None s0
+cell 0 0 8 String("KIID_HEADER_3") None s0
+cell 0 0 9 String("KIID_HEADER_4") None s0
+cell 0 0 10 String("KIID_HEADER_5") None s0
+cell 0 0 11 String("KIID_FOOTER_1") None s0
+cell 0 0 12 String("KIID_FOOTER_2") None s0
+cell 0 0 13 String("KIID_FOOTER_3") None s0
+cell 0 0 14 String("KIID_HEADER_managernongroup") None s0
+cell 0 0 15 String("KIID_OIP_HedgeType_no_hedge") None s0
+cell 0 0 16 String("KIID_OIP_HedgeType_full_portfolio_hedged") None s0
+cell 0 0 17 String("KIID_OIP_HedgeType_NAV_currency_hedged") None s0
+cell 0 0 18 String("KIID_OIP_HedgeType_special_unhedged") None s0
+cell 0 0 19 String("KIID_OIP_HedgeType_spot_exchange_rate") None s0
+cell 0 0 20 String("KIID_OIP_HedgeType_duration_hedged") None s0
+cell 0 0 21 String("KIID_OIP_HedgeType_currency_and_duration_hedged") None s0
+cell 0 0 22 String("KIID_OIP_HedgeType_partially_hedged") None s0
+cell 0 0 23 String("KIID_OIP_HedgeType_currency_overlay") None s0
+cell 0 0 24 String("KIID_OIP_HedgeType_index_hedged") None s0
+cell 0 0 25 String("KIID_OIP_A_1_maincategofinvestments") None s0
+cell 0 0 26 String("KIID_OIP_A_2_redeemunitsondemand") None s0
+cell 0 0 27 String("KIID_OIP_A_3_particularmarketsector") None s0
+cell 0 0 28 String("KIID_OIP_A_4_discretionarychoicesallowed") None s0
+cell 0 0 29 String("KIID_OIP_A_5_incomeisdistributed") None s0
+cell 0 0 30 String("KIID_OIP_A_5_incomeisreinvested") None s0
+cell 0 0 31 String("KIID_OIP_A_6_mainfundobjective") None s0
+cell 0 0 32 String("KIID_OIP_A_7_referenceindicatordescription") None s0
+cell 0 0 33 String("KIID_OIP_B_1_typeofdebtsecurities") None s0
+cell 0 0 34 String("KIID_OIP_B_2_predeterminedpayoffs") None s0
+cell 0 0 35 String("KIID_OIP_B_3_growthvalueorhighdividends") None s0
+cell 0 0 36 String("KIID_OIP_B_4_useofhedgingtechniques") None s0
+cell 0 0 37 String("KIID_OIP_B_5_perfimpactoftransactioncost") None s0
+cell 0 0 38 String("KIID_OIP_B_6_minholdingterm") None s0
+cell 0 0 39 String("KIID_OIP_B_7_otherrelevantinfo1") None s0
+cell 0 0 40 String("KIID_OIP_B_8_otherrelevantinfo2") None s0
+cell 0 0 41 String("KIID_OIP_B_9_otherrelevantinfo3") None s0
+cell 0 0 42 String("KIID_OIP_otherinfo1") None s0
+cell 0 0 43 String("KIID_OIP_otherinfo2") None s0
+cell 0 0 44 String("KIID_OIP_otherinfo3") None s0
+cell 0 0 45 String("KIID_OIP_otherinfo4") None s0
+cell 0 0 46 String("KIID_OIP_otherinfo5") None s0
+cell 0 0 47 String("KIID_OIP_otherinfo6") None s0
+cell 0 0 48 String("KIID_OIP_otherinfo7") None s0
+cell 0 0 49 String("KIID_RRP_A_1_explanationofindicatortitle") None s0
+cell 0 0 50 String("KIID_RRP_A_5_whysubfundisinthiscategory") None s0
+cell 0 0 51 String("KIID_RRP_A_6_detailsofcapitalguarantee") None s0
+cell 0 0 52 String("KIID_RRP_B_0_subtitlecolumn2") None s0
+cell 0 0 53 String("KIID_RRP_B_1_creditrisk") None s0
+cell 0 0 54 String("KIID_RRP_B_2_liquidityrisk") None s0
+cell 0 0 55 String("KIID_RRP_B_3_counterpartyrisk") None s0
+cell 0 0 56 String("KIID_RRP_B_4_operationalrisk") None s0
+cell 0 0 57 String("KIID_RRP_B_5_impactofderivatives") None s0
+cell 0 0 58 String("KIID_RRP_B_6_otherrisk1") None s0
+cell 0 0 59 String("KIID_RRP_B_7_otherrisk2") None s0
+cell 0 0 60 String("KIID_RRP_B_8_otherrisk3") None s0
+cell 0 0 61 String("KIID_RRP_B_9_currencyrisk") None s0
+cell 0 0 62 String("KIID_RRP_B_10_highyieldrisk") None s0
+cell 0 0 63 String("KIID_RRP_B_11_stablenetassetvaluerisk") None s0
+cell 0 0 64 String("KIID_RRP_B_12_underlyingfundrisk") None s0
+cell 0 0 65 String("KIID_RRP_B_13_valueinvestingrisk") None s0
+cell 0 0 66 String("KIID_RRP_B_14_smallcapandmidcapcompanyrisk") None s0
+cell 0 0 67 String("KIID_RRP_B_15_arbitragerisk") None s0
+cell 0 0 68 String("KIID_RRP_B_16_shortsellingrisk") None s0
+cell 0 0 69 String("KIID_RRP_B_17_commoditiesrisk") None s0
+cell 0 0 70 String("KIID_RRP_B_18_equityrisk") None s0
+cell 0 0 71 String("KIID_RRP_B_19_interestrateandissuerrisk") None s0
+cell 0 0 72 String("KIID_RRP_B_20_emergingmarketsrisk") None s0
+cell 0 0 73 String("KIID_RRP_B_21_subtitle1") None s0
+cell 0 0 74 String("KIID_RRP_B_22_subtitle2") None s0
+cell 0 0 75 String("KIID_RRP_B_23_subtitle3") None s0
+cell 0 0 76 String("KIID_RRP_otherinfo1") None s0
+cell 0 0 77 String("KIID_RRP_otherinfo2") None s0
+cell 0 0 78 String("KIID_RRP_otherinfo3") None s0
+cell 0 0 79 String("KIID_RRP_otherinfo4") None s0
+cell 0 0 80 String("KIID_RRP_otherinfo5") None s0
+cell 0 0 81 String("KIID_RRP_otherinfo6") None s0
+cell 0 0 82 String("KIID_RRP_otherinfo7") None s0
+cell 0 0 83 String("KIID_CF_A_2_performancefeedescription") None s0
+cell 0 0 84 String("KIID_CF_B_1_entryexitchargesdescription") None s0
+cell 0 0 85 String("KIID_CF_B_1_entrynoexitchargesdescription") None s0
+cell 0 0 86 String("KIID_CF_B_1_noentryexitchargesdescription") None s0
+cell 0 0 87 String("KIID_CF_B_1_noentrynoexitchargesdescription") None s0
+cell 0 0 88 String("KIID_CF_B_2_ongoingchargesdescription") None s0
+cell 0 0 89 String("KIID_CF_B_2_ongoingchargessimul") None s0
+cell 0 0 90 String("KIID_CF_B_4_portftransactcostexclusion") None s0
+cell 0 0 91 String("KIID_CF_B_5_moreinforeftoprospectus") None s0
+cell 0 0 92 String("KIID_CF_B_5_moreinforeftoprospectus_CH") None s0
+cell 0 0 93 String("KIID_CF_B_6_otherinfo1") None s0
+cell 0 0 94 String("KIID_CF_otherinfo2") None s0
+cell 0 0 95 String("KIID_CF_otherinfo3") None s0
+cell 0 0 96 String("KIID_CF_otherinfo4") None s0
+cell 0 0 97 String("KIID_CF_otherinfo5") None s0
+cell 0 0 98 String("KIID_CF_otherinfo6") None s0
+cell 0 0 99 String("KIID_CF_otherinfo7") None s0
+cell 0 0 100 String("KIID_CF_entrycharges_value") None s0
+cell 0 0 101 String("KIID_CF_exitcharges_value") None s0
+cell 0 0 102 String("KIID_CF_conversionfee_value") None s0
+cell 0 0 103 String("KIID_CF_ongoingcharges_value") None s0
+cell 0 0 104 String("KIID_PP_0_subtitle") None s0
+cell 0 0 105 String("KIID_PP_A_1_graphlegendbenchmark") None s0
+cell 0 0 106 String("KIID_PP_A_1_graphlegendNAV") None s0
+cell 0 0 107 String("KIID_PP_A_1_graphlegendpercentage") None s0
+cell 0 0 108 String("KIID_PP_A_1_graphlegendsimulatedNAV") None s0
+cell 0 0 109 String("KIID_PP_A_2_notenoughdataforchart") None s0
+cell 0 0 110 String("KIID_PP_A_3_changeinvestmentpolicy") None s0
+cell 0 0 111 String("KIID_PP_A_4_changeofbenchmark") None s0
+cell 0 0 112 String("KIID_PP_A_5_mergerdescription") None s0
+cell 0 0 113 String("KIID_PP_A_6_otherinfo1") None s0
+cell 0 0 114 String("KIID_PP_otherinfo2") None s0
+cell 0 0 115 String("KIID_PP_otherinfo3") None s0
+cell 0 0 116 String("KIID_PP_otherinfo4") None s0
+cell 0 0 117 String("KIID_PP_otherinfo5") None s0
+cell 0 0 118 String("KIID_PP_otherinfo6") None s0
+cell 0 0 119 String("KIID_PP_otherinfo7") None s0
+cell 0 0 120 String("KIID_PP_otherinfoalwaysdisplayed1") None s0
+cell 0 0 121 String("KIID_PP_otherinfoalwaysdisplayed2") None s0
+cell 0 0 122 String("KIID_PP_otherinfoalwaysdisplayed3") None s0
+cell 0 0 123 String("KIID_PP_otherinfoalwaysdisplayed4") None s0
+cell 0 0 124 String("KIID_PP_otherinfoalwaysdisplayed5") None s0
+cell 0 0 125 String("KIID_PP_B_2_chargesincludedorexcluded") None s0
+cell 0 0 126 String("KIID_PP_B_3_shareclasslaunchdate") None s0
+cell 0 0 127 String("KIID_PP_B_3_SClaunchdiffSFlaunch") None s0
+cell 0 0 128 String("KIID_PP_B_3_SClaunchdatefornotlaunchedclasses") None s0
+cell 0 0 129 String("KIID_PP_B_4_shareclasscurrency") None s0
+cell 0 0 130 String("KIID_PP_B_4_shareclasscurrencydiffsfcurrency") None s0
+cell 0 0 131 String("KIID_PP_changeofbenchmarklegend_1") None s0
+cell 0 0 132 String("KIID_PP_changeofbenchmarklegend_2") None s0
+cell 0 0 133 String("KIID_PP_changeofinvestpolicylegend_1") None s0
+cell 0 0 134 String("KIID_PP_changeofinvestpolicylegend_2") None s0
+cell 0 0 135 String("KIID_PP_otherrelevantinfo1") None s0
+cell 0 0 136 String("KIID_PP_otherrelevantinfo2") None s0
+cell 0 0 137 String("KIID_PP_otherrelevantinfo3") None s0
+cell 0 0 138 String("KIID_PI_subheader1") None s0
+cell 0 0 139 String("KIID_PI_subheader2") None s0
+cell 0 0 140 String("KIID_PI_subheader3") None s0
+cell 0 0 141 String("KIID_PI_subheader4") None s0
+cell 0 0 142 String("KIID_PI_subheader5") None s0
+cell 0 0 143 String("KIID_PI_subheader6") None s0
+cell 0 0 144 String("KIID_PI_subheader7") None s0
+cell 0 0 145 String("KIID_PI_subheader8") None s0
+cell 0 0 146 String("KIID_PI_A_2_wheretogetfurtherinformation") None s0
+cell 0 0 147 String("KIID_PI_A_3_obtainotherpracticalinformation") None s0
+cell 0 0 148 String("KIID_PI_A_6_specificinforeswitchingrights") None s0
+cell 0 0 149 String("KIID_PI_A_8_otherinfo1") None s0
+cell 0 0 150 String("KIID_PI_A_8_otherinfo1_CH") None s0
+cell 0 0 151 String("KIID_PI_A_9_otherinfo2") None s0
+cell 0 0 152 String("KIID_PI_otherinfo3") None s0
+cell 0 0 153 String("KIID_PI_otherinfo4") None s0
+cell 0 0 154 String("KIID_PI_otherinfo5") None s0
+cell 0 0 155 String("KIID_PI_otherinfo6") None s0
+cell 0 0 156 String("KIID_PI_otherinfo7") None s0
+cell 0 0 157 String("KIID_PI_otherrelevantinfo1") None s0
+cell 0 0 158 String("KIID_PI_otherrelevantinfo2") None s0
+cell 0 0 159 String("KIID_PI_otherrelevantinfo3") None s0
+cell 0 0 160 String("KIID_PI_representatives_CH") None s0
+cell 0 0 161 String("KIID_PI_wheretogetfurtherinformation_CH") None s0
+cell 0 0 162 String("KIID_TEMPLATELABEL_OIP") None s0
+cell 0 0 163 String("KIID_TEMPLATELABEL_RRP") None s0
+cell 0 0 164 String("KIID_TEMPLATELABEL_CF") None s0
+cell 0 0 165 String("KIID_TEMPLATELABEL_PP") None s0
+cell 0 0 166 String("KIID_TEMPLATELABEL_PI") None s0
+cell 0 0 167 String("KIID_TEMPLATELABEL_Title") None s0
+cell 0 0 168 String("KIID_TEMPLATELABEL_Subtitle") None s0
+cell 0 0 169 String("KIID_TEMPLATELABEL_OneOffCharge") None s0
+cell 0 0 170 String("KIID_TEMPLATELABEL_EntryCharge") None s0
+cell 0 0 171 String("KIID_TEMPLATELABEL_ExitCharge") None s0
+cell 0 0 172 String("KIID_TEMPLATELABEL_MaximumThatMightBeTaken") None s0
+cell 0 0 173 String("KIID_TEMPLATELABEL_YearlyCharges") None s0
+cell 0 0 174 String("KIID_TEMPLATELABEL_OngoingCharges") None s0
+cell 0 0 175 String("KIID_TEMPLATELABEL_SpecificCharges") None s0
+cell 0 0 176 String("KIID_TEMPLATELABEL_PerformanceFee") None s0
+cell 0 0 177 String("KIID_TEMPLATELABEL_DocAccuracyDate") None s0
+cell 0 0 178 String("KIID_OIP_B_6_minholdingtermforSRRI_1") None s0
+cell 0 0 179 String("KIID_OIP_B_6_minholdingtermforSRRI_2") None s0
+cell 0 0 180 String("KIID_OIP_B_6_minholdingtermforSRRI_3") None s0
+cell 0 0 181 String("KIID_OIP_B_6_minholdingtermforSRRI_4") None s0
+cell 0 0 182 String("KIID_OIP_B_6_minholdingtermforSRRI_5") None s0
+cell 0 0 183 String("KIID_OIP_B_6_minholdingtermforSRRI_6") None s0
+cell 0 0 184 String("KIID_OIP_B_6_minholdingtermforSRRI_7") None s0
+cell 0 0 185 String("KIID_PP_A_1_graphlegendbenchmark2") None s0
+cell 0 0 186 String("KIID_PP_A_1_graphlegendbenchmark3") None s0
+cell 0 0 187 String("KIID_PP_A_1_graphlegendbenchmark4") None s0
+cell 0 0 188 String("KIID_PP_A_1_graphlegendbenchmark5") None s0
+cell 0 0 189 String("KIID_PP_A_1_graphlegendbenchmark6") None s0
+cell 0 0 190 String("KIID_PP_A_1_graphlegendbenchmark7") None s0
+cell 0 0 191 String("KIID_PP_A_1_graphlegendbenchmark8") None s0
+cell 0 0 192 String("KIID_PP_A_1_graphlegendbenchmark9") None s0
+cell 0 0 193 String("KIID_PP_A_1_graphlegendbenchmark10") None s0
+cell 0 0 194 String("KIID_PP_A_1_graphlegendbenchmark11") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("de") None s1
+cell 0 1 1 Number(1148140800.0) None s1
+cell 0 1 2 String("SANTANDER SICAV") None s1
+cell 0 1 3 String("Santander GO Dynamic Bond") None s1
+cell 0 1 4 String("Santander Asset Management Luxembourg S.A.") None s1
+… 10 more lines, 10 Cells, sha256 10013dd355f9bfa29661e190c1cc9cfc97e1c00f9016fa3ce9c7ccf1bb83e4bd

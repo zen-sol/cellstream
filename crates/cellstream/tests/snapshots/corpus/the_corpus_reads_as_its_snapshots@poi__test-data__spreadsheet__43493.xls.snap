@@ -1,0 +1,248 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/43493.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+width 0 0 41
+width 0 1 16
+width 0 2 13
+width 0 3..=4 86
+width 0 5 16
+width 0 6 115
+width 0 7 13
+width 0 8 73
+width 0 9 29
+width 0 10 13
+width 0 11 29
+width 0 12 73
+width 0 13 13
+width 0 14 3
+width 0 15 99
+width 0 16 13
+width 0 17 102
+width 0 18 13
+width 0 19 102
+width 0 20 13
+width 0 21 102
+width 0 22 13
+width 0 23 115
+width 0 24 16
+width 0 25 57
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 80, g: 80, b: 80 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("BMS Cases : Status of Patient Assistance") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 2 String("Start Date:") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 6 String("09/24/2007") None s2
+cell 0 5 2 String("End Date:") None s1
+cell 0 5 6 String("09/28/2007") None s2
+cell 0 7 2 String("SUMMARY OF PAP CASES TO DATE") None s1
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 2 String("Activity (Open Cases)") None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 102, g: 102, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 3 Empty None s4
+cell 0 8 4 Empty None s4
+cell 0 8 5 Empty None s4
+cell 0 8 6 Empty None s4
+cell 0 8 7 Empty None s4
+cell 0 8 8 String("Cases") None s3
+cell 0 8 9 Empty None s4
+cell 0 8 10 Empty None s4
+cell 0 8 11 Empty None s4
+cell 0 8 12 Empty None s4
+cell 0 8 13 Empty None s4
+cell 0 8 14 Empty None s4
+cell 0 8 15 Empty None s4
+cell 0 8 16 Empty None s4
+cell 0 8 17 Empty None s4
+cell 0 8 18 Empty None s4
+cell 0 8 19 Empty None s4
+cell 0 8 20 Empty None s4
+cell 0 8 21 Empty None s4
+cell 0 8 22 Empty None s4
+cell 0 8 23 Empty None s4
+cell 0 8 24 Empty None s4
+cell 0 9 2 Empty None s4
+cell 0 9 3 Empty None s4
+cell 0 9 4 Empty None s4
+cell 0 9 5 Empty None s4
+cell 0 9 6 Empty None s4
+cell 0 9 7 Empty None s4
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 8 String("Current  Week") None s5
+cell 0 9 9 Empty None s4
+cell 0 9 10 Empty None s4
+cell 0 9 11 String("Current  Month") None s5
+cell 0 9 12 Empty None s4
+cell 0 9 13 Empty None s4
+cell 0 9 14 String("Current Year") None s5
+cell 0 9 15 Empty None s4
+cell 0 9 16 Empty None s4
+cell 0 9 17 Empty None s4
+cell 0 9 18 Empty None s4
+cell 0 9 19 Empty None s4
+cell 0 9 20 Empty None s4
+cell 0 9 21 Empty None s4
+cell 0 9 22 Empty None s4
+cell 0 9 23 Empty None s4
+cell 0 9 24 Empty None s4
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 2 String("Total # of Case Opend") None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 8 String("0") None s7
+cell 0 10 11 String("4") None s7
+cell 0 10 14 String("103") None s7
+cell 0 11 2 String("Open - Pending Benefit Investigation") None s6
+cell 0 11 8 String("0") None s7
+cell 0 11 11 String("2") None s7
+cell 0 11 14 String("83") None s7
+cell 0 12 2 String("Open - Pending Prior Authorization") None s6
+cell 0 12 8 String("0") None s7
+cell 0 12 11 String("0") None s7
+cell 0 12 14 String("0") None s7
+cell 0 13 2 String("Open - Incomplete") None s6
+cell 0 13 8 String("0") None s7
+cell 0 13 11 String("0") None s7
+cell 0 13 14 String("1") None s7
+cell 0 14 2 String("Outcomes (Open Cases)") None s3
+cell 0 14 3 Empty None s4
+cell 0 14 4 Empty None s4
+cell 0 14 5 Empty None s4
+cell 0 14 6 Empty None s4
+cell 0 14 7 Empty None s4
+cell 0 14 8 String("Cases") None s3
+cell 0 14 9 Empty None s4
+cell 0 14 10 Empty None s4
+cell 0 14 11 Empty None s4
+cell 0 14 12 Empty None s4
+cell 0 14 13 Empty None s4
+cell 0 14 14 Empty None s4
+cell 0 14 15 Empty None s4
+cell 0 14 16 Empty None s4
+cell 0 14 17 Empty None s4
+cell 0 14 18 Empty None s4
+cell 0 14 19 Empty None s4
+cell 0 14 20 Empty None s4
+cell 0 14 21 Empty None s4
+cell 0 14 22 Empty None s4
+cell 0 14 23 Empty None s4
+cell 0 14 24 Empty None s4
+cell 0 15 2 Empty None s4
+cell 0 15 3 Empty None s4
+cell 0 15 4 Empty None s4
+cell 0 15 5 Empty None s4
+cell 0 15 6 Empty None s4
+cell 0 15 7 Empty None s4
+cell 0 15 8 String("Current Week") None s5
+cell 0 15 9 Empty None s4
+cell 0 15 10 Empty None s4
+cell 0 15 11 String("Current Month") None s5
+cell 0 15 12 Empty None s4
+cell 0 15 13 Empty None s4
+cell 0 15 14 String("Current Year") None s5
+cell 0 15 15 Empty None s4
+cell 0 15 16 Empty None s4
+cell 0 15 17 Empty None s4
+cell 0 15 18 Empty None s4
+cell 0 15 19 Empty None s4
+cell 0 15 20 Empty None s4
+cell 0 15 21 Empty None s4
+cell 0 15 22 Empty None s4
+cell 0 15 23 Empty None s4
+cell 0 15 24 Empty None s4
+cell 0 16 2 Empty None s4
+cell 0 16 3 Empty None s4
+cell 0 16 4 Empty None s4
+cell 0 16 5 Empty None s4
+cell 0 16 6 Empty None s4
+cell 0 16 7 Empty None s4
+cell 0 16 8 Empty None s4
+cell 0 16 9 Empty None s4
+cell 0 16 10 Empty None s4
+cell 0 16 11 Empty None s4
+cell 0 16 12 Empty None s4
+cell 0 16 13 Empty None s4
+cell 0 16 14 Empty None s4
+cell 0 16 15 Empty None s4
+cell 0 16 16 Empty None s4
+cell 0 16 17 Empty None s4
+cell 0 16 18 Empty None s4
+cell 0 16 19 Empty None s4
+cell 0 16 20 Empty None s4
+cell 0 16 21 Empty None s4
+cell 0 16 22 Empty None s4
+cell 0 16 23 Empty None s4
+cell 0 16 24 Empty None s4
+cell 0 17 2 String("Total # of Closed Cases") None s6
+cell 0 17 8 String("0") None s7
+cell 0 17 11 String("0") None s7
+cell 0 17 14 String("19") None s7
+cell 0 18 2 String("Closed - PAP Approved") None s6
+cell 0 18 8 String("0") None s7
+cell 0 18 11 String("3") None s7
+cell 0 18 14 String("13") None s7
+cell 0 19 2 String("Closed - PAP Denied") None s6
+cell 0 19 8 String("0") None s7
+cell 0 19 11 String("0") None s7
+cell 0 19 14 String("1") None s7
+cell 0 20 2 String("Closed - No Longer Eligible") None s6
+cell 0 20 8 String("0") None s7
+cell 0 20 11 String("1") None s7
+cell 0 20 14 String("3") None s7
+cell 0 21 2 String("Closed - Assistance No Longer Needed") None s6
+cell 0 21 8 String("0") None s7
+cell 0 21 11 String("0") None s7
+cell 0 21 14 String("0") None s7
+cell 0 23 2 String("DETAIL OF CLOSED PAP CASES TO DATE") None s1
+cell 0 24 2 String("Approved PAP Cases") None s3
+cell 0 24 3 Empty None s4
+cell 0 24 4 Empty None s4
+cell 0 24 5 Empty None s4
+cell 0 24 6 Empty None s4
+cell 0 24 7 Empty None s4
+cell 0 24 8 String("Week To Date") None s5
+cell 0 24 9 Empty None s4
+cell 0 24 10 Empty None s4
+cell 0 24 11 Empty None s4
+cell 0 24 12 Empty None s4
+cell 0 24 13 Empty None s4
+cell 0 24 14 String("Month To Date") None s5
+cell 0 24 15 Empty None s4
+cell 0 24 16 Empty None s4
+cell 0 24 17 Empty None s4
+cell 0 24 18 Empty None s4
+cell 0 24 19 String("Year To Date") None s5
+cell 0 24 20 Empty None s4
+cell 0 24 21 Empty None s4
+cell 0 24 22 Empty None s4
+cell 0 24 23 Empty None s4
+cell 0 24 24 Empty None s4
+cell 0 25 2 Empty None s4
+cell 0 25 3 Empty None s4
+cell 0 25 4 Empty None s4
+cell 0 25 5 Empty None s4
+cell 0 25 6 Empty None s4
+cell 0 25 7 Empty None s4
+style 8 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 25 8 String("#") None s8
+cell 0 25 9 Empty None s4
+cell 0 25 10 Empty None s4
+cell 0 25 11 String("%") None s8
+cell 0 25 12 Empty None s4
+cell 0 25 13 Empty None s4
+cell 0 25 14 String("#") None s8
+cell 0 25 15 Empty None s4
+cell 0 25 16 Empty None s4
+cell 0 25 17 String("%") None s8
+cell 0 25 18 Empty None s4
+cell 0 25 19 String("#") None s8
+cell 0 25 20 Empty None s4
+… 790 more lines, 504 Cells, sha256 fa748340caf034f35ffba6a3fc1f72e7d8e5987d86465e998c259940d4af3316

@@ -1,0 +1,294 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/41139.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some("zealz")
+property created Some(Timestamp { seconds: 1162341127 })
+property modified Some(Timestamp { seconds: 1165631621 })
+sheet 0 ts Visible
+width 0 0 82
+width 0 1 28
+width 0 2 26
+width 0 3 40
+width 0 4 37
+width 0 5..=8 26
+width 0 9 61
+width 0 10 138
+width 0 11 34
+width 0 12 50
+width 0 13 60
+width 0 14 72
+width 0 15 36
+width 0 16 45
+width 0 17 35
+width 0 18 58
+width 0 19 31
+width 0 20..=21 103
+width 0 22 66
+width 0 23 75
+width 0 24 50
+width 0 25 61
+width 0 26 55
+width 0 27 105
+width 0 28 39
+width 0 29 31
+width 0 30 32
+width 0 31 30
+width 0 32 32
+width 0 33 38
+width 0 34 37
+width 0 35 31
+width 0 36 30
+width 0 37 62
+width 0 38 30
+width 0 39..=42 33
+width 0 43 29
+width 0 44 26
+width 0 45 25
+width 0 46..=47 29
+width 0 48 45
+width 0 49..=50 30
+width 0 51 32
+width 0 52 26
+width 0 53 32
+width 0 54 25
+width 0 55 36
+width 0 56 30
+width 0 57..=58 29
+width 0 59 28
+width 0 60 30
+width 0 61 25
+width 0 62 32
+width 0 63..=65 26
+width 0 66..=69 33
+width 0 70 47
+width 0 71..=255 68
+style 0 Style { font: Font { name: Some("Arial Narrow"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(CenterContinuous), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Empty None s0
+style 1 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 0 1 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(32.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("TTTTTTT") None s2
+style 3 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 3 Empty None s3
+cell 0 0 4 Empty None s3
+cell 0 0 5 Empty None s3
+cell 0 0 6 Empty None s3
+cell 0 0 7 Empty None s3
+cell 0 0 8 Empty None s3
+cell 0 0 9 Empty None s3
+style 4 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 10 Empty None s4
+style 5 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 0 11 Empty None s5
+cell 0 0 12 Empty None s3
+cell 0 0 13 Empty None s3
+cell 0 0 14 Empty None s3
+cell 0 0 15 Empty None s3
+cell 0 0 16 Empty None s3
+cell 0 0 17 Empty None s3
+cell 0 0 18 Empty None s3
+cell 0 0 19 Empty None s4
+cell 0 0 20 Empty None s4
+cell 0 0 21 Empty None s4
+cell 0 0 22 Empty None s4
+cell 0 0 23 Empty None s4
+cell 0 0 24 Empty None s4
+cell 0 0 25 Empty None s4
+cell 0 0 26 Empty None s4
+cell 0 0 27 Empty None s4
+cell 0 0 28 Empty None s4
+cell 0 0 29 Empty None s4
+cell 0 0 30 Empty None s4
+cell 0 0 31 Empty None s4
+cell 0 0 32 Empty None s4
+cell 0 0 33 Empty None s4
+cell 0 0 34 Empty None s4
+cell 0 0 35 Empty None s4
+cell 0 0 36 Empty None s4
+style 6 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 37 Empty None s6
+cell 0 0 38 Empty None s3
+cell 0 0 39 Empty None s3
+cell 0 0 40 Empty None s3
+cell 0 0 41 Empty None s3
+cell 0 0 42 Empty None s3
+cell 0 0 43 Empty None s3
+cell 0 0 44 Empty None s3
+cell 0 0 45 Empty None s3
+cell 0 0 46 Empty None s3
+cell 0 0 47 Empty None s3
+cell 0 0 48 Empty None s3
+cell 0 0 49 Empty None s3
+cell 0 0 50 Empty None s3
+cell 0 0 51 Empty None s3
+cell 0 0 52 Empty None s3
+cell 0 0 53 Empty None s4
+cell 0 0 54 Empty None s3
+cell 0 0 55 Empty None s3
+cell 0 0 56 Empty None s3
+cell 0 0 57 Empty None s3
+cell 0 0 58 Empty None s3
+cell 0 0 59 Empty None s3
+cell 0 0 60 Empty None s3
+cell 0 0 61 Empty None s3
+cell 0 0 62 Empty None s3
+cell 0 0 63 Empty None s3
+cell 0 0 64 Empty None s3
+cell 0 0 65 Empty None s3
+cell 0 0 66 Empty None s3
+cell 0 0 67 Empty None s3
+cell 0 0 68 Empty None s3
+cell 0 0 69 Empty None s3
+cell 0 0 70 Empty None s3
+style 7 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 71 Empty None s7
+cell 0 1 0 Empty None s0
+cell 0 1 1 Empty None s1
+style 8 Style { font: Font { name: Some("Arial Narrow"), size: Some(24.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yyyy") }
+cell 0 1 2 String("AAA   10/13/2006") None s8
+style 9 Style { font: Font { name: Some("Arial Narrow"), size: Some(24.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 3 Empty None s9
+cell 0 1 4 String("TT") None s9
+cell 0 1 5 Empty None s9
+cell 0 1 6 Empty None s9
+cell 0 1 7 Empty None s9
+cell 0 1 8 Empty None s9
+cell 0 1 9 Empty None s9
+style 10 Style { font: Font { name: Some("Arial Narrow"), size: Some(24.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 10 Empty None s10
+style 11 Style { font: Font { name: Some("Arial Narrow"), size: Some(24.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 1 11 Empty None s11
+cell 0 1 12 Empty None s10
+cell 0 1 13 Empty None s9
+cell 0 1 14 Empty None s9
+cell 0 1 15 Empty None s9
+style 12 Style { font: Font { name: None, size: Some(24.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 0, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 16 String("AAAAAA VVV") None s12
+cell 0 1 17 Empty None s9
+cell 0 1 18 Empty None s10
+cell 0 1 19 Empty None s10
+cell 0 1 20 Empty None s10
+cell 0 1 21 Empty None s10
+cell 0 1 22 Empty None s10
+cell 0 1 23 Empty None s10
+cell 0 1 24 Empty None s10
+cell 0 1 25 Empty None s10
+cell 0 1 26 Empty None s10
+cell 0 1 27 Empty None s10
+cell 0 1 28 Empty None s10
+cell 0 1 29 Empty None s10
+cell 0 1 30 Empty None s10
+cell 0 1 31 Empty None s10
+cell 0 1 32 Empty None s10
+cell 0 1 33 Empty None s10
+cell 0 1 34 Empty None s10
+cell 0 1 35 Empty None s10
+cell 0 1 36 Empty None s10
+style 13 Style { font: Font { name: Some("Arial Narrow"), size: Some(24.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 37 Empty None s13
+cell 0 1 38 Empty None s9
+cell 0 1 39 Empty None s9
+cell 0 1 40 Empty None s9
+cell 0 1 41 Empty None s9
+cell 0 1 42 Empty None s9
+style 14 Style { font: Font { name: Some("Monotype Sorts"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 0, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 43 Empty None s14
+cell 0 1 44 Empty None s14
+style 15 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 45 Empty None s15
+style 16 Style { font: Font { name: Some("Arial Narrow"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 46 Empty None s16
+style 17 Style { font: Font { name: Some("Arial Narrow"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 47 Empty None s17
+style 18 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 48 Empty None s18
+style 19 Style { font: Font { name: Some("Arial Narrow"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 49 Empty None s19
+cell 0 1 50 Empty None s19
+cell 0 1 51 Empty None s17
+cell 0 1 52 Empty None s19
+style 20 Style { font: Font { name: Some("Monotype Sorts"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 53 Empty None s20
+cell 0 1 54 Empty None s19
+cell 0 1 55 Empty None s19
+cell 0 1 56 Empty None s19
+cell 0 1 57 Empty None s18
+cell 0 1 58 Empty None s18
+cell 0 1 59 Empty None s18
+cell 0 1 60 Empty None s18
+cell 0 1 61 Empty None s18
+cell 0 1 62 Empty None s18
+cell 0 1 63 Empty None s18
+cell 0 1 64 Empty None s18
+cell 0 1 65 Empty None s18
+cell 0 1 66 Empty None s18
+cell 0 1 67 Empty None s18
+cell 0 1 68 Empty None s18
+cell 0 1 69 Empty None s18
+cell 0 1 70 Empty None s3
+style 21 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 71 Empty None s21
+style 22 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 72 Empty None s22
+cell 0 1 73 Empty None s22
+cell 0 1 74 Empty None s22
+cell 0 1 75 Empty None s22
+cell 0 1 76 Empty None s22
+cell 0 1 77 Empty None s22
+cell 0 1 78 Empty None s22
+cell 0 1 79 Empty None s22
+cell 0 1 80 Empty None s22
+cell 0 1 81 Empty None s22
+cell 0 1 82 Empty None s22
+cell 0 1 83 Empty None s22
+cell 0 1 84 Empty None s22
+cell 0 1 85 Empty None s22
+cell 0 1 86 Empty None s22
+cell 0 1 87 Empty None s22
+cell 0 1 88 Empty None s22
+cell 0 1 89 Empty None s22
+cell 0 1 90 Empty None s22
+cell 0 1 91 Empty None s22
+cell 0 1 92 Empty None s22
+cell 0 1 93 Empty None s22
+cell 0 1 94 Empty None s22
+cell 0 1 95 Empty None s22
+cell 0 1 96 Empty None s22
+cell 0 1 97 Empty None s22
+cell 0 1 98 Empty None s22
+cell 0 1 99 Empty None s22
+cell 0 1 100 Empty None s22
+cell 0 1 101 Empty None s22
+cell 0 1 102 Empty None s22
+cell 0 1 103 Empty None s22
+cell 0 1 104 Empty None s22
+cell 0 1 105 Empty None s22
+cell 0 1 106 Empty None s22
+cell 0 1 107 Empty None s22
+cell 0 1 108 Empty None s22
+cell 0 1 109 Empty None s22
+cell 0 1 110 Empty None s22
+cell 0 1 111 Empty None s22
+cell 0 1 112 Empty None s22
+cell 0 1 113 Empty None s22
+cell 0 1 114 Empty None s22
+cell 0 1 115 Empty None s22
+cell 0 1 116 Empty None s22
+cell 0 1 117 Empty None s22
+cell 0 1 118 Empty None s22
+cell 0 1 119 Empty None s22
+cell 0 1 120 Empty None s22
+cell 0 1 121 Empty None s22
+cell 0 1 122 Empty None s22
+cell 0 1 123 Empty None s22
+cell 0 1 124 Empty None s22
+cell 0 1 125 Empty None s22
+cell 0 1 126 Empty None s22
+cell 0 1 127 Empty None s22
+… 1300 more lines, 1223 Cells, sha256 e13eaa68102496ff8b0915925b316bf031af917d94afd9a0d172897c64bc421b

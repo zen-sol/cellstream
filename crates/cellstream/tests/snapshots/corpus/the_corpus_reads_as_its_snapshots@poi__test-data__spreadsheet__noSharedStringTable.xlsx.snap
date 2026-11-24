@@ -1,0 +1,18 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/noSharedStringTable.xlsx
+---
+property title None
+property subject None
+property author Some("David North")
+property keywords None
+property description None
+property last_modified_by Some("David North")
+property created Some(Timestamp { seconds: 1404294996 })
+property modified Some(Timestamp { seconds: 1404295025 })
+sheet 0 Sheet1 Visible
+width 0 0 75
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 0 0 Date(Date { year: 2006, month: 4, day: 12 }) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00;(#,##0.00)") }
+cell 0 0 1 Number(123.0) None s1

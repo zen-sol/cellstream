@@ -1,0 +1,225 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/bug55505.xls
+---
+property title Some("Transaction Totals by Location")
+property subject None
+property author Some("Crystal Decisions")
+property keywords None
+property description Some("Powered by Crystal")
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+width 0 0..=255 70
+style 0 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Facility Management Software System") None s0
+style 1 Style { font: Font { name: None, size: Some(15.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Transaction Totals by Location") None s1
+style 2 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("Park:   CABR") None s2
+cell 0 3 0 String("Asset Code:   Not Selected") None s2
+cell 0 4 0 String("Facility Type:   Not Selected") None s2
+cell 0 5 0 String("Location:   Not Selected") None s2
+cell 0 6 0 String("Transaction Start Date:   from  10/01/2012  to  \"No Upper Bound\"") None s2
+cell 0 7 0 String("Work Type:   Not Selected") None s2
+cell 0 8 0 String("Sub Work Type:   Not Selected") None s2
+cell 0 9 0 String("Status:   Not Selected") None s2
+cell 0 10 0 String("PMIS#:   Not Selected") None s2
+cell 0 11 0 String("Group By:  Location") None s2
+cell 0 12 0 String("Format:   Excel") None s2
+cell 0 13 0 String("FMSS Database:   FMSS Production") None s2
+style 3 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 14 0 String("Transaction Totals by Location.rpt") None s3
+cell 0 15 0 String("Data as of  08/22/2013 15:32 PM") None s3
+style 4 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 16 0 String("The Report Should be Exported In Excel Format") None s4
+style 5 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 18 0 String("WO#") None s5
+cell 0 18 1 String("Description") None s2
+cell 0 18 2 String("Work Type") None s5
+cell 0 18 3 String("Sub Work Type") None s5
+cell 0 18 4 String("Status") None s5
+cell 0 18 5 String("PMIS#") None s5
+cell 0 18 6 String("PMIS Comp") None s5
+cell 0 18 7 String("Location") None s5
+cell 0 18 8 String("Description") None s2
+cell 0 18 9 String("Asset Code") None s5
+cell 0 18 10 String("Facility Type") None s5
+cell 0 18 11 String("OB") None s5
+style 6 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 18 12 String("DM") None s6
+cell 0 18 13 String("Est Lab Hrs") None s6
+cell 0 18 14 String("Est Lab Cost") None s6
+cell 0 18 15 String("Act Lab Hrs") None s6
+cell 0 18 16 String("Act Lab Cost") None s6
+cell 0 18 17 String("Act Mat Cost") None s6
+cell 0 18 18 String("Act Tool Cost") None s6
+cell 0 18 19 String("Act Serv Cost") None s6
+cell 0 18 20 String("Total Act Cost") None s6
+style 7 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 19 0 String("12263345") None s7
+cell 0 19 1 String("Install Temporary Solar Ballard Lights at Visitor Center Parking Lots.") None s3
+cell 0 19 2 String("FM") None s7
+cell 0 19 3 String("CM") None s7
+cell 0 19 4 String("COMP") None s7
+cell 0 19 7 String("102682") None s7
+cell 0 19 8 String("Visitor Center Parking") None s3
+cell 0 19 9 String("1300") None s7
+cell 0 19 10 String("1310") None s7
+cell 0 19 11 String("2") None s7
+style 8 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$$-0409]#,##0") }
+cell 0 19 12 Number(370823.75) None s8
+style 9 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 19 13 Number(0.0) None s9
+cell 0 19 14 Number(0.0) None s8
+cell 0 19 15 Number(4.5) None s9
+cell 0 19 16 Number(122.85) None s8
+cell 0 19 17 Number(0.0) None s8
+cell 0 19 18 Number(0.0) None s8
+cell 0 19 19 Number(0.0) None s8
+cell 0 19 20 Number(122.85) None s8
+cell 0 20 0 String("11963423") None s7
+cell 0 20 1 String("CHECK DRAINS AND DROP INLETS PM, Visitor Center Parking") None s3
+cell 0 20 2 String("FM") None s7
+cell 0 20 3 String("PM") None s7
+cell 0 20 4 String("COMP") None s7
+cell 0 20 7 String("102682") None s7
+cell 0 20 8 String("Visitor Center Parking") None s3
+cell 0 20 9 String("1300") None s7
+cell 0 20 10 String("1310") None s7
+cell 0 20 11 String("2") None s7
+cell 0 20 12 Number(370823.75) None s8
+cell 0 20 13 Number(0.0) None s9
+cell 0 20 14 Number(0.0) None s8
+cell 0 20 15 Number(0.5) None s9
+cell 0 20 16 Number(13.24) None s8
+cell 0 20 17 Number(0.0) None s8
+cell 0 20 18 Number(0.0) None s8
+cell 0 20 19 Number(0.0) None s8
+cell 0 20 20 Number(13.24) None s8
+cell 0 21 0 String("12158096") None s7
+cell 0 21 1 String("FY13 CABR Repair Regulatory/Directional Signs") None s3
+cell 0 21 2 String("FM") None s7
+cell 0 21 3 String("RM") None s7
+cell 0 21 4 String("APPR") None s7
+cell 0 21 7 String("102682") None s7
+cell 0 21 8 String("Visitor Center Parking") None s3
+cell 0 21 9 String("1300") None s7
+cell 0 21 10 String("1310") None s7
+cell 0 21 11 String("2") None s7
+cell 0 21 12 Number(370823.75) None s8
+cell 0 21 13 Number(0.0) None s9
+cell 0 21 14 Number(0.0) None s8
+cell 0 21 15 Number(1.75) None s9
+cell 0 21 16 Number(46.7) None s8
+cell 0 21 17 Number(0.0) None s8
+cell 0 21 18 Number(0.0) None s8
+cell 0 21 19 Number(0.0) None s8
+cell 0 21 20 Number(46.7) None s8
+cell 0 22 0 String("11159232") None s7
+cell 0 22 1 String("FY13 CABR Visitor Center Parking Grounds") None s3
+cell 0 22 2 String("FO") None s7
+cell 0 22 3 String("GC") None s7
+cell 0 22 4 String("APPR") None s7
+cell 0 22 7 String("102682") None s7
+cell 0 22 8 String("Visitor Center Parking") None s3
+cell 0 22 9 String("1300") None s7
+cell 0 22 10 String("1310") None s7
+cell 0 22 11 String("2") None s7
+cell 0 22 12 Number(370823.75) None s8
+cell 0 22 13 Number(0.0) None s9
+cell 0 22 14 Number(0.0) None s8
+cell 0 22 15 Number(82.0) None s9
+cell 0 22 16 Number(2095.61) None s8
+cell 0 22 17 Number(0.0) None s8
+cell 0 22 18 Number(0.0) None s8
+cell 0 22 19 Number(0.0) None s8
+cell 0 22 20 Number(2095.61) None s8
+cell 0 23 0 String("11159392") None s7
+cell 0 23 1 String("FY13 CABR Visitor Center Parking Weed Control") None s3
+cell 0 23 2 String("FO") None s7
+cell 0 23 3 String("PC") None s7
+cell 0 23 4 String("APPR") None s7
+cell 0 23 7 String("102682") None s7
+cell 0 23 8 String("Visitor Center Parking") None s3
+cell 0 23 9 String("1300") None s7
+cell 0 23 10 String("1310") None s7
+cell 0 23 11 String("2") None s7
+cell 0 23 12 Number(370823.75) None s8
+cell 0 23 13 Number(0.0) None s9
+cell 0 23 14 Number(0.0) None s8
+cell 0 23 15 Number(2.0) None s9
+cell 0 23 16 Number(51.25) None s8
+cell 0 23 17 Number(0.0) None s8
+cell 0 23 18 Number(0.0) None s8
+cell 0 23 19 Number(0.0) None s8
+cell 0 23 20 Number(51.25) None s8
+cell 0 24 0 String("11725366") None s7
+cell 0 24 1 String("Fill Hole in Asphalt in Ocean View Parking Lot") None s3
+cell 0 24 2 String("FM") None s7
+cell 0 24 3 String("CM") None s7
+cell 0 24 4 String("COMP") None s7
+cell 0 24 7 String("102686") None s7
+cell 0 24 8 String("Ocean View Parking") None s3
+cell 0 24 9 String("1300") None s7
+cell 0 24 10 String("1310") None s7
+cell 0 24 11 String("2") None s7
+cell 0 24 12 Number(3387.69) None s8
+cell 0 24 13 Number(0.0) None s9
+cell 0 24 14 Number(0.0) None s8
+cell 0 24 15 Number(3.5) None s9
+cell 0 24 16 Number(97.83) None s8
+cell 0 24 17 Number(0.0) None s8
+cell 0 24 18 Number(0.0) None s8
+cell 0 24 19 Number(0.0) None s8
+cell 0 24 20 Number(97.83) None s8
+cell 0 25 0 String("11159239") None s7
+cell 0 25 1 String("FY13 CABR Ocean View Parking Grounds") None s3
+cell 0 25 2 String("FO") None s7
+cell 0 25 3 String("GC") None s7
+cell 0 25 4 String("APPR") None s7
+cell 0 25 7 String("102686") None s7
+cell 0 25 8 String("Ocean View Parking") None s3
+cell 0 25 9 String("1300") None s7
+cell 0 25 10 String("1310") None s7
+cell 0 25 11 String("2") None s7
+cell 0 25 12 Number(3387.69) None s8
+cell 0 25 13 Number(0.0) None s9
+cell 0 25 14 Number(0.0) None s8
+cell 0 25 15 Number(71.25) None s9
+cell 0 25 16 Number(1816.14) None s8
+cell 0 25 17 Number(0.0) None s8
+cell 0 25 18 Number(0.0) None s8
+cell 0 25 19 Number(0.0) None s8
+cell 0 25 20 Number(1816.14) None s8
+cell 0 26 0 String("11159403") None s7
+cell 0 26 1 String("FY13 CABR Ocean View Parking  Weed Control") None s3
+cell 0 26 2 String("FO") None s7
+cell 0 26 3 String("PC") None s7
+cell 0 26 4 String("APPR") None s7
+cell 0 26 7 String("102686") None s7
+cell 0 26 8 String("Ocean View Parking") None s3
+cell 0 26 9 String("1300") None s7
+cell 0 26 10 String("1310") None s7
+cell 0 26 11 String("2") None s7
+cell 0 26 12 Number(3387.69) None s8
+cell 0 26 13 Number(0.0) None s9
+cell 0 26 14 Number(0.0) None s8
+cell 0 26 15 Number(0.5) None s9
+cell 0 26 16 Number(13.0) None s8
+cell 0 26 17 Number(0.0) None s8
+cell 0 26 18 Number(0.0) None s8
+cell 0 26 19 Number(0.0) None s8
+cell 0 26 20 Number(13.0) None s8
+cell 0 27 0 String("11159246") None s7
+cell 0 27 1 String("FY13 CABR Tidepool Parking Grounds") None s3
+cell 0 27 2 String("FO") None s7
+cell 0 27 3 String("GC") None s7
+cell 0 27 4 String("APPR") None s7
+cell 0 27 7 String("102698") None s7
+cell 0 27 8 String("Tidepool Parking Lot") None s3
+cell 0 27 9 String("1300") None s7
+cell 0 27 10 String("1310") None s7
+cell 0 27 11 String("2") None s7
+… 4341 more lines, 4341 Cells, sha256 3c9dfa4866071375c4cd7256e12e006b41bb05295f3510bf27086d4217c850fb

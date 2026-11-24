@@ -1,0 +1,229 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/48539.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1158364800 })
+property modified Some(Timestamp { seconds: 1261873614 })
+sheet 0 Instance1 Visible
+width 0 0 32
+width 0 1 74
+width 0 3 127
+width 0 4 107
+width 0 5 101
+width 0 6 83
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("Basic Operators and Functions") None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 3 Empty None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 4 String("Excel") None s2
+cell 0 1 5 String("Melody") None s2
+cell 0 1 6 String("Pass/Fail") None s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 204 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("x1") None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 204 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 Number(4.0) None s4
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 3 String("y1 (x1+x2)") None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 4 Number(6.0) Some("=B3+B4") s6
+cell 0 2 5 Empty None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 6 Empty None s7
+cell 0 3 0 String("x2") None s3
+cell 0 3 1 Number(2.0) None s4
+cell 0 3 3 String("y2 (x1-x2)") None s1
+cell 0 3 4 Number(2.0) Some("=B3-B4") s6
+cell 0 3 5 Empty None s6
+cell 0 3 6 Empty None s7
+cell 0 4 0 String("x3") None s3
+cell 0 4 1 Number(-2.3) None s4
+cell 0 4 3 String("y3 (x1*x2)") None s1
+cell 0 4 4 Number(8.0) Some("=B3*B4") s6
+cell 0 4 5 Empty None s6
+cell 0 4 6 Empty None s7
+cell 0 5 0 String("x4") None s3
+cell 0 5 1 Number(3.5) None s4
+cell 0 5 3 String("y4 (x1/x2)") None s1
+cell 0 5 4 Number(2.0) Some("=B3/B4") s6
+cell 0 5 5 Empty None s6
+cell 0 5 6 Empty None s7
+cell 0 6 0 String("x5") None s3
+cell 0 6 1 Number(3.0) None s4
+cell 0 6 3 String("y5 (abs(x3))") None s1
+cell 0 6 4 Number(2.3) Some("=ABS(B5)") s6
+cell 0 6 5 Empty None s6
+cell 0 6 6 Empty None s7
+cell 0 7 0 String("x6") None s3
+cell 0 7 1 Number(2.0) None s4
+cell 0 7 3 String("y6 (ceil(x4))") None s1
+cell 0 7 4 Number(4.0) Some("=CEILING(B6,1)") s6
+cell 0 7 5 Empty None s6
+cell 0 7 6 Empty None s7
+cell 0 8 0 String("x7") None s3
+cell 0 8 1 Number(25.0) None s4
+cell 0 8 3 String("y7 (floor(x4))") None s1
+cell 0 8 4 Number(3.0) Some("=FLOOR(B6,1)") s6
+cell 0 8 5 Empty None s6
+cell 0 8 6 Empty None s7
+cell 0 9 0 Empty None s4
+cell 0 9 1 Empty None s4
+cell 0 9 3 String("y8 (round(x4))") None s1
+cell 0 9 4 Number(4.0) Some("=IF(B6= (ROUNDUP(B6,0) + ROUNDDOWN(B6,0))/2, MROUND(B6,2),ROUND(B6,0))") s6
+cell 0 9 5 Empty None s6
+cell 0 9 6 Empty None s7
+cell 0 10 3 String("y9 (mod(x5,x6))") None s1
+cell 0 10 4 Number(1.0) Some("=MOD(B7,B8)") s6
+cell 0 10 5 Empty None s6
+cell 0 10 6 Empty None s7
+cell 0 11 3 String("y10 (pow(x5,x6))") None s1
+cell 0 11 4 Number(9.0) Some("=POWER(B7,B8)") s6
+cell 0 11 5 Empty None s6
+cell 0 11 6 Empty None s7
+cell 0 12 3 Empty None s1
+cell 0 12 4 Empty None s6
+cell 0 12 5 Empty None s6
+cell 0 12 6 Empty None s7
+cell 0 13 3 String("y12 (sqrt(x7))") None s1
+cell 0 13 4 Number(5.0) Some("=SQRT(B9)") s6
+cell 0 13 5 Empty None s6
+cell 0 13 6 Empty None s7
+cell 0 14 3 Empty None s1
+cell 0 14 4 Empty None s6
+cell 0 14 5 Empty None s6
+cell 0 14 6 Empty None s7
+cell 0 15 4 Empty None s7
+cell 0 15 5 Empty None s7
+cell 0 15 6 Empty None s7
+cell 0 16 1 String("Trignometric Functions") None s0
+cell 0 16 2 Empty None s0
+cell 0 16 3 Empty None s0
+cell 0 17 3 Empty None s1
+cell 0 17 4 String("Excel") None s2
+cell 0 17 5 String("Melody") None s2
+cell 0 17 6 String("Pass/Fail") None s2
+cell 0 18 0 String("x1") None s3
+cell 0 18 1 Number(0.7853981633974483) Some("=PI()/4") s4
+cell 0 18 3 String("y1 (sin(x1))") None s1
+cell 0 18 4 Number(0.7071067811865475) Some("=SIN(B19)") s6
+cell 0 18 5 Empty None s6
+cell 0 18 6 Empty None s7
+cell 0 19 0 String("x2") None s3
+cell 0 19 1 Number(0.5) None s4
+cell 0 19 3 String("y2 (cos(x1))") None s1
+cell 0 19 4 Number(0.7071067811865476) Some("=COS(B19)") s6
+cell 0 19 5 Empty None s6
+cell 0 19 6 Empty None s7
+cell 0 20 0 String("x3") None s3
+cell 0 20 1 Number(0.5) None s4
+cell 0 20 3 String("y3 (tan(x1))") None s1
+cell 0 20 4 Number(0.9999999999999999) Some("=TAN(B19)") s6
+cell 0 20 5 Empty None s6
+cell 0 20 6 Empty None s7
+cell 0 21 0 Empty None s3
+cell 0 21 1 Empty None s4
+cell 0 21 3 String("y4 (asin(x2))") None s1
+cell 0 21 4 Number(0.5235987755982989) Some("=ASIN(B20)") s6
+cell 0 21 5 Empty None s6
+cell 0 21 6 Empty None s7
+cell 0 22 0 Empty None s3
+cell 0 22 1 Empty None s4
+cell 0 22 3 String("y5 (acos(x2))") None s1
+cell 0 22 4 Number(1.0471975511965976) Some("=ACOS(B20)") s6
+cell 0 22 5 Empty None s6
+cell 0 22 6 Empty None s7
+cell 0 23 0 Empty None s3
+cell 0 23 1 Empty None s4
+cell 0 23 3 String("y6 (atan(x2))") None s1
+cell 0 23 4 Number(0.4636476090008061) Some("=ATAN(B20)") s6
+cell 0 23 5 Empty None s6
+cell 0 23 6 Empty None s7
+cell 0 24 0 Empty None s3
+cell 0 24 1 Empty None s4
+cell 0 24 3 String("y7 (atan2(x2,x3))") None s1
+cell 0 24 4 Number(0.7853981633974483) Some("=ATAN2(B20,B21)") s6
+cell 0 24 5 Empty None s6
+cell 0 24 6 Empty None s7
+cell 0 25 0 Empty None s4
+cell 0 25 1 Empty None s4
+cell 0 25 3 Empty None s1
+cell 0 25 4 Empty None s6
+cell 0 25 5 Empty None s6
+cell 0 25 6 Empty None s7
+cell 0 26 3 Empty None s1
+cell 0 26 4 Empty None s6
+cell 0 26 5 Empty None s6
+cell 0 26 6 Empty None s7
+cell 0 27 1 String("Stat Functions") None s0
+cell 0 27 3 Empty None s1
+cell 0 27 4 Empty None s6
+cell 0 27 5 Empty None s6
+cell 0 27 6 Empty None s7
+cell 0 28 3 Empty None s1
+cell 0 28 4 String("Excel") None s2
+cell 0 28 5 String("Melody") None s2
+cell 0 28 6 String("Pass/Fail") None s2
+cell 0 29 0 String("x1") None s3
+cell 0 29 1 Number(1.0) None s4
+cell 0 29 3 String("y1 (avg(x1))") None s1
+cell 0 29 4 Number(5.5) Some("=AVERAGE(B30:B39)") s6
+cell 0 29 5 Empty None s6
+cell 0 29 6 Empty None s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 30 1 Number(2.0) None s8
+cell 0 30 3 String("y2 (max(x1))") None s1
+cell 0 30 4 Number(10.0) Some("=MAX(B30:B39)") s6
+cell 0 30 5 Empty None s6
+cell 0 30 6 Empty None s7
+cell 0 31 1 Number(3.0) None s8
+cell 0 31 3 String("y3 (min(x1))") None s1
+cell 0 31 4 Number(1.0) Some("=MIN(B30:B39)") s6
+cell 0 31 5 Empty None s6
+cell 0 31 6 Empty None s7
+cell 0 32 0 Empty None s3
+cell 0 32 1 Number(4.0) None s4
+cell 0 32 3 String("y4 (sum(x2))") None s1
+cell 0 32 4 Number(55.0) Some("=SUM(B30:B39)") s6
+cell 0 32 5 Empty None s6
+cell 0 32 6 Empty None s7
+cell 0 33 0 Empty None s3
+cell 0 33 1 Number(5.0) None s4
+cell 0 33 3 String("y5 (std(x2))") None s1
+cell 0 33 4 Number(3.0276503540974917) Some("=STDEV(B30:B39)") s6
+cell 0 33 5 Empty None s6
+cell 0 33 6 Empty None s7
+cell 0 34 0 Empty None s3
+cell 0 34 1 Number(6.0) None s4
+cell 0 34 3 String("y6 (var(x2))") None s1
+cell 0 34 4 Number(9.166666666666666) Some("=VAR(B30:B39)") s6
+cell 0 34 5 Empty None s6
+cell 0 34 6 Empty None s7
+cell 0 35 0 Empty None s3
+cell 0 35 1 Number(7.0) None s4
+cell 0 35 3 Empty None s1
+cell 0 35 4 Empty None s6
+cell 0 35 5 Empty None s6
+cell 0 35 6 Empty None s7
+cell 0 36 1 Number(8.0) None s4
+cell 0 37 1 Number(9.0) None s4
+cell 0 38 1 Number(10.0) None s4
+cell 0 38 4 Empty None s7
+cell 0 39 0 String("x2") None s3
+cell 0 39 1 Number(2.0) None s4
+cell 0 39 3 String("y7 (min(x2,..,x7))") None s1
+cell 0 39 4 Number(2.0) Some("=MIN(B40:B45)") s6
+cell 0 40 0 String("x3") None s3
+cell 0 40 1 Number(4.0) None s4
+cell 0 40 3 String("y8 (min(x2,..,x7))") None s1
+cell 0 40 4 Number(12.0) Some("=MAX(B40:B45)") s6
+cell 0 41 0 String("x4") None s3
+cell 0 41 1 Number(6.0) None s4
+… 14 more lines, 12 Cells, sha256 91771d5056ebed1f3963c11e9018ef03515ec215da019bff69f691b08287ad92

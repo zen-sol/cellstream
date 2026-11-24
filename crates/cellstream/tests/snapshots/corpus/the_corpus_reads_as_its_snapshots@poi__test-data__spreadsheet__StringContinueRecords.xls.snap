@@ -1,0 +1,305 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/StringContinueRecords.xls
+---
+property title None
+property subject None
+property author Some("BNP Paribas User")
+property keywords None
+property description None
+property last_modified_by Some("267450")
+property created Some(Timestamp { seconds: 1154600474 })
+property modified Some(Timestamp { seconds: 1166437095 })
+sheet 0 file load sequence Visible
+width 0 0 109
+width 0 1 93
+width 0 2 69
+width 0 3..=8 13
+width 0 9 69
+width 0 10 72
+width 0 11 182
+width 0 12 107
+width 0 13 41
+width 0 14 65
+width 0 15 192
+width 0 16..=17 37
+width 0 18 54
+width 0 19 64
+width 0 20 67
+width 0 21 62
+width 0 22 54
+width 0 23 9
+width 0 24..=31 0
+width 0 32 229
+width 0 33 9
+width 0 34 163
+width 0 35 11
+width 0 36 55
+width 0 37..=41 64
+width 0 42 18
+width 0 43 83
+width 0 44 108
+width 0 45 64
+width 0 46..=49 62
+width 0 50 12
+width 0 51..=255 64
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Empty None s0
+cell 0 0 1 Empty None s0
+style 1 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 Empty None s1
+cell 0 0 3 Empty None s1
+cell 0 0 4 Empty None s1
+cell 0 0 5 Empty None s1
+cell 0 0 6 Empty None s1
+cell 0 0 7 Empty None s1
+cell 0 0 8 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 9 String("MIL") Some("=IF(IF($D$3=\"X\",1,0)+IF($E$3=\"X\",1,0)+IF($F$3=\"X\",1,0)+IF($G$3=\"X\",1,0)+IF($H$3=\"X\",1,0)+IF($I$3=\"X\",1,0)=1,IF($D$3=\"X\",$D$2,IF($E$3=\"X\",$E$2,IF($F$3=\"X\",$F$2,IF($G$3=\"X\",$G$2,IF($H$3=\"X\",$H$2,IF($I$3=\"X\",$I$2,\"…???\")))))),\"…???\")") s2
+style 3 Style { font: Font { name: None, size: Some(20.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 10 String("Test Pack : MILAN") Some("=CONCATENATE(\"Test Pack : \",MyTestPackName)") s3
+cell 0 0 11 Empty None s3
+cell 0 0 12 Empty None s3
+cell 0 0 13 Empty None s1
+cell 0 0 14 Empty None s1
+cell 0 0 15 Empty None s1
+style 4 Style { font: Font { name: None, size: Some(7.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 16 Empty None s4
+cell 0 0 17 Empty None s4
+cell 0 0 18 Empty None s1
+cell 0 0 19 Empty None s1
+cell 0 0 20 Empty None s1
+cell 0 0 21 Empty None s1
+cell 0 0 22 Empty None s1
+style 5 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 23 String(" ") None s5
+style 6 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 153, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm") }
+cell 0 0 24 Empty None s6
+cell 0 0 25 Empty None s6
+cell 0 0 26 Empty None s6
+style 7 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 153, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 27 String("RESULTS") None s7
+cell 0 0 28 Empty None s7
+cell 0 0 29 Empty None s6
+cell 0 0 30 Empty None s6
+cell 0 0 31 Empty None s6
+cell 0 0 32 Empty None s6
+cell 0 0 33 String(" ") None s5
+style 8 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 153, g: 204, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm") }
+cell 0 0 34 Empty None s8
+style 9 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Type of process\non AceTP") None s9
+style 10 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-409]dd/mm/yyyy\\ hh:mm;@") }
+cell 0 1 1 String("Test Pack STARTS AT…") None s10
+style 11 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("DURATION before next job (minutes)") None s11
+style 12 Style { font: Font { name: None, size: Some(6.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: Some(true), locked: None, hidden: None, number_format: None }
+cell 0 1 3 String("MIL") None s12
+cell 0 1 4 String("FKT") None s12
+style 13 Style { font: Font { name: None, size: Some(6.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 255 }) }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: Some(true), locked: None, hidden: None, number_format: None }
+cell 0 1 5 String("LIGHT") None s13
+cell 0 1 6 String("COB") None s13
+style 14 Style { font: Font { name: None, size: Some(6.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 128, g: 128, b: 128 }) }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: Some(true), locked: None, hidden: None, number_format: None }
+cell 0 1 7 String("TST1") None s14
+cell 0 1 8 String("TST2") None s14
+style 15 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 9 String("Test Pack : MILAN") Some("=IF($J$1<>\"…???\",CONCATENATE(\"Test Pack : \",MyTestPackName),\"Choose only ONE test pack !!\")") s15
+cell 0 1 10 String("Type") None s9
+style 16 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 11 String("Task Type") None s16
+style 17 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 12 String("Task Name") None s17
+cell 0 1 13 String("Market activity") None s11
+style 18 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\\#\\r\\e\\c") }
+cell 0 1 14 Number(3000.0) None s18
+cell 0 1 15 String("File / Task") None s16
+style 19 Style { font: Font { name: None, size: Some(6.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: Some(true), locked: None, hidden: None, number_format: None }
+cell 0 1 16 String("BEFORE") None s19
+cell 0 1 17 String("AFTER") None s19
+style 20 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\\C\\O\\B\\ \\o\\n\\ @") }
+cell 0 1 18 String("pf1") Some("=VLOOKUP($J$1,TestPack_Definition,3,0)") s20
+style 21 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\\C\\R\\O\\N\\T\\A\\B\\ \\o\\n\\ @") }
+cell 0 1 19 String("pf1") Some("=VLOOKUP($J$1,TestPack_Definition,3,0)") s21
+style 22 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\\S\\Q\\L\\ \\R\\e\\q\\u\\e\\s\\t\\ \\f\\o\\r\\ @") }
+cell 0 1 20 String("ITMM") Some("=VLOOKUP($J$1,TestPack_Definition,4,0)") s22
+style 23 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\\S\\Q\\L\\ \\:\\ @") }
+cell 0 1 21 String("ITMM") Some("=VLOOKUP($J$1,TestPack_Definition,4,0)") s23
+style 24 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\\R\\e\\s\\u\\l\\t\\ \\o\\n\\ @") }
+cell 0 1 22 String("pf1") Some("=VLOOKUP($J$1,TestPack_Definition,3,0)") s24
+cell 0 1 23 String(" ") None s5
+style 25 Style { font: Font { name: None, size: Some(7.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+cell 0 1 24 String("Process to be scheduled (CRONTAB)") None s25
+cell 0 1 25 String("Process to be scheduled (with AceTP's scheduler)") None s25
+cell 0 1 26 String("Process to be launched manually by users") None s25
+style 26 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 27 String("AceTP performance (minutes)") None s26
+style 27 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 28 String("COMMs part") None s27
+cell 0 1 29 String("CAPTURE (minutes)") None s27
+cell 0 1 30 String("Create INX from Exec (minutes)") None s27
+style 28 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 31 String("How many … What ?") None s28
+cell 0 1 32 String("Parameters (expected results)") None s28
+cell 0 1 33 String(" ") None s5
+cell 0 1 34 String("COMMENT") None s26
+cell 0 1 36 String("DATE in TEXT") None s9
+style 29 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 45 String("populate .trig") None s29
+cell 0 1 46 String("BEFORE") None s19
+cell 0 1 47 String("AFTER") None s19
+cell 0 1 48 String("Prev. YES") None s19
+cell 0 1 49 String("Last. YES") None s19
+style 30 Style { font: Font { name: None, size: Some(7.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm") }
+cell 0 2 0 String(".") None s30
+cell 0 2 1 DateTime(DateTime { date: Date { year: 2006, month: 12, day: 15 }, hour: 16, minute: 2, second: 0, microsecond: 0 }) None s10
+style 31 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\\u\\n\\t\\i\\l\\ h:mm;@") }
+cell 0 2 2 Duration(Duration { micros: 3375370080000004 }) Some("=B306") s31
+style 32 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 3 String("X") None s32
+cell 0 2 4 Empty None s32
+cell 0 2 5 Empty None s32
+cell 0 2 6 Empty None s32
+cell 0 2 7 Empty None s32
+cell 0 2 8 Empty None s32
+style 33 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 255 }) }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 9 String("Yes") Some("=IF($J$1<>\"…???\",\"Yes\",\"ERROR !!\")") s33
+style 34 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 10 Empty None s34
+cell 0 2 11 Empty None s34
+cell 0 2 12 Empty None s34
+cell 0 2 13 Empty None s34
+cell 0 2 14 Empty None s34
+cell 0 2 15 Empty None s34
+style 35 Style { font: Font { name: None, size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 16 Empty None s35
+cell 0 2 17 Empty None s35
+cell 0 2 18 Empty None s34
+cell 0 2 19 Empty None s34
+cell 0 2 20 Empty None s34
+cell 0 2 21 Empty None s34
+cell 0 2 22 Empty None s34
+style 36 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+cell 0 2 23 Empty None s36
+cell 0 2 24 Empty None s36
+cell 0 2 25 Empty None s36
+cell 0 2 26 Empty None s36
+style 37 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 27 Empty None s37
+cell 0 2 28 Empty None s34
+cell 0 2 29 Empty None s34
+cell 0 2 30 Empty None s37
+cell 0 2 31 Empty None s34
+cell 0 2 32 Empty None s37
+cell 0 2 33 Empty None s36
+style 38 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 34 Empty None s38
+cell 0 2 35 Empty None s36
+style 39 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 48 Empty None s39
+cell 0 2 49 Empty None s39
+cell 0 2 50 Empty None s36
+style 40 Style { font: Font { name: None, size: Some(7.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm") }
+cell 0 3 0 String("SQL request") None s40
+style 41 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm;@") }
+cell 0 3 1 Duration(Duration { micros: 3375360120000000 }) Some("=B3") s41
+style 42 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 3 2 Number(0.0) None s42
+style 43 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 3 3 Empty None s43
+cell 0 3 4 String("X") None s43
+cell 0 3 5 Empty None s43
+cell 0 3 6 Empty None s43
+cell 0 3 7 String("X") None s43
+cell 0 3 8 Empty None s43
+style 44 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 9 String("No") Some("=IF($J$1<>\"…???\",IF($D$3=\"X\",IF(D4=\"X\",\"Yes\",\"No\"),IF($E$3=\"X\",IF(E4=\"X\",\"Yes\",\"No\"),IF($F$3=\"X\",IF(F4=\"X\",\"Yes\",\"No\"),IF($G$3=\"X\",IF(G4=\"X\",\"Yes\",\"No\"),IF($H$3=\"X\",IF(H4=\"X\",\"Yes\",\"No\"),IF($I$3=\"X\",IF(I4=\"X\",\"Yes\",\"No\"),\"No\")))))),\"No\")") s44
+style 45 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 3 10 Empty None s45
+style 46 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 3 11 Empty None s46
+style 47 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 3 12 String("START of TEST PACK") None s47
+style 48 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 13 Empty None s48
+style 49 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0_-;\\-* #,##0_-;_-* \"-\"??_-;_-@_-") }
+cell 0 3 14 Empty None s49
+style 50 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 15 String("** Standard **") None s50
+style 51 Style { font: Font { name: None, size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 16 Empty None s51
+cell 0 3 17 Empty None s51
+cell 0 3 18 String("") Some("=IF(AND(J4=\"Yes\",OR(K4=\"TASK\",OR(K4=\"CTRL\",K4=\"TASK+CTRL\"))),CONCATENATE(IF(OR(AV4<>\"\",AU4<>\"\"),CONCATENATE(\"echo \"\"echo \\\"\"\\\"\"\",AV4,AU4,\" \"\" >> \",DirBin,\"testpack_cob.sh;\"),\"\"),IF(OR(K4=\"TASK\",K4=\"TASK+CTRL\"),CONCATENATE(\"echo \"\"ssh batchatp@localhost \\\"\". ~/.profile; \",AT4,\"/apps/batchatp/bin/\",SUBSTITUTE(VLOOKUP(L4,COB_jobs,3,0),\"$br\",MID(MyBranch,1,2)),\".sh \",SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(VLOOKUP(L4,COB_jobs,2,0),\"$fileId\",P4),\"$branch\",MyBranch),\"$br\",MID(MyBranch,1,2)),\"\\\"\" >>\",DirLogs,\"COB_\",$AK4,\".log 2>&1\"\" >> \",DirBin,\"testpack_cob.sh\"),\"\"),IF(OR(K4=\"CTRL\",K4=\"TASK+CTRL\"),CONCATENATE(IF(K4=\"TASK+CTRL\",\"; \",\"\"),\"echo \"\"echo \\\"\"exec \",IF(L4=\"\",IF(P4=\"** Standard **\",CONCATENATE(\"TEST_PACK_CTRL ('\",AK4,\"','\",$U$2,\"','\",P4,\"','','\",M4,\"','')\"),P4),SUBSTITUTE(VLOOKUP(L4,COB_jobs,4,0),\"@COB\",AM4)),\";\\\"\" | sqlplus acetp/acetp@\",MyDatabase,\" >>\",DirLogs,\"COB_\",$AK4,\".log 2>&1\"\" >> \",DirBin,\"testpack_cob.sh\"),\"\")),\"\")") s50
+cell 0 3 19 String("") Some("=IF(AND(K4<>\"CTRL\",AND(K4<>\"TASK\",AND(K4<>\"TASK+CTRL\",AND(OR(K4<>\"\",OR($A4=\"COB\",$A4=\"AceTP scheduler\")),J4=\"Yes\")))),CONCATENATE(\"echo \"\"\",MINUTE(B4),\" \",HOUR(B4),\" \",DAY(B4),\" \",MONTH(B4),\" * echo \\\"\"\\\"\"\",AV4,AU4,IF($A4=\"AceTP scheduler\",\"\",CONCATENATE(IF($A4<>\"COB\",CONCATENATE(\";\",DirScript,IF(K4=\"CFT\",\"file\",\"mq\"),\"_injector.sh \",DirDataref,IF(K4=\"CFT\",\"DuringTest\",\"Swift\"),\"/\",P4,\" \",IF(K4=\"CFT\",VLOOKUP(L4,IDF_of_files,2,0),\"\")),CONCATENATE(\";\",DirBin,\"testpack_cob.sh\")),\" >>\",DirLogs,IF(K4=\"CFT\",\"file\",IF($A4=\"COB\",\"cob\",\"mq\")),\"_injector_\",$AK4,\".log 2>&1\")),IF(AS4<>\"\",AS4,\"\"),\"\"\" >> \",DirLogs,\"testpack_crontab\"),V4)") s50
+cell 0 3 20 String("") Some("=IF(AND(J4=\"Yes\",A4=\"AceTP scheduler\"),CONCATENATE(\"echo \"\"echo \\\"\"exec Test_Pack_TaskScheduler_Update ('\",$U$2,\"','\",P4,\"','\",RIGHT(CONCATENATE(\"0\",TRIM(FIXED(DAY(B4),0))),2),\"/\",RIGHT(CONCATENATE(\"0\",TRIM(FIXED(MONTH(B4),0))),2),\"/\",YEAR(B4),\" \",RIGHT(CONCATENATE(\"0\",TRIM(FIXED(HOUR(B4),0))),2),\":\",RIGHT(CONCATENATE(\"0\",TRIM(FIXED(MINUTE(B4),0))),2),\":00');\\\"\" | sqlplus acetp/acetp@\",MyDatabase,\" >>\",DirLogs,\"TaskSched_\",$AK4,\".log 2>&1\"\" >> \",DirBin,\"testpack_AceTP_Sched.sh\"),\"\")") s50
+cell 0 3 21 String("") Some("=IF(AND($A4=\"SQL request\",J4=\"Yes\"),CONCATENATE(\"echo \"\"\",MINUTE(B4),\" \",HOUR(B4),\" \",DAY(B4),\" \",MONTH(B4),\" * \",IF($A4<>\"COB\",CONCATENATE(IF(P4=\"** RESULT **\",W4,CONCATENATE(Param!$V$2,\";\",Param!$V$4,\";\",\"echo \\\"\"exec \",IF(P4=\"** Standard **\",CONCATENATE(\"TEST_PACK_CTRL ('\",AK4,\"','\",$U$2,\"','\",P4,\"','','\",M4,\"','')\"),P4),\";\\\"\" | sqlplus acetp/acetp@\",MyDatabase,\" >>\",DirLogs,\"COB_\",$AK4,\".log 2>&1\")),\"\"\" >> \",DirLogs,\"testpack_crontab\",IF(P4=\"** RESULT **\",CONCATENATE(\";rm \",DirLogs,VLOOKUP(M4,SQL_results,2,0),\".wrk\"),\"\")),\"\")),\"\")") s50
+cell 0 3 22 String("") Some("=IF(AND($A4=\"SQL request\",J4=\"Yes\"),IF(P4=\"** RESULT **\",CONCATENATE(Param!$V$2,\";\",Param!$V$4,\";\",\"cat \",DirLogs,VLOOKUP(M4,SQL_results,2,0),\".wrk | sqlplus acetp/acetp@\",MyDatabase,\";cat \",DirLogs,VLOOKUP(M4,SQL_results,2,0),\".sql | sed 's/^-- \\[/PROMPT <p align=\\\"\"left\\\"\"><font face=\\\"\"Century Gothic\\\"\" size=\\\"\"3\\\"\" color=\\\"\"#336699\\\"\">/' |sed 's/\\]$/<\\/font><\\/p>/' | sqlplus -M \\\"\"HTML ON SPOOL ON ENTMAP OFF\\\"\" -S acetp/acetp@\",MyDatabase,\" ; \",\"sed 's/10pt/8pt/g' \",DirLogs,VLOOKUP(M4,SQL_results,2,0),\".tmp | sed \\\"\"s/width='90\\%' align='center'//\\\"\" | sed 's/\\<td/\\<td nowrap/' |sed 's/PL\\/SQL procedure successfully completed.<br>//' > \",DirPhalanger,VLOOKUP(M4,SQL_results,2,0),\".html;chmod 777 \",DirPhalanger,VLOOKUP(M4,SQL_results,2,0),\".html\"),\"\"),\"\")") s50
+style 52 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 23 String(" ") None s52
+style 53 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+cell 0 3 24 String("Yes") None s53
+cell 0 3 25 Empty None s53
+cell 0 3 26 Empty None s53
+style 54 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0.0_-;\\-* #,##0.0_-;_-* \"-\"??_-;_-@_-") }
+cell 0 3 27 Empty None s54
+cell 0 3 28 Empty None s50
+style 55 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0.0_-;\\-* #,##0.0_-;_-* \"-\"??_-;_-@_-") }
+cell 0 3 29 Empty None s55
+cell 0 3 30 Empty None s55
+style 56 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0_-;\\-* #,##0_-;_-* \"-\"??_-;_-@_-") }
+cell 0 3 31 Empty None s56
+cell 0 3 32 String("") Some("=IF(AND(AND(OR(A4=\"Crontab\",A4=\"AceTP scheduler\"),K4=\"CFT\"),J4=\"Yes\"),CONCATENATE(\"<PERF>1VE=\",O4,\"/1DE=\",VLOOKUP(L4,IDF_of_files,4,0),\"/1VR=\",,VLOOKUP(L4,IDF_of_files,3,0),\"/1DR=\",IF(O4>=VLOOKUP(L4,IDF_of_files,5,0),VLOOKUP(L4,IDF_of_files,6,0),100),\"/\"),\"\")") s50
+cell 0 3 33 String(" ") None s52
+style 57 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 34 Empty None s57
+cell 0 3 35 String(" ") None s52
+cell 0 3 36 String("20061218") Some("=CONCATENATE(YEAR(TODAY()),RIGHT(CONCATENATE(\"0\",TRIM(FIXED(MONTH(TODAY()),0))),2),RIGHT(CONCATENATE(\"0\",TRIM(FIXED(DAY(TODAY()),0))),2))") s5
+cell 0 3 37 String("begin declare LC$br integer;LC$job varchar2(80);begin select max(branch_db_id) into LC$br from Branch where code = 'ITMM'; select max(job_name) into LC$job from task where ACTIVE = 1 and description='** Standard **' and branch_db_id=LC$br; update qrtz_triggers set trigger_state='WAITING', NEXT_FIRE_TIME=(to_date('") Some("=CONCATENATE(\"begin declare LC$br integer;LC$job varchar2(80);begin select max(branch_db_id) into LC$br from Branch where code = '\",U$2,\"'; select max(job_name) into LC$job from task where ACTIVE = 1 and description='\",P4,\"' and branch_db_id=LC$br; update qrtz_triggers set trigger_state='WAITING', NEXT_FIRE_TIME=(to_date('\")") s5
+cell 0 3 38 String("'20061218','ITMM','','START of TEST PACK','** Standard **',''") Some("=CONCATENATE(\"'\",AK4,\"','\",$U$2,\"','\",L4,\"','\",IF(M4=\"\",\"\",M4),\"','\",IF(P4=\"\",\"\",P4),\"',''\")") s5
+cell 0 3 39 String("") Some("=IF($W4=\"\",\"\",CONCATENATE(\"cat << EOF | sed 's/\"\"//g' | sed 's/@/\"\"/g' > \",DirLogs,VLOOKUP(M4,SQL_results,2,0),\".sql | echo \"\"\"))") s50
+cell 0 3 40 String("") Some("=IF($W4=\"\",\"\",CONCATENATE(CHAR(10),\"set pagesize 0\",CHAR(10),\"spool \",DirLogs,VLOOKUP(M4,SQL_results,2,0),\".tmp\",CHAR(10),\"PROMPT <p align=\"\"center\"\"><font face=\"\"Century Gothic\"\" size=\"\"5\"\" color=\"\"#336699\"\">RESULTS of  Test Pack : \",VLOOKUP($J$1,TestPack_Definition,2,0),\"<br>launched on \",DAY($B$3),\"/\",MONTH($B$3),\"/\",YEAR($B$3),\" at \",HOUR($B$3),\":\",RIGHT(CONCATENATE(\"0\",TRIM(FIXED(MINUTE($B$3),0))),2),\"</font></p>\",CHAR(10),\"PROMPT\",CHAR(10),SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(VLOOKUP(M4,SQL_results,3,0),\"\"\"\",\"@\"),\"<TODAY>\",CONCATENATE(DAY($B$3),\"/\",MONTH($B$3),\"/\",YEAR($B$3))),\"<BRANCH>\",MyBranchId),CHAR(10)))") s50
+cell 0 3 41 String("") Some("=IF($W4=\"\",\"\",CONCATENATE(CHAR(10),\"EOF\",CHAR(10),\"echo  \"))") s50
+cell 0 3 42 String("") Some("=IF($W4=\"\",\"\",\"\"\"\")") s50
+cell 0 3 43 String("testpack_COB_snapshot_before") Some("=IF(AND($P4=\"** RESULT **\",J4=\"Yes\"),VLOOKUP(M4,SQL_results,2,0),AR5)") s50
+cell 0 3 44 String("") Some("=IF(AND(AR4<>\"\",J4=\"Yes\"),CONCATENATE(\";echo \\\"\"exec TEST_PACK_CTRL ('\",AK4,\"','\",$U$2,\"','** RESULT **','','','\",A4,\"/\",L4,\"/\",M4,\"/\",P4,\"/\",O4,\"/\",AG4,\"');\\\"\" >> \",DirLogs,AR4,\".wrk\"),\"\")") s50
+cell 0 3 45 String("") Some("=IF(AND(A4=\"COB\",AND(AND(P4<>\"\",J4=\"Yes\"),OR(K4=\"TASK\",K4=\"TASK+CTRL\"))),CONCATENATE(\"cp \",DirDataref,\"COBFiles/\",P4,\" \",DirPhalanger,\"; echo \"\"\",P4,\"\"\" > /apps/batchatp/trigger/\",VLOOKUP(L4,COB_jobs,5,0),\".trig; \"),\"\")") s5
+cell 0 3 46 String("") Some("=IF(AND($J4=\"Yes\",Q4=\"SP\"),CONCATENATE(\";echo \\\"\"exec statspack.SNAP(6, i_ucomment => 'START \",L4,\" - \",P4,\"');\\\"\"  | sqlplus perfstat/perfstat@\",MyDatabase),\"\")") s5
+cell 0 3 47 String("") Some("=IF(AND($J4=\"Yes\",AX4<>\"\"),IF(INDIRECT(ADDRESS(ROW(INDIRECT(AW4,TRUE)),COLUMN(AU4),1,TRUE),TRUE)<>\"\",CONCATENATE(\";echo \\\"\"exec statspack.SNAP(6, i_ucomment => 'STOP \",INDIRECT(ADDRESS(ROW(INDIRECT(AW4,TRUE)),COLUMN(L4),1,TRUE),TRUE),\" - \",INDIRECT(ADDRESS(ROW(INDIRECT(AW4,TRUE)),COLUMN(P4),1,TRUE),TRUE),\"');\\\"\"  | sqlplus perfstat/perfstat@\",MyDatabase),\"\"),\"\")") s5
+style 58 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 48 String("$AV$3") Some("=IF(J3=\"Yes\",CELL(\"adresse\",AV3),IF(AW3=\"\",\"\",AW3))") s58
+cell 0 3 49 String("") Some("=IF(AW5=AW4,\"\",AW4)") s58
+cell 0 3 50 String(" ") None s52
+cell 0 4 0 String("SQL request") None s40
+cell 0 4 1 Duration(Duration { micros: 3375360120000000 }) Some("=B4+IF(J4=\"Yes\",TIME(0,C4,0),0)") s41
+cell 0 4 2 Number(0.0) None s42
+cell 0 4 3 String("X") None s43
+cell 0 4 4 Empty None s43
+cell 0 4 5 Empty None s43
+cell 0 4 6 String("X") None s43
+cell 0 4 7 String("X") None s43
+cell 0 4 8 Empty None s43
+cell 0 4 9 String("Yes") Some("=IF($J$1<>\"…???\",IF($D$3=\"X\",IF(D5=\"X\",\"Yes\",\"No\"),IF($E$3=\"X\",IF(E5=\"X\",\"Yes\",\"No\"),IF($F$3=\"X\",IF(F5=\"X\",\"Yes\",\"No\"),IF($G$3=\"X\",IF(G5=\"X\",\"Yes\",\"No\"),IF($H$3=\"X\",IF(H5=\"X\",\"Yes\",\"No\"),IF($I$3=\"X\",IF(I5=\"X\",\"Yes\",\"No\"),\"No\")))))),\"No\")") s44
+cell 0 4 10 Empty None s45
+cell 0 4 11 Empty None s46
+cell 0 4 12 String("Tables FOOTPRINTs (begin)") None s47
+cell 0 4 13 Empty None s48
+cell 0 4 14 Empty None s49
+cell 0 4 15 String("TEST_PACK_TABLE_FOOTPRINT ( 'BEGIN', null )") None s50
+cell 0 4 16 Empty None s51
+cell 0 4 17 Empty None s51
+cell 0 4 18 String("") Some("=IF(AND(J5=\"Yes\",OR(K5=\"TASK\",OR(K5=\"CTRL\",K5=\"TASK+CTRL\"))),CONCATENATE(IF(OR(AV5<>\"\",AU5<>\"\"),CONCATENATE(\"echo \"\"echo \\\"\"\\\"\"\",AV5,AU5,\" \"\" >> \",DirBin,\"testpack_cob.sh;\"),\"\"),IF(OR(K5=\"TASK\",K5=\"TASK+CTRL\"),CONCATENATE(\"echo \"\"ssh batchatp@localhost \\\"\". ~/.profile; \",AT5,\"/apps/batchatp/bin/\",SUBSTITUTE(VLOOKUP(L5,COB_jobs,3,0),\"$br\",MID(MyBranch,1,2)),\".sh \",SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(VLOOKUP(L5,COB_jobs,2,0),\"$fileId\",P5),\"$branch\",MyBranch),\"$br\",MID(MyBranch,1,2)),\"\\\"\" >>\",DirLogs,\"COB_\",$AK5,\".log 2>&1\"\" >> \",DirBin,\"testpack_cob.sh\"),\"\"),IF(OR(K5=\"CTRL\",K5=\"TASK+CTRL\"),CONCATENATE(IF(K5=\"TASK+CTRL\",\"; \",\"\"),\"echo \"\"echo \\\"\"exec \",IF(L5=\"\",IF(P5=\"** Standard **\",CONCATENATE(\"TEST_PACK_CTRL ('\",AK5,\"','\",$U$2,\"','\",P5,\"','','\",M5,\"','')\"),P5),SUBSTITUTE(VLOOKUP(L5,COB_jobs,4,0),\"@COB\",AM5)),\";\\\"\" | sqlplus acetp/acetp@\",MyDatabase,\" >>\",DirLogs,\"COB_\",$AK5,\".log 2>&1\"\" >> \",DirBin,\"testpack_cob.sh\"),\"\")),\"\")") s50
+cell 0 4 19 String("echo \"2 16 15 12 * export ORACLE_HOME=/apps/oracle/current/;export PATH=/apps/oracle/current/bin:\\$PATH;echo \\\"exec TEST_PACK_TABLE_FOOTPRINT ( 'BEGIN', null );\\\" | sqlplus acetp/acetp@atpeur90.fr.net.intra >>/apps/tibco/acetppf1/TestPack/logs/COB_20061218.log 2>&1\" >> /apps/tibco/acetppf1/TestPack/logs/testpack_crontab") Some("=IF(AND(K5<>\"CTRL\",AND(K5<>\"TASK\",AND(K5<>\"TASK+CTRL\",AND(OR(K5<>\"\",OR($A5=\"COB\",$A5=\"AceTP scheduler\")),J5=\"Yes\")))),CONCATENATE(\"echo \"\"\",MINUTE(B5),\" \",HOUR(B5),\" \",DAY(B5),\" \",MONTH(B5),\" * echo \\\"\"\\\"\"\",AV5,AU5,IF($A5=\"AceTP scheduler\",\"\",CONCATENATE(IF($A5<>\"COB\",CONCATENATE(\";\",DirScript,IF(K5=\"CFT\",\"file\",\"mq\"),\"_injector.sh \",DirDataref,IF(K5=\"CFT\",\"DuringTest\",\"Swift\"),\"/\",P5,\" \",IF(K5=\"CFT\",VLOOKUP(L5,IDF_of_files,2,0),\"\")),CONCATENATE(\";\",DirBin,\"testpack_cob.sh\")),\" >>\",DirLogs,IF(K5=\"CFT\",\"file\",IF($A5=\"COB\",\"cob\",\"mq\")),\"_injector_\",$AK5,\".log 2>&1\")),IF(AS5<>\"\",AS5,\"\"),\"\"\" >> \",DirLogs,\"testpack_crontab\"),V5)") s50
+cell 0 4 20 String("") Some("=IF(AND(J5=\"Yes\",A5=\"AceTP scheduler\"),CONCATENATE(\"echo \"\"echo \\\"\"exec Test_Pack_TaskScheduler_Update ('\",$U$2,\"','\",P5,\"','\",RIGHT(CONCATENATE(\"0\",TRIM(FIXED(DAY(B5),0))),2),\"/\",RIGHT(CONCATENATE(\"0\",TRIM(FIXED(MONTH(B5),0))),2),\"/\",YEAR(B5),\" \",RIGHT(CONCATENATE(\"0\",TRIM(FIXED(HOUR(B5),0))),2),\":\",RIGHT(CONCATENATE(\"0\",TRIM(FIXED(MINUTE(B5),0))),2),\":00');\\\"\" | sqlplus acetp/acetp@\",MyDatabase,\" >>\",DirLogs,\"TaskSched_\",$AK5,\".log 2>&1\"\" >> \",DirBin,\"testpack_AceTP_Sched.sh\"),\"\")") s50
+cell 0 4 21 String("echo \"2 16 15 12 * export ORACLE_HOME=/apps/oracle/current/;export PATH=/apps/oracle/current/bin:\\$PATH;echo \\\"exec TEST_PACK_TABLE_FOOTPRINT ( 'BEGIN', null );\\\" | sqlplus acetp/acetp@atpeur90.fr.net.intra >>/apps/tibco/acetppf1/TestPack/logs/COB_20061218.log 2>&1\" >> /apps/tibco/acetppf1/TestPack/logs/testpack_crontab") Some("=IF(AND($A5=\"SQL request\",J5=\"Yes\"),CONCATENATE(\"echo \"\"\",MINUTE(B5),\" \",HOUR(B5),\" \",DAY(B5),\" \",MONTH(B5),\" * \",IF($A5<>\"COB\",CONCATENATE(IF(P5=\"** RESULT **\",W5,CONCATENATE(Param!$V$2,\";\",Param!$V$4,\";\",\"echo \\\"\"exec \",IF(P5=\"** Standard **\",CONCATENATE(\"TEST_PACK_CTRL ('\",AK5,\"','\",$U$2,\"','\",P5,\"','','\",M5,\"','')\"),P5),\";\\\"\" | sqlplus acetp/acetp@\",MyDatabase,\" >>\",DirLogs,\"COB_\",$AK5,\".log 2>&1\")),\"\"\" >> \",DirLogs,\"testpack_crontab\",IF(P5=\"** RESULT **\",CONCATENATE(\";rm \",DirLogs,VLOOKUP(M5,SQL_results,2,0),\".wrk\"),\"\")),\"\")),\"\")") s50
+cell 0 4 22 String("") Some("=IF(AND($A5=\"SQL request\",J5=\"Yes\"),IF(P5=\"** RESULT **\",CONCATENATE(Param!$V$2,\";\",Param!$V$4,\";\",\"cat \",DirLogs,VLOOKUP(M5,SQL_results,2,0),\".wrk | sqlplus acetp/acetp@\",MyDatabase,\";cat \",DirLogs,VLOOKUP(M5,SQL_results,2,0),\".sql | sed 's/^-- \\[/PROMPT <p align=\\\"\"left\\\"\"><font face=\\\"\"Century Gothic\\\"\" size=\\\"\"3\\\"\" color=\\\"\"#336699\\\"\">/' |sed 's/\\]$/<\\/font><\\/p>/' | sqlplus -M \\\"\"HTML ON SPOOL ON ENTMAP OFF\\\"\" -S acetp/acetp@\",MyDatabase,\" ; \",\"sed 's/10pt/8pt/g' \",DirLogs,VLOOKUP(M5,SQL_results,2,0),\".tmp | sed \\\"\"s/width='90\\%' align='center'//\\\"\" | sed 's/\\<td/\\<td nowrap/' |sed 's/PL\\/SQL procedure successfully completed.<br>//' > \",DirPhalanger,VLOOKUP(M5,SQL_results,2,0),\".html;chmod 777 \",DirPhalanger,VLOOKUP(M5,SQL_results,2,0),\".html\"),\"\"),\"\")") s50
+cell 0 4 23 String(" ") None s52
+cell 0 4 24 String("Yes") None s53
+cell 0 4 25 Empty None s53
+cell 0 4 26 Empty None s53
+cell 0 4 27 Empty None s54
+cell 0 4 28 Empty None s50
+cell 0 4 29 Empty None s55
+cell 0 4 30 Empty None s55
+cell 0 4 31 Empty None s56
+cell 0 4 32 String("") Some("=IF(AND(AND(OR(A5=\"Crontab\",A5=\"AceTP scheduler\"),K5=\"CFT\"),J5=\"Yes\"),CONCATENATE(\"<PERF>1VE=\",O5,\"/1DE=\",VLOOKUP(L5,IDF_of_files,4,0),\"/1VR=\",,VLOOKUP(L5,IDF_of_files,3,0),\"/1DR=\",IF(O5>=VLOOKUP(L5,IDF_of_files,5,0),VLOOKUP(L5,IDF_of_files,6,0),100),\"/\"),\"\")") s50
+cell 0 4 33 String(" ") None s52
+… 16217 more lines, 16120 Cells, sha256 4afd22018667b20a8fcafe197b4fff61dde41a2e6fbdc72a2c6b851e46189dfa

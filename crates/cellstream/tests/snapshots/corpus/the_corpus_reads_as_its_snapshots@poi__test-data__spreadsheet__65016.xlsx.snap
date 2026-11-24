@@ -1,0 +1,215 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/65016.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 26 Mar 2014 11_11_02 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 25 String("Move samples") None s0
+cell 0 1 0 String("Activity") None s0
+cell 0 1 1 String("StartTime [ISO8601]") None s0
+cell 0 1 2 String("Duration [s]") None s0
+cell 0 1 3 String("Calories") None s0
+cell 0 1 4 String("Distance [m]") None s0
+cell 0 1 5 String("HrAvg") None s0
+cell 0 1 6 String("Latitude") None s0
+cell 0 1 7 String("Longitude") None s0
+cell 0 1 8 String("SpeedAvg [km/h]") None s0
+cell 0 1 9 String("TE") None s0
+cell 0 1 10 String("AscentAltitude") None s0
+cell 0 1 11 String("AscentTime") None s0
+cell 0 1 12 String("DescentAltitude") None s0
+cell 0 1 13 String("DescentTime") None s0
+cell 0 1 14 String("FlatTime") None s0
+cell 0 1 15 String("HighAltitude") None s0
+cell 0 1 16 String("LowAltitude") None s0
+cell 0 1 17 String("HrMin") None s0
+cell 0 1 18 String("HrPeak") None s0
+cell 0 1 19 String("SpeedMax") None s0
+cell 0 1 20 String("TemperatureAvg") None s0
+cell 0 1 21 String("TemperatureMax") None s0
+cell 0 1 22 String("TemperatureMin") None s0
+cell 0 1 23 String("SampleInterval") None s0
+cell 0 1 24 String("Device") None s0
+cell 0 1 25 String("LocalTime") None s0
+cell 0 1 26 String("Altitude") None s0
+cell 0 1 27 String("Distance") None s0
+cell 0 1 28 String("EnergyConsumption") None s0
+cell 0 1 29 String("HeartRate") None s0
+cell 0 1 30 String("SeaLevelPressure") None s0
+cell 0 1 31 String("Speed") None s0
+cell 0 1 32 String("Temperature") None s0
+cell 0 1 33 String("VerticalSpeed") None s0
+cell 0 1 35 String("IBI") None s0
+cell 0 2 0 String("Running") None s0
+cell 0 2 1 String("2014-03-26 11:11:02") None s0
+cell 0 2 2 Number(3860.6) None s0
+cell 0 2 3 Number(845.0) None s0
+cell 0 2 4 Number(12760.0) None s0
+cell 0 2 5 Number(151.0) None s0
+cell 0 2 6 Number(48.330288) None s0
+cell 0 2 7 Number(14.323766) None s0
+cell 0 2 8 Number(11.900016) None s0
+cell 0 2 9 Number(4.5) None s0
+cell 0 2 10 Number(22.0) None s0
+cell 0 2 11 Number(772.0) None s0
+cell 0 2 12 Number(30.0) None s0
+cell 0 2 13 Number(716.0) None s0
+cell 0 2 14 Number(2372.6) None s0
+cell 0 2 15 Number(266.0) None s0
+cell 0 2 16 Number(257.0) None s0
+cell 0 2 17 Number(82.0) None s0
+cell 0 2 18 Number(174.0) None s0
+cell 0 2 19 Number(7.0) None s0
+cell 0 2 20 Number(18.16045) None s0
+cell 0 2 21 Number(23.9) None s0
+cell 0 2 22 Number(15.9) None s0
+cell 0 2 23 Number(1.0) None s0
+cell 0 2 24 String("Suunto Ambit2") None s0
+cell 0 2 25 String("2014-03-26 11:11:02") None s0
+cell 0 2 26 Number(0.0) None s0
+cell 0 2 27 Number(0.0) None s0
+cell 0 2 28 Number(1.2) None s0
+cell 0 2 29 Number(85.0) None s0
+cell 0 2 30 Number(1014.0) None s0
+cell 0 2 31 Number(0.8) None s0
+cell 0 2 32 Number(23.8) None s0
+cell 0 2 33 Number(0.0) None s0
+cell 0 2 35 Number(931.0) None s0
+cell 0 3 25 String("2014-03-26 11:11:02") None s0
+cell 0 3 26 Number(0.0) None s0
+cell 0 3 27 Number(0.0) None s0
+cell 0 3 28 Number(1.2) None s0
+cell 0 3 29 Number(85.0) None s0
+cell 0 3 30 Number(1014.0) None s0
+cell 0 3 31 Number(0.8) None s0
+cell 0 3 32 Number(23.8) None s0
+cell 0 3 33 Number(0.0) None s0
+cell 0 3 35 Number(670.0) None s0
+cell 0 4 25 String("2014-03-26 11:11:02") None s0
+cell 0 4 26 Number(262.0) None s0
+cell 0 4 27 Number(0.0) None s0
+cell 0 4 28 Number(1.2) None s0
+cell 0 4 29 Number(85.0) None s0
+cell 0 4 30 Number(1014.0) None s0
+cell 0 4 31 Number(0.9) None s0
+cell 0 4 32 Number(23.8) None s0
+cell 0 4 33 Number(0.0) None s0
+cell 0 4 35 Number(670.0) None s0
+cell 0 5 25 String("2014-03-26 11:11:02") None s0
+cell 0 5 26 Number(262.0) None s0
+cell 0 5 27 Number(1.0) None s0
+cell 0 5 28 Number(1.2) None s0
+cell 0 5 29 Number(86.0) None s0
+cell 0 5 30 Number(1014.0) None s0
+cell 0 5 31 Number(0.9) None s0
+cell 0 5 32 Number(23.8) None s0
+cell 0 5 33 Number(0.0) None s0
+cell 0 5 35 Number(682.0) None s0
+cell 0 6 25 String("2014-03-26 11:11:03") None s0
+cell 0 6 26 Number(262.0) None s0
+cell 0 6 27 Number(2.0) None s0
+cell 0 6 28 Number(1.2) None s0
+cell 0 6 29 Number(88.0) None s0
+cell 0 6 30 Number(1014.0) None s0
+cell 0 6 31 Number(0.9) None s0
+cell 0 6 32 Number(23.8) None s0
+cell 0 6 33 Number(0.0) None s0
+cell 0 6 35 Number(5619.0) None s0
+cell 0 7 25 String("2014-03-26 11:11:04") None s0
+cell 0 7 26 Number(262.0) None s0
+cell 0 7 27 Number(2.0) None s0
+cell 0 7 28 Number(1.2) None s0
+cell 0 7 29 Number(88.0) None s0
+cell 0 7 30 Number(1014.0) None s0
+cell 0 7 31 Number(0.4) None s0
+cell 0 7 32 Number(23.8) None s0
+cell 0 7 33 Number(0.0) None s0
+cell 0 7 35 Number(730.0) None s0
+cell 0 8 25 String("2014-03-26 11:11:04") None s0
+cell 0 8 26 Number(262.0) None s0
+cell 0 8 27 Number(2.0) None s0
+cell 0 8 28 Number(1.2) None s0
+cell 0 8 29 Number(88.0) None s0
+cell 0 8 30 Number(1014.0) None s0
+cell 0 8 31 Number(0.4) None s0
+cell 0 8 32 Number(23.8) None s0
+cell 0 8 33 Number(0.0) None s0
+cell 0 8 35 Number(734.0) None s0
+cell 0 9 25 String("2014-03-26 11:11:10") None s0
+cell 0 9 26 Number(262.0) None s0
+cell 0 9 27 Number(3.0) None s0
+cell 0 9 28 Number(1.2) None s0
+cell 0 9 29 Number(85.0) None s0
+cell 0 9 30 Number(1014.0) None s0
+cell 0 9 31 Number(1.0) None s0
+cell 0 9 32 Number(23.8) None s0
+cell 0 9 33 Number(0.0) None s0
+cell 0 9 35 Number(741.0) None s0
+cell 0 10 25 String("2014-03-26 11:11:11") None s0
+cell 0 10 26 Number(262.0) None s0
+cell 0 10 27 Number(3.0) None s0
+cell 0 10 28 Number(1.2) None s0
+cell 0 10 29 Number(84.0) None s0
+cell 0 10 30 Number(1014.0) None s0
+cell 0 10 31 Number(1.1) None s0
+cell 0 10 32 Number(23.8) None s0
+cell 0 10 33 Number(0.0) None s0
+cell 0 10 35 Number(735.0) None s0
+cell 0 11 25 String("2014-03-26 11:11:12") None s0
+cell 0 11 26 Number(262.0) None s0
+cell 0 11 27 Number(4.0) None s0
+cell 0 11 28 Number(1.2) None s0
+cell 0 11 29 Number(83.0) None s0
+cell 0 11 30 Number(1014.0) None s0
+cell 0 11 31 Number(1.0) None s0
+cell 0 11 32 Number(23.8) None s0
+cell 0 11 33 Number(0.0) None s0
+cell 0 11 35 Number(727.0) None s0
+cell 0 12 25 String("2014-03-26 11:11:13") None s0
+cell 0 12 26 Number(262.0) None s0
+cell 0 12 27 Number(5.0) None s0
+cell 0 12 28 Number(1.2) None s0
+cell 0 12 29 Number(82.0) None s0
+cell 0 12 30 Number(1014.0) None s0
+cell 0 12 31 Number(1.0) None s0
+cell 0 12 32 Number(23.8) None s0
+cell 0 12 33 Number(0.0) None s0
+cell 0 12 35 Number(720.0) None s0
+cell 0 13 25 String("2014-03-26 11:11:14") None s0
+cell 0 13 26 Number(262.0) None s0
+cell 0 13 27 Number(6.0) None s0
+cell 0 13 28 Number(1.2) None s0
+cell 0 13 29 Number(82.0) None s0
+cell 0 13 30 Number(1014.0) None s0
+cell 0 13 31 Number(1.1) None s0
+cell 0 13 32 Number(23.8) None s0
+cell 0 13 33 Number(0.0) None s0
+cell 0 13 35 Number(707.0) None s0
+cell 0 14 25 String("2014-03-26 11:11:15") None s0
+cell 0 14 26 Number(262.0) None s0
+cell 0 14 27 Number(7.0) None s0
+cell 0 14 28 Number(1.2) None s0
+cell 0 14 29 Number(83.0) None s0
+cell 0 14 30 Number(1014.0) None s0
+cell 0 14 31 Number(1.3) None s0
+cell 0 14 32 Number(23.8) None s0
+cell 0 14 33 Number(0.0) None s0
+cell 0 14 35 Number(694.0) None s0
+cell 0 15 25 String("2014-03-26 11:11:16") None s0
+cell 0 15 26 Number(262.0) None s0
+cell 0 15 27 Number(9.0) None s0
+cell 0 15 28 Number(1.2) None s0
+cell 0 15 29 Number(84.0) None s0
+cell 0 15 30 Number(1014.0) None s0
+cell 0 15 31 Number(1.5) None s0
+cell 0 15 32 Number(23.8) None s0
+cell 0 15 33 Number(0.0) None s0
+… 67892 more lines, 67848 Cells, sha256 975c19da02099f09ae8e5837582f7d5af9118e8a380622f81d2f2452f52d2234

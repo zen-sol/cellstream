@@ -1,0 +1,227 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/61034.xlsx
+---
+property title None
+property subject None
+property author Some("raj.chaudhuri")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1385240857 })
+property modified Some(Timestamp { seconds: 1493067610 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: Some("Garamond"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Empty None s0
+cell 0 2 0 Empty None s0
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 4 }
+merge 0 CellRange { first_row: 2, last_row: 2, first_column: 0, last_column: 1 }
+sheet 1 Sheet2 Visible
+width 1 0 112
+width 1 1 84
+width 1 2..=3 124
+width 1 4 119
+width 1 5 122
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 1 0 0 Empty None s1
+cell 1 0 1 Empty None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 2 Empty None s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 3 Empty None s3
+cell 1 0 4 Empty None s2
+cell 1 0 5 Empty None s2
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 1 1 2 Empty None s4
+cell 1 1 3 Empty None s4
+cell 1 1 4 Empty None s4
+cell 1 1 5 Empty None s4
+cell 1 2 2 Empty None s4
+cell 1 2 3 Empty None s4
+cell 1 2 4 Empty None s4
+cell 1 2 5 Empty None s4
+cell 1 3 2 Empty None s4
+cell 1 3 3 Empty None s4
+cell 1 3 4 Empty None s4
+cell 1 3 5 Empty None s4
+cell 1 4 2 Empty None s4
+cell 1 4 3 Empty None s4
+cell 1 4 4 Empty None s4
+cell 1 4 5 Empty None s4
+cell 1 5 2 Empty None s4
+cell 1 5 3 Empty None s4
+cell 1 5 4 Empty None s4
+cell 1 5 5 Empty None s4
+cell 1 6 2 Empty None s4
+cell 1 6 3 Empty None s4
+cell 1 6 4 Empty None s4
+cell 1 6 5 Empty None s4
+cell 1 7 2 Empty None s4
+cell 1 7 3 Empty None s4
+cell 1 7 4 Empty None s4
+cell 1 7 5 Empty None s4
+cell 1 8 2 Empty None s4
+cell 1 8 3 Empty None s4
+cell 1 8 4 Empty None s4
+cell 1 8 5 Empty None s4
+cell 1 9 2 Empty None s4
+cell 1 9 3 Empty None s4
+cell 1 9 4 Empty None s4
+cell 1 9 5 Empty None s4
+cell 1 10 2 Empty None s4
+cell 1 10 3 Empty None s4
+cell 1 10 4 Empty None s4
+cell 1 10 5 Empty None s4
+cell 1 11 2 Empty None s4
+cell 1 11 3 Empty None s4
+cell 1 11 4 Empty None s4
+cell 1 11 5 Empty None s4
+cell 1 12 2 Empty None s4
+cell 1 12 3 Empty None s4
+cell 1 12 4 Empty None s4
+cell 1 12 5 Empty None s4
+cell 1 13 2 Empty None s4
+cell 1 13 3 Empty None s4
+cell 1 13 4 Empty None s4
+cell 1 13 5 Empty None s4
+cell 1 14 2 Empty None s4
+cell 1 14 3 Empty None s4
+cell 1 14 4 Empty None s4
+cell 1 14 5 Empty None s4
+cell 1 15 2 Empty None s4
+cell 1 15 3 Empty None s4
+cell 1 15 4 Empty None s4
+cell 1 15 5 Empty None s4
+cell 1 16 2 Empty None s4
+cell 1 16 3 Empty None s4
+cell 1 16 4 Empty None s4
+cell 1 16 5 Empty None s4
+cell 1 17 2 Empty None s4
+cell 1 17 3 Empty None s4
+cell 1 17 4 Empty None s4
+cell 1 17 5 Empty None s4
+cell 1 18 2 Empty None s4
+cell 1 18 3 Empty None s4
+cell 1 18 4 Empty None s4
+cell 1 18 5 Empty None s4
+cell 1 19 2 Empty None s4
+cell 1 19 3 Empty None s4
+cell 1 19 4 Empty None s4
+cell 1 19 5 Empty None s4
+cell 1 20 2 Empty None s4
+cell 1 20 3 Empty None s4
+cell 1 20 4 Empty None s4
+cell 1 20 5 Empty None s4
+cell 1 21 2 Empty None s4
+cell 1 21 3 Empty None s4
+cell 1 21 4 Empty None s4
+cell 1 21 5 Empty None s4
+cell 1 22 2 Empty None s4
+cell 1 22 3 Empty None s4
+cell 1 22 4 Empty None s4
+cell 1 22 5 Empty None s4
+cell 1 23 2 Empty None s4
+cell 1 23 3 Empty None s4
+cell 1 23 4 Empty None s4
+cell 1 23 5 Empty None s4
+cell 1 24 2 Empty None s4
+cell 1 24 3 Empty None s4
+cell 1 24 4 Empty None s4
+cell 1 24 5 Empty None s4
+cell 1 25 2 Empty None s4
+cell 1 25 3 Empty None s4
+cell 1 25 4 Empty None s4
+cell 1 25 5 Empty None s4
+cell 1 26 2 Empty None s4
+cell 1 26 3 Empty None s4
+cell 1 26 4 Empty None s4
+cell 1 26 5 Empty None s4
+cell 1 27 2 Empty None s4
+cell 1 27 3 Empty None s4
+cell 1 27 4 Empty None s4
+cell 1 27 5 Empty None s4
+cell 1 28 2 Empty None s4
+cell 1 28 3 Empty None s4
+cell 1 28 4 Empty None s4
+cell 1 28 5 Empty None s4
+cell 1 29 2 Empty None s4
+cell 1 29 3 Empty None s4
+cell 1 29 4 Empty None s4
+cell 1 29 5 Empty None s4
+cell 1 30 2 Empty None s4
+cell 1 30 3 Empty None s4
+cell 1 30 4 Empty None s4
+cell 1 30 5 Empty None s4
+cell 1 31 2 Empty None s4
+cell 1 31 3 Empty None s4
+cell 1 31 4 Empty None s4
+cell 1 31 5 Empty None s4
+cell 1 32 2 Empty None s4
+cell 1 32 3 Empty None s4
+cell 1 32 4 Empty None s4
+cell 1 32 5 Empty None s4
+cell 1 33 2 Empty None s4
+cell 1 33 3 Empty None s4
+cell 1 33 4 Empty None s4
+cell 1 33 5 Empty None s4
+cell 1 34 2 Empty None s4
+cell 1 34 3 Empty None s4
+cell 1 34 4 Empty None s4
+cell 1 34 5 Empty None s4
+cell 1 35 2 Empty None s4
+cell 1 35 3 Empty None s4
+cell 1 35 4 Empty None s4
+cell 1 35 5 Empty None s4
+cell 1 36 2 Empty None s4
+cell 1 36 3 Empty None s4
+cell 1 36 4 Empty None s4
+cell 1 36 5 Empty None s4
+cell 1 37 2 Empty None s4
+cell 1 37 3 Empty None s4
+cell 1 37 4 Empty None s4
+cell 1 37 5 Empty None s4
+cell 1 38 2 Empty None s4
+cell 1 38 3 Empty None s4
+cell 1 38 4 Empty None s4
+cell 1 38 5 Empty None s4
+cell 1 39 2 Empty None s4
+cell 1 39 3 Empty None s4
+cell 1 39 4 Empty None s4
+cell 1 39 5 Empty None s4
+cell 1 40 2 Empty None s4
+cell 1 40 3 Empty None s4
+cell 1 40 4 Empty None s4
+cell 1 40 5 Empty None s4
+cell 1 41 2 Empty None s4
+cell 1 41 3 Empty None s4
+cell 1 41 4 Empty None s4
+cell 1 41 5 Empty None s4
+cell 1 42 2 Empty None s4
+cell 1 42 3 Empty None s4
+cell 1 42 4 Empty None s4
+cell 1 42 5 Empty None s4
+cell 1 43 2 Empty None s4
+cell 1 43 3 Empty None s4
+cell 1 43 4 Empty None s4
+cell 1 43 5 Empty None s4
+cell 1 44 2 Empty None s4
+cell 1 44 3 Empty None s4
+cell 1 44 4 Empty None s4
+cell 1 44 5 Empty None s4
+cell 1 45 2 Empty None s4
+cell 1 45 3 Empty None s4
+cell 1 45 4 Empty None s4
+cell 1 45 5 Empty None s4
+cell 1 46 2 Empty None s4
+cell 1 46 3 Empty None s4
+cell 1 46 4 Empty None s4
+cell 1 46 5 Empty None s4
+cell 1 47 2 Empty None s4
+cell 1 47 3 Empty None s4
+cell 1 47 4 Empty None s4
+cell 1 47 5 Empty None s4
+cell 1 48 2 Empty None s4
+cell 1 48 3 Empty None s4
+cell 1 48 4 Empty None s4
+cell 1 48 5 Empty None s4
+… 1588 more lines, 1527 Cells, sha256 2762aae1949fcee6359b71fee1e5a20e372587fc782c69d67de37ea7f0158aaf

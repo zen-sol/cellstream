@@ -1,0 +1,36 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/60405.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created None
+property modified Some(Timestamp { seconds: 1479844024 })
+sheet 0 MyWB Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("MyWB meeting  28-MAY-13") None s0
+cell 0 2 0 String("Col1") None s0
+cell 0 2 1 String("Col2") None s0
+cell 0 2 2 String("Col3") None s0
+cell 0 2 3 String("Col4") None s0
+cell 0 2 4 String("Col5") None s0
+cell 0 2 5 String("Col6") None s0
+cell 0 2 6 String("Col7") None s0
+cell 0 3 0 String("1241574") None s0
+cell 0 3 1 String("0020537") None s0
+cell 0 3 2 String("In Progress") None s0
+cell 0 3 3 String("User1") None s0
+cell 0 3 4 String("NullPointerException during build") None s0
+cell 0 3 5 String("-") None s0
+cell 0 3 6 String("Severe") None s0
+cell 0 4 0 String("1241570") None s0
+cell 0 4 1 String("0020528") None s0
+cell 0 4 2 String("In Progress") None s0
+cell 0 4 3 String("User1") None s0
+cell 0 4 4 String("Add functionality to automatically insert history comment in a file") None s0
+cell 0 4 5 String("-") None s0
+cell 0 4 6 String("Standard") None s0

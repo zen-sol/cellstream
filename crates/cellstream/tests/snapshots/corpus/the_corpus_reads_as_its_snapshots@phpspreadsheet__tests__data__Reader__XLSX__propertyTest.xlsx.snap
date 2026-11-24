@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/propertyTest.xlsx
+---
+property title Some("Unit Testing")
+property subject Some("Property Test")
+property author Some("Mark Baker")
+property keywords Some("Office Spreadsheet Excel")
+property description Some("Open Source is a development methodology; Free Software is a social movement")
+property last_modified_by Some("Mark Baker")
+property created Some(Timestamp { seconds: 1560162477 })
+property modified Some(Timestamp { seconds: 1561202693 })
+sheet 0 Sheet1 Visible

@@ -1,0 +1,35 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.2488.xlsx
+---
+property title None
+property subject None
+property author Some("Owen Leibman")
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1641675097 })
+property modified Some(Timestamp { seconds: 1641675221 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(2.0) None s0
+cell 0 0 2 Number(3.0) None s0
+cell 0 0 3 Number(0.0) None s0
+cell 0 0 5 Number(-1.0) None s0
+cell 0 0 6 Number(-2.0) None s0
+cell 0 0 7 Number(-3.0) None s0
+cell 0 1 0 String("a") None s0
+cell 0 1 1 String("b") None s0
+cell 0 1 2 String("c") None s0
+cell 0 1 3 String("xxx") None s0
+cell 0 1 5 String("d") None s0
+cell 0 1 6 String("e") None s0
+cell 0 1 7 String("f") None s0
+cell 0 2 0 Bool(false) None s0
+cell 0 2 1 Bool(false) None s0
+cell 0 2 2 Bool(false) None s0
+cell 0 2 4 Bool(true) None s0
+cell 0 2 5 Bool(true) None s0
+cell 0 2 6 Bool(true) None s0
+cell 0 2 7 Bool(true) None s0

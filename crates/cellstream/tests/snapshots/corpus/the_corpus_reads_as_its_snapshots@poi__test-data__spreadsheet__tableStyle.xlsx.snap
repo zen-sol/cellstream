@@ -1,0 +1,37 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/tableStyle.xlsx
+---
+property title None
+property subject None
+property author Some("Greg Woolsey")
+property keywords None
+property description None
+property last_modified_by Some("Greg Woolsey")
+property created Some(Timestamp { seconds: 1494275538 })
+property modified Some(Timestamp { seconds: 1494557987 })
+sheet 0 Sheet1 Visible
+width 0 1 76
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("category") None s0
+cell 0 1 2 String("group") None s0
+cell 0 1 3 String("name") None s0
+cell 0 1 4 String("value") None s0
+cell 0 2 1 String("a") None s0
+cell 0 2 2 String("j") None s0
+cell 0 2 3 String("x") None s0
+cell 0 2 4 Number(1.0) None s0
+cell 0 3 1 String("b") None s0
+cell 0 3 2 String("k") None s0
+cell 0 3 3 String("y") None s0
+cell 0 3 4 Number(2.0) None s0
+cell 0 4 1 String("c") None s0
+cell 0 4 2 String("l") None s0
+cell 0 4 3 String("z") None s0
+cell 0 4 4 Number(3.0) None s0
+cell 0 5 1 String("d") None s0
+cell 0 5 2 String("m") None s0
+cell 0 5 3 String("zz") None s0
+cell 0 5 4 Number(4.0) None s0
+cell 0 6 3 String("Total") None s0
+cell 0 6 4 Number(10.0) Some("=SUBTOTAL(109,Table1[value])") s0

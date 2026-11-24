@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/37684.xls
+---
+property title None
+property subject None
+property author Some("Youval Bronicki")
+property keywords None
+property description None
+property last_modified_by Some("Youval Bronicki")
+property created Some(Timestamp { seconds: 1136280111 })
+property modified Some(Timestamp { seconds: 1136281049 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

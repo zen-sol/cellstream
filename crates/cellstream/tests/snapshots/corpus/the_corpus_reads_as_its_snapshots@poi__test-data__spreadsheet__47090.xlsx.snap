@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/47090.xlsx
+---
+property title None
+property subject None
+property author Some("USER1")
+property keywords None
+property description None
+property last_modified_by Some("USER1")
+property created Some(Timestamp { seconds: 1240367831 })
+property modified Some(Timestamp { seconds: 1240546779 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible

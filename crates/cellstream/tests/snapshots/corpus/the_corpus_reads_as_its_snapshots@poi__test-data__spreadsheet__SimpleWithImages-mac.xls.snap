@@ -1,0 +1,18 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/SimpleWithImages-mac.xls
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("David")
+property created Some(Timestamp { seconds: 845336008 })
+property modified Some(Timestamp { seconds: 1188068896 })
+sheet 0 Sheet1 Visible
+width 0 0..=255 62
+sheet 1 Sheet2 Visible
+width 1 0..=255 62
+sheet 2 Sheet3 Visible
+width 2 0..=255 62

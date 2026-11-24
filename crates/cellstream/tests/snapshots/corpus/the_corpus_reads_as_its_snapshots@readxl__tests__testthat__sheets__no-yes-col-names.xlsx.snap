@@ -1,0 +1,26 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/tests/testthat/sheets/no-yes-col-names.xlsx
+---
+property title None
+property subject None
+property author Some("Microsoft Office User")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1486630338 })
+property modified Some(Timestamp { seconds: 1486630620 })
+sheet 0 no-col-names Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("a") None s0
+cell 0 0 1 String("b") None s0
+sheet 1 yes-col-names Visible
+cell 1 0 0 String("var1") None s0
+cell 1 0 1 String("var2") None s0
+cell 1 1 0 String("a") None s0
+cell 1 1 1 String("b") None s0
+sheet 2 empty-col-names Visible
+cell 2 0 0 String("") None s0
+cell 2 0 1 String("") None s0
+cell 2 1 0 String("a") None s0
+cell 2 1 1 String("b") None s0

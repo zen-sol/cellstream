@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/xlsx/one_sheet_with_invalid_xml_characters.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1414117739 })
+property modified None
+sheet 0 Sheet1 Visible
+error Corrupt: the XML is not well formed: ill-formed document: entity or character reference not closed: `;` not found before end of input (part 'xl/worksheets/sheet1.xml', offset 309)

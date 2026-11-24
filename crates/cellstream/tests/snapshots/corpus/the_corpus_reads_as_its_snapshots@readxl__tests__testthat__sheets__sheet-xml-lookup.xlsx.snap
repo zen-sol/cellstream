@@ -1,0 +1,198 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/tests/testthat/sheets/sheet-xml-lookup.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Africa Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("country") None s0
+cell 0 0 1 String("continent") None s0
+cell 0 0 2 String("year") None s0
+cell 0 0 3 String("lifeExp") None s0
+cell 0 0 4 String("pop") None s0
+cell 0 0 5 String("gdpPercap") None s0
+cell 0 1 0 String("Algeria") None s0
+cell 0 1 1 String("Africa") None s0
+cell 0 1 2 Number(1952.0) None s0
+cell 0 1 3 Number(43.077) None s0
+cell 0 1 4 Number(9279525.0) None s0
+cell 0 1 5 Number(2449.0082) None s0
+cell 0 2 0 String("Angola") None s0
+cell 0 2 1 String("Africa") None s0
+cell 0 2 2 Number(1952.0) None s0
+cell 0 2 3 Number(30.015) None s0
+cell 0 2 4 Number(4232095.0) None s0
+cell 0 2 5 Number(3520.6103) None s0
+cell 0 3 0 String("Benin") None s0
+cell 0 3 1 String("Africa") None s0
+cell 0 3 2 Number(1952.0) None s0
+cell 0 3 3 Number(38.223) None s0
+cell 0 3 4 Number(1738315.0) None s0
+cell 0 3 5 Number(1062.7522) None s0
+cell 0 4 0 String("Botswana") None s0
+cell 0 4 1 String("Africa") None s0
+cell 0 4 2 Number(1952.0) None s0
+cell 0 4 3 Number(47.622) None s0
+cell 0 4 4 Number(442308.0) None s0
+cell 0 4 5 Number(851.2411) None s0
+cell 0 5 0 String("Burkina Faso") None s0
+cell 0 5 1 String("Africa") None s0
+cell 0 5 2 Number(1952.0) None s0
+cell 0 5 3 Number(31.975) None s0
+cell 0 5 4 Number(4469979.0) None s0
+cell 0 5 5 Number(543.2552) None s0
+sheet 1 Americas Visible
+cell 1 0 0 String("country") None s0
+cell 1 0 1 String("continent") None s0
+cell 1 0 2 String("year") None s0
+cell 1 0 3 String("lifeExp") None s0
+cell 1 0 4 String("pop") None s0
+cell 1 0 5 String("gdpPercap") None s0
+cell 1 1 0 String("Argentina") None s0
+cell 1 1 1 String("Americas") None s0
+cell 1 1 2 Number(1952.0) None s0
+cell 1 1 3 Number(62.485) None s0
+cell 1 1 4 Number(17876956.0) None s0
+cell 1 1 5 Number(5911.315) None s0
+cell 1 2 0 String("Bolivia") None s0
+cell 1 2 1 String("Americas") None s0
+cell 1 2 2 Number(1952.0) None s0
+cell 1 2 3 Number(40.414) None s0
+cell 1 2 4 Number(2883315.0) None s0
+cell 1 2 5 Number(2677.326) None s0
+cell 1 3 0 String("Brazil") None s0
+cell 1 3 1 String("Americas") None s0
+cell 1 3 2 Number(1952.0) None s0
+cell 1 3 3 Number(50.917) None s0
+cell 1 3 4 Number(56602560.0) None s0
+cell 1 3 5 Number(2108.944) None s0
+cell 1 4 0 String("Canada") None s0
+cell 1 4 1 String("Americas") None s0
+cell 1 4 2 Number(1952.0) None s0
+cell 1 4 3 Number(68.75) None s0
+cell 1 4 4 Number(14785584.0) None s0
+cell 1 4 5 Number(11367.161) None s0
+cell 1 5 0 String("Chile") None s0
+cell 1 5 1 String("Americas") None s0
+cell 1 5 2 Number(1952.0) None s0
+cell 1 5 3 Number(54.745) None s0
+cell 1 5 4 Number(6377619.0) None s0
+cell 1 5 5 Number(3939.979) None s0
+sheet 2 Asia Visible
+cell 2 0 0 String("country") None s0
+cell 2 0 1 String("continent") None s0
+cell 2 0 2 String("year") None s0
+cell 2 0 3 String("lifeExp") None s0
+cell 2 0 4 String("pop") None s0
+cell 2 0 5 String("gdpPercap") None s0
+cell 2 1 0 String("Afghanistan") None s0
+cell 2 1 1 String("Asia") None s0
+cell 2 1 2 Number(1952.0) None s0
+cell 2 1 3 Number(28.801) None s0
+cell 2 1 4 Number(8425333.0) None s0
+cell 2 1 5 Number(779.4453) None s0
+cell 2 2 0 String("Bahrain") None s0
+cell 2 2 1 String("Asia") None s0
+cell 2 2 2 Number(1952.0) None s0
+cell 2 2 3 Number(50.939) None s0
+cell 2 2 4 Number(120447.0) None s0
+cell 2 2 5 Number(9867.0848) None s0
+cell 2 3 0 String("Bangladesh") None s0
+cell 2 3 1 String("Asia") None s0
+cell 2 3 2 Number(1952.0) None s0
+cell 2 3 3 Number(37.484) None s0
+cell 2 3 4 Number(46886859.0) None s0
+cell 2 3 5 Number(684.2442) None s0
+cell 2 4 0 String("Cambodia") None s0
+cell 2 4 1 String("Asia") None s0
+cell 2 4 2 Number(1952.0) None s0
+cell 2 4 3 Number(39.417) None s0
+cell 2 4 4 Number(4693836.0) None s0
+cell 2 4 5 Number(368.4693) None s0
+cell 2 5 0 String("China") None s0
+cell 2 5 1 String("Asia") None s0
+cell 2 5 2 Number(1952.0) None s0
+cell 2 5 3 Number(44.0) None s0
+cell 2 5 4 Number(556263527.0) None s0
+cell 2 5 5 Number(400.4486) None s0
+sheet 3 Europe Visible
+cell 3 0 0 String("country") None s0
+cell 3 0 1 String("continent") None s0
+cell 3 0 2 String("year") None s0
+cell 3 0 3 String("lifeExp") None s0
+cell 3 0 4 String("pop") None s0
+cell 3 0 5 String("gdpPercap") None s0
+cell 3 1 0 String("Albania") None s0
+cell 3 1 1 String("Europe") None s0
+cell 3 1 2 Number(1952.0) None s0
+cell 3 1 3 Number(55.23) None s0
+cell 3 1 4 Number(1282697.0) None s0
+cell 3 1 5 Number(1601.0561) None s0
+cell 3 2 0 String("Austria") None s0
+cell 3 2 1 String("Europe") None s0
+cell 3 2 2 Number(1952.0) None s0
+cell 3 2 3 Number(66.8) None s0
+cell 3 2 4 Number(6927772.0) None s0
+cell 3 2 5 Number(6137.0765) None s0
+cell 3 3 0 String("Belgium") None s0
+cell 3 3 1 String("Europe") None s0
+cell 3 3 2 Number(1952.0) None s0
+cell 3 3 3 Number(68.0) None s0
+cell 3 3 4 Number(8730405.0) None s0
+cell 3 3 5 Number(8343.1051) None s0
+cell 3 4 0 String("Bosnia and Herzegovina") None s0
+cell 3 4 1 String("Europe") None s0
+cell 3 4 2 Number(1952.0) None s0
+cell 3 4 3 Number(53.82) None s0
+cell 3 4 4 Number(2791000.0) None s0
+cell 3 4 5 Number(973.5332) None s0
+cell 3 5 0 String("Bulgaria") None s0
+cell 3 5 1 String("Europe") None s0
+cell 3 5 2 Number(1952.0) None s0
+cell 3 5 3 Number(59.6) None s0
+cell 3 5 4 Number(7274900.0) None s0
+cell 3 5 5 Number(2444.2866) None s0
+sheet 4 Oceania Visible
+cell 4 0 0 String("country") None s0
+cell 4 0 1 String("continent") None s0
+cell 4 0 2 String("year") None s0
+cell 4 0 3 String("lifeExp") None s0
+cell 4 0 4 String("pop") None s0
+cell 4 0 5 String("gdpPercap") None s0
+cell 4 1 0 String("Australia") None s0
+cell 4 1 1 String("Oceania") None s0
+cell 4 1 2 Number(1952.0) None s0
+cell 4 1 3 Number(69.12) None s0
+cell 4 1 4 Number(8691212.0) None s0
+cell 4 1 5 Number(10039.6) None s0
+cell 4 2 0 String("New Zealand") None s0
+cell 4 2 1 String("Oceania") None s0
+cell 4 2 2 Number(1952.0) None s0
+cell 4 2 3 Number(69.39) None s0
+cell 4 2 4 Number(1994794.0) None s0
+cell 4 2 5 Number(10556.58) None s0
+cell 4 3 0 String("Australia") None s0
+cell 4 3 1 String("Oceania") None s0
+cell 4 3 2 Number(1957.0) None s0
+cell 4 3 3 Number(70.33) None s0
+cell 4 3 4 Number(9712569.0) None s0
+cell 4 3 5 Number(10949.65) None s0
+cell 4 4 0 String("New Zealand") None s0
+cell 4 4 1 String("Oceania") None s0
+cell 4 4 2 Number(1957.0) None s0
+cell 4 4 3 Number(70.26) None s0
+cell 4 4 4 Number(2229407.0) None s0
+cell 4 4 5 Number(12247.4) None s0
+cell 4 5 0 String("Australia") None s0
+cell 4 5 1 String("Oceania") None s0
+cell 4 5 2 Number(1962.0) None s0
+cell 4 5 3 Number(70.93) None s0
+cell 4 5 4 Number(10794968.0) None s0
+cell 4 5 5 Number(12217.23) None s0

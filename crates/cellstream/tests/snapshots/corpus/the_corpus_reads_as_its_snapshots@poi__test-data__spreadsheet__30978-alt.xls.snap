@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/30978-alt.xls
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("Matt D. Hill")
+property created Some(Timestamp { seconds: 1178569853 })
+property modified Some(Timestamp { seconds: 1178658879 })
+sheet 0 Page 1 Visible
+sheet 1 Page 2 Visible
+sheet 2 Page 3 Visible
+width 2 0..=8 64

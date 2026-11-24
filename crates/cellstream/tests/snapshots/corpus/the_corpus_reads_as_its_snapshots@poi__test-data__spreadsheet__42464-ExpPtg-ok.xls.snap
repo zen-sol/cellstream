@@ -1,0 +1,250 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/42464-ExpPtg-ok.xls
+---
+property title None
+property subject None
+property author Some("Venkatesh")
+property keywords None
+property description None
+property last_modified_by Some("David M. Karr")
+property created Some(Timestamp { seconds: 1174645829 })
+property modified Some(Timestamp { seconds: 1197491033 })
+sheet 0 Pilot Loans Visible
+width 0 0 225
+width 0 1 102
+width 0 2 188
+width 0 3..=9 131
+width 0 10..=103 180
+width 0 104 86
+width 0 105 80
+width 0 106..=107 86
+width 0 108..=114 80
+width 0 115..=116 85
+width 0 117 82
+width 0 118..=122 85
+width 0 123..=124 89
+width 0 125 85
+width 0 126 80
+width 0 127 87
+width 0 128..=129 80
+width 0 130 100
+width 0 131 108
+width 0 132 101
+width 0 133 108
+width 0 134..=135 86
+width 0 136 94
+width 0 137..=138 86
+width 0 139 87
+width 0 140 77
+width 0 141..=142 80
+width 0 143..=255 64
+style 0 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("@") }
+cell 0 0 0 String("RR_Definition") None s0
+style 1 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("@") }
+cell 0 0 1 String("UI Section") None s1
+style 2 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("@") }
+cell 0 0 2 String("UI Field Name") None s2
+style 3 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("@") }
+cell 0 0 3 String("001") None s3
+cell 0 0 4 String("002") None s3
+cell 0 0 5 String("003") None s3
+cell 0 0 6 String("004") None s3
+cell 0 0 7 String("005") None s3
+cell 0 0 8 String("006") None s3
+cell 0 0 9 String("007") None s3
+cell 0 0 10 String("008") None s3
+cell 0 0 11 String("009") None s3
+cell 0 0 12 String("010") None s3
+cell 0 0 13 String("011") None s3
+cell 0 0 14 String("012") None s3
+cell 0 0 15 String("013") None s3
+cell 0 0 16 String("014") None s3
+cell 0 0 17 String("015") None s3
+cell 0 0 18 String("016") None s3
+cell 0 0 19 String("017") None s3
+cell 0 0 20 String("018") None s3
+cell 0 0 21 String("019") None s3
+cell 0 0 22 String("020") None s3
+cell 0 0 23 String("021") None s3
+cell 0 0 24 String("022") None s3
+cell 0 0 25 String("023") None s3
+cell 0 0 26 String("024") None s3
+cell 0 0 27 String("025") None s3
+cell 0 0 28 String("026") None s3
+cell 0 0 29 String("027") None s3
+cell 0 0 30 String("028") None s3
+cell 0 0 31 String("029") None s3
+cell 0 0 32 String("030") None s3
+cell 0 0 33 String("031") None s3
+cell 0 0 34 String("032") None s3
+cell 0 0 35 String("033") None s3
+cell 0 0 36 String("034") None s3
+cell 0 0 37 String("035") None s3
+cell 0 0 38 String("036") None s3
+cell 0 0 39 String("037") None s3
+cell 0 0 40 String("038") None s3
+cell 0 0 41 String("039") None s3
+cell 0 0 42 String("040") None s3
+cell 0 0 43 String("041") None s3
+cell 0 0 44 String("042") None s3
+cell 0 0 45 String("043") None s3
+cell 0 0 46 String("044") None s3
+cell 0 0 47 String("045") None s3
+cell 0 0 48 String("046") None s3
+cell 0 0 49 String("047") None s3
+cell 0 0 50 String("048") None s3
+cell 0 0 51 String("049") None s3
+cell 0 0 52 String("050") None s3
+cell 0 0 53 String("051") None s3
+cell 0 0 54 String("052") None s3
+cell 0 0 55 String("053") None s3
+cell 0 0 56 String("054") None s3
+cell 0 0 57 String("055") None s3
+cell 0 0 58 String("056") None s3
+cell 0 0 59 String("057") None s3
+cell 0 0 60 String("058") None s3
+cell 0 0 61 String("059") None s3
+cell 0 0 62 String("060") None s3
+cell 0 0 63 String("061") None s3
+cell 0 0 64 String("063") None s3
+cell 0 0 65 String("064") None s3
+cell 0 0 66 String("065") None s3
+cell 0 0 67 String("066") None s3
+cell 0 0 68 String("067") None s3
+cell 0 0 69 String("068") None s3
+cell 0 0 70 String("069") None s3
+cell 0 0 71 String("070") None s3
+cell 0 0 72 String("071") None s3
+cell 0 0 73 String("072") None s3
+cell 0 0 74 String("073") None s3
+cell 0 0 75 String("074") None s3
+cell 0 0 76 String("075") None s3
+cell 0 0 77 String("076") None s3
+cell 0 0 78 String("077") None s3
+cell 0 0 79 String("078") None s3
+cell 0 0 80 String("079") None s3
+cell 0 0 81 String("080") None s3
+cell 0 0 82 String("081") None s3
+cell 0 0 83 String("082") None s3
+cell 0 0 84 String("083") None s3
+cell 0 0 85 String("084") None s3
+cell 0 0 86 String("085") None s3
+cell 0 0 87 String("086") None s3
+cell 0 0 88 String("087") None s3
+cell 0 0 89 String("088") None s3
+cell 0 0 90 String("089") None s3
+cell 0 0 91 String("090") None s3
+cell 0 0 92 String("091") None s3
+cell 0 0 93 String("092") None s3
+cell 0 0 94 String("093") None s3
+cell 0 0 95 String("094") None s3
+cell 0 0 96 String("095") None s3
+cell 0 0 97 String("096") None s3
+cell 0 0 98 Empty None s3
+cell 0 0 99 Empty None s3
+cell 0 0 100 Empty None s3
+cell 0 0 101 Empty None s3
+cell 0 0 102 Empty None s3
+cell 0 0 103 Empty None s3
+cell 0 0 104 Empty None s3
+cell 0 0 105 Empty None s3
+cell 0 0 106 Empty None s3
+cell 0 0 107 Empty None s3
+cell 0 0 108 Empty None s3
+cell 0 0 109 Empty None s3
+cell 0 0 110 Empty None s3
+cell 0 0 111 Empty None s3
+cell 0 0 112 Empty None s3
+cell 0 0 113 Empty None s3
+cell 0 0 114 Empty None s3
+cell 0 0 115 Empty None s3
+cell 0 0 116 Empty None s3
+cell 0 0 117 Empty None s3
+cell 0 0 118 Empty None s3
+cell 0 0 119 Empty None s3
+cell 0 0 120 Empty None s3
+cell 0 0 121 Empty None s3
+cell 0 0 122 Empty None s3
+cell 0 0 123 Empty None s3
+cell 0 0 124 Empty None s3
+cell 0 0 125 Empty None s3
+cell 0 0 126 Empty None s3
+cell 0 0 127 Empty None s3
+cell 0 0 128 Empty None s3
+cell 0 0 129 Empty None s3
+cell 0 0 130 Empty None s3
+cell 0 0 131 Empty None s3
+cell 0 0 132 Empty None s3
+cell 0 0 133 Empty None s3
+cell 0 0 134 Empty None s3
+cell 0 0 135 Empty None s3
+cell 0 0 136 Empty None s3
+cell 0 0 137 Empty None s3
+cell 0 0 138 Empty None s3
+cell 0 0 139 Empty None s3
+cell 0 0 140 Empty None s3
+cell 0 0 141 Empty None s3
+cell 0 0 142 Empty None s3
+style 4 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 153, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 0 String("submit_id") None s4
+style 5 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 153, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 1 Empty None s5
+style 6 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 153, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 2 Empty None s6
+style 7 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 153, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 3 String("u111111") None s7
+cell 0 1 4 String("u111111") None s7
+cell 0 1 5 String("u111111") None s7
+cell 0 1 6 String("u111111") None s7
+cell 0 1 7 String("u111111") None s7
+cell 0 1 8 String("u111111") None s7
+cell 0 1 9 String("u111111") None s7
+cell 0 1 10 String("u111111") None s7
+cell 0 1 11 String("u111111") None s7
+cell 0 1 12 String("u111111") None s7
+cell 0 1 13 String("u111111") None s7
+cell 0 1 14 String("u111111") None s7
+cell 0 1 15 String("u111111") None s7
+cell 0 1 16 String("u111111") None s7
+cell 0 1 17 String("u111111") None s7
+cell 0 1 18 String("u111111") None s7
+cell 0 1 19 String("u111111") None s7
+cell 0 1 20 String("u111111") None s7
+cell 0 1 21 String("u111111") None s7
+cell 0 1 22 String("u111111") None s7
+cell 0 1 23 String("u111111") None s7
+cell 0 1 24 String("u111111") None s7
+cell 0 1 25 String("u111111") None s7
+cell 0 1 26 String("u111111") None s7
+cell 0 1 27 String("u111111") None s7
+cell 0 1 28 String("u111111") None s7
+cell 0 1 29 String("u111111") None s7
+cell 0 1 30 String("u111111") None s7
+cell 0 1 31 String("u111111") None s7
+cell 0 1 32 String("u111111") None s7
+cell 0 1 33 String("u111111") None s7
+cell 0 1 34 String("u111111") None s7
+cell 0 1 35 String("u111111") None s7
+cell 0 1 36 String("u111111") None s7
+cell 0 1 37 String("u111111") None s7
+cell 0 1 38 String("u111111") None s7
+cell 0 1 39 String("u111111") None s7
+cell 0 1 40 String("u111111") None s7
+cell 0 1 41 String("u111111") None s7
+cell 0 1 42 String("u111111") None s7
+cell 0 1 43 String("u111111") None s7
+cell 0 1 44 String("u111111") None s7
+cell 0 1 45 String("u111111") None s7
+cell 0 1 46 String("u111111") None s7
+cell 0 1 47 String("u111111") None s7
+cell 0 1 48 String("u111111") None s7
+cell 0 1 49 String("u111111") None s7
+cell 0 1 50 String("u111111") None s7
+cell 0 1 51 String("u111111") None s7
+cell 0 1 52 String("u111111") None s7
+cell 0 1 53 String("u111111") None s7
+cell 0 1 54 String("u111111") None s7
+cell 0 1 55 String("u111111") None s7
+cell 0 1 56 String("u111111") None s7
+… 12360 more lines, 12221 Cells, sha256 0951a11dfd716810c9c5ec8b340e91d9fc9e26a4ece445887caa42383126f14a

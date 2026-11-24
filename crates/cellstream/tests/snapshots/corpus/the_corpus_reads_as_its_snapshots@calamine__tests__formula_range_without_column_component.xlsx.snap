@@ -1,0 +1,59 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/formula_range_without_column_component.xlsx
+---
+property title None
+property subject None
+property author Some("AMINE Younes")
+property keywords None
+property description None
+property last_modified_by Some("AMINE Younes")
+property created Some(Timestamp { seconds: 1719655672 })
+property modified Some(Timestamp { seconds: 1719657868 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 15 String("") None s0
+cell 0 4 4 String("") None s0
+cell 0 4 5 Number(1.0) None s0
+cell 0 4 6 Number(1.0) None s0
+cell 0 4 7 Number(120000.0) None s0
+cell 0 4 8 Number(0.0) None s0
+cell 0 4 9 Number(10.2) None s0
+cell 0 4 10 Number(1.05) None s0
+cell 0 4 11 Number(2.75) None s0
+cell 0 4 12 Number(15.0) None s0
+cell 0 4 13 Number(1.0) None s0
+cell 0 4 14 Number(-1.0) None s0
+cell 0 4 23 Number(0.0) Some("=B5") s0
+cell 0 4 24 Number(0.0) Some("=D5") s0
+cell 0 4 25 Number(1.0) Some("=IF(H5<>\"\",G5*F5,\"\")") s0
+cell 0 4 26 Number(120000.0) Some("=IF(H5<>\"\",H5*(100-I5)/100,\"\")") s0
+cell 0 4 27 Number(120000.0) Some("=IF(H5<>\"\",AA5*Z5,\"\")") s0
+cell 0 4 28 Number(3534300.0) Some("=IF(H5<>\"\",AA5*J5*K5*L5,\"\")") s0
+cell 0 4 29 Number(3534300.0) Some("=IF(H5<>\"\",AC5*Z5,\"\")") s0
+cell 0 4 30 Number(4158000.0) Some("=IF(H5<>0,ROUNDUP(AC5*100/(100-M5)*N5,O5),\"\")") s0
+cell 0 4 31 Number(4158000.0) Some("=IF(AE5<>\"\",AE5*Z5,\"\")") s0
+cell 0 4 32 Number(4989600.0) Some("=IF(AE5<>\"\",AE5*1.2,\"\")") s0
+cell 0 4 33 Number(4989600.0) Some("=IF(AG5<>\"\",AG5*Z5,\"\")") s0
+cell 0 5 4 String("") None s0
+cell 0 5 5 Number(8.0) None s0
+cell 0 5 6 Number(1.0) None s0
+cell 0 5 7 Number(75.0) None s0
+cell 0 5 8 Number(0.0) None s0
+cell 0 5 9 Number(10.2) None s0
+cell 0 5 10 Number(1.05) None s0
+cell 0 5 11 Number(2.75) None s0
+cell 0 5 12 Number(15.0) None s0
+cell 0 5 13 Number(1.0) None s0
+cell 0 5 14 Number(-1.0) None s0
+cell 0 5 23 Number(0.0) Some("=B6") s0
+cell 0 5 24 Number(0.0) Some("=D6") s0
+cell 0 5 25 Number(8.0) Some("=IF(H6<>\"\",G6*F6,\"\")") s0
+cell 0 5 26 Number(75.0) Some("=IF(H6<>\"\",H6*(100-I6)/100,\"\")") s0
+cell 0 5 27 Number(600.0) Some("=IF(H6<>\"\",AA6*Z6,\"\")") s0
+cell 0 5 28 Number(2208.9375) Some("=IF(H6<>\"\",AA6*J6*K6*L6,\"\")") s0
+cell 0 5 29 Number(17671.5) Some("=IF(H6<>\"\",AC6*Z6,\"\")") s0
+cell 0 5 30 Number(2600.0) Some("=IF(H6<>0,ROUNDUP(AC6*100/(100-M6)*N6,O6),\"\")") s0
+cell 0 5 31 Number(20800.0) Some("=IF(AE6<>\"\",AE6*Z6,\"\")") s0
+cell 0 5 32 Number(3120.0) Some("=IF(AE6<>\"\",AE6*1.2,\"\")") s0
+cell 0 5 33 Number(24960.0) Some("=IF(AG6<>\"\",AG6*Z6,\"\")") s0

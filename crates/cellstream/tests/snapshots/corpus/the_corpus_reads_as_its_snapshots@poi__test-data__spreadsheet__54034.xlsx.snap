@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/54034.xlsx
+---
+property title None
+property subject None
+property author Some("Adam Levy")
+property keywords None
+property description None
+property last_modified_by Some("Adam Levy")
+property created Some(Timestamp { seconds: 1344430790 })
+property modified Some(Timestamp { seconds: 1344430892 })
+sheet 0 Sheet1 Visible
+width 0 2 113
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Key") None s0
+cell 0 0 1 String("Value") None s0
+cell 0 0 2 String("Date") None s0
+cell 0 1 0 Number(1.0) None s0
+cell 0 1 1 String("A") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\\-mm\\-dd\\Thh:mm") }
+cell 0 1 2 DateTime(DateTime { date: Date { year: 2012, month: 8, day: 8 }, hour: 22, minute: 59, second: 0, microsecond: 0 }) None s1
+cell 0 2 0 Number(2.0) None s0
+cell 0 2 1 String("B") None s0
+cell 0 2 2 DateTime(DateTime { date: Date { year: 2012, month: 8, day: 8 }, hour: 22, minute: 59, second: 0, microsecond: 0 }) None s1
+cell 0 3 0 Number(3.0) None s0
+cell 0 3 1 String("C") None s0
+cell 0 3 2 DateTime(DateTime { date: Date { year: 2012, month: 8, day: 8 }, hour: 22, minute: 59, second: 0, microsecond: 0 }) None s1

@@ -1,0 +1,217 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.2362.xlsx
+---
+property title Some("Информация")
+property subject None
+property author Some("cbr.ru")
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1635608329 })
+property modified Some(Timestamp { seconds: 1635608329 })
+sheet 0 RC Visible
+width 0 0 77
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Дата") None s0
+cell 0 0 1 String("Название") None s0
+cell 0 0 2 String("ИНН") None s0
+cell 0 0 3 String("Адрес") None s0
+cell 0 0 4 String("Сайт") None s0
+cell 0 0 5 String("Признаки, установленные Банком России") None s0
+cell 0 0 6 String("Деятельность прекращена") None s0
+cell 0 0 7 String("Дополнительно") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 1 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 1 1 String("Brokers Park LTD, Brokers Park, BrokersPark") None s0
+cell 0 1 2 String("") None s0
+cell 0 1 3 String("") None s0
+cell 0 1 4 String("brokerspark.com") None s0
+cell 0 1 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 1 6 Number(0.0) None s0
+cell 0 2 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 2 1 String("Businessinvestorgroup, Business Investor Group") None s0
+cell 0 2 2 String("") None s0
+cell 0 2 3 String("") None s0
+cell 0 2 4 String("businessinvestorgroup.com, trade.businessinvestorgroup.com") None s0
+cell 0 2 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 2 6 Number(0.0) None s0
+cell 0 3 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 3 1 String("FCA TRADES") None s0
+cell 0 3 2 String("") None s0
+cell 0 3 3 String("") None s0
+cell 0 3 4 String("fcatrades.com") None s0
+cell 0 3 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 3 6 Number(0.0) None s0
+cell 0 4 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 4 1 String("finvestings.com, Finvestings, SanaKo Service LTD") None s0
+cell 0 4 2 String("") None s0
+cell 0 4 3 String("") None s0
+cell 0 4 4 String("finvestings.com, fin-vestings.com") None s0
+cell 0 4 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 4 6 Number(0.0) None s0
+cell 0 5 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 5 1 String("ForzaTrade, Forza Trade") None s0
+cell 0 5 2 String("") None s0
+cell 0 5 3 String("") None s0
+cell 0 5 4 String("forzatrade.io, user.forzatrade.io") None s0
+cell 0 5 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 5 6 Number(0.0) None s0
+cell 0 6 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 6 1 String("GELLSYN") None s0
+cell 0 6 2 String("") None s0
+cell 0 6 3 String("") None s0
+cell 0 6 4 String("gellsyn.biz") None s0
+cell 0 6 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 6 6 Number(0.0) None s0
+cell 0 7 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 7 1 String("Indigo capitals, Indigo, Indigocapitals") None s0
+cell 0 7 2 String("") None s0
+cell 0 7 3 String("") None s0
+cell 0 7 4 String("indigo-capitals.com, indigocapitals.com") None s0
+cell 0 7 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 7 6 Number(0.0) None s0
+cell 0 8 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 8 1 String("Infinity Profits Crypto Limited, InfinityProfits.life") None s0
+cell 0 8 2 String("") None s0
+cell 0 8 3 String("") None s0
+cell 0 8 4 String("infinityprofits.life") None s0
+cell 0 8 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 8 6 Number(0.0) None s0
+cell 0 9 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 9 1 String("INTERNATIONAL MINING, MINING TOP") None s0
+cell 0 9 2 String("") None s0
+cell 0 9 3 String("") None s0
+cell 0 9 4 String("mining-top.su") None s0
+cell 0 9 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 9 6 Number(0.0) None s0
+cell 0 10 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 10 1 String("Jericho-fx, Jericho") None s0
+cell 0 10 2 String("") None s0
+cell 0 10 3 String("") None s0
+cell 0 10 4 String("jericho-fx.com") None s0
+cell 0 10 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 10 6 Number(0.0) None s0
+cell 0 11 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 11 1 String("Maker-money") None s0
+cell 0 11 2 String("") None s0
+cell 0 11 3 String("") None s0
+cell 0 11 4 String("maker-money.com") None s0
+cell 0 11 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 11 6 Number(0.0) None s0
+cell 0 12 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 12 1 String("PRO FOREX") None s0
+cell 0 12 2 String("") None s0
+cell 0 12 3 String("") None s0
+cell 0 12 4 String("proforex.life") None s0
+cell 0 12 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 12 6 Number(0.0) None s0
+cell 0 13 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 13 1 String("Qchain, Qchain Technology PTE.LTD") None s0
+cell 0 13 2 String("") None s0
+cell 0 13 3 String("") None s0
+cell 0 13 4 String("qchain.ai") None s0
+cell 0 13 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 13 6 Number(0.0) None s0
+cell 0 14 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 14 1 String("SUN RAYS, SSUN RAYS") None s0
+cell 0 14 2 String("") None s0
+cell 0 14 3 String("") None s0
+cell 0 14 4 String("ssun.org") None s0
+cell 0 14 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 14 6 Number(0.0) None s0
+cell 0 15 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 15 1 String("Taker.cash, Taker") None s0
+cell 0 15 2 String("") None s0
+cell 0 15 3 String("") None s0
+cell 0 15 4 String("taker.cash") None s0
+cell 0 15 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 15 6 Number(0.0) None s0
+cell 0 16 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 16 1 String("TRADING LIMITED, ООО ТРЕЙДИНГ, Tradingltd.biz Limited, Trading ltd, TradingLtd.biz") None s0
+cell 0 16 2 String("") None s0
+cell 0 16 3 String("") None s0
+cell 0 16 4 String("tradingltd.biz") None s0
+cell 0 16 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 16 6 Number(0.0) None s0
+cell 0 17 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 17 1 String("Westhillcapitals.com") None s0
+cell 0 17 2 String("") None s0
+cell 0 17 3 String("") None s0
+cell 0 17 4 String("westhillcapitals.com, westhillcapitals.com/algoritm") None s0
+cell 0 17 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 17 6 Number(0.0) None s0
+cell 0 18 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 18 1 String("Zero Markets LLC (Zero Markets)") None s0
+cell 0 18 2 String("") None s0
+cell 0 18 3 String("") None s0
+cell 0 18 4 String("www.zeromarkets.com, trade.zeromarkets.com") None s0
+cell 0 18 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 18 6 Number(0.0) None s0
+cell 0 19 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 19 1 String("Комиссионный магазин \"Центровой\"") None s0
+cell 0 19 2 String("") None s0
+cell 0 19 3 String("670010, Республика Бурятия, г. Улан-Удэ, ул. Гагарина, 38") None s0
+cell 0 19 4 String("skupkaset.ru") None s0
+cell 0 19 5 String("Признаки нелегального кредитора") None s0
+cell 0 19 6 Number(0.0) None s0
+cell 0 20 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 20 1 String("Мобиленд") None s0
+cell 0 20 2 String("") None s0
+cell 0 20 3 String("391800, Рязанская область, г. Скопин, ул. Ленина, д. 40") None s0
+cell 0 20 5 String("Признаки нелегального кредитора") None s0
+cell 0 20 6 Number(0.0) None s0
+cell 0 21 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 21 1 String("ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ \"ЛОМБАРД ОМЕГА+\" (ЛОМБАРД ОМЕГА+)") None s0
+cell 0 21 2 String("7536141863") None s0
+cell 0 21 3 String("672040, Забайкальский край, г. Чита, пр-т Советов, д. 1, пом. 3; \n672012, Забайкальский край, г. Чита, ул. Новобульварная, д. 36") None s0
+cell 0 21 4 String("vk.com/omegalombard") None s0
+cell 0 21 5 String("Признаки нелегального кредитора") None s0
+cell 0 21 6 Number(0.0) None s0
+cell 0 22 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
+cell 0 22 1 String("ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ \"РФ ЛИЗИНГ\" (РЕЗЕРВ ФИНАНС)") None s0
+cell 0 22 2 String("9703013345") None s0
+cell 0 22 3 String("123022, г. Москва, ул. Ходынская, д. 2Э, пом. 1/1") None s0
+cell 0 22 4 String("carsale-rf.ru") None s0
+cell 0 22 5 String("Признаки нелегального кредитора") None s0
+cell 0 22 6 Number(0.0) None s0
+cell 0 23 0 Date(Date { year: 2021, month: 10, day: 27 }) None s1
+cell 0 23 1 String("10 СFD, 10 CFDS") None s0
+cell 0 23 2 String("") None s0
+cell 0 23 3 String("") None s0
+cell 0 23 4 String("www.10cfd.com, trading.10cfd.com") None s0
+cell 0 23 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 23 6 Number(0.0) None s0
+cell 0 24 0 Date(Date { year: 2021, month: 10, day: 27 }) None s1
+cell 0 24 1 String("Blueprint, BLUEPRINT TO HOME OWNERSHIP INC") None s0
+cell 0 24 2 String("") None s0
+cell 0 24 3 String("") None s0
+cell 0 24 4 String("blueprintglobalpartners.com") None s0
+cell 0 24 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 24 6 Number(0.0) None s0
+cell 0 25 0 Date(Date { year: 2021, month: 10, day: 27 }) None s1
+cell 0 25 1 String("Cmc-capital.net") None s0
+cell 0 25 2 String("") None s0
+cell 0 25 3 String("") None s0
+cell 0 25 4 String("cmc-capital.net") None s0
+cell 0 25 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 25 6 Number(0.0) None s0
+cell 0 26 0 Date(Date { year: 2021, month: 10, day: 27 }) None s1
+cell 0 26 1 String("CRYPTOW.TOP, CRYPTOW") None s0
+cell 0 26 2 String("") None s0
+cell 0 26 3 String("") None s0
+cell 0 26 4 String("cryptow.top") None s0
+cell 0 26 5 String("Признаки \"финансовой пирамиды\"") None s0
+cell 0 26 6 Number(0.0) None s0
+cell 0 27 0 Date(Date { year: 2021, month: 10, day: 27 }) None s1
+cell 0 27 1 String("En-rev") None s0
+cell 0 27 2 String("") None s0
+cell 0 27 3 String("") None s0
+cell 0 27 4 String("en-rev.com") None s0
+cell 0 27 5 String("Признаки нелегального профессионального участника рынка ценных бумаг") None s0
+cell 0 27 6 Number(0.0) None s0
+cell 0 28 0 Date(Date { year: 2021, month: 10, day: 27 }) None s1
+cell 0 28 1 String("EU TRADE LTD, EUTRADE4U, Eu-Trade4u") None s0
+cell 0 28 2 String("") None s0
+cell 0 28 3 String("") None s0
+… 19331 more lines, 19331 Cells, sha256 1723e87475c2dff148b65582cdda154d432557cd95f0acf8e867c7a2f6a6d05f

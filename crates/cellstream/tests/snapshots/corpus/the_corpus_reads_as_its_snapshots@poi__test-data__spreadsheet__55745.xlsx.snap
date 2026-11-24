@@ -1,0 +1,25 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/55745.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1158146511 })
+property modified Some(Timestamp { seconds: 1383732963 })
+sheet 0 Sheet2 Visible
+width 0 6 113
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 4 String("列1") None s0
+cell 0 4 6 String("列1") None s0
+cell 0 8 4 String("列1") None s0
+cell 0 8 6 String("列1") None s0
+cell 0 12 4 String("列1") None s0
+cell 0 12 6 String("列1") None s0
+cell 0 15 6 String("列1") None s0
+cell 0 16 6 String("commented cell") None s0
+cell 0 18 6 String("列1") None s0
+sheet 1 Sheet3 Visible

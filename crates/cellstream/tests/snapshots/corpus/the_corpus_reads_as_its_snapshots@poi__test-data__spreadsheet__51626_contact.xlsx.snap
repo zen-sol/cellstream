@@ -1,0 +1,114 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/51626_contact.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1158364800 })
+property modified Some(Timestamp { seconds: 1346172050 })
+sheet 0 Sheet1 Visible
+width 0 0 74
+width 0 1 71
+width 0 2 65
+width 0 3..=4 67
+width 0 5 81
+width 0 6 39
+width 0 7 80
+width 0 8..=9 87
+width 0 10 28
+width 0 11 87
+width 0 12 100
+width 0 13 110
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("First Name") None s0
+cell 0 0 1 String("Last Name") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 2 String("Company") None s1
+cell 0 0 3 String("Address 1") None s0
+cell 0 0 4 String("Address 2") None s0
+cell 0 0 5 String("City") None s0
+cell 0 0 6 String("State") None s0
+cell 0 0 7 String("Postal Code") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 8 String("Home") None s2
+cell 0 0 9 String("Office") None s2
+cell 0 0 10 String("Fax") None s2
+cell 0 0 11 String("Mobile") None s2
+cell 0 0 12 String("E-Mail Address") None s2
+cell 0 0 13 String("XactNet Address") None s2
+cell 0 1 0 Empty None s0
+cell 0 1 1 Empty None s0
+cell 0 1 2 Empty None s1
+cell 0 1 3 Empty None s0
+cell 0 1 4 Empty None s0
+cell 0 1 5 Empty None s0
+cell 0 1 6 Empty None s0
+cell 0 1 7 Empty None s0
+cell 0 2 0 String("Frank2") None s0
+cell 0 2 1 String("McKee") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 2 2 String("Company Co.") None s3
+cell 0 2 3 String("St Peters") None s2
+cell 0 2 5 String("Acton") None s2
+cell 0 2 6 String("ME") None s2
+cell 0 2 7 String("04001") None s3
+cell 0 2 9 String("801-555-7712x4563;801-555-9999") None s2
+cell 0 2 11 String("999-999-5555") None s2
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 12 String("george@nope.com") None s4
+cell 0 3 2 Empty None s3
+cell 0 3 12 Empty None s4
+cell 0 4 2 String("@%#") None s3
+cell 0 4 12 Empty None s4
+cell 0 5 2 Empty None s3
+cell 0 6 2 Empty None s3
+cell 0 7 2 Empty None s3
+cell 0 8 2 Empty None s3
+cell 0 8 12 Empty None s4
+cell 0 9 2 Empty None s3
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 19 Empty None s5
+cell 0 10 2 Empty None s3
+cell 0 10 19 Empty None s5
+cell 0 11 2 Empty None s3
+cell 0 11 19 Empty None s5
+cell 0 12 2 Empty None s3
+cell 0 12 19 Empty None s4
+cell 0 13 2 Empty None s3
+cell 0 13 19 Empty None s4
+cell 0 14 2 Empty None s3
+cell 0 14 16 Empty None s5
+cell 0 15 2 Empty None s3
+cell 0 15 16 Empty None s5
+cell 0 16 0 Empty None s0
+cell 0 16 2 Empty None s3
+cell 0 16 16 Empty None s5
+cell 0 16 19 Empty None s4
+cell 0 17 0 Empty None s0
+cell 0 17 2 Empty None s3
+cell 0 17 16 Empty None s4
+cell 0 18 2 Empty None s3
+cell 0 18 16 Empty None s4
+cell 0 19 2 Empty None s3
+cell 0 20 2 Empty None s3
+cell 0 21 2 Empty None s3
+cell 0 21 16 Empty None s4
+cell 0 22 2 Empty None s3
+cell 0 23 2 Empty None s3
+cell 0 24 2 Empty None s3
+cell 0 25 2 Empty None s3
+cell 0 26 2 Empty None s3
+cell 0 27 2 Empty None s3
+cell 0 28 2 Empty None s3
+cell 0 29 2 Empty None s3
+cell 0 30 2 Empty None s3
+cell 0 31 2 Empty None s3
+cell 0 32 2 Empty None s3
+cell 0 33 2 Empty None s3
+cell 0 34 2 Empty None s3
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

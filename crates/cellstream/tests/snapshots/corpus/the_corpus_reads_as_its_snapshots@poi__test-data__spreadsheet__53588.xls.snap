@@ -1,0 +1,18 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/53588.xls
+---
+property title None
+property subject None
+property author Some("Joag, Aniruddha A STASCO-ITST/VGW")
+property keywords None
+property description None
+property last_modified_by Some("aniruddha.joag")
+property created Some(Timestamp { seconds: 1340316229 })
+property modified Some(Timestamp { seconds: 1343041735 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("hello") None s0
+cell 0 0 1 String("world") None s0
+cell 0 0 2 String("helloworld") Some("=CONCATENATE(A1,B1)") s0
+cell 0 0 4 Number(1.0) None s0

@@ -1,0 +1,46 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/42726.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+width 0 0..=255 80
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("This ") None s0
+cell 0 0 1 String("Is") None s0
+cell 0 0 2 String("A") None s0
+cell 0 0 3 String("Spread") None s0
+cell 0 0 4 String("Sheet") None s0
+cell 0 0 5 String("With ") None s0
+cell 0 0 6 String("Stuff ") None s0
+cell 0 0 7 String("In") None s0
+cell 0 0 8 String("Cells") None s0
+cell 0 1 0 Number(1.0) None s0
+cell 0 1 1 Number(2.0) None s0
+cell 0 1 2 Number(3.0) None s0
+cell 0 1 3 Number(4.0) None s0
+cell 0 1 4 Number(5.0) None s0
+cell 0 1 5 Number(6.0) None s0
+cell 0 1 6 Number(7.0) None s0
+cell 0 1 7 Number(8.0) None s0
+cell 0 1 8 Number(9.0) None s0
+cell 0 2 0 Number(11.0) None s0
+cell 0 2 1 Number(12.0) None s0
+cell 0 2 2 Number(13.0) None s0
+cell 0 2 3 Number(14.0) None s0
+cell 0 2 4 Number(15.0) None s0
+cell 0 2 5 Number(16.0) None s0
+cell 0 2 6 Number(17.0) None s0
+cell 0 2 7 Number(18.0) None s0
+cell 0 2 8 Number(19.0) None s0
+sheet 1 Sheet2 Visible
+width 1 0..=255 80
+sheet 2 Sheet3 Visible
+width 2 0..=255 80

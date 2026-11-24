@@ -1,0 +1,42 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/WithMoreVariousData.xlsx
+---
+property title None
+property subject None
+property author Some("Nick Burch")
+property keywords None
+property description None
+property last_modified_by Some("Torchbox")
+property created Some(Timestamp { seconds: 1207000163 })
+property modified Some(Timestamp { seconds: 1207234855 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("A1") None s0
+cell 0 0 1 String("B1") None s0
+cell 0 0 2 String("C1") None s0
+cell 0 1 0 Number(22.3) None s0
+cell 0 1 1 String("Foo") None s0
+cell 0 1 2 String("This is a really long cell, with lots of text in it") None s0
+cell 0 2 0 Number(24.5) None s0
+cell 0 2 1 String("Bar") None s0
+cell 0 3 0 Number(26.7) None s0
+cell 0 3 1 String("Foo Foo") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 2 String("Link to http://poi.apache.org/") None s1
+cell 0 4 0 Number(41.1) None s0
+cell 0 4 1 String("Bar Bar") None s0
+cell 0 4 2 String("I have a comment") None s0
+cell 0 5 0 Number(42.1) None s0
+cell 0 5 1 String("FooFoo") None s0
+cell 0 6 0 Number(42.5) None s0
+cell 0 6 1 String("BarBar") None s0
+cell 0 6 2 String("I have a comments with two bits") None s0
+cell 0 8 2 String("We have a header") None s0
+cell 0 9 2 String("We have a footer") None s0
+cell 0 12 2 String("Torchbox commented") None s0
+cell 0 14 2 String("Internal hyperlink to A2") None s1
+cell 0 15 2 String("Link to WithVariousData.xlsx") None s1
+cell 0 16 2 String("Email to dev@poi") None s1
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

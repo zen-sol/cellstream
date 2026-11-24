@@ -1,0 +1,21 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/openxml4j/64473.xlsx
+---
+property title None
+property subject None
+property author Some("Test Author")
+property keywords None
+property description None
+property last_modified_by Some("Nail")
+property created Some(Timestamp { seconds: 1270035480 })
+property modified Some(Timestamp { seconds: 1625162955 })
+sheet 0 My sheet Visible
+width 0 0 164
+width 0 1..=16383 64
+style 0 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Error(Ref) Some("=INDEX(#REF!,RANK(#REF!,#REF!))") s0
+cell 0 1 0 Error(Ref) Some("=INDEX(#REF!,RANK(#REF!,#REF!))") s0
+cell 0 2 0 Error(Ref) Some("=INDEX(#REF!,RANK(#REF!,#REF!))") s0
+cell 0 3 0 Error(Ref) Some("=INDEX(#REF!,RANK(#REF!,#REF!))") s0
+sheet 1 Лист1 Visible

@@ -1,0 +1,235 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/testSharedFormulasRangeSetBlankBug.xlsx
+---
+property title None
+property subject None
+property author Some("Kuba")
+property keywords None
+property description None
+property last_modified_by Some("Jakub Vojtisek")
+property created Some(Timestamp { seconds: 1693322595 })
+property modified Some(Timestamp { seconds: 1694869736 })
+sheet 0 Sheet1 Visible
+width 0 0..=4 43
+width 0 11 135
+width 0 12 137
+width 0 13 125
+width 0 14 127
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("columns") None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 String("row") None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 String("concat") None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+cell 0 0 11 String("G") None s0
+cell 0 0 12 String("H") None s0
+cell 0 0 13 String("I") None s0
+cell 0 0 14 String("J") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("G") None s1
+cell 0 1 1 String("H") None s1
+cell 0 1 2 String("I") None s1
+cell 0 1 3 String("J") None s1
+cell 0 1 4 Number(2.0) None s1
+cell 0 1 6 String("G2 aaa") Some("=CONCATENATE(A2,$E2, \" \", $F$24)") s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 242, b: 202 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 7 String("H2 aaa") Some("=CONCATENATE(B2,$E2, \" \", $F$24)") s2
+cell 0 1 8 String("I2 aaa") Some("=CONCATENATE(C2,$E2, \" \", $F$24)") s2
+cell 0 1 9 String("J2 aaa") Some("=CONCATENATE(D2,$E2, \" \", $F$24)") s2
+cell 0 1 12 String("ref=\"H2:J17\" si=\"0\"") None s2
+cell 0 2 0 String("G") None s1
+cell 0 2 1 String("H") None s1
+cell 0 2 2 String("I") None s1
+cell 0 2 3 String("J") None s1
+cell 0 2 4 Number(3.0) None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 230, b: 151 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 6 String("G3 aaa") Some("=CONCATENATE(A3,$E3, \" \", $F$24)") s3
+cell 0 2 7 String("H3 aaa") Some("=CONCATENATE(B3,$E3, \" \", $F$24)") s2
+cell 0 2 8 String("I3 aaa") Some("=CONCATENATE(C3,$E3, \" \", $F$24)") s2
+cell 0 2 9 String("J3 aaa") Some("=CONCATENATE(D3,$E3, \" \", $F$24)") s2
+cell 0 2 11 String("ref=\"G3:G10\" si=\"1\"") None s3
+cell 0 3 0 String("G") None s1
+cell 0 3 1 String("H") None s1
+cell 0 3 2 String("I") None s1
+cell 0 3 3 String("J") None s1
+cell 0 3 4 Number(4.0) None s1
+cell 0 3 6 String("G4 aaa") Some("=CONCATENATE(A4,$E4, \" \", $F$24)") s3
+cell 0 3 7 String("H4 aaa") Some("=CONCATENATE(B4,$E4, \" \", $F$24)") s2
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 8 String("I4 TOP") Some("=CONCATENATE(C4,  $E4, \" \", $F$25)") s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 197, g: 223, b: 179 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 9 String("J4 TOP") Some("=CONCATENATE(D4,  $E4, \" \", $F$25)") s5
+cell 0 3 12 String("ref=\"I4:I5\" si=\"2\"") None s4
+cell 0 3 13 String("ref=\"J4:J5\" si=\"3\"") None s5
+cell 0 4 0 String("G") None s1
+cell 0 4 1 String("H") None s1
+cell 0 4 2 String("I") None s1
+cell 0 4 3 String("J") None s1
+cell 0 4 4 Number(5.0) None s1
+cell 0 4 6 String("G5 aaa") Some("=CONCATENATE(A5,$E5, \" \", $F$24)") s3
+cell 0 4 7 String("H5 aaa") Some("=CONCATENATE(B5,$E5, \" \", $F$24)") s2
+cell 0 4 8 String("I5 TOP") Some("=CONCATENATE(C5,  $E5, \" \", $F$25)") s4
+cell 0 4 9 String("J5 TOP") Some("=CONCATENATE(D5,  $E5, \" \", $F$25)") s5
+cell 0 5 0 String("G") None s1
+cell 0 5 1 String("H") None s1
+cell 0 5 2 String("I") None s1
+cell 0 5 3 String("J") None s1
+cell 0 5 4 Number(6.0) None s1
+cell 0 5 6 String("G6 aaa") Some("=CONCATENATE(A6,$E6, \" \", $F$24)") s3
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 7 String("H6 zzz") Some("=CONCATENATE(B6,   $E6, \" \", $F$26)") s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 221, g: 235, b: 247 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 8 String("I6 zzz") Some("=CONCATENATE(C6,   $E6, \" \", $F$26)") s7
+cell 0 5 9 String("J6 zzz") Some("=CONCATENATE(D6,   $E6, \" \", $F$26)") s7
+cell 0 5 13 String("ref=\"I6:J7\" si=\"4\"") None s7
+cell 0 6 0 String("G") None s1
+cell 0 6 1 String("H") None s1
+cell 0 6 2 String("I") None s1
+cell 0 6 3 String("J") None s1
+cell 0 6 4 Number(7.0) None s1
+cell 0 6 6 String("G7 aaa") Some("=CONCATENATE(A7,$E7, \" \", $F$24)") s3
+cell 0 6 7 String("H7 zzz") Some("=CONCATENATE(B7,   $E7, \" \", $F$26)") s6
+cell 0 6 8 String("I7 zzz") Some("=CONCATENATE(C7,   $E7, \" \", $F$26)") s7
+cell 0 6 9 String("J7 zzz") Some("=CONCATENATE(D7,   $E7, \" \", $F$26)") s7
+cell 0 7 0 String("G") None s1
+cell 0 7 1 String("H") None s1
+cell 0 7 2 String("I") None s1
+cell 0 7 3 String("J") None s1
+cell 0 7 4 Number(8.0) None s1
+cell 0 7 6 String("G8 aaa") Some("=CONCATENATE(A8,$E8, \" \", $F$24)") s3
+cell 0 7 7 String("H8 aaa") Some("=CONCATENATE(B8,$E8, \" \", $F$24)") s2
+cell 0 7 8 String("I8 aaa") Some("=CONCATENATE(C8,$E8, \" \", $F$24)") s2
+cell 0 7 9 String("J8 zzz") Some("=CONCATENATE(D8,   $E8, \" \", $F$26)") s6
+cell 0 8 0 String("G") None s1
+cell 0 8 1 String("H") None s1
+cell 0 8 2 String("I") None s1
+cell 0 8 3 String("J") None s1
+cell 0 8 4 Number(9.0) None s1
+cell 0 8 6 String("G9 aaa") Some("=CONCATENATE(A9,$E9, \" \", $F$24)") s3
+cell 0 8 7 String("H9 aaa") Some("=CONCATENATE(B9,$E9, \" \", $F$24)") s2
+cell 0 8 8 String("I9 aaa") Some("=CONCATENATE(C9,$E9, \" \", $F$24)") s2
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 189, g: 215, b: 238 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 9 String("J9 zzz") Some("=CONCATENATE(D9,   $E9, \" \", $F$26)") s8
+cell 0 8 14 String("ref=\"J9:J10\" si=\"5\"") None s8
+cell 0 9 0 String("G") None s1
+cell 0 9 1 String("H") None s1
+cell 0 9 2 String("I") None s1
+cell 0 9 3 String("J") None s1
+cell 0 9 4 Number(10.0) None s1
+cell 0 9 6 String("G10 aaa") Some("=CONCATENATE(A10,$E10, \" \", $F$24)") s3
+cell 0 9 7 String("H10 aaa") Some("=CONCATENATE(B10,$E10, \" \", $F$24)") s2
+cell 0 9 8 String("I10 aaa") Some("=CONCATENATE(C10,$E10, \" \", $F$24)") s2
+cell 0 9 9 String("J10 zzz") Some("=CONCATENATE(D10,   $E10, \" \", $F$26)") s8
+cell 0 10 0 String("G") None s1
+cell 0 10 1 String("H") None s1
+cell 0 10 2 String("I") None s1
+cell 0 10 3 String("J") None s1
+cell 0 10 4 Number(11.0) None s1
+cell 0 10 6 String("G11 aaa") Some("=CONCATENATE(A11,$E11, \" \", $F$24)") s1
+cell 0 10 7 String("H11 aaa") Some("=CONCATENATE(B11,$E11, \" \", $F$24)") s2
+cell 0 10 8 String("I11 aaa") Some("=CONCATENATE(C11,$E11, \" \", $F$24)") s2
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 227, b: 213 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 9 String("J11 aaa") Some("=CONCATENATE(D11,$E11, \" \", $F$24)") s9
+cell 0 10 14 String("ref=\"J11:J21\" si=\"6\"") None s9
+cell 0 11 0 String("G") None s1
+cell 0 11 1 String("H") None s1
+cell 0 11 2 String("I") None s1
+cell 0 11 3 String("J") None s1
+cell 0 11 4 Number(12.0) None s1
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 248, g: 202, b: 171 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 6 String("G12 aaa") Some("=CONCATENATE(A12,$E12, \" \", $F$24)") s10
+cell 0 11 7 String("H12 aaa") Some("=CONCATENATE(B12,$E12, \" \", $F$24)") s2
+cell 0 11 8 String("I12 aaa") Some("=CONCATENATE(C12,$E12, \" \", $F$24)") s2
+cell 0 11 9 String("J12 aaa") Some("=CONCATENATE(D12,$E12, \" \", $F$24)") s9
+cell 0 11 11 String("ref=\"G12:G21\" si=\"7\"") None s10
+cell 0 12 0 String("G") None s1
+cell 0 12 1 String("H") None s1
+cell 0 12 2 String("I") None s1
+cell 0 12 3 String("J") None s1
+cell 0 12 4 Number(13.0) None s1
+cell 0 12 6 String("G13 TOP") Some("=CONCATENATE(A13,  $E13, \" \", $F$25)") s6
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 168, g: 208, b: 140 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 7 String("H13 TOP") Some("=CONCATENATE(B13,  $E13, \" \", $F$25)") s11
+cell 0 12 8 String("I13 TOP") Some("=CONCATENATE(C13,  $E13, \" \", $F$25)") s11
+cell 0 12 9 String("J13 TOP") Some("=CONCATENATE(D13,  $E13, \" \", $F$25)") s11
+cell 0 12 12 String("ref=\"H13:J15\" si=\"8\"") None s11
+cell 0 13 0 String("G") None s1
+cell 0 13 1 String("H") None s1
+cell 0 13 2 String("I") None s1
+cell 0 13 3 String("J") None s1
+cell 0 13 4 Number(14.0) None s1
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 84, g: 130, b: 53 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 6 String("G14 TOP") Some("=CONCATENATE(A14,  $E14, \" \", $F$25)") s12
+cell 0 13 7 String("H14 TOP") Some("=CONCATENATE(B14,  $E14, \" \", $F$25)") s11
+cell 0 13 8 String("I14 TOP") Some("=CONCATENATE(C14,  $E14, \" \", $F$25)") s11
+cell 0 13 9 String("J14 TOP") Some("=CONCATENATE(D14,  $E14, \" \", $F$25)") s11
+cell 0 13 11 String("ref=\"G14:G15\" si=\"9\"") None s12
+cell 0 14 0 String("G") None s1
+cell 0 14 1 String("H") None s1
+cell 0 14 2 String("I") None s1
+cell 0 14 3 String("J") None s1
+cell 0 14 4 Number(15.0) None s1
+cell 0 14 6 String("G15 TOP") Some("=CONCATENATE(A15,  $E15, \" \", $F$25)") s12
+cell 0 14 7 String("H15 TOP") Some("=CONCATENATE(B15,  $E15, \" \", $F$25)") s11
+cell 0 14 8 String("I15 TOP") Some("=CONCATENATE(C15,  $E15, \" \", $F$25)") s11
+cell 0 14 9 String("J15 TOP") Some("=CONCATENATE(D15,  $E15, \" \", $F$25)") s11
+cell 0 15 0 String("G") None s1
+cell 0 15 1 String("H") None s1
+cell 0 15 2 String("I") None s1
+cell 0 15 3 String("J") None s1
+cell 0 15 4 Number(16.0) None s1
+cell 0 15 6 String("G16 aaa") Some("=CONCATENATE(A16,$E16, \" \", $F$24)") s10
+cell 0 15 7 String("H16 aaa") Some("=CONCATENATE(B16,$E16, \" \", $F$24)") s2
+cell 0 15 8 String("I16 aaa") Some("=CONCATENATE(C16,$E16, \" \", $F$24)") s2
+cell 0 15 9 String("J16 aaa") Some("=CONCATENATE(D16,$E16, \" \", $F$24)") s9
+cell 0 16 0 String("G") None s1
+cell 0 16 1 String("H") None s1
+cell 0 16 2 String("I") None s1
+cell 0 16 3 String("J") None s1
+cell 0 16 4 Number(17.0) None s1
+cell 0 16 6 String("G17 aaa") Some("=CONCATENATE(A17,$E17, \" \", $F$24)") s10
+cell 0 16 7 String("H17 aaa") Some("=CONCATENATE(B17,$E17, \" \", $F$24)") s2
+cell 0 16 8 String("I17 aaa") Some("=CONCATENATE(C17,$E17, \" \", $F$24)") s2
+cell 0 16 9 String("J17 aaa") Some("=CONCATENATE(D17,$E17, \" \", $F$24)") s9
+cell 0 17 0 String("G") None s1
+cell 0 17 1 String("H") None s1
+cell 0 17 2 String("I") None s1
+cell 0 17 3 String("J") None s1
+cell 0 17 4 Number(18.0) None s1
+cell 0 17 6 String("G18 aaa") Some("=CONCATENATE(A18,$E18, \" \", $F$24)") s10
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 244, g: 175, b: 130 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 7 String("H18 aaa") Some("=CONCATENATE(B18,$E18, \" \", $F$24)") s13
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 198, g: 89, b: 17 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 8 String("I18 aaa") Some("=CONCATENATE(C18,$E18, \" \", $F$24)") s14
+cell 0 17 9 String("J18 aaa") Some("=CONCATENATE(D18,$E18, \" \", $F$24)") s9
+cell 0 17 12 String("ref=\"H18:H21\" si=\"10\"") None s13
+cell 0 17 13 String("ref=\"I18:I21\" si=\"11\"") None s14
+cell 0 18 0 String("G") None s1
+cell 0 18 1 String("H") None s1
+cell 0 18 2 String("I") None s1
+cell 0 18 3 String("J") None s1
+cell 0 18 4 Number(19.0) None s1
+cell 0 18 6 String("G19 zzz") Some("=CONCATENATE(A19,   $E19, \" \", $F$26)") s6
+style 15 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 55, g: 86, b: 35 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 18 7 String("H19 zzz") Some("=CONCATENATE(B19,   $E19, \" \", $F$26)") s15
+cell 0 18 8 String("I19 zzz") Some("=CONCATENATE(C19,   $E19, \" \", $F$26)") s15
+cell 0 18 9 String("J19 aaa") Some("=CONCATENATE(D19,$E19, \" \", $F$24)") s9
+cell 0 18 12 String("ref=\"H19:I20\" si=\"12\"") None s15
+cell 0 19 0 String("G") None s1
+cell 0 19 1 String("H") None s1
+cell 0 19 2 String("I") None s1
+cell 0 19 3 String("J") None s1
+cell 0 19 4 Number(20.0) None s1
+cell 0 19 6 String("G20 zzz") Some("=CONCATENATE(A20,   $E20, \" \", $F$26)") s6
+cell 0 19 7 String("H20 zzz") Some("=CONCATENATE(B20,   $E20, \" \", $F$26)") s15
+cell 0 19 8 String("I20 zzz") Some("=CONCATENATE(C20,   $E20, \" \", $F$26)") s15
+cell 0 19 9 String("J20 aaa") Some("=CONCATENATE(D20,$E20, \" \", $F$24)") s9
+cell 0 20 0 String("G") None s1
+cell 0 20 1 String("H") None s1
+… 46 more lines, 43 Cells, sha256 39677e9673977f57200866f1097b6812ef55e64254114d7b893c85be16c009a5

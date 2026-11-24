@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/SheetTabColors.xlsx
+---
+property title None
+property subject None
+property author Some("Javen ONeal")
+property keywords None
+property description None
+property last_modified_by Some("Javen ONeal")
+property created Some(Timestamp { seconds: 1460869209 })
+property modified Some(Timestamp { seconds: 1460869691 })
+sheet 0 default Visible
+sheet 1 indexedRed Visible
+sheet 2 customOrange Visible

@@ -1,0 +1,237 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/IfFunctionTestCaseData.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some("Joanna Tomczak")
+property created Some(Timestamp { seconds: 1203280472 })
+property modified Some(Timestamp { seconds: 1593705562 })
+sheet 0 Read Me Visible
+width 0 0 760
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("This spreadsheet contains various test cases for lookup functions: VLOOKUP, HLOOKUP, LOOKUP and MATCH") None s0
+cell 0 1 0 String("Name of the main junit test class which uses this spreadsheet:") None s0
+cell 0 2 0 String("org.apache.poi.ss.formula.functions.TestIFFunctionFromSpreadsheet") None s0
+cell 0 3 0 String("(The content of cell 'Read Me'!A3 is confirmed by the test)") None s0
+cell 0 5 0 String("Every sheet besides this first one contains formula evaluation test cases in a standardised format.") None s0
+cell 0 6 0 String("On row 4 of each sheet, in columns B,C,D there are the column headings \"Formula\", \"Expected Result\" and \"Comment\"") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("The test iterates down from row 5 onward  until a the text \"<end>\" is found in column A.   Rows with \"<skip>\" in column A are ignored (useful for currently unsupported behaviour).  Otherwise column A can be used for commenting the group of rows below. ") None s1
+cell 0 8 0 String("If the evaluated result of column B does not match the expected result in column C, the junit test will report a failure.  Test failures get annotated with the section and row comments, if any.") None s1
+cell 0 9 0 String("Besides the first 4 columns, row 5 onwards, the junit test does not inspect any other cells in the sheet.  The other cells can be used freely to set up test data.") None s1
+cell 0 10 0 String("Care should be taken to not only make the values in column C match those in column B, but also to make sure column C contains only simple literal values.  This can be achieved easily by 'pasting special' from column B to C, selecting the 'as values' option.") None s1
+sheet 1 IF Visible
+width 1 0 45
+width 1 1 112
+width 1 2 347
+width 1 3 232
+width 1 4 72
+width 1 5 84
+width 1 6 112
+width 1 8..=10 43
+width 1 11..=12 28
+width 1 13 15
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 1 String("Sheet Comment:") None s2
+cell 1 0 2 String("Simple tests of IF using basic argument values") None s0
+cell 1 2 1 String("Formula") None s2
+cell 1 2 2 String("Expected Result") None s2
+cell 1 2 3 String("Comment") None s2
+cell 1 2 4 String("Data") None s2
+cell 1 3 3 String("Basic case") None s0
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 1 3 4 Empty None s3
+cell 1 4 1 String("Fail") Some("=IF(E5>10,\"Pass\",\"Fail\")") s0
+cell 1 4 2 String("Fail") None s0
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 4 3 String("run a test, return one result if TRUE, another if FALSE") None s4
+cell 1 4 4 Number(5.0) None s0
+cell 1 5 1 String("Fail") Some("=IF(E6>10,\"Pass\",\"Fail\")") s0
+cell 1 5 2 String("Fail") None s0
+cell 1 5 3 Empty None s4
+cell 1 5 4 Number(10.0) None s0
+cell 1 6 1 String("Pass") Some("=IF(E7>10,\"Pass\",\"Fail\")") s0
+cell 1 6 2 String("Pass") None s0
+cell 1 6 3 Empty None s4
+cell 1 6 4 Number(15.0) None s0
+cell 1 7 1 String("Pass") Some("=IF(E8>10,\"Pass\",\"Fail\")") s0
+cell 1 7 2 String("Pass") None s0
+cell 1 7 3 Empty None s4
+cell 1 7 4 Number(20.0) None s0
+cell 1 8 3 Empty None s4
+cell 1 9 1 String("Fail") Some("=IF(E10<=10,\"Fail\",\"Pass\")") s0
+cell 1 9 2 String("Fail") None s0
+cell 1 9 3 String("reverse of B5:B8, returns same result") None s4
+cell 1 9 4 Number(5.0) None s0
+cell 1 10 1 String("Fail") Some("=IF(E11<=10,\"Fail\",\"Pass\")") s0
+cell 1 10 2 String("Fail") None s0
+cell 1 10 3 Empty None s4
+cell 1 10 4 Number(10.0) None s0
+cell 1 11 1 String("Pass") Some("=IF(E12<=10,\"Fail\",\"Pass\")") s0
+cell 1 11 2 String("Pass") None s0
+cell 1 11 3 Empty None s4
+cell 1 11 4 Number(15.0) None s0
+cell 1 12 1 String("Pass") Some("=IF(E13<=10,\"Fail\",\"Pass\")") s0
+cell 1 12 2 String("Pass") None s0
+cell 1 12 3 Empty None s4
+cell 1 12 4 Number(20.0) None s0
+cell 1 13 3 Empty None s4
+cell 1 14 1 String("C") Some("=IF(E15<70,\"F\",IF(E15<75,\"D\",IF(E15<85,\"C\",IF(E15<95,\"B\",\"A\"))))") s0
+cell 1 14 2 String("C") None s0
+cell 1 14 3 String("nested Ifs") None s4
+cell 1 14 4 Number(76.0) None s0
+cell 1 15 3 Empty None s4
+cell 1 16 1 String("Open") Some("=IF(E17=\"\",\"Closed\",\"Open\")") s0
+cell 1 16 2 String("Open") None s0
+cell 1 16 3 String("If cell is blank") None s4
+cell 1 16 4 String("x") None s0
+cell 1 17 1 String("Closed") Some("=IF(E18=\"\",\"Closed\",\"Open\")") s0
+cell 1 17 2 String("Closed") None s0
+cell 1 17 3 Empty None s4
+cell 1 18 1 String("Closed") Some("=IF(E19=\"\",\"Closed\",\"Open\")") s0
+cell 1 18 2 String("Closed") None s0
+cell 1 18 3 Empty None s4
+cell 1 19 1 String("Open") Some("=IF(E20=\"\",\"Closed\",\"Open\")") s0
+cell 1 19 2 String("Open") None s0
+cell 1 19 3 Empty None s4
+cell 1 19 4 String("x") None s0
+cell 1 20 3 Empty None s4
+cell 1 21 1 Number(1.0) Some("=IF(E22:E26>3,0,E22:E26)") s0
+cell 1 21 2 Number(1.0) None s0
+cell 1 21 3 String("arrays arguments, 3 args") None s4
+cell 1 21 4 Number(1.0) None s0
+cell 1 22 1 Number(2.0) None s0
+cell 1 22 2 Number(2.0) None s0
+cell 1 22 3 Empty None s4
+cell 1 22 4 Number(2.0) None s0
+cell 1 23 1 Number(3.0) None s0
+cell 1 23 2 Number(3.0) None s0
+cell 1 23 3 Empty None s4
+cell 1 23 4 Number(3.0) None s0
+cell 1 24 1 Number(0.0) None s0
+cell 1 24 2 Number(0.0) None s0
+cell 1 24 3 Empty None s4
+cell 1 24 4 Number(4.0) None s0
+cell 1 25 1 Number(0.0) None s0
+cell 1 25 2 Number(0.0) None s0
+cell 1 25 3 Empty None s4
+cell 1 25 4 Number(5.0) None s0
+cell 1 26 3 Empty None s4
+cell 1 27 1 Number(15.0) Some("=MIN(IF(E28:E33>=F28,E28:E33))") s0
+cell 1 27 2 Number(15.0) None s0
+cell 1 27 3 String("bug 62904") None s4
+cell 1 27 4 Number(5.0) None s0
+cell 1 27 5 Number(12.0) None s0
+cell 1 28 3 Empty None s4
+cell 1 28 4 Number(10.0) None s0
+cell 1 29 3 Empty None s4
+cell 1 29 4 Number(15.0) None s0
+cell 1 30 3 Empty None s4
+cell 1 30 4 Number(20.0) None s0
+cell 1 31 3 Empty None s4
+cell 1 31 4 Number(25.0) None s0
+cell 1 32 3 Empty None s4
+cell 1 32 4 Number(30.0) None s0
+cell 1 33 3 Empty None s4
+cell 1 34 1 Bool(false) Some("=IF(E35:E39>3,E35:E39)") s0
+cell 1 34 2 Bool(false) None s0
+cell 1 34 3 String("array arguments, 2 args") None s4
+cell 1 34 4 Number(1.0) None s0
+cell 1 35 1 Bool(false) None s0
+cell 1 35 2 Bool(false) None s0
+cell 1 35 3 Empty None s4
+cell 1 35 4 Number(2.0) None s0
+cell 1 36 1 Bool(false) None s0
+cell 1 36 2 Bool(false) None s0
+cell 1 36 3 Empty None s4
+cell 1 36 4 Number(3.0) None s0
+cell 1 37 1 Number(4.0) None s0
+cell 1 37 2 Number(4.0) None s0
+cell 1 37 3 Empty None s4
+cell 1 37 4 Number(4.0) None s0
+cell 1 38 1 Number(5.0) None s0
+cell 1 38 2 Number(5.0) None s0
+cell 1 38 3 Empty None s4
+cell 1 38 4 Number(5.0) None s0
+cell 1 39 3 Empty None s4
+cell 1 40 1 Number(1.0) Some("=IF(E41:E45,0,E22:E26)") s0
+cell 1 40 2 Number(1.0) None s0
+cell 1 40 3 String("array arguments") None s4
+cell 1 40 4 Bool(false) None s0
+cell 1 41 1 Number(2.0) None s0
+cell 1 41 2 Number(2.0) None s0
+cell 1 41 3 String("logical test is a reference") None s4
+cell 1 41 4 Bool(false) None s0
+cell 1 42 1 Number(3.0) None s0
+cell 1 42 2 Number(3.0) None s0
+cell 1 42 3 Empty None s4
+cell 1 42 4 Bool(false) None s0
+cell 1 43 1 Number(0.0) None s0
+cell 1 43 2 Number(0.0) None s0
+cell 1 43 3 Empty None s4
+cell 1 43 4 Bool(true) None s0
+cell 1 44 1 Number(0.0) None s0
+cell 1 44 2 Number(0.0) None s0
+cell 1 44 3 Empty None s4
+cell 1 44 4 Bool(true) None s0
+cell 1 45 3 Empty None s4
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 45 4 String("test data") None s5
+cell 1 45 5 Empty None s5
+cell 1 45 6 Empty None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 1 46 1 Date(Date { year: 2017, month: 7, day: 12 }) Some("=MAX(IF(F47:F51=F47,E47:E51))") s6
+cell 1 46 2 Date(Date { year: 2017, month: 7, day: 12 }) None s6
+cell 1 46 3 String("the last date POI was donated to") None s4
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 1 46 4 Date(Date { year: 2005, month: 1, day: 1 }) None s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 46 5 String("POI") None s8
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 1 46 6 Number(100.0) None s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 1 46 7 Number(1.0) None s10
+cell 1 47 1 Date(Date { year: 2008, month: 2, day: 25 }) Some("=MAX(IF(F47:F51=F48,E47:E51))") s6
+cell 1 47 2 Date(Date { year: 2008, month: 2, day: 25 }) None s6
+cell 1 47 3 String("the last date Tika was donated to") None s4
+cell 1 47 4 Date(Date { year: 2008, month: 2, day: 25 }) None s7
+cell 1 47 5 String("Tika") None s8
+cell 1 47 6 Number(300.0) None s9
+cell 1 47 7 Number(2.0) None s10
+cell 1 48 3 Empty None s4
+cell 1 48 4 Date(Date { year: 2017, month: 7, day: 12 }) None s7
+cell 1 48 5 String("POI") None s8
+cell 1 48 6 Number(500.0) None s9
+cell 1 48 7 Number(3.0) None s10
+cell 1 49 1 Number(500.0) Some("=MAX(IF(F47:F51=F47,G47:G51))") s0
+cell 1 49 2 Number(500.0) None s0
+cell 1 49 3 String("MAX-IF the largest donation to POI") None s4
+cell 1 49 4 Date(Date { year: 2007, month: 8, day: 5 }) None s7
+cell 1 49 5 String("Tika") None s8
+cell 1 49 6 Number(200.0) None s9
+cell 1 49 7 Number(4.0) None s10
+cell 1 50 1 Number(800.0) Some("=SUM(IF(F47:F51=F47,G47:G51))") s0
+cell 1 50 2 Number(800.0) None s0
+cell 1 50 3 String("SUM-IF total donations to POI") None s4
+cell 1 50 4 Date(Date { year: 2010, month: 9, day: 10 }) None s7
+cell 1 50 5 String("POI") None s8
+cell 1 50 6 Number(200.0) None s9
+cell 1 50 7 Number(5.0) None s10
+cell 1 51 1 Number(815.0) Some("=SUM(IF(F47:F51=F47,G47:G51),H47:H51)") s0
+cell 1 51 2 Number(815.0) None s0
+cell 1 51 3 String("SUM-IF total donations to POI with 3rd array arg") None s4
+cell 1 51 4 Empty None s7
+cell 1 51 5 Empty None s7
+cell 1 51 6 Empty None s7
+cell 1 52 1 Number(803.0) Some("=SUM(IF(F47:F51=F47,G47:G51),3)") s0
+cell 1 52 2 Number(803.0) None s0
+cell 1 52 3 String("SUM-IF total donations to POI with 3rd scalar arg") None s4
+cell 1 52 4 Empty None s7
+cell 1 52 5 Empty None s7
+cell 1 52 6 Empty None s7
+cell 1 53 1 Number(200.0) Some("=LARGE(IF(F47:F51=F47,G47:G51),2)") s0
+… 56 more lines, 52 Cells, sha256 3bf8357f40469e7833b439274565e2291e070f9266207bf6f5e8374aa729922d

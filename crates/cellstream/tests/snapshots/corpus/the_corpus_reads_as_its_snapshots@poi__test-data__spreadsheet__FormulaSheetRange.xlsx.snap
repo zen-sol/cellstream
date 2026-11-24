@@ -1,0 +1,59 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/FormulaSheetRange.xlsx
+---
+property title None
+property subject None
+property author Some("GeorgievRa")
+property keywords None
+property description None
+property last_modified_by Some("Georgiev, Rado (MOH)")
+property created Some(Timestamp { seconds: 1386967884 })
+property modified Some(Timestamp { seconds: 1387218020 })
+sheet 0 test Visible
+width 0 0 121
+width 0 1 144
+width 0 2 71
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("POI Formulae Test") None s0
+cell 0 1 0 String("Purpose") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("Conduct tests to validate POI formula evaluation for multitab range") None s1
+cell 0 2 0 String("Author") None s0
+cell 0 2 1 String("Radoslav Georgiev") None s1
+cell 0 3 0 String("Date") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 3 1 Date(Date { year: 2013, month: 12, day: 13 }) None s2
+cell 0 9 0 String("Formula") None s0
+cell 0 9 1 String("Test Case") None s0
+cell 0 9 2 String("Expected") None s0
+cell 0 9 3 String("Actual") None s0
+cell 0 10 0 String("SUM") None s0
+cell 0 10 1 String("Single Cell") None s1
+cell 0 10 2 Number(10.0) None s1
+cell 0 10 3 Number(10.0) Some("=SUM(Sheet2:Sheet5!A11)") s1
+cell 0 11 0 String("SUM") None s0
+cell 0 11 1 String("Multi Cell (Single Row)") None s1
+cell 0 11 2 Number(60.0) None s1
+cell 0 11 3 Number(60.0) Some("=SUM(Sheet2:Sheet5!A12:C12)") s1
+cell 0 13 0 String("<END>") None s0
+sheet 1 Sheet2 Visible
+cell 1 10 0 Number(1.0) None s1
+cell 1 11 0 Number(1.0) None s1
+cell 1 11 1 Number(2.0) None s1
+cell 1 11 2 Number(3.0) None s1
+sheet 2 Sheet3 Visible
+cell 2 10 0 Number(2.0) None s1
+cell 2 11 0 Number(2.0) None s1
+cell 2 11 1 Number(4.0) None s1
+cell 2 11 2 Number(6.0) None s1
+sheet 3 Sheet4 Visible
+cell 3 10 0 Number(3.0) None s1
+cell 3 11 0 Number(3.0) None s1
+cell 3 11 1 Number(6.0) None s1
+cell 3 11 2 Number(9.0) None s1
+sheet 4 Sheet5 Visible
+cell 4 10 0 Number(4.0) None s1
+cell 4 11 0 Number(4.0) None s1
+cell 4 11 1 Number(8.0) None s1
+cell 4 11 2 Number(12.0) None s1

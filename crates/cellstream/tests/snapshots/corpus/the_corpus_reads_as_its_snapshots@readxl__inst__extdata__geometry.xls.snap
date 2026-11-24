@@ -1,0 +1,26 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/inst/extdata/geometry.xls
+---
+property title None
+property subject None
+property author Some("Microsoft Office User")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1491240257 })
+property modified Some(Timestamp { seconds: 1491240352 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("B3") None s0
+cell 0 2 2 String("C3") None s0
+cell 0 2 3 String("D3") None s0
+cell 0 3 1 String("B4") None s0
+cell 0 3 2 String("C4") None s0
+cell 0 3 3 String("D4") None s0
+cell 0 4 1 String("B5") None s0
+cell 0 4 2 String("C5") None s0
+cell 0 4 3 String("D5") None s0
+cell 0 5 1 String("B6") None s0
+cell 0 5 2 String("C6") None s0
+cell 0 5 3 String("D6") None s0

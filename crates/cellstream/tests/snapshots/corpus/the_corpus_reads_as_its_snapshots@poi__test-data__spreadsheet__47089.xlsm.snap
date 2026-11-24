@@ -1,0 +1,67 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/47089.xlsm
+---
+property title None
+property subject Some("DTTN Excel Form")
+property author Some("Business Implementation Team")
+property keywords None
+property description None
+property last_modified_by Some("Thinstall Portable")
+property created Some(Timestamp { seconds: 1240567923 })
+property modified Some(Timestamp { seconds: 1240540349 })
+sheet 0 Grouping Visible
+width 0 0 79
+width 0 2 157
+width 0 3..=4 167
+width 0 5 139
+width 0 6 146
+sheet 1 Label Visible
+sheet 2 Message Visible
+width 2 1 112
+width 2 2 151
+sheet 3 Map Visible
+width 3 0 64
+width 3 1 182
+sheet 4 HouseShippingInstruction Visible
+width 4 0 26
+width 4 1 131
+width 4 2 104
+width 4 3 158
+width 4 4 69
+width 4 5 90
+width 4 6 94
+width 4 7 75
+width 4 8 71
+width 4 9 54
+width 4 10 83
+width 4 11 62
+width 4 12..=13 83
+width 4 14 66
+width 4 15 75
+width 4 16..=17 71
+width 4 18 81
+width 4 19 57
+width 4 20 111
+width 4 21 117
+width 4 22 160
+width 4 23..=24 101
+width 4 25 187
+width 4 26 144
+width 4 27 184
+width 4 28 168
+width 4 29 162
+width 4 30 210
+width 4 31 187
+width 4 32 115
+width 4 33 210
+width 4 34 161
+width 4 35..=44 158
+width 4 45..=47 15
+width 4 48 44
+sheet 5 Others Visible
+width 5 0 144
+width 5 1 50
+width 5 237..=250 0
+sheet 6 ChangeHistory Visible
+width 6 1 717

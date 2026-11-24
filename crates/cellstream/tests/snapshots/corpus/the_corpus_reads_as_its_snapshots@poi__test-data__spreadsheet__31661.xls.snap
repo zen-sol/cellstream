@@ -1,0 +1,91 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/31661.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("Gerry Matte")
+property created None
+property modified Some(Timestamp { seconds: 1097555409 })
+sheet 0 Account Number Master Visible
+width 0 0 25
+width 0 1 118
+width 0 2 59
+width 0 3 261
+width 0 4 23
+width 0 5..=9 20
+width 0 10..=255 59
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("IT") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 String("Object Code") None s1
+cell 0 3 2 Empty None s1
+cell 0 3 3 String("Description") None s1
+cell 0 3 4 Empty None s1
+cell 0 3 5 Empty None s1
+cell 0 3 6 Empty None s1
+cell 0 3 7 Empty None s1
+cell 0 3 8 Empty None s1
+cell 0 3 9 Empty None s1
+cell 0 3 10 String("   2004 Projected") None s1
+cell 0 5 1 String(" ") None s0
+cell 0 5 2 Number(2250.0) None s0
+cell 0 5 3 String("Information Technology") None s0
+cell 0 5 4 Number(3.0) None s0
+cell 0 5 5 String("N") None s0
+cell 0 5 6 String(" ") None s0
+cell 0 6 1 Number(4000.0) None s0
+cell 0 6 2 String(" ") None s0
+cell 0 6 3 String("Expenses") None s0
+cell 0 6 4 Number(3.0) None s0
+cell 0 6 5 String("N") None s0
+cell 0 6 6 String(" ") None s0
+cell 0 7 1 Number(4001.0) None s0
+cell 0 7 2 String(" ") None s0
+cell 0 7 3 String("Personnel") None s0
+cell 0 7 4 Number(4.0) None s0
+cell 0 7 5 String("N") None s0
+cell 0 7 6 String(" ") None s0
+cell 0 8 1 Number(4002.0) None s0
+cell 0 8 2 String(" ") None s0
+cell 0 8 3 String("Salaries & Wages") None s0
+cell 0 8 4 Number(5.0) None s0
+cell 0 8 5 String("N") None s0
+cell 0 8 6 String(" ") None s0
+cell 0 9 1 Number(4008.0) None s0
+cell 0 9 2 String(" ") None s0
+cell 0 9 3 String("Sick Pay") None s0
+cell 0 9 4 Number(6.0) None s0
+cell 0 9 5 String(" ") None s0
+cell 0 9 6 String(" ") None s0
+cell 0 10 1 Number(4009.0) None s0
+cell 0 10 2 String(" ") None s0
+cell 0 10 3 String("Service Pay") None s0
+cell 0 10 4 Number(6.0) None s0
+cell 0 10 5 String(" ") None s0
+cell 0 10 6 String(" ") None s0
+cell 0 11 1 Number(4021.0) None s0
+cell 0 11 2 String(" ") None s0
+cell 0 11 3 String("Salary Other") None s0
+cell 0 11 4 Number(6.0) None s0
+cell 0 11 5 String(" ") None s0
+cell 0 11 6 String(" ") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 11 10 Number(1900.0) None s2
+cell 0 11 11 String("XXX") None s0
+cell 0 12 1 Number(4022.0) None s0
+cell 0 12 2 String(" ") None s0
+cell 0 12 3 String("Salaries") None s0
+cell 0 12 4 Number(6.0) None s0
+cell 0 12 5 String(" ") None s0
+cell 0 12 6 String(" ") None s0
+cell 0 12 10 Empty None s2
+cell 0 13 1 Number(4023.0) None s0
+cell 0 13 2 String(" ") None s0
+cell 0 13 3 String("Vacation % in Lieu") None s0
+cell 0 13 4 Number(6.0) None s0
+cell 0 13 5 String(" ") None s0
+cell 0 13 6 String(" ") None s0

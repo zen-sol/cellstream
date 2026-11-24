@@ -1,0 +1,19 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/SimpleWithPageBreaks.xls
+---
+property title None
+property subject None
+property author Some("Danny Mui")
+property keywords None
+property description None
+property last_modified_by Some("Danny Mui")
+property created Some(Timestamp { seconds: 1076100144 })
+property modified Some(Timestamp { seconds: 1076100271 })
+sheet 0 Sheet1 Visible
+width 0 7 77
+width 0 8 64
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 22 0 String("test") None s0
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

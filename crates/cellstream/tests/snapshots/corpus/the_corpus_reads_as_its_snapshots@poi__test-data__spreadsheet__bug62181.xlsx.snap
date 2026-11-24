@@ -1,0 +1,224 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/bug62181.xlsx
+---
+property title None
+property subject None
+property author Some("SERVER")
+property keywords None
+property description None
+property last_modified_by Some("SERVER")
+property created Some(Timestamp { seconds: 1520148875 })
+property modified Some(Timestamp { seconds: 1520148875 })
+sheet 0 List 2 Visible
+width 0 0 60
+width 0 1..=3 73
+width 0 4..=8 86
+width 0 9 33
+style 0 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 240, g: 240, b: 244 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(0.0) None s0
+cell 0 0 1 Number(0.0) None s0
+cell 0 0 2 Number(123.0) None s0
+style 1 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 240, g: 240, b: 244 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("dd\\.mm\\.yyyy") }
+cell 0 0 3 Date(Date { year: 2018, month: 2, day: 1 }) None s1
+cell 0 0 4 Number(17060.0) None s0
+style 2 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 5 Number(200.0) None s2
+style 3 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 6 Number(4.0) None s3
+cell 0 0 7 Number(4.0) None s2
+cell 0 0 8 Number(5028.0) None s2
+style 4 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(1.0) None s4
+cell 0 1 1 Number(0.0) None s4
+cell 0 1 2 Number(123.0) None s4
+style 5 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 202, g: 201, b: 217 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("dd\\.mm\\.yyyy") }
+cell 0 1 3 Date(Date { year: 2018, month: 2, day: 2 }) None s5
+cell 0 1 4 Number(17006.0) None s4
+cell 0 1 5 Number(168.0) None s2
+cell 0 1 6 Number(4.0) None s3
+cell 0 1 7 Number(4.0) None s2
+cell 0 1 8 Number(5028.0) None s2
+cell 0 2 0 Number(2.0) None s0
+cell 0 2 1 Number(0.0) None s0
+cell 0 2 2 Number(123.0) None s0
+cell 0 2 3 Date(Date { year: 2018, month: 2, day: 5 }) None s1
+cell 0 2 4 Number(15656.0) None s0
+cell 0 2 5 Number(183.0) None s2
+cell 0 2 6 Number(4.0) None s3
+cell 0 2 7 Number(4.0) None s2
+cell 0 2 8 Number(5028.0) None s2
+cell 0 3 0 Number(3.0) None s4
+cell 0 3 1 Number(0.0) None s4
+cell 0 3 2 Number(123.0) None s4
+cell 0 3 3 Date(Date { year: 2018, month: 2, day: 6 }) None s5
+cell 0 3 4 Number(23455.0) None s4
+cell 0 3 5 Number(169.0) None s2
+cell 0 3 6 Number(4.0) None s3
+cell 0 3 7 Number(4.0) None s2
+cell 0 3 8 Number(5028.0) None s2
+cell 0 4 0 Number(4.0) None s0
+cell 0 4 1 Number(0.0) None s0
+cell 0 4 2 Number(123.0) None s0
+cell 0 4 3 Date(Date { year: 2018, month: 2, day: 7 }) None s1
+cell 0 4 4 Number(14154.0) None s0
+cell 0 4 5 Number(166.0) None s2
+cell 0 4 6 Number(4.0) None s3
+cell 0 4 7 Number(4.0) None s2
+cell 0 4 8 Number(5028.0) None s2
+cell 0 5 0 Number(5.0) None s4
+cell 0 5 1 Number(0.0) None s4
+cell 0 5 2 Number(123.0) None s4
+cell 0 5 3 Date(Date { year: 2018, month: 2, day: 8 }) None s5
+cell 0 5 4 Number(16775.0) None s4
+cell 0 5 5 Number(142.0) None s2
+cell 0 5 6 Number(4.0) None s3
+cell 0 5 7 Number(4.0) None s2
+cell 0 5 8 Number(5028.0) None s2
+cell 0 6 0 Number(6.0) None s0
+cell 0 6 1 Number(0.0) None s0
+cell 0 6 2 Number(123.0) None s0
+cell 0 6 3 Date(Date { year: 2018, month: 2, day: 9 }) None s1
+cell 0 6 4 Number(15162.0) None s0
+cell 0 6 5 Number(142.0) None s2
+cell 0 6 6 Number(3.0) None s3
+cell 0 6 7 Number(4.0) None s2
+cell 0 6 8 Number(5028.0) None s2
+cell 0 7 0 Number(7.0) None s4
+cell 0 7 1 Number(0.0) None s4
+cell 0 7 2 Number(123.0) None s4
+cell 0 7 3 Date(Date { year: 2018, month: 2, day: 12 }) None s5
+cell 0 7 4 Number(19658.0) None s4
+cell 0 7 5 Number(175.0) None s2
+cell 0 7 6 Number(3.0) None s3
+cell 0 7 7 Number(4.0) None s2
+cell 0 7 8 Number(5028.0) None s2
+cell 0 8 0 Number(8.0) None s0
+cell 0 8 1 Number(0.0) None s0
+cell 0 8 2 Number(123.0) None s0
+cell 0 8 3 Date(Date { year: 2018, month: 2, day: 13 }) None s1
+cell 0 8 4 Number(10501.0) None s0
+cell 0 8 5 Number(144.0) None s2
+cell 0 8 6 Number(4.0) None s3
+cell 0 8 7 Number(4.0) None s2
+cell 0 8 8 Number(5028.0) None s2
+cell 0 9 0 Number(9.0) None s4
+cell 0 9 1 Number(0.0) None s4
+cell 0 9 2 Number(123.0) None s4
+cell 0 9 3 Date(Date { year: 2018, month: 2, day: 14 }) None s5
+cell 0 9 4 Number(13838.0) None s4
+cell 0 9 5 Number(145.0) None s2
+cell 0 9 6 Number(4.0) None s3
+cell 0 9 7 Number(4.0) None s2
+cell 0 9 8 Number(5028.0) None s2
+cell 0 10 0 Number(10.0) None s0
+cell 0 10 1 Number(0.0) None s0
+cell 0 10 2 Number(123.0) None s0
+cell 0 10 3 Date(Date { year: 2018, month: 2, day: 15 }) None s1
+cell 0 10 4 Number(15986.0) None s0
+cell 0 10 5 Number(173.0) None s2
+cell 0 10 6 Number(4.0) None s3
+cell 0 10 7 Number(4.0) None s2
+cell 0 10 8 Number(5028.0) None s2
+cell 0 11 0 Number(11.0) None s4
+cell 0 11 1 Number(0.0) None s4
+cell 0 11 2 Number(123.0) None s4
+cell 0 11 3 Date(Date { year: 2018, month: 2, day: 16 }) None s5
+cell 0 11 4 Number(14533.0) None s4
+cell 0 11 5 Number(149.0) None s2
+cell 0 11 6 Number(4.0) None s3
+cell 0 11 7 Number(4.0) None s2
+cell 0 11 8 Number(5028.0) None s2
+cell 0 12 0 Number(12.0) None s0
+cell 0 12 1 Number(0.0) None s0
+cell 0 12 2 Number(123.0) None s0
+cell 0 12 3 Date(Date { year: 2018, month: 2, day: 19 }) None s1
+cell 0 12 4 Number(25150.0) None s0
+cell 0 12 5 Number(229.0) None s2
+cell 0 12 6 Number(4.0) None s3
+cell 0 12 7 Number(4.0) None s2
+cell 0 12 8 Number(5028.0) None s2
+cell 0 13 0 Number(13.0) None s4
+cell 0 13 1 Number(0.0) None s4
+cell 0 13 2 Number(123.0) None s4
+cell 0 13 3 Date(Date { year: 2018, month: 2, day: 20 }) None s5
+cell 0 13 4 Number(16994.0) None s4
+cell 0 13 5 Number(200.0) None s2
+cell 0 13 6 Number(4.0) None s3
+cell 0 13 7 Number(4.0) None s2
+cell 0 13 8 Number(5028.0) None s2
+cell 0 14 0 Number(14.0) None s0
+cell 0 14 1 Number(0.0) None s0
+cell 0 14 2 Number(123.0) None s0
+cell 0 14 3 Date(Date { year: 2018, month: 2, day: 21 }) None s1
+cell 0 14 4 Number(14519.0) None s0
+cell 0 14 5 Number(165.0) None s2
+cell 0 14 6 Number(4.0) None s3
+cell 0 14 7 Number(4.0) None s2
+cell 0 14 8 Number(5028.0) None s2
+cell 0 15 0 Number(15.0) None s4
+cell 0 15 1 Number(0.0) None s4
+cell 0 15 2 Number(123.0) None s4
+cell 0 15 3 Date(Date { year: 2018, month: 2, day: 22 }) None s5
+cell 0 15 4 Number(16561.0) None s4
+cell 0 15 5 Number(175.0) None s2
+cell 0 15 6 Number(4.0) None s3
+cell 0 15 7 Number(4.0) None s2
+cell 0 15 8 Number(5028.0) None s2
+cell 0 16 0 Number(16.0) None s0
+cell 0 16 1 Number(0.0) None s0
+cell 0 16 2 Number(123.0) None s0
+cell 0 16 3 Date(Date { year: 2018, month: 2, day: 23 }) None s1
+cell 0 16 4 Number(14056.0) None s0
+cell 0 16 5 Number(128.0) None s2
+cell 0 16 6 Number(3.0) None s3
+cell 0 16 7 Number(4.0) None s2
+cell 0 16 8 Number(5028.0) None s2
+cell 0 17 0 Number(17.0) None s4
+cell 0 17 1 Number(0.0) None s4
+cell 0 17 2 Number(123.0) None s4
+cell 0 17 3 Date(Date { year: 2018, month: 2, day: 26 }) None s5
+cell 0 17 4 Number(22192.0) None s4
+cell 0 17 5 Number(222.0) None s2
+cell 0 17 6 Number(3.0) None s3
+cell 0 17 7 Number(4.0) None s2
+cell 0 17 8 Number(5028.0) None s2
+cell 0 18 0 Number(18.0) None s0
+cell 0 18 1 Number(0.0) None s0
+cell 0 18 2 Number(123.0) None s0
+cell 0 18 3 Date(Date { year: 2018, month: 2, day: 27 }) None s1
+cell 0 18 4 Number(13001.0) None s0
+cell 0 18 5 Number(165.0) None s2
+cell 0 18 6 Number(4.0) None s3
+cell 0 18 7 Number(4.0) None s2
+cell 0 18 8 Number(5028.0) None s2
+cell 0 19 0 Number(19.0) None s4
+cell 0 19 1 Number(0.0) None s4
+cell 0 19 2 Number(123.0) None s4
+cell 0 19 3 Date(Date { year: 2018, month: 2, day: 28 }) None s5
+cell 0 19 4 Number(21391.0) None s4
+cell 0 19 5 Number(265.0) None s2
+cell 0 19 6 Number(4.0) None s3
+cell 0 19 7 Number(4.0) None s2
+cell 0 19 8 Number(5028.0) None s2
+cell 0 20 0 Number(20.0) None s0
+cell 0 20 1 Number(0.0) None s0
+cell 0 20 2 Number(391.0) None s0
+cell 0 20 3 Date(Date { year: 2018, month: 2, day: 1 }) None s1
+cell 0 20 4 Number(20437.0) None s0
+cell 0 20 5 Number(232.0) None s2
+cell 0 20 6 Number(4.0) None s3
+cell 0 20 7 Number(5.0) None s2
+cell 0 20 8 Number(5028.0) None s2
+cell 0 21 0 Number(21.0) None s4
+cell 0 21 1 Number(0.0) None s4
+cell 0 21 2 Number(391.0) None s4
+cell 0 21 3 Date(Date { year: 2018, month: 2, day: 2 }) None s5
+cell 0 21 4 Number(31596.0) None s4
+cell 0 21 5 Number(297.0) None s2
+cell 0 21 6 Number(4.0) None s3
+cell 0 21 7 Number(5.0) None s2
+cell 0 21 8 Number(5028.0) None s2
+cell 0 22 0 Number(22.0) None s0
+cell 0 22 1 Number(0.0) None s0
+… 174895 more lines, 174895 Cells, sha256 2fcd16b80f01afe202049999e22c970b1b2f0127b9d0980d6f54e720b2cd81de

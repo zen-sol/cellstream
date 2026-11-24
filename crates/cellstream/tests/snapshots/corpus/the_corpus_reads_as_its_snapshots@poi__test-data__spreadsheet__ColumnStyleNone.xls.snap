@@ -1,0 +1,29 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/ColumnStyleNone.xls
+---
+property title None
+property subject None
+property author Some("Nick Burch")
+property keywords None
+property description None
+property last_modified_by Some("Nick Burch")
+property created Some(Timestamp { seconds: 1231269301 })
+property modified Some(Timestamp { seconds: 1231269752 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Simple") None s0
+cell 0 0 1 Number(12.0) None s0
+cell 0 1 0 String("two") None s0
+cell 0 1 1 Number(14.5) None s0
+cell 0 2 0 String("column") None s0
+cell 0 3 1 Number(22.1) None s0
+cell 0 4 0 String("text") None s0
+cell 0 5 0 String("this") None s0
+cell 0 6 0 String("side") None s0
+cell 0 6 1 Number(101.122) None s0
+cell 0 7 0 String("numbers") None s0
+cell 0 8 0 String("other") None s0
+cell 0 8 1 Number(99.1234) None s0
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

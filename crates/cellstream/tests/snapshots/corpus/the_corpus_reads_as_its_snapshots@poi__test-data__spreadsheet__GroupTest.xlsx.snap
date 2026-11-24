@@ -1,0 +1,40 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/GroupTest.xlsx
+---
+property title None
+property subject None
+property author Some("Dominik Stadler")
+property keywords None
+property description None
+property last_modified_by Some("Dominik Stadler")
+property created Some(Timestamp { seconds: 1385652016 })
+property modified Some(Timestamp { seconds: 1385652334 })
+sheet 0 Sheet1 Visible
+width 0 0 69
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("inner") None s0
+cell 0 1 0 String("inner") None s0
+cell 0 2 0 String("expanded") None s0
+cell 0 3 0 String("expanded") None s0
+cell 0 4 0 String("expanded") None s0
+cell 0 7 0 String("inner") None s0
+cell 0 8 0 String("inner") None s0
+cell 0 9 0 String("collapsed") None s0
+cell 0 10 0 String("collapsed") None s0
+cell 0 11 0 String("collapsed") None s0
+cell 0 14 0 String("inner") None s0
+cell 0 15 0 String("inner") None s0
+cell 0 16 0 String("collapsed") None s0
+cell 0 17 0 String("expanded") None s0
+cell 0 18 0 String("expanded") None s0
+cell 0 20 0 String("inner") None s0
+cell 0 21 0 String("inner") None s0
+cell 0 22 0 String("collapsed") None s0
+cell 0 23 0 String("collapsed") None s0
+cell 0 24 0 String("expanded") None s0
+cell 0 27 0 String("inner") None s0
+cell 0 28 0 String("inner") None s0
+cell 0 29 0 String("expanded") None s0
+cell 0 30 0 String("collapsed") None s0
+cell 0 31 0 String("collapsed") None s0

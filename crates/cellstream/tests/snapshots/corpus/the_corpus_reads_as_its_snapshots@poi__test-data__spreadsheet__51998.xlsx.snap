@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/51998.xlsx
+---
+property title None
+property subject None
+property author Some("Matt Rogghe")
+property keywords None
+property description None
+property last_modified_by Some("Matt Rogghe")
+property created Some(Timestamp { seconds: 1318095105 })
+property modified Some(Timestamp { seconds: 1318096159 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("a") None s0
+sheet 1 Sheet2 Visible
+cell 1 0 0 String("a") None s0
+cell 1 0 1 Number(0.0) Some("=Sheet7!B1") s0
+sheet 2 Sheet3 Visible
+cell 2 0 0 String("a") None s0
+sheet 3 Sheet4 Visible
+sheet 4 Sheet5 Visible
+sheet 5 Sheet6 Visible
+sheet 6 Sheet7 Visible
+cell 6 0 0 String("a") None s0
+cell 6 0 1 Number(0.0) Some("=Sheet8!A1") s0
+sheet 7 Sheet8 Visible
+sheet 8 Sheet9 Visible

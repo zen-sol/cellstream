@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/invalid_relationship_errors.xlsx
+---
+error Corrupt: the xlsx is broken: the root is not Relationships (part 'xl/_rels/workbook.xml.rels')

@@ -1,0 +1,43 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.3665.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Cuenta Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 0 String("MIG01") None s0
+cell 0 0 1 String("Cuenta") None s0
+cell 0 0 2 String("15") None s0
+cell 0 2 0 String("Nº") None s0
+cell 0 2 1 String("Nombre") None s0
+cell 0 2 2 String("Alias") None s0
+cell 0 2 3 String("Tipo mov.") None s0
+cell 0 2 4 String("Categoría de cuenta") None s0
+cell 0 2 5 String("Ingresos/Saldo") None s0
+cell 0 2 6 String("Tipo de registro gen.") None s0
+cell 0 2 7 String("Grupo contable neg. gen.") None s0
+cell 0 2 8 String("Grupo contable prod. gen.") None s0
+cell 0 2 9 String("Grupo contable IVA negocio") None s0
+cell 0 2 10 String("Grupo contable IVA prod.") None s0
+cell 0 2 11 String("Cta. regularización") None s0
+cell 0 2 12 String("Omite en informe 347") None s0
+cell 0 3 0 String("") None s0
+cell 0 3 1 String("") None s0
+cell 0 3 2 String("") None s0
+cell 0 3 3 String("") None s0
+cell 0 3 4 String("") None s0
+cell 0 3 5 String("") None s0
+cell 0 3 6 String("") None s0
+cell 0 3 7 String("") None s0
+cell 0 3 8 String("") None s0
+cell 0 3 9 String("") None s0
+cell 0 3 10 String("") None s0
+cell 0 3 11 String("") None s0
+cell 0 3 12 String("") None s0

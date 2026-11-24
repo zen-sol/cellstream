@@ -1,0 +1,27 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.2450.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1417443902 })
+property modified None
+sheet 0 Feuille1 Visible
+width 0 0..=1024 81
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Sexe") None s0
+cell 0 0 1 String("Prénom") None s0
+cell 0 0 2 String("Année de naissance") None s0
+cell 0 1 0 String("M") None s0
+cell 0 1 1 String("Alphonse") None s0
+cell 0 1 2 Number(1932.0) None s0
+cell 0 2 0 String("F") None s0
+cell 0 2 1 String("Béatrice") None s0
+cell 0 2 2 Number(1964.0) None s0
+cell 0 3 0 String("F") None s0
+cell 0 3 1 String("Charlotte") None s0
+cell 0 3 2 Number(1988.0) None s0

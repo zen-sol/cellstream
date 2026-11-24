@@ -1,0 +1,267 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/moodle.iamm.fr_pluginfile.php_2971_mod_resource_content_4_evaluation_module_decouverte_qesamed.xls
+---
+property title None
+property subject None
+property author Some("sibelet")
+property keywords None
+property description None
+property last_modified_by Some("Luye IAMM")
+property created Some(Timestamp { seconds: 1321265636 })
+property modified Some(Timestamp { seconds: 1489418154 })
+sheet 0 grille_evaluation_fad_français Visible
+width 0 0 220
+width 0 1 84
+width 0 2 78
+width 0 3 75
+width 0 4 69
+width 0 5 141
+width 0 6 65
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("QESAMED - Evaluation de la formation en ligne par l'apprenant") None s0
+style 1 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Empty None s1
+cell 0 0 2 Empty None s1
+cell 0 0 3 Empty None s1
+cell 0 0 4 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 5 Empty None s2
+cell 0 0 6 Empty None s1
+style 3 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 153 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("DECOUVERTE - Qualité et métrologie : quel intérêt ?") None s3
+cell 0 1 1 Empty None s1
+cell 0 1 2 Empty None s1
+style 4 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 3 Empty None s4
+cell 0 1 4 Empty None s1
+cell 0 1 5 Empty None s2
+cell 0 1 6 Empty None s1
+style 5 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("Nom et Dates de la session : ") None s5
+style 6 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("Inscrire ici le nom de code (si il y a) et les dates d'utilisation de ce parcours Découverte") None s6
+cell 0 2 2 Empty None s6
+cell 0 2 3 Empty None s6
+cell 0 2 4 Empty None s6
+cell 0 2 5 Empty None s6
+cell 0 2 6 Empty None s1
+style 7 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 Empty None s7
+style 8 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 Empty None s8
+cell 0 3 2 Empty None s1
+cell 0 3 3 Empty None s1
+cell 0 3 4 Empty None s1
+cell 0 3 5 Empty None s2
+cell 0 3 6 Empty None s1
+style 9 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 0 String("Organisme de formation :\n\nInscrire ici le nom de l'établissement gérant l'étudiant qui a suivi ce parcours Découverte") None s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 1 String("Signification des codes (selon les questions) :") None s10
+cell 0 4 2 Empty None s10
+cell 0 4 3 Empty None s10
+cell 0 4 4 Empty None s10
+cell 0 4 5 Empty None s2
+cell 0 4 6 Empty None s1
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 0 Empty None s11
+style 12 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 Empty None s12
+cell 0 5 2 Empty None s1
+cell 0 5 3 Empty None s1
+cell 0 5 4 Empty None s1
+cell 0 5 5 Empty None s2
+cell 0 5 6 Empty None s1
+cell 0 6 0 Empty None s11
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 1 String("Mauvais") None s13
+cell 0 6 2 String("Moyen") None s13
+cell 0 6 3 String("Bien") None s13
+cell 0 6 4 String("Excellent") None s13
+cell 0 6 5 Empty None s2
+cell 0 6 6 Empty None s1
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 Empty None s14
+style 15 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 153, g: 51, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 1 String("Jamais") None s15
+cell 0 7 2 String("Parfois") None s15
+cell 0 7 3 String("Souvent") None s15
+cell 0 7 4 String("Toujours") None s15
+cell 0 7 5 Empty None s2
+cell 0 7 6 Empty None s1
+style 16 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 153 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 0 Empty None s16
+style 17 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 1 Empty None s17
+cell 0 8 2 Empty None s17
+cell 0 8 3 Empty None s17
+cell 0 8 4 Empty None s17
+style 18 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 5 Empty None s18
+cell 0 8 6 Empty None s17
+cell 0 9 0 String("CONTENU DE LA FORMATION") None s16
+style 19 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 1 Empty None s19
+style 20 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 2 Empty None s20
+cell 0 9 3 Empty None s20
+cell 0 9 4 Empty None s20
+style 21 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 5 String("Pourquoi? (expliquez votre réponse)") None s21
+style 22 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 6 String("Sans objet") None s22
+style 23 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 0 String("Niveau de difficulté global de la formation") None s23
+cell 0 10 1 Empty None s21
+cell 0 10 2 Empty None s21
+cell 0 10 3 Empty None s21
+style 24 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 4 Empty None s24
+style 25 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 5 String("Trop simple ? Autre ?") None s25
+cell 0 10 6 Empty None s24
+cell 0 11 0 String("Pertinence des documents écrits") None s23
+cell 0 11 1 Empty None s21
+cell 0 11 2 Empty None s21
+cell 0 11 3 Empty None s21
+cell 0 11 4 Empty None s24
+cell 0 11 5 Empty None s25
+cell 0 11 6 Empty None s24
+cell 0 12 0 String("Pertinence des ressources vidéo") None s23
+cell 0 12 1 Empty None s24
+cell 0 12 2 Empty None s24
+cell 0 12 3 Empty None s24
+cell 0 12 4 Empty None s24
+cell 0 12 5 Empty None s25
+cell 0 12 6 Empty None s24
+cell 0 13 0 String("Clarté des consignes") None s23
+cell 0 13 1 Empty None s24
+cell 0 13 2 Empty None s24
+cell 0 13 3 Empty None s24
+cell 0 13 4 Empty None s24
+cell 0 13 5 Empty None s25
+cell 0 13 6 Empty None s24
+cell 0 14 0 String("Pertinence des exercices") None s23
+cell 0 14 1 Empty None s24
+cell 0 14 2 Empty None s24
+cell 0 14 3 Empty None s24
+cell 0 14 4 Empty None s24
+cell 0 14 5 Empty None s25
+cell 0 14 6 Empty None s24
+cell 0 15 0 String("Répartition Théorie/Exercices") None s23
+cell 0 15 1 Empty None s24
+cell 0 15 2 Empty None s24
+cell 0 15 3 Empty None s24
+cell 0 15 4 Empty None s24
+cell 0 15 5 Empty None s25
+cell 0 15 6 Empty None s24
+style 26 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 16 0 String("Commentaires sur le contenu de la formation :") None s26
+style 27 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 16 1 Empty None s27
+style 28 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 16 2 Empty None s28
+cell 0 16 3 Empty None s28
+cell 0 16 4 Empty None s28
+style 29 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 16 5 Empty None s29
+cell 0 16 6 Empty None s28
+style 30 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 0 Empty None s30
+style 31 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 1 Empty None s31
+cell 0 17 2 Empty None s31
+cell 0 17 3 Empty None s31
+cell 0 17 4 Empty None s31
+cell 0 17 5 Empty None s31
+style 32 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 6 Empty None s32
+style 33 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 18 0 Empty None s33
+cell 0 18 1 Empty None s27
+cell 0 18 2 Empty None s27
+cell 0 18 3 Empty None s27
+cell 0 18 4 Empty None s27
+cell 0 18 5 Empty None s33
+cell 0 18 6 Empty None s27
+cell 0 19 0 String("ENVIRONNEMENT NUMERIQUE") None s16
+style 34 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 153 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 19 1 Empty None s34
+cell 0 19 2 Empty None s34
+cell 0 19 3 String("Oui") None s24
+cell 0 19 4 String("Non") None s24
+cell 0 19 5 String("Pourquoi? (expliquez votre réponse)") None s21
+cell 0 19 6 String("Sans objet") None s22
+style 35 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 0 String("Avez-vous rencontré des difficultés pour vous connecter sur la plate-forme d'apprentissage ?") None s35
+style 36 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 1 Empty None s36
+style 37 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 2 Empty None s37
+cell 0 20 3 Empty None s24
+cell 0 20 4 Empty None s24
+cell 0 20 5 Empty None s25
+cell 0 20 6 Empty None s24
+cell 0 21 0 String("Les fichiers s'ouvrent-ils assez vite ?") None s35
+cell 0 21 1 Empty None s36
+cell 0 21 2 Empty None s37
+cell 0 21 3 Empty None s24
+cell 0 21 4 Empty None s24
+cell 0 21 5 Empty None s25
+cell 0 21 6 Empty None s24
+cell 0 22 0 String("La plate-forme est-elle facile à utiliser ?") None s35
+cell 0 22 1 Empty None s36
+cell 0 22 2 Empty None s37
+cell 0 22 3 Empty None s24
+cell 0 22 4 Empty None s24
+cell 0 22 5 Empty None s25
+cell 0 22 6 Empty None s24
+style 38 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Right), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 23 0 String("Autre remarque ? Précisez :") None s38
+style 39 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 23 1 Empty None s39
+style 40 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 23 2 Empty None s40
+style 41 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 23 3 Empty None s41
+style 42 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 23 4 Empty None s42
+cell 0 23 5 Empty None s42
+style 43 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 23 6 Empty None s43
+cell 0 24 0 String("Commentaires sur l'environnement numérique :") None s26
+cell 0 24 1 Empty None s27
+cell 0 24 2 Empty None s28
+cell 0 24 3 Empty None s28
+cell 0 24 4 Empty None s28
+cell 0 24 5 Empty None s29
+cell 0 24 6 Empty None s28
+cell 0 25 0 Empty None s30
+cell 0 25 1 Empty None s31
+cell 0 25 2 Empty None s31
+cell 0 25 3 Empty None s31
+cell 0 25 4 Empty None s31
+cell 0 25 5 Empty None s31
+cell 0 25 6 Empty None s32
+cell 0 26 0 Empty None s27
+cell 0 26 1 Empty None s27
+cell 0 26 2 Empty None s27
+cell 0 26 3 Empty None s27
+cell 0 26 4 Empty None s27
+style 44 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 26 5 Empty None s44
+cell 0 26 6 Empty None s27
+style 45 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 153 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 27 0 String("TUTORAT & ACCOMPAGNEMENT") None s45
+cell 0 27 1 Empty None s19
+cell 0 27 2 Empty None s20
+cell 0 27 3 Empty None s20
+cell 0 27 4 Empty None s20
+cell 0 27 5 String("Pourquoi? (expliquez votre réponse)") None s21
+cell 0 27 6 String("Sans objet") None s22
+cell 0 28 0 String("Clarté des informations reçues avant le démarrage de la formation") None s23
+cell 0 28 1 Empty None s21
+cell 0 28 2 Empty None s21
+cell 0 28 3 Empty None s21
+… 78 more lines, 66 Cells, sha256 04688833407477f1890be62d3d12406c77de1edc56b41880385fa19a3393b278

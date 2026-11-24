@@ -1,0 +1,250 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/bug66675.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 WGT-D01 By Production Day Visible
+width 0 0 1
+width 0 1 49
+width 0 2 96
+width 0 3 30
+width 0 4..=5 40
+width 0 6 33
+width 0 7 117
+width 0 8 99
+width 0 9 0
+width 0 10 5
+width 0 11 45
+width 0 12 1
+width 0 13 144
+width 0 14 56
+width 0 15 250
+style 0 Style { font: Font { name: Some("Arial"), size: Some(7.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("Report ID : WGT-D01") None s0
+style 1 Style { font: Font { name: Some("Arial"), size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 12 String("Last Run :               05-Jul-2023") None s1
+style 2 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 5 String("Measured Production Gas and Condensate") None s2
+cell 0 2 12 String("Last Run  Time :     2:07:21 PM") None s1
+style 3 Style { font: Font { name: Some("Arial"), size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 String("Period:") None s3
+cell 0 3 2 String("01-Mar-2023 - 08-Apr-2023") None s3
+cell 0 3 13 String("Page                       1 of 2") None s1
+style 4 Style { font: Font { name: Some("Arial"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("") None s4
+cell 0 7 4 String("") None s4
+style 5 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 7 String("") None s5
+cell 0 7 8 String("") None s5
+style 6 Style { font: Font { name: Some("Arial"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-010409]dd-mmm-yyyy") }
+cell 0 8 0 Date(Date { year: 2023, month: 3, day: 1 }) None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 1 Empty None s7
+cell 0 8 2 Empty None s7
+cell 0 8 3 Empty None s7
+cell 0 8 4 String("") None s4
+cell 0 8 7 String("") None s5
+cell 0 8 8 String("") None s5
+style 8 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 0 String("") None s8
+cell 0 9 4 String("") None s8
+cell 0 9 7 String("") None s8
+cell 0 9 8 String("") None s8
+style 9 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 185, g: 200, b: 220 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 0 String("") None s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 1 Empty None s10
+cell 0 10 2 Empty None s10
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 3 Empty None s11
+style 12 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 185, g: 200, b: 220 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 4 String("Gas") None s12
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 5 Empty None s13
+cell 0 10 6 Empty None s13
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 7 Empty None s14
+cell 0 10 8 String("Condensate") None s12
+style 15 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 185, g: 200, b: 220 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 0 String("Nomination Point Name") None s15
+cell 0 11 1 Empty None s7
+cell 0 11 2 Empty None s7
+style 16 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 3 Empty None s16
+style 17 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 185, g: 200, b: 220 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 4 String("Vol Nm3") None s17
+cell 0 11 5 Empty None s13
+cell 0 11 6 Empty None s14
+cell 0 11 7 String("Mass Kg") None s17
+cell 0 11 8 String("Mass Kg") None s17
+style 18 Style { font: Font { name: Some("Arial"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 0 String("Chiswick") None s18
+cell 0 12 1 Empty None s13
+cell 0 12 2 Empty None s13
+cell 0 12 3 Empty None s14
+style 19 Style { font: Font { name: Some("Arial"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Right), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 4 Number(0.0) None s19
+cell 0 12 5 Empty None s13
+cell 0 12 6 Empty None s14
+cell 0 12 7 Number(0.0) None s19
+cell 0 12 8 Number(0.0) None s19
+cell 0 13 0 String("Grove") None s18
+cell 0 13 1 Empty None s13
+cell 0 13 2 Empty None s13
+cell 0 13 3 Empty None s14
+cell 0 13 4 Number(0.0) None s19
+cell 0 13 5 Empty None s13
+cell 0 13 6 Empty None s14
+cell 0 13 7 Number(0.0) None s19
+cell 0 13 8 Number(0.0) None s19
+cell 0 14 0 String("J03C (J6A) (EBN)") None s18
+cell 0 14 1 Empty None s13
+cell 0 14 2 Empty None s13
+cell 0 14 3 Empty None s14
+cell 0 14 4 Number(0.0) None s19
+cell 0 14 5 Empty None s13
+cell 0 14 6 Empty None s14
+cell 0 14 7 Number(0.0) None s19
+cell 0 14 8 Number(0.0) None s19
+cell 0 15 0 String("J03C (J6A) (NAM)") None s18
+cell 0 15 1 Empty None s13
+cell 0 15 2 Empty None s13
+cell 0 15 3 Empty None s14
+cell 0 15 4 Number(0.0) None s19
+cell 0 15 5 Empty None s13
+cell 0 15 6 Empty None s14
+cell 0 15 7 Number(0.0) None s19
+cell 0 15 8 Number(0.0) None s19
+cell 0 16 0 String("J03C (J6A) (Total)") None s18
+cell 0 16 1 Empty None s13
+cell 0 16 2 Empty None s13
+cell 0 16 3 Empty None s14
+cell 0 16 4 Number(0.0) None s19
+cell 0 16 5 Empty None s13
+cell 0 16 6 Empty None s14
+cell 0 16 7 Number(0.0) None s19
+cell 0 16 8 Number(0.0) None s19
+cell 0 17 0 String("J03FC1 (J3B-J6)") None s18
+cell 0 17 1 Empty None s13
+cell 0 17 2 Empty None s13
+cell 0 17 3 Empty None s14
+cell 0 17 4 Number(0.0) None s19
+cell 0 17 5 Empty None s13
+cell 0 17 6 Empty None s14
+cell 0 17 7 Number(0.0) None s19
+cell 0 17 8 Number(0.0) None s19
+cell 0 18 0 String("K01FA (J6A_J3AK1A) (EBN)") None s18
+cell 0 18 1 Empty None s13
+cell 0 18 2 Empty None s13
+cell 0 18 3 Empty None s14
+cell 0 18 4 Number(0.0) None s19
+cell 0 18 5 Empty None s13
+cell 0 18 6 Empty None s14
+cell 0 18 7 Number(0.0) None s19
+cell 0 18 8 Number(0.0) None s19
+style 20 Style { font: Font { name: Some("Arial"), size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Right), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 19 0 String(" Sum:") None s20
+cell 0 19 1 Empty None s13
+cell 0 19 2 Empty None s13
+cell 0 19 3 Empty None s14
+cell 0 19 4 Number(0.0) None s20
+cell 0 19 5 Empty None s13
+cell 0 19 6 Empty None s14
+cell 0 19 7 Number(0.0) None s20
+cell 0 19 8 Number(0.0) None s20
+cell 0 20 0 String("") None s4
+cell 0 20 4 String("") None s4
+cell 0 20 7 String("") None s5
+cell 0 20 8 String("") None s5
+cell 0 21 0 Date(Date { year: 2023, month: 3, day: 2 }) None s6
+cell 0 21 1 Empty None s7
+cell 0 21 2 Empty None s7
+cell 0 21 3 Empty None s7
+cell 0 21 4 String("") None s4
+cell 0 21 7 String("") None s5
+cell 0 21 8 String("") None s5
+cell 0 22 0 String("") None s8
+cell 0 22 4 String("") None s8
+cell 0 22 7 String("") None s8
+cell 0 22 8 String("") None s8
+cell 0 23 0 String("") None s9
+cell 0 23 1 Empty None s10
+cell 0 23 2 Empty None s10
+cell 0 23 3 Empty None s11
+cell 0 23 4 String("Gas") None s12
+cell 0 23 5 Empty None s13
+cell 0 23 6 Empty None s13
+cell 0 23 7 Empty None s14
+cell 0 23 8 String("Condensate") None s12
+cell 0 24 0 String("Nomination Point Name") None s15
+cell 0 24 1 Empty None s7
+cell 0 24 2 Empty None s7
+cell 0 24 3 Empty None s16
+cell 0 24 4 String("Vol Nm3") None s17
+cell 0 24 5 Empty None s13
+cell 0 24 6 Empty None s14
+cell 0 24 7 String("Mass Kg") None s17
+cell 0 24 8 String("Mass Kg") None s17
+cell 0 25 0 String("Chiswick") None s18
+cell 0 25 1 Empty None s13
+cell 0 25 2 Empty None s13
+cell 0 25 3 Empty None s14
+cell 0 25 4 Number(0.0) None s19
+cell 0 25 5 Empty None s13
+cell 0 25 6 Empty None s14
+cell 0 25 7 Number(0.0) None s19
+cell 0 25 8 Number(0.0) None s19
+cell 0 26 0 String("Grove") None s18
+cell 0 26 1 Empty None s13
+cell 0 26 2 Empty None s13
+cell 0 26 3 Empty None s14
+cell 0 26 4 Number(0.0) None s19
+cell 0 26 5 Empty None s13
+cell 0 26 6 Empty None s14
+cell 0 26 7 Number(0.0) None s19
+cell 0 26 8 Number(0.0) None s19
+cell 0 27 0 String("J03C (J6A) (EBN)") None s18
+cell 0 27 1 Empty None s13
+cell 0 27 2 Empty None s13
+cell 0 27 3 Empty None s14
+cell 0 27 4 Number(0.0) None s19
+cell 0 27 5 Empty None s13
+cell 0 27 6 Empty None s14
+cell 0 27 7 Number(0.0) None s19
+cell 0 27 8 Number(0.0) None s19
+cell 0 28 0 String("J03C (J6A) (NAM)") None s18
+cell 0 28 1 Empty None s13
+cell 0 28 2 Empty None s13
+cell 0 28 3 Empty None s14
+cell 0 28 4 Number(0.0) None s19
+cell 0 28 5 Empty None s13
+cell 0 28 6 Empty None s14
+cell 0 28 7 Number(0.0) None s19
+cell 0 28 8 Number(0.0) None s19
+cell 0 29 0 String("J03C (J6A) (Total)") None s18
+cell 0 29 1 Empty None s13
+cell 0 29 2 Empty None s13
+cell 0 29 3 Empty None s14
+cell 0 29 4 Number(0.0) None s19
+cell 0 29 5 Empty None s13
+cell 0 29 6 Empty None s14
+cell 0 29 7 Number(0.0) None s19
+cell 0 29 8 Number(0.0) None s19
+cell 0 30 0 String("J03FC1 (J3B-J6)") None s18
+cell 0 30 1 Empty None s13
+cell 0 30 2 Empty None s13
+cell 0 30 3 Empty None s14
+cell 0 30 4 Number(0.0) None s19
+cell 0 30 5 Empty None s13
+cell 0 30 6 Empty None s14
+cell 0 30 7 Number(0.0) None s19
+cell 0 30 8 Number(0.0) None s19
+cell 0 31 0 String("K01FA (J6A_J3AK1A) (EBN)") None s18
+… 8336 more lines, 6660 Cells, sha256 afc29df4001e774d2db6409c2e44a7fa628ed692d119a539e4358808fbf67e22

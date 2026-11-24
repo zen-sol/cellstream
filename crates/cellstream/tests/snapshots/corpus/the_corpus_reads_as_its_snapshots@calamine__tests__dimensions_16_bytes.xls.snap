@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/dimensions_16_bytes.xls
+---
+error Corrupt: the xls is broken: a string ends before its characters

@@ -9,8 +9,6 @@ use std::error::Error;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-use cellstream::{ReadOptions, open_path};
-
 pub(crate) type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
 /// A file of a checklist: its name, how it is written into a folder, and
@@ -24,55 +22,10 @@ pub(crate) fn fixture(name: &str) -> PathBuf {
     ))
 }
 
-/// Everything the Reader gives of the Workbook at `path`, one line per
-/// fact: the Document Properties, the Sheets, each Cell with its Value,
-/// Formula and Style, the column widths and the merged ranges.
+/// Every line of the dump of the Workbook at `path`.
 fn dump(path: &Path) -> cellstream::Result<Vec<String>> {
-    let mut reader = open_path(path, ReadOptions::default())?;
-    let sheets: Vec<_> = reader
-        .sheets()?
-        .iter()
-        .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
-        .collect();
-    let p = reader.properties()?;
-    let mut lines = vec![
-        format!("property title {:?}", p.title),
-        format!("property subject {:?}", p.subject),
-        format!("property author {:?}", p.author),
-        format!("property keywords {:?}", p.keywords),
-        format!("property description {:?}", p.description),
-        format!("property last_modified_by {:?}", p.last_modified_by),
-        format!("property created {:?}", p.created),
-        format!("property modified {:?}", p.modified),
-    ];
-    for (at, (name, visibility)) in sheets.iter().enumerate() {
-        lines.push(format!("sheet {at} {name} {visibility:?}"));
-        reader.select_sheet(at)?;
-        for (column, pixels) in reader.column_widths()?.iter_pixels() {
-            lines.push(format!("width {at} {column} {pixels}"));
-        }
-        let mut cells = Vec::new();
-        while let Some(row) = reader.next_row()? {
-            for (column, cell) in row.cells() {
-                cells.push((
-                    row.index(),
-                    column,
-                    format!("{:?}", cell.value()),
-                    cell.style(),
-                    cell.formula().map(std::borrow::Cow::into_owned),
-                ));
-            }
-        }
-        for (row, column, value, style, formula) in cells {
-            let style = reader.style(style);
-            lines.push(format!(
-                "cell {at} {row} {column} {value} {formula:?} {style:?}"
-            ));
-        }
-        for range in reader.merged_ranges()? {
-            lines.push(format!("merge {at} {range:?}"));
-        }
-    }
+    let mut lines = Vec::new();
+    crate::dump::dump(path, |line| lines.push(line))?;
     Ok(lines)
 }
 

@@ -1,0 +1,20 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/49325.xlsx
+---
+property title None
+property subject None
+property author Some("Ted")
+property keywords None
+property description None
+property last_modified_by Some("Ted Schrader")
+property created Some(Timestamp { seconds: 1274376348 })
+property modified Some(Timestamp { seconds: 1274384435 })
+sheet 0 Home State Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Name") None s0
+cell 0 0 1 String("State") None s0
+cell 0 1 0 String("Ted") None s0
+cell 0 1 1 String("Indiana") None s0
+cell 0 2 0 String("Andy") None s0
+cell 0 2 1 String("Texas") None s0

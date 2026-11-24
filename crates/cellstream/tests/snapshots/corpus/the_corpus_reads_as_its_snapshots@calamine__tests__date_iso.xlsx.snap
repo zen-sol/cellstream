@@ -1,0 +1,23 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/date_iso.xlsx
+---
+property title None
+property subject None
+property author Some("openpyxl")
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1680064843 })
+property modified Some(Timestamp { seconds: 1680064843 })
+sheet 0 Sheet Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy-mm-dd") }
+cell 0 0 0 Date(Date { year: 2021, month: 1, day: 1 }) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy-mm-dd h:mm:ss") }
+cell 0 1 0 DateTime(DateTime { date: Date { year: 2021, month: 1, day: 1 }, hour: 10, minute: 10, second: 10, microsecond: 0 }) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm:ss") }
+cell 0 2 0 Duration(Duration { micros: 36610000000 }) None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 String("This workbook contains datetime in ISO 8601") None s3
+cell 0 4 0 String("Please, check source code of the file, if you resave it") None s3
+cell 0 5 0 String("Created with openpyxl, see https://openpyxl.readthedocs.io/en/latest/datetime.html#using-the-iso-8601-format") None s3

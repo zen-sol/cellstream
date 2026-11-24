@@ -1,0 +1,45 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/table-sample.xlsx
+---
+property title None
+property subject None
+property author Some("Axel Richter")
+property keywords None
+property description None
+property last_modified_by Some("Axel Richter")
+property created Some(Timestamp { seconds: 1433528374 })
+property modified Some(Timestamp { seconds: 1660401909 })
+sheet 0 Tabelle1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 2 String("Field 1") None s0
+cell 0 3 3 String("Field 2") None s0
+cell 0 3 4 String("Field 3") None s0
+cell 0 3 5 String("Field 4 ") None s0
+cell 0 3 6 String("Field 5") None s0
+cell 0 4 2 String("a") None s0
+cell 0 4 3 Number(1.0) None s0
+cell 0 4 4 Number(5.0) None s0
+cell 0 4 5 Number(6.0) Some("=SUM(Tabelle1[[#This Row],[Field 2]:[Field 3]])") s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 4 6 Number(0.16666666666666666) Some("=Tabelle1[[#This Row],[Field 4 ]]/Tabelle1[[#Totals],[Field 4 ]]") s1
+cell 0 5 2 String("b") None s0
+cell 0 5 3 Number(2.0) None s0
+cell 0 5 4 Number(6.0) None s0
+cell 0 5 5 Number(8.0) Some("=SUM(Tabelle1[[#This Row],[Field 2]:[Field 3]])") s0
+cell 0 5 6 Number(0.2222222222222222) Some("=Tabelle1[[#This Row],[Field 4 ]]/Tabelle1[[#Totals],[Field 4 ]]") s1
+cell 0 6 2 String("c") None s0
+cell 0 6 3 Number(3.0) None s0
+cell 0 6 4 Number(7.0) None s0
+cell 0 6 5 Number(10.0) Some("=SUM(Tabelle1[[#This Row],[Field 2]:[Field 3]])") s0
+cell 0 6 6 Number(0.2777777777777778) Some("=Tabelle1[[#This Row],[Field 4 ]]/Tabelle1[[#Totals],[Field 4 ]]") s1
+cell 0 7 2 String("d") None s0
+cell 0 7 3 Number(4.0) None s0
+cell 0 7 4 Number(8.0) None s0
+cell 0 7 5 Number(12.0) Some("=SUM(Tabelle1[[#This Row],[Field 2]:[Field 3]])") s0
+cell 0 7 6 Number(0.3333333333333333) Some("=Tabelle1[[#This Row],[Field 4 ]]/Tabelle1[[#Totals],[Field 4 ]]") s1
+cell 0 8 2 String("Ergebnis") None s0
+cell 0 8 3 Number(2.5) Some("=SUBTOTAL(101,Tabelle1[Field 2])") s0
+cell 0 8 4 Number(26.0) Some("=SUBTOTAL(109,Tabelle1[Field 3])") s0
+cell 0 8 5 Number(36.0) Some("=SUBTOTAL(109,Tabelle1[[Field 4 ]])") s0
+cell 0 8 6 Number(1.0) Some("=SUBTOTAL(109,Tabelle1[Field 5])") s1

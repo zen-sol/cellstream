@@ -1,0 +1,25 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/64759.xlsx
+---
+property title None
+property subject None
+property author Some("Apache POI")
+property keywords None
+property description None
+property last_modified_by Some("Microsoft Office User")
+property created Some(Timestamp { seconds: 1586927665 })
+property modified Some(Timestamp { seconds: 1600713818 })
+sheet 0 File Visible
+width 0 0..=2 122
+style 0 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Title") None s0
+cell 0 0 1 String("Country") None s0
+cell 0 0 2 String("Position") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Title1") None s1
+cell 0 1 1 String("USA") None s1
+cell 0 1 2 String("QA") None s1
+cell 0 2 0 String("Title2") None s1
+cell 0 2 1 String("Europe") None s1
+cell 0 2 2 String("Development") None s1

@@ -1,0 +1,38 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.2885.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords None
+property description Some("")
+property last_modified_by Some("")
+property created None
+property modified Some(Timestamp { seconds: 1655215822 })
+sheet 0 Отчет о реализации комиссионног Visible
+width 0 0 95
+width 0 1 94
+width 0 2 12
+width 0 3 82
+width 0 4 0
+width 0 5 94
+width 0 6 12
+width 0 7 82
+width 0 8 118
+width 0 9 110
+width 0 10 0
+width 0 11 52
+width 0 1002..=1023 81
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 211, g: 211, b: 211 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 211, g: 211, b: 211 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 211, g: 211, b: 211 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 211, g: 211, b: 211 }) }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-809]0%") }
+cell 0 0 0 Number(0.08) None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 2, last_column: 3 }
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 6, last_column: 7 }

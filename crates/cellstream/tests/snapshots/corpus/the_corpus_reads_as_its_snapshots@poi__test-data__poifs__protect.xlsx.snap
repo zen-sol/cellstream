@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/poifs/protect.xlsx
+---
+error Encrypted: the xlsx is encrypted: reading it needs the password

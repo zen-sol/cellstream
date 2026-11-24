@@ -1,0 +1,198 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/62629_toMerge.xlsx
+---
+property title None
+property subject None
+property author Some("Thomas Legrand")
+property keywords None
+property description None
+property last_modified_by Some("Lucas")
+property created Some(Timestamp { seconds: 1509444097 })
+property modified Some(Timestamp { seconds: 1534393247 })
+sheet 0 5P_CM Visible
+width 0 0..=68 35
+width 0 69..=200 80
+width 0 201..=203 35
+width 0 204 99
+width 0 205 71
+width 0 206 57
+width 0 207..=324 35
+width 0 325..=456 80
+width 0 457..=580 35
+width 0 581..=712 80
+width 0 713..=836 35
+width 0 837..=968 80
+width 0 969..=1092 35
+width 0 1093..=1224 80
+width 0 1225..=1348 35
+width 0 1349..=1480 80
+width 0 1481..=1604 35
+width 0 1605..=1736 80
+width 0 1737..=1860 35
+width 0 1861..=1992 80
+width 0 1993..=2116 35
+width 0 2117..=2248 80
+width 0 2249..=2372 35
+width 0 2373..=2504 80
+width 0 2505..=2628 35
+width 0 2629..=2760 80
+width 0 2761..=2884 35
+width 0 2885..=3016 80
+width 0 3017..=3140 35
+width 0 3141..=3272 80
+width 0 3273..=3396 35
+width 0 3397..=3528 80
+width 0 3529..=3652 35
+width 0 3653..=3784 80
+width 0 3785..=3908 35
+width 0 3909..=4040 80
+width 0 4041..=4164 35
+width 0 4165..=4296 80
+width 0 4297..=4420 35
+width 0 4421..=4552 80
+width 0 4553..=4676 35
+width 0 4677..=4808 80
+width 0 4809..=4932 35
+width 0 4933..=5064 80
+width 0 5065..=5188 35
+width 0 5189..=5320 80
+width 0 5321..=5444 35
+width 0 5445..=5576 80
+width 0 5577..=5700 35
+width 0 5701..=5832 80
+width 0 5833..=5956 35
+width 0 5957..=6088 80
+width 0 6089..=6212 35
+width 0 6213..=6344 80
+width 0 6345..=6468 35
+width 0 6469..=6600 80
+width 0 6601..=6724 35
+width 0 6725..=6856 80
+width 0 6857..=6980 35
+width 0 6981..=7112 80
+width 0 7113..=7236 35
+width 0 7237..=7368 80
+width 0 7369..=7492 35
+width 0 7493..=7624 80
+width 0 7625..=7748 35
+width 0 7749..=7880 80
+width 0 7881..=8004 35
+width 0 8005..=8136 80
+width 0 8137..=8260 35
+width 0 8261..=8392 80
+width 0 8393..=8516 35
+width 0 8517..=8648 80
+width 0 8649..=8772 35
+width 0 8773..=8904 80
+width 0 8905..=9028 35
+width 0 9029..=9160 80
+width 0 9161..=9284 35
+width 0 9285..=9416 80
+width 0 9417..=9540 35
+width 0 9541..=9672 80
+width 0 9673..=9796 35
+width 0 9797..=9928 80
+width 0 9929..=10052 35
+width 0 10053..=10184 80
+width 0 10185..=10308 35
+width 0 10309..=10440 80
+width 0 10441..=10564 35
+width 0 10565..=10696 80
+width 0 10697..=10820 35
+width 0 10821..=10952 80
+width 0 10953..=11076 35
+width 0 11077..=11208 80
+width 0 11209..=11332 35
+width 0 11333..=11464 80
+width 0 11465..=11588 35
+width 0 11589..=11720 80
+width 0 11721..=11844 35
+width 0 11845..=11976 80
+width 0 11977..=12100 35
+width 0 12101..=12232 80
+width 0 12233..=12356 35
+width 0 12357..=12488 80
+width 0 12489..=12612 35
+width 0 12613..=12744 80
+width 0 12745..=12868 35
+width 0 12869..=13000 80
+width 0 13001..=13124 35
+width 0 13125..=13256 80
+width 0 13257..=13380 35
+width 0 13381..=13512 80
+width 0 13513..=13636 35
+width 0 13637..=13768 80
+width 0 13769..=13892 35
+width 0 13893..=14024 80
+width 0 14025..=14148 35
+width 0 14149..=14280 80
+width 0 14281..=14404 35
+width 0 14405..=14536 80
+width 0 14537..=14660 35
+width 0 14661..=14792 80
+width 0 14793..=14916 35
+width 0 14917..=15048 80
+width 0 15049..=15172 35
+width 0 15173..=15304 80
+width 0 15305..=15428 35
+width 0 15429..=15560 80
+width 0 15561..=15684 35
+width 0 15685..=15816 80
+width 0 15817..=15940 35
+width 0 15941..=16383 80
+style 0 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 204 String("1/2 CHEST") None s0
+cell 0 9 205 String("A") None s0
+cell 0 9 206 String("G") None s0
+cell 0 10 204 Empty None s0
+cell 0 10 205 Empty None s0
+cell 0 10 206 Empty None s0
+cell 0 11 204 Empty None s0
+cell 0 11 205 Empty None s0
+cell 0 11 206 Empty None s0
+cell 0 12 204 Empty None s0
+cell 0 12 205 Empty None s0
+cell 0 12 206 Empty None s0
+cell 0 13 204 Empty None s0
+cell 0 13 205 Empty None s0
+cell 0 13 206 Empty None s0
+cell 0 14 204 Empty None s0
+cell 0 14 205 Empty None s0
+cell 0 14 206 Empty None s0
+cell 0 15 204 Empty None s0
+cell 0 15 205 Empty None s0
+cell 0 15 206 Empty None s0
+cell 0 16 204 Empty None s0
+cell 0 16 205 Empty None s0
+cell 0 16 206 Empty None s0
+cell 0 17 204 Empty None s0
+cell 0 17 205 Empty None s0
+cell 0 17 206 Empty None s0
+cell 0 18 204 Empty None s0
+cell 0 18 205 Empty None s0
+cell 0 18 206 Empty None s0
+cell 0 19 204 Empty None s0
+cell 0 19 205 Empty None s0
+cell 0 19 206 Empty None s0
+cell 0 20 204 Empty None s0
+cell 0 20 205 Empty None s0
+cell 0 20 206 Empty None s0
+cell 0 21 204 Empty None s0
+cell 0 21 205 Empty None s0
+cell 0 21 206 Empty None s0
+cell 0 22 204 Empty None s0
+cell 0 22 205 Empty None s0
+cell 0 22 206 Empty None s0
+cell 0 23 204 Empty None s0
+cell 0 23 205 Empty None s0
+cell 0 23 206 Empty None s0
+cell 0 24 204 Empty None s0
+cell 0 24 205 Empty None s0
+cell 0 24 206 Empty None s0
+cell 0 25 204 Empty None s0
+cell 0 25 205 Empty None s0
+cell 0 25 206 Empty None s0
+cell 0 26 204 Empty None s0
+cell 0 26 205 Empty None s0
+cell 0 26 206 Empty None s0

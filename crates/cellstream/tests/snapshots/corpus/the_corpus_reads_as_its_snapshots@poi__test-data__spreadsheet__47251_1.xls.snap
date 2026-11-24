@@ -1,0 +1,235 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/47251_1.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("Trivedi Ketineni")
+property created Some(Timestamp { seconds: 1211317631 })
+property modified Some(Timestamp { seconds: 1275675725 })
+sheet 0 Sheet1 Visible
+width 0 0..=1 96
+width 0 2 48
+width 0 3 240
+width 0 4..=7 96
+width 0 8 72
+width 0 9 48
+width 0 10 72
+width 0 11 96
+width 0 12 67
+width 0 13 19
+width 0 14..=16 96
+width 0 17 58
+width 0 18 38
+width 0 19..=20 58
+width 0 21..=255 76
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("AAAAAAAAAA AAAAAAA AAAAA AAAAAAAA") None s0
+style 1 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("AAAAAAA:") None s1
+cell 0 1 1 String("AAAAAA AAAAAAA") None s1
+cell 0 2 0 String("AAAA:") None s1
+cell 0 2 1 String("AAAAAA AAAAAAAA AA") None s1
+cell 0 3 0 String("AAAAAAAA AAAA:") None s1
+cell 0 3 1 String("AAA AA, AAAA") None s1
+cell 0 4 0 String("AAA AAAA:") None s1
+cell 0 4 1 String("AAA A, AAAA AA:AA AA AAA") None s1
+cell 0 5 0 String("AAAAAA AAAA:") None s1
+cell 0 5 1 String("AA=AAAAAA.A") None s1
+style 2 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("AAAAA AAAA") None s2
+cell 0 7 1 String("AAAA") None s2
+cell 0 7 2 String("AAAAA AAAAAAAA") None s2
+cell 0 7 3 String("AAAAAAA AAAAAAAAAAA") None s2
+cell 0 7 4 String("AAAAA") None s2
+cell 0 7 5 String("AAAA") None s2
+cell 0 7 6 String("AAAAA") None s2
+cell 0 7 7 String("AAAAAA") None s2
+cell 0 7 8 String("AAAAAAA AA AAAAA") None s2
+cell 0 7 9 String("AAAAAAA AAA") None s2
+cell 0 7 10 String("AAAAAAA AAAAAAAA") None s2
+cell 0 7 11 String("AAAAAAA AAAAA") None s2
+cell 0 7 12 String("AAAA") None s2
+cell 0 7 13 String(" ") None s2
+cell 0 7 14 String("AAAAAA AAAAA AA AAAAAAA AAA") None s2
+cell 0 7 15 String("AA AAAA") None s2
+cell 0 7 16 String("AA AAAAA") None s2
+cell 0 7 17 String("AAAAAAA AAAA") None s2
+cell 0 7 18 String("AAAAAAA AAAA") None s2
+cell 0 7 19 String("AAAAAAA") None s2
+cell 0 7 20 String("AAAA") None s2
+style 3 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: None, bottom: Some(Border { style: Hair, color: None }), left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 0 String("AAAAAA AAAAAAAA AA") None s3
+cell 0 8 1 String("AAA") None s3
+cell 0 8 2 String("AAA") None s3
+cell 0 8 3 String("AAA AAAAA AAA AAAAAAAA AAAAA AAAA AAAAAAAA AAAAA AAAA") None s3
+cell 0 8 4 String("AAAAAAAAA") None s3
+cell 0 8 5 String("AAAAAAAAAAAA") None s3
+cell 0 8 6 String("AAAAAAA") None s3
+cell 0 8 7 String("*AAA") None s3
+cell 0 8 8 String("AAAAAAAAA") None s3
+cell 0 8 9 String("AAA") None s3
+style 4 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: None, bottom: Some(Border { style: Hair, color: None }), left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0 ;(#,##0)") }
+cell 0 8 10 Number(-142975.0) None s4
+style 5 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: None, bottom: Some(Border { style: Hair, color: None }), left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00;(#,##0.00)") }
+cell 0 8 11 Number(45.21) None s5
+cell 0 8 12 Number(45.21) None s5
+cell 0 8 13 Empty None s3
+cell 0 8 14 Number(-6463728.18) None s5
+cell 0 8 15 Number(-6463728.18) None s5
+cell 0 8 16 Number(-6970031.25) None s5
+cell 0 8 17 Number(-0.4) None s5
+cell 0 8 18 Number(1.0) None s4
+cell 0 8 19 Number(-71.82) None s5
+cell 0 8 20 Number(-71.82) None s5
+cell 0 9 0 String("AAAAAA AAAAAAAA AA") None s3
+cell 0 9 1 String("AAA") None s3
+cell 0 9 2 String("AAA") None s3
+cell 0 9 3 String("AAAAA AAA AAA  AAAAA ..") None s3
+cell 0 9 4 String("AAAAAAAAA") None s3
+cell 0 9 5 String("AAAAAAAAAAAA") None s3
+cell 0 9 6 String("AAAAAAA") None s3
+cell 0 9 7 String("*AAAAA") None s3
+cell 0 9 8 String("AAAAAAA") None s3
+cell 0 9 9 String("AAA") None s3
+cell 0 9 10 Number(-53200.0) None s4
+cell 0 9 11 Number(30.18) None s5
+cell 0 9 12 Number(30.18) None s5
+cell 0 9 13 Empty None s3
+cell 0 9 14 Number(-1605700.47) None s5
+cell 0 9 15 Number(-1605700.47) None s5
+cell 0 9 16 Number(-1165612.0) None s5
+cell 0 9 17 Number(-0.4) None s5
+cell 0 9 18 Number(1.0) None s4
+cell 0 9 19 Number(-17.84) None s5
+cell 0 9 20 Number(-17.84) None s5
+cell 0 10 0 String("AAAAAA AAAAAAAA AA") None s3
+cell 0 10 1 String("AAAAAA") None s3
+cell 0 10 2 String("AAA") None s3
+cell 0 10 3 String("AAA AAAAAAA AAA") None s3
+cell 0 10 4 String("AAAAAAAAA") None s3
+cell 0 10 5 String("AAAAAAAAAAAA") None s3
+cell 0 10 6 String("AAAAAAA") None s3
+cell 0 10 7 String("AAA") None s3
+cell 0 10 8 String("AAAAAA AAAAAA") None s3
+cell 0 10 9 String("AAA") None s3
+cell 0 10 10 Number(-59850.0) None s4
+cell 0 10 11 Number(99.06) None s5
+cell 0 10 12 Number(99.06) None s5
+cell 0 10 13 Empty None s3
+cell 0 10 14 Number(-5928741.0) None s5
+cell 0 10 15 Number(-5928741.0) None s5
+cell 0 10 16 Number(-5928741.0) None s5
+cell 0 10 17 Number(-0.31) None s5
+cell 0 10 18 Number(1.0) None s4
+cell 0 10 19 Number(-51.05) None s5
+cell 0 10 20 Number(-51.05) None s5
+cell 0 11 0 String("AAAAAA AAAAAAAA AA") None s3
+cell 0 11 1 String("AAAAAA") None s3
+cell 0 11 2 String("AAA") None s3
+cell 0 11 3 String("AAAAA AAAAAA AAAAA AAA AAA") None s3
+cell 0 11 4 String("AAAAAAAAA") None s3
+cell 0 11 5 String("AAAAAAAAAAAA") None s3
+cell 0 11 6 String("AAAAAAA") None s3
+cell 0 11 7 String("AAAA") None s3
+cell 0 11 8 String("AAAAAA AAAAAA") None s3
+cell 0 11 9 String("AAA") None s3
+cell 0 11 10 Number(-190575.0) None s4
+cell 0 11 11 Number(17.04) None s5
+cell 0 11 12 Number(17.04) None s5
+cell 0 11 13 Empty None s3
+cell 0 11 14 Number(-3247398.0) None s5
+cell 0 11 15 Number(-3247398.0) None s5
+cell 0 11 16 Number(-3247398.0) None s5
+cell 0 11 17 Number(-7.27) None s5
+cell 0 11 18 Number(1.0) None s4
+cell 0 11 19 Number(-655.97) None s5
+cell 0 11 20 Number(-655.97) None s5
+cell 0 12 0 String("AAAAAA AAAAAAAA AA") None s3
+cell 0 12 1 String("AAAAAA") None s3
+cell 0 12 2 String("AAA") None s3
+cell 0 12 3 String("AAAAAAA AAAA.AAAA.AAA. AAA") None s3
+cell 0 12 4 String("AAAAAAAAA") None s3
+cell 0 12 5 String("AAAAAAAAAAAA") None s3
+cell 0 12 6 String("AAAAAAA") None s3
+cell 0 12 7 String("AAA") None s3
+cell 0 12 8 String("AAAAAA AAAAAA") None s3
+cell 0 12 9 String("AAA") None s3
+cell 0 12 10 Number(-138600.0) None s4
+cell 0 12 11 Number(50.67) None s5
+cell 0 12 12 Number(50.67) None s5
+cell 0 12 13 Empty None s3
+cell 0 12 14 Number(-7022862.0) None s5
+cell 0 12 15 Number(-7022862.0) None s5
+cell 0 12 16 Number(-7022862.0) None s5
+cell 0 12 17 Number(-0.31) None s5
+cell 0 12 18 Number(1.0) None s4
+cell 0 12 19 Number(-60.47) None s5
+cell 0 12 20 Number(-60.47) None s5
+cell 0 13 0 String("AAAAAA AAAAAAAA AA") None s3
+cell 0 13 1 String("AAAAAA") None s3
+cell 0 13 2 String("AAA") None s3
+cell 0 13 3 String("AAAAAA AAAAAAAAAAA AAA") None s3
+cell 0 13 4 String("AAAAAAAAA") None s3
+cell 0 13 5 String("AAAAAAAAAAAA") None s3
+cell 0 13 6 String("AAAAAAA") None s3
+cell 0 13 7 String("AAAA") None s3
+cell 0 13 8 String("AAAAAA AAAAAA") None s3
+cell 0 13 9 String("AAA") None s3
+cell 0 13 10 Number(-319200.0) None s4
+cell 0 13 11 Number(27.31) None s5
+cell 0 13 12 Number(27.31) None s5
+cell 0 13 13 Empty None s3
+cell 0 13 14 Number(-8717352.0) None s5
+cell 0 13 15 Number(-8717352.0) None s5
+cell 0 13 16 Number(-8717352.0) None s5
+cell 0 13 17 Number(-0.31) None s5
+cell 0 13 18 Number(1.0) None s4
+cell 0 13 19 Number(-75.07) None s5
+cell 0 13 20 Number(-75.07) None s5
+cell 0 14 0 String("AAAAAA AAAAAAAA AA") None s3
+cell 0 14 1 String("AAAAAA") None s3
+cell 0 14 2 String("AAA") None s3
+cell 0 14 3 String("AAAAAAAAAA AAA AAA") None s3
+cell 0 14 4 String("AAAAAAAAA") None s3
+cell 0 14 5 String("AAAAAAAAAAAA") None s3
+cell 0 14 6 String("AAAAAAA") None s3
+cell 0 14 7 String("AAAA") None s3
+cell 0 14 8 String("AAAAAA AAAAAA") None s3
+cell 0 14 9 String("AAA") None s3
+cell 0 14 10 Number(-45450.0) None s4
+cell 0 14 11 Number(15.83) None s5
+cell 0 14 12 Number(15.83) None s5
+cell 0 14 13 Empty None s3
+cell 0 14 14 Number(-719473.5) None s5
+cell 0 14 15 Number(-719473.5) None s5
+cell 0 14 16 Number(-719473.5) None s5
+cell 0 14 17 Number(-13.6) None s5
+cell 0 14 18 Number(1.0) None s4
+cell 0 14 19 Number(-271.76) None s5
+cell 0 14 20 Number(-271.76) None s5
+cell 0 15 0 String("AAAAAA AAAAAAAA AA") None s3
+cell 0 15 1 String("AAAAAA") None s3
+cell 0 15 2 String("AAA") None s3
+cell 0 15 3 String("AAAAAAAAA AAAAAAAA AAAAAA AAA AAA") None s3
+cell 0 15 4 String("AAAAAAAAA") None s3
+cell 0 15 5 String("AAAAAAAAAAAA") None s3
+cell 0 15 6 String("AAAAAAA") None s3
+cell 0 15 7 String("AAAA") None s3
+cell 0 15 8 String("AAAAAA AAAAAA") None s3
+cell 0 15 9 String("AAA") None s3
+cell 0 15 10 Number(-282625.0) None s4
+cell 0 15 11 Number(57.86) None s5
+cell 0 15 12 Number(57.86) None s5
+cell 0 15 13 Empty None s3
+cell 0 15 14 Number(-16352682.5) None s5
+cell 0 15 15 Number(-16352682.5) None s5
+cell 0 15 16 Number(-16352682.5) None s5
+cell 0 15 17 Number(-0.31) None s5
+cell 0 15 18 Number(1.0) None s4
+cell 0 15 19 Number(-140.81) None s5
+cell 0 15 20 Number(-140.81) None s5
+… 63 more lines, 63 Cells, sha256 9c1f09e1182d06e34446794cb70b7fe46680452639b0e995f7da3476b8e01a7c

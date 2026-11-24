@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5265527465181184.xlsx
+---
+error Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part '_rels/.rels')

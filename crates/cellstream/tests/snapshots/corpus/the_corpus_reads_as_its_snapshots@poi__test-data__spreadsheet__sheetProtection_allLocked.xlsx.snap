@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/sheetProtection_allLocked.xlsx
+---
+property title None
+property subject None
+property author Some("roberto")
+property keywords None
+property description None
+property last_modified_by Some("roberto")
+property created Some(Timestamp { seconds: 1254155324 })
+property modified Some(Timestamp { seconds: 1254155368 })
+sheet 0 Foglio1 Visible
+sheet 1 Foglio2 Visible
+sheet 2 Foglio3 Visible

@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/xor-encryption-abc.xls
+---
+error Encrypted: the xls is encrypted: reading it needs the password

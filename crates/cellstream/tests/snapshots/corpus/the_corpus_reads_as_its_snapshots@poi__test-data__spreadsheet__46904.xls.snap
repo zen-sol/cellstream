@@ -1,0 +1,215 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/46904.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Worksheet Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("NAVNETYPE") None s0
+cell 0 0 1 String("NAVNEKODE") None s0
+cell 0 0 2 String("NAVN1") None s0
+cell 0 0 3 String("NAVN2") None s0
+cell 0 0 4 String("ADRESSE1") None s0
+cell 0 0 5 String("ADRESSE2") None s0
+cell 0 0 6 String("ADRESSE3") None s0
+cell 0 0 7 String("POSTNR") None s0
+cell 0 0 8 String("POSTDST") None s0
+cell 0 0 9 String("LANDKODE") None s0
+cell 0 0 10 String("EMAIL") None s0
+cell 0 0 11 String("TELEFAX") None s0
+cell 0 0 12 String("TLFNR") None s0
+cell 0 0 13 String("X400") None s0
+cell 0 0 14 String("SO1OPL") None s0
+cell 0 0 15 String("SAGSNR") None s0
+cell 0 0 16 String("SO2OPL") None s0
+cell 0 0 17 String("NAVNELBNR") None s0
+cell 0 0 18 String("ADRESSELBNR") None s0
+cell 0 0 19 String("NAVNOPDATERET") None s0
+cell 0 0 20 String("ADRESSEOPDATERET") None s0
+cell 0 1 0 String("D") None s0
+cell 0 1 1 String("BRKAJ") None s0
+cell 0 1 2 String("Brian Kamp Jensen") None s0
+cell 0 1 3 String("BK-Teknik") None s0
+cell 0 1 5 String("Fiskens kvt. 142") None s0
+cell 0 1 7 Number(6710.0) None s0
+cell 0 1 8 String("Esbjerg V") None s0
+cell 0 1 9 String("DK") None s0
+cell 0 1 12 String("75 46 82 81") None s0
+cell 0 1 14 String("1-5988") None s0
+cell 0 1 15 String("561-41-01111") None s0
+cell 0 1 16 Number(20747285.0) None s0
+cell 0 1 17 Number(17617.0) None s0
+cell 0 1 18 Number(50700.0) None s0
+cell 0 2 0 String("D") None s0
+cell 0 2 1 String("BÆR") None s0
+cell 0 2 2 String("Bo Ærenlund") None s0
+cell 0 2 3 String("DART EL-Teknik") None s0
+cell 0 2 5 String("Kirsebærhegnet 47") None s0
+cell 0 2 7 Number(2670.0) None s0
+cell 0 2 8 String("Greve") None s0
+cell 0 2 9 String("DK") None s0
+cell 0 2 11 String("43 61 28 02") None s0
+cell 0 2 12 String("43 61 28 02") None s0
+cell 0 2 14 String("2-1628") None s0
+cell 0 2 15 String("561-41-00482") None s0
+cell 0 2 16 Number(14671994.0) None s0
+cell 0 2 17 Number(17699.0) None s0
+cell 0 2 18 Number(50784.0) None s0
+cell 0 3 0 String("D") None s0
+cell 0 3 1 String("CLVEPE") None s0
+cell 0 3 2 String("Claus Verner Pedersen") None s0
+cell 0 3 5 String("Gyvelvej 45") None s0
+cell 0 3 7 Number(6740.0) None s0
+cell 0 3 8 String("Bramming") None s0
+cell 0 3 9 String("DK") None s0
+cell 0 3 12 Number(41432267.0) None s0
+cell 0 3 14 String("2-6019") None s0
+cell 0 3 15 String("561-41-04600") None s0
+cell 0 3 16 Number(0.0) None s0
+cell 0 3 17 Number(17926.0) None s0
+cell 0 3 18 Number(50502.0) None s0
+cell 0 3 19 String("01-09-2006") None s0
+cell 0 3 20 String("01-09-2006") None s0
+cell 0 4 0 String("D") None s0
+cell 0 4 1 String("EDKENN") None s0
+cell 0 4 2 String("Edvard Kennedy") None s0
+cell 0 4 5 String("Gl. Grenåvej 223") None s0
+cell 0 4 7 Number(8900.0) None s0
+cell 0 4 8 String("Randers") None s0
+cell 0 4 9 String("DK") None s0
+cell 0 4 12 String("86 49 55 99") None s0
+cell 0 4 13 String("mob: 21 45 92 93") None s0
+cell 0 4 14 String("1-1498") None s0
+cell 0 4 15 String("561-41-02365") None s0
+cell 0 4 16 Number(31194016.0) None s0
+cell 0 4 17 Number(18287.0) None s0
+cell 0 4 18 Number(49975.0) None s0
+cell 0 5 0 String("D") None s0
+cell 0 5 1 String("ERA") None s0
+cell 0 5 2 String("Erik Asp Sørensen") None s0
+cell 0 5 9 String("DK") None s0
+cell 0 5 14 String("2-6020") None s0
+cell 0 5 15 String("561-41-08238") None s0
+cell 0 5 17 Number(18480.0) None s0
+cell 0 5 18 Number(49884.0) None s0
+cell 0 5 19 String("24-08-2006") None s0
+cell 0 5 20 String("24-08-2006") None s0
+cell 0 6 0 String("D") None s0
+cell 0 6 1 String("GOA") None s0
+cell 0 6 2 String("Georg Ole Abel") None s0
+cell 0 6 5 String("Damvejen 18") None s0
+cell 0 6 7 Number(3400.0) None s0
+cell 0 6 8 String("Hillerød") None s0
+cell 0 6 9 String("DK") None s0
+cell 0 6 12 String("48 28 71 02") None s0
+cell 0 6 14 String("2-7215") None s0
+cell 0 6 15 String("561-41-04120") None s0
+cell 0 6 16 Number(50248151.0) None s0
+cell 0 6 17 Number(19120.0) None s0
+cell 0 6 18 Number(54828.0) None s0
+cell 0 6 19 String("30-08-2005") None s0
+cell 0 7 0 String("D") None s0
+cell 0 7 1 String("GOER") None s0
+cell 0 7 2 String("Torben Eriksen") None s0
+cell 0 7 3 String("K.E. El-Installation A/S Ødum") None s0
+cell 0 7 5 String("Gunderuplundvej 2") None s0
+cell 0 7 6 String("Ødum") None s0
+cell 0 7 7 Number(8370.0) None s0
+cell 0 7 8 String("Hadsten") None s0
+cell 0 7 9 String("DK") None s0
+cell 0 7 12 String("86 98 95 11") None s0
+cell 0 7 14 String("1-5593") None s0
+cell 0 7 15 String("561-41-04270") None s0
+cell 0 7 16 Number(83848928.0) None s0
+cell 0 7 17 Number(19123.0) None s0
+cell 0 7 18 Number(55092.0) None s0
+cell 0 8 0 String("D") None s0
+cell 0 8 1 String("HD") None s0
+cell 0 8 2 String("Henrik Daugaard") None s0
+cell 0 8 3 String("HD Elmontage v/Henrik Daugaard") None s0
+cell 0 8 5 String("Gl. Thyregodvej 29") None s0
+cell 0 8 7 Number(7330.0) None s0
+cell 0 8 8 String("Brande") None s0
+cell 0 8 9 String("DK") None s0
+cell 0 8 11 Number(97184466.0) None s0
+cell 0 8 12 Number(97180721.0) None s0
+cell 0 8 14 String("1-1853") None s0
+cell 0 8 15 String("561-41-01304") None s0
+cell 0 8 16 Number(21182583.0) None s0
+cell 0 8 17 Number(19425.0) None s0
+cell 0 8 18 Number(56172.0) None s0
+cell 0 8 19 String("06-11-2008") None s0
+cell 0 8 20 String("06-11-2008") None s0
+cell 0 9 0 String("D") None s0
+cell 0 9 1 String("INIE") None s0
+cell 0 9 2 String("Ivan Nielsen") None s0
+cell 0 9 5 String("Stenbjerg 10") None s0
+cell 0 9 7 Number(9850.0) None s0
+cell 0 9 8 String("Hirtshals") None s0
+cell 0 9 9 String("DK") None s0
+cell 0 9 10 String("in@polarseafood.dk") None s0
+cell 0 9 11 String("98 94 11 82") None s0
+cell 0 9 12 String("98 94 11 66") None s0
+cell 0 9 14 String("2-6226") None s0
+cell 0 9 15 String("561-41-05264") None s0
+cell 0 9 16 Number(0.0) None s0
+cell 0 9 17 Number(20008.0) None s0
+cell 0 9 18 Number(53439.0) None s0
+cell 0 9 19 String("02-04-2007") None s0
+cell 0 9 20 String("02-04-2007") None s0
+cell 0 10 0 String("D") None s0
+cell 0 10 1 String("JEA") None s0
+cell 0 10 2 String("Jørgen Erik Andersen") None s0
+cell 0 10 3 String("Fejø-Elektrikeren") None s0
+cell 0 10 5 String("Vestergårdsvej 1") None s0
+cell 0 10 7 Number(4944.0) None s0
+cell 0 10 8 String("Fejø") None s0
+cell 0 10 9 String("DK") None s0
+cell 0 10 12 String("21 67 68 48") None s0
+cell 0 10 14 String("1-2222") None s0
+cell 0 10 15 String("561-41-01832") None s0
+cell 0 10 16 Number(25060547.0) None s0
+cell 0 10 17 Number(20187.0) None s0
+cell 0 10 18 Number(54136.0) None s0
+cell 0 11 0 String("D") None s0
+cell 0 11 1 String("JO-P") None s0
+cell 0 11 2 String("Jørgen Olsen, ingeniør") None s0
+cell 0 11 5 String("Rollosvej 16") None s0
+cell 0 11 7 Number(3600.0) None s0
+cell 0 11 8 String("Frederikssund") None s0
+cell 0 11 9 String("DK") None s0
+cell 0 11 12 String("47 31 26 62") None s0
+cell 0 11 14 String("2-4735") None s0
+cell 0 11 15 String("561-41-06161") None s0
+cell 0 11 17 Number(20498.0) None s0
+cell 0 11 18 Number(55240.0) None s0
+cell 0 12 0 String("D") None s0
+cell 0 12 1 String("KASØ") None s0
+cell 0 12 2 String("Kaj Asbjørn Sørensen") None s0
+cell 0 12 5 String("Havrevænget 5") None s0
+cell 0 12 6 String("Kr. Stillinge") None s0
+cell 0 12 7 Number(4200.0) None s0
+cell 0 12 8 String("Slagelse") None s0
+cell 0 12 9 String("DK") None s0
+cell 0 12 10 String("lbskas@hotmail.com") None s0
+cell 0 12 14 String("2-11400") None s0
+cell 0 12 15 String("561-41-06807") None s0
+cell 0 12 17 Number(20783.0) None s0
+cell 0 12 18 Number(56574.0) None s0
+cell 0 12 19 String("17-12-2008") None s0
+cell 0 12 20 String("17-12-2008") None s0
+cell 0 13 0 String("D") None s0
+cell 0 13 1 String("LABS") None s0
+cell 0 13 2 String("Lars Bøtker Sørensen") None s0
+cell 0 13 3 String("LBS Elteknik") None s0
+cell 0 13 5 String("Hosby Langgade 32") None s0
+cell 0 13 7 Number(7130.0) None s0
+cell 0 13 8 String("Juelsminde") None s0
+… 92065 more lines, 92065 Cells, sha256 582a3e6447981635e585fc909fbac0edaf487b353e425cf946ce347febadcc0f

@@ -1,0 +1,32 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/non_monotonic_si.xlsx
+---
+property title None
+property subject None
+property author Some("Louis de Wardt")
+property keywords None
+property description None
+property last_modified_by Some("Louis de Wardt")
+property created Some(Timestamp { seconds: 1761988335 })
+property modified Some(Timestamp { seconds: 1761988504 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(2.0) None s0
+cell 0 0 2 Number(3.0) None s0
+cell 0 1 0 Number(2.0) Some("=A1+1") s0
+cell 0 1 1 Number(4.0) Some("=B1+2") s0
+cell 0 1 2 Number(6.0) Some("=C1+3") s0
+cell 0 2 0 Number(3.0) Some("=A2+1") s0
+cell 0 2 1 Number(6.0) Some("=B2+2") s0
+cell 0 2 2 Number(9.0) Some("=C2+3") s0
+cell 0 3 0 Number(4.0) Some("=A3+1") s0
+cell 0 3 1 Number(8.0) Some("=B3+2") s0
+cell 0 3 2 Number(12.0) Some("=C3+3") s0
+cell 0 4 0 Number(5.0) Some("=A4+1") s0
+cell 0 4 1 Number(10.0) Some("=B4+2") s0
+cell 0 4 2 Number(15.0) Some("=C4+3") s0
+cell 0 5 0 Number(6.0) Some("=A5+1") s0
+cell 0 5 1 Number(12.0) Some("=B5+2") s0
+cell 0 5 2 Number(18.0) Some("=C5+3") s0

@@ -1,0 +1,116 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue2109b.xlsx
+---
+property title None
+property subject None
+property author Some("PC User")
+property keywords None
+property description None
+property last_modified_by Some("PC User")
+property created Some(Timestamp { seconds: 1373878729 })
+property modified Some(Timestamp { seconds: 1373878843 })
+sheet 0 Sheet1 Visible
+width 0 0..=31 210
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Channel Name = Cartoon Network RSE") None s0
+cell 0 0 1 String("Start Date = 2021-05-17") None s0
+cell 0 0 2 String("End Date = 2021-07-17") None s0
+cell 0 0 3 String("TimeZone = CET") None s0
+cell 0 1 0 String("Channel Code") None s0
+cell 0 1 1 String("Event ID") None s0
+cell 0 1 2 String("Broadcast Date") None s0
+cell 0 1 3 String("Duration") None s0
+cell 0 1 4 String("Title") None s0
+cell 0 1 5 String("Episode Title") None s0
+cell 0 1 6 String("Season Number") None s0
+cell 0 1 7 String("Episode Number") None s0
+cell 0 1 8 String("Synopsis") None s0
+cell 0 1 9 String("Episode Synopsis") None s0
+cell 0 1 10 String("Director") None s0
+cell 0 1 11 String("Actors") None s0
+cell 0 1 12 String("Year Of Production") None s0
+cell 0 1 13 String("Producer") None s0
+cell 0 1 14 String("Program Type") None s0
+cell 0 1 15 String("Episode Count") None s0
+cell 0 1 16 String("Slot Duration") None s0
+cell 0 1 17 String("Certification") None s0
+cell 0 1 18 String("Language") None s0
+cell 0 1 19 String("16/9") None s0
+cell 0 1 20 String("HD") None s0
+cell 0 1 21 String("Black & White") None s0
+cell 0 1 22 String("Keywords") None s0
+cell 0 1 23 String("Classification") None s0
+cell 0 1 24 String("Genres") None s0
+cell 0 1 25 String("Silent") None s0
+cell 0 1 26 String("Audio Type") None s0
+cell 0 1 27 String("Audio Desc") None s0
+cell 0 1 28 String("Is Hard Of Hearing") None s0
+cell 0 1 29 String("Sign Language") None s0
+cell 0 1 30 String("First Transmission") None s0
+cell 0 1 31 String("Program Ref Id") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("CNRS") None s1
+cell 0 2 1 Number(5859649.0) None s1
+cell 0 2 2 String("2021-05-17 03:00") None s1
+cell 0 2 3 Number(10.0) None s1
+cell 0 2 4 String("The Amazing World of Gumball - Season 2") None s1
+cell 0 2 5 String("The Sweaters") None s1
+cell 0 2 6 Number(2.0) None s1
+cell 0 2 7 Number(18.0) None s1
+cell 0 2 8 String("The Wattersons are a totally normal family. Dad is your regular 6”4 pink rabbit who stays at home while Mom works in a rainbow factory. Their kids are pretty standard too – there’s Gumball, a blue cat with a giant head, Anais, a 4 year old genius bunny, and Darwin, a pet goldfish that became part of the family when he sprouted legs. At the heart of the show is Gumball, who faces the trials and tribulations of any twelve-year-old kid – like being chased by a rampaging T-Rex, sleeping rough when a robot steals his identity, or dressing as a cheerleader and doing the splits to impress the girl of his dreams. Simple everyday issues we’ve all been through. Gumball’s hometown of Elmore is every bit as commonplace… a cactus waters his front lawn, a furry slug drives to work, and on the corner a balloon, a potato and a ghost all wait for the school bus. Welcome to The Amazing World of Gumball, where normal just got a little bit weird…") None s1
+cell 0 2 9 String("Gumball and Darwin's reputation is challenged and they really couldn't care less...") None s1
+cell 0 2 10 String("\n") None s1
+cell 0 2 11 String("\n") None s1
+cell 0 2 12 Number(2013.0) None s1
+cell 0 2 13 String("\n") None s1
+cell 0 2 14 String("SA") None s1
+cell 0 2 15 Number(40.0) None s1
+cell 0 2 16 String("\n") None s1
+cell 0 2 17 String("6+") None s1
+cell 0 2 18 String("ENG") None s1
+cell 0 2 19 String("true") None s1
+cell 0 2 20 String("true") None s1
+cell 0 2 21 String("\n") None s1
+cell 0 2 22 String("\n") None s1
+cell 0 2 23 String("\n") None s1
+cell 0 2 24 String("\n") None s1
+cell 0 2 25 String("\n") None s1
+cell 0 2 26 String("Stereo,Stereo,Stereo,Dolby E5.1") None s1
+cell 0 2 27 String("\n") None s1
+cell 0 2 28 String("\n") None s1
+cell 0 2 29 String("\n") None s1
+cell 0 2 30 String("\n") None s1
+cell 0 2 31 Number(902476.0) None s1
+cell 0 3 0 String("CNRS") None s1
+cell 0 3 1 Number(5859650.0) None s1
+cell 0 3 2 String("2021-05-17 03:10") None s1
+cell 0 3 3 Number(10.0) None s1
+cell 0 3 4 String("The Amazing World of Gumball - Season 2") None s1
+cell 0 3 5 String("The Internet") None s1
+cell 0 3 6 Number(2.0) None s1
+cell 0 3 7 Number(19.0) None s1
+cell 0 3 8 String("The Wattersons are a totally normal family. Dad is your regular 6”4 pink rabbit who stays at home while Mom works in a rainbow factory. Their kids are pretty standard too – there’s Gumball, a blue cat with a giant head, Anais, a 4 year old genius bunny, and Darwin, a pet goldfish that became part of the family when he sprouted legs. At the heart of the show is Gumball, who faces the trials and tribulations of any twelve-year-old kid – like being chased by a rampaging T-Rex, sleeping rough when a robot steals his identity, or dressing as a cheerleader and doing the splits to impress the girl of his dreams. Simple everyday issues we’ve all been through. Gumball’s hometown of Elmore is every bit as commonplace… a cactus waters his front lawn, a furry slug drives to work, and on the corner a balloon, a potato and a ghost all wait for the school bus. Welcome to The Amazing World of Gumball, where normal just got a little bit weird…") None s1
+cell 0 3 9 String("Gumball accidentally uploads a video of himself and wants it gone.") None s1
+cell 0 3 10 String("\n") None s1
+cell 0 3 11 String("\n") None s1
+cell 0 3 12 Number(2013.0) None s1
+cell 0 3 13 String("\n") None s1
+cell 0 3 14 String("SA") None s1
+cell 0 3 15 Number(40.0) None s1
+cell 0 3 16 String("\n") None s1
+cell 0 3 17 String("6+") None s1
+cell 0 3 18 String("ENG") None s1
+cell 0 3 19 String("true") None s1
+cell 0 3 20 String("true") None s1
+cell 0 3 21 String("\n") None s1
+cell 0 3 22 String("\n") None s1
+cell 0 3 23 String("\n") None s1
+cell 0 3 24 String("\n") None s1
+cell 0 3 25 String("\n") None s1
+cell 0 3 26 String("Stereo,Stereo,Stereo,Dolby E5.1") None s1
+cell 0 3 27 String("\n") None s1
+cell 0 3 28 String("\n") None s1
+cell 0 3 29 String("\n") None s1
+cell 0 3 30 String("\n") None s1
+cell 0 3 31 Number(902477.0) None s1

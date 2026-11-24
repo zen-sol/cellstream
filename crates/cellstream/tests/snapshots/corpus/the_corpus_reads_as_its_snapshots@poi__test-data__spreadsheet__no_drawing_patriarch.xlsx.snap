@@ -1,0 +1,228 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/no_drawing_patriarch.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1582870295 })
+property modified Some(Timestamp { seconds: 1582870295 })
+sheet 0 Лист 1 Visible
+width 0 0 93
+width 0 1 156
+width 0 2 233
+width 0 3 194
+width 0 4..=7 78
+width 0 8 156
+width 0 9 117
+style 0 Style { font: Font { name: None, size: Some(36.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Прайс-лист") None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+style 1 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("ИП Заикина Т. М.") None s1
+cell 0 1 1 Empty None s1
+cell 0 1 2 Empty None s1
+cell 0 1 3 Empty None s1
+cell 0 1 4 Empty None s1
+cell 0 1 5 Empty None s1
+cell 0 1 6 Empty None s1
+cell 0 1 7 Empty None s1
+cell 0 1 8 Empty None s1
+cell 0 1 9 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("\"690048, Приморский край, Владивосток, Овчинникова, дом № 10\nтел. +7 (423) 234-02-56\nэлектронная почта: 2340256@frutdv.ru frutdv@mail.ru  (для корпоративных клиентов)\nзаходите к нам на сайт: www.globusbooks.ru\"") None s2
+cell 0 2 1 Empty None s2
+cell 0 2 2 Empty None s2
+cell 0 2 3 Empty None s2
+cell 0 2 4 Empty None s2
+cell 0 2 5 Empty None s2
+cell 0 2 6 Empty None s2
+cell 0 2 7 Empty None s2
+cell 0 2 8 Empty None s2
+cell 0 2 9 Empty None s2
+cell 0 3 0 String("В валютах цен.\nЦены указаны на 28.02.2020") None s2
+cell 0 3 1 Empty None s2
+cell 0 3 2 Empty None s2
+cell 0 3 3 Empty None s2
+cell 0 3 4 Empty None s2
+cell 0 3 5 Empty None s2
+cell 0 3 6 Empty None s2
+cell 0 3 7 Empty None s2
+cell 0 3 8 Empty None s2
+cell 0 3 9 Empty None s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 0 String("Код товара") None s3
+cell 0 4 1 String("Артикул") None s3
+cell 0 4 2 String("Наименование товара") None s3
+cell 0 4 3 String("Страница на сайте") None s3
+cell 0 4 4 String("Год выпуска") None s3
+cell 0 4 5 String("Издательство") None s3
+cell 0 4 6 String("Автор") None s3
+cell 0 4 7 String("Жанр") None s3
+cell 0 4 8 String("Заказ") None s3
+cell 0 4 9 String("Цена") None s3
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 0 String("КАНЦЕЛЯРСКИЕ ТОВАРЫ") None s4
+cell 0 5 1 Empty None s4
+cell 0 5 2 Empty None s4
+cell 0 5 3 Empty None s4
+cell 0 5 4 Empty None s4
+cell 0 5 5 Empty None s4
+cell 0 5 6 Empty None s4
+cell 0 5 7 Empty None s4
+cell 0 5 8 Empty None s4
+cell 0 5 9 Empty None s4
+cell 0 6 0 String("КАНЦЕЛЯРСКИЕ ТОВАРЫ / БИЗНЕС АКСЕССУАРЫ") None s4
+cell 0 6 1 Empty None s4
+cell 0 6 2 Empty None s4
+cell 0 6 3 Empty None s4
+cell 0 6 4 Empty None s4
+cell 0 6 5 Empty None s4
+cell 0 6 6 Empty None s4
+cell 0 6 7 Empty None s4
+cell 0 6 8 Empty None s4
+cell 0 6 9 Empty None s4
+cell 0 7 0 String("КАНЦЕЛЯРСКИЕ ТОВАРЫ / БИЗНЕС АКСЕССУАРЫ / Бизнес-папки. портфели, сумки (кожа, кож.зам.)") None s4
+cell 0 7 1 Empty None s4
+cell 0 7 2 Empty None s4
+cell 0 7 3 Empty None s4
+cell 0 7 4 Empty None s4
+cell 0 7 5 Empty None s4
+cell 0 7 6 Empty None s4
+cell 0 7 7 Empty None s4
+cell 0 7 8 Empty None s4
+cell 0 7 9 Empty None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 0 String("00000105438") None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 1 String("КЖ-740") None s6
+cell 0 8 2 String("Журнал учета проверок исправности устройств контроля изоляции электрооборудования и электросетей") None s6
+cell 0 8 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/biznes_papki_portfeli_sumki_kozha_kozh_zam_/zhurnal_ucheta_proverok_ispravnosti_ustroystv_kontrolya_izolyatsii_elektrooborudovaniya_i_elektroset/") None s5
+cell 0 8 4 String("2019") None s6
+cell 0 8 5 String("Учитель") None s6
+cell 0 8 6 String("-") None s6
+cell 0 8 7 String("Канц") None s6
+cell 0 8 8 Empty None s6
+cell 0 8 9 String("70.00 руб.") None s6
+cell 0 9 0 String("00000058800") None s5
+cell 0 9 1 String("1602                     ") None s6
+cell 0 9 2 String("СУМКА МУЖСК КОЖА АССОРТИ 35*29*7см 1602") None s6
+cell 0 9 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/biznes_papki_portfeli_sumki_kozha_kozh_zam_/sumka_muzhsk_kozha_assorti_35_29_7sm_1602/") None s5
+cell 0 9 4 String("2016") None s6
+cell 0 9 5 String("Bandun") None s6
+cell 0 9 6 String("-") None s6
+cell 0 9 7 String("Канц") None s6
+cell 0 9 8 Empty None s6
+cell 0 9 9 String("990.00 руб.") None s6
+cell 0 10 0 String("00000038745") None s5
+cell 0 10 1 String("0763                     ") None s6
+cell 0 10 2 String("СУМКА ПОЯСНАЯ АССОРТИ 30*15*7 0763") None s6
+cell 0 10 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/biznes_papki_portfeli_sumki_kozha_kozh_zam_/sumka_poyasnaya_assorti_30_15_7_0763/") None s5
+cell 0 10 4 String("2016") None s6
+cell 0 10 5 String("Bandun") None s6
+cell 0 10 6 String("-") None s6
+cell 0 10 7 String("Канц") None s6
+cell 0 10 8 Empty None s6
+cell 0 10 9 String("800.00 руб.") None s6
+cell 0 11 0 String("00000117151") None s5
+cell 0 11 1 String("1314                     ") None s6
+cell 0 11 2 String("СУМКА ПОЯСНАЯ АССОРТИ 42*15*5 1314") None s6
+cell 0 11 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/biznes_papki_portfeli_sumki_kozha_kozh_zam_/sumka_poyasnaya_assorti_42_15_5_1314/") None s5
+cell 0 11 4 String("2016") None s6
+cell 0 11 5 String("Bandun") None s6
+cell 0 11 6 String("-") None s6
+cell 0 11 7 String("Канц") None s6
+cell 0 11 8 Empty None s6
+cell 0 11 9 String("1050.00 руб.") None s6
+cell 0 12 0 String("КАНЦЕЛЯРСКИЕ ТОВАРЫ / БИЗНЕС АКСЕССУАРЫ / Визитницы, бэйджи, папки меню,альбомы для монет") None s4
+cell 0 12 1 Empty None s4
+cell 0 12 2 Empty None s4
+cell 0 12 3 Empty None s4
+cell 0 12 4 Empty None s4
+cell 0 12 5 Empty None s4
+cell 0 12 6 Empty None s4
+cell 0 12 7 Empty None s4
+cell 0 12 8 Empty None s4
+cell 0 12 9 Empty None s4
+cell 0 13 0 String("00000007472") None s5
+cell 0 13 1 String("2855-201-204") None s6
+cell 0 13 2 String("АЛЬБОМ ДЛЯ МОНЕТ 14 файлов 224*224 мм АСОРТИ ПВХ 2855-204") None s6
+cell 0 13 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/vizitnitsy_beydzhi_papki_menyu_albomy_dlya_monet/albom_dlya_monet_14_faylov_224_224_mm_asorti_pvkh_2855_204/") None s5
+cell 0 13 4 String("2019") None s6
+cell 0 13 5 String("ДПС") None s6
+cell 0 13 6 String("-") None s6
+cell 0 13 7 String("Канц") None s6
+cell 0 13 8 Empty None s6
+cell 0 13 9 String("1100.00 руб.") None s6
+cell 0 14 0 String("00000069485") None s5
+cell 0 14 1 String("2855-303                 ") None s6
+cell 0 14 2 String("АЛЬБОМ ДЛЯ МОНЕТ 14 файлов 224*224 мм БОРДОВЫЙ бархат 2855-303") None s6
+cell 0 14 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/vizitnitsy_beydzhi_papki_menyu_albomy_dlya_monet/albom_dlya_monet_14_faylov_224_224_mm_bordovyy_barkhat_2855_303/") None s5
+cell 0 14 4 String("2019") None s6
+cell 0 14 5 String("ДПС") None s6
+cell 0 14 6 String("-") None s6
+cell 0 14 7 String("Канц") None s6
+cell 0 14 8 Empty None s6
+cell 0 14 9 String("1300.00 руб.") None s6
+cell 0 15 0 String("00000069480") None s5
+cell 0 15 1 String("2855-301                 ") None s6
+cell 0 15 2 String("АЛЬБОМ ДЛЯ МОНЕТ 14 файлов 224*224 мм СИНИЙ бархат 2855-301") None s6
+cell 0 15 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/vizitnitsy_beydzhi_papki_menyu_albomy_dlya_monet/albom_dlya_monet_14_faylov_224_224_mm_siniy_barkhat_2855_301/") None s5
+cell 0 15 4 String("2019") None s6
+cell 0 15 5 String("ДПС") None s6
+cell 0 15 6 String("-") None s6
+cell 0 15 7 String("Канц") None s6
+cell 0 15 8 Empty None s6
+cell 0 15 9 String("1300.00 руб.") None s6
+cell 0 16 0 String("00000114380") None s5
+cell 0 16 1 String("2858-105                 ") None s6
+cell 0 16 2 String("АЛЬБОМ ДЛЯ МОНЕТ 72 ячейки 105*223мм БЕЖЕВЫЙ ПВХ 2858-105") None s6
+cell 0 16 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/vizitnitsy_beydzhi_papki_menyu_albomy_dlya_monet/albom_dlya_monet_72_yacheyki_105_223mm_bezhevyy_pvkh_2858_105/") None s5
+cell 0 16 4 String("2019") None s6
+cell 0 16 5 String("ДПС") None s6
+cell 0 16 6 String("-") None s6
+cell 0 16 7 String("Канц") None s6
+cell 0 16 8 Empty None s6
+cell 0 16 9 String("260.00 руб.") None s6
+cell 0 17 0 String("00000114379") None s5
+cell 0 17 1 String("2858-104                 ") None s6
+cell 0 17 2 String("АЛЬБОМ ДЛЯ МОНЕТ 72 ячейки 105*223мм КОРИЧНЕВЫЙ ПВХ 2858-104") None s6
+cell 0 17 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/vizitnitsy_beydzhi_papki_menyu_albomy_dlya_monet/albom_dlya_monet_72_yacheyki_105_223mm_korichnevyy_pvkh_2858_104/") None s5
+cell 0 17 4 String("2019") None s6
+cell 0 17 5 String("ДПС") None s6
+cell 0 17 6 String("-") None s6
+cell 0 17 7 String("Канц") None s6
+cell 0 17 8 Empty None s6
+cell 0 17 9 String("260.00 руб.") None s6
+cell 0 18 0 String("00000114381") None s5
+cell 0 18 1 String("2858-106                 ") None s6
+cell 0 18 2 String("АЛЬБОМ ДЛЯ МОНЕТ 72 ячейки 105*223мм СЕРЫЙ ПВХ 2858-106") None s6
+cell 0 18 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/vizitnitsy_beydzhi_papki_menyu_albomy_dlya_monet/albom_dlya_monet_72_yacheyki_105_223mm_seryy_pvkh_2858_106/") None s5
+cell 0 18 4 String("2019") None s6
+cell 0 18 5 String("ДПС") None s6
+cell 0 18 6 String("-") None s6
+cell 0 18 7 String("Канц") None s6
+cell 0 18 8 Empty None s6
+cell 0 18 9 String("260.00 руб.") None s6
+cell 0 19 0 String("00000127233") None s5
+cell 0 19 1 String("63 АМП") None s6
+cell 0 19 2 String("АЛЬБОМ ДЛЯ МОНЕТ 8лист/196карм 218*270мм Премиум, кольца") None s6
+cell 0 19 3 String("https://globusbooks.ru/catalog/kantselyarskie_tovary/biznes_aksessuary/vizitnitsy_beydzhi_papki_menyu_albomy_dlya_monet/albom_dlya_monet_8list_196karm_218_270mm_premium_koltsa/") None s5
+cell 0 19 4 String("2017") None s6
+cell 0 19 5 String("-") None s6
+cell 0 19 6 String("-") None s6
+cell 0 19 7 String("Канц") None s6
+cell 0 19 8 Empty None s6
+cell 0 19 9 String("1200.00 руб.") None s6
+… 75682 more lines, 75570 Cells, sha256 0c5569d986f57162ec47e006591f8cea9c4ba04321e6ecd898039c2062795f7c

@@ -1,0 +1,61 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/craftonhills.edu_programreview_report.aspx_goalpriorityreport_0011d159-1eeb-4b63-8833-867b0926e5f3.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1158364800 })
+property modified Some(Timestamp { seconds: 1448825161 })
+sheet 0 Report Visible
+width 0 0 170
+width 0 1 85
+width 0 2 333
+width 0 3 84
+width 0 4 440
+width 0 5 117
+width 0 6 277
+width 0 7 86
+width 0 8 101
+width 0 9..=16383 64
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 0 0 String("Unit") None s0
+cell 0 0 1 String("Unit Priority") None s0
+cell 0 0 2 String("Goal Name") None s0
+cell 0 0 3 String("Objective Id") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 4 String("Objective Name") None s1
+cell 0 0 5 String("Objective Priority") None s1
+cell 0 0 6 String("Strategic Direction") None s1
+cell 0 0 7 String("Impact Type") None s0
+cell 0 0 8 String("ILO") None s1
+cell 0 1 0 String("District Police Department") None s0
+cell 0 1 1 Number(1.0) None s0
+cell 0 1 2 String("Dispatch Services") None s0
+cell 0 1 3 Number(1.1) None s0
+cell 0 1 4 String("Decrease Cost of Dispatch Services and Enhance Officer Safety ") None s1
+cell 0 1 5 Number(1.0) None s1
+cell 0 1 6 String("Goal 3: Partnerships of Strategic Importance") None s1
+cell 0 1 7 String("District") None s0
+cell 0 1 8 String("Not Applicable") None s1
+cell 0 2 0 String("District Police Department") None s0
+cell 0 2 1 Number(2.0) None s0
+cell 0 2 2 String("Create Middle Management and Investigator Position") None s0
+cell 0 2 3 Number(2.1) None s0
+cell 0 2 4 String("A lieutenants position and investigator position is needed for efficiency.") None s1
+cell 0 2 5 Number(2.0) None s1
+cell 0 2 6 String("Goal 3: Partnerships of Strategic Importance") None s1
+cell 0 2 7 String("District") None s0
+cell 0 2 8 String("Not Applicable") None s1
+cell 0 3 0 String("District Police Department") None s0
+cell 0 3 1 Number(3.0) None s0
+cell 0 3 2 String("Purchase new security units") None s0
+cell 0 3 3 Number(3.1) None s0
+cell 0 3 4 String("Purchase 2 hybrid vehicles in support of Chancellor's 'go green' policy.") None s1
+cell 0 3 5 Number(3.0) None s1
+cell 0 3 6 String("Goal 3: Partnerships of Strategic Importance") None s1
+cell 0 3 7 String("District") None s0
+cell 0 3 8 String("Not Applicable") None s1

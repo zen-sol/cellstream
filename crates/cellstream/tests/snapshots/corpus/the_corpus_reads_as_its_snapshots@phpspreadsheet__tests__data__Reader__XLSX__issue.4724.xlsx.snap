@@ -1,0 +1,22 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.4724.xlsx
+---
+property title Some("Untitled Spreadsheet")
+property subject Some("")
+property author Some("Unknown Creator")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1764228862 })
+property modified Some(Timestamp { seconds: 1764629187 })
+sheet 0 Worksheet Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("line\r\nwith\r\nbreaks") None s0
+cell 0 1 0 String("A_x0030_B") None s0
+cell 0 2 0 String("ABC123DEF") None s0
+cell 0 3 0 String("쇯") None s0
+cell 0 4 0 String("𐐅") None s0
+cell 0 5 0 String("_xD801_8") None s0
+cell 0 6 0 String("9_xDC05_") None s0
+cell 0 7 0 String("_xDF39__xDC05_") None s0

@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/namespaces.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1492574076 })
+property modified Some(Timestamp { seconds: 1492574076 })
+sheet 0 transactions Visible
+error Corrupt: the xlsx is broken: the columns 1 to 1 are empty, overlap or go back (sheet 'transactions', part 'xl/worksheets/sheet.xml')

@@ -1,0 +1,234 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/DGet.xls
+---
+property title None
+property subject None
+property author Some("Zimmermann Patrick")
+property keywords None
+property description None
+property last_modified_by Some("Zimmermann Patrick")
+property created Some(Timestamp { seconds: 1411041740 })
+property modified Some(Timestamp { seconds: 1653404967 })
+sheet 0 Read Me Visible
+width 0 0 754
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("This spreadsheet contains various test cases for the functions: DGET") None s0
+cell 0 1 0 String("Name of the main junit test class which uses this spreadsheet:") None s0
+cell 0 2 0 String("org.apache.poi.ss.formula.functions.TestDGetFunctionsFromSpreadsheet") None s0
+cell 0 3 0 String("(The content of cell 'Read Me'!A3 is confirmed by the test)") None s0
+cell 0 5 0 String("Every sheet besides this first one contains formula evaluation test cases in a standardised format.") None s0
+cell 0 6 0 String("On row 4 of each sheet, in columns B,C,D there are the column headings \"Formula\", \"Expected Result\" and \"Comment\"") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("The test iterates down from row 5 onward  until a the text \"<end>\" is found in column A.   Rows with \"<skip>\" in column A are ignored (useful for currently unsupported behaviour).  Otherwise column A can be used for commenting the group of rows below. ") None s1
+cell 0 8 0 String("If the evaluated result of column B does not match the expected result in column C, the junit test will report a failure.  Test failures get annotated with the section and row comments, if any.") None s1
+cell 0 9 0 String("Besides the first 4 columns, row 5 onwards, the junit test does not inspect any other cells in the sheet.  The other cells can be used freely to set up test data.") None s1
+cell 0 10 0 String("Care should be taken to not only make the values in column C match those in column B, but also to make sure column C contains only simple literal values.  This can be achieved easily by 'pasting special' from column B to C, selecting the 'as values' option.") None s1
+sheet 1 DGet Visible
+width 1 0 227
+width 1 1 111
+width 1 2 106
+width 1 3 340
+width 1 4..=22 80
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 1 String("Sheet Comment:") None s2
+cell 1 0 2 String("DGET tests") None s0
+cell 1 0 5 String("database") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 5 String("name") None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 6 String("age") None s4
+cell 1 1 7 String("size") None s4
+cell 1 1 8 String("headgear") None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 9 String("glasses") None s5
+cell 1 2 1 String("Formula") None s2
+cell 1 2 2 String("Expected Result") None s2
+cell 1 2 3 String("Comment") None s2
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 2 5 String("Huey") None s6
+cell 1 2 6 Number(6.0) None s0
+cell 1 2 7 Number(45.0) None s0
+cell 1 2 8 String("cap~") None s0
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 2 9 Bool(false) None s7
+cell 1 3 5 String("Dewey") None s6
+cell 1 3 6 Number(7.0) None s0
+cell 1 3 7 String("fourty-six") None s0
+cell 1 3 8 String("cap?") None s0
+cell 1 3 9 Bool(false) None s7
+cell 1 4 0 String("numeric and boolean comparisions") None s2
+cell 1 4 5 String("Louie") None s6
+cell 1 4 6 Number(8.0) None s0
+cell 1 4 7 Number(47.0) None s0
+cell 1 4 8 String("cap*") None s0
+cell 1 4 9 Bool(false) None s7
+cell 1 5 1 String("Huey") Some("=DGET($F$2:$J$7,\"name\",F11:F12)") s0
+cell 1 5 2 String("Huey") None s0
+cell 1 5 3 String("smaller found") None s0
+cell 1 5 5 String("Donald") None s6
+cell 1 5 6 Number(32.0) None s0
+cell 1 5 7 Number(70.0) None s0
+cell 1 5 8 String("sailor's hat") None s0
+cell 1 5 9 Bool(false) None s7
+cell 1 6 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",G11:G12)") s0
+cell 1 6 2 Error(Value) None s0
+cell 1 6 3 String("smaller not found") None s0
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 6 5 String("Scrooge") None s8
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 6 6 Number(62.0) None s9
+cell 1 6 7 Number(65.0) None s9
+cell 1 6 8 String("top hat") None s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 6 9 Bool(true) None s10
+cell 1 7 1 String("Louie") Some("=DGET($F$2:$J$7,\"name\",H11:H12)") s0
+cell 1 7 2 String("Louie") None s0
+cell 1 7 3 String("equals found") None s0
+cell 1 8 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",I11:I12)") s0
+cell 1 8 2 Error(Value) None s0
+cell 1 8 3 String("equals not found") None s0
+cell 1 9 1 String("Scrooge") Some("=DGET($F$2:$J$7,\"name\",J11:J12)") s0
+cell 1 9 2 String("Scrooge") None s0
+cell 1 9 3 String("larger found") None s0
+cell 1 10 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",K11:K12)") s0
+cell 1 10 2 Error(Value) None s0
+cell 1 10 3 String("larger not found") None s0
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 10 5 String("age") None s11
+cell 1 10 6 String("age") None s11
+cell 1 10 7 String("age") None s11
+cell 1 10 8 String("age") None s11
+cell 1 10 9 String("age") None s11
+cell 1 10 10 String("age") None s11
+cell 1 10 11 String("age") None s11
+cell 1 10 12 String("age") None s11
+cell 1 10 13 String("age") None s11
+cell 1 10 14 String("age") None s11
+cell 1 10 15 String("age") None s11
+cell 1 10 16 String("glasses") None s11
+cell 1 10 17 String("glasses") None s11
+cell 1 10 18 String("size") None s11
+cell 1 11 1 String("Huey") Some("=DGET($F$2:$J$7,\"name\",L11:L12)") s0
+cell 1 11 2 String("Huey") None s0
+cell 1 11 3 String("smaller equals found") None s0
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 11 5 String("<7") None s12
+cell 1 11 6 String("<6") None s12
+cell 1 11 7 String("=8") Some("=\"=8\"") s12
+cell 1 11 8 String("=15") Some("=\"=15\"") s12
+cell 1 11 9 String(">40") None s12
+cell 1 11 10 String(">100") None s12
+cell 1 11 11 String("<=6") None s12
+cell 1 11 12 String("<=5") None s12
+cell 1 11 13 String(">=62") None s12
+cell 1 11 14 String(">=100") None s12
+cell 1 11 15 String("<10") None s12
+cell 1 11 16 Bool(true) Some("=TRUE") s12
+cell 1 11 17 String("=TRUE") Some("=\"=TRUE\"") s12
+cell 1 11 18 String("<47") None s12
+cell 1 12 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",M11:M12)") s0
+cell 1 12 2 Error(Value) None s0
+cell 1 12 3 String("smaller equals not found") None s0
+cell 1 13 1 String("Scrooge") Some("=DGET($F$2:$J$7,\"name\",N11:N12)") s0
+cell 1 13 2 String("Scrooge") None s0
+cell 1 13 3 String("larger equals found") None s0
+cell 1 14 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",O11:O12)") s0
+cell 1 14 2 Error(Value) None s0
+cell 1 14 3 String("larger equals not found") None s0
+cell 1 15 1 Error(Num) Some("=DGET($F$2:$J$7,\"name\",P11:P12)") s0
+cell 1 15 2 Error(Num) None s0
+cell 1 15 3 String("more than one result") None s0
+cell 1 15 5 Empty None s2
+cell 1 16 1 String("Scrooge") Some("=DGET($F$2:$J$7,\"name\",Q11:Q12)") s0
+cell 1 16 2 String("Scrooge") None s0
+cell 1 16 3 String("boolean search") None s0
+cell 1 16 5 Empty None s2
+cell 1 17 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",R11:R12)") s0
+cell 1 17 2 String("Scrooge") None s0
+cell 1 17 3 String("textual search for boolean") None s0
+cell 1 18 1 String("Huey") Some("=DGET($F$2:$J$7,\"name\",S11:S12)") s0
+cell 1 18 2 String("Huey") None s0
+cell 1 18 3 String("mixed text/number columns") None s0
+cell 1 19 0 String("string comparisions") None s2
+cell 1 20 1 String("Donald") Some("=DGET($F$2:$J$7,\"name\",F21:F22)") s0
+cell 1 20 2 String("Donald") None s0
+cell 1 20 3 String("equals found") None s0
+cell 1 20 5 String("headgear") None s11
+cell 1 20 6 String("headgear") None s11
+cell 1 20 7 String("headgear") None s11
+cell 1 20 8 String("headgear") None s11
+cell 1 20 9 String("name") None s11
+cell 1 20 10 String("name") None s11
+cell 1 20 11 String("headgear") None s11
+cell 1 20 12 String("headgear") None s11
+cell 1 20 13 String("headgear") None s11
+cell 1 20 14 String("headgear") None s11
+cell 1 20 15 String("headgear") None s11
+cell 1 20 16 String("headgear") None s11
+cell 1 20 17 String("headgear") None s11
+cell 1 20 18 String("headgear") None s11
+cell 1 20 19 String("headgear") None s11
+cell 1 20 20 String("headgear") None s11
+cell 1 20 21 String("headgear") None s11
+cell 1 20 22 String("headgear") None s11
+cell 1 20 23 String("headgear") None s11
+cell 1 20 24 String("headgear") None s11
+cell 1 20 25 String("headgear") None s11
+cell 1 20 26 String("headgear") None s11
+cell 1 20 27 String("headgear") None s11
+cell 1 21 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",G21:G22)") s0
+cell 1 21 2 Error(Value) None s0
+cell 1 21 3 String("equals not found") None s0
+cell 1 21 5 String("=sailor's hat") Some("=\"=sailor's hat\"") s12
+cell 1 21 6 String("=fedora") Some("=\"=fedora\"") s12
+cell 1 21 7 String("top") Some("=\"top\"") s12
+cell 1 21 8 String("fed") Some("=\"fed\"") s12
+cell 1 21 9 String("dewey") None s12
+cell 1 21 10 String("=dewey") Some("=\"=dewey\"") s12
+cell 1 21 11 String("=to? hat") Some("=\"=to? hat\"") s12
+cell 1 21 12 String("=po? hat") Some("=\"=po? hat\"") s12
+cell 1 21 13 String("=to?p hat") Some("=\"=to?p hat\"") s12
+cell 1 21 14 String("=t?hat") Some("=\"=t?hat\"") s12
+cell 1 21 15 String("=t???hat") Some("=\"=t???hat\"") s12
+cell 1 21 16 String("=t?p?h?t") Some("=\"=t?p?h?t\"") s12
+cell 1 21 17 String("=to*p hat") Some("=\"=to*p hat\"") s12
+cell 1 21 18 String("=t*p hat") Some("=\"=t*p hat\"") s12
+cell 1 21 19 String("=toph*") Some("=\"=toph*\"") s12
+cell 1 21 20 String("=t*t") Some("=\"=t*t\"") s12
+cell 1 21 21 String("*p hat") Some("=\"*p hat\"") s12
+cell 1 21 22 String("=sailo*") Some("=\"=sailo*\"") s12
+cell 1 21 23 String("=*p h*t") Some("=\"=*p h*t\"") s12
+cell 1 21 24 String("=t?p h*") Some("=\"=t?p h*\"") s12
+cell 1 21 25 String("=cap~~") Some("=\"=cap~~\"") s12
+cell 1 21 26 String("=cap~?") Some("=\"=cap~?\"") s12
+cell 1 21 27 String("=cap~*") Some("=\"=cap~*\"") s12
+cell 1 22 1 String("Scrooge") Some("=DGET($F$2:$J$7,\"name\",H21:H22)") s0
+cell 1 22 2 String("Scrooge") None s0
+cell 1 22 3 String("starts with found") None s0
+cell 1 23 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",I21:I22)") s0
+cell 1 23 2 Error(Value) None s0
+cell 1 23 3 String("starts with not found") None s0
+cell 1 24 1 String("Dewey") Some("=DGET($F$2:$J$7,\"name\",J21:J22)") s0
+cell 1 24 2 String("Dewey") None s0
+cell 1 24 3 String("starts with case insensitivity") None s0
+cell 1 25 1 String("Dewey") Some("=DGET($F$2:$J$7,\"name\",K21:K22)") s0
+cell 1 25 2 String("Dewey") None s0
+cell 1 25 3 String("equals case insensitivity") None s0
+cell 1 26 0 String("<skip>") None s0
+cell 1 26 1 String("Scrooge") Some("=DGET($F$2:$J$7,\"name\",L21:L22)") s0
+cell 1 26 2 String("Scrooge") None s0
+cell 1 26 3 String("questionmark found") None s0
+cell 1 26 5 Empty None s2
+cell 1 27 0 String("<skip>") None s0
+cell 1 27 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",M21:M22)") s0
+cell 1 27 2 Error(Value) None s0
+cell 1 27 3 String("questionmark not found") None s0
+cell 1 27 5 Empty None s2
+cell 1 28 0 String("<skip>") None s0
+cell 1 28 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",N21:N22)") s0
+cell 1 28 2 Error(Value) None s0
+cell 1 28 3 String("questionmark does not stand for empty") None s0
+cell 1 29 0 String("<skip>") None s0
+cell 1 29 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",O21:O22)") s0
+… 662 more lines, 659 Cells, sha256 040288c6d5d4af90aedf6665d096b7824628654a616c2dd2e2b0f8fe74b8a370

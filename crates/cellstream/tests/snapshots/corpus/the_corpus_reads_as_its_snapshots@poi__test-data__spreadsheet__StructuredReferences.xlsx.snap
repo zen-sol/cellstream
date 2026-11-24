@@ -1,0 +1,42 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/StructuredReferences.xlsx
+---
+property title None
+property subject None
+property author Some("Greg Woolsey")
+property keywords None
+property description None
+property last_modified_by Some("Greg Woolsey")
+property created Some(Timestamp { seconds: 1465407776 })
+property modified Some(Timestamp { seconds: 1467913289 })
+sheet 0 Formulas Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(209.0) Some("=SUM(\\_Prime.1[calc='#*'#])") s0
+cell 0 1 0 String("one") Some("=\\_Prime.1[Name]") s0
+cell 0 2 0 String("two") Some("=\\_Prime.1[Name]") s0
+sheet 1 Table Visible
+width 1 0 135
+width 1 1 73
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("calc=#*#") None s1
+cell 1 0 1 String("Name") None s0
+cell 1 0 2 String("Number") None s0
+cell 1 1 0 Number(1.0) Some("=\\_Prime.1[[#This Row],[Number]]*\\_Prime.1[[#This Row],[Number]]") s0
+cell 1 1 1 String("one") None s0
+cell 1 1 2 Number(1.0) None s0
+cell 1 2 0 Number(4.0) Some("=\\_Prime.1[[#This Row],[Number]]*\\_Prime.1[[#This Row],[Number]]") s0
+cell 1 2 1 String("two") None s0
+cell 1 2 2 Number(2.0) None s0
+cell 1 3 0 Number(9.0) Some("=\\_Prime.1[[#This Row],[Number]]*\\_Prime.1[[#This Row],[Number]]") s0
+cell 1 3 1 String("three") None s0
+cell 1 3 2 Number(3.0) None s0
+cell 1 4 0 Number(25.0) Some("=\\_Prime.1[[#This Row],[Number]]*\\_Prime.1[[#This Row],[Number]]") s0
+cell 1 4 1 String("five") None s0
+cell 1 4 2 Number(5.0) None s0
+cell 1 5 0 Number(49.0) Some("=\\_Prime.1[[#This Row],[Number]]*\\_Prime.1[[#This Row],[Number]]") s0
+cell 1 5 1 String("seven") None s0
+cell 1 5 2 Number(7.0) None s0
+cell 1 6 0 Number(121.0) Some("=\\_Prime.1[[#This Row],[Number]]*\\_Prime.1[[#This Row],[Number]]") s0
+cell 1 6 1 String("eleven") None s0
+cell 1 6 2 Number(11.0) None s0

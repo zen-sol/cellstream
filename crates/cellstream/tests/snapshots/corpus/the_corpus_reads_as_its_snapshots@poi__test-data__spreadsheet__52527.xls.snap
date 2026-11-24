@@ -1,0 +1,141 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/52527.xls
+---
+property title None
+property subject None
+property author Some("David Roe")
+property keywords None
+property description None
+property last_modified_by Some("David Roe")
+property created Some(Timestamp { seconds: 1055865149 })
+property modified Some(Timestamp { seconds: 1327514196 })
+sheet 0 Quantification Visible
+width 0 0 67
+width 0 1 89
+width 0 2 86
+width 0 3 88
+width 0 4 143
+width 0 5 84
+width 0 6 87
+width 0 7 108
+width 0 8 89
+width 0 9 72
+width 0 10 116
+width 0 11 109
+width 0 12 126
+width 0 13..=14 84
+width 0 15 82
+width 0 16 90
+width 0 17 94
+width 0 18 135
+width 0 19..=20 84
+width 0 21 71
+width 0 23 67
+width 0 24 39
+width 0 25 68
+width 0 28 44
+width 0 29 83
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 10 String("quadratic (Manual Calculated)") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 11 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 12 Empty None s2
+style 3 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 18 Empty None s3
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 10 String("y = ax^2 + bx + c") None s4
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 11 Empty None s5
+style 6 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 12 Empty None s6
+cell 0 2 18 Empty None s3
+cell 0 3 10 String("a") None s4
+cell 0 3 11 String("b ") None s5
+cell 0 3 12 String("c") None s6
+cell 0 3 18 Empty None s3
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 10 Error(Value) Some("=IF(H3,LINEST(N9:N14,K9:M14,FALSE),LINEST(N8:N14,K8:M14,FALSE))") s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 11 Error(Value) None s8
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 12 Error(Value) None s9
+cell 0 4 18 Empty None s3
+cell 0 6 10 String("x'") None s3
+style 10 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 18 Empty None s10
+cell 0 6 19 Empty None s10
+cell 0 6 20 Empty None s10
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000000") }
+cell 0 6 21 Empty None s11
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 10 Error(Div0) Some("=1/SQRT(J8)") s12
+cell 0 7 21 Empty None s11
+cell 0 8 10 Error(Div0) Some("=1/SQRT(J9)") s12
+cell 0 8 21 Empty None s11
+cell 0 9 10 Error(Div0) Some("=1/SQRT(J10)") s12
+cell 0 10 10 Error(Div0) Some("=1/SQRT(J11)") s12
+cell 0 11 10 Error(Div0) Some("=1/SQRT(J12)") s12
+cell 0 12 10 Error(Div0) Some("=1/SQRT(J13)") s12
+cell 0 13 10 Error(Div0) Some("=1/SQRT(J14)") s12
+style 13 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 22 Empty None s13
+cell 0 13 23 Empty None s13
+cell 0 13 24 Empty None s13
+cell 0 13 25 Empty None s13
+cell 0 14 25 Empty None s13
+cell 0 14 26 Empty None s13
+cell 0 14 27 Empty None s13
+cell 0 14 28 Empty None s13
+cell 0 14 29 Empty None s13
+cell 0 15 15 Empty None s13
+cell 0 15 16 Empty None s13
+cell 0 15 17 Empty None s13
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000") }
+cell 0 16 24 Empty None s14
+cell 0 16 25 Empty None s14
+cell 0 16 26 Empty None s14
+cell 0 16 27 Empty None s14
+cell 0 16 28 Empty None s14
+cell 0 16 29 Empty None s14
+cell 0 17 10 String("quadratic (Manual Calculated)") None s0
+cell 0 17 11 Empty None s1
+cell 0 17 12 Empty None s2
+cell 0 17 18 Empty None s3
+cell 0 18 10 String("y = ax^2 + bx + c") None s4
+cell 0 18 11 Empty None s5
+cell 0 18 12 Empty None s6
+cell 0 18 18 Empty None s3
+cell 0 19 10 String("a") None s4
+cell 0 19 11 String("b ") None s5
+cell 0 19 12 String("c") None s6
+cell 0 19 18 Empty None s3
+cell 0 20 10 Error(Value) Some("=IF(H19,LINEST(N25:N29,K25:M29,FALSE),LINEST(N24:N29,K24:M29,FALSE))") s7
+cell 0 20 11 Error(Value) None s8
+cell 0 20 12 Error(Value) None s9
+cell 0 20 18 Empty None s3
+cell 0 22 10 String("x'") None s3
+cell 0 22 18 Empty None s10
+cell 0 22 19 Empty None s10
+cell 0 22 20 Empty None s10
+cell 0 23 10 Error(Div0) Some("=1/SQRT(J24)") s12
+cell 0 24 10 Error(Div0) Some("=1/SQRT(J25)") s12
+cell 0 25 10 Error(Div0) Some("=1/SQRT(J26)") s12
+cell 0 26 10 Error(Div0) Some("=1/SQRT(J27)") s12
+cell 0 27 10 Error(Div0) Some("=1/SQRT(J28)") s12
+cell 0 28 10 Error(Div0) Some("=1/SQRT(J29)") s12
+cell 0 29 22 Empty None s13
+cell 0 29 23 Empty None s13
+cell 0 29 24 Empty None s13
+cell 0 29 25 Empty None s13
+cell 0 30 25 Empty None s13
+cell 0 30 26 Empty None s13
+cell 0 30 27 Empty None s13
+cell 0 30 28 Empty None s13
+cell 0 30 29 Empty None s13
+cell 0 31 25 Empty None s13
+cell 0 31 26 Empty None s13
+cell 0 31 27 Empty None s13
+cell 0 31 28 Empty None s13
+cell 0 31 29 Empty None s13

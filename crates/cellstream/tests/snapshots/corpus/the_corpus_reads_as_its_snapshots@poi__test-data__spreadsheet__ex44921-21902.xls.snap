@@ -1,0 +1,263 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/ex44921-21902.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("Gary Golub")
+property created Some(Timestamp { seconds: 1202942294 })
+property modified Some(Timestamp { seconds: 1209731775 })
+sheet 0 Mapping Visible
+width 0 0 35
+width 0 1 363
+width 0 2 483
+width 0 3 56
+width 0 4 100
+width 0 5 116
+width 0 6 129
+width 0 7 106
+width 0 8 73
+width 0 9 48
+width 0 10 216
+width 0 11 123
+width 0 12 213
+width 0 13 43
+width 0 14 104
+width 0 15 162
+width 0 16 167
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Skip") None s0
+style 1 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 1 String("Path") None s1
+cell 0 0 2 String("Source URL") None s0
+cell 0 0 3 String("Content") None s0
+cell 0 0 4 String("Include Subdirectories") None s0
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 5 String("Target URL") None s2
+cell 0 0 6 String("Document Library") None s0
+cell 0 0 7 String("Folder - Project Content") None s0
+cell 0 0 8 String("SubFolder") None s0
+cell 0 0 9 String("Target Folder") None s0
+cell 0 0 10 String("Property:TypeOfDocument") None s0
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 11 String("Audit for conditional formatting") None s3
+cell 0 0 12 String("Pathbuilder Class") None s0
+cell 0 0 13 String("Since") None s0
+cell 0 0 14 String("Doc library indirect") None s3
+cell 0 0 15 String("Folder lookup indirect") None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Empty None s4
+style 5 Style { font: Font { name: Some("Verdana"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String(" A406 (AG013736 VEGF-Onc) AXITINIB Team") None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team") None s6
+cell 0 1 3 Number(0.0) None s4
+cell 0 1 4 Empty None s4
+cell 0 1 5 Empty None s4
+cell 0 1 6 Empty None s4
+cell 0 1 8 String("") Some("=IF(P2=\"\",IF(G2=\"\",\"\",TRIM(B2)),\"\")") s6
+cell 0 1 9 String("") Some("=IF(AND(H2<>\"\",I2<>\"\"),IF(I2<>\"\",H2&\"/\"&I2,H2),IF(I2<>\"\",I2,IF(H2<>\"\",H2,\"\")))") s6
+cell 0 1 11 Bool(false) Some("=IF(AND(F2=\"\",G2=\"\",J2=\"\",K2=\"\"),FALSE,IF(AND(F2<>\"\",G2<>\"\",K2<>\"\",J2<>\"\"),FALSE,TRUE))") s6
+cell 0 1 12 String("") Some("=IF(F2=\"\",\"\",IF(O2=\"StudyDocLibrary\",Content_Type2,IF(O2=\"\",\"Document\",Content_Type)))") s6
+cell 0 1 14 String("StudyDocLibrary") Some("=IF(F2=Lookups!$B$2,\"DocLibrary\",IF(F2=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
+cell 0 1 15 String("Study_Folders") Some("=IF(O2=\"StudyDocLibrary\",\"Study_Folders\",IF(G2=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 2 0 Empty None s4
+cell 0 2 1 String("    04 Regulatory") None s5
+cell 0 2 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/04 Regulatory") None s6
+cell 0 2 3 Number(0.0) None s4
+cell 0 2 4 Empty None s4
+cell 0 2 5 Empty None s4
+cell 0 2 11 Bool(false) Some("=IF(AND(F3=\"\",G3=\"\",J3=\"\",K3=\"\"),FALSE,IF(AND(F3<>\"\",G3<>\"\",K3<>\"\",J3<>\"\"),FALSE,TRUE))") s6
+cell 0 2 12 String("") Some("=IF(F3=\"\",\"\",IF(O3=\"StudyDocLibrary\",Content_Type2,IF(O3=\"\",\"Document\",Content_Type)))") s6
+cell 0 2 14 String("StudyDocLibrary") Some("=IF(F3=Lookups!$B$2,\"DocLibrary\",IF(F3=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
+cell 0 2 15 String("Study_Folders") Some("=IF(O3=\"StudyDocLibrary\",\"Study_Folders\",IF(G3=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 3 0 Empty None s4
+cell 0 3 1 String("    01 Project Management") None s5
+cell 0 3 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/01 Project Management") None s6
+cell 0 3 3 Number(0.0) None s4
+cell 0 3 4 Empty None s4
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 3 5 Empty None s7
+cell 0 3 8 String("") Some("=IF(P4=\"\",IF(G4=\"\",\"\",TRIM(B4)),\"\")") s6
+cell 0 3 9 String("") Some("=IF(AND(H4<>\"\",I4<>\"\"),IF(I4<>\"\",H4&\"/\"&I4,H4),IF(I4<>\"\",I4,IF(H4<>\"\",H4,\"\")))") s6
+cell 0 3 11 Bool(false) Some("=IF(AND(F4=\"\",G4=\"\",J4=\"\",K4=\"\"),FALSE,IF(AND(F4<>\"\",G4<>\"\",K4<>\"\",J4<>\"\"),FALSE,TRUE))") s6
+cell 0 3 12 String("") Some("=IF(F4=\"\",\"\",IF(O4=\"StudyDocLibrary\",Content_Type2,IF(O4=\"\",\"Document\",Content_Type)))") s6
+cell 0 3 14 String("StudyDocLibrary") Some("=IF(F4=Lookups!$B$2,\"DocLibrary\",IF(F4=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
+cell 0 3 15 String("Study_Folders") Some("=IF(O4=\"StudyDocLibrary\",\"Study_Folders\",IF(G4=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 4 0 Empty None s4
+cell 0 4 1 String("       Goals") None s5
+cell 0 4 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/01 Project Management/Goals") None s6
+cell 0 4 3 Number(0.0) None s4
+cell 0 4 4 String("y") None s4
+cell 0 4 5 String("Development/A406") None s7
+cell 0 4 6 String("Project Management") None s6
+cell 0 4 8 String("Goals") Some("=IF(P5=\"\",IF(G5=\"\",\"\",TRIM(B5)),\"\")") s6
+cell 0 4 9 String("Goals") Some("=IF(AND(H5<>\"\",I5<>\"\"),IF(I5<>\"\",H5&\"/\"&I5,H5),IF(I5<>\"\",I5,IF(H5<>\"\",H5,\"\")))") s6
+cell 0 4 10 String("Goals") None s6
+cell 0 4 11 Bool(false) Some("=IF(AND(F5=\"\",G5=\"\",J5=\"\",K5=\"\"),FALSE,IF(AND(F5<>\"\",G5<>\"\",K5<>\"\",J5<>\"\"),FALSE,TRUE))") s6
+cell 0 4 12 String("DevelopmentDrugProjectDocument") Some("=IF(F5=\"\",\"\",IF(O5=\"StudyDocLibrary\",Content_Type2,IF(O5=\"\",\"Document\",Content_Type)))") s6
+cell 0 4 14 String("DocLibrary") Some("=IF(F5=Lookups!$B$2,\"DocLibrary\",IF(F5=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
+cell 0 4 15 String("") Some("=IF(O5=\"StudyDocLibrary\",\"Study_Folders\",IF(G5=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 5 0 Empty None s4
+cell 0 5 1 String("          2006") None s5
+cell 0 5 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/01 Project Management/Goals/2006") None s6
+cell 0 5 3 Number(1.0) None s4
+cell 0 5 4 Empty None s4
+cell 0 5 5 Empty None s7
+cell 0 5 8 String("") Some("=IF(P6=\"\",IF(G6=\"\",\"\",TRIM(B6)),\"\")") s6
+cell 0 5 9 String("") Some("=IF(AND(H6<>\"\",I6<>\"\"),IF(I6<>\"\",H6&\"/\"&I6,H6),IF(I6<>\"\",I6,IF(H6<>\"\",H6,\"\")))") s6
+cell 0 5 11 Bool(false) Some("=IF(AND(F6=\"\",G6=\"\",J6=\"\",K6=\"\"),FALSE,IF(AND(F6<>\"\",G6<>\"\",K6<>\"\",J6<>\"\"),FALSE,TRUE))") s6
+cell 0 5 12 String("") Some("=IF(F6=\"\",\"\",IF(O6=\"StudyDocLibrary\",Content_Type2,IF(O6=\"\",\"Document\",Content_Type)))") s6
+cell 0 5 14 String("StudyDocLibrary") Some("=IF(F6=Lookups!$B$2,\"DocLibrary\",IF(F6=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
+cell 0 5 15 String("Study_Folders") Some("=IF(O6=\"StudyDocLibrary\",\"Study_Folders\",IF(G6=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 6 0 Empty None s4
+cell 0 6 1 String("          2008") None s5
+cell 0 6 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/01 Project Management/Goals/2008") None s6
+cell 0 6 3 Number(0.0) None s4
+cell 0 6 4 Empty None s4
+cell 0 6 5 Empty None s7
+cell 0 6 8 String("") Some("=IF(P7=\"\",IF(G7=\"\",\"\",TRIM(B7)),\"\")") s6
+cell 0 6 9 String("") Some("=IF(AND(H7<>\"\",I7<>\"\"),IF(I7<>\"\",H7&\"/\"&I7,H7),IF(I7<>\"\",I7,IF(H7<>\"\",H7,\"\")))") s6
+cell 0 6 11 Bool(false) Some("=IF(AND(F7=\"\",G7=\"\",J7=\"\",K7=\"\"),FALSE,IF(AND(F7<>\"\",G7<>\"\",K7<>\"\",J7<>\"\"),FALSE,TRUE))") s6
+cell 0 6 12 String("") Some("=IF(F7=\"\",\"\",IF(O7=\"StudyDocLibrary\",Content_Type2,IF(O7=\"\",\"Document\",Content_Type)))") s6
+cell 0 6 14 String("StudyDocLibrary") Some("=IF(F7=Lookups!$B$2,\"DocLibrary\",IF(F7=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
+cell 0 6 15 String("Study_Folders") Some("=IF(O7=\"StudyDocLibrary\",\"Study_Folders\",IF(G7=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 7 0 Empty None s4
+cell 0 7 1 String("          2007") None s5
+cell 0 7 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/01 Project Management/Goals/2007") None s6
+cell 0 7 3 Number(0.0) None s4
+cell 0 7 4 Empty None s4
+cell 0 7 5 Empty None s7
+cell 0 7 8 String("") Some("=IF(P8=\"\",IF(G8=\"\",\"\",TRIM(B8)),\"\")") s6
+cell 0 7 9 String("") Some("=IF(AND(H8<>\"\",I8<>\"\"),IF(I8<>\"\",H8&\"/\"&I8,H8),IF(I8<>\"\",I8,IF(H8<>\"\",H8,\"\")))") s6
+cell 0 7 11 Bool(false) Some("=IF(AND(F8=\"\",G8=\"\",J8=\"\",K8=\"\"),FALSE,IF(AND(F8<>\"\",G8<>\"\",K8<>\"\",J8<>\"\"),FALSE,TRUE))") s6
+cell 0 7 12 String("") Some("=IF(F8=\"\",\"\",IF(O8=\"StudyDocLibrary\",Content_Type2,IF(O8=\"\",\"Document\",Content_Type)))") s6
+cell 0 7 14 String("StudyDocLibrary") Some("=IF(F8=Lookups!$B$2,\"DocLibrary\",IF(F8=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
+cell 0 7 15 String("Study_Folders") Some("=IF(O8=\"StudyDocLibrary\",\"Study_Folders\",IF(G8=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+sheet 1 Config Visible
+width 1 0 92
+width 1 1 831
+style 8 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("Key") None s8
+cell 1 0 1 String("Value") None s8
+cell 1 1 0 String("PB_SRC_URL") None s6
+cell 1 1 1 String("Insight") None s6
+cell 1 2 0 String("PB_TGT_URL") None s6
+cell 1 2 1 String("MOSS") None s6
+cell 1 3 0 String("REVISIONS") None s6
+cell 1 3 1 String("All") None s6
+cell 1 4 0 String("TGT_ROOT") None s6
+cell 1 4 1 String("http://ecf.pfizer.com/sites/Oncology") None s6
+cell 1 5 0 String("SITE_OWNER") None s6
+cell 1 5 1 String("AMER\\gsadler") None s6
+cell 1 6 0 String("SRC_ROOT") None s6
+cell 1 6 1 String("/Pfizer Drug Projects/Clinical/Search By Project Code/304 +") None s6
+sheet 2 Lookups Visible
+width 2 0 154
+width 2 1 162
+width 2 2 32
+width 2 3 168
+width 2 4 212
+width 2 5 188
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 0 0 String("Document Libraries") None s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 0 1 String("SubsiteURL") None s10
+cell 2 0 2 String("Y_N") None s9
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 0 3 String("Program Related Content ") None s11
+cell 2 0 4 String("Type of Document") None s9
+style 12 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 0 5 String("Content_Type") None s12
+cell 2 0 6 String("Content_Type2") None s12
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 1 0 String("Program Related Content") None s13
+cell 2 1 1 String("Development/A406") None s6
+cell 2 1 2 String("y") None s13
+style 14 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 1 3 String("Clinical") None s14
+cell 2 1 4 String("Advisory") None s13
+cell 2 1 5 String("DevelopmentDrugProjectDocument") None s6
+cell 2 1 6 String("DevelopmentStudyContent") None s6
+cell 2 2 0 String("Key Presentations") None s13
+cell 2 2 1 String("Development/A406/A406") None s6
+style 15 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 2 2 String("n") None s15
+cell 2 2 3 String("Clinical Pharmacology") None s14
+cell 2 2 4 String("Competitive Intelligence") None s13
+style 16 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 2 5 Empty None s16
+cell 2 3 0 String("Team Information") None s13
+cell 2 3 1 String("Development/A406/A406B") None s6
+cell 2 3 3 String("Commercial") None s14
+cell 2 3 4 String("Data Summaries/Analysis/Reports ") None s13
+cell 2 4 0 String("Project Management") None s13
+cell 2 4 1 String("Development/A406/A406C") None s6
+cell 2 4 3 String("Legal Intellectual Property") None s14
+cell 2 4 4 String("External Collaboration") None s13
+cell 2 5 0 String("Project Team Meetings") None s15
+cell 2 5 1 String("Development/A406/A406D") None s6
+cell 2 5 3 String("NonClinical") None s14
+cell 2 5 4 String("Forms") None s13
+cell 2 6 1 String("Development/A406/A406E") None s6
+cell 2 6 3 String("Outcomes Research") None s14
+cell 2 6 4 String("Goals") None s13
+cell 2 7 1 String("Development/A406/A406G") None s6
+cell 2 7 3 String("PharmSci") None s14
+cell 2 7 4 String("Leadership/Governance") None s13
+cell 2 8 1 String("Development/A406/A406H") None s6
+cell 2 8 3 String("Regulatory") None s14
+cell 2 8 4 String("Literature") None s13
+cell 2 9 1 String("Long Term Storage") None s6
+cell 2 9 3 String("SRM") None s14
+cell 2 9 4 String("Minutes and Agendas ") None s13
+style 17 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 10 3 String("Structural Biology") None s17
+cell 2 10 4 String("Pfizer Disclosures") None s13
+cell 2 11 4 String("Plans") None s13
+cell 2 12 4 String("Presentations/Publications/Posters") None s13
+cell 2 13 0 String("StudyDocLibrary") None s9
+cell 2 13 1 String("Project Code") None s9
+cell 2 13 3 String("Study Folders") None s11
+cell 2 13 4 String("Project Team") None s13
+style 18 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 14 0 String("A4061001") None s18
+style 19 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 14 1 String("A406") None s19
+cell 2 14 3 String("Data Management") None s14
+cell 2 14 4 String("Rosters/Contact Lists") None s13
+cell 2 15 0 String("A4061002") None s6
+style 20 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 128 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 15 1 String("A406") None s20
+cell 2 15 3 String("Meetings and Agendas") None s14
+cell 2 15 4 String("Stage Gate Documentation") None s13
+style 21 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 128 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 16 0 String("A4061003") None s21
+cell 2 16 1 String("A406") None s20
+cell 2 16 3 String("Programming") None s14
+cell 2 16 4 String("Target Validation") None s13
+cell 2 17 0 String("A4061004") None s21
+cell 2 17 1 String("A406") None s20
+cell 2 17 3 String("Statistics") None s14
+cell 2 17 4 String("Timelines") None s13
+cell 2 18 0 String("A4061006") None s21
+cell 2 18 1 String("A406") None s20
+cell 2 18 3 String("Study Closeout") None s14
+cell 2 18 4 String("Tracking spreadsheets and logs") None s15
+cell 2 19 0 String("A4061007") None s21
+cell 2 19 1 String("A406") None s20
+cell 2 19 3 String("Study Conduct") None s14
+cell 2 20 0 String("A4061008") None s6
+cell 2 20 1 String("A406") None s20
+cell 2 20 3 String("Study Startup") None s14
+cell 2 21 0 String("A4061013") None s6
+cell 2 21 1 String("A406") None s20
+cell 2 22 0 String("A4061015") None s6
+cell 2 22 1 String("A406") None s20
+cell 2 23 0 String("A4061017") None s18
+cell 2 23 1 String("A406") None s19
+cell 2 24 0 String("A4061018") None s21
+… 61 more lines, 61 Cells, sha256 c2324ae855ab7ba5b9eef1d8a931ba78867145966455e17e1745392666217b97

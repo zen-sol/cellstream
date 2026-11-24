@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/46515.xls
+---
+property title None
+property subject None
+property author Some("Laird A. Trimble")
+property keywords None
+property description None
+property last_modified_by Some("Laird A. Trimble")
+property created Some(Timestamp { seconds: 1231792133 })
+property modified Some(Timestamp { seconds: 1231792525 })
+sheet 0 PK Parameters Visible
+sheet 1 Structure Visible

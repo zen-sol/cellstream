@@ -1,0 +1,273 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/double_attr_drawing.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1433528374 })
+property modified Some(Timestamp { seconds: 1553656906 })
+sheet 0 TOSHIBA_HITACHI_SKYWORTH Visible
+width 0 0 81
+width 0 1 96
+width 0 2 117
+width 0 3 274
+width 0 4 126
+width 0 5 143
+width 0 6 125
+width 0 7 103
+width 0 8 111
+width 0 9 101
+width 0 10 127
+width 0 11..=18 0
+width 0 19..=21 81
+width 0 22..=16383 62
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0_);_(* \\(#,##0\\);_(* \\-??_);_(@_)") }
+cell 0 0 4 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 0 7 String("Сумма отгрузки") None s2
+style 3 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 0 8 Empty None s3
+style 4 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.0\\ _₽") }
+cell 0 0 9 Number(0.0) Some("=SUM(K9:K17,K19:K23,K25:K28)") s4
+style 5 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 10 String("руб.") None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.0_);_(* \\(#,##0.0\\);_(* \\-??_);_(@_)") }
+cell 0 0 11 Empty None s6
+cell 0 0 12 Empty None s6
+cell 0 0 13 Empty None s6
+cell 0 0 14 Empty None s6
+cell 0 0 15 Empty None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 0 16 Empty None s7
+cell 0 0 17 Empty None s7
+cell 0 1 1 Empty None s0
+cell 0 1 4 Empty None s0
+style 8 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 1 7 String("Количество к отгрузке") None s8
+style 9 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 1 8 Empty None s9
+style 10 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 1 9 Number(0.0) Some("=SUM(J9:J17,J19:J23,J25:J28)") s10
+cell 0 1 10 String("шт.") None s5
+cell 0 1 11 Empty None s6
+cell 0 1 12 Empty None s6
+cell 0 1 13 Empty None s6
+cell 0 1 14 Empty None s6
+cell 0 1 15 Empty None s6
+cell 0 1 16 Empty None s7
+cell 0 1 17 Empty None s7
+cell 0 2 1 Empty None s1
+cell 0 2 2 Empty None s1
+cell 0 2 3 Empty None s1
+cell 0 2 4 Empty None s1
+cell 0 2 5 Empty None s0
+style 11 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 180, g: 198, b: 231 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 2 7 String("Объем, кг.") None s11
+style 12 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 180, g: 198, b: 231 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 2 8 Empty None s12
+style 13 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 180, g: 198, b: 231 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 2 9 Number(0.0) Some("=SUM(M9:M17,M19:M23,M25:M28)") s13
+style 14 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 180, g: 198, b: 231 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 10 String("кг.") None s14
+cell 0 2 11 Empty None s6
+cell 0 2 12 Empty None s6
+cell 0 2 13 Empty None s6
+cell 0 2 14 Empty None s6
+cell 0 2 15 Empty None s6
+cell 0 2 16 Empty None s7
+cell 0 2 17 Empty None s7
+cell 0 3 1 String("Смородин Виталий") None s1
+cell 0 3 2 Empty None s1
+cell 0 3 3 Empty None s1
+cell 0 3 4 Empty None s1
+cell 0 3 7 String("Объем, м3") None s11
+cell 0 3 8 Empty None s12
+style 15 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 180, g: 198, b: 231 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 3 9 Number(0.0) Some("=SUM(O9:O17,O19:O23,O25:O28)") s15
+cell 0 3 10 String("м3") None s14
+cell 0 3 11 Empty None s6
+cell 0 3 12 Empty None s6
+cell 0 3 13 Empty None s6
+cell 0 3 14 Empty None s6
+cell 0 3 15 Empty None s6
+cell 0 3 16 Empty None s7
+cell 0 3 17 Empty None s7
+cell 0 4 1 String("phone +7-999-467-88-48") None s1
+cell 0 4 2 Empty None s1
+cell 0 4 3 Empty None s1
+cell 0 4 4 Empty None s1
+style 16 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 168, g: 208, b: 140 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 4 7 String("Кол-во паллет") None s16
+style 17 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 168, g: 208, b: 140 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 4 8 Empty None s17
+style 18 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 168, g: 208, b: 140 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0") }
+cell 0 4 9 Number(0.0) Some("=SUM(Q9:Q17,Q19:Q23,Q25:Q28)") s18
+style 19 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 168, g: 208, b: 140 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 10 String("шт.") None s19
+cell 0 4 11 Empty None s6
+cell 0 4 12 Empty None s6
+cell 0 4 13 Empty None s6
+cell 0 4 14 Empty None s6
+cell 0 4 15 Empty None s6
+cell 0 4 16 Empty None s7
+cell 0 4 17 Empty None s7
+cell 0 5 1 String("e-mail smorodin@uniondistribution.eu") None s1
+cell 0 5 11 Empty None s6
+cell 0 5 12 Empty None s6
+cell 0 5 13 Empty None s6
+cell 0 5 14 Empty None s6
+cell 0 5 15 Empty None s6
+cell 0 5 16 Empty None s6
+cell 0 5 17 Empty None s7
+cell 0 5 18 Empty None s7
+style 20 Style { font: Font { name: Some("Cambria"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 1 String("e-mail smorodin@uniondistribution.eu") None s20
+cell 0 6 2 Empty None s20
+cell 0 6 3 String("EAN") None s20
+style 21 Style { font: Font { name: Some("Cambria"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.0_);_(* \\(#,##0.0\\);_(* \\-??_);_(@_)") }
+cell 0 6 4 String("Цена партнера, отсрочка, руб.") None s21
+style 22 Style { font: Font { name: Some("Cambria"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0_);_(* \\(#,##0\\);_(* \\-??_);_(@_)") }
+cell 0 6 5 String("Цена партнера, предоплата, руб.") None s22
+style 23 Style { font: Font { name: Some("Cambria"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 6 6 String("Цена в интернете, руб.") None s23
+cell 0 6 7 String("Фронтальная маржинальность, %") None s21
+cell 0 6 8 String("Наценка партнера, %") None s23
+cell 0 6 9 Empty None s21
+cell 0 6 10 String("Сумма отгрузки, руб.") None s21
+style 24 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.0_);_(* \\(#,##0.0\\);_(* \\-??_);_(@_)") }
+cell 0 6 11 String("Объем, кг.") None s24
+cell 0 6 12 String("Общий, объем, кг.") None s24
+cell 0 6 13 String("Объем, м3") None s24
+cell 0 6 14 String("Общий объем, м3") None s24
+cell 0 6 15 String("Мин. Кол-во в паллете, шт.") None s24
+cell 0 6 16 String("Кол-во паллет") None s24
+style 25 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 6 17 String("Consumption per Month") None s25
+style 26 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 6 18 String("Monthly Cost") None s26
+style 27 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("Артикул") None s27
+style 28 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 1 String("TOSHIBA") None s28
+cell 0 7 2 Empty None s28
+cell 0 7 3 Empty None s28
+cell 0 7 4 Empty None s28
+cell 0 7 5 Empty None s28
+cell 0 7 6 Empty None s28
+cell 0 7 7 Empty None s28
+cell 0 7 8 Empty None s28
+cell 0 7 9 Empty None s28
+style 29 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 10 Empty None s29
+style 30 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.0_);_(* \\(#,##0.0\\);_(* \\-??_);_(@_)") }
+cell 0 7 11 Empty None s30
+style 31 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.0") }
+cell 0 7 12 Empty None s31
+style 32 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 7 13 Empty None s32
+cell 0 7 14 Empty None s32
+style 33 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 7 15 Empty None s33
+cell 0 7 16 Empty None s30
+style 34 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \\-??_);_(@_)") }
+cell 0 7 17 String("") Some("=IF(G8<>\"\",IF(#REF!<>\"\",G8*#REF!,G8*30),\"\")") s34
+cell 0 7 18 String("") Some("=IF(R8<>\"\",R8*#REF!,\"\")") s34
+cell 0 8 0 String("22S1650EV") None s27
+style 35 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 1 String("TOSHIBA 22S1650EV") None s35
+cell 0 8 2 String("6221127010527") None s35
+style 36 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 8 3 String("FHD, T2") None s36
+style 37 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0_ ;[Red]\\-#,##0\\ ") }
+cell 0 8 4 Number(7992.0) None s37
+style 38 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0\\ _ \"руб.\";[Red]\\-#,##0\\ _р\"уб\"") }
+cell 0 8 5 Number(7714.5199999999995) Some("=7832*(100%-1.5%)") s38
+style 39 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0\\ _ \"руб.\";[Red]\\-#,##0\\ _р\"уб\"") }
+cell 0 8 6 Number(9990.0) None s39
+style 40 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 8 7 Number(0.2) Some("=(G9-E9)/G9") s40
+cell 0 8 8 Number(0.25) Some("=(G9-E9)/E9") s40
+style 41 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 8 9 Empty None s41
+style 42 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0\\ _₽") }
+cell 0 8 10 Number(0.0) Some("=J9*E9") s42
+style 43 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.0_);_(* \\(#,##0.0\\);_(* \\-??_);_(@_)") }
+cell 0 8 11 Number(3.3) None s43
+cell 0 8 12 Number(0.0) Some("=L9*J9") s31
+cell 0 8 13 Number(0.02) None s32
+cell 0 8 14 Number(0.0) Some("=N9*J9") s32
+cell 0 8 15 Number(70.0) None s33
+cell 0 8 16 Number(0.0) Some("=J9/P9") s30
+cell 0 8 17 Error(Ref) Some("=IF(G9<>\"\",IF(#REF!<>\"\",G9*#REF!,G9*30),\"\")") s34
+cell 0 8 18 Error(Ref) Some("=IF(R9<>\"\",R9*#REF!,\"\")") s34
+cell 0 9 0 String("32S2855EC") None s27
+cell 0 9 1 String("TOSHIBA 32S2855EC") None s35
+cell 0 9 2 String("6221127015607") None s35
+cell 0 9 3 String("HD-R, DVB-T/T2/C/C2, CI+, 6W+6W, ") None s36
+cell 0 9 4 Number(11192.0) None s37
+cell 0 9 5 Number(10968.0) None s38
+style 44 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0\\ _ \"руб.\";[Red]\\-#,##0\\ _р\"уб\"") }
+cell 0 9 6 Number(13990.0) None s44
+cell 0 9 7 Number(0.2) Some("=(G10-E10)/G10") s40
+cell 0 9 8 Number(0.25) Some("=(G10-E10)/E10") s40
+cell 0 9 9 Empty None s41
+cell 0 9 10 Number(0.0) Some("=J10*E10") s42
+cell 0 9 11 Number(4.0) None s43
+cell 0 9 12 Number(0.0) Some("=L10*J10") s31
+cell 0 9 13 Number(0.06) None s32
+cell 0 9 14 Number(0.0) Some("=N10*J10") s32
+cell 0 9 15 Number(32.0) None s33
+cell 0 9 16 Number(0.0) Some("=J10/P10") s30
+cell 0 9 17 Empty None s34
+cell 0 9 18 Empty None s34
+cell 0 10 0 String("32L5780EC ") None s27
+cell 0 10 1 String("TOSHIBA 32L5780EC ") None s35
+cell 0 10 2 String("6221127013979") None s35
+cell 0 10 3 String("HD-R, SMART, FOXXUM PORTAL , T/T2/C ") None s36
+cell 0 10 4 Number(12792.0) None s37
+cell 0 10 5 Number(12536.0) None s38
+cell 0 10 6 Number(15990.0) None s44
+cell 0 10 7 Number(0.2) Some("=(G11-E11)/G11") s40
+cell 0 10 8 Number(0.25) Some("=(G11-E11)/E11") s40
+cell 0 10 9 Empty None s41
+cell 0 10 10 Number(0.0) Some("=J11*E11") s42
+cell 0 10 11 Number(4.3) None s43
+cell 0 10 12 Number(0.0) Some("=L11*J11") s31
+cell 0 10 13 Number(0.05) None s32
+cell 0 10 14 Number(0.0) Some("=N11*J11") s32
+cell 0 10 15 Number(36.0) None s33
+cell 0 10 16 Number(0.0) Some("=J11/P11") s30
+cell 0 10 17 Error(Ref) Some("=IF(G11<>\"\",IF(#REF!<>\"\",G11*#REF!,G11*30),\"\")") s34
+cell 0 10 18 Error(Ref) Some("=IF(R11<>\"\",R11*#REF!,\"\")") s34
+cell 0 11 0 String("40S2855EC") None s27
+cell 0 11 1 String("TOSHIBA 40S2855EC") None s35
+cell 0 11 2 String("6221127015614") None s35
+cell 0 11 3 String("FULL HD, DVB-T/T2/C/C2, 6W +6W, USB 2.0 - 1 side, HDMI terminals - 2") None s36
+cell 0 11 4 Number(15992.0) None s37
+cell 0 11 5 Number(15672.0) None s38
+cell 0 11 6 Number(19990.0) None s44
+cell 0 11 7 Number(0.2) Some("=(G12-E12)/G12") s40
+cell 0 11 8 Number(0.25) Some("=(G12-E12)/E12") s40
+cell 0 11 9 Empty None s41
+cell 0 11 10 Number(0.0) Some("=J12*E12") s42
+cell 0 11 11 Number(5.6) None s43
+cell 0 11 12 Number(0.0) Some("=L12*J12") s31
+cell 0 11 13 Number(0.08) None s32
+cell 0 11 14 Number(0.0) Some("=N12*J12") s32
+cell 0 11 15 Number(15.0) None s33
+cell 0 11 16 Number(0.0) Some("=J12/P12") s30
+cell 0 11 17 Error(Ref) Some("=IF(G12<>\"\",IF(#REF!<>\"\",G12*#REF!,G12*30),\"\")") s34
+cell 0 11 18 Error(Ref) Some("=IF(R12<>\"\",R12*#REF!,\"\")") s34
+cell 0 12 0 String("43L5780EC ") None s27
+cell 0 12 1 String("TOSHIBA 43L5780EC ") None s35
+cell 0 12 2 String("6221127013986") None s35
+cell 0 12 3 String("FULL HD, SMART, FOXXUM PORTAL , T/T2/C, 10W+10W ") None s36
+cell 0 12 4 Number(20792.0) None s37
+cell 0 12 5 Number(20376.0) None s38
+… 773 more lines, 691 Cells, sha256 640d414e22feaf61bc9d1185c8a3763d54274da1fba3fc654f04a12bf1c430e9

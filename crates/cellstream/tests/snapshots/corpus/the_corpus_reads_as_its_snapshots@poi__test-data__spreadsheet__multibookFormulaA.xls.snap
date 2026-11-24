@@ -1,0 +1,23 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/multibookFormulaA.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some(" ")
+property created Some(Timestamp { seconds: 1222463583 })
+property modified Some(Timestamp { seconds: 1222466228 })
+sheet 0 ASheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(35.0) None s0
+cell 0 0 1 Number(42.0) None s0
+cell 0 1 0 Number(264.0) None s0
+cell 0 2 0 Number(100.0) None s0
+sheet 1 AnotherSheet Visible
+cell 1 0 0 Number(2.0) None s0
+cell 1 0 1 Number(3.0) None s0
+cell 1 1 0 Number(4.0) None s0
+cell 1 1 1 Number(5.0) None s0

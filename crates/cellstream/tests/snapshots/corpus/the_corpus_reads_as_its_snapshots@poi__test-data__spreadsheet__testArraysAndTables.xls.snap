@@ -1,0 +1,126 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/testArraysAndTables.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some(" ")
+property created Some(Timestamp { seconds: 1220029573 })
+property modified Some(Timestamp { seconds: 1220149736 })
+sheet 0 Sheet1 Visible
+width 0 0 86
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Arrays") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("row") None s1
+cell 0 1 2 Number(1.5) Some("={1.5,2.7,3.3,4.9,6.2}") s1
+cell 0 1 3 Number(2.7) None s1
+cell 0 1 4 Number(3.3) None s1
+cell 0 1 5 Number(4.9) None s1
+cell 0 1 6 Number(6.2) None s1
+cell 0 3 0 String("column") None s1
+cell 0 3 1 Number(23.0) Some("={23;24;25;26;27;28}") s1
+cell 0 4 1 Number(24.0) None s1
+cell 0 5 1 Number(25.0) None s1
+cell 0 6 1 Number(26.0) None s1
+cell 0 7 1 Number(27.0) None s1
+cell 0 8 1 Number(28.0) None s1
+cell 0 10 0 String("2 dimensional") None s1
+cell 0 10 2 String("1A") Some("={\"1A\",\"1B\",\"1C\";\"2A\",\"2B\",\"2C\"}") s1
+cell 0 10 3 String("1B") None s1
+cell 0 10 4 String("1C") None s1
+cell 0 11 2 String("2A") None s1
+cell 0 11 3 String("2B") None s1
+cell 0 11 4 String("2C") None s1
+cell 0 14 0 String("array formulas") None s1
+cell 0 15 1 Number(5.0) Some("={1,2,3,4}*{5,6,7,8}") s1
+cell 0 15 2 Number(12.0) None s1
+cell 0 15 3 Number(21.0) None s1
+cell 0 15 4 Number(32.0) None s1
+cell 0 18 1 Number(15.0) Some("={3;4}*{5,6}") s1
+cell 0 18 2 Number(18.0) None s1
+cell 0 19 1 Number(20.0) None s1
+cell 0 19 2 Number(24.0) None s1
+cell 0 22 0 String("Tables") None s0
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 23 0 Empty None s2
+cell 0 24 0 String("row-based") None s1
+cell 0 25 0 String("row input") None s1
+cell 0 25 1 Number(0.0) None s1
+cell 0 25 2 Number(3.0) None s1
+cell 0 25 3 Number(4.0) None s1
+cell 0 25 4 Number(50.0) None s1
+cell 0 26 0 String("formula1") None s1
+cell 0 26 1 String("100a") Some("=B26+100&\"a\"") s1
+cell 0 26 2 String("103a") None s1
+cell 0 26 3 String("104a") None s1
+cell 0 26 4 String("150a") None s1
+cell 0 27 0 String("formula2") None s1
+cell 0 27 1 Number(0.0) Some("=B26*B26") s1
+cell 0 27 2 Number(9.0) None s1
+cell 0 27 3 Number(16.0) None s1
+cell 0 27 4 Number(2500.0) None s1
+cell 0 30 0 String("column-based") None s1
+cell 0 30 1 String("col input") None s1
+cell 0 30 2 String("formula1") None s1
+cell 0 30 3 String("formula2") None s1
+cell 0 30 4 String("formula3") None s1
+cell 0 31 1 Number(0.0) None s1
+cell 0 31 2 Number(100.0) Some("=100-B32") s1
+cell 0 31 3 String("#0#") Some("=\"#\"&B32&\"#\"") s1
+cell 0 31 4 String("100#0#") Some("=C32&D32") s1
+cell 0 32 1 Number(3.0) None s1
+cell 0 32 2 Number(97.0) None s1
+cell 0 32 3 String("#3#") None s1
+cell 0 32 4 String("97#3#") None s1
+cell 0 33 1 Number(4.0) None s1
+cell 0 33 2 Number(96.0) None s1
+cell 0 33 3 String("#4#") None s1
+cell 0 33 4 String("96#4#") None s1
+cell 0 34 1 Number(50.0) None s1
+cell 0 34 2 Number(50.0) None s1
+cell 0 34 3 String("#50#") None s1
+cell 0 34 4 String("50#50#") None s1
+cell 0 37 0 String("row input") None s1
+cell 0 37 1 Number(2.0) None s1
+cell 0 38 0 String("column input") None s1
+cell 0 38 1 String("abc") None s1
+cell 0 39 0 String("formula") None s1
+cell 0 39 1 String("4abc") Some("=B38*B38&B39") s1
+cell 0 39 2 Number(3.0) None s1
+cell 0 39 3 Number(4.0) None s1
+cell 0 39 4 Number(2.0) None s1
+cell 0 39 5 Number(1.5) None s1
+cell 0 40 1 String("aa") None s1
+cell 0 40 2 String("9aa") None s1
+cell 0 40 3 String("16aa") None s1
+cell 0 40 4 String("4aa") None s1
+cell 0 40 5 String("2.25aa") None s1
+cell 0 41 1 String("dd") None s1
+cell 0 41 2 String("9dd") None s1
+cell 0 41 3 String("16dd") None s1
+cell 0 41 4 String("4dd") None s1
+cell 0 41 5 String("2.25dd") None s1
+cell 0 42 1 String("wer") None s1
+cell 0 42 2 String("9wer") None s1
+cell 0 42 3 String("16wer") None s1
+cell 0 42 4 String("4wer") None s1
+cell 0 42 5 String("2.25wer") None s1
+cell 0 43 1 String("ws") None s1
+cell 0 43 2 String("9ws") None s1
+cell 0 43 3 String("16ws") None s1
+cell 0 43 4 String("4ws") None s1
+cell 0 43 5 String("2.25ws") None s1
+cell 0 44 1 String("te") None s1
+cell 0 44 2 String("9te") None s1
+cell 0 44 3 String("16te") None s1
+cell 0 44 4 String("4te") None s1
+cell 0 44 5 String("2.25te") None s1
+cell 0 45 1 String("g") None s1
+cell 0 45 2 String("9g") None s1
+cell 0 45 3 String("16g") None s1
+cell 0 45 4 String("4g") None s1
+cell 0 45 5 String("2.25g") None s1

@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/vba.xlsm
+---
+property title None
+property subject None
+property author Some("Johann Tuffe (jtuffe010814)")
+property keywords None
+property description None
+property last_modified_by Some("Johann Tuffe (jtuffe010814)")
+property created Some(Timestamp { seconds: 1477271803 })
+property modified Some(Timestamp { seconds: 1477271871 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

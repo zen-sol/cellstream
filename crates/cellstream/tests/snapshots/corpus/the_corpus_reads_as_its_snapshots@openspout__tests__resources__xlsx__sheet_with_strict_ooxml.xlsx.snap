@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/xlsx/sheet_with_strict_ooxml.xlsx
+---
+error UnsupportedFormat: the Workbook is xlsx Strict, which cellstream does not read

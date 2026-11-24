@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/vba_shift_jis.xlsm
+---
+property title None
+property subject None
+property author Some("Johann Tuffe (jtuffe010814)")
+property keywords None
+property description None
+property last_modified_by Some("Toshiyuki IIBUN")
+property created Some(Timestamp { seconds: 1477271803 })
+property modified Some(Timestamp { seconds: 1689513445 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible
+sheet 2 Sheet3 Visible

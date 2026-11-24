@@ -1,0 +1,232 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/GeneralFormatTests.xlsx
+---
+property title None
+property subject None
+property author Some("Ken Arnold")
+property keywords None
+property description None
+property last_modified_by Some("Ken Arnold")
+property created Some(Timestamp { seconds: 1257292037 })
+property modified Some(Timestamp { seconds: 1259192226 })
+sheet 0 Flags Visible
+width 0 0 75
+width 0 1 119
+width 0 2 244
+width 0 3..=16383 75
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 0 String("Flag Name") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 1 String("Value") None s1
+cell 0 0 2 String("Description") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 0 String("Title") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 1 String("General Format Tests") None s3
+cell 0 2 0 String("Categories") None s2
+cell 0 2 1 Empty None s2
+cell 0 2 2 String("Run only tests that have this category") None s3
+cell 0 3 0 String("AllColors") None s2
+cell 0 3 1 String("True") None s3
+cell 0 3 2 String("Run the test with all standard colors specified") None s3
+sheet 1 Tests Visible
+width 1 0 140
+width 1 1 128
+width 1 2 103
+width 1 3 91
+width 1 4..=16383 75
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("Result (expected)") None s4
+cell 1 0 1 String("Format") None s4
+cell 1 0 2 String("Value") None s4
+cell 1 0 3 String("Categories") None s4
+style 5 Style { font: Font { name: Some("Lucida Sans Typewriter"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 1 1 0 String("1") Some("=TEXT(C2, B2)") s5
+cell 1 1 1 String("General") None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 2 Number(1.0) None s6
+cell 1 1 3 String("Number") None s2
+cell 1 2 0 String("12") Some("=TEXT(C3, B3)") s5
+cell 1 2 1 String("General") None s5
+cell 1 2 2 Number(12.0) None s6
+cell 1 2 3 String("Number") None s2
+cell 1 3 0 String("123") Some("=TEXT(C4, B4)") s5
+cell 1 3 1 String("General") None s5
+cell 1 3 2 Number(123.0) None s6
+cell 1 3 3 String("Number") None s2
+cell 1 4 0 String("1234") Some("=TEXT(C5, B5)") s5
+cell 1 4 1 String("General") None s5
+cell 1 4 2 Number(1234.0) None s6
+cell 1 4 3 String("Number") None s2
+cell 1 5 0 String("12345") Some("=TEXT(C6, B6)") s5
+cell 1 5 1 String("General") None s5
+cell 1 5 2 Number(12345.0) None s6
+cell 1 5 3 String("Number") None s2
+cell 1 6 0 String("1") Some("=TEXT(C7, B7)") s5
+cell 1 6 1 String("General") None s5
+cell 1 6 2 Number(1.0) None s6
+cell 1 6 3 String("Number") None s2
+cell 1 7 0 String("1.2") Some("=TEXT(C8, B8)") s5
+cell 1 7 1 String("General") None s5
+cell 1 7 2 Number(1.2) None s6
+cell 1 7 3 String("Number") None s2
+cell 1 8 0 String("1.23") Some("=TEXT(C9, B9)") s5
+cell 1 8 1 String("General") None s5
+cell 1 8 2 Number(1.23) None s6
+cell 1 8 3 String("Number") None s2
+cell 1 9 0 String("1.234") Some("=TEXT(C10, B10)") s5
+cell 1 9 1 String("General") None s5
+cell 1 9 2 Number(1.234) None s6
+cell 1 9 3 String("Number") None s2
+cell 1 10 0 String("1.23456789") Some("=TEXT(C11, B11)") s5
+cell 1 10 1 String("General") None s5
+cell 1 10 2 Number(1.23456789) None s6
+cell 1 10 3 String("Number") None s2
+cell 1 11 0 String("1.234567891") Some("=TEXT(C12, B12)") s5
+cell 1 11 1 String("General") None s5
+cell 1 11 2 Number(1.234567891) None s6
+cell 1 11 3 String("Number") None s2
+cell 1 12 0 String("1.234567891") Some("=TEXT(C13, B13)") s5
+cell 1 12 1 String("General") None s5
+cell 1 12 2 Number(1.2345678912) None s6
+cell 1 12 3 String("Number") None s2
+cell 1 13 0 String("1.234567892") Some("=TEXT(C14, B14)") s5
+cell 1 13 1 String("General") None s5
+cell 1 13 2 Number(1.2345678919) None s6
+cell 1 13 3 String("Number") None s2
+cell 1 14 0 String("1") Some("=TEXT(C15, B15)") s5
+cell 1 14 1 String("General") None s5
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 1 14 2 Number(1.0) None s7
+cell 1 14 3 String("Number") None s2
+cell 1 15 0 String("10") Some("=TEXT(C16, B16)") s5
+cell 1 15 1 String("General") None s5
+cell 1 15 2 Number(10.0) None s7
+cell 1 15 3 String("Number") None s2
+cell 1 16 0 String("10000000000") Some("=TEXT(C17, B17)") s5
+cell 1 16 1 String("General") None s5
+cell 1 16 2 Number(10000000000.0) None s7
+cell 1 16 3 String("Number") None s2
+cell 1 17 0 String("1E+11") Some("=TEXT(C18, B18)") s5
+cell 1 17 1 String("General") None s5
+cell 1 17 2 Number(100000000000.0) None s7
+cell 1 17 3 String("Number") None s2
+cell 1 18 0 String("1.1E+11") Some("=TEXT(C19, B19)") s5
+cell 1 18 1 String("General") None s5
+cell 1 18 2 Number(110000000000.0) None s7
+cell 1 18 3 String("Number") None s2
+cell 1 19 0 String("1.12E+11") Some("=TEXT(C20, B20)") s5
+cell 1 19 1 String("General") None s5
+cell 1 19 2 Number(112000000000.0) None s7
+cell 1 19 3 String("Number") None s2
+cell 1 20 0 String("1.123E+11") Some("=TEXT(C21, B21)") s5
+cell 1 20 1 String("General") None s5
+cell 1 20 2 Number(112300000000.0) None s7
+cell 1 20 3 String("Number") None s2
+cell 1 21 0 String("1.12345E+11") Some("=TEXT(C22, B22)") s5
+cell 1 21 1 String("General") None s5
+cell 1 21 2 Number(112345000000.0) None s7
+cell 1 21 3 String("Number") None s2
+cell 1 22 0 String("1.12345E+11") Some("=TEXT(C23, B23)") s5
+cell 1 22 1 String("General") None s5
+cell 1 22 2 Number(112345100000.0) None s7
+cell 1 22 3 String("Number") None s2
+cell 1 23 0 String("1.12346E+11") Some("=TEXT(C24, B24)") s5
+cell 1 23 1 String("General") None s5
+cell 1 23 2 Number(112345900000.0) None s7
+cell 1 23 3 String("Number") None s2
+cell 1 24 0 String("0.1") Some("=TEXT(C25, B25)") s5
+cell 1 24 1 String("General") None s5
+cell 1 24 2 Number(0.1) None s7
+cell 1 24 3 String("Number") None s2
+cell 1 25 0 String("0.01") Some("=TEXT(C26, B26)") s5
+cell 1 25 1 String("General") None s5
+cell 1 25 2 Number(0.01) None s7
+cell 1 25 3 String("Number") None s2
+cell 1 26 0 String("0.000000001") Some("=TEXT(C27, B27)") s5
+cell 1 26 1 String("General") None s5
+cell 1 26 2 Number(1e-9) None s7
+cell 1 26 3 String("Number") None s2
+cell 1 27 0 String("1E-10") Some("=TEXT(C28, B28)") s5
+cell 1 27 1 String("General") None s5
+cell 1 27 2 Number(1e-10) None s7
+cell 1 27 3 String("Number") None s2
+cell 1 28 0 String("1.1E-10") Some("=TEXT(C29, B29)") s5
+cell 1 28 1 String("General") None s5
+cell 1 28 2 Number(1.1e-10) None s7
+cell 1 28 3 String("Number") None s2
+cell 1 29 0 String("1.12E-10") Some("=TEXT(C30, B30)") s5
+cell 1 29 1 String("General") None s5
+cell 1 29 2 Number(1.12e-10) None s7
+cell 1 29 3 String("Number") None s2
+cell 1 30 0 String("1.123E-10") Some("=TEXT(C31, B31)") s5
+cell 1 30 1 String("General") None s5
+cell 1 30 2 Number(1.123e-10) None s7
+cell 1 30 3 String("Number") None s2
+cell 1 31 0 String("1.12345E-10") Some("=TEXT(C32, B32)") s5
+cell 1 31 1 String("General") None s5
+cell 1 31 2 Number(1.12345e-10) None s7
+cell 1 31 3 String("Number") None s2
+cell 1 32 0 String("1.12345E-10") Some("=TEXT(C33, B33)") s5
+cell 1 32 1 String("General") None s5
+cell 1 32 2 Number(1.123451e-10) None s7
+cell 1 32 3 String("Number") None s2
+cell 1 33 0 String("1.12346E-10") Some("=TEXT(C34, B34)") s5
+cell 1 33 1 String("General") None s5
+cell 1 33 2 Number(1.123459e-10) None s7
+cell 1 33 3 String("Number") None s2
+cell 1 34 0 String("0") Some("=TEXT(C35, B35)") s5
+cell 1 34 1 String("General") None s5
+cell 1 34 2 Number(0.0) None s6
+cell 1 34 3 String("Number") None s2
+cell 1 35 0 String("-1") Some("=TEXT(C36, B36)") s5
+cell 1 35 1 String("General") None s5
+cell 1 35 2 Number(-1.0) None s6
+cell 1 35 3 String("Number") None s2
+cell 1 36 0 String("-12") Some("=TEXT(C37, B37)") s5
+cell 1 36 1 String("General") None s5
+cell 1 36 2 Number(-12.0) None s6
+cell 1 36 3 String("Number") None s2
+cell 1 37 0 String("-123") Some("=TEXT(C38, B38)") s5
+cell 1 37 1 String("General") None s5
+cell 1 37 2 Number(-123.0) None s6
+cell 1 37 3 String("Number") None s2
+cell 1 38 0 String("-1234") Some("=TEXT(C39, B39)") s5
+cell 1 38 1 String("General") None s5
+cell 1 38 2 Number(-1234.0) None s6
+cell 1 38 3 String("Number") None s2
+cell 1 39 0 String("-12345") Some("=TEXT(C40, B40)") s5
+cell 1 39 1 String("General") None s5
+cell 1 39 2 Number(-12345.0) None s6
+cell 1 39 3 String("Number") None s2
+cell 1 40 0 String("-1") Some("=TEXT(C41, B41)") s5
+cell 1 40 1 String("General") None s5
+cell 1 40 2 Number(-1.0) None s6
+cell 1 40 3 String("Number") None s2
+cell 1 41 0 String("-1.2") Some("=TEXT(C42, B42)") s5
+cell 1 41 1 String("General") None s5
+cell 1 41 2 Number(-1.2) None s6
+cell 1 41 3 String("Number") None s2
+cell 1 42 0 String("-1.23") Some("=TEXT(C43, B43)") s5
+cell 1 42 1 String("General") None s5
+cell 1 42 2 Number(-1.23) None s6
+cell 1 42 3 String("Number") None s2
+cell 1 43 0 String("-1.234") Some("=TEXT(C44, B44)") s5
+cell 1 43 1 String("General") None s5
+cell 1 43 2 Number(-1.234) None s6
+cell 1 43 3 String("Number") None s2
+cell 1 44 0 String("-1.23456789") Some("=TEXT(C45, B45)") s5
+cell 1 44 1 String("General") None s5
+cell 1 44 2 Number(-1.23456789) None s6
+cell 1 44 3 String("Number") None s2
+cell 1 45 0 String("-1.234567891") Some("=TEXT(C46, B46)") s5
+cell 1 45 1 String("General") None s5
+cell 1 45 2 Number(-1.234567891) None s6
+cell 1 45 3 String("Number") None s2
+cell 1 46 0 String("-1.234567891") Some("=TEXT(C47, B47)") s5
+cell 1 46 1 String("General") None s5
+cell 1 46 2 Number(-1.2345678912) None s6
+cell 1 46 3 String("Number") None s2
+cell 1 47 0 String("-1.234567892") Some("=TEXT(C48, B48)") s5
+… 381 more lines, 378 Cells, sha256 b46da6456f09d95764ac51afe6778da7ec7af0e31f3aedcead49205e7fa43f74

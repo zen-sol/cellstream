@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/poi-fuzz.xls
+---
+error Corrupt: the SummaryInformation of the xls is broken: the property set is past the stream (part 'SummaryInformation')

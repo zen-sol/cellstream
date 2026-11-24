@@ -1,0 +1,276 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/29982.xls
+---
+property title None
+property subject None
+property author Some("Vladimir Michels")
+property keywords None
+property description None
+property last_modified_by Some("tech-corp")
+property created Some(Timestamp { seconds: 991417339 })
+property modified Some(Timestamp { seconds: 1127952857 })
+sheet 0 Plan1 Visible
+width 0 0 72
+width 0 1 46
+width 0 2 38
+width 0 3 262
+width 0 4 22
+width 0 5 87
+width 0 6 80
+width 0 7 51
+width 0 8 43
+width 0 9 136
+width 0 10 460
+width 0 11..=255 64
+style 0 Style { font: Font { name: Some("Trebuchet MS"), size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("GERENCIAMENTO PELAS DIRETRIZES - DATASUL TECNOLOGIA") None s0
+style 1 Style { font: Font { name: Some("Trebuchet MS"), size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Empty None s1
+cell 0 0 2 Empty None s1
+cell 0 0 3 Empty None s1
+cell 0 0 4 Empty None s1
+cell 0 0 5 Empty None s1
+cell 0 0 6 Empty None s1
+cell 0 0 7 Empty None s1
+cell 0 0 8 Empty None s1
+cell 0 0 9 Empty None s1
+style 2 Style { font: Font { name: Some("Trebuchet MS"), size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 10 Empty None s2
+style 3 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Meta Financeira / Econômica") None s3
+style 4 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Empty None s4
+style 5 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 Empty None s5
+style 6 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 3 String("Última Atualização Documento") None s6
+style 7 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 4 Empty None s7
+cell 0 1 5 Empty None s7
+cell 0 1 6 Empty None s7
+cell 0 1 7 Empty None s7
+cell 0 1 8 Empty None s7
+style 8 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 9 Empty None s8
+style 9 Style { font: Font { name: Some("Trebuchet MS"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 10 String("% Completo das Diretrizes do Diretor") None s9
+style 10 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 0 1 11 Number(7.168538277299949) Some("=(SUM(C10:C257))") s10
+style 11 Style { font: Font { name: Some("Trebuchet MS"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 Number(2005.0) None s11
+style 12 Style { font: Font { name: Some("Trebuchet MS"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("R$ 12,6 M") None s12
+style 13 Style { font: Font { name: Some("Trebuchet MS"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 Empty None s13
+style 14 Style { font: Font { name: Some("Trebuchet MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 3 String("Atendimento a Cliente") None s14
+style 15 Style { font: Font { name: Some("Trebuchet MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 4 Empty None s15
+style 16 Style { font: Font { name: Some("Trebuchet MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 2 5 Date(Date { year: 2005, month: 9, day: 19 }) None s16
+cell 0 2 6 Empty None s16
+style 17 Style { font: Font { name: Some("Trebuchet MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 2 7 Empty None s17
+cell 0 2 8 Empty None s17
+style 18 Style { font: Font { name: Some("Trebuchet MS"), size: Some(17.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 128 }) }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 2 9 Date(Date { year: 2005, month: 9, day: 28 }) Some("=MAX(F3:I8)") s18
+style 19 Style { font: Font { name: Some("Trebuchet MS"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 10 Empty None s19
+style 20 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 11 Number(13.0) Some("=(COUNTIF(A10:A257,\"<>\"))") s20
+cell 0 3 0 Empty None s11
+style 21 Style { font: Font { name: Some("Trebuchet MS"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 Empty None s21
+style 22 Style { font: Font { name: Some("Trebuchet MS"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 2 Empty None s22
+cell 0 3 3 String("Serviços") None s14
+cell 0 3 4 Empty None s15
+cell 0 3 5 Date(Date { year: 2005, month: 9, day: 28 }) None s16
+cell 0 3 6 Empty None s16
+cell 0 3 7 Empty None s17
+cell 0 3 8 Empty None s17
+style 23 Style { font: Font { name: Some("Trebuchet MS"), size: Some(17.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 128 }) }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 9 Empty None s23
+style 24 Style { font: Font { name: Some("Trebuchet MS"), size: Some(30.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 128 }) }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+cell 0 3 10 Number(0.5514260213307653) Some("=L2/L3") s24
+cell 0 4 0 Empty None s11
+style 25 Style { font: Font { name: Some("Trebuchet MS"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 1 Empty None s25
+style 26 Style { font: Font { name: Some("Trebuchet MS"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 2 Empty None s26
+cell 0 4 3 String("Produto & Novos Negócios") None s14
+cell 0 4 4 Empty None s15
+cell 0 4 5 Date(Date { year: 2005, month: 9, day: 23 }) None s16
+cell 0 4 6 Empty None s16
+cell 0 4 7 Empty None s17
+cell 0 4 8 Empty None s17
+cell 0 4 9 Empty None s23
+style 27 Style { font: Font { name: Some("Trebuchet MS"), size: Some(30.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 128 }) }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+cell 0 4 10 Empty None s27
+cell 0 5 0 Number(2007.0) None s11
+style 28 Style { font: Font { name: Some("Trebuchet MS"), size: Some(14.0), bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 102, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 String("R$ 15 M") None s28
+cell 0 5 2 Empty None s28
+cell 0 5 3 String("Desenvolvimento") None s14
+cell 0 5 4 Empty None s15
+cell 0 5 5 Date(Date { year: 2005, month: 7, day: 21 }) None s16
+cell 0 5 6 Empty None s16
+cell 0 5 7 Empty None s17
+cell 0 5 8 Empty None s17
+cell 0 5 9 Empty None s23
+style 29 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 10 Empty None s29
+cell 0 6 0 Empty None s11
+cell 0 6 1 Empty None s28
+cell 0 6 2 Empty None s28
+cell 0 6 3 String("Marketing + Operações + Ouvidoria") None s14
+style 30 Style { font: Font { name: Some("Trebuchet MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 4 Empty None s30
+style 31 Style { font: Font { name: Some("Trebuchet MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 6 5 Date(Date { year: 2005, month: 9, day: 28 }) None s31
+style 32 Style { font: Font { name: Some("Trebuchet MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 6 6 Empty None s32
+cell 0 6 7 Empty None s32
+style 33 Style { font: Font { name: Some("Trebuchet MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 6 8 Empty None s33
+cell 0 6 9 Empty None s23
+cell 0 6 10 Empty None s29
+cell 0 7 0 Empty None s11
+cell 0 7 1 Empty None s28
+cell 0 7 2 Empty None s28
+cell 0 7 3 String("Organização") None s14
+cell 0 7 4 Empty None s15
+cell 0 7 5 Date(Date { year: 2005, month: 6, day: 16 }) None s16
+cell 0 7 6 Empty None s16
+cell 0 7 7 Empty None s17
+cell 0 7 8 Empty None s17
+cell 0 7 9 Empty None s23
+cell 0 7 10 Empty None s29
+style 34 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.5), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 0 String("Diretriz Diretor") None s34
+style 35 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 1 String("Prazo") None s35
+cell 0 8 2 String("%") None s34
+cell 0 8 3 String("Diretriz Gerencial") None s34
+style 36 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.5), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 4 String("C") None s36
+cell 0 8 5 String("Gerência") None s34
+cell 0 8 6 String("Coord") None s34
+cell 0 8 7 String("Prazo") None s35
+cell 0 8 8 String("%") None s34
+style 37 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.5), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 9 String("Estratégia") None s37
+cell 0 8 10 String("Observações / Anomalias / Ações Corretivas") None s37
+style 38 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 0 String("1. Desenvolver permantemente a força de vendas") None s38
+style 39 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("mmm-yy") }
+cell 0 9 1 Date(Date { year: 2005, month: 12, day: 1 }) None s39
+style 40 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("0.0%") }
+cell 0 9 2 Number(0.6) Some("=SUM(I10:I16)/COUNTIF(D10:D16,\"<>\")") s40
+style 41 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 3 String("1.2 Acompanhar e Alinhar as FDIS estratégicas para Tecnologia, com foco para 2005: SP Capital, Bandeirantes e Rio Grande do Sul.\n=> Verificar Pré-Venda exclusivo BAND ou outras FDIS SP.") None s41
+style 42 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 4 String("X") None s42
+cell 0 9 5 String("Marketing & Operações") None s42
+cell 0 9 6 String("Operações") None s42
+style 43 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("mmm-yy") }
+cell 0 9 7 Date(Date { year: 2005, month: 12, day: 31 }) None s43
+style 44 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("0%") }
+cell 0 9 8 Number(0.75) Some("=IF(E10=\"x\",IF(MONTH(TODAY())=12,1/12,MONTH(TODAY())/12))") s44
+cell 0 9 9 String("E100, E600, E700") None s41
+style 45 Style { font: Font { name: Some("Trebuchet MS"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 10 String("Schroeder: a. GWA\nElemar: a. Bandeirantes Campinas; b. Centro Sul; c. Centro Norte; d. Minas Gerais e. Bandeirantes RJ;\nCesar: a. WA; b. Paraná; c. Metropolitana; d. Santa Catarina; e. Morumbi\n[JUN/05] Entrevistados candidatos à vaga. Contratação suspensa.\n[JUL/05] Indicados Roberto kalili e Orli para a vaga de pré-venda em SP. Medida reforçada em reunião de revisão de planejamento. E \u{f0f0} Pleitear junto a Datasul Corporação a possibilidade de nomear contas de clientes para a FDES Tecnologia no sistema de CRM.\n\n") None s45
+style 46 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 10 0 Empty None s46
+style 47 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("mmm-yy") }
+cell 0 10 1 Empty None s47
+style 48 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("0.0%") }
+cell 0 10 2 Empty None s48
+cell 0 10 3 String("1.4 Ampliar rede de indicadores de negócios fora da base de clientes DATASUL - foco em empresas de consultoria em TI sedimentas, GED, Qualidade;") None s41
+cell 0 10 4 Empty None s42
+cell 0 10 5 String("Marketing & Operações") None s42
+cell 0 10 6 String("Operações") None s42
+cell 0 10 7 Date(Date { year: 2005, month: 12, day: 1 }) None s43
+cell 0 10 8 Number(0.5) None s44
+cell 0 10 9 String("E606; E610") None s41
+cell 0 10 10 String("AVANTI PRIMA - OK\nINDICADORES DE NEGóCIO - Quality Progress, LS Serviços - OK \nProblemas com DATASUL sobre contrato e papel FDES\nCOMPSYS - falta contrato\n[ABR/05] Aproximamos a Quality Progress da FDIS SC GESTECH\n[JUN/05] Conta de e-mail da COMPSYS saiu finalmente 5 meses depois. E Em julho a Compsys declinou.\n[JUL/05] Parceria com a BSI. Contatos com o BVQI. \n[AGO/05] Acompanhamos a CHERTO e INTERDEVICE. Mais chances com a CHERTO.\n[SET/05] Intensificando atuação com a HandHeld, objetivando fortalecimento do Data Collection") None s41
+cell 0 11 0 Empty None s46
+cell 0 11 1 Empty None s47
+cell 0 11 2 Empty None s48
+cell 0 11 3 String("1.6 Revisar permanentemente KIT DE VENDAS de Produtos e Serviços PORTUGUÊS ") None s41
+cell 0 11 4 String("X") None s42
+cell 0 11 5 String("Marketing & Operações") None s42
+cell 0 11 6 String("Marketing") None s42
+cell 0 11 7 Date(Date { year: 2005, month: 12, day: 1 }) None s43
+cell 0 11 8 Number(0.75) Some("=IF(E12=\"x\",IF(MONTH(TODAY())=12,1/12,MONTH(TODAY())/12))") s44
+cell 0 11 9 String("E700") None s41
+cell 0 11 10 String("[JAN/05] - Revisão KICK-OFF. Audit Trail + SQL.\n[FEV/05] - Revisão db.Decision. Novos slides DataViewer. WebDesk novos insumos na qualidade.\n[ABR/05] - Novo padrão de folhetaria.") None s45
+cell 0 12 0 Empty None s46
+cell 0 12 1 Empty None s47
+cell 0 12 2 Empty None s48
+cell 0 12 3 String("1.7 Desenvolver Trilha de Conhecimento oficial junto a UNIVERSIDADE para Vendedores e Pré-Vendas da Macro-Oferta de ECM") None s41
+cell 0 12 4 Empty None s42
+cell 0 12 5 String("Marketing & Operações") None s42
+cell 0 12 6 String("Operações") None s42
+cell 0 12 7 Date(Date { year: 2005, month: 3, day: 1 }) None s43
+cell 0 12 8 Number(1.0) None s44
+cell 0 12 9 String("E700") None s41
+cell 0 12 10 String("Treinamentos Gravados + Prova de Certificação\n[MAR/05] Trilha ECM e Trilha Tecnologia estruturadas. Próximo passo gravar conteúdos.\n[MAI/05] Contratação da Qaulity Progress para um dos treinamentos (foco Qualidade).\n[MAI/05] Comissão de Desenvolvimento de Mercado concluiu que a TRILHE deve ficar pronta até 30 de Junho.\n[JUN/05] Trilha em desenvolvimento.\n[JUL/05] 4 treinamentos gravados. WebDesk Básico, Workflow, Qualidade e Audit Trail\n[AGO/05] treinamentos gravados. Falta efetivação da prova de certificação.\n[SET/05] Finalizada medida.") None s41
+cell 0 13 0 Empty None s46
+cell 0 13 1 Empty None s47
+cell 0 13 2 Empty None s48
+cell 0 13 3 String("1.8 REVISAR Treinamento de Vendas de Tecnologia, com foco no que há de novo em 2005 e APLICAR  nas FDIS estratégicas in-company e gravar sessão no CENTRA para as demais e acessos futuros.") None s41
+cell 0 13 4 Empty None s42
+cell 0 13 5 String("Marketing & Operações") None s42
+cell 0 13 6 String("Operações") None s42
+cell 0 13 7 Date(Date { year: 2005, month: 4, day: 1 }) None s43
+cell 0 13 8 Number(0.7) None s44
+cell 0 13 9 String("E700") None s41
+cell 0 13 10 String("[FEV/05] - Material revisado. Realizado na DatasulSC\n[MAR/05] - DatasulSP, novos vendedores e CentroNorteRS\n[ABR/05] CentroNorteRS, Metropolitana e WA\n[MAI/05] CentroSulRS\nFaltam BAND, Minas e Paraná.") None s45
+cell 0 14 0 Empty None s46
+cell 0 14 1 Empty None s47
+cell 0 14 2 Empty None s48
+cell 0 14 3 String("1.9 Participar das agendas de Grupos de Usuários DATASUL apresentando nossas soluções") None s41
+cell 0 14 4 Empty None s42
+cell 0 14 5 String("Marketing & Operações") None s42
+cell 0 14 6 String("Operações") None s42
+cell 0 14 7 Date(Date { year: 2005, month: 12, day: 1 }) None s43
+cell 0 14 8 Number(0.2) None s44
+cell 0 14 9 String("E700") None s41
+cell 0 14 10 String("META: 5 participações.\n[MAI/05] - PALESTRA GURS - OK. Palestra agendada no GUDIP para julho.\n[JUL/05] Palestra GUDIP prorrogada para Setembro.\n") None s45
+cell 0 15 0 Empty None s46
+cell 0 15 1 Empty None s47
+cell 0 15 2 Empty None s48
+cell 0 15 3 String("1.10  Identificar canal para venda de serviço, especialmente fora da base, considerando nossas soluções para governança de TI.") None s41
+cell 0 15 4 Empty None s42
+cell 0 15 5 String("Marketing & Operações") None s42
+cell 0 15 6 String("Operações") None s42
+cell 0 15 7 Date(Date { year: 2005, month: 12, day: 1 }) None s43
+cell 0 15 8 Number(0.3) None s44
+cell 0 15 9 String("E006, E110, E606") None s41
+cell 0 15 10 Empty None s45
+cell 0 16 0 Empty None s46
+cell 0 16 1 Empty None s47
+cell 0 16 2 Empty None s48
+cell 0 16 3 String("1.11 Acompanhar forecast e desempenho de vendas da inciativa de vendas fora da base de WMS, DC e TMS - foco base QAD. Com espaço para Audit Trail e Data Viewer além de serviços.") None s41
+cell 0 16 4 String("X") None s42
+cell 0 16 5 String("Marketing & Operações") None s42
+cell 0 16 6 String("Operações") None s42
+cell 0 16 7 Date(Date { year: 2005, month: 12, day: 1 }) None s43
+cell 0 16 8 Number(0.75) Some("=IF(E17=\"x\",IF(MONTH(TODAY())=12,1/12,MONTH(TODAY())/12))") s44
+cell 0 16 9 String("E606;") None s41
+cell 0 16 10 String("[DEZ/05] - Vendedor Paulo Miqui. 20% do custo. Reuniões mensais com forecast.\n[MAR/05] - Finalmente o contrato de Sales Partner saiu. Mique indicou Delphi para WebDesk.\n[MAI/05] - Não está funcionando!\n[JUN/05] - Paulo Miqui desligou-se. Medida suspensa.") None s45
+cell 0 17 0 Empty None s46
+cell 0 17 1 Empty None s47
+cell 0 17 2 Empty None s48
+cell 0 17 3 String("1.12 Reajustar preços de produtos na tabela de preços considerando indicadores econômicos e esforço de vendas.") None s41
+cell 0 17 4 Empty None s42
+cell 0 17 5 String("Marketing & Operações") None s42
+cell 0 17 6 String("Operações") None s42
+cell 0 17 7 Date(Date { year: 2005, month: 3, day: 1 }) None s43
+cell 0 17 8 Number(1.0) None s44
+cell 0 17 9 String("E810") None s41
+cell 0 17 10 String("[MAR/05] - Reajuste do WebDesk acima do IGP-M negociado para Abril com a corporação.\n[MAI/05] - Tabela WEBDESK reajustada em 15%. ERP em 10%.") None s45
+style 49 Style { font: Font { name: Some("Trebuchet MS"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+… 3200 more lines, 3125 Cells, sha256 1280866252ef1d34e8b79edd88d2071b1ce5f41c4fe829b63790544f5aa7eed3

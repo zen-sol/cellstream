@@ -1,0 +1,244 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/57231_MixedGasReport.xls
+---
+property title Some("Ultra Probe 9000 Air Loss Guess-Timator V3.0")
+property subject None
+property author Some("Mike Goforth")
+property keywords None
+property description Some("Mike Goforth \r\nDelphi\r\nP.O. Box 92700 MD 690\r\nRochester NY 14692-8800\r\nMike.Goforth@Delphi.com\r\n(585) 647 7761")
+property last_modified_by Some("Support")
+property created Some(Timestamp { seconds: 965648773 })
+property modified Some(Timestamp { seconds: 1396289184 })
+sheet 0 Cost Visible
+width 0 0 20
+width 0 1 197
+width 0 2 72
+width 0 3 112
+width 0 4 221
+width 0 5 25
+width 0 6 175
+width 0 7 82
+width 0 8 26
+width 0 9..=22 64
+width 0 23..=24 0
+width 0 25..=255 64
+style 0 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Empty None s0
+style 1 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("Copyright 2008 by UE Systems Inc. Patent Pending.") Some("=Translations!$A$42") s1
+style 2 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 0 3 Empty None s2
+cell 0 0 4 Empty None s0
+cell 0 0 5 Empty None s0
+style 3 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 0 6 String(" ") None s3
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+cell 0 0 10 Empty None s0
+cell 0 0 11 Empty None s0
+cell 0 0 12 Empty None s0
+cell 0 0 13 Empty None s0
+cell 0 0 14 Empty None s0
+cell 0 0 16 Empty None s0
+cell 0 0 17 Empty None s0
+cell 0 0 18 Empty None s0
+cell 0 0 19 Empty None s0
+cell 0 0 20 Empty None s0
+cell 0 0 21 Empty None s0
+cell 0 0 22 Empty None s0
+cell 0 0 23 String("USD") None s0
+cell 0 0 24 Empty None s0
+cell 0 0 25 Empty None s0
+cell 0 0 26 Empty None s0
+cell 0 0 27 Empty None s0
+cell 0 0 28 Empty None s0
+cell 0 0 29 Empty None s0
+cell 0 0 30 Empty None s0
+cell 0 0 31 Empty None s0
+cell 0 0 32 Empty None s0
+cell 0 0 33 Empty None s0
+cell 0 0 34 Empty None s0
+cell 0 0 35 Empty None s0
+cell 0 1 1 Empty None s0
+style 4 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("This is for the year") Some("=Translations!$A$103") s4
+style 5 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 1 3 Number(2012.0) None s5
+cell 0 1 5 Empty None s0
+cell 0 1 6 Empty None s0
+cell 0 1 7 Empty None s0
+cell 0 1 8 Empty None s0
+cell 0 1 9 Empty None s0
+cell 0 1 10 Empty None s0
+cell 0 1 11 Empty None s0
+cell 0 1 12 Empty None s0
+cell 0 1 13 Empty None s0
+cell 0 1 14 Empty None s0
+cell 0 1 15 Empty None s0
+cell 0 1 16 Empty None s0
+cell 0 1 17 Empty None s0
+cell 0 1 18 Empty None s0
+cell 0 1 19 Empty None s0
+cell 0 1 20 Empty None s0
+cell 0 1 21 Empty None s0
+cell 0 1 22 Empty None s0
+cell 0 1 23 String("standard") None s0
+cell 0 1 24 String("Other") Some("='Coefficient Table'!A8") s0
+cell 0 1 25 Empty None s0
+cell 0 1 26 Empty None s0
+cell 0 1 27 Empty None s0
+cell 0 1 28 Empty None s0
+cell 0 1 29 Empty None s0
+cell 0 1 30 Empty None s0
+cell 0 1 31 Empty None s0
+cell 0 1 32 Empty None s0
+cell 0 2 1 Empty None s0
+style 6 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 Empty None s6
+cell 0 2 3 Empty None s2
+cell 0 2 4 Empty None s0
+cell 0 2 5 Empty None s0
+cell 0 2 6 Empty None s0
+cell 0 2 7 Empty None s0
+cell 0 2 8 Empty None s0
+cell 0 2 9 Empty None s0
+cell 0 2 10 Empty None s0
+cell 0 2 11 Empty None s0
+cell 0 2 12 Empty None s0
+cell 0 2 13 Empty None s0
+cell 0 2 14 Empty None s0
+cell 0 2 15 Empty None s0
+cell 0 2 16 Empty None s0
+cell 0 2 17 Empty None s0
+cell 0 2 18 Empty None s0
+cell 0 2 19 Empty None s0
+cell 0 2 20 Empty None s0
+cell 0 2 21 Empty None s0
+cell 0 2 22 Empty None s0
+cell 0 2 23 Empty None s0
+cell 0 2 24 String("Alabama") Some("='Coefficient Table'!A9") s0
+cell 0 2 25 Empty None s0
+cell 0 2 26 Empty None s0
+cell 0 2 27 Empty None s0
+cell 0 2 28 Empty None s0
+cell 0 2 29 Empty None s0
+cell 0 2 30 Empty None s0
+cell 0 2 31 Empty None s0
+cell 0 2 32 Empty None s0
+cell 0 2 33 Empty None s0
+cell 0 2 34 Empty None s0
+style 7 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 String("Cost Calculations") Some("=Translations!$A$104") s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 2 Empty None s8
+cell 0 3 3 Empty None s8
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 4 Empty None s9
+cell 0 3 5 Empty None s0
+cell 0 3 6 Empty None s0
+cell 0 3 7 Empty None s0
+cell 0 3 8 Empty None s0
+cell 0 3 9 Empty None s0
+cell 0 3 10 Empty None s0
+cell 0 3 11 Empty None s0
+cell 0 3 12 Empty None s0
+cell 0 3 13 Empty None s0
+cell 0 3 14 Empty None s0
+cell 0 3 15 Empty None s0
+cell 0 3 16 Empty None s0
+cell 0 3 17 Empty None s0
+cell 0 3 18 Empty None s0
+cell 0 3 19 Empty None s0
+cell 0 3 20 Empty None s0
+cell 0 3 21 Empty None s0
+cell 0 3 22 Empty None s0
+cell 0 3 23 Empty None s0
+cell 0 3 24 String("Alaska") Some("='Coefficient Table'!A10") s0
+cell 0 3 25 Empty None s0
+cell 0 3 26 Empty None s0
+cell 0 3 27 Empty None s0
+cell 0 3 28 Empty None s0
+cell 0 3 29 Empty None s0
+cell 0 3 30 Empty None s0
+cell 0 3 31 Empty None s0
+cell 0 3 32 Empty None s0
+cell 0 3 33 Empty None s0
+cell 0 3 34 Empty None s0
+style 10 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 1 Empty None s10
+style 11 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 2 String("Location =") Some("=Translations!$A$105&\" =\"") s11
+style 12 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 4 3 String("New York") None s12
+style 13 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 4 Empty None s13
+cell 0 4 5 Empty None s0
+cell 0 4 6 Empty None s0
+cell 0 4 7 Empty None s0
+cell 0 4 8 Empty None s0
+cell 0 4 9 Empty None s0
+cell 0 4 10 Empty None s0
+cell 0 4 11 Empty None s0
+cell 0 4 12 Empty None s0
+cell 0 4 13 Empty None s0
+cell 0 4 14 Empty None s0
+cell 0 4 15 Empty None s0
+cell 0 4 16 Empty None s0
+cell 0 4 17 Empty None s0
+cell 0 4 18 Empty None s0
+cell 0 4 19 Empty None s0
+cell 0 4 20 Empty None s0
+cell 0 4 21 Empty None s0
+cell 0 4 22 Empty None s0
+cell 0 4 23 Empty None s0
+cell 0 4 24 String("Arizona") Some("='Coefficient Table'!A11") s0
+cell 0 4 25 Empty None s0
+cell 0 4 26 Empty None s0
+cell 0 4 27 Empty None s0
+cell 0 4 28 Empty None s0
+cell 0 4 29 Empty None s0
+cell 0 4 30 Empty None s0
+cell 0 4 31 Empty None s0
+cell 0 4 32 Empty None s0
+cell 0 4 33 Empty None s0
+cell 0 4 34 Empty None s0
+style 14 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 Empty None s14
+style 15 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 2 String("Electricity Cost =") Some("=Translations!$A$106&\" =\"") s15
+style 16 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 5 3 Number(0.12) None s16
+style 17 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 4 String("Per kWh") Some("=Translations!$A$111&\" kWh\"") s17
+cell 0 5 5 Empty None s0
+cell 0 5 6 Empty None s0
+cell 0 5 7 Empty None s0
+cell 0 5 8 Empty None s0
+cell 0 5 9 Empty None s0
+cell 0 5 10 Empty None s0
+cell 0 5 11 Empty None s0
+cell 0 5 12 Empty None s0
+cell 0 5 13 Empty None s0
+cell 0 5 14 Empty None s0
+cell 0 5 15 Empty None s0
+cell 0 5 16 Empty None s0
+cell 0 5 17 Empty None s0
+cell 0 5 18 Empty None s0
+cell 0 5 19 Empty None s0
+cell 0 5 20 Empty None s0
+cell 0 5 21 Empty None s0
+cell 0 5 22 Empty None s0
+cell 0 5 23 Empty None s0
+cell 0 5 24 String("Arkansas") Some("='Coefficient Table'!A12") s0
+cell 0 5 25 Empty None s0
+cell 0 5 26 Empty None s0
+cell 0 5 27 Empty None s0
+cell 0 5 28 Empty None s0
+cell 0 5 29 Empty None s0
+cell 0 5 30 Empty None s0
+cell 0 5 31 Empty None s0
+cell 0 5 32 Empty None s0
+cell 0 5 33 Empty None s0
+… 80976 more lines, 79516 Cells, sha256 d725d2b9fe45b6329797e7c1ef492c39ecf6312f0803583244dafee59931997c

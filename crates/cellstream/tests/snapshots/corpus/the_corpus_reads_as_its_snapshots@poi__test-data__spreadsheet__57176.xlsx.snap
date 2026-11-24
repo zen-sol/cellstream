@@ -1,0 +1,29 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/57176.xlsx
+---
+property title None
+property subject None
+property author Some("zellerc")
+property keywords None
+property description None
+property last_modified_by Some("plesingr")
+property created Some(Timestamp { seconds: 1361266575 })
+property modified Some(Timestamp { seconds: 1415031911 })
+sheet 0 TestDefinedName Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("This is \"TestDefinedName\"") None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 1 0 Empty None s0
+cell 0 1 1 Empty None s0
+cell 0 1 2 Empty None s0
+cell 0 1 3 Empty None s0
+cell 0 1 4 Empty None s0
+cell 0 2 0 Empty None s0
+cell 0 2 1 Empty None s0
+cell 0 2 2 Empty None s0
+cell 0 2 3 Empty None s0
+cell 0 2 4 Empty None s0

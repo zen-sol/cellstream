@@ -1,0 +1,25 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/xlsx/sheet_with_different_numeric_value_dates.xlsx
+---
+property title None
+property subject None
+property author Some("Adrien")
+property keywords None
+property description None
+property last_modified_by Some("Adrien")
+property created Some(Timestamp { seconds: 1445581472 })
+property modified Some(Timestamp { seconds: 1445640051 })
+sheet 0 Sheet1 Visible
+width 0 0..=1 129
+width 0 2 112
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 0 0 Date(Date { year: 2015, month: 9, day: 1 }) None s0
+cell 0 0 1 Date(Date { year: 2015, month: 9, day: 2 }) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yyyy\\ hh:mm") }
+cell 0 0 2 DateTime(DateTime { date: Date { year: 2015, month: 9, day: 1 }, hour: 22, minute: 23, second: 0, microsecond: 0 }) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yyyy\\ hh:mm:ss") }
+cell 0 1 0 DateTime(DateTime { date: Date { year: 1900, month: 2, day: 28 }, hour: 23, minute: 59, second: 59, microsecond: 0 }) None s2
+cell 0 1 1 DateTime(DateTime { date: Date { year: 1900, month: 3, day: 1 }, hour: 0, minute: 0, second: 0, microsecond: 0 }) None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy h:mm") }
+cell 0 1 2 Number(60.458333333333336) None s3

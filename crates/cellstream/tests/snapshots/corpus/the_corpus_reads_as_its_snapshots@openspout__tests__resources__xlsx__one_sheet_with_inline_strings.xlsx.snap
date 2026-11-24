@@ -1,0 +1,39 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/xlsx/one_sheet_with_inline_strings.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1414117739 })
+property modified None
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("s1 - A1") None s0
+cell 0 0 1 String("s1 - B1") None s0
+cell 0 0 2 String("s1 - C1") None s0
+cell 0 0 3 String("s1 - D1") None s0
+cell 0 0 4 String("s1 - E1") None s0
+cell 0 1 0 String("s1 - A2") None s0
+cell 0 1 1 String("s1 - B2") None s0
+cell 0 1 2 String("s1 - C2") None s0
+cell 0 1 3 String("s1 - D2") None s0
+cell 0 1 4 String("s1 - E2") None s0
+cell 0 2 0 String("s1 - A3") None s0
+cell 0 2 1 String("s1 - B3") None s0
+cell 0 2 2 String("s1 - C3") None s0
+cell 0 2 3 String("s1 - D3") None s0
+cell 0 2 4 String("s1 - E3") None s0
+cell 0 3 0 String("s1 - A4") None s0
+cell 0 3 1 String("s1 - B4") None s0
+cell 0 3 2 String("s1 - C4") None s0
+cell 0 3 3 String("s1 - D4") None s0
+cell 0 3 4 String("s1 - E4") None s0
+cell 0 4 0 String("s1 - A5") None s0
+cell 0 4 1 String("s1 - B5") None s0
+cell 0 4 2 String("s1 - C5") None s0
+cell 0 4 3 String("s1 - D5") None s0
+cell 0 4 4 String("s1 - E5") None s0

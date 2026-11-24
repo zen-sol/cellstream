@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/44200.xls
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("Yegor Kozlov")
+property created Some(Timestamp { seconds: 845336008 })
+property modified Some(Timestamp { seconds: 1199986009 })
+sheet 0 Sheet1 Visible

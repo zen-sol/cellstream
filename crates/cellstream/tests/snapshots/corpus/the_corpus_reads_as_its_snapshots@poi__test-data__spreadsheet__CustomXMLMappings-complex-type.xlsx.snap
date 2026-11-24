@@ -1,0 +1,99 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/CustomXMLMappings-complex-type.xlsx
+---
+property title None
+property subject None
+property author Some("roberto")
+property keywords None
+property description None
+property last_modified_by Some("lka")
+property created Some(Timestamp { seconds: 1247231216 })
+property modified Some(Timestamp { seconds: 1517934065 })
+sheet 0 Foglio1 Visible
+width 0 4..=12 80
+width 0 13..=17 87
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 4 String("ID") None s0
+cell 0 3 5 String("Name") None s0
+cell 0 3 6 String("RootElement") None s0
+cell 0 3 7 String("SchemaID") None s0
+cell 0 3 8 String("ShowImportExportValidationErrors") None s0
+cell 0 3 9 String("AutoFit") None s0
+cell 0 3 10 String("Append") None s0
+cell 0 3 11 String("PreserveSortAFLayout") None s0
+cell 0 3 12 String("PreserveFormat") None s0
+cell 0 3 13 String("DataBindingName") None s0
+cell 0 3 14 String("FileBinding") None s0
+cell 0 3 15 String("ConnectionID") None s0
+cell 0 3 16 String("FileBindingName") None s0
+cell 0 3 17 String("DataBindingLoadMode") None s0
+cell 0 4 4 Number(1.0) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 4 5 Empty None s1
+cell 0 4 6 Empty None s1
+cell 0 4 7 Empty None s1
+cell 0 4 8 String("false") None s0
+cell 0 4 9 String("false") None s0
+cell 0 4 10 String("false") None s0
+cell 0 4 11 String("false") None s0
+cell 0 4 12 String("false") None s0
+cell 0 4 13 Empty None s1
+cell 0 4 14 String("false") None s0
+cell 0 4 15 Number(0.0) None s0
+cell 0 4 16 Empty None s1
+cell 0 4 17 Number(0.0) None s0
+cell 0 5 4 Number(2.0) None s0
+cell 0 5 8 String("false") None s0
+cell 0 5 9 String("false") None s0
+cell 0 5 10 String("false") None s0
+cell 0 5 11 String("false") None s0
+cell 0 5 12 String("false") None s0
+cell 0 5 14 String("false") None s0
+cell 0 5 15 Number(0.0) None s0
+cell 0 5 17 Number(0.0) None s0
+cell 0 6 4 Number(3.0) None s0
+cell 0 6 8 String("false") None s0
+cell 0 6 9 String("false") None s0
+cell 0 6 10 String("false") None s0
+cell 0 6 11 String("false") None s0
+cell 0 6 12 String("false") None s0
+cell 0 6 14 String("false") None s0
+cell 0 6 15 Number(0.0) None s0
+cell 0 6 17 Number(0.0) None s0
+cell 0 7 4 Number(4.0) None s0
+cell 0 7 8 String("false") None s0
+cell 0 7 9 String("false") None s0
+cell 0 7 10 String("false") None s0
+cell 0 7 11 String("false") None s0
+cell 0 7 12 String("false") None s0
+cell 0 7 14 String("false") None s0
+cell 0 7 15 Number(0.0) None s0
+cell 0 7 17 Number(0.0) None s0
+cell 0 8 4 Number(5.0) None s0
+cell 0 8 8 String("false") None s0
+cell 0 8 9 String("false") None s0
+cell 0 8 10 String("false") None s0
+cell 0 8 11 String("false") None s0
+cell 0 8 12 String("false") None s0
+cell 0 8 14 String("false") None s0
+cell 0 8 15 Number(0.0) None s0
+cell 0 8 17 Number(0.0) None s0
+sheet 1 Foglio2 Visible
+width 1 2..=4 80
+width 1 7 79
+cell 1 1 7 String("Namespace") None s0
+cell 1 2 7 Empty None s1
+cell 1 4 2 String("ID") None s0
+cell 1 4 3 String("Unmapped Column") None s0
+cell 1 4 4 String("SchemaRef") None s0
+cell 1 4 5 String("Namespace") None s0
+cell 1 5 2 Number(1.0) None s0
+cell 1 5 4 Empty None s1
+cell 1 5 5 Empty None s1
+cell 1 6 2 Number(2.0) None s0
+cell 1 7 2 Number(3.0) None s0
+cell 1 8 2 Number(4.0) None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 10 3 String("[This text should be cleared if the table expands]") None s2
+sheet 2 Foglio3 Visible

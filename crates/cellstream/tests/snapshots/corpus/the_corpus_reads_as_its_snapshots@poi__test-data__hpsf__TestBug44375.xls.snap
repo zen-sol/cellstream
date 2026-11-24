@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/hpsf/TestBug44375.xls
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("lpoublan")
+property created Some(Timestamp { seconds: 1068241796 })
+property modified Some(Timestamp { seconds: 1202402163 })
+sheet 0 sheet1 Visible
+width 0 0..=10 62
+sheet 1 sheet2 Visible
+width 1 0..=10 62

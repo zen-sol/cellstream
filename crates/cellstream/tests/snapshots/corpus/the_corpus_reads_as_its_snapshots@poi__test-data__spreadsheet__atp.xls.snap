@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/atp.xls
+---
+property title None
+property subject None
+property author Some("Yegor Kozlov")
+property keywords None
+property description None
+property last_modified_by Some("Yegor Kozlov")
+property created Some(Timestamp { seconds: 1290681255 })
+property modified Some(Timestamp { seconds: 1290698687 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("delta") None s0
+cell 0 0 1 Number(0.0) Some("=DELTA(1.3,1.5)") s0
+cell 0 1 0 String("complex") None s0
+cell 0 1 1 String("2+4i") Some("=COMPLEX(2,4)") s0
+cell 0 2 0 String("isodd") None s0
+cell 0 2 1 Bool(false) Some("=ISODD(2)") s0
+cell 0 3 0 String("iseven") None s0
+cell 0 3 1 Bool(true) Some("=ISEVEN(2)") s0
+cell 0 4 0 String("mround") None s0
+cell 0 4 1 Number(9.0) Some("=MROUND(10,3)") s0
+cell 0 5 0 String("imln") None s0
+cell 0 5 1 String("1.497866136777+1.10714871779409i") Some("=IMLN(B2)") s0
+cell 0 6 0 String("imexp") None s0
+cell 0 6 1 String("-4.82980938326939-5.59205609364098i") Some("=IMEXP(B2)") s0

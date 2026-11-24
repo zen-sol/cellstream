@@ -1,0 +1,40 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/56482.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1399026453 })
+property modified Some(Timestamp { seconds: -11644473600 })
+sheet 0 Sheet1 Visible
+width 0 0..=255 81
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("red") None s0
+cell 0 1 0 String("green") None s0
+cell 0 2 0 String("blue") None s0
+cell 0 3 0 String("orange") None s0
+cell 0 4 0 String("yellow") None s0
+cell 0 4 3 String("red") None s0
+cell 0 5 3 String("green") None s0
+cell 0 6 3 String("blue") None s0
+cell 0 7 3 String("orange") None s0
+cell 0 8 3 String("yellow") None s0
+cell 0 12 7 String("red") None s0
+cell 0 13 7 String("green") None s0
+cell 0 14 7 String("blue") None s0
+cell 0 15 7 String("orange") None s0
+cell 0 16 7 String("yellow") None s0
+cell 0 18 10 String("red") None s0
+cell 0 19 0 String("red") None s0
+cell 0 19 10 String("green") None s0
+cell 0 20 0 String("green") None s0
+cell 0 20 10 String("blue") None s0
+cell 0 21 0 String("blue") None s0
+cell 0 21 10 String("orange") None s0
+cell 0 22 0 String("orange") None s0
+cell 0 22 10 String("yellow") None s0
+cell 0 23 0 String("yellow") None s0

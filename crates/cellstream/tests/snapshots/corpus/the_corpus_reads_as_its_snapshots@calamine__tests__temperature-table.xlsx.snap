@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/temperature-table.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("Carroll, William")
+property created Some(Timestamp { seconds: 1604956298 })
+property modified Some(Timestamp { seconds: 1617711461 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("label") None s0
+style 1 Style { font: Font { name: Some("Helvetica Neue"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("value") None s1
+cell 0 1 0 String("celsius") None s0
+cell 0 1 1 Number(22.2222) None s1
+cell 0 2 0 String("fahrenheit") None s0
+cell 0 2 1 Number(72.0) None s0
+sheet 1 Sheet2 Visible
+cell 1 0 0 String("label2") None s0
+cell 1 0 1 String("value2") None s1
+cell 1 1 0 String("something") None s0
+cell 1 1 1 Number(12.5) None s1
+cell 1 2 0 String("else") None s0
+cell 1 2 1 Number(64.0) None s0

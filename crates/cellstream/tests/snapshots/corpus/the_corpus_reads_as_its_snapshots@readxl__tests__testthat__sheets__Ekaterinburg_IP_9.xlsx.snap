@@ -1,0 +1,225 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/readxl/tests/testthat/sheets/Ekaterinburg_IP_9.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 СПАРК - Список Visible
+width 0 0 210
+width 0 1 112
+width 0 2..=3 210
+width 0 4..=5 112
+width 0 6 133
+width 0 7..=8 210
+width 0 9 168
+width 0 10 210
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 0 String("СПАРК - Список ") None s0
+cell 0 1 10 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 3 0 String("ФИО") None s1
+cell 0 3 1 String("Дата регистрации") None s1
+cell 0 3 2 String("Отрасль") None s1
+cell 0 3 3 String("ОKВЭД") None s1
+cell 0 3 4 String("ОКПО") None s1
+cell 0 3 5 String("ИНН") None s1
+cell 0 3 6 String("ОГРНИП") None s1
+cell 0 3 7 String("ОКФС") None s1
+cell 0 3 8 String("ОКОПФ") None s1
+cell 0 3 9 String("Регион") None s1
+cell 0 3 10 String("Важная информация") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 4 0 String("Аббасов Илал Газанфар Оглы") None s2
+cell 0 4 1 String("27.05.2004") None s2
+cell 0 4 2 String("Розничная торговля фруктами, овощами и картофелем") None s2
+cell 0 4 3 String("52.21 (основной), 52.11, 52.12, 52.22, 52.23, 52.24, 52.26, 52.27, 52.33, 55.3, 55.4, 55.5, 60.21, 60.23, 60.24") None s2
+cell 0 4 4 String("90193989") None s2
+cell 0 4 5 String("666400272572") None s2
+cell 0 4 6 String("304667414800060") None s2
+cell 0 4 7 String("Частная собственность") None s2
+cell 0 4 8 String("") None s2
+cell 0 4 9 String("Свердловская область") None s2
+cell 0 4 10 String("") None s2
+cell 0 5 0 String("Абдрахманов Руслан Барьевич") None s2
+cell 0 5 1 String("21.05.2004") None s2
+cell 0 5 2 String("Торговля автомобильными деталями, узлами и принадлежностями") None s2
+cell 0 5 3 String("50.30 (основной), 50.20, 51.11.2, 60.22, 60.24.2, 63.11.2, 63.30, 63.40, 74.13.1, 74.14, 74.83") None s2
+cell 0 5 4 String("63060353") None s2
+cell 0 5 5 String("665900365424") None s2
+cell 0 5 6 String("304665914200042") None s2
+cell 0 5 7 String("Частная собственность") None s2
+cell 0 5 8 String("") None s2
+cell 0 5 9 String("Свердловская область") None s2
+cell 0 5 10 String("") None s2
+cell 0 6 0 String("Абдулкеримов Тигран Низамудинович") None s2
+cell 0 6 1 String("13.04.2004") None s2
+cell 0 6 2 String("Техническое обслуживание и ремонт легковых автомобилей") None s2
+cell 0 6 3 String("50.20.1 (основной), 20.40, 51.21.3, 51.31, 51.38.21, 51.39.1, 51.42.5, 55.52, 60.24.1, 51.47.36") None s2
+cell 0 6 4 String("142421650") None s2
+cell 0 6 5 String("667106775975") None s2
+cell 0 6 6 String("304667110400023") None s2
+cell 0 6 7 String("Частная собственность") None s2
+cell 0 6 8 String("") None s2
+cell 0 6 9 String("Свердловская область") None s2
+cell 0 6 10 String("") None s2
+cell 0 7 0 String("Абдыев Ниязи Садраддин Оглы") None s2
+cell 0 7 1 String("12.03.2004") None s2
+cell 0 7 2 String("Розничная торговля фруктами, овощами и картофелем") None s2
+cell 0 7 3 String("52.21 (основной), 52.48.32") None s2
+cell 0 7 4 String("65127099") None s2
+cell 0 7 5 String("666000025064") None s2
+cell 0 7 6 String("304665907200170") None s2
+cell 0 7 7 String("Частная собственность") None s2
+cell 0 7 8 String("") None s2
+cell 0 7 9 String("Свердловская область") None s2
+cell 0 7 10 String("") None s2
+cell 0 8 0 String("Абелян Владимир Суренович") None s2
+cell 0 8 1 String("27.04.2004") None s2
+cell 0 8 2 String("Розничная торговля мукой и макаронными изделиями") None s2
+cell 0 8 3 String("52.27.31 (основной), 51.31, 51.33, 51.34, 51.35, 51.37, 51.38, 52.21, 52.26, 52.27.1, 52.27.33, 52.27.34, 52.27.35, 52.44.2, 60.21") None s2
+cell 0 8 4 String("61649465") None s2
+cell 0 8 5 String("666400628300") None s2
+cell 0 8 6 String("304667411800094") None s2
+cell 0 8 7 String("Частная собственность") None s2
+cell 0 8 8 String("") None s2
+cell 0 8 9 String("Свердловская область") None s2
+cell 0 8 10 String("") None s2
+cell 0 9 0 String("Абзалова Ляля Фанзаровна") None s2
+cell 0 9 1 String("26.03.2004") None s2
+cell 0 9 2 String("Розничная торговля мужской, женской и детской одеждой") None s2
+cell 0 9 3 String("52.42.1 (основной)") None s2
+cell 0 9 4 String("125789939") None s2
+cell 0 9 5 String("667113994488") None s2
+cell 0 9 6 String("304667108600109") None s2
+cell 0 9 7 String("Частная собственность") None s2
+cell 0 9 8 String("") None s2
+cell 0 9 9 String("Свердловская область") None s2
+cell 0 9 10 String("") None s2
+cell 0 10 0 String("Абрамов Иван Александрович") None s2
+cell 0 10 1 String("26.04.2004") None s2
+cell 0 10 2 String("Деятельность ресторанов и кафе") None s2
+cell 0 10 3 String("55.30 (основной), 51.43, 55.22, 52.11") None s2
+cell 0 10 4 String("81748876") None s2
+cell 0 10 5 String("666000103918") None s2
+cell 0 10 6 String("304667011700145") None s2
+cell 0 10 7 String("Частная собственность") None s2
+cell 0 10 8 String("") None s2
+cell 0 10 9 String("Свердловская область") None s2
+cell 0 10 10 String("") None s2
+cell 0 11 0 String("Абрамов Игорь Леонидович") None s2
+cell 0 11 1 String("31.05.2004") None s2
+cell 0 11 2 String("Неспециализированная оптовая торговля незамороженными пищевыми  продуктами, напитками и табачными изделиями") None s2
+cell 0 11 3 String("51.39.2 (основной), 70.20.2") None s2
+cell 0 11 4 String("63062240") None s2
+cell 0 11 5 String("666300921512") None s2
+cell 0 11 6 String("304667315200051") None s2
+cell 0 11 7 String("Частная собственность") None s2
+cell 0 11 8 String("Индивидуальные предприниматели") None s2
+cell 0 11 9 String("Свердловская область") None s2
+cell 0 11 10 String("") None s2
+cell 0 12 0 String("Абрамов Михаил Алексеевич") None s2
+cell 0 12 1 String("26.03.2004") None s2
+cell 0 12 2 String("Оптовая торговля прочими пищевыми продуктами") None s2
+cell 0 12 3 String("51.38.2 (основной), 45.21, 45.31, 51.39, 51.47.3, 51.70, 52.12, 52.25.1, 52.25.2, 52.26, 63.11, 63.40, 74.20.1, 74.40, 74.84") None s2
+cell 0 12 4 String("125789912") None s2
+cell 0 12 5 String("667112486185") None s2
+cell 0 12 6 String("304667108600087") None s2
+cell 0 12 7 String("Частная собственность") None s2
+cell 0 12 8 String("") None s2
+cell 0 12 9 String("Свердловская область") None s2
+cell 0 12 10 String("") None s2
+cell 0 13 0 String("Абрамова Анна Николаевна") None s2
+cell 0 13 1 String("27.02.2004") None s2
+cell 0 13 2 String("Образование для взрослых и прочие виды образования, не включенные в другие группировки") None s2
+cell 0 13 3 String("80.42 (основной), 52.6, 74.20.11, 85.32, 93.0, 93.05") None s2
+cell 0 13 4 String("125443242") None s2
+cell 0 13 5 String("666006160704") None s2
+cell 0 13 6 String("304667005800051") None s2
+cell 0 13 7 String("Частная собственность") None s2
+cell 0 13 8 String("Индивидуальные предприниматели") None s2
+cell 0 13 9 String("Свердловская область") None s2
+cell 0 13 10 String("") None s2
+cell 0 14 0 String("Абрамович Борис Зямович") None s2
+cell 0 14 1 String("01.03.2004") None s2
+cell 0 14 2 String("Деятельность прочего сухопутного пассажирского транспорта") None s2
+cell 0 14 3 String("60.23 (основной), 60.22") None s2
+cell 0 14 4 String("125766335") None s2
+cell 0 14 5 String("666003591043") None s2
+cell 0 14 6 String("304667306100117") None s2
+cell 0 14 7 String("Частная собственность") None s2
+cell 0 14 8 String("") None s2
+cell 0 14 9 String("Свердловская область") None s2
+cell 0 14 10 String(" Исключен из Статрегистра ИП от 31.01.2014 ") None s2
+cell 0 15 0 String("Абрашкин Василий Святославович") None s2
+cell 0 15 1 String("05.03.2004") None s2
+cell 0 15 2 String("Деятельность гостиниц без ресторанов") None s2
+cell 0 15 3 String("55.12 (основной), 41.00.2, 70.11.1, 70.11.2, 70.12.1, 70.12.2, 70.12.3, 70.20.1, 70.20.2, 70.3, 70.31, 70.31.1, 70.31.11, 70.31.12, 70.31.22") None s2
+cell 0 15 4 String("63047527") None s2
+cell 0 15 5 String("666300763680") None s2
+cell 0 15 6 String("304667306500072") None s2
+cell 0 15 7 String("Частная собственность") None s2
+cell 0 15 8 String("") None s2
+cell 0 15 9 String("Свердловская область") None s2
+cell 0 15 10 String("") None s2
+cell 0 16 0 String("Абросимова Елена Александровна") None s2
+cell 0 16 1 String("09.03.2004") None s2
+cell 0 16 2 String("Оптовая торговля одеждой, включая нательное белье, и обувью") None s2
+cell 0 16 3 String("51.42 (основной), 51.41, 51.45, 51.47, 52.33, 52.41, 52.42, 52.43, 52.48, 51.4") None s2
+cell 0 16 4 String("125783547") None s2
+cell 0 16 5 String("665800458379") None s2
+cell 0 16 6 String("304665806900033") None s2
+cell 0 16 7 String("Частная собственность") None s2
+cell 0 16 8 String("") None s2
+cell 0 16 9 String("Свердловская область") None s2
+cell 0 16 10 String("") None s2
+cell 0 17 0 String("Абросимова Ольга Максимовна") None s2
+cell 0 17 1 String("27.05.2004") None s2
+cell 0 17 2 String("Оптовая торговля парфюмерными и косметическими товарами") None s2
+cell 0 17 3 String("51.45 (основной), 51.44, 52.2, 52.33, 51.3") None s2
+cell 0 17 4 String("139942846") None s2
+cell 0 17 5 String("665801350931") None s2
+cell 0 17 6 String("304665814800081") None s2
+cell 0 17 7 String("Частная собственность") None s2
+cell 0 17 8 String("") None s2
+cell 0 17 9 String("Свердловская область") None s2
+cell 0 17 10 String("") None s2
+cell 0 18 0 String("Абшилава Экатерина Феликсовна") None s2
+cell 0 18 1 String("18.03.2004") None s2
+cell 0 18 2 String("Деятельность прочих мест для временного проживания") None s2
+cell 0 18 3 String("55.2 (основной), 52.42, 55.1, 70.2") None s2
+cell 0 18 4 String("125001169") None s2
+cell 0 18 5 String("666201515774") None s2
+cell 0 18 6 String("304667207800020") None s2
+cell 0 18 7 String("Частная собственность") None s2
+cell 0 18 8 String("") None s2
+cell 0 18 9 String("Свердловская область") None s2
+cell 0 18 10 String("") None s2
+cell 0 19 0 String("Аванесов Самвел Григорьевич") None s2
+cell 0 19 1 String("25.05.2004") None s2
+cell 0 19 2 String("Производство отделочных работ") None s2
+cell 0 19 3 String("45.4 (основной), 45.21, 51.17.1, 51.18.27, 51.36, 51.37, 51.38.2, 51.70, 65.23.1, 52.62") None s2
+cell 0 19 4 String("90193130") None s2
+cell 0 19 5 String("667007195123") None s2
+cell 0 19 6 String("304667014600011") None s2
+cell 0 19 7 String("Частная собственность") None s2
+cell 0 19 8 String("") None s2
+cell 0 19 9 String("Свердловская область") None s2
+cell 0 19 10 String("") None s2
+cell 0 20 0 String("Авдеев Анатолий Германович") None s2
+cell 0 20 1 String("09.03.2004") None s2
+cell 0 20 2 String("Сдача внаем собственного недвижимого имущества") None s2
+cell 0 20 3 String("70.2 (основной), 51.38.2, 51.47.21, 52.12, 70.3, 74.14, 74.40, 74.8, 74.84") None s2
+cell 0 20 4 String("125775709") None s2
+cell 0 20 5 String("667329762708") None s2
+cell 0 20 6 String("304667306900082") None s2
+cell 0 20 7 String("Частная собственность") None s2
+cell 0 20 8 String("") None s2
+cell 0 20 9 String("Свердловская область") None s2
+cell 0 20 10 String("") None s2
+… 23919 more lines, 23916 Cells, sha256 63295a9db02e15149fafa369ff598e56b3ca778b53976eca6bd7a15b550c29c9

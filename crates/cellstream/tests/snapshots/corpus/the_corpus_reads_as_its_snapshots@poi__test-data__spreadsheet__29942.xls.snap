@@ -1,0 +1,223 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/29942.xls
+---
+property title Some("")
+property subject Some("")
+property author Some("Ward Morris")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Ward Morris")
+property created Some(Timestamp { seconds: 1087496390 })
+property modified Some(Timestamp { seconds: 1089203575 })
+sheet 0 Sheet1 Visible
+width 0 0..=1 63
+width 0 2 251
+width 0 3 63
+width 0 4 76
+width 0 5..=255 63
+style 0 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 0 String("CustomerId") None s0
+cell 0 0 1 String("ProductId") None s0
+cell 0 0 2 String("BriefDescription") None s0
+cell 0 0 3 String("FullDescription") None s0
+cell 0 0 4 String("ProductStatus") None s0
+cell 0 0 5 String("MfgIdNum") None s0
+cell 0 0 6 String("UmIdNum") None s0
+cell 0 0 7 String("Weight") None s0
+cell 0 0 8 String("Length") None s0
+cell 0 0 9 String("Height") None s0
+cell 0 0 10 String("Width") None s0
+cell 0 0 11 String("LotControl") None s0
+cell 0 0 12 String("ExpDate") None s0
+cell 0 0 13 String("MixedProduct") None s0
+cell 0 0 14 String("EachQty") None s0
+cell 0 0 15 String("CaseQty") None s0
+cell 0 0 16 String("PalletQty") None s0
+cell 0 0 17 String("NmfcIdNum") None s0
+cell 0 0 18 String("AltProductId") None s0
+cell 0 0 19 String("KitProduct") None s0
+cell 0 0 20 String("ProductType") None s0
+cell 0 0 21 String("Hazmat") None s0
+cell 0 0 22 String("BranchName1") None s0
+cell 0 0 23 String("BranchName2") None s0
+cell 0 0 24 String("BranchName3") None s0
+cell 0 0 25 String("BranchName4") None s0
+cell 0 0 26 String("BranchName5") None s0
+cell 0 0 27 String("HoldReasonCode1") None s0
+cell 0 0 28 String("HoldReasonCode2") None s0
+cell 0 0 29 String("HoldReasonCode3") None s0
+cell 0 0 30 String("HoldReasonCode4") None s0
+cell 0 0 31 String("HoldReasonCode5") None s0
+cell 0 0 32 String("BinType1") None s0
+cell 0 0 33 String("BinType2") None s0
+cell 0 0 34 String("BinType3") None s0
+cell 0 0 35 String("BinType4") None s0
+cell 0 0 36 String("BinType5") None s0
+cell 0 0 37 String("ZoneCode1") None s0
+cell 0 0 38 String("ZoneCode2") None s0
+cell 0 0 39 String("ZoneCode3") None s0
+cell 0 0 40 String("ZoneCode4") None s0
+cell 0 0 41 String("ZoneCode5") None s0
+cell 0 0 42 String("CcOnEmpty") None s0
+cell 0 0 43 String("CustomName1") None s0
+cell 0 0 44 String("CustomName2") None s0
+cell 0 0 45 String("CustomName3") None s0
+cell 0 0 46 String("CustomName4") None s0
+cell 0 0 47 String("CustomName5") None s0
+cell 0 0 48 String("CustomDataType1") None s0
+cell 0 0 49 String("CustomDataType2") None s0
+cell 0 0 50 String("CustomDataType3") None s0
+cell 0 0 51 String("CustomDataType4") None s0
+cell 0 0 52 String("CustomDataType5") None s0
+cell 0 0 53 String("CustomLen1") None s0
+cell 0 0 54 String("CustomLen2") None s0
+cell 0 0 55 String("CustomLen3") None s0
+cell 0 0 56 String("CustomLen4") None s0
+cell 0 0 57 String("CustomLen5") None s0
+cell 0 0 58 String("UnitPrice") None s0
+cell 0 0 59 String("OrderBy") None s0
+cell 0 0 60 String("SpecialUmType") None s0
+cell 0 0 61 String("UniqueLot") None s0
+cell 0 0 62 String("ControlNumReqd") None s0
+cell 0 0 63 String("ControlNumUnique") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 64 Empty None s1
+cell 0 1 0 String("AKG") None s1
+style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 1 String("114057") None s2
+style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 2 String("Aluminum Fin Coil 0.15 x 57 mm") None s3
+cell 0 1 3 Empty None s1
+cell 0 1 4 String("A") None s1
+cell 0 1 5 String("AKG") None s1
+cell 0 1 6 String("EA") None s1
+cell 0 1 7 Number(10.0) None s1
+cell 0 1 8 Number(10.0) None s1
+cell 0 1 9 Number(10.0) None s1
+cell 0 1 10 Number(10.0) None s1
+cell 0 1 11 String("N") None s1
+cell 0 1 12 String("N") None s1
+cell 0 1 13 String("N") None s1
+cell 0 1 14 Number(1.0) None s1
+cell 0 1 15 Number(0.0) None s1
+cell 0 1 16 Number(0.0) None s1
+cell 0 1 17 String("0000") None s1
+cell 0 1 18 String(" ") None s1
+cell 0 1 19 String("N") None s1
+cell 0 1 20 Number(2.0) None s1
+cell 0 1 21 String("N") None s1
+cell 0 1 22 String("MEBANE") None s1
+cell 0 1 23 String(" ") None s1
+cell 0 1 24 String(" ") None s1
+cell 0 1 25 String(" ") None s1
+cell 0 1 26 String(" ") None s1
+cell 0 1 27 String("Customer") None s1
+cell 0 1 28 String(" ") None s1
+cell 0 1 29 String(" ") None s1
+cell 0 1 30 String(" ") None s1
+cell 0 1 31 String(" ") None s1
+cell 0 1 32 String("Standard") None s1
+cell 0 1 33 String(" ") None s1
+cell 0 1 34 String(" ") None s1
+cell 0 1 35 String(" ") None s1
+cell 0 1 36 String(" ") None s1
+cell 0 1 37 String("Standard") None s1
+cell 0 1 38 String(" ") None s1
+cell 0 1 39 String(" ") None s1
+cell 0 1 40 String(" ") None s1
+cell 0 1 41 String(" ") None s1
+cell 0 1 42 String("N") None s1
+cell 0 1 43 String(" ") None s1
+cell 0 1 44 String(" ") None s1
+cell 0 1 45 String(" ") None s1
+cell 0 1 46 String(" ") None s1
+cell 0 1 47 String(" ") None s1
+cell 0 1 48 String(" ") None s1
+cell 0 1 49 String(" ") None s1
+cell 0 1 50 String(" ") None s1
+cell 0 1 51 String(" ") None s1
+cell 0 1 52 String(" ") None s1
+cell 0 1 53 String(" ") None s1
+cell 0 1 54 String("  ") None s1
+cell 0 1 55 String(" ") None s1
+cell 0 1 56 String(" ") None s1
+cell 0 1 57 String(" ") None s1
+cell 0 1 58 Number(10.0) None s1
+cell 0 1 59 String("P") None s1
+cell 0 1 60 Number(0.0) None s1
+cell 0 1 61 String("N") None s1
+cell 0 1 62 String("N") None s1
+cell 0 1 63 String("N") None s1
+cell 0 1 64 Empty None s1
+cell 0 2 0 String("AKG") None s1
+cell 0 2 1 String("114063") None s2
+cell 0 2 2 String("Aluminum Fin Coil 62 mm") None s3
+cell 0 2 3 Empty None s1
+cell 0 2 4 String("A") None s1
+cell 0 2 5 String("AKG") None s1
+cell 0 2 6 String("EA") None s1
+cell 0 2 7 Number(10.0) None s1
+cell 0 2 8 Number(10.0) None s1
+cell 0 2 9 Number(10.0) None s1
+cell 0 2 10 Number(10.0) None s1
+cell 0 2 11 String("N") None s1
+cell 0 2 12 String("N") None s1
+cell 0 2 13 String("N") None s1
+cell 0 2 14 Number(1.0) None s1
+cell 0 2 15 Number(0.0) None s1
+cell 0 2 16 Number(0.0) None s1
+cell 0 2 17 String("0000") None s1
+cell 0 2 18 String(" ") None s1
+cell 0 2 19 String("N") None s1
+cell 0 2 20 Number(2.0) None s1
+cell 0 2 21 String("N") None s1
+cell 0 2 22 String("MEBANE") None s1
+cell 0 2 23 String(" ") None s1
+cell 0 2 24 String(" ") None s1
+cell 0 2 25 String(" ") None s1
+cell 0 2 26 String(" ") None s1
+cell 0 2 27 String("Customer") None s1
+cell 0 2 28 String(" ") None s1
+cell 0 2 29 String(" ") None s1
+cell 0 2 30 String(" ") None s1
+cell 0 2 31 String(" ") None s1
+cell 0 2 32 String("Standard") None s1
+cell 0 2 33 String(" ") None s1
+cell 0 2 34 String(" ") None s1
+cell 0 2 35 String(" ") None s1
+cell 0 2 36 String(" ") None s1
+cell 0 2 37 String("Standard") None s1
+cell 0 2 38 String(" ") None s1
+cell 0 2 39 String(" ") None s1
+cell 0 2 40 String(" ") None s1
+cell 0 2 41 String(" ") None s1
+cell 0 2 42 String("N") None s1
+cell 0 2 43 String(" ") None s1
+cell 0 2 44 String(" ") None s1
+cell 0 2 45 String(" ") None s1
+cell 0 2 46 String(" ") None s1
+cell 0 2 47 String(" ") None s1
+cell 0 2 48 String(" ") None s1
+cell 0 2 49 String(" ") None s1
+cell 0 2 50 String(" ") None s1
+cell 0 2 51 String(" ") None s1
+cell 0 2 52 String(" ") None s1
+cell 0 2 53 String(" ") None s1
+cell 0 2 54 String("  ") None s1
+cell 0 2 55 String(" ") None s1
+cell 0 2 56 String(" ") None s1
+cell 0 2 57 String(" ") None s1
+cell 0 2 58 Number(10.0) None s1
+cell 0 2 59 String("P") None s1
+cell 0 2 60 Number(0.0) None s1
+cell 0 2 61 String("N") None s1
+cell 0 2 62 String("N") None s1
+cell 0 2 63 String("N") None s1
+cell 0 2 64 Empty None s1
+cell 0 3 0 String("AKG") None s1
+cell 0 3 1 String("114570") None s2
+cell 0 3 2 String("Fin Material 115 mm") None s3
+cell 0 3 3 Empty None s1
+cell 0 3 4 String("A") None s1
+… 5331 more lines, 5325 Cells, sha256 2e13b0bdde75e6518c3ca234f2b519ac0e59bd07715aa92487d9de5257b9c3ff

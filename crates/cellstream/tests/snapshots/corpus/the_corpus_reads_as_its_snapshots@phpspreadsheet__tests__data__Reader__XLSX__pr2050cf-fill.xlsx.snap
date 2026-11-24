@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/pr2050cf-fill.xlsx
+---
+property title None
+property subject None
+property author Some("Windoze")
+property keywords None
+property description None
+property last_modified_by Some("Windoze")
+property created Some(Timestamp { seconds: 1619677838 })
+property modified Some(Timestamp { seconds: 1619677863 })
+sheet 0 Sheet1 Visible

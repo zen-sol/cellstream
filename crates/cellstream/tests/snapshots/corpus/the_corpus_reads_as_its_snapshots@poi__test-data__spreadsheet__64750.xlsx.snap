@@ -1,0 +1,26 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/64750.xlsx
+---
+property title None
+property subject None
+property author Some("Stuart")
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1600182385 })
+property modified None
+sheet 0 Sheet1 Visible
+width 0 0..=25 53
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 String("Colours") None s0
+cell 0 3 2 String("orange") None s0
+sheet 1 validations Visible
+width 1 0..=25 53
+cell 1 0 0 String("red") None s0
+cell 1 1 0 String("orange") None s0
+cell 1 2 0 String("yellow") None s0
+cell 1 3 0 String("green") None s0
+cell 1 4 0 String("blue") None s0
+cell 1 5 0 String("indigo") None s0
+cell 1 6 0 String("violet") None s0

@@ -1,0 +1,230 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/IndexFunctionTestCaseData.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some("cedric")
+property created Some(Timestamp { seconds: 1203280472 })
+property modified Some(Timestamp { seconds: 1363191525 })
+sheet 0 Read Me Visible
+width 0 0 760
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("This spreadsheet contains various test cases for lookup functions: VLOOKUP, HLOOKUP, LOOKUP and MATCH") None s0
+cell 0 1 0 String("Name of the main junit test class which uses this spreadsheet:") None s0
+cell 0 2 0 String("org.apache.poi.ss.formula.functions.TestIndexFunctionFromSpreadsheet") None s0
+cell 0 3 0 String("(The content of cell 'Read Me'!A3 is confirmed by the test)") None s0
+cell 0 5 0 String("Every sheet besides this first one contains formula evaluation test cases in a standardised format.") None s0
+cell 0 6 0 String("On row 4 of each sheet, in columns B,C,D there are the column headings \"Formula\", \"Expected Result\" and \"Comment\"") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("The test iterates down from row 5 onward  until a the text \"<end>\" is found in column A.   Rows with \"<skip>\" in column A are ignored (useful for currently unsupported behaviour).  Otherwise column A can be used for commenting the group of rows below. ") None s1
+cell 0 8 0 String("If the evaluated result of column B does not match the expected result in column C, the junit test will report a failure.  Test failures get annotated with the section and row comments, if any.") None s1
+cell 0 9 0 String("Besides the first 4 columns, row 5 onwards, the junit test does not inspect any other cells in the sheet.  The other cells can be used freely to set up test data.") None s1
+cell 0 10 0 String("Care should be taken to not only make the values in column C match those in column B, but also to make sure column C contains only simple literal values.  This can be achieved easily by 'pasting special' from column B to C, selecting the 'as values' option.") None s1
+sheet 1 Index Visible
+width 1 0 45
+width 1 1 112
+width 1 2 347
+width 1 3 68
+width 1 4 257
+width 1 5 19
+width 1 6 117
+width 1 8 15
+width 1 9..=12 28
+width 1 13 15
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 1 String("Sheet Comment:") None s2
+cell 1 0 2 String("Simple tests of INDEX using basic argument values") None s0
+cell 1 2 1 String("Formula") None s2
+cell 1 2 2 String("Expected Result") None s2
+cell 1 2 3 String("Comment") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 1 3 4 String("threeByThree area with both index args") None s3
+cell 1 4 1 String("g") Some("=INDEX(threeByThree,E5,F5)") s0
+cell 1 4 2 String("g") None s0
+cell 1 4 4 Number(1.0) None s0
+cell 1 4 5 Number(1.0) None s0
+cell 1 4 9 String("a") None s0
+cell 1 4 10 String("b") None s0
+cell 1 4 11 String("c") None s0
+cell 1 4 12 String("d") None s0
+cell 1 4 13 String("e") None s0
+cell 1 5 1 String("l") Some("=INDEX(threeByThree,E6,F6)") s0
+cell 1 5 2 String("l") None s0
+cell 1 5 4 Number(2.0) None s0
+cell 1 5 5 Number(1.0) None s0
+cell 1 5 9 String("f") None s0
+cell 1 5 10 String("g") None s0
+cell 1 5 11 String("h") None s0
+cell 1 5 12 String("i") None s0
+cell 1 5 13 String("j") None s0
+cell 1 6 1 String("h") Some("=INDEX(threeByThree,E7,F7)") s0
+cell 1 6 2 String("h") None s0
+cell 1 6 4 Number(1.0) None s0
+cell 1 6 5 Number(2.0) None s0
+cell 1 6 9 String("k") None s0
+cell 1 6 10 String("l") None s0
+cell 1 6 11 String("m") None s0
+cell 1 6 12 String("n") None s0
+cell 1 6 13 String("o") None s0
+cell 1 7 1 String("s") Some("=INDEX(threeByThree,E8,F8)") s0
+cell 1 7 2 String("s") None s0
+cell 1 7 4 Number(3.0) None s0
+cell 1 7 5 Number(3.0) None s0
+cell 1 7 9 String("p") None s0
+cell 1 7 10 String("q") None s0
+cell 1 7 11 String("r") None s0
+cell 1 7 12 String("s") None s0
+cell 1 7 13 String("t") None s0
+cell 1 8 1 Error(Value) Some("=INDEX(threeByThree,E9,F9)") s0
+cell 1 8 2 Error(Value) None s0
+cell 1 8 4 Number(0.0) None s0
+cell 1 8 5 Number(0.0) None s0
+cell 1 8 9 String("u") None s0
+cell 1 8 10 String("v") None s0
+cell 1 8 11 String("w") None s0
+cell 1 8 12 String("x") None s0
+cell 1 8 13 String("y") None s0
+cell 1 9 1 Error(Value) Some("=INDEX(threeByThree,E10,F10)") s0
+cell 1 9 2 Error(Value) None s0
+cell 1 9 4 Number(-1.0) None s0
+cell 1 9 5 Number(-1.0) None s0
+cell 1 10 1 Error(Ref) Some("=INDEX(threeByThree,E11,F11)") s0
+cell 1 10 2 Error(Ref) None s0
+cell 1 10 4 Number(4.0) None s0
+cell 1 10 5 Number(1.0) None s0
+cell 1 11 1 Error(Value) Some("=INDEX(threeByThree,E12,F12)") s0
+cell 1 11 2 Error(Value) None s0
+cell 1 11 4 Number(-1.0) None s0
+cell 1 11 5 Number(0.0) None s0
+cell 1 12 1 Error(Ref) Some("=INDEX(threeByThree,E13)") s0
+cell 1 12 2 Error(Ref) None s0
+cell 1 12 4 Number(1.0) None s0
+cell 1 12 5 Number(0.0) None s0
+cell 1 15 4 String("threeByThree area with one index arg") None s0
+cell 1 16 1 Error(Value) Some("=INDEX(threeByThree,E17)") s0
+cell 1 16 2 Error(Value) None s0
+cell 1 16 4 Number(-1.0) None s0
+cell 1 17 1 Error(Ref) Some("=INDEX(threeByThree,E18)") s0
+cell 1 17 2 Error(Ref) None s0
+cell 1 17 4 Number(0.0) None s0
+cell 1 18 1 Error(Ref) Some("=INDEX(threeByThree,E19)") s0
+cell 1 18 2 Error(Ref) None s0
+cell 1 18 4 Number(1.0) None s0
+cell 1 19 1 Error(Ref) Some("=INDEX(threeByThree,E20)") s0
+cell 1 19 2 Error(Ref) None s0
+cell 1 19 4 Number(3.0) None s0
+cell 1 20 1 Error(Ref) Some("=INDEX(threeByThree,E21)") s0
+cell 1 20 2 Error(Ref) None s0
+cell 1 20 4 Number(4.0) None s0
+cell 1 23 4 String("singleRow with one index arg") None s0
+cell 1 24 1 Error(Value) Some("=INDEX(singleRow,E25)") s0
+cell 1 24 2 Error(Value) None s0
+cell 1 24 4 Number(-1.0) None s0
+cell 1 25 1 Error(Value) Some("=INDEX(singleRow,E26)") s0
+cell 1 25 2 Error(Value) None s0
+cell 1 25 4 Number(0.0) None s0
+cell 1 26 1 String("f") Some("=INDEX(singleRow,E27)") s0
+cell 1 26 2 String("f") None s0
+cell 1 26 4 Number(1.0) None s0
+cell 1 27 1 String("i") Some("=INDEX(singleRow,E28)") s0
+cell 1 27 2 String("i") None s0
+cell 1 27 4 Number(4.0) None s0
+cell 1 28 1 String("j") Some("=INDEX(singleRow,E29)") s0
+cell 1 28 2 String("j") None s0
+cell 1 28 4 Number(5.0) None s0
+cell 1 29 1 Error(Ref) Some("=INDEX(singleRow,E30)") s0
+cell 1 29 2 Error(Ref) None s0
+cell 1 29 4 Number(6.0) None s0
+cell 1 32 4 String("singleRow with both index args") None s0
+cell 1 33 1 String("f") Some("=INDEX(singleRow,E34,F34)") s0
+cell 1 33 2 String("f") None s0
+cell 1 33 4 Number(1.0) None s0
+cell 1 33 5 Number(1.0) None s0
+cell 1 34 1 String("g") Some("=INDEX(singleRow,E35,F35)") s0
+cell 1 34 2 String("g") None s0
+cell 1 34 4 Number(1.0) None s0
+cell 1 34 5 Number(2.0) None s0
+cell 1 35 1 String("j") Some("=INDEX(singleRow,E36,F36)") s0
+cell 1 35 2 String("j") None s0
+cell 1 35 4 Number(1.0) None s0
+cell 1 35 5 Number(5.0) None s0
+cell 1 36 1 Error(Ref) Some("=INDEX(singleRow,E37,F37)") s0
+cell 1 36 2 Error(Ref) None s0
+cell 1 36 4 Number(1.0) None s0
+cell 1 36 5 Number(6.0) None s0
+cell 1 37 1 String("f") Some("=INDEX(singleRow,E38,F38)") s0
+cell 1 37 2 String("f") None s0
+cell 1 37 4 Number(0.0) None s0
+cell 1 37 5 Number(1.0) None s0
+cell 1 38 1 String("i") Some("=INDEX(singleRow,E39,F39)") s0
+cell 1 38 2 String("i") None s0
+cell 1 38 4 Number(0.0) None s0
+cell 1 38 5 Number(4.0) None s0
+cell 1 39 1 String("j") Some("=INDEX(singleRow,E40,F40)") s0
+cell 1 39 2 String("j") None s0
+cell 1 39 4 Number(0.0) None s0
+cell 1 39 5 Number(5.0) None s0
+cell 1 40 1 Error(Ref) Some("=INDEX(singleRow,E41,F41)") s0
+cell 1 40 2 Error(Ref) None s0
+cell 1 40 4 Number(0.0) None s0
+cell 1 40 5 Number(6.0) None s0
+cell 1 41 1 Error(Ref) Some("=INDEX(singleRow,E42,F42)") s0
+cell 1 41 2 Error(Ref) None s0
+cell 1 41 4 Number(2.0) None s0
+cell 1 41 5 Number(1.0) None s0
+cell 1 42 1 Error(Ref) Some("=INDEX(singleRow,E43,F43)") s0
+cell 1 42 2 Error(Ref) None s0
+cell 1 42 4 Number(2.0) None s0
+cell 1 42 5 Number(0.0) None s0
+cell 1 43 1 Error(Value) Some("=INDEX(singleRow,E44,F44)") s0
+cell 1 43 2 Error(Value) None s0
+cell 1 43 4 Number(2.0) None s0
+cell 1 43 5 Number(-1.0) None s0
+cell 1 44 1 Error(Value) Some("=INDEX(singleRow,E45,F45)") s0
+cell 1 44 2 Error(Value) None s0
+cell 1 44 4 Number(5.0) None s0
+cell 1 44 5 Number(-5.0) None s0
+cell 1 45 1 Error(Value) Some("=INDEX(singleRow,E46,F46)") s0
+cell 1 45 2 Error(Value) None s0
+cell 1 45 4 Number(2.0) None s0
+cell 1 45 5 Number(-1.0) None s0
+cell 1 46 1 Error(Value) Some("=INDEX(singleRow,E47,F47)") s0
+cell 1 46 2 Error(Value) None s0
+cell 1 46 4 Number(-1.0) None s0
+cell 1 46 5 Number(1.0) None s0
+cell 1 47 1 Error(Value) Some("=INDEX(singleRow,E48,F48)") s0
+cell 1 47 2 Error(Value) None s0
+cell 1 47 4 Number(1.0) None s0
+cell 1 47 5 Number(-1.0) None s0
+cell 1 48 1 Error(Value) Some("=INDEX(singleRow,E49,F49)") s0
+cell 1 48 2 Error(Value) None s0
+cell 1 48 4 Number(0.0) None s0
+cell 1 48 5 Number(-5.0) None s0
+cell 1 49 1 Error(Value) Some("=INDEX(singleRow,E50,F50)") s0
+cell 1 49 2 Error(Value) None s0
+cell 1 49 4 Number(0.0) None s0
+cell 1 49 5 Number(0.0) None s0
+cell 1 52 4 String("singleColumn with one index arg") None s0
+cell 1 53 1 String("b") Some("=INDEX(singleColumn,E54)") s0
+cell 1 53 2 String("b") None s0
+cell 1 53 4 Number(1.0) None s0
+cell 1 54 1 String("g") Some("=INDEX(singleColumn,E55)") s0
+cell 1 54 2 String("g") None s0
+cell 1 54 4 Number(2.0) None s0
+cell 1 55 1 String("q") Some("=INDEX(singleColumn,E56)") s0
+cell 1 55 2 String("q") None s0
+cell 1 55 4 Number(4.0) None s0
+cell 1 56 1 String("v") Some("=INDEX(singleColumn,E57)") s0
+cell 1 56 2 String("v") None s0
+cell 1 56 4 Number(5.0) None s0
+cell 1 57 1 Error(Ref) Some("=INDEX(singleColumn,E58)") s0
+cell 1 57 2 Error(Ref) None s0
+cell 1 57 4 Number(6.0) None s0
+cell 1 58 1 Error(Value) Some("=INDEX(singleColumn,E59)") s0
+cell 1 58 2 Error(Value) None s0
+cell 1 58 4 Number(-1.0) None s0
+… 223 more lines, 223 Cells, sha256 cdb3641542a3c9aad25f0d7674f3265b6e360a62418b8b1a23ca432a79b3cf34

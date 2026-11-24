@@ -1,0 +1,15 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/poc-shared-strings.xlsx
+---
+property title None
+property subject None
+property author Some("Franz Jahn")
+property keywords None
+property description None
+property last_modified_by Some("Franz Jahn")
+property created Some(Timestamp { seconds: 1435561054 })
+property modified Some(Timestamp { seconds: 1435561143 })
+sheet 0 Tabelle1 Visible
+width 0 0..=1024 81
+error Corrupt: the xlsx is broken: the row number "0" cannot be read (sheet 'Tabelle1', row 1, part 'xl/worksheets/sheet1.xml')

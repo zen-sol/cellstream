@@ -1,0 +1,22 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/visibility.xlsx
+---
+property title None
+property subject None
+property author Some("Owen Leibman")
+property keywords None
+property description None
+property last_modified_by Some("Owen Leibman")
+property created Some(Timestamp { seconds: 1739427753 })
+property modified Some(Timestamp { seconds: 1739488072 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Visible1") None s0
+sheet 1 Sheet2 Hidden
+cell 1 0 0 String("Hidden2") None s0
+sheet 2 Sheet3 Visible
+cell 2 0 0 String("Visible3") None s0
+sheet 3 Sheet4 VeryHidden
+cell 3 0 0 String("Very") None s0
+cell 3 0 1 String("hidden") None s0

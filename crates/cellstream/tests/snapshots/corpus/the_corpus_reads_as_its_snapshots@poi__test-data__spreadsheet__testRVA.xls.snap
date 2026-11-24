@@ -1,0 +1,197 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/testRVA.xls
+---
+property title None
+property subject None
+property author Some(" ")
+property keywords None
+property description None
+property last_modified_by Some(" ")
+property created Some(Timestamp { seconds: 1211429428 })
+property modified Some(Timestamp { seconds: 1220988893 })
+sheet 0 Sheet1 Visible
+width 0 0 84
+width 0 1 514
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) Some("=ROWS(1+ROUND(1,1))") s0
+cell 0 0 1 String("ROWS(1+ROUND(1,1))") None s0
+cell 0 1 0 Number(1.0) Some("=ROWS(1+ROUND(ROUND(PI(),2),ROWS(SIN(3))))") s0
+cell 0 1 1 String("ROWS(1+ROUND(ROUND(PI(),2),ROWS(SIN(3))))") None s0
+cell 0 2 0 Number(4.1) Some("=1+ROUND(ROUND(PI(),2),ROWS(SIN(3)))") s0
+cell 0 2 1 String("1+ROUND(ROUND(PI(),2),ROWS(SIN(3)))") None s0
+cell 0 2 2 Number(55.0) None s0
+cell 0 3 0 Number(2.0707963267948966) Some("=AVERAGE(PI(),ROUND(TRUE(),PI()))") s0
+cell 0 3 1 String("AVERAGE(PI(),ROUND(TRUE(),PI()))") None s0
+cell 0 3 3 Number(66.0) None s0
+cell 0 4 0 Number(3.141592653589793) Some("=MAX(MAX(PI()))") s0
+cell 0 4 1 String("MAX(MAX(PI()))") None s0
+cell 0 5 0 Number(3.0) Some("=COUNT(AVERAGE(PI()),PI(),1+PI())") s0
+cell 0 5 1 String("COUNT(AVERAGE(pi()),PI(),1+PI())") None s0
+cell 0 6 0 Number(3.0) Some("=ROUND(ROWS(ROUND(PI(),1+PI())),1+PI())+ROWS(ROWS(PI()+1))+1*ROUND(1,1)") s0
+cell 0 6 1 String("ROUND(ROWS(ROUND(PI(),1+PI())),1+PI())+ROWS(ROWS(PI()+1))+1*ROUND(1,1)") None s0
+cell 0 7 0 Number(3.141592653589793) Some("=MIN(PI())") s0
+cell 0 7 1 String("MIN(PI())") None s0
+cell 0 8 0 Number(3.141592653589793) Some("=MDETERM(MIN(PI()))") s0
+cell 0 8 1 String("MDETERM(MIN(PI()))") None s0
+cell 0 9 0 Number(1.0) Some("=COLUMNS(PI())") s0
+cell 0 9 1 String("COLUMNS(PI())") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00_);[Red]\\(\"$\"#,##0.00\\)") }
+cell 0 10 0 Number(1.0471975511965976) Some("=NPV(2,PI())") s1
+cell 0 10 1 String("NPV(2,PI())") None s0
+cell 0 11 0 Number(0.0) Some("=SUMIF(A1,PI())") s0
+cell 0 11 1 String("SUMIF(A1,PI())") None s0
+cell 0 12 0 Number(1.0) Some("=COLUMNS(IF(C13,SUMIF(C13,PI()),SIN(1)))") s0
+cell 0 12 1 String("COLUMNS(IF(C13,SUMIF(C13,PI()),SIN(1)))") None s0
+cell 0 13 0 Number(1.0) Some("=COLUMNS(SUMIF(A1,PI()))") s0
+cell 0 13 1 String("COLUMNS(SUMIF(A1,PI()))") None s0
+cell 0 14 0 Number(1.0) Some("=COLUMNS(IF(SIN(0),SIN(1),SIN(2)))") s0
+cell 0 14 1 String("COLUMNS(IF(SIN(0),SIN(1),SIN(2)))") None s0
+cell 0 15 0 Number(1.0) Some("=MDETERM(ABS(A1))") s0
+cell 0 15 1 String("MDETERM(ABS(A1))") None s0
+cell 0 16 0 Number(1.0) Some("=ROWS(ROUND(INDEX(C1,1,ROUND(1,1)),PI()))") s0
+cell 0 16 1 String("ROWS(ROUND(INDEX(C1,1,ROUND(1,1)),PI()))") None s0
+cell 0 17 0 Number(1.0) Some("=INDEX(A1:B2,1,1)") s0
+cell 0 17 1 String("INDEX(A1:B2,1,1)") None s0
+cell 0 18 0 Number(1.0) Some("=ROUND(1,1)") s0
+cell 0 18 1 String("ROUND(1,1)") None s0
+cell 0 19 0 String("1") Some("=MID(1,1,1)") s0
+cell 0 19 1 String("MID(1,1,1)") None s0
+cell 0 20 0 Number(2.0) Some("=1+1") s0
+cell 0 20 1 String("1+1") None s0
+cell 0 21 0 Number(1.0) Some("=COLUMNS(ROUND(A1,PI()+SIN(1)))") s0
+cell 0 21 1 String("COLUMNS(ROUND(A1,PI()+SIN(1)))") None s0
+cell 0 22 0 Number(1.0) Some("=COLUMNS(ROUND(INDEX(A1,PI()-2),PI()))") s0
+cell 0 22 1 String("COLUMNS(ROUND(INDEX(A1,1),PI()))") None s0
+cell 0 23 0 Number(55.0) Some("=OFFSET(A1,2,2)") s0
+cell 0 23 1 String("OFFSET(A1,2,2)") None s0
+cell 0 24 0 Number(66.0) Some("=OFFSET(INDEX(A1:B2,2,2),2,2)") s0
+cell 0 24 1 String("OFFSET(INDEX(A1:B2,2,2),2,2)") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 25 0 Error(Num) Some("=IRR(PI(),0)") s2
+cell 0 25 1 String("IRR(PI(),0)") None s0
+cell 0 26 0 Number(1.0) Some("=COLUMNS(INDEX(A1:B2,2,2))") s0
+cell 0 26 1 String("COLUMNS(INDEX(A1:B2,2,2))") None s0
+cell 0 27 0 Error(Num) Some("=(1+IRR(SUMIF(D:D,ROW(INDIRECT(MIN(D:D)&\":\"&MAX(D:D))),E:E),0))^365-1") s0
+cell 0 27 1 String("(1+IRR(SUMIF(D:D,ROW(INDIRECT(MIN(D:D)&\":\"&MAX(D:D))),E:E),0))^365-1") None s0
+cell 0 28 0 Error(Div0) Some("=MIRR(PI(),0.01,0.02)") s2
+cell 0 28 1 String("MIRR(PI(),0.01,0.02)") None s0
+cell 0 28 8 Number(2.0) None s0
+cell 0 28 9 String("a") None s0
+cell 0 29 0 Error(Na) Some("=VLOOKUP(1,PI(),1)") s0
+cell 0 29 1 String("VLOOKUP(1,PI(),1)") None s0
+cell 0 29 8 Number(3.0) None s0
+cell 0 29 9 String("b") None s0
+cell 0 30 0 Number(0.0) Some("=SUMPRODUCT((Sheet1!C3:C774=Sheet1!F24)*(Sheet1!D3:D774=Sheet1!G24),Sheet1!AF3:AF774)") s0
+cell 0 30 1 String("SUMPRODUCT(('Sheet1'!C3:C751=Sheet1!F22)*('Sheet1'!D3:D751=Sheet1!G22),'SHEET1'!AF3:AF751)") None s0
+cell 0 31 0 Number(0.0) Some("=COUNT(C1:C2)") s0
+cell 0 31 1 String("COUNT(C1:C2)") None s0
+cell 0 32 0 Number(1.0) Some("=COUNT(C1*1)") s0
+cell 0 32 1 String("COUNT(C1*1)") None s0
+cell 0 32 8 Number(3.0) None s0
+cell 0 33 0 Number(4.0) Some("=MODE({2,3,4;6,5,4})") s0
+cell 0 33 1 String("MODE({2.0,3.0,4.0;6.0,5.0,4.0})") None s0
+cell 0 33 4 Number(2.0) None s0
+cell 0 33 6 Number(1.0) Some("=IF(FREQUENCY($E$34:$E$40,$E$34:$E$40)>0,1,0)") s0
+cell 0 33 8 Number(4.0) None s0
+cell 0 33 9 Number(3.0) Some("=IF({TRUE,FALSE,FALSE;TRUE,TRUE,FALSE;FALSE,TRUE,FALSE},$I$33,{7,8,9,10})") s0
+cell 0 33 10 Number(8.0) None s0
+cell 0 33 11 Number(9.0) None s0
+cell 0 34 0 Number(12.0) Some("=MMULT(I34:I35,J34:K34)") s0
+cell 0 34 1 String("MMULT(I33:I34,J33:K33)") None s0
+cell 0 34 4 Number(2.0) None s0
+cell 0 34 6 Number(0.0) None s0
+cell 0 34 8 Number(5.0) None s0
+cell 0 34 9 Number(3.0) None s0
+cell 0 34 10 Number(3.0) None s0
+cell 0 34 11 Number(9.0) None s0
+cell 0 35 0 Number(3.0) Some("=COLUMNS(SIN({2,3,4}+1)+1)") s0
+cell 0 35 1 String("COLUMNS(SIN({2,3,4}+1)+1)") None s0
+cell 0 35 4 Number(2.0) None s0
+cell 0 35 6 Number(0.0) None s0
+cell 0 35 8 Number(0.0) None s0
+cell 0 35 9 Number(7.0) None s0
+cell 0 35 10 Number(3.0) None s0
+cell 0 35 11 Number(9.0) None s0
+cell 0 36 0 Number(4.0) Some("=ABS(FREQUENCY($E$34:$E$40,$E$34:$E$40))") s0
+cell 0 36 1 String("ABS(FREQUENCY($E$32:$E$38,$E$32:$E$38))") None s0
+cell 0 36 4 Number(2.0) None s0
+cell 0 36 6 Number(0.0) None s0
+cell 0 36 8 Number(1.0) None s0
+cell 0 37 0 Number(0.8333333333333334) Some("=AVERAGE(FREQUENCY($A1:$A5,$A1:$A5))") s0
+cell 0 37 1 String("AVERAGE(FREQUENCY($E$32:$E$38,$E$32:$E$38))") None s0
+cell 0 37 4 Number(4.0) None s0
+cell 0 37 6 Number(1.0) None s0
+cell 0 37 9 Number(0.0) Some("=COUNTIF($I$34:$I$35,{3,4,5})") s0
+cell 0 37 10 Number(1.0) None s0
+cell 0 37 11 Number(1.0) None s0
+cell 0 38 0 Number(8.0) Some("=COUNT(ABS(FREQUENCY($E$34:$E$40,$E$34:$E$40)))") s0
+cell 0 38 1 String("COUNT(ABS(FREQUENCY($A1:$A5,$A1:$A5)))") None s0
+cell 0 38 4 Number(4.0) None s0
+cell 0 38 6 Number(0.0) None s0
+cell 0 39 0 Number(0.0) Some("=MODE(ABS(FREQUENCY($E$34:$E$40,$E$34:$E$40)))") s0
+cell 0 39 1 String("MODE(ABS(FREQUENCY($E$32:$E$38,$E$32:$E$38)))") None s0
+cell 0 39 4 Number(4.0) None s0
+cell 0 39 6 Number(0.0) None s0
+cell 0 39 9 Number(59.0) Some("=MMULT(IF($I$36,{2,3},{4,5}),IF($I$37,{6;7},{8;9}))") s0
+cell 0 40 0 Number(5.0) Some("=ABS(FREQUENCY($E$34:$E$40,$E$34:$E$40)+1)") s0
+cell 0 40 1 String("ABS(FREQUENCY($E$32:$E$38,$E$32:$E$38)+1)") None s0
+cell 0 40 6 Number(0.0) None s0
+cell 0 41 0 Number(0.0) Some("=IF(C42,D42,E42)") s0
+cell 0 41 1 String("IF(C41,D41,E41)") None s0
+cell 0 41 9 String("a") Some("=VLOOKUP({2,3},$I$29:$J$31,2)") s0
+cell 0 41 10 String("b") None s0
+cell 0 42 6 Number(0.25) Some("=AVERAGE(G34:G41)") s0
+cell 0 43 9 Number(4.0) Some("=INDEX({1,2;3,4},{2,1},2)") s0
+cell 0 43 10 Number(2.0) None s0
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 47 0 String("Failing cases:") None s3
+cell 0 50 0 Number(1.0) Some("=AVERAGE(ABS(IF((FREQUENCY($E$34:$E$40,$E$34:$E$40)-1)>0,1)))") s0
+cell 0 50 1 String("AVERAGE(ABS(IF((FREQUENCY($E$32:$E$38,$E$32:$E$38)-1)>0,1)))") None s0
+cell 0 51 0 Number(1.875) Some("=AVERAGE(ABS(IF((FREQUENCY($E$34:$E$40,$E$34:$E$40)-1)>0,1)+FREQUENCY($E$34:$E$40,$E$34:$E$40)))") s0
+cell 0 51 1 String("AVERAGE(ABS(IF((FREQUENCY($E$32:$E$38,$E$32:$E$38)-1)>0,1)+FREQUENCY($E$32:$E$38,$E$32:$E$38)))") None s0
+cell 0 52 0 Number(2.0) Some("=COLUMNS(IF(C54,E50:F50,{5,6,7,8}))") s0
+cell 0 52 1 String("COLUMNS(IF(C53,E49:F49,{5,6,7,8}))") None s0
+cell 0 53 0 Number(3.0) Some("=COLUMNS(IF(C54,{3,4,5},{6,7}))") s0
+cell 0 53 1 String("COLUMNS(IF(C53,{3,4,5},{6,7}))") None s0
+cell 0 53 2 Number(1.0) None s0
+cell 0 57 0 String("Excel encodes PI() as 'array'.  Not sure what rule justifies this. POI encodes it as 'value' which Excel seems to tolerate") None s0
+cell 0 58 0 Number(3.141592653589793) Some("=INDEX(PI(),1)") s0
+cell 0 58 1 String("INDEX(PI(),1)") None s0
+cell 0 60 0 String("These formulas involve constant arrays (which POI 3.1 does not parse yet)") None s0
+cell 0 61 0 Number(0.816496580927726) Some("=STDEV(2,ROUND({1,2,3},1))") s0
+cell 0 61 1 String("STDEV(2,ROUND({1.0;2.0;3.0},1))") None s0
+cell 0 62 0 Number(22.141592653589793) Some("=INDEX(MMULT({1,2;3,4},{5,6;7,8})+PI(),E5,E6)") s0
+cell 0 62 1 String("INDEX(MMULT({1.0,2.0;3.0,4.0},{5.0,6.0;7.0,8.0})+PI(),K5,K6)") None s0
+cell 0 63 0 Number(19.0) Some("=TRANSPOSE(MMULT({1,2;3,4},{5,6;7,8}))") s0
+cell 0 63 1 String("TRANSPOSE(MMULT({1.0,2.0;3.0,4.0},{5.0,6.0;7.0,8.0}))") None s0
+cell 0 64 0 Number(1.0) Some("=SUM(MMULT({1},{1}))") s0
+cell 0 64 1 String("SUM(MMULT({1.0},{1.0}))") None s0
+cell 0 65 0 Number(134.0) Some("=SUM(MMULT({1,2;3,4},{5,6;7,8}))") s0
+cell 0 65 1 String("SUM(MMULT({1.0,2.0;3.0,4.0},{5.0,6.0;7.0,8.0}))") None s0
+cell 0 67 0 String("Something wierd going on with the TRANSPOSE function") None s0
+cell 0 68 0 Number(0.0) Some("=TRANSPOSE(INDEX(C1,1,1))") s0
+cell 0 68 1 String("TRANSPOSE(INDEX(C1,1,1))") None s0
+cell 0 69 0 Number(3.141592653589793) Some("=TRANSPOSE(PI())") s0
+cell 0 69 1 String("TRANSPOSE(PI())") None s0
+cell 0 71 1 String("SUM(VLOOKUP({\"a\",\"b\",\"b\"},C72:D75,2))") None s0
+cell 0 71 2 String("a") None s0
+cell 0 71 3 Number(5.0) None s0
+cell 0 72 0 Error(Na) Some("=MODE(VLOOKUP({\"a\",\"b\",\"b\"},C72:D75,2))") s0
+cell 0 72 2 String("b") None s0
+cell 0 72 3 Number(4.0) None s0
+cell 0 73 0 Number(0.25) Some("=AVERAGE(IF(FREQUENCY($E$34:$E$40,$E$34:$E$40)>0,1,0))") s0
+cell 0 73 1 String("AVERAGE(IF(FREQUENCY($E$32:$E$38,$E$32:$E$38)>0,1,0))") None s0
+cell 0 73 2 String("c") None s0
+cell 0 73 3 Number(2.0) None s0
+cell 0 74 0 Number(1.0) Some("=AVERAGE(IF((FREQUENCY($E$34:$E$40,$E$34:$E$40)-1)>0,1))") s0
+cell 0 74 1 String("AVERAGE(IF((FREQUENCY($E$32:$E$38,$E$32:$E$38)-1)>0,1))") None s0
+cell 0 74 2 String("d") None s0
+cell 0 74 3 Number(1.0) None s0
+cell 0 75 0 Number(40.0) Some("=MMULT(IF(C35,I34:J34,K34:K36),IF(C35,K34:K35,I35:K35))") s0
+cell 0 75 1 String("MMULT(IF(C35,I34:J34,K34:K36),IF(C35,K34:K35,I35:K35))") None s0
+cell 0 76 0 Number(59.0) Some("=MMULT(IF($I$36,{2,3},{4,5}),IF($I$37,{6;7},SIN(8)))") s0
+cell 0 76 1 String("MMULT(IF($I$36,{2,3},{4,5}),IF($I$37,{6;7},SIN(8)))") None s0
+cell 0 77 0 Number(4.0) Some("=INDEX(INDEX({1,2;3,4},{2,1},2),1,1)") s0
+cell 0 77 1 String("INDEX(INDEX({1,2;3,4},{2,1},2),1,1)") None s0
+cell 0 79 0 Number(2.0) Some("=SUM(IF(FREQUENCY($E$34:$E$40,$E$34:$E$40)>0,1,0))") s0

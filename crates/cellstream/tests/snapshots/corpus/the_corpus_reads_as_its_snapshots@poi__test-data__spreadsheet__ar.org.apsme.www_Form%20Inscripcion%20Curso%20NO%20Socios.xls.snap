@@ -1,0 +1,270 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/ar.org.apsme.www_Form%20Inscripcion%20Curso%20NO%20Socios.xls
+---
+property title None
+property subject None
+property author Some("Carolina Szeszurack")
+property keywords None
+property description None
+property last_modified_by Some("mmura_mecon")
+property created Some(Timestamp { seconds: 990042753 })
+property modified Some(Timestamp { seconds: 1298389403 })
+sheet 0 DIC 6 Visible
+width 0 0 105
+width 0 1 173
+width 0 2 61
+width 0 3 76
+width 0 4 275
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 4 0 Empty None s0
+cell 0 4 1 Empty None s0
+style 1 Style { font: Font { name: Some("Arial Narrow"), size: Some(14.0), bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 2 String("DETALLE DE BAJAS") None s1
+cell 0 4 3 Empty None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 4 4 Empty None s2
+cell 0 5 0 Empty None s0
+cell 0 5 1 Empty None s0
+style 3 Style { font: Font { name: Some("Arial Narrow"), size: Some(14.0), bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 5 2 Empty None s3
+cell 0 5 3 Empty None s0
+cell 0 5 4 Empty None s2
+style 4 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 0 String("Total que figura en listado del Banco") None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 6 1 Empty None s5
+style 6 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("\"$\"#,##0.00") }
+cell 0 6 2 Number(71925.84) None s6
+style 7 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("\"$\"#,##0.00") }
+cell 0 6 3 Empty None s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 6 4 String("*") None s8
+cell 0 7 0 String("Tot.  listado  repartición 046") None s4
+cell 0 7 1 Empty None s5
+cell 0 7 2 Number(22532.03) None s6
+cell 0 7 3 Empty None s7
+cell 0 7 4 String("*") None s8
+style 9 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 0 String("Nº de obligación") None s9
+style 10 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 1 String("Nombre del titular") None s10
+cell 0 8 2 String("Nº Cuota") None s10
+cell 0 8 3 String("Monto") None s10
+style 11 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 4 String("Motivo de la baja") None s11
+style 12 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 0 String("5204561/3") None s12
+style 13 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 1 String("Miño Jose María") None s13
+style 14 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 2 Number(36.0) None s14
+style 15 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0.00") }
+cell 0 9 3 Number(105.04) None s15
+style 16 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 9 4 String("Jubilado a partir del 1/06/2005") None s16
+cell 0 10 0 String("5206933/4") None s12
+cell 0 10 1 String("Blanco Armando José") None s13
+cell 0 10 2 Number(26.0) None s14
+cell 0 10 3 Number(104.11) None s15
+cell 0 10 4 String("Fallecido del 25/10/06") None s16
+cell 0 11 0 String("5207099/4") None s12
+cell 0 11 1 String("Villalba Jorge Omar") None s13
+cell 0 11 2 Number(25.0) None s14
+cell 0 11 3 Number(228.24) None s15
+cell 0 11 4 String("Jubilado") None s16
+cell 0 12 0 String("5209981/8") None s12
+cell 0 12 1 String("Bottini Susana Ofelia") None s13
+cell 0 12 2 Number(15.0) None s14
+cell 0 12 3 Number(361.59) None s15
+cell 0 12 4 String("Lic s/goce de haberes hasta 30/9/2007") None s16
+cell 0 13 0 String("5210299/0") None s12
+cell 0 13 1 String("Rodriguez Bibiana Lucia") None s13
+cell 0 13 2 Number(15.0) None s14
+cell 0 13 3 Number(718.86) None s15
+cell 0 13 4 String("supera margen de afectación, Paga en el banco") None s16
+cell 0 14 0 String("5212675/8") None s12
+cell 0 14 1 String("Garcia Ma. Soledad") None s13
+cell 0 14 2 Number(8.0) None s14
+cell 0 14 3 Number(181.98) None s15
+cell 0 14 4 String("Lic. x maternidad a partir del 1/10/06") None s16
+cell 0 15 0 String("5213298/6") None s12
+cell 0 15 1 String("Saracco Walter Roberto") None s13
+cell 0 15 2 Number(6.0) None s14
+cell 0 15 3 Number(689.09) None s15
+cell 0 15 4 String("Lic s/goce de haberes hasta 30/9/2007") None s16
+cell 0 16 0 String("5214945/2") None s12
+style 17 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 16 1 String("Reynoso Maria Cristina") None s17
+style 18 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 16 2 String("1") None s18
+style 19 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 16 3 Number(298.52) None s19
+cell 0 16 4 String("supera margen de afectación, Paga en el banco") None s16
+cell 0 17 0 String("5214978/0") None s12
+style 20 Style { font: Font { name: Some("Century Gothic"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 1 String("Lopez Nestor Gustavo") None s20
+cell 0 17 2 String("1") None s18
+cell 0 17 3 Number(358.3) None s19
+cell 0 17 4 String("No entro descuento") None s16
+cell 0 18 0 Empty None s12
+style 21 Style { font: Font { name: Some("Century Gothic"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 18 1 Empty None s21
+style 22 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 18 2 Empty None s22
+style 23 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 18 3 Empty None s23
+cell 0 18 4 Empty None s16
+cell 0 19 0 Empty None s12
+cell 0 19 1 Empty None s13
+cell 0 19 2 Empty None s14
+cell 0 19 3 Empty None s15
+style 24 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 19 4 Empty None s24
+cell 0 20 0 String("46781/4 (Rep.046)") None s12
+cell 0 20 1 String("27-20233776-2") None s20
+cell 0 20 2 String("18") None s18
+cell 0 20 3 Number(448.14) None s19
+cell 0 20 4 String("Lic. sin goce de haberes") None s16
+cell 0 21 0 String("8460841/9 (Rep. 046") None s12
+cell 0 21 1 String("27-31444035-3") None s13
+cell 0 21 2 Number(1.0) None s14
+cell 0 21 3 Number(477.54) None s15
+cell 0 21 4 String("No entro descuento") None s16
+cell 0 22 0 Empty None s12
+cell 0 22 1 Empty None s13
+cell 0 22 2 Empty None s14
+cell 0 22 3 Empty None s15
+cell 0 22 4 Empty None s24
+cell 0 23 0 Empty None s12
+cell 0 23 1 Empty None s13
+cell 0 23 2 Empty None s14
+cell 0 23 3 Empty None s15
+cell 0 23 4 Empty None s24
+cell 0 24 0 Empty None s12
+cell 0 24 1 Empty None s13
+cell 0 24 2 Empty None s14
+cell 0 24 3 Empty None s15
+cell 0 24 4 Empty None s24
+cell 0 25 0 Empty None s12
+cell 0 25 1 Empty None s13
+cell 0 25 2 Empty None s14
+cell 0 25 3 Empty None s15
+cell 0 25 4 Empty None s24
+cell 0 26 0 Empty None s12
+cell 0 26 1 Empty None s13
+cell 0 26 2 Empty None s14
+cell 0 26 3 Empty None s15
+cell 0 26 4 Empty None s24
+style 25 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 27 0 Empty None s25
+style 26 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 27 1 Empty None s26
+style 27 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 27 2 Empty None s27
+style 28 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0.00") }
+cell 0 27 3 Empty None s28
+style 29 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 27 4 Empty None s29
+style 30 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 27 5 Empty None s30
+style 31 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 28 0 Empty None s31
+cell 0 28 1 Empty None s31
+cell 0 28 2 Empty None s31
+cell 0 28 3 Empty None s31
+cell 0 28 4 Empty None s31
+cell 0 29 0 Empty None s31
+cell 0 29 1 Empty None s31
+cell 0 29 2 Empty None s31
+style 32 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0.00") }
+cell 0 29 3 Empty None s32
+cell 0 29 4 Empty None s32
+cell 0 30 0 Empty None s0
+style 33 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 30 1 String("TOTAL BAJAS") None s33
+style 34 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 30 2 Empty None s34
+style 35 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 30 3 Number(3971.4100000000003) Some("=SUM(D10:D28)") s35
+style 36 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 30 4 String("Efectivo   $           0,00") None s36
+cell 0 31 0 Empty None s0
+style 37 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 31 1 String(" Total a abonar (Listado-bajas)") None s37
+cell 0 31 2 Empty None s34
+cell 0 31 3 Number(90486.45999999999) Some("=+$C$7+$C$8-D31") s35
+cell 0 31 4 String("Cheques  $        8214,76") None s36
+cell 0 32 0 Empty None s0
+cell 0 32 1 Empty None s0
+cell 0 32 2 Empty None s0
+style 38 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 32 3 Empty None s38
+cell 0 32 4 String("Trans. Bria. $    82271,70  ") None s36
+style 39 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Justify), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 33 0 String("Todo pago que por algún motivo no se integre en el mes, y que figure en el listado que remite el Banco, deberá ser asentado en el presente formulario (aunque ya hubiese sido informado con anterioridad). Se solicita asimismo adjuntar SIEMPRE el listado de recaudación remitido por el Banco (y en lo posible resaltar aquellas filas que correspondan a \"novedades\")") None s39
+style 40 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: None }, h_align: Some(Justify), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 33 1 Empty None s40
+cell 0 33 2 Empty None s40
+style 41 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Justify), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 33 3 Empty None s41
+cell 0 33 4 Empty None s0
+style 42 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: Some(Justify), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 34 0 Empty None s42
+style 43 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Justify), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 34 1 Empty None s43
+cell 0 34 2 Empty None s43
+style 44 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: Some(Justify), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 34 3 Empty None s44
+cell 0 34 4 Empty None s0
+cell 0 35 0 Empty None s42
+cell 0 35 1 Empty None s43
+cell 0 35 2 Empty None s43
+cell 0 35 3 Empty None s44
+cell 0 35 4 Empty None s0
+cell 0 36 0 Empty None s42
+cell 0 36 1 Empty None s43
+cell 0 36 2 Empty None s43
+cell 0 36 3 Empty None s44
+cell 0 36 4 Empty None s0
+cell 0 37 0 Empty None s42
+cell 0 37 1 Empty None s43
+cell 0 37 2 Empty None s43
+cell 0 37 3 Empty None s44
+cell 0 37 4 Empty None s0
+style 45 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Justify), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 38 0 Empty None s45
+style 46 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Justify), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 38 1 Empty None s46
+cell 0 38 2 Empty None s46
+style 47 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Justify), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 38 3 Empty None s47
+cell 0 38 4 Empty None s0
+cell 0 39 0 Empty None s0
+cell 0 39 1 Empty None s0
+cell 0 39 2 Empty None s0
+cell 0 39 3 Empty None s0
+cell 0 39 4 Empty None s0
+style 48 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 40 0 String("NOTA: La presente debe ser impresa en papel con membrete de la repartición.") None s48
+cell 0 40 1 Empty None s0
+cell 0 40 2 Empty None s0
+cell 0 40 3 Empty None s0
+cell 0 40 4 Empty None s0
+cell 0 41 0 Empty None s0
+cell 0 41 1 Empty None s0
+cell 0 41 2 Empty None s0
+cell 0 41 3 Empty None s0
+cell 0 41 4 Empty None s0
+cell 0 42 0 Empty None s0
+cell 0 42 1 Empty None s0
+cell 0 42 2 Empty None s0
+cell 0 42 3 Empty None s0
+style 49 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Dashed, color: None }), right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 42 4 String("Firma") None s49
+style 50 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 0 43 0 Empty None s50
+cell 0 43 1 Empty None s0
+cell 0 43 2 Empty None s0
+cell 0 43 3 Empty None s0
+… 418 more lines, 356 Cells, sha256 4e705579765c3153befc35fd5bc496981d995b7372863089f949192ece116370

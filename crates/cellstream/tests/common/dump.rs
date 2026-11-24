@@ -1,0 +1,85 @@
+//! A text dump of everything the Reader gives of a Workbook, one line per
+//! fact, shared by the checklist and the corpus tests (spec §12).
+
+use std::path::Path;
+
+use cellstream::{ReadOptions, open_path};
+
+/// Calls `line` with every fact of the Workbook at `path`, in order: the
+/// Document Properties, then for each Sheet its name and visibility, its
+/// column widths, each Cell with its Value, Formula and Style by value, and
+/// its merged ranges. Stops at the first error, which it returns.
+pub(crate) fn dump(path: &Path, mut line: impl FnMut(String)) -> cellstream::Result<()> {
+    let mut reader = open_path(path, ReadOptions::default())?;
+    let sheets: Vec<_> = reader
+        .sheets()?
+        .iter()
+        .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
+        .collect();
+    let p = reader.properties()?;
+    line(format!("property title {:?}", p.title));
+    line(format!("property subject {:?}", p.subject));
+    line(format!("property author {:?}", p.author));
+    line(format!("property keywords {:?}", p.keywords));
+    line(format!("property description {:?}", p.description));
+    line(format!(
+        "property last_modified_by {:?}",
+        p.last_modified_by
+    ));
+    line(format!("property created {:?}", p.created));
+    line(format!("property modified {:?}", p.modified));
+    for (at, (name, visibility)) in sheets.iter().enumerate() {
+        line(format!("sheet {at} {name} {visibility:?}"));
+        reader.select_sheet(at)?;
+        // A run of adjacent columns as wide is one line: some files give a
+        // width to all 16,384 columns.
+        let mut runs: Vec<(u16, u16, _)> = Vec::new();
+        for (column, pixels) in reader.column_widths()?.iter_pixels() {
+            match runs.last_mut() {
+                Some((_, last, wide))
+                    if *wide == pixels && column.checked_sub(1) == Some(*last) =>
+                {
+                    *last = column;
+                }
+                _ => runs.push((column, column, pixels)),
+            }
+        }
+        for (first, last, pixels) in runs {
+            if first == last {
+                line(format!("width {at} {first} {pixels}"));
+            } else {
+                line(format!("width {at} {first}..={last} {pixels}"));
+            }
+        }
+        loop {
+            // The Row borrows the Reader: its Cells are taken out before
+            // their Styles are asked.
+            let cells: Vec<_> = {
+                let Some(row) = reader.next_row()? else {
+                    break;
+                };
+                row.cells()
+                    .map(|(column, cell)| {
+                        (
+                            row.index(),
+                            column,
+                            format!("{:?}", cell.value()),
+                            cell.style(),
+                            cell.formula().map(std::borrow::Cow::into_owned),
+                        )
+                    })
+                    .collect()
+            };
+            for (row, column, value, style, formula) in cells {
+                let style = reader.style(style);
+                line(format!(
+                    "cell {at} {row} {column} {value} {formula:?} {style:?}"
+                ));
+            }
+        }
+        for range in reader.merged_ranges()? {
+            line(format!("merge {at} {range:?}"));
+        }
+    }
+    Ok(())
+}

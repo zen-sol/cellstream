@@ -1,0 +1,45 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/44636.xls
+---
+property title None
+property subject None
+property author Some("Your User Name")
+property keywords None
+property description None
+property last_modified_by Some("jkeller")
+property created Some(Timestamp { seconds: 1205770345 })
+property modified Some(Timestamp { seconds: 1205944913 })
+sheet 0 Sheet1 Visible
+width 0 0 115
+width 0 1 90
+width 0 2 98
+width 0 3 102
+width 0 4 86
+width 0 5..=255 64
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
+cell 0 0 0 Number(2882.82) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)") }
+cell 0 0 1 Number(1.0) None s1
+cell 0 0 2 Number(2.0) None s1
+cell 0 0 3 Number(5765.64) Some("=+C1/B1*A1") s0
+cell 0 1 0 Number(4166.67) None s0
+cell 0 1 1 Number(1.0) None s1
+cell 0 1 2 Number(2.0) None s1
+cell 0 1 3 Number(8333.34) Some("=+C2/B2*A2") s0
+cell 0 2 0 Number(3125.0) None s0
+cell 0 2 1 Number(1.0) None s1
+cell 0 2 2 Number(2.0) None s1
+cell 0 2 3 Number(6250.0) Some("=+C3/B3*A3") s0
+cell 0 3 0 Number(3761.6) None s0
+cell 0 3 1 Number(1.0) None s1
+cell 0 3 2 Number(2.0) None s1
+cell 0 3 3 Number(7523.2) Some("=+C4/B4*A4") s0
+cell 0 4 0 Number(2416.67) None s0
+cell 0 4 1 Number(1.0) None s1
+cell 0 4 2 Number(2.0) None s1
+cell 0 4 3 Number(4833.34) Some("=+C5/B5*A5") s0
+cell 0 5 0 Number(3010.91) None s0
+cell 0 5 1 Number(1.0) None s1
+cell 0 5 2 Number(2.0) None s1
+cell 0 5 3 Number(6021.82) Some("=+C6/B6*A6") s0

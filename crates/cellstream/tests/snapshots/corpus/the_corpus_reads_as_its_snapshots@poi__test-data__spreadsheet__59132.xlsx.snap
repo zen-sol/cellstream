@@ -1,0 +1,23 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/59132.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1158364800 })
+property modified Some(Timestamp { seconds: 1457795612 })
+sheet 0 sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Peter") Some("=IF(ISBLANK(B1),\"\",B1)") s0
+cell 0 0 1 String("Peter") None s0
+cell 0 1 0 String("Tom") Some("=IF(ISBLANK(B2),\"\",B2)") s0
+cell 0 1 1 String("Tom") None s0
+cell 0 2 0 String("Alice") Some("=IF(ISBLANK(B3),\"\",B3)") s0
+cell 0 2 1 String("Alice") None s0
+cell 0 3 0 String("Zoe") Some("=IF(ISBLANK(B4),\"\",B4)") s0
+cell 0 3 1 String("Zoe") None s0
+cell 0 4 0 Number(0.0) Some("=COUNTBLANK(A1:A4)") s0

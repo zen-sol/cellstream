@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/utf16be.xlsx
+---
+error Corrupt: the XML is not well formed: the encoding "UTF-16BE" is neither UTF-8 nor UTF-16 (part 'xl/workbook.xml', offset 58)

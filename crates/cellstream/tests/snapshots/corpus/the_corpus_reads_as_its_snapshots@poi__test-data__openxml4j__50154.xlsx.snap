@@ -1,0 +1,24 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/openxml4j/50154.xlsx
+---
+property title None
+property subject None
+property author Some("Richard Hyde")
+property keywords None
+property description None
+property last_modified_by Some("Yegor Kozlov")
+property created Some(Timestamp { seconds: 1288994808 })
+property modified Some(Timestamp { seconds: 1290021328 })
+sheet 0 First Sheet Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 6 String("This is a cell") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 37 4 String("external path") None s1
+cell 0 38 4 String("path with brackets") None s1
+cell 0 39 4 String("path with uri fragment") None s1
+sheet 1 Another Sheet Visible
+cell 1 9 2 String("ABCDEFG") None s0
+sheet 2 ThirdSheet Visible
+sheet 3 Апаче ПОИ Visible
+sheet 4 Sheet1 Visible

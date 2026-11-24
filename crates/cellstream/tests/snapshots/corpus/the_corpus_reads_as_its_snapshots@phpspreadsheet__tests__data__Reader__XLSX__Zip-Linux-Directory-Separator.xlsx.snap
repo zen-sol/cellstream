@@ -1,0 +1,44 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/Zip-Linux-Directory-Separator.xlsx
+---
+property title None
+property subject None
+property author Some("openpyxl")
+property keywords None
+property description None
+property last_modified_by Some("Mark")
+property created Some(Timestamp { seconds: 1679328996 })
+property modified Some(Timestamp { seconds: 1679629153 })
+sheet 0 Sheet Visible
+width 0 6 82
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Key ID") None s0
+cell 0 0 1 String("Key") None s0
+cell 0 0 2 String("English") None s0
+cell 0 0 3 String("Notes") None s0
+cell 0 0 4 String("Description") None s0
+cell 0 0 5 String("Portuguese (Brazil)") None s0
+cell 0 0 6 String("German") None s0
+cell 0 0 7 String("French") None s0
+cell 0 0 8 String("Italian") None s0
+cell 0 0 9 String("Japanese") None s0
+cell 0 0 10 String("Korean") None s0
+cell 0 0 11 String("Spanish (Mexico)") None s0
+cell 0 0 12 String("Russian") None s0
+cell 0 0 13 String("Turkish") None s0
+cell 0 0 14 String("Traditional Chinese") None s0
+cell 0 0 15 String("Simplified Chinese") None s0
+cell 0 0 16 String("Spreadsheet") None s0
+cell 0 0 17 String("Sheet Name") None s0
+cell 0 0 18 String("Release") None s0
+cell 0 0 19 String("Speaker") None s0
+cell 0 0 20 String("Listener") None s0
+cell 0 1 0 String("184323") None s0
+cell 0 1 1 String("mail_SPDR35Removal_title_032023") None s0
+cell 0 1 2 String("Dev Update") None s0
+cell 0 1 9 String("開発チームアップデート") None s0
+cell 0 2 0 String("184325") None s0
+cell 0 2 1 String("mail_SPDR35Removal_body_032023") None s0
+cell 0 2 2 String("Greetings,\n\nYou may have seen the Lucky Clover Event coming soon in your Event Hub. We sincerely apologize as this was accidentally shown in error. Many great events will be coming shortly so stay tuned.\n\nA gift, as a token of our appreciation for your kind understanding, was attached to the previous English message we sent.\n\nFinal Fantasy XV: War For Eos Team") None s0
+cell 0 2 9 String("こんにちは、\n\nイベントハブから、ラッキークローバーイベントが近日配信になるという通知をご覧になられたでしょうか。この通知は誤って送信されたものでした。ご迷惑をおかけしたことをお詫び申し上げます。素晴らしいイベントが他にも用意されていますので、乞うご期待ください。\n\nこの件に対するお詫び、およびいつもご愛顧いただいているお礼として、先ほどお送りした英語のメッセージにギフトを添付してありますので、お受け取りください。\n\n「ファイナルファンタジーXV：War For Eosチーム」") None s0

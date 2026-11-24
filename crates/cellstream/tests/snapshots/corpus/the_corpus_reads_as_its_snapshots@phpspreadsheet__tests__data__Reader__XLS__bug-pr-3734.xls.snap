@@ -1,0 +1,215 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/bug-pr-3734.xls
+---
+property title None
+property subject None
+property author Some("Client Access")
+property keywords None
+property description None
+property last_modified_by Some("Client Access")
+property created Some(Timestamp { seconds: 1694610235 })
+property modified None
+sheet 0 LYS-OLB_V7 2036_15-09-23 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("PROGR") None s0
+cell 0 0 1 String("AGENZIA") None s0
+cell 0 0 2 String("\"_\"") None s0
+cell 0 0 3 String("TIT") None s0
+cell 0 0 4 String("COGNOME") None s0
+cell 0 0 5 String("NOME") None s0
+cell 0 0 6 String("DATACHD") None s0
+cell 0 0 7 String("INFANT") None s0
+cell 0 0 8 String("PRENOTAZIONE") None s0
+cell 0 0 9 String("VOLORITORNO") None s0
+cell 0 0 10 String("DATARITO") None s0
+cell 0 1 0 Number(1.0) None s0
+cell 0 1 1 Number(18692.0) None s0
+cell 0 1 2 String("zzzzzzzzzzz") None s0
+cell 0 1 3 String("MRS") None s0
+cell 0 1 4 String("xxxxxx") None s0
+cell 0 1 5 String("yyyyyyy") None s0
+cell 0 1 6 String("") None s0
+cell 0 1 7 String("") None s0
+cell 0 1 8 Number(930777.0) None s0
+cell 0 1 9 String("V72037") None s0
+cell 0 1 10 String("29/09/2023") None s0
+cell 0 2 0 Number(2.0) None s0
+cell 0 2 1 Number(29038.0) None s0
+cell 0 2 2 String("zzzzzzzzzzzzzz") None s0
+cell 0 2 3 String("MR") None s0
+cell 0 2 4 String("xxxxx") None s0
+cell 0 2 5 String("yyyy") None s0
+cell 0 2 6 String("") None s0
+cell 0 2 7 String("") None s0
+cell 0 2 8 Number(928415.0) None s0
+cell 0 2 9 String("V7 2037") None s0
+cell 0 2 10 String("22/09/2023") None s0
+cell 0 3 0 Number(3.0) None s0
+cell 0 3 1 Number(29038.0) None s0
+cell 0 3 2 String("zzzzzzzzzzzzzz") None s0
+cell 0 3 3 String("MRS") None s0
+cell 0 3 4 String("xxxxxx") None s0
+cell 0 3 5 String("yyyyyy") None s0
+cell 0 3 6 String("") None s0
+cell 0 3 7 String("") None s0
+cell 0 3 8 Number(928415.0) None s0
+cell 0 3 9 String("V7 2037") None s0
+cell 0 3 10 String("22/09/2023") None s0
+cell 0 4 0 Number(4.0) None s0
+cell 0 4 1 Number(29038.0) None s0
+cell 0 4 2 String("zzzzzzzzzzzzzz") None s0
+cell 0 4 3 String("MRS") None s0
+cell 0 4 4 String("xxxxxxx") None s0
+cell 0 4 5 String("yyyyy") None s0
+cell 0 4 6 String("") None s0
+cell 0 4 7 String("") None s0
+cell 0 4 8 Number(928415.0) None s0
+cell 0 4 9 String("V7 2037") None s0
+cell 0 4 10 String("22/09/2023") None s0
+cell 0 5 0 Number(5.0) None s0
+cell 0 5 1 Number(29038.0) None s0
+cell 0 5 2 String("zzzzzzzzzzzzzz") None s0
+cell 0 5 3 String("MRS") None s0
+cell 0 5 4 String("xxxxx") None s0
+cell 0 5 5 String("yyyyyyyy") None s0
+cell 0 5 6 String("") None s0
+cell 0 5 7 String("") None s0
+cell 0 5 8 Number(928415.0) None s0
+cell 0 5 9 String("V7 2037") None s0
+cell 0 5 10 String("22/09/2023") None s0
+cell 0 6 0 Number(6.0) None s0
+cell 0 6 1 Number(29038.0) None s0
+cell 0 6 2 String("zzzzzzzzzzzzzz") None s0
+cell 0 6 3 String("MRS") None s0
+cell 0 6 4 String("xxxxxxx") None s0
+cell 0 6 5 String("yyyyy") None s0
+cell 0 6 6 String("") None s0
+cell 0 6 7 String("") None s0
+cell 0 6 8 Number(928415.0) None s0
+cell 0 6 9 String("V7 2037") None s0
+cell 0 6 10 String("22/09/2023") None s0
+cell 0 7 0 Number(7.0) None s0
+cell 0 7 1 Number(29038.0) None s0
+cell 0 7 2 String("zzzzzzzzzzzzzz") None s0
+cell 0 7 3 String("MR") None s0
+cell 0 7 4 String("xxxxxx") None s0
+cell 0 7 5 String("yyyyyyyy") None s0
+cell 0 7 6 String("") None s0
+cell 0 7 7 String("") None s0
+cell 0 7 8 Number(928415.0) None s0
+cell 0 7 9 String("V7 2037") None s0
+cell 0 7 10 String("22/09/2023") None s0
+cell 0 8 0 Number(8.0) None s0
+cell 0 8 1 Number(29038.0) None s0
+cell 0 8 2 String("zzzzzzzzzzzzzz") None s0
+cell 0 8 3 String("MRS") None s0
+cell 0 8 4 String("xxxxx") None s0
+cell 0 8 5 String("yyyyyyyyy") None s0
+cell 0 8 6 String("") None s0
+cell 0 8 7 String("") None s0
+cell 0 8 8 Number(928415.0) None s0
+cell 0 8 9 String("V7 2037") None s0
+cell 0 8 10 String("22/09/2023") None s0
+cell 0 9 0 Number(9.0) None s0
+cell 0 9 1 Number(29038.0) None s0
+cell 0 9 2 String("zzzzzzzzzzzzzz") None s0
+cell 0 9 3 String("MR") None s0
+cell 0 9 4 String("xxxxx") None s0
+cell 0 9 5 String("yyyyyy") None s0
+cell 0 9 6 String("") None s0
+cell 0 9 7 String("") None s0
+cell 0 9 8 Number(928415.0) None s0
+cell 0 9 9 String("V7 2037") None s0
+cell 0 9 10 String("22/09/2023") None s0
+cell 0 10 0 Number(10.0) None s0
+cell 0 10 1 Number(29038.0) None s0
+cell 0 10 2 String("zzzzzzzzzzzzzz") None s0
+cell 0 10 3 String("MR") None s0
+cell 0 10 4 String("xxxxxx") None s0
+cell 0 10 5 String("yyyyyyy") None s0
+cell 0 10 6 String("") None s0
+cell 0 10 7 String("") None s0
+cell 0 10 8 Number(928415.0) None s0
+cell 0 10 9 String("V7 2037") None s0
+cell 0 10 10 String("22/09/2023") None s0
+cell 0 11 0 Number(11.0) None s0
+cell 0 11 1 Number(107.0) None s0
+cell 0 11 2 String("zzzzzzzzzzzzzzzzz") None s0
+cell 0 11 3 String("MR") None s0
+cell 0 11 4 String("xxxx") None s0
+cell 0 11 5 String("yyyyy") None s0
+cell 0 11 6 String("") None s0
+cell 0 11 7 String("") None s0
+cell 0 11 8 Number(929204.0) None s0
+cell 0 11 9 String("V7 2037") None s0
+cell 0 11 10 String("22/09/2023") None s0
+cell 0 12 0 Number(12.0) None s0
+cell 0 12 1 Number(107.0) None s0
+cell 0 12 2 String("PHzzzzzzzzzzzzzzz") None s0
+cell 0 12 3 String("MRS") None s0
+cell 0 12 4 String("xxxx") None s0
+cell 0 12 5 String("yyyyyyyy") None s0
+cell 0 12 6 String("") None s0
+cell 0 12 7 String("") None s0
+cell 0 12 8 Number(929204.0) None s0
+cell 0 12 9 String("V7 2037") None s0
+cell 0 12 10 String("22/09/2023") None s0
+cell 0 13 0 Number(13.0) None s0
+cell 0 13 1 Number(107.0) None s0
+cell 0 13 2 String("zzzzzzzzzzzzzzzzz") None s0
+cell 0 13 3 String("MR") None s0
+cell 0 13 4 String("xxxxxxx") None s0
+cell 0 13 5 String("yyyyyy") None s0
+cell 0 13 6 String("") None s0
+cell 0 13 7 String("") None s0
+cell 0 13 8 Number(929204.0) None s0
+cell 0 13 9 String("V7 2037") None s0
+cell 0 13 10 String("22/09/2023") None s0
+cell 0 14 0 Number(14.0) None s0
+cell 0 14 1 Number(107.0) None s0
+cell 0 14 2 String("zzzzzzzzzzzzzzzzz") None s0
+cell 0 14 3 String("MRS") None s0
+cell 0 14 4 String("xxxxxxxxx") None s0
+cell 0 14 5 String("yyyyy") None s0
+cell 0 14 6 String("") None s0
+cell 0 14 7 String("") None s0
+cell 0 14 8 Number(929204.0) None s0
+cell 0 14 9 String("V7 2037") None s0
+cell 0 14 10 String("22/09/2023") None s0
+cell 0 15 0 Number(15.0) None s0
+cell 0 15 1 Number(107.0) None s0
+cell 0 15 2 String("zzzzzzzzzzzzzzzzz") None s0
+cell 0 15 3 String("MR") None s0
+cell 0 15 4 String("xxxxxxx") None s0
+cell 0 15 5 String("yyyy") None s0
+cell 0 15 6 String("") None s0
+cell 0 15 7 String("") None s0
+cell 0 15 8 Number(929204.0) None s0
+cell 0 15 9 String("V7 2037") None s0
+cell 0 15 10 String("22/09/2023") None s0
+cell 0 16 0 Number(16.0) None s0
+cell 0 16 1 Number(107.0) None s0
+cell 0 16 2 String("zzzzzzzzzzzzzzzzz") None s0
+cell 0 16 3 String("MRS") None s0
+cell 0 16 4 String("xxxxx") None s0
+cell 0 16 5 String("yyyyyyyyyyyyy") None s0
+cell 0 16 6 String("") None s0
+cell 0 16 7 String("") None s0
+cell 0 16 8 Number(929204.0) None s0
+cell 0 16 9 String("V7 2037") None s0
+cell 0 16 10 String("22/09/2023") None s0
+cell 0 17 0 Number(17.0) None s0
+cell 0 17 1 Number(107.0) None s0
+cell 0 17 2 String("zzzzzzzzzzzzzzzzz") None s0
+cell 0 17 3 String("MRS") None s0
+cell 0 17 4 String("xxxxxxx") None s0
+cell 0 17 5 String("yyyyyyyyyy") None s0
+cell 0 17 6 String("") None s0
+cell 0 17 7 String("") None s0
+cell 0 17 8 Number(929204.0) None s0
+cell 0 17 9 String("V7 2037") None s0
+cell 0 17 10 String("22/09/2023") None s0
+cell 0 18 0 Number(18.0) None s0
+cell 0 18 1 Number(107.0) None s0
+… 119 more lines, 119 Cells, sha256 5c9fd6d20346b49cc5f5714f7f64940f418be01f70105ca25d1ce9391868ffd2

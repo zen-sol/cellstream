@@ -1,0 +1,33 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/ref2-56737.xlsx
+---
+property title None
+property subject None
+property author Some("Nick Burch")
+property keywords None
+property description None
+property last_modified_by Some("Nick Burch")
+property created Some(Timestamp { seconds: 1405709784 })
+property modified Some(Timestamp { seconds: 1405764139 })
+sheet 0 Refs Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("This row is local") None s0
+cell 0 0 3 Number(22.0) Some("='DS1'!A2") s0
+cell 0 0 4 String("DS1") Some("='DS1'!A1") s0
+cell 0 0 6 String("DS2") Some("='DS2'!A1") s0
+cell 0 0 7 Number(42.0) Some("='DS2'!A2") s0
+cell 0 2 0 String("This row is remote") None s0
+cell 0 2 4 String("Hello!") None s0
+cell 0 2 6 String("Test A1") None s0
+cell 0 2 8 Number(142.0) None s0
+cell 0 4 0 String("This row is also remote, to .xls") None s0
+cell 0 4 4 String("Hello!") None s0
+cell 0 4 6 String("Test A1") None s0
+cell 0 4 8 Number(142.0) None s0
+sheet 1 DS1 Visible
+cell 1 0 0 String("DS1") None s0
+cell 1 1 0 Number(22.0) None s0
+sheet 2 DS2 Visible
+cell 2 0 0 String("DS2") None s0
+cell 2 1 0 Number(42.0) None s0

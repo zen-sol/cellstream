@@ -1,0 +1,43 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/43623.xls
+---
+property title None
+property subject None
+property author Some("Michal Jacykiewicz")
+property keywords None
+property description None
+property last_modified_by Some("Michal Jacykiewicz")
+property created Some(Timestamp { seconds: 1192440853 })
+property modified Some(Timestamp { seconds: 1192445690 })
+sheet 0 Sheet1 Visible
+width 0 2 81
+width 0 4 81
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(0.0) None s0
+cell 0 0 1 Number(0.0) Some("=RADIANS(A1)") s0
+cell 0 0 2 Number(0.0) Some("=SIN(B1:B9)") s0
+cell 0 1 0 Number(45.0) Some("=A1+45") s0
+cell 0 1 1 Number(0.7853981633974483) Some("=RADIANS(A2)") s0
+cell 0 1 2 Number(0.7071067811865475) None s0
+cell 0 2 0 Number(90.0) Some("=A2+45") s0
+cell 0 2 1 Number(1.5707963267948966) Some("=RADIANS(A3)") s0
+cell 0 2 2 Number(1.0) None s0
+cell 0 3 0 Number(135.0) Some("=A3+45") s0
+cell 0 3 1 Number(2.356194490192345) Some("=RADIANS(A4)") s0
+cell 0 3 2 Number(0.7071067811865476) None s0
+cell 0 4 0 Number(180.0) Some("=A4+45") s0
+cell 0 4 1 Number(3.141592653589793) Some("=RADIANS(A5)") s0
+cell 0 4 2 Number(1.22514845490862e-16) None s0
+cell 0 5 0 Number(225.0) Some("=A5+45") s0
+cell 0 5 1 Number(3.9269908169872414) Some("=RADIANS(A6)") s0
+cell 0 5 2 Number(-0.7071067811865475) None s0
+cell 0 6 0 Number(270.0) Some("=A6+45") s0
+cell 0 6 1 Number(4.71238898038469) Some("=RADIANS(A7)") s0
+cell 0 6 2 Number(-1.0) None s0
+cell 0 7 0 Number(315.0) Some("=A7+45") s0
+cell 0 7 1 Number(5.497787143782138) Some("=RADIANS(A8)") s0
+cell 0 7 2 Number(-0.7071067811865477) None s0
+cell 0 8 0 Number(360.0) Some("=A8+45") s0
+cell 0 8 1 Number(6.283185307179586) Some("=RADIANS(A9)") s0
+cell 0 8 2 Number(-2.45029690981724e-16) None s0

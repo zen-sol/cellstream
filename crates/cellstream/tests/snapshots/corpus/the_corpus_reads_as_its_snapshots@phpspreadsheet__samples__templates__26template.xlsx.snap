@@ -1,0 +1,36 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/samples/templates/26template.xlsx
+---
+property title Some("Office 2007 XLSX Test Document")
+property subject Some("Office 2007 XLSX Test Document")
+property author Some("Maarten Balliauw")
+property keywords Some("office 2007 openxml php")
+property description None
+property last_modified_by Some("Erik")
+property created Some(Timestamp { seconds: 1228327605 })
+property modified Some(Timestamp { seconds: 1228334762 })
+sheet 0 Ark1 Visible
+width 0 1 604
+style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Rare (sjældne) \"Stamps (切手) & Letters\" for sale") None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("No") None s1
+cell 0 1 1 String("Item") None s1
+cell 0 1 2 String("Price (€)") None s1
+cell 0 2 0 Number(10001.0) None s1
+cell 0 2 1 String("1851 Denmark. 4 Rigsbankskilling Ferslew printing, plate I with with numeral \"1\" Copenhagen.") None s1
+cell 0 2 2 Number(300.0) None s1
+cell 0 3 0 Number(10002.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 String("1855 Denmark. Copenhagen foot-post cover franked with single Thiele 2 Rigsbankskilling type 5, plate I pos. 19. Nicely tied by numeral 1. Meget sjælden.") None s2
+cell 0 3 2 Number(3500.0) None s1
+cell 0 4 0 Number(10003.0) None s1
+cell 0 4 1 String("1852 Denmark. Thiele 2 Rigsbankskilling type 2 disjoined foot in pair, plate I type 10 & 2, pos. 48-58 with black numeral 1 cancellation. Clearly visible disjoined foot in pair with huge margins.") None s2
+cell 0 4 2 Number(5800.0) None s1
+cell 0 5 0 Number(10004.0) None s1
+cell 0 5 1 String("1871 Japan. 200 mon dragon cover. Sent from Yokohama (横浜) to Tokyo (東京).") None s1
+cell 0 5 2 Number(4300.0) None s1
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 2 }

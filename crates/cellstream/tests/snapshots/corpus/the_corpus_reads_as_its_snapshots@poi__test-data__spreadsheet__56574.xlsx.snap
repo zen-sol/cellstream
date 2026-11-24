@@ -1,0 +1,88 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/56574.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1158364800 })
+property modified Some(Timestamp { seconds: 1401349092 })
+sheet 0 Sheet1 Visible
+sheet 1 Sheet2 Visible
+sheet 2 Func Visible
+width 2 0 68
+width 2 9..=10 68
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 0 0 Number(1.0) Some("=ROW()") s0
+cell 2 1 0 Number(2.0) Some("=ROW()") s0
+cell 2 2 0 Number(3.0) Some("=ROW()") s0
+cell 2 3 0 Number(4.0) Some("=ROW()") s0
+cell 2 4 0 Number(5.0) Some("=ROW()") s0
+cell 2 5 0 Number(6.0) Some("=ROW()") s0
+cell 2 6 0 Number(7.0) Some("=ROW()") s0
+cell 2 7 0 Number(8.0) Some("=ROW()") s0
+cell 2 8 0 Number(9.0) Some("=ROW()") s0
+cell 2 9 0 Number(5.0) Some("=LEN(B10)") s0
+cell 2 9 1 String("AAAAA") None s0
+cell 2 9 2 Number(4.0) Some("=LEN(D10)") s0
+cell 2 9 3 String("BBBB") None s0
+cell 2 10 0 Number(5.0) Some("=LEN(B11)") s0
+cell 2 10 1 String("AAAAA") None s0
+cell 2 10 2 Number(4.0) Some("=LEN(D11)") s0
+cell 2 10 3 String("BBBB") None s0
+cell 2 11 0 Number(5.0) Some("=LEN(B12)") s0
+cell 2 11 1 String("AAAAA") None s0
+cell 2 11 2 Number(4.0) Some("=LEN(D12)") s0
+cell 2 11 3 String("BBBB") None s0
+cell 2 12 0 Number(5.0) Some("=LEN(B13)") s0
+cell 2 12 1 String("AAAAA") None s0
+cell 2 12 2 Number(4.0) Some("=LEN(D13)") s0
+cell 2 12 3 String("BBBB") None s0
+cell 2 13 0 Number(5.0) Some("=LEN(B14)") s0
+cell 2 13 1 String("AAAAA") None s0
+cell 2 13 2 Number(4.0) Some("=LEN(D14)") s0
+cell 2 13 3 String("BBBB") None s0
+cell 2 14 0 Number(5.0) Some("=LEN(B15)") s0
+cell 2 14 1 String("AAAAA") None s0
+cell 2 14 2 Number(4.0) Some("=LEN(D15)") s0
+cell 2 14 3 String("BBBB") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 2 14 9 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 14 10 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 15 0 Number(5.0) Some("=LEN(B16)") s0
+cell 2 15 1 String("AAAAA") None s0
+cell 2 15 2 Number(4.0) Some("=LEN(D16)") s0
+cell 2 15 3 String("BBBB") None s0
+cell 2 15 9 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 15 10 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 16 0 Number(5.0) Some("=LEN(B17)") s0
+cell 2 16 1 String("AAAAA") None s0
+cell 2 16 2 Number(4.0) Some("=LEN(D17)") s0
+cell 2 16 3 String("BBBB") None s0
+cell 2 16 9 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 16 10 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 17 0 Number(5.0) Some("=LEN(B18)") s0
+cell 2 17 1 String("AAAAA") None s0
+cell 2 17 2 Number(4.0) Some("=LEN(D18)") s0
+cell 2 17 3 String("BBBB") None s0
+cell 2 17 9 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 17 10 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 18 0 Number(5.0) Some("=LEN(B19)") s0
+cell 2 18 1 String("AAAAA") None s0
+cell 2 18 2 Number(4.0) Some("=LEN(D19)") s0
+cell 2 18 3 String("BBBB") None s0
+cell 2 18 9 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 18 10 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 19 0 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 20 0 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 21 0 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 22 0 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 23 0 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 24 0 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 25 0 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 26 0 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 27 0 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
+cell 2 28 0 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1

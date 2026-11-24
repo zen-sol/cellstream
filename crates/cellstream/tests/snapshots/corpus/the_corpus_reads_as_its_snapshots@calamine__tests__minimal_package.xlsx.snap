@@ -1,0 +1,256 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/minimal_package.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+width 0 0 71
+width 0 1 68
+width 0 2 61
+width 0 3 62
+width 0 4 213
+width 0 5 180
+width 0 6 61
+width 0 7 119
+width 0 8 93
+width 0 9 80
+width 0 10 120
+width 0 11 36
+width 0 12 44
+width 0 13 42
+width 0 14 43
+width 0 15 40
+width 0 16 42
+width 0 17 68
+width 0 18 308
+width 0 19 89
+width 0 20 66
+width 0 21 79
+width 0 22 133
+width 0 23 84
+width 0 24 66
+width 0 25 73
+width 0 26 86
+width 0 27 66
+width 0 28 73
+width 0 29 79
+width 0 30 68
+width 0 31 61
+width 0 32 68
+width 0 33 58
+width 0 34 86
+width 0 35 65
+style 0 Style { font: Font { name: Some("TREBUCHET MS"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 66, g: 70, b: 73 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("ARREST BOOKINGS for 01/30/17") None s0
+cell 0 1 0 String("  ") None s0
+style 1 Style { font: Font { name: Some("TREBUCHET MS"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 102 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("BKG_NUM") None s1
+cell 0 2 1 String("BKG_DT") None s1
+cell 0 2 2 String("BKG_TM") None s1
+cell 0 2 3 String("ARR_DIV") None s1
+cell 0 2 4 String("ARR_LOC") None s1
+cell 0 2 5 String("ARR_CRSST") None s1
+cell 0 2 6 String("ARR_ZIP") None s1
+cell 0 2 7 String("LAST_NM") None s1
+cell 0 2 8 String("FRST_NM") None s1
+cell 0 2 9 String("MID_NM") None s1
+cell 0 2 10 String("OCCUPATION") None s1
+cell 0 2 11 String("SEX") None s1
+cell 0 2 12 String("DESC") None s1
+cell 0 2 13 String("HAIR") None s1
+cell 0 2 14 String("EYES") None s1
+cell 0 2 15 String("HGT") None s1
+cell 0 2 16 String("WGT") None s1
+cell 0 2 17 String("DOB") None s1
+cell 0 2 18 String("RES_LOC") None s1
+cell 0 2 19 String("CHARGE") None s1
+cell 0 2 20 String("CHG_LVL") None s1
+cell 0 2 21 String("BAIL") None s1
+cell 0 2 22 String("CHG_DESC") None s1
+cell 0 2 23 String("CHARGE") None s1
+cell 0 2 24 String("CHG_LVL") None s1
+cell 0 2 25 String("BAIL") None s1
+cell 0 2 26 String("CHARGE") None s1
+cell 0 2 27 String("CHG_LVL") None s1
+cell 0 2 28 String("BAIL") None s1
+cell 0 2 29 String("TOT_BAIL") None s1
+cell 0 2 30 String("ARR_DT") None s1
+cell 0 2 31 String("ARR_TM") None s1
+cell 0 2 32 String("REL_DT") None s1
+cell 0 2 33 String("REL_TM") None s1
+cell 0 2 34 String("REL_REASON") None s1
+cell 0 2 35 String("REL_LOC") None s1
+style 2 Style { font: Font { name: Some("TREBUCHET MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 66, g: 70, b: 73 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 String("4894831") None s2
+cell 0 3 1 String("01/30/17") None s2
+cell 0 3 2 String("00:05") None s2
+cell 0 3 3 String("4210") None s2
+cell 0 3 4 String("        WOODLEY                 AV") None s2
+cell 0 3 5 String("  SATICOY                 ST") None s2
+cell 0 3 6 String(" ") None s2
+cell 0 3 7 String("CAMPOS") None s2
+cell 0 3 8 String("CARLOS") None s2
+cell 0 3 9 String("ELIEZER") None s2
+cell 0 3 10 String("STOCKER") None s2
+cell 0 3 11 String("M") None s2
+cell 0 3 12 String("H") None s2
+cell 0 3 13 String("BLK") None s2
+cell 0 3 14 String("BRO") None s2
+cell 0 3 15 String("507") None s2
+cell 0 3 16 String("150") None s2
+style 3 Style { font: Font { name: Some("TREBUCHET MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 66, g: 70, b: 73 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm\\/dd\\/yy") }
+cell 0 3 17 Date(Date { year: 1985, month: 2, day: 25 }) None s3
+cell 0 3 18 String("7347    HASKELL AV      102   VAN NUYS        CA") None s2
+cell 0 3 19 String("23153(A)VC") None s2
+cell 0 3 20 String("F") None s2
+cell 0 3 21 String("100000.00") None s2
+cell 0 3 22 String("FELONY DUI") None s2
+cell 0 3 23 String(" ") None s2
+cell 0 3 24 String(" ") None s2
+cell 0 3 25 String(" ") None s2
+cell 0 3 26 String(" ") None s2
+cell 0 3 27 String(" ") None s2
+cell 0 3 28 String(" ") None s2
+cell 0 3 29 String("100000.00") None s2
+cell 0 3 30 String("01/29/17") None s2
+cell 0 3 31 String("20:25") None s2
+cell 0 3 32 String(" ") None s2
+cell 0 3 33 String(" ") None s2
+cell 0 3 34 String(" ") None s2
+cell 0 3 35 String(" ") None s2
+style 4 Style { font: Font { name: Some("TREBUCHET MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 66, g: 70, b: 73 }) }, fill: Some(Color { r: 235, g: 235, b: 240 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 0 String("4894832") None s4
+cell 0 4 1 String("01/30/17") None s4
+cell 0 4 2 String("00:08") None s4
+cell 0 4 3 String("4215") None s4
+cell 0 4 4 String("5727    CAMELLIA                AV") None s4
+cell 0 4 5 String(" ") None s4
+cell 0 4 6 String("91601") None s4
+cell 0 4 7 String("SALDIVAR") None s4
+cell 0 4 8 String("ANTHONY") None s4
+cell 0 4 9 String("JOSEPH") None s4
+cell 0 4 10 String("STUDENT") None s4
+cell 0 4 11 String("M") None s4
+cell 0 4 12 String("H") None s4
+cell 0 4 13 String("BLK") None s4
+cell 0 4 14 String("BRO") None s4
+cell 0 4 15 String("601") None s4
+cell 0 4 16 String("210") None s4
+style 5 Style { font: Font { name: Some("TREBUCHET MS"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 66, g: 70, b: 73 }) }, fill: Some(Color { r: 235, g: 235, b: 240 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm\\/dd\\/yy") }
+cell 0 4 17 Date(Date { year: 1987, month: 6, day: 12 }) None s5
+cell 0 4 18 String("3104    CALSTONECIRR          HIGHLAND VILLAG TX") None s4
+cell 0 4 19 String("243(E)(1)PC") None s4
+cell 0 4 20 String("M") None s4
+cell 0 4 21 String("20000.00") None s4
+cell 0 4 22 String("BATTERY NO INJ") None s4
+cell 0 4 23 String(" ") None s4
+cell 0 4 24 String(" ") None s4
+cell 0 4 25 String(" ") None s4
+cell 0 4 26 String(" ") None s4
+cell 0 4 27 String(" ") None s4
+cell 0 4 28 String(" ") None s4
+cell 0 4 29 String("20000.00") None s4
+cell 0 4 30 String("01/29/17") None s4
+cell 0 4 31 String("20:50") None s4
+cell 0 4 32 String("01/30/17") None s4
+cell 0 4 33 String("19:57") None s4
+cell 0 4 34 String("BOND") None s4
+cell 0 4 35 String("4279") None s4
+cell 0 5 0 String("4894835") None s2
+cell 0 5 1 String("01/30/17") None s2
+cell 0 5 2 String("00:15") None s2
+cell 0 5 3 String("4204") None s2
+cell 0 5 4 String("3350  E 8TH                     ST") None s2
+cell 0 5 5 String(" ") None s2
+cell 0 5 6 String("90023") None s2
+cell 0 5 7 String("SARABIA") None s2
+cell 0 5 8 String("HERIBERTO") None s2
+cell 0 5 9 String(" ") None s2
+cell 0 5 10 String("NONE") None s2
+cell 0 5 11 String("M") None s2
+cell 0 5 12 String("H") None s2
+cell 0 5 13 String("BLK") None s2
+cell 0 5 14 String("BRO") None s2
+cell 0 5 15 String("511") None s2
+cell 0 5 16 String("180") None s2
+cell 0 5 17 Date(Date { year: 1991, month: 7, day: 2 }) None s3
+cell 0 5 18 String("3340    HUNTER AVE      257   LOS ANGELES     CA") None s2
+cell 0 5 19 String("422(A)PC") None s2
+cell 0 5 20 String("F") None s2
+cell 0 5 21 String("79000.00") None s2
+cell 0 5 22 String("CRIMINAL THREATS") None s2
+cell 0 5 23 String("594(A)PC") None s2
+cell 0 5 24 String("M") None s2
+cell 0 5 25 String("26000.00") None s2
+cell 0 5 26 String("853.7PC") None s2
+cell 0 5 27 String("M") None s2
+cell 0 5 28 String("300.00") None s2
+cell 0 5 29 String("119000.00") None s2
+cell 0 5 30 String("01/29/17") None s2
+cell 0 5 31 String("22:30") None s2
+cell 0 5 32 String(" ") None s2
+cell 0 5 33 String(" ") None s2
+cell 0 5 34 String(" ") None s2
+cell 0 5 35 String(" ") None s2
+cell 0 6 0 String("4894839") None s4
+cell 0 6 1 String("01/30/17") None s4
+cell 0 6 2 String("00:20") None s4
+cell 0 6 3 String("4218") None s4
+cell 0 6 4 String("        EL SEGUNDO") None s4
+cell 0 6 5 String("  HARBOR                  FY") None s4
+cell 0 6 6 String(" ") None s4
+cell 0 6 7 String("REBOLLEDO") None s4
+cell 0 6 8 String("CARLOS") None s4
+cell 0 6 9 String(" ") None s4
+cell 0 6 10 String(" ") None s4
+cell 0 6 11 String("M") None s4
+cell 0 6 12 String("H") None s4
+cell 0 6 13 String("BLK") None s4
+cell 0 6 14 String("BRO") None s4
+cell 0 6 15 String("506") None s4
+cell 0 6 16 String("206") None s4
+cell 0 6 17 Date(Date { year: 1979, month: 4, day: 8 }) None s5
+cell 0 6 18 String("11912 S FIGUEROA              LA              CA") None s4
+cell 0 6 19 String("11370.1HS") None s4
+cell 0 6 20 String("F") None s4
+cell 0 6 21 String("100000.00") None s4
+cell 0 6 22 String("POSS NARCO W GUN") None s4
+cell 0 6 23 String(" ") None s4
+cell 0 6 24 String(" ") None s4
+cell 0 6 25 String(" ") None s4
+cell 0 6 26 String(" ") None s4
+cell 0 6 27 String(" ") None s4
+cell 0 6 28 String(" ") None s4
+cell 0 6 29 String("100000.00") None s4
+cell 0 6 30 String("01/29/17") None s4
+cell 0 6 31 String("20:20") None s4
+cell 0 6 32 String(" ") None s4
+cell 0 6 33 String(" ") None s4
+cell 0 6 34 String(" ") None s4
+cell 0 6 35 String(" ") None s4
+cell 0 7 0 String("4894843") None s2
+cell 0 7 1 String("01/30/17") None s2
+cell 0 7 2 String("00:20") None s2
+cell 0 7 3 String("4208") None s2
+cell 0 7 4 String("1146    CLARK                   DR") None s2
+cell 0 7 5 String(" ") None s2
+cell 0 7 6 String(" ") None s2
+cell 0 7 7 String("THALER") None s2
+cell 0 7 8 String("ISRAEL") None s2
+cell 0 7 9 String(" ") None s2
+cell 0 7 10 String("STUDENT") None s2
+cell 0 7 11 String("M") None s2
+cell 0 7 12 String("W") None s2
+cell 0 7 13 String("BRO") None s2
+cell 0 7 14 String("GRN") None s2
+cell 0 7 15 String("508") None s2
+cell 0 7 16 String("140") None s2
+cell 0 7 17 Date(Date { year: 1979, month: 6, day: 20 }) None s3
+… 6788 more lines, 6786 Cells, sha256 9b2e8d7840b2b14afae05ca9d34211d299b74056b472b78b677ff0398e072fe9

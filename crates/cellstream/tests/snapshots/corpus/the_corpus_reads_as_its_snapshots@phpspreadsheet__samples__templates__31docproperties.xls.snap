@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/samples/templates/31docproperties.xls
+---
+property title Some("Property Test")
+property subject Some("Test for property read")
+property author Some("Mark Baker")
+property keywords Some("Property Read Excel5 Test")
+property description Some("This is a test for reading properties from an Excel5 file")
+property last_modified_by Some("Mark Baker")
+property created Some(Timestamp { seconds: 1282727711 })
+property modified Some(Timestamp { seconds: 1283847899 })
+sheet 0 Worksheet Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Hello") None s0
+cell 0 0 1 String("World") None s0

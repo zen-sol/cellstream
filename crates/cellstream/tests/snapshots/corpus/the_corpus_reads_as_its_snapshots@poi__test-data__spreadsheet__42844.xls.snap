@@ -1,0 +1,47 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/42844.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some(" ")
+property created Some(Timestamp { seconds: 1177613152 })
+property modified Some(Timestamp { seconds: 1189530310 })
+sheet 0 9-7-07 Visible
+width 0 0 289
+width 0 1 127
+width 0 2 233
+width 0 3 88
+width 0 4 155
+width 0 5 980
+width 0 6 140
+width 0 7 102
+width 0 8 81
+width 0 9 35
+width 0 10 69
+width 0 12 96
+width 0 13 103
+width 0 14 112
+width 0 15 256
+width 0 16 67
+width 0 17 867
+width 0 18 71
+width 0 19 104
+width 0 20 1790
+width 0 21 70
+width 0 22 116
+width 0 23 867
+width 0 24 112
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00") }
+cell 0 11 10 Empty None s0
+cell 0 12 10 Empty None s0
+cell 0 13 10 Empty None s0
+cell 0 14 10 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 14 17 Empty None s1
+cell 0 14 23 Empty None s1
+cell 0 15 10 Empty None s0
+cell 0 16 10 Empty None s0

@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/empty_s_attribute.xlsx
+---
+property title None
+property subject None
+property author Some("Jose Londoño Botero")
+property keywords None
+property description None
+property last_modified_by Some("Jose Londoño Botero")
+property created Some(Timestamp { seconds: 1713645302 })
+property modified Some(Timestamp { seconds: 1713645371 })
+sheet 0 Sheet1 Visible
+error Corrupt: the xlsx is broken: the Style index "" cannot be read (sheet 'Sheet1', row 1, part 'xl/worksheets/sheet1.xml')

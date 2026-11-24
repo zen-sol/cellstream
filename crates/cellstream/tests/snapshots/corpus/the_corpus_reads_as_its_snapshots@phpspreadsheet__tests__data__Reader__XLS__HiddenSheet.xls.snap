@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLS/HiddenSheet.xls
+---
+property title None
+property subject None
+property author Some("Mark Baker")
+property keywords None
+property description None
+property last_modified_by Some("Mark Baker")
+property created Some(Timestamp { seconds: 1653311670 })
+property modified Some(Timestamp { seconds: 1653389739 })
+sheet 0 Sheet1 Visible
+width 0 0 65
+sheet 1 Sheet2 Hidden
+width 1 0 65

@@ -1,0 +1,225 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/EMSI_JobChange_UK.xlsx
+---
+property title None
+property subject None
+property author Some("Ana Oliveira")
+property keywords None
+property description None
+property last_modified_by Some("user")
+property created Some(Timestamp { seconds: 1404404359 })
+property modified Some(Timestamp { seconds: 1408125510 })
+sheet 0 1 digit Visible
+width 0 0..=1 151
+width 0 2 73
+width 0 3 453
+width 0 4..=7 80
+width 0 8..=16383 64
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 221, g: 217, b: 196 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("City") None s0
+cell 0 0 1 String("Country") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 221, g: 217, b: 196 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("SIC Code") None s1
+cell 0 0 3 String("Industry") None s0
+cell 0 0 4 String("Jobs 2011") None s0
+cell 0 0 5 String("Jobs 2014") None s0
+cell 0 0 6 String("Change") None s0
+cell 0 0 7 String("% Change") None s0
+style 2 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Aberdeen") None s2
+cell 0 1 1 String("UK") None s2
+cell 0 1 2 String("M") None s2
+cell 0 1 3 String("PROFESSIONAL, SCIENTIFIC AND TECHNICAL ACTIVITIES") None s2
+style 3 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 1 4 Number(33510.0) None s3
+cell 0 1 5 Number(34729.0) None s3
+cell 0 1 6 Number(1219.0) None s3
+style 4 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 0 1 7 Number(0.036) None s4
+style 5 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%") }
+cell 0 1 8 Empty None s5
+cell 0 2 0 String("Aberdeen") None s2
+cell 0 2 1 String("UK") None s2
+cell 0 2 2 String("Q") None s2
+cell 0 2 3 String("HUMAN HEALTH AND SOCIAL WORK ACTIVITIES") None s2
+cell 0 2 4 Number(35520.0) None s3
+cell 0 2 5 Number(34555.0) None s3
+cell 0 2 6 Number(-965.0) None s3
+cell 0 2 7 Number(-0.027) None s4
+cell 0 2 8 Empty None s5
+cell 0 3 0 String("Aberdeen") None s2
+cell 0 3 1 String("UK") None s2
+cell 0 3 2 String("G") None s2
+cell 0 3 3 String("WHOLESALE AND RETAIL TRADE; REPAIR OF MOTOR VEHICLES AND MOTORCYCLES") None s2
+cell 0 3 4 Number(34231.0) None s3
+cell 0 3 5 Number(34065.0) None s3
+cell 0 3 6 Number(-166.0) None s3
+cell 0 3 7 Number(-0.004) None s4
+cell 0 3 8 Empty None s5
+cell 0 4 0 String("Aberdeen") None s2
+cell 0 4 1 String("UK") None s2
+cell 0 4 2 String("N") None s2
+cell 0 4 3 String("ADMINISTRATIVE AND SUPPORT SERVICE ACTIVITIES") None s2
+cell 0 4 4 Number(22344.0) None s3
+cell 0 4 5 Number(29561.0) None s3
+cell 0 4 6 Number(7217.0) None s3
+cell 0 4 7 Number(0.322) None s4
+cell 0 4 8 Empty None s5
+cell 0 5 0 String("Aberdeen") None s2
+cell 0 5 1 String("UK") None s2
+cell 0 5 2 String("B") None s2
+cell 0 5 3 String("MINING AND QUARRYING") None s2
+cell 0 5 4 Number(26210.0) None s3
+cell 0 5 5 Number(28120.0) None s3
+cell 0 5 6 Number(1910.0) None s3
+cell 0 5 7 Number(0.072) None s4
+cell 0 5 8 Empty None s5
+cell 0 6 0 String("Aberdeen") None s2
+cell 0 6 1 String("UK") None s2
+cell 0 6 2 String("C") None s2
+cell 0 6 3 String("MANUFACTURING") None s2
+cell 0 6 4 Number(23816.0) None s3
+cell 0 6 5 Number(24378.0) None s3
+cell 0 6 6 Number(562.0) None s3
+cell 0 6 7 Number(0.023) None s4
+cell 0 6 8 Empty None s5
+cell 0 7 0 String("Aberdeen") None s2
+cell 0 7 1 String("UK") None s2
+cell 0 7 2 String("P") None s2
+cell 0 7 3 String("EDUCATION") None s2
+cell 0 7 4 Number(17905.0) None s3
+cell 0 7 5 Number(17082.0) None s3
+cell 0 7 6 Number(-823.0) None s3
+cell 0 7 7 Number(-0.045) None s4
+cell 0 7 8 Empty None s5
+cell 0 8 0 String("Aberdeen") None s2
+cell 0 8 1 String("UK") None s2
+cell 0 8 2 String("I") None s2
+cell 0 8 3 String("ACCOMMODATION AND FOOD SERVICE ACTIVITIES") None s2
+cell 0 8 4 Number(17288.0) None s3
+cell 0 8 5 Number(16890.0) None s3
+cell 0 8 6 Number(-398.0) None s3
+cell 0 8 7 Number(-0.023) None s4
+cell 0 8 8 Empty None s5
+cell 0 9 0 String("Aberdeen") None s2
+cell 0 9 1 String("UK") None s2
+cell 0 9 2 String("F") None s2
+cell 0 9 3 String("CONSTRUCTION") None s2
+cell 0 9 4 Number(14003.0) None s3
+cell 0 9 5 Number(14279.0) None s3
+cell 0 9 6 Number(276.0) None s3
+cell 0 9 7 Number(0.019) None s4
+cell 0 9 8 Empty None s5
+cell 0 10 0 String("Aberdeen") None s2
+cell 0 10 1 String("UK") None s2
+cell 0 10 2 String("O") None s2
+cell 0 10 3 String("PUBLIC ADMINISTRATION AND DEFENCE; COMPULSORY SOCIAL SECURITY") None s2
+cell 0 10 4 Number(12093.0) None s3
+cell 0 10 5 Number(11111.0) None s3
+cell 0 10 6 Number(-982.0) None s3
+cell 0 10 7 Number(-0.081) None s4
+cell 0 10 8 Empty None s5
+cell 0 11 0 String("Aberdeen") None s2
+cell 0 11 1 String("UK") None s2
+cell 0 11 2 String("H") None s2
+cell 0 11 3 String("TRANSPORTATION AND STORAGE") None s2
+cell 0 11 4 Number(11106.0) None s3
+cell 0 11 5 Number(10471.0) None s3
+cell 0 11 6 Number(-635.0) None s3
+cell 0 11 7 Number(-0.057) None s4
+cell 0 11 8 Empty None s5
+cell 0 12 0 String("Aberdeen") None s2
+cell 0 12 1 String("UK") None s2
+cell 0 12 2 String("R") None s2
+cell 0 12 3 String("ARTS, ENTERTAINMENT AND RECREATION") None s2
+cell 0 12 4 Number(6052.0) None s3
+cell 0 12 5 Number(5478.0) None s3
+cell 0 12 6 Number(-574.0) None s3
+cell 0 12 7 Number(-0.094) None s4
+cell 0 12 8 Empty None s5
+cell 0 13 0 String("Aberdeen") None s2
+cell 0 13 1 String("UK") None s2
+cell 0 13 2 String("S") None s2
+cell 0 13 3 String("OTHER SERVICE ACTIVITIES") None s2
+cell 0 13 4 Number(3438.0) None s3
+cell 0 13 5 Number(4448.0) None s3
+cell 0 13 6 Number(1010.0) None s3
+cell 0 13 7 Number(0.293) None s4
+cell 0 13 8 Empty None s5
+cell 0 14 0 String("Aberdeen") None s2
+cell 0 14 1 String("UK") None s2
+cell 0 14 2 String("A") None s2
+cell 0 14 3 String("AGRICULTURE, FORESTRY AND FISHING") None s2
+cell 0 14 4 Number(4681.0) None s3
+cell 0 14 5 Number(4102.0) None s3
+cell 0 14 6 Number(-579.0) None s3
+cell 0 14 7 Number(-0.123) None s4
+cell 0 14 8 Empty None s5
+cell 0 15 0 String("Aberdeen") None s2
+cell 0 15 1 String("UK") None s2
+cell 0 15 2 String("J") None s2
+cell 0 15 3 String("INFORMATION AND COMMUNICATION") None s2
+cell 0 15 4 Number(4007.0) None s3
+cell 0 15 5 Number(3813.0) None s3
+cell 0 15 6 Number(-194.0) None s3
+cell 0 15 7 Number(-0.048) None s4
+cell 0 15 8 Empty None s5
+cell 0 16 0 String("Aberdeen") None s2
+cell 0 16 1 String("UK") None s2
+cell 0 16 2 String("L") None s2
+cell 0 16 3 String("REAL ESTATE ACTIVITIES") None s2
+cell 0 16 4 Number(2793.0) None s3
+cell 0 16 5 Number(2929.0) None s3
+cell 0 16 6 Number(136.0) None s3
+cell 0 16 7 Number(0.048) None s4
+cell 0 16 8 Empty None s5
+cell 0 17 0 String("Aberdeen") None s2
+cell 0 17 1 String("UK") None s2
+cell 0 17 2 String("K") None s2
+cell 0 17 3 String("FINANCIAL AND INSURANCE ACTIVITIES") None s2
+cell 0 17 4 Number(2586.0) None s3
+cell 0 17 5 Number(2840.0) None s3
+cell 0 17 6 Number(254.0) None s3
+cell 0 17 7 Number(0.098) None s4
+cell 0 17 8 Empty None s5
+cell 0 18 0 String("Aberdeen") None s2
+cell 0 18 1 String("UK") None s2
+cell 0 18 2 String("E") None s2
+cell 0 18 3 String("WATER SUPPLY; SEWERAGE, WASTE MANAGEMENT AND REMEDIATION ACTIVITIES") None s2
+cell 0 18 4 Number(1014.0) None s3
+cell 0 18 5 Number(871.0) None s3
+cell 0 18 6 Number(-143.0) None s3
+cell 0 18 7 Number(-0.141) None s4
+cell 0 18 8 Empty None s5
+cell 0 19 0 String("Aberdeen") None s2
+cell 0 19 1 String("UK") None s2
+cell 0 19 2 String("D") None s2
+cell 0 19 3 String("ELECTRICITY, GAS, STEAM AND AIR CONDITIONING SUPPLY") None s2
+cell 0 19 4 Number(631.0) None s3
+cell 0 19 5 Number(313.0) None s3
+cell 0 19 6 Number(-318.0) None s3
+cell 0 19 7 Number(-0.503) None s4
+cell 0 19 8 Empty None s5
+cell 0 20 0 String("Birmingham") None s2
+cell 0 20 1 String("UK") None s2
+cell 0 20 2 String("G") None s2
+cell 0 20 3 String("WHOLESALE AND RETAIL TRADE; REPAIR OF MOTOR VEHICLES AND MOTORCYCLES") None s2
+cell 0 20 4 Number(145911.0) None s3
+cell 0 20 5 Number(154271.0) None s3
+cell 0 20 6 Number(8360.0) None s3
+cell 0 20 7 Number(0.057) None s4
+cell 0 20 8 Empty None s5
+cell 0 21 0 String("Birmingham") None s2
+cell 0 21 1 String("UK") None s2
+cell 0 21 2 String("Q") None s2
+cell 0 21 3 String("HUMAN HEALTH AND SOCIAL WORK ACTIVITIES") None s2
+cell 0 21 4 Number(134320.0) None s3
+cell 0 21 5 Number(139014.0) None s3
+cell 0 21 6 Number(4694.0) None s3
+cell 0 21 7 Number(0.034) None s4
+cell 0 21 8 Empty None s5
+cell 0 22 0 String("Birmingham") None s2
+cell 0 22 1 String("UK") None s2
+cell 0 22 2 String("C") None s2
+… 17214 more lines, 17206 Cells, sha256 123862722e953c3933db0ecd75a74fcd837d9d7322c50a9be59052c446b81834

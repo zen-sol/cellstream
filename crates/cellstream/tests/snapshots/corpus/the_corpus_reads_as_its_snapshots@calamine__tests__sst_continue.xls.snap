@@ -1,0 +1,151 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/sst_continue.xls
+---
+property title None
+property subject None
+property author Some("John")
+property keywords None
+property description None
+property last_modified_by Some("John")
+property created Some(Timestamp { seconds: 1756941204 })
+property modified Some(Timestamp { seconds: 1756941838 })
+sheet 0 Sheet1 Visible
+width 0 0 405
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("This is a long string with a serial number at the end 0001") None s0
+cell 0 1 0 String("This is a long string with a serial number at the end 0002") None s0
+cell 0 2 0 String("This is a long string with a serial number at the end 0003") None s0
+cell 0 3 0 String("This is a long string with a serial number at the end 0004") None s0
+cell 0 4 0 String("This is a long string with a serial number at the end 0005") None s0
+cell 0 5 0 String("This is a long string with a serial number at the end 0006") None s0
+cell 0 6 0 String("This is a long string with a serial number at the end 0007") None s0
+cell 0 7 0 String("This is a long string with a serial number at the end 0008") None s0
+cell 0 8 0 String("This is a long string with a serial number at the end 0009") None s0
+cell 0 9 0 String("This is a long string with a serial number at the end 0010") None s0
+cell 0 10 0 String("This is a long string with a serial number at the end 0011") None s0
+cell 0 11 0 String("This is a long string with a serial number at the end 0012") None s0
+cell 0 12 0 String("This is a long string with a serial number at the end 0013") None s0
+cell 0 13 0 String("This is a long string with a serial number at the end 0014") None s0
+cell 0 14 0 String("This is a long string with a serial number at the end 0015") None s0
+cell 0 15 0 String("This is a long string with a serial number at the end 0016") None s0
+cell 0 16 0 String("This is a long string with a serial number at the end 0017") None s0
+cell 0 17 0 String("This is a long string with a serial number at the end 0018") None s0
+cell 0 18 0 String("This is a long string with a serial number at the end 0019") None s0
+cell 0 19 0 String("This is a long string with a serial number at the end 0020") None s0
+cell 0 20 0 String("This is a long string with a serial number at the end 0021") None s0
+cell 0 21 0 String("This is a long string with a serial number at the end 0022") None s0
+cell 0 22 0 String("This is a long string with a serial number at the end 0023") None s0
+cell 0 23 0 String("This is a long string with a serial number at the end 0024") None s0
+cell 0 24 0 String("This is a long string with a serial number at the end 0025") None s0
+cell 0 25 0 String("This is a long string with a serial number at the end 0026") None s0
+cell 0 26 0 String("This is a long string with a serial number at the end 0027") None s0
+cell 0 27 0 String("This is a long string with a serial number at the end 0028") None s0
+cell 0 28 0 String("This is a long string with a serial number at the end 0029") None s0
+cell 0 29 0 String("This is a long string with a serial number at the end 0030") None s0
+cell 0 30 0 String("This is a long string with a serial number at the end 0031") None s0
+cell 0 31 0 String("This is a long string with a serial number at the end 0032") None s0
+cell 0 32 0 String("This is a long string with a serial number at the end 0033") None s0
+cell 0 33 0 String("This is a long string with a serial number at the end 0034") None s0
+cell 0 34 0 String("This is a long string with a serial number at the end 0035") None s0
+cell 0 35 0 String("This is a long string with a serial number at the end 0036") None s0
+cell 0 36 0 String("This is a long string with a serial number at the end 0037") None s0
+cell 0 37 0 String("This is a long string with a serial number at the end 0038") None s0
+cell 0 38 0 String("This is a long string with a serial number at the end 0039") None s0
+cell 0 39 0 String("This is a long string with a serial number at the end 0040") None s0
+cell 0 40 0 String("This is a long string with a serial number at the end 0041") None s0
+cell 0 41 0 String("This is a long string with a serial number at the end 0042") None s0
+cell 0 42 0 String("This is a long string with a serial number at the end 0043") None s0
+cell 0 43 0 String("This is a long string with a serial number at the end 0044") None s0
+cell 0 44 0 String("This is a long string with a serial number at the end 0045") None s0
+cell 0 45 0 String("This is a long string with a serial number at the end 0046") None s0
+cell 0 46 0 String("This is a long string with a serial number at the end 0047") None s0
+cell 0 47 0 String("This is a long string with a serial number at the end 0048") None s0
+cell 0 48 0 String("This is a long string with a serial number at the end 0049") None s0
+cell 0 49 0 String("This is a long string with a serial number at the end 0050") None s0
+cell 0 50 0 String("This is a long string with a serial number at the end 0051") None s0
+cell 0 51 0 String("This is a long string with a serial number at the end 0052") None s0
+cell 0 52 0 String("This is a long string with a serial number at the end 0053") None s0
+cell 0 53 0 String("This is a long string with a serial number at the end 0054") None s0
+cell 0 54 0 String("This is a long string with a serial number at the end 0055") None s0
+cell 0 55 0 String("This is a long string with a serial number at the end 0056") None s0
+cell 0 56 0 String("This is a long string with a serial number at the end 0057") None s0
+cell 0 57 0 String("This is a long string with a serial number at the end 0058") None s0
+cell 0 58 0 String("This is a long string with a serial number at the end 0059") None s0
+cell 0 59 0 String("This is a long string with a serial number at the end 0060") None s0
+cell 0 60 0 String("This is a long string with a serial number at the end 0061") None s0
+cell 0 61 0 String("This is a long string with a serial number at the end 0062") None s0
+cell 0 62 0 String("This is a long string with a serial number at the end 0063") None s0
+cell 0 63 0 String("This is a long string with a serial number at the end 0064") None s0
+cell 0 64 0 String("This is a long string with a serial number at the end 0065") None s0
+cell 0 65 0 String("This is a long string with a serial number at the end 0066") None s0
+cell 0 66 0 String("This is a long string with a serial number at the end 0067") None s0
+cell 0 67 0 String("This is a long string with a serial number at the end 0068") None s0
+cell 0 68 0 String("This is a long string with a serial number at the end 0069") None s0
+cell 0 69 0 String("This is a long string with a serial number at the end 0070") None s0
+cell 0 70 0 String("This is a long string with a serial number at the end 0071") None s0
+cell 0 71 0 String("This is a long string with a serial number at the end 0072") None s0
+cell 0 72 0 String("This is a long string with a serial number at the end 0073") None s0
+cell 0 73 0 String("This is a long string with a serial number at the end 0074") None s0
+cell 0 74 0 String("This is a long string with a serial number at the end 0075") None s0
+cell 0 75 0 String("This is a long string with a serial number at the end 0076") None s0
+cell 0 76 0 String("This is a long string with a serial number at the end 0077") None s0
+cell 0 77 0 String("This is a long string with a serial number at the end 0078") None s0
+cell 0 78 0 String("This is a long string with a serial number at the end 0079") None s0
+cell 0 79 0 String("This is a long string with a serial number at the end 0080") None s0
+cell 0 80 0 String("This is a long string with a serial number at the end 0081") None s0
+cell 0 81 0 String("This is a long string with a serial number at the end 0082") None s0
+cell 0 82 0 String("This is a long string with a serial number at the end 0083") None s0
+cell 0 83 0 String("This is a long string with a serial number at the end 0084") None s0
+cell 0 84 0 String("This is a long string with a serial number at the end 0085") None s0
+cell 0 85 0 String("This is a long string with a serial number at the end 0086") None s0
+cell 0 86 0 String("This is a long string with a serial number at the end 0087") None s0
+cell 0 87 0 String("This is a long string with a serial number at the end 0088") None s0
+cell 0 88 0 String("This is a long string with a serial number at the end 0089") None s0
+cell 0 89 0 String("This is a long string with a serial number at the end 0090") None s0
+cell 0 90 0 String("This is a long string with a serial number at the end 0091") None s0
+cell 0 91 0 String("This is a long string with a serial number at the end 0092") None s0
+cell 0 92 0 String("This is a long string with a serial number at the end 0093") None s0
+cell 0 93 0 String("This is a long string with a serial number at the end 0094") None s0
+cell 0 94 0 String("This is a long string with a serial number at the end 0095") None s0
+cell 0 95 0 String("This is a long string with a serial number at the end 0096") None s0
+cell 0 96 0 String("This is a long string with a serial number at the end 0097") None s0
+cell 0 97 0 String("This is a long string with a serial number at the end 0098") None s0
+cell 0 98 0 String("This is a long string with a serial number at the end 0099") None s0
+cell 0 99 0 String("This is a long string with a serial number at the end 0100") None s0
+cell 0 100 0 String("This is a long string with a serial number at the end 0101") None s0
+cell 0 101 0 String("This is a long string with a serial number at the end 0102") None s0
+cell 0 102 0 String("This is a long string with a serial number at the end 0103") None s0
+cell 0 103 0 String("This is a long string with a serial number at the end 0104") None s0
+cell 0 104 0 String("This is a long string with a serial number at the end 0105") None s0
+cell 0 105 0 String("This is a long string with a serial number at the end 0106") None s0
+cell 0 106 0 String("This is a long string with a serial number at the end 0107") None s0
+cell 0 107 0 String("This is a long string with a serial number at the end 0108") None s0
+cell 0 108 0 String("This is a long string with a serial number at the end 0109") None s0
+cell 0 109 0 String("This is a long string with a serial number at the end 0110") None s0
+cell 0 110 0 String("This is a long string with a serial number at the end 0111") None s0
+cell 0 111 0 String("This is a long string with a serial number at the end 0112") None s0
+cell 0 112 0 String("This is a long string with a serial number at the end 0113") None s0
+cell 0 113 0 String("This is a long string with a serial number at the end 0114") None s0
+cell 0 114 0 String("This is a long string with a serial number at the end 0115") None s0
+cell 0 115 0 String("This is a long string with a serial number at the end 0116") None s0
+cell 0 116 0 String("This is a long string with a serial number at the end 0117") None s0
+cell 0 117 0 String("This is a long string with a serial number at the end 0118") None s0
+cell 0 118 0 String("This is a long string with a serial number at the end 0119") None s0
+cell 0 119 0 String("This is a long string with a serial number at the end 0120") None s0
+cell 0 120 0 String("This is a long string with a serial number at the end 0121") None s0
+cell 0 121 0 String("This is a long string with a serial number at the end 0122") None s0
+cell 0 122 0 String("This is a long string with a serial number at the end 0123") None s0
+cell 0 123 0 String("This is a long string with a serial number at the end 0124") None s0
+cell 0 124 0 String("This is a long string with a serial number at the end 0125") None s0
+cell 0 125 0 String("This is a long string with a serial number at the end 0126") None s0
+cell 0 126 0 String("This is a long string with a serial number at the end 0127") None s0
+cell 0 127 0 String("This is a long string with a serial number at the end 0128") None s0
+cell 0 128 0 String("This is a long string with a serial number at the end 0129") None s0
+cell 0 129 0 String("This is a long string with a serial number at the end 0130") None s0
+cell 0 130 0 String("This is a long string with a serial number at the end 0131") None s0
+cell 0 131 0 String("This is a long string with a serial number at the end 0132") None s0
+cell 0 132 0 String("This is a long string with a serial number at the end 0133") None s0
+cell 0 133 0 String("This is a long string with a serial number at the end 0134") None s0
+cell 0 134 0 String("This is a long string with a serial num") None s0
+cell 0 135 0 String("New CONTINUE block") None s0

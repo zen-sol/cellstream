@@ -1,0 +1,227 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/52447.xls
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Qualified Product List Visible
+width 0 0 5
+width 0 1 102
+width 0 2..=10 103
+width 0 11 60
+width 0 12..=13 103
+width 0 14 33
+style 0 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 204, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: None, bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 1 Empty None s0
+style 1 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 204, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 2 Empty None s1
+cell 0 12 3 Empty None s1
+cell 0 12 4 Empty None s1
+cell 0 12 5 Empty None s1
+cell 0 12 6 Empty None s1
+cell 0 12 7 Empty None s1
+cell 0 12 8 Empty None s1
+cell 0 12 9 Empty None s1
+cell 0 12 10 Empty None s1
+cell 0 12 11 Empty None s1
+cell 0 12 12 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 204, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 13 Empty None s2
+style 3 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 204, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 1 Empty None s3
+style 4 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 204, b: 204 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 2 Empty None s4
+cell 0 13 3 Empty None s4
+cell 0 13 4 Empty None s4
+cell 0 13 5 Empty None s4
+cell 0 13 6 Empty None s4
+cell 0 13 7 Empty None s4
+cell 0 13 8 Empty None s4
+cell 0 13 9 Empty None s4
+cell 0 13 10 Empty None s4
+cell 0 13 11 Empty None s4
+cell 0 13 12 Empty None s4
+style 5 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 204, b: 204 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 13 Empty None s5
+cell 0 14 1 Empty None s3
+cell 0 14 2 Empty None s4
+cell 0 14 3 Empty None s4
+cell 0 14 4 Empty None s4
+cell 0 14 5 Empty None s4
+cell 0 14 6 Empty None s4
+cell 0 14 7 Empty None s4
+cell 0 14 8 Empty None s4
+cell 0 14 9 Empty None s4
+cell 0 14 10 Empty None s4
+cell 0 14 11 Empty None s4
+cell 0 14 12 Empty None s4
+cell 0 14 13 Empty None s5
+cell 0 15 1 Empty None s3
+cell 0 15 2 Empty None s4
+cell 0 15 3 Empty None s4
+cell 0 15 4 Empty None s4
+cell 0 15 5 Empty None s4
+cell 0 15 6 Empty None s4
+cell 0 15 7 Empty None s4
+cell 0 15 8 Empty None s4
+cell 0 15 9 Empty None s4
+cell 0 15 10 Empty None s4
+cell 0 15 11 Empty None s4
+cell 0 15 12 Empty None s4
+cell 0 15 13 Empty None s5
+cell 0 16 1 Empty None s3
+cell 0 16 2 Empty None s4
+cell 0 16 3 Empty None s4
+cell 0 16 4 Empty None s4
+cell 0 16 5 Empty None s4
+cell 0 16 6 Empty None s4
+cell 0 16 7 Empty None s4
+cell 0 16 8 Empty None s4
+cell 0 16 9 Empty None s4
+cell 0 16 10 Empty None s4
+cell 0 16 11 Empty None s4
+cell 0 16 12 Empty None s4
+cell 0 16 13 Empty None s5
+cell 0 17 1 Empty None s3
+cell 0 17 2 Empty None s4
+cell 0 17 3 Empty None s4
+cell 0 17 4 Empty None s4
+cell 0 17 5 Empty None s4
+cell 0 17 6 Empty None s4
+cell 0 17 7 Empty None s4
+cell 0 17 8 Empty None s4
+cell 0 17 9 Empty None s4
+cell 0 17 10 Empty None s4
+cell 0 17 11 Empty None s4
+cell 0 17 12 Empty None s4
+cell 0 17 13 Empty None s5
+cell 0 18 1 Empty None s3
+cell 0 18 2 Empty None s4
+cell 0 18 3 Empty None s4
+cell 0 18 4 Empty None s4
+cell 0 18 5 Empty None s4
+cell 0 18 6 Empty None s4
+cell 0 18 7 Empty None s4
+cell 0 18 8 Empty None s4
+cell 0 18 9 Empty None s4
+cell 0 18 10 Empty None s4
+cell 0 18 11 Empty None s4
+cell 0 18 12 Empty None s4
+cell 0 18 13 Empty None s5
+cell 0 19 1 Empty None s3
+cell 0 19 2 Empty None s4
+cell 0 19 3 Empty None s4
+cell 0 19 4 Empty None s4
+cell 0 19 5 Empty None s4
+cell 0 19 6 Empty None s4
+cell 0 19 7 Empty None s4
+cell 0 19 8 Empty None s4
+cell 0 19 9 Empty None s4
+cell 0 19 10 Empty None s4
+cell 0 19 11 Empty None s4
+cell 0 19 12 Empty None s4
+cell 0 19 13 Empty None s5
+cell 0 20 1 Empty None s3
+cell 0 20 2 Empty None s4
+cell 0 20 3 Empty None s4
+cell 0 20 4 Empty None s4
+cell 0 20 5 Empty None s4
+cell 0 20 6 Empty None s4
+cell 0 20 7 Empty None s4
+cell 0 20 8 Empty None s4
+cell 0 20 9 Empty None s4
+cell 0 20 10 Empty None s4
+cell 0 20 11 Empty None s4
+cell 0 20 12 Empty None s4
+cell 0 20 13 Empty None s5
+cell 0 21 1 Empty None s3
+cell 0 21 2 Empty None s4
+cell 0 21 3 Empty None s4
+cell 0 21 4 Empty None s4
+cell 0 21 5 Empty None s4
+cell 0 21 6 Empty None s4
+cell 0 21 7 Empty None s4
+cell 0 21 8 Empty None s4
+cell 0 21 9 Empty None s4
+cell 0 21 10 Empty None s4
+cell 0 21 11 Empty None s4
+cell 0 21 12 Empty None s4
+cell 0 21 13 Empty None s5
+cell 0 22 1 Empty None s3
+cell 0 22 2 Empty None s4
+cell 0 22 3 Empty None s4
+cell 0 22 4 Empty None s4
+cell 0 22 5 Empty None s4
+cell 0 22 6 Empty None s4
+cell 0 22 7 Empty None s4
+cell 0 22 8 Empty None s4
+cell 0 22 9 Empty None s4
+cell 0 22 10 Empty None s4
+cell 0 22 11 Empty None s4
+cell 0 22 12 Empty None s4
+cell 0 22 13 Empty None s5
+cell 0 23 1 Empty None s3
+cell 0 23 2 Empty None s4
+cell 0 23 3 Empty None s4
+cell 0 23 4 Empty None s4
+cell 0 23 5 Empty None s4
+cell 0 23 6 Empty None s4
+cell 0 23 7 Empty None s4
+cell 0 23 8 Empty None s4
+cell 0 23 9 Empty None s4
+cell 0 23 10 Empty None s4
+cell 0 23 11 Empty None s4
+cell 0 23 12 Empty None s4
+cell 0 23 13 Empty None s5
+cell 0 24 1 Empty None s3
+cell 0 24 2 Empty None s4
+cell 0 24 3 Empty None s4
+cell 0 24 4 Empty None s4
+cell 0 24 5 Empty None s4
+cell 0 24 6 Empty None s4
+cell 0 24 7 Empty None s4
+cell 0 24 8 Empty None s4
+cell 0 24 9 Empty None s4
+cell 0 24 10 Empty None s4
+cell 0 24 11 Empty None s4
+cell 0 24 12 Empty None s4
+cell 0 24 13 Empty None s5
+cell 0 25 1 Empty None s3
+cell 0 25 2 Empty None s4
+cell 0 25 3 Empty None s4
+cell 0 25 4 Empty None s4
+cell 0 25 5 Empty None s4
+cell 0 25 6 Empty None s4
+cell 0 25 7 Empty None s4
+cell 0 25 8 Empty None s4
+cell 0 25 9 Empty None s4
+cell 0 25 10 Empty None s4
+cell 0 25 11 Empty None s4
+cell 0 25 12 Empty None s4
+cell 0 25 13 Empty None s5
+cell 0 26 1 Empty None s3
+cell 0 26 2 Empty None s4
+cell 0 26 3 Empty None s4
+cell 0 26 4 Empty None s4
+cell 0 26 5 Empty None s4
+cell 0 26 6 Empty None s4
+cell 0 26 7 Empty None s4
+cell 0 26 8 Empty None s4
+cell 0 26 9 Empty None s4
+cell 0 26 10 Empty None s4
+cell 0 26 11 Empty None s4
+cell 0 26 12 Empty None s4
+cell 0 26 13 Empty None s5
+cell 0 27 1 Empty None s3
+cell 0 27 2 Empty None s4
+cell 0 27 3 Empty None s4
+cell 0 27 4 Empty None s4
+cell 0 27 5 Empty None s4
+… 1610 more lines, 1607 Cells, sha256 090fee065ad20af2ddfee0f77add3dff2bd99afc2d91bcfb3b22403f1ad5716a
+error Corrupt: the xls is broken: a Cell does not come after the previous one (sheet 'Qualified Product List', cell B1)

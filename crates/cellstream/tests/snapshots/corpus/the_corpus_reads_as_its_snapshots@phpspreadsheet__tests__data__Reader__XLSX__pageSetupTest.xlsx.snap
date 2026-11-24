@@ -1,0 +1,215 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/pageSetupTest.xlsx
+---
+property title Some("Office 2007 XLSX Test Document")
+property subject Some("Office 2007 XLSX Test Document")
+property author Some("Maarten Balliauw")
+property keywords Some("office 2007 openxml php")
+property description Some("Test document for Office 2007 XLSX, generated using PHP classes.")
+property last_modified_by Some("Mark Baker")
+property created Some(Timestamp { seconds: 1561896329 })
+property modified Some(Timestamp { seconds: 1561897647 })
+sheet 0 Printing Options Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Firstname") None s0
+cell 0 0 1 String("Lastname") None s0
+cell 0 0 2 String("Phone") None s0
+cell 0 0 3 String("Fax") None s0
+cell 0 0 4 String("Is Client ?") None s0
+cell 0 1 0 String("FName 2") None s0
+cell 0 1 1 String("LName 2") None s0
+cell 0 1 2 String("PhoneNo 2") None s0
+cell 0 1 3 String("FaxNo 2") None s0
+cell 0 1 4 Bool(true) None s0
+cell 0 2 0 String("FName 3") None s0
+cell 0 2 1 String("LName 3") None s0
+cell 0 2 2 String("PhoneNo 3") None s0
+cell 0 2 3 String("FaxNo 3") None s0
+cell 0 2 4 Bool(true) None s0
+cell 0 3 0 String("FName 4") None s0
+cell 0 3 1 String("LName 4") None s0
+cell 0 3 2 String("PhoneNo 4") None s0
+cell 0 3 3 String("FaxNo 4") None s0
+cell 0 3 4 Bool(true) None s0
+cell 0 4 0 String("FName 5") None s0
+cell 0 4 1 String("LName 5") None s0
+cell 0 4 2 String("PhoneNo 5") None s0
+cell 0 4 3 String("FaxNo 5") None s0
+cell 0 4 4 Bool(true) None s0
+cell 0 5 0 String("FName 6") None s0
+cell 0 5 1 String("LName 6") None s0
+cell 0 5 2 String("PhoneNo 6") None s0
+cell 0 5 3 String("FaxNo 6") None s0
+cell 0 5 4 Bool(true) None s0
+cell 0 6 0 String("FName 7") None s0
+cell 0 6 1 String("LName 7") None s0
+cell 0 6 2 String("PhoneNo 7") None s0
+cell 0 6 3 String("FaxNo 7") None s0
+cell 0 6 4 Bool(true) None s0
+cell 0 7 0 String("FName 8") None s0
+cell 0 7 1 String("LName 8") None s0
+cell 0 7 2 String("PhoneNo 8") None s0
+cell 0 7 3 String("FaxNo 8") None s0
+cell 0 7 4 Bool(true) None s0
+cell 0 8 0 String("FName 9") None s0
+cell 0 8 1 String("LName 9") None s0
+cell 0 8 2 String("PhoneNo 9") None s0
+cell 0 8 3 String("FaxNo 9") None s0
+cell 0 8 4 Bool(true) None s0
+cell 0 9 0 String("FName 10") None s0
+cell 0 9 1 String("LName 10") None s0
+cell 0 9 2 String("PhoneNo 10") None s0
+cell 0 9 3 String("FaxNo 10") None s0
+cell 0 9 4 Bool(true) None s0
+cell 0 10 0 String("FName 11") None s0
+cell 0 10 1 String("LName 11") None s0
+cell 0 10 2 String("PhoneNo 11") None s0
+cell 0 10 3 String("FaxNo 11") None s0
+cell 0 10 4 Bool(true) None s0
+cell 0 11 0 String("FName 12") None s0
+cell 0 11 1 String("LName 12") None s0
+cell 0 11 2 String("PhoneNo 12") None s0
+cell 0 11 3 String("FaxNo 12") None s0
+cell 0 11 4 Bool(true) None s0
+cell 0 12 0 String("FName 13") None s0
+cell 0 12 1 String("LName 13") None s0
+cell 0 12 2 String("PhoneNo 13") None s0
+cell 0 12 3 String("FaxNo 13") None s0
+cell 0 12 4 Bool(true) None s0
+cell 0 13 0 String("FName 14") None s0
+cell 0 13 1 String("LName 14") None s0
+cell 0 13 2 String("PhoneNo 14") None s0
+cell 0 13 3 String("FaxNo 14") None s0
+cell 0 13 4 Bool(true) None s0
+cell 0 14 0 String("FName 15") None s0
+cell 0 14 1 String("LName 15") None s0
+cell 0 14 2 String("PhoneNo 15") None s0
+cell 0 14 3 String("FaxNo 15") None s0
+cell 0 14 4 Bool(true) None s0
+cell 0 15 0 String("FName 16") None s0
+cell 0 15 1 String("LName 16") None s0
+cell 0 15 2 String("PhoneNo 16") None s0
+cell 0 15 3 String("FaxNo 16") None s0
+cell 0 15 4 Bool(true) None s0
+cell 0 16 0 String("FName 17") None s0
+cell 0 16 1 String("LName 17") None s0
+cell 0 16 2 String("PhoneNo 17") None s0
+cell 0 16 3 String("FaxNo 17") None s0
+cell 0 16 4 Bool(true) None s0
+cell 0 17 0 String("FName 18") None s0
+cell 0 17 1 String("LName 18") None s0
+cell 0 17 2 String("PhoneNo 18") None s0
+cell 0 17 3 String("FaxNo 18") None s0
+cell 0 17 4 Bool(true) None s0
+cell 0 18 0 String("FName 19") None s0
+cell 0 18 1 String("LName 19") None s0
+cell 0 18 2 String("PhoneNo 19") None s0
+cell 0 18 3 String("FaxNo 19") None s0
+cell 0 18 4 Bool(true) None s0
+cell 0 19 0 String("FName 20") None s0
+cell 0 19 1 String("LName 20") None s0
+cell 0 19 2 String("PhoneNo 20") None s0
+cell 0 19 3 String("FaxNo 20") None s0
+cell 0 19 4 Bool(true) None s0
+cell 0 20 0 String("FName 21") None s0
+cell 0 20 1 String("LName 21") None s0
+cell 0 20 2 String("PhoneNo 21") None s0
+cell 0 20 3 String("FaxNo 21") None s0
+cell 0 20 4 Bool(true) None s0
+cell 0 21 0 String("FName 22") None s0
+cell 0 21 1 String("LName 22") None s0
+cell 0 21 2 String("PhoneNo 22") None s0
+cell 0 21 3 String("FaxNo 22") None s0
+cell 0 21 4 Bool(true) None s0
+cell 0 22 0 String("FName 23") None s0
+cell 0 22 1 String("LName 23") None s0
+cell 0 22 2 String("PhoneNo 23") None s0
+cell 0 22 3 String("FaxNo 23") None s0
+cell 0 22 4 Bool(true) None s0
+cell 0 23 0 String("FName 24") None s0
+cell 0 23 1 String("LName 24") None s0
+cell 0 23 2 String("PhoneNo 24") None s0
+cell 0 23 3 String("FaxNo 24") None s0
+cell 0 23 4 Bool(true) None s0
+cell 0 24 0 String("FName 25") None s0
+cell 0 24 1 String("LName 25") None s0
+cell 0 24 2 String("PhoneNo 25") None s0
+cell 0 24 3 String("FaxNo 25") None s0
+cell 0 24 4 Bool(true) None s0
+cell 0 25 0 String("FName 26") None s0
+cell 0 25 1 String("LName 26") None s0
+cell 0 25 2 String("PhoneNo 26") None s0
+cell 0 25 3 String("FaxNo 26") None s0
+cell 0 25 4 Bool(true) None s0
+cell 0 26 0 String("FName 27") None s0
+cell 0 26 1 String("LName 27") None s0
+cell 0 26 2 String("PhoneNo 27") None s0
+cell 0 26 3 String("FaxNo 27") None s0
+cell 0 26 4 Bool(true) None s0
+cell 0 27 0 String("FName 28") None s0
+cell 0 27 1 String("LName 28") None s0
+cell 0 27 2 String("PhoneNo 28") None s0
+cell 0 27 3 String("FaxNo 28") None s0
+cell 0 27 4 Bool(true) None s0
+cell 0 28 0 String("FName 29") None s0
+cell 0 28 1 String("LName 29") None s0
+cell 0 28 2 String("PhoneNo 29") None s0
+cell 0 28 3 String("FaxNo 29") None s0
+cell 0 28 4 Bool(true) None s0
+cell 0 29 0 String("FName 30") None s0
+cell 0 29 1 String("LName 30") None s0
+cell 0 29 2 String("PhoneNo 30") None s0
+cell 0 29 3 String("FaxNo 30") None s0
+cell 0 29 4 Bool(true) None s0
+cell 0 30 0 String("FName 31") None s0
+cell 0 30 1 String("LName 31") None s0
+cell 0 30 2 String("PhoneNo 31") None s0
+cell 0 30 3 String("FaxNo 31") None s0
+cell 0 30 4 Bool(true) None s0
+cell 0 31 0 String("FName 32") None s0
+cell 0 31 1 String("LName 32") None s0
+cell 0 31 2 String("PhoneNo 32") None s0
+cell 0 31 3 String("FaxNo 32") None s0
+cell 0 31 4 Bool(true) None s0
+cell 0 32 0 String("FName 33") None s0
+cell 0 32 1 String("LName 33") None s0
+cell 0 32 2 String("PhoneNo 33") None s0
+cell 0 32 3 String("FaxNo 33") None s0
+cell 0 32 4 Bool(true) None s0
+cell 0 33 0 String("FName 34") None s0
+cell 0 33 1 String("LName 34") None s0
+cell 0 33 2 String("PhoneNo 34") None s0
+cell 0 33 3 String("FaxNo 34") None s0
+cell 0 33 4 Bool(true) None s0
+cell 0 34 0 String("FName 35") None s0
+cell 0 34 1 String("LName 35") None s0
+cell 0 34 2 String("PhoneNo 35") None s0
+cell 0 34 3 String("FaxNo 35") None s0
+cell 0 34 4 Bool(true) None s0
+cell 0 35 0 String("FName 36") None s0
+cell 0 35 1 String("LName 36") None s0
+cell 0 35 2 String("PhoneNo 36") None s0
+cell 0 35 3 String("FaxNo 36") None s0
+cell 0 35 4 Bool(true) None s0
+cell 0 36 0 String("FName 37") None s0
+cell 0 36 1 String("LName 37") None s0
+cell 0 36 2 String("PhoneNo 37") None s0
+cell 0 36 3 String("FaxNo 37") None s0
+cell 0 36 4 Bool(true) None s0
+cell 0 37 0 String("FName 38") None s0
+cell 0 37 1 String("LName 38") None s0
+cell 0 37 2 String("PhoneNo 38") None s0
+cell 0 37 3 String("FaxNo 38") None s0
+cell 0 37 4 Bool(true) None s0
+cell 0 38 0 String("FName 39") None s0
+cell 0 38 1 String("LName 39") None s0
+cell 0 38 2 String("PhoneNo 39") None s0
+cell 0 38 3 String("FaxNo 39") None s0
+cell 0 38 4 Bool(true) None s0
+cell 0 39 0 String("FName 40") None s0
+cell 0 39 1 String("LName 40") None s0
+cell 0 39 2 String("PhoneNo 40") None s0
+cell 0 39 3 String("FaxNo 40") None s0
+cell 0 39 4 Bool(true) None s0
+… 50 more lines, 50 Cells, sha256 e603adc26d88bf6d1b779511bb001287db3b2ba792f045886945b0578289cc0b

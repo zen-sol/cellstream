@@ -1,0 +1,146 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/table_with_insertrow_attribute.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("John McNamara")
+property created Some(Timestamp { seconds: 1765178869 })
+property modified Some(Timestamp { seconds: 1765187067 })
+sheet 0 Sheet1 Visible
+width 0 12 79
+width 0 14 79
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 3 String("Id") None s0
+cell 0 7 4 String("Price") None s0
+cell 0 7 8 String("Id") None s0
+cell 0 7 9 String("Price") None s0
+cell 0 7 12 String("Column1") None s0
+cell 0 7 14 String("Column1") None s0
+cell 0 8 3 Number(1.0) None s0
+cell 0 8 4 Number(62.203872015950715) Some("=RAND()*100") s0
+cell 0 8 8 Number(1.0) None s0
+cell 0 8 9 Number(16.94422265149449) Some("=RAND()*100") s0
+cell 0 9 3 Number(2.0) None s0
+cell 0 9 4 Number(99.06144531697662) Some("=RAND()*100") s0
+cell 0 9 8 Number(2.0) None s0
+cell 0 9 9 Number(6.431895020407197) Some("=RAND()*100") s0
+cell 0 10 3 Number(3.0) None s0
+cell 0 10 4 Number(25.62844513912751) Some("=RAND()*100") s0
+cell 0 10 8 Number(3.0) None s0
+cell 0 10 9 Number(79.30321398779714) Some("=RAND()*100") s0
+cell 0 11 3 Number(4.0) None s0
+cell 0 11 4 Number(50.13860221625106) Some("=RAND()*100") s0
+cell 0 11 8 Number(4.0) None s0
+cell 0 11 9 Number(64.5207690862551) Some("=RAND()*100") s0
+cell 0 12 3 Number(5.0) None s0
+cell 0 12 4 Number(5.545955972566052) Some("=RAND()*100") s0
+cell 0 12 8 Number(5.0) None s0
+cell 0 12 9 Number(19.80576768972504) Some("=RAND()*100") s0
+cell 0 13 3 Number(6.0) None s0
+cell 0 13 4 Number(21.041365687710968) Some("=RAND()*100") s0
+cell 0 13 8 Number(6.0) None s0
+cell 0 13 9 Number(61.01040825730046) Some("=RAND()*100") s0
+cell 0 14 3 Number(7.0) None s0
+cell 0 14 4 Number(25.948564527793806) Some("=RAND()*100") s0
+cell 0 14 8 Number(7.0) None s0
+cell 0 14 9 Number(60.22561366532651) Some("=RAND()*100") s0
+cell 0 15 3 Number(8.0) None s0
+cell 0 15 4 Number(68.69036118707716) Some("=RAND()*100") s0
+cell 0 15 8 Number(8.0) None s0
+cell 0 15 9 Number(37.73416012398458) Some("=RAND()*100") s0
+cell 0 16 3 Number(9.0) None s0
+cell 0 16 4 Number(35.51109882150314) Some("=RAND()*100") s0
+cell 0 16 8 Number(9.0) None s0
+cell 0 16 9 Number(71.56018131331841) Some("=RAND()*100") s0
+cell 0 17 3 Number(10.0) None s0
+cell 0 17 4 Number(64.12478691551952) Some("=RAND()*100") s0
+cell 0 17 8 Number(10.0) None s0
+cell 0 17 9 Number(44.655856605084) Some("=RAND()*100") s0
+cell 0 18 3 Number(11.0) None s0
+cell 0 18 4 Number(66.2324956585) Some("=RAND()*100") s0
+cell 0 18 8 Number(11.0) None s0
+cell 0 18 9 Number(79.14369285291507) Some("=RAND()*100") s0
+cell 0 19 3 Number(12.0) None s0
+cell 0 19 4 Number(23.01786414637881) Some("=RAND()*100") s0
+cell 0 19 8 Number(12.0) None s0
+cell 0 19 9 Number(15.341838553896093) Some("=RAND()*100") s0
+cell 0 20 3 Number(13.0) None s0
+cell 0 20 4 Number(47.97098931494539) Some("=RAND()*100") s0
+cell 0 20 8 Number(13.0) None s0
+cell 0 20 9 Number(17.72888336712748) Some("=RAND()*100") s0
+cell 0 21 3 Number(14.0) None s0
+cell 0 21 4 Number(93.4502236740835) Some("=RAND()*100") s0
+cell 0 21 8 Number(14.0) None s0
+cell 0 21 9 Number(74.09393190190617) Some("=RAND()*100") s0
+cell 0 22 3 Number(15.0) None s0
+cell 0 22 4 Number(37.48379748678956) Some("=RAND()*100") s0
+cell 0 22 8 Number(15.0) None s0
+cell 0 22 9 Number(90.81945856419834) Some("=RAND()*100") s0
+cell 0 23 3 Number(16.0) None s0
+cell 0 23 4 Number(78.0667033565962) Some("=RAND()*100") s0
+cell 0 23 8 Number(16.0) None s0
+cell 0 23 9 Number(68.9833360011136) Some("=RAND()*100") s0
+cell 0 24 3 Number(17.0) None s0
+cell 0 24 4 Number(0.6909291384717742) Some("=RAND()*100") s0
+cell 0 24 8 Number(17.0) None s0
+cell 0 24 9 Number(89.62411478370235) Some("=RAND()*100") s0
+cell 0 25 3 Number(18.0) None s0
+cell 0 25 4 Number(86.2381227108834) Some("=RAND()*100") s0
+cell 0 25 8 Number(18.0) None s0
+cell 0 25 9 Number(11.107685592813255) Some("=RAND()*100") s0
+cell 0 26 3 Number(19.0) None s0
+cell 0 26 4 Number(69.13793738626023) Some("=RAND()*100") s0
+cell 0 26 8 Number(19.0) None s0
+cell 0 26 9 Number(85.31613046860028) Some("=RAND()*100") s0
+cell 0 27 3 Number(20.0) None s0
+cell 0 27 4 Number(49.954742489550654) Some("=RAND()*100") s0
+cell 0 27 8 Number(20.0) None s0
+cell 0 27 9 Number(35.44058265411726) Some("=RAND()*100") s0
+cell 0 28 3 Number(21.0) None s0
+cell 0 28 4 Number(12.644304327485656) Some("=RAND()*100") s0
+cell 0 28 8 Number(21.0) None s0
+cell 0 28 9 Number(7.660063884517054) Some("=RAND()*100") s0
+cell 0 29 3 Number(22.0) None s0
+cell 0 29 4 Number(95.3983061980344) Some("=RAND()*100") s0
+cell 0 29 8 Number(22.0) None s0
+cell 0 29 9 Number(68.52328796519963) Some("=RAND()*100") s0
+cell 0 30 3 Number(23.0) None s0
+cell 0 30 4 Number(53.699712024927436) Some("=RAND()*100") s0
+cell 0 30 8 Number(23.0) None s0
+cell 0 30 9 Number(94.34454145300478) Some("=RAND()*100") s0
+cell 0 31 3 Number(24.0) None s0
+cell 0 31 4 Number(98.21036481281004) Some("=RAND()*100") s0
+cell 0 31 8 Number(24.0) None s0
+cell 0 31 9 Number(98.84199676943993) Some("=RAND()*100") s0
+cell 0 32 3 Number(25.0) None s0
+cell 0 32 4 Number(39.289336087638695) Some("=RAND()*100") s0
+cell 0 32 8 Number(25.0) None s0
+cell 0 32 9 Number(79.95819170921934) Some("=RAND()*100") s0
+cell 0 33 3 Number(26.0) None s0
+cell 0 33 4 Number(46.09428640468868) Some("=RAND()*100") s0
+cell 0 33 8 Number(26.0) None s0
+cell 0 33 9 Number(17.475213333812924) Some("=RAND()*100") s0
+cell 0 34 3 Number(27.0) None s0
+cell 0 34 4 Number(9.51056899351782) Some("=RAND()*100") s0
+cell 0 34 8 Number(27.0) None s0
+cell 0 34 9 Number(16.881898162371666) Some("=RAND()*100") s0
+cell 0 35 3 Number(28.0) None s0
+cell 0 35 4 Number(95.2742023283195) Some("=RAND()*100") s0
+cell 0 35 8 Number(28.0) None s0
+cell 0 35 9 Number(37.59557789192076) Some("=RAND()*100") s0
+cell 0 36 3 Number(29.0) None s0
+cell 0 36 4 Number(79.40161277877712) Some("=RAND()*100") s0
+cell 0 36 8 Number(29.0) None s0
+cell 0 36 9 Number(28.41060565851525) Some("=RAND()*100") s0
+cell 0 37 3 Number(30.0) None s0
+cell 0 37 4 Number(84.71525869689646) Some("=RAND()*100") s0
+cell 0 37 8 Number(30.0) None s0
+cell 0 37 9 Number(13.885752274079255) Some("=RAND()*100") s0
+cell 0 38 8 Number(31.0) None s0
+cell 0 38 9 Number(44.480264690940444) Some("=RAND()*100") s0
+cell 0 39 8 Number(32.0) None s0
+cell 0 39 9 Number(22.80544850220494) Some("=RAND()*100") s0

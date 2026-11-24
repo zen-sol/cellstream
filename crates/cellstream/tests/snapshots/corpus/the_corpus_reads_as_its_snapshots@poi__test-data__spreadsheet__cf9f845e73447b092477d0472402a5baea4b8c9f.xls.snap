@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/cf9f845e73447b092477d0472402a5baea4b8c9f.xls
+---
+error Corrupt: the SummaryInformation of the xls is broken: the header cannot be read (part 'SummaryInformation')

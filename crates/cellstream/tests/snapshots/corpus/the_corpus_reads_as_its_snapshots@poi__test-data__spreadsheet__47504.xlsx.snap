@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/47504.xlsx
+---
+property title None
+property subject None
+property author Some("Leif Nelson")
+property keywords None
+property description None
+property last_modified_by Some("Leif Nelson")
+property created Some(Timestamp { seconds: 1247180499 })
+property modified Some(Timestamp { seconds: 1247180581 })
+sheet 0 Sheet1 Visible

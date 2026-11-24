@@ -1,0 +1,31 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/conditionalFormattingTest.xlsx
+---
+property title Some("Office 2007 XLSX Test Document")
+property subject Some("Office 2007 XLSX Test Document")
+property author Some("Maarten Balliauw")
+property keywords Some("office 2007 openxml php")
+property description Some("Test document for Office 2007 XLSX, generated using PHP classes.")
+property last_modified_by Some("Mark Baker")
+property created Some(Timestamp { seconds: 1561901324 })
+property modified Some(Timestamp { seconds: 1561904579 })
+sheet 0 Invoice Visible
+width 0 0 210
+width 0 1 84
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Description") None s0
+cell 0 0 1 String("Amount") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Paycheck received") None s1
+cell 0 1 1 Number(100.0) None s1
+cell 0 2 0 String("Cup of coffee bought") None s1
+cell 0 2 1 Number(-1.5) None s1
+cell 0 3 0 String("Cup of coffee bought") None s1
+cell 0 3 1 Number(-1.5) None s1
+cell 0 4 0 String("Cup of tea bought") None s1
+cell 0 4 1 Number(-1.2) None s1
+cell 0 5 0 String("Found some money") None s1
+cell 0 5 1 Number(8.0) None s1
+cell 0 6 0 String("Total:") None s0
+cell 0 6 1 Number(103.8) Some("=SUM(B2:B6)") s0

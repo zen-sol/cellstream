@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6137883240824832.xls
+---
+error Corrupt: the Compound File cannot be read: Incorrect mini sector shift (expected 6, found 19265)

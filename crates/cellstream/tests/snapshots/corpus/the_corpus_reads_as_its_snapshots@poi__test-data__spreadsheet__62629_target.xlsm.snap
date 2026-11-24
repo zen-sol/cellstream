@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/62629_target.xlsm
+---
+property title None
+property subject None
+property author Some("Delacourt Vincent")
+property keywords None
+property description None
+property last_modified_by Some("Lucas")
+property created Some(Timestamp { seconds: 1189754351 })
+property modified Some(Timestamp { seconds: 1534404622 })
+sheet 0 IT Visible
+sheet 1 Report Visible
+width 1 0 183
+width 1 1..=16383 64
+sheet 2 Shipment data Visible
+width 2 0..=5 111
+width 2 15 532
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 2 0 0 Empty None s0
+cell 2 0 1 Empty None s0
+cell 2 0 2 Empty None s0
+cell 2 0 3 Empty None s0
+cell 2 0 4 Empty None s0
+cell 2 0 5 Empty None s0
+sheet 3 Inspection data Visible
+sheet 4 Points to check data Visible

@@ -1,0 +1,67 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/37684-2.xls
+---
+property title None
+property subject None
+property author Some("Karri Koskela")
+property keywords None
+property description None
+property last_modified_by Some("ezzeldeen")
+property created Some(Timestamp { seconds: 1046250082 })
+property modified Some(Timestamp { seconds: 1170837357 })
+sheet 0 Page1 Visible
+width 0 2 75
+width 0 9 79
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Empty None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 4 Empty None s1
+cell 0 0 5 Empty None s1
+cell 0 0 6 Empty None s1
+cell 0 0 8 Empty None s1
+cell 0 0 9 Empty None s1
+cell 0 0 10 Empty None s1
+cell 0 1 0 Empty None s0
+cell 0 1 1 Empty None s0
+cell 0 1 2 Empty None s0
+cell 0 2 0 Empty None s1
+cell 0 58 8 String("Attachment 4.1c") None s1
+cell 0 58 9 Empty None s1
+cell 0 117 8 Empty None s1
+cell 0 117 9 Empty None s1
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 2 }
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 4, last_column: 6 }
+merge 0 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 2 }
+merge 0 CellRange { first_row: 117, last_row: 117, first_column: 8, last_column: 9 }
+merge 0 CellRange { first_row: 58, last_row: 58, first_column: 8, last_column: 9 }
+sheet 1 Page 2 Visible
+width 1 2 75
+width 1 9 79
+cell 1 0 0 Empty None s0
+cell 1 0 1 Empty None s0
+cell 1 0 2 Empty None s0
+cell 1 0 4 Empty None s1
+cell 1 0 5 Empty None s1
+cell 1 0 6 Empty None s1
+cell 1 0 8 Empty None s1
+cell 1 0 9 Empty None s1
+cell 1 0 10 Empty None s1
+cell 1 1 0 Empty None s0
+cell 1 1 1 Empty None s0
+cell 1 1 2 Empty None s0
+cell 1 2 0 Empty None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 1 58 0 Date(Date { year: 2007, month: 2, day: 7 }) Some("=TODAY()") s2
+cell 1 58 8 String("Attachment 4.1c") None s1
+cell 1 58 9 Empty None s1
+cell 1 117 0 Date(Date { year: 2007, month: 2, day: 7 }) Some("=TODAY()") s2
+cell 1 117 8 String("Attachment 4.1c") None s1
+cell 1 117 9 Empty None s1
+merge 1 CellRange { first_row: 117, last_row: 117, first_column: 8, last_column: 9 }
+merge 1 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 2 }
+merge 1 CellRange { first_row: 0, last_row: 0, first_column: 4, last_column: 6 }
+merge 1 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 2 }
+merge 1 CellRange { first_row: 58, last_row: 58, first_column: 8, last_column: 9 }

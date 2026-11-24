@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/xlsx/two_sheets_one_veryhidden_one_not.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords None
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1499269228 })
+property modified Some(Timestamp { seconds: 1499269266 })
+sheet 0 Hoja1 VeryHidden
+width 0 0..=1024 81
+sheet 1 Hoja2 Visible
+width 1 0..=1024 81

@@ -1,0 +1,217 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/52716.xlsx
+---
+property title None
+property subject None
+property author Some("Gerhard Wilhelms")
+property keywords None
+property description None
+property last_modified_by Some("Gerhard Wilhelms")
+property created Some(Timestamp { seconds: 1329723582 })
+property modified Some(Timestamp { seconds: 1329729323 })
+sheet 0 Tabelle1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("ID") None s0
+cell 0 0 1 String("Titel") None s0
+cell 0 0 2 String("Vorname") None s0
+cell 0 0 3 String("Nachname") None s0
+cell 0 0 4 String("Dienststelle") None s0
+cell 0 0 5 String("E-Mail") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(19551.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Empty None s2
+cell 0 1 2 String("Stefan") None s2
+cell 0 1 3 String("Abel") None s2
+cell 0 1 4 String("PhilHi, Sprachatlas von Bayerisch-Schwaben") None s2
+cell 0 1 5 String("stfabl@aol.com") None s2
+cell 0 2 0 Number(31737.0) None s1
+cell 0 2 1 Empty None s2
+cell 0 2 2 String("Salamu") None s2
+cell 0 2 3 String("Abudu") None s2
+cell 0 2 4 Empty None s2
+cell 0 2 5 String("abdusalamde@yahoo.de") None s2
+cell 0 3 0 Number(64120.0) None s1
+cell 0 3 1 String("M.Sc.") None s2
+cell 0 3 2 String("Benjamin") None s2
+cell 0 3 3 String("Achzet") None s2
+cell 0 3 4 String("WZU") None s2
+cell 0 3 5 String("benjamin.achzet@wzu.uni-augsburg.de") None s2
+cell 0 4 0 Number(54723.0) None s1
+cell 0 4 1 Empty None s2
+cell 0 4 2 String("Sabine") None s2
+cell 0 4 3 String("Ackermann") None s2
+cell 0 4 4 String("Teilbibl. Sozialwiss.") None s2
+cell 0 4 5 String("sabine.ackermann@bibliothek.uni-augsburg.de") None s2
+cell 0 5 0 Number(22860.0) None s1
+cell 0 5 1 String("Dipl. Päd.") None s2
+cell 0 5 2 String("Frederic") None s2
+cell 0 5 3 String("Adler") None s2
+cell 0 5 4 String("IMB - Professur für Medienpädagogik") None s2
+cell 0 5 5 String("Frederic.Adler@Phil.Uni-Augsburg.de") None s2
+cell 0 6 0 Number(48482.0) None s1
+cell 0 6 1 Empty None s2
+cell 0 6 2 String("Bettina") None s2
+cell 0 6 3 String("Adolf") None s2
+cell 0 6 4 String("Personalreferat II/4") None s2
+cell 0 6 5 String("bettina.adolf@zv.uni-augsburg.de") None s2
+cell 0 7 0 Number(15019.0) None s1
+cell 0 7 1 Empty None s2
+cell 0 7 2 String("Frank") None s2
+cell 0 7 3 String("Aechtner") None s2
+cell 0 7 4 String("Ref. V/2") None s2
+cell 0 7 5 String("Frank.Aechtner@zv.Uni-Augsburg.de") None s2
+cell 0 8 0 Number(44320.0) None s1
+cell 0 8 1 Empty None s2
+cell 0 8 2 String("Ulli") None s2
+cell 0 8 3 String("Aha") None s2
+cell 0 8 4 String("Referat III/6") None s2
+cell 0 8 5 String("ulli.aha@zv.uni-augsburg.de") None s2
+cell 0 9 0 Number(15192.0) None s1
+cell 0 9 1 Empty None s2
+cell 0 9 2 String("Sezin") None s2
+cell 0 9 3 String("Akay") None s2
+cell 0 9 4 String("PhilHi, Lst. Bublitz, Englische Sprachwissenschaft") None s2
+cell 0 9 5 String("sezinakay@web.de") None s2
+cell 0 10 0 Number(31059.0) None s1
+cell 0 10 1 Empty None s2
+cell 0 10 2 String("Christiane") None s2
+cell 0 10 3 String("Albert") None s2
+cell 0 10 4 String("Lehrstuhl für Religionspädagogik") None s2
+cell 0 10 5 String("christiane.albert@t-online.de") None s2
+cell 0 11 0 Number(71822.0) None s1
+cell 0 11 1 Empty None s2
+cell 0 11 2 String("Astrid") None s2
+cell 0 11 3 String("Alex") None s2
+cell 0 11 4 String("bibliothek") None s2
+cell 0 11 5 String("astrid.alex@bibliothek.uni-augsburg.de") None s2
+cell 0 12 0 Number(45308.0) None s1
+cell 0 12 1 Empty None s2
+cell 0 12 2 String("Katrin") None s2
+cell 0 12 3 String("Alt-Rudin") None s2
+cell 0 12 4 String("AAA") None s2
+cell 0 12 5 String("katrin.alt-rudin@aaa.uni-augsburg.de") None s2
+cell 0 13 0 Number(43368.0) None s1
+cell 0 13 1 Empty None s2
+cell 0 13 2 String("Adem") None s2
+cell 0 13 3 String("Altay") None s2
+cell 0 13 4 String("Studierender") None s2
+cell 0 13 5 String("adem.altay@t-online.de") None s2
+cell 0 14 0 Number(26899.0) None s1
+cell 0 14 1 Empty None s2
+cell 0 14 2 String("Vicente") None s2
+cell 0 14 3 String("Alvarez") None s2
+cell 0 14 4 String("Lst. f. Romanistik") None s2
+cell 0 14 5 Empty None s2
+cell 0 15 0 Number(51968.0) None s1
+cell 0 15 1 Empty None s2
+cell 0 15 2 String("Ingrid") None s2
+cell 0 15 3 String("Amann") None s2
+cell 0 15 4 String("Hochschule Augsburg") None s2
+cell 0 15 5 String("ingrid.amann@hs-augsburg.de") None s2
+cell 0 16 0 Number(72968.0) None s1
+cell 0 16 1 Empty None s2
+cell 0 16 2 String("Ingrid") None s2
+cell 0 16 3 String("Amann") None s2
+cell 0 16 4 String("ITW") None s2
+cell 0 16 5 String("ingrid.amann@hs-augsburg.de") None s2
+cell 0 17 0 Number(31537.0) None s1
+cell 0 17 1 Empty None s2
+cell 0 17 2 String("Andrea") None s2
+cell 0 17 3 String("Amend") None s2
+cell 0 17 4 Empty None s2
+cell 0 17 5 String("Andrea.Amend@Student.Uni-Augsburg.DE") None s2
+cell 0 18 0 Number(71697.0) None s1
+cell 0 18 1 Empty None s2
+cell 0 18 2 String("Marion") None s2
+cell 0 18 3 String("Amling") None s2
+cell 0 18 4 String("Theo2") None s2
+cell 0 18 5 String("marion.amling@physik.uni-augsburg.de") None s2
+cell 0 19 0 Number(62168.0) None s1
+cell 0 19 1 String("M.A.") None s2
+cell 0 19 2 String("Deniz") None s2
+cell 0 19 3 String("Anan") None s2
+cell 0 19 4 String("Politikwissenschaft, Friedens-/ Konfliktforschung") None s2
+cell 0 19 5 String("deniz.anan@phil.uni-augsburg.de") None s2
+cell 0 20 0 Number(32617.0) None s1
+cell 0 20 1 Empty None s2
+cell 0 20 2 String("Olga") None s2
+cell 0 20 3 String("Anapreenko") None s2
+cell 0 20 4 Empty None s2
+cell 0 20 5 String("olga.anapreenko@web.de") None s2
+cell 0 21 0 Number(42421.0) None s1
+cell 0 21 1 Empty None s2
+cell 0 21 2 String("Christian") None s2
+cell 0 21 3 String("Anders") None s2
+cell 0 21 4 String("Rechenzentrum") None s2
+cell 0 21 5 String("christian.anders@rz.uni-augsburg.de") None s2
+cell 0 22 0 Number(66073.0) None s1
+cell 0 22 1 Empty None s2
+cell 0 22 2 String("Birgit") None s2
+cell 0 22 3 String("Andree") None s2
+cell 0 22 4 String("Sportzentrum") None s2
+cell 0 22 5 String("birgit.andree@sport.uni-augsburg.de") None s2
+cell 0 23 0 Number(53726.0) None s1
+cell 0 23 1 Empty None s2
+cell 0 23 2 String("Birgit") None s2
+cell 0 23 3 String("Andree-Schneider") None s2
+cell 0 23 4 String("Jura") None s2
+cell 0 23 5 String("birgit.andree@jura.uni-augsburg.de") None s2
+cell 0 24 0 Number(43088.0) None s1
+cell 0 24 1 Empty None s2
+cell 0 24 2 String("Cristina") None s2
+cell 0 24 3 String("Andriuca") None s2
+cell 0 24 4 String("Studierende") None s2
+cell 0 24 5 String("cristina22051987@yahoo.com") None s2
+cell 0 25 0 Number(43066.0) None s1
+cell 0 25 1 Empty None s2
+cell 0 25 2 String("Lorena Mihaela") None s2
+cell 0 25 3 String("Andriuca") None s2
+cell 0 25 4 String("Studierende") None s2
+cell 0 25 5 String("lothcri@yahoo.com") None s2
+cell 0 26 0 Number(18328.0) None s1
+cell 0 26 1 Empty None s2
+cell 0 26 2 String("Karin") None s2
+cell 0 26 3 String("Andrä") None s2
+cell 0 26 4 String("UB/TN") None s2
+cell 0 26 5 String("karin.andrae@bibliothek.uni-augsburg.de") None s2
+cell 0 27 0 Number(66110.0) None s1
+cell 0 27 1 Empty None s2
+cell 0 27 2 String("Danielo") None s2
+cell 0 27 3 String("Angerer") None s2
+cell 0 27 4 String("Studierender") None s2
+cell 0 27 5 String("danielo.angerer@i-pac.de") None s2
+cell 0 28 0 Number(32547.0) None s1
+cell 0 28 1 Empty None s2
+cell 0 28 2 String("Maria") None s2
+cell 0 28 3 String("Appelganz") None s2
+cell 0 28 4 Empty None s2
+cell 0 28 5 String("M.Appelganz@gmx.de") None s2
+cell 0 29 0 Number(34849.0) None s1
+cell 0 29 1 Empty None s2
+cell 0 29 2 String("Jenny") None s2
+cell 0 29 3 String("Arendholz") None s2
+cell 0 29 4 String("Kommunikationswissenschaft") None s2
+cell 0 29 5 String("jennyarendholz@yahoo.de") None s2
+cell 0 30 0 Number(24933.0) None s1
+cell 0 30 1 Empty None s2
+cell 0 30 2 String("Kenan") None s2
+cell 0 30 3 String("Arkan") None s2
+cell 0 30 4 String("WiWi, Lst. Ebers") None s2
+cell 0 30 5 String("kenan.arkan@wiwi.uni-augsburg.de") None s2
+cell 0 31 0 Number(37694.0) None s1
+cell 0 31 1 Empty None s2
+cell 0 31 2 String("Hartmut") None s2
+cell 0 31 3 String("Arnholz") None s2
+cell 0 31 4 String("Zentrales Prüfungsamt") None s2
+cell 0 31 5 String("hartmut.arnholz@zv.uni-augsburg.de") None s2
+cell 0 32 0 Number(60950.0) None s1
+cell 0 32 1 Empty None s2
+cell 0 32 2 String("Marlen") None s2
+cell 0 32 3 String("Arnold") None s2
+cell 0 32 4 String("Professur für BWL / TUM") None s2
+cell 0 32 5 String("marlen.arnold@wi.tum.de") None s2
+cell 0 33 0 Number(67843.0) None s1
+cell 0 33 1 Empty None s2
+… 66 more lines, 64 Cells, sha256 09bd9c3a1c72fd00fb8741b59accfab1389e10639522a339bd331221edb6b681

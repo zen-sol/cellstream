@@ -1,0 +1,229 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/namespaces.openpyxl35.xlsx
+---
+property title Some("Shofar 5781")
+property subject Some("")
+property author Some("Owen Leibman")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1623550326 })
+property modified Some(Timestamp { seconds: 1623550326 })
+sheet 0 Shofar 5781 Visible
+width 0 0..=1 140
+width 0 2 105
+width 0 3 210
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Weekday") None s0
+cell 0 0 1 String("Civil Date") None s0
+cell 0 0 2 String("Jewish Date") None s0
+cell 0 0 3 String("Baal T'kiah") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Monday") None s1
+cell 0 1 1 String("August 9") None s1
+cell 0 1 2 String("Elul 1") None s1
+cell 0 2 0 String("Tuesday") None s1
+cell 0 2 1 String("August 10") None s1
+cell 0 2 2 String("Elul 2") None s1
+cell 0 3 0 String("Wednesday") None s1
+cell 0 3 1 String("August 11") None s1
+cell 0 3 2 String("Elul 3") None s1
+cell 0 4 0 String("Thursday") None s1
+cell 0 4 1 String("August 12") None s1
+cell 0 4 2 String("Elul 4") None s1
+cell 0 5 0 String("Friday") None s1
+cell 0 5 1 String("August 13") None s1
+cell 0 5 2 String("Elul 5") None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 0 String("Saturday") None s2
+cell 0 6 1 String("August 14") None s2
+cell 0 6 2 String("Elul 6") None s2
+cell 0 6 3 String("N/A") None s2
+cell 0 7 0 String("Sunday") None s1
+cell 0 7 1 String("August 15") None s1
+cell 0 7 2 String("Elul 7") None s1
+cell 0 8 0 String("Monday") None s1
+cell 0 8 1 String("August 16") None s1
+cell 0 8 2 String("Elul 8") None s1
+cell 0 9 0 String("Tuesday") None s1
+cell 0 9 1 String("August 17") None s1
+cell 0 9 2 String("Elul 9") None s1
+cell 0 10 0 String("Wednesday") None s1
+cell 0 10 1 String("August 18") None s1
+cell 0 10 2 String("Elul 10") None s1
+cell 0 11 0 String("Thursday") None s1
+cell 0 11 1 String("August 19") None s1
+cell 0 11 2 String("Elul 11") None s1
+cell 0 12 0 String("Friday") None s1
+cell 0 12 1 String("August 20") None s1
+cell 0 12 2 String("Elul 12") None s1
+cell 0 13 0 String("Saturday") None s2
+cell 0 13 1 String("August 21") None s2
+cell 0 13 2 String("Elul 13") None s2
+cell 0 13 3 String("N/A") None s2
+cell 0 14 0 String("Sunday") None s1
+cell 0 14 1 String("August 22") None s1
+cell 0 14 2 String("Elul 14") None s1
+cell 0 15 0 String("Monday") None s1
+cell 0 15 1 String("August 23") None s1
+cell 0 15 2 String("Elul 15") None s1
+cell 0 16 0 String("Tuesday") None s1
+cell 0 16 1 String("August 24") None s1
+cell 0 16 2 String("Elul 16") None s1
+cell 0 17 0 String("Wednesday") None s1
+cell 0 17 1 String("August 25") None s1
+cell 0 17 2 String("Elul 17") None s1
+cell 0 18 0 String("Thursday") None s1
+cell 0 18 1 String("August 26") None s1
+cell 0 18 2 String("Elul 18") None s1
+cell 0 19 0 String("Friday") None s1
+cell 0 19 1 String("August 27") None s1
+cell 0 19 2 String("Elul 19") None s1
+cell 0 20 0 String("Saturday") None s2
+cell 0 20 1 String("August 28") None s2
+cell 0 20 2 String("Elul 20") None s2
+cell 0 20 3 String("N/A") None s2
+cell 0 21 0 String("Sunday") None s1
+cell 0 21 1 String("August 29") None s1
+cell 0 21 2 String("Elul 21") None s1
+cell 0 22 0 String("Monday") None s1
+cell 0 22 1 String("August 30") None s1
+cell 0 22 2 String("Elul 22") None s1
+cell 0 23 0 String("Tuesday") None s1
+cell 0 23 1 String("August 31") None s1
+cell 0 23 2 String("Elul 23") None s1
+cell 0 24 0 String("Wednesday") None s1
+cell 0 24 1 String("September 1") None s1
+cell 0 24 2 String("Elul 24") None s1
+cell 0 25 0 String("Thursday") None s1
+cell 0 25 1 String("September 2") None s1
+cell 0 25 2 String("Elul 25") None s1
+cell 0 26 0 String("Friday") None s1
+cell 0 26 1 String("September 3") None s1
+cell 0 26 2 String("Elul 26") None s1
+cell 0 27 0 String("Saturday") None s2
+cell 0 27 1 String("September 4") None s2
+cell 0 27 2 String("Elul 27") None s2
+cell 0 27 3 String("N/A") None s2
+cell 0 28 0 String("Sunday") None s1
+cell 0 28 1 String("September 5") None s1
+cell 0 28 2 String("Elul 28") None s1
+style 3 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 29 0 String("Monday") None s3
+cell 0 29 1 String("September 6") None s3
+cell 0 29 2 String("Elul 29") None s3
+cell 0 29 3 String("N/A") None s3
+sheet 1 Shofar 5782 Visible
+width 1 0..=1 140
+width 1 2 105
+width 1 3 210
+cell 1 0 0 String("Weekday") None s0
+cell 1 0 1 String("Civil Date") None s0
+cell 1 0 2 String("Jewish Date") None s0
+cell 1 0 3 String("Baal T'kiah") None s0
+cell 1 1 0 String("Sunday") None s1
+cell 1 1 1 String("August 28") None s1
+cell 1 1 2 String("Elul 1") None s1
+cell 1 2 0 String("Monday") None s1
+cell 1 2 1 String("August 29") None s1
+cell 1 2 2 String("Elul 2") None s1
+cell 1 3 0 String("Tuesday") None s1
+cell 1 3 1 String("August 30") None s1
+cell 1 3 2 String("Elul 3") None s1
+cell 1 4 0 String("Wednesday") None s1
+cell 1 4 1 String("August 31") None s1
+cell 1 4 2 String("Elul 4") None s1
+cell 1 5 0 String("Thursday") None s1
+cell 1 5 1 String("September 1") None s1
+cell 1 5 2 String("Elul 5") None s1
+cell 1 6 0 String("Friday") None s1
+cell 1 6 1 String("September 2") None s1
+cell 1 6 2 String("Elul 6") None s1
+cell 1 7 0 String("Saturday") None s2
+cell 1 7 1 String("September 3") None s2
+cell 1 7 2 String("Elul 7") None s2
+cell 1 7 3 String("N/A") None s2
+cell 1 8 0 String("Sunday") None s1
+cell 1 8 1 String("September 4") None s1
+cell 1 8 2 String("Elul 8") None s1
+cell 1 9 0 String("Monday") None s1
+cell 1 9 1 String("September 5") None s1
+cell 1 9 2 String("Elul 9") None s1
+cell 1 10 0 String("Tuesday") None s1
+cell 1 10 1 String("September 6") None s1
+cell 1 10 2 String("Elul 10") None s1
+cell 1 11 0 String("Wednesday") None s1
+cell 1 11 1 String("September 7") None s1
+cell 1 11 2 String("Elul 11") None s1
+cell 1 12 0 String("Thursday") None s1
+cell 1 12 1 String("September 8") None s1
+cell 1 12 2 String("Elul 12") None s1
+cell 1 13 0 String("Friday") None s1
+cell 1 13 1 String("September 9") None s1
+cell 1 13 2 String("Elul 13") None s1
+cell 1 14 0 String("Saturday") None s2
+cell 1 14 1 String("September 10") None s2
+cell 1 14 2 String("Elul 14") None s2
+cell 1 14 3 String("N/A") None s2
+cell 1 15 0 String("Sunday") None s1
+cell 1 15 1 String("September 11") None s1
+cell 1 15 2 String("Elul 15") None s1
+cell 1 16 0 String("Monday") None s1
+cell 1 16 1 String("September 12") None s1
+cell 1 16 2 String("Elul 16") None s1
+cell 1 17 0 String("Tuesday") None s1
+cell 1 17 1 String("September 13") None s1
+cell 1 17 2 String("Elul 17") None s1
+cell 1 18 0 String("Wednesday") None s1
+cell 1 18 1 String("September 14") None s1
+cell 1 18 2 String("Elul 18") None s1
+cell 1 19 0 String("Thursday") None s1
+cell 1 19 1 String("September 15") None s1
+cell 1 19 2 String("Elul 19") None s1
+cell 1 20 0 String("Friday") None s1
+cell 1 20 1 String("September 16") None s1
+cell 1 20 2 String("Elul 20") None s1
+cell 1 21 0 String("Saturday") None s2
+cell 1 21 1 String("September 17") None s2
+cell 1 21 2 String("Elul 21") None s2
+cell 1 21 3 String("N/A") None s2
+cell 1 22 0 String("Sunday") None s1
+cell 1 22 1 String("September 18") None s1
+cell 1 22 2 String("Elul 22") None s1
+cell 1 23 0 String("Monday") None s1
+cell 1 23 1 String("September 19") None s1
+cell 1 23 2 String("Elul 23") None s1
+cell 1 24 0 String("Tuesday") None s1
+cell 1 24 1 String("September 20") None s1
+cell 1 24 2 String("Elul 24") None s1
+cell 1 25 0 String("Wednesday") None s1
+cell 1 25 1 String("September 21") None s1
+cell 1 25 2 String("Elul 25") None s1
+cell 1 26 0 String("Thursday") None s1
+cell 1 26 1 String("September 22") None s1
+cell 1 26 2 String("Elul 26") None s1
+cell 1 27 0 String("Friday") None s1
+cell 1 27 1 String("September 23") None s1
+cell 1 27 2 String("Elul 27") None s1
+cell 1 28 0 String("Saturday") None s2
+cell 1 28 1 String("September 24") None s2
+cell 1 28 2 String("Elul 28") None s2
+cell 1 28 3 String("N/A") None s2
+cell 1 29 0 String("Sunday") None s3
+cell 1 29 1 String("September 25") None s3
+cell 1 29 2 String("Elul 29") None s3
+cell 1 29 3 String("N/A") None s3
+sheet 2 Shofar 5783 Visible
+width 2 0..=1 140
+width 2 2 105
+width 2 3 210
+cell 2 0 0 String("Weekday") None s0
+cell 2 0 1 String("Civil Date") None s0
+cell 2 0 2 String("Jewish Date") None s0
+cell 2 0 3 String("Baal T'kiah") None s0
+cell 2 1 0 String("Friday") None s1
+cell 2 1 1 String("August 18") None s1
+cell 2 1 2 String("Elul 1") None s1
+cell 2 2 0 String("Saturday") None s2
+… 88 more lines, 88 Cells, sha256 ab941aeb5bec11ec9180f3d11beb8c707717407504faabcc81eac6327448e0b2

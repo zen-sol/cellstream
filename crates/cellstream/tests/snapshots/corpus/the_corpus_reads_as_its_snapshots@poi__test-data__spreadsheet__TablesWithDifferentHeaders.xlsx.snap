@@ -1,0 +1,31 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/TablesWithDifferentHeaders.xlsx
+---
+property title None
+property subject None
+property author Some("Nick Burch")
+property keywords None
+property description None
+property last_modified_by Some("Nick Burch")
+property created Some(Timestamp { seconds: 1496838201 })
+property modified Some(Timestamp { seconds: 1496838721 })
+sheet 0 IntHeaders Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("12") None s0
+cell 0 0 1 String("34") None s0
+cell 0 1 0 String("AB") None s0
+cell 0 1 1 String("CD") None s0
+sheet 1 FloatHeaders Visible
+cell 1 0 0 String("12.34") None s0
+cell 1 0 1 String("34.56") None s0
+cell 1 1 0 String("AB") None s0
+cell 1 1 1 String("CD") None s0
+sheet 2 NoExplicitHeaders Visible
+width 2 0..=1 76
+cell 2 0 0 String("Column1") None s0
+cell 2 0 1 String("Column2") None s0
+cell 2 1 0 Number(12.0) None s0
+cell 2 1 1 Number(34.0) None s0
+cell 2 2 0 String("AB") None s0
+cell 2 2 1 String("CD") None s0

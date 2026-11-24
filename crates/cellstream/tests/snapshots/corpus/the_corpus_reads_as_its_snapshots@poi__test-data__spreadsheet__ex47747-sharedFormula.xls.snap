@@ -1,0 +1,38 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/ex47747-sharedFormula.xls
+---
+property title None
+property subject None
+property author Some("Scott Pyne")
+property keywords None
+property description None
+property last_modified_by Some("the dude")
+property created Some(Timestamp { seconds: 1227194677 })
+property modified Some(Timestamp { seconds: 1253220952 })
+sheet 0 Rev2 Visible
+width 0 0..=17 47
+width 0 18..=30 85
+width 0 31 152
+width 0 32 72
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 0 Number(0.0) Some("=$AF12*A$7") s0
+cell 0 11 16 Number(0.0) Some("=$AF12*Q$7") s0
+cell 0 18 0 Number(0.0) Some("=$AF19*A$7") s0
+cell 0 18 16 Number(0.0) Some("=$AF19*Q$7") s0
+cell 0 19 0 Number(0.0) Some("=$AF20*A$7") s0
+cell 0 19 16 Number(0.0) Some("=$AF20*Q$7") s0
+cell 0 20 0 Number(0.0) Some("=$AF21*A$7") s0
+cell 0 20 16 Number(0.0) Some("=$AF21*Q$7") s0
+cell 0 21 0 Number(0.0) Some("=$AF22*A$7") s0
+cell 0 21 16 Number(0.0) Some("=$AF22*Q$7") s0
+cell 0 22 0 Number(0.0) Some("=$AF23*A$7") s0
+cell 0 22 16 Number(0.0) Some("=$AF23*Q$7") s0
+cell 0 23 0 Number(0.0) Some("=$AF24*A$7") s0
+cell 0 23 16 Number(0.0) Some("=$AF24*Q$7") s0
+cell 0 24 0 Number(0.0) Some("=$AF25*A$7") s0
+cell 0 24 16 Number(0.0) Some("=$AF25*Q$7") s0
+cell 0 25 0 Number(0.0) Some("=$AF26*A$7") s0
+cell 0 25 16 Number(0.0) Some("=$AF26*Q$7") s0
+cell 0 26 0 Number(0.0) Some("=$AF27*A$7") s0
+cell 0 26 16 Number(0.0) Some("=$AF27*Q$7") s0

@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/duplicate-filename-case-insensitive.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1719863414 })
+property modified Some(Timestamp { seconds: 1719863598 })
+sheet 0 v1 Visible
+error Corrupt: the ZIP entry is broken: two entries have the name of the part (sheet 'v1', part 'xl/worksheets/sheet1.xml')

@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/bool_cell_values.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+error Corrupt: the xlsx is broken: the boolean "FALSE" cannot be read (sheet 'Sheet1', cell E1, part 'xl/worksheets/sheet1.xml')

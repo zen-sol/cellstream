@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/58760.xlsx
+---
+property title Some("Untitled")
+property subject Some("")
+property author Some("Unknown")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Unknown")
+property created Some(Timestamp { seconds: 1429644625 })
+property modified Some(Timestamp { seconds: 1429644625 })
+sheet 0 Sheet1 Visible

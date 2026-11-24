@@ -1,0 +1,17 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/60709.xlsx
+---
+property title None
+property subject None
+property author Some("David Le-Niniven")
+property keywords None
+property description None
+property last_modified_by Some("David Le-Niniven")
+property created Some(Timestamp { seconds: 1486375746 })
+property modified Some(Timestamp { seconds: 1486375859 })
+sheet 0 Feuil1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("MERGED REGION") None s0
+cell 0 2 1 Empty None s0
+merge 0 CellRange { first_row: 2, last_row: 2, first_column: 0, last_column: 1 }

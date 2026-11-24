@@ -1,0 +1,238 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/angelo.edu_content_files_19555-nsse-2011-multiyear-benchmark.xls
+---
+property title None
+property subject None
+property author Some("NSSE")
+property keywords None
+property description None
+property last_modified_by Some("Angelo State University")
+property created Some(Timestamp { seconds: 1213824830 })
+property modified Some(Timestamp { seconds: 1313522868 })
+sheet 0 Cover Visible
+width 0 0 29
+width 0 1 58
+width 0 2..=7 64
+width 0 8 77
+width 0 9 64
+width 0 10 36
+width 0 11..=255 64
+style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(26.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 Empty None s0
+cell 0 2 3 Empty None s0
+style 1 Style { font: Font { name: Some("Times New Roman"), size: Some(36.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 0 String("Angelo State University") None s1
+style 2 Style { font: Font { name: Some("Arial"), size: Some(36.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 1 Empty None s2
+cell 0 11 2 Empty None s2
+cell 0 11 3 Empty None s2
+cell 0 11 4 Empty None s2
+cell 0 11 5 Empty None s2
+cell 0 11 6 Empty None s2
+cell 0 11 7 Empty None s2
+cell 0 11 8 Empty None s2
+cell 0 11 9 Empty None s2
+style 3 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 2 Empty None s3
+cell 0 12 3 Empty None s3
+cell 0 12 4 Empty None s3
+cell 0 12 5 Empty None s3
+cell 0 12 6 Empty None s3
+cell 0 12 7 Empty None s3
+cell 0 12 8 Empty None s3
+cell 0 12 9 Empty None s3
+style 4 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 1 Empty None s4
+cell 0 13 2 Empty None s4
+cell 0 13 3 Empty None s4
+cell 0 13 4 Empty None s4
+cell 0 13 5 Empty None s4
+cell 0 13 6 Empty None s4
+cell 0 13 7 Empty None s4
+cell 0 13 8 Empty None s4
+cell 0 13 9 Empty None s4
+style 5 Style { font: Font { name: Some("Times New Roman"), size: Some(28.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 29 0 String("Multi-Year Benchmark Report\nAugust 2011") None s5
+style 6 Style { font: Font { name: Some("Times New Roman"), size: Some(24.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 29 1 Empty None s6
+cell 0 29 2 Empty None s6
+cell 0 29 3 Empty None s6
+cell 0 29 4 Empty None s6
+cell 0 29 5 Empty None s6
+cell 0 29 6 Empty None s6
+cell 0 29 7 Empty None s6
+cell 0 29 8 Empty None s6
+cell 0 29 9 Empty None s6
+style 7 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 48 12 String("IPEDS: 222831") None s7
+merge 0 CellRange { first_row: 11, last_row: 11, first_column: 0, last_column: 9 }
+merge 0 CellRange { first_row: 29, last_row: 29, first_column: 0, last_column: 9 }
+sheet 1 Intro Visible
+width 1 0..=11 48
+width 1 12 78
+style 8 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 Empty None s8
+cell 1 0 1 Empty None s8
+cell 1 0 2 Empty None s8
+cell 1 0 3 Empty None s8
+cell 1 0 4 Empty None s8
+cell 1 0 5 Empty None s8
+cell 1 0 6 Empty None s8
+style 9 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 7 String("NSSE 2011 Multi-Year Benchmark Report") None s9
+style 10 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 8 Empty None s10
+cell 1 0 9 Empty None s10
+cell 1 0 10 Empty None s10
+cell 1 0 11 Empty None s10
+cell 1 0 12 Empty None s10
+cell 1 1 0 Empty None s8
+cell 1 1 1 Empty None s8
+cell 1 1 2 Empty None s8
+cell 1 1 3 Empty None s8
+cell 1 1 4 Empty None s8
+cell 1 1 5 Empty None s8
+cell 1 1 6 Empty None s8
+cell 1 1 7 Empty None s8
+cell 1 1 8 Empty None s8
+cell 1 1 9 Empty None s8
+cell 1 1 10 Empty None s8
+cell 1 1 11 Empty None s8
+cell 1 1 12 Empty None s8
+cell 1 2 0 Empty None s8
+cell 1 2 1 Empty None s8
+cell 1 2 2 Empty None s8
+cell 1 2 3 Empty None s8
+cell 1 2 4 Empty None s8
+cell 1 2 5 Empty None s8
+cell 1 2 6 Empty None s8
+cell 1 2 7 Empty None s8
+cell 1 2 8 Empty None s8
+cell 1 2 9 Empty None s8
+cell 1 2 10 Empty None s8
+cell 1 2 11 Empty None s8
+cell 1 2 12 Empty None s8
+style 11 Style { font: Font { name: Some("Times New Roman"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 3 0 String("Interpreting the Multi-Year Benchmark Report") None s11
+cell 1 3 1 Empty None s11
+cell 1 3 2 Empty None s11
+cell 1 3 3 Empty None s11
+cell 1 3 4 Empty None s11
+cell 1 3 5 Empty None s11
+cell 1 3 6 Empty None s11
+cell 1 3 7 Empty None s11
+cell 1 3 8 Empty None s11
+cell 1 3 9 Empty None s11
+cell 1 3 10 Empty None s11
+cell 1 3 11 Empty None s11
+cell 1 3 12 Empty None s11
+cell 1 4 0 Empty None s8
+cell 1 4 1 Empty None s8
+cell 1 4 2 Empty None s8
+cell 1 4 3 Empty None s8
+cell 1 4 4 Empty None s8
+cell 1 4 5 Empty None s8
+cell 1 4 6 Empty None s8
+cell 1 4 7 Empty None s8
+cell 1 4 8 Empty None s8
+cell 1 4 9 Empty None s8
+cell 1 4 10 Empty None s8
+cell 1 4 11 Empty None s8
+cell 1 4 12 Empty None s8
+cell 1 5 0 Empty None s8
+cell 1 5 1 Empty None s8
+cell 1 5 2 Empty None s8
+cell 1 5 3 Empty None s8
+cell 1 5 4 Empty None s8
+cell 1 5 5 Empty None s8
+cell 1 5 6 Empty None s8
+cell 1 5 7 Empty None s8
+cell 1 5 8 Empty None s8
+cell 1 5 9 Empty None s8
+cell 1 5 10 Empty None s8
+cell 1 5 11 Empty None s8
+cell 1 5 12 Empty None s8
+cell 1 6 0 Empty None s8
+cell 1 6 1 Empty None s8
+cell 1 6 2 Empty None s8
+cell 1 6 3 Empty None s8
+cell 1 6 4 Empty None s8
+cell 1 6 5 Empty None s8
+cell 1 6 6 Empty None s8
+cell 1 6 7 Empty None s8
+cell 1 6 8 Empty None s8
+cell 1 6 9 Empty None s8
+cell 1 6 10 Empty None s8
+cell 1 6 11 Empty None s8
+cell 1 6 12 Empty None s8
+cell 1 7 0 Empty None s8
+cell 1 7 1 Empty None s8
+cell 1 7 2 Empty None s8
+cell 1 7 3 Empty None s8
+cell 1 7 4 Empty None s8
+cell 1 7 5 Empty None s8
+cell 1 7 6 Empty None s8
+cell 1 7 7 Empty None s8
+cell 1 7 8 Empty None s8
+cell 1 7 9 Empty None s8
+cell 1 7 10 Empty None s8
+cell 1 7 11 Empty None s8
+cell 1 7 12 Empty None s8
+cell 1 8 0 Empty None s8
+cell 1 8 1 Empty None s8
+cell 1 8 2 Empty None s8
+cell 1 8 3 Empty None s8
+cell 1 8 4 Empty None s8
+cell 1 8 5 Empty None s8
+cell 1 8 6 Empty None s8
+cell 1 8 7 Empty None s8
+cell 1 8 8 Empty None s8
+cell 1 8 9 Empty None s8
+cell 1 8 10 Empty None s8
+cell 1 8 11 Empty None s8
+cell 1 8 12 Empty None s8
+cell 1 9 0 Empty None s8
+cell 1 9 1 Empty None s8
+cell 1 9 2 Empty None s8
+cell 1 9 3 Empty None s8
+cell 1 9 4 Empty None s8
+cell 1 9 5 Empty None s8
+cell 1 9 6 Empty None s8
+cell 1 9 7 Empty None s8
+cell 1 9 8 Empty None s8
+cell 1 9 9 Empty None s8
+cell 1 9 10 Empty None s8
+cell 1 9 11 Empty None s8
+cell 1 9 12 Empty None s8
+cell 1 10 0 Empty None s8
+cell 1 10 1 Empty None s8
+cell 1 10 2 Empty None s8
+cell 1 10 3 Empty None s8
+cell 1 10 4 Empty None s8
+cell 1 10 5 Empty None s8
+cell 1 10 6 Empty None s8
+cell 1 10 7 Empty None s8
+cell 1 10 8 Empty None s8
+cell 1 10 9 Empty None s8
+cell 1 10 10 Empty None s8
+cell 1 10 11 Empty None s8
+cell 1 10 12 Empty None s8
+cell 1 11 0 Empty None s8
+cell 1 11 1 Empty None s8
+cell 1 11 2 Empty None s8
+cell 1 11 3 Empty None s8
+cell 1 11 4 Empty None s8
+cell 1 11 5 Empty None s8
+cell 1 11 6 Empty None s8
+cell 1 11 7 Empty None s8
+cell 1 11 8 Empty None s8
+cell 1 11 9 Empty None s8
+cell 1 11 10 Empty None s8
+cell 1 11 11 Empty None s8
+cell 1 11 12 Empty None s8
+cell 1 12 0 Empty None s8
+cell 1 12 1 Empty None s8
+cell 1 12 2 Empty None s8
+cell 1 12 3 Empty None s8
+… 3098 more lines, 2930 Cells, sha256 bde5a2bcc174f4ae9d37fc4a0dc13b391d28e092d9d39a531075cd0d7ff165cc

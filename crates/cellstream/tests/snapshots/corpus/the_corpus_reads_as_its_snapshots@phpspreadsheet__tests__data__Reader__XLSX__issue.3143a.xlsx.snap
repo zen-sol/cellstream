@@ -1,0 +1,21 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.3143a.xlsx
+---
+property title None
+property subject None
+property author Some("wedge")
+property keywords None
+property description None
+property last_modified_by Some("wedge")
+property created Some(Timestamp { seconds: 1666776108 })
+property modified Some(Timestamp { seconds: 1666792701 })
+sheet 0 Feuil1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 1 String("fd") None s0
+cell 0 16 8 String("sdf") None s0
+cell 0 21 8 String("g") None s0
+cell 0 22 2 String("ds") None s0
+cell 0 38 4 String("sdf") None s0
+cell 0 48 1 String("fsgfsg") None s0
+cell 0 54 10 String("fsg") None s0

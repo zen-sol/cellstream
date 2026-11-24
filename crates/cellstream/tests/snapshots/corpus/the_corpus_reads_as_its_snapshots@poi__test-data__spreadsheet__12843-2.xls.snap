@@ -1,0 +1,223 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/poi/test-data/spreadsheet/12843-2.xls
+---
+property title None
+property subject None
+property author Some("smile")
+property keywords None
+property description None
+property last_modified_by Some("smile")
+property created Some(Timestamp { seconds: 1038300003 })
+property modified Some(Timestamp { seconds: 1038362954 })
+sheet 0 questions Visible
+width 0 0 112
+width 0 1 310
+style 0 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("QUESTIONID") None s0
+cell 0 0 1 String("QUESTION") None s0
+cell 0 0 2 String("OP_A") None s0
+cell 0 0 3 String("OP_B") None s0
+cell 0 0 4 String("OP_C") None s0
+cell 0 0 5 String("OP_D") None s0
+cell 0 0 6 String("OP_E") None s0
+cell 0 0 7 String("ANS") None s0
+style 1 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 8 String("LEVELID_LIST") None s1
+cell 0 0 9 String("CATID_LIST") None s1
+cell 0 0 10 String("TOPICID_LIST") None s0
+style 2 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }) }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(1.0) None s2
+style 3 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("以下哪一項說法是對的？") None s3
+cell 0 1 2 String("「婆婆買了十兩蘿蔔」一句中的「兩」是量詞。") None s3
+cell 0 1 3 String("「婆婆買了兩斤蘿蔔」一句中的「兩」是量詞。") None s3
+cell 0 1 4 Empty None s3
+cell 0 1 5 Empty None s3
+style 4 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 6 Empty None s4
+style 5 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 7 String("A") None s5
+cell 0 1 8 Number(1.0) None s4
+cell 0 1 9 Number(1.0) None s4
+cell 0 1 10 Number(1.0) None s4
+cell 0 2 0 Number(2.0) None s2
+cell 0 2 1 String("在「我去了一趟街，逛了三家商店，買回五張包書紙」這句話中，哪些是量詞？") None s3
+cell 0 2 2 String("了、趟、張") None s3
+cell 0 2 3 String("趟、家、張") None s3
+cell 0 2 4 Empty None s3
+cell 0 2 5 Empty None s3
+cell 0 2 6 Empty None s4
+cell 0 2 7 String("B") None s5
+cell 0 2 8 Number(1.0) None s4
+cell 0 2 9 Number(1.0) None s4
+cell 0 2 10 Number(1.0) None s4
+cell 0 3 0 Number(3.0) None s2
+cell 0 3 1 String("以下哪個短語中的「面」是量詞？") None s3
+cell 0 3 2 String("電腦屏面") None s3
+cell 0 3 3 String("兩面彩旗") None s3
+cell 0 3 4 Empty None s3
+cell 0 3 5 Empty None s3
+cell 0 3 6 Empty None s4
+cell 0 3 7 String("B") None s5
+cell 0 3 8 Number(1.0) None s4
+cell 0 3 9 Number(1.0) None s4
+cell 0 3 10 Number(1.0) None s4
+cell 0 4 0 Number(4.0) None s2
+cell 0 4 1 String("以下哪個句子中的「門」是量詞？") None s3
+cell 0 4 2 String("弟弟畫了一門大炮。") None s3
+cell 0 4 3 String("弟弟畫了一道門。") None s3
+cell 0 4 4 Empty None s3
+cell 0 4 5 Empty None s3
+cell 0 4 6 Empty None s4
+cell 0 4 7 String("A") None s5
+cell 0 4 8 Number(1.0) None s4
+cell 0 4 9 Number(1.0) None s4
+cell 0 4 10 Number(1.0) None s4
+cell 0 5 0 Number(5.0) None s2
+cell 0 5 1 String("試替下句補上適當的量詞。  「天上有兩 (   ) 飛機飛過。」") None s3
+cell 0 5 2 String("個") None s3
+cell 0 5 3 String("架 ") None s3
+cell 0 5 4 String("輛") None s3
+cell 0 5 5 String("隻") None s3
+cell 0 5 6 Empty None s4
+cell 0 5 7 String("B") None s5
+cell 0 5 8 Number(1.0) None s4
+cell 0 5 9 Number(1.0) None s4
+cell 0 5 10 Number(1.0) None s4
+cell 0 6 0 Number(6.0) None s2
+cell 0 6 1 String("在「老師讓我把課文朗讀了一遍」這句話中，「遍」是不是量詞？") None s3
+cell 0 6 2 String("是") None s3
+cell 0 6 3 String("不是") None s3
+cell 0 6 4 Empty None s3
+cell 0 6 5 Empty None s3
+cell 0 6 6 Empty None s4
+cell 0 6 7 String("A") None s5
+cell 0 6 8 Number(1.0) None s4
+cell 0 6 9 Number(1.0) None s4
+cell 0 6 10 Number(1.0) None s4
+cell 0 7 0 Number(7.0) None s2
+cell 0 7 1 String("指出「我們全家參加過一次露營」一句中的量詞。") None s2
+cell 0 7 2 String("家") None s3
+cell 0 7 3 String("次  ") None s3
+cell 0 7 4 Empty None s3
+cell 0 7 5 Empty None s3
+cell 0 7 6 Empty None s4
+cell 0 7 7 String("B") None s5
+cell 0 7 8 Number(1.0) None s4
+cell 0 7 9 Number(1.0) None s4
+cell 0 7 10 Number(1.0) None s4
+cell 0 8 0 Number(8.0) None s2
+cell 0 8 1 String("與「蟬噪」語意相對的是以下哪個短語？") None s2
+cell 0 8 2 String("林靜") None s3
+cell 0 8 3 String("海浪") None s3
+cell 0 8 4 Empty None s3
+cell 0 8 5 Empty None s3
+cell 0 8 6 Empty None s4
+style 6 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 7 String("A") None s6
+cell 0 8 8 Number(1.0) None s4
+cell 0 8 9 Number(2.0) None s4
+cell 0 8 10 Number(1.0) None s4
+cell 0 9 0 Number(9.0) None s2
+cell 0 9 1 String("與「鳥鳴」語意相對的是以下哪個短語？") None s2
+cell 0 9 2 String("足球") None s3
+cell 0 9 3 String("山幽") None s3
+cell 0 9 4 Empty None s3
+cell 0 9 5 Empty None s3
+cell 0 9 6 Empty None s4
+cell 0 9 7 String("B") None s6
+cell 0 9 8 Number(1.0) None s4
+cell 0 9 9 Number(2.0) None s4
+cell 0 9 10 Number(1.0) None s4
+cell 0 10 0 Number(10.0) None s2
+cell 0 10 1 String("以下哪個短語可與「人歡馬叫」組成對偶？") None s2
+cell 0 10 2 String("輕風細雨") None s3
+cell 0 10 3 String("鶯歌燕語") None s3
+cell 0 10 4 Empty None s3
+cell 0 10 5 Empty None s3
+cell 0 10 6 Empty None s4
+cell 0 10 7 String("B") None s6
+cell 0 10 8 Number(1.0) None s4
+cell 0 10 9 Number(2.0) None s4
+cell 0 10 10 Number(1.0) None s4
+cell 0 11 0 Number(11.0) None s2
+cell 0 11 1 String("「細雨」可以與「微風」一詞組成對偶嗎？") None s2
+cell 0 11 2 String("可以") None s3
+cell 0 11 3 String("不可以") None s3
+cell 0 11 4 Empty None s3
+cell 0 11 5 Empty None s3
+cell 0 11 6 Empty None s4
+cell 0 11 7 String("A") None s6
+cell 0 11 8 Number(1.0) None s4
+cell 0 11 9 Number(2.0) None s4
+cell 0 11 10 Number(1.0) None s4
+cell 0 12 0 Number(12.0) None s2
+cell 0 12 1 String("「千里目」可以與「一層樓」組成對偶嗎？") None s2
+cell 0 12 2 String("可以") None s3
+cell 0 12 3 String("不可以") None s3
+cell 0 12 4 Empty None s3
+cell 0 12 5 Empty None s3
+cell 0 12 6 Empty None s4
+cell 0 12 7 String("B") None s6
+cell 0 12 8 Number(1.0) None s4
+cell 0 12 9 Number(2.0) None s4
+cell 0 12 10 Number(1.0) None s4
+cell 0 13 0 Number(13.0) None s2
+cell 0 13 1 String("「看菜吃飯」可與以下哪一個詞組組成對偶？") None s2
+cell 0 13 2 String("量體裁衣") None s3
+cell 0 13 3 String("東張西望") None s3
+cell 0 13 4 Empty None s3
+cell 0 13 5 Empty None s3
+cell 0 13 6 Empty None s4
+cell 0 13 7 String("A") None s6
+cell 0 13 8 Number(1.0) None s4
+cell 0 13 9 Number(2.0) None s4
+cell 0 13 10 Number(1.0) None s4
+cell 0 14 0 Number(14.0) None s2
+cell 0 14 1 String("在這組對偶句中，應分別填入哪兩個字？\n「才(  )長江水， 又(  )武昌魚。」") None s2
+cell 0 14 2 String("飲、 食") None s3
+cell 0 14 3 String("聞、吃") None s3
+cell 0 14 4 Empty None s3
+cell 0 14 5 Empty None s3
+cell 0 14 6 Empty None s4
+cell 0 14 7 String("A") None s6
+cell 0 14 8 Number(1.0) None s4
+cell 0 14 9 Number(2.0) None s4
+cell 0 14 10 Number(1.0) None s4
+cell 0 15 0 Number(15.0) None s2
+cell 0 15 1 String("以下哪個句子運用了誇張手法？") None s2
+cell 0 15 2 String("翻過了這座山，便是一片綠油油的青草地了。") None s3
+cell 0 15 3 String("翻過了這座山，便是青草地了。") None s3
+cell 0 15 4 String("翻過了這座山，便是延綿萬里的青草地了。") None s3
+cell 0 15 5 String("翻過了這座山，便是放牧牛羊的青草地了。") None s3
+cell 0 15 6 Empty None s4
+cell 0 15 7 String("C") None s6
+cell 0 15 8 Number(1.0) None s4
+cell 0 15 9 Number(3.0) None s4
+cell 0 15 10 Number(1.0) None s4
+cell 0 16 0 Number(16.0) None s2
+cell 0 16 1 String("以下哪個句子運用了誇張手法？") None s2
+cell 0 16 2 String("這是我嘔心瀝血的作品，你怎麼看也不看一眼？") None s3
+cell 0 16 3 String("這是我用心創作的作品，你怎麼看也不看一眼？") None s3
+cell 0 16 4 String("這是我苦心經營的作品，你怎麼看也不看一眼？") None s3
+cell 0 16 5 String("這是我嚴謹認真的作品，你怎麼看也不看一眼？") None s3
+cell 0 16 6 Empty None s4
+cell 0 16 7 String("A") None s6
+cell 0 16 8 Number(1.0) None s4
+cell 0 16 9 Number(3.0) None s4
+cell 0 16 10 Number(1.0) None s4
+cell 0 17 0 Number(17.0) None s2
+cell 0 17 1 String("以下哪個句子運用了誇張手法？") None s2
+cell 0 17 2 String("球場內外滿是球迷，快把球場擠破了。") None s3
+cell 0 17 3 String("球場內外滿是球迷，把球場擠得密密麻麻的。") None s3
+cell 0 17 4 String("球場內外滿是球迷，把球場擠得水洩不通。") None s3
+cell 0 17 5 Empty None s3
+cell 0 17 6 Empty None s4
+cell 0 17 7 String("A") None s6
+cell 0 17 8 Number(1.0) None s4
+cell 0 17 9 Number(3.0) None s4
+cell 0 17 10 Number(1.0) None s4
+cell 0 18 0 Number(18.0) None s2
+cell 0 18 1 String("以下哪個句子運用了誇張手法？") None s2
+… 919 more lines, 902 Cells, sha256 ea515d4272075a2f628a08dfd231e4d17791e94b842fbcf78aa4e8005643aa4e
