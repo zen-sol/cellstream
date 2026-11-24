@@ -5,9 +5,10 @@
 //! another error.
 #![expect(clippy::panic, reason = "a test crate: a failure is a failing test")]
 
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
-use cellstream::{ErrorKind, ReadOptions};
+use cellstream::{CellRange, ErrorKind, Format, ReadOptions, Reader, WriteOptions, Writer};
 
 #[path = "common/dump.rs"]
 mod dump;
@@ -45,6 +46,48 @@ fn reads_the_same(path: &Path) -> bool {
     }
     assert_eq!(small.len(), default.len(), "{name}");
     true
+}
+
+/// The first error of reading every Sheet of `reader`, from its rows to its
+/// merged ranges.
+fn read_error(reader: &mut Reader<Cursor<Vec<u8>>>) -> Option<cellstream::Error> {
+    let sheets = reader.sheets().ok()?.len();
+    (0..sheets).find_map(|at| {
+        reader.select_sheet(at).err().or_else(|| {
+            while let Some(row) = reader.next_row().transpose() {
+                if let Err(error) = row {
+                    return Some(error);
+                }
+            }
+            reader.merged_ranges().err()
+        })
+    })
+}
+
+// Spec §8.2, §10.1: the merged ranges count in the Memory Budget of the
+// Reader; past it `MemoryBudgetExceeded` poisons the Reader, and every
+// later call is a `Usage` error caused by it.
+#[test]
+fn memory_budget_exceeded_poisons_the_reader() {
+    for format in [Format::Xlsx, Format::Xls] {
+        let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
+        writer.start_sheet("S", &[]).unwrap();
+        for i in 0..200_000_u32 {
+            let (row, column) = (i / 128, u16::try_from(i % 128 * 2).unwrap());
+            let range = CellRange::new(row, column, row, column + 1).unwrap();
+            writer.merge_cells(range).unwrap();
+        }
+        let file = writer.finish().unwrap();
+        let options = ReadOptions::default().memory_budget(SMALLEST);
+        let mut reader = Reader::open(Cursor::new(file), options).unwrap();
+        let error = read_error(&mut reader).expect("the budget runs out");
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded, "{format:?}");
+        let later = reader.sheets().unwrap_err();
+        assert_eq!(later.kind(), ErrorKind::Usage, "{format:?}");
+        let source = std::error::Error::source(&later).unwrap();
+        assert!(source.to_string().contains("memory budget"), "{source}");
+        assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
+    }
 }
 
 /// The files under `dir` with one of `extensions`, at any depth.
