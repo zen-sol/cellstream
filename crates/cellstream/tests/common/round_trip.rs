@@ -8,8 +8,9 @@ use std::collections::BTreeMap;
 use std::io::Cursor;
 
 use cellstream::{
-    Border, BorderStyle, Borders, CellInput, Color, Date, DateTime, Duration, ErrorValue, Font,
-    Format, HAlign, ReadOptions, Reader, Style, Underline, VAlign, Value, WriteOptions, Writer,
+    Border, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
+    Duration, ErrorValue, Font, Format, HAlign, ReadOptions, Reader, Style, Timestamp, Underline,
+    VAlign, Value, WriteOptions, Writer,
 };
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -73,19 +74,35 @@ pub(crate) struct Formula {
     pub(crate) canonical: String,
 }
 
-/// A Sheet: its name, its Cells by row and column and, written, the
-/// Styles of `add_row` by row.
+/// A Sheet: its name, its Cells by row and column, its column widths in
+/// characters, its merged ranges and, written, the Styles of `add_row` by
+/// row.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Sheet {
     pub(crate) name: String,
     pub(crate) cells: BTreeMap<(u32, u16), Cell>,
     pub(crate) row_styles: BTreeMap<u32, Style>,
+    pub(crate) widths: BTreeMap<u16, f64>,
+    pub(crate) merges: Vec<CellRange>,
+}
+
+impl Sheet {
+    fn new(name: String) -> Self {
+        Self {
+            name,
+            cells: BTreeMap::new(),
+            row_styles: BTreeMap::new(),
+            widths: BTreeMap::new(),
+            merges: Vec::new(),
+        }
+    }
 }
 
 /// What the round trip writes and reads of a Workbook.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Workbook {
     pub(crate) sheets: Vec<Sheet>,
+    pub(crate) properties: DocumentProperties,
 }
 
 /// Writes `workbook` in `format`, reads it back and compares what it reads
@@ -101,9 +118,14 @@ fn fail(step: &str, error: &cellstream::Error) -> TestCaseError {
 }
 
 fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
-    let mut writer = Writer::create(Vec::new(), format, WriteOptions::default())?;
+    let options = WriteOptions::default().properties(workbook.properties.clone());
+    let mut writer = Writer::create(Vec::new(), format, options)?;
     for sheet in &workbook.sheets {
-        writer.start_sheet(&sheet.name, &[])?;
+        let widths: Vec<(u16, f64)> = sheet.widths.iter().map(|(&c, &w)| (c, w)).collect();
+        writer.start_sheet(&sheet.name, &widths)?;
+        for &range in &sheet.merges {
+            writer.merge_cells(range)?;
+        }
         let mut rows: BTreeMap<u32, Vec<(u16, CellInput<'_>)>> = BTreeMap::new();
         for (&(row, column), cell) in &sheet.cells {
             let mut input = CellInput::new(cell.value.as_value());
@@ -135,9 +157,11 @@ fn read(bytes: Vec<u8>) -> Result<Workbook, String> {
         .iter()
         .map(|sheet| sheet.name().to_owned())
         .collect();
+    let properties = reader.properties().map_err(text)?;
     let mut sheets = Vec::new();
     for (at, name) in names.into_iter().enumerate() {
         reader.select_sheet(at).map_err(text)?;
+        let widths = reader.column_widths().map_err(text)?.iter().collect();
         let mut cells = Vec::new();
         while let Some(row) = reader.next_row().map_err(text)? {
             for (column, cell) in row.cells() {
@@ -165,13 +189,15 @@ fn read(bytes: Vec<u8>) -> Result<Workbook, String> {
                 (at, cell)
             })
             .collect();
+        let merges = reader.merged_ranges().map_err(text)?.to_vec();
         sheets.push(Sheet {
-            name,
             cells,
-            row_styles: BTreeMap::new(),
+            widths,
+            merges,
+            ..Sheet::new(name)
         });
     }
-    Ok(Workbook { sheets })
+    Ok(Workbook { sheets, properties })
 }
 
 /// `workbook` with the losses of `format` that spec §12 declares: what it
@@ -199,14 +225,51 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                         || cell.formula.is_some()
                 })
                 .collect();
+            // §5.4: a width reads back at the pixel, and a column as wide
+            // as the default (64 px) is not written.
+            let widths = sheet
+                .widths
+                .iter()
+                .map(|(&column, &chars)| (column, pixels(chars)))
+                .filter(|&(_, pixels)| pixels != 64)
+                .map(|(column, pixels)| (column, characters(pixels)))
+                .collect();
             Sheet {
-                name: sheet.name.clone(),
                 cells,
-                row_styles: BTreeMap::new(),
+                widths,
+                merges: sheet.merges.clone(),
+                ..Sheet::new(sheet.name.clone())
             }
         })
         .collect();
-    Workbook { sheets }
+    Workbook {
+        sheets,
+        properties: workbook.properties.clone(),
+    }
+}
+
+/// The pixels of a width of `chars` characters (§5.4).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "at most 255 characters, 1790 pixels"
+)]
+fn pixels(chars: f64) -> u16 {
+    if chars >= 1.0 {
+        (chars * 7.0).round() as u16 + 5
+    } else {
+        (chars * 12.0).round() as u16
+    }
+}
+
+/// The characters of `pixels`, their exact inverse (§5.4).
+fn characters(pixels: u16) -> f64 {
+    let pixels = f64::from(pixels);
+    if pixels >= 12.0 {
+        (pixels - 5.0) / 7.0
+    } else {
+        pixels / 12.0
+    }
 }
 
 fn normalized(cell: &Cell, row_style: Option<&Style>) -> Cell {
@@ -424,7 +487,26 @@ fn same(expected: &Workbook, read: &Workbook) -> Result<(), TestCaseError> {
             .collect()
     };
     prop_assert_eq!(names(expected), names(read));
+    prop_assert_eq!(&expected.properties, &read.properties);
     for (expected, read) in expected.sheets.iter().zip(&read.sheets) {
+        prop_assert_eq!(&expected.widths, &read.widths, "Sheet {}", expected.name);
+        let sorted = |sheet: &Sheet| -> Vec<(u32, u16, u32, u16)> {
+            let mut ranges: Vec<_> = sheet
+                .merges
+                .iter()
+                .map(|r| {
+                    (
+                        r.first_row(),
+                        r.first_column(),
+                        r.last_row(),
+                        r.last_column(),
+                    )
+                })
+                .collect();
+            ranges.sort_unstable();
+            ranges
+        };
+        prop_assert_eq!(sorted(expected), sorted(read), "Sheet {}", expected.name);
         let at = |sheet: &Sheet| -> Vec<(u32, u16)> { sheet.cells.keys().copied().collect() };
         prop_assert_eq!(at(expected), at(read), "Sheet {}", expected.name);
         for ((at, expected), read) in expected.cells.iter().zip(read.cells.values()) {
@@ -574,52 +656,244 @@ pub(crate) fn one_cell(value: Owned) -> Workbook {
     };
     Workbook {
         sheets: vec![Sheet {
-            name: "Sheet1".to_owned(),
             cells: BTreeMap::from([((0, 0), cell)]),
-            row_styles: BTreeMap::new(),
+            ..Sheet::new("Sheet1".to_owned())
         }],
+        properties: DocumentProperties::default(),
     }
 }
 
-/// A Workbook that the writers accept: one Sheet with Cells of every Value,
-/// some with a Style of their own and some in a row with a Style, taken
-/// from a few Styles so that they repeat.
+/// Names of Sheets, some of which a Formula must quote (§5.2): a space,
+/// a quote, a leading digit, an R1C1 reference.
+const NAMES: [&str; 8] = [
+    "Sheet1",
+    "Data",
+    "x",
+    "My Sheet",
+    "2024",
+    "Ünï cödé",
+    "a'b",
+    "R1C1",
+];
+
+/// The names of [`NAMES`] that a reference can use without quotes.
+const PLAIN: [&str; 3] = ["Sheet1", "Data", "x"];
+
+/// The Cells of a Sheet with the index of their Style, the rows with the
+/// index of their Style, the widths and the merged ranges.
+type SheetParts = (
+    BTreeMap<(u32, u16), (Owned, Option<usize>, Option<Formula>)>,
+    BTreeMap<u32, usize>,
+    BTreeMap<u16, f64>,
+    Vec<CellRange>,
+);
+
+/// A Workbook that the writers accept: one to four Sheets with Cells of
+/// every Value, some with a Style of their own and some in a row with a
+/// Style, taken from a few Styles so that they repeat; Formulas that cite
+/// the Sheets; widths, merged ranges and Document Properties.
 pub(crate) fn workbook() -> impl Strategy<Value = Workbook> {
+    names().prop_flat_map(|names| {
+        let sheets = prop::collection::vec(sheet(prefixes(&names)), names.len());
+        let styles = prop::collection::vec(style(), 4);
+        (Just(names), sheets, styles, properties()).prop_map(
+            |(names, sheets, styles, properties)| {
+                let sheets = names
+                    .into_iter()
+                    .zip(sheets)
+                    .map(|(name, (cells, row_styles, widths, merges))| {
+                        let cells = cells
+                            .into_iter()
+                            .map(|(at, (value, style, formula))| {
+                                let style = style.map(|index| styles[index].clone());
+                                let cell = Cell {
+                                    value,
+                                    style,
+                                    formula,
+                                };
+                                (at, cell)
+                            })
+                            .collect();
+                        let row_styles = row_styles
+                            .into_iter()
+                            .map(|(row, index)| (row, styles[index].clone()))
+                            .collect();
+                        Sheet {
+                            name,
+                            cells,
+                            row_styles,
+                            widths,
+                            merges,
+                        }
+                    })
+                    .collect();
+                Workbook { sheets, properties }
+            },
+        )
+    })
+}
+
+/// One to three names of [`NAMES`] in any order and, sometimes, a name
+/// of any characters the writers accept (§9.2), unique ignoring case.
+fn names() -> impl Strategy<Value = Vec<String>> {
+    let known = prop::sample::subsequence(NAMES.to_vec(), 1..=3).prop_shuffle();
+    let allowed = any::<char>().prop_filter("a character of a Sheet name", |&c| {
+        u32::from(c) <= 0xFFFF && xml_char(c) && !"[]:*?/\\".contains(c)
+    });
+    let other = prop::collection::vec(allowed, 1..=31)
+        .prop_map(String::from_iter)
+        .prop_filter("no quote at the edges", |name| {
+            !name.starts_with('\'') && !name.ends_with('\'')
+        });
+    (known, prop::option::of(other)).prop_map(|(known, other)| {
+        let mut names: Vec<String> = known.into_iter().map(str::to_owned).collect();
+        if let Some(other) = other
+            && !names
+                .iter()
+                .any(|name| name.to_lowercase() == other.to_lowercase())
+        {
+            names.push(other);
+        }
+        names
+    })
+}
+
+/// The prefixes a reference can take with the Sheets `names`: none, each
+/// Sheet of [`NAMES`] quoted, the plain ones also without quotes, and a 3D
+/// range between two of them.
+fn prefixes(names: &[String]) -> Vec<String> {
+    let known: Vec<&String> = names
+        .iter()
+        .filter(|name| NAMES.contains(&name.as_str()))
+        .collect();
+    let quoted = |name: &str| name.replace('\'', "''");
+    let mut prefixes = vec![String::new()];
+    for name in &known {
+        prefixes.push(format!("'{}'!", quoted(name)));
+        if PLAIN.contains(&name.as_str()) {
+            prefixes.push(format!("{name}!"));
+        }
+    }
+    if let [first, second, ..] = known.as_slice() {
+        prefixes.push(format!("'{}:{}'!", quoted(first), quoted(second)));
+    }
+    prefixes
+}
+
+/// Whether XML 1.0 represents `c` (§9.0).
+fn xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}')
+        || u32::from(c) > 0xFFFF
+}
+
+/// The parts of a Sheet whose Formulas cite the Sheets with `prefixes`.
+fn sheet(prefixes: Vec<String>) -> impl Strategy<Value = SheetParts> {
     let row = || prop_oneof![4 => 0_u32..30, 1 => Just(1_048_575_u32)];
-    let position = (row(), prop_oneof![4 => 0_u16..20, 1 => Just(16_383_u16)]);
+    let column = || prop_oneof![4 => 0_u16..20, 1 => Just(16_383_u16)];
     let cell = (
         value(),
         prop::option::of(0_usize..4),
-        prop::option::weighted(0.3, formula()),
+        prop::option::weighted(0.3, formula(prefixes)),
     );
-    let cells = prop::collection::btree_map(position, cell, 0..30);
+    let cells = prop::collection::btree_map((row(), column()), cell, 0..30);
     let row_styles = prop::collection::btree_map(row(), 0_usize..4, 0..5);
-    let styles = prop::collection::vec(style(), 4);
-    (cells, row_styles, styles).prop_map(|(cells, row_styles, styles)| {
-        let cells = cells
-            .into_iter()
-            .map(|(at, (value, style, formula))| {
-                let style = style.map(|index| styles[index].clone());
-                let cell = Cell {
-                    value,
-                    style,
-                    formula,
-                };
-                (at, cell)
-            })
-            .collect();
-        let row_styles = row_styles
-            .into_iter()
-            .map(|(row, index)| (row, styles[index].clone()))
-            .collect();
-        Workbook {
-            sheets: vec![Sheet {
-                name: "Sheet1".to_owned(),
-                cells,
-                row_styles,
-            }],
+    let width = prop_oneof![
+        prop::sample::select(vec![0.0, 0.5, 1.0, 8.43, 15.5, 255.0]),
+        0.0_f64..=255.0,
+    ];
+    let widths = prop::collection::btree_map(column(), width, 0..6);
+    (cells, row_styles, widths, merges())
+}
+
+/// Merged ranges of two Cells or more that do not overlap, one of them
+/// sometimes at the corner of the grid (§5.5).
+fn merges() -> impl Strategy<Value = Vec<CellRange>> {
+    let range = prop_oneof![
+        5 => (0_u32..30, 0_u16..20, 0_u32..3, 0_u16..3),
+        1 => Just((1_048_574, 16_382, 1, 1)),
+    ];
+    prop::collection::vec(range, 0..6).prop_map(|ranges| {
+        let mut kept: Vec<CellRange> = Vec::new();
+        for (row, column, height, width) in ranges {
+            let Some(range) = CellRange::new(row, column, row + height, column + width) else {
+                continue;
+            };
+            let single = height == 0 && width == 0;
+            let overlaps = kept.iter().any(|other| {
+                range.first_row() <= other.last_row()
+                    && other.first_row() <= range.last_row()
+                    && range.first_column() <= other.last_column()
+                    && other.first_column() <= range.last_column()
+            });
+            if !single && !overlaps {
+                kept.push(range);
+            }
         }
+        kept
     })
+}
+
+/// Document Properties that the writers accept (§5.6): any text XML
+/// represents, dates from 1601 to 9999.
+fn properties() -> impl Strategy<Value = DocumentProperties> {
+    let text = || prop::option::of(property_text());
+    let time = || {
+        prop::option::of(
+            prop_oneof![
+                -11_644_473_600_i64..=253_402_300_799,
+                prop::sample::select(vec![-11_644_473_600, 0, 253_402_300_799]),
+            ]
+            .prop_map(Timestamp::from_unix_seconds),
+        )
+    };
+    (
+        text(),
+        text(),
+        text(),
+        text(),
+        text(),
+        text(),
+        time(),
+        time(),
+    )
+        .prop_map(
+            |(
+                title,
+                subject,
+                author,
+                keywords,
+                description,
+                last_modified_by,
+                created,
+                modified,
+            )| {
+                let mut properties = DocumentProperties::default();
+                properties.title = title;
+                properties.subject = subject;
+                properties.author = author;
+                properties.keywords = keywords;
+                properties.description = description;
+                properties.last_modified_by = last_modified_by;
+                properties.created = created;
+                properties.modified = modified;
+                properties
+            },
+        )
+}
+
+/// Text of a Document Property: characters XML represents, with the ones
+/// the writers escape more likely than chance.
+fn property_text() -> impl Strategy<Value = String> {
+    let special = prop::sample::select(vec!['\r', '\n', '\t', ' ', '<', '&', '_', 'x', '0']);
+    let chars = prop::collection::vec(
+        prop_oneof![any::<char>().prop_filter("XML", |&c| xml_char(c)), special],
+        0..20,
+    )
+    .prop_map(String::from_iter);
+    prop_oneof![
+        4 => chars,
+        1 => prop::sample::select(vec!["", " edge ", "_x000D_", "a\r\nb"]).prop_map(str::to_owned),
+    ]
 }
 
 /// A piece of a Formula: the text written and the text it reads back with.
@@ -627,14 +901,15 @@ type Piece = (String, String);
 
 /// A Formula that the writers accept (§5.2), with the canonical text it
 /// reads back with: function names, references, booleans and error codes in
-/// uppercase, Numbers in their shortest form, the rest as written.
-fn formula() -> impl Strategy<Value = Formula> {
+/// uppercase, Numbers in their shortest form, the rest as written. Its
+/// references take the prefixes `prefixes`.
+fn formula(prefixes: Vec<String>) -> impl Strategy<Value = Formula> {
     let leaf = prop_oneof![
         number_text(),
         prop::sample::select(vec!["\"a\"\"b\"", "\"\"", "\"some text\"", "{1,2;3,4}"])
             .prop_map(|text| (text.to_owned(), text.to_owned())),
         cased(&["TRUE", "FALSE", "#N/A", "#DIV/0!", "#REF!"]),
-        reference(),
+        reference(prefixes),
         prop::sample::select(vec!["my_name", "Rate", "_total", "Name.With.Dots"])
             .prop_map(|name| (name.to_owned(), name.to_owned())),
     ];
@@ -724,8 +999,8 @@ fn number_text() -> impl Strategy<Value = Piece> {
 }
 
 /// A reference to a Cell, an area, columns or rows, with or without `$`
-/// and the prefix of the Sheet, which keeps its case (§5.2).
-fn reference() -> impl Strategy<Value = Piece> {
+/// and one of `prefixes`, which keeps its case and its quotes (§5.2).
+fn reference(prefixes: Vec<String>) -> impl Strategy<Value = Piece> {
     let column = || cased(&["A", "B", "Z", "AA", "XFD"]);
     let row = || prop::sample::select(vec!["1", "2", "10", "1048576"]);
     let dollar = || prop::sample::select(vec!["", "$"]);
@@ -744,7 +1019,7 @@ fn reference() -> impl Strategy<Value = Piece> {
         }),
         (row(), row()).prop_map(|(a, b)| (format!("{a}:{b}"), format!("{a}:{b}"))),
     ];
-    let sheet = prop::sample::select(vec!["", "Sheet1!", "sheet1!", "'Sheet1'!"]);
+    let sheet = prop::sample::select(prefixes);
     (sheet, area)
         .prop_map(|(sheet, (text, upper))| (format!("{sheet}{text}"), format!("{sheet}{upper}")))
 }
