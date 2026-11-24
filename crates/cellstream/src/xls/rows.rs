@@ -17,6 +17,7 @@ use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use crate::columns::xlsx_pixels;
 use crate::memory::{Charge, MemoryBudget};
+use crate::reader::WidthRange;
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::{CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
@@ -96,8 +97,8 @@ pub(super) struct SheetRows {
     /// §9.0).
     last: Option<(u16, u16)>,
     done: bool,
-    /// The column widths as (first column, last column, pixels).
-    widths: Vec<(u16, u16, u16)>,
+    /// The column widths.
+    widths: Vec<WidthRange>,
     /// The last column of the last `ColInfo`, for the order.
     last_width: Option<u16>,
     /// The merged ranges, read with the rows (spec §5.5).
@@ -263,7 +264,7 @@ impl SheetRows {
 
     /// The widths read by [`read_widths`](Self::read_widths), as (first
     /// column, last column, pixels).
-    pub(super) fn widths(&self) -> &[(u16, u16, u16)] {
+    pub(super) fn widths(&self) -> &[WidthRange] {
         &self.widths
     }
 
@@ -301,7 +302,11 @@ impl SheetRows {
         self.ranges_charge
             .add(budget, WIDTH_ESTIMATE)
             .map_err(|error| error.with_location(self.location()))?;
-        self.widths.push((first, last.min(MAX_COLUMN), pixels));
+        self.widths.push(WidthRange {
+            first,
+            last: last.min(MAX_COLUMN),
+            pixels,
+        });
         Ok(())
     }
 

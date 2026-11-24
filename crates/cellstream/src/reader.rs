@@ -544,15 +544,32 @@ impl<'a> From<&'a str> for SheetSelector<'a> {
 /// ```
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ColumnWidths {
-    /// First column, last column and width in pixels, in increasing columns
-    /// without overlaps: a range of the file stays one entry.
-    ranges: Vec<(u16, u16, u16)>,
+    /// In increasing columns without overlaps: a range of the file stays
+    /// one entry.
+    ranges: Vec<WidthRange>,
+}
+
+/// The columns `first` to `last` (0-based) of one width in pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct WidthRange {
+    pub(crate) first: u16,
+    pub(crate) last: u16,
+    pub(crate) pixels: u16,
+}
+
+/// Sorts `ranges` by their first column; the first range that overlaps the
+/// one before it, if any (spec §9.1, §9.2).
+pub(crate) fn sort_widths(ranges: &mut [WidthRange]) -> Option<WidthRange> {
+    ranges.sort_unstable_by_key(|range| range.first);
+    ranges
+        .windows(2)
+        .find(|pair| pair[1].first <= pair[0].last)
+        .map(|pair| pair[1])
 }
 
 impl ColumnWidths {
-    /// The widths of a file as (first column, last column, pixels), in
-    /// increasing columns without overlaps.
-    pub(crate) fn from_pixels(ranges: Vec<(u16, u16, u16)>) -> Self {
+    /// The widths of a file, in increasing columns without overlaps.
+    pub(crate) fn from_pixels(ranges: Vec<WidthRange>) -> Self {
         Self { ranges }
     }
 
@@ -565,11 +582,11 @@ impl ColumnWidths {
     /// The width of `column` (0-based) in pixels at 96 DPI, or `None`
     /// without an explicit one.
     pub fn get_pixels(&self, column: u16) -> Option<u16> {
-        let i = self.ranges.partition_point(|&(_, last, _)| last < column);
+        let i = self.ranges.partition_point(|range| range.last < column);
         self.ranges
             .get(i)
-            .filter(|&&(first, _, _)| first <= column)
-            .map(|&(_, _, pixels)| pixels)
+            .filter(|range| range.first <= column)
+            .map(|range| range.pixels)
     }
 
     /// Each column with an explicit width and its width in characters, in
@@ -584,7 +601,7 @@ impl ColumnWidths {
     pub fn iter_pixels(&self) -> impl Iterator<Item = (u16, u16)> + '_ {
         self.ranges
             .iter()
-            .flat_map(|&(first, last, pixels)| (first..=last).map(move |column| (column, pixels)))
+            .flat_map(|range| (range.first..=range.last).map(move |column| (column, range.pixels)))
     }
 }
 
@@ -994,11 +1011,16 @@ mod tests {
     // the file covers each of its columns.
     #[test]
     fn column_widths_answer_per_column() {
+        let range = |first, last, pixels| WidthRange {
+            first,
+            last,
+            pixels,
+        };
         let widths = ColumnWidths::from_pixels(vec![
-            (0, 0, 0),
-            (2, 4, 114),
-            (6, 6, 7),
-            (16_383, 16_383, 1790),
+            range(0, 0, 0),
+            range(2, 4, 114),
+            range(6, 6, 7),
+            range(16_383, 16_383, 1790),
         ]);
         assert_eq!(widths.get(0), Some(0.0));
         assert_eq!(widths.get(1), None);

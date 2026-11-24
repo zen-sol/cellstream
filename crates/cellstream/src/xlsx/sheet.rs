@@ -12,6 +12,7 @@ use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
 use crate::columns::xlsx_pixels;
 use crate::memory::{Charge, MemoryBudget};
+use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer, Shift};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{XmlEvent, XmlReader};
@@ -76,7 +77,7 @@ pub(super) struct SheetReader<R> {
     /// The part has no more events.
     at_end: bool,
     /// The widths of `<cols>` as (first column, last column, pixels).
-    widths: Vec<(u16, u16, u16)>,
+    widths: Vec<WidthRange>,
     /// The merged ranges of `<mergeCells>`, read after the rows.
     merges: Vec<CellRange>,
     merges_read: bool,
@@ -574,7 +575,11 @@ impl<R: Read + Seek> SheetReader<R> {
                                         ))
                                     },
                                 )?;
-                                self.widths.push((first, end, pixels));
+                                self.widths.push(WidthRange {
+                                    first,
+                                    last: end,
+                                    pixels,
+                                });
                             }
                         }
                         _ => {}
@@ -603,12 +608,11 @@ impl<R: Read + Seek> SheetReader<R> {
     ///
     /// [`ErrorKind::Corrupt`] if two ranges with a width overlap.
     fn sort_widths(&mut self) -> Result<()> {
-        self.widths.sort_unstable_by_key(|&(first, _, _)| first);
-        match self.widths.windows(2).find(|pair| pair[1].0 <= pair[0].1) {
-            Some(pair) => Err(broken(&format!(
+        match sort_widths(&mut self.widths) {
+            Some(range) => Err(broken(&format!(
                 "the columns {} to {} overlap others",
-                u32::from(pair[1].0) + 1,
-                u32::from(pair[1].1) + 1
+                u32::from(range.first) + 1,
+                u32::from(range.last) + 1
             ))
             .with_location(place(&self.sheet, &self.part, None, None))),
             None => Ok(()),
