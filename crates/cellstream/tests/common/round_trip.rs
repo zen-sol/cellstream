@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::io::Cursor;
 
 use cellstream::{
-    CellInput, Date, DateTime, Duration, ErrorValue, Format, ReadOptions, Reader, Style, Value,
-    WriteOptions, Writer,
+    Border, BorderStyle, Borders, CellInput, Color, Date, DateTime, Duration, ErrorValue, Font,
+    Format, HAlign, ReadOptions, Reader, Style, Underline, VAlign, Value, WriteOptions, Writer,
 };
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -56,18 +56,21 @@ impl Owned {
     }
 }
 
-/// A Cell: its Value and its Style, compared by value (spec §12).
+/// A Cell: its Value and its Style. Written, the Cell's own Style, if any;
+/// read, the Style the Reader gives, compared by value (spec §12).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Cell {
     pub(crate) value: Owned,
-    pub(crate) style: Style,
+    pub(crate) style: Option<Style>,
 }
 
-/// A Sheet: its name and its Cells by row and column.
+/// A Sheet: its name, its Cells by row and column and, written, the
+/// Styles of `add_row` by row.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Sheet {
     pub(crate) name: String,
     pub(crate) cells: BTreeMap<(u32, u16), Cell>,
+    pub(crate) row_styles: BTreeMap<u32, Style>,
 }
 
 /// What the round trip writes and reads of a Workbook.
@@ -94,12 +97,18 @@ fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
         writer.start_sheet(&sheet.name, &[])?;
         let mut rows: BTreeMap<u32, Vec<(u16, CellInput<'_>)>> = BTreeMap::new();
         for (&(row, column), cell) in &sheet.cells {
-            rows.entry(row)
-                .or_default()
-                .push((column, CellInput::new(cell.value.as_value())));
+            let mut input = CellInput::new(cell.value.as_value());
+            if let Some(style) = &cell.style {
+                input = input.with_style(writer.add_style(style.clone())?);
+            }
+            rows.entry(row).or_default().push((column, input));
         }
         for (row, cells) in rows {
-            writer.add_row(row, cells, None)?;
+            let row_style = match sheet.row_styles.get(&row) {
+                Some(style) => Some(writer.add_style(style.clone())?),
+                None => None,
+            };
+            writer.add_row(row, cells, row_style)?;
         }
     }
     writer.finish()
@@ -129,12 +138,16 @@ fn read(bytes: Vec<u8>) -> Result<Workbook, String> {
             .map(|(at, value, style)| {
                 let cell = Cell {
                     value,
-                    style: reader.style(style).clone(),
+                    style: Some(reader.style(style).clone()),
                 };
                 (at, cell)
             })
             .collect();
-        sheets.push(Sheet { name, cells });
+        sheets.push(Sheet {
+            name,
+            cells,
+            row_styles: BTreeMap::new(),
+        });
     }
     Ok(Workbook { sheets })
 }
@@ -154,21 +167,30 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
             let cells = sheet
                 .cells
                 .iter()
-                .map(|(&at, cell)| (at, normalized(cell)))
-                // §9.1: an Empty Cell without a Style is not written.
-                .filter(|(_, cell)| cell.value != Owned::Empty || cell.style != Style::default())
+                .map(|(&at, cell)| (at, normalized(cell, sheet.row_styles.get(&at.0))))
+                // §9.0, §9.1: an Empty Cell whose Style holds only the
+                // defaults is not written, or not present when read.
+                .filter(|(_, cell)| {
+                    cell.value != Owned::Empty || cell.style != Some(Style::default())
+                })
                 .collect();
             Sheet {
                 name: sheet.name.clone(),
                 cells,
+                row_styles: BTreeMap::new(),
             }
         })
         .collect();
     Workbook { sheets }
 }
 
-fn normalized(cell: &Cell) -> Cell {
-    let mut style = cell.style.clone();
+fn normalized(cell: &Cell, row_style: Option<&Style>) -> Cell {
+    // §5.3: the Style of the row is the Style of each Cell without its own.
+    let mut style = cell
+        .style
+        .clone()
+        .or_else(|| row_style.cloned())
+        .unwrap_or_default();
     let value = match &cell.value {
         // §9.1: the empty string is written as an Empty Cell.
         Owned::String(text) if text.is_empty() => Owned::Empty,
@@ -189,7 +211,173 @@ fn normalized(cell: &Cell) -> Cell {
     if style.number_format.is_none() {
         style.number_format = default_format.map(str::to_owned);
     }
-    Cell { value, style }
+    let value = retyped(value, kind_of(style.number_format.as_deref()));
+    Cell {
+        value,
+        style: Some(without_xlsx_defaults(style)),
+    }
+}
+
+/// What a Number Format makes of a serial (§5.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Number,
+    Date,
+    DateTime,
+    Duration,
+}
+
+/// The Number Formats of the generator, each with what it makes of a
+/// serial by the rules of §5.1, written by hand: a time alone or an
+/// elapsed time is a Duration. The first three are the default formats of
+/// the dates; "General" is the default of the Workbook.
+const FORMATS: [(&str, Kind); 22] = [
+    ("mm-dd-yy", Kind::Date),
+    ("m/d/yy h:mm", Kind::DateTime),
+    ("[h]:mm:ss", Kind::Duration),
+    ("General", Kind::Number),
+    ("0", Kind::Number),
+    ("0.00", Kind::Number),
+    ("#,##0.00", Kind::Number),
+    ("0%", Kind::Number),
+    ("0.00E+00", Kind::Number),
+    ("# ?/?", Kind::Number),
+    ("@", Kind::Number),
+    ("\"cost\" 0.00;[Red]-0.00", Kind::Number),
+    ("yyyy-mm-dd", Kind::Date),
+    ("d/m/yyyy", Kind::Date),
+    ("[$-410]dddd d mmmm yyyy", Kind::Date),
+    ("yyyy-mm-dd hh:mm:ss.000", Kind::DateTime),
+    ("d mmm yyyy h:mm AM/PM", Kind::DateTime),
+    ("hh:mm", Kind::Duration),
+    ("h:mm:ss AM/PM", Kind::Duration),
+    ("[mm]:ss", Kind::Duration),
+    ("mm:ss.0", Kind::Duration),
+    ("[Blue]0;\"negative\"", Kind::Number),
+];
+
+/// The kind of `format`: every format of the round trip is in [`FORMATS`],
+/// and without one the Cell is General.
+fn kind_of(format: Option<&str>) -> Kind {
+    let format = format.unwrap_or("General");
+    FORMATS
+        .iter()
+        .find(|(known, _)| *known == format)
+        .map_or(Kind::Number, |(_, kind)| *kind)
+}
+
+/// `value` as it reads back under a Number Format of `kind` (§5.1): a
+/// Number, `Date`, `DateTime` or `Duration` is a serial in the file, and
+/// the format chooses the Value.
+fn retyped(value: Owned, kind: Kind) -> Owned {
+    let serial = match (&value, kind) {
+        (Owned::Number(_), Kind::Number)
+        | (Owned::Date(_), Kind::Date)
+        | (Owned::DateTime(_), Kind::DateTime)
+        | (Owned::Duration(_), Kind::Duration) => return value,
+        (Owned::Number(number), _) => *number,
+        (Owned::Date(date), _) => date_serial(*date),
+        (Owned::DateTime(date_time), _) => date_time_serial(*date_time),
+        (Owned::Duration(duration), _) => duration_serial(*duration),
+        _ => return value,
+    };
+    read_serial(serial, kind)
+}
+
+/// The Value of `serial` under a Number Format of `kind` (§5.1), rounded
+/// to the microsecond; a serial that is no date stays a Number.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "in range, checked first"
+)]
+fn read_serial(serial: f64, kind: Kind) -> Owned {
+    const LIMIT: f64 = 9_223_372_036_854_775_808.0;
+    let per_day = MICROS_PER_DAY as f64;
+    match kind {
+        Kind::Number => Owned::Number(serial),
+        Kind::Duration => {
+            let micros = (serial * per_day).round();
+            if (-LIMIT..LIMIT).contains(&micros) {
+                Owned::Duration(Duration::from_micros(micros as i64))
+            } else {
+                Owned::Number(serial)
+            }
+        }
+        Kind::Date | Kind::DateTime => {
+            if !(0.0..3_000_000.0).contains(&serial) {
+                return Owned::Number(serial);
+            }
+            let mut days = serial.floor() as i64;
+            let mut micros = ((serial - serial.floor()) * per_day).round() as i64;
+            if micros == MICROS_PER_DAY {
+                days += 1;
+                micros = 0;
+            }
+            // Serial 0 and the 29 February 1900 of serial 60 are no date.
+            if days == 0 || days == 60 {
+                return Owned::Number(serial);
+            }
+            let days = if days > 60 { days - 1 } else { days };
+            let Some(date) = date_after_1899_12_31(days) else {
+                return Owned::Number(serial);
+            };
+            if kind == Kind::Date && micros == 0 {
+                return Owned::Date(date);
+            }
+            let (seconds, microsecond) = (micros / 1_000_000, micros % 1_000_000);
+            let time = DateTime::new(
+                date,
+                (seconds / 3600) as u8,
+                (seconds / 60 % 60) as u8,
+                (seconds % 60) as u8,
+                microsecond as u32,
+            );
+            time.map_or(Owned::Number(serial), Owned::DateTime)
+        }
+    }
+}
+
+/// The date `days` after 1899-12-31, if it is in 9999 or before.
+fn date_after_1899_12_31(days: i64) -> Option<Date> {
+    let target = days_from_year_one(date(1899, 12, 31)) + days;
+    let first_of = |year: u16, month: u8| Date::new(year, month, 1).map(days_from_year_one);
+    let mut year = 1900_u16;
+    while year < 9999 && first_of(year + 1, 1)? <= target {
+        year += 1;
+    }
+    let mut month = 12_u8;
+    while first_of(year, month)? > target {
+        month -= 1;
+    }
+    let day = u8::try_from(target - first_of(year, month)? + 1).ok()?;
+    Date::new(year, month, day)
+}
+
+/// `style` without the attributes equal to the default of an xlsx that
+/// cellstream wrote (§5.3): `cellXfs[0]` with the font Calibri 11 (§9.1)
+/// and the defaults of ECMA-376 for the rest.
+fn without_xlsx_defaults(style: Style) -> Style {
+    fn drop<T: PartialEq>(value: Option<T>, default: &T) -> Option<T> {
+        value.filter(|value| value != default)
+    }
+    let mut out = style;
+    out.font.name = out.font.name.filter(|name| name != "Calibri");
+    out.font.size = drop(out.font.size, &11.0);
+    out.font.bold = drop(out.font.bold, &false);
+    out.font.italic = drop(out.font.italic, &false);
+    out.font.strikethrough = drop(out.font.strikethrough, &false);
+    out.h_align = drop(out.h_align, &HAlign::General);
+    out.v_align = drop(out.v_align, &VAlign::Bottom);
+    out.wrap_text = drop(out.wrap_text, &false);
+    out.shrink_to_fit = drop(out.shrink_to_fit, &false);
+    out.rotation = drop(out.rotation, &0);
+    out.vertical_text = drop(out.vertical_text, &false);
+    out.locked = drop(out.locked, &true);
+    out.hidden = drop(out.hidden, &false);
+    out.number_format = out.number_format.filter(|format| format != "General");
+    out
 }
 
 /// Compares what was written, normalized, with what was read: equal, but
@@ -300,12 +488,28 @@ fn micros_of_date_time(value: DateTime) -> i64 {
 /// and from 1900-03-01 on one more for the 29 February 1900 of Excel.
 #[expect(
     clippy::cast_precision_loss,
-    reason = "the size of a serial is what matters, not its last bits"
+    reason = "at most 2,958,465: exact in an f64"
+)]
+fn date_serial(value: Date) -> f64 {
+    let days = days_from_year_one(value) - days_from_year_one(date(1899, 12, 31));
+    let days = if days >= 60 { days + 1 } else { days };
+    days as f64
+}
+
+/// The serial of `value`: the serial of its date plus the fraction of the
+/// day, kept below 10000-01-01 (§5.1).
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "below one day of microseconds: exact in an f64"
 )]
 fn date_time_serial(value: DateTime) -> f64 {
-    let days = days_from_year_one(value.date()) - days_from_year_one(date(1899, 12, 31));
-    let days = if days >= 60 { days + 1 } else { days };
-    days as f64 + micros_of_day(value) as f64 / MICROS_PER_DAY as f64
+    const LAST: f64 = 2_958_466.0;
+    let serial = date_serial(value.date()) + micros_of_day(value) as f64 / MICROS_PER_DAY as f64;
+    if serial >= LAST {
+        f64::from_bits(LAST.to_bits() - 1)
+    } else {
+        serial
+    }
 }
 
 #[expect(
@@ -330,33 +534,194 @@ pub(crate) fn last_date_time() -> Owned {
 
 /// A Workbook of one Sheet with `value` in A1.
 pub(crate) fn one_cell(value: Owned) -> Workbook {
-    let cell = Cell {
-        value,
-        style: Style::default(),
-    };
+    let cell = Cell { value, style: None };
     Workbook {
         sheets: vec![Sheet {
             name: "Sheet1".to_owned(),
             cells: BTreeMap::from([((0, 0), cell)]),
+            row_styles: BTreeMap::new(),
         }],
     }
 }
 
-/// A Workbook that the writers accept: one Sheet with Cells of every Value.
+/// A Workbook that the writers accept: one Sheet with Cells of every Value,
+/// some with a Style of their own and some in a row with a Style, taken
+/// from a few Styles so that they repeat.
 pub(crate) fn workbook() -> impl Strategy<Value = Workbook> {
-    let position = (
-        prop_oneof![4 => 0_u32..30, 1 => Just(1_048_575_u32)],
-        prop_oneof![4 => 0_u16..20, 1 => Just(16_383_u16)],
+    let row = || prop_oneof![4 => 0_u32..30, 1 => Just(1_048_575_u32)];
+    let position = (row(), prop_oneof![4 => 0_u16..20, 1 => Just(16_383_u16)]);
+    let cells =
+        prop::collection::btree_map(position, (value(), prop::option::of(0_usize..4)), 0..30);
+    let row_styles = prop::collection::btree_map(row(), 0_usize..4, 0..5);
+    let styles = prop::collection::vec(style(), 4);
+    (cells, row_styles, styles).prop_map(|(cells, row_styles, styles)| {
+        let cells = cells
+            .into_iter()
+            .map(|(at, (value, style))| {
+                let style = style.map(|index| styles[index].clone());
+                (at, Cell { value, style })
+            })
+            .collect();
+        let row_styles = row_styles
+            .into_iter()
+            .map(|(row, index)| (row, styles[index].clone()))
+            .collect();
+        Workbook {
+            sheets: vec![Sheet {
+                name: "Sheet1".to_owned(),
+                cells,
+                row_styles,
+            }],
+        }
+    })
+}
+
+/// A Style that the xlsx writer accepts (§5.3, §9.1), every attribute
+/// present or absent.
+fn style() -> impl Strategy<Value = Style> {
+    let alignment = (
+        prop::option::of(prop::sample::select(vec![
+            HAlign::General,
+            HAlign::Left,
+            HAlign::Center,
+            HAlign::Right,
+            HAlign::Fill,
+            HAlign::Justify,
+            HAlign::CenterContinuous,
+            HAlign::Distributed,
+        ])),
+        prop::option::of(prop::sample::select(vec![
+            VAlign::Top,
+            VAlign::Center,
+            VAlign::Bottom,
+            VAlign::Justify,
+            VAlign::Distributed,
+        ])),
+        prop::option::of(any::<bool>()),
+        prop::option::of(any::<bool>()),
+        // §5.3: vertical text only without a rotation.
+        (
+            prop::option::of(-90_i16..=90),
+            prop::option::of(any::<bool>()),
+        )
+            .prop_filter("vertical text with a rotation", |(rotation, vertical)| {
+                *vertical != Some(true) || rotation.unwrap_or(0) == 0
+            }),
     );
-    let cell = value().prop_map(|value| Cell {
-        value,
-        style: Style::default(),
-    });
-    prop::collection::btree_map(position, cell, 0..30).prop_map(|cells| Workbook {
-        sheets: vec![Sheet {
-            name: "Sheet1".to_owned(),
-            cells,
-        }],
+    let protection = (
+        prop::option::of(any::<bool>()),
+        prop::option::of(any::<bool>()),
+    );
+    let format = prop::option::of(prop::sample::select(FORMATS.to_vec()));
+    (
+        font(),
+        prop::option::of(color()),
+        borders(),
+        alignment,
+        protection,
+        format,
+    )
+        .prop_map(
+            |(
+                font,
+                fill,
+                borders,
+                (h, v, wrap, shrink, (rotation, vertical)),
+                (locked, hidden),
+                format,
+            )| {
+                let mut style = Style::default();
+                style.font = font;
+                style.fill = fill;
+                style.borders = borders;
+                style.h_align = h;
+                style.v_align = v;
+                style.wrap_text = wrap;
+                style.shrink_to_fit = shrink;
+                style.rotation = rotation;
+                style.vertical_text = vertical;
+                style.locked = locked;
+                style.hidden = hidden;
+                style.number_format = format.map(|(format, _)| format.to_owned());
+                style
+            },
+        )
+}
+
+/// A font of 1 to 31 characters and 1 to 409 points (§9.1).
+fn font() -> impl Strategy<Value = Font> {
+    let name = prop::sample::select(vec![
+        "Calibri",
+        "Arial",
+        "Aptos Narrow",
+        "Times New Roman",
+        "X",
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcde",
+        "Ünïcödé €",
+    ]);
+    let size = prop_oneof![
+        prop::sample::select(vec![1.0, 8.0, 10.0, 10.3, 11.0, 409.0]),
+        1.0_f64..=409.0,
+    ];
+    (
+        prop::option::of(name),
+        prop::option::of(size),
+        prop::option::of(any::<bool>()),
+        prop::option::of(any::<bool>()),
+        prop::option::of(prop::sample::select(vec![
+            Underline::Single,
+            Underline::Double,
+        ])),
+        prop::option::of(any::<bool>()),
+        prop::option::of(color()),
+    )
+        .prop_map(
+            |(name, size, bold, italic, underline, strikethrough, color)| {
+                let mut font = Font::default();
+                font.name = name.map(str::to_owned);
+                font.size = size;
+                font.bold = bold;
+                font.italic = italic;
+                font.underline = underline;
+                font.strikethrough = strikethrough;
+                font.color = color;
+                font
+            },
+        )
+}
+
+fn color() -> impl Strategy<Value = Color> {
+    any::<(u8, u8, u8)>().prop_map(|(r, g, b)| Color::rgb(r, g, b))
+}
+
+fn borders() -> impl Strategy<Value = Borders> {
+    let border = || {
+        let style = prop::sample::select(vec![
+            BorderStyle::Thin,
+            BorderStyle::Medium,
+            BorderStyle::Dashed,
+            BorderStyle::Dotted,
+            BorderStyle::Thick,
+            BorderStyle::Double,
+            BorderStyle::Hair,
+            BorderStyle::MediumDashed,
+            BorderStyle::DashDot,
+            BorderStyle::MediumDashDot,
+            BorderStyle::DashDotDot,
+            BorderStyle::MediumDashDotDot,
+            BorderStyle::SlantDashDot,
+        ]);
+        prop::option::of(
+            (style, prop::option::of(color())).prop_map(|(style, color)| Border::new(style, color)),
+        )
+    };
+    (border(), border(), border(), border()).prop_map(|(top, right, bottom, left)| {
+        let mut borders = Borders::default();
+        borders.top = top;
+        borders.right = right;
+        borders.bottom = bottom;
+        borders.left = left;
+        borders
     })
 }
 
