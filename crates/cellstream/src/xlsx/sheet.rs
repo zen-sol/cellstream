@@ -698,7 +698,9 @@ fn finish_cell<R: Read + Seek>(
             decoded = decode_xstring(text);
             Value::String(&decoded)
         }
-        "inlineStr" if state.has_is => {
+        // Spec §9.1 (user decision): its text in `<v>` instead of `<is>`
+        // reads too.
+        "inlineStr" => {
             decoded = decode_xstring(text);
             Value::String(&decoded)
         }

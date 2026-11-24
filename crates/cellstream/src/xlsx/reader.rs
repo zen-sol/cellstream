@@ -1820,6 +1820,29 @@ mod tests {
         );
     }
 
+    // Spec §9.1 (4.39c3, user decision): an `inlineStr` with its text in
+    // `<v>` instead of `<is>` reads as a String, like `t="str"` (POI
+    // `52575_main.xlsx`, written by LibreOffice, and
+    // `duplicate-filename.xlsx`).
+    #[test]
+    fn an_inline_string_in_v_reads_as_a_string() {
+        let rows = rows_of(
+            "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><v>v2</v></c>\
+             <c r=\"B1\" t=\"inlineStr\"><f>A1</f><v t=\"inlineStr\">a_x000D_b</v></c></row>",
+        )
+        .unwrap();
+        assert_eq!(
+            rows,
+            [(
+                0,
+                vec![
+                    cell(0, Value::String("v2"), 0),
+                    cell(1, Value::String("a\rb"), 0)
+                ]
+            )]
+        );
+    }
+
     // Spec §6: rows come from the selected Sheet; another selection starts
     // it again; `next_row` needs a Sheet; after the end, nothing.
     #[test]
