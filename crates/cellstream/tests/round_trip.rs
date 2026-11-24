@@ -51,7 +51,9 @@ proptest! {
     }
 
     // Spec §12, round trip: the same for xls (§9.2), with its grid of
-    // 65,536 × 256.
+    // 65,536 × 256, its font sizes in twips, its palette of 56 colours and
+    // its Formulas: BIFF8 functions only, read back without spaces, with the
+    // ranges turned around and the Sheet's own name.
     #[test]
     fn xls_reads_back_what_it_wrote(workbook in round_trip::workbook(Format::Xls)) {
         round_trip::check(Format::Xls, &workbook)?;
