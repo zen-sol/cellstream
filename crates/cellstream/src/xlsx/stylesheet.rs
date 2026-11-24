@@ -68,8 +68,7 @@ impl Stylesheet {
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Corrupt`] for a Theme that is not well formed or a colour
-/// that is not hexadecimal.
+/// [`ErrorKind::Corrupt`] for a Theme that is not well formed.
 pub(super) fn read_theme<R: Read + Seek>(
     zip: &mut ZipSource<R>,
     part: Option<&str>,
@@ -83,14 +82,13 @@ pub(super) fn read_theme<R: Read + Seek>(
         return Ok(colors);
     };
     let mut xml = XmlReader::new(BufReader::new(entry), part);
-    let read = parse_theme(&mut xml, part, budget, &mut colors);
+    let read = parse_theme(&mut xml, budget, &mut colors);
     xml.release(budget);
     read.map(|()| colors)
 }
 
 fn parse_theme<B: BufRead>(
     xml: &mut XmlReader<B>,
-    part: &str,
     budget: &mut MemoryBudget,
     colors: &mut ThemeColors,
 ) -> Result<()> {
@@ -123,13 +121,12 @@ fn parse_theme<B: BufRead>(
                         } else {
                             None
                         };
-                        if let (Some(slot), Some(rgb)) = (slot, rgb) {
-                            let color = parse_rgb(&rgb).ok_or_else(|| {
-                                corrupt(part, &format!("the colour {rgb:?} is not hexadecimal"))
-                            })?;
-                            if let Some(target) = colors.get_mut(slot) {
-                                *target = Some(color);
-                            }
+                        // Spec §5.3 (user decision): a colour that is not
+                        // hexadecimal leaves its slot without colour.
+                        if let (Some(slot), Some(rgb)) = (slot, rgb)
+                            && let Some(target) = colors.get_mut(slot)
+                        {
+                            *target = parse_rgb(&rgb);
                         }
                     }
                     _ => {}
@@ -161,16 +158,13 @@ struct ColorSpec {
 impl ColorSpec {
     /// The colour of the attributes of `element`.
     fn of(element: &Element<'_>, part: &str) -> Result<Self> {
-        let rgb =
-            match element.attribute(None, "rgb")? {
-                Some(rgb) => Some(parse_rgb(&rgb).ok_or_else(|| {
-                    corrupt(part, &format!("the colour {rgb:?} is not hexadecimal"))
-                })?),
-                None => None,
-            };
         Ok(Self {
             theme: number(element, "theme", part)?,
-            rgb,
+            // Spec §5.3 (user decision): a colour that is not hexadecimal
+            // is none.
+            rgb: element
+                .attribute(None, "rgb")?
+                .and_then(|rgb| parse_rgb(&rgb)),
             indexed: number(element, "indexed", part)?,
             // Spec §5.3: a tint that is not a number is ignored.
             tint: element
@@ -183,17 +177,17 @@ impl ColorSpec {
     /// The RGB colour: `theme` wins over `rgb`, which wins over `indexed`
     /// ([MS-OI29500] 2.1.704 a); `auto`, a system colour and a missing
     /// Theme give none (spec §5.3).
-    fn resolve(self, theme: &ThemeColors, palette: &[Color]) -> Option<Color> {
+    fn resolve(self, theme: &ThemeColors, palette: &[Option<Color>]) -> Option<Color> {
         let color = if let Some(index) = self.theme {
             theme.get(usize::try_from(index).ok()?).copied().flatten()
         } else if self.rgb.is_some() {
             self.rgb
         } else if let Some(index) = self.indexed {
             // [MS-OI29500] 2.1.709: a custom palette replaces the default.
-            usize::try_from(index)
-                .ok()
-                .and_then(|at| palette.get(at).copied())
-                .or_else(|| indexed_color(index))
+            match usize::try_from(index).ok().and_then(|at| palette.get(at)) {
+                Some(slot) => *slot,
+                None => indexed_color(index),
+            }
         } else {
             None
         };
@@ -247,7 +241,8 @@ struct Lists {
     fills: Vec<Option<ColorSpec>>,
     borders: Vec<BorderSpec>,
     xfs: Vec<XfSpec>,
-    palette: Vec<Color>,
+    /// The custom palette; a slot that is not hexadecimal has no colour.
+    palette: Vec<Option<Color>>,
     reserved: usize,
 }
 
@@ -391,13 +386,12 @@ fn parse_stylesheet<B: BufRead>(
                     }
                     (4, Section::Colors) if indexed_colors && element.is(MAIN_NS, "rgbColor") => {
                         // [MS-OI29500] 2.1.709: Excel keeps at most 64.
+                        // Spec §5.3 (user decision): a slot that is not
+                        // hexadecimal has no colour.
                         if lists.palette.len() < 64
                             && let Some(rgb) = element.attribute(None, "rgb")?
                         {
-                            let color = parse_rgb(&rgb).ok_or_else(|| {
-                                corrupt(part, &format!("the colour {rgb:?} is not hexadecimal"))
-                            })?;
-                            lists.palette.push(color);
+                            lists.palette.push(parse_rgb(&rgb));
                         }
                     }
                     (5, Section::Fills) if solid && element.is(MAIN_NS, "fgColor") => {

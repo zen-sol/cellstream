@@ -1381,25 +1381,52 @@ mod tests {
         assert_eq!(style_of(&reader, 0), Style::default());
     }
 
-    // Spec §8, §9.1: a number that cannot be read, a boolean that is not one,
-    // a colour that is not hexadecimal or XML that is not well formed are a
-    // broken file.
+    // Spec §8, §9.1: a number that cannot be read, a boolean that is not one
+    // or XML that is not well formed are a broken file.
     #[test]
     fn broken_styles_are_corrupt() {
         for styles in [
             "<fonts><font><sz val=\"abc\"/></font></fonts>",
             "<cellXfs><xf fontId=\"x\"/></cellXfs>",
             "<cellXfs><xf><alignment wrapText=\"yes\"/></xf></cellXfs>",
-            "<fonts><font><color rgb=\"FFZZ0000\"/></font></fonts>",
             "<fonts><font></fonts>",
         ] {
             let error = styled(Some(styles), None).err().unwrap();
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{styles}");
             assert_eq!(error.location().part(), Some("xl/styles.xml"));
         }
+    }
+
+    // Spec §5.3 (4.39c5, user decision): a colour that is not hexadecimal
+    // is no colour, in a Style, in the Theme or in a custom palette
+    // (PhpSpreadsheet `issue.2494.xlsx`: `rgb="FF"`); in a Style the other
+    // attributes still count.
+    #[test]
+    fn an_unreadable_colour_is_no_colour() {
         let theme = THEME_XML.replace("0E2841", "0E28GG");
-        let error = styled(Some(""), Some(&theme)).err().unwrap();
-        assert_eq!(error.location().part(), Some("xl/theme/theme1.xml"));
+        let palette = "<colors><indexedColors><rgbColor rgb=\"XYZ\"/>\
+                       <rgbColor rgb=\"FF010203\"/></indexedColors></colors>";
+        let colors = font_colors(
+            &[
+                "<color rgb=\"FF\"/>",
+                "<color rgb=\"FFZZ0000\" indexed=\"10\"/>",
+                "<color theme=\"3\"/>",
+                "<color indexed=\"0\"/>",
+                "<color indexed=\"1\"/>",
+            ],
+            Some(&theme),
+            palette,
+        );
+        assert_eq!(
+            colors,
+            [
+                None,
+                Some(Color::rgb(0xFF, 0, 0)),
+                None,
+                None,
+                Some(Color::rgb(1, 2, 3))
+            ]
+        );
     }
 
     // Spec §10.1: the Styles count in the Memory Budget.

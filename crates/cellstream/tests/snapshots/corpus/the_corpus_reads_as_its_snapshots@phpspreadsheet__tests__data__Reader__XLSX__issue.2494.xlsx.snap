@@ -2,4 +2,271 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/phpspreadsheet/tests/data/Reader/XLSX/issue.2494.xlsx
 ---
-error Corrupt: the xlsx is broken: the colour "FF" is not hexadecimal (part 'xl/styles.xml')
+property title Some("Elevations - 1181979-4887025 - Morgan Stanley - Primary - Shanghai - MSMS - Racks 1-8 & 11")
+property subject Some("10 Racks for Build 96038")
+property author Some("Neptune")
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1638530250 })
+property modified None
+sheet 0 Elevations Visible
+width 0 0 56
+width 0 1 28
+width 0 2..=3 175
+width 0 4 28
+width 0 5..=6 56
+width 0 7 28
+width 0 8..=9 175
+width 0 10 28
+width 0 11..=12 56
+width 0 13 28
+width 0 14..=15 175
+width 0 16 28
+width 0 17..=18 56
+width 0 19 28
+width 0 20..=21 175
+width 0 22 28
+width 0 23..=24 56
+width 0 25 28
+width 0 26..=27 175
+width 0 28 28
+width 0 29..=30 56
+width 0 31 28
+width 0 32..=33 175
+width 0 34 28
+width 0 35..=36 56
+width 0 37 28
+width 0 38..=39 175
+width 0 40 28
+width 0 41..=42 56
+width 0 43 28
+width 0 44..=45 175
+width 0 46 28
+width 0 47..=48 56
+width 0 49 28
+width 0 50..=51 175
+width 0 52 28
+width 0 53..=54 56
+width 0 55 28
+width 0 56..=57 175
+width 0 58 28
+width 0 59..=60 56
+width 0 61..=62 112
+width 0 63 56
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Viewed from Front") None s0
+style 1 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("1") None s1
+cell 0 1 3 Empty None s1
+cell 0 1 8 String("2") None s1
+cell 0 1 9 Empty None s1
+cell 0 1 14 String("3") None s1
+cell 0 1 15 Empty None s1
+cell 0 1 20 String("4") None s1
+cell 0 1 21 Empty None s1
+cell 0 1 26 String("5") None s1
+cell 0 1 27 Empty None s1
+cell 0 1 32 String("6") None s1
+cell 0 1 33 Empty None s1
+cell 0 1 38 String("7") None s1
+cell 0 1 39 Empty None s1
+cell 0 1 44 String("8") None s1
+cell 0 1 45 Empty None s1
+cell 0 1 50 String("11") None s1
+cell 0 1 51 Empty None s1
+cell 0 1 56 String("99 (Customer Rack)") None s1
+cell 0 1 57 Empty None s1
+cell 0 1 61 String("HID Cards") None s1
+cell 0 2 2 String("15,086 Watts") None s1
+cell 0 2 3 Empty None s1
+cell 0 2 8 String("15,086 Watts") None s1
+cell 0 2 9 Empty None s1
+cell 0 2 14 String("15,086 Watts") None s1
+cell 0 2 15 Empty None s1
+cell 0 2 20 String("15,086 Watts") None s1
+cell 0 2 21 Empty None s1
+cell 0 2 26 String("15,086 Watts") None s1
+cell 0 2 27 Empty None s1
+cell 0 2 32 String("15,086 Watts") None s1
+cell 0 2 33 Empty None s1
+cell 0 2 38 String("15,086 Watts") None s1
+cell 0 2 39 Empty None s1
+cell 0 2 44 String("6,286 Watts") None s1
+cell 0 2 45 Empty None s1
+cell 0 2 50 String("10,686 Watts") None s1
+cell 0 2 51 Empty None s1
+cell 0 2 56 String("2,490 Watts") None s1
+cell 0 2 57 Empty None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 60 String("#1") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 61 Empty None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 62 Empty None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 63 Empty None s5
+cell 0 3 2 String("51,472 BTUs") None s1
+cell 0 3 3 Empty None s1
+cell 0 3 8 String("51,472 BTUs") None s1
+cell 0 3 9 Empty None s1
+cell 0 3 14 String("51,472 BTUs") None s1
+cell 0 3 15 Empty None s1
+cell 0 3 20 String("51,472 BTUs") None s1
+cell 0 3 21 Empty None s1
+cell 0 3 26 String("51,472 BTUs") None s1
+cell 0 3 27 Empty None s1
+cell 0 3 32 String("51,472 BTUs") None s1
+cell 0 3 33 Empty None s1
+cell 0 3 38 String("51,472 BTUs") None s1
+cell 0 3 39 Empty None s1
+cell 0 3 44 String("21,448 BTUs") None s1
+cell 0 3 45 Empty None s1
+cell 0 3 50 String("36,460 BTUs") None s1
+cell 0 3 51 Empty None s1
+cell 0 3 56 String("8,496 BTUs") None s1
+cell 0 3 57 Empty None s1
+cell 0 3 60 String("#2") None s2
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 61 Empty None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 62 Empty None s7
+cell 0 3 63 Empty None s5
+cell 0 4 2 String("1,389.4 lbs / 630.2 kg") None s1
+cell 0 4 3 Empty None s1
+cell 0 4 8 String("1,369.4 lbs / 621.1 kg") None s1
+cell 0 4 9 Empty None s1
+cell 0 4 14 String("1,369.4 lbs / 621.1 kg") None s1
+cell 0 4 15 Empty None s1
+cell 0 4 20 String("1,369.4 lbs / 621.1 kg") None s1
+cell 0 4 21 Empty None s1
+cell 0 4 26 String("1,369.4 lbs / 621.1 kg") None s1
+cell 0 4 27 Empty None s1
+cell 0 4 32 String("1,342.0 lbs / 608.7 kg") None s1
+cell 0 4 33 Empty None s1
+cell 0 4 38 String("1,342.0 lbs / 608.7 kg") None s1
+cell 0 4 39 Empty None s1
+cell 0 4 44 String("900.6 lbs / 408.5 kg") None s1
+cell 0 4 45 Empty None s1
+cell 0 4 50 String("1,111.3 lbs / 504.1 kg") None s1
+cell 0 4 51 Empty None s1
+cell 0 4 56 String("458.0 lbs / 207.7 kg") None s1
+cell 0 4 57 Empty None s1
+cell 0 4 60 String("#3") None s2
+cell 0 4 61 Empty None s6
+cell 0 4 62 Empty None s7
+cell 0 4 63 Empty None s5
+cell 0 5 0 String("Cab SN") None s0
+style 8 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: Some(90), vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 String("PowerFlex") None s8
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 2 Empty None s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 3 Empty None s10
+cell 0 5 4 String("PowerFlex") None s8
+cell 0 5 6 String("Cab SN") None s0
+cell 0 5 7 String("PowerFlex") None s8
+cell 0 5 8 Empty None s9
+cell 0 5 9 Empty None s10
+cell 0 5 10 String("PowerFlex") None s8
+cell 0 5 12 String("Cab SN") None s0
+cell 0 5 13 String("PowerFlex") None s8
+cell 0 5 14 Empty None s9
+cell 0 5 15 Empty None s10
+cell 0 5 16 String("PowerFlex") None s8
+cell 0 5 18 String("Cab SN") None s0
+cell 0 5 19 String("PowerFlex") None s8
+cell 0 5 20 Empty None s9
+cell 0 5 21 Empty None s10
+cell 0 5 22 String("PowerFlex") None s8
+cell 0 5 24 String("Cab SN") None s0
+cell 0 5 25 String("PowerFlex") None s8
+cell 0 5 26 Empty None s9
+cell 0 5 27 Empty None s10
+cell 0 5 28 String("PowerFlex") None s8
+cell 0 5 30 String("Cab SN") None s0
+cell 0 5 31 String("PowerFlex") None s8
+cell 0 5 32 Empty None s9
+cell 0 5 33 Empty None s10
+cell 0 5 34 String("PowerFlex") None s8
+cell 0 5 36 String("Cab SN") None s0
+cell 0 5 37 String("PowerFlex") None s8
+cell 0 5 38 Empty None s9
+cell 0 5 39 Empty None s10
+cell 0 5 40 String("PowerFlex") None s8
+cell 0 5 42 String("Cab SN") None s0
+cell 0 5 43 String("PowerFlex") None s8
+cell 0 5 44 Empty None s9
+cell 0 5 45 Empty None s10
+cell 0 5 46 String("PowerFlex") None s8
+cell 0 5 48 String("Cab SN") None s0
+cell 0 5 49 String("PowerFlex") None s8
+cell 0 5 50 Empty None s9
+cell 0 5 51 Empty None s10
+cell 0 5 52 String("PowerFlex") None s8
+cell 0 5 54 String("Cab SN") None s0
+style 11 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: Some(90), vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 55 Empty None s11
+cell 0 5 56 Empty None s9
+cell 0 5 57 Empty None s10
+cell 0 5 58 Empty None s11
+cell 0 5 60 String("#4") None s2
+cell 0 5 61 Empty None s6
+cell 0 5 62 Empty None s7
+cell 0 5 63 Empty None s5
+cell 0 6 0 String("Rack QC") None s0
+style 12 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: Some(90), vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 1 Empty None s12
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 2 Empty None s13
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 3 Empty None s14
+cell 0 6 4 Empty None s12
+cell 0 6 6 String("Rack QC") None s0
+cell 0 6 7 Empty None s12
+cell 0 6 8 Empty None s13
+cell 0 6 9 Empty None s14
+cell 0 6 10 Empty None s12
+cell 0 6 12 String("Rack QC") None s0
+cell 0 6 13 Empty None s12
+cell 0 6 14 Empty None s13
+cell 0 6 15 Empty None s14
+cell 0 6 16 Empty None s12
+cell 0 6 18 String("Rack QC") None s0
+cell 0 6 19 Empty None s12
+cell 0 6 20 Empty None s13
+cell 0 6 21 Empty None s14
+cell 0 6 22 Empty None s12
+cell 0 6 24 String("Rack QC") None s0
+cell 0 6 25 Empty None s12
+cell 0 6 26 Empty None s13
+cell 0 6 27 Empty None s14
+cell 0 6 28 Empty None s12
+cell 0 6 30 String("Rack QC") None s0
+cell 0 6 31 Empty None s12
+cell 0 6 32 Empty None s13
+cell 0 6 33 Empty None s14
+cell 0 6 34 Empty None s12
+cell 0 6 36 String("Rack QC") None s0
+cell 0 6 37 Empty None s12
+cell 0 6 38 Empty None s13
+cell 0 6 39 Empty None s14
+cell 0 6 40 Empty None s12
+cell 0 6 42 String("Rack QC") None s0
+cell 0 6 43 Empty None s12
+cell 0 6 44 Empty None s13
+cell 0 6 45 Empty None s14
+cell 0 6 46 Empty None s12
+cell 0 6 48 String("Rack QC") None s0
+cell 0 6 49 Empty None s12
+cell 0 6 50 Empty None s13
+cell 0 6 51 Empty None s14
+cell 0 6 52 Empty None s12
+cell 0 6 54 String("Rack QC") None s0
+cell 0 6 55 Empty None s12
+cell 0 6 56 Empty None s13
+cell 0 6 57 Empty None s14
+cell 0 6 58 Empty None s12
+cell 0 6 60 String("#5") None s2
+cell 0 6 61 Empty None s6
+… 2386 more lines, 2240 Cells, sha256 0d8e0774e665b327c1f4f65f2fd3629a9a448af0044a2c8d93a8d65253c8e41f
