@@ -1847,6 +1847,10 @@ mod tests {
             "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-03-01Z</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-02-30</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"x\"><v>1</v></c></row>",
+            // Spec §9.1: an unknown `t` is Corrupt also without a value.
+            "<row r=\"1\"><c r=\"A1\" t=\"x\"/></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"x\"><v/></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"x\"><v> </v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" s=\"x\"><v>1</v></c></row>",
         ] {
