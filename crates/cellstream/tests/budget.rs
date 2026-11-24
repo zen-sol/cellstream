@@ -10,7 +10,7 @@
 )]
 
 use std::io::Cursor;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use cellstream::{
     CellInput, CellRange, ErrorKind, Format, ReadOptions, Reader, Value, WriteOptions, Writer,
@@ -18,9 +18,10 @@ use cellstream::{
 
 #[path = "common/dump.rs"]
 mod dump;
+#[path = "common/files.rs"]
+mod files;
 
-/// The smallest budget the Reader accepts (spec §10.1).
-const SMALLEST: usize = 1024 * 1024;
+use files::{SMALLEST_BUDGET as SMALLEST, files};
 
 /// The facts of the Workbook at `path` read with `options`, and the kind
 /// of the error that stopped them, if any.
@@ -119,8 +120,7 @@ fn xls_with_unique_strings() -> Vec<u8> {
 /// budget, in xlsx and xls: the 5000 long strings of the Excel fixture
 /// `excel-07-shared-strings.xlsx`, and [`xls_with_unique_strings`].
 fn spilling_workbooks() -> [(&'static str, Vec<u8>); 2] {
-    let xlsx = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/files/excel/excel-07-shared-strings.xlsx");
+    let xlsx = files::fixture("excel-07-shared-strings.xlsx");
     [
         ("xlsx", std::fs::read(xlsx).unwrap()),
         ("xls", xls_with_unique_strings()),
@@ -184,34 +184,9 @@ fn the_spill_leaves_no_temporary_file() {
     }
 }
 
-/// The files under `dir` with one of `extensions`, at any depth.
-fn files(dir: &Path, extensions: &[&str]) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut dirs = vec![dir.to_owned()];
-    while let Some(dir) = dirs.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                dirs.push(path);
-            } else if path
-                .extension()
-                .is_some_and(|ext| extensions.iter().any(|e| ext.eq_ignore_ascii_case(e)))
-            {
-                found.push(path);
-            }
-        }
-    }
-    found.sort();
-    found
-}
-
 #[test]
 fn the_fixtures_read_the_same_with_the_smallest_budget() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files/excel");
-    let fixtures = files(&dir, &["xlsx", "xls"]);
+    let fixtures = files(&files::fixture(""), &["xlsx", "xls"]);
     assert!(fixtures.len() >= 60, "{}", fixtures.len());
     for path in fixtures {
         // Excel's fixtures are small: none stops for the budget.
