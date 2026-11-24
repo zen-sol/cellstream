@@ -8,7 +8,9 @@
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
-use cellstream::{CellRange, ErrorKind, Format, ReadOptions, Reader, WriteOptions, Writer};
+use cellstream::{
+    CellInput, CellRange, ErrorKind, Format, ReadOptions, Reader, Value, WriteOptions, Writer,
+};
 
 #[path = "common/dump.rs"]
 mod dump;
@@ -88,6 +90,48 @@ fn memory_budget_exceeded_poisons_the_reader() {
         assert!(source.to_string().contains("memory budget"), "{source}");
         assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
     }
+}
+
+/// The text of the unique string in `row`.
+fn unique(row: u32) -> String {
+    format!("{row:06} {}", "x".repeat(60))
+}
+
+// Spec §10.2: past half the budget the Shared Strings Table of an xls
+// spills to disk, and every string still reads back. 20,000 strings of 67
+// bytes are 1.3 MB: with a temporary directory that does not exist, the
+// same read is an `Io` error, so the strings did go to disk.
+#[test]
+fn the_shared_strings_of_an_xls_spill_to_disk() {
+    let mut writer = Writer::create(Vec::new(), Format::Xls, WriteOptions::default()).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    for row in 0..20_000 {
+        let text = unique(row);
+        writer
+            .add_row(row, [(0, CellInput::new(text.as_str()))], None)
+            .unwrap();
+    }
+    let file = writer.finish().unwrap();
+    let options = ReadOptions::default().memory_budget(SMALLEST);
+    let mut reader = Reader::open(Cursor::new(file.clone()), options.clone()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut rows = 0;
+    while let Some(row) = reader.next_row().unwrap() {
+        let text = unique(row.index());
+        let values: Vec<Value<'_>> = row.cells().map(|(_, cell)| cell.value()).collect();
+        assert_eq!(values, [Value::String(&text)]);
+        rows += 1;
+    }
+    assert_eq!(rows, 20_000);
+    let dir = tempfile::tempdir().unwrap();
+    let missing = options.temp_dir(dir.path().join("missing"));
+    let mut reader = Reader::open(Cursor::new(file), missing).unwrap();
+    reader.select_sheet(0).unwrap();
+    let error = std::iter::from_fn(|| reader.next_row().transpose().map(Result::err))
+        .flatten()
+        .next()
+        .expect("the strings spill");
+    assert_eq!(error.kind(), ErrorKind::Io);
 }
 
 /// The files under `dir` with one of `extensions`, at any depth.
