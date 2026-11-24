@@ -1,21 +1,29 @@
 //! A text dump of everything the Reader gives of a Workbook, one line per
 //! fact, shared by the checklist and the corpus tests (spec §12).
 
+use std::io::{Read, Seek};
 use std::path::Path;
 
-use cellstream::{ReadOptions, open_path};
+use cellstream::{ReadOptions, Reader, open_path};
 
 /// Calls `line` with every fact of the Workbook at `path`, read with
-/// `options`, in order: the Document Properties, then for each Sheet its
-/// name and visibility, its column widths, each Cell with its Value,
-/// Formula and Style by value, and its merged ranges. Stops at the first
-/// error, which it returns.
+/// `options`: see [`dump_reader`].
 pub(crate) fn dump(
     path: &Path,
     options: ReadOptions,
+    line: impl FnMut(String),
+) -> cellstream::Result<()> {
+    dump_reader(&mut open_path(path, options)?, line)
+}
+
+/// Calls `line` with every fact of the Workbook of `reader`, in order: the
+/// Document Properties, then for each Sheet its name and visibility, its
+/// column widths, each Cell with its Value, Formula and Style by value, and
+/// its merged ranges. Stops at the first error, which it returns.
+pub(crate) fn dump_reader<R: Read + Seek>(
+    reader: &mut Reader<R>,
     mut line: impl FnMut(String),
 ) -> cellstream::Result<()> {
-    let mut reader = open_path(path, options)?;
     let sheets: Vec<_> = reader
         .sheets()?
         .iter()
