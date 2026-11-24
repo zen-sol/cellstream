@@ -38,6 +38,25 @@ const SHEET_ESTIMATE: usize = 64;
 const NAME_ESTIMATE: usize = 24;
 
 /// Streaming Read of an xls Workbook, one Sheet at a time.
+///
+/// # Examples
+///
+/// ```
+/// use std::io::Cursor;
+///
+/// use cellstream::{ReadOptions, SheetVisibility, WriteOptions};
+///
+/// let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default())?;
+/// writer.start_sheet("Data", &[])?;
+/// let file = writer.finish()?;
+///
+/// let mut reader = cellstream::xls::Reader::open(Cursor::new(file), ReadOptions::default())?;
+/// let sheets = reader.sheets()?;
+/// assert_eq!(sheets[0].name(), "Data");
+/// assert_eq!(sheets[0].visibility(), SheetVisibility::Visible);
+/// reader.select_sheet("data")?;
+/// # Ok::<(), cellstream::Error>(())
+/// ```
 pub struct Reader<R> {
     stream: WorkbookStream<R>,
     budget: MemoryBudget,
@@ -125,7 +144,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Io`] if reading the source fails.
     #[expect(
         clippy::needless_pass_by_value,
-        reason = "the signature of xlsx::Reader::open; the rows of 4.28 keep the options"
+        reason = "the signature of spec §6, like xlsx::Reader::open"
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.memory_budget)?;

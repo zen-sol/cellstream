@@ -132,28 +132,6 @@ impl<R: Read> Records<R> {
     }
 
     /// Fills `buffer` from the current fragment and the Continue records
-    /// after it.
-    ///
-    /// # Errors
-    ///
-    /// [`ErrorKind::Corrupt`] if the data ends first,
-    /// [`ErrorKind::Io`] if reading fails.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the Formula and String records use it from sub-part 4.32"
-        )
-    )]
-    pub(crate) fn read_across(&mut self, buffer: &mut [u8]) -> Result<()> {
-        if self.fill_across(buffer)? {
-            Ok(())
-        } else {
-            Err(broken("the data of a record ends too soon"))
-        }
-    }
-
-    /// Fills `buffer` from the current fragment and the Continue records
     /// after it; `false` if the data of the record ends first, which leaves
     /// `buffer` partly filled.
     ///
@@ -360,15 +338,14 @@ mod tests {
         assert!(records.next_fragment().unwrap());
         assert_eq!(records.left(), 1);
         let mut two = [0; 2];
-        records.read_across(&mut two).unwrap();
+        assert!(records.fill_across(&mut two).unwrap());
         assert_eq!(two, [4, 5]);
         assert_eq!(records.left(), 1);
         assert!(!records.next_fragment().unwrap());
         assert_eq!(records.left(), 0);
         assert_eq!(records.next().unwrap(), Some(0x00FF));
         // Reading across stops at a record that is not a Continue.
-        let error = records.read_across(&mut two).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert!(!records.fill_across(&mut two).unwrap());
     }
 
     // Spec §9.2 (user decision, 4.25): a stream that ends inside a record
