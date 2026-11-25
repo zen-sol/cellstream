@@ -14,6 +14,11 @@ mod reader;
 )]
 mod text;
 mod tokenizer;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the csv writer from sub-part 5.12")
+)]
+mod value;
 
 pub use reader::Reader;
 
