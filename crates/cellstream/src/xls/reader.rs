@@ -1747,6 +1747,21 @@ mod tests {
             assert_eq!(error.kind(), ErrorKind::Corrupt, "case {case}: {error}");
             assert_eq!(error.location().sheet(), Some("Sheet1"), "case {case}");
         }
+        // Spec §8.3 (#296): a Cell record cut short is broken in its Cell
+        // once the Cell is read, in its Sheet before.
+        let mut short = number(3, 2, 15, 1.0);
+        short.1.truncate(8);
+        let error = rows_of(book(&globals_with_bold_xf(), &[short])).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        let at = error.location();
+        assert_eq!(
+            (at.sheet(), at.row(), at.column()),
+            (Some("Sheet1"), Some(3), Some(2))
+        );
+        let error =
+            rows_of(book(&globals_with_bold_xf(), &[(kind::NUMBER, vec![3, 0])])).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert_eq!(error.location().sheet(), Some("Sheet1"));
         let sheet = [number(0, 0, 15, 1.0), (kind::BLANK, cell(0, 300, 15))];
         let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
         assert_eq!(shown(&rows), [row(0, &[(0, Value::Number(1.0))])]);

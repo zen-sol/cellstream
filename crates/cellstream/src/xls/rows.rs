@@ -394,8 +394,49 @@ impl SheetRows {
     }
 
     /// Puts the data of `record`, just read, into the queue; `false` at the
-    /// EOF of the Sheet.
+    /// EOF of the Sheet. Spec §8.3 (user decision, #296): a record cut
+    /// short is Corrupt in its Sheet, and in its Cell once the Cell is
+    /// read.
     fn take<R: Read>(
+        &mut self,
+        record: Option<u16>,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
+        self.take_record(record, records, budget).map_err(|error| {
+            if error.kind() == ErrorKind::Corrupt && error.location().sheet().is_none() {
+                let location = self.location();
+                error.with_location(location)
+            } else {
+                error
+            }
+        })
+    }
+
+    /// Reads `buffer` from the record of the Cell at `row`, `column`: data
+    /// cut short is Corrupt in that Cell (spec §8.3).
+    fn read_at<R: Read>(
+        &self,
+        records: &mut Records<R>,
+        buffer: &mut [u8],
+        (row, column): (u16, u16),
+    ) -> Result<()> {
+        records
+            .read(buffer)
+            .map_err(|error| self.locate(error, (row, column)))
+    }
+
+    /// `error` in the Cell at `row`, `column` if it is Corrupt.
+    fn locate(&self, error: Error, (row, column): (u16, u16)) -> Error {
+        if error.kind() == ErrorKind::Corrupt {
+            let location = self.location().with_row(u32::from(row)).with_column(column);
+            error.with_location(location)
+        } else {
+            error
+        }
+    }
+
+    fn take_record<R: Read>(
         &mut self,
         record: Option<u16>,
         records: &mut Records<R>,
@@ -446,8 +487,9 @@ impl SheetRows {
                     kind::BOOL_ERR => 8,
                     _ => 6,
                 };
-                records.read(&mut data[..size])?;
+                records.read(&mut data[..6])?;
                 let (row, column, xf) = cell_header(&data);
+                self.read_at(records, &mut data[6..size], (row, column))?;
                 let mut cell = Pending {
                     row,
                     column,
@@ -474,8 +516,9 @@ impl SheetRows {
             // placed.
             Some(kind::LABEL_SST) => {
                 let mut data = [0; 10];
-                records.read(&mut data)?;
+                records.read(&mut data[..6])?;
                 let (row, column, xf) = cell_header(&data);
+                self.read_at(records, &mut data[6..], (row, column))?;
                 self.queue.push_back(Pending {
                     row,
                     column,
@@ -495,7 +538,8 @@ impl SheetRows {
                 let mut data = [0; 6];
                 records.read(&mut data)?;
                 let (row, column, xf) = cell_header(&data);
-                let text = xl_unicode_string(records)?;
+                let text = xl_unicode_string(records)
+                    .map_err(|error| self.locate(error, (row, column)))?;
                 self.queue.push_back(Pending {
                     row,
                     column,
@@ -525,8 +569,9 @@ impl SheetRows {
         budget: &mut MemoryBudget,
     ) -> Result<Pending> {
         let mut head = [0; 22];
-        records.read(&mut head)?;
+        records.read(&mut head[..6])?;
         let (row, column, xf) = cell_header(&head);
+        self.read_at(records, &mut head[6..], (row, column))?;
         let mut rest = vec![0; records.left()];
         records.read(&mut rest)?;
         let cce = usize::from(u16::from_le_bytes([head[20], head[21]]));

@@ -2028,6 +2028,16 @@ mod tests {
             (error.location().row(), error.location().column()),
             (Some(2), Some(0))
         );
+        // Spec §8.3 (#296): a row number that cannot be read names no row;
+        // a Style index that cannot be read names its Cell.
+        let error = corrupt_row("<row r=\"1\"/><row r=\"x\"/>");
+        assert_eq!(error.location().row(), None);
+        assert_eq!(error.location().sheet(), Some("S"));
+        let error = corrupt_row("<row r=\"2\"><c r=\"C2\" s=\"x\"><v>1</v></c></row>");
+        assert_eq!(
+            (error.location().row(), error.location().column()),
+            (Some(1), Some(2))
+        );
         // Spec §9.0: empty content past the grid without a Style is ignored.
         let past = rows_of("<row r=\"1048577\"><c r=\"XFE1048577\"/></row>").unwrap();
         assert_eq!(past.len(), 0);
