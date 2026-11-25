@@ -24,7 +24,8 @@ Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si div
 - **Alla fine di ogni sotto-parte**:
   - si scrive in un file il commento di passaggio, che comincia con `**SOTTOPARTE fatta**`: cosa è fatto, cosa viene dopo, quali trappole ci sono;
   - `python scripts/tick.py ISSUE SOTTOPARTE PR FILE` spunta la casella e pubblica il passaggio, e si rifiuta se un'altra sessione l'ha già fatto;
-  - si aggiorna ciò che serve per riprendere in un'altra sessione, come la mappa o le issue `futuro`.
+  - si aggiorna ciò che serve per riprendere in un'altra sessione, come la mappa o le issue `futuro`;
+  - il messaggio all'utente finisce col prossimo punto da sviluppare: cosa, l'issue GitHub da cui riprendere (`#321 5.3`) e la skill di mattpocock-skills con cui farlo, quando una calza.
 - **Lacune della spec**: una lacuna trovata scrivendo il codice ferma la sotto-parte. Si chiede all'utente con AskUserQuestion, oppure si apre un'issue `futuro`; la risposta entra nella spec nella stessa PR. Si fa il commit solo quando ogni lacuna ha una risposta.
 
 ## Chiusura
