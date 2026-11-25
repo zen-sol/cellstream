@@ -1,0 +1,60 @@
+## 4. Architettura del Core
+
+### 4.1 Crate e moduli
+
+([Organizzazione del repo e delle crate](https://github.com/zen-sol/cellstream/issues/25))
+
+- **`cellstream`**: l'unica crate pubblicata. Un modulo per File Format (`csv`, `xlsx`, `xls`, `ods`), più i moduli condivisi (modello, errori, Formule, Memory Budget, file temporanei, writer CFB privato). Nessuna feature Cargo per File Format nella v1.
+- **`cellstream-php`**: il Binding, `cdylib`, `publish = false`.
+- **`xtask`**: script di servizio in Rust (fetch del corpus, controllo degli stub, differenziale con LibreOffice), `publish = false`.
+
+### 4.2 Due livelli per File Format
+
+([ADR 0003](../../adr/0003-raw-layer-under-the-model.md))
+
+- **Livello grezzo**: legge e scrive le unità native (eventi XML per parte in xlsx e ods, record BIFF in xls), comprese quelle che il modello non conosce, più il testo nativo delle Formule.
+- **Livello del modello**: Value, Style e Formula in Canonical Formula Syntax, costruiti sopra il livello grezzo, in lettura e in scrittura.
+- **xls** ha in più un livello di byte fra lo stream CFB e il parser dei record: è il punto dove andrà la decifratura RC4.
+- Il livello grezzo è interno: nessuna API pubblica nella v1.
+
+### 4.3 Tipi per File Format e facciata
+
+([Forma dell'API Rust del Core](https://github.com/zen-sol/cellstream/issues/11))
+
+- Tipi concreti pubblici per File Format (`xlsx::Reader`, `xls::Writer`, ...), che implementano trait interni **sigillati**. Nessun trait pubblico nella v1.
+- La facciata è `enum Reader` / `enum Writer`, `#[non_exhaustive]`.
+- Il modello (Value, Style, `StyleId`, Formula, tipi di riga) è condiviso fra lettura e scrittura.
+- API solo sincrona. Reader e Writer sono `Send` ma non `Sync`.
+- Il Core non legge nessuna configurazione globale e non chiama mai la Zend API.
+
+### 4.4 AST delle Formule
+
+([ADR 0004](../../adr/0004-format-neutral-formula-ast.md), [Sintassi delle Formule tra File Format](https://github.com/zen-sol/cellstream/issues/15))
+
+Un unico AST interno, neutro rispetto al formato. Sopra ci sono:
+
+- il **parser della Canonical Formula Syntax**, l'unico parser di scrittura per tutti i formati;
+- il parser di OpenFormula (lettura ods) e l'emettitore OpenFormula (scrittura ods);
+- l'emettitore del testo xlsx (con i prefissi `_xlfn.`/`_xlws.`) e il parser del testo xlsx;
+- il **decompilatore** Ptg → AST (lettura xls) e il **compilatore** AST → Ptg (scrittura xls).
+
+L'AST resta interno.
+
+### 4.5 Contabilità del Memory Budget, file temporanei, output
+
+Vedi §10.
+
+### 4.6 Dipendenze
+
+| Ruolo | Crate | Vincoli |
+|---|---|---|
+| ZIP | `zip` | `default-features = false` con la feature `deflate-flate2` (senza `time`), major fissata, isolata in un modulo; `ZipWriter::new_stream` in scrittura; mai `large_file` né Zip64 (§9.1); timestamp `DateTime::DEFAULT`; una entry alla volta |
+| Deflate | `flate2` con `default-features = false` e la feature `rust_backend` (`miniz_oxide`), dipendenza diretta: la sola feature `deflate-flate2` di `zip` non sceglie un backend e non compila | Rust puro; `zlib-rs` è un'alternativa da misurare |
+| XML | `quick-xml` | pull parser e writer; i limiti di dimensione li impone il Core (§10.1); feature `encoding` per leggere le parti UTF-16, che porta `encoding_rs` |
+| CFB in lettura | `cfb` | solo lettura e oracolo nei test; mai in scrittura |
+| File temporanei | `tempfile` | major fissata; file anonimi per i temporanei (§10.3); file con nome solo per il fratello dell'output (§10.4) |
+| Encoding csv e code page di xls | `encoding_rs` | etichette WHATWG; UTF-32 lo implementiamo noi. Dipendenza diretta dalla [Fase 4, 4.30](https://github.com/zen-sol/cellstream/issues/178): le code page legacy di `SummaryInformation` (§5.6), decodificate senza sostituzioni, così un byte non valido dà un campo illeggibile |
+| Binding | `ext-php-rs` 0.16.x | **versione bloccata**, esclusa da Dependabot |
+| Test | `insta`, `proptest`, `stats_alloc`, `criterion` | dev-dependency |
+
+Nessuna dipendenza C. Nessuna dipendenza per le date (`chrono`, `time`): i tipi data sono nostri (§5.1). Fonti: [Crate generiche per ZIP, deflate, XML e CFB in streaming](https://github.com/zen-sol/cellstream/issues/6), [Toolchain Rust per estensioni PHP 8.3+](https://github.com/zen-sol/cellstream/issues/4), [File temporanei del Core: compressione, posizione e pulizia](https://github.com/zen-sol/cellstream/issues/26). Ogni nuova dipendenza passa da `cargo-deny`.

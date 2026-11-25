@@ -1,0 +1,46 @@
+## 10. Memoria, temporanei e output
+
+### 10.1 Memory Budget
+
+([Contabilità e budget della memoria del Core in PHP](https://github.com/zen-sol/cellstream/issues/14))
+
+- **Per istanza**: ogni Reader e Writer ha il suo. Default **64 MB**, slegato da `memory_limit`. Valori sotto 1 MiB rifiutati. Nessun valore "illimitato".
+- **Contabilità esplicita** (stima conservativa: capacità allocata più overhead stimato per voce) su: deposito delle stringhe in lettura, cache di deduplicazione della SST in scrittura, tabelle degli Style, buffer di riga, master delle formule condivise, celle unite, blocco di 32 righe di xls, singolo evento XML, singolo campo csv.
+- **Al raggiungimento**: il deposito delle stringhe si riversa su disco, la cache di deduplicazione si congela; tutto il resto dà `MemoryBudgetExceeded` (avvelenante).
+- **Non si contano** le strutture di dimensione fissa: il compressore deflate (circa 300 KB) e i record della central directory dello ZIP (uno per entry). Rientrano nel margine di §11.
+- **Eccezione dichiarata, il container CFB in lettura**: la crate `cfb` tiene in RAM da `open` la FAT e le catene dei settori, circa il 2,6% della dimensione dell'xls (circa 50 MB al limite di 2 GB), fuori dal budget; la memoria cresce con il file, non con le righe (decisione dell'utente, [#296](https://github.com/zen-sol/cellstream/issues/296); da rivedere in [#303](https://github.com/zen-sol/cellstream/issues/303)).
+- **quick-xml** non ha un tetto: il Core limita la dimensione di ogni evento e di ogni testo accumulato tramite il budget. Il buffer degli eventi resta contato finché si legge la parte; un evento può occupare al massimo metà dello spazio libero (il buffer può crescere fino al doppio di ciò che contiene), oltre dà `MemoryBudgetExceeded`.
+- **Contatore globale** della memoria nativa (solo nel Binding) per `memory_usage()` e `memory_peak_usage()`.
+- La memoria del Core non conta per `memory_limit` di PHP nella v1.
+
+### 10.2 Shared Strings Table
+
+([Shared Strings Table e indici globali a memoria bassa](https://github.com/zen-sol/cellstream/issues/9))
+
+- **Lettura** (xlsx e xls): un solo deposito delle stringhe. Buffer compatto in RAM (byte contigui più vettore di offset) finché il budget lo permette, e **mai oltre la metà del budget**, come la cache di deduplicazione in scrittura, così gli Style, le master delle Formule condivise e il buffer di riga trovano sempre spazio. Oltre, le stringhe già in RAM restano lì, le successive vanno in due file temporanei anonimi, uno con i byte delle stringhe e uno con i loro offset di fine (indice a larghezza fissa, `u64`), e una lettura costa un seek per file ([Grilling della Fase 4](https://github.com/zen-sol/cellstream/issues/171), Q11). "Metà del budget" si misura sul budget in uso in totale, non sul solo deposito: se gli Style ne prendono molto, il deposito si riversa prima ([Fase 4, 4.4](https://github.com/zen-sol/cellstream/issues/178)). Una stringa riletta dal disco va in un buffer unico, riusato dalla lettura successiva e contato nel Memory Budget; più di 4.294.967.295 stringhe danno `Corrupt` (nessun indice del file le può nominare); un file temporaneo incoerente dà `Io`, perché è nostro e non dell'input (decisioni dell'utente, [#296](https://github.com/zen-sol/cellstream/issues/296)). Caricato in modo lazy alla prima Cell che lo usa, resta fino alla chiusura del Reader.
+- **Scrittura** (xlsx e xls): voci accodate a un file temporaneo e copiate nel file finale a `finish()`. **Deduplicazione limitata**: cache con chiave la stringa intera (confronto esatto, mai il solo hash), contata nel budget e mai oltre la metà del budget, così le strutture che non si congelano trovano sempre spazio; quando è piena si **congela** (le stringhe già in cache restano deduplicate, le nuove si accodano come duplicati).
+- Gli Style restano sempre in RAM, in lettura e in scrittura.
+
+### 10.3 File temporanei
+
+([File temporanei del Core: compressione, posizione e pulizia](https://github.com/zen-sol/cellstream/issues/26))
+
+- **Solo file anonimi** con `tempfile::tempfile_in(temp_dir)`: il sistema operativo li cancella anche dopo un bailout, un `kill -9` o un crash. Il `Drop` chiude solo gli handle.
+- Cartella: opzione `temp_dir`; default `std::env::temp_dir()` nel Core, INI `cellstream.temp_dir` poi `sys_get_temp_dir()` nel Binding. Il Core non crea la cartella: se manca o non è scrivibile dà `Io`.
+- Un Writer xlsx, xls o ods crea i temporanei già in `create`. Il riversamento della SST in lettura resta lazy (un `Io` lì avvelena il Reader).
+- **Nessuna compressione** nella v1.
+
+| Operazione | Su disco | Caso peggiore |
+|---|---|---|
+| Scrittura xlsx | Shared Strings Table | ≈ byte delle stringhe |
+| Scrittura xls | Sheet e SST fino all'assemblaggio | ≈ BIFF non compresso (circa 250 MB per Sheet pieno) |
+| Scrittura ods | corpo di `content.xml` | ≈ XML non compresso (circa 1 GB per 21M di Cell) |
+| Lettura da sorgente senza seek | copia dell'input (`spool`) | = dimensione del file |
+| Lettura xlsx/xls | riversamento della SST | ≈ byte delle stringhe distinte + 8 byte per stringa |
+| csv | niente | 0 |
+
+La documentazione utente dichiara questo requisito per ogni File Format.
+
+### 10.4 Output su percorso
+
+Con un percorso (`create_path`, `Writer::create($path)`) si scrive su un file fratello nascosto nella stessa cartella (`.<nome>.cellstream-<random>.tmp`), rinominato sopra la destinazione a `finish()`. Sul percorso non c'è mai un file parziale e un file esistente resta intatto se qualcosa fallisce. Il fratello si cancella nel `Drop`; resta orfano solo con `kill -9` o mancanza di corrente. Prima della rinomina il fratello si scrive su disco (`sync_all`). Ha i permessi di un file nuovo (`File::create`: su Unix 0666 meno l'umask), non quelli di un file esistente sulla destinazione. Il punto iniziale lo nasconde solo su Unix: su Windows resta visibile. Con un `W: Write` generico i byte già inviati restano (documentato).

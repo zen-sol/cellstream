@@ -269,7 +269,7 @@ Prima di aprirli valgono le stesse condizioni della Fase 1 (schermo al 100%, dis
 | `09-limits.xlsx` | Celle `A1`, `XFD1`, `A1048576`, `XFD1048576`; Sheet con spazi, non ASCII, 31 caratteri, `A & B <C>`, vuoto. |
 | `10-carriage-return-entity.xlsx`, `10-carriage-return-x000D.xlsx` | Il ritorno a capo scritto come `&#13;` nel primo e come `_x000D_` nel secondo, in B1 e nei commenti delle proprietà. In C1 si scrive `=CODICE(STRINGA.ESTRAI(B1;4;1))`: deve dare 13. Si adotta la forma che dà 13 e che Excel mostra uguale nei commenti (§16). |
 
-Oltre a quanto sopra, la checklist prova i punti che le specifiche non chiudono ([spec §16](../../../../../docs/spec/v1.md#16-rischi-e-verifiche-durante-limplementazione)):
+Oltre a quanto sopra, la checklist prova i punti che le specifiche non chiudono ([spec §16](../../../../../docs/spec/v1/16-rischi-e-verifiche-durante-l-implementazione.md)):
 
 - pacchetto minimo di §9.1: nessun `sheetViews`, `sheetFormatPr`, `pageMargins`, `bookViews`, Theme né `docProps/app.xml`, con `[Content_Types].xml` come ultima entry dello ZIP;
 - Error Value `#GETTING_DATA` come `<v>`;

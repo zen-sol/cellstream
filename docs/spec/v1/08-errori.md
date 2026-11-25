@@ -1,0 +1,54 @@
+## 8. Errori
+
+([Modello degli errori del Core ed eccezioni PHP](https://github.com/zen-sol/cellstream/issues/24))
+
+### 8.1 Il tipo
+
+`cellstream::Error` è una struct opaca con `kind() -> ErrorKind`, `location() -> &Location` e `source()` (la causa: `std::io::Error`, errore di `quick-xml`, ...). Un solo tipo per tutti i File Format. `ErrorKind` è `#[non_exhaustive]` e senza dati.
+
+| `ErrorKind` | Quando | Effetto |
+|---|---|---|
+| `Io` | errore del sistema operativo su input, output o cartella temporanea | avvelena |
+| `UnsupportedFormat` | contenuto non riconosciuto, o formato fuori perimetro riconosciuto (xlsb, fods, xlsx Strict, BIFF5 e precedenti) | (in apertura) |
+| `Encrypted` | file cifrato o protetto da password in apertura | (in apertura) |
+| `Corrupt` | violazione della specifica che non tolleriamo (§8.4) | avvelena |
+| `LimitExceeded` | limite del File Format di destinazione; il messaggio nomina il limite | recuperabile |
+| `InvalidValue` | valore che il formato non sa rappresentare | recuperabile |
+| `MemoryBudgetExceeded` | struttura che non può riversarsi su disco oltre il budget | avvelena |
+| `Usage` | uso scorretto dell'API, oggetto avvelenato, opzioni in conflitto in Rust | recuperabile |
+
+### 8.2 Recuperabili e avvelenanti
+
+- **Recuperabili** (`LimitExceeded`, `InvalidValue`, `Usage`): si controllano prima di scrivere qualsiasi byte. La chiamata non ha effetto e l'oggetto resta usabile.
+- **Avvelenanti** (`Io`, `Corrupt`, `MemoryBudgetExceeded`, un panic): ogni chiamata successiva dà `Usage` con l'errore originale come causa. Un Writer avvelenato si comporta come uno distrutto senza `finish()`. Un `Corrupt` avvelena l'intero Reader (in futuro si potrà limitare allo Sheet).
+- **Eccezione**: `Corrupt` da `properties()` non avvelena (§5.6).
+
+### 8.3 Posizione
+
+`Location` ha tutti i campi facoltativi: `sheet` (nome), `row` e `column` (base 0 nel Core, base 1 in PHP), `part` (per esempio `xl/worksheets/sheet2.xml` o lo stream `Workbook`) e `offset` (byte nella parte, oppure riga fisica per il csv). Il messaggio è in inglese, nomina la regola o il limite e include la posizione come la vede l'utente: la Cell in notazione A1 (`cell B5`), la riga e la colonna da sole a base 1 (`row 5`, `column B`). I getter di `Location` restano a base 0. Si riporta ciò che si sa già quando l'errore nasce, e niente di indovinato (decisione dell'utente, [#296](https://github.com/zen-sol/cellstream/issues/296)): un numero di riga illeggibile non nomina una riga; un errore di una Cell (indice di Style illeggibile in xlsx, record di Cell troncato in xls dopo riga e colonna) nomina la Cell; un record troncato prima della Cell nomina lo Sheet.
+
+### 8.4 Tolleranza
+
+**Regola unica: si tollera ciò che lascia il dato univoco; si dà errore quando bisognerebbe inventare un valore.** Nessuna opzione di tolleranza nella v1, nessun canale di avvisi.
+
+- **Tollerati in silenzio**: conteggi sbagliati, elementi e attributi sconosciuti, prefissi di namespace insoliti, parti facoltative mancanti, indice di Style fuori intervallo (→ default), Formula non traducibile (→ `has_formula` senza `formula`).
+- **`Corrupt`**: numero non interpretabile, indice della SST fuori intervallo, riferimento di Cell illeggibile, righe o Cell fuori dall'ordine che il formato impone, larghezze delle colonne dopo i dati, ZIP o XML troncati, Cell non vuota oltre la griglia del formato (§9.0), e per il csv byte non valido nell'encoding o virgoletta mai chiusa.
+
+### 8.5 Eccezioni PHP
+
+Interfaccia marcatore `CellStream\Exception extends \Throwable` con `getSheet(): ?string`, `getRow(): ?int`, `getColumn(): ?int`, `getPart(): ?string`, `getOffset(): ?int`.
+
+| `ErrorKind` | Classe | Estende |
+|---|---|---|
+| Io | `CellStream\IoFailure` | `\RuntimeException` |
+| UnsupportedFormat | `CellStream\UnsupportedFormat` | `\RuntimeException` |
+| Encrypted | `CellStream\EncryptedWorkbook` | `\RuntimeException` |
+| Corrupt | `CellStream\CorruptWorkbook` | `\RuntimeException` |
+| LimitExceeded | `CellStream\LimitExceeded` | `\DomainException` |
+| InvalidValue | `CellStream\InvalidValue` | `\DomainException` |
+| MemoryBudgetExceeded | `CellStream\MemoryBudgetExceeded` | `\RuntimeException` |
+| Usage | `CellStream\InvalidUsage` | `\LogicException` |
+
+- Un oggetto avvelenato dà `InvalidUsage` con l'errore originale in `getPrevious()`.
+- Un panic è `\Error`, fuori dalla gerarchia. Le opzioni non valide sono `\ValueError`.
+- **Requisito con un test PHPUnit**: le eccezioni di cellstream hanno `getFile()` e `getLine()` del chiamante PHP e una trace non vuota. Se `#[php_class]` non ci riesce, si usa `ClassBuilder`.
