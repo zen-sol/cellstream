@@ -50,7 +50,8 @@ impl<W: Write> Writer<W> {
     ///
     /// [`ErrorKind::UnsupportedFormat`] for a File Format whose writer is not
     /// implemented yet; [`ErrorKind::Usage`] if `options` declare another
-    /// File Format; the errors of the Writer of `format`.
+    /// File Format, or for csv with invalid [`CsvOptions`](crate::CsvOptions);
+    /// the errors of the Writer of `format`.
     pub fn create(sink: W, format: Format, options: WriteOptions) -> Result<Self> {
         if let Some(declared) = options.format
             && declared != format
@@ -59,6 +60,9 @@ impl<W: Write> Writer<W> {
                 ErrorKind::Usage,
                 format!("the options declare {declared:?}, but the format is {format:?}"),
             ));
+        }
+        if format == Format::Csv {
+            options.csv.validate_write()?;
         }
         match format {
             Format::Xls => xls::Writer::create(sink, options).map(Self::Xls),
@@ -151,7 +155,8 @@ impl<W: Write> Writer<W> {
 /// # Errors
 ///
 /// [`ErrorKind::Usage`] for an extension that names no File Format, without
-/// [`WriteOptions::format`]; [`ErrorKind::UnsupportedFormat`] for a File
+/// [`WriteOptions::format`], or for csv with invalid
+/// [`CsvOptions`](crate::CsvOptions); [`ErrorKind::UnsupportedFormat`] for a File
 /// Format whose writer is not implemented yet; [`ErrorKind::Io`] if the
 /// sibling file cannot be created.
 ///
@@ -176,6 +181,9 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
         Some(format) => format,
         None => format_of(path)?,
     };
+    if format == Format::Csv {
+        options.csv.validate_write()?;
+    }
     if !matches!(format, Format::Xls | Format::Xlsx) {
         return Err(not_implemented(format));
     }
