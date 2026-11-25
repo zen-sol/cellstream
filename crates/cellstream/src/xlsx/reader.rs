@@ -676,8 +676,11 @@ fn parse_workbook<B: std::io::BufRead>(
                     }
                     3 if in_sheets && element.is(MAIN_NS, "sheet") => {
                         // [ECMA-376-1] §18.2.19 sheet, §18.18.68 ST_SheetState.
+                        // Spec §9.1 (user decision, #296): an empty name is
+                        // no name, as in xls.
                         let name = element
                             .attribute(None, "name")?
+                            .filter(|name| !name.is_empty())
                             .ok_or_else(|| corrupt(part, "a Sheet has no name"))?;
                         let visibility = match element.attribute(None, "state")?.as_deref() {
                             Some("hidden") => SheetVisibility::Hidden,
@@ -1046,6 +1049,21 @@ mod tests {
                     (
                         "xl/workbook.xml",
                         workbook("<sheets><sheet r:id=\"rId1\"/></sheets>"),
+                    ),
+                    ("xl/_rels/workbook.xml.rels", rels(&[])),
+                ],
+                "xl/workbook.xml",
+            ),
+            // Spec §9.1 (user decision, #296): an empty name is no name.
+            (
+                vec![
+                    (
+                        "_rels/.rels",
+                        rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+                    ),
+                    (
+                        "xl/workbook.xml",
+                        workbook("<sheets><sheet name=\"\" r:id=\"rId1\"/></sheets>"),
                     ),
                     ("xl/_rels/workbook.xml.rels", rels(&[])),
                 ],
