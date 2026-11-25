@@ -1,6 +1,7 @@
 //! The csv File Format (spec §9.4).
 
 mod decoder;
+mod infer;
 mod reader;
 mod tokenizer;
 
