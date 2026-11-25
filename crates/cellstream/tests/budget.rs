@@ -20,8 +20,11 @@ use cellstream::{
 mod dump;
 #[path = "common/files.rs"]
 mod files;
+#[path = "common/options.rs"]
+mod options;
 
 use files::{SMALLEST_BUDGET as SMALLEST, files};
+use options::read_options;
 
 /// The facts of the Workbook at `path` read with `options`, and the kind
 /// of the error that stopped them, if any.
@@ -35,8 +38,9 @@ fn facts(path: &Path, options: ReadOptions) -> (Vec<String>, Option<ErrorKind>) 
 /// with the default one, or stops with `MemoryBudgetExceeded` after a
 /// prefix of the same facts. Gives whether it read to the end.
 fn reads_the_same(path: &Path) -> bool {
-    let (default, default_error) = facts(path, ReadOptions::default());
-    let (small, small_error) = facts(path, ReadOptions::default().memory_budget(SMALLEST));
+    let options = read_options(path);
+    let (default, default_error) = facts(path, options.clone());
+    let (small, small_error) = facts(path, options.memory_budget(SMALLEST));
     let name = path.display();
     if small_error == Some(ErrorKind::MemoryBudgetExceeded)
         && default_error != Some(ErrorKind::MemoryBudgetExceeded)
@@ -209,7 +213,7 @@ fn the_fixtures_read_the_same_with_the_smallest_budget() {
 #[test]
 fn the_corpus_reads_the_same_with_the_smallest_budget() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/files");
-    let corpus = files(&dir, &["xlsx", "xlsm", "xls"]);
+    let corpus = files(&dir, &["xlsx", "xlsm", "xls", "csv"]);
     if corpus.is_empty() {
         return;
     }

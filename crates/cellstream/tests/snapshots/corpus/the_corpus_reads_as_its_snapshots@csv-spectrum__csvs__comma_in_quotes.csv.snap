@@ -1,0 +1,24 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/csv-spectrum/csvs/comma_in_quotes.csv
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("first") None s0
+cell 0 0 1 String("last") None s0
+cell 0 0 2 String("address") None s0
+cell 0 0 3 String("city") None s0
+cell 0 0 4 String("zip") None s0
+cell 0 1 0 String("John") None s0
+cell 0 1 1 String("Doe") None s0
+cell 0 1 2 String("120 any st.") None s0
+cell 0 1 3 String("Anytown, WW") None s0
+cell 0 1 4 String("08123") None s0

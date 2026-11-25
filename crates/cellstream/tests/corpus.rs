@@ -1,4 +1,4 @@
-//! Spec §12: every xlsx, xlsm and xls of the corpus reads as its `insta`
+//! Spec §12: every xlsx, xlsm, xls and csv of the corpus reads as its `insta`
 //! snapshot, a typed dump of the Workbook; a file that fails ends with the
 //! error, so that a `Corrupt` is a case to look at, not a broken test.
 //! Runs only when `cargo xtask corpus fetch` has filled `corpus/files/`.
@@ -10,6 +10,8 @@ use sha2::{Digest, Sha256};
 
 #[path = "common/dump.rs"]
 mod dump;
+#[path = "common/options.rs"]
+mod options;
 
 /// The Cells shown in a snapshot (user decision: whole dumps weigh 282 MB).
 const SHOWN_CELLS: usize = 200;
@@ -37,7 +39,7 @@ fn snapshot(path: &Path) -> String {
         });
         push(format!("{} s{n}", &line[..at]));
     };
-    let result = dump::dump(path, cellstream::ReadOptions::default(), |line| {
+    let result = dump::dump(path, options::read_options(path), |line| {
         lines(line, &mut |line| {
             let is_cell = line.starts_with("cell ");
             if cells < SHOWN_CELLS || (rest_lines == 0 && !is_cell) {
@@ -77,8 +79,12 @@ fn the_corpus_reads_as_its_snapshots() {
     // Without `corpus/files/` there is nothing to read.
     settings.set_allow_empty_glob(true);
     settings.bind(|| {
-        insta::glob!("../../../corpus/files", "**/*.{xlsx,xlsm,xls}", |path| {
-            insta::assert_snapshot!(snapshot(path));
-        });
+        insta::glob!(
+            "../../../corpus/files",
+            "**/*.{xlsx,xlsm,xls,csv}",
+            |path| {
+                insta::assert_snapshot!(snapshot(path));
+            }
+        );
     });
 }

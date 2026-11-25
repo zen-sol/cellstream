@@ -1,4 +1,4 @@
-# The test corpus (spec §12): the xlsx, xlsm and xls files of other projects,
+# The test corpus (spec §12): the xlsx, xlsm, xls and csv files of other projects,
 # downloaded into corpus/files/<name>/<path> by `cargo xtask corpus fetch`.
 # Only the files, never their test code nor their expected values.
 #
@@ -138,6 +138,26 @@ files = [
     { path = "tests/xls_formula_columns_beyond_z.xls", sha256 = "b17a4489da16b39b0e2c329d4448ee9e6d09efb61c385971bc63b0df9b4c3c71" },
     { path = "tests/xls_ref_String.xls", sha256 = "be845a77af076d98a75099cd21ae900e8c7c298ffb8d66478ef1675c89bda131" },
     { path = "tests/xls_wrong_decimals.xls", sha256 = "0a1082a74885844cf1e4aea72f651fca72073e820d0032b1b9d0785b0423b71a" },
+]
+
+[[source]]
+name = "csv-spectrum"
+repo = "max-mapper/csv-spectrum"
+commit = "d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec"
+license = "BSD-2-Clause"
+files = [
+    { path = "csvs/comma_in_quotes.csv", sha256 = "f7654bf8e69586c8fe7f7f89392d2ed551be0e468e7101187bb482357d9a7815" },
+    { path = "csvs/empty.csv", sha256 = "f868c0f521228d5afc2c21eac9ad98729d2db969b98126105be844856d9b952a" },
+    { path = "csvs/empty_crlf.csv", sha256 = "f868c0f521228d5afc2c21eac9ad98729d2db969b98126105be844856d9b952a" },
+    { path = "csvs/escaped_quotes.csv", sha256 = "a0d378e3045aefd50a6eacb40d8ab488a2f3cadcbb79f1cfd727eba95bbb0ca3" },
+    { path = "csvs/json.csv", sha256 = "27bebe48687aa0cc5858692c49e390f129b79063cd032caf8e329ca8b5ded355" },
+    { path = "csvs/location_coordinates.csv", sha256 = "0c68aedc167b8fbc748240ac08e628e972c454bfb69d5c530afd5bfbe8992a9f" },
+    { path = "csvs/newlines.csv", sha256 = "7d05c17ec14367b2cf0dc4777861b575b6ccc2a1d5145194f2dba4a1b8d9056f" },
+    { path = "csvs/newlines_crlf.csv", sha256 = "7d05c17ec14367b2cf0dc4777861b575b6ccc2a1d5145194f2dba4a1b8d9056f" },
+    { path = "csvs/quotes_and_newlines.csv", sha256 = "f4d99e9a37ab4e7384c494f75a1f252e5e13efed0b7de0dc00050f3517930c2f" },
+    { path = "csvs/simple.csv", sha256 = "9284ed4fd7fe1346904656f329db6cc49c0e7ae5b8279bff37f96bc6eb59baad" },
+    { path = "csvs/simple_crlf.csv", sha256 = "9284ed4fd7fe1346904656f329db6cc49c0e7ae5b8279bff37f96bc6eb59baad" },
+    { path = "csvs/utf8.csv", sha256 = "a447760d8150d2113d66002a62d1d1cb8f9d390c4c5af6cf2d0ee50b28a8b217" },
 ]
 
 [[source]]
