@@ -8,6 +8,11 @@ mod decoder;
 mod encoder;
 mod infer;
 mod reader;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the csv writer from sub-part 5.12")
+)]
+mod text;
 mod tokenizer;
 
 pub use reader::Reader;
