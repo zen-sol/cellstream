@@ -32,6 +32,8 @@ const RANGE_ESTIMATE: usize = 12;
 const REF8: usize = 8;
 /// The last column of the grid of xls (spec §9.0).
 const MAX_COLUMN: u16 = 255;
+/// Why a Cell past the grid is broken.
+const GRID: &str = "a Cell is past the grid of 65,536 rows by 256 columns";
 /// The size of [MS-XLS] 2.5.218 `RkRec`: an XF index and an `RkNumber`.
 const RK_REC: usize = 6;
 /// XF 15, the Cell without format ([MS-XLS] 2.5.282): the Style of an XF
@@ -194,10 +196,7 @@ impl SheetRows {
             let column = cell.column;
             // Spec §9.0: a present Cell past the grid is broken.
             if column > MAX_COLUMN {
-                return Err(self.fault(
-                    &cell,
-                    "a Cell is past the grid of 65,536 rows by 256 columns",
-                ));
+                return Err(self.fault(&cell, GRID));
             }
             if current.is_none() {
                 row.start(u32::from(cell.row));
@@ -732,7 +731,17 @@ impl SheetRows {
                 cell.content = self.finite(&cell, rk_number(&entry[2..6]))?;
             }
             self.queue.push_back(cell);
-            column = column.saturating_add(1);
+            // Spec §9.0, §9.2 (user decision, #296): an entry past column
+            // 65,535 is past the grid.
+            column = match column.checked_add(1) {
+                Some(next) => next,
+                None if records.left() >= size + 2 => {
+                    return Err(
+                        broken(GRID).with_location(self.location().with_row(u32::from(row)))
+                    );
+                }
+                None => break,
+            };
         }
         Ok(true)
     }

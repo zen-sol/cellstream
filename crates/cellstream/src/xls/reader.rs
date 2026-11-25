@@ -1747,6 +1747,16 @@ mod tests {
             assert_eq!(error.kind(), ErrorKind::Corrupt, "case {case}: {error}");
             assert_eq!(error.location().sheet(), Some("Sheet1"), "case {case}");
         }
+        // Spec §9.0, §9.2 (#296): a MulBlank whose entries go past column
+        // 65,535 is past the grid, not out of order.
+        let mut past = [0_u16, 65_535]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<_>>();
+        past.extend([15_u16, 15, 0].iter().flat_map(|v| v.to_le_bytes()));
+        let error = rows_of(book(&globals_with_bold_xf(), &[(kind::MUL_BLANK, past)])).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert!(error.to_string().contains("past the grid"), "{error}");
         // Spec §8.3 (#296): a Cell record cut short is broken in its Cell
         // once the Cell is read, in its Sheet before.
         let mut short = number(3, 2, 15, 1.0);
