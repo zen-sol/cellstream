@@ -1284,6 +1284,18 @@ mod tests {
     const DEFAULT_FONT: &str =
         "<font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Aptos Narrow\"/></font>";
 
+    // Spec §9.1, [ECMA-376-1] §18.8.30 (user decision, #296): a `numFmt`
+    // without `numFmtId` or `formatCode` is ignored: General stays General.
+    #[test]
+    fn a_number_format_without_id_or_code_is_ignored() {
+        let styles = "<numFmts><numFmt formatCode=\"0.0\"/><numFmt numFmtId=\"164\"/></numFmts>\
+                      <cellXfs><xf/><xf numFmtId=\"164\"/></cellXfs>";
+        let reader = styled(Some(styles), None).unwrap();
+        // Both Styles are General, the default: no Number Format of their
+        // own.
+        assert_eq!(style_of(&reader, 1).number_format, None);
+    }
+
     // Spec §9.1, [ECMA-376-1] §18.8.29: `name/@val` (`CT_FontName`) is an
     // `ST_Xstring`: its `_xHHHH_` escapes are decoded, as in `formatCode`.
     #[test]

@@ -329,14 +329,16 @@ fn parse_stylesheet<B: BufRead>(
                     }
                     (3, Section::NumFmts) if element.is(MAIN_NS, "numFmt") => {
                         // [ECMA-376-1] §18.8.30 numFmt; formatCode is an
-                        // ST_Xstring.
-                        let id = number(&element, "numFmtId", part)?.unwrap_or(0);
-                        let code = element
-                            .attribute(None, "formatCode")?
-                            .map_or_else(String::new, |code| decode_xstring(&code).into_owned());
-                        lists.reserve(budget, part, code.len())?;
-                        if let Some(old) = lists.num_fmts.insert(id, code) {
-                            lists.charge.give_back(budget, ENTRY_ESTIMATE + old.len());
+                        // ST_Xstring. Spec §9.1 (user decision, #296): one
+                        // without either attribute is ignored.
+                        let id = number(&element, "numFmtId", part)?;
+                        let code = element.attribute(None, "formatCode")?;
+                        if let (Some(id), Some(code)) = (id, code) {
+                            let code = decode_xstring(&code).into_owned();
+                            lists.reserve(budget, part, code.len())?;
+                            if let Some(old) = lists.num_fmts.insert(id, code) {
+                                lists.charge.give_back(budget, ENTRY_ESTIMATE + old.len());
+                            }
                         }
                     }
                     (3, Section::Fonts) if element.is(MAIN_NS, "font") => {
