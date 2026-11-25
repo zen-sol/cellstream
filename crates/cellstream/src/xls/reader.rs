@@ -2071,7 +2071,8 @@ mod tests {
 
     // Spec §5.4, §9.2: ColInfo as `<col>` in xlsx (§9.1): `fHidden` is 0
     // pixels, a range that ends past the grid stops at it, one that starts
-    // past it is skipped; empty, overlapping or backward ranges and widths
+    // past it is skipped; backward ranges are ignored and ranges out of
+    // order sorted (user decision, #296); overlapping ranges and widths
     // after the data are broken, in `select_sheet` or in `next_row`.
     #[test]
     fn column_widths_follow_the_rules_of_xlsx() {
@@ -2093,16 +2094,23 @@ mod tests {
             *width = Some(75);
         }
         assert_eq!(widths, expected);
-        for sheet in [
-            [col_info(3, 2, 256, false), col_info(5, 5, 256, false)],
-            [col_info(0, 3, 256, false), col_info(3, 5, 256, false)],
-            [col_info(4, 5, 256, false), col_info(0, 1, 256, false)],
-        ] {
-            let mut reader = Reader::open(book(&globals, &sheet), ReadOptions::default()).unwrap();
-            let error = reader.select_sheet(0).unwrap_err();
-            assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
-            assert_eq!(error.location().sheet(), Some("Sheet1"));
-        }
+        let sheet = [
+            col_info(4, 5, 4169, false),
+            col_info(3, 2, 2742, false),
+            col_info(0, 1, 2742, false),
+        ];
+        let widths = widths_of(book(&globals, &sheet)).unwrap();
+        let mut expected = vec![None; 256];
+        expected[0] = Some(75);
+        expected[1] = Some(75);
+        expected[4] = Some(114);
+        expected[5] = Some(114);
+        assert_eq!(widths, expected);
+        let sheet = [col_info(0, 3, 256, false), col_info(3, 5, 256, false)];
+        let mut reader = Reader::open(book(&globals, &sheet), ReadOptions::default()).unwrap();
+        let error = reader.select_sheet(0).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+        assert_eq!(error.location().sheet(), Some("Sheet1"));
         let sheet = [number(0, 0, 15, 1.0), col_info(0, 0, 256, false)];
         let error = rows_of(book(&globals, &sheet)).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");

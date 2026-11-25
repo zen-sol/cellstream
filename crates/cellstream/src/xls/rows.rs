@@ -17,7 +17,7 @@ use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use crate::columns::xlsx_pixels;
 use crate::memory::{Charge, MemoryBudget};
-use crate::reader::WidthRange;
+use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::{CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
@@ -99,8 +99,6 @@ pub(super) struct SheetRows {
     done: bool,
     /// The column widths.
     widths: Vec<WidthRange>,
-    /// The last column of the last `ColInfo`, for the order.
-    last_width: Option<u16>,
     /// The merged ranges, read with the rows (spec §5.5).
     merges: Vec<CellRange>,
     /// The masters of the shared and array Formulas (spec §5.2).
@@ -121,7 +119,6 @@ impl SheetRows {
             last: None,
             done: false,
             widths: Vec::new(),
-            last_width: None,
             merges: Vec::new(),
             masters: FormulaMasters::default(),
             last_formula: None,
@@ -253,6 +250,16 @@ impl SheetRows {
                     | kind::LABEL
                     | kind::RSTRING),
                 ) => {
+                    // Spec §9.1, §9.2: sorted, two ranges that overlap are
+                    // broken.
+                    if let Some(range) = sort_widths(&mut self.widths) {
+                        return Err(broken(&format!(
+                            "the columns {} to {} overlap others",
+                            u32::from(range.first) + 1,
+                            u32::from(range.last) + 1
+                        ))
+                        .with_location(self.location()));
+                    }
                     self.done = !self.take(Some(record), records, budget)?;
                     return Ok(());
                 }
@@ -281,17 +288,9 @@ impl SheetRows {
         let mut data = [0; 10];
         records.read(&mut data)?;
         let (first, last, coldx) = (u16_at(&data, 0), u16_at(&data, 2), u16_at(&data, 4));
-        if first > last || self.last_width.is_some_and(|previous| first <= previous) {
-            return Err(Error::new(
-                ErrorKind::Corrupt,
-                format!(
-                    "the xls is broken: the column widths of columns {first} to {last} are empty, overlap or go back"
-                ),
-            )
-            .with_location(self.location()));
-        }
-        self.last_width = Some(last);
-        if first > MAX_COLUMN {
+        // Spec §9.2 (user decision, #296), as `<col>`: backwards is ignored;
+        // out of order is sorted when the widths end.
+        if first > last || first > MAX_COLUMN {
             return Ok(());
         }
         let pixels = if u16_at(&data, 8) & HIDDEN != 0 {
