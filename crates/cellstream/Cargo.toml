@@ -24,3 +24,4 @@ workspace = true
 insta = { version = "1", features = ["glob"] }
 proptest = "1"
 sha2 = "0.11"
+stats_alloc = "0.1"
