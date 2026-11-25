@@ -1,6 +1,11 @@
 //! The csv File Format (spec §9.4).
 
 mod decoder;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the csv writer from sub-part 5.12")
+)]
+mod encoder;
 mod infer;
 mod reader;
 mod tokenizer;
@@ -8,6 +13,20 @@ mod tokenizer;
 pub use reader::Reader;
 
 use crate::error::{Error, ErrorKind, Result};
+
+/// The encoding of the BOM at the start of `bytes`, and its length (spec
+/// §9.4). UTF-32LE before UTF-16LE: FF FE 00 00 is the BOM of UTF-32LE, not
+/// that of UTF-16LE followed by U+0000.
+pub(crate) fn bom_of(bytes: &[u8]) -> Option<(Encoding, usize)> {
+    match bytes {
+        [0xEF, 0xBB, 0xBF, ..] => Some((Encoding::Whatwg(encoding_rs::UTF_8), 3)),
+        [0x00, 0x00, 0xFE, 0xFF, ..] => Some((Encoding::Utf32 { big_endian: true }, 4)),
+        [0xFF, 0xFE, 0x00, 0x00, ..] => Some((Encoding::Utf32 { big_endian: false }, 4)),
+        [0xFE, 0xFF, ..] => Some((Encoding::Whatwg(encoding_rs::UTF_16BE), 2)),
+        [0xFF, 0xFE, ..] => Some((Encoding::Whatwg(encoding_rs::UTF_16LE), 2)),
+        _ => None,
+    }
+}
 
 /// The encoding of a csv: one of WHATWG Encoding, or one of our UTF-32
 /// (spec §9.4).
