@@ -18,13 +18,13 @@ fn open_csv_error(csv: CsvOptions) -> Option<ErrorKind> {
 
 const USAGE: Option<ErrorKind> = Some(ErrorKind::Usage);
 
-/// What valid options give until the csv reader exists (5.6).
-const UNTIL_THE_READER: Option<ErrorKind> = Some(ErrorKind::UnsupportedFormat);
+/// What valid options give: an open csv.
+const VALID: Option<ErrorKind> = None;
 
 // Spec §9.4: the default options are valid.
 #[test]
 fn the_default_options_are_valid() {
-    assert_eq!(open_csv_error(CsvOptions::default()), UNTIL_THE_READER);
+    assert_eq!(open_csv_error(CsvOptions::default()), VALID);
 }
 
 // Spec §9.4: the delimiter is an ASCII character.
@@ -84,7 +84,7 @@ fn a_decimal_separator_other_than_dot_or_comma_is_usage() {
     );
     assert_eq!(
         open_csv_error(CsvOptions::default().decimal_separator(',')),
-        UNTIL_THE_READER
+        VALID
     );
 }
 
@@ -105,7 +105,7 @@ fn whatwg_and_utf_32_labels_are_valid() {
     ] {
         assert_eq!(
             open_csv_error(CsvOptions::default().encoding(label)),
-            UNTIL_THE_READER,
+            VALID,
             "{label:?}"
         );
     }
@@ -139,7 +139,7 @@ fn reading_ignores_the_options_for_writing() {
         .sep_line(true)
         .line_ending(LineEnding::Cr)
         .escape_formulas(true);
-    assert_eq!(open_csv_error(csv), UNTIL_THE_READER);
+    assert_eq!(open_csv_error(csv), VALID);
 }
 
 // Spec §6, §9.4: `open` with csv declared validates like `open_csv`.
