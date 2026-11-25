@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use crate::csv::Encoding;
 use crate::memory::MemoryBudget;
 use crate::{DocumentProperties, Error, ErrorKind, Format, Result};
 
@@ -352,7 +353,7 @@ impl CsvOptions {
                 ),
             ));
         }
-        check_encoding(&self.encoding).map(|_| ())
+        Encoding::for_label(&self.encoding).map(|_| ())
     }
 
     /// Checks the options that apply to writing (spec §9.4).
@@ -362,7 +363,7 @@ impl CsvOptions {
     /// [`ErrorKind::Usage`] for an invalid option.
     pub(crate) fn validate_write(&self) -> Result<()> {
         self.validate_read()?;
-        if self.bom && !check_encoding(&self.encoding)? {
+        if self.bom && !Encoding::for_label(&self.encoding)?.is_unicode() {
             return Err(Error::new(
                 ErrorKind::Usage,
                 format!(
@@ -372,30 +373,6 @@ impl CsvOptions {
             ));
         }
         Ok(())
-    }
-}
-
-/// Checks an encoding label: a WHATWG label other than those of the
-/// replacement encoding, or one of our UTF-32 labels, matched as WHATWG
-/// matches (spec §9.4; WHATWG Encoding 4.2 Names and labels). Gives
-/// whether the encoding is UTF-8, UTF-16 or UTF-32, the ones with a BOM.
-fn check_encoding(label: &str) -> Result<bool> {
-    let trimmed = label.trim_matches(['\t', '\n', '\x0C', '\r', ' ']);
-    let utf_32 = ["utf-32", "utf-32le", "utf-32be"]
-        .iter()
-        .any(|name| trimmed.eq_ignore_ascii_case(name));
-    match encoding_rs::Encoding::for_label_no_replacement(label.as_bytes()) {
-        Some(encoding) => Ok([
-            encoding_rs::UTF_8,
-            encoding_rs::UTF_16LE,
-            encoding_rs::UTF_16BE,
-        ]
-        .contains(&encoding)),
-        None if utf_32 => Ok(true),
-        None => Err(Error::new(
-            ErrorKind::Usage,
-            format!("the csv encoding {label:?} is not a supported label"),
-        )),
     }
 }
 

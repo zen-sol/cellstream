@@ -7,6 +7,7 @@ mod cfb;
 mod cited_sheets;
 mod color;
 mod columns;
+mod csv;
 mod date;
 mod error;
 mod formula;
