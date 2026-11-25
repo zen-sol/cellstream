@@ -94,7 +94,7 @@ impl Manifest {
 }
 
 const HEADER: &str = "\
-# The test corpus (spec §12): the xlsx, xlsm and xls files of other projects,
+# The test corpus (spec §12): the xlsx, xlsm, xls and csv files of other projects,
 # downloaded into corpus/files/<name>/<path> by `cargo xtask corpus fetch`.
 # Only the files, never their test code nor their expected values.
 #
@@ -208,9 +208,9 @@ pub fn fetch(
 }
 
 /// Writes the section of `repo` into `manifest`, pinned to the head of its
-/// default branch, with every xlsx, xlsm and xls of its tree; saves the
+/// default branch, with every xlsx, xlsm, xls and csv of its tree; saves the
 /// files into `dir` on the way. GitHub lists only the paths: no file other
-/// than a spreadsheet is downloaded (clean-room, spec §3). `license`
+/// than a spreadsheet or a csv is downloaded (clean-room, spec §3). `license`
 /// replaces the one of GitHub, and is needed when GitHub cannot tell it.
 pub fn pin(
     manifest: &mut Manifest,
@@ -254,7 +254,7 @@ pub fn pin(
         .filter_map(|entry| entry["path"].as_str())
         .filter(|path| {
             let extension = path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
-            matches!(extension.as_deref(), Some("xlsx" | "xlsm" | "xls"))
+            matches!(extension.as_deref(), Some("xlsx" | "xlsm" | "xls" | "csv"))
         })
         .collect();
     paths.sort_unstable();
@@ -474,19 +474,22 @@ files = [
                     {"path": "data/b.XLSM", "type": "blob"},
                     {"path": "data/a b.xlsx", "type": "blob"},
                     {"path": "data/sub.xlsx", "type": "tree"},
-                    {"path": "data/c.xlsb", "type": "blob"}
+                    {"path": "data/c.xlsb", "type": "blob"},
+                    {"path": "csvs/d.CSV", "type": "blob"},
+                    {"path": "data/e.tsv", "type": "blob"}
                 ]}"#
             }
             u if u == format!("{raw}data/a%20b.xlsx") => "a",
             u if u == format!("{raw}data/b.XLSM") => "b",
             u if u == format!("{raw}data/z.xls") => "abc",
+            u if u == format!("{raw}csvs/d.CSV") => "",
             _ => return Err(format!("404 {url}")),
         };
         Ok(body.as_bytes().to_vec())
     }
 
     #[test]
-    fn pin_writes_the_section_of_the_repo_with_its_spreadsheets() {
+    fn pin_writes_the_section_of_the_repo_with_its_spreadsheets_and_csv() {
         let dir = tempfile::tempdir().unwrap();
         let mut manifest = Manifest { source: Vec::new() };
 
@@ -502,6 +505,7 @@ repo = "owner/Demo"
 commit = "{PINNED}"
 license = "Apache-2.0"
 files = [
+    {{ path = "csvs/d.CSV", sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" }},
     {{ path = "data/a b.xlsx", sha256 = "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb" }},
     {{ path = "data/b.XLSM", sha256 = "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d" }},
     {{ path = "data/z.xls", sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" }},

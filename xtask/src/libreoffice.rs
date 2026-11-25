@@ -318,6 +318,13 @@ pub fn compare_command(root: &Path, work: &Path, report: &Path) -> Result<(), St
         .source
         .iter()
         .flat_map(|source| source.files.iter().map(move |file| (source, file)))
+        // LibreOffice would read a csv with its own rules, not those of
+        // §9.4: no oracle (user decision, 5.15).
+        .filter(|(_, file)| {
+            !Path::new(&file.path)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("csv"))
+        })
         .filter_map(|(source, file)| {
             Some((
                 format!("{}/{}", source.name, file.path),
