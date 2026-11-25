@@ -2358,6 +2358,12 @@ mod tests {
             formula_of("SUM(Table1[Col])+Sheet1!Total"),
             (true, Some("=SUM(Table1[Col])+Sheet1!Total".to_owned()))
         );
+        // Spec §5.2 (user decision, #296): `[0]` is the Workbook itself, so
+        // `[0]!Total` is the name `Total` of the Workbook.
+        assert_eq!(
+            formula_of("SUM([0]!Total)"),
+            (true, Some("=SUM(Total)".to_owned()))
+        );
     }
 
     // Spec §9.1: `<f>` is an `ST_Xstring`, whose `_xHHHH_` escapes are
