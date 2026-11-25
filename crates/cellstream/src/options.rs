@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use crate::memory::MemoryBudget;
-use crate::{DocumentProperties, Format};
+use crate::{DocumentProperties, Error, ErrorKind, Format, Result};
 
 /// Options to open a Workbook for Streaming Read.
 ///
@@ -26,6 +26,7 @@ pub struct ReadOptions {
     pub(crate) temp_dir: Option<PathBuf>,
     pub(crate) raw_dates: bool,
     pub(crate) format: Option<Format>,
+    pub(crate) csv: CsvOptions,
 }
 
 impl Default for ReadOptions {
@@ -35,6 +36,7 @@ impl Default for ReadOptions {
             temp_dir: None,
             raw_dates: false,
             format: None,
+            csv: CsvOptions::default(),
         }
     }
 }
@@ -73,6 +75,13 @@ impl ReadOptions {
         self.format = Some(format);
         self
     }
+
+    /// The options of a csv input, ignored for the other File Formats.
+    #[must_use]
+    pub fn csv(mut self, csv: CsvOptions) -> Self {
+        self.csv = csv;
+        self
+    }
 }
 
 /// Options to create a Workbook with Streaming Write.
@@ -97,6 +106,7 @@ pub struct WriteOptions {
     pub(crate) style_fidelity: StyleFidelity,
     pub(crate) properties: DocumentProperties,
     pub(crate) format: Option<Format>,
+    pub(crate) csv: CsvOptions,
 }
 
 impl Default for WriteOptions {
@@ -107,6 +117,7 @@ impl Default for WriteOptions {
             style_fidelity: StyleFidelity::default(),
             properties: DocumentProperties::default(),
             format: None,
+            csv: CsvOptions::default(),
         }
     }
 }
@@ -154,6 +165,275 @@ impl WriteOptions {
         self.format = Some(format);
         self
     }
+
+    /// The options of a csv output, ignored for the other File Formats.
+    #[must_use]
+    pub fn csv(mut self, csv: CsvOptions) -> Self {
+        self.csv = csv;
+        self
+    }
+}
+
+/// The options of csv, for reading and for writing (spec §9.4).
+///
+/// Nothing is detected automatically except the BOM and the `sep=` line.
+/// Opening or creating a csv with invalid options gives
+/// [`ErrorKind::Usage`]; the options for writing only are ignored when
+/// reading, [`infer_types`](Self::infer_types) is ignored when writing.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{CsvOptions, LineEnding, ReadOptions};
+///
+/// let csv = CsvOptions::default()
+///     .delimiter(';')
+///     .decimal_separator(',')
+///     .encoding("windows-1252")
+///     .line_ending(LineEnding::Lf)
+///     .infer_types(true);
+/// let options = ReadOptions::default().csv(csv);
+/// # let _ = options;
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent switches of spec §9.4, set through builders"
+)]
+pub struct CsvOptions {
+    pub(crate) delimiter: Option<char>,
+    pub(crate) enclosure: char,
+    pub(crate) escape: Option<char>,
+    pub(crate) encoding: String,
+    pub(crate) line_ending: LineEnding,
+    pub(crate) sep_line: bool,
+    pub(crate) bom: bool,
+    pub(crate) infer_types: bool,
+    pub(crate) decimal_separator: char,
+    pub(crate) escape_formulas: bool,
+}
+
+impl Default for CsvOptions {
+    fn default() -> Self {
+        Self {
+            delimiter: None,
+            enclosure: '"',
+            escape: None,
+            encoding: "UTF-8".to_owned(),
+            line_ending: LineEnding::CrLf,
+            sep_line: false,
+            bom: false,
+            infer_types: false,
+            decimal_separator: '.',
+            escape_formulas: false,
+        }
+    }
+}
+
+impl CsvOptions {
+    /// The field delimiter, an ASCII character other than CR and LF. By
+    /// default the one of a `sep=` line when reading, otherwise `,`; an
+    /// explicit delimiter makes a `sep=` line a data row.
+    #[must_use]
+    pub fn delimiter(mut self, delimiter: char) -> Self {
+        self.delimiter = Some(delimiter);
+        self
+    }
+
+    /// The enclosure, an ASCII character other than CR and LF; `"` by
+    /// default. Inside an enclosed field it is doubled.
+    #[must_use]
+    pub fn enclosure(mut self, enclosure: char) -> Self {
+        self.enclosure = enclosure;
+        self
+    }
+
+    /// The escape, an ASCII character other than CR and LF; off by default.
+    /// Inside an enclosed field it gives the character after it.
+    #[must_use]
+    pub fn escape(mut self, escape: char) -> Self {
+        self.escape = Some(escape);
+        self
+    }
+
+    /// The WHATWG label of the encoding, or `utf-32`, `utf-32le` or
+    /// `utf-32be`; `UTF-8` by default. A BOM wins over it when reading.
+    #[must_use]
+    pub fn encoding(mut self, label: impl Into<String>) -> Self {
+        self.encoding = label.into();
+        self
+    }
+
+    /// The end of each written record; [`LineEnding::CrLf`] by default.
+    /// Writing only.
+    #[must_use]
+    pub fn line_ending(mut self, line_ending: LineEnding) -> Self {
+        self.line_ending = line_ending;
+        self
+    }
+
+    /// Writes a `sep=` line with the delimiter first. Off by default;
+    /// writing only.
+    #[must_use]
+    pub fn sep_line(mut self, sep_line: bool) -> Self {
+        self.sep_line = sep_line;
+        self
+    }
+
+    /// Writes the BOM of a Unicode encoding (UTF-8, UTF-16, UTF-32). Off by
+    /// default; writing only.
+    #[must_use]
+    pub fn bom(mut self, bom: bool) -> Self {
+        self.bom = bom;
+        self
+    }
+
+    /// Type Inference: recognises the forms the csv writer produces instead
+    /// of reading every field as a String. Off by default; reading only.
+    #[must_use]
+    pub fn infer_types(mut self, infer_types: bool) -> Self {
+        self.infer_types = infer_types;
+        self
+    }
+
+    /// The decimal separator of Numbers, `.` (the default) or `,`.
+    #[must_use]
+    pub fn decimal_separator(mut self, separator: char) -> Self {
+        self.decimal_separator = separator;
+        self
+    }
+
+    /// Prefixes `'` to a String that starts with `=`, `+`, `-`, `@`, tab or
+    /// CR, so that a spreadsheet does not run it as a formula. Off by
+    /// default; writing only.
+    #[must_use]
+    pub fn escape_formulas(mut self, escape_formulas: bool) -> Self {
+        self.escape_formulas = escape_formulas;
+        self
+    }
+
+    /// Checks the options that apply to reading (spec §9.4).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for an invalid option.
+    pub(crate) fn validate_read(&self) -> Result<()> {
+        if let Some(delimiter) = self.delimiter {
+            check_character("delimiter", delimiter)?;
+        }
+        check_character("enclosure", self.enclosure)?;
+        if let Some(escape) = self.escape {
+            check_character("escape", escape)?;
+        }
+        // A null delimiter is checked as the `,` it falls back to.
+        let delimiter = self.delimiter.unwrap_or(',');
+        let clash = if delimiter == self.enclosure {
+            Some("delimiter and enclosure")
+        } else if self.escape == Some(delimiter) {
+            Some("delimiter and escape")
+        } else if self.escape == Some(self.enclosure) {
+            Some("enclosure and escape")
+        } else {
+            None
+        };
+        if let Some(pair) = clash {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                format!("the csv {pair} are the same character"),
+            ));
+        }
+        if !matches!(self.decimal_separator, '.' | ',') {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                format!(
+                    "the csv decimal separator {:?} is neither '.' nor ','",
+                    self.decimal_separator
+                ),
+            ));
+        }
+        check_encoding(&self.encoding).map(|_| ())
+    }
+
+    /// Checks the options that apply to writing (spec §9.4).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for an invalid option.
+    pub(crate) fn validate_write(&self) -> Result<()> {
+        self.validate_read()?;
+        if self.bom && !check_encoding(&self.encoding)? {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                format!(
+                    "a BOM needs UTF-8, UTF-16 or UTF-32, but the csv encoding is {:?}",
+                    self.encoding
+                ),
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Checks an encoding label: a WHATWG label other than those of the
+/// replacement encoding, or one of our UTF-32 labels, matched as WHATWG
+/// matches (spec §9.4; WHATWG Encoding 4.2 Names and labels). Gives
+/// whether the encoding is UTF-8, UTF-16 or UTF-32, the ones with a BOM.
+fn check_encoding(label: &str) -> Result<bool> {
+    let trimmed = label.trim_matches(['\t', '\n', '\x0C', '\r', ' ']);
+    let utf_32 = ["utf-32", "utf-32le", "utf-32be"]
+        .iter()
+        .any(|name| trimmed.eq_ignore_ascii_case(name));
+    match encoding_rs::Encoding::for_label_no_replacement(label.as_bytes()) {
+        Some(encoding) => Ok([
+            encoding_rs::UTF_8,
+            encoding_rs::UTF_16LE,
+            encoding_rs::UTF_16BE,
+        ]
+        .contains(&encoding)),
+        None if utf_32 => Ok(true),
+        None => Err(Error::new(
+            ErrorKind::Usage,
+            format!("the csv encoding {label:?} is not a supported label"),
+        )),
+    }
+}
+
+/// Checks a delimiter, enclosure or escape: ASCII, never CR or LF.
+fn check_character(option: &str, character: char) -> Result<()> {
+    if !character.is_ascii() {
+        return Err(Error::new(
+            ErrorKind::Usage,
+            format!("the csv {option} {character:?} is not an ASCII character"),
+        ));
+    }
+    if matches!(character, '\r' | '\n') {
+        return Err(Error::new(
+            ErrorKind::Usage,
+            format!("the csv {option} cannot be CR or LF"),
+        ));
+    }
+    Ok(())
+}
+
+/// The end of a written csv record.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::LineEnding;
+///
+/// assert_eq!(LineEnding::default(), LineEnding::CrLf);
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum LineEnding {
+    /// CR LF, as Excel writes.
+    #[default]
+    CrLf,
+    /// LF.
+    Lf,
+    /// CR.
+    Cr,
 }
 
 /// How faithful a written Style must be when the File Format cannot

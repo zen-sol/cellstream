@@ -238,8 +238,9 @@ impl<R: Read> Reader<R> {
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, or a format
-    ///   other than csv declared in `options`;
+    /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, invalid
+    ///   [`CsvOptions`](crate::CsvOptions), or a format other than csv
+    ///   declared in `options`;
     /// - [`ErrorKind::UnsupportedFormat`] until the csv reader exists.
     #[expect(
         clippy::needless_pass_by_value,
@@ -248,6 +249,7 @@ impl<R: Read> Reader<R> {
     pub fn open_csv(source: R, options: ReadOptions) -> Result<Self> {
         drop(source);
         MemoryBudget::new(options.memory_budget)?;
+        options.csv.validate_read()?;
         match options.format {
             Some(Format::Csv) | None => Err(no_reader(Format::Csv)),
             Some(other) => Err(Error::new(
