@@ -7,6 +7,7 @@ use super::Encoding;
 use crate::error::{Error, ErrorKind, Result};
 
 /// The bytes of a csv output, one piece of text at a time.
+#[derive(Clone)]
 pub(crate) struct Encoder {
     encoding: Encoding,
     /// The BOM written first, empty without one.
