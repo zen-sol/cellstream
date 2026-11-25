@@ -136,18 +136,10 @@ impl<R: Read> Decoder<R> {
             }
             end += read;
         }
-        // UTF-32LE before UTF-16LE: FF FE 00 00 is the BOM of UTF-32LE, not
-        // that of UTF-16LE followed by U+0000 (spec §9.4).
-        let (bom, start) = match self.raw[..end] {
-            [0xEF, 0xBB, 0xBF, ..] => (Some(Encoding::Whatwg(encoding_rs::UTF_8)), 3),
-            [0x00, 0x00, 0xFE, 0xFF, ..] => (Some(Encoding::Utf32 { big_endian: true }), 4),
-            [0xFF, 0xFE, 0x00, 0x00, ..] => (Some(Encoding::Utf32 { big_endian: false }), 4),
-            [0xFE, 0xFF, ..] => (Some(Encoding::Whatwg(encoding_rs::UTF_16BE)), 2),
-            [0xFF, 0xFE, ..] => (Some(Encoding::Whatwg(encoding_rs::UTF_16LE)), 2),
-            _ => (None, 0),
-        };
-        if let Some(bom) = bom {
+        let mut start = 0;
+        if let Some((bom, length)) = super::bom_of(&self.raw[..end]) {
             self.encoding = bom;
+            start = length;
         }
         self.inner = Some(match self.encoding {
             Encoding::Whatwg(encoding) => {
