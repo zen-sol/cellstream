@@ -1,0 +1,12 @@
+# rust-analyzer, for the editor and for the LSP of Claude Code.
+
+# A target directory of its own (target/rust-analyzer): on Windows the
+# proc-macro server keeps the DLLs it loads locked, and with the shared
+# target/debug `cargo test` could not rebuild them (#311).
+[cargo]
+targetDir = true
+
+# The lints of the CI as diagnostics right after an edit, not only at
+# scripts/check (#311).
+[check]
+command = "clippy"
