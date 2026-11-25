@@ -8,7 +8,7 @@ Si implementa solo dalle specifiche pubbliche ([ADR 0001](docs/adr/0001-clean-ro
 
 ## Dove stanno le cose
 
-- [docs/spec/v1.md](docs/spec/v1.md): la spec, fonte di verità. Una lacuna o una contraddizione è una domanda per l'utente, mai un'ipotesi.
+- [docs/spec/v1.md](docs/spec/v1.md): la spec, fonte di verità. Una lacuna o una contraddizione è una domanda per l'utente, mai un'ipotesi. Ogni voce è una riga lunga: si legge una sezione con `python scripts/spec.py 9.2`, o solo le sue righe con una parola con `python scripts/spec.py 9.2 MulRk`.
 - [GLOSSARY.md](GLOSSARY.md): i nomi pubblici usano questi termini così come sono.
 - [docs/adr/](docs/adr/): le decisioni architetturali.
 - [crates/cellstream/tests/files/excel/](crates/cellstream/tests/files/excel/README.md): le fixture salvate da Excel desktop e i fatti ricavati.
