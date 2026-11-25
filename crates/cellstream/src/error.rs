@@ -150,8 +150,12 @@ impl fmt::Display for Error {
         if let Some(part) = &location.part {
             parts.push(format!("part '{part}'"));
         }
-        if let Some(offset) = location.offset {
-            parts.push(format!("offset {offset}"));
+        match location.offset {
+            Some(line) if location.offset_is_line => {
+                parts.push(format!("line {}", u128::from(line) + 1));
+            }
+            Some(offset) => parts.push(format!("offset {offset}")),
+            None => {}
         }
         if !parts.is_empty() {
             write!(f, " ({})", parts.join(", "))?;
@@ -235,6 +239,8 @@ pub struct Location {
     column: Option<u16>,
     part: Option<String>,
     offset: Option<u64>,
+    /// `offset` is the physical line of a csv, shown 1-based.
+    offset_is_line: bool,
 }
 
 impl Location {
@@ -270,6 +276,15 @@ impl Location {
     #[must_use]
     pub(crate) fn with_offset(mut self, offset: u64) -> Self {
         self.offset = Some(offset);
+        self
+    }
+
+    /// Sets the 0-based physical line of a csv as the offset; the message
+    /// shows it 1-based (`line 7`, spec §9.4).
+    #[must_use]
+    pub(crate) fn with_line(mut self, line: u64) -> Self {
+        self.offset = Some(line);
+        self.offset_is_line = true;
         self
     }
 }
