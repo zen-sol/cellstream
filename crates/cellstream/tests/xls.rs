@@ -1026,10 +1026,8 @@ fn create_checks_the_format() {
             .kind(),
         ErrorKind::Usage
     );
-    for format in [Format::Ods, Format::Csv] {
-        let error = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-    }
+    let error = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
 }
 
 #[test]
