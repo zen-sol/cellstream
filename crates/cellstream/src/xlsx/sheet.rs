@@ -224,7 +224,10 @@ impl<R: Read + Seek> SheetReader<R> {
                             let index = self.last_row.unwrap_or(0);
                             let column = match element.attribute(None, "r")? {
                                 Some(reference) => {
-                                    let (at_row, column) = parse_reference(&reference).ok_or_else(|| {
+                                    // Spec §9.1 (user decision, #296): trimmed,
+                                    // as the other numbers of a Cell.
+                                    let reference = reference.trim();
+                                    let (at_row, column) = parse_reference(reference).ok_or_else(|| {
                                         fault(
                                             &self.sheet,
                                             &self.part,
@@ -314,7 +317,15 @@ impl<R: Read + Seek> SheetReader<R> {
                                 } else if element.is(MAIN_NS, "v") {
                                     cell.in_v = true;
                                     cell.has_v = true;
-                                } else if element.is(MAIN_NS, "is") {
+                                } else if element.is(MAIN_NS, "is")
+                                    && cell.kind.as_deref() == Some("inlineStr")
+                                {
+                                    // Spec §9.1 (user decision, #296): `<is>`
+                                    // counts only in an `inlineStr`, and
+                                    // wins over a `<v>`.
+                                    if !cell.has_is {
+                                        self.text.clear();
+                                    }
                                     cell.in_is = true;
                                     cell.has_is = true;
                                 }
@@ -340,7 +351,9 @@ impl<R: Read + Seek> SheetReader<R> {
                     };
                     let target = if state.in_f {
                         Some((&mut self.formula, &mut self.formula_charge))
-                    } else if state.in_v || state.in_t {
+                    } else if (state.in_v && !state.has_is) || state.in_t {
+                        // A `<v>` after the `<is>` of an `inlineStr` does
+                        // not count.
                         Some((&mut self.text, &mut self.text_charge))
                     } else {
                         None
@@ -751,6 +764,9 @@ fn finish_cell<R: Read + Seek>(
     let known = matches!(kind, "n" | "b" | "e" | "s" | "str" | "inlineStr" | "d");
     let value = match kind {
         _ if known && !state.has_v && !state.has_is => Value::Empty,
+        // Spec §9.1 (user decision, #296): an empty `inlineStr` is Empty,
+        // unlike the empty string of a `t="str"`.
+        "inlineStr" if text.is_empty() => Value::Empty,
         // Spec §9.1 (user decision): an `inlineStr` with its text in `<v>`
         // instead of `<is>` reads too.
         "str" | "inlineStr" => {

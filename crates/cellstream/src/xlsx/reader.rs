@@ -1835,6 +1835,39 @@ mod tests {
         );
     }
 
+    // Spec §9.1 (user decisions, #296): a Cell reference is trimmed; `<is>`
+    // counts only in an `inlineStr`, where it wins over `<v>`; an empty
+    // `inlineStr` is Empty.
+    #[test]
+    fn inline_strings_and_references_read_alike() {
+        let rows = rows_of(
+            "<row r=\"1\">\
+             <c r=\" A1 \"><v>1</v></c>\
+             <c r=\"B1\" t=\"n\"><is><t>5</t></is></c>\
+             <c r=\"C1\" t=\"n\"><v>2</v><is><t>5</t></is></c>\
+             <c r=\"D1\" t=\"inlineStr\"><v>v</v><is><t>is</t></is></c>\
+             <c r=\"E1\" t=\"inlineStr\"><is><t>is</t></is><v>v</v></c>\
+             <c r=\"F1\" t=\"inlineStr\"><is/></c>\
+             <c r=\"G1\" t=\"inlineStr\"><is><t></t></is></c>\
+             <c r=\"H1\" t=\"inlineStr\"><v>v</v></c>\
+             </row>",
+        )
+        .unwrap();
+        assert_eq!(
+            rows,
+            [(
+                0,
+                vec![
+                    cell(0, Value::Number(1.0), 0),
+                    cell(2, Value::Number(2.0), 0),
+                    cell(3, Value::String("is"), 0),
+                    cell(4, Value::String("is"), 0),
+                    cell(7, Value::String("v"), 0),
+                ]
+            )]
+        );
+    }
+
     // Spec §9.0, §9.1: without `r` rows and Cells go on in sequence; a row
     // without present Cells is skipped; an empty Cell is present only with a
     // Style that has an attribute.
