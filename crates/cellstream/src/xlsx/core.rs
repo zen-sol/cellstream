@@ -6,8 +6,8 @@ use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::corrupt;
-use super::iso8601::{self, digits};
 use super::package::DECLARATION;
+use crate::iso8601::{self, digits};
 use crate::memory::{Charge, MemoryBudget};
 use crate::serial::{civil_from_days, days_from_unix_epoch};
 use crate::xml::{check_xml_text, push_text};

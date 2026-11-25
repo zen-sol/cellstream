@@ -1,19 +1,97 @@
 //! Type Inference: the Value of a csv field from its text, recognising only
 //! the forms the csv writer produces (spec §9.4).
 
-use crate::Value;
+use crate::iso8601::{self, digits};
+use crate::{DateTime, Duration, ErrorValue, Value};
 
-/// The Value of the non-empty `field`: a Number if the whole text has the
-/// form of one, with `decimal_separator`, else a String (spec §9.4).
+/// The Value of the non-empty `field`: a Number (with `decimal_separator`),
+/// Bool, Error Value, Date, [`DateTime`] or Duration if the whole text has the
+/// form the csv writer gives it, else a String (spec §9.4).
 pub(super) fn infer(field: &str, decimal_separator: char) -> Value<'_> {
-    let number = match number_form(field.as_bytes(), decimal_separator) {
-        Some(NumberForm::Integer) => parse_integer(field),
-        Some(NumberForm::Decimal) => parse(field, decimal_separator),
-        None => None,
+    number(field, decimal_separator)
+        .map(Value::Number)
+        .or_else(|| bool(field).map(Value::Bool))
+        .or_else(|| error(field).map(Value::Error))
+        .or_else(|| iso8601::date(field, false).map(Value::Date))
+        .or_else(|| date_time(field).map(Value::DateTime))
+        .or_else(|| duration(field).map(Value::Duration))
+        .unwrap_or(Value::String(field))
+}
+
+/// The Duration of `h:mm:ss` with an optional `-` and fraction, `None`
+/// beyond the microseconds of an `i64` (spec §9.4).
+fn duration(text: &str) -> Option<Duration> {
+    let (negative, magnitude) = match text.strip_prefix('-') {
+        Some(magnitude) => (true, magnitude),
+        None => (false, text),
     };
-    match number {
-        Some(number) => Value::Number(number),
-        None => Value::String(field),
+    let (hours, minute, second, micros) = clock(magnitude)?;
+    if hours.is_empty() || !hours.bytes().all(|digit| digit.is_ascii_digit()) {
+        return None;
+    }
+    // Hours beyond a `u64` are beyond an `i64` of microseconds too; within
+    // it, the `i128` below does not overflow.
+    let hours: u64 = hours.parse().ok()?;
+    let seconds = (i128::from(hours) * 60 + i128::from(minute)) * 60 + i128::from(second);
+    let total = seconds * 1_000_000 + i128::from(micros);
+    let total = if negative { -total } else { total };
+    i64::try_from(total).ok().map(Duration::from_micros)
+}
+
+/// The [`DateTime`] of a date, `T` or a space, and `hh:mm:ss` with an optional
+/// fraction (spec §9.4 Q7); hour 24 and time zones are not allowed.
+fn date_time(text: &str) -> Option<DateTime> {
+    let (date, time) = text.split_once(['T', ' '])?;
+    let date = iso8601::date(date, false)?;
+    let (hours, minute, second, micros) = clock(time)?;
+    let hour = u8::try_from(digits(hours, 2)?).ok()?;
+    DateTime::new(date, hour, minute, second, micros)
+}
+
+/// The parts of `h:mm:ss` with an optional `.` and 1 to 9 digits: the
+/// unchecked hours, the minute and the second from 0 to 59, the fraction
+/// truncated to microseconds (spec §9.4 Q7).
+fn clock(text: &str) -> Option<(&str, u8, u8, u32)> {
+    let (clock, micros) = match text.split_once('.') {
+        Some((clock, fraction)) if fraction.len() <= 9 => (clock, iso8601::micros(fraction)?),
+        Some(_) => return None,
+        None => (text, 0),
+    };
+    let (hours, rest) = clock.split_once(':')?;
+    let (minute, second) = rest.split_once(':')?;
+    let minute = u8::try_from(digits(minute, 2)?).ok()?;
+    let second = u8::try_from(digits(second, 2)?).ok()?;
+    (minute < 60 && second < 60).then_some((hours, minute, second, micros))
+}
+
+/// The known Error Value of `text`, in any case (spec §9.4 Q8): the known
+/// codes are all upper case.
+fn error(text: &str) -> Option<ErrorValue> {
+    if !text.starts_with('#') {
+        return None;
+    }
+    match ErrorValue::from_code(&text.to_ascii_uppercase()) {
+        ErrorValue::Other(_) => None,
+        known => Some(known),
+    }
+}
+
+/// The Number of `text` in the form of spec §9.4 Q6.
+fn number(text: &str, decimal_separator: char) -> Option<f64> {
+    match number_form(text.as_bytes(), decimal_separator)? {
+        NumberForm::Integer => parse_integer(text),
+        NumberForm::Decimal => parse(text, decimal_separator),
+    }
+}
+
+/// The Bool of `TRUE` or `FALSE`, in any case (spec §9.4).
+fn bool(text: &str) -> Option<bool> {
+    if text.eq_ignore_ascii_case("TRUE") {
+        Some(true)
+    } else if text.eq_ignore_ascii_case("FALSE") {
+        Some(false)
+    } else {
+        None
     }
 }
 
@@ -93,13 +171,18 @@ fn strip_digits(text: &[u8]) -> Option<&[u8]> {
 #[cfg(test)]
 mod tests {
     use crate::csv::Reader;
-    use crate::{CsvOptions, ReadOptions, Value};
+    use crate::{CsvOptions, Date, DateTime, Duration, ErrorValue, ReadOptions, Value};
 
-    /// The Value of a field: a Number, or the text of a String.
+    /// The Value of a field, owned.
     #[derive(Debug, PartialEq)]
     enum Field {
         Number(f64),
         String(String),
+        Bool(bool),
+        Error(ErrorValue),
+        Date(Date),
+        DateTime(DateTime),
+        Duration(Duration),
     }
 
     /// The Value of the one field in `input`, read with Type Inference,
@@ -115,7 +198,12 @@ mod tests {
         match row.get(0).unwrap().value() {
             Value::Number(number) => Field::Number(number),
             Value::String(text) => Field::String(text.to_owned()),
-            other => panic!("neither a Number nor a String: {other:?}"),
+            Value::Bool(value) => Field::Bool(value),
+            Value::Error(value) => Field::Error(value),
+            Value::Date(value) => Field::Date(value),
+            Value::DateTime(value) => Field::DateTime(value),
+            Value::Duration(value) => Field::Duration(value),
+            other => panic!("not a Value of the csv: {other:?}"),
         }
     }
 
@@ -245,5 +333,163 @@ mod tests {
         reader.select_sheet(0).unwrap();
         let row = reader.next_row().unwrap().unwrap();
         assert_eq!(row.get(0).unwrap().value(), Value::String("42"));
+    }
+
+    // Spec §9.4: `TRUE` and `FALSE`, without distinction between upper and
+    // lower case.
+    #[test]
+    fn true_and_false_are_bools() {
+        assert_eq!(field("TRUE"), Field::Bool(true));
+        assert_eq!(field("false"), Field::Bool(false));
+        assert_eq!(field("tRuE"), Field::Bool(true));
+        for text in ["T", "yes", "1TRUE", "TRUE ", "VERO", "\u{130}TRUE"] {
+            assert_eq!(field(text), Field::String(text.into()), "{text:?}");
+        }
+    }
+
+    // Spec §9.4 Q8: the known Error Values of §5.1, in any case; an unknown
+    // code stays String.
+    #[test]
+    fn known_error_codes_are_error_values() {
+        assert_eq!(field("#N/A"), Field::Error(ErrorValue::Na));
+        assert_eq!(field("#n/a"), Field::Error(ErrorValue::Na));
+        assert_eq!(field("#Div/0!"), Field::Error(ErrorValue::Div0));
+        assert_eq!(
+            field("#getting_data"),
+            Field::Error(ErrorValue::GettingData)
+        );
+        assert_eq!(field("#UNKNOWN!"), Field::Error(ErrorValue::Unknown));
+        for text in ["#FOO", "#N/A ", "#N/", "N/A", "#NAME", "##N/A"] {
+            assert_eq!(field(text), Field::String(text.into()), "{text:?}");
+        }
+    }
+
+    // Spec §9.4: `2024-03-01`, the year always in 4 digits (`0001`–`9999`);
+    // a date the model does not have stays String. A Date is never a Number.
+    #[test]
+    fn a_date_has_a_four_digit_year() {
+        let date = |year, month, day| Field::Date(Date::new(year, month, day).unwrap());
+        assert_eq!(field("2024-03-01"), date(2024, 3, 1));
+        assert_eq!(field("0001-01-01"), date(1, 1, 1));
+        assert_eq!(field("9999-12-31"), date(9999, 12, 31));
+        assert_eq!(field("2024-02-29"), date(2024, 2, 29));
+        for text in [
+            "0000-01-01",
+            "24-03-01",
+            "02024-03-01",
+            "2024-3-1",
+            "2024-03",
+            "2024-02-30",
+            "2023-02-29",
+            "2024-13-01",
+            "2024/03/01",
+            "-2024-03-01",
+            "2024-03-01 ",
+            "2024-03-01T",
+            "２０２４-03-01",
+        ] {
+            assert_eq!(field(text), Field::String(text.into()), "{text:?}");
+        }
+    }
+
+    fn date_time(hour: u8, minute: u8, second: u8, microsecond: u32) -> Field {
+        let date = Date::new(2024, 3, 1).unwrap();
+        Field::DateTime(DateTime::new(date, hour, minute, second, microsecond).unwrap())
+    }
+
+    // Spec §9.4 Q7: a date, `T` or a space, `hh:mm:ss` with the seconds,
+    // then an optional fraction of 1 to 9 digits, truncated to the
+    // microsecond.
+    #[test]
+    fn a_date_time_has_seconds_and_an_optional_fraction() {
+        assert_eq!(field("2024-03-01 13:45:00"), date_time(13, 45, 0, 0));
+        assert_eq!(field("2024-03-01T00:00:59"), date_time(0, 0, 59, 0));
+        assert_eq!(
+            field("2024-03-01 23:59:59.5"),
+            date_time(23, 59, 59, 500_000)
+        );
+        assert_eq!(
+            field("2024-03-01 13:45:00.123456789"),
+            date_time(13, 45, 0, 123_456)
+        );
+        assert_eq!(field("2024-03-01 13:45:00.000001"), date_time(13, 45, 0, 1));
+    }
+
+    // Spec §9.4 Q7: hour 24, a time zone and `Z` leave a String, and so do
+    // the other forms the writer does not give.
+    #[test]
+    fn other_date_times_stay_strings() {
+        for text in [
+            "2024-03-01 24:00:00",
+            "2024-03-01T13:45:00Z",
+            "2024-03-01T13:45:00+01:00",
+            "2024-03-01 13:45:00.5Z",
+            "2024-03-01t13:45:00",
+            "2024-03-01  13:45:00",
+            "2024-03-01\t13:45:00",
+            "2024-03-01 13:45",
+            "2024-03-01 13:45:00.",
+            "2024-03-01 13:45:00.1234567890",
+            "2024-03-01 13:45:00,5",
+            "2024-03-01 1:45:00",
+            "2024-03-01 13:60:00",
+            "2024-03-01 13:45:60",
+            "2024-03-01 13:45:00 ",
+            "2024-02-30 13:45:00",
+            "2024-03-01 13:45:00:00",
+        ] {
+            assert_eq!(field(text), Field::String(text.into()), "{text:?}");
+        }
+    }
+
+    fn duration(micros: i64) -> Field {
+        Field::Duration(Duration::from_micros(micros))
+    }
+
+    // Spec §9.4: `h:mm:ss`, `-` optional, hours with at least one digit
+    // (also `01`), minutes and seconds from 00 to 59, the fraction as for a
+    // DateTime; up to the microseconds of an `i64`.
+    #[test]
+    fn a_duration_has_hours_minutes_and_seconds() {
+        let hour = 3_600_000_000;
+        assert_eq!(field("36:30:00"), duration(36 * hour + hour / 2));
+        assert_eq!(field("-36:30:00"), duration(-36 * hour - hour / 2));
+        assert_eq!(field("0:30:00"), duration(hour / 2));
+        assert_eq!(field("01:00:00"), duration(hour));
+        assert_eq!(field("0:00:59.5"), duration(59_500_000));
+        assert_eq!(field("-0:00:00.000001"), duration(-1));
+        assert_eq!(field("-0:00:00"), duration(0));
+        assert_eq!(field("2562047788:00:54.775807"), duration(i64::MAX));
+        assert_eq!(field("-2562047788:00:54.775808"), duration(i64::MIN));
+    }
+
+    // Spec §9.4: `12:30` stays String, and so does a Duration beyond the
+    // microseconds of an `i64`.
+    #[test]
+    fn other_durations_stay_strings() {
+        for text in [
+            "12:30",
+            "1:2:03",
+            "1:02:3",
+            "1:60:00",
+            "1:00:60",
+            ":00:00",
+            "-:00:00",
+            "+1:00:00",
+            "--1:00:00",
+            " 1:00:00",
+            "1:00:00.",
+            "1:00:00.1234567890",
+            "1:00:00:00",
+            "1h:00:00",
+            "١:00:00",
+            "2562047788:00:54.775808",
+            "-2562047788:00:54.775809",
+            "99999999999999999999:00:00",
+            "99999999999999999999999999999999999:00:00",
+            "999999999999999999999999999999999999999999:00:00",
+        ] {
+            assert_eq!(field(text), Field::String(text.into()), "{text:?}");
+        }
     }
 }
