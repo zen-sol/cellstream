@@ -20,7 +20,7 @@ powershell -ExecutionPolicy Bypass -File crates\cellstream\tests\files\excel\mak
 powershell -ExecutionPolicy Bypass -File crates\cellstream\tests\files\excel\make-fixtures.ps1 -Only values,styles
 ```
 
-Lo script scrive `generation-log.json`: build e lingua di Excel, separatori, DPI e la tabella delle larghezze misurate. Il log si committa con i file. Rigenerare cambia i byte (Excel registra date e versioni): si rigenera solo quando serve una fixture nuova, mai per abitudine.
+Lo script scrive `generation-log.json`: build e lingua di Excel, separatori, DPI e la tabella delle larghezze misurate. Gira in strict mode, e una fixture che fallisce non ferma le altre: il suo errore, con la riga, va a schermo e nel campo `failed` del log, e alla fine lo script esce con 1 ([#311](https://github.com/zen-sol/cellstream/issues/311)). Il log si committa con i file. Rigenerare cambia i byte (Excel registra date e versioni): si rigenera solo quando serve una fixture nuova, mai per abitudine.
 
 ## Le fixture
 

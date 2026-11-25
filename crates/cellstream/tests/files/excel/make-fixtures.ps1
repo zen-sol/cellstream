@@ -20,6 +20,12 @@ param(
 $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 $ErrorActionPreference = 'Stop'
+# An unset variable, a missing property or an index past an array fail at
+# once, where they happen, not later as a null (#311).
+Set-StrictMode -Version Latest
+# Read in the `finally` and at the end, even when Excel never started.
+$xl = $null
+$failed = @()
 $Out = $PSScriptRoot
 $Missing = [Type]::Missing
 
@@ -1022,9 +1028,22 @@ $builders = [ordered]@{
     'sst-rich-continue' = ${function:Build-SstRichContinue}; 'formula-names' = ${function:Build-FormulaNames}
     'shared-formulas' = ${function:Build-SharedFormulas}; 'array-formulas' = ${function:Build-ArrayFormulas}
 }
+# A fixture that fails does not stop the others: its error and line go to
+# the log and to the screen, its open workbooks are closed, and the script
+# ends with exit code 1, so that one run shows every problem (#311).
 foreach ($k in $builders.Keys) {
-    if (Test-Wanted $k) { Write-Host $k; & $builders[$k] }
+    if (-not (Test-Wanted $k)) { continue }
+    Write-Host $k
+    try {
+        & $builders[$k]
+    } catch {
+        $where = "line $($_.InvocationInfo.ScriptLineNumber)"
+        $failed += "${k}: $where`: $($_.Exception.Message)"
+        Write-Warning "$k failed at ${where}: $($_.Exception.Message)"
+        foreach ($open in @($xl.Workbooks)) { $open.Close($false) }
+    }
 }
+$log['failed'] = $failed
 
 $logName = if ($Only.Count -eq 0) { 'generation-log.json' } else { "generation-log-$($Only -join '-').json" }
 $log | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $Out $logName) -Encoding UTF8
@@ -1040,4 +1059,8 @@ Write-Host "log: $logName"
         Write-Host "display scaling -> $startScale%"
         Restore-Dpi $startDpi $restoreGuess
     }
+}
+if ($failed.Count -gt 0) {
+    Write-Warning "$($failed.Count) fixture(s) failed: $($failed -join '; ')"
+    exit 1
 }
