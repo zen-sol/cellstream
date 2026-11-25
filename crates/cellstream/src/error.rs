@@ -62,6 +62,15 @@ impl Error {
         self
     }
 
+    /// Changes the location with `change`, keeping what it does not set; a
+    /// shared error is copied first.
+    #[must_use]
+    pub(crate) fn map_location(mut self, change: impl FnOnce(Location) -> Location) -> Self {
+        let inner = Arc::make_mut(&mut self.inner);
+        inner.location = change(std::mem::take(&mut inner.location));
+        self
+    }
+
     /// Sets the underlying cause; a shared error is copied first.
     #[must_use]
     pub(crate) fn with_source(

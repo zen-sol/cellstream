@@ -1,0 +1,567 @@
+//! The tokenizer of a csv: the characters of the decoder as records and
+//! fields (spec §9.4).
+
+use std::io::Read;
+
+use super::decoder::Decoder;
+use crate::error::{Error, ErrorKind, Location, Result};
+use crate::memory::{Charge, MemoryBudget, grown};
+use crate::options::CsvOptions;
+
+/// The records of a csv input, one at a time.
+pub(crate) struct Tokenizer<R> {
+    decoder: Decoder<R>,
+    /// The text of the fields of the current record, one after the other.
+    text: String,
+    /// The end of each field of the current record in `text`.
+    ends: Vec<usize>,
+    /// The Memory Budget held by `text` and by `ends`; the buffers are
+    /// reused by every record.
+    text_charge: Charge,
+    ends_charge: Charge,
+    /// The index of the next record.
+    next_record: u64,
+    /// The last character read is a CR, so an LF that follows is part of
+    /// its line end.
+    after_cr: bool,
+    delimiter: char,
+    enclosure: char,
+    escape: Option<char>,
+    /// The first line has to be read as a possible `sep=` line.
+    sep_line_pending: bool,
+    /// The characters of a first line that is not a `sep=` line.
+    replay: Replay,
+}
+
+/// The characters of a first line read as a possible `sep=` line and not
+/// consumed, given again in order. The ASCII spaces are counted, so that a
+/// line of spaces takes no memory.
+#[derive(Default)]
+struct Replay {
+    leading: u64,
+    /// At most `sep=` and X.
+    middle: Vec<char>,
+    /// How much of `middle` is given.
+    given: usize,
+    trailing: u64,
+    /// The character that ended the match, `None` at the end of the input.
+    last: Option<char>,
+}
+
+impl Replay {
+    fn next(&mut self) -> Option<char> {
+        if self.leading > 0 {
+            self.leading -= 1;
+            return Some(' ');
+        }
+        if let Some(&character) = self.middle.get(self.given) {
+            self.given += 1;
+            return Some(character);
+        }
+        if self.trailing > 0 {
+            self.trailing -= 1;
+            return Some(' ');
+        }
+        self.last.take()
+    }
+}
+
+/// Where the tokenizer is in a field.
+#[derive(Clone, Copy)]
+enum State {
+    /// Outside an enclosure.
+    Plain,
+    /// Inside an enclosure.
+    Enclosed,
+    /// After an enclosure inside an enclosure: the end of the enclosure, or
+    /// the first of a doubled enclosure.
+    EnclosureInEnclosed,
+    /// After an escape inside an enclosure.
+    EscapeInEnclosed,
+}
+
+/// A record of the csv: its index and its fields.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the csv reader from sub-part 5.6")
+)]
+pub(crate) struct Record<'a> {
+    index: u64,
+    text: &'a str,
+    ends: &'a [usize],
+}
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the csv reader from sub-part 5.6")
+)]
+impl Record<'_> {
+    /// The 0-based index of the record (spec §9.4 Q9).
+    pub(crate) fn index(&self) -> u64 {
+        self.index
+    }
+
+    /// The fields, in order.
+    pub(crate) fn fields(&self) -> impl Iterator<Item = &str> {
+        let mut start = 0;
+        self.ends.iter().map(move |&end| {
+            let field = &self.text[start..end];
+            start = end;
+            field
+        })
+    }
+}
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the csv reader from sub-part 5.6")
+)]
+impl<R: Read> Tokenizer<R> {
+    /// A tokenizer of `source` with the options of `options`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`](crate::ErrorKind::Usage) for an unknown encoding.
+    pub(crate) fn new(source: R, options: &CsvOptions) -> Result<Self> {
+        Ok(Self {
+            decoder: Decoder::new(source, &options.encoding)?,
+            text: String::new(),
+            ends: Vec::new(),
+            text_charge: Charge::default(),
+            ends_charge: Charge::default(),
+            next_record: 0,
+            after_cr: false,
+            delimiter: options.delimiter.unwrap_or(','),
+            enclosure: options.enclosure,
+            escape: options.escape,
+            // Spec §9.4: only with a null delimiter.
+            sep_line_pending: options.delimiter.is_none(),
+            replay: Replay::default(),
+        })
+    }
+
+    /// The next record, or `None` at the end of the input.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Corrupt`] for an invalid byte or an enclosure never
+    ///   closed.
+    /// - [`ErrorKind::MemoryBudgetExceeded`] when the record outgrows the
+    ///   Memory Budget.
+    /// - [`ErrorKind::Io`] when the input fails.
+    pub(crate) fn next_record(&mut self, budget: &mut MemoryBudget) -> Result<Option<Record<'_>>> {
+        self.text.clear();
+        self.ends.clear();
+        let mut started = false;
+        let mut field_start = true;
+        let mut state = State::Plain;
+        // The physical line of the enclosure that opened the field.
+        let mut opened = 0;
+        loop {
+            // Spec §9.4 Q5: an invalid byte, at its physical line, in the
+            // current field.
+            let character = self.next_char().map_err(|error| {
+                if error.kind() == ErrorKind::Corrupt {
+                    error.map_location(|location| self.in_field(location))
+                } else {
+                    error
+                }
+            })?;
+            let Some(character) = character else {
+                if !started {
+                    return Ok(None);
+                }
+                if matches!(state, State::Enclosed | State::EscapeInEnclosed) {
+                    return Err(self.unclosed(opened));
+                }
+                break;
+            };
+            started = true;
+            match state {
+                State::Enclosed if character == self.enclosure => {
+                    state = State::EnclosureInEnclosed;
+                    continue;
+                }
+                State::Enclosed if Some(character) == self.escape => {
+                    state = State::EscapeInEnclosed;
+                    continue;
+                }
+                // Spec §9.4 Q3: the escape and any character give that
+                // character.
+                State::Enclosed | State::EscapeInEnclosed => {
+                    self.push_char(character, budget)?;
+                    state = State::Enclosed;
+                    continue;
+                }
+                // Spec §9.4: a doubled enclosure is one.
+                State::EnclosureInEnclosed if character == self.enclosure => {
+                    self.push_char(character, budget)?;
+                    state = State::Enclosed;
+                    continue;
+                }
+                State::EnclosureInEnclosed | State::Plain => state = State::Plain,
+            }
+            if character == self.delimiter {
+                self.end_field(budget)?;
+                field_start = true;
+                continue;
+            }
+            match character {
+                // Spec §9.4: CRLF, LF and CR end a record, also mixed.
+                '\r' => {
+                    self.after_cr = true;
+                    break;
+                }
+                '\n' => break,
+                _ if field_start && character == self.enclosure => {
+                    state = State::Enclosed;
+                    opened = self.decoder.line();
+                }
+                _ => self.push_char(character, budget)?,
+            }
+            field_start = false;
+        }
+        self.end_field(budget)?;
+        let index = self.next_record;
+        self.next_record += 1;
+        Ok(Some(Record {
+            index,
+            text: &self.text,
+            ends: &self.ends,
+        }))
+    }
+
+    /// Appends `character` to the current field, within the Memory Budget
+    /// (spec §9.4: the growth of a field is limited by the budget).
+    fn push_char(&mut self, character: char, budget: &mut MemoryBudget) -> Result<()> {
+        let mut bytes = [0; 4];
+        self.text_charge
+            .push_str(&mut self.text, character.encode_utf8(&mut bytes), budget)
+    }
+
+    /// Ends the current field, within the Memory Budget.
+    fn end_field(&mut self, budget: &mut MemoryBudget) -> Result<()> {
+        let capacity = grown(self.ends.capacity(), self.ends.len().saturating_add(1));
+        if capacity > self.ends.capacity() {
+            let more = capacity - self.ends.capacity();
+            self.ends_charge
+                .add(budget, more.saturating_mul(size_of::<usize>()))?;
+            self.ends.reserve_exact(capacity - self.ends.len());
+        }
+        self.ends.push(self.text.len());
+        Ok(())
+    }
+
+    /// The [`ErrorKind::Corrupt`] of an enclosure opened at the physical
+    /// line `line` and never closed, in the current field (spec §9.4 Q5).
+    fn unclosed(&self, line: u64) -> Error {
+        Error::new(
+            ErrorKind::Corrupt,
+            "the csv ends inside an enclosure that is never closed",
+        )
+        .with_location(self.in_field(Location::default().with_line(line)))
+    }
+
+    /// `location` with the current record as row and the current field as
+    /// column, when they fit the indices of the API (spec §9.4 Q5).
+    fn in_field(&self, mut location: Location) -> Location {
+        if let Ok(row) = u32::try_from(self.next_record) {
+            location = location.with_row(row);
+        }
+        if let Ok(column) = u16::try_from(self.ends.len()) {
+            location = location.with_column(column);
+        }
+        location
+    }
+
+    /// The next character of the input, without the LF of a CR LF.
+    fn next_char(&mut self) -> Result<Option<char>> {
+        if self.sep_line_pending {
+            self.sep_line_pending = false;
+            self.read_sep_line()?;
+        }
+        if let Some(character) = self.replay.next() {
+            return Ok(Some(character));
+        }
+        let mut character = self.decoder.next_char()?;
+        if std::mem::take(&mut self.after_cr) && character == Some('\n') {
+            character = self.decoder.next_char()?;
+        }
+        Ok(character)
+    }
+
+    /// Reads the first line as a `sep=X` line: ASCII spaces, `sep` in any
+    /// case, `=`, the delimiter X, ASCII spaces and a line end or the end
+    /// of the input (spec §9.4 Q14). A line that matches is consumed and
+    /// gives the delimiter; otherwise its characters are given again.
+    fn read_sep_line(&mut self) -> Result<()> {
+        let mut replay = Replay::default();
+        let mut character = self.decoder.next_char()?;
+        while character == Some(' ') {
+            replay.leading += 1;
+            character = self.decoder.next_char()?;
+        }
+        for expected in ['s', 'e', 'p', '='] {
+            match character {
+                Some(found) if found.eq_ignore_ascii_case(&expected) => {
+                    replay.middle.push(found);
+                    character = self.decoder.next_char()?;
+                }
+                _ => {
+                    replay.last = character;
+                    self.replay = replay;
+                    return Ok(());
+                }
+            }
+        }
+        // Spec §9.4: X is the character right after `=`, also a space (5.5).
+        let delimiter = match character {
+            Some(found) if found != '\r' && found != '\n' => found,
+            _ => {
+                replay.last = character;
+                self.replay = replay;
+                return Ok(());
+            }
+        };
+        replay.middle.push(delimiter);
+        character = self.decoder.next_char()?;
+        while character == Some(' ') {
+            replay.trailing += 1;
+            character = self.decoder.next_char()?;
+        }
+        // Spec §9.4 Q4: X is a valid delimiter, ASCII and other than the
+        // enclosure and the escape.
+        let valid =
+            delimiter.is_ascii() && delimiter != self.enclosure && Some(delimiter) != self.escape;
+        if valid && matches!(character, None | Some('\r' | '\n')) {
+            self.delimiter = delimiter;
+            self.after_cr = character == Some('\r');
+        } else {
+            replay.last = character;
+            self.replay = replay;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The fields of every record of `input`, with `options`.
+    fn records(input: &str, options: &CsvOptions) -> Result<Vec<Vec<String>>> {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN)?;
+        let mut tokenizer = Tokenizer::new(input.as_bytes(), options)?;
+        let mut records = Vec::new();
+        while let Some(record) = tokenizer.next_record(&mut budget)? {
+            assert_eq!(record.index(), u64::try_from(records.len()).unwrap());
+            records.push(record.fields().map(str::to_owned).collect());
+        }
+        Ok(records)
+    }
+
+    /// The records of `input` with the default options.
+    fn plain(input: &str) -> Vec<Vec<String>> {
+        records(input, &CsvOptions::default()).unwrap()
+    }
+
+    // Spec §9.4: CRLF, LF and CR end a record, also mixed; LF then CR is an
+    // empty record (fixture csv-probes); no line end after the last record.
+    #[test]
+    fn crlf_lf_and_cr_end_a_record() {
+        assert_eq!(
+            plain("a,b\r\nc\nd,,e\rf\n\rg"),
+            [
+                vec!["a", "b"],
+                vec!["c"],
+                vec!["d", "", "e"],
+                vec!["f"],
+                vec![""],
+                vec!["g"],
+            ]
+        );
+        assert_eq!(plain("a\r\n"), [["a"]]);
+    }
+
+    // Spec §9.4: an enclosed field keeps delimiters, doubled quotes as one,
+    // and CR, LF and CR LF as they are; `""` is an empty field.
+    #[test]
+    fn an_enclosed_field_keeps_its_delimiters_quotes_and_line_ends() {
+        assert_eq!(
+            plain("\"a,b\",\"say \"\"hi\"\"\",\"\"\r\n\"1\r\n2\n3\r4\",x"),
+            [vec!["a,b", "say \"hi\"", ""], vec!["1\r\n2\n3\r4", "x"]]
+        );
+    }
+
+    // Spec §9.4: the tolerance of Excel, as in the fixture csv-probes: the
+    // text after a closing enclosure is appended, an enclosure that does not
+    // open the field is a character, and nothing is trimmed.
+    #[test]
+    fn malformed_enclosures_are_tolerated_as_excel_does() {
+        assert_eq!(
+            plain("\"a\"b\"c\",\"a\" , \"a\",a\"\"b, x \r\n"),
+            [["ab\"c\"", "a ", " \"a\"", "a\"\"b", " x "]]
+        );
+    }
+
+    // Spec §9.4 and Q5: an enclosure never closed is Corrupt, where it was
+    // opened: the record as row, the field as column, the physical line as
+    // offset.
+    #[test]
+    fn an_enclosure_never_closed_is_corrupt_where_it_opened() {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let input = "a\r\n\"x\ny\",b,\"c\r\nd\r\n";
+        let mut tokenizer = Tokenizer::new(input.as_bytes(), &CsvOptions::default()).unwrap();
+        assert!(tokenizer.next_record(&mut budget).unwrap().is_some());
+        let Err(error) = tokenizer.next_record(&mut budget) else {
+            panic!("an unclosed enclosure is an error");
+        };
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        let location = error.location();
+        assert_eq!(
+            (location.row(), location.column(), location.offset()),
+            (Some(1), Some(2), Some(2))
+        );
+        assert!(error.to_string().ends_with("(cell C2, line 3)"), "{error}");
+    }
+
+    // Spec §9.4 Q3: inside an enclosure the escape and any character give
+    // that character; outside it is a character. Off by default, where the
+    // backslash is a character (fixture csv-probes: `"a\"b"` gives `a\b"`).
+    #[test]
+    fn the_escape_gives_the_next_character_inside_an_enclosure() {
+        let options = CsvOptions::default().escape('\\');
+        assert_eq!(
+            records(
+                "\"a\\\"b\",\"c\\\\\",\"d\\,\\x\",e\\\"f,\"g\"\\h\n",
+                &options
+            )
+            .unwrap(),
+            [["a\"b", "c\\", "d,x", "e\\\"f", "g\\h"]]
+        );
+        assert_eq!(plain("\"a\\\"b\""), [["a\\b\""]]);
+    }
+
+    // Spec §9.4: explicit delimiter and enclosure.
+    #[test]
+    fn the_delimiter_and_the_enclosure_are_options() {
+        let options = CsvOptions::default().delimiter(';').enclosure('\'');
+        assert_eq!(
+            records("'a;''b';\"c\";d,e\n", &options).unwrap(),
+            [["a;'b", "\"c\"", "d,e"]]
+        );
+    }
+
+    // Spec §9.4 Q14: with a null delimiter, a first line `sep=X` gives the
+    // delimiter and is not a record; `sep` in any case, ASCII spaces before
+    // it and after X, any line end or the end of the input (fixture
+    // csv-probes), and X may be a space (5.5).
+    #[test]
+    fn a_sep_line_gives_the_delimiter_and_is_consumed() {
+        assert_eq!(
+            plain("sep=;\r\na;b,c\r\n1;2"),
+            [vec!["a", "b,c"], vec!["1", "2"]]
+        );
+        assert_eq!(plain("SEP=|\na|b"), [["a", "b"]]);
+        assert_eq!(plain("  sEp=\t  \ra\tb"), [["a", "b"]]);
+        assert_eq!(plain("sep= \na b"), [["a", "b"]]);
+        assert_eq!(plain("sep=,"), Vec::<Vec<String>>::new());
+    }
+
+    // Spec §9.4 Q14 and Q4: otherwise the first line is data: other spaces,
+    // two characters, a tab before `sep`, an enclosed line, an X that cannot
+    // be the delimiter (the enclosure, the escape, not ASCII), a `sep=` not
+    // on the first line, an explicit delimiter.
+    #[test]
+    fn a_line_that_is_not_a_sep_line_is_data() {
+        for (input, first) in [
+            ("sep= ;\n", vec!["sep= ;"]),
+            ("sep=;;\n", vec!["sep=;;"]),
+            ("\tsep=;\n", vec!["\tsep=;"]),
+            ("\"sep=;\"\n", vec!["sep=;"]),
+            ("sep=\"\n", vec!["sep=\""]),
+            ("sep=é\n", vec!["sep=é"]),
+            ("sep=\n", vec!["sep="]),
+            ("se\n", vec!["se"]),
+            ("  sep=,\"a\nb\"\n", vec!["  sep=", "a\nb"]),
+        ] {
+            assert_eq!(plain(input)[0], first, "{input:?}");
+        }
+        assert_eq!(plain("a\nsep=;\n")[1], ["sep=;"]);
+        let escape = CsvOptions::default().escape('\\');
+        assert_eq!(records("sep=\\\n", &escape).unwrap(), [["sep=\\"]]);
+        let explicit = CsvOptions::default().delimiter(';');
+        assert_eq!(
+            records("sep=;\na;b\n", &explicit).unwrap(),
+            [vec!["sep=", ""], vec!["a", "b"]]
+        );
+    }
+
+    // Spec §9.4: the BOM comes first and does not prevent the line; the
+    // physical lines still count it.
+    #[test]
+    fn a_sep_line_after_the_bom_still_counts_as_a_physical_line() {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let input = "\u{FEFF}sep=;\r\na;\"b\r\n";
+        let mut tokenizer = Tokenizer::new(input.as_bytes(), &CsvOptions::default()).unwrap();
+        let Err(error) = tokenizer.next_record(&mut budget) else {
+            panic!("an unclosed enclosure is an error");
+        };
+        let location = error.location();
+        assert_eq!(
+            (location.row(), location.column(), location.offset()),
+            (Some(0), Some(1), Some(1))
+        );
+    }
+
+    // Spec §9.4 Q5: an invalid byte names the record, the field and the
+    // physical line where the decoder found it.
+    #[test]
+    fn an_invalid_byte_names_its_record_field_and_line() {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let input = b"a\r\n\"b\nc\",d\xFF";
+        let mut tokenizer = Tokenizer::new(&input[..], &CsvOptions::default()).unwrap();
+        assert!(tokenizer.next_record(&mut budget).unwrap().is_some());
+        let Err(error) = tokenizer.next_record(&mut budget) else {
+            panic!("an invalid byte is an error");
+        };
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert!(error.to_string().ends_with("(cell B2, line 3)"), "{error}");
+    }
+
+    // Spec §9.4 and §10.1: the growth of a field, and of the fields of a
+    // record, is limited by the Memory Budget.
+    #[test]
+    fn a_record_beyond_the_memory_budget_is_an_error() {
+        let huge_field = "a".repeat(MemoryBudget::MIN + 1);
+        let many_fields = ",".repeat(MemoryBudget::MIN / 4);
+        for input in [format!("\"{huge_field}\""), huge_field, many_fields] {
+            let error = records(&input, &CsvOptions::default()).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        }
+    }
+
+    // Spec §10.1: the buffers of a record are reused, so the budget in use
+    // does not grow with the records.
+    #[test]
+    fn the_budget_in_use_does_not_grow_with_the_records() {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let input = "abcdefgh,ijklmnop\r\n".repeat(1000);
+        let mut tokenizer = Tokenizer::new(input.as_bytes(), &CsvOptions::default()).unwrap();
+        assert!(tokenizer.next_record(&mut budget).unwrap().is_some());
+        let used = budget.used();
+        assert!(used > 0);
+        while tokenizer.next_record(&mut budget).unwrap().is_some() {}
+        assert_eq!(budget.used(), used);
+    }
+
+    // Spec §9.4 Q3: an escape as the last character leaves the enclosure
+    // open.
+    #[test]
+    fn an_escape_at_the_end_leaves_the_enclosure_open() {
+        let options = CsvOptions::default().escape('\\');
+        let error = records("\"a\\\"", &options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert_eq!(error.location().column(), Some(0));
+    }
+}
