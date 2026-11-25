@@ -11,7 +11,7 @@ use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-use crate::memory::{MemoryBudget, grown};
+use crate::memory::{Charge, MemoryBudget, grown};
 use crate::temp::temp_file;
 use crate::{Error, ErrorKind, Result};
 
@@ -35,6 +35,9 @@ pub(crate) struct StringStore {
     ends: Vec<usize>,
     temp_dir: PathBuf,
     spill: Option<Spill>,
+    /// The last string read back from disk, in the Memory Budget.
+    read_back: String,
+    read_back_charge: Charge,
 }
 
 /// The strings past half of the budget, on disk.
@@ -60,6 +63,8 @@ impl StringStore {
             ends: Vec::new(),
             temp_dir: temp_dir.to_path_buf(),
             spill: None,
+            read_back: String::new(),
+            read_back_charge: Charge::default(),
         }
     }
 
@@ -67,14 +72,17 @@ impl StringStore {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::LimitExceeded`] past `u32::MAX` strings;
-    /// [`ErrorKind::Io`] if the temporary files cannot be created or written.
+    /// [`ErrorKind::Corrupt`] past `u32::MAX` strings, which no index of
+    /// the file can name (user decision, #296); [`ErrorKind::Io`] if the
+    /// temporary files cannot be created or written.
     pub(crate) fn push(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
         let spilled = self.spill.as_ref().map_or(0, |spill| spill.count);
-        let index = crate::error::fit(
-            self.ends.len().saturating_add(spilled),
-            "shared string index",
-        )?;
+        let index = u32::try_from(self.ends.len().saturating_add(spilled)).map_err(|_| {
+            Error::new(
+                ErrorKind::Corrupt,
+                "the Shared Strings Table has more than 4,294,967,295 strings",
+            )
+        })?;
         if self.spill.is_none() && self.reserve(text.len(), budget) {
             self.text.push_str(text);
             self.ends.push(self.text.len());
@@ -117,13 +125,16 @@ impl StringStore {
         true
     }
 
-    /// The string at `index`: lent when it is in RAM, read when it spilled.
+    /// The string at `index`: in RAM, or read back from disk into one buffer
+    /// accounted in `budget` (spec §10.1, user decision #296).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Corrupt`] if no string has that index; [`ErrorKind::Io`]
-    /// if reading a spilled string fails.
-    pub(crate) fn get(&mut self, index: u32) -> Result<Cow<'_, str>> {
+    /// [`ErrorKind::Corrupt`] if no string has that index;
+    /// [`ErrorKind::MemoryBudgetExceeded`] if a spilled string does not
+    /// fit; [`ErrorKind::Io`] if reading it fails or the temporary files
+    /// are inconsistent.
+    pub(crate) fn get(&mut self, index: u32, budget: &mut MemoryBudget) -> Result<Cow<'_, str>> {
         let missing = || {
             Error::new(
                 ErrorKind::Corrupt,
@@ -134,7 +145,15 @@ impl StringStore {
         let Some(&end) = self.ends.get(i) else {
             let spilled = i - self.ends.len();
             return match &mut self.spill {
-                Some(spill) if spilled < spill.count => spill.get(spilled).map(Cow::Owned),
+                Some(spill) if spilled < spill.count => {
+                    spill.read_into(
+                        spilled,
+                        &mut self.read_back,
+                        &mut self.read_back_charge,
+                        budget,
+                    )?;
+                    Ok(Cow::Borrowed(&self.read_back))
+                }
                 _ => Err(missing()),
             };
         };
@@ -183,18 +202,27 @@ impl Spill {
         Ok(())
     }
 
-    /// The string at `index` among the spilled ones, which is below `count`.
-    fn get(&mut self, index: usize) -> Result<String> {
+    /// Reads the string at `index` among the spilled ones, which is below
+    /// `count`, into `buffer`, whose capacity `charge` holds in `budget`.
+    fn read_into(
+        &mut self,
+        index: usize,
+        buffer: &mut String,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
         let failed = |source| {
             Error::io(
                 "cannot read the shared strings from a temporary file",
                 source,
             )
         };
+        // Our own files, not the input: an inconsistency is an I/O fault
+        // (user decision, #296).
         let inconsistent = || {
-            Error::new(
-                ErrorKind::Corrupt,
+            Error::io(
                 "the spilled shared strings are inconsistent",
+                std::io::Error::from(std::io::ErrorKind::InvalidData),
             )
         };
         self.at_end = false;
@@ -214,10 +242,17 @@ impl Spill {
             .checked_sub(start)
             .and_then(|len| usize::try_from(len).ok())
             .ok_or_else(inconsistent)?;
-        let mut text = vec![0; len];
+        if len > charge.bytes() {
+            charge.add(budget, len - charge.bytes())?;
+        }
+        let mut bytes = std::mem::take(buffer).into_bytes();
+        bytes.clear();
+        bytes.reserve_exact(len);
+        bytes.resize(len, 0);
         self.text.seek(SeekFrom::Start(start)).map_err(failed)?;
-        self.text.get_mut().read_exact(&mut text).map_err(failed)?;
-        String::from_utf8(text).map_err(|_| inconsistent())
+        self.text.get_mut().read_exact(&mut bytes).map_err(failed)?;
+        *buffer = String::from_utf8(bytes).map_err(|_| inconsistent())?;
+        Ok(())
     }
 }
 
@@ -238,9 +273,9 @@ mod tests {
         assert_eq!(store.push("first", &mut budget).unwrap(), 0);
         assert_eq!(store.push("", &mut budget).unwrap(), 1);
         assert_eq!(store.push("città ✓", &mut budget).unwrap(), 2);
-        assert_eq!(store.get(2).unwrap(), "città ✓");
-        assert_eq!(store.get(0).unwrap(), "first");
-        assert_eq!(store.get(1).unwrap(), "");
+        assert_eq!(store.get(2, &mut budget).unwrap(), "città ✓");
+        assert_eq!(store.get(0, &mut budget).unwrap(), "first");
+        assert_eq!(store.get(1, &mut budget).unwrap(), "");
     }
 
     // Spec §6: an index past the Shared Strings Table is a malformed file.
@@ -248,10 +283,19 @@ mod tests {
     fn an_index_past_the_end_is_corrupt() {
         let mut budget = budget();
         let mut store = StringStore::new(&std::env::temp_dir());
-        assert_eq!(store.get(0).unwrap_err().kind(), ErrorKind::Corrupt);
+        assert_eq!(
+            store.get(0, &mut budget).unwrap_err().kind(),
+            ErrorKind::Corrupt
+        );
         store.push("only", &mut budget).unwrap();
-        assert_eq!(store.get(1).unwrap_err().kind(), ErrorKind::Corrupt);
-        assert_eq!(store.get(u32::MAX).unwrap_err().kind(), ErrorKind::Corrupt);
+        assert_eq!(
+            store.get(1, &mut budget).unwrap_err().kind(),
+            ErrorKind::Corrupt
+        );
+        assert_eq!(
+            store.get(u32::MAX, &mut budget).unwrap_err().kind(),
+            ErrorKind::Corrupt
+        );
     }
 
     // Spec §10.1: the store counts its bytes and an overhead per string.
@@ -287,7 +331,7 @@ mod tests {
                 budget.used()
             );
         }
-        assert_eq!(store.get(449).unwrap(), text);
+        assert_eq!(store.get(449, &mut budget).unwrap(), text);
     }
 
     /// A string of 1,000 bytes that names `i`.
@@ -314,8 +358,26 @@ mod tests {
             budget.used()
         );
         for i in (0..1500).rev() {
-            assert_eq!(store.get(u32::try_from(i).unwrap()).unwrap(), long(i));
+            let index = u32::try_from(i).unwrap();
+            assert_eq!(store.get(index, &mut budget).unwrap(), long(i));
         }
+    }
+
+    // Spec §10.1 (user decision, #296): a string read back from disk counts
+    // in the Memory Budget, in one buffer that the next read reuses.
+    #[test]
+    fn a_string_read_back_from_disk_counts_in_the_budget() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut budget = budget();
+        let mut store = StringStore::new(dir.path());
+        for i in 0..1000 {
+            store.push(&long(i), &mut budget).unwrap();
+        }
+        let used = budget.used();
+        assert_eq!(store.get(999, &mut budget).unwrap(), long(999));
+        assert_eq!(budget.used(), used + 1000);
+        assert_eq!(store.get(998, &mut budget).unwrap(), long(998));
+        assert_eq!(budget.used(), used + 1000);
     }
 
     // Spec §10.2: once the store spills, the strings in RAM stay there and
@@ -347,13 +409,19 @@ mod tests {
         let mut index = 0;
         for i in 0..1200 {
             index = store.push(&long(i), &mut budget).unwrap();
-            assert_eq!(store.get(index).unwrap(), long(i));
+            assert_eq!(store.get(index, &mut budget).unwrap(), long(i));
             if i % 7 == 0 {
-                assert_eq!(store.get(index / 2).unwrap(), long(i / 2));
+                assert_eq!(store.get(index / 2, &mut budget).unwrap(), long(i / 2));
             }
         }
-        assert_eq!(store.get(index + 1).unwrap_err().kind(), ErrorKind::Corrupt);
-        assert_eq!(store.get(u32::MAX).unwrap_err().kind(), ErrorKind::Corrupt);
+        assert_eq!(
+            store.get(index + 1, &mut budget).unwrap_err().kind(),
+            ErrorKind::Corrupt
+        );
+        assert_eq!(
+            store.get(u32::MAX, &mut budget).unwrap_err().kind(),
+            ErrorKind::Corrupt
+        );
     }
 
     // Spec §10.3: the temporary file is created only when the store spills;

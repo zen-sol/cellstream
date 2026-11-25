@@ -151,8 +151,9 @@ pub(in crate::xls) fn decompile(
                 _ => return None,
             },
             // The operands with a class ([MS-XLS] 2.5.198.44 PtgDataType)
-            // in bits 5 and 6, which reading ignores; bit 7 is reserved.
-            classed if classed & 0x60 != 0 && classed & 0x80 == 0 => match classed & 0x1F {
+            // in bits 5 and 6, which reading ignores; bit 7 is reserved and
+            // "MUST be ignored" (2.5.198.84; user decision, #296).
+            classed if classed & 0x60 != 0 => match classed & 0x1F {
                 // 2.5.198.104 `mem-area-expression`: a mem token adds
                 // nothing to the text; its expression follows it.
                 ptg::MEM_AREA => {
@@ -1211,10 +1212,12 @@ mod tests {
         ] {
             assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
         }
+        // [MS-XLS] 2.5.198.84: bit 7 is reserved and "MUST be ignored"
+        // (user decision, #296).
+        assert_eq!(decompile(&reference(0xC0, 0, both)).as_deref(), Some("=A1"));
         for rgce in [
             reference(0x40, 0, both | 256),
             reference(0x40, 0, 0x3FFF),
-            reference(0xC0, 0, both),
             reference(0x40, 0, both)[..4].to_vec(),
         ] {
             assert_eq!(decompile(&rgce), None, "{rgce:02X?}");

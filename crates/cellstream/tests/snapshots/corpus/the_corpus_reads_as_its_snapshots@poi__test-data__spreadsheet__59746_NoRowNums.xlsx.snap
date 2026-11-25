@@ -35,47 +35,40 @@ cell 0 1 7 Number(3.0) None s1
 cell 0 1 8 Number(259103.248642121) None s1
 cell 0 1 9 Number(98.495) None s1
 cell 0 1 10 String("F1") None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 2 0 String("") None s2
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 240, g: 203, b: 168 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 2 1 String("Checked") None s3
-cell 0 2 2 String("Molecular Weight") None s3
-cell 0 2 3 String("RT [min]") None s3
-cell 0 2 4 String("FWHM [min]") None s3
-cell 0 2 5 String("Max. # MI") None s3
-cell 0 2 6 String("# Adducts") None s3
-cell 0 2 7 String("Area") None s3
-cell 0 2 8 String("Study File ID") None s3
-cell 0 3 0 String("") None s2
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 252, g: 228, b: 214 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 3 1 Bool(true) None s4
-cell 0 3 2 Number(644.24221) None s4
-cell 0 3 3 Number(8.346) None s4
-cell 0 3 4 Number(0.177) None s4
-cell 0 3 5 Number(3.0) None s4
-cell 0 3 6 Number(2.0) None s4
-cell 0 3 7 Number(263061.998633582) None s4
-cell 0 3 8 String("F1") None s4
-cell 0 4 0 String("") None s2
-cell 0 4 1 String("") None s2
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 191, g: 191, b: 191 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 4 2 String("Checked") None s5
-cell 0 4 3 String("Name") None s5
-cell 0 4 4 String("Molecular Weight") None s5
-cell 0 4 5 String("RT [min]") None s5
-cell 0 4 6 String("Area (Max.)") None s5
-cell 0 4 7 String("Group Area: F1, Sample") None s5
-cell 0 4 8 String("Best Compound") None s5
-cell 0 5 0 String("") None s2
-cell 0 5 1 String("") None s2
-style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 237, g: 237, b: 237 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 5 2 Bool(true) None s6
-cell 0 5 3 String("") None s6
-cell 0 5 4 Number(644.24221) None s6
-cell 0 5 5 Number(8.347) None s6
-cell 0 5 6 Number(263311.587092982) None s6
-cell 0 5 7 Number(263311.587092982) None s6
-cell 0 5 8 Bool(true) None s6
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 240, g: 203, b: 168 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("Checked") None s2
+cell 0 2 2 String("Molecular Weight") None s2
+cell 0 2 3 String("RT [min]") None s2
+cell 0 2 4 String("FWHM [min]") None s2
+cell 0 2 5 String("Max. # MI") None s2
+cell 0 2 6 String("# Adducts") None s2
+cell 0 2 7 String("Area") None s2
+cell 0 2 8 String("Study File ID") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 252, g: 228, b: 214 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 Bool(true) None s3
+cell 0 3 2 Number(644.24221) None s3
+cell 0 3 3 Number(8.346) None s3
+cell 0 3 4 Number(0.177) None s3
+cell 0 3 5 Number(3.0) None s3
+cell 0 3 6 Number(2.0) None s3
+cell 0 3 7 Number(263061.998633582) None s3
+cell 0 3 8 String("F1") None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 191, g: 191, b: 191 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 2 String("Checked") None s4
+cell 0 4 3 String("Name") None s4
+cell 0 4 4 String("Molecular Weight") None s4
+cell 0 4 5 String("RT [min]") None s4
+cell 0 4 6 String("Area (Max.)") None s4
+cell 0 4 7 String("Group Area: F1, Sample") None s4
+cell 0 4 8 String("Best Compound") None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 237, g: 237, b: 237 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 2 Bool(true) None s5
+cell 0 5 3 Empty None s5
+cell 0 5 4 Number(644.24221) None s5
+cell 0 5 5 Number(8.347) None s5
+cell 0 5 6 Number(263311.587092982) None s5
+cell 0 5 7 Number(263311.587092982) None s5
+cell 0 5 8 Bool(true) None s5
 cell 0 6 0 Bool(true) None s1
 cell 0 6 1 String("[M+H]+1") None s1
 cell 0 6 2 Number(1.0) None s1
@@ -87,42 +80,36 @@ cell 0 6 7 Number(3.0) None s1
 cell 0 6 8 Number(224221.795306112) None s1
 cell 0 6 9 Number(100.0) None s1
 cell 0 6 10 String("F1") None s1
-cell 0 7 0 String("") None s2
-cell 0 7 1 String("Checked") None s3
-cell 0 7 2 String("Molecular Weight") None s3
-cell 0 7 3 String("RT [min]") None s3
-cell 0 7 4 String("FWHM [min]") None s3
-cell 0 7 5 String("Max. # MI") None s3
-cell 0 7 6 String("# Adducts") None s3
-cell 0 7 7 String("Area") None s3
-cell 0 7 8 String("Study File ID") None s3
-cell 0 8 0 String("") None s2
-cell 0 8 1 Bool(true) None s4
-cell 0 8 2 Number(588.38396) None s4
-cell 0 8 3 Number(15.023) None s4
-cell 0 8 4 Number(0.073) None s4
-cell 0 8 5 Number(3.0) None s4
-cell 0 8 6 Number(1.0) None s4
-cell 0 8 7 Number(224221.795306112) None s4
-cell 0 8 8 String("F1") None s4
-cell 0 9 0 String("") None s2
-cell 0 9 1 String("") None s2
-cell 0 9 2 String("Checked") None s5
-cell 0 9 3 String("Name") None s5
-cell 0 9 4 String("Molecular Weight") None s5
-cell 0 9 5 String("RT [min]") None s5
-cell 0 9 6 String("Area (Max.)") None s5
-cell 0 9 7 String("Group Area: F1, Sample") None s5
-cell 0 9 8 String("Best Compound") None s5
-cell 0 10 0 String("") None s2
-cell 0 10 1 String("") None s2
-cell 0 10 2 Bool(true) None s6
-cell 0 10 3 String("") None s6
-cell 0 10 4 Number(588.38396) None s6
-cell 0 10 5 Number(15.023) None s6
-cell 0 10 6 Number(224221.795306112) None s6
-cell 0 10 7 Number(224221.795306112) None s6
-cell 0 10 8 Bool(true) None s6
+cell 0 7 1 String("Checked") None s2
+cell 0 7 2 String("Molecular Weight") None s2
+cell 0 7 3 String("RT [min]") None s2
+cell 0 7 4 String("FWHM [min]") None s2
+cell 0 7 5 String("Max. # MI") None s2
+cell 0 7 6 String("# Adducts") None s2
+cell 0 7 7 String("Area") None s2
+cell 0 7 8 String("Study File ID") None s2
+cell 0 8 1 Bool(true) None s3
+cell 0 8 2 Number(588.38396) None s3
+cell 0 8 3 Number(15.023) None s3
+cell 0 8 4 Number(0.073) None s3
+cell 0 8 5 Number(3.0) None s3
+cell 0 8 6 Number(1.0) None s3
+cell 0 8 7 Number(224221.795306112) None s3
+cell 0 8 8 String("F1") None s3
+cell 0 9 2 String("Checked") None s4
+cell 0 9 3 String("Name") None s4
+cell 0 9 4 String("Molecular Weight") None s4
+cell 0 9 5 String("RT [min]") None s4
+cell 0 9 6 String("Area (Max.)") None s4
+cell 0 9 7 String("Group Area: F1, Sample") None s4
+cell 0 9 8 String("Best Compound") None s4
+cell 0 10 2 Bool(true) None s5
+cell 0 10 3 Empty None s5
+cell 0 10 4 Number(588.38396) None s5
+cell 0 10 5 Number(15.023) None s5
+cell 0 10 6 Number(224221.795306112) None s5
+cell 0 10 7 Number(224221.795306112) None s5
+cell 0 10 8 Bool(true) None s5
 cell 0 11 0 Bool(true) None s1
 cell 0 11 1 String("[M+H]+1") None s1
 cell 0 11 2 Number(1.0) None s1
@@ -134,42 +121,36 @@ cell 0 11 7 Number(2.0) None s1
 cell 0 11 8 Number(210507.171381213) None s1
 cell 0 11 9 Number(100.0) None s1
 cell 0 11 10 String("F1") None s1
-cell 0 12 0 String("") None s2
-cell 0 12 1 String("Checked") None s3
-cell 0 12 2 String("Molecular Weight") None s3
-cell 0 12 3 String("RT [min]") None s3
-cell 0 12 4 String("FWHM [min]") None s3
-cell 0 12 5 String("Max. # MI") None s3
-cell 0 12 6 String("# Adducts") None s3
-cell 0 12 7 String("Area") None s3
-cell 0 12 8 String("Study File ID") None s3
-cell 0 13 0 String("") None s2
-cell 0 13 1 Bool(true) None s4
-cell 0 13 2 Number(376.12944) None s4
-cell 0 13 3 Number(12.512) None s4
-cell 0 13 4 Number(0.199) None s4
-cell 0 13 5 Number(2.0) None s4
-cell 0 13 6 Number(1.0) None s4
-cell 0 13 7 Number(210507.171381213) None s4
-cell 0 13 8 String("F1") None s4
-cell 0 14 0 String("") None s2
-cell 0 14 1 String("") None s2
-cell 0 14 2 String("Checked") None s5
-cell 0 14 3 String("Name") None s5
-cell 0 14 4 String("Molecular Weight") None s5
-cell 0 14 5 String("RT [min]") None s5
-cell 0 14 6 String("Area (Max.)") None s5
-cell 0 14 7 String("Group Area: F1, Sample") None s5
-cell 0 14 8 String("Best Compound") None s5
-cell 0 15 0 String("") None s2
-cell 0 15 1 String("") None s2
-cell 0 15 2 Bool(true) None s6
-cell 0 15 3 String("") None s6
-cell 0 15 4 Number(376.12944) None s6
-cell 0 15 5 Number(12.512) None s6
-cell 0 15 6 Number(210507.171381213) None s6
-cell 0 15 7 Number(210507.171381213) None s6
-cell 0 15 8 Bool(true) None s6
+cell 0 12 1 String("Checked") None s2
+cell 0 12 2 String("Molecular Weight") None s2
+cell 0 12 3 String("RT [min]") None s2
+cell 0 12 4 String("FWHM [min]") None s2
+cell 0 12 5 String("Max. # MI") None s2
+cell 0 12 6 String("# Adducts") None s2
+cell 0 12 7 String("Area") None s2
+cell 0 12 8 String("Study File ID") None s2
+cell 0 13 1 Bool(true) None s3
+cell 0 13 2 Number(376.12944) None s3
+cell 0 13 3 Number(12.512) None s3
+cell 0 13 4 Number(0.199) None s3
+cell 0 13 5 Number(2.0) None s3
+cell 0 13 6 Number(1.0) None s3
+cell 0 13 7 Number(210507.171381213) None s3
+cell 0 13 8 String("F1") None s3
+cell 0 14 2 String("Checked") None s4
+cell 0 14 3 String("Name") None s4
+cell 0 14 4 String("Molecular Weight") None s4
+cell 0 14 5 String("RT [min]") None s4
+cell 0 14 6 String("Area (Max.)") None s4
+cell 0 14 7 String("Group Area: F1, Sample") None s4
+cell 0 14 8 String("Best Compound") None s4
+cell 0 15 2 Bool(true) None s5
+cell 0 15 3 Empty None s5
+cell 0 15 4 Number(376.12944) None s5
+cell 0 15 5 Number(12.512) None s5
+cell 0 15 6 Number(210507.171381213) None s5
+cell 0 15 7 Number(210507.171381213) None s5
+cell 0 15 8 Bool(true) None s5
 cell 0 16 0 Bool(true) None s1
 cell 0 16 1 String("[M+H]+1") None s1
 cell 0 16 2 Number(1.0) None s1
@@ -181,41 +162,59 @@ cell 0 16 7 Number(1.0) None s1
 cell 0 16 8 Number(207077.273989919) None s1
 cell 0 16 9 Number(100.0) None s1
 cell 0 16 10 String("F1") None s1
-cell 0 17 0 String("") None s2
-cell 0 17 1 String("Checked") None s3
-cell 0 17 2 String("Molecular Weight") None s3
-cell 0 17 3 String("RT [min]") None s3
-cell 0 17 4 String("FWHM [min]") None s3
-cell 0 17 5 String("Max. # MI") None s3
-cell 0 17 6 String("# Adducts") None s3
-cell 0 17 7 String("Area") None s3
-cell 0 17 8 String("Study File ID") None s3
-cell 0 18 0 String("") None s2
-cell 0 18 1 Bool(true) None s4
-cell 0 18 2 Number(225.94431) None s4
-cell 0 18 3 Number(15.754) None s4
-cell 0 18 4 Number(0.463) None s4
-cell 0 18 5 Number(1.0) None s4
-cell 0 18 6 Number(1.0) None s4
-cell 0 18 7 Number(207077.273989919) None s4
-cell 0 18 8 String("F1") None s4
-cell 0 19 0 String("") None s2
-cell 0 19 1 String("") None s2
-cell 0 19 2 String("Checked") None s5
-cell 0 19 3 String("Name") None s5
-cell 0 19 4 String("Molecular Weight") None s5
-cell 0 19 5 String("RT [min]") None s5
-cell 0 19 6 String("Area (Max.)") None s5
-cell 0 19 7 String("Group Area: F1, Sample") None s5
-cell 0 19 8 String("Best Compound") None s5
-cell 0 20 0 String("") None s2
-cell 0 20 1 String("") None s2
-cell 0 20 2 Bool(true) None s6
-cell 0 20 3 String("") None s6
-cell 0 20 4 Number(225.94431) None s6
-cell 0 20 5 Number(15.754) None s6
-cell 0 20 6 Number(207077.273989919) None s6
-cell 0 20 7 Number(207077.273989919) None s6
-cell 0 20 8 Bool(true) None s6
+cell 0 17 1 String("Checked") None s2
+cell 0 17 2 String("Molecular Weight") None s2
+cell 0 17 3 String("RT [min]") None s2
+cell 0 17 4 String("FWHM [min]") None s2
+cell 0 17 5 String("Max. # MI") None s2
+cell 0 17 6 String("# Adducts") None s2
+cell 0 17 7 String("Area") None s2
+cell 0 17 8 String("Study File ID") None s2
+cell 0 18 1 Bool(true) None s3
+cell 0 18 2 Number(225.94431) None s3
+cell 0 18 3 Number(15.754) None s3
+cell 0 18 4 Number(0.463) None s3
+cell 0 18 5 Number(1.0) None s3
+cell 0 18 6 Number(1.0) None s3
+cell 0 18 7 Number(207077.273989919) None s3
+cell 0 18 8 String("F1") None s3
+cell 0 19 2 String("Checked") None s4
+cell 0 19 3 String("Name") None s4
+cell 0 19 4 String("Molecular Weight") None s4
+cell 0 19 5 String("RT [min]") None s4
+cell 0 19 6 String("Area (Max.)") None s4
+cell 0 19 7 String("Group Area: F1, Sample") None s4
+cell 0 19 8 String("Best Compound") None s4
+cell 0 20 2 Bool(true) None s5
+cell 0 20 3 Empty None s5
+cell 0 20 4 Number(225.94431) None s5
+cell 0 20 5 Number(15.754) None s5
+cell 0 20 6 Number(207077.273989919) None s5
+cell 0 20 7 Number(207077.273989919) None s5
+cell 0 20 8 Bool(true) None s5
 cell 0 21 0 Bool(true) None s1
-… 469 more lines, 469 Cells, sha256 ea86ba675b38a8aff340cb7632ff4a44b0806f9fbb8618b189d05b898826e145
+cell 0 21 1 String("[M+H]+1") None s1
+cell 0 21 2 Number(1.0) None s1
+cell 0 21 3 Number(362.11409) None s1
+cell 0 21 4 Number(363.12137) None s1
+cell 0 21 5 Number(10.839) None s1
+cell 0 21 6 Number(0.127) None s1
+cell 0 21 7 Number(3.0) None s1
+cell 0 21 8 Number(205749.475832033) None s1
+cell 0 21 9 Number(100.0) None s1
+cell 0 21 10 String("F1") None s1
+cell 0 22 1 String("Checked") None s2
+cell 0 22 2 String("Molecular Weight") None s2
+cell 0 22 3 String("RT [min]") None s2
+cell 0 22 4 String("FWHM [min]") None s2
+cell 0 22 5 String("Max. # MI") None s2
+cell 0 22 6 String("# Adducts") None s2
+cell 0 22 7 String("Area") None s2
+cell 0 22 8 String("Study File ID") None s2
+cell 0 23 1 Bool(true) None s3
+cell 0 23 2 Number(362.11409) None s3
+cell 0 23 3 Number(10.839) None s3
+cell 0 23 4 Number(0.127) None s3
+cell 0 23 5 Number(3.0) None s3
+cell 0 23 6 Number(1.0) None s3
+… 385 more lines, 385 Cells, sha256 0da8181d57348a2c694438335368ef18b35f48688f1acc788d23b863b3cd4ac7

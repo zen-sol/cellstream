@@ -136,6 +136,7 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
     if shift != Shift::default() {
         move_references(&mut formula.expr, shift)?;
     }
+    as_read(&mut formula.expr);
     walk(&formula.expr, &mut |kind| {
         if is_external(kind) {
             Err(Error::new(ErrorKind::InvalidValue, "another Workbook"))
@@ -144,7 +145,6 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
         }
     })
     .ok()?;
-    as_read(&mut formula.expr);
     Some(emit::canonical(&formula))
 }
 
@@ -339,6 +339,11 @@ fn as_read(expr: &mut Expr) {
                 }
             }
             OperandKind::Name(name) => {
+                // Spec §5.2 (user decision, #296): `[0]` is the Workbook
+                // itself.
+                if name.scope == Scope::Book(0) {
+                    name.scope = Scope::Workbook;
+                }
                 if let Some(bare) = PARAMETER_PREFIXES.iter().find_map(|prefix| {
                     name.text
                         .get(..prefix.len())

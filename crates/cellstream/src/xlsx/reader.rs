@@ -436,9 +436,14 @@ struct Relationship {
     target: Option<String>,
 }
 
-/// The relationships of a part, sorted by id, accounted in the budget.
+/// The relationships of a part in the order of the file, accounted in the
+/// budget. Spec §9.1 (user decision, #296): the first of a type is the
+/// first in the file; of two with the same id, the first counts.
 struct Relationships {
     list: Vec<Relationship>,
+    /// The positions in `list`, sorted by id; equal ids keep the order of
+    /// the file.
+    by_id: Vec<usize>,
     charge: Charge,
 }
 
@@ -457,6 +462,7 @@ impl Relationships {
     ) -> Result<Self> {
         let mut relationships = Self {
             list: Vec::new(),
+            by_id: Vec::new(),
             charge: Charge::default(),
         };
         let read = relationships.fill(zip, part, source, budget);
@@ -464,7 +470,10 @@ impl Relationships {
             relationships.release(budget);
             return Err(error);
         }
-        relationships.list.sort_by(|a, b| a.id.cmp(&b.id));
+        let list = &relationships.list;
+        let mut by_id: Vec<usize> = (0..list.len()).collect();
+        by_id.sort_by(|&a, &b| list[a].id.cmp(&list[b].id));
+        relationships.by_id = by_id;
         Ok(relationships)
     }
 
@@ -541,12 +550,15 @@ impl Relationships {
             .and_then(|relationship| relationship.target.clone())
     }
 
+    /// The first relationship in the file with the id `id`.
     fn get(&self, id: &str) -> Option<&Relationship> {
         let at = self
-            .list
-            .binary_search_by(|relationship| relationship.id.as_str().cmp(id))
-            .ok()?;
-        self.list.get(at)
+            .by_id
+            .partition_point(|&at| self.list.get(at).is_some_and(|r| r.id.as_str() < id));
+        self.by_id
+            .get(at)
+            .and_then(|&at| self.list.get(at))
+            .filter(|relationship| relationship.id == id)
     }
 
     /// The Workbook part, the target of the `officeDocument` relationship
@@ -664,8 +676,11 @@ fn parse_workbook<B: std::io::BufRead>(
                     }
                     3 if in_sheets && element.is(MAIN_NS, "sheet") => {
                         // [ECMA-376-1] §18.2.19 sheet, §18.18.68 ST_SheetState.
+                        // Spec §9.1 (user decision, #296): an empty name is
+                        // no name, as in xls.
                         let name = element
                             .attribute(None, "name")?
+                            .filter(|name| !name.is_empty())
                             .ok_or_else(|| corrupt(part, "a Sheet has no name"))?;
                         let visibility = match element.attribute(None, "state")?.as_deref() {
                             Some("hidden") => SheetVisibility::Hidden,
@@ -810,6 +825,10 @@ mod tests {
         format!("<workbook xmlns=\"{MAIN_NS}\" xmlns:r=\"{TYPES}\">{inside}</workbook>")
     }
 
+    /// An empty Worksheet part ([ECMA-376-1] §18.3.1.99).
+    const EMPTY_SHEET: &str =
+        "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>";
+
     /// A package with `sheets` (the `<sheet>` elements), the workbook
     /// relationships `relationships` and the parts `more`.
     fn package(
@@ -931,10 +950,10 @@ mod tests {
                 ("rId4", "worksheet", "worksheets/sheet%204.xml"),
             ],
             &[
-                ("xl/worksheets/sheet1.xml", "<worksheet/>"),
-                ("xl/worksheets/sheet2.xml", "<worksheet/>"),
-                ("xl/worksheets/sheet3.xml", "<worksheet/>"),
-                ("xl/worksheets/sheet 4.xml", "<worksheet/>"),
+                ("xl/worksheets/sheet1.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet2.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet3.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet 4.xml", EMPTY_SHEET),
             ],
         );
         let mut reader = open(source).unwrap();
@@ -967,9 +986,9 @@ mod tests {
                 ("rId3", "worksheet", "worksheets/sheet3.xml"),
             ],
             &[
-                ("xl/worksheets/sheet1.xml", "<worksheet/>"),
-                ("xl/worksheets/sheet2.xml", "<worksheet/>"),
-                ("xl/worksheets/sheet3.xml", "<worksheet/>"),
+                ("xl/worksheets/sheet1.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet2.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet3.xml", EMPTY_SHEET),
             ],
         );
         let crate::Reader::Xlsx(mut reader) = open(source).unwrap() else {
@@ -1035,6 +1054,21 @@ mod tests {
                 ],
                 "xl/workbook.xml",
             ),
+            // Spec §9.1 (user decision, #296): an empty name is no name.
+            (
+                vec![
+                    (
+                        "_rels/.rels",
+                        rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+                    ),
+                    (
+                        "xl/workbook.xml",
+                        workbook("<sheets><sheet name=\"\" r:id=\"rId1\"/></sheets>"),
+                    ),
+                    ("xl/_rels/workbook.xml.rels", rels(&[])),
+                ],
+                "xl/workbook.xml",
+            ),
             (
                 vec![
                     (
@@ -1052,6 +1086,69 @@ mod tests {
             let error = open_error(zip(&parts));
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{part}");
             assert_eq!(error.location().part(), Some(part));
+        }
+    }
+
+    // Spec §9.1, [ECMA-376-2] §6.5.3 (user decision, #296): the first
+    // relationship of a type is the first in the file (`rId2`, though
+    // `rId10` comes first as text), and of two with the same id the first
+    // counts.
+    #[test]
+    fn relationships_count_in_the_order_of_the_file() {
+        let bold = format!(
+            "<styleSheet xmlns=\"{MAIN_NS}\"><fonts><font/><font><b/></font></fonts>\
+             <cellXfs><xf/><xf fontId=\"1\"/></cellXfs></styleSheet>"
+        );
+        let plain =
+            format!("<styleSheet xmlns=\"{MAIN_NS}\"><cellXfs><xf/></cellXfs></styleSheet>");
+        let data = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c>\
+             </row></sheetData></worksheet>"
+        );
+        let source = zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+            ),
+            (
+                "xl/workbook.xml",
+                workbook("<sheets><sheet name=\"S\" r:id=\"rId1\"/></sheets>"),
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                rels(&[
+                    ("rId2", "styles", "bold.xml"),
+                    ("rId10", "styles", "plain.xml"),
+                    ("rId1", "worksheet", "worksheets/data.xml"),
+                    ("rId1", "worksheet", "worksheets/empty.xml"),
+                ]),
+            ),
+            ("xl/bold.xml", bold),
+            ("xl/plain.xml", plain),
+            ("xl/worksheets/data.xml", data),
+            ("xl/worksheets/empty.xml", EMPTY_SHEET.to_owned()),
+        ]);
+        let mut reader = open(source).unwrap();
+        assert_eq!(reader.style(StyleId::from_test(1)).font.bold, Some(true));
+        reader.select_sheet(0).unwrap();
+        assert!(reader.next_row().unwrap().is_some());
+    }
+
+    // Spec §9.1, [ECMA-376-1] §18.3.1.99 (user decision, #296): a Worksheet
+    // part whose root is not `worksheet` in the main namespace is Corrupt in
+    // `select_sheet`.
+    #[test]
+    fn a_sheet_with_another_root_is_corrupt() {
+        for part in ["<worksheet/>", "<chartsheet xmlns=\"x\"/>"] {
+            let source = package(
+                "<sheet name=\"S\" r:id=\"rId1\"/>",
+                &[("rId1", "worksheet", "worksheets/sheet1.xml")],
+                &[("xl/worksheets/sheet1.xml", part)],
+            );
+            let error = open(source).unwrap().select_sheet(0).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{part}");
+            assert_eq!(error.location().sheet(), Some("S"));
         }
     }
 
@@ -1076,7 +1173,7 @@ mod tests {
             let source = package(
                 sheets,
                 &relationships,
-                &[("xl/worksheets/sheet1.xml", "<worksheet/>")],
+                &[("xl/worksheets/sheet1.xml", EMPTY_SHEET)],
             );
             let mut reader = open(source).unwrap();
             assert_eq!(reader.sheets().unwrap().len(), 5);
@@ -1204,6 +1301,18 @@ mod tests {
 
     const DEFAULT_FONT: &str =
         "<font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Aptos Narrow\"/></font>";
+
+    // Spec §9.1, [ECMA-376-1] §18.8.30 (user decision, #296): a `numFmt`
+    // without `numFmtId` or `formatCode` is ignored: General stays General.
+    #[test]
+    fn a_number_format_without_id_or_code_is_ignored() {
+        let styles = "<numFmts><numFmt formatCode=\"0.0\"/><numFmt numFmtId=\"164\"/></numFmts>\
+                      <cellXfs><xf/><xf numFmtId=\"164\"/></cellXfs>";
+        let reader = styled(Some(styles), None).unwrap();
+        // Both Styles are General, the default: no Number Format of their
+        // own.
+        assert_eq!(style_of(&reader, 1).number_format, None);
+    }
 
     // Spec §9.1, [ECMA-376-1] §18.8.29: `name/@val` (`CT_FontName`) is an
     // `ST_Xstring`: its `_xHHHH_` escapes are decoded, as in `formatCode`.
@@ -1756,6 +1865,39 @@ mod tests {
         );
     }
 
+    // Spec §9.1 (user decisions, #296): a Cell reference is trimmed; `<is>`
+    // counts only in an `inlineStr`, where it wins over `<v>`; an empty
+    // `inlineStr` is Empty.
+    #[test]
+    fn inline_strings_and_references_read_alike() {
+        let rows = rows_of(
+            "<row r=\"1\">\
+             <c r=\" A1 \"><v>1</v></c>\
+             <c r=\"B1\" t=\"n\"><is><t>5</t></is></c>\
+             <c r=\"C1\" t=\"n\"><v>2</v><is><t>5</t></is></c>\
+             <c r=\"D1\" t=\"inlineStr\"><v>v</v><is><t>is</t></is></c>\
+             <c r=\"E1\" t=\"inlineStr\"><is><t>is</t></is><v>v</v></c>\
+             <c r=\"F1\" t=\"inlineStr\"><is/></c>\
+             <c r=\"G1\" t=\"inlineStr\"><is><t></t></is></c>\
+             <c r=\"H1\" t=\"inlineStr\"><v>v</v></c>\
+             </row>",
+        )
+        .unwrap();
+        assert_eq!(
+            rows,
+            [(
+                0,
+                vec![
+                    cell(0, Value::Number(1.0), 0),
+                    cell(2, Value::Number(2.0), 0),
+                    cell(3, Value::String("is"), 0),
+                    cell(4, Value::String("is"), 0),
+                    cell(7, Value::String("v"), 0),
+                ]
+            )]
+        );
+    }
+
     // Spec §9.0, §9.1: without `r` rows and Cells go on in sequence; a row
     // without present Cells is skipped; an empty Cell is present only with a
     // Style that has an attribute.
@@ -1885,6 +2027,16 @@ mod tests {
         assert_eq!(
             (error.location().row(), error.location().column()),
             (Some(2), Some(0))
+        );
+        // Spec §8.3 (#296): a row number that cannot be read names no row;
+        // a Style index that cannot be read names its Cell.
+        let error = corrupt_row("<row r=\"1\"/><row r=\"x\"/>");
+        assert_eq!(error.location().row(), None);
+        assert_eq!(error.location().sheet(), Some("S"));
+        let error = corrupt_row("<row r=\"2\"><c r=\"C2\" s=\"x\"><v>1</v></c></row>");
+        assert_eq!(
+            (error.location().row(), error.location().column()),
+            (Some(1), Some(2))
         );
         // Spec §9.0: empty content past the grid without a Style is ignored.
         let past = rows_of("<row r=\"1048577\"><c r=\"XFE1048577\"/></row>").unwrap();
@@ -2357,6 +2509,12 @@ mod tests {
         assert_eq!(
             formula_of("SUM(Table1[Col])+Sheet1!Total"),
             (true, Some("=SUM(Table1[Col])+Sheet1!Total".to_owned()))
+        );
+        // Spec §5.2 (user decision, #296): `[0]` is the Workbook itself, so
+        // `[0]!Total` is the name `Total` of the Workbook.
+        assert_eq!(
+            formula_of("SUM([0]!Total)"),
+            (true, Some("=SUM(Total)".to_owned()))
         );
     }
 

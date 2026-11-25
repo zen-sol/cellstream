@@ -15,7 +15,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer, Shift};
 use crate::serial::{DateKind, DateSystem, serial_value};
-use crate::xml_reader::{XmlEvent, XmlReader};
+use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
     CellRange, ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
@@ -194,13 +194,14 @@ impl<R: Read + Seek> SheetReader<R> {
                                     .ok()
                                     .and_then(|r| r.checked_sub(1))
                                     .ok_or_else(|| {
-                                        fault(
-                                            &self.sheet,
-                                            &self.part,
-                                            self.last_row.unwrap_or(0),
-                                            None,
-                                            &format!("the row number {r:?} cannot be read"),
-                                        )
+                                        // Spec §8.3 (#296): no row to name.
+                                        broken(&format!("the row number {r:?} cannot be read"))
+                                            .with_location(place(
+                                                &self.sheet,
+                                                &self.part,
+                                                None,
+                                                None,
+                                            ))
                                     })?,
                                 // Spec §9.1: without `r`, the next row.
                                 None => self.last_row.map_or(0, |last| last.saturating_add(1)),
@@ -224,7 +225,10 @@ impl<R: Read + Seek> SheetReader<R> {
                             let index = self.last_row.unwrap_or(0);
                             let column = match element.attribute(None, "r")? {
                                 Some(reference) => {
-                                    let (at_row, column) = parse_reference(&reference).ok_or_else(|| {
+                                    // Spec §9.1 (user decision, #296): trimmed,
+                                    // as the other numbers of a Cell.
+                                    let reference = reference.trim();
+                                    let (at_row, column) = parse_reference(reference).ok_or_else(|| {
                                         fault(
                                             &self.sheet,
                                             &self.part,
@@ -266,7 +270,7 @@ impl<R: Read + Seek> SheetReader<R> {
                                         &self.sheet,
                                         &self.part,
                                         index,
-                                        None,
+                                        Some(column),
                                         &format!("the Style index {s:?} cannot be read"),
                                     )
                                 })?,
@@ -314,7 +318,15 @@ impl<R: Read + Seek> SheetReader<R> {
                                 } else if element.is(MAIN_NS, "v") {
                                     cell.in_v = true;
                                     cell.has_v = true;
-                                } else if element.is(MAIN_NS, "is") {
+                                } else if element.is(MAIN_NS, "is")
+                                    && cell.kind.as_deref() == Some("inlineStr")
+                                {
+                                    // Spec §9.1 (user decision, #296): `<is>`
+                                    // counts only in an `inlineStr`, and
+                                    // wins over a `<v>`.
+                                    if !cell.has_is {
+                                        self.text.clear();
+                                    }
                                     cell.in_is = true;
                                     cell.has_is = true;
                                 }
@@ -340,7 +352,9 @@ impl<R: Read + Seek> SheetReader<R> {
                     };
                     let target = if state.in_f {
                         Some((&mut self.formula, &mut self.formula_charge))
-                    } else if state.in_v || state.in_t {
+                    } else if (state.in_v && !state.has_is) || state.in_t {
+                        // A `<v>` after the `<is>` of an `inlineStr` does
+                        // not count.
                         Some((&mut self.text, &mut self.text_charge))
                     } else {
                         None
@@ -506,84 +520,29 @@ impl<R: Read + Seek> SheetReader<R> {
                 XmlEvent::Start(element) => {
                     self.depth += 1;
                     match self.depth {
+                        // [ECMA-376-1] §18.3.1.99 worksheet; spec §9.1: a
+                        // part with another root is broken, as for the
+                        // other parts (user decision, #296).
+                        1 if !element.is(MAIN_NS, "worksheet") => {
+                            return Err(broken("the root is not worksheet").with_location(place(
+                                &self.sheet,
+                                &self.part,
+                                None,
+                                None,
+                            )));
+                        }
                         2 if element.is(MAIN_NS, "sheetData") => {
                             self.in_data = true;
                             return self.sort_widths();
                         }
                         2 => in_cols = element.is(MAIN_NS, "cols"),
                         3 if in_cols && element.is(MAIN_NS, "col") => {
-                            let at = |why: &str| {
-                                broken(why).with_location(place(
-                                    &self.sheet,
-                                    &self.part,
-                                    None,
-                                    None,
-                                ))
-                            };
-                            let number = |name: &str| -> Result<Option<u32>> {
-                                element.attribute(None, name)?.map_or(Ok(None), |text| {
-                                    text.trim().parse().map(Some).map_err(|_| {
-                                        at(&format!("{name} of a column is {text:?}, not a number"))
-                                    })
-                                })
-                            };
-                            let (Some(min), Some(max)) = (number("min")?, number("max")?) else {
-                                return Err(at("a column has no min or max"));
-                            };
-                            // Spec §9.1: from 1; one with min past max is
-                            // ignored (user decision).
-                            if min == 0 {
-                                return Err(at("a column starts at 0"));
-                            }
-                            if min > max {
-                                continue;
-                            }
-                            let hidden = match element
-                                .attribute(None, "hidden")?
-                                .as_deref()
-                                .map(str::trim)
-                            {
-                                None | Some("0" | "false") => false,
-                                Some("1" | "true") => true,
-                                Some(other) => {
-                                    return Err(at(&format!("hidden is {other:?}, not a boolean")));
-                                }
-                            };
-                            let width = match element.attribute(None, "width")? {
-                                None => None,
-                                Some(text) => Some(
-                                    text.trim()
-                                        .parse::<f64>()
-                                        .ok()
-                                        .and_then(xlsx_pixels)
-                                        .ok_or_else(|| {
-                                            at(&format!("the width {text:?} cannot be read"))
-                                        })?,
-                                ),
-                            };
-                            // Spec §5.4: hidden is 0; without width, null.
-                            let pixels = if hidden { Some(0) } else { width };
-                            // Spec §9.1: a range past the grid stops at it.
-                            let first = u16::try_from(min - 1)
-                                .ok()
-                                .filter(|&first| u32::from(first) <= MAX_COLUMN);
-                            let end = u16::try_from(max.min(MAX_COLUMN + 1) - 1).ok();
-                            if let (Some(pixels), Some(first), Some(end)) = (pixels, first, end) {
-                                self.ranges_charge.add(budget, RANGE_ESTIMATE).map_err(
-                                    |error| {
-                                        error.with_location(place(
-                                            &self.sheet,
-                                            &self.part,
-                                            None,
-                                            None,
-                                        ))
-                                    },
-                                )?;
-                                self.widths.push(WidthRange {
-                                    first,
-                                    last: end,
-                                    pixels,
-                                });
+                            let at = place(&self.sheet, &self.part, None, None);
+                            if let Some(range) = col_range(&element, &at)? {
+                                self.ranges_charge
+                                    .add(budget, RANGE_ESTIMATE)
+                                    .map_err(|error| error.with_location(at))?;
+                                self.widths.push(range);
                             }
                         }
                         _ => {}
@@ -740,6 +699,9 @@ fn finish_cell<R: Read + Seek>(
     let known = matches!(kind, "n" | "b" | "e" | "s" | "str" | "inlineStr" | "d");
     let value = match kind {
         _ if known && !state.has_v && !state.has_is => Value::Empty,
+        // Spec §9.1 (user decision, #296): an empty `inlineStr` is Empty,
+        // unlike the empty string of a `t="str"`.
+        "inlineStr" if text.is_empty() => Value::Empty,
         // Spec §9.1 (user decision): an `inlineStr` with its text in `<v>`
         // instead of `<is>` reads too.
         "str" | "inlineStr" => {
@@ -861,6 +823,67 @@ struct Where<'a> {
     sheet: &'a str,
     part: &'a str,
     row: u32,
+}
+
+/// The width range of the `<col>` element `element` ([ECMA-376-1]
+/// §18.3.1.13); none for one that is ignored: `min` past `max` (spec §9.1,
+/// user decision), no width, or past the grid.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] at `at` for a `min` or `max` missing, not a
+/// number or 0, a `hidden` that is not a boolean, a width that cannot be
+/// read.
+fn col_range(element: &Element<'_>, at: &Location) -> Result<Option<WidthRange>> {
+    let fail = |why: &str| broken(why).with_location(at.clone());
+    let number = |name: &str| -> Result<Option<u32>> {
+        element.attribute(None, name)?.map_or(Ok(None), |text| {
+            text.trim()
+                .parse()
+                .map(Some)
+                .map_err(|_| fail(&format!("{name} of a column is {text:?}, not a number")))
+        })
+    };
+    let (Some(min), Some(max)) = (number("min")?, number("max")?) else {
+        return Err(fail("a column has no min or max"));
+    };
+    // Spec §9.1: from 1; one with min past max is ignored (user decision).
+    if min == 0 {
+        return Err(fail("a column starts at 0"));
+    }
+    if min > max {
+        return Ok(None);
+    }
+    let hidden = match element.attribute(None, "hidden")?.as_deref().map(str::trim) {
+        None | Some("0" | "false") => false,
+        Some("1" | "true") => true,
+        Some(other) => return Err(fail(&format!("hidden is {other:?}, not a boolean"))),
+    };
+    let width = match element.attribute(None, "width")? {
+        None => None,
+        Some(text) => Some(
+            text.trim()
+                .parse::<f64>()
+                .ok()
+                .and_then(xlsx_pixels)
+                .ok_or_else(|| fail(&format!("the width {text:?} cannot be read")))?,
+        ),
+    };
+    // Spec §5.4: hidden is 0; without width, null.
+    let pixels = if hidden { Some(0) } else { width };
+    // Spec §9.1: a range past the grid stops at it.
+    let first = u16::try_from(min - 1)
+        .ok()
+        .filter(|&first| u32::from(first) <= MAX_COLUMN);
+    let last = u16::try_from(max.min(MAX_COLUMN + 1) - 1).ok();
+    Ok(match (pixels, first, last) {
+        (Some(pixels), Some(first), Some(last)) => Some(WidthRange {
+            first,
+            last,
+            pixels,
+        }),
+        _ => None,
+    })
 }
 
 /// The [`Location`] of a row or a Cell of the Sheet `sheet` in `part`.

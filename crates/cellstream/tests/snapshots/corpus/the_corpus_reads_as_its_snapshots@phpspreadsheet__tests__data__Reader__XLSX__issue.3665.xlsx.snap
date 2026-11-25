@@ -28,16 +28,16 @@ cell 0 2 9 String("Grupo contable IVA negocio") None s0
 cell 0 2 10 String("Grupo contable IVA prod.") None s0
 cell 0 2 11 String("Cta. regularización") None s0
 cell 0 2 12 String("Omite en informe 347") None s0
-cell 0 3 0 String("") None s0
-cell 0 3 1 String("") None s0
-cell 0 3 2 String("") None s0
-cell 0 3 3 String("") None s0
-cell 0 3 4 String("") None s0
-cell 0 3 5 String("") None s0
-cell 0 3 6 String("") None s0
-cell 0 3 7 String("") None s0
-cell 0 3 8 String("") None s0
-cell 0 3 9 String("") None s0
-cell 0 3 10 String("") None s0
-cell 0 3 11 String("") None s0
-cell 0 3 12 String("") None s0
+cell 0 3 0 Empty None s0
+cell 0 3 1 Empty None s0
+cell 0 3 2 Empty None s0
+cell 0 3 3 Empty None s0
+cell 0 3 4 Empty None s0
+cell 0 3 5 Empty None s0
+cell 0 3 6 Empty None s0
+cell 0 3 7 Empty None s0
+cell 0 3 8 Empty None s0
+cell 0 3 9 Empty None s0
+cell 0 3 10 Empty None s0
+cell 0 3 11 Empty None s0
+cell 0 3 12 Empty None s0

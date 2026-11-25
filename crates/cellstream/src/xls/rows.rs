@@ -17,7 +17,7 @@ use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use crate::columns::xlsx_pixels;
 use crate::memory::{Charge, MemoryBudget};
-use crate::reader::WidthRange;
+use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::{CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
@@ -32,6 +32,8 @@ const RANGE_ESTIMATE: usize = 12;
 const REF8: usize = 8;
 /// The last column of the grid of xls (spec §9.0).
 const MAX_COLUMN: u16 = 255;
+/// Why a Cell past the grid is broken.
+const GRID: &str = "a Cell is past the grid of 65,536 rows by 256 columns";
 /// The size of [MS-XLS] 2.5.218 `RkRec`: an XF index and an `RkNumber`.
 const RK_REC: usize = 6;
 /// XF 15, the Cell without format ([MS-XLS] 2.5.282): the Style of an XF
@@ -99,8 +101,6 @@ pub(super) struct SheetRows {
     done: bool,
     /// The column widths.
     widths: Vec<WidthRange>,
-    /// The last column of the last `ColInfo`, for the order.
-    last_width: Option<u16>,
     /// The merged ranges, read with the rows (spec §5.5).
     merges: Vec<CellRange>,
     /// The masters of the shared and array Formulas (spec §5.2).
@@ -121,7 +121,6 @@ impl SheetRows {
             last: None,
             done: false,
             widths: Vec::new(),
-            last_width: None,
             merges: Vec::new(),
             masters: FormulaMasters::default(),
             last_formula: None,
@@ -197,10 +196,7 @@ impl SheetRows {
             let column = cell.column;
             // Spec §9.0: a present Cell past the grid is broken.
             if column > MAX_COLUMN {
-                return Err(self.fault(
-                    &cell,
-                    "a Cell is past the grid of 65,536 rows by 256 columns",
-                ));
+                return Err(self.fault(&cell, GRID));
             }
             if current.is_none() {
                 row.start(u32::from(cell.row));
@@ -253,6 +249,16 @@ impl SheetRows {
                     | kind::LABEL
                     | kind::RSTRING),
                 ) => {
+                    // Spec §9.1, §9.2: sorted, two ranges that overlap are
+                    // broken.
+                    if let Some(range) = sort_widths(&mut self.widths) {
+                        return Err(broken(&format!(
+                            "the columns {} to {} overlap others",
+                            u32::from(range.first) + 1,
+                            u32::from(range.last) + 1
+                        ))
+                        .with_location(self.location()));
+                    }
                     self.done = !self.take(Some(record), records, budget)?;
                     return Ok(());
                 }
@@ -281,17 +287,9 @@ impl SheetRows {
         let mut data = [0; 10];
         records.read(&mut data)?;
         let (first, last, coldx) = (u16_at(&data, 0), u16_at(&data, 2), u16_at(&data, 4));
-        if first > last || self.last_width.is_some_and(|previous| first <= previous) {
-            return Err(Error::new(
-                ErrorKind::Corrupt,
-                format!(
-                    "the xls is broken: the column widths of columns {first} to {last} are empty, overlap or go back"
-                ),
-            )
-            .with_location(self.location()));
-        }
-        self.last_width = Some(last);
-        if first > MAX_COLUMN {
+        // Spec §9.2 (user decision, #296), as `<col>`: backwards is ignored;
+        // out of order is sorted when the widths end.
+        if first > last || first > MAX_COLUMN {
             return Ok(());
         }
         let pixels = if u16_at(&data, 8) & HIDDEN != 0 {
@@ -394,8 +392,49 @@ impl SheetRows {
     }
 
     /// Puts the data of `record`, just read, into the queue; `false` at the
-    /// EOF of the Sheet.
+    /// EOF of the Sheet. Spec §8.3 (user decision, #296): a record cut
+    /// short is Corrupt in its Sheet, and in its Cell once the Cell is
+    /// read.
     fn take<R: Read>(
+        &mut self,
+        record: Option<u16>,
+        records: &mut Records<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
+        self.take_record(record, records, budget).map_err(|error| {
+            if error.kind() == ErrorKind::Corrupt && error.location().sheet().is_none() {
+                let location = self.location();
+                error.with_location(location)
+            } else {
+                error
+            }
+        })
+    }
+
+    /// Reads `buffer` from the record of the Cell at `row`, `column`: data
+    /// cut short is Corrupt in that Cell (spec §8.3).
+    fn read_at<R: Read>(
+        &self,
+        records: &mut Records<R>,
+        buffer: &mut [u8],
+        (row, column): (u16, u16),
+    ) -> Result<()> {
+        records
+            .read(buffer)
+            .map_err(|error| self.locate(error, (row, column)))
+    }
+
+    /// `error` in the Cell at `row`, `column` if it is Corrupt.
+    fn locate(&self, error: Error, (row, column): (u16, u16)) -> Error {
+        if error.kind() == ErrorKind::Corrupt {
+            let location = self.location().with_row(u32::from(row)).with_column(column);
+            error.with_location(location)
+        } else {
+            error
+        }
+    }
+
+    fn take_record<R: Read>(
         &mut self,
         record: Option<u16>,
         records: &mut Records<R>,
@@ -446,8 +485,9 @@ impl SheetRows {
                     kind::BOOL_ERR => 8,
                     _ => 6,
                 };
-                records.read(&mut data[..size])?;
+                records.read(&mut data[..6])?;
                 let (row, column, xf) = cell_header(&data);
+                self.read_at(records, &mut data[6..size], (row, column))?;
                 let mut cell = Pending {
                     row,
                     column,
@@ -474,8 +514,9 @@ impl SheetRows {
             // placed.
             Some(kind::LABEL_SST) => {
                 let mut data = [0; 10];
-                records.read(&mut data)?;
+                records.read(&mut data[..6])?;
                 let (row, column, xf) = cell_header(&data);
+                self.read_at(records, &mut data[6..], (row, column))?;
                 self.queue.push_back(Pending {
                     row,
                     column,
@@ -495,7 +536,8 @@ impl SheetRows {
                 let mut data = [0; 6];
                 records.read(&mut data)?;
                 let (row, column, xf) = cell_header(&data);
-                let text = xl_unicode_string(records)?;
+                let text = xl_unicode_string(records)
+                    .map_err(|error| self.locate(error, (row, column)))?;
                 self.queue.push_back(Pending {
                     row,
                     column,
@@ -525,8 +567,9 @@ impl SheetRows {
         budget: &mut MemoryBudget,
     ) -> Result<Pending> {
         let mut head = [0; 22];
-        records.read(&mut head)?;
+        records.read(&mut head[..6])?;
         let (row, column, xf) = cell_header(&head);
+        self.read_at(records, &mut head[6..], (row, column))?;
         let mut rest = vec![0; records.left()];
         records.read(&mut rest)?;
         let cce = usize::from(u16::from_le_bytes([head[20], head[21]]));
@@ -688,7 +731,17 @@ impl SheetRows {
                 cell.content = self.finite(&cell, rk_number(&entry[2..6]))?;
             }
             self.queue.push_back(cell);
-            column = column.saturating_add(1);
+            // Spec §9.0, §9.2 (user decision, #296): an entry past column
+            // 65,535 is past the grid.
+            column = match column.checked_add(1) {
+                Some(next) => next,
+                None if records.left() >= size + 2 => {
+                    return Err(
+                        broken(GRID).with_location(self.location().with_row(u32::from(row)))
+                    );
+                }
+                None => break,
+            };
         }
         Ok(true)
     }
