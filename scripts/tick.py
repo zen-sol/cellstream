@@ -1,13 +1,17 @@
-"""Tick the box of a sub-part in a tracking issue and link its PR.
+"""Tick the box of a sub-part in a tracking issue, link its PR and post
+its handoff comment.
 
-    python scripts/tick.py ISSUE SUBPART PR
-    python scripts/tick.py 178 4.19 206
+    python scripts/tick.py ISSUE SUBPART PR [HANDOFF]
+    python scripts/tick.py 178 4.19 206 handoff.md
 
 Finds the one line `- [ ] **SUBPART ...` of the issue body, ticks it and
-appends ` ([PR #N](url))`. Fails without editing when the line is missing,
-already ticked or ambiguous. The handoff comment stays a separate step.
+appends ` ([PR #N](url))`; with HANDOFF, posts that file as a comment,
+which starts with `**SUBPART `. Fails without editing when the line is
+missing, already ticked or ambiguous, or when a comment of the issue
+already starts with `**SUBPART `: another session may have done it.
 """
 
+import json
 import re
 import subprocess
 import sys
@@ -25,10 +29,19 @@ def gh(*args, stdin=None):
 
 
 def main(args):
-    if len(args) != 3:
+    if len(args) not in (3, 4):
         sys.exit(__doc__)
-    issue, subpart, pr = args
-    body = gh("issue", "view", issue, "--json", "body", "-q", ".body")
+    issue, subpart, pr = args[:3]
+    handoff = None
+    if len(args) == 4:
+        with open(args[3], encoding="utf8") as file:
+            handoff = file.read()
+        if not handoff.startswith(f"**{subpart} "):
+            sys.exit(f"tick: the handoff must start with **{subpart} ")
+    view = json.loads(gh("issue", "view", issue, "--json", "body,comments"))
+    body = view["body"]
+    if any(c["body"].startswith(f"**{subpart} ") for c in view["comments"]):
+        sys.exit(f"tick: #{issue} already has a handoff for {subpart}")
     # A nested sub-part (4.26a) is indented under its parent.
     box = re.compile(rf"^[ \t]*- \[( |x)\] \*\*{re.escape(subpart)}(?=[\s*]).*$", re.M)
     lines = box.findall(body)
@@ -44,6 +57,8 @@ def main(args):
     gh("issue", "edit", issue, "--body-file", "-", stdin=body)
     sys.stdout.reconfigure(encoding="utf8")
     print(ticked)
+    if handoff is not None:
+        print(gh("issue", "comment", issue, "--body-file", "-", stdin=handoff).strip())
 
 
 if __name__ == "__main__":
