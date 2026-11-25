@@ -1,0 +1,1782 @@
+﻿{
+    "generatedAt":  "2026-11-25T19:10:14Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "csvProbes":  [
+                      {
+                          "probe":  "guard-en",
+                          "open":  "en",
+                          "input":  "a,b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "quote-then-text",
+                          "open":  "en",
+                          "input":  "\"a\"b,x{CRLF}y,z{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "ab",
+                                            "numberFormat":  "General",
+                                            "text":  "ab"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "x",
+                                            "numberFormat":  "General",
+                                            "text":  "x"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "y",
+                                            "numberFormat":  "General",
+                                            "text":  "y"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "z",
+                                            "numberFormat":  "General",
+                                            "text":  "z"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "quote-text-quote",
+                          "open":  "en",
+                          "input":  "\"a\"b\"c\",d{CRLF}y,z{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "ab\"c\"",
+                                            "numberFormat":  "General",
+                                            "text":  "ab\"c\""
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "d",
+                                            "numberFormat":  "General",
+                                            "text":  "d"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "y",
+                                            "numberFormat":  "General",
+                                            "text":  "y"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "z",
+                                            "numberFormat":  "General",
+                                            "text":  "z"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "quote-then-space",
+                          "open":  "en",
+                          "input":  "\"a\" ,x{CRLF}y,z{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a ",
+                                            "numberFormat":  "General",
+                                            "text":  "a "
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "x",
+                                            "numberFormat":  "General",
+                                            "text":  "x"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "y",
+                                            "numberFormat":  "General",
+                                            "text":  "y"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "z",
+                                            "numberFormat":  "General",
+                                            "text":  "z"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "space-then-quote",
+                          "open":  "en",
+                          "input":  " \"a\",x{CRLF}y,z{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  " \"a\"",
+                                            "numberFormat":  "General",
+                                            "text":  " \"a\""
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "x",
+                                            "numberFormat":  "General",
+                                            "text":  "x"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "y",
+                                            "numberFormat":  "General",
+                                            "text":  "y"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "z",
+                                            "numberFormat":  "General",
+                                            "text":  "z"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "quote-inside",
+                          "open":  "en",
+                          "input":  "a\"b,x{CRLF}a\"\"b,x{CRLF}y,z{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a\"b",
+                                            "numberFormat":  "General",
+                                            "text":  "a\"b"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "x",
+                                            "numberFormat":  "General",
+                                            "text":  "x"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "a\"\"b",
+                                            "numberFormat":  "General",
+                                            "text":  "a\"\"b"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "x",
+                                            "numberFormat":  "General",
+                                            "text":  "x"
+                                        },
+                                        {
+                                            "cell":  "A3",
+                                            "type":  "String",
+                                            "value2":  "y",
+                                            "numberFormat":  "General",
+                                            "text":  "y"
+                                        },
+                                        {
+                                            "cell":  "B3",
+                                            "type":  "String",
+                                            "value2":  "z",
+                                            "numberFormat":  "General",
+                                            "text":  "z"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "unclosed-quote",
+                          "open":  "en",
+                          "input":  "a,\"b{CRLF}c,d{CRLF}e,f{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b\r\nc,d\r\ne,f\r\n",
+                                            "numberFormat":  "General",
+                                            "text":  "b\r\nc,d\r\ne,f\r\n"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "unclosed-at-eof",
+                          "open":  "en",
+                          "input":  "a,b{CRLF}c,\"d",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "c",
+                                            "numberFormat":  "General",
+                                            "text":  "c"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "d",
+                                            "numberFormat":  "General",
+                                            "text":  "d"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "cr-only",
+                          "open":  "en",
+                          "input":  "a,b{CR}c,d{CR}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "c",
+                                            "numberFormat":  "General",
+                                            "text":  "c"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "d",
+                                            "numberFormat":  "General",
+                                            "text":  "d"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "mixed-endings",
+                          "open":  "en",
+                          "input":  "a{CRLF}b{LF}c{CR}d{LF}{CR}e",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        },
+                                        {
+                                            "cell":  "A3",
+                                            "type":  "String",
+                                            "value2":  "c",
+                                            "numberFormat":  "General",
+                                            "text":  "c"
+                                        },
+                                        {
+                                            "cell":  "A4",
+                                            "type":  "String",
+                                            "value2":  "d",
+                                            "numberFormat":  "General",
+                                            "text":  "d"
+                                        },
+                                        {
+                                            "cell":  "A6",
+                                            "type":  "String",
+                                            "value2":  "e",
+                                            "numberFormat":  "General",
+                                            "text":  "e"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "quoted-newlines",
+                          "open":  "en",
+                          "input":  "\"x{CRLF}y\",\"p{CR}q\",\"m{LF}n\"{CRLF}z{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "x\r\ny",
+                                            "numberFormat":  "General",
+                                            "text":  "x\r\ny"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "p\rq",
+                                            "numberFormat":  "General",
+                                            "text":  "p\rq"
+                                        },
+                                        {
+                                            "cell":  "C1",
+                                            "type":  "String",
+                                            "value2":  "m\nn",
+                                            "numberFormat":  "General",
+                                            "text":  "m\nn"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "z",
+                                            "numberFormat":  "General",
+                                            "text":  "z"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "backslash",
+                          "open":  "en",
+                          "input":  "\"a\\\"b\",c{CRLF}\"a\\\\\",d{CRLF}y,z{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a\\b\"",
+                                            "numberFormat":  "General",
+                                            "text":  "a\\b\""
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "c",
+                                            "numberFormat":  "General",
+                                            "text":  "c"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "a\\\\",
+                                            "numberFormat":  "General",
+                                            "text":  "a\\\\"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "d",
+                                            "numberFormat":  "General",
+                                            "text":  "d"
+                                        },
+                                        {
+                                            "cell":  "A3",
+                                            "type":  "String",
+                                            "value2":  "y",
+                                            "numberFormat":  "General",
+                                            "text":  "y"
+                                        },
+                                        {
+                                            "cell":  "B3",
+                                            "type":  "String",
+                                            "value2":  "z",
+                                            "numberFormat":  "General",
+                                            "text":  "z"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "doubled-quotes",
+                          "open":  "en",
+                          "input":  "\"a\"\"b\",\"\",\"\"\"\"{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a\"b",
+                                            "numberFormat":  "General",
+                                            "text":  "a\"b"
+                                        },
+                                        {
+                                            "cell":  "C1",
+                                            "type":  "String",
+                                            "value2":  "\"",
+                                            "numberFormat":  "General",
+                                            "text":  "\""
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "empty-records",
+                          "open":  "en",
+                          "input":  "a{CRLF}{CRLF},,{CRLF}b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "A4",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "spaces",
+                          "open":  "en",
+                          "input":  " a , b {CRLF}{TAB}c{TAB},d{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  " a ",
+                                            "numberFormat":  "General",
+                                            "text":  " a "
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  " b ",
+                                            "numberFormat":  "General",
+                                            "text":  " b "
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "\tc\t",
+                                            "numberFormat":  "General",
+                                            "text":  "\tc\t"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "d",
+                                            "numberFormat":  "General",
+                                            "text":  "d"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "no-final-newline",
+                          "open":  "en",
+                          "input":  "a,b{CRLF}c,d",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "c",
+                                            "numberFormat":  "General",
+                                            "text":  "c"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "d",
+                                            "numberFormat":  "General",
+                                            "text":  "d"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "ragged",
+                          "open":  "en",
+                          "input":  "a{CRLF}b,c,d{CRLF}e,f{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "c",
+                                            "numberFormat":  "General",
+                                            "text":  "c"
+                                        },
+                                        {
+                                            "cell":  "C2",
+                                            "type":  "String",
+                                            "value2":  "d",
+                                            "numberFormat":  "General",
+                                            "text":  "d"
+                                        },
+                                        {
+                                            "cell":  "A3",
+                                            "type":  "String",
+                                            "value2":  "e",
+                                            "numberFormat":  "General",
+                                            "text":  "e"
+                                        },
+                                        {
+                                            "cell":  "B3",
+                                            "type":  "String",
+                                            "value2":  "f",
+                                            "numberFormat":  "General",
+                                            "text":  "f"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "bom-utf8",
+                          "open":  "en",
+                          "input":  "{BOM}àé€,b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "àé€",
+                                            "numberFormat":  "General",
+                                            "text":  "àé€"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "types",
+                          "open":  "en",
+                          "input":  "0{CRLF}01{CRLF}00{CRLF}-0{CRLF}42{CRLF}-7.25{CRLF}0.5{CRLF}.5{CRLF}1.{CRLF}-.5{CRLF}1e5{CRLF}1E5{CRLF}1e-7{CRLF}1E-07{CRLF}1E+21{CRLF}1e400{CRLF}+1{CRLF}\"1,000\"{CRLF}1000000{CRLF}9007199254740992{CRLF}9007199254740993{CRLF}0.1000000000000000055511151231257827{CRLF}5%{CRLF}$5{CRLF} 1{CRLF}1 {CRLF}\"1\"{CRLF}\"01\"{CRLF}NaN{CRLF}inf{CRLF}TRUE{CRLF}true{CRLF}False{CRLF}\"TRUE\"{CRLF}#N/A{CRLF}#n/a{CRLF}#DIV/0!{CRLF}#NULL!{CRLF}#VALUE!{CRLF}#REF!{CRLF}#NAME?{CRLF}#NUM!{CRLF}#GETTING_DATA{CRLF}#SPILL!{CRLF}#CALC!{CRLF}#FOO{CRLF}2024-03-01{CRLF}0099-01-01{CRLF}1899-12-31{CRLF}2024-02-30{CRLF}2024-03-01 13:45:00{CRLF}2024-03-01T13:45:00{CRLF}2024-03-01 13:45{CRLF}2024-03-01 13:45:00.5{CRLF}2024-03-01 13:45:00.123456789{CRLF}2024-03-01 24:00:00{CRLF}2024-03-01T13:45:00Z{CRLF}12:30{CRLF}12:30:00{CRLF}36:30:00{CRLF}-1:00:00{CRLF}-36:30:00{CRLF}0:30:00{CRLF}01:00:00{CRLF}1:60:00{CRLF}1:00:00.5{CRLF}=1+1{CRLF}\u0027=1+1{CRLF}+x{CRLF}-x{CRLF}@x{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "Double",
+                                            "value2":  "0",
+                                            "numberFormat":  "General",
+                                            "text":  "0"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "A3",
+                                            "type":  "Double",
+                                            "value2":  "0",
+                                            "numberFormat":  "General",
+                                            "text":  "0"
+                                        },
+                                        {
+                                            "cell":  "A4",
+                                            "type":  "Double",
+                                            "value2":  "0",
+                                            "numberFormat":  "General",
+                                            "text":  "0"
+                                        },
+                                        {
+                                            "cell":  "A5",
+                                            "type":  "Double",
+                                            "value2":  "42",
+                                            "numberFormat":  "General",
+                                            "text":  "42"
+                                        },
+                                        {
+                                            "cell":  "A6",
+                                            "type":  "Double",
+                                            "value2":  "-7.25",
+                                            "numberFormat":  "General",
+                                            "text":  "-7,25"
+                                        },
+                                        {
+                                            "cell":  "A7",
+                                            "type":  "Double",
+                                            "value2":  "0.5",
+                                            "numberFormat":  "General",
+                                            "text":  "0,5"
+                                        },
+                                        {
+                                            "cell":  "A8",
+                                            "type":  "Double",
+                                            "value2":  "0.5",
+                                            "numberFormat":  "General",
+                                            "text":  "0,5"
+                                        },
+                                        {
+                                            "cell":  "A9",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "A10",
+                                            "type":  "Double",
+                                            "value2":  "-0.5",
+                                            "numberFormat":  "General",
+                                            "text":  "-0,5"
+                                        },
+                                        {
+                                            "cell":  "A11",
+                                            "type":  "Double",
+                                            "value2":  "100000",
+                                            "numberFormat":  "0.00E+00",
+                                            "text":  "1,00E+05"
+                                        },
+                                        {
+                                            "cell":  "A12",
+                                            "type":  "Double",
+                                            "value2":  "100000",
+                                            "numberFormat":  "0.00E+00",
+                                            "text":  "1,00E+05"
+                                        },
+                                        {
+                                            "cell":  "A13",
+                                            "type":  "Double",
+                                            "value2":  "1E-07",
+                                            "numberFormat":  "0.00E+00",
+                                            "text":  "1,00E-07"
+                                        },
+                                        {
+                                            "cell":  "A14",
+                                            "type":  "Double",
+                                            "value2":  "1E-07",
+                                            "numberFormat":  "0.00E+00",
+                                            "text":  "1,00E-07"
+                                        },
+                                        {
+                                            "cell":  "A15",
+                                            "type":  "Double",
+                                            "value2":  "1E+21",
+                                            "numberFormat":  "0.00E+00",
+                                            "text":  "1,00E+21"
+                                        },
+                                        {
+                                            "cell":  "A16",
+                                            "type":  "String",
+                                            "value2":  "1e400",
+                                            "numberFormat":  "0.00E+00",
+                                            "text":  "1e400"
+                                        },
+                                        {
+                                            "cell":  "A17",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "A18",
+                                            "type":  "Double",
+                                            "value2":  "1000",
+                                            "numberFormat":  "#,##0",
+                                            "text":  "1.000"
+                                        },
+                                        {
+                                            "cell":  "A19",
+                                            "type":  "Double",
+                                            "value2":  "1000000",
+                                            "numberFormat":  "General",
+                                            "text":  "1000000"
+                                        },
+                                        {
+                                            "cell":  "A20",
+                                            "type":  "Double",
+                                            "value2":  "9.00719925474099E+15",
+                                            "numberFormat":  "General",
+                                            "text":  "9,01E+15"
+                                        },
+                                        {
+                                            "cell":  "A21",
+                                            "type":  "Double",
+                                            "value2":  "9.00719925474099E+15",
+                                            "numberFormat":  "General",
+                                            "text":  "9,01E+15"
+                                        },
+                                        {
+                                            "cell":  "A22",
+                                            "type":  "Double",
+                                            "value2":  "0.1",
+                                            "numberFormat":  "General",
+                                            "text":  "0,1"
+                                        },
+                                        {
+                                            "cell":  "A23",
+                                            "type":  "Double",
+                                            "value2":  "0.05",
+                                            "numberFormat":  "0%",
+                                            "text":  "5%"
+                                        },
+                                        {
+                                            "cell":  "A24",
+                                            "type":  "Double",
+                                            "value2":  "5",
+                                            "numberFormat":  "$#,##0_);[Red]($#,##0)",
+                                            "text":  "5 €"
+                                        },
+                                        {
+                                            "cell":  "A25",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "A26",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "A27",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "A28",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "A29",
+                                            "type":  "String",
+                                            "value2":  "NaN",
+                                            "numberFormat":  "General",
+                                            "text":  "NaN"
+                                        },
+                                        {
+                                            "cell":  "A30",
+                                            "type":  "String",
+                                            "value2":  "inf",
+                                            "numberFormat":  "General",
+                                            "text":  "inf"
+                                        },
+                                        {
+                                            "cell":  "A31",
+                                            "type":  "Boolean",
+                                            "value2":  "True",
+                                            "numberFormat":  "General",
+                                            "text":  "VERO"
+                                        },
+                                        {
+                                            "cell":  "A32",
+                                            "type":  "Boolean",
+                                            "value2":  "True",
+                                            "numberFormat":  "General",
+                                            "text":  "VERO"
+                                        },
+                                        {
+                                            "cell":  "A33",
+                                            "type":  "Boolean",
+                                            "value2":  "False",
+                                            "numberFormat":  "General",
+                                            "text":  "FALSO"
+                                        },
+                                        {
+                                            "cell":  "A34",
+                                            "type":  "Boolean",
+                                            "value2":  "True",
+                                            "numberFormat":  "General",
+                                            "text":  "VERO"
+                                        },
+                                        {
+                                            "cell":  "A35",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826246",
+                                            "numberFormat":  "General",
+                                            "text":  "#N/D"
+                                        },
+                                        {
+                                            "cell":  "A36",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826246",
+                                            "numberFormat":  "General",
+                                            "text":  "#N/D"
+                                        },
+                                        {
+                                            "cell":  "A37",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826281",
+                                            "numberFormat":  "General",
+                                            "text":  "#DIV/0!"
+                                        },
+                                        {
+                                            "cell":  "A38",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826288",
+                                            "numberFormat":  "General",
+                                            "text":  "#NULL!"
+                                        },
+                                        {
+                                            "cell":  "A39",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826273",
+                                            "numberFormat":  "General",
+                                            "text":  "#VALORE!"
+                                        },
+                                        {
+                                            "cell":  "A40",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826265",
+                                            "numberFormat":  "General",
+                                            "text":  "#RIF!"
+                                        },
+                                        {
+                                            "cell":  "A41",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826259",
+                                            "numberFormat":  "General",
+                                            "text":  "#NOME?"
+                                        },
+                                        {
+                                            "cell":  "A42",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826252",
+                                            "numberFormat":  "General",
+                                            "text":  "#NUM!"
+                                        },
+                                        {
+                                            "cell":  "A43",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826245",
+                                            "numberFormat":  "General",
+                                            "text":  "########"
+                                        },
+                                        {
+                                            "cell":  "A44",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826243",
+                                            "numberFormat":  "General",
+                                            "text":  "########"
+                                        },
+                                        {
+                                            "cell":  "A45",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826238",
+                                            "numberFormat":  "General",
+                                            "text":  "#CALC!"
+                                        },
+                                        {
+                                            "cell":  "A46",
+                                            "type":  "String",
+                                            "value2":  "#FOO",
+                                            "numberFormat":  "General",
+                                            "text":  "#FOO"
+                                        },
+                                        {
+                                            "cell":  "A47",
+                                            "type":  "Double",
+                                            "value2":  "45352",
+                                            "numberFormat":  "m/d/yyyy",
+                                            "text":  "########"
+                                        },
+                                        {
+                                            "cell":  "A48",
+                                            "type":  "String",
+                                            "value2":  "0099-01-01",
+                                            "numberFormat":  "General",
+                                            "text":  "0099-01-01"
+                                        },
+                                        {
+                                            "cell":  "A49",
+                                            "type":  "String",
+                                            "value2":  "1899-12-31",
+                                            "numberFormat":  "General",
+                                            "text":  "1899-12-31"
+                                        },
+                                        {
+                                            "cell":  "A50",
+                                            "type":  "String",
+                                            "value2":  "2024-02-30",
+                                            "numberFormat":  "General",
+                                            "text":  "2024-02-30"
+                                        },
+                                        {
+                                            "cell":  "A51",
+                                            "type":  "Double",
+                                            "value2":  "45352.572916666664",
+                                            "numberFormat":  "m/d/yyyy h:mm",
+                                            "text":  "########"
+                                        },
+                                        {
+                                            "cell":  "A52",
+                                            "type":  "String",
+                                            "value2":  "2024-03-01T13:45:00",
+                                            "numberFormat":  "General",
+                                            "text":  "2024-03-01T13:45:00"
+                                        },
+                                        {
+                                            "cell":  "A53",
+                                            "type":  "Double",
+                                            "value2":  "45352.572916666664",
+                                            "numberFormat":  "m/d/yyyy h:mm",
+                                            "text":  "########"
+                                        },
+                                        {
+                                            "cell":  "A54",
+                                            "type":  "Double",
+                                            "value2":  "45352.572922453706",
+                                            "numberFormat":  "mm:ss.0",
+                                            "text":  "45:00,5"
+                                        },
+                                        {
+                                            "cell":  "A55",
+                                            "type":  "Double",
+                                            "value2":  "45352.572918090278",
+                                            "numberFormat":  "mm:ss.0",
+                                            "text":  "45:00,1"
+                                        },
+                                        {
+                                            "cell":  "A56",
+                                            "type":  "Double",
+                                            "value2":  "45353",
+                                            "numberFormat":  "General",
+                                            "text":  "45353"
+                                        },
+                                        {
+                                            "cell":  "A57",
+                                            "type":  "String",
+                                            "value2":  "2024-03-01T13:45:00Z",
+                                            "numberFormat":  "General",
+                                            "text":  "2024-03-01T13:45:00Z"
+                                        },
+                                        {
+                                            "cell":  "A58",
+                                            "type":  "Double",
+                                            "value2":  "0.52083333333333337",
+                                            "numberFormat":  "h:mm",
+                                            "text":  "12:30"
+                                        },
+                                        {
+                                            "cell":  "A59",
+                                            "type":  "Double",
+                                            "value2":  "0.52083333333333337",
+                                            "numberFormat":  "h:mm:ss",
+                                            "text":  "12:30:00"
+                                        },
+                                        {
+                                            "cell":  "A60",
+                                            "type":  "Double",
+                                            "value2":  "1.5208333333333333",
+                                            "numberFormat":  "[h]:mm:ss",
+                                            "text":  "36:30:00"
+                                        },
+                                        {
+                                            "cell":  "A61",
+                                            "type":  "String",
+                                            "value2":  "-1:00:00",
+                                            "numberFormat":  "General",
+                                            "text":  "-1:00:00"
+                                        },
+                                        {
+                                            "cell":  "A62",
+                                            "type":  "String",
+                                            "value2":  "-36:30:00",
+                                            "numberFormat":  "General",
+                                            "text":  "-36:30:00"
+                                        },
+                                        {
+                                            "cell":  "A63",
+                                            "type":  "Double",
+                                            "value2":  "0.020833333333333332",
+                                            "numberFormat":  "h:mm:ss",
+                                            "text":  "00:30:00"
+                                        },
+                                        {
+                                            "cell":  "A64",
+                                            "type":  "Double",
+                                            "value2":  "0.041666666666666664",
+                                            "numberFormat":  "h:mm:ss",
+                                            "text":  "01:00:00"
+                                        },
+                                        {
+                                            "cell":  "A65",
+                                            "type":  "Double",
+                                            "value2":  "0.083333333333333329",
+                                            "numberFormat":  "General",
+                                            "text":  "0,083333"
+                                        },
+                                        {
+                                            "cell":  "A66",
+                                            "type":  "Double",
+                                            "value2":  "0.041672453703703705",
+                                            "numberFormat":  "mm:ss.0",
+                                            "text":  "00:00,5"
+                                        },
+                                        {
+                                            "cell":  "A67",
+                                            "type":  "Double",
+                                            "value2":  "2",
+                                            "numberFormat":  "General",
+                                            "text":  "2",
+                                            "formula":  "=1+1"
+                                        },
+                                        {
+                                            "cell":  "A68",
+                                            "type":  "String",
+                                            "value2":  "\u0027=1+1",
+                                            "numberFormat":  "General",
+                                            "text":  "\u0027=1+1"
+                                        },
+                                        {
+                                            "cell":  "A69",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826259",
+                                            "numberFormat":  "General",
+                                            "text":  "#NOME?",
+                                            "formula":  "=+x"
+                                        },
+                                        {
+                                            "cell":  "A70",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826259",
+                                            "numberFormat":  "General",
+                                            "text":  "#NOME?",
+                                            "formula":  "=-x"
+                                        },
+                                        {
+                                            "cell":  "A71",
+                                            "type":  "String",
+                                            "value2":  "@x",
+                                            "numberFormat":  "General",
+                                            "text":  "@x"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "types-it",
+                          "open":  "it",
+                          "input":  "-7,25{CRLF}0,5{CRLF}1,5E+3{CRLF}1,5e3{CRLF}1.5{CRLF}1.000{CRLF}1.000,5{CRLF}-0{CRLF}01{CRLF}VERO{CRLF}FALSO{CRLF}TRUE{CRLF}#N/D{CRLF}#N/A{CRLF}#VALORE!{CRLF}2024-03-01{CRLF}01/03/2024{CRLF}1/3/2024{CRLF}2024-03-01 13:45:00{CRLF}01/03/2024 13:45{CRLF}13:45{CRLF}13:45:00{CRLF}36:30:00{CRLF}-1:00:00{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "Double",
+                                            "value2":  "-7.25",
+                                            "numberFormat":  "General",
+                                            "text":  "-7,25"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "Double",
+                                            "value2":  "0.5",
+                                            "numberFormat":  "General",
+                                            "text":  "0,5"
+                                        },
+                                        {
+                                            "cell":  "A3",
+                                            "type":  "Double",
+                                            "value2":  "1500",
+                                            "numberFormat":  "0.00E+00",
+                                            "text":  "1,50E+03"
+                                        },
+                                        {
+                                            "cell":  "A4",
+                                            "type":  "Double",
+                                            "value2":  "1500",
+                                            "numberFormat":  "0.00E+00",
+                                            "text":  "1,50E+03"
+                                        },
+                                        {
+                                            "cell":  "A5",
+                                            "type":  "String",
+                                            "value2":  "1.5",
+                                            "numberFormat":  "General",
+                                            "text":  "1.5"
+                                        },
+                                        {
+                                            "cell":  "A6",
+                                            "type":  "Double",
+                                            "value2":  "1000",
+                                            "numberFormat":  "#,##0",
+                                            "text":  "1.000"
+                                        },
+                                        {
+                                            "cell":  "A7",
+                                            "type":  "Double",
+                                            "value2":  "1000.5",
+                                            "numberFormat":  "#,##0.00",
+                                            "text":  "1.000,50"
+                                        },
+                                        {
+                                            "cell":  "A8",
+                                            "type":  "Double",
+                                            "value2":  "0",
+                                            "numberFormat":  "General",
+                                            "text":  "0"
+                                        },
+                                        {
+                                            "cell":  "A9",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "A10",
+                                            "type":  "Boolean",
+                                            "value2":  "True",
+                                            "numberFormat":  "General",
+                                            "text":  "VERO"
+                                        },
+                                        {
+                                            "cell":  "A11",
+                                            "type":  "Boolean",
+                                            "value2":  "False",
+                                            "numberFormat":  "General",
+                                            "text":  "FALSO"
+                                        },
+                                        {
+                                            "cell":  "A12",
+                                            "type":  "String",
+                                            "value2":  "TRUE",
+                                            "numberFormat":  "General",
+                                            "text":  "TRUE"
+                                        },
+                                        {
+                                            "cell":  "A13",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826246",
+                                            "numberFormat":  "General",
+                                            "text":  "#N/D"
+                                        },
+                                        {
+                                            "cell":  "A14",
+                                            "type":  "String",
+                                            "value2":  "#N/A",
+                                            "numberFormat":  "General",
+                                            "text":  "#N/A"
+                                        },
+                                        {
+                                            "cell":  "A15",
+                                            "type":  "Int32",
+                                            "value2":  "-2146826273",
+                                            "numberFormat":  "General",
+                                            "text":  "#VALORE!"
+                                        },
+                                        {
+                                            "cell":  "A16",
+                                            "type":  "Double",
+                                            "value2":  "45352",
+                                            "numberFormat":  "m/d/yyyy",
+                                            "text":  "########"
+                                        },
+                                        {
+                                            "cell":  "A17",
+                                            "type":  "Double",
+                                            "value2":  "45352",
+                                            "numberFormat":  "m/d/yyyy",
+                                            "text":  "########"
+                                        },
+                                        {
+                                            "cell":  "A18",
+                                            "type":  "Double",
+                                            "value2":  "45352",
+                                            "numberFormat":  "m/d/yyyy",
+                                            "text":  "########"
+                                        },
+                                        {
+                                            "cell":  "A19",
+                                            "type":  "Double",
+                                            "value2":  "45352.572916666664",
+                                            "numberFormat":  "m/d/yyyy h:mm",
+                                            "text":  "########"
+                                        },
+                                        {
+                                            "cell":  "A20",
+                                            "type":  "Double",
+                                            "value2":  "45352.572916666664",
+                                            "numberFormat":  "m/d/yyyy h:mm",
+                                            "text":  "########"
+                                        },
+                                        {
+                                            "cell":  "A21",
+                                            "type":  "Double",
+                                            "value2":  "0.57291666666666663",
+                                            "numberFormat":  "h:mm",
+                                            "text":  "13:45"
+                                        },
+                                        {
+                                            "cell":  "A22",
+                                            "type":  "Double",
+                                            "value2":  "0.57291666666666663",
+                                            "numberFormat":  "h:mm:ss",
+                                            "text":  "13:45:00"
+                                        },
+                                        {
+                                            "cell":  "A23",
+                                            "type":  "Double",
+                                            "value2":  "1.5208333333333333",
+                                            "numberFormat":  "[h]:mm:ss",
+                                            "text":  "36:30:00"
+                                        },
+                                        {
+                                            "cell":  "A24",
+                                            "type":  "String",
+                                            "value2":  "-1:00:00",
+                                            "numberFormat":  "General",
+                                            "text":  "-1:00:00"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-semicolon",
+                          "open":  "en",
+                          "input":  "sep=;{CRLF}a;b{CRLF}1;2{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "Double",
+                                            "value2":  "2",
+                                            "numberFormat":  "General",
+                                            "text":  "2"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-comma-it",
+                          "open":  "it",
+                          "input":  "sep=,{CRLF}a,b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-bom",
+                          "open":  "en",
+                          "input":  "{BOM}sep=;{CRLF}a;b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-upper",
+                          "open":  "en",
+                          "input":  "SEP=;{CRLF}a;b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-space-after",
+                          "open":  "en",
+                          "input":  "sep=; {CRLF}a;b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-space-before",
+                          "open":  "en",
+                          "input":  " sep=;{CRLF}a;b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-eof",
+                          "open":  "en",
+                          "input":  "sep=;",
+                          "cells":  [
+
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-lf",
+                          "open":  "en",
+                          "input":  "sep=;{LF}a;b{LF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-cr",
+                          "open":  "en",
+                          "input":  "sep=;{CR}a;b{CR}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-tab",
+                          "open":  "en",
+                          "input":  "sep={TAB}{CRLF}a{TAB}b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-pipe",
+                          "open":  "en",
+                          "input":  "sep=|{CRLF}a|b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-two-chars",
+                          "open":  "en",
+                          "input":  "sep=;;{CRLF}a;b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "sep=;;",
+                                            "numberFormat":  "General",
+                                            "text":  "sep=;;"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "a;b",
+                                            "numberFormat":  "General",
+                                            "text":  "a;b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-quote",
+                          "open":  "en",
+                          "input":  "sep=\"{CRLF}a\"b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-quoted",
+                          "open":  "en",
+                          "input":  "\"sep=;\"{CRLF}a;b{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "sep-second-line",
+                          "open":  "en",
+                          "input":  "a,b{CRLF}sep=;{CRLF}c;d{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "a",
+                                            "numberFormat":  "General",
+                                            "text":  "a"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "b",
+                                            "numberFormat":  "General",
+                                            "text":  "b"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "String",
+                                            "value2":  "sep=;",
+                                            "numberFormat":  "General",
+                                            "text":  "sep=;"
+                                        },
+                                        {
+                                            "cell":  "A3",
+                                            "type":  "String",
+                                            "value2":  "c;d",
+                                            "numberFormat":  "General",
+                                            "text":  "c;d"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "id-quoted",
+                          "open":  "en",
+                          "input":  "\"ID\",name{CRLF}1,x{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "ID",
+                                            "numberFormat":  "General",
+                                            "text":  "ID"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "name",
+                                            "numberFormat":  "General",
+                                            "text":  "name"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "x",
+                                            "numberFormat":  "General",
+                                            "text":  "x"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "id-lower",
+                          "open":  "en",
+                          "input":  "id,name{CRLF}1,x{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "id",
+                                            "numberFormat":  "General",
+                                            "text":  "id"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "name",
+                                            "numberFormat":  "General",
+                                            "text":  "name"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "x",
+                                            "numberFormat":  "General",
+                                            "text":  "x"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "id-prefix",
+                          "open":  "en",
+                          "input":  "IDENT,name{CRLF}1,x{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "IDENT",
+                                            "numberFormat":  "General",
+                                            "text":  "IDENT"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "name",
+                                            "numberFormat":  "General",
+                                            "text":  "name"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "x",
+                                            "numberFormat":  "General",
+                                            "text":  "x"
+                                        }
+                                    ]
+                      },
+                      {
+                          "probe":  "id-upper",
+                          "open":  "en",
+                          "input":  "ID,name{CRLF}1,x{CRLF}",
+                          "cells":  [
+                                        {
+                                            "cell":  "A1",
+                                            "type":  "String",
+                                            "value2":  "ID",
+                                            "numberFormat":  "General",
+                                            "text":  "ID"
+                                        },
+                                        {
+                                            "cell":  "B1",
+                                            "type":  "String",
+                                            "value2":  "name",
+                                            "numberFormat":  "General",
+                                            "text":  "name"
+                                        },
+                                        {
+                                            "cell":  "A2",
+                                            "type":  "Double",
+                                            "value2":  "1",
+                                            "numberFormat":  "General",
+                                            "text":  "1"
+                                        },
+                                        {
+                                            "cell":  "B2",
+                                            "type":  "String",
+                                            "value2":  "x",
+                                            "numberFormat":  "General",
+                                            "text":  "x"
+                                        }
+                                    ]
+                      }
+                  ],
+    "failed":  [
+
+               ]
+}
