@@ -436,9 +436,14 @@ struct Relationship {
     target: Option<String>,
 }
 
-/// The relationships of a part, sorted by id, accounted in the budget.
+/// The relationships of a part in the order of the file, accounted in the
+/// budget. Spec §9.1 (user decision, #296): the first of a type is the
+/// first in the file; of two with the same id, the first counts.
 struct Relationships {
     list: Vec<Relationship>,
+    /// The positions in `list`, sorted by id; equal ids keep the order of
+    /// the file.
+    by_id: Vec<usize>,
     charge: Charge,
 }
 
@@ -457,6 +462,7 @@ impl Relationships {
     ) -> Result<Self> {
         let mut relationships = Self {
             list: Vec::new(),
+            by_id: Vec::new(),
             charge: Charge::default(),
         };
         let read = relationships.fill(zip, part, source, budget);
@@ -464,7 +470,10 @@ impl Relationships {
             relationships.release(budget);
             return Err(error);
         }
-        relationships.list.sort_by(|a, b| a.id.cmp(&b.id));
+        let list = &relationships.list;
+        let mut by_id: Vec<usize> = (0..list.len()).collect();
+        by_id.sort_by(|&a, &b| list[a].id.cmp(&list[b].id));
+        relationships.by_id = by_id;
         Ok(relationships)
     }
 
@@ -541,12 +550,15 @@ impl Relationships {
             .and_then(|relationship| relationship.target.clone())
     }
 
+    /// The first relationship in the file with the id `id`.
     fn get(&self, id: &str) -> Option<&Relationship> {
         let at = self
-            .list
-            .binary_search_by(|relationship| relationship.id.as_str().cmp(id))
-            .ok()?;
-        self.list.get(at)
+            .by_id
+            .partition_point(|&at| self.list.get(at).is_some_and(|r| r.id.as_str() < id));
+        self.by_id
+            .get(at)
+            .and_then(|&at| self.list.get(at))
+            .filter(|relationship| relationship.id == id)
     }
 
     /// The Workbook part, the target of the `officeDocument` relationship
@@ -1057,6 +1069,52 @@ mod tests {
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{part}");
             assert_eq!(error.location().part(), Some(part));
         }
+    }
+
+    // Spec §9.1, [ECMA-376-2] §6.5.3 (user decision, #296): the first
+    // relationship of a type is the first in the file (`rId2`, though
+    // `rId10` comes first as text), and of two with the same id the first
+    // counts.
+    #[test]
+    fn relationships_count_in_the_order_of_the_file() {
+        let bold = format!(
+            "<styleSheet xmlns=\"{MAIN_NS}\"><fonts><font/><font><b/></font></fonts>\
+             <cellXfs><xf/><xf fontId=\"1\"/></cellXfs></styleSheet>"
+        );
+        let plain =
+            format!("<styleSheet xmlns=\"{MAIN_NS}\"><cellXfs><xf/></cellXfs></styleSheet>");
+        let data = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c>\
+             </row></sheetData></worksheet>"
+        );
+        let source = zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+            ),
+            (
+                "xl/workbook.xml",
+                workbook("<sheets><sheet name=\"S\" r:id=\"rId1\"/></sheets>"),
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                rels(&[
+                    ("rId2", "styles", "bold.xml"),
+                    ("rId10", "styles", "plain.xml"),
+                    ("rId1", "worksheet", "worksheets/data.xml"),
+                    ("rId1", "worksheet", "worksheets/empty.xml"),
+                ]),
+            ),
+            ("xl/bold.xml", bold),
+            ("xl/plain.xml", plain),
+            ("xl/worksheets/data.xml", data),
+            ("xl/worksheets/empty.xml", EMPTY_SHEET.to_owned()),
+        ]);
+        let mut reader = open(source).unwrap();
+        assert_eq!(reader.style(StyleId::from_test(1)).font.bold, Some(true));
+        reader.select_sheet(0).unwrap();
+        assert!(reader.next_row().unwrap().is_some());
     }
 
     // Spec §9.1, [ECMA-376-1] §18.3.1.99 (user decision, #296): a Worksheet
