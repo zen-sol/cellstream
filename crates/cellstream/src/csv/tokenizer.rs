@@ -230,8 +230,17 @@ impl<R: Read> Tokenizer<R> {
     /// (spec §9.4: the growth of a field is limited by the budget).
     fn push_char(&mut self, character: char, budget: &mut MemoryBudget) -> Result<()> {
         let mut bytes = [0; 4];
-        self.text_charge
-            .push_str(&mut self.text, character.encode_utf8(&mut bytes), budget)
+        let pushed =
+            self.text_charge
+                .push_str(&mut self.text, character.encode_utf8(&mut bytes), budget);
+        pushed.map_err(|error| self.at_field(error))
+    }
+
+    /// `error` at the current field and physical line (spec §8: what is
+    /// known when the error arises; §9.4 Q5).
+    fn at_field(&self, error: Error) -> Error {
+        let line = Location::default().with_line(self.decoder.line());
+        error.with_location(self.in_field(line))
     }
 
     /// Ends the current field, within the Memory Budget.
@@ -239,8 +248,10 @@ impl<R: Read> Tokenizer<R> {
         let capacity = grown(self.ends.capacity(), self.ends.len().saturating_add(1));
         if capacity > self.ends.capacity() {
             let more = capacity - self.ends.capacity();
-            self.ends_charge
-                .add(budget, more.saturating_mul(size_of::<usize>()))?;
+            let added = self
+                .ends_charge
+                .add(budget, more.saturating_mul(size_of::<usize>()));
+            added.map_err(|error| self.at_field(error))?;
             self.ends.reserve_exact(capacity - self.ends.len());
         }
         self.ends.push(self.text.len());

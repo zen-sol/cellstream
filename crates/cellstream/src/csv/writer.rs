@@ -3,6 +3,7 @@
 
 use std::fmt;
 use std::io::{BufWriter, Write};
+use std::ops::Range;
 
 use super::Encoding;
 use super::encoder::Encoder;
@@ -39,6 +40,16 @@ pub struct Writer<W: Write> {
     row: String,
     /// The bytes of the row being written, reused.
     bytes: Vec<u8>,
+    /// The text of the Values of the row being written, one after the
+    /// other, reused.
+    values: String,
+    /// The kind of each field of the row being written and where it ends in
+    /// `values`, reused.
+    kinds: Vec<(Kind, usize)>,
+    /// The Memory Budget, which counts the buffers of the row (spec §10.1).
+    budget: MemoryBudget,
+    /// The bytes of the buffers of the row reserved in `budget`.
+    reserved: usize,
     /// The name of the one Sheet, once started.
     sheet: Option<String>,
     /// The last row written.
@@ -57,6 +68,32 @@ impl<W: Write> fmt::Debug for Writer<W> {
             .field("last_row", &self.last_row)
             .field("poisoned", &self.poisoned.is_some())
             .finish_non_exhaustive()
+    }
+}
+
+/// The empty records of the missing rows that the text of a row holds at
+/// most; their bytes are written again for the others, so that a gap of
+/// rows needs no buffer that grows with it (spec §10.1).
+const EMPTIES_HELD: u32 = 4096;
+
+/// The empty records of the missing rows before a record.
+struct Empties {
+    /// Where the ones held are in the text of the row.
+    text: Range<usize>,
+    /// How many the text holds.
+    held: u32,
+    /// How many there are.
+    count: u32,
+}
+
+impl Empties {
+    /// No missing rows, at `at` in the text of the row.
+    fn none(at: usize) -> Self {
+        Self {
+            text: at..at,
+            held: 0,
+            count: 0,
+        }
     }
 }
 
@@ -82,7 +119,7 @@ impl<W: Write> Writer<W> {
         reason = "the signature of spec §6, like xlsx::Writer::create"
     )]
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
-        MemoryBudget::new(options.memory_budget)?;
+        let budget = MemoryBudget::new(options.memory_budget)?;
         options.csv.validate_write()?;
         if let Some(format) = options.format
             && format != Format::Csv
@@ -100,6 +137,10 @@ impl<W: Write> Writer<W> {
             decimal_separator: options.csv.decimal_separator,
             row: String::new(),
             bytes: Vec::new(),
+            values: String::new(),
+            kinds: Vec::new(),
+            budget,
+            reserved: 0,
             sheet: None,
             last_row: None,
             poisoned: None,
@@ -223,8 +264,10 @@ impl<W: Write> Writer<W> {
         }
         // The text of every Value one after the other, and where each field
         // ends in it; a missing column is an empty field.
-        let mut values = String::new();
-        let mut kinds: Vec<(Kind, usize)> = Vec::new();
+        let values = &mut self.values;
+        let kinds = &mut self.kinds;
+        values.clear();
+        kinds.clear();
         for (column, input) in cells {
             let at = || location.clone().with_column(column);
             if usize::from(column) < kinds.len() {
@@ -236,7 +279,7 @@ impl<W: Write> Writer<W> {
             while kinds.len() < usize::from(column) {
                 kinds.push((Kind::Empty, values.len()));
             }
-            text(&input.value, self.decimal_separator, &mut values)
+            text(&input.value, self.decimal_separator, values)
                 .map_err(|e| e.with_location(at()))?;
             let kind = match input.value {
                 Value::Empty => Kind::Empty,
@@ -262,33 +305,88 @@ impl<W: Write> Writer<W> {
         if self.last_row.is_none() {
             self.text.sep_line(&mut self.row);
         }
-        // Spec §9.4, Q10: the missing rows are empty records.
+        // Spec §9.4, Q10: the missing rows are empty records; the text holds
+        // EMPTIES_HELD of them at most, and their bytes are written again
+        // for the others (spec §10.1).
         let missing = row - self.last_row.map_or(0, |last| last + 1);
-        for _ in 0..missing {
+        let start = self.row.len();
+        let held = missing.min(EMPTIES_HELD);
+        for _ in 0..held {
             self.text.record(&[], &mut self.row);
         }
+        let empties = Empties {
+            text: start..self.row.len(),
+            held,
+            count: missing,
+        };
         if self.last_row.is_none() && missing == 0 {
             self.text.first_record(&fields, &mut self.row);
         } else {
             self.text.record(&fields, &mut self.row);
         }
-        self.emit().map_err(|e| e.with_location(location))?;
+        let fields = fields.capacity() * size_of::<Field<'_>>();
+        self.emit(&empties, fields)
+            .map_err(|e| e.with_location(location))?;
         self.last_row = Some(row);
         Ok(())
     }
 
     /// Writes the text in `row` to the sink in the encoding, after the BOM
-    /// if nothing was written yet; on an error of the encoding nothing is
-    /// written, on one of the sink the Writer is poisoned.
-    fn emit(&mut self) -> Result<()> {
+    /// if nothing was written yet, with all the `empties`; on an error of
+    /// the encoding nothing is written and the Writer is as before, on one
+    /// of the sink or of the Memory Budget the Writer is poisoned.
+    /// `transient` is the size of the other buffers of the row.
+    fn emit(&mut self, empties: &Empties, transient: usize) -> Result<()> {
         self.bytes.clear();
         if self.last_row.is_none() {
             self.bytes.extend_from_slice(self.encoder.bom());
         }
-        self.encoder.encode(&self.row, &mut self.bytes)?;
-        self.sink
-            .write_all(&self.bytes)
-            .map_err(|e| Error::io("cannot write the output", e))
+        // The text before, of and after the empty records held, encoded one
+        // piece at a time to know where they are in the bytes.
+        let before = self.encoder.clone();
+        let mut ends = [0; 3];
+        let pieces = [..empties.text.start, ..empties.text.end, ..self.row.len()];
+        let mut start = 0;
+        for (end, piece) in ends.iter_mut().zip(pieces) {
+            let text = &self.row[start..piece.end];
+            if let Err(error) = self.encoder.encode(text, &mut self.bytes) {
+                self.encoder = before;
+                return Err(error);
+            }
+            *end = self.bytes.len();
+            start = piece.end;
+        }
+        self.account(transient)?;
+        let held = &self.bytes[ends[0]..ends[1]];
+        let more = empties.count - empties.held;
+        let write = |sink: &mut BufWriter<W>| -> std::io::Result<()> {
+            sink.write_all(&self.bytes[..ends[1]])?;
+            if more > 0 {
+                let one = held.len() / usize::try_from(empties.held).unwrap_or(1);
+                for _ in 0..more / empties.held {
+                    sink.write_all(held)?;
+                }
+                let rest = usize::try_from(more % empties.held).unwrap_or(0);
+                sink.write_all(&held[..rest * one])?;
+            }
+            sink.write_all(&self.bytes[ends[1]..])
+        };
+        write(&mut self.sink).map_err(|e| Error::io("cannot write the output", e))
+    }
+
+    /// Reserves in the Memory Budget the growth of the buffers of the row,
+    /// plus `transient` bytes of others (spec §10.1).
+    fn account(&mut self, transient: usize) -> Result<()> {
+        let total = self.row.capacity()
+            + self.bytes.capacity()
+            + self.values.capacity()
+            + self.kinds.capacity() * size_of::<(Kind, usize)>()
+            + transient;
+        if total > self.reserved {
+            self.budget.reserve(total - self.reserved)?;
+            self.reserved = total;
+        }
+        Ok(())
     }
 
     /// Completes the csv and returns the sink: without rows, the BOM and the
@@ -305,7 +403,7 @@ impl<W: Write> Writer<W> {
         if self.last_row.is_none() {
             self.row.clear();
             self.text.sep_line(&mut self.row);
-            self.emit()?;
+            self.emit(&Empties::none(self.row.len()), 0)?;
         }
         let sink = self
             .sink
@@ -381,6 +479,25 @@ mod tests {
             .add_row(1, [(0, CellInput::new("ID"))], None)
             .unwrap();
         assert_eq!(writer.finish().unwrap(), b"\"ID\"\r\nID\r\n");
+    }
+
+    // Spec §8.2, §9.4: a rejected row after missing rows writes nothing,
+    // and the start of the file stays as before: a first row that would
+    // read as the BOM of UTF-8 is still InvalidValue.
+    #[test]
+    fn a_rejected_row_after_missing_rows_writes_nothing() {
+        let options = WriteOptions::default().csv(CsvOptions::default().encoding("windows-1252"));
+        let mut writer = Writer::create(Vec::new(), options).unwrap();
+        writer.start_sheet("Sheet1", &[]).unwrap();
+        for row in [3, 5000] {
+            let error = writer.add_row(row, [(0, CellInput::new("ア"))], None);
+            assert_eq!(error.unwrap_err().kind(), ErrorKind::InvalidValue);
+        }
+        let bom = [(0, CellInput::new("ï»¿x"))];
+        let error = writer.add_row(0, bom, None).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        writer.add_row(1, [(0, CellInput::new("a"))], None).unwrap();
+        assert_eq!(writer.finish().unwrap(), b"\r\na\r\n");
     }
 
     // Spec §9.4, §6: a row before the Sheet, a second Sheet, and rows or

@@ -13,7 +13,8 @@ use std::io::Cursor;
 use std::path::Path;
 
 use cellstream::{
-    CellInput, CellRange, ErrorKind, Format, ReadOptions, Reader, Value, WriteOptions, Writer,
+    CellInput, CellRange, CsvOptions, ErrorKind, Format, ReadOptions, Reader, Value, WriteOptions,
+    Writer,
 };
 
 #[path = "common/dump.rs"]
@@ -98,6 +99,95 @@ fn memory_budget_exceeded_poisons_the_reader() {
         let source = std::error::Error::source(&later).unwrap();
         assert!(source.to_string().contains("memory budget"), "{source}");
         assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
+    }
+}
+
+// Spec §9.4, §10.1: the growth of a csv field is limited by the Memory
+// Budget: a field of 2 MiB reads with the default budget, and with the
+// smallest one is `MemoryBudgetExceeded`, which poisons the Reader.
+#[test]
+fn a_csv_field_past_the_budget_poisons_the_reader() {
+    let mut file = b"a\r\n\"".to_vec();
+    file.extend(std::iter::repeat_n(b'x', 2 * SMALLEST));
+    file.extend(b"\"\r\n");
+    let options = ReadOptions::default().format(Format::Csv);
+    let mut reader = Reader::open(Cursor::new(file.clone()), options.clone()).unwrap();
+    assert!(read_error(&mut reader).is_none());
+
+    let mut reader = Reader::open(Cursor::new(file), options.memory_budget(SMALLEST)).unwrap();
+    reader.select_sheet(0).unwrap();
+    assert!(reader.next_row().unwrap().is_some());
+    let error = reader.next_row().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    // Spec §8, §9.4 Q5: the record, the field and the physical line.
+    assert_eq!(error.location().row(), Some(1));
+    assert_eq!(error.location().column(), Some(0));
+    assert_eq!(error.location().offset(), Some(1));
+    assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
+}
+
+// Spec §10.1: the row buffer of the csv Writer counts in its Memory
+// Budget: a row of 2 MiB writes with the default budget, and with the
+// smallest one is `MemoryBudgetExceeded`, which poisons the Writer.
+#[test]
+fn a_csv_row_past_the_budget_poisons_the_writer() {
+    let long = "x".repeat(2 * SMALLEST);
+    let write = |options: WriteOptions| {
+        let mut writer = Writer::create(Vec::new(), Format::Csv, options).unwrap();
+        writer.start_sheet("S", &[]).unwrap();
+        let result = writer.add_row(0, [(0, CellInput::new(long.as_str()))], None);
+        (writer, result)
+    };
+    let (writer, result) = write(WriteOptions::default());
+    result.unwrap();
+    assert_eq!(writer.finish().unwrap().len(), long.len() + 2);
+
+    let (mut writer, result) = write(WriteOptions::default().memory_budget(SMALLEST));
+    assert_eq!(result.unwrap_err().kind(), ErrorKind::MemoryBudgetExceeded);
+    let later = writer.add_row(1, [(0, CellInput::new("a"))], None);
+    assert_eq!(later.unwrap_err().kind(), ErrorKind::Usage);
+    assert_eq!(writer.finish().unwrap_err().kind(), ErrorKind::Usage);
+}
+
+// Spec §9.4 Q10, §10.1: the missing rows are empty records, written
+// without a buffer that grows with them: 600,000 missing rows, 1.2 MB of
+// line endings, fit in the smallest budget, also before the first row
+// and in UTF-16LE with the BOM and the `sep=` line.
+#[test]
+fn missing_csv_rows_fit_in_the_smallest_budget() {
+    let gap = 600_000;
+    let utf16 = CsvOptions::default()
+        .encoding("UTF-16LE")
+        .bom(true)
+        .sep_line(true);
+    // The options, and whether they write the BOM and the `sep=` line.
+    for (csv, utf16) in [(CsvOptions::default(), false), (utf16, true)] {
+        let options = WriteOptions::default().memory_budget(SMALLEST).csv(csv);
+        for first in [Some(0), None] {
+            let mut writer = Writer::create(Vec::new(), Format::Csv, options.clone()).unwrap();
+            writer.start_sheet("S", &[]).unwrap();
+            let mut text = if utf16 { "sep=,\r\n" } else { "" }.to_owned();
+            if let Some(row) = first {
+                writer
+                    .add_row(row, [(0, CellInput::new("a"))], None)
+                    .unwrap();
+                text.push_str("a\r\n");
+            }
+            let last = gap + first.map_or(0, |row| row + 1);
+            writer
+                .add_row(last, [(0, CellInput::new("b"))], None)
+                .unwrap();
+            text.push_str(&"\r\n".repeat(usize::try_from(gap).unwrap()));
+            text.push_str("b\r\n");
+            let expected = if utf16 {
+                let mut bytes = vec![0xFF, 0xFE];
+                bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+                bytes
+            } else {
+                text.into_bytes()
+            };
+            assert!(writer.finish().unwrap() == expected, "{first:?} {utf16}");
+        }
     }
 }
 
@@ -200,8 +290,8 @@ fn the_spill_leaves_no_temporary_file() {
 
 #[test]
 fn the_fixtures_read_the_same_with_the_smallest_budget() {
-    let fixtures = files(&files::fixture(""), &["xlsx", "xls"]);
-    assert!(fixtures.len() >= 60, "{}", fixtures.len());
+    let fixtures = files(&files::fixture(""), &["xlsx", "xls", "csv"]);
+    assert!(fixtures.len() >= 100, "{}", fixtures.len());
     for path in fixtures {
         // Excel's fixtures are small: none stops for the budget.
         assert!(reads_the_same(&path), "{}", path.display());
