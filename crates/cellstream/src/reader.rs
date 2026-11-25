@@ -11,24 +11,30 @@ use crate::sheet_name::same_sheet_name;
 use crate::zip_source::ZipSource;
 use crate::{
     CellRange, DocumentProperties, Error, ErrorKind, Format, ReadOptions, Result, Row, RowRef,
-    Style, StyleId, xls, xlsx,
+    Style, StyleId, csv, xls, xlsx,
 };
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
 ///
 /// The File Format is recognised from the content, never from the name:
-/// csv must be declared with [`ReadOptions::format`]. xlsx is read; of xls,
-/// for now, the Sheets ([`xls::Reader`]). Until the reader of another File
-/// Format exists, opening it gives [`ErrorKind::UnsupportedFormat`].
+/// csv must be declared with [`ReadOptions::format`]. csv, xlsx and xls are
+/// read; until the reader of ods exists, opening it gives
+/// [`ErrorKind::UnsupportedFormat`]. The methods need a source with
+/// [`Seek`]: a csv without one is read by [`csv::Reader`](crate::csv::Reader).
 ///
 /// # Examples
 ///
 /// ```
-/// use cellstream::{ErrorKind, Format, ReadOptions, Reader};
+/// use std::io::Cursor;
+///
+/// use cellstream::{Format, ReadOptions, Reader, Value};
 ///
 /// let options = ReadOptions::default().format(Format::Csv);
-/// let error = Reader::open_csv(&b"a,b\r\n1,2\r\n"[..], options).unwrap_err();
-/// assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+/// let mut reader = Reader::open_csv(Cursor::new(b"a,b\r\n1,2\r\n"), options)?;
+/// reader.select_sheet(0)?;
+/// let row = reader.next_row()?.unwrap();
+/// assert_eq!(row.get(1).unwrap().value(), Value::String("b"));
+/// # Ok::<(), cellstream::Error>(())
 /// ```
 #[non_exhaustive]
 #[derive(Debug)]
@@ -37,6 +43,8 @@ use crate::{
     reason = "one Reader per Workbook: its size does not matter, a Box would change the variants"
 )]
 pub enum Reader<R> {
+    /// A csv.
+    Csv(csv::Reader<R>),
     /// An xlsx Workbook.
     Xlsx(xlsx::Reader<R>),
     /// An xls Workbook.
@@ -86,6 +94,7 @@ impl<R: Read + Seek> Reader<R> {
     /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
     pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
         match self {
+            Self::Csv(reader) => reader.sheets(),
             Self::Xlsx(reader) => reader.sheets(),
             Self::Xls(reader) => reader.sheets(),
         }
@@ -104,6 +113,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
         match self {
+            Self::Csv(reader) => reader.select_sheet(sheet),
             Self::Xlsx(reader) => reader.select_sheet(sheet),
             Self::Xls(reader) => reader.select_sheet(sheet),
         }
@@ -123,6 +133,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
         match self {
+            Self::Csv(reader) => reader.next_row(),
             Self::Xlsx(reader) => reader.next_row(),
             Self::Xls(reader) => reader.next_row(),
         }
@@ -141,6 +152,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn properties(&mut self) -> Result<DocumentProperties> {
         match self {
+            Self::Csv(reader) => reader.properties(),
             Self::Xlsx(reader) => reader.properties(),
             Self::Xls(reader) => reader.properties(),
         }
@@ -155,6 +167,7 @@ impl<R: Read + Seek> Reader<R> {
     /// error poisoned the Reader.
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
         match self {
+            Self::Csv(reader) => reader.column_widths(),
             Self::Xlsx(reader) => reader.column_widths(),
             Self::Xls(reader) => reader.column_widths(),
         }
@@ -173,6 +186,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
         match self {
+            Self::Csv(reader) => reader.merged_ranges(),
             Self::Xlsx(reader) => reader.merged_ranges(),
             Self::Xls(reader) => reader.merged_ranges(),
         }
@@ -181,12 +195,20 @@ impl<R: Read + Seek> Reader<R> {
     /// The rows of the selected Sheet, owned: slower than
     /// [`next_row`](Self::next_row), without the Empty Cells at the end of a
     /// row and without the rows that have no Value (spec §6, §9.0).
-    pub fn rows(&mut self) -> Rows<'_, R> {
-        Rows {
-            reader: self,
-            done: false,
-        }
+    pub fn rows(&mut self) -> Rows<'_> {
+        Rows::new(self)
     }
+}
+
+impl<R: Read + Seek> LendRows for Reader<R> {
+    fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
+        Reader::next_row(self)
+    }
+}
+
+/// A reader that lends its rows one at a time, under [`Rows`].
+pub(crate) trait LendRows {
+    fn next_row(&mut self) -> Result<Option<RowRef<'_>>>;
 }
 
 /// The owned rows of the selected Sheet, from [`Reader::rows`]: after an
@@ -205,13 +227,30 @@ impl<R: Read + Seek> Reader<R> {
 /// }
 /// # let _ = count_rows::<std::fs::File>;
 /// ```
-#[derive(Debug)]
-pub struct Rows<'a, R> {
-    reader: &'a mut Reader<R>,
+pub struct Rows<'a> {
+    reader: &'a mut dyn LendRows,
     done: bool,
 }
 
-impl<R: Read + Seek> Iterator for Rows<'_, R> {
+impl<'a> Rows<'a> {
+    /// The owned rows of `reader`.
+    pub(crate) fn new(reader: &'a mut dyn LendRows) -> Self {
+        Self {
+            reader,
+            done: false,
+        }
+    }
+}
+
+impl std::fmt::Debug for Rows<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Rows")
+            .field("done", &self.done)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Iterator for Rows<'_> {
     type Item = Result<Row>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -233,30 +272,18 @@ impl<R: Read + Seek> Iterator for Rows<'_, R> {
     }
 }
 
-impl<R: Read> Reader<R> {
-    /// Opens the csv in `source`, which needs no [`Seek`].
+impl<R: Read + Seek> Reader<R> {
+    /// Opens the csv in `source`. The methods of the facade need [`Seek`]:
+    /// a csv without it is read by [`csv::Reader::open`], with the same
+    /// methods.
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, invalid
-    ///   [`CsvOptions`](crate::CsvOptions), or a format other than csv
-    ///   declared in `options`;
-    /// - [`ErrorKind::UnsupportedFormat`] until the csv reader exists.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the signature of spec §6: the csv reader of phase 5 keeps the options"
-    )]
+    /// [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, invalid
+    /// [`CsvOptions`](crate::CsvOptions), or a format other than csv
+    /// declared in `options`.
     pub fn open_csv(source: R, options: ReadOptions) -> Result<Self> {
-        drop(source);
-        MemoryBudget::new(options.memory_budget)?;
-        options.csv.validate_read()?;
-        match options.format {
-            Some(Format::Csv) | None => Err(no_reader(Format::Csv)),
-            Some(other) => Err(Error::new(
-                ErrorKind::Usage,
-                format!("open_csv reads csv, but the format is declared as {other:?}"),
-            )),
-        }
+        Ok(Self::Csv(csv::Reader::open(source, options)?))
     }
 }
 
@@ -264,6 +291,7 @@ impl<R> Reader<R> {
     /// The File Format of the Workbook.
     pub fn format(&self) -> Format {
         match self {
+            Self::Csv(_) => Format::Csv,
             Self::Xlsx(_) => Format::Xlsx,
             Self::Xls(_) => Format::Xls,
         }
@@ -274,6 +302,7 @@ impl<R> Reader<R> {
     /// §5.3, §8.4).
     pub fn style(&self, id: StyleId) -> &Style {
         match self {
+            Self::Csv(reader) => reader.style(id),
             Self::Xlsx(reader) => reader.style(id),
             Self::Xls(reader) => reader.style(id),
         }

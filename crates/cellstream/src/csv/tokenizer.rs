@@ -81,20 +81,12 @@ enum State {
 }
 
 /// A record of the csv: its index and its fields.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the csv reader from sub-part 5.6")
-)]
 pub(crate) struct Record<'a> {
     index: u64,
     text: &'a str,
     ends: &'a [usize],
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the csv reader from sub-part 5.6")
-)]
 impl Record<'_> {
     /// The 0-based index of the record (spec §9.4 Q9).
     pub(crate) fn index(&self) -> u64 {
@@ -112,10 +104,6 @@ impl Record<'_> {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the csv reader from sub-part 5.6")
-)]
 impl<R: Read> Tokenizer<R> {
     /// A tokenizer of `source` with the options of `options`.
     ///
@@ -138,6 +126,13 @@ impl<R: Read> Tokenizer<R> {
             sep_line_pending: options.delimiter.is_none(),
             replay: Replay::default(),
         })
+    }
+
+    /// Gives the next record the index `index`: the limits of the indices
+    /// cannot be reached in a test otherwise.
+    #[cfg(test)]
+    pub(crate) fn start_at(&mut self, index: u64) {
+        self.next_record = index;
     }
 
     /// The next record, or `None` at the end of the input.

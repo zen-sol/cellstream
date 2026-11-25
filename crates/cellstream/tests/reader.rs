@@ -9,9 +9,9 @@ use std::io::Cursor;
 mod files;
 
 use cellstream::{
-    CellInput, CellRange, Color, Date, DateTime, DocumentProperties, Duration, ErrorKind,
-    ErrorValue, Format, ReadOptions, Reader, SheetVisibility, Timestamp, Underline, Value,
-    WriteOptions, open_path,
+    CellInput, CellRange, Color, CsvOptions, Date, DateTime, DocumentProperties, Duration,
+    ErrorKind, ErrorValue, Format, ReadOptions, Reader, SheetVisibility, Timestamp, Underline,
+    Value, WriteOptions, open_path,
 };
 use files::{files, fixture};
 
@@ -957,7 +957,10 @@ fn a_budget_below_one_mib_is_a_usage_error() {
         ErrorKind::Usage
     );
     let csv = options.format(Format::Csv);
-    assert_eq!(kind(Reader::open_csv(&b"a\r\n"[..], csv)), ErrorKind::Usage);
+    assert_eq!(
+        kind(Reader::open_csv(Cursor::new(b"a\r\n"), csv)),
+        ErrorKind::Usage
+    );
 }
 
 // Spec §6: a path that does not exist is an error of the operating system.
@@ -970,23 +973,59 @@ fn a_missing_path_is_io() {
     );
 }
 
-// Spec §6, §7.2: csv is always declared, and ods and unknown content are
-// not supported; csv and ods have no reader before phases 5 and 6.
+/// The first row of `reader`, as (index, the text of its Cells).
+fn first_row<R: std::io::Read + std::io::Seek>(
+    reader: &mut Reader<R>,
+) -> cellstream::Result<Option<(u32, Vec<String>)>> {
+    reader.select_sheet(0)?;
+    Ok(reader.next_row()?.map(|row| {
+        let texts = row
+            .cells()
+            .map(|(_, cell)| match cell.value() {
+                Value::String(text) => text.to_owned(),
+                other => panic!("not a String: {other:?}"),
+            })
+            .collect();
+        (row.index(), texts)
+    }))
+}
+
+// Spec §6, §9.4: a declared csv is read by open_csv, open and open_path,
+// as the Csv variant of the facade.
 #[test]
-fn csv_ods_and_unknown_content_are_unsupported() {
+fn a_declared_csv_is_read() {
     let csv = ReadOptions::default().format(Format::Csv);
+    let expected = Some((0, vec!["a".to_owned(), "b".to_owned()]));
+    let mut reader = Reader::open_csv(Cursor::new(b"a,b\r\n"), csv.clone()).unwrap();
+    assert_eq!(reader.format(), Format::Csv);
+    assert!(matches!(reader, Reader::Csv(_)));
+    assert_eq!(first_row(&mut reader).unwrap(), expected);
+    let mut reader = Reader::open(Cursor::new(b"a,b\r\n"), csv.clone()).unwrap();
+    assert_eq!(first_row(&mut reader).unwrap(), expected);
+    let options = csv.csv(CsvOptions::default().delimiter(';'));
+    let mut reader = open_path(fixture("values-utf8.csv"), options).unwrap();
     assert_eq!(
-        kind(Reader::open_csv(&b"a,b\r\n"[..], csv.clone())),
-        ErrorKind::UnsupportedFormat
+        first_row(&mut reader).unwrap(),
+        Some((0, vec!["string ascii".to_owned(), "hello".to_owned()]))
     );
-    assert_eq!(
-        kind(Reader::open(Cursor::new(b"a,b\r\n".to_vec()), csv.clone())),
-        ErrorKind::UnsupportedFormat
-    );
-    assert_eq!(
-        kind(open_path(fixture("values-utf8.csv"), csv)),
-        ErrorKind::UnsupportedFormat
-    );
+}
+
+// Spec §9.4: without Seek, a csv is read by csv::Reader, with the same
+// methods.
+#[test]
+fn a_csv_without_seek_is_read_by_the_csv_reader() {
+    let mut reader =
+        cellstream::csv::Reader::open(&b"a\r\n\r\nb\r\n"[..], ReadOptions::default()).unwrap();
+    assert_eq!(reader.sheets().unwrap()[0].name(), "Sheet1");
+    reader.select_sheet("Sheet1").unwrap();
+    let indices: Vec<u32> = reader.rows().map(|row| row.unwrap().index()).collect();
+    assert_eq!(indices, [0, 2]);
+}
+
+// Spec §6, §7.2: csv is always declared, and ods and unknown content are
+// not supported; ods has no reader before phase 6.
+#[test]
+fn ods_and_unknown_content_are_unsupported() {
     for path in ["styles.ods", "values-utf8.csv", "README.md"] {
         assert_eq!(
             kind(open_path(fixture(path), ReadOptions::default())),
@@ -1022,7 +1061,7 @@ fn a_declared_format_that_does_not_match_is_a_usage_error() {
         ErrorKind::Usage
     );
     assert_eq!(
-        kind(Reader::open_csv(&b"a\r\n"[..], xlsx)),
+        kind(Reader::open_csv(Cursor::new(b"a\r\n"), xlsx)),
         ErrorKind::Usage
     );
 }

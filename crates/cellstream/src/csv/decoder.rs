@@ -34,10 +34,6 @@ pub(crate) struct Decoder<R> {
     after_cr: bool,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the csv reader from sub-part 5.6")
-)]
 impl<R: Read> Decoder<R> {
     /// A decoder of `source` in the encoding of `label`.
     ///
