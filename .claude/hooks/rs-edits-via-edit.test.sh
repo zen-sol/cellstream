@@ -41,5 +41,8 @@ expect allow "sed -i 's/a/b/' Cargo.toml
 grep -n a src/x.rs"
 expect allow "cargo test 2>&1 | grep -E 'x' ; cat src/x.rs"
 expect allow "grep -n fn src/a.rs > \"\$TEMP/out.txt\""
+expect allow "git commit -q -F - <<'EOF'
+fix: a sed -i on Cargo.toml no longer blocks a grep of a .rs file
+EOF"
 
 [ "$failures" -eq 0 ] || exit 1

@@ -12,13 +12,14 @@ input=$(cat)
 # One shell command per line: the JSON escapes of the line ends become
 # line ends, and `;`, `&` and `|` end a command, so that a `sed -i` on
 # Cargo.toml does not block a later `grep` of a .rs file (#311).
-commands=$(sed -e 's/\\n/\n/g' <<<"$input" | tr ';&|' '\n\n\n')
+commands=$(sed -e 's/"command": *"/\n/' -e 's/\\n/\n/g' <<<"$input" | tr ';&|' '\n\n\n')
 
 per_command=(
-  # sed -i / --in-place, then a .rs file
-  '\bsed\s+(-[A-Za-z.]+\s+)*(-[A-Za-z]*i\b|-i\.[A-Za-z]+|--in-place).*\.rs\b'
-  # perl -i, then a .rs file
-  '\bperl\s+(-[A-Za-z]+\s+)*-[A-Za-z]*i.*\.rs\b'
+  # sed -i / --in-place at the start of a command (not in prose, such as
+  # a commit message), then a .rs file
+  '^\s*sed\s+(-[A-Za-z.]+\s+)*(-[A-Za-z]*i\b|-i\.[A-Za-z]+|--in-place).*\.rs\b'
+  # perl -i, the same
+  '^\s*perl\s+(-[A-Za-z]+\s+)*-[A-Za-z]*i.*\.rs\b'
   # shell or PowerShell output to a .rs file
   '>>? *[^ <>"]*\.rs\b'
   '(Set-Content|Out-File|Add-Content).*\.rs\b'
