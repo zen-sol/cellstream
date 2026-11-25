@@ -1,0 +1,15 @@
+## 17. Decisioni prese nella stesura
+
+Lacune trovate scrivendo la spec, che nessun ticket copriva. Le prime due le ha decise lo sviluppatore; le altre sono default scelti in stesura, da rivedere qui se non convincono.
+
+1. **Cell vuote con Style in lettura** (deciso dallo sviluppatore): compaiono in `cells()` ma non in `rows()`; le vuote ripetute in coda alla riga di ods si scartano (§9.0).
+2. **Parole chiave da ods**: spazi tolti ai bordi di ogni `meta:keyword` prima dell'unione con `", "` (proposta di [Raccolta dei file di riferimento da Excel desktop](https://github.com/zen-sol/cellstream/issues/46), §5.6).
+3. **Number Format predefiniti** per Date, DateTime e Duration scritte senza formato: ID 14, 22 e 46 (§5.1).
+4. **Tipi data nel Core**: nostri e minimi, precisione al microsecondo, nessuna dipendenza (§5.1). Un `DateTimeInterface` PHP diventa sempre DateTime.
+5. **Griglia in lettura**: xlsx e ods come Excel; Cell presente oltre la griglia = `Corrupt`; csv oltre gli indici dell'API = `LimitExceeded` avvelenante (§9.0).
+6. **xlsx Strict**: `UnsupportedFormat` nella v1, con un'issue `futuro`.
+7. **Error Value su ods** scritto come `calcext:value-type="error"`, da confermare con LibreOffice (§9.3, §16).
+8. **Nomi delle eccezioni dello stub**: ogni `\LogicException` dello stub diventa `InvalidUsage`, anche `sheet()` con un nome inesistente (era `\OutOfBoundsException`).
+9. **Superficie PHP degli Style**: attributi tutti nullabili (null = default del File Format, coerente con la lettura), `Underline` come enum, rotazione in gradi da −90 a 90 più `verticalText` invece della codifica 0–180/255 di Excel.
+10. **Visibilità degli Sheet**: esposta in lettura (dallo stub); in scrittura gli Sheet sono sempre visibili.
+11. **`docProps/app.xml` e `\x05DocumentSummaryInformation`** non si scrivono: le otto proprietà della v1 non li richiedono.

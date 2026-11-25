@@ -4,7 +4,7 @@ Qui ci sono solo le regole che nessun tool controlla. Ciò che impongono `Cargo.
 
 ## Fonti
 
-- **La spec è la fonte di verità**: [docs/spec/v1.md](docs/spec/v1.md). Se il codice deve discostarsene, o se si trova una lacuna, la correzione della spec va nella stessa PR e la descrizione lo segnala. Le scelte difficili da ribaltare stanno negli [ADR](docs/adr/).
+- **La spec è la fonte di verità**: [docs/spec/v1.md](docs/spec/v1.md), un file per capitolo in `docs/spec/v1/`. Se il codice deve discostarsene, o se si trova una lacuna, la correzione della spec va nella stessa PR e la descrizione lo segnala. Le scelte difficili da ribaltare stanno negli [ADR](docs/adr/).
 - **Clean-room** ([ADR 0001](docs/adr/0001-clean-room-implementation.md)): si implementa solo dalle specifiche pubbliche. Il sorgente e i test di altre implementazioni di fogli di calcolo non si leggono mai.
 
 ## Codice

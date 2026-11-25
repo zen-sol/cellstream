@@ -1,6 +1,6 @@
 # Passi di chiusura
 
-I passi alla fine di un grilling e alla fine di una fase di [§15](spec/v1.md#15-ordine-di-implementazione). [AGENTS.md](../AGENTS.md) rimanda qui.
+I passi alla fine di un grilling e alla fine di una fase di [§15](spec/v1/15-ordine-di-implementazione.md). [AGENTS.md](../AGENTS.md) rimanda qui.
 
 ## Alla fine di un grilling
 

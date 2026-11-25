@@ -8,7 +8,7 @@ Si implementa solo dalle specifiche pubbliche ([ADR 0001](docs/adr/0001-clean-ro
 
 ## Dove stanno le cose
 
-- [docs/spec/v1.md](docs/spec/v1.md): la spec, fonte di verità. Una lacuna o una contraddizione è una domanda per l'utente, mai un'ipotesi. Ogni voce è una riga lunga: si legge una sezione con `python scripts/spec.py 9.2`, o solo le sue righe con una parola con `python scripts/spec.py 9.2 MulRk`.
+- [docs/spec/v1.md](docs/spec/v1.md): la spec, fonte di verità, un file per capitolo in `docs/spec/v1/` (§5 e §9 uno per sezione) e `v1.md` come indice. Una lacuna o una contraddizione è una domanda per l'utente, mai un'ipotesi. Ogni voce è una riga lunga: si legge una sezione con `python scripts/spec.py 9.2`, o solo le sue righe con una parola con `python scripts/spec.py 9.2 MulRk`; ogni riga stampata dice file e numero di riga.
 - [GLOSSARY.md](GLOSSARY.md): i nomi pubblici usano questi termini così come sono.
 - [docs/adr/](docs/adr/): le decisioni architetturali.
 - [crates/cellstream/tests/files/excel/](crates/cellstream/tests/files/excel/README.md): le fixture salvate da Excel desktop e i fatti ricavati.
@@ -30,4 +30,4 @@ Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si div
 
 ## Chiusura
 
-Alla fine di un grilling, e alla fine di una fase di [§15](docs/spec/v1.md#15-ordine-di-implementazione) prima di iniziare la successiva, si seguono i passi di [docs/chiusura.md](docs/chiusura.md).
+Alla fine di un grilling, e alla fine di una fase di [§15](docs/spec/v1/15-ordine-di-implementazione.md) prima di iniziare la successiva, si seguono i passi di [docs/chiusura.md](docs/chiusura.md).

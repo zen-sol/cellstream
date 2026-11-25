@@ -1,0 +1,94 @@
+## 6. API Rust
+
+([Forma dell'API Rust del Core](https://github.com/zen-sol/cellstream/issues/11), [ADR 0002](../../adr/0002-sheet-cursor-instead-of-borrowed-sheet.md))
+
+Schizzo delle firme pubbliche. Nomi e forma sono decisi; i dettagli dei tipi (lifetime, `impl Trait`, nomi dei metodi builder) li fissa l'implementazione, senza cambiare il comportamento.
+
+```rust
+// ── Comuni
+#[non_exhaustive] pub enum Format { Csv, Xls, Xlsx, Ods }
+pub type Result<T> = std::result::Result<T, cellstream::Error>;
+#[derive(Clone, Copy)] pub struct StyleId(/* opaco */);
+pub struct CellRange { /* prima e ultima riga u32, prima e ultima colonna u16, base 0 */ }
+
+// ── Streaming Read
+#[non_exhaustive] #[derive(Default)]
+pub struct ReadOptions { /* memory_budget, temp_dir, raw_dates, format, csv */ }
+
+#[non_exhaustive]
+pub enum Reader<R> { Csv(csv::Reader<R>), Xlsx(xlsx::Reader<R>), Xls(xls::Reader<R>), Ods(ods::Reader<R>) }
+
+impl<R: Read + Seek> Reader<R> {
+    /// Riconosce il formato dal contenuto; il csv va dichiarato in `options`.
+    pub fn open(source: R, options: ReadOptions) -> Result<Self>;
+}
+impl<R: Read> Reader<R> {
+    /// Il csv non richiede `Seek`.
+    pub fn open_csv(source: R, options: ReadOptions) -> Result<Self>;
+}
+pub fn open_path(path: impl AsRef<Path>, options: ReadOptions) -> Result<Reader<File>>;
+/// Copia un input senza seek in un file temporaneo anonimo. Il Core non lo fa mai di nascosto.
+pub fn spool(source: impl Read, temp_dir: &Path) -> Result<File>;
+
+impl<R> Reader<R> {
+    pub fn format(&self) -> Format;
+    pub fn sheets(&mut self) -> Result<&[SheetInfo]>;       // nome e visibilità, in ordine
+    pub fn select_sheet(&mut self, sheet: SheetSelector) -> Result<()>; // per indice o nome
+    pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>>;
+    pub fn column_widths(&mut self) -> Result<ColumnWidths>;  // dopo select_sheet
+    pub fn merged_ranges(&mut self) -> Result<&[CellRange]>;  // dopo l'ultima riga
+    pub fn style(&self, id: StyleId) -> &Style;
+    pub fn properties(&mut self) -> Result<DocumentProperties>;
+}
+
+pub struct RowRef<'a> { /* buffer riusati */ }
+impl<'a> RowRef<'a> {
+    pub fn index(&self) -> u32;                                         // base 0
+    pub fn cells(&self) -> impl Iterator<Item = (u16, CellRef<'_>)>;    // sparsa, colonne crescenti
+    pub fn get(&self, column: u16) -> Option<CellRef<'_>>;
+}
+impl CellRef<'_> {
+    pub fn value(&self) -> Value<'_>;
+    pub fn style(&self) -> StyleId;
+    pub fn has_formula(&self) -> bool;
+    pub fn formula(&self) -> Option<Cow<'_, str>>;  // tradotta solo qui
+}
+
+// ── Streaming Write
+#[non_exhaustive] #[derive(Default)]
+pub struct WriteOptions { /* memory_budget, temp_dir, style_fidelity, properties, format, csv */ }
+
+#[non_exhaustive]
+pub enum Writer<W: Write> { Csv(..), Xlsx(..), Xls(..), Ods(..) }
+
+impl<W: Write> Writer<W> {
+    pub fn create(sink: W, format: Format, options: WriteOptions) -> Result<Self>;
+    pub fn add_style(&mut self, style: Style) -> Result<StyleId>;
+    pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()>;
+    pub fn merge_cells(&mut self, range: CellRange) -> Result<()>;
+    pub fn add_row<'a>(&mut self, row: u32,
+                       cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+                       row_style: Option<StyleId>) -> Result<()>;
+    pub fn finish(self) -> Result<W>;
+}
+/// Formato dall'estensione; scrive su un file fratello e lo rinomina in `finish()` (§10.4).
+pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writer<File>>;
+
+#[non_exhaustive]
+pub struct CellInput<'a> { pub value: Value<'a>, pub formula: Option<&'a str>, pub style: Option<StyleId> }
+```
+
+Regole di comportamento:
+
+- **Indici** a base 0: righe `u32`, colonne `u16`, senza newtype. Il Binding converte a base 1 dove serve.
+- **`next_row()`** restituisce una riga presa in prestito, valida fino alla chiamata successiva. Non implementa `Iterator`. Un adattatore più lento produce righe possedute.
+- **Righe sparse**: una riga contiene le Cell presenti (§9.0). Le righe senza Cell presenti non si restituiscono.
+- **Uno Sheet alla volta**: `select_sheet()` chiude lo Sheet precedente. Gli Sheet si selezionano in qualsiasi ordine, anche all'indietro (su ods costa una passata su `content.xml`).
+- **`next_row()`** prima di qualsiasi `select_sheet()` dà `Usage` (recuperabile); dopo l'ultima riga dà `None` a ogni chiamata. **`rows()`** è l'adattatore con le righe possedute (`Rows`, un `Iterator<Item = Result<Row>>`): toglie le Cell Empty in fondo alla riga e salta le righe senza Value (§9.0); dopo un errore l'iteratore finisce ([Fase 4, 4.15](https://github.com/zen-sol/cellstream/issues/178)).
+- **Selezione per nome**: vince il primo nome esatto (un file può avere due Sheet con lo stesso nome: si leggono entrambi, per nome vale il primo; un nome vuoto dà `Corrupt` in `open`, in xlsx come in xls; decisione dell'utente, [#296](https://github.com/zen-sol/cellstream/issues/296)); se non c'è, il primo nome uguale senza distinzione fra maiuscole e minuscole, con lo stesso confronto dell'unicità in scrittura; nessuna corrispondenza dà `Usage`. Per indice contano solo gli Sheet di `sheets()` (§9.0) ([Grilling della Fase 4](https://github.com/zen-sol/cellstream/issues/171), Q18).
+- **Writer**: un solo Sheet aperto; `start_sheet()` chiude il precedente. Righe strettamente crescenti e colonne strettamente crescenti nella riga, altrimenti `Usage`. `CellInput` è preso in prestito: il Core copia subito ciò che gli serve.
+- **Formato in scrittura**: `create_path` lo prende da `WriteOptions::format` se c'è, altrimenti dall'estensione (`.csv`, `.xls`, `.xlsx`, `.ods`, senza distinguere maiuscole e minuscole); un'estensione che non nomina un File Format, senza `format`, dà `Usage`. In `Writer::create` un `WriteOptions::format` diverso dal formato dato dà `Usage`. Finché il writer di un File Format non esiste, `create` e `create_path` danno `UnsupportedFormat`.
+- **Formato in lettura**: si riconosce sempre dal contenuto (§7.2); un `ReadOptions::format` diverso dal contenuto dà `Usage` in `open` e `open_path`, e `open_csv` con un formato dichiarato diverso dal csv dà `Usage`. Finché il lettore di un File Format non esiste, aprirlo dà `UnsupportedFormat`, come per i writer; le varianti di `Reader` e i suoi metodi arrivano con i lettori. Come `xlsx::Writer::create`, `xlsx::Reader::open(source, options)` apre un xlsx senza riconoscere il formato (un `ReadOptions::format` diverso da xlsx dà `Usage`) e ha gli stessi metodi della facciata ([Fase 4, 4.13](https://github.com/zen-sol/cellstream/issues/178)). `select_sheet` accetta `impl Into<SheetSelector>` (un `usize` o un `&str`); `ColumnWidths` dà `get(column)` in caratteri e `get_pixels(column)` in pixel a 96 DPI (None = nessuna larghezza esplicita), `iter()` e `iter_pixels()` sulle colonne con larghezza esplicita, e tiene gli intervalli del file senza espanderli ([Fase 4, 4.17](https://github.com/zen-sol/cellstream/issues/178)). Oltre lo schizzo, l'API pubblica ha i tipi posseduti `Row` e `Cell` che dà `rows()`, `RowRef::to_row()` che copia una riga presa in prestito, `SheetInfo` (nome e visibilità) e `SheetVisibility` (`#[non_exhaustive]`) ([#296](https://github.com/zen-sol/cellstream/issues/296)).
+- **Almeno uno Sheet**: `finish()` senza nessuno `start_sheet()` dà `Usage`, in ogni File Format tranne il csv; il Core non crea Sheet da sé.
+- **`finish()` è obbligatorio.** Un `Drop` senza `finish()` scarta il lavoro in silenzio (file temporanei e file fratello cancellati); l'avviso lo emette il Binding.
+- **Opzioni**: `ReadOptions` e `WriteOptions` sono `#[non_exhaustive]`, con `Default` e metodi builder. Opzioni in conflitto danno `Usage`.

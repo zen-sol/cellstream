@@ -1,0 +1,60 @@
+## 15. Ordine di implementazione
+
+Il criterio è uno: **prima ciò che ha il rischio Excel più alto**, cioè ciò che solo Excel desktop può verificare. Le altre parti hanno oracoli automatici (LibreOffice, PhpSpreadsheet, validator, fixture).
+
+### Fase 0: fondamenta
+
+1. Workspace, `rust-toolchain.toml`, `[workspace.lints]`, `deny.toml`, CI della fase privata, `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`.
+2. Modello condiviso: `Value` e tipi data, `ErrorValue`, `Error`/`ErrorKind`/`Location`, `Style`/`StyleId` con il registro deduplicato, `DocumentProperties`/`Timestamp`, opzioni.
+3. Contabilità del Memory Budget, file temporanei anonimi, file fratello con rinomina.
+
+### Fase 1: xls in scrittura (rischio Excel più alto)
+
+4. **Writer CFB** versione 3 con mini-stream, testato sui confini con `cfb`.
+5. **`SummaryInformation`** in CodePage 65001: è il primo file da aprire in Excel desktop (Esplora file > Proprietà > Dettagli e File > Informazioni).
+6. **Writer BIFF8 minimo**: Globals Substream, `BoundSheet8`, SST con `Continue` ed `ExtSST`, `Index`/`DBCell`, Cell Number/`LabelSst`/`BoolErr`/`Blank`, `ColInfo` con le larghezze, Font/Format/XF/Palette, `MergeCells`, controlli dei limiti.
+7. → **Checklist in Excel desktop sugli xls**: apertura senza riparazione, larghezze in pixel uguali alle fixture, colori della palette, celle unite, `cbOffset` di `ExtSST`, Verifica compatibilità.
+
+### Fase 2: xlsx in scrittura
+
+8. Writer xlsx: ZIP in streaming, SST, `styles.xml`, `<cols>`, `<mergeCells>`, `docProps/core.xml`.
+9. → **Checklist in Excel desktop sugli xlsx** (larghezze, Style, celle unite, proprietà).
+
+### Fase 3: Formule
+
+10. AST, parser della Canonical Formula Syntax, emettitore xlsx con `_xlfn.`.
+11. Compilatore xls con i limiti di [MS-XLS] 2.5.198.104.
+12. → **Checklist in Excel desktop sulle Formule** in xlsx e xls (Ctrl+Alt+F9 dà il Cached Result scritto).
+
+Per l'ultima voce delle checklist ("risalvato da Excel, riletto da cellstream") i lettori non servono subito: si fanno risalvare a Excel i file prodotti e li si committa come fixture, da rileggere quando i lettori esistono. Gli ods aperti in Excel non sono prioritari.
+
+### Fase 4: lettori xlsx e xls
+
+13. Deposito delle stringhe con riversamento, riconoscimento delle date dai Number Format, colori del tema.
+14. Lettore xlsx (Formule condivise e matrici, tolleranze di §9.1) e lettore xls (decompilatore Ptg).
+15. Round-trip `proptest` per xlsx e xls; snapshot del corpus.
+
+La fase comprende tutta l'API di lettura di §6 per xlsx e xls: la facciata `Reader` con `open`/`open_path` e il riconoscimento del formato, `sheets`, `select_sheet`, `next_row`, `column_widths`, `merged_ranges`, `style`, `properties` (compreso `SummaryInformation`), l'adattatore con le righe possedute e l'infrastruttura del corpus (`corpus/manifest.toml`, `xtask`). Il csv e l'ods danno `UnsupportedFormat` fino alle Fasi 5 e 6. Porta nel Core `quick-xml`, `cfb` ed `encoding_rs` (§4.6) ([Grilling della Fase 4](https://github.com/zen-sol/cellstream/issues/171), Q1, Q23).
+
+### Fase 5: csv
+
+16. Lettore e writer csv con tutte le opzioni di §9.4 e la Type Inference.
+
+La fase comprende `csv::Reader`, `csv::Writer`, le varianti `Csv` della facciata e `CsvOptions` in `ReadOptions` e `WriteOptions`. Prima del lettore, una fixture di Excel desktop (csv malformati aperti in Excel e risalvati in xlsx) fa da oracolo delle tolleranze, dei tipi e della riga `sep=`; un caso in cui Excel smentisce §9.4 è una domanda per l'utente, non una correzione della regola. I test sono un round-trip `proptest` con `inferTypes` (una String che sembra un altro tipo si rilegge come quel tipo: perdita ammessa e documentata), i csv salvati da Excel ("CSV UTF-8" e "CSV" in locale italiano), csv-spectrum nel corpus e i test del budget e dei limiti degli indici ([Grilling della Fase 5](https://github.com/zen-sol/cellstream/issues/320), Q1, Q12, Q13, Q16).
+
+### Fase 6: ods
+
+17. Traduttore Number Format ↔ data style, traduzione OpenFormula.
+18. Writer ods (temporaneo del corpo, stili automatici) e lettore ods (ripetizioni, §9.0).
+19. Matrice di round-trip 4×4 completa.
+
+### Fase 7: Binding PHP
+
+20. Superficie di §7, eccezioni con `getFile()`/`getLine()` verificati, INI, contatore globale, `E_WARNING`, PHPUnit.
+21. Stub generato e controllato da `xtask`.
+
+### Fase 8: misure e rilascio
+
+22. Generatore e runner in `bench/`, soglie di §11, fuzzing, CI della fase pubblica, checklist del primo rilascio (repo pubblico, PIE, Packagist).
+
+Il Binding può partire prima (per esempio subito dopo la fase 4) se serve provare l'API con casi reali: l'ordine delle fasi 4–8 non è vincolante, quello delle fasi 1–3 sì.
