@@ -2,8 +2,11 @@
 # The CI checks of .github/workflows/ci.yml, run locally, plus the docs.
 #
 #   scripts/check                  every check, in the order of the CI
-#   scripts/check test [ARGS...]   only `cargo test -q ARGS` (default
-#                                  `-p cellstream`), for the TDD loop
+#   scripts/check test [ARGS...]   clippy as in the CI, then only
+#                                  `cargo test -q ARGS` (default
+#                                  `-p cellstream`), for the TDD loop:
+#                                  the pedantic lints show up while the
+#                                  code is written, not at the full check
 #   scripts/check --linux          every check in WSL2, at the end of a phase
 #
 # Prints one line per passing step; on a failure, only the lines that
@@ -45,6 +48,11 @@ fi
 if [ "${1:-}" = test ]; then
   shift
   [ $# -eq 0 ] && set -- -p cellstream
+  if ! lints=$(cargo clippy -q --workspace --all-targets --locked -- -D warnings 2>&1); then
+    echo "FAIL clippy"
+    grep -E "$relevant" <<<"$lints" | head -60
+    exit 1
+  fi
   cargo test -q "$@" 2>&1 | grep -E "$relevant"
   exit "${PIPESTATUS[0]}"
 fi
