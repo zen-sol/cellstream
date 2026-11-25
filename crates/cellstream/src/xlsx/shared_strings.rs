@@ -59,7 +59,7 @@ impl SharedStrings {
                 store.insert(loaded)
             }
         };
-        store.get(index)
+        store.get(index, budget)
     }
 }
 
