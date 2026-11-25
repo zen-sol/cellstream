@@ -12,6 +12,7 @@ mod date;
 mod error;
 mod formula;
 mod insertion_order;
+mod iso8601;
 mod memory;
 mod merges;
 mod number_format;

@@ -6,7 +6,6 @@
 //! [`finish`](Writer::finish), in the order of spec §9.1.
 
 mod core;
-mod iso8601;
 mod package;
 mod reader;
 mod rich_values;

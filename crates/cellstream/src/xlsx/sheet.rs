@@ -5,12 +5,12 @@ use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 
 use super::broken;
-use super::iso8601::{self, digits};
 use super::package::MAIN_NS;
 use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
 use crate::columns::xlsx_pixels;
+use crate::iso8601::{self, digits};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer, Shift};
@@ -1026,17 +1026,7 @@ fn iso_time(text: &str) -> Option<(u8, u8, u8, u32)> {
     }
     let micros = match fraction {
         None => 0,
-        Some(fraction) => {
-            if fraction.is_empty() || !fraction.bytes().all(|digit| digit.is_ascii_digit()) {
-                return None;
-            }
-            let kept: String = fraction
-                .chars()
-                .chain(std::iter::repeat('0'))
-                .take(6)
-                .collect();
-            kept.parse().ok()?
-        }
+        Some(fraction) => iso8601::micros(fraction)?,
     };
     Some((hour, minute, second, micros))
 }

@@ -1,6 +1,7 @@
-//! The ISO 8601 pieces that xlsx reads: the `YYYY-MM-DD` dates of a
-//! `t="d"` Cell ([ECMA-376-1] §18.17.4.1) and of the W3CDTF dates of
-//! `docProps/core.xml` ([ECMA-376-2] §8.3.4).
+//! The ISO 8601 pieces that the readers share: the `YYYY-MM-DD` dates of a
+//! `t="d"` Cell of xlsx ([ECMA-376-1] §18.17.4.1), of the W3CDTF dates of
+//! `docProps/core.xml` ([ECMA-376-2] §8.3.4) and of the Type Inference of
+//! csv (spec §9.4).
 
 use crate::Date;
 
@@ -32,6 +33,20 @@ pub(super) fn digits(text: &str, len: usize) -> Option<u32> {
     } else {
         None
     }
+}
+
+/// The microseconds of the fraction of a second after the `.`: at least one
+/// ASCII digit, those beyond the microsecond truncated (spec §5.1 `t="d"`).
+pub(super) fn micros(fraction: &str) -> Option<u32> {
+    if fraction.is_empty() || !fraction.bytes().all(|digit| digit.is_ascii_digit()) {
+        return None;
+    }
+    let kept: String = fraction
+        .chars()
+        .chain(std::iter::repeat('0'))
+        .take(6)
+        .collect();
+    kept.parse().ok()
 }
 
 #[cfg(test)]

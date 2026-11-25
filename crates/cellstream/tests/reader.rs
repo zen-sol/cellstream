@@ -1029,6 +1029,30 @@ fn open_csv_infers_numbers() {
     );
 }
 
+// Spec §9.4: with Type Inference, open_csv also gives the Bool, Error
+// Value, Date, DateTime and Duration of the forms the writer produces.
+#[test]
+fn open_csv_infers_the_other_types() {
+    let options = ReadOptions::default().csv(CsvOptions::default().infer_types(true));
+    let input = b"true,#n/a,2024-03-01,2024-03-01 13:45:00.5,-36:30:00,12:30\r\n";
+    let mut reader = Reader::open_csv(Cursor::new(input), options).unwrap();
+    reader.select_sheet(0).unwrap();
+    let row = reader.next_row().unwrap().unwrap();
+    let values: Vec<_> = row.cells().map(|(_, cell)| cell.value()).collect();
+    let date = Date::new(2024, 3, 1).unwrap();
+    assert_eq!(
+        values,
+        [
+            Value::Bool(true),
+            Value::Error(ErrorValue::Na),
+            Value::Date(date),
+            Value::DateTime(DateTime::new(date, 13, 45, 0, 500_000).unwrap()),
+            Value::Duration(Duration::from_micros(-131_400_000_000)),
+            Value::String("12:30"),
+        ]
+    );
+}
+
 // Spec §9.4: without Seek, a csv is read by csv::Reader, with the same
 // methods.
 #[test]
