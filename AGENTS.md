@@ -15,10 +15,6 @@ Si implementa solo dalle specifiche pubbliche ([ADR 0001](docs/adr/0001-clean-ro
 - [CONTRIBUTING.md](CONTRIBUTING.md): regole su codice, commit e SemVer. Da leggere prima di scrivere codice.
 - `.specs/` nel clone principale: il testo delle specifiche pubbliche citate (ECMA-376, [MS-*]), con la revisione nella prima riga; una sezione si trova con `grep -n "^2\.4\.265 " .specs/MS-XLS.txt`. Per citare si cerca qui prima di scaricare; se manca un file, `python scripts/fetch_specs.py`.
 
-## Alla fine di un grilling
-
-Alla fine di ogni sessione di grilling, gli spunti di miglioria o di indagine emersi ma non adottati si registrano come issue con l'etichetta `futuro` (formato: `## Contesto`, link al ticket d'origine, riga 'Escluso dalla v1'), con una riga in Out of scope della mappa (issue #1).
-
 ## Implementazione a sotto-parti
 
 Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si divide nel maggior numero possibile di sotto-parti e si propone la divisione all'utente.
@@ -31,10 +27,6 @@ Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si div
   - si aggiorna ciò che serve per riprendere in un'altra sessione, come la mappa o le issue `futuro`.
 - **Lacune della spec**: una lacuna trovata scrivendo il codice ferma la sotto-parte. Si chiede all'utente con AskUserQuestion, oppure si apre un'issue `futuro`; la risposta entra nella spec nella stessa PR. Si fa il commit solo quando ogni lacuna ha una risposta.
 
-## Alla fine di una fase
+## Chiusura
 
-Alla fine di ogni fase di [§15](docs/spec/v1.md#15-ordine-di-implementazione), prima di iniziare la successiva, si fanno tre passi, in quest'ordine:
-
-1. **Controllo su Linux**: `scripts/check --linux` su `main` aggiornato, in Ubuntu sotto WSL2 (le PR si controllano solo su Windows). Un errore che c'è solo su Linux si corregge in una PR dedicata, come un bug della review.
-2. **Code review**: la skill `mattpocock-skills:code-review` sull'intervallo di commit della fase, escluse fixture e documenti. Nell'asse Standards si correggono tutti i punti, smell compresi, non solo i bug (decisione dell'utente, [#296](https://github.com/zen-sol/cellstream/issues/296)). Nell'asse Spec, ogni comportamento del codice che la spec non descrive è un punto per l'utente. I bug si correggono in una PR dedicata; i punti discutibili sono domande per l'utente; le idee non adottate diventano issue `futuro`.
-3. **Retrospettiva**: dopo le correzioni della review, la skill `mattpocock-skills:retro` sulle sessioni che hanno sviluppato la fase, cioè i log `.jsonl` di Claude Code di questo progetto (in `~/.claude/projects/`) che citano l'issue di tracciamento della fase. Le proposte vanno all'utente; quelle adottate si fanno con un'issue di tracciamento e una PR per ciascuna, le altre diventano issue `futuro`.
+Alla fine di un grilling, e alla fine di una fase di [§15](docs/spec/v1.md#15-ordine-di-implementazione) prima di iniziare la successiva, si seguono i passi di [docs/chiusura.md](docs/chiusura.md).
