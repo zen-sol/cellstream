@@ -810,6 +810,10 @@ mod tests {
         format!("<workbook xmlns=\"{MAIN_NS}\" xmlns:r=\"{TYPES}\">{inside}</workbook>")
     }
 
+    /// An empty Worksheet part ([ECMA-376-1] §18.3.1.99).
+    const EMPTY_SHEET: &str =
+        "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>";
+
     /// A package with `sheets` (the `<sheet>` elements), the workbook
     /// relationships `relationships` and the parts `more`.
     fn package(
@@ -931,10 +935,10 @@ mod tests {
                 ("rId4", "worksheet", "worksheets/sheet%204.xml"),
             ],
             &[
-                ("xl/worksheets/sheet1.xml", "<worksheet/>"),
-                ("xl/worksheets/sheet2.xml", "<worksheet/>"),
-                ("xl/worksheets/sheet3.xml", "<worksheet/>"),
-                ("xl/worksheets/sheet 4.xml", "<worksheet/>"),
+                ("xl/worksheets/sheet1.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet2.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet3.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet 4.xml", EMPTY_SHEET),
             ],
         );
         let mut reader = open(source).unwrap();
@@ -967,9 +971,9 @@ mod tests {
                 ("rId3", "worksheet", "worksheets/sheet3.xml"),
             ],
             &[
-                ("xl/worksheets/sheet1.xml", "<worksheet/>"),
-                ("xl/worksheets/sheet2.xml", "<worksheet/>"),
-                ("xl/worksheets/sheet3.xml", "<worksheet/>"),
+                ("xl/worksheets/sheet1.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet2.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet3.xml", EMPTY_SHEET),
             ],
         );
         let crate::Reader::Xlsx(mut reader) = open(source).unwrap() else {
@@ -1055,6 +1059,23 @@ mod tests {
         }
     }
 
+    // Spec §9.1, [ECMA-376-1] §18.3.1.99 (user decision, #296): a Worksheet
+    // part whose root is not `worksheet` in the main namespace is Corrupt in
+    // `select_sheet`.
+    #[test]
+    fn a_sheet_with_another_root_is_corrupt() {
+        for part in ["<worksheet/>", "<chartsheet xmlns=\"x\"/>"] {
+            let source = package(
+                "<sheet name=\"S\" r:id=\"rId1\"/>",
+                &[("rId1", "worksheet", "worksheets/sheet1.xml")],
+                &[("xl/worksheets/sheet1.xml", part)],
+            );
+            let error = open(source).unwrap().select_sheet(0).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{part}");
+            assert_eq!(error.location().sheet(), Some("S"));
+        }
+    }
+
     // Spec §8.2, §9.1: a missing Sheet part, a broken relationship and an
     // external target are Corrupt in `select_sheet`, which poisons the
     // Reader; the other Sheets are still listed when opening.
@@ -1076,7 +1097,7 @@ mod tests {
             let source = package(
                 sheets,
                 &relationships,
-                &[("xl/worksheets/sheet1.xml", "<worksheet/>")],
+                &[("xl/worksheets/sheet1.xml", EMPTY_SHEET)],
             );
             let mut reader = open(source).unwrap();
             assert_eq!(reader.sheets().unwrap().len(), 5);

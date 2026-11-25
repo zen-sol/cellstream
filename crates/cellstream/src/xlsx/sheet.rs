@@ -506,6 +506,13 @@ impl<R: Read + Seek> SheetReader<R> {
                 XmlEvent::Start(element) => {
                     self.depth += 1;
                     match self.depth {
+                        // [ECMA-376-1] §18.3.1.99 worksheet; spec §9.1: a
+                        // part with another root is broken, as for the
+                        // other parts (user decision, #296).
+                        1 if !element.is(MAIN_NS, "worksheet") => {
+                            return Err(broken("the root is not worksheet")
+                                .with_location(place(&self.sheet, &self.part, None, None)));
+                        }
                         2 if element.is(MAIN_NS, "sheetData") => {
                             self.in_data = true;
                             return self.sort_widths();
