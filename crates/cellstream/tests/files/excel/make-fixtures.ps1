@@ -1019,6 +1019,153 @@ function Build-Macro {
     $wb.Close($false)
 }
 
+# --- csv-probes --------------------------------------------------------------
+# Excel as the oracle of the csv reader (phase 5, 5.2): it opens small csv
+# files, malformed or ambiguous, as a person would with File > Open; each
+# opened sheet is copied into csv-probes.xlsx, and the log records, cell by
+# cell, what Excel made of them. The probes are written to csv-probes/ and are
+# the input of the oracle tests too.
+# 'en' opens with Local = false (`,` and `.`, like an English Excel); 'it' with
+# Local = true (the Windows list and decimal separators, like a double click).
+# In the probe text {CRLF} {CR} {LF} {TAB} {BOM} stand for the control
+# characters and U+FEFF. A probe without BOM is ASCII: Excel reads it as ANSI.
+$EnUsGet = [Reflection.BindingFlags]::GetProperty
+function Get-NumberFormat($range) {
+    $range.GetType().InvokeMember('NumberFormat', $EnUsGet, $null, $range, $null, $null, $EnUs, $null)
+}
+
+function Build-CsvProbes {
+    $dir = Join-Path $Out 'csv-probes'
+    if (-not (Test-Path $dir)) { [void](New-Item -ItemType Directory $dir) }
+    # One field per row: row n of the sheet is line n.
+    $types = @(
+        '0', '01', '00', '-0', '42', '-7.25', '0.5', '.5', '1.', '-.5',
+        '1e5', '1E5', '1e-7', '1E-07', '1E+21', '1e400', '+1', '"1,000"', '1000000',
+        '9007199254740992', '9007199254740993', '0.1000000000000000055511151231257827',
+        '5%', '$5', ' 1', '1 ', '"1"', '"01"', 'NaN', 'inf',
+        'TRUE', 'true', 'False', '"TRUE"',
+        '#N/A', '#n/a', '#DIV/0!', '#NULL!', '#VALUE!', '#REF!', '#NAME?', '#NUM!',
+        '#GETTING_DATA', '#SPILL!', '#CALC!', '#FOO',
+        '2024-03-01', '0099-01-01', '1899-12-31', '2024-02-30',
+        '2024-03-01 13:45:00', '2024-03-01T13:45:00', '2024-03-01 13:45', '2024-03-01 13:45:00.5',
+        '2024-03-01 13:45:00.123456789', '2024-03-01 24:00:00', '2024-03-01T13:45:00Z',
+        '12:30', '12:30:00', '36:30:00', '-1:00:00', '-36:30:00', '0:30:00', '01:00:00',
+        '1:60:00', '1:00:00.5',
+        '=1+1', '''=1+1', '+x', '-x', '@x'
+    )
+    $typesIt = @(
+        '-7,25', '0,5', '1,5E+3', '1,5e3', '1.5', '1.000', '1.000,5', '-0', '01',
+        'VERO', 'FALSO', 'TRUE', '#N/D', '#N/A', '#VALORE!',
+        '2024-03-01', '01/03/2024', '1/3/2024', '2024-03-01 13:45:00', '01/03/2024 13:45',
+        '13:45', '13:45:00', '36:30:00', '-1:00:00'
+    )
+    $probes = @(
+        # Guard: 'en' must split on the comma (checked below).
+        @('guard-en', 'en', 'a,b{CRLF}'),
+        # Tolerances: a second row shows whether the parser is back in step.
+        @('quote-then-text', 'en', '"a"b,x{CRLF}y,z{CRLF}'),
+        @('quote-text-quote', 'en', '"a"b"c",d{CRLF}y,z{CRLF}'),
+        @('quote-then-space', 'en', '"a" ,x{CRLF}y,z{CRLF}'),
+        @('space-then-quote', 'en', ' "a",x{CRLF}y,z{CRLF}'),
+        @('quote-inside', 'en', 'a"b,x{CRLF}a""b,x{CRLF}y,z{CRLF}'),
+        @('unclosed-quote', 'en', 'a,"b{CRLF}c,d{CRLF}e,f{CRLF}'),
+        @('unclosed-at-eof', 'en', 'a,b{CRLF}c,"d'),
+        @('cr-only', 'en', 'a,b{CR}c,d{CR}'),
+        @('mixed-endings', 'en', 'a{CRLF}b{LF}c{CR}d{LF}{CR}e'),
+        @('quoted-newlines', 'en', '"x{CRLF}y","p{CR}q","m{LF}n"{CRLF}z{CRLF}'),
+        @('backslash', 'en', '"a\"b",c{CRLF}"a\\",d{CRLF}y,z{CRLF}'),
+        @('doubled-quotes', 'en', '"a""b","",""""{CRLF}'),
+        @('empty-records', 'en', 'a{CRLF}{CRLF},,{CRLF}b{CRLF}'),
+        @('spaces', 'en', ' a , b {CRLF}{TAB}c{TAB},d{CRLF}'),
+        @('no-final-newline', 'en', 'a,b{CRLF}c,d'),
+        @('ragged', 'en', 'a{CRLF}b,c,d{CRLF}e,f{CRLF}'),
+        @('bom-utf8', 'en', "{BOM}$([char]0xE0)$([char]0xE9)$([char]0x20AC),b{CRLF}"),
+        # Type Inference.
+        @('types', 'en', (($types -join '{CRLF}') + '{CRLF}')),
+        @('types-it', 'it', (($typesIt -join '{CRLF}') + '{CRLF}')),
+        # The sep= line.
+        @('sep-semicolon', 'en', 'sep=;{CRLF}a;b{CRLF}1;2{CRLF}'),
+        @('sep-comma-it', 'it', 'sep=,{CRLF}a,b{CRLF}'),
+        @('sep-bom', 'en', '{BOM}sep=;{CRLF}a;b{CRLF}'),
+        @('sep-upper', 'en', 'SEP=;{CRLF}a;b{CRLF}'),
+        @('sep-space-after', 'en', 'sep=; {CRLF}a;b{CRLF}'),
+        @('sep-space-before', 'en', ' sep=;{CRLF}a;b{CRLF}'),
+        @('sep-eof', 'en', 'sep=;'),
+        @('sep-lf', 'en', 'sep=;{LF}a;b{LF}'),
+        @('sep-cr', 'en', 'sep=;{CR}a;b{CR}'),
+        @('sep-tab', 'en', 'sep={TAB}{CRLF}a{TAB}b{CRLF}'),
+        @('sep-pipe', 'en', 'sep=|{CRLF}a|b{CRLF}'),
+        @('sep-two-chars', 'en', 'sep=;;{CRLF}a;b{CRLF}'),
+        @('sep-quote', 'en', 'sep="{CRLF}a"b{CRLF}'),
+        @('sep-quoted', 'en', '"sep=;"{CRLF}a;b{CRLF}'),
+        @('sep-second-line', 'en', 'a,b{CRLF}sep=;{CRLF}c;d{CRLF}'),
+        # SYLK: last, because Excel may answer with a dialog.
+        @('id-quoted', 'en', '"ID",name{CRLF}1,x{CRLF}'),
+        @('id-lower', 'en', 'id,name{CRLF}1,x{CRLF}'),
+        @('id-prefix', 'en', 'IDENT,name{CRLF}1,x{CRLF}'),
+        @('id-upper', 'en', 'ID,name{CRLF}1,x{CRLF}')
+    )
+    $utf8 = New-Object Text.UTF8Encoding $false
+    $book = New-Book
+    $first = $book.Worksheets.Item(1)
+    $results = @()
+    foreach ($p in $probes) {
+        $name, $mode, $raw = $p
+        $text = $raw.Replace('{CRLF}', "`r`n").Replace('{CR}', "`r").Replace('{LF}', "`n").Replace('{TAB}', "`t").Replace('{BOM}', [string][char]0xFEFF)
+        if (-not $raw.StartsWith('{BOM}') -and $text -match '[^\x00-\x7F]') { throw "csv probe $name is not ASCII" }
+        $path = Join-Path $dir "$name.csv"
+        [IO.File]::WriteAllBytes($path, $utf8.GetBytes($text))
+        $entry = [ordered]@{ probe = $name; open = $mode; input = $raw }
+        try {
+            # Through IDispatch COM passes the caller's locale, and with
+            # Local = false Excel parses the csv with it: on an Italian Windows
+            # a plain call splits on `;` (2026-11-25). en-US makes Local = false
+            # English. InvokeMember refuses Type.Missing (DISP_E_TYPEMISMATCH),
+            # so the arguments go by name, with explicit types.
+            $openArgs = [object[]]@([string]$path, $true, $false, [bool]($mode -eq 'it'))
+            $openNames = [string[]]@('Filename', 'ReadOnly', 'AddToMru', 'Local')
+            $src = $xl.Workbooks.GetType().InvokeMember('Open', [Reflection.BindingFlags]::InvokeMethod, $null, $xl.Workbooks, $openArgs, $null, $EnUs, $openNames)
+        } catch {
+            $entry['refused'] = $_.Exception.Message
+            $log.notes += "csv-probes: Excel refused $name`: $($_.Exception.Message)"
+            $results += $entry
+            continue
+        }
+        $sheet = $src.Worksheets.Item(1)
+        if ($name -eq 'guard-en' -and $sheet.Range('B1').Value2 -ne 'b') {
+            $a1 = $sheet.Range('A1').Value2
+            $src.Close($false)
+            throw "Excel did not split guard-en.csv on the comma: A1 is '$a1'"
+        }
+        $cells = @()
+        foreach ($c in $sheet.UsedRange.Cells) {
+            $v = $c.Value2
+            if ($null -eq $v -and -not $c.HasFormula) { continue }
+            $shown = if ($v -is [double]) { $v.ToString('R', [Globalization.CultureInfo]::InvariantCulture) } else { "$v" }
+            $cell = [ordered]@{
+                cell = $c.Address($false, $false)
+                type = if ($null -eq $v) { 'Null' } else { $v.GetType().Name }
+                value2 = $shown
+                numberFormat = Get-NumberFormat $c
+                text = $c.Text
+            }
+            if ($c.HasFormula) { $cell['formula'] = $c.Formula }
+            $cells += $cell
+        }
+        $entry['cells'] = $cells
+        $sheet.Copy([Type]::Missing, $book.Worksheets.Item($book.Worksheets.Count))
+        $book.Worksheets.Item($book.Worksheets.Count).Name = $name
+        $src.Close($false)
+        $results += $entry
+        Write-Host "  opened $name.csv ($($cells.Count) cells)"
+    }
+    if ($book.Worksheets.Count -eq 1) { throw 'Excel refused every csv probe: see the notes in the log' }
+    $first.Delete()
+    Save-As $book 'csv-probes.xlsx' $xlOpenXMLWorkbook
+    $book.Close($false)
+    $log['csvProbes'] = $results
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -1027,6 +1174,7 @@ $builders = [ordered]@{
     'macro' = ${function:Build-Macro}; 'rich-errors' = ${function:Build-RichErrors}; 'theme-colors' = ${function:Build-ThemeColors}
     'sst-rich-continue' = ${function:Build-SstRichContinue}; 'formula-names' = ${function:Build-FormulaNames}
     'shared-formulas' = ${function:Build-SharedFormulas}; 'array-formulas' = ${function:Build-ArrayFormulas}
+    'csv-probes' = ${function:Build-CsvProbes}
 }
 # A fixture that fails does not stop the others: its error and line go to
 # the log and to the screen, its open workbooks are closed, and the script
