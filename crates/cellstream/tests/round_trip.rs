@@ -58,4 +58,18 @@ proptest! {
     fn xls_reads_back_what_it_wrote(workbook in round_trip::workbook(Format::Xls)) {
         round_trip::check(Format::Xls, &workbook)?;
     }
+
+    // Spec §12, the cross-format matrix: an xls read back and written as
+    // xlsx keeps what xls kept and loses what xlsx loses. The Workbooks are
+    // those of xls, within the limits of both File Formats.
+    #[test]
+    fn xls_reads_back_through_xlsx(workbook in round_trip::workbook(Format::Xls)) {
+        round_trip::check_cross(Format::Xls, Format::Xlsx, &workbook)?;
+    }
+
+    // Spec §12, the cross-format matrix: the same from xlsx to xls.
+    #[test]
+    fn xlsx_reads_back_through_xls(workbook in round_trip::workbook(Format::Xls)) {
+        round_trip::check_cross(Format::Xlsx, Format::Xls, &workbook)?;
+    }
 }

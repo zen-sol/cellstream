@@ -113,6 +113,23 @@ pub(crate) fn check(format: Format, workbook: &Workbook) -> Result<(), TestCaseE
     same(&normalize_for(format, workbook), &read)
 }
 
+/// The cross-format pair of the matrix of spec §12: writes `workbook` in
+/// `from`, reads it back, writes what it read in `to` and reads that back;
+/// what it reads is `workbook` with the losses of `from`, then those of
+/// `to`.
+pub(crate) fn check_cross(
+    from: Format,
+    to: Format,
+    workbook: &Workbook,
+) -> Result<(), TestCaseError> {
+    let bytes = write(from, workbook).map_err(|error| fail("write", &error))?;
+    let first = read(bytes).map_err(|error| TestCaseError::fail(format!("read: {error}")))?;
+    let bytes = write(to, &first).map_err(|error| fail("write again", &error))?;
+    let second =
+        read(bytes).map_err(|error| TestCaseError::fail(format!("read again: {error}")))?;
+    same(&normalize_for(to, &normalize_for(from, workbook)), &second)
+}
+
 fn fail(step: &str, error: &cellstream::Error) -> TestCaseError {
     TestCaseError::fail(format!("{step}: {error}"))
 }
