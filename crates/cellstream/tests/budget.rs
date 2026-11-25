@@ -129,7 +129,7 @@ fn spilling_workbooks() -> [(&'static str, Vec<u8>); 2] {
 
 // Spec §10.2: past half the budget the Shared Strings Table of an xls
 // spills to disk, and every string still reads back. That they did go to
-// disk, `a_missing_temp_dir_poisons_the_reader_when_strings_spill` shows.
+// disk, `a_bad_temp_dir_poisons_the_reader_when_strings_spill` shows.
 #[test]
 fn the_shared_strings_of_an_xls_spill_to_disk() {
     let file = xls_with_unique_strings();
@@ -146,24 +146,34 @@ fn the_shared_strings_of_an_xls_spill_to_disk() {
     assert_eq!(rows, 20_000);
 }
 
-// Spec §8.2, §10.3: the spill of the Shared Strings Table is lazy, so a
-// temporary directory that does not exist is an `Io` error only when the
-// strings spill; it poisons the Reader.
+// Spec §8.2, §10.3, §12: the spill of the Shared Strings Table is lazy, so
+// a temporary directory that does not exist, or that cannot be written (a
+// file in its place), is an `Io` error only when the strings spill; it
+// poisons the Reader and leaves nothing in the directory around it.
 #[test]
-fn a_missing_temp_dir_poisons_the_reader_when_strings_spill() {
+fn a_bad_temp_dir_poisons_the_reader_when_strings_spill() {
     for (format, file) in spilling_workbooks() {
-        let dir = tempfile::tempdir().unwrap();
-        let options = ReadOptions::default()
-            .memory_budget(SMALLEST)
-            .temp_dir(dir.path().join("missing"));
-        let mut reader = Reader::open(Cursor::new(file), options).unwrap();
-        let error = read_error(&mut reader).expect("the strings spill");
-        assert_eq!(error.kind(), ErrorKind::Io, "{format}: {error}");
-        let later = reader.sheets().unwrap_err();
-        assert_eq!(later.kind(), ErrorKind::Usage, "{format}");
-        let source = std::error::Error::source(&later).unwrap();
-        let source = source.downcast_ref::<cellstream::Error>().unwrap();
-        assert_eq!(source.kind(), ErrorKind::Io, "{format}");
+        for bad in ["missing", "a file"] {
+            let dir = tempfile::tempdir().unwrap();
+            let temp_dir = dir.path().join(bad);
+            if bad == "a file" {
+                std::fs::write(&temp_dir, b"").unwrap();
+            }
+            let options = ReadOptions::default()
+                .memory_budget(SMALLEST)
+                .temp_dir(&temp_dir);
+            let mut reader = Reader::open(Cursor::new(file.clone()), options).unwrap();
+            let error = read_error(&mut reader).expect("the strings spill");
+            assert_eq!(error.kind(), ErrorKind::Io, "{format}, {bad}: {error}");
+            let later = reader.sheets().unwrap_err();
+            assert_eq!(later.kind(), ErrorKind::Usage, "{format}, {bad}");
+            let source = std::error::Error::source(&later).unwrap();
+            let source = source.downcast_ref::<cellstream::Error>().unwrap();
+            assert_eq!(source.kind(), ErrorKind::Io, "{format}, {bad}");
+            drop(reader);
+            let left = std::fs::read_dir(dir.path()).unwrap().count();
+            assert_eq!(left, usize::from(bad == "a file"), "{format}, {bad}");
+        }
     }
 }
 

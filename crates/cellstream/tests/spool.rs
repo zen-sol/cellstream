@@ -53,6 +53,18 @@ fn missing_temp_dir_is_io_and_never_created() {
     assert!(!missing.exists());
 }
 
+// Spec §12: a temporary directory that cannot be written, here a file in
+// its place, is a clean `Io` error.
+#[test]
+fn a_temp_dir_that_cannot_be_written_is_io() {
+    let parent = tempfile::tempdir().unwrap();
+    let not_a_dir = parent.path().join("file");
+    std::fs::write(&not_a_dir, b"").unwrap();
+    let error = cellstream::spool(&b"data"[..], &not_a_dir).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Io);
+    assert_eq!(std::fs::read_dir(parent.path()).unwrap().count(), 1);
+}
+
 #[test]
 fn failing_input_is_io_with_the_cause() {
     let dir = tempfile::tempdir().unwrap();
