@@ -4,6 +4,7 @@
 use std::fmt;
 use std::io::Read;
 
+use super::infer::infer;
 use super::tokenizer::Tokenizer;
 use crate::error::{Error, ErrorKind, Location, Result};
 use crate::memory::MemoryBudget;
@@ -45,6 +46,9 @@ pub struct Reader<R> {
     /// The default Style, the Style of every Cell.
     style: Style,
     row: RowBuffer,
+    /// With Type Inference on, the decimal separator of a Number; a field
+    /// may then be a Value other than String.
+    inference: Option<char>,
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Option<Error>,
 }
@@ -109,6 +113,10 @@ impl<R: Read> Reader<R> {
             done: false,
             style: Style::default(),
             row: RowBuffer::default(),
+            inference: options
+                .csv
+                .infer_types
+                .then_some(options.csv.decimal_separator),
             poisoned: None,
         })
     }
@@ -277,13 +285,12 @@ impl<R: Read> Reader<R> {
                     )
                     .with_location(Location::default().with_row(index)));
                 };
-                self.row.push(
-                    column,
-                    Value::String(field),
-                    StyleId::DEFAULT,
-                    None,
-                    &mut self.budget,
-                )?;
+                let value = match self.inference {
+                    Some(decimal_separator) => infer(field, decimal_separator),
+                    None => Value::String(field),
+                };
+                self.row
+                    .push(column, value, StyleId::DEFAULT, None, &mut self.budget)?;
             }
             // Spec §9.4 Q9: a record without present Cells is not given.
             if !self.row.is_empty() {

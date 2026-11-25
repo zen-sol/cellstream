@@ -1010,6 +1010,25 @@ fn a_declared_csv_is_read() {
     );
 }
 
+// Spec §9.4 Q6: with Type Inference, open_csv gives a Number for the form
+// the writer produces and a String for the rest.
+#[test]
+fn open_csv_infers_numbers() {
+    let options = ReadOptions::default().csv(CsvOptions::default().infer_types(true));
+    let mut reader = Reader::open_csv(Cursor::new(b"-1.5E-07,01,7\r\n"), options).unwrap();
+    reader.select_sheet(0).unwrap();
+    let row = reader.next_row().unwrap().unwrap();
+    let values: Vec<_> = row.cells().map(|(_, cell)| cell.value()).collect();
+    assert_eq!(
+        values,
+        [
+            Value::Number(-1.5e-7),
+            Value::String("01"),
+            Value::Number(7.0)
+        ]
+    );
+}
+
 // Spec §9.4: without Seek, a csv is read by csv::Reader, with the same
 // methods.
 #[test]
