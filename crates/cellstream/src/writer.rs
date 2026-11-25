@@ -6,7 +6,8 @@ use std::path::Path;
 
 use crate::output::SiblingFile;
 use crate::{
-    CellInput, CellRange, Error, ErrorKind, Format, Result, Style, StyleId, WriteOptions, xls, xlsx,
+    CellInput, CellRange, Error, ErrorKind, Format, Result, Style, StyleId, WriteOptions, csv, xls,
+    xlsx,
 };
 
 /// Streaming Write of a Workbook in any File Format.
@@ -37,6 +38,8 @@ use crate::{
 #[non_exhaustive]
 #[derive(Debug)]
 pub enum Writer<W: Write> {
+    /// A csv.
+    Csv(csv::Writer<W>),
     /// An xls Workbook.
     Xls(xls::Writer<W>),
     /// An xlsx Workbook.
@@ -61,10 +64,8 @@ impl<W: Write> Writer<W> {
                 format!("the options declare {declared:?}, but the format is {format:?}"),
             ));
         }
-        if format == Format::Csv {
-            options.csv.validate_write()?;
-        }
         match format {
+            Format::Csv => csv::Writer::create(sink, options).map(Self::Csv),
             Format::Xls => xls::Writer::create(sink, options).map(Self::Xls),
             Format::Xlsx => xlsx::Writer::create(sink, options).map(Self::Xlsx),
             other => Err(not_implemented(other)),
@@ -79,6 +80,7 @@ impl<W: Write> Writer<W> {
     /// [`xls::Writer::add_style`].
     pub fn add_style(&mut self, style: Style) -> Result<StyleId> {
         match self {
+            Self::Csv(writer) => writer.add_style(style),
             Self::Xls(writer) => writer.add_style(style),
             Self::Xlsx(writer) => writer.add_style(style),
         }
@@ -93,6 +95,7 @@ impl<W: Write> Writer<W> {
     /// [`xls::Writer::start_sheet`].
     pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
         match self {
+            Self::Csv(writer) => writer.start_sheet(name, column_widths),
             Self::Xls(writer) => writer.start_sheet(name, column_widths),
             Self::Xlsx(writer) => writer.start_sheet(name, column_widths),
         }
@@ -106,6 +109,7 @@ impl<W: Write> Writer<W> {
     /// [`xls::Writer::merge_cells`].
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         match self {
+            Self::Csv(writer) => writer.merge_cells(range),
             Self::Xls(writer) => writer.merge_cells(range),
             Self::Xlsx(writer) => writer.merge_cells(range),
         }
@@ -125,6 +129,7 @@ impl<W: Write> Writer<W> {
         row_style: Option<StyleId>,
     ) -> Result<()> {
         match self {
+            Self::Csv(writer) => writer.add_row(row, cells, row_style),
             Self::Xls(writer) => writer.add_row(row, cells, row_style),
             Self::Xlsx(writer) => writer.add_row(row, cells, row_style),
         }
@@ -138,6 +143,7 @@ impl<W: Write> Writer<W> {
     /// [`xls::Writer::finish`].
     pub fn finish(self) -> Result<W> {
         match self {
+            Self::Csv(writer) => writer.finish(),
             Self::Xls(writer) => writer.finish(),
             Self::Xlsx(writer) => writer.finish(),
         }
@@ -184,12 +190,13 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
     if format == Format::Csv {
         options.csv.validate_write()?;
     }
-    if !matches!(format, Format::Xls | Format::Xlsx) {
+    if !matches!(format, Format::Csv | Format::Xls | Format::Xlsx) {
         return Err(not_implemented(format));
     }
     let (file, pending) = SiblingFile::create(path)?.split();
     let rename = Box::new(move |file: &File| pending.persist(file));
     Ok(match format {
+        Format::Csv => Writer::Csv(csv::Writer::create(file, options)?.with_rename(rename)),
         Format::Xls => Writer::Xls(xls::Writer::create(file, options)?.with_rename(rename)),
         _ => Writer::Xlsx(xlsx::Writer::create(file, options)?.with_rename(rename)),
     })

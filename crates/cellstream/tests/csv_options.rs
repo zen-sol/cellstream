@@ -180,13 +180,10 @@ fn create_csv_error(csv: CsvOptions) -> Option<ErrorKind> {
         .map(|error| error.kind())
 }
 
-/// What valid options give until the csv writer exists (5.12).
-const UNTIL_THE_WRITER: Option<ErrorKind> = Some(ErrorKind::UnsupportedFormat);
-
 // Spec §9.4: writing checks the options shared with reading.
 #[test]
 fn creating_a_csv_validates_the_shared_options() {
-    assert_eq!(create_csv_error(CsvOptions::default()), UNTIL_THE_WRITER);
+    assert_eq!(create_csv_error(CsvOptions::default()), VALID);
     assert_eq!(create_csv_error(CsvOptions::default().escape(',')), USAGE);
     assert_eq!(
         create_csv_error(CsvOptions::default().decimal_separator(' ')),
@@ -206,7 +203,7 @@ fn a_bom_needs_a_unicode_encoding() {
         "utf-8", "UTF-16LE", "utf-16be", "utf-16", "utf-32", "utf-32be",
     ] {
         let csv = CsvOptions::default().encoding(label).bom(true);
-        assert_eq!(create_csv_error(csv), UNTIL_THE_WRITER, "{label:?}");
+        assert_eq!(create_csv_error(csv), VALID, "{label:?}");
     }
     for label in ["windows-1252", "gb18030", "shift_jis"] {
         let csv = CsvOptions::default().encoding(label).bom(true);

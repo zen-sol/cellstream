@@ -1,26 +1,16 @@
 //! The csv File Format (spec §9.4).
 
 mod decoder;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the csv writer from sub-part 5.12")
-)]
 mod encoder;
 mod infer;
 mod reader;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the csv writer from sub-part 5.12")
-)]
 mod text;
 mod tokenizer;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the csv writer from sub-part 5.12")
-)]
 mod value;
+mod writer;
 
 pub use reader::Reader;
+pub use writer::Writer;
 
 use crate::error::{Error, ErrorKind, Result};
 
