@@ -21,9 +21,6 @@ pub(crate) struct Tokenizer<R> {
     ends_charge: Charge,
     /// The index of the next record.
     next_record: u64,
-    /// The last character read is a CR, so an LF that follows is part of
-    /// its line end.
-    after_cr: bool,
     delimiter: char,
     enclosure: char,
     escape: Option<char>,
@@ -141,7 +138,6 @@ impl<R: Read> Tokenizer<R> {
             text_charge: Charge::default(),
             ends_charge: Charge::default(),
             next_record: 0,
-            after_cr: false,
             delimiter: options.delimiter_or_comma(),
             enclosure: options.enclosure,
             escape: options.escape,
@@ -180,7 +176,7 @@ impl<R: Read> Tokenizer<R> {
         loop {
             // Spec §9.4 Q5: an invalid byte, at its physical line, in the
             // current field.
-            let character = self.next_char().map_err(|error| {
+            let character = self.next_char(!started).map_err(|error| {
                 if error.kind() == ErrorKind::Corrupt {
                     error.map_location(|location| self.in_field(location))
                 } else {
@@ -228,12 +224,7 @@ impl<R: Read> Tokenizer<R> {
             }
             match character {
                 // Spec §9.4: CRLF, LF and CR end a record, also mixed.
-                '\r' => {
-                    self.after_cr = true;
-                    line_end = true;
-                    break;
-                }
-                '\n' => {
+                '\r' | '\n' => {
                     line_end = true;
                     break;
                 }
@@ -310,8 +301,10 @@ impl<R: Read> Tokenizer<R> {
         location
     }
 
-    /// The next character of the input, without the LF of a CR LF.
-    fn next_char(&mut self) -> Result<Option<char>> {
+    /// The next character of the input; at the `record_start`, without the
+    /// LF of a CR LF that ended the record before or the `sep=` line. The
+    /// last character the decoder gave is then that line end.
+    fn next_char(&mut self, record_start: bool) -> Result<Option<char>> {
         if self.sep_line_pending {
             self.sep_line_pending = false;
             self.read_sep_line()?;
@@ -319,8 +312,9 @@ impl<R: Read> Tokenizer<R> {
         if let Some(character) = self.replay.next() {
             return Ok(Some(character));
         }
+        let after_cr = self.decoder.after_cr();
         let mut character = self.decoder.next_char()?;
-        if std::mem::take(&mut self.after_cr) && character == Some('\n') {
+        if record_start && after_cr && character == Some('\n') {
             character = self.decoder.next_char()?;
         }
         Ok(character)
@@ -371,7 +365,6 @@ impl<R: Read> Tokenizer<R> {
             delimiter.is_ascii() && delimiter != self.enclosure && Some(delimiter) != self.escape;
         if valid && matches!(character, None | Some('\r' | '\n')) {
             self.delimiter = delimiter;
-            self.after_cr = character == Some('\r');
         } else {
             replay.last = character;
             self.replay = replay;
@@ -417,6 +410,20 @@ mod tests {
             ]
         );
         assert_eq!(plain("a\r\n"), [["a"]]);
+    }
+
+    // Spec §9.4: the LF of a CR LF is skipped only after a CR that ended a
+    // record or the sep= line: also after a first line given again, never
+    // inside an enclosure or after an enclosed CR.
+    #[test]
+    fn only_the_lf_of_a_crlf_that_ends_a_record_is_skipped() {
+        assert_eq!(plain("sep\r\nb"), [["sep"], ["b"]]);
+        assert_eq!(plain("sep=;\r\na;b\r\n"), [["a", "b"]]);
+        assert_eq!(plain("\r\nb"), [[""], ["b"]]);
+        assert_eq!(
+            plain("\"a\r\"\nb,\"\r\n\"\r\n"),
+            [vec!["a\r"], vec!["b", "\r\n"]]
+        );
     }
 
     // Spec §9.4: an enclosed field keeps delimiters, doubled quotes as one,

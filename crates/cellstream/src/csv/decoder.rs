@@ -81,6 +81,12 @@ impl<R: Read> Decoder<R> {
         }
     }
 
+    /// The last character given is a CR: an LF now is the end of the same
+    /// line (spec §9.4).
+    pub(crate) fn after_cr(&self) -> bool {
+        self.after_cr
+    }
+
     /// The 0-based physical line of the next character: the line ends read
     /// so far, where a CR LF is one (spec §9.4).
     pub(crate) fn line(&self) -> u64 {
