@@ -35,7 +35,11 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
   exit 1
 fi
 
-if ! scripts/check; then
+# A full scripts/check already passed on this very tree, usually just
+# before the commit: the same bytes would pass again.
+if [ "$(cat "$(git rev-parse --git-path check-ok)" 2>/dev/null)" = "$(git rev-parse 'HEAD^{tree}')" ]; then
+  echo "ok   check (already passed on this tree)"
+elif ! scripts/check; then
   echo "merge: scripts/check did not pass; nothing merged" >&2
   exit 1
 fi

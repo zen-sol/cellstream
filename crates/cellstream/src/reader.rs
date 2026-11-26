@@ -531,6 +531,10 @@ pub enum SheetVisibility {
 /// assert_eq!(SheetSelector::from("Data"), SheetSelector::Name("Data"));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "a Sheet is chosen by position or by name, and by nothing else"
+)]
 pub enum SheetSelector<'a> {
     /// The 0-based position among the Sheets.
     Index(usize),

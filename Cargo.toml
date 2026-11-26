@@ -23,6 +23,11 @@ panic = "deny"
 todo = "deny"
 unimplemented = "deny"
 
+# A public enum or struct can grow without a breaking change
+# (CONTRIBUTING.md, SemVer); one that never grows says why in an #[expect].
+exhaustive_enums = "deny"
+exhaustive_structs = "deny"
+
 # Local exceptions use #[expect(..., reason = "...")], never #[allow].
 allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
