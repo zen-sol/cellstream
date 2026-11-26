@@ -142,7 +142,7 @@ impl<R: Read> Tokenizer<R> {
             ends_charge: Charge::default(),
             next_record: 0,
             after_cr: false,
-            delimiter: options.delimiter.unwrap_or(','),
+            delimiter: options.delimiter_or_comma(),
             enclosure: options.enclosure,
             escape: options.escape,
             // Spec §9.4: only with a null delimiter.

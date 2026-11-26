@@ -89,7 +89,7 @@ pub struct Reader<R> {
 
 impl<R> fmt::Debug for Reader<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Reader")
+        f.debug_struct("xls::Reader")
             .field("sheets", &self.sheets)
             .field("date1904", &self.date1904)
             .field("selected", &self.selected)

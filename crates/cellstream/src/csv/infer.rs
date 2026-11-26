@@ -1,6 +1,7 @@
 //! Type Inference: the Value of a csv field from its text, recognising only
 //! the forms the csv writer produces (spec §9.4).
 
+use super::MAX_EXACT_INTEGER;
 use crate::iso8601::{self, digits};
 use crate::{DateTime, Duration, ErrorValue, Value};
 
@@ -11,8 +12,8 @@ use crate::{DateTime, Duration, ErrorValue, Value};
 pub(super) fn infer(field: &str, decimal_separator: char) -> Value<'_> {
     number(field, decimal_separator)
         .map(Value::Number)
-        .or_else(|| bool(field).map(Value::Bool))
-        .or_else(|| error(field).map(Value::Error))
+        .or_else(|| boolean(field).map(Value::Bool))
+        .or_else(|| error_value(field).map(Value::Error))
         .or_else(|| iso8601::date(field, false).map(Value::Date))
         .or_else(|| date_time(field, decimal_separator).map(Value::DateTime))
         .or_else(|| duration(field, decimal_separator).map(Value::Duration))
@@ -69,7 +70,7 @@ fn clock(text: &str, decimal_separator: char) -> Option<(&str, u8, u8, u32)> {
 
 /// The known Error Value of `text`, in any case (spec §9.4 Q8): the known
 /// codes are all upper case.
-fn error(text: &str) -> Option<ErrorValue> {
+fn error_value(text: &str) -> Option<ErrorValue> {
     if !text.starts_with('#') {
         return None;
     }
@@ -88,7 +89,7 @@ fn number(text: &str, decimal_separator: char) -> Option<f64> {
 }
 
 /// The Bool of `TRUE` or `FALSE`, in any case (spec §9.4).
-fn bool(text: &str) -> Option<bool> {
+fn boolean(text: &str) -> Option<bool> {
     if text.eq_ignore_ascii_case("TRUE") {
         Some(true)
     } else if text.eq_ignore_ascii_case("FALSE") {
@@ -105,9 +106,6 @@ enum NumberForm {
     /// With decimals or an exponent.
     Decimal,
 }
-
-/// 2^53: every integer up to it in absolute value is an exact `f64`.
-const MAX_EXACT_INTEGER: u64 = 1 << 53;
 
 /// The `f64` of an integer, `None` beyond 2^53 in absolute value, where an
 /// `f64` no longer tells consecutive integers apart (spec §9.4 Q6).

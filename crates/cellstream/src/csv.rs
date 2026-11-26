@@ -14,6 +14,11 @@ pub use writer::Writer;
 
 use crate::error::{Error, ErrorKind, Result};
 
+/// 2^53: every integer up to it in absolute value is an exact `f64`, so
+/// Type Inference reads a whole number beyond it as a String, and the
+/// writer gives such a Number an exponent (spec §9.4, Q6 and 5.11).
+const MAX_EXACT_INTEGER: u64 = 1 << 53;
+
 /// The encoding of the BOM at the start of `bytes`, and its length (spec
 /// §9.4). UTF-32LE before UTF-16LE: FF FE 00 00 is the BOM of UTF-32LE, not
 /// that of UTF-16LE followed by U+0000.

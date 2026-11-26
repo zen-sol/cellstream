@@ -314,6 +314,12 @@ impl CsvOptions {
         self
     }
 
+    /// The delimiter, `,` when it is null: the one written, and the one
+    /// read without a `sep=` line (spec §9.4).
+    pub(crate) fn delimiter_or_comma(&self) -> char {
+        self.delimiter.unwrap_or(',')
+    }
+
     /// Checks the options that apply to reading (spec §9.4), and gives the
     /// encoding of the label.
     ///
@@ -329,7 +335,7 @@ impl CsvOptions {
             check_character("escape", escape)?;
         }
         // A null delimiter is checked as the `,` it falls back to.
-        let delimiter = self.delimiter.unwrap_or(',');
+        let delimiter = self.delimiter_or_comma();
         let clash = if delimiter == self.enclosure {
             Some("delimiter and enclosure")
         } else if self.escape == Some(delimiter) {
@@ -405,6 +411,7 @@ fn check_character(option: &str, character: char) -> Result<()> {
 /// assert_eq!(LineEnding::default(), LineEnding::CrLf);
 /// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum LineEnding {
     /// CR LF, as Excel writes.
     #[default]
@@ -413,6 +420,17 @@ pub enum LineEnding {
     Lf,
     /// CR.
     Cr,
+}
+
+impl LineEnding {
+    /// The characters of the line ending.
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::CrLf => "\r\n",
+            Self::Lf => "\n",
+            Self::Cr => "\r",
+        }
+    }
 }
 
 /// How faithful a written Style must be when the File Format cannot

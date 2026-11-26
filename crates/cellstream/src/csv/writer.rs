@@ -8,7 +8,7 @@ use std::ops::Range;
 use super::Encoding;
 use super::encoder::Encoder;
 use super::text::{Field, Text};
-use super::value::text;
+use super::value::value_text;
 use crate::error::{Error, ErrorKind, Location, Result};
 use crate::memory::MemoryBudget;
 use crate::{CellInput, CellRange, Format, Style, StyleId, Value, WriteOptions};
@@ -296,7 +296,7 @@ impl<W: Write> Writer<W> {
                 );
             }
             fields.resize(usize::from(column), Field::Empty);
-            text(&input.value, self.decimal_separator, values)
+            value_text(&input.value, self.decimal_separator, values)
                 .map_err(|e| e.with_location(at()))?;
             fields.push(match input.value {
                 Value::Empty => Field::Empty,

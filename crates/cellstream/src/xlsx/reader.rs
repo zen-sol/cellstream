@@ -118,7 +118,7 @@ pub struct Reader<R> {
 
 impl<R> fmt::Debug for Reader<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Reader")
+        f.debug_struct("xlsx::Reader")
             .field("sheets", &self.sheets)
             .field("selected", &self.selected)
             .field("poisoned", &self.poisoned.is_some())

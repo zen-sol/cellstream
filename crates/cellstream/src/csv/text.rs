@@ -1,7 +1,7 @@
 //! The text of a csv output: the records with their fields quoted where
 //! needed, and the `sep=` line (spec §9.4).
 
-use crate::options::{CsvOptions, LineEnding};
+use crate::options::CsvOptions;
 
 /// One field of a record, with its text `T`: a `&str`, or where the writer
 /// keeps it.
@@ -40,14 +40,10 @@ impl Text {
     /// The text with the options of a csv writer.
     pub(crate) fn new(options: &CsvOptions) -> Self {
         Self {
-            delimiter: options.delimiter.unwrap_or(','),
+            delimiter: options.delimiter_or_comma(),
             enclosure: options.enclosure,
             escape: options.escape,
-            line_ending: match options.line_ending {
-                LineEnding::CrLf => "\r\n",
-                LineEnding::Lf => "\n",
-                LineEnding::Cr => "\r",
-            },
+            line_ending: options.line_ending.as_str(),
             sep_line: options.sep_line,
             escape_formulas: options.escape_formulas,
         }
@@ -151,6 +147,7 @@ impl Text {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::options::LineEnding;
 
     /// The record of `fields` with `options`.
     fn record(fields: &[Field<&str>], options: &CsvOptions) -> String {

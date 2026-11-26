@@ -59,7 +59,7 @@ impl<R: Read> LendRows for Reader<R> {
 
 impl<R> fmt::Debug for Reader<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Reader")
+        f.debug_struct("csv::Reader")
             .field("selected", &self.selected)
             .field("done", &self.done)
             .field("poisoned", &self.poisoned.is_some())
