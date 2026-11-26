@@ -39,8 +39,6 @@ pub struct Reader<R> {
     /// `Sheet1`, the one Sheet.
     sheets: [SheetInfo; 1],
     selected: bool,
-    /// `next_row` was called after `select_sheet`.
-    reading: bool,
     /// `next_row` gave the end of the input.
     done: bool,
     /// The default Style, the Style of every Cell.
@@ -109,7 +107,6 @@ impl<R: Read> Reader<R> {
                 SheetVisibility::Visible,
             )],
             selected: false,
-            reading: false,
             done: false,
             style: Style::default(),
             row: RowBuffer::default(),
@@ -132,23 +129,17 @@ impl<R: Read> Reader<R> {
     }
 
     /// Chooses the one Sheet, by index 0 or by the name `Sheet1` in any
-    /// case (spec §6), before the first [`next_row`](Self::next_row): a csv
-    /// is read once, without [`Seek`](std::io::Seek) (spec §9.4).
+    /// case (spec §6). A csv is read once, without
+    /// [`Seek`](std::io::Seek): choosing it again changes nothing, and the
+    /// rows go on from where they were (spec §9.4).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`] for no such Sheet, after `next_row`, or if an
-    /// earlier error poisoned the Reader.
+    /// [`ErrorKind::Usage`] for no such Sheet, or if an earlier error
+    /// poisoned the Reader.
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
         self.check_poisoned()?;
         find_sheet(&self.sheets, sheet.into())?;
-        // Spec §9.4 Q9: read without Seek, the rows cannot start again.
-        if self.reading {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "a csv is read once: select_sheet cannot come after next_row",
-            ));
-        }
         self.selected = true;
         Ok(())
     }
@@ -177,7 +168,6 @@ impl<R: Read> Reader<R> {
                 "next_row needs a Sheet chosen with select_sheet",
             ));
         }
-        self.reading = true;
         match self.read_row() {
             Ok(true) => Ok(Some(self.row.as_row())),
             Ok(false) => {
@@ -385,17 +375,21 @@ mod tests {
         assert!(reader.next_row().unwrap().is_some());
     }
 
-    // Spec §9.4 Q9: the csv is read without Seek, so selecting again after
-    // reading rows is a Usage error, recoverable.
+    // Spec §9.4 Q9 (#343): the csv is read without Seek, so selecting the
+    // one Sheet again changes nothing, also after reading rows or the end;
+    // another Sheet is still a Usage error.
     #[test]
-    fn select_sheet_after_reading_rows_is_a_usage_error() {
+    fn select_sheet_again_changes_nothing() {
         let mut reader = Reader::open(&b"a\r\nb\r\n"[..], ReadOptions::default()).unwrap();
         reader.select_sheet(0).unwrap();
         assert!(reader.next_row().unwrap().is_some());
-        assert_eq!(reader.select_sheet(0).unwrap_err().kind(), ErrorKind::Usage);
+        reader.select_sheet("sheet1").unwrap();
+        assert_eq!(reader.select_sheet(1).unwrap_err().kind(), ErrorKind::Usage);
         assert_eq!(reader.next_row().unwrap().unwrap().index(), 1);
         assert!(reader.next_row().unwrap().is_none());
+        reader.select_sheet(0).unwrap();
         assert!(reader.next_row().unwrap().is_none());
+        assert_eq!(reader.merged_ranges().unwrap(), &[]);
     }
 
     // Spec §9.4 Q9: no column widths and no merged ranges, the default
