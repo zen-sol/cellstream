@@ -48,6 +48,8 @@ La fase comprende `csv::Reader`, `csv::Writer`, le varianti `Csv` della facciata
 18. Writer ods (temporaneo del corpo, stili automatici) e lettore ods (ripetizioni, §9.0).
 19. Matrice di round-trip 4×4 completa.
 
+La fase comprende `ods::Reader`, `ods::Writer` e le varianti `Ods` della facciata, senza opzioni proprie né nuove dipendenze. Prima dei traduttori: il testo di ODF 1.4 e di [MS-OODF3/13/14] e [MS-LCID] in `.specs/`, due fixture di Excel desktop (`function-names`, da cui si genera la tabella dei nomi di funzione di OpenFormula, e `number-formats`), le fixture di LibreOffice e gli ods nel corpus. I test sono gli oracoli del lettore (ods di Excel e di LibreOffice contro il loro xlsx), l'oracolo LibreOffice del writer, il round-trip `proptest` ods → ods, la matrice 4×4 e, a fine fase, una checklist breve in Excel desktop sugli ods scritti, con il file risalvato come fixture ([Grilling della Fase 6](https://github.com/zen-sol/cellstream/issues/348), Q1, Q14–Q19, Q21; tracciamento [Fase 6: ods](https://github.com/zen-sol/cellstream/issues/357)).
+
 ### Fase 7: Binding PHP
 
 20. Superficie di §7, eccezioni con `getFile()`/`getLine()` verificati, INI, contatore globale, `E_WARNING`, PHPUnit.
