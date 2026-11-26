@@ -475,7 +475,7 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::Corrupt);
         let location = error.location();
         assert_eq!(
-            (location.row(), location.column(), location.offset()),
+            (location.row(), location.column(), location.line()),
             (Some(1), Some(2), Some(2))
         );
         assert!(error.to_string().ends_with("(cell C2, line 3)"), "{error}");
@@ -565,7 +565,7 @@ mod tests {
         };
         let location = error.location();
         assert_eq!(
-            (location.row(), location.column(), location.offset()),
+            (location.row(), location.column(), location.line()),
             (Some(0), Some(1), Some(1))
         );
     }

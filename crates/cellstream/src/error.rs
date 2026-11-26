@@ -159,11 +159,9 @@ impl fmt::Display for Error {
         if let Some(part) = &location.part {
             parts.push(format!("part '{part}'"));
         }
-        match location.offset {
-            Some(line) if location.offset_is_line => {
-                parts.push(format!("line {}", u128::from(line) + 1));
-            }
-            Some(offset) => parts.push(format!("offset {offset}")),
+        match location.position {
+            Some(Position::Offset(offset)) => parts.push(format!("offset {offset}")),
+            Some(Position::Line(line)) => parts.push(format!("line {}", u128::from(line) + 1)),
             None => {}
         }
         if !parts.is_empty() {
@@ -247,9 +245,16 @@ pub struct Location {
     row: Option<u32>,
     column: Option<u16>,
     part: Option<String>,
-    offset: Option<u64>,
-    /// `offset` is the physical line of a csv, shown 1-based.
-    offset_is_line: bool,
+    position: Option<Position>,
+}
+
+/// Where in the file, besides the Cell: a byte offset in a part, or the
+/// physical line of a csv.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Position {
+    Offset(u64),
+    /// 0-based, shown 1-based.
+    Line(u64),
 }
 
 impl Location {
@@ -281,19 +286,18 @@ impl Location {
         self
     }
 
-    /// Sets the byte offset in the part, or the physical line for csv.
+    /// Sets the byte offset in the part.
     #[must_use]
     pub(crate) fn with_offset(mut self, offset: u64) -> Self {
-        self.offset = Some(offset);
+        self.position = Some(Position::Offset(offset));
         self
     }
 
-    /// Sets the 0-based physical line of a csv as the offset; the message
-    /// shows it 1-based (`line 7`, spec §9.4).
+    /// Sets the 0-based physical line of a csv; the message shows it
+    /// 1-based (`line 7`, spec §9.4).
     #[must_use]
     pub(crate) fn with_line(mut self, line: u64) -> Self {
-        self.offset = Some(line);
-        self.offset_is_line = true;
+        self.position = Some(Position::Line(line));
         self
     }
 }
@@ -320,9 +324,21 @@ impl Location {
         self.part.as_deref()
     }
 
-    /// The byte offset in the part, or the physical line for csv.
+    /// The byte offset in the part.
     pub fn offset(&self) -> Option<u64> {
-        self.offset
+        match self.position {
+            Some(Position::Offset(offset)) => Some(offset),
+            _ => None,
+        }
+    }
+
+    /// The 0-based physical line of a csv, where the line ends of the file
+    /// are counted, those inside enclosures too (spec §9.4).
+    pub fn line(&self) -> Option<u64> {
+        match self.position {
+            Some(Position::Line(line)) => Some(line),
+            _ => None,
+        }
     }
 }
 

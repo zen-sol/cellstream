@@ -527,7 +527,7 @@ mod tests {
         assert_eq!(location.sheet(), Some("Sheet1"));
         assert_eq!(location.row(), Some(1));
         assert_eq!(location.column(), None);
-        assert_eq!(location.offset(), Some(2));
+        assert_eq!(location.line(), Some(2));
         assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
     }
 
@@ -545,7 +545,7 @@ mod tests {
         let error = reader.next_row().unwrap_err();
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
         assert_eq!(error.location().row(), None);
-        assert_eq!(error.location().offset(), Some(3));
+        assert_eq!(error.location().line(), Some(3));
         assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
 
         let mut reader = Reader::open(&b"a\r\n\r\n"[..], ReadOptions::default()).unwrap();

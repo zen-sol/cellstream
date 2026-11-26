@@ -391,7 +391,8 @@ mod tests {
     fn an_invalid_byte_names_its_physical_line() {
         let error = decode(b"a\r\nb\rc\n\r\nd\xFF", "utf-8").unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt);
-        assert_eq!(error.location().offset(), Some(4));
+        assert_eq!(error.location().line(), Some(4));
+        assert_eq!(error.location().offset(), None);
         assert!(error.to_string().ends_with("(line 5)"), "{error}");
     }
 
@@ -400,7 +401,7 @@ mod tests {
     fn an_odd_last_byte_of_utf_16_is_corrupt() {
         let error = decode(b"a\x00\n\x00b", "utf-16le").unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt);
-        assert_eq!(error.location().offset(), Some(1));
+        assert_eq!(error.location().line(), Some(1));
     }
 
     // Spec §8: a failing input is Io, with its cause.
