@@ -42,7 +42,7 @@ pub(super) fn text(value: &Value<'_>, decimal_separator: char, out: &mut String)
                 date_time.minute(),
                 date_time.second()
             );
-            fraction_into(date_time.microsecond(), out);
+            fraction_into(date_time.microsecond(), decimal_separator, out);
         }
         Value::Duration(duration) => {
             let micros = duration.as_micros();
@@ -59,7 +59,7 @@ pub(super) fn text(value: &Value<'_>, decimal_separator: char, out: &mut String)
                 seconds % 60
             );
             // Below a million, so it fits.
-            fraction_into((micros % 1_000_000) as u32, out);
+            fraction_into((micros % 1_000_000) as u32, decimal_separator, out);
         }
     }
     Ok(())
@@ -76,12 +76,13 @@ fn date_into(date: Date, out: &mut String) {
     );
 }
 
-/// The fraction of the seconds, `.5` for 500 000 microseconds, without
-/// trailing zeros and nothing when zero (spec §9.4, Q7).
-fn fraction_into(microsecond: u32, out: &mut String) {
+/// The fraction of the seconds after `decimal_separator`, `.5` for 500 000
+/// microseconds, without trailing zeros and nothing when zero (spec §9.4,
+/// Q7, #343).
+fn fraction_into(microsecond: u32, decimal_separator: char, out: &mut String) {
     if microsecond != 0 {
         let digits = format!("{microsecond:06}");
-        out.push('.');
+        out.push(decimal_separator);
         out.push_str(digits.trim_end_matches('0'));
     }
 }
@@ -271,6 +272,18 @@ mod tests {
             let value = Value::Duration(Duration::from_micros(micros));
             assert_eq!(written(&value, '.').unwrap(), expected, "{micros}");
         }
+    }
+
+    // Spec §9.4 (#343): the fraction of the seconds comes after
+    // `decimalSeparator`, as in a Number.
+    #[test]
+    fn the_fraction_of_the_seconds_follows_the_decimal_separator() {
+        let value = date_time(date(2024, 3, 1), (13, 45, 0), 500_000);
+        assert_eq!(written(&value, ',').unwrap(), "2024-03-01 13:45:00,5");
+        let value = Value::Duration(Duration::from_micros(-1_250_000));
+        assert_eq!(written(&value, ',').unwrap(), "-0:00:01,25");
+        let value = Value::Duration(Duration::from_micros(1_000_000));
+        assert_eq!(written(&value, ',').unwrap(), "0:00:01");
     }
 
     // Spec §9.4: Type Inference reads back the Value written, with either
