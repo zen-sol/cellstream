@@ -118,7 +118,7 @@ pub struct Reader<R> {
 
 impl<R> fmt::Debug for Reader<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Reader")
+        f.debug_struct("xlsx::Reader")
             .field("sheets", &self.sheets)
             .field("selected", &self.selected)
             .field("poisoned", &self.poisoned.is_some())
@@ -157,14 +157,7 @@ impl<R: Read + Seek> Reader<R> {
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.memory_budget)?;
-        if let Some(format) = options.format
-            && format != Format::Xlsx
-        {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("the options declare {format:?}, not Xlsx"),
-            ));
-        }
+        Format::Xlsx.check_declared(options.format)?;
         let mut zip = ZipSource::new(source)?;
         let package = Relationships::read(&mut zip, PACKAGE_RELATIONSHIPS, "", &mut budget)?;
         let workbook = package.office_document();

@@ -75,3 +75,21 @@ pub enum Format {
     /// ods, ODF 1.2 to 1.4.
     Ods,
 }
+
+impl Format {
+    /// Checks that the options, which declare `declared`, fit a Reader or
+    /// Writer of this File Format (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for another File Format declared.
+    pub(crate) fn check_declared(self, declared: Option<Self>) -> Result<()> {
+        match declared {
+            Some(declared) if declared != self => Err(Error::new(
+                ErrorKind::Usage,
+                format!("the options declare {declared:?}, not {self:?}"),
+            )),
+            _ => Ok(()),
+        }
+    }
+}

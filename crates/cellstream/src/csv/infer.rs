@@ -1,31 +1,34 @@
 //! Type Inference: the Value of a csv field from its text, recognising only
 //! the forms the csv writer produces (spec §9.4).
 
+use super::MAX_EXACT_INTEGER;
 use crate::iso8601::{self, digits};
 use crate::{DateTime, Duration, ErrorValue, Value};
 
-/// The Value of the non-empty `field`: a Number (with `decimal_separator`),
-/// Bool, Error Value, Date, [`DateTime`] or Duration if the whole text has the
-/// form the csv writer gives it, else a String (spec §9.4).
+/// The Value of the non-empty `field`: a Number, Bool, Error Value, Date,
+/// [`DateTime`] or Duration if the whole text has the form the csv writer
+/// gives it, with `decimal_separator` in a Number and in a fraction of the
+/// seconds, else a String (spec §9.4).
 pub(super) fn infer(field: &str, decimal_separator: char) -> Value<'_> {
     number(field, decimal_separator)
         .map(Value::Number)
-        .or_else(|| bool(field).map(Value::Bool))
-        .or_else(|| error(field).map(Value::Error))
+        .or_else(|| boolean(field).map(Value::Bool))
+        .or_else(|| error_value(field).map(Value::Error))
         .or_else(|| iso8601::date(field, false).map(Value::Date))
-        .or_else(|| date_time(field).map(Value::DateTime))
-        .or_else(|| duration(field).map(Value::Duration))
+        .or_else(|| date_time(field, decimal_separator).map(Value::DateTime))
+        .or_else(|| duration(field, decimal_separator).map(Value::Duration))
         .unwrap_or(Value::String(field))
 }
 
-/// The Duration of `h:mm:ss` with an optional `-` and fraction, `None`
-/// beyond the microseconds of an `i64` (spec §9.4).
-fn duration(text: &str) -> Option<Duration> {
+/// The Duration of `h:mm:ss` with an optional `-` and fraction after
+/// `decimal_separator`, `None` beyond the microseconds of an `i64` (spec
+/// §9.4).
+fn duration(text: &str, decimal_separator: char) -> Option<Duration> {
     let (negative, magnitude) = match text.strip_prefix('-') {
         Some(magnitude) => (true, magnitude),
         None => (false, text),
     };
-    let (hours, minute, second, micros) = clock(magnitude)?;
+    let (hours, minute, second, micros) = clock(magnitude, decimal_separator)?;
     if hours.is_empty() || !hours.bytes().all(|digit| digit.is_ascii_digit()) {
         return None;
     }
@@ -39,20 +42,21 @@ fn duration(text: &str) -> Option<Duration> {
 }
 
 /// The [`DateTime`] of a date, `T` or a space, and `hh:mm:ss` with an optional
-/// fraction (spec §9.4 Q7); hour 24 and time zones are not allowed.
-fn date_time(text: &str) -> Option<DateTime> {
+/// fraction after `decimal_separator` (spec §9.4 Q7); hour 24 and time zones
+/// are not allowed.
+fn date_time(text: &str, decimal_separator: char) -> Option<DateTime> {
     let (date, time) = text.split_once(['T', ' '])?;
     let date = iso8601::date(date, false)?;
-    let (hours, minute, second, micros) = clock(time)?;
+    let (hours, minute, second, micros) = clock(time, decimal_separator)?;
     let hour = u8::try_from(digits(hours, 2)?).ok()?;
     DateTime::new(date, hour, minute, second, micros)
 }
 
-/// The parts of `h:mm:ss` with an optional `.` and 1 to 9 digits: the
-/// unchecked hours, the minute and the second from 0 to 59, the fraction
-/// truncated to microseconds (spec §9.4 Q7).
-fn clock(text: &str) -> Option<(&str, u8, u8, u32)> {
-    let (clock, micros) = match text.split_once('.') {
+/// The parts of `h:mm:ss` with an optional `decimal_separator` and 1 to 9
+/// digits: the unchecked hours, the minute and the second from 0 to 59, the
+/// fraction truncated to microseconds (spec §9.4 Q7, #343).
+fn clock(text: &str, decimal_separator: char) -> Option<(&str, u8, u8, u32)> {
+    let (clock, micros) = match text.split_once(decimal_separator) {
         Some((clock, fraction)) if fraction.len() <= 9 => (clock, iso8601::micros(fraction)?),
         Some(_) => return None,
         None => (text, 0),
@@ -66,7 +70,7 @@ fn clock(text: &str) -> Option<(&str, u8, u8, u32)> {
 
 /// The known Error Value of `text`, in any case (spec §9.4 Q8): the known
 /// codes are all upper case.
-fn error(text: &str) -> Option<ErrorValue> {
+fn error_value(text: &str) -> Option<ErrorValue> {
     if !text.starts_with('#') {
         return None;
     }
@@ -85,7 +89,7 @@ fn number(text: &str, decimal_separator: char) -> Option<f64> {
 }
 
 /// The Bool of `TRUE` or `FALSE`, in any case (spec §9.4).
-fn bool(text: &str) -> Option<bool> {
+fn boolean(text: &str) -> Option<bool> {
     if text.eq_ignore_ascii_case("TRUE") {
         Some(true)
     } else if text.eq_ignore_ascii_case("FALSE") {
@@ -102,9 +106,6 @@ enum NumberForm {
     /// With decimals or an exponent.
     Decimal,
 }
-
-/// 2^53: every integer up to it in absolute value is an exact `f64`.
-const MAX_EXACT_INTEGER: u64 = 1 << 53;
 
 /// The `f64` of an integer, `None` beyond 2^53 in absolute value, where an
 /// `f64` no longer tells consecutive integers apart (spec §9.4 Q6).
@@ -413,6 +414,21 @@ mod tests {
             date_time(13, 45, 0, 123_456)
         );
         assert_eq!(field("2024-03-01 13:45:00.000001"), date_time(13, 45, 0, 1));
+    }
+
+    // Spec §9.4 (#343): the fraction of the seconds comes after
+    // `decimalSeparator`, in a DateTime and in a Duration; with `,` the `.`
+    // leaves a String.
+    #[test]
+    fn the_fraction_of_the_seconds_follows_the_decimal_separator() {
+        assert_eq!(
+            field_with("2024-03-01 13:45:00,5", ','),
+            date_time(13, 45, 0, 500_000)
+        );
+        assert_eq!(field_with("-0:00:01,25", ','), duration(-1_250_000));
+        for text in ["2024-03-01 13:45:00.5", "0:00:01.25"] {
+            assert_eq!(field_with(text, ','), Field::String(text.into()));
+        }
     }
 
     // Spec §9.4 Q7: hour 24, a time zone and `Z` leave a String, and so do

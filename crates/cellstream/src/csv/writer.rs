@@ -8,7 +8,7 @@ use std::ops::Range;
 use super::Encoding;
 use super::encoder::Encoder;
 use super::text::{Field, Text};
-use super::value::text;
+use super::value::value_text;
 use crate::error::{Error, ErrorKind, Location, Result};
 use crate::memory::MemoryBudget;
 use crate::{CellInput, CellRange, Format, Style, StyleId, Value, WriteOptions};
@@ -43,9 +43,9 @@ pub struct Writer<W: Write> {
     /// The text of the Values of the row being written, one after the
     /// other, reused.
     values: String,
-    /// The kind of each field of the row being written and where it ends in
+    /// Each field of the row being written, with where its text ends in
     /// `values`, reused.
-    kinds: Vec<(Kind, usize)>,
+    fields: Vec<Field<usize>>,
     /// The Memory Budget, which counts the buffers of the row (spec §10.1).
     budget: MemoryBudget,
     /// The bytes of the buffers of the row reserved in `budget`.
@@ -97,13 +97,20 @@ impl Empties {
     }
 }
 
-/// The kind of field of a Cell.
-#[derive(Clone, Copy)]
-enum Kind {
-    Empty,
-    /// A String, which `escapeFormulas` protects.
-    String,
-    Other,
+/// The fields of a row with their text in `values`, where each field but
+/// an empty one ends.
+fn texts<'a>(
+    fields: &'a [Field<usize>],
+    values: &'a str,
+) -> impl Iterator<Item = Field<&'a str>> + 'a {
+    let mut start = 0;
+    fields.iter().map(move |field| {
+        field.map(|end| {
+            let text = &values[start..end];
+            start = end;
+            text
+        })
+    })
 }
 
 impl<W: Write> Writer<W> {
@@ -119,17 +126,15 @@ impl<W: Write> Writer<W> {
         reason = "the signature of spec §6, like xlsx::Writer::create"
     )]
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
+        let encoding = options.csv.validate_write()?;
+        Self::create_in(sink, &options, encoding)
+    }
+
+    /// [`create`](Self::create) with the [`CsvOptions`](crate::CsvOptions)
+    /// already checked, which gave `encoding`.
+    pub(crate) fn create_in(sink: W, options: &WriteOptions, encoding: Encoding) -> Result<Self> {
         let budget = MemoryBudget::new(options.memory_budget)?;
-        options.csv.validate_write()?;
-        if let Some(format) = options.format
-            && format != Format::Csv
-        {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("a csv writer writes csv, but the format is declared as {format:?}"),
-            ));
-        }
-        let encoding = Encoding::for_label(&options.csv.encoding)?;
+        Format::Csv.check_declared(options.format)?;
         Ok(Self {
             sink: BufWriter::new(sink),
             text: Text::new(&options.csv),
@@ -138,7 +143,7 @@ impl<W: Write> Writer<W> {
             row: String::new(),
             bytes: Vec::new(),
             values: String::new(),
-            kinds: Vec::new(),
+            fields: Vec::new(),
             budget,
             reserved: 0,
             sheet: None,
@@ -256,87 +261,93 @@ impl<W: Write> Writer<W> {
             ));
         };
         let location = Location::default().with_sheet(sheet).with_row(row);
-        if self.last_row.is_some_and(|last| row <= last) {
-            return Err(
-                Error::new(ErrorKind::Usage, "rows must be written in increasing order")
-                    .with_location(location),
-            );
-        }
+        // Spec §9.4, Q10: the rows missing before this one, before the
+        // first add_row too, are empty records.
+        let missing = match self.last_row {
+            Some(last) if row <= last => {
+                return Err(Error::new(
+                    ErrorKind::Usage,
+                    "rows must be written in increasing order",
+                )
+                .with_location(location));
+            }
+            Some(last) => row - last - 1,
+            None => row,
+        };
         // The text of every Value one after the other, and where each field
         // ends in it; a missing column is an empty field.
         let values = &mut self.values;
-        let kinds = &mut self.kinds;
+        let fields = &mut self.fields;
         values.clear();
-        kinds.clear();
+        fields.clear();
         for (column, input) in cells {
             let at = || location.clone().with_column(column);
-            if usize::from(column) < kinds.len() {
+            if usize::from(column) < fields.len() {
                 return Err(
                     Error::new(ErrorKind::Usage, "columns must increase within a row")
                         .with_location(at()),
                 );
             }
-            while kinds.len() < usize::from(column) {
-                kinds.push((Kind::Empty, values.len()));
-            }
-            text(&input.value, self.decimal_separator, values)
+            fields.resize(usize::from(column), Field::Empty);
+            value_text(&input.value, self.decimal_separator, values)
                 .map_err(|e| e.with_location(at()))?;
-            let kind = match input.value {
-                Value::Empty => Kind::Empty,
-                Value::String(_) => Kind::String,
-                _ => Kind::Other,
-            };
-            kinds.push((kind, values.len()));
+            fields.push(match input.value {
+                Value::Empty => Field::Empty,
+                Value::String(_) => Field::String(values.len()),
+                _ => Field::Other(values.len()),
+            });
         }
-        let mut start = 0;
-        let fields: Vec<Field<'_>> = kinds
-            .iter()
-            .map(|&(kind, end)| {
-                let field = &values[start..end];
-                start = end;
-                match kind {
-                    Kind::Empty => Field::Empty,
-                    Kind::String => Field::String(field),
-                    Kind::Other => Field::Other(field),
-                }
-            })
-            .collect();
         self.row.clear();
         if self.last_row.is_none() {
             self.text.sep_line(&mut self.row);
         }
-        // Spec §9.4, Q10: the missing rows are empty records; the text holds
-        // EMPTIES_HELD of them at most, and their bytes are written again
-        // for the others (spec §10.1).
-        let missing = row - self.last_row.map_or(0, |last| last + 1);
+        // The text holds EMPTIES_HELD empty records at most, and their bytes
+        // are written again for the others (spec §10.1).
         let start = self.row.len();
         let held = missing.min(EMPTIES_HELD);
         for _ in 0..held {
-            self.text.record(&[], &mut self.row);
+            self.text.record([], &mut self.row);
         }
         let empties = Empties {
             text: start..self.row.len(),
             held,
             count: missing,
         };
+        let fields = texts(&self.fields, &self.values);
         if self.last_row.is_none() && missing == 0 {
-            self.text.first_record(&fields, &mut self.row);
+            self.text.first_record(fields, &mut self.row);
         } else {
-            self.text.record(&fields, &mut self.row);
+            self.text.record(fields, &mut self.row);
         }
-        let fields = fields.capacity() * size_of::<Field<'_>>();
-        self.emit(&empties, fields)
-            .map_err(|e| e.with_location(location))?;
+        self.emit(&empties)
+            .map_err(|e| self.locate_in_row(e, location))?;
         self.last_row = Some(row);
         Ok(())
+    }
+
+    /// `error` of the row at `location`, and an `InvalidValue` of the
+    /// encoding at the column of its first field with a character the
+    /// encoding cannot write; a start of the csv that reads as another BOM
+    /// names no column (spec §8.3, §9.4).
+    fn locate_in_row(&self, error: Error, location: Location) -> Error {
+        if error.kind() == ErrorKind::InvalidValue {
+            for (column, field) in texts(&self.fields, &self.values).enumerate() {
+                if let Field::String(text) | Field::Other(text) = field
+                    && let Err(error) = self.encoder.check(text)
+                    && let Ok(column) = u16::try_from(column)
+                {
+                    return error.with_location(location.with_column(column));
+                }
+            }
+        }
+        error.with_location(location)
     }
 
     /// Writes the text in `row` to the sink in the encoding, after the BOM
     /// if nothing was written yet, with all the `empties`; on an error of
     /// the encoding nothing is written and the Writer is as before, on one
     /// of the sink or of the Memory Budget the Writer is poisoned.
-    /// `transient` is the size of the other buffers of the row.
-    fn emit(&mut self, empties: &Empties, transient: usize) -> Result<()> {
+    fn emit(&mut self, empties: &Empties) -> Result<()> {
         self.bytes.clear();
         if self.last_row.is_none() {
             self.bytes.extend_from_slice(self.encoder.bom());
@@ -356,9 +367,11 @@ impl<W: Write> Writer<W> {
             *end = self.bytes.len();
             start = piece.end;
         }
-        self.account(transient)?;
+        self.account()?;
         let held = &self.bytes[ends[0]..ends[1]];
         let more = empties.count - empties.held;
+        // The text holds all the empty records, or EMPTIES_HELD of them.
+        debug_assert!(more == 0 || empties.held == EMPTIES_HELD);
         let write = |sink: &mut BufWriter<W>| -> std::io::Result<()> {
             sink.write_all(&self.bytes[..ends[1]])?;
             if more > 0 {
@@ -374,14 +387,13 @@ impl<W: Write> Writer<W> {
         write(&mut self.sink).map_err(|e| Error::io("cannot write the output", e))
     }
 
-    /// Reserves in the Memory Budget the growth of the buffers of the row,
-    /// plus `transient` bytes of others (spec §10.1).
-    fn account(&mut self, transient: usize) -> Result<()> {
+    /// Reserves in the Memory Budget the growth of the buffers of the row
+    /// (spec §10.1).
+    fn account(&mut self) -> Result<()> {
         let total = self.row.capacity()
             + self.bytes.capacity()
             + self.values.capacity()
-            + self.kinds.capacity() * size_of::<(Kind, usize)>()
-            + transient;
+            + self.fields.capacity() * size_of::<Field<usize>>();
         if total > self.reserved {
             self.budget.reserve(total - self.reserved)?;
             self.reserved = total;
@@ -403,7 +415,7 @@ impl<W: Write> Writer<W> {
         if self.last_row.is_none() {
             self.row.clear();
             self.text.sep_line(&mut self.row);
-            self.emit(&Empties::none(self.row.len()), 0)?;
+            self.emit(&Empties::none(self.row.len()))?;
         }
         let sink = self
             .sink
@@ -469,9 +481,20 @@ mod tests {
         let nan = [(0, CellInput::new("ID")), (1, CellInput::new(f64::NAN))];
         let error = writer.add_row(0, nan, None).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
-        let kana = [(0, CellInput::new("ID")), (1, CellInput::new("ア"))];
+        assert_eq!(error.location().column(), Some(1));
+        // Spec §8.3: a character the encoding cannot write names its Cell.
+        let kana = [
+            (0, CellInput::new("ID")),
+            (2, CellInput::new(1.0)),
+            (3, CellInput::new("ア")),
+        ];
         let error = writer.add_row(0, kana, None).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        let location = error.location();
+        assert_eq!(
+            (location.sheet(), location.row(), location.column()),
+            (Some("Sheet1"), Some(0), Some(3))
+        );
         writer
             .add_row(0, [(0, CellInput::new("ID"))], None)
             .unwrap();
@@ -496,6 +519,11 @@ mod tests {
         let bom = [(0, CellInput::new("ï»¿x"))];
         let error = writer.add_row(0, bom, None).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        // Spec §9.4: the start of the csv names the row only.
+        assert_eq!(
+            (error.location().row(), error.location().column()),
+            (Some(0), None)
+        );
         writer.add_row(1, [(0, CellInput::new("a"))], None).unwrap();
         assert_eq!(writer.finish().unwrap(), b"\r\na\r\n");
     }

@@ -122,7 +122,7 @@ fn a_csv_field_past_the_budget_poisons_the_reader() {
     // Spec §8, §9.4 Q5: the record, the field and the physical line.
     assert_eq!(error.location().row(), Some(1));
     assert_eq!(error.location().column(), Some(0));
-    assert_eq!(error.location().offset(), Some(1));
+    assert_eq!(error.location().line(), Some(1));
     assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
 }
 

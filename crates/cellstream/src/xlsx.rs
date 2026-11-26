@@ -180,14 +180,7 @@ impl<W: Write> Writer<W> {
     /// can store or with a character that XML 1.0 cannot hold; [`ErrorKind::Io`] if the temporary file of the Shared
     /// Strings Table cannot be created in [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
-        if let Some(format) = options.format
-            && format != Format::Xlsx
-        {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("the options declare {format:?}, not Xlsx"),
-            ));
-        }
+        Format::Xlsx.check_declared(options.format)?;
         let mut budget = MemoryBudget::new(options.memory_budget)?;
         options.properties.validate()?;
         core::check(&options.properties)?;

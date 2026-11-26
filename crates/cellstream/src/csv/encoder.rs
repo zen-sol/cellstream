@@ -23,15 +23,7 @@ impl Encoder {
     /// `bom` with an encoding other than UTF-8, UTF-16 and UTF-32 is a
     /// `Usage` of the options (spec §9.4), and here gives no BOM.
     pub(crate) fn new(encoding: Encoding, bom: bool) -> Self {
-        let bom: &'static [u8] = match encoding {
-            _ if !bom => b"",
-            Encoding::Whatwg(encoding) if encoding == encoding_rs::UTF_8 => b"\xEF\xBB\xBF",
-            Encoding::Whatwg(encoding) if encoding == encoding_rs::UTF_16LE => b"\xFF\xFE",
-            Encoding::Whatwg(encoding) if encoding == encoding_rs::UTF_16BE => b"\xFE\xFF",
-            Encoding::Whatwg(_) => b"",
-            Encoding::Utf32 { big_endian: false } => b"\xFF\xFE\x00\x00",
-            Encoding::Utf32 { big_endian: true } => b"\x00\x00\xFE\xFF",
-        };
+        let bom = encoding.bom().filter(|_| bom).unwrap_or_default();
         let mut head = [0; 4];
         head[..bom.len()].copy_from_slice(bom);
         Self {
@@ -102,6 +94,20 @@ impl Encoder {
             self.head_len = head_len;
         }
         Ok(())
+    }
+
+    /// Checks that every character of `text` reads back the same in the
+    /// encoding, wherever it falls in the csv: without the check of the
+    /// start of the csv (spec §9.4).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] as [`encode`](Self::encode) gives it for
+    /// a character.
+    pub(crate) fn check(&self, text: &str) -> Result<()> {
+        let mut past_start = self.clone();
+        past_start.head_len = past_start.head.len();
+        past_start.encode(text, &mut Vec::new())
     }
 
     /// Appends `text` to `out` in a WHATWG encoding other than UTF-8 and
@@ -213,6 +219,20 @@ mod tests {
         assert_eq!(out, b"before");
         encoder.encode("é", &mut out).unwrap();
         assert_eq!(out, b"before\xE9");
+    }
+
+    // Spec §9.4: check looks at the characters only, not at the start of
+    // the csv, and changes nothing.
+    #[test]
+    fn check_finds_a_character_the_encoding_cannot_represent() {
+        let mut encoder = Encoder::new(Encoding::for_label("windows-1252").unwrap(), false);
+        assert!(encoder.check("ï»¿").is_ok());
+        assert_eq!(
+            encoder.check("a表").unwrap_err().kind(),
+            ErrorKind::InvalidValue
+        );
+        let mut out = Vec::new();
+        assert!(encoder.encode("ï»¿", &mut out).is_err());
     }
 
     // Spec §9.4 (5.9): a character that the WHATWG encoder replaces with
@@ -347,12 +367,12 @@ mod tests {
         ] {
             for bom in [false, true] {
                 let encoding = Encoding::for_label(label).unwrap();
-                if bom && !encoding.is_unicode() {
+                if bom && encoding.bom().is_none() {
                     continue;
                 }
                 let (bytes, error) = encode_pieces(&[text, text], label, bom);
                 assert!(error.is_none(), "{label} {bom}: {error:?}");
-                let mut reader = super::super::decoder::Decoder::new(&bytes[..], label).unwrap();
+                let mut reader = super::super::decoder::Decoder::new(&bytes[..], encoding);
                 let mut read_back = String::new();
                 while let Some(character) = reader.next_char().unwrap() {
                     read_back.push(character);

@@ -39,8 +39,6 @@ pub struct Reader<R> {
     /// `Sheet1`, the one Sheet.
     sheets: [SheetInfo; 1],
     selected: bool,
-    /// `next_row` was called after `select_sheet`.
-    reading: bool,
     /// `next_row` gave the end of the input.
     done: bool,
     /// The default Style, the Style of every Cell.
@@ -61,7 +59,7 @@ impl<R: Read> LendRows for Reader<R> {
 
 impl<R> fmt::Debug for Reader<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Reader")
+        f.debug_struct("csv::Reader")
             .field("selected", &self.selected)
             .field("done", &self.done)
             .field("poisoned", &self.poisoned.is_some())
@@ -92,24 +90,16 @@ impl<R: Read> Reader<R> {
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let budget = MemoryBudget::new(options.memory_budget)?;
-        options.csv.validate_read()?;
-        if let Some(format) = options.format
-            && format != Format::Csv
-        {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("a csv reader reads csv, but the format is declared as {format:?}"),
-            ));
-        }
+        let tokenizer = Tokenizer::new(source, &options.csv)?;
+        Format::Csv.check_declared(options.format)?;
         Ok(Self {
-            tokenizer: Tokenizer::new(source, &options.csv)?,
+            tokenizer,
             budget,
             sheets: [SheetInfo::new(
                 "Sheet1".to_owned(),
                 SheetVisibility::Visible,
             )],
             selected: false,
-            reading: false,
             done: false,
             style: Style::default(),
             row: RowBuffer::default(),
@@ -132,23 +122,17 @@ impl<R: Read> Reader<R> {
     }
 
     /// Chooses the one Sheet, by index 0 or by the name `Sheet1` in any
-    /// case (spec §6), before the first [`next_row`](Self::next_row): a csv
-    /// is read once, without [`Seek`](std::io::Seek) (spec §9.4).
+    /// case (spec §6). A csv is read once, without
+    /// [`Seek`](std::io::Seek): choosing it again changes nothing, and the
+    /// rows go on from where they were (spec §9.4).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`] for no such Sheet, after `next_row`, or if an
-    /// earlier error poisoned the Reader.
+    /// [`ErrorKind::Usage`] for no such Sheet, or if an earlier error
+    /// poisoned the Reader.
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
         self.check_poisoned()?;
         find_sheet(&self.sheets, sheet.into())?;
-        // Spec §9.4 Q9: read without Seek, the rows cannot start again.
-        if self.reading {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "a csv is read once: select_sheet cannot come after next_row",
-            ));
-        }
         self.selected = true;
         Ok(())
     }
@@ -177,7 +161,6 @@ impl<R: Read> Reader<R> {
                 "next_row needs a Sheet chosen with select_sheet",
             ));
         }
-        self.reading = true;
         match self.read_row() {
             Ok(true) => Ok(Some(self.row.as_row())),
             Ok(false) => {
@@ -185,6 +168,14 @@ impl<R: Read> Reader<R> {
                 Ok(None)
             }
             Err(error) => {
+                // Spec §8.3: the error is in the one Sheet.
+                let error = error.map_location(|location| {
+                    let sheet = location.sheet().is_none().then(|| self.sheets[0].name());
+                    match sheet {
+                        Some(sheet) => location.with_sheet(sheet),
+                        None => location,
+                    }
+                });
                 // Spec §9.0: past the indices of the API, LimitExceeded
                 // poisons too.
                 if error.poisons() || error.kind() == ErrorKind::LimitExceeded {
@@ -266,10 +257,12 @@ impl<R: Read> Reader<R> {
                 if record.fields().all(str::is_empty) {
                     continue;
                 }
+                // Spec §9.4 Q5: the physical line of the record.
                 return Err(Error::new(
                     ErrorKind::LimitExceeded,
                     "a csv has a record past row 4,294,967,296, the last of the API",
-                ));
+                )
+                .with_location(Location::default().with_line(record.line(0))));
             };
             self.row.start(index);
             for (column, field) in record.fields().enumerate() {
@@ -279,11 +272,17 @@ impl<R: Read> Reader<R> {
                     continue;
                 }
                 let Ok(column) = u16::try_from(column) else {
+                    // Spec §9.4 Q5: the record and the physical line of the
+                    // field.
                     return Err(Error::new(
                         ErrorKind::LimitExceeded,
                         "a csv record has a field past column 65,536, the last of the API",
                     )
-                    .with_location(Location::default().with_row(index)));
+                    .with_location(
+                        Location::default()
+                            .with_row(index)
+                            .with_line(record.line(column)),
+                    ));
                 };
                 let value = match self.inference {
                     Some(decimal_separator) => infer(field, decimal_separator),
@@ -369,17 +368,21 @@ mod tests {
         assert!(reader.next_row().unwrap().is_some());
     }
 
-    // Spec §9.4 Q9: the csv is read without Seek, so selecting again after
-    // reading rows is a Usage error, recoverable.
+    // Spec §9.4 Q9 (#343): the csv is read without Seek, so selecting the
+    // one Sheet again changes nothing, also after reading rows or the end;
+    // another Sheet is still a Usage error.
     #[test]
-    fn select_sheet_after_reading_rows_is_a_usage_error() {
+    fn select_sheet_again_changes_nothing() {
         let mut reader = Reader::open(&b"a\r\nb\r\n"[..], ReadOptions::default()).unwrap();
         reader.select_sheet(0).unwrap();
         assert!(reader.next_row().unwrap().is_some());
-        assert_eq!(reader.select_sheet(0).unwrap_err().kind(), ErrorKind::Usage);
+        reader.select_sheet("sheet1").unwrap();
+        assert_eq!(reader.select_sheet(1).unwrap_err().kind(), ErrorKind::Usage);
         assert_eq!(reader.next_row().unwrap().unwrap().index(), 1);
         assert!(reader.next_row().unwrap().is_none());
+        reader.select_sheet(0).unwrap();
         assert!(reader.next_row().unwrap().is_none());
+        assert_eq!(reader.merged_ranges().unwrap(), &[]);
     }
 
     // Spec §9.4 Q9: no column widths and no merged ranges, the default
@@ -501,19 +504,23 @@ mod tests {
     }
 
     // Spec §9.0: a csv past the indices of the API gives LimitExceeded and
-    // poisons the Reader.
+    // poisons the Reader; §9.4 Q5 and §8.3: at the record, the physical
+    // line of the field and the one Sheet, without a column past the API.
     #[test]
     fn a_field_past_the_last_column_is_beyond_the_limit() {
-        let mut input = b"a\r\nb".to_vec();
-        input.extend(std::iter::repeat_n(b',', 65_536));
+        let mut input = b"a\r\nb,\"x\ny\"".to_vec();
+        input.extend(std::iter::repeat_n(b',', 65_535));
         input.extend(b"c\r\n");
         let mut reader = Reader::open(&input[..], ReadOptions::default()).unwrap();
         reader.select_sheet(0).unwrap();
         assert!(reader.next_row().unwrap().is_some());
         let error = reader.next_row().unwrap_err();
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
-        assert_eq!(error.location().row(), Some(1));
-        assert_eq!(error.location().column(), None);
+        let location = error.location();
+        assert_eq!(location.sheet(), Some("Sheet1"));
+        assert_eq!(location.row(), Some(1));
+        assert_eq!(location.column(), None);
+        assert_eq!(location.line(), Some(2));
         assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
     }
 
@@ -531,6 +538,7 @@ mod tests {
         let error = reader.next_row().unwrap_err();
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
         assert_eq!(error.location().row(), None);
+        assert_eq!(error.location().line(), Some(3));
         assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
 
         let mut reader = Reader::open(&b"a\r\n\r\n"[..], ReadOptions::default()).unwrap();

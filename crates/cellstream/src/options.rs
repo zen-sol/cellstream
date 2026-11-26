@@ -314,12 +314,19 @@ impl CsvOptions {
         self
     }
 
-    /// Checks the options that apply to reading (spec §9.4).
+    /// The delimiter, `,` when it is null: the one written, and the one
+    /// read without a `sep=` line (spec §9.4).
+    pub(crate) fn delimiter_or_comma(&self) -> char {
+        self.delimiter.unwrap_or(',')
+    }
+
+    /// Checks the options that apply to reading (spec §9.4), and gives the
+    /// encoding of the label.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] for an invalid option.
-    pub(crate) fn validate_read(&self) -> Result<()> {
+    pub(crate) fn validate_read(&self) -> Result<Encoding> {
         if let Some(delimiter) = self.delimiter {
             check_character("delimiter", delimiter)?;
         }
@@ -328,7 +335,7 @@ impl CsvOptions {
             check_character("escape", escape)?;
         }
         // A null delimiter is checked as the `,` it falls back to.
-        let delimiter = self.delimiter.unwrap_or(',');
+        let delimiter = self.delimiter_or_comma();
         let clash = if delimiter == self.enclosure {
             Some("delimiter and enclosure")
         } else if self.escape == Some(delimiter) {
@@ -353,17 +360,18 @@ impl CsvOptions {
                 ),
             ));
         }
-        Encoding::for_label(&self.encoding).map(|_| ())
+        Encoding::for_label(&self.encoding)
     }
 
-    /// Checks the options that apply to writing (spec §9.4).
+    /// Checks the options that apply to writing (spec §9.4), and gives the
+    /// encoding of the label.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] for an invalid option.
-    pub(crate) fn validate_write(&self) -> Result<()> {
-        self.validate_read()?;
-        if self.bom && !Encoding::for_label(&self.encoding)?.is_unicode() {
+    pub(crate) fn validate_write(&self) -> Result<Encoding> {
+        let encoding = self.validate_read()?;
+        if self.bom && encoding.bom().is_none() {
             return Err(Error::new(
                 ErrorKind::Usage,
                 format!(
@@ -372,7 +380,7 @@ impl CsvOptions {
                 ),
             ));
         }
-        Ok(())
+        Ok(encoding)
     }
 }
 
@@ -403,6 +411,7 @@ fn check_character(option: &str, character: char) -> Result<()> {
 /// assert_eq!(LineEnding::default(), LineEnding::CrLf);
 /// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum LineEnding {
     /// CR LF, as Excel writes.
     #[default]
@@ -411,6 +420,17 @@ pub enum LineEnding {
     Lf,
     /// CR.
     Cr,
+}
+
+impl LineEnding {
+    /// The characters of the line ending.
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::CrLf => "\r\n",
+            Self::Lf => "\n",
+            Self::Cr => "\r",
+        }
+    }
 }
 
 /// How faithful a written Style must be when the File Format cannot

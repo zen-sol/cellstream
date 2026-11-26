@@ -21,9 +21,6 @@ pub(crate) struct Tokenizer<R> {
     ends_charge: Charge,
     /// The index of the next record.
     next_record: u64,
-    /// The last character read is a CR, so an LF that follows is part of
-    /// its line end.
-    after_cr: bool,
     delimiter: char,
     enclosure: char,
     escape: Option<char>,
@@ -85,12 +82,34 @@ pub(crate) struct Record<'a> {
     index: u64,
     text: &'a str,
     ends: &'a [usize],
+    /// The 0-based physical line of its last character.
+    last_line: u64,
 }
 
 impl Record<'_> {
     /// The 0-based index of the record (spec §9.4 Q9).
     pub(crate) fn index(&self) -> u64 {
         self.index
+    }
+
+    /// The 0-based physical line where field `field` starts (spec §9.4
+    /// Q5), counted back from the last line of the record: a field holds
+    /// the line ends read inside its enclosures.
+    pub(crate) fn line(&self, field: usize) -> u64 {
+        let line_ends = |text: &str| {
+            // As the decoder counts them: a CR LF is one.
+            let mut after_cr = false;
+            text.chars()
+                .filter(|&character| {
+                    let line_end = character == '\r' || (character == '\n' && !after_cr);
+                    after_cr = character == '\r';
+                    line_end
+                })
+                .count()
+        };
+        let after: usize = self.fields().skip(field).map(line_ends).sum();
+        self.last_line
+            .saturating_sub(u64::try_from(after).unwrap_or(u64::MAX))
     }
 
     /// The fields, in order.
@@ -105,21 +124,21 @@ impl Record<'_> {
 }
 
 impl<R: Read> Tokenizer<R> {
-    /// A tokenizer of `source` with the options of `options`.
+    /// A tokenizer of `source` with the options of `options`, checked here
+    /// (spec §9.4).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`](crate::ErrorKind::Usage) for an unknown encoding.
+    /// [`ErrorKind::Usage`](crate::ErrorKind::Usage) for invalid options.
     pub(crate) fn new(source: R, options: &CsvOptions) -> Result<Self> {
         Ok(Self {
-            decoder: Decoder::new(source, &options.encoding)?,
+            decoder: Decoder::new(source, options.validate_read()?),
             text: String::new(),
             ends: Vec::new(),
             text_charge: Charge::default(),
             ends_charge: Charge::default(),
             next_record: 0,
-            after_cr: false,
-            delimiter: options.delimiter.unwrap_or(','),
+            delimiter: options.delimiter_or_comma(),
             enclosure: options.enclosure,
             escape: options.escape,
             // Spec §9.4: only with a null delimiter.
@@ -152,10 +171,12 @@ impl<R: Read> Tokenizer<R> {
         let mut state = State::Plain;
         // The physical line of the enclosure that opened the field.
         let mut opened = 0;
+        // The record ends with a line end, which the decoder has counted.
+        let mut line_end = false;
         loop {
             // Spec §9.4 Q5: an invalid byte, at its physical line, in the
             // current field.
-            let character = self.next_char().map_err(|error| {
+            let character = self.next_char(!started).map_err(|error| {
                 if error.kind() == ErrorKind::Corrupt {
                     error.map_location(|location| self.in_field(location))
                 } else {
@@ -203,11 +224,10 @@ impl<R: Read> Tokenizer<R> {
             }
             match character {
                 // Spec §9.4: CRLF, LF and CR end a record, also mixed.
-                '\r' => {
-                    self.after_cr = true;
+                '\r' | '\n' => {
+                    line_end = true;
                     break;
                 }
-                '\n' => break,
                 _ if field_start && character == self.enclosure => {
                     state = State::Enclosed;
                     opened = self.decoder.line();
@@ -223,6 +243,7 @@ impl<R: Read> Tokenizer<R> {
             index,
             text: &self.text,
             ends: &self.ends,
+            last_line: self.decoder.line() - u64::from(line_end),
         }))
     }
 
@@ -280,8 +301,10 @@ impl<R: Read> Tokenizer<R> {
         location
     }
 
-    /// The next character of the input, without the LF of a CR LF.
-    fn next_char(&mut self) -> Result<Option<char>> {
+    /// The next character of the input; at the `record_start`, without the
+    /// LF of a CR LF that ended the record before or the `sep=` line. The
+    /// last character the decoder gave is then that line end.
+    fn next_char(&mut self, record_start: bool) -> Result<Option<char>> {
         if self.sep_line_pending {
             self.sep_line_pending = false;
             self.read_sep_line()?;
@@ -289,8 +312,9 @@ impl<R: Read> Tokenizer<R> {
         if let Some(character) = self.replay.next() {
             return Ok(Some(character));
         }
+        let after_cr = self.decoder.after_cr();
         let mut character = self.decoder.next_char()?;
-        if std::mem::take(&mut self.after_cr) && character == Some('\n') {
+        if record_start && after_cr && character == Some('\n') {
             character = self.decoder.next_char()?;
         }
         Ok(character)
@@ -341,7 +365,6 @@ impl<R: Read> Tokenizer<R> {
             delimiter.is_ascii() && delimiter != self.enclosure && Some(delimiter) != self.escape;
         if valid && matches!(character, None | Some('\r' | '\n')) {
             self.delimiter = delimiter;
-            self.after_cr = character == Some('\r');
         } else {
             replay.last = character;
             self.replay = replay;
@@ -389,6 +412,20 @@ mod tests {
         assert_eq!(plain("a\r\n"), [["a"]]);
     }
 
+    // Spec §9.4: the LF of a CR LF is skipped only after a CR that ended a
+    // record or the sep= line: also after a first line given again, never
+    // inside an enclosure or after an enclosed CR.
+    #[test]
+    fn only_the_lf_of_a_crlf_that_ends_a_record_is_skipped() {
+        assert_eq!(plain("sep\r\nb"), [["sep"], ["b"]]);
+        assert_eq!(plain("sep=;\r\na;b\r\n"), [["a", "b"]]);
+        assert_eq!(plain("\r\nb"), [[""], ["b"]]);
+        assert_eq!(
+            plain("\"a\r\"\nb,\"\r\n\"\r\n"),
+            [vec!["a\r"], vec!["b", "\r\n"]]
+        );
+    }
+
     // Spec §9.4: an enclosed field keeps delimiters, doubled quotes as one,
     // and CR, LF and CR LF as they are; `""` is an empty field.
     #[test]
@@ -397,6 +434,26 @@ mod tests {
             plain("\"a,b\",\"say \"\"hi\"\"\",\"\"\r\n\"1\r\n2\n3\r4\",x"),
             [vec!["a,b", "say \"hi\"", ""], vec!["1\r\n2\n3\r4", "x"]]
         );
+    }
+
+    // Spec §9.4 Q5: the physical line of each field, with the line ends
+    // inside enclosures (CR LF as one), after a consumed sep= line, and at
+    // the end of the input without a line end.
+    #[test]
+    fn a_record_gives_the_physical_line_of_each_field() {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let input = "sep=,\r\na\r\nb,\"1\r\n2\n3\r4\",\"\",c\r\n\"x\ny\",z";
+        let mut tokenizer = Tokenizer::new(input.as_bytes(), &CsvOptions::default()).unwrap();
+        let mut lines = Vec::new();
+        while let Some(record) = tokenizer.next_record(&mut budget).unwrap() {
+            let count = record.fields().count();
+            lines.push(
+                (0..count)
+                    .map(|field| record.line(field))
+                    .collect::<Vec<_>>(),
+            );
+        }
+        assert_eq!(lines, [vec![1], vec![2, 2, 5, 5], vec![6, 7]]);
     }
 
     // Spec §9.4: the tolerance of Excel, as in the fixture csv-probes: the
@@ -425,7 +482,7 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::Corrupt);
         let location = error.location();
         assert_eq!(
-            (location.row(), location.column(), location.offset()),
+            (location.row(), location.column(), location.line()),
             (Some(1), Some(2), Some(2))
         );
         assert!(error.to_string().ends_with("(cell C2, line 3)"), "{error}");
@@ -515,7 +572,7 @@ mod tests {
         };
         let location = error.location();
         assert_eq!(
-            (location.row(), location.column(), location.offset()),
+            (location.row(), location.column(), location.line()),
             (Some(0), Some(1), Some(1))
         );
     }

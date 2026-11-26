@@ -2,13 +2,10 @@
 
 use std::fmt::Write as _;
 
+use super::MAX_EXACT_INTEGER;
 use crate::error::{Error, ErrorKind, Result};
 use crate::number_text::number_text;
 use crate::{Date, Value};
-
-/// 2^53, beyond which Type Inference reads a whole number as a String
-/// (spec §9.4, Q6).
-const MAX_EXACT_INTEGER: f64 = 9_007_199_254_740_992.0;
 
 /// Appends to `out` the text of `value` (spec §9.4): nothing for Empty, the
 /// String itself, and for the other Values the form that Type Inference
@@ -17,7 +14,11 @@ const MAX_EXACT_INTEGER: f64 = 9_007_199_254_740_992.0;
 /// # Errors
 ///
 /// [`ErrorKind::InvalidValue`] for NaN or ±∞, leaving `out` as it was.
-pub(super) fn text(value: &Value<'_>, decimal_separator: char, out: &mut String) -> Result<()> {
+pub(super) fn value_text(
+    value: &Value<'_>,
+    decimal_separator: char,
+    out: &mut String,
+) -> Result<()> {
     match value {
         Value::Empty => {}
         Value::String(text) => out.push_str(text),
@@ -42,7 +43,7 @@ pub(super) fn text(value: &Value<'_>, decimal_separator: char, out: &mut String)
                 date_time.minute(),
                 date_time.second()
             );
-            fraction_into(date_time.microsecond(), out);
+            fraction_into(date_time.microsecond(), decimal_separator, out);
         }
         Value::Duration(duration) => {
             let micros = duration.as_micros();
@@ -59,7 +60,7 @@ pub(super) fn text(value: &Value<'_>, decimal_separator: char, out: &mut String)
                 seconds % 60
             );
             // Below a million, so it fits.
-            fraction_into((micros % 1_000_000) as u32, out);
+            fraction_into((micros % 1_000_000) as u32, decimal_separator, out);
         }
     }
     Ok(())
@@ -76,12 +77,13 @@ fn date_into(date: Date, out: &mut String) {
     );
 }
 
-/// The fraction of the seconds, `.5` for 500 000 microseconds, without
-/// trailing zeros and nothing when zero (spec §9.4, Q7).
-fn fraction_into(microsecond: u32, out: &mut String) {
+/// The fraction of the seconds after `decimal_separator`, `.5` for 500 000
+/// microseconds, without trailing zeros and nothing when zero (spec §9.4,
+/// Q7, #343).
+fn fraction_into(microsecond: u32, decimal_separator: char, out: &mut String) {
     if microsecond != 0 {
         let digits = format!("{microsecond:06}");
-        out.push('.');
+        out.push(decimal_separator);
         out.push_str(digits.trim_end_matches('0'));
     }
 }
@@ -95,7 +97,9 @@ fn number_into(number: f64, decimal_separator: char, out: &mut String) {
         out.push('-');
     }
     let mut text = number_text(number);
-    if number.abs() > MAX_EXACT_INTEGER {
+    #[expect(clippy::cast_precision_loss, reason = "2^53 is an exact f64")]
+    let max_exact_integer = MAX_EXACT_INTEGER as f64;
+    if number.abs() > max_exact_integer {
         // The shortest digits, as `1.6103276411517024E19`.
         text = format!("{number:E}");
     }
@@ -129,7 +133,7 @@ mod tests {
     /// The text of `value` with `decimal_separator`.
     fn written(value: &Value<'_>, decimal_separator: char) -> Result<String> {
         let mut out = String::new();
-        text(value, decimal_separator, &mut out)?;
+        value_text(value, decimal_separator, &mut out)?;
         Ok(out)
     }
 
@@ -180,7 +184,7 @@ mod tests {
     fn nan_and_infinities_are_invalid() {
         for number in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             let mut out = String::from("a,");
-            let error = text(&Value::Number(number), '.', &mut out).unwrap_err();
+            let error = value_text(&Value::Number(number), '.', &mut out).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::InvalidValue, "{number}");
             assert_eq!(out, "a,");
         }
@@ -210,7 +214,7 @@ mod tests {
         }
         let mut out = String::from("a,");
         let shapeless = Value::Error(ErrorValue::Other("# x".to_owned()));
-        let error = text(&shapeless, '.', &mut out).unwrap_err();
+        let error = value_text(&shapeless, '.', &mut out).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
         assert_eq!(out, "a,");
     }
@@ -271,6 +275,18 @@ mod tests {
             let value = Value::Duration(Duration::from_micros(micros));
             assert_eq!(written(&value, '.').unwrap(), expected, "{micros}");
         }
+    }
+
+    // Spec §9.4 (#343): the fraction of the seconds comes after
+    // `decimalSeparator`, as in a Number.
+    #[test]
+    fn the_fraction_of_the_seconds_follows_the_decimal_separator() {
+        let value = date_time(date(2024, 3, 1), (13, 45, 0), 500_000);
+        assert_eq!(written(&value, ',').unwrap(), "2024-03-01 13:45:00,5");
+        let value = Value::Duration(Duration::from_micros(-1_250_000));
+        assert_eq!(written(&value, ',').unwrap(), "-0:00:01,25");
+        let value = Value::Duration(Duration::from_micros(1_000_000));
+        assert_eq!(written(&value, ',').unwrap(), "0:00:01");
     }
 
     // Spec §9.4: Type Inference reads back the Value written, with either

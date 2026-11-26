@@ -14,18 +14,27 @@ pub use writer::Writer;
 
 use crate::error::{Error, ErrorKind, Result};
 
+/// 2^53: every integer up to it in absolute value is an exact `f64`, so
+/// Type Inference reads a whole number beyond it as a String, and the
+/// writer gives such a Number an exponent (spec §9.4, Q6 and 5.11).
+const MAX_EXACT_INTEGER: u64 = 1 << 53;
+
 /// The encoding of the BOM at the start of `bytes`, and its length (spec
 /// §9.4). UTF-32LE before UTF-16LE: FF FE 00 00 is the BOM of UTF-32LE, not
 /// that of UTF-16LE followed by U+0000.
 pub(crate) fn bom_of(bytes: &[u8]) -> Option<(Encoding, usize)> {
-    match bytes {
-        [0xEF, 0xBB, 0xBF, ..] => Some((Encoding::Whatwg(encoding_rs::UTF_8), 3)),
-        [0x00, 0x00, 0xFE, 0xFF, ..] => Some((Encoding::Utf32 { big_endian: true }, 4)),
-        [0xFF, 0xFE, 0x00, 0x00, ..] => Some((Encoding::Utf32 { big_endian: false }, 4)),
-        [0xFE, 0xFF, ..] => Some((Encoding::Whatwg(encoding_rs::UTF_16BE), 2)),
-        [0xFF, 0xFE, ..] => Some((Encoding::Whatwg(encoding_rs::UTF_16LE), 2)),
-        _ => None,
-    }
+    [
+        Encoding::Whatwg(encoding_rs::UTF_8),
+        Encoding::Utf32 { big_endian: true },
+        Encoding::Utf32 { big_endian: false },
+        Encoding::Whatwg(encoding_rs::UTF_16BE),
+        Encoding::Whatwg(encoding_rs::UTF_16LE),
+    ]
+    .into_iter()
+    .find_map(|encoding| {
+        let bom = encoding.bom()?;
+        bytes.starts_with(bom).then_some((encoding, bom.len()))
+    })
 }
 
 /// The encoding of a csv: one of WHATWG Encoding, or one of our UTF-32
@@ -64,16 +73,16 @@ impl Encoding {
         }
     }
 
-    /// `true` for UTF-8, UTF-16 and UTF-32, the encodings with a BOM.
-    pub(crate) fn is_unicode(self) -> bool {
+    /// The BOM of UTF-8, UTF-16 and UTF-32, the encodings with one (spec
+    /// §9.4).
+    pub(crate) fn bom(self) -> Option<&'static [u8]> {
         match self {
-            Self::Whatwg(encoding) => [
-                encoding_rs::UTF_8,
-                encoding_rs::UTF_16LE,
-                encoding_rs::UTF_16BE,
-            ]
-            .contains(&encoding),
-            Self::Utf32 { .. } => true,
+            Self::Whatwg(encoding) if encoding == encoding_rs::UTF_8 => Some(b"\xEF\xBB\xBF"),
+            Self::Whatwg(encoding) if encoding == encoding_rs::UTF_16LE => Some(b"\xFF\xFE"),
+            Self::Whatwg(encoding) if encoding == encoding_rs::UTF_16BE => Some(b"\xFE\xFF"),
+            Self::Whatwg(_) => None,
+            Self::Utf32 { big_endian: false } => Some(b"\xFF\xFE\x00\x00"),
+            Self::Utf32 { big_endian: true } => Some(b"\x00\x00\xFE\xFF"),
         }
     }
 
