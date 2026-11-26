@@ -185,6 +185,14 @@ impl<R: Read> Reader<R> {
                 Ok(None)
             }
             Err(error) => {
+                // Spec §8.3: the error is in the one Sheet.
+                let error = error.map_location(|location| {
+                    let sheet = location.sheet().is_none().then(|| self.sheets[0].name());
+                    match sheet {
+                        Some(sheet) => location.with_sheet(sheet),
+                        None => location,
+                    }
+                });
                 // Spec §9.0: past the indices of the API, LimitExceeded
                 // poisons too.
                 if error.poisons() || error.kind() == ErrorKind::LimitExceeded {
@@ -266,10 +274,12 @@ impl<R: Read> Reader<R> {
                 if record.fields().all(str::is_empty) {
                     continue;
                 }
+                // Spec §9.4 Q5: the physical line of the record.
                 return Err(Error::new(
                     ErrorKind::LimitExceeded,
                     "a csv has a record past row 4,294,967,296, the last of the API",
-                ));
+                )
+                .with_location(Location::default().with_line(record.line(0))));
             };
             self.row.start(index);
             for (column, field) in record.fields().enumerate() {
@@ -279,11 +289,17 @@ impl<R: Read> Reader<R> {
                     continue;
                 }
                 let Ok(column) = u16::try_from(column) else {
+                    // Spec §9.4 Q5: the record and the physical line of the
+                    // field.
                     return Err(Error::new(
                         ErrorKind::LimitExceeded,
                         "a csv record has a field past column 65,536, the last of the API",
                     )
-                    .with_location(Location::default().with_row(index)));
+                    .with_location(
+                        Location::default()
+                            .with_row(index)
+                            .with_line(record.line(column)),
+                    ));
                 };
                 let value = match self.inference {
                     Some(decimal_separator) => infer(field, decimal_separator),
@@ -501,19 +517,23 @@ mod tests {
     }
 
     // Spec §9.0: a csv past the indices of the API gives LimitExceeded and
-    // poisons the Reader.
+    // poisons the Reader; §9.4 Q5 and §8.3: at the record, the physical
+    // line of the field and the one Sheet, without a column past the API.
     #[test]
     fn a_field_past_the_last_column_is_beyond_the_limit() {
-        let mut input = b"a\r\nb".to_vec();
-        input.extend(std::iter::repeat_n(b',', 65_536));
+        let mut input = b"a\r\nb,\"x\ny\"".to_vec();
+        input.extend(std::iter::repeat_n(b',', 65_535));
         input.extend(b"c\r\n");
         let mut reader = Reader::open(&input[..], ReadOptions::default()).unwrap();
         reader.select_sheet(0).unwrap();
         assert!(reader.next_row().unwrap().is_some());
         let error = reader.next_row().unwrap_err();
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
-        assert_eq!(error.location().row(), Some(1));
-        assert_eq!(error.location().column(), None);
+        let location = error.location();
+        assert_eq!(location.sheet(), Some("Sheet1"));
+        assert_eq!(location.row(), Some(1));
+        assert_eq!(location.column(), None);
+        assert_eq!(location.offset(), Some(2));
         assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
     }
 
@@ -531,6 +551,7 @@ mod tests {
         let error = reader.next_row().unwrap_err();
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
         assert_eq!(error.location().row(), None);
+        assert_eq!(error.location().offset(), Some(3));
         assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
 
         let mut reader = Reader::open(&b"a\r\n\r\n"[..], ReadOptions::default()).unwrap();

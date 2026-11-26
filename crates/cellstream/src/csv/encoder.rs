@@ -104,6 +104,20 @@ impl Encoder {
         Ok(())
     }
 
+    /// Checks that every character of `text` reads back the same in the
+    /// encoding, wherever it falls in the csv: without the check of the
+    /// start of the csv (spec §9.4).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] as [`encode`](Self::encode) gives it for
+    /// a character.
+    pub(crate) fn check(&self, text: &str) -> Result<()> {
+        let mut past_start = self.clone();
+        past_start.head_len = past_start.head.len();
+        past_start.encode(text, &mut Vec::new())
+    }
+
     /// Appends `text` to `out` in a WHATWG encoding other than UTF-8 and
     /// UTF-16, or nothing at a character it cannot represent.
     fn encode_whatwg(
@@ -213,6 +227,20 @@ mod tests {
         assert_eq!(out, b"before");
         encoder.encode("é", &mut out).unwrap();
         assert_eq!(out, b"before\xE9");
+    }
+
+    // Spec §9.4: check looks at the characters only, not at the start of
+    // the csv, and changes nothing.
+    #[test]
+    fn check_finds_a_character_the_encoding_cannot_represent() {
+        let mut encoder = Encoder::new(Encoding::for_label("windows-1252").unwrap(), false);
+        assert!(encoder.check("ï»¿").is_ok());
+        assert_eq!(
+            encoder.check("a表").unwrap_err().kind(),
+            ErrorKind::InvalidValue
+        );
+        let mut out = Vec::new();
+        assert!(encoder.encode("ï»¿", &mut out).is_err());
     }
 
     // Spec §9.4 (5.9): a character that the WHATWG encoder replaces with

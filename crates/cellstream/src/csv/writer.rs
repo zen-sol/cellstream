@@ -326,9 +326,29 @@ impl<W: Write> Writer<W> {
         }
         let fields = fields.capacity() * size_of::<Field<'_>>();
         self.emit(&empties, fields)
-            .map_err(|e| e.with_location(location))?;
+            .map_err(|e| self.locate_in_row(e, location))?;
         self.last_row = Some(row);
         Ok(())
+    }
+
+    /// `error` of the row at `location`, and an `InvalidValue` of the
+    /// encoding at the column of its first field with a character the
+    /// encoding cannot write; a start of the csv that reads as another BOM
+    /// names no column (spec §8.3, §9.4).
+    fn locate_in_row(&self, error: Error, location: Location) -> Error {
+        if error.kind() == ErrorKind::InvalidValue {
+            let mut start = 0;
+            for (column, &(_, end)) in self.kinds.iter().enumerate() {
+                let field = &self.values[start..end];
+                start = end;
+                if let Err(error) = self.encoder.check(field)
+                    && let Ok(column) = u16::try_from(column)
+                {
+                    return error.with_location(location.with_column(column));
+                }
+            }
+        }
+        error.with_location(location)
     }
 
     /// Writes the text in `row` to the sink in the encoding, after the BOM
@@ -469,9 +489,20 @@ mod tests {
         let nan = [(0, CellInput::new("ID")), (1, CellInput::new(f64::NAN))];
         let error = writer.add_row(0, nan, None).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
-        let kana = [(0, CellInput::new("ID")), (1, CellInput::new("ア"))];
+        assert_eq!(error.location().column(), Some(1));
+        // Spec §8.3: a character the encoding cannot write names its Cell.
+        let kana = [
+            (0, CellInput::new("ID")),
+            (2, CellInput::new(1.0)),
+            (3, CellInput::new("ア")),
+        ];
         let error = writer.add_row(0, kana, None).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        let location = error.location();
+        assert_eq!(
+            (location.sheet(), location.row(), location.column()),
+            (Some("Sheet1"), Some(0), Some(3))
+        );
         writer
             .add_row(0, [(0, CellInput::new("ID"))], None)
             .unwrap();
@@ -496,6 +527,11 @@ mod tests {
         let bom = [(0, CellInput::new("ï»¿x"))];
         let error = writer.add_row(0, bom, None).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        // Spec §9.4: the start of the csv names the row only.
+        assert_eq!(
+            (error.location().row(), error.location().column()),
+            (Some(0), None)
+        );
         writer.add_row(1, [(0, CellInput::new("a"))], None).unwrap();
         assert_eq!(writer.finish().unwrap(), b"\r\na\r\n");
     }
