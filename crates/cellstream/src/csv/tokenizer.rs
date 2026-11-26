@@ -127,14 +127,15 @@ impl Record<'_> {
 }
 
 impl<R: Read> Tokenizer<R> {
-    /// A tokenizer of `source` with the options of `options`.
+    /// A tokenizer of `source` with the options of `options`, checked here
+    /// (spec §9.4).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`](crate::ErrorKind::Usage) for an unknown encoding.
+    /// [`ErrorKind::Usage`](crate::ErrorKind::Usage) for invalid options.
     pub(crate) fn new(source: R, options: &CsvOptions) -> Result<Self> {
         Ok(Self {
-            decoder: Decoder::new(source, &options.encoding)?,
+            decoder: Decoder::new(source, options.validate_read()?),
             text: String::new(),
             ends: Vec::new(),
             text_charge: Charge::default(),

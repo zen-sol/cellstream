@@ -90,7 +90,7 @@ impl<R: Read> Reader<R> {
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let budget = MemoryBudget::new(options.memory_budget)?;
-        options.csv.validate_read()?;
+        let tokenizer = Tokenizer::new(source, &options.csv)?;
         if let Some(format) = options.format
             && format != Format::Csv
         {
@@ -100,7 +100,7 @@ impl<R: Read> Reader<R> {
             ));
         }
         Ok(Self {
-            tokenizer: Tokenizer::new(source, &options.csv)?,
+            tokenizer,
             budget,
             sheets: [SheetInfo::new(
                 "Sheet1".to_owned(),

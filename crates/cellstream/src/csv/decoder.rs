@@ -35,15 +35,11 @@ pub(crate) struct Decoder<R> {
 }
 
 impl<R: Read> Decoder<R> {
-    /// A decoder of `source` in the encoding of `label`.
-    ///
-    /// # Errors
-    ///
-    /// [`ErrorKind::Usage`] for an unknown label.
-    pub(crate) fn new(source: R, label: &str) -> Result<Self> {
-        Ok(Self {
+    /// A decoder of `source` in `encoding`, unless a BOM says otherwise.
+    pub(crate) fn new(source: R, encoding: Encoding) -> Self {
+        Self {
             source,
-            encoding: Encoding::for_label(label)?,
+            encoding,
             inner: None,
             raw: vec![0; CHUNK].into_boxed_slice(),
             text: String::new(),
@@ -52,7 +48,7 @@ impl<R: Read> Decoder<R> {
             error: None,
             line: 0,
             after_cr: false,
-        })
+        }
     }
 
     /// The next character, or `None` at the end of the input.
@@ -232,9 +228,14 @@ impl Utf32 {
 mod tests {
     use super::*;
 
+    /// A decoder of `source` in the encoding of `label`.
+    fn decoder<R: Read>(source: R, label: &str) -> Decoder<R> {
+        Decoder::new(source, Encoding::for_label(label).unwrap())
+    }
+
     /// The whole input decoded with the encoding of `label`.
     fn decode(bytes: &[u8], label: &str) -> Result<String> {
-        let mut decoder = Decoder::new(bytes, label)?;
+        let mut decoder = decoder(bytes, label);
         let mut text = String::new();
         while let Some(character) = decoder.next_char()? {
             text.push(character);
@@ -266,7 +267,7 @@ mod tests {
     // Spec §9.4: `encoding_rs` in streaming, a character split across reads.
     #[test]
     fn a_character_split_across_reads_is_decoded_whole() {
-        let mut decoder = Decoder::new(OneByte("è€😀".as_bytes()), "utf-8").unwrap();
+        let mut decoder = decoder(OneByte("è€😀".as_bytes()), "utf-8");
         let mut text = String::new();
         while let Some(character) = decoder.next_char().unwrap() {
             text.push(character);
@@ -339,7 +340,7 @@ mod tests {
     #[test]
     fn a_utf_32_character_split_across_reads_is_decoded_whole() {
         let bytes = b"\x00\x01\xF6\x00\x00\x00\x00a";
-        let mut decoder = Decoder::new(OneByte(bytes), "utf-32be").unwrap();
+        let mut decoder = decoder(OneByte(bytes), "utf-32be");
         assert_eq!(decoder.next_char().unwrap(), Some('😀'));
         assert_eq!(decoder.next_char().unwrap(), Some('a'));
         assert_eq!(decoder.next_char().unwrap(), None);
@@ -364,7 +365,7 @@ mod tests {
     // tokenizer takes the line of its errors from here.
     #[test]
     fn crlf_lf_and_cr_each_end_one_physical_line() {
-        let mut decoder = Decoder::new(OneByte(b"a\r\nb\rc\n\r\nd"), "utf-8").unwrap();
+        let mut decoder = decoder(OneByte(b"a\r\nb\rc\n\r\nd"), "utf-8");
         let mut lines = Vec::new();
         while let Some(character) = decoder.next_char().unwrap() {
             lines.push((character, decoder.line()));
@@ -411,10 +412,7 @@ mod tests {
                 Err(std::io::Error::other("disk"))
             }
         }
-        let error = Decoder::new(Failing, "utf-8")
-            .unwrap()
-            .next_char()
-            .unwrap_err();
+        let error = decoder(Failing, "utf-8").next_char().unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Io);
         assert!(std::error::Error::source(&error).is_some());
     }
@@ -423,7 +421,7 @@ mod tests {
     // before it come first.
     #[test]
     fn an_invalid_byte_is_corrupt_after_the_characters_before_it() {
-        let mut decoder = Decoder::new(&b"ab\xFFc"[..], "utf-8").unwrap();
+        let mut decoder = decoder(&b"ab\xFFc"[..], "utf-8");
         assert_eq!(decoder.next_char().unwrap(), Some('a'));
         assert_eq!(decoder.next_char().unwrap(), Some('b'));
         let error = decoder.next_char().unwrap_err();

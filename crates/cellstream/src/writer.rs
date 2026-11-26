@@ -187,17 +187,21 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
         Some(format) => format,
         None => format_of(path)?,
     };
-    if format == Format::Csv {
-        options.csv.validate_write()?;
-    }
+    // The csv options are checked before creating anything.
+    let encoding = match format {
+        Format::Csv => Some(options.csv.validate_write()?),
+        _ => None,
+    };
     if !matches!(format, Format::Csv | Format::Xls | Format::Xlsx) {
         return Err(not_implemented(format));
     }
     let (file, pending) = SiblingFile::create(path)?.split();
     let rename = Box::new(move |file: &File| pending.persist(file));
-    Ok(match format {
-        Format::Csv => Writer::Csv(csv::Writer::create(file, options)?.with_rename(rename)),
-        Format::Xls => Writer::Xls(xls::Writer::create(file, options)?.with_rename(rename)),
+    Ok(match (format, encoding) {
+        (Format::Csv, Some(encoding)) => {
+            Writer::Csv(csv::Writer::create_in(file, &options, encoding)?.with_rename(rename))
+        }
+        (Format::Xls, _) => Writer::Xls(xls::Writer::create(file, options)?.with_rename(rename)),
         _ => Writer::Xlsx(xlsx::Writer::create(file, options)?.with_rename(rename)),
     })
 }

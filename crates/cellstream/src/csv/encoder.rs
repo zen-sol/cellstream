@@ -23,15 +23,7 @@ impl Encoder {
     /// `bom` with an encoding other than UTF-8, UTF-16 and UTF-32 is a
     /// `Usage` of the options (spec §9.4), and here gives no BOM.
     pub(crate) fn new(encoding: Encoding, bom: bool) -> Self {
-        let bom: &'static [u8] = match encoding {
-            _ if !bom => b"",
-            Encoding::Whatwg(encoding) if encoding == encoding_rs::UTF_8 => b"\xEF\xBB\xBF",
-            Encoding::Whatwg(encoding) if encoding == encoding_rs::UTF_16LE => b"\xFF\xFE",
-            Encoding::Whatwg(encoding) if encoding == encoding_rs::UTF_16BE => b"\xFE\xFF",
-            Encoding::Whatwg(_) => b"",
-            Encoding::Utf32 { big_endian: false } => b"\xFF\xFE\x00\x00",
-            Encoding::Utf32 { big_endian: true } => b"\x00\x00\xFE\xFF",
-        };
+        let bom = encoding.bom().filter(|_| bom).unwrap_or_default();
         let mut head = [0; 4];
         head[..bom.len()].copy_from_slice(bom);
         Self {
@@ -375,12 +367,12 @@ mod tests {
         ] {
             for bom in [false, true] {
                 let encoding = Encoding::for_label(label).unwrap();
-                if bom && !encoding.is_unicode() {
+                if bom && encoding.bom().is_none() {
                     continue;
                 }
                 let (bytes, error) = encode_pieces(&[text, text], label, bom);
                 assert!(error.is_none(), "{label} {bom}: {error:?}");
-                let mut reader = super::super::decoder::Decoder::new(&bytes[..], label).unwrap();
+                let mut reader = super::super::decoder::Decoder::new(&bytes[..], encoding);
                 let mut read_back = String::new();
                 while let Some(character) = reader.next_char().unwrap() {
                     read_back.push(character);

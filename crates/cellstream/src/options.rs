@@ -314,12 +314,13 @@ impl CsvOptions {
         self
     }
 
-    /// Checks the options that apply to reading (spec §9.4).
+    /// Checks the options that apply to reading (spec §9.4), and gives the
+    /// encoding of the label.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] for an invalid option.
-    pub(crate) fn validate_read(&self) -> Result<()> {
+    pub(crate) fn validate_read(&self) -> Result<Encoding> {
         if let Some(delimiter) = self.delimiter {
             check_character("delimiter", delimiter)?;
         }
@@ -353,17 +354,18 @@ impl CsvOptions {
                 ),
             ));
         }
-        Encoding::for_label(&self.encoding).map(|_| ())
+        Encoding::for_label(&self.encoding)
     }
 
-    /// Checks the options that apply to writing (spec §9.4).
+    /// Checks the options that apply to writing (spec §9.4), and gives the
+    /// encoding of the label.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] for an invalid option.
-    pub(crate) fn validate_write(&self) -> Result<()> {
-        self.validate_read()?;
-        if self.bom && !Encoding::for_label(&self.encoding)?.is_unicode() {
+    pub(crate) fn validate_write(&self) -> Result<Encoding> {
+        let encoding = self.validate_read()?;
+        if self.bom && encoding.bom().is_none() {
             return Err(Error::new(
                 ErrorKind::Usage,
                 format!(
@@ -372,7 +374,7 @@ impl CsvOptions {
                 ),
             ));
         }
-        Ok(())
+        Ok(encoding)
     }
 }
 
