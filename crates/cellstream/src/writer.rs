@@ -56,14 +56,7 @@ impl<W: Write> Writer<W> {
     /// File Format, or for csv with invalid [`CsvOptions`](crate::CsvOptions);
     /// the errors of the Writer of `format`.
     pub fn create(sink: W, format: Format, options: WriteOptions) -> Result<Self> {
-        if let Some(declared) = options.format
-            && declared != format
-        {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("the options declare {declared:?}, but the format is {format:?}"),
-            ));
-        }
+        format.check_declared(options.format)?;
         match format {
             Format::Csv => csv::Writer::create(sink, options).map(Self::Csv),
             Format::Xls => xls::Writer::create(sink, options).map(Self::Xls),

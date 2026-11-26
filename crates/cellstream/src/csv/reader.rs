@@ -91,14 +91,7 @@ impl<R: Read> Reader<R> {
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let budget = MemoryBudget::new(options.memory_budget)?;
         let tokenizer = Tokenizer::new(source, &options.csv)?;
-        if let Some(format) = options.format
-            && format != Format::Csv
-        {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("a csv reader reads csv, but the format is declared as {format:?}"),
-            ));
-        }
+        Format::Csv.check_declared(options.format)?;
         Ok(Self {
             tokenizer,
             budget,

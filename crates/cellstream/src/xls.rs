@@ -125,14 +125,7 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::InvalidValue`] for Document Properties that no File Format
     /// can store; [`ErrorKind::Io`] if the temporary files cannot be created.
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
-        if let Some(format) = options.format
-            && format != Format::Xls
-        {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("the options declare {format:?}, not Xls"),
-            ));
-        }
+        Format::Xls.check_declared(options.format)?;
         let mut budget = MemoryBudget::new(options.memory_budget)?;
         options.properties.validate()?;
         let dir = options.temp_dir.unwrap_or_else(std::env::temp_dir);

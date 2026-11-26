@@ -157,14 +157,7 @@ impl<R: Read + Seek> Reader<R> {
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.memory_budget)?;
-        if let Some(format) = options.format
-            && format != Format::Xlsx
-        {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("the options declare {format:?}, not Xlsx"),
-            ));
-        }
+        Format::Xlsx.check_declared(options.format)?;
         let mut zip = ZipSource::new(source)?;
         let package = Relationships::read(&mut zip, PACKAGE_RELATIONSHIPS, "", &mut budget)?;
         let workbook = package.office_document();

@@ -19,8 +19,8 @@ use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
 use crate::{
-    CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Location, ReadOptions, Result,
-    Style, StyleId,
+    CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Format, Location, ReadOptions,
+    Result, Style, StyleId,
 };
 
 /// The Style of an id that names no XF (spec §8.4).
@@ -134,7 +134,8 @@ impl<R: Read + Seek> Reader<R> {
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB;
+    /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, or a format
+    ///   other than xls declared in `options`;
     /// - [`ErrorKind::UnsupportedFormat`] without a Workbook stream, or for
     ///   BIFF5 or earlier;
     /// - [`ErrorKind::Encrypted`] for an encrypted Workbook;
@@ -148,6 +149,7 @@ impl<R: Read + Seek> Reader<R> {
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.memory_budget)?;
+        Format::Xls.check_declared(options.format)?;
         let mut stream = open_workbook_stream(source)?;
         let Globals {
             sheets: bound,

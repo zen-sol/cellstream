@@ -1091,7 +1091,7 @@ fn ods_and_unknown_content_are_unsupported() {
 fn a_declared_format_that_does_not_match_is_a_usage_error() {
     let xls = ReadOptions::default().format(Format::Xls);
     assert_eq!(
-        kind(open_path(fixture("excel-01-properties.xlsx"), xls)),
+        kind(open_path(fixture("excel-01-properties.xlsx"), xls.clone())),
         ErrorKind::Usage
     );
     let xlsx = ReadOptions::default().format(Format::Xlsx);
@@ -1104,9 +1104,16 @@ fn a_declared_format_that_does_not_match_is_a_usage_error() {
         ErrorKind::Usage
     );
     assert_eq!(
-        kind(Reader::open_csv(Cursor::new(b"a\r\n"), xlsx)),
+        kind(Reader::open_csv(Cursor::new(b"a\r\n"), xlsx.clone())),
         ErrorKind::Usage
     );
+    // The Readers of one File Format check the declared one too (#343).
+    let xls_file = || File::open(fixture("excel-01-properties.xls")).unwrap();
+    assert_eq!(
+        kind(cellstream::xls::Reader::open(xls_file(), xlsx)),
+        ErrorKind::Usage
+    );
+    assert!(cellstream::xls::Reader::open(xls_file(), xls).is_ok());
 }
 
 /// Reads all of the xls at `path`: the Document Properties, then each Sheet

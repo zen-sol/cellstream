@@ -134,14 +134,7 @@ impl<W: Write> Writer<W> {
     /// already checked, which gave `encoding`.
     pub(crate) fn create_in(sink: W, options: &WriteOptions, encoding: Encoding) -> Result<Self> {
         let budget = MemoryBudget::new(options.memory_budget)?;
-        if let Some(format) = options.format
-            && format != Format::Csv
-        {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("a csv writer writes csv, but the format is declared as {format:?}"),
-            ));
-        }
+        Format::Csv.check_declared(options.format)?;
         Ok(Self {
             sink: BufWriter::new(sink),
             text: Text::new(&options.csv),
