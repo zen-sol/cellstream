@@ -11,6 +11,10 @@
 #
 # Prints one line per passing step; on a failure, only the lines that
 # matter (errors, warnings, panics, assertions, test results).
+#
+# When every check passes with corpus/files there, the tree of the working
+# directory (untracked files included) is saved in .git/check-ok:
+# scripts/merge does not check again a PR head with that same tree.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -82,3 +86,13 @@ step clippy cargo clippy -q --workspace --all-targets --locked -- -D warnings
 step test cargo test -q --workspace --locked
 step doc env RUSTDOCFLAGS="-D warnings" cargo doc -q --workspace --no-deps
 step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
+
+# The tree that passed, through a copy of the index so that the real one
+# stays as it is.
+if [ -d corpus/files ]; then
+  index=$(mktemp)
+  trap 'rm -f "$log" "$index"' EXIT
+  cp "$(git rev-parse --git-path index)" "$index"
+  GIT_INDEX_FILE=$index git add -A
+  GIT_INDEX_FILE=$index git write-tree >"$(git rev-parse --git-path check-ok)"
+fi

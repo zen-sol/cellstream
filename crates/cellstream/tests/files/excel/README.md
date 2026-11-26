@@ -8,6 +8,8 @@ Origine: [Raccolta dei file di riferimento da Excel desktop](https://github.com/
 
 I file li produce [`make-fixtures.ps1`](make-fixtures.ps1), che pilota Excel via COM: digita in Excel ciò che digiterebbe una persona e salva con **Salva con nome**. Lo script è in PowerShell e non in `xtask` perché, per sua natura, richiede Windows ed Excel.
 
+Lo lancia l'agente, sulla stessa macchina di Excel, e lo rilancia finché genera senza errori. L'utente prepara solo le condizioni qui sotto (schermo al 100%, disconnettersi e rientrare, Excel chiuso) e dice quando sono pronte.
+
 Prima di lanciarlo:
 
 1. **Ridimensionamento dello schermo**: Excel misura la Maximum Digit Width ai DPI dello schermo, quindi le larghezze valgono solo al 100% (96 DPI). Lo script porta da solo lo schermo al 100% con un'API non documentata di Windows (`SPI_SETLOGICALDPIOVERRIDE`) e alla fine ripristina il valore originale, anche se fallisce. Prima di generare verifica che in Excel una colonna da 8,43 con Calibri 11 misuri 64 px; se non è così si ferma. In quel caso: Impostazioni > Schermo > Ridimensionamento al 100%, disconnettersi, rientrare e rilanciare.
