@@ -43,9 +43,9 @@ pub struct Writer<W: Write> {
     /// The text of the Values of the row being written, one after the
     /// other, reused.
     values: String,
-    /// The kind of each field of the row being written and where it ends in
+    /// Each field of the row being written, with where its text ends in
     /// `values`, reused.
-    kinds: Vec<(Kind, usize)>,
+    fields: Vec<Field<usize>>,
     /// The Memory Budget, which counts the buffers of the row (spec §10.1).
     budget: MemoryBudget,
     /// The bytes of the buffers of the row reserved in `budget`.
@@ -97,13 +97,20 @@ impl Empties {
     }
 }
 
-/// The kind of field of a Cell.
-#[derive(Clone, Copy)]
-enum Kind {
-    Empty,
-    /// A String, which `escapeFormulas` protects.
-    String,
-    Other,
+/// The fields of a row with their text in `values`, where each field but
+/// an empty one ends.
+fn texts<'a>(
+    fields: &'a [Field<usize>],
+    values: &'a str,
+) -> impl Iterator<Item = Field<&'a str>> + 'a {
+    let mut start = 0;
+    fields.iter().map(move |field| {
+        field.map(|end| {
+            let text = &values[start..end];
+            start = end;
+            text
+        })
+    })
 }
 
 impl<W: Write> Writer<W> {
@@ -138,7 +145,7 @@ impl<W: Write> Writer<W> {
             row: String::new(),
             bytes: Vec::new(),
             values: String::new(),
-            kinds: Vec::new(),
+            fields: Vec::new(),
             budget,
             reserved: 0,
             sheet: None,
@@ -256,76 +263,65 @@ impl<W: Write> Writer<W> {
             ));
         };
         let location = Location::default().with_sheet(sheet).with_row(row);
-        if self.last_row.is_some_and(|last| row <= last) {
-            return Err(
-                Error::new(ErrorKind::Usage, "rows must be written in increasing order")
-                    .with_location(location),
-            );
-        }
+        // Spec §9.4, Q10: the rows missing before this one, before the
+        // first add_row too, are empty records.
+        let missing = match self.last_row {
+            Some(last) if row <= last => {
+                return Err(Error::new(
+                    ErrorKind::Usage,
+                    "rows must be written in increasing order",
+                )
+                .with_location(location));
+            }
+            Some(last) => row - last - 1,
+            None => row,
+        };
         // The text of every Value one after the other, and where each field
         // ends in it; a missing column is an empty field.
         let values = &mut self.values;
-        let kinds = &mut self.kinds;
+        let fields = &mut self.fields;
         values.clear();
-        kinds.clear();
+        fields.clear();
         for (column, input) in cells {
             let at = || location.clone().with_column(column);
-            if usize::from(column) < kinds.len() {
+            if usize::from(column) < fields.len() {
                 return Err(
                     Error::new(ErrorKind::Usage, "columns must increase within a row")
                         .with_location(at()),
                 );
             }
-            while kinds.len() < usize::from(column) {
-                kinds.push((Kind::Empty, values.len()));
-            }
+            fields.resize(usize::from(column), Field::Empty);
             text(&input.value, self.decimal_separator, values)
                 .map_err(|e| e.with_location(at()))?;
-            let kind = match input.value {
-                Value::Empty => Kind::Empty,
-                Value::String(_) => Kind::String,
-                _ => Kind::Other,
-            };
-            kinds.push((kind, values.len()));
+            fields.push(match input.value {
+                Value::Empty => Field::Empty,
+                Value::String(_) => Field::String(values.len()),
+                _ => Field::Other(values.len()),
+            });
         }
-        let mut start = 0;
-        let fields: Vec<Field<'_>> = kinds
-            .iter()
-            .map(|&(kind, end)| {
-                let field = &values[start..end];
-                start = end;
-                match kind {
-                    Kind::Empty => Field::Empty,
-                    Kind::String => Field::String(field),
-                    Kind::Other => Field::Other(field),
-                }
-            })
-            .collect();
         self.row.clear();
         if self.last_row.is_none() {
             self.text.sep_line(&mut self.row);
         }
-        // Spec §9.4, Q10: the missing rows are empty records; the text holds
-        // EMPTIES_HELD of them at most, and their bytes are written again
-        // for the others (spec §10.1).
-        let missing = row - self.last_row.map_or(0, |last| last + 1);
+        // The text holds EMPTIES_HELD empty records at most, and their bytes
+        // are written again for the others (spec §10.1).
         let start = self.row.len();
         let held = missing.min(EMPTIES_HELD);
         for _ in 0..held {
-            self.text.record(&[], &mut self.row);
+            self.text.record([], &mut self.row);
         }
         let empties = Empties {
             text: start..self.row.len(),
             held,
             count: missing,
         };
+        let fields = texts(&self.fields, &self.values);
         if self.last_row.is_none() && missing == 0 {
-            self.text.first_record(&fields, &mut self.row);
+            self.text.first_record(fields, &mut self.row);
         } else {
-            self.text.record(&fields, &mut self.row);
+            self.text.record(fields, &mut self.row);
         }
-        let fields = fields.capacity() * size_of::<Field<'_>>();
-        self.emit(&empties, fields)
+        self.emit(&empties)
             .map_err(|e| self.locate_in_row(e, location))?;
         self.last_row = Some(row);
         Ok(())
@@ -337,11 +333,9 @@ impl<W: Write> Writer<W> {
     /// names no column (spec §8.3, §9.4).
     fn locate_in_row(&self, error: Error, location: Location) -> Error {
         if error.kind() == ErrorKind::InvalidValue {
-            let mut start = 0;
-            for (column, &(_, end)) in self.kinds.iter().enumerate() {
-                let field = &self.values[start..end];
-                start = end;
-                if let Err(error) = self.encoder.check(field)
+            for (column, field) in texts(&self.fields, &self.values).enumerate() {
+                if let Field::String(text) | Field::Other(text) = field
+                    && let Err(error) = self.encoder.check(text)
                     && let Ok(column) = u16::try_from(column)
                 {
                     return error.with_location(location.with_column(column));
@@ -355,8 +349,7 @@ impl<W: Write> Writer<W> {
     /// if nothing was written yet, with all the `empties`; on an error of
     /// the encoding nothing is written and the Writer is as before, on one
     /// of the sink or of the Memory Budget the Writer is poisoned.
-    /// `transient` is the size of the other buffers of the row.
-    fn emit(&mut self, empties: &Empties, transient: usize) -> Result<()> {
+    fn emit(&mut self, empties: &Empties) -> Result<()> {
         self.bytes.clear();
         if self.last_row.is_none() {
             self.bytes.extend_from_slice(self.encoder.bom());
@@ -376,9 +369,11 @@ impl<W: Write> Writer<W> {
             *end = self.bytes.len();
             start = piece.end;
         }
-        self.account(transient)?;
+        self.account()?;
         let held = &self.bytes[ends[0]..ends[1]];
         let more = empties.count - empties.held;
+        // The text holds all the empty records, or EMPTIES_HELD of them.
+        debug_assert!(more == 0 || empties.held == EMPTIES_HELD);
         let write = |sink: &mut BufWriter<W>| -> std::io::Result<()> {
             sink.write_all(&self.bytes[..ends[1]])?;
             if more > 0 {
@@ -394,14 +389,13 @@ impl<W: Write> Writer<W> {
         write(&mut self.sink).map_err(|e| Error::io("cannot write the output", e))
     }
 
-    /// Reserves in the Memory Budget the growth of the buffers of the row,
-    /// plus `transient` bytes of others (spec §10.1).
-    fn account(&mut self, transient: usize) -> Result<()> {
+    /// Reserves in the Memory Budget the growth of the buffers of the row
+    /// (spec §10.1).
+    fn account(&mut self) -> Result<()> {
         let total = self.row.capacity()
             + self.bytes.capacity()
             + self.values.capacity()
-            + self.kinds.capacity() * size_of::<(Kind, usize)>()
-            + transient;
+            + self.fields.capacity() * size_of::<Field<usize>>();
         if total > self.reserved {
             self.budget.reserve(total - self.reserved)?;
             self.reserved = total;
@@ -423,7 +417,7 @@ impl<W: Write> Writer<W> {
         if self.last_row.is_none() {
             self.row.clear();
             self.text.sep_line(&mut self.row);
-            self.emit(&Empties::none(self.row.len()), 0)?;
+            self.emit(&Empties::none(self.row.len()))?;
         }
         let sink = self
             .sink

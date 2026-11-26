@@ -3,15 +3,27 @@
 
 use crate::options::{CsvOptions, LineEnding};
 
-/// The text of one field of a record.
+/// One field of a record, with its text `T`: a `&str`, or where the writer
+/// keeps it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Field<'a> {
+pub(crate) enum Field<T> {
     /// A missing Cell, or an Empty one: an empty field.
     Empty,
     /// The text of a String, which `escapeFormulas` protects.
-    String(&'a str),
+    String(T),
     /// The text of any other Value, never touched by `escapeFormulas`.
-    Other(&'a str),
+    Other(T),
+}
+
+impl<T> Field<T> {
+    /// The same field with its text changed by `f`.
+    pub(crate) fn map<U>(self, f: impl FnOnce(T) -> U) -> Field<U> {
+        match self {
+            Self::Empty => Field::Empty,
+            Self::String(text) => Field::String(f(text)),
+            Self::Other(text) => Field::Other(f(text)),
+        }
+    }
 }
 
 /// The text of the records of a csv, with the options of the writer.
@@ -54,7 +66,11 @@ impl Text {
 
     /// Appends to `out` the record of `fields`, line ending included, for
     /// any record but the first line of the file.
-    pub(crate) fn record(&self, fields: &[Field<'_>], out: &mut String) {
+    pub(crate) fn record<'a>(
+        &self,
+        fields: impl IntoIterator<Item = Field<&'a str>>,
+        out: &mut String,
+    ) {
         self.write_record(fields, false, out);
     }
 
@@ -62,12 +78,21 @@ impl Text {
     /// [`Text::record`], but a first field that starts with `ID` (SYLK) or
     /// `sep=` goes between enclosures, also after a `sep=` line (spec §9.4,
     /// Q11 and 5.10).
-    pub(crate) fn first_record(&self, fields: &[Field<'_>], out: &mut String) {
+    pub(crate) fn first_record<'a>(
+        &self,
+        fields: impl IntoIterator<Item = Field<&'a str>>,
+        out: &mut String,
+    ) {
         self.write_record(fields, true, out);
     }
 
-    fn write_record(&self, fields: &[Field<'_>], first: bool, out: &mut String) {
-        for (index, field) in fields.iter().enumerate() {
+    fn write_record<'a>(
+        &self,
+        fields: impl IntoIterator<Item = Field<&'a str>>,
+        first: bool,
+        out: &mut String,
+    ) {
+        for (index, field) in fields.into_iter().enumerate() {
             if index > 0 {
                 out.push(self.delimiter);
             }
@@ -128,9 +153,9 @@ mod tests {
     use super::*;
 
     /// The record of `fields` with `options`.
-    fn record(fields: &[Field<'_>], options: &CsvOptions) -> String {
+    fn record(fields: &[Field<&str>], options: &CsvOptions) -> String {
         let mut out = String::new();
-        Text::new(options).record(fields, &mut out);
+        Text::new(options).record(fields.iter().copied(), &mut out);
         out
     }
 
@@ -251,7 +276,7 @@ mod tests {
     fn the_first_field_of_the_file_is_quoted_against_sylk_and_sep() {
         let first = |text: &str, options: &CsvOptions| {
             let mut out = String::new();
-            Text::new(options).first_record(&[Field::String(text), Field::String(text)], &mut out);
+            Text::new(options).first_record([Field::String(text), Field::String(text)], &mut out);
             out
         };
         let options = CsvOptions::default();
@@ -275,7 +300,7 @@ mod tests {
         );
         // An empty first field: nothing to quote.
         let mut out = String::new();
-        Text::new(&options).first_record(&[Field::Empty, Field::String("ID")], &mut out);
+        Text::new(&options).first_record([Field::Empty, Field::String("ID")], &mut out);
         assert_eq!(out, ",ID\r\n");
     }
 
@@ -329,11 +354,11 @@ mod tests {
             let mut out = String::new();
             text.sep_line(&mut out);
             for (index, row) in rows.iter().enumerate() {
-                let fields: Vec<_> = row.iter().copied().map(Field::String).collect();
+                let fields = row.iter().copied().map(Field::String);
                 if index == 0 {
-                    text.first_record(&fields, &mut out);
+                    text.first_record(fields, &mut out);
                 } else {
-                    text.record(&fields, &mut out);
+                    text.record(fields, &mut out);
                 }
             }
             let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
