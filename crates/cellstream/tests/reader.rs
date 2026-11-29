@@ -1201,8 +1201,9 @@ fn every_xls_fixture_reads_to_the_end() {
 // Spec §9.1: every xlsx fixture saved by Excel desktop reads to the end,
 // all its Sheets, without error; the encrypted one gives `Encrypted`. The
 // only Formulas that cannot be translated are those spec §5.2 sends to
-// `None`: the data tables (`t="dataTable"`) and the 65 nested functions
-// beyond the cap of 64 levels.
+// `None`: the data tables (`t="dataTable"`), the 65 nested functions
+// beyond the cap of 64 levels and a `LAMBDA` called at once, outside the
+// grammar.
 #[test]
 fn every_xlsx_fixture_reads_to_the_end() {
     let (count, shown) = read_every_fixture("xlsx");
@@ -1215,6 +1216,8 @@ fn every_xlsx_fixture_reads_to_the_end() {
             "array-formulas.xlsx arrays 2 6",
             "array-formulas.xlsx arrays 9 6",
             "excel-13-formula-65-levels.xlsx Formula 0 1",
+            // `LAMBDA(x,x+1)(1)`, a call outside the grammar (#360).
+            "ods-formulas.xlsx probes 49 2",
         ]
     );
 }
