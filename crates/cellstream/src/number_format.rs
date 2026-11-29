@@ -7,6 +7,11 @@
 //! < > =` and the space), so the built-in formats such as `# ?/?` would not
 //! parse: they are accepted here as literals, like quoted text.
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the ods Reader from 6.11")
+)]
+mod from_ods;
 mod lcids;
 mod ods;
 
