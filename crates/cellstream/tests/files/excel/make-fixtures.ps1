@@ -1354,6 +1354,113 @@ function Build-CsvProbes {
     $log['csvProbes'] = $results
 }
 
+# --- ods-formulas and ods-reopened (phase 6, 6.6) ---------------------------
+# ods-formulas: the syntax of OpenFormula as Excel writes it, one probe per
+# row of `probes` (A the id, B the formula as text, C the formula), saved in
+# xlsx and ods. ods-reopened: Excel opens the ods it saved (function-names,
+# formulas, ods-formulas) and saves them again in xlsx; the <f> of these
+# files are the oracle of the OpenFormula parser (spec §9.3), and decide which
+# Excel name a LEGACY.* or NORMDIST read from ods gets (user decision 6.6).
+function Build-OdsFormulas {
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'probes'
+    $data = $wb.Worksheets.Add([Type]::Missing, $ws); $data.Name = 'data'
+    $other = $wb.Worksheets.Add([Type]::Missing, $data); $other.Name = 'Altro foglio'
+    $apostrophe = $wb.Worksheets.Add([Type]::Missing, $other); $apostrophe.Name = "It's"
+    $s3 = $wb.Worksheets.Add([Type]::Missing, $apostrophe); $s3.Name = 'S3'
+    foreach ($sheet in @($data, $other, $apostrophe, $s3)) {
+        for ($i = 1; $i -le 3; $i++) {
+            Set-Value $sheet.Cells.Item($i, 1) ($i)
+            Set-Value $sheet.Cells.Item($i, 2) ($i + 3)
+        }
+    }
+    [void]$wb.Names.Add('Rate', '=data!$A$1')
+    [void]$wb.Names.Add('my.rate', '=data!$A$2')
+    [void]$data.Names.Add('Local', '=data!$B$1')
+    $probes = [ordered]@{
+        'local-cell'        = '=A1'
+        'local-area'        = '=SUM(A1:B2)'
+        'absolute'          = '=$A$1+A$1+$A1'
+        'other-sheet'       = '=data!A1'
+        'other-sheet-area'  = '=SUM(data!A1:B2)'
+        'sheet-quoted'      = '=''Altro foglio''!A1'
+        'sheet-apostrophe'  = '=''It''''s''!A1'
+        'sheet-3d'          = '=SUM(data:S3!A1:B2)'
+        'sheet-3d-quoted'   = '=SUM(''data:Altro foglio''!A1)'
+        'columns'           = '=SUM(A:B)'
+        'columns-sheet'     = '=SUM(data!A:B)'
+        'rows'              = '=SUM(1:2)'
+        'rows-sheet'        = '=SUM(data!$1:$2)'
+        'edge'              = '=XFD1048576'
+        'name'              = '=Rate*2'
+        'name-dot'          = '=my.rate'
+        'name-local'        = '=data!Local'
+        'union'             = '=SUM((data!A1,data!B1))'
+        'intersection'      = '=SUM(data!A1:A2 data!A2:A3)'
+        'range-op'          = '=SUM(data!A1:INDEX(data!A1:A3,2))'
+        'array'             = '=SUM({1,2;3,4})'
+        'array-mixed'       = '=INDEX({1,"a";TRUE,#N/A},2,2)'
+        'array-negative'    = '=SUM({-1,0.5})'
+        'string-quote'      = '="a""b"'
+        'string-empty'      = '=""'
+        'bool'              = '=TRUE'
+        'bool-in-call'      = '=IF(TRUE,1,0)'
+        'error'             = '=#N/A'
+        'error-ref'         = '=#REF!+1'
+        'error-ref-sheet'   = '=''Altro foglio''!#REF!'
+        'error-ref-range'   = '=SUM(A1:#REF!)'
+        'unary'             = '=-A1'
+        'unary-plus'        = '=+A1'
+        'unary-double'      = '=--A1'
+        'power'             = '=-2^2'
+        'percent'           = '=50%'
+        'compare'           = '=A1<>1'
+        'compare-le'        = '=A1<=1'
+        'concat'            = '="a"&A1'
+        'number-exponent'   = '=1E+300+1.5E-5'
+        'missing-arg'       = '=IF(A1,,1)'
+        'missing-last'      = '=IF(A1,1,)'
+        'space'             = '=SUM( A1 , A2 )'
+        'newline'           = "=1+`n2"
+        'nested'            = '=ROUND(PI(),2)'
+        'function-no-args'  = '=NOW()'
+        'future'            = '=CONCAT("a","b")'
+        'renamed'           = '=STDEV.S(A1:A3)+NORM.S.INV(0.5)'
+        'let'               = '=LET(x,1,x+1)'
+        'lambda'            = '=LAMBDA(x,x+1)(1)'
+    }
+    $row = 1
+    foreach ($id in $probes.Keys) {
+        $ws.Cells.Item($row, 1).Formula = "'$id"
+        $ws.Cells.Item($row, 2).Formula = "'" + $probes[$id]
+        try {
+            $ws.Cells.Item($row, 3).Formula2 = $probes[$id]
+        } catch {
+            $log.notes += "ods-formulas: Excel refused $id ($($probes[$id]))"
+            Write-Warning "ods-formulas: Excel refused $id"
+        }
+        $row++
+    }
+    # A spill and its reference, and an implicit intersection.
+    $ws.Range('E1').Formula2 = '=SEQUENCE(2)'
+    $ws.Range('F1').Formula2 = '=SUM(E1#)'
+    $ws.Range('G1').Formula2 = '=@A1:A3'
+    Save-All $wb 'ods-formulas' @('xlsx', 'ods')
+    $wb.Close($false)
+}
+
+function Build-OdsReopened {
+    foreach ($base in 'function-names', 'formulas', 'ods-formulas') {
+        $source = Join-Path $Out "$base.ods"
+        if (-not (Test-Path $source)) { throw "$base.ods is missing: build $base first" }
+        # UpdateLinks 0, ReadOnly: the ods stays as Excel saved it.
+        $wb = $xl.Workbooks.Open($source, 0, $true)
+        $wb.RemovePersonalInformation = $true
+        Save-As $wb "$base-reopened.xlsx" $xlOpenXMLWorkbook
+        $wb.Close($false)
+    }
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -1364,6 +1471,7 @@ $builders = [ordered]@{
     'shared-formulas' = ${function:Build-SharedFormulas}; 'array-formulas' = ${function:Build-ArrayFormulas}
     'csv-probes' = ${function:Build-CsvProbes}
     'function-names' = ${function:Build-FunctionNames}; 'number-formats' = ${function:Build-NumberFormats}
+    'ods-formulas' = ${function:Build-OdsFormulas}; 'ods-reopened' = ${function:Build-OdsReopened}
 }
 # A fixture that fails does not stop the others: its error and line go to
 # the log and to the screen, its open workbooks are closed, and the script
