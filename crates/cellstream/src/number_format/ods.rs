@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 
 use super::lcids::LANGUAGE_TAGS;
+use crate::serial::DateKind;
 use crate::{Error, ErrorKind, Result};
 
 /// `format`, a Number Format in Excel syntax, as the ods data style `name`
@@ -18,18 +19,122 @@ use crate::{Error, ErrorKind, Result};
 )]
 pub(super) fn data_style(format: &str, name: &str) -> Result<String> {
     super::validate(format)?;
-    parts(format)
-        .and_then(|parts| section_style(&parts, name))
-        .map_err(|reason| {
-            Error::new(
-                ErrorKind::InvalidValue,
-                format!("number format {format:?} cannot be written in ods: {reason}"),
-            )
-        })
+    sections_style(format, name).map_err(|reason| {
+        Error::new(
+            ErrorKind::InvalidValue,
+            format!("number format {format:?} cannot be written in ods: {reason}"),
+        )
+    })
 }
 
-/// The data style `name` of one section, or why ods cannot hold it.
-fn section_style(parts: &[Part], name: &str) -> std::result::Result<String, String> {
+/// The data style `name` of a Value written without a Number Format (spec
+/// §5.3.1, Q28): for a Date and a `DateTime`, the built-in formats 14 and 22
+/// with `number:automatic-order="true"` (ODF 1.4 Part 3 §19.340), so that
+/// the application shows them in the order of the user's language, as Excel
+/// does with the built-in identifiers; for a Duration, `[h]:mm:ss`; for a
+/// Bool (`None`), a `number:boolean-style`.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the ods Writer from 6.17")
+)]
+pub(super) fn default_style(kind: Option<DateKind>, name: &str) -> String {
+    let (format, automatic_order) = match kind {
+        None => {
+            return format!(
+                r#"<number:boolean-style style:name="{name}"><number:boolean/></number:boolean-style>"#
+            );
+        }
+        Some(DateKind::Date) => (super::built_in_format(super::DATE_FORMAT), true),
+        Some(DateKind::DateTime) => (super::built_in_format(super::DATE_TIME_FORMAT), true),
+        Some(DateKind::Duration) => (super::built_in_format(super::DURATION_FORMAT), false),
+    };
+    let style = parts(format)
+        .and_then(|parts| section_style(&parts, name, ""))
+        .unwrap_or_default();
+    if automatic_order {
+        style.replacen(
+            &format!(r#"style:name="{name}""#),
+            &format!(r#"style:name="{name}" number:automatic-order="true""#),
+            1,
+        )
+    } else {
+        style
+    }
+}
+
+/// The data styles of the sections of `format`: one per section but the
+/// last, named `{name}P0`, `{name}P1`..., then the style `name` of the last
+/// section, which applies them with a `style:map` each (ODF 1.4 Part 3
+/// §16.3), as Excel writes them: `value()>=0` for the first of 2 sections,
+/// `value()>0` and `value()<0` for the first two of 3, `value()=0` too for
+/// the third of 4; a condition (`[>100]`) replaces them on the first of 2,
+/// or on both the first two of 3. The other combinations of conditions
+/// have no form Excel shows (user decision, 6.7).
+fn sections_style(format: &str, name: &str) -> std::result::Result<String, String> {
+    let sections = super::split_sections(format)?
+        .into_iter()
+        .map(parts)
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let conditions: Vec<Option<&str>> = sections
+        .iter()
+        .map(|parts| {
+            parts.iter().find_map(|p| match p {
+                Part::Condition(condition) => Some(condition.as_str()),
+                _ => None,
+            })
+        })
+        .collect();
+    let defaults: &[&str] = match sections.len() {
+        1 => &[],
+        2 => &[">=0"],
+        3 => &[">0", "<0"],
+        _ => &[">0", "<0", "=0"],
+    };
+    let mapped = sections.len() - 1;
+    let explicit = conditions[..mapped].iter().all(Option::is_some) && mapped <= 2;
+    if conditions[mapped].is_some() || !(explicit || conditions.iter().all(Option::is_none)) {
+        return Err("its conditions have no form Excel shows in ods (#350)".into());
+    }
+    let mut out = String::new();
+    let mut maps = String::new();
+    for (k, parts) in sections[..mapped].iter().enumerate() {
+        out.push_str(&section_style(parts, &format!("{name}P{k}"), "")?);
+        maps.push_str(r#"<style:map style:condition="value()"#);
+        crate::xml::push_attribute(&mut maps, conditions[k].unwrap_or(defaults[k]));
+        let _ = write!(maps, r#"" style:apply-style-name="{name}P{k}"/>"#);
+    }
+    out.push_str(&section_style(&sections[mapped], name, &maps)?);
+    Ok(out)
+}
+
+/// `<element attributes>children</element>`, or `<element attributes/>`
+/// without children, as Excel writes an empty section.
+fn element(element: &str, attributes: &str, children: &str) -> String {
+    if children.is_empty() {
+        format!("<{element}{attributes}/>")
+    } else {
+        format!("<{element}{attributes}>{children}</{element}>")
+    }
+}
+
+/// `true` for a part of a number.
+fn is_number(part: &Part) -> bool {
+    matches!(
+        part,
+        Part::Placeholder(_)
+            | Part::Digit(_)
+            | Part::Dot
+            | Part::Comma
+            | Part::Slash
+            | Part::General
+            | Part::Exponent(_)
+    )
+}
+
+/// The data style `name` of one section, ending with `maps`, or why ods
+/// cannot hold it. A section with neither digits nor `@` is a text-style,
+/// as Excel writes `"zero"`.
+fn section_style(parts: &[Part], name: &str, maps: &str) -> std::result::Result<String, String> {
     let (symbol, language) = parts
         .iter()
         .find_map(|p| match p {
@@ -41,9 +146,9 @@ fn section_style(parts: &[Part], name: &str) -> std::result::Result<String, Stri
         .iter()
         .any(|p| matches!(p, Part::Date(..) | Part::Elapsed(..)))
     {
-        return date_style(parts, name, language);
+        return date_style(parts, name, language, maps);
     }
-    let element = if parts.contains(&Part::At) {
+    let element_name = if parts.contains(&Part::At) || !parts.iter().any(is_number) {
         "number:text-style"
     } else if parts.contains(&Part::Percent) {
         "number:percentage-style"
@@ -56,21 +161,8 @@ fn section_style(parts: &[Part], name: &str) -> std::result::Result<String, Stri
         return Err("ods has room for one fill character".into());
     }
     let mut out = String::new();
-    let _ = write!(out, r#"<{element} style:name="{name}"{language}>"#);
     push_color(&mut out, parts);
     let mut text = String::new();
-    let is_number = |p: &Part| {
-        matches!(
-            p,
-            Part::Placeholder(_)
-                | Part::Digit(_)
-                | Part::Dot
-                | Part::Comma
-                | Part::Slash
-                | Part::General
-                | Part::Exponent(_)
-        )
-    };
     let number = parts.iter().position(is_number).map(|first| {
         let mut end = parts.iter().rposition(is_number).unwrap_or(first) + 1;
         // Excel puts the text after an integer without decimals inside the
@@ -103,7 +195,7 @@ fn section_style(parts: &[Part], name: &str) -> std::result::Result<String, Stri
             _ => match part {
                 // ODF 1.4 Part 3 §16.29.9; a percentage or a text style
                 // has no symbol, only text.
-                Part::Locale { symbol, .. } if element == "number:currency-style" => {
+                Part::Locale { symbol, .. } if element_name == "number:currency-style" => {
                     push_text(&mut out, &mut text);
                     let _ = write!(out, "<number:currency-symbol{language}>");
                     crate::xml::push_text(&mut out, symbol);
@@ -119,8 +211,12 @@ fn section_style(parts: &[Part], name: &str) -> std::result::Result<String, Stri
         }
     }
     push_text(&mut out, &mut text);
-    let _ = write!(out, "</{element}>");
-    Ok(out)
+    out.push_str(maps);
+    Ok(element(
+        element_name,
+        &format!(r#" style:name="{name}"{language}"#),
+        &out,
+    ))
 }
 
 /// The colour of `parts`, if any, which comes first in a data style (ODF
@@ -139,8 +235,13 @@ fn push_color(out: &mut String, parts: &[Part]) {
 /// month or a day, otherwise a time-style. `m` is the minute right after
 /// an hour or right before a second ([ECMA-376] Part 1 18.8.31), the
 /// month elsewhere; one code is short, two long, and `mmm`/`mmmm`,
-/// `ddd`/`dddd` are the names.
-fn date_style(parts: &[Part], name: &str, language: &str) -> std::result::Result<String, String> {
+/// `ddd`/`dddd` are the names. It ends with `maps`.
+fn date_style(
+    parts: &[Part],
+    name: &str,
+    language: &str,
+    maps: &str,
+) -> std::result::Result<String, String> {
     let codes: Vec<(usize, char)> = parts
         .iter()
         .enumerate()
@@ -164,7 +265,7 @@ fn date_style(parts: &[Part], name: &str, language: &str) -> std::result::Result
     if parts.contains(&Part::General) {
         return Err("a date or time has no General in ods".into());
     }
-    let element = if date {
+    let element_name = if date {
         "number:date-style"
     } else {
         "number:time-style"
@@ -177,10 +278,6 @@ fn date_style(parts: &[Part], name: &str, language: &str) -> std::result::Result
         ""
     };
     let mut out = String::new();
-    let _ = write!(
-        out,
-        r#"<{element} style:name="{name}"{language}{truncate}>"#
-    );
     push_color(&mut out, parts);
     let mut text = String::new();
     let mut code = 0;
@@ -238,8 +335,12 @@ fn date_style(parts: &[Part], name: &str, language: &str) -> std::result::Result
         out.push_str("/>");
     }
     push_text(&mut out, &mut text);
-    let _ = write!(out, "</{element}>");
-    Ok(out)
+    out.push_str(maps);
+    Ok(element(
+        element_name,
+        &format!(r#" style:name="{name}"{language}{truncate}"#),
+        &out,
+    ))
 }
 
 /// `<number:fill-character>` for `*c` (Q26).
@@ -295,6 +396,9 @@ enum Part {
     Elapsed(char, usize),
     /// `AM/PM`.
     AmPm,
+    /// `[>100]`, as the operator and the number of a `style:condition`
+    /// after `value()`: `>100`.
+    Condition(String),
 }
 
 /// The 8 colours a Number Format names ([MS-XLS] 2.4.126 `NFPartColor`),
@@ -339,6 +443,20 @@ fn bracket(inside: &str) -> std::result::Result<Part, String> {
             symbol: symbol.into(),
             language,
         });
+    }
+    // [MS-XLS] 2.4.126 `NFPartCond`; ODF 1.4 Part 3 §19.472 writes `<>` as
+    // `!=`.
+    for (excel, odf) in [
+        ("<=", "<="),
+        ("<>", "!="),
+        (">=", ">="),
+        ("<", "<"),
+        (">", ">"),
+        ("=", "="),
+    ] {
+        if let Some(number) = inside.strip_prefix(excel) {
+            return Ok(Part::Condition(format!("{odf}{number}")));
+        }
     }
     Err(format!("[{inside}] is outside the subset that ods holds"))
 }
@@ -1194,6 +1312,161 @@ mod tests {
         }
     }
 
+    /// The rows `sections-2`, `sections-3`, `sections-4` and
+    /// `sections-hide-all` of `number-formats.ods`: the last section is the
+    /// style, the others its `style:map`, with the conditions of Excel for
+    /// 2, 3 and 4 sections; a section without digits is a text-style.
+    #[test]
+    fn sections_map_on_the_sign() {
+        let int = r#"<number:number number:decimal-places="0" number:min-decimal-places="0" number:min-integer-digits="1"/>"#;
+        let positive =
+            format!(r#"<number:number-style style:name="N1P0">{int}</number:number-style>"#);
+        let negative = format!(
+            r#"<number:number-style style:name="N1P1"><number:text>-</number:text>{int}</number:number-style>"#
+        );
+        let map = |condition: &str, k: u8| {
+            format!(
+                r#"<style:map style:condition="value(){condition}" style:apply-style-name="N1P{k}"/>"#
+            )
+        };
+        assert_eq!(
+            n1(r"0;\-0"),
+            format!(
+                r#"{positive}<number:number-style style:name="N1"><number:text>-</number:text>{int}{}</number:number-style>"#,
+                map("&gt;=0", 0)
+            )
+        );
+        assert_eq!(
+            n1(r#"0;\-0;"zero""#),
+            format!(
+                r#"{positive}{negative}<number:text-style style:name="N1"><number:text>zero</number:text>{}{}</number:text-style>"#,
+                map("&gt;0", 0),
+                map("&lt;0", 1)
+            )
+        );
+        assert_eq!(
+            n1(r#"0;\-0;"zero";"text "@"#),
+            format!(
+                r#"{positive}{negative}<number:text-style style:name="N1P2"><number:text>zero</number:text></number:text-style><number:text-style style:name="N1"><number:text>text </number:text><number:text-content/>{}{}{}</number:text-style>"#,
+                map("&gt;0", 0),
+                map("&lt;0", 1),
+                map("=0", 2)
+            )
+        );
+        assert_eq!(
+            n1(";;;"),
+            format!(
+                r#"<number:text-style style:name="N1P0"/><number:text-style style:name="N1P1"/><number:text-style style:name="N1P2"/><number:text-style style:name="N1">{}{}{}</number:text-style>"#,
+                map("&gt;0", 0),
+                map("&lt;0", 1),
+                map("=0", 2)
+            )
+        );
+    }
+
+    /// The row `condition-2` of `number-formats.ods`, and `<>` as `!=`
+    /// (ODF 1.4 Part 3 §19.472); the combinations of conditions Excel does
+    /// not show give `InvalidValue` (user decision, 6.7).
+    #[test]
+    fn conditions_replace_the_sign() {
+        assert_eq!(
+            n1(r"[>100]0.00;[<=-100]\-0.0;0"),
+            concat!(
+                r#"<number:number-style style:name="N1P0"><number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1"/></number:number-style>"#,
+                r#"<number:number-style style:name="N1P1"><number:text>-</number:text><number:number number:decimal-places="1" number:min-decimal-places="1" number:min-integer-digits="1"/></number:number-style>"#,
+                r#"<number:number-style style:name="N1"><number:number number:decimal-places="0" number:min-decimal-places="0" number:min-integer-digits="1"/><style:map style:condition="value()&gt;100" style:apply-style-name="N1P0"/><style:map style:condition="value()&lt;=-100" style:apply-style-name="N1P1"/></number:number-style>"#,
+            )
+        );
+        assert!(n1("[<>0]0;0.0").contains(r#"style:condition="value()!=0""#));
+        for format in [
+            r"0;[<0]\-0.0",
+            "[>100]0;[<-100]0.0",
+            "[>100]0;0.0;0.00",
+            "[>100]0;[<0]0.0;0;@",
+            "[>100]General",
+        ] {
+            let error = data_style(format, "N1").unwrap_err();
+            assert_eq!(error.kind(), crate::ErrorKind::InvalidValue, "{format}");
+        }
+    }
+
+    /// The rows of `number-formats.ods` that Excel writes differently, and
+    /// why.
+    const DIFFERENCES: [(&str, &str); 3] = [
+        (
+            "time-hm",
+            "Excel shows its built-in format 20 with long hours in Italian",
+        ),
+        (
+            "pad-accounting",
+            "Excel writes its built-in format 40 in Italian, with - for the parentheses",
+        ),
+        ("currency-no-lcid", "Excel gives [$€] its own language"),
+    ];
+
+    /// The rows outside the subset: `out-…` (#350), and `lang-unknown`,
+    /// whose `[$-1FFF]` Excel keeps as `[$]`.
+    fn outside(id: &str) -> bool {
+        id.starts_with("out-") || id == "lang-unknown"
+    }
+
+    /// The oracle: each Number Format of the fixture `number-formats`
+    /// against the data style Excel writes for it in the ods
+    /// (`number-formats-dump.txt`, from `scripts/number_formats_dump.py`).
+    #[test]
+    fn data_styles_match_excel() {
+        let dump = include_str!("../../tests/files/excel/number-formats-dump.txt");
+        let mut differences = Vec::new();
+        for line in dump.lines() {
+            let mut fields = line.split('\t');
+            let (Some(id), Some(format), Some(excel)) =
+                (fields.next(), fields.next(), fields.next())
+            else {
+                panic!("a line of the dump has fewer than 3 fields: {line}");
+            };
+            let ours = data_style(format, "N");
+            if outside(id) {
+                assert_eq!(
+                    ours.map_err(|error| error.kind()),
+                    Err(crate::ErrorKind::InvalidValue),
+                    "{id}: {format}"
+                );
+                continue;
+            }
+            let ours = ours.unwrap_or_else(|error| panic!("{id}: {error}"));
+            if DIFFERENCES.iter().any(|(different, _)| *different == id) {
+                assert_ne!(ours, excel, "{id} is no longer a difference");
+                differences.push(id);
+            } else {
+                assert_eq!(ours, excel, "{id}: {format}");
+            }
+        }
+        assert_eq!(differences.len(), DIFFERENCES.len(), "{differences:?}");
+    }
+
+    /// Q28: a Date or a `DateTime` without a Number Format shows in the
+    /// order of the user's language, as Excel shows its built-in 14 and
+    /// 22; a Duration counts past 24 hours; a Bool shows as a Bool.
+    #[test]
+    fn default_data_styles() {
+        assert_eq!(
+            default_style(Some(DateKind::Date), "N1"),
+            r#"<number:date-style style:name="N1" number:automatic-order="true"><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/><number:text>-</number:text><number:year/></number:date-style>"#
+        );
+        assert_eq!(
+            default_style(Some(DateKind::DateTime), "N1"),
+            r#"<number:date-style style:name="N1" number:automatic-order="true"><number:month/><number:text>/</number:text><number:day/><number:text>/</number:text><number:year/><number:text> </number:text><number:hours/><number:text>:</number:text><number:minutes number:style="long"/></number:date-style>"#
+        );
+        assert_eq!(
+            default_style(Some(DateKind::Duration), "N1"),
+            r#"<number:time-style style:name="N1" number:truncate-on-overflow="false"><number:hours/><number:text>:</number:text><number:minutes number:style="long"/><number:text>:</number:text><number:seconds number:style="long"/></number:time-style>"#
+        );
+        assert_eq!(
+            default_style(None, "N1"),
+            r#"<number:boolean-style style:name="N1"><number:boolean/></number:boolean-style>"#
+        );
+    }
+
     /// The row `percent-dec2` of `number-formats.ods`.
     #[test]
     fn a_percent_sign_gives_a_percentage_style() {
@@ -1274,6 +1547,14 @@ mod tests {
                 Some(attributes),
                 "{lcid:X}"
             );
+        }
+    }
+
+    proptest::proptest! {
+        // No Number Format makes the translation panic.
+        #[test]
+        fn data_style_never_panics(format in "[0-9#?.,%E+\\-/@;\\[\\]$hmsdyAPMGeneral\"\\\\_*<>= €]{0,30}") {
+            let _ = data_style(&format, "N1");
         }
     }
 }
