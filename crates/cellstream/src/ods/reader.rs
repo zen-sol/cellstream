@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read, Seek};
 
+use super::styles::CellStyles;
 use super::{OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
@@ -46,6 +47,8 @@ pub struct Reader<R> {
     charge: Charge,
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
+    /// The cell styles, in the Memory Budget for the life of the Reader.
+    styles: CellStyles,
 }
 
 impl<R> fmt::Debug for Reader<R> {
@@ -82,6 +85,7 @@ impl<R: Read + Seek> Reader<R> {
         if !zip.has(CONTENT) {
             return Err(corrupt(CONTENT, "the part is missing"));
         }
+        let styles = CellStyles::read(&mut zip, &mut budget)?;
         let tables = Tables::read(&mut zip, &mut budget)?;
         Ok(Self {
             zip,
@@ -90,6 +94,7 @@ impl<R: Read + Seek> Reader<R> {
             positions: tables.positions,
             charge: tables.charge,
             selected: None,
+            styles,
         })
     }
 
@@ -140,10 +145,21 @@ impl<R> Reader<R> {
     pub(crate) fn merged_ranges(&mut self) -> Result<&[CellRange]> {
         Err(not_yet("the merged ranges"))
     }
+}
 
-    /// The default Style, until the styles are read (6.11).
-    pub(crate) fn style(&self, _id: StyleId) -> &Style {
-        &DEFAULT_STYLE
+impl<R> Reader<R> {
+    /// The Style `id` of a Cell, holding only what differs from the default
+    /// of the Workbook; an id that names no Style gives the default (spec
+    /// §5.3, §8.4).
+    pub(crate) fn style(&self, id: StyleId) -> &Style {
+        self.styles.style(id).unwrap_or(&DEFAULT_STYLE)
+    }
+
+    /// The [`StyleId`] of the cell style `name`, the default for a style
+    /// that does not exist (spec §9.3).
+    #[cfg_attr(not(test), expect(dead_code, reason = "used by next_row (6.12)"))]
+    pub(crate) fn style_id(&self, name: &str) -> StyleId {
+        self.styles.id(name)
     }
 }
 
@@ -723,5 +739,147 @@ mod tests {
             assert_eq!(error.kind(), ErrorKind::Usage);
         }
         reader.select_sheet(0).unwrap();
+    }
+
+    /// A `styles.xml` with the font faces `faces` and the common styles
+    /// `styles` (ODF 1.4 Part 3 §3.1.3.3).
+    fn styles_part(faces: &str, styles: &str) -> String {
+        format!(
+            r#"<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0"><office:font-face-decls>{faces}</office:font-face-decls><office:styles>{styles}</office:styles></office:document-styles>"#
+        )
+    }
+
+    fn with_styles(faces: &str, styles: &str) -> Cursor<Vec<u8>> {
+        zip(&[
+            ("mimetype", SPREADSHEET),
+            ("styles.xml", &styles_part(faces, styles)),
+            ("content.xml", CONTENT),
+        ])
+    }
+
+    /// The Style of the cell style `name`.
+    fn style_of(reader: &Reader<Cursor<Vec<u8>>>, name: &str) -> crate::Style {
+        reader.style(reader.style_id(name)).clone()
+    }
+
+    // ODF 1.4 Part 3 §16.2, §16.4; spec §5.3, §9.3 (Q4): a common style
+    // starts from its parent, also one written after it, and the default
+    // style below them all; the default of the Workbook is the default
+    // style with "Default", and a Style holds only what differs from it.
+    #[test]
+    fn common_styles_inherit_from_their_parents() {
+        let faces = r#"<style:font-face style:name="Sans" svg:font-family="'Liberation Sans'"/>"#;
+        let styles = r#"<style:style style:name="Heading1" style:family="table-cell" style:parent-style-name="Heading"><style:text-properties fo:font-style="italic"/></style:style>
+            <style:default-style style:family="table-cell"><style:text-properties style:font-name="Sans" fo:font-size="10pt"/></style:default-style>
+            <style:style style:name="Default" style:family="table-cell"><style:text-properties fo:font-size="11pt"/></style:style>
+            <style:style style:name="Heading" style:family="table-cell" style:parent-style-name="Default"><style:text-properties fo:font-weight="bold" fo:font-size="12pt"/></style:style>
+            <style:style style:name="Plain" style:family="table-cell"><style:table-cell-properties fo:wrap-option="wrap"/></style:style>"#;
+        let reader = open(with_styles(faces, styles)).unwrap();
+        assert_eq!(style_of(&reader, "Default"), crate::Style::default());
+        let mut heading = crate::Style::default();
+        heading.font.bold = Some(true);
+        heading.font.size = Some(12.0);
+        assert_eq!(style_of(&reader, "Heading"), heading);
+        heading.font.italic = Some(true);
+        assert_eq!(style_of(&reader, "Heading1"), heading);
+        // Without a parent, the default style alone: 10 points, not 11.
+        let mut plain = crate::Style::default();
+        plain.font.size = Some(10.0);
+        plain.wrap_text = Some(true);
+        assert_eq!(style_of(&reader, "Plain"), plain);
+    }
+
+    // Spec §9.3 (user decision in 6.11): the chain of parents stops at a
+    // parent that does not exist, as Excel cites "Default" without writing
+    // it, or that it has already met; a missing style is the default.
+    #[test]
+    fn the_chain_stops_at_a_missing_or_repeated_parent() {
+        let styles = r#"<style:default-style style:family="table-cell"><style:table-cell-properties fo:wrap-option="wrap"/></style:default-style>
+            <style:style style:name="Orphan" style:family="table-cell" style:parent-style-name="Default"><style:text-properties fo:font-weight="bold"/></style:style>
+            <style:style style:name="A" style:family="table-cell" style:parent-style-name="B"><style:text-properties fo:font-style="italic"/></style:style>
+            <style:style style:name="B" style:family="table-cell" style:parent-style-name="A"><style:text-properties fo:font-style="normal" fo:font-weight="bold"/></style:style>
+            <style:style style:name="C" style:family="table-cell" style:parent-style-name="A"><style:text-properties fo:font-size="9pt"/></style:style>"#;
+        let reader = open(with_styles("", styles)).unwrap();
+        let mut bold = crate::Style::default();
+        bold.font.bold = Some(true);
+        assert_eq!(style_of(&reader, "Orphan"), bold);
+        // A: B, then A over it; B: A, then B over it; C: B, A, then C.
+        let mut a = bold.clone();
+        a.font.italic = Some(true);
+        assert_eq!(style_of(&reader, "A"), a);
+        let mut b = bold;
+        b.font.italic = Some(false);
+        assert_eq!(style_of(&reader, "B"), b);
+        let mut c = a;
+        c.font.size = Some(9.0);
+        assert_eq!(style_of(&reader, "C"), c);
+        assert_eq!(style_of(&reader, "Missing"), crate::Style::default());
+    }
+
+    // The common styles of LibreOffice: "Heading 1" over "Heading" over
+    // "Default", whose font is the default of the Workbook; the default
+    // style wraps the text and "Heading" does not.
+    #[test]
+    fn libreoffice_common_styles_inherit() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/files/libreoffice/styles.ods"
+        );
+        let file = std::fs::File::open(path).unwrap();
+        let reader = Reader::open(file, ReadOptions::default()).unwrap();
+        let style = reader.style(reader.style_id("Heading_20_1"));
+        let mut expected = crate::Style::default();
+        expected.font.bold = Some(true);
+        expected.font.italic = Some(false);
+        expected.font.size = Some(18.0);
+        expected.wrap_text = Some(false);
+        expected.shrink_to_fit = Some(false);
+        assert_eq!(*style, expected);
+        assert_eq!(
+            *reader.style(reader.style_id("Default")),
+            crate::Style::default()
+        );
+    }
+
+    // ODF 1.4 Part 3 §3.1.3.3: `styles.xml` that is not well formed, or
+    // with another root, is broken; without it the package reads.
+    #[test]
+    fn broken_styles_are_corrupt_when_opening() {
+        for broken in [
+            "<office:document-styles",
+            r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"/>"#,
+            &styles_part(
+                "",
+                r#"<style:style style:name="A" style:family="table-cell"><style:text-properties x:y="1"/></style:style>"#,
+            ),
+        ] {
+            let error = open_error(zip(&[
+                ("mimetype", SPREADSHEET),
+                ("styles.xml", broken),
+                ("content.xml", CONTENT),
+            ]));
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{broken}");
+            assert_eq!(error.location().part(), Some("styles.xml"), "{broken}");
+        }
+        let reader = open(package(SPREADSHEET)).unwrap();
+        assert_eq!(style_of(&reader, "Default"), crate::Style::default());
+    }
+
+    // Spec §10.1, CONTRIBUTING: the styles grow with the file, so they count
+    // in the Memory Budget.
+    #[test]
+    fn the_styles_count_in_the_memory_budget() {
+        let mut styles = String::new();
+        for i in 0..2000 {
+            let _ = write!(
+                styles,
+                r#"<style:style style:name="s{i}" style:family="table-cell"><style:text-properties style:font-name="{}"/></style:style>"#,
+                "f".repeat(500)
+            );
+        }
+        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let error = Reader::open(with_styles("", &styles), options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("styles.xml"));
     }
 }

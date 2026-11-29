@@ -294,6 +294,116 @@ impl Element<'_> {
     }
 }
 
+impl Element<'_> {
+    /// A copy of the element that outlives the event, with its attributes
+    /// already resolved and normalized; namespace declarations are left
+    /// out.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] as [`Element::attribute`].
+    pub(crate) fn to_owned_element(&self) -> Result<OwnedElement> {
+        let (namespace, local) = self.resolver.resolve_element(self.start.name());
+        let mut attributes = Vec::new();
+        for attribute in self.start.attributes() {
+            let attribute = attribute.map_err(|error| self.corrupt(&error))?;
+            if attribute.key.as_namespace_binding().is_some() {
+                continue;
+            }
+            let (resolved, name) = match self.resolver.resolve_attribute(attribute.key) {
+                (ResolveResult::Unknown(prefix), _) => {
+                    return Err(self.corrupt(&format!("the prefix {prefix:?} is not declared")));
+                }
+                resolved => resolved,
+            };
+            let value = attribute
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .map_err(|error| self.corrupt(&error))?;
+            attributes.push((
+                namespace_of(&resolved),
+                name.as_ref().to_owned(),
+                value.into_owned(),
+            ));
+        }
+        Ok(OwnedElement {
+            namespace: namespace_of(&namespace),
+            local: local.as_ref().to_owned(),
+            attributes,
+        })
+    }
+}
+
+/// The namespace URI of a resolved name, if it has one.
+fn namespace_of(resolved: &ResolveResult<'_>) -> Option<String> {
+    match resolved {
+        ResolveResult::Bound(namespace) => Some(namespace.as_ref().to_owned()),
+        _ => None,
+    }
+}
+
+/// An element kept after its event: its namespace, local name and
+/// attributes, each with its namespace, local name and value.
+#[derive(Debug, Clone)]
+pub(crate) struct OwnedElement {
+    namespace: Option<String>,
+    local: String,
+    attributes: Vec<(Option<String>, String, String)>,
+}
+
+impl OwnedElement {
+    /// The bytes of its strings, for the Memory Budget.
+    pub(crate) fn bytes(&self) -> usize {
+        let strings = |namespace: &Option<String>, local: &String| {
+            namespace.as_ref().map_or(0, String::len) + local.len()
+        };
+        strings(&self.namespace, &self.local)
+            + self
+                .attributes
+                .iter()
+                .map(|(namespace, local, value)| strings(namespace, local) + value.len())
+                .sum::<usize>()
+    }
+}
+
+/// What a reader asks of an element: its name and its attributes, from an
+/// [`Element`] of the current event or from an [`OwnedElement`].
+pub(crate) trait Attributes {
+    /// Whether the element is `local` in the namespace `namespace`.
+    fn is(&self, namespace: &str, local: &str) -> bool;
+
+    /// The value of the attribute `local` in the namespace `namespace` (none
+    /// for an attribute without prefix).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for attributes that are not well formed.
+    fn attribute(&self, namespace: Option<&str>, local: &str) -> Result<Option<Cow<'_, str>>>;
+}
+
+impl Attributes for Element<'_> {
+    fn is(&self, namespace: &str, local: &str) -> bool {
+        Element::is(self, namespace, local)
+    }
+
+    fn attribute(&self, namespace: Option<&str>, local: &str) -> Result<Option<Cow<'_, str>>> {
+        Element::attribute(self, namespace, local)
+    }
+}
+
+impl Attributes for OwnedElement {
+    fn is(&self, namespace: &str, local: &str) -> bool {
+        self.local == local && self.namespace.as_deref() == Some(namespace)
+    }
+
+    fn attribute(&self, namespace: Option<&str>, local: &str) -> Result<Option<Cow<'_, str>>> {
+        Ok(self
+            .attributes
+            .iter()
+            .find(|(found, name, _)| name == local && found.as_deref() == namespace)
+            .map(|(_, _, value)| Cow::Borrowed(value.as_str())))
+    }
+}
+
 /// Whether a resolved name is in `namespace` (none: without namespace).
 fn in_namespace(resolved: &ResolveResult<'_>, namespace: Option<&str>) -> bool {
     match (resolved, namespace) {

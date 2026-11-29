@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::xml_reader::Element;
+use crate::xml_reader::{Attributes, Element};
 use crate::{Border, BorderStyle, Borders, Color, HAlign, Result, Style, Underline, VAlign};
 
 /// The namespace of the style properties.
@@ -21,10 +21,6 @@ const CSS3T_NS: &str = "http://www.w3.org/TR/css3-text/";
 /// properties set them. A style starts from a copy of the properties of
 /// its parent, then applies its own (§16.2).
 #[derive(Debug, Clone, Default)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the ods Reader from 6.11")
-)]
 pub(crate) struct Properties {
     /// The attributes that translate one by one.
     style: Style,
@@ -57,10 +53,6 @@ pub(crate) struct Properties {
 /// # Errors
 ///
 /// [`crate::ErrorKind::Corrupt`] for attributes that are not well formed.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the ods Reader from 6.11")
-)]
 pub(crate) fn font_face(element: &Element<'_>) -> Result<Option<(String, String)>> {
     if !element.is(STYLE_NS, "font-face") {
         return Ok(None);
@@ -84,10 +76,6 @@ enum Vertical {
     Align(VAlign),
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the ods Reader from 6.11")
-)]
 impl Properties {
     /// Applies the attributes of `element`, if it is an element of
     /// properties of a cell style; `faces` maps the name of each
@@ -99,7 +87,7 @@ impl Properties {
     /// formed.
     pub(crate) fn apply(
         &mut self,
-        element: &Element<'_>,
+        element: &impl Attributes,
         faces: &BTreeMap<String, String>,
     ) -> Result<()> {
         if element.is(STYLE_NS, "text-properties") {
@@ -113,7 +101,7 @@ impl Properties {
     }
 
     /// `style:table-cell-properties` (§17.18).
-    fn cell_properties(&mut self, element: &Element<'_>) -> Result<()> {
+    fn cell_properties(&mut self, element: &impl Attributes) -> Result<()> {
         let borders = &mut self.style.borders;
         // §20.183: fo:border sets the four sides, a side attribute wins.
         if let Some(line) = element.attribute(Some(FO_NS), "border")? {
@@ -215,7 +203,7 @@ impl Properties {
     }
 
     /// `style:paragraph-properties` (§17.6).
-    fn paragraph_properties(&mut self, element: &Element<'_>) -> Result<()> {
+    fn paragraph_properties(&mut self, element: &impl Attributes) -> Result<()> {
         if let Some(align) = element.attribute(Some(FO_NS), "text-align")? {
             // §20.223
             self.text_align = match align.as_ref() {
@@ -236,7 +224,7 @@ impl Properties {
     /// `-asian` nor `-complex`.
     fn text_properties(
         &mut self,
-        element: &Element<'_>,
+        element: &impl Attributes,
         faces: &BTreeMap<String, String>,
     ) -> Result<()> {
         let font = &mut self.style.font;
