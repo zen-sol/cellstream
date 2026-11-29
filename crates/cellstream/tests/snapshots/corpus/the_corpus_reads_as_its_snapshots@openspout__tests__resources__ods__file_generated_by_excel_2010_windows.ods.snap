@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/ods/file_generated_by_excel_2010_windows.ods
+---
+error UnsupportedFormat: reading Ods is not available yet

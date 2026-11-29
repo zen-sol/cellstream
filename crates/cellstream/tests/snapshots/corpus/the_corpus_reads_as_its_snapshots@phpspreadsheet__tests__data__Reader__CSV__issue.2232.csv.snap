@@ -1,0 +1,29 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/CSV/issue.2232.csv
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(2.0) None s0
+cell 0 0 2 Number(3.0) None s0
+cell 0 1 0 String("a") None s0
+cell 0 1 1 Bool(false) None s0
+cell 0 1 2 String("b") None s0
+cell 0 2 0 String("cc") None s0
+cell 0 2 1 Bool(true) None s0
+cell 0 2 2 String("cc") None s0
+cell 0 3 0 String("dd") None s0
+cell 0 3 1 String("Faux") None s0
+cell 0 3 2 String("ee") None s0
+cell 0 4 0 String("ff") None s0
+cell 0 4 1 String("Vrai") None s0
+cell 0 4 2 String("gg") None s0

@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/ods/sheet_with_whitespaces_as_xml.ods
+---
+error UnsupportedFormat: reading Ods is not available yet

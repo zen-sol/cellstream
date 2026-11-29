@@ -1,0 +1,29 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/CSV/line_break_in_enclosure_with_escaped_quotes.csv
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Name") None s0
+cell 0 0 1 String("Copy") None s0
+cell 0 0 2 String("URL") None s0
+cell 0 1 0 String("Test") None s0
+cell 0 1 1 String("This is a \"test csv file\"\nwith both \"line breaks\"\nand \"escaped\nquotes\" that breaks\nthe delimiters") None s0
+cell 0 1 2 String("http://google.com") None s0
+cell 0 2 0 String("Test") None s0
+cell 0 2 1 String("This is a \"test csv file\"\nwith both \"line breaks\"\nand \"escaped\nquotes\" that breaks\nthe delimiters") None s0
+cell 0 2 2 String("http://google.com") None s0
+cell 0 3 0 String("Test") None s0
+cell 0 3 1 String("This is a \"test csv file\"\nwith both \"line breaks\"\nand \"escaped\nquotes\" that breaks\nthe delimiters") None s0
+cell 0 3 2 String("http://google.com") None s0
+cell 0 4 0 String("Test") None s0
+cell 0 4 1 String("This is a \"test csv file\"\nwith both \"line breaks\"\nand \"escaped\nquotes\" that breaks\nthe delimiters") None s0
+cell 0 4 2 String("http://google.com") None s0

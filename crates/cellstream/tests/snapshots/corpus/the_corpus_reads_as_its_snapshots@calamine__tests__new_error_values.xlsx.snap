@@ -1,0 +1,42 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/new_error_values.xlsx
+---
+property title None
+property subject None
+property author Some("Alex Ley")
+property keywords None
+property description None
+property last_modified_by Some("Alex Ley")
+property created Some(Timestamp { seconds: 1793540081 })
+property modified Some(Timestamp { seconds: 1793540252 })
+sheet 0 Excel Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Error") None s0
+cell 0 0 1 String("Value") None s0
+cell 0 1 0 String("#SPILL!") None s0
+cell 0 1 1 Error(Spill) Some("=SEQUENCE(1,2)") s0
+cell 0 1 2 String("blocker") None s0
+cell 0 2 0 String("#CALC!") None s0
+cell 0 2 1 Error(Calc) Some("=LAMBDA(x,x)") s0
+sheet 1 Cached Visible
+cell 1 0 0 String("Error") None s0
+cell 1 0 1 String("Value") None s0
+cell 1 1 0 String("#SPILL!") None s0
+cell 1 1 1 Error(Spill) None s0
+cell 1 2 0 String("#CALC!") None s0
+cell 1 2 1 Error(Calc) None s0
+cell 1 3 0 String("#FIELD!") None s0
+cell 1 3 1 Error(Field) None s0
+cell 1 4 0 String("#BLOCKED!") None s0
+cell 1 4 1 Error(Blocked) None s0
+cell 1 5 0 String("#CONNECT!") None s0
+cell 1 5 1 Error(Connect) None s0
+cell 1 6 0 String("#BUSY!") None s0
+cell 1 6 1 Error(Busy) None s0
+cell 1 7 0 String("#UNKNOWN!") None s0
+cell 1 7 1 Error(Unknown) None s0
+cell 1 8 0 String("#PYTHON!") None s0
+cell 1 8 1 Error(Other("#PYTHON!")) None s0
+cell 1 9 0 String("#GETTING_DATA") None s0
+cell 1 9 1 Error(GettingData) None s0

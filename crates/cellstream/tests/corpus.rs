@@ -1,4 +1,4 @@
-//! Spec §12: every xlsx, xlsm, xls and csv of the corpus reads as its `insta`
+//! Spec §12: every xlsx, xlsm, xls, ods and csv of the corpus reads as its `insta`
 //! snapshot, a typed dump of the Workbook; a file that fails ends with the
 //! error, so that a `Corrupt` is a case to look at, not a broken test.
 //! Runs only when `cargo xtask corpus fetch` has filled `corpus/files/`.
@@ -81,7 +81,7 @@ fn the_corpus_reads_as_its_snapshots() {
     settings.bind(|| {
         insta::glob!(
             "../../../corpus/files",
-            "**/*.{xlsx,xlsm,xls,csv}",
+            "**/*.{xlsx,xlsm,xls,ods,csv}",
             |path| {
                 insta::assert_snapshot!(snapshot(path));
             }

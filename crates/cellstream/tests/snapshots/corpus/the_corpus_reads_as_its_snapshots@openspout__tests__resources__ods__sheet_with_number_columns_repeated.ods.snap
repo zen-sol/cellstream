@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/openspout/tests/resources/ods/sheet_with_number_columns_repeated.ods
+---
+error UnsupportedFormat: reading Ods is not available yet

@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/CSV/premiere.win1252.csv
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+error Corrupt: the csv has bytes that are not valid UTF-8 (sheet 'Sheet1', cell A1, line 1)

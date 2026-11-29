@@ -303,7 +303,7 @@ fn the_fixtures_read_the_same_with_the_smallest_budget() {
 #[test]
 fn the_corpus_reads_the_same_with_the_smallest_budget() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/files");
-    let corpus = files(&dir, &["xlsx", "xlsm", "xls", "csv"]);
+    let corpus = files(&dir, &["xlsx", "xlsm", "xls", "ods", "csv"]);
     if corpus.is_empty() {
         return;
     }
