@@ -1,8 +1,10 @@
 //! ods data style → Number Format (spec §5.3.1; ODF 1.4 Part 3 §16.29).
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::io::BufRead;
 
+use super::lcids::LANGUAGE_TAGS;
 use super::ods::COLORS;
 use crate::Result;
 use crate::memory::{Charge, MemoryBudget};
@@ -25,9 +27,18 @@ const LOEXT_NS: &str = "urn:org:documentfoundation:names:experimental:office:xml
 /// `styles.xml` and `content.xml`, each already in Excel syntax.
 #[derive(Debug, Default)]
 pub(crate) struct DataStyles {
-    styles: BTreeMap<String, Option<String>>,
+    styles: BTreeMap<String, Style>,
     /// The bytes of `styles` in the Memory Budget.
     charge: Charge,
+}
+
+/// One data style: its section, `None` if the translator cannot read it,
+/// and its `style:map`, each the condition and the name of the style it
+/// applies (ODF 1.4 Part 3 §16.3).
+#[derive(Debug)]
+struct Style {
+    section: Option<String>,
+    maps: Vec<(String, String)>,
 }
 
 /// The element that opens a data style, with what the translator needs of
@@ -40,6 +51,11 @@ pub(crate) struct Opening {
     /// Whether it is a `number:time-style` that counts past 24 hours or
     /// 60 minutes (§19.369).
     elapsed: bool,
+    /// The LCID of its language, if the table has it.
+    language: Option<u16>,
+    /// Whether it shows the numerals of another script (§19.366), which
+    /// the translator cannot read.
+    transliterated: bool,
 }
 
 impl DataStyles {
@@ -66,11 +82,17 @@ impl DataStyles {
             && element
                 .attribute(Some(NUMBER_NS), "truncate-on-overflow")?
                 .is_some_and(|truncate| truncate == "false");
+        let language = lcid_of(element)?;
+        let transliterated = element
+            .attribute(Some(NUMBER_NS), "transliteration-format")?
+            .is_some();
         let name = element.attribute(Some(STYLE_NS), "name")?;
         Ok(name.map(|name| Opening {
             name: name.into_owned(),
             percentage,
             elapsed,
+            language,
+            transliterated,
         }))
     }
 
@@ -90,10 +112,18 @@ impl DataStyles {
     ) -> Result<()> {
         let mut depth = 0_usize;
         let mut nodes = Vec::new();
+        let mut maps = Vec::new();
         loop {
             match xml.next(budget)? {
                 XmlEvent::Start(element) => {
-                    if depth == 0 {
+                    if depth == 0 && element.is(STYLE_NS, "map") {
+                        let condition = element.attribute(Some(STYLE_NS), "condition")?;
+                        let apply = element.attribute(Some(STYLE_NS), "apply-style-name")?;
+                        maps.push((
+                            condition.unwrap_or_default().into_owned(),
+                            apply.unwrap_or_default().into_owned(),
+                        ));
+                    } else if depth == 0 {
                         nodes.push(Node::of(&element)?);
                     } else if let (1, Some(Node::Number { embedded, .. })) =
                         (depth, nodes.last_mut())
@@ -121,7 +151,9 @@ impl DataStyles {
                 XmlEvent::Text(text) => match (depth, nodes.last_mut()) {
                     (
                         1,
-                        Some(Node::Text(content) | Node::Fill(content) | Node::Currency(content)),
+                        Some(
+                            Node::Text(content) | Node::Fill(content) | Node::Currency(content, _),
+                        ),
                     ) => {
                         content.push_str(&text);
                     }
@@ -136,22 +168,65 @@ impl DataStyles {
             }
         }
         let section = section(&nodes, &opening);
-        self.charge.add(
-            budget,
-            opening.name.len() + section.as_ref().map_or(0, String::len),
-        )?;
-        self.styles.insert(opening.name, section);
+        let bytes = maps
+            .iter()
+            .map(|(condition, apply)| condition.len() + apply.len())
+            .sum::<usize>()
+            + opening.name.len()
+            + section.as_ref().map_or(0, String::len);
+        self.charge.add(budget, bytes)?;
+        self.styles.insert(opening.name, Style { section, maps });
         Ok(())
     }
 
     /// The Number Format of the data style `name`, `General` for a style
     /// that is missing or that the translator cannot read (spec §5.3.1).
+    /// The styles its `style:map` apply come before its own section, as
+    /// Excel writes them: `value()>=0` for the first of 2 sections,
+    /// `value()>0` and `value()<0` for the first two of 3, `value()=0`
+    /// too for the third of 4; one or two other conditions go in the
+    /// sections they apply (`[>100]`).
     pub(crate) fn number_format(&self, name: &str) -> String {
-        self.styles
-            .get(name)
-            .cloned()
-            .flatten()
+        self.sections(name)
+            .filter(|format| super::validate(format).is_ok())
             .unwrap_or_else(|| "General".to_owned())
+    }
+
+    fn sections(&self, name: &str) -> Option<String> {
+        let style = self.styles.get(name)?;
+        let base = style.section.as_deref()?;
+        let defaults: &[&str] = match style.maps.len() {
+            0 => return Some(base.to_owned()),
+            1 => &[">=0"],
+            2 => &[">0", "<0"],
+            3 => &[">0", "<0", "=0"],
+            _ => return None,
+        };
+        let conditions = style
+            .maps
+            .iter()
+            .map(|(condition, _)| condition_of(condition))
+            .collect::<Option<Vec<_>>>()?;
+        let excel = conditions.iter().zip(defaults).all(|(c, d)| c == d);
+        if !excel && conditions.len() > 2 {
+            return None;
+        }
+        let mut format = String::new();
+        for ((_, apply), condition) in style.maps.iter().zip(&conditions) {
+            let mapped = self.styles.get(apply)?;
+            if !mapped.maps.is_empty() {
+                return None;
+            }
+            if !excel {
+                format.push('[');
+                format.push_str(condition);
+                format.push(']');
+            }
+            format.push_str(mapped.section.as_deref()?);
+            format.push(';');
+        }
+        format.push_str(base);
+        Some(format)
     }
 
     /// Gives back to `budget` what the styles hold.
@@ -202,8 +277,9 @@ enum Node {
     TextContent,
     /// `<number:fill-character>` (§16.29.5).
     Fill(String),
-    /// `<number:currency-symbol>` (§16.29.9).
-    Currency(String),
+    /// `<number:currency-symbol>` (§16.29.9), with the LCID of its own
+    /// language.
+    Currency(String, Option<u16>),
     /// A part of a date or a time (§16.29.12–§16.29.22): `number:style`
     /// long, and `number:textual` for a month.
     Date {
@@ -315,7 +391,7 @@ impl Node {
         } else if element.is(NUMBER_NS, "fill-character") {
             Self::Fill(String::new())
         } else if element.is(NUMBER_NS, "currency-symbol") {
-            Self::Currency(String::new())
+            Self::Currency(String::new(), lcid_of(element)?)
         } else if let Some(&(_, unit)) =
             UNITS.iter().find(|(local, _)| element.is(NUMBER_NS, local))
         {
@@ -346,6 +422,60 @@ impl Node {
             Self::Unknown
         })
     }
+}
+
+/// The LCID of the language that `element` names with `number:language`,
+/// `number:script` and `number:country`, or with the whole tag in
+/// `number:rfc-language-tag` (ODF 1.4 Part 3 §19.351, §19.360, §19.361,
+/// §19.342), from the table of [MS-LCID] 2.2: a tag as it is there before
+/// one without its sort suffix, so that `es-ES` is 0x0C0A and not
+/// 0x040A, `es-ES_tradnl`. `None` without a language, or for one outside
+/// the table (spec §5.3.1, Q27).
+fn lcid_of(element: &Element<'_>) -> Result<Option<u16>> {
+    let attribute = |local: &str| element.attribute(Some(NUMBER_NS), local);
+    let tag = if let Some(tag) = attribute("rfc-language-tag")? {
+        tag.into_owned()
+    } else {
+        let Some(language) = attribute("language")? else {
+            return Ok(None);
+        };
+        let mut tag = language.into_owned();
+        for local in ["script", "country"] {
+            if let Some(subtag) = attribute(local)? {
+                tag.push('-');
+                tag.push_str(&subtag);
+            }
+        }
+        tag
+    };
+    let find = |unsorted: bool| {
+        LANGUAGE_TAGS.iter().find(|(_, known)| {
+            let known = if unsorted {
+                known.split('_').next().unwrap_or(known)
+            } else {
+                known
+            };
+            known.eq_ignore_ascii_case(&tag)
+        })
+    };
+    Ok(find(false).or_else(|| find(true)).map(|&(lcid, _)| lcid))
+}
+
+/// The condition of a Number Format (`>=0`) for `condition`, the
+/// `style:condition` of a `style:map` (ODF 1.4 Part 3 §19.472): `value()`,
+/// an operator and a number that [MS-XLS] 2.4.126 `NFPartCondNum` holds;
+/// `!=` is `<>`. `None` for any other condition.
+fn condition_of(condition: &str) -> Option<String> {
+    let condition: String = condition.chars().filter(|c| !c.is_whitespace()).collect();
+    let rest = condition.strip_prefix("value()")?;
+    let (operator, number) = ["<=", ">=", "!=", "<", ">", "="]
+        .iter()
+        .find_map(|operator| Some((*operator, rest.strip_prefix(operator)?)))?;
+    if !super::is_condition_number(number) {
+        return None;
+    }
+    let operator = if operator == "!=" { "<>" } else { operator };
+    Some(format!("{operator}{number}"))
 }
 
 /// A part of a date or a time.
@@ -392,6 +522,9 @@ fn thousands(factor: &str) -> Option<usize> {
 /// `None` if the translator cannot read one of them. In a percentage
 /// style, `%` is the percent sign.
 fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
+    if opening.transliterated {
+        return None;
+    }
     let units: Vec<Unit> = nodes
         .iter()
         .filter_map(|node| match node {
@@ -400,6 +533,8 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
         })
         .collect();
     let mut code = 0;
+    let mut color = None;
+    let mut symbol = false;
     let mut out = String::new();
     let mut text = String::new();
     let flush = |out: &mut String, text: &mut String| {
@@ -423,9 +558,8 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
         }
         flush(&mut out, &mut text);
         match node {
-            Node::Text(_) | Node::Color(None) => {}
-            // Excel names the colour first.
-            Node::Color(Some(name)) => out.insert_str(0, &format!("[{name}]")),
+            Node::Text(_) => {}
+            Node::Color(name) => color = *name,
             Node::Fill(content) => {
                 if let Some(c) = content.chars().next() {
                     out.push('*');
@@ -434,13 +568,18 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
             }
             Node::TextContent => out.push('@'),
             // An empty symbol is the default of the language (user
-            // decision, 6.8); `[$...]` ends a symbol at `-` or `]`.
-            Node::Currency(symbol) => {
-                if symbol.trim().is_empty() || symbol.contains(['-', ']']) {
+            // decision, 6.8); `[$...]` ends a symbol at `-` or `]`. Its
+            // language is its own, or else the style's.
+            Node::Currency(text_of_symbol, language) => {
+                if text_of_symbol.trim().is_empty() || text_of_symbol.contains(['-', ']']) {
                     return None;
                 }
+                symbol = true;
                 out.push_str("[$");
-                out.push_str(symbol);
+                out.push_str(text_of_symbol);
+                if let Some(lcid) = language.or(opening.language) {
+                    let _ = write!(out, "-{lcid:03X}");
+                }
                 out.push(']');
             }
             Node::Date { .. } => {
@@ -456,6 +595,18 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
         }
     }
     flush(&mut out, &mut text);
+    // Excel names the colour, then the language, unless a currency symbol
+    // has it: a section holds one `[$...]` ([MS-XLS] 2.4.126), and the
+    // symbol's language wins (user decision, 6.8). The LCID has 3 to 8
+    // hexadecimal digits.
+    let mut prefix = String::new();
+    if let Some(name) = color {
+        let _ = write!(prefix, "[{name}]");
+    }
+    if let Some(lcid) = opening.language.filter(|_| !symbol) {
+        let _ = write!(prefix, "[$-{lcid:03X}]");
+    }
+    out.insert_str(0, &prefix);
     Some(out)
 }
 
@@ -651,8 +802,6 @@ fn push_integer(out: &mut String, min: usize, grouping: bool, embedded: &[(usize
 
 #[cfg(test)]
 mod tests {
-    use std::fmt::Write as _;
-
     use super::*;
 
     /// The Number Format of the style `N` among `styles`, the XML of data
@@ -1050,10 +1199,12 @@ mod tests {
     }
 
     /// What the translator cannot read gives `General` (spec §5.3.1): a
-    /// boolean style, an element it does not know, a missing style.
+    /// boolean style, an element it does not know, a missing style, the
+    /// numerals of another script (ODF 1.4 Part 3 §19.366).
     #[test]
     fn untranslatable_styles_give_general() {
         for styles in [
+            r#"<number:number-style style:name="N" number:transliteration-format="1"><number:number number:decimal-places="0" number:min-integer-digits="1"/></number:number-style>"#,
             r#"<number:boolean-style style:name="N"><number:boolean/></number:boolean-style>"#,
             r#"<number:number-style style:name="N"><number:quarter/></number:number-style>"#,
             r#"<number:number-style style:name="M"><number:text>x</number:text></number:number-style>"#,
@@ -1236,6 +1387,222 @@ mod tests {
         }
     }
 
+    /// The data styles that Excel writes in `number-formats.ods` for the
+    /// row `id` of the dump.
+    fn excel(id: &str) -> &'static str {
+        include_str!("../../tests/files/excel/number-formats-dump.txt")
+            .lines()
+            .find_map(|line| line.strip_prefix(id)?.strip_prefix('\t'))
+            .and_then(|fields| fields.split('\t').nth(1))
+            .unwrap_or_else(|| panic!("no row {id} in the dump"))
+    }
+
+    /// The rows `sections-2`, `sections-2-red`, `sections-3`,
+    /// `sections-4`, `sections-hide-all`, `sections-empty-neg` and
+    /// `colors-4` of `number-formats.ods`: the last section applies the
+    /// others with `style:map`, as Excel writes 2, 3 or 4 sections (ODF
+    /// 1.4 Part 3 §16.3).
+    #[test]
+    fn sections_from_maps() {
+        for (id, format) in [
+            ("sections-2", "0;-0"),
+            ("sections-2-red", "0.00;[Red]-0.00"),
+            ("sections-3", r#"0;-0;"zero""#),
+            ("sections-4", r#"0;-0;"zero";"text "@"#),
+            ("sections-hide-all", ";;;"),
+            ("sections-empty-neg", "0;;0"),
+            ("colors-4", "[Blue]0;[Red]-0;[Green]0;[Magenta]@"),
+        ] {
+            assert_eq!(format_of(excel(id)), format, "{id}");
+        }
+    }
+
+    /// The rows `condition-2`, `condition-scale` and `condition-text` of
+    /// `number-formats.ods`: other conditions go in the sections they
+    /// apply, `!=` as `<>` (ODF 1.4 Part 3 §19.472).
+    #[test]
+    fn conditions() {
+        for (id, format) in [
+            ("condition-2", "[>100]0.00;[<=-100]-0.0;0"),
+            ("condition-scale", r"[>=1000]#,##0,\K;0"),
+            ("condition-text", r#"[<0]"neg";[=0]"zero";0"#),
+        ] {
+            assert_eq!(format_of(excel(id)), format, "{id}");
+        }
+        assert_eq!(
+            format_of(
+                r#"<number:text-style style:name="NP0"><number:text>x</number:text></number:text-style><number:number-style style:name="N"><number:text>y</number:text><style:map style:condition="value() != 1.5" style:apply-style-name="NP0"/></number:number-style>"#
+            ),
+            r"[<>1.5]\x;\y"
+        );
+    }
+
+    /// The rows `lang-it-date`, `lang-us-date`, `lang-de-day`,
+    /// `lang-ja-date`, `lang-unknown`, `currency-euro-it`,
+    /// `currency-dollar-us` and `currency-pound-gb` of
+    /// `number-formats.ods`: the language is `[$-LCID]`, and on a currency
+    /// symbol `[$symbol-LCID]` (spec §5.3.1, Q27).
+    #[test]
+    fn languages() {
+        for (id, format) in [
+            ("lang-it-date", "[$-410]dddd d mmmm yyyy"),
+            ("lang-us-date", r#"[$-409]mmmm d", "yyyy"#),
+            ("lang-de-day", "[$-407]dddd"),
+            ("lang-ja-date", r"[$-411]yyyy\年m\月d\日"),
+            ("lang-unknown", "[$-410]0.00"),
+            ("currency-euro-it", "[$€-410] #,##0.00"),
+            ("currency-dollar-us", "[$$-409]#,##0.00"),
+            ("currency-pound-gb", "[$£-809]#,##0.00"),
+        ] {
+            assert_eq!(format_of(excel(id)), format, "{id}");
+        }
+    }
+
+    /// The language of a currency symbol is its own, or else the one of
+    /// its style, and a section holds one `[$...]` ([MS-XLS] 2.4.126): the
+    /// symbol's wins (user decision, 6.8). A language outside the table of
+    /// [MS-LCID] is left out; `es-ES` is 0x0C0A, not the traditional sort
+    /// 0x040A; `number:rfc-language-tag` names the whole tag (ODF 1.4 Part
+    /// 3 §19.360).
+    #[test]
+    fn languages_of_symbols_and_styles() {
+        let number = r#"<number:number number:decimal-places="0" number:min-decimal-places="0" number:min-integer-digits="1"/>"#;
+        for (style, symbol, format) in [
+            (
+                r#"number:language="it" number:country="IT""#,
+                "<number:currency-symbol>€</number:currency-symbol>",
+                "[$€-410]0",
+            ),
+            (
+                r#"number:language="de" number:country="DE""#,
+                r#"<number:currency-symbol number:language="it" number:country="IT">€</number:currency-symbol>"#,
+                "[$€-410]0",
+            ),
+            (r#"number:language="en""#, "", "[$-009]0"),
+            (
+                "",
+                r#"<number:currency-symbol number:language="xx" number:country="XX">€</number:currency-symbol>"#,
+                "[$€]0",
+            ),
+            (r#"number:language="xx""#, "", "0"),
+            (
+                r#"number:language="es" number:country="ES""#,
+                "",
+                "[$-C0A]0",
+            ),
+            (
+                r#"number:language="ca" number:country="ES" number:rfc-language-tag="ca-ES-valencia""#,
+                "",
+                "[$-803]0",
+            ),
+            (
+                r#"number:language="sr" number:script="Latn" number:country="RS""#,
+                "",
+                "[$-241A]0",
+            ),
+        ] {
+            let element = if symbol.is_empty() {
+                "number-style"
+            } else {
+                "currency-style"
+            };
+            assert_eq!(
+                format_of(&format!(
+                    r#"<number:{element} style:name="N" {style}>{symbol}{number}</number:{element}>"#
+                )),
+                format,
+                "{style} {symbol}"
+            );
+        }
+    }
+
+    /// Every LCID of the table reads back as one with the same language
+    /// attributes (spec §5.3.1, Q27).
+    #[test]
+    fn every_language_reads_back() {
+        for &(lcid, _) in LANGUAGE_TAGS {
+            let attributes = super::super::ods::language_attributes(lcid.into())
+                .unwrap_or_else(|| panic!("{lcid:#X}"));
+            let format = format_of(&format!(
+                r#"<number:number-style style:name="N"{attributes}><number:number number:decimal-places="0" number:min-integer-digits="1"/></number:number-style>"#
+            ));
+            let read = format
+                .strip_prefix("[$-")
+                .and_then(|rest| rest.split_once(']'))
+                .and_then(|(hex, _)| u32::from_str_radix(hex, 16).ok())
+                .unwrap_or_else(|| panic!("{lcid:#X}: {format}"));
+            assert_eq!(
+                super::super::ods::language_attributes(read).as_deref(),
+                Some(attributes.as_str()),
+                "{lcid:#X}"
+            );
+        }
+    }
+
+    /// Maps that no Number Format holds give `General` (spec §5.3.1): three
+    /// conditions but Excel's, more than three maps, a condition on
+    /// something else than `value()`, a missing style, a style that maps
+    /// further.
+    #[test]
+    fn maps_excel_cannot_hold_give_general() {
+        let p = |k: usize| {
+            format!(
+                r#"<number:text-style style:name="NP{k}"><number:text>x</number:text></number:text-style>"#
+            )
+        };
+        let map = |condition: &str, k: usize| {
+            format!(r#"<style:map style:condition="{condition}" style:apply-style-name="NP{k}"/>"#)
+        };
+        let base = |maps: &str| {
+            format!(
+                r#"<number:text-style style:name="N"><number:text>y</number:text>{maps}</number:text-style>"#
+            )
+        };
+        for styles in [
+            format!(
+                "{}{}{}{}",
+                p(0),
+                p(1),
+                p(2),
+                base(
+                    &[
+                        map("value()&gt;1", 0),
+                        map("value()&lt;0", 1),
+                        map("value()=0", 2)
+                    ]
+                    .concat()
+                )
+            ),
+            format!(
+                "{}{}{}{}{}",
+                p(0),
+                p(1),
+                p(2),
+                p(3),
+                base(
+                    &[
+                        map("value()&gt;0", 0),
+                        map("value()&lt;0", 1),
+                        map("value()=0", 2),
+                        map("value()=1", 3)
+                    ]
+                    .concat()
+                )
+            ),
+            format!("{}{}", p(0), base(&map("is-true()", 0))),
+            format!("{}{}", p(0), base(&map("value()&gt;=x", 0))),
+            base(&map("value()&gt;=0", 0)),
+            format!(
+                r#"<number:text-style style:name="NP0"><number:text>x</number:text>{}</number:text-style>{}{}"#,
+                map("value()&gt;=0", 1),
+                p(1),
+                base(&map("value()&gt;=0", 0))
+            ),
+        ] {
+            assert_eq!(format_of(&styles), "General", "{styles}");
+        }
+    }
+
     /// The counts of a data style come from the file: one beyond what a
     /// Number Format can hold gives `General`, without building it.
     #[test]
@@ -1260,37 +1627,40 @@ mod tests {
         );
     }
 
-    /// Every data style that Excel writes in `number-formats.ods` with one
-    /// section and no language reads back as a Number Format that the
-    /// writer turns into the same XML (6.8c covers the others); those with
-    /// a calendar give `General`.
+    /// Every data style that Excel writes in `number-formats.ods` reads
+    /// back as a Number Format that the writer turns into the same XML, but
+    /// those with an era, a calendar or another script, which give
+    /// `General`. The data styles of our writer read back alike too, the
+    /// ones that differ from Excel's included.
     #[test]
     fn excel_data_styles_read_back_alike() {
         let dump = include_str!("../../tests/files/excel/number-formats-dump.txt");
         let mut read = 0;
         for line in dump.lines() {
             let mut fields = line.split('\t');
-            let (Some(id), Some(_), Some(excel)) = (fields.next(), fields.next(), fields.next())
+            let (Some(id), Some(source), Some(excel)) =
+                (fields.next(), fields.next(), fields.next())
             else {
                 panic!("a line of the dump has fewer than 3 fields: {line}");
             };
-            if ["NP0", "number:language"]
-                .iter()
-                .any(|skip| excel.contains(skip))
-            {
-                continue;
-            }
             let format = format_of(excel);
-            if excel.contains("number:calendar") {
+            if ["number:era", "number:calendar", "number:transliteration"]
+                .iter()
+                .any(|outside| excel.contains(outside))
+            {
                 assert_eq!(format, "General", "{id}");
-                continue;
+            } else {
+                let written = super::super::ods::data_style(&format, "N")
+                    .unwrap_or_else(|error| panic!("{id}: {format}: {error}"));
+                assert_eq!(written, excel, "{id}: {format}");
+                read += 1;
             }
-            let written = super::super::ods::data_style(&format, "N")
-                .unwrap_or_else(|error| panic!("{id}: {format}: {error}"));
-            assert_eq!(written, excel, "{id}: {format}");
-            read += 1;
+            if let Ok(ours) = super::super::ods::data_style(source, "N") {
+                let again = super::super::ods::data_style(&format_of(&ours), "N");
+                assert_eq!(again.ok().as_deref(), Some(ours.as_str()), "{id}: {source}");
+            }
         }
-        assert_eq!(read, 58);
+        assert_eq!(read, 85);
     }
 
     /// The styles give back to the Memory Budget what they held.
