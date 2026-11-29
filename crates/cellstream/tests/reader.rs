@@ -1065,11 +1065,56 @@ fn a_csv_without_seek_is_read_by_the_csv_reader() {
     assert_eq!(indices, [0, 2]);
 }
 
-// Spec §6, §7.2: csv is always declared, and ods and unknown content are
-// not supported; ods has no reader before phase 6.
+// Spec §6, §9.0, §9.3: the Sheets of `sheets.xlsx` converted by
+// LibreOffice, in their order; hidden and very hidden are both Hidden, as
+// ods has no "very hidden" (Q9). Each can be selected.
 #[test]
-fn ods_and_unknown_content_are_unsupported() {
-    for path in ["styles.ods", "values-utf8.csv", "README.md"] {
+fn libreoffice_ods_sheets_are_listed_and_selected() {
+    let path = fixture("../libreoffice/sheets.ods");
+    let mut reader = open_path(&path, ReadOptions::default()).unwrap();
+    assert_eq!(reader.format(), Format::Ods);
+    let sheets: Vec<_> = reader
+        .sheets()
+        .unwrap()
+        .iter()
+        .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
+        .collect();
+    let visible = SheetVisibility::Visible;
+    let expected = [
+        ("first", visible),
+        ("Foglio con spazi", visible),
+        ("àèé 日本", visible),
+        ("empty", visible),
+        ("hidden", SheetVisibility::Hidden),
+        ("veryhidden", SheetVisibility::Hidden),
+        ("corner", visible),
+    ];
+    assert_eq!(
+        sheets,
+        expected.map(|(name, visibility)| (name.to_owned(), visibility))
+    );
+    for (name, _) in expected {
+        reader.select_sheet(name).unwrap();
+    }
+    // Spec §6: the declared format must match the content.
+    let ods = ReadOptions::default().format(Format::Ods);
+    assert_eq!(open_path(&path, ods.clone()).unwrap().format(), Format::Ods);
+    let file = File::open(&path).unwrap();
+    assert_eq!(
+        cellstream::ods::Reader::open(file, ods)
+            .unwrap()
+            .sheets()
+            .unwrap()
+            .len(),
+        7
+    );
+}
+
+// Spec §6, §7.2: csv is always declared, and unknown content is not
+// supported.
+#[test]
+fn unknown_content_is_unsupported() {
+    for path in ["values-utf8.csv", "README.md"] {
         assert_eq!(
             kind(open_path(fixture(path), ReadOptions::default())),
             ErrorKind::UnsupportedFormat,

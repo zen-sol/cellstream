@@ -1,14 +1,20 @@
 //! Streaming Read of ods: the package (ODF 1.4 Part 2 §3) and `content.xml`
 //! (ODF 1.4 Part 3; spec §9.3).
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read, Seek};
 
-use super::corrupt;
-use crate::memory::MemoryBudget;
+use super::{OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
+use crate::memory::{Charge, MemoryBudget};
+use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
+use crate::row::RowRef;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Error, ErrorKind, Format, ReadOptions, Result};
+use crate::{
+    CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Format, Location, ReadOptions,
+    Result, Style, StyleId,
+};
 
 /// Streaming Read of an ods Workbook, one Sheet at a time.
 ///
@@ -29,11 +35,25 @@ pub struct Reader<R> {
     zip: ZipSource<R>,
     #[expect(dead_code, reason = "read by select_sheet and next_row (6.10b, 6.12)")]
     budget: MemoryBudget,
+    sheets: Vec<SheetInfo>,
+    /// The position of each Sheet among the `table:table` of the
+    /// spreadsheet, the skipped ones included.
+    #[expect(dead_code, reason = "read by next_row (6.12)")]
+    positions: Vec<usize>,
+    /// The Sheets and their positions in the Memory Budget, for the life of
+    /// the Reader.
+    #[expect(dead_code, reason = "the charge stays until the Reader drops")]
+    charge: Charge,
+    /// The Sheet chosen with `select_sheet`.
+    selected: Option<usize>,
 }
 
 impl<R> fmt::Debug for Reader<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ods::Reader").finish_non_exhaustive()
+        f.debug_struct("ods::Reader")
+            .field("sheets", &self.sheets)
+            .field("selected", &self.selected)
+            .finish_non_exhaustive()
     }
 }
 
@@ -62,7 +82,255 @@ impl<R: Read + Seek> Reader<R> {
         if !zip.has(CONTENT) {
             return Err(corrupt(CONTENT, "the part is missing"));
         }
-        Ok(Self { zip, budget })
+        let tables = Tables::read(&mut zip, &mut budget)?;
+        Ok(Self {
+            zip,
+            budget,
+            sheets: tables.sheets,
+            positions: tables.positions,
+            charge: tables.charge,
+            selected: None,
+        })
+    }
+
+    /// The Sheets of the Workbook in their order: the tables of the
+    /// spreadsheet, also hidden ones, without linked tables and sub-tables
+    /// (spec §9.0, §9.3).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
+    pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
+        Ok(&self.sheets)
+    }
+
+    /// Chooses the Sheet to read, by its 0-based index among
+    /// [`sheets`](Self::sheets) or by its name: the exact name wins, then
+    /// the first name equal regardless of case (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for no such Sheet, or if an earlier error
+    /// poisoned the Reader.
+    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
+        self.selected = Some(find_sheet(&self.sheets, sheet.into())?);
+        Ok(())
+    }
+}
+
+/// The methods of the facade that ods reads in 6.11–6.14: until then they
+/// are not public here, and the facade gives `UnsupportedFormat`.
+#[expect(
+    clippy::unused_self,
+    reason = "the signatures of the facade, until 6.11–6.14 read the Sheet"
+)]
+impl<R> Reader<R> {
+    pub(crate) fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
+        Err(not_yet("the rows"))
+    }
+
+    pub(crate) fn properties(&mut self) -> Result<DocumentProperties> {
+        Err(not_yet("the Document Properties"))
+    }
+
+    pub(crate) fn column_widths(&mut self) -> Result<ColumnWidths> {
+        Err(not_yet("the column widths"))
+    }
+
+    pub(crate) fn merged_ranges(&mut self) -> Result<&[CellRange]> {
+        Err(not_yet("the merged ranges"))
+    }
+
+    /// The default Style, until the styles are read (6.11).
+    pub(crate) fn style(&self, _id: StyleId) -> &Style {
+        &DEFAULT_STYLE
+    }
+}
+
+/// The Style of a Cell without format.
+static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
+
+/// The error for what the ods Reader does not read yet.
+fn not_yet(what: &str) -> Error {
+    Error::new(
+        ErrorKind::UnsupportedFormat,
+        format!("reading {what} of ods is not available yet"),
+    )
+}
+
+/// Bytes accounted for a Sheet besides its name, and for a hidden table
+/// style besides its name.
+const ENTRY_ESTIMATE: usize = 64;
+
+/// The Sheets of `content.xml`, from one pass over it (spec §9.3).
+struct Tables {
+    sheets: Vec<SheetInfo>,
+    positions: Vec<usize>,
+    /// The Sheets in the Memory Budget.
+    charge: Charge,
+}
+
+impl Tables {
+    /// Reads the Sheets of `content.xml`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a part that is not well formed, with
+    /// another root or a table without a name;
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the Sheets do not fit;
+    /// [`ErrorKind::Io`] if reading fails.
+    fn read<R: Read + Seek>(zip: &mut ZipSource<R>, budget: &mut MemoryBudget) -> Result<Self> {
+        let entry = zip
+            .entry(CONTENT)?
+            .ok_or_else(|| corrupt(CONTENT, "the part is missing"))?;
+        let mut tables = Self {
+            sheets: Vec::new(),
+            positions: Vec::new(),
+            charge: Charge::default(),
+        };
+        let mut hidden = HiddenStyles::default();
+        let mut xml = XmlReader::new(BufReader::new(entry), CONTENT);
+        let read = tables.parse(&mut xml, &mut hidden, budget);
+        xml.release(budget);
+        hidden.charge.clear(budget);
+        match read {
+            Ok(()) => Ok(tables),
+            Err(error) => {
+                tables.charge.clear(budget);
+                Err(error)
+            }
+        }
+    }
+
+    fn parse<B: BufRead>(
+        &mut self,
+        xml: &mut XmlReader<B>,
+        hidden: &mut HiddenStyles,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let at_part = |error: Error| error.with_location(Location::default().with_part(CONTENT));
+        let mut depth = 0_usize;
+        // The element open at depth 2 is `office:automatic-styles`, the one
+        // at depth 3 is `office:spreadsheet` in `office:body`.
+        let mut in_styles = false;
+        let mut in_body = false;
+        let mut in_spreadsheet = false;
+        // The table style open at depth 3, and whether it hides its table.
+        let mut style: Option<(String, bool)> = None;
+        // The table open at depth 4: its name, whether it is hidden, and
+        // whether it is a Sheet.
+        let mut table: Option<(String, bool, bool)> = None;
+        let mut position = 0_usize;
+        loop {
+            match xml.next(budget)? {
+                XmlEvent::Start(element) => {
+                    depth += 1;
+                    match depth {
+                        1 if !element.is(OFFICE_NS, "document-content") => {
+                            return Err(corrupt(CONTENT, "the root is not document-content"));
+                        }
+                        2 => {
+                            in_styles = element.is(OFFICE_NS, "automatic-styles");
+                            in_body = element.is(OFFICE_NS, "body");
+                        }
+                        3 if in_body => in_spreadsheet = element.is(OFFICE_NS, "spreadsheet"),
+                        // ODF 1.4 Part 3 §16.2 style:style, §19.476
+                        // style:family.
+                        3 if in_styles && element.is(STYLE_NS, "style") => {
+                            let family = element.attribute(Some(STYLE_NS), "family")?;
+                            if family.as_deref() == Some("table") {
+                                let name = element.attribute(Some(STYLE_NS), "name")?;
+                                style = name.map(|name| (name.into_owned(), false));
+                            }
+                        }
+                        // §17.15 style:table-properties, §20.416 table:display.
+                        4 if style.is_some() && element.is(STYLE_NS, "table-properties") => {
+                            let display = element.attribute(Some(TABLE_NS), "display")?;
+                            if let Some((_, hides)) = style.as_mut() {
+                                *hides = display.as_deref() == Some("false");
+                            }
+                        }
+                        // §9.1.2 table:table, §19.677 table:name, §19.659
+                        // table:is-sub-table.
+                        4 if in_spreadsheet && element.is(TABLE_NS, "table") => {
+                            let sub_table = element
+                                .attribute(Some(TABLE_NS), "is-sub-table")?
+                                .is_some_and(|value| value == "true");
+                            let name = element
+                                .attribute(Some(TABLE_NS), "name")?
+                                .filter(|name| !name.is_empty())
+                                .ok_or_else(|| corrupt(CONTENT, "a table has no name"))?
+                                .into_owned();
+                            let style_name = element.attribute(Some(TABLE_NS), "style-name")?;
+                            let is_hidden = style_name.is_some_and(|name| hidden.has(&name));
+                            table = Some((name, is_hidden, !sub_table));
+                        }
+                        // §9.2.6 table:table-source: a linked table.
+                        5 if element.is(TABLE_NS, "table-source") => {
+                            if let Some((_, _, is_sheet)) = table.as_mut() {
+                                *is_sheet = false;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                XmlEvent::End => {
+                    match depth {
+                        2 => {
+                            in_styles = false;
+                            in_body = false;
+                        }
+                        3 => {
+                            in_spreadsheet = false;
+                            if let Some((name, true)) = style.take() {
+                                hidden.add(name, budget).map_err(at_part)?;
+                            }
+                        }
+                        4 => {
+                            if let Some((name, is_hidden, is_sheet)) = table.take() {
+                                if is_sheet {
+                                    self.charge
+                                        .add(budget, name.len() + ENTRY_ESTIMATE)
+                                        .map_err(at_part)?;
+                                    let visibility = if is_hidden {
+                                        SheetVisibility::Hidden
+                                    } else {
+                                        SheetVisibility::Visible
+                                    };
+                                    self.sheets.push(SheetInfo::new(name, visibility));
+                                    self.positions.push(position);
+                                }
+                                position += 1;
+                            }
+                        }
+                        _ => {}
+                    }
+                    depth = depth.saturating_sub(1);
+                }
+                XmlEvent::Eof => return Ok(()),
+                XmlEvent::Text(_) | XmlEvent::Other => {}
+            }
+        }
+    }
+}
+
+/// The names of the automatic table styles that hide their table, sorted,
+/// in the Memory Budget.
+#[derive(Default)]
+struct HiddenStyles {
+    names: BTreeSet<String>,
+    charge: Charge,
+}
+
+impl HiddenStyles {
+    fn add(&mut self, name: String, budget: &mut MemoryBudget) -> Result<()> {
+        self.charge.add(budget, name.len() + ENTRY_ESTIMATE)?;
+        self.names.insert(name);
+        Ok(())
+    }
+
+    fn has(&self, name: &str) -> bool {
+        self.names.contains(name)
     }
 }
 
@@ -159,13 +427,14 @@ fn find_encryption<B: BufRead>(xml: &mut XmlReader<B>, budget: &mut MemoryBudget
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write as _;
     use std::io::{Cursor, Write};
 
     use zip::ZipWriter;
     use zip::write::SimpleFileOptions;
 
     use super::*;
-    use crate::ReadOptions;
+    use crate::{ReadOptions, SheetVisibility};
 
     const SPREADSHEET: &str = "application/vnd.oasis.opendocument.spreadsheet";
 
@@ -323,5 +592,136 @@ mod tests {
             }
         }
         assert!(opened > 30, "{opened}");
+    }
+
+    /// A `content.xml` with the automatic styles `styles` and the body
+    /// `tables`.
+    fn content(styles: &str, tables: &str) -> String {
+        format!(
+            r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:spreadsheet>{tables}</office:spreadsheet></office:body></office:document-content>"#
+        )
+    }
+
+    fn with_content(styles: &str, tables: &str) -> Cursor<Vec<u8>> {
+        zip(&[
+            ("mimetype", SPREADSHEET),
+            ("content.xml", &content(styles, tables)),
+        ])
+    }
+
+    fn names(reader: &mut Reader<Cursor<Vec<u8>>>) -> Vec<(String, SheetVisibility)> {
+        reader
+            .sheets()
+            .unwrap()
+            .iter()
+            .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
+            .collect()
+    }
+
+    /// A table style whose `table:display` is `display` (ODF 1.4 Part 3
+    /// §20.416).
+    fn table_style(name: &str, display: &str) -> String {
+        format!(
+            r#"<style:style style:name="{name}" style:family="table"><style:table-properties table:display="{display}"/></style:style>"#
+        )
+    }
+
+    // Spec §9.0, §9.3 (Q9, user decision in 6.10): the tables of the
+    // spreadsheet in order; `table:display="false"` in the automatic style
+    // of the table hides it, and a style that is missing, of another family
+    // or without the property shows it. Linked tables (ODF 1.4 Part 3
+    // §9.2.6), sub-tables (§19.659) and tables nested in a cell are not
+    // Sheets.
+    #[test]
+    fn sheets_are_the_tables_in_order() {
+        let styles = format!(
+            "{}{}{}{}",
+            table_style("shown", "true"),
+            table_style("hidden", "false"),
+            r#"<style:style style:name="cell" style:family="table-cell"><style:table-properties table:display="false"/></style:style>"#,
+            r#"<style:style style:name="bare" style:family="table"/>"#,
+        );
+        let tables = r#"<table:table table:name="B" table:style-name="shown"/>
+            <table:table table:name="Linked"><table:table-source xlink:href="other.ods" table:table-name="X"/><table:table-row/></table:table>
+            <table:table table:name="A" table:style-name="hidden"><table:table-row><table:table-cell><table:table table:name="Nested"/></table:table-cell></table:table-row></table:table>
+            <table:table table:name="Sub" table:is-sub-table="true"/>
+            <table:table table:name="C"/>
+            <table:table table:name="D" table:style-name="missing"/>
+            <table:table table:name="E" table:style-name="cell"/>
+            <table:table table:name="F" table:style-name="bare"/>
+            <table:table table:name="G" table:style-name="hidden" table:is-sub-table="false"/>"#;
+        let mut reader = open(with_content(&styles, tables)).unwrap();
+        let visible = SheetVisibility::Visible;
+        let hidden = SheetVisibility::Hidden;
+        let expected = [
+            ("B", visible),
+            ("A", hidden),
+            ("C", visible),
+            ("D", visible),
+            ("E", visible),
+            ("F", visible),
+            ("G", hidden),
+        ];
+        assert_eq!(
+            names(&mut reader),
+            expected.map(|(name, visibility)| (name.to_owned(), visibility))
+        );
+    }
+
+    // ODF 1.4 Part 3 §2.2, §19.677 (table:name is required); spec §6: a
+    // Sheet without a name, or with an empty one, is broken when opening,
+    // as in xlsx and xls.
+    #[test]
+    fn broken_content_is_corrupt_when_opening() {
+        let cases = [
+            with_content("", "<table:table/>"),
+            with_content("", r#"<table:table table:name=""/>"#),
+            with_content("", r#"<table:table table:name="A">"#),
+            zip(&[
+                ("mimetype", SPREADSHEET),
+                (
+                    "content.xml",
+                    r#"<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"/>"#,
+                ),
+            ]),
+        ];
+        for (case, source) in cases.into_iter().enumerate() {
+            let error = open_error(source);
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{case}");
+            assert_eq!(error.location().part(), Some("content.xml"), "{case}");
+        }
+    }
+
+    // Spec §10.1, CONTRIBUTING: the Sheets grow with the file, so they count
+    // in the Memory Budget.
+    #[test]
+    fn the_sheets_count_in_the_memory_budget() {
+        let name = "n".repeat(1000);
+        let mut tables = String::new();
+        for i in 0..2000 {
+            let _ = write!(tables, r#"<table:table table:name="{name}{i}"/>"#);
+        }
+        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let error = Reader::open(with_content("", &tables), options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("content.xml"));
+    }
+
+    // Spec §6: by index among the Sheets, or by name: exact first, then
+    // regardless of case; no such Sheet is a usage error.
+    #[test]
+    fn sheets_are_selected_by_index_or_name() {
+        let tables = r#"<table:table table:name="Data"/><table:table table:name="data"/><table:table table:name="Other"/>"#;
+        let mut reader = open(with_content("", tables)).unwrap();
+        reader.select_sheet(2).unwrap();
+        reader.select_sheet("data").unwrap();
+        reader.select_sheet("OTHER").unwrap();
+        for error in [
+            reader.select_sheet(3).unwrap_err(),
+            reader.select_sheet("Missing").unwrap_err(),
+        ] {
+            assert_eq!(error.kind(), ErrorKind::Usage);
+        }
+        reader.select_sheet(0).unwrap();
     }
 }

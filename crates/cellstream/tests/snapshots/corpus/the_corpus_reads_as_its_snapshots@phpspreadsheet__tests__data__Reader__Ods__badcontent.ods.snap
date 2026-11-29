@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/phpspreadsheet/tests/data/Reader/Ods/badcontent.ods
 ---
-error UnsupportedFormat: reading Ods is not available yet
+error Corrupt: the XML is not well formed: ill-formed document: expected `</table:table-rowxxx>`, but `</table:table-row>` was found (part 'content.xml', offset 3917)
