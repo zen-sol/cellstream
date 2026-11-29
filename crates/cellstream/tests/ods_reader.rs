@@ -226,3 +226,229 @@ fn a_huge_cell_exceeds_the_memory_budget() {
     let error = reader.next_row().err().unwrap();
     assert_eq!(error.kind(), cellstream::ErrorKind::MemoryBudgetExceeded);
 }
+
+/// Every row of `rows`, a table without styles.
+fn read_rows(rows: &str) -> cellstream::Result<Vec<Row>> {
+    let mut reader = reader("", &table("S", rows), 0);
+    self::rows(&mut reader)
+}
+
+/// A Cell with the Number `n`, with the attributes `more`.
+fn number(n: u32, more: &str) -> String {
+    format!(r#"<table:table-cell office:value-type="float" office:value="{n}" {more}/>"#)
+}
+
+// ODF 1.4 Part 3 §19.679 table:number-columns-repeated; spec §9.0: a
+// repeated Cell with a Value is expanded, an empty one moves the next
+// Cells along.
+#[test]
+fn repeated_cells_with_a_value_are_expanded() {
+    let row = format!(
+        r#"<table:table-row>{}<table:table-cell table:number-columns-repeated="2"/>{}</table:table-row>"#,
+        number(1, r#"table:number-columns-repeated="3""#),
+        number(2, ""),
+    );
+    let rows = read_rows(&row).unwrap();
+    assert_eq!(
+        rows.iter().map(values).collect::<Vec<_>>(),
+        [(
+            0,
+            vec![
+                (0, Value::Number(1.0)),
+                (1, Value::Number(1.0)),
+                (2, Value::Number(1.0)),
+                (5, Value::Number(2.0)),
+            ]
+        )]
+    );
+}
+
+// ODF 1.4 Part 3 §19.681 table:number-rows-repeated; spec §9.0: a repeated
+// row with present Cells is expanded, one without moves the next rows
+// along.
+#[test]
+fn repeated_rows_with_cells_are_expanded() {
+    let rows = format!(
+        r#"<table:table-row table:number-rows-repeated="3">{}</table:table-row><table:table-row table:number-rows-repeated="5"><table:table-cell table:number-columns-repeated="1024"/></table:table-row><table:table-row>{}</table:table-row>"#,
+        number(1, ""),
+        number(2, ""),
+    );
+    let rows = read_rows(&rows).unwrap();
+    assert_eq!(
+        rows.iter().map(values).collect::<Vec<_>>(),
+        [
+            (0, vec![(0, Value::Number(1.0))]),
+            (1, vec![(0, Value::Number(1.0))]),
+            (2, vec![(0, Value::Number(1.0))]),
+            (8, vec![(0, Value::Number(2.0))]),
+        ]
+    );
+}
+
+// Spec §9.0 (user decision in 6.12): repeated empty Cells with a Style are
+// dropped at the end of their row, and expanded before a present Cell; a
+// single one at the end stays; a repeated row left without present Cells
+// is not expanded.
+#[test]
+fn repeated_empty_cells_with_a_style_count_only_inside_the_row() {
+    let bold = r#"<style:style style:name="ce1" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style>"#;
+    let styled = |repeat: u32| {
+        format!(
+            r#"<table:table-cell table:style-name="ce1" table:number-columns-repeated="{repeat}"/>"#
+        )
+    };
+    let rows = format!(
+        r#"<table:table-row>{}{}{}{}{}</table:table-row><table:table-row>{}{}</table:table-row><table:table-row table:number-rows-repeated="1000">{}</table:table-row><table:table-row>{}</table:table-row>"#,
+        number(1, ""),
+        styled(2),
+        number(2, ""),
+        styled(2),
+        styled(3),
+        number(3, ""),
+        styled(1),
+        styled(16384),
+        number(4, ""),
+    );
+    let mut reader = reader(bold, &table("S", &rows), 0);
+    let rows = self::rows(&mut reader).unwrap();
+    let shape: Vec<(u32, Vec<(u16, bool)>)> = rows
+        .iter()
+        .map(|row| {
+            let cells = row
+                .cells()
+                .map(|(column, cell)| (column, cell.value() == Value::Empty));
+            (row.index(), cells.collect())
+        })
+        .collect();
+    assert_eq!(
+        shape,
+        [
+            (0, vec![(0, false), (1, true), (2, true), (3, false)]),
+            (1, vec![(0, false), (1, true)]),
+            (1002, vec![(0, false)]),
+        ]
+    );
+    let empty = rows[0].get(1).unwrap();
+    assert_eq!(reader.style(empty.style()).font.bold, Some(true));
+}
+
+/// The kind of the error that reading every row of `rows` gives, and its
+/// row.
+fn read_error(rows: &str) -> (cellstream::ErrorKind, Option<u32>) {
+    let error = read_rows(rows).err().unwrap();
+    (error.kind(), error.location().row())
+}
+
+/// `count` empty rows.
+fn empty_rows(count: u32) -> String {
+    format!(
+        r#"<table:table-row table:number-rows-repeated="{count}"><table:table-cell/></table:table-row>"#
+    )
+}
+
+// Spec §9.0: the grid is 1,048,576 rows by 16,384 columns; a present Cell
+// past it is broken, empty content without a Style past it is ignored.
+#[test]
+fn present_cells_past_the_grid_are_corrupt() {
+    use cellstream::ErrorKind::Corrupt;
+    let row = |cells: &str| format!("<table:table-row>{cells}</table:table-row>");
+    let past = format!(
+        r#"<table:table-cell table:number-columns-repeated="16384"/>{}"#,
+        number(1, "")
+    );
+    assert_eq!(read_error(&row(&past)), (Corrupt, Some(0)));
+    let crossing = format!(
+        r#"<table:table-cell table:number-columns-repeated="16383"/>{}"#,
+        number(1, r#"table:number-columns-repeated="2""#)
+    );
+    assert_eq!(read_error(&row(&crossing)), (Corrupt, Some(0)));
+    let below = format!("{}{}", empty_rows(1_048_576), row(&number(1, "")));
+    assert_eq!(read_error(&below), (Corrupt, Some(1_048_576)));
+    let last = format!(
+        "{}<table:table-row table:number-rows-repeated=\"2\">{}</table:table-row>",
+        empty_rows(1_048_575),
+        number(1, "")
+    );
+    let mut reader = reader("", &table("S", &last), 0);
+    assert_eq!(reader.next_row().unwrap().unwrap().index(), 1_048_575);
+    let error = reader.next_row().err().unwrap();
+    assert_eq!(error.kind(), Corrupt);
+    // Empty content past the grid.
+    let wide = format!(
+        r#"{}<table:table-cell table:number-columns-repeated="100000"/>"#,
+        number(1, "")
+    );
+    let tall = format!("{}{}{}", row(&wide), empty_rows(2_000_000), empty_rows(5));
+    let rows = read_rows(&tall).unwrap();
+    assert_eq!(
+        rows.iter().map(values).collect::<Vec<_>>(),
+        [(0, vec![(0, Value::Number(1.0))])]
+    );
+}
+
+// ODF 1.4 Part 3 §19.679, §19.681: a repetition is a positiveInteger;
+// spec §9.0 (user decision in 6.12): another one is broken.
+#[test]
+fn repetitions_that_are_not_positive_integers_are_corrupt() {
+    for count in ["0", "-1", "abc", "", "1.5"] {
+        let cell = format!(
+            r#"<table:table-row><table:table-cell table:number-columns-repeated="{count}"/></table:table-row>"#
+        );
+        assert_eq!(
+            read_error(&cell),
+            (cellstream::ErrorKind::Corrupt, Some(0)),
+            "{count:?}"
+        );
+        let row = format!(
+            r#"{}<table:table-row table:number-rows-repeated="{count}"><table:table-cell/></table:table-row>"#,
+            empty_rows(3)
+        );
+        assert_eq!(
+            read_error(&row),
+            (cellstream::ErrorKind::Corrupt, Some(3)),
+            "{count:?}"
+        );
+    }
+}
+
+// Spec §10.1: the repeated empty Cells with a Style that wait for a present
+// Cell count in the Memory Budget.
+#[test]
+fn waiting_empty_cells_count_in_the_memory_budget() {
+    let bold = r#"<style:style style:name="ce1" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style>"#;
+    let cells = r#"<table:table-cell table:style-name="ce1" table:number-columns-repeated="2"/><table:table-cell/>"#
+        .repeat(50_000);
+    let tables = table("S", &format!("<table:table-row>{cells}</table:table-row>"));
+    let options = ReadOptions::default().memory_budget(1 << 20);
+    let mut reader = ods::Reader::open(package(bold, &tables), options).unwrap();
+    reader.select_sheet(0).unwrap();
+    let error = reader.next_row().err().unwrap();
+    assert_eq!(error.kind(), cellstream::ErrorKind::MemoryBudgetExceeded);
+}
+
+// ODF 1.4 Part 3 §9.1.5 table:covered-table-cell, §9.1.7–§9.1.12; spec
+// §9.3: row groups, header rows and columns are crossed like plain rows
+// and columns, a covered Cell with a Value is a plain Cell, and a table
+// nested in a Cell is not part of the Sheet.
+#[test]
+fn groups_and_covered_cells_are_crossed() {
+    let nested = format!(
+        r#"<table:table-cell office:value-type="string"><text:p>outer</text:p><table:table table:name="Inner">{}</table:table></table:table-cell>"#,
+        text_row("inner")
+    );
+    let rows = format!(
+        r#"<table:table-column-group><table:table-header-columns><table:table-column/></table:table-header-columns></table:table-column-group><table:table-columns><table:table-column table:number-columns-repeated="3"/></table:table-columns><table:table-header-rows>{}</table:table-header-rows><table:table-row-group><table:table-row-group><table:table-row><table:covered-table-cell/>{}<table:covered-table-cell table:number-columns-repeated="2"/>{}</table:table-row></table:table-row-group></table:table-row-group><table:table-rows><table:table-row>{nested}</table:table-row></table:table-rows>"#,
+        text_row("head"),
+        number(1, ""),
+        r#"<table:covered-table-cell office:value-type="float" office:value="2"/>"#,
+    );
+    let rows = read_rows(&rows).unwrap();
+    assert_eq!(
+        rows.iter().map(values).collect::<Vec<_>>(),
+        [
+            (0, vec![(0, Value::String("head"))]),
+            (1, vec![(1, Value::Number(1.0)), (4, Value::Number(2.0))]),
+            (2, vec![(0, Value::String("outer"))]),
+        ]
+    );
+}

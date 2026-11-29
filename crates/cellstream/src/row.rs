@@ -83,6 +83,12 @@ impl RowBuffer {
         self.bytes.clear();
     }
 
+    /// Moves the row, Cells and all, to `index`: a repeated row of ods
+    /// (spec §9.0).
+    pub(crate) fn move_to(&mut self, index: u32) {
+        self.index = index;
+    }
+
     /// Appends the Cell at `column` (0-based) to the row; `formula` is as
     /// the file holds it, translated only when asked (spec §5.2).
     ///
