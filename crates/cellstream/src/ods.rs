@@ -2,6 +2,7 @@
 //! spec §9.3).
 
 mod reader;
+mod styles;
 
 pub use self::reader::Reader;
 use crate::{Error, ErrorKind, Location};
