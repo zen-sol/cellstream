@@ -346,12 +346,8 @@ pub fn compare_command(root: &Path, work: &Path, report: &Path) -> Result<(), St
             let (files, next, outcomes, soffice) = (&files, &next, &outcomes, &soffice);
             scope.spawn(move || {
                 let profile = work.join(format!("profile-{worker}"));
-                // Written before each run: LibreOffice rewrites the file.
-                let settings = std::fs::create_dir_all(profile.join("user")).and_then(|()| {
-                    std::fs::write(profile.join("user/registrymodifications.xcu"), SETTINGS)
-                });
-                if let Err(error) = settings {
-                    eprintln!("{}: {error}", profile.display());
+                if let Err(error) = prepare_profile(&profile) {
+                    eprintln!("{error}");
                     return;
                 }
                 loop {
@@ -462,6 +458,28 @@ fn convert(soffice: &str, profile: &Path, path: &Path, csv: &Path) -> Result<(),
     }
     let _ = std::fs::remove_dir_all(csv);
     std::fs::create_dir_all(csv).map_err(|error| error.to_string())?;
+    run(soffice, profile, CSV_FILTER, path, csv)?;
+    std::fs::write(done, "").map_err(|error| error.to_string())
+}
+
+/// Writes the settings of a `LibreOffice` profile in the folder `profile`.
+/// Written before each run: `LibreOffice` rewrites the file.
+pub fn prepare_profile(profile: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(profile.join("user"))
+        .and_then(|()| std::fs::write(profile.join("user/registrymodifications.xcu"), SETTINGS))
+        .map_err(|error| format!("{}: {error}", profile.display()))
+}
+
+/// Converts the workbook at `path` with the export `filter` of `soffice`
+/// into the folder `out`, through its own `profile`; killed after
+/// `TIMEOUT`.
+pub fn run(
+    soffice: &str,
+    profile: &Path,
+    filter: &str,
+    path: &Path,
+    out: &Path,
+) -> Result<(), String> {
     let mut command = Command::new(soffice);
     // On Unix soffice leads a process group of its own, so a timeout kills
     // the process it starts too.
@@ -469,8 +487,8 @@ fn convert(soffice: &str, profile: &Path, path: &Path, csv: &Path) -> Result<(),
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut child = command
         .arg(format!("-env:UserInstallation={}", file_url(profile)?))
-        .args(["--headless", "--convert-to", CSV_FILTER, "--outdir"])
-        .arg(file_url(csv)?)
+        .args(["--headless", "--convert-to", filter, "--outdir"])
+        .arg(file_url(out)?)
         .arg(file_url(path)?)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -503,11 +521,14 @@ fn convert(soffice: &str, profile: &Path, path: &Path, csv: &Path) -> Result<(),
             drop(tree);
             let _ = child.kill();
             let _ = child.wait();
-            return Err(format!("LibreOffice: no csv after {} s", TIMEOUT.as_secs()));
+            return Err(format!(
+                "LibreOffice: no output after {} s",
+                TIMEOUT.as_secs()
+            ));
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    std::fs::write(done, "").map_err(|error| error.to_string())
+    Ok(())
 }
 
 /// The csv export of every Sheet: `,`, `"`, UTF-8, from line 1, Values not
