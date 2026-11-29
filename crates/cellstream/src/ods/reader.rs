@@ -5,12 +5,13 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read, Seek};
 
+use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
-use super::{OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
+use super::{CONTENT, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
-use crate::row::RowRef;
+use crate::row::{RowBuffer, RowRef};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{
@@ -33,14 +34,11 @@ use crate::{
 /// # let _ = open;
 /// ```
 pub struct Reader<R> {
-    #[expect(dead_code, reason = "read by select_sheet and next_row (6.10b, 6.12)")]
     zip: ZipSource<R>,
-    #[expect(dead_code, reason = "read by select_sheet and next_row (6.10b, 6.12)")]
     budget: MemoryBudget,
     sheets: Vec<SheetInfo>,
     /// The position of each Sheet among the `table:table` of the
     /// spreadsheet, the skipped ones included.
-    #[expect(dead_code, reason = "read by next_row (6.12)")]
     positions: Vec<usize>,
     /// The Sheets and their positions in the Memory Budget, for the life of
     /// the Reader.
@@ -48,6 +46,12 @@ pub struct Reader<R> {
     charge: Charge,
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
+    /// The rows of the selected Sheet.
+    sheet: Option<SheetReader<R>>,
+    /// The buffer of the current row.
+    row: RowBuffer,
+    /// The error that poisoned the Reader (spec §8.3).
+    poisoned: Option<Error>,
     /// The cell styles, in the Memory Budget for the life of the Reader.
     styles: CellStyles,
 }
@@ -104,8 +108,50 @@ impl<R: Read + Seek> Reader<R> {
             positions: tables.positions,
             charge: tables.charge,
             selected: None,
+            sheet: None,
+            row: RowBuffer::default(),
+            poisoned: None,
             styles,
         })
+    }
+
+    /// The next row of the selected Sheet with present Cells (spec §9.0),
+    /// borrowed until the next call; `None` after the last row.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
+    ///   error poisoned the Reader;
+    /// - [`ErrorKind::Corrupt`] for a broken `content.xml` or a value that
+    ///   cannot be read;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the row does not fit in the
+    ///   Memory Budget;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
+        self.check_poisoned()?;
+        let Some(sheet) = self.sheet.as_mut() else {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "next_row needs a Sheet chosen with select_sheet",
+            ));
+        };
+        match sheet.next_row(&self.styles, &mut self.row, &mut self.budget) {
+            Ok(true) => Ok(Some(self.row.as_row())),
+            Ok(false) => Ok(None),
+            Err(error) => {
+                if error.poisons() {
+                    self.poisoned = Some(error.share());
+                }
+                Err(error)
+            }
+        }
+    }
+
+    fn check_poisoned(&self) -> Result<()> {
+        match &self.poisoned {
+            Some(error) => Err(error.poisoned_by()),
+            None => Ok(()),
+        }
     }
 
     /// The Sheets of the Workbook in their order: the tables of the
@@ -116,6 +162,7 @@ impl<R: Read + Seek> Reader<R> {
     ///
     /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
     pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
+        self.check_poisoned()?;
         Ok(&self.sheets)
     }
 
@@ -125,25 +172,36 @@ impl<R: Read + Seek> Reader<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`] for no such Sheet, or if an earlier error
-    /// poisoned the Reader.
+    /// - [`ErrorKind::Usage`] for no such Sheet, or if an earlier error
+    ///   poisoned the Reader;
+    /// - [`ErrorKind::Corrupt`] if `content.xml` cannot be read again;
+    /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
-        self.selected = Some(find_sheet(&self.sheets, sheet.into())?);
+        self.check_poisoned()?;
+        let index = find_sheet(&self.sheets, sheet.into())?;
+        // Spec §6: choosing a Sheet closes the previous one.
+        if let Some(mut previous) = self.sheet.take() {
+            previous.release(&mut self.budget);
+        }
+        self.selected = None;
+        let name = self.sheets.get(index).map_or("", SheetInfo::name);
+        let position = self.positions.get(index).copied().unwrap_or_default();
+        // Spec §6: on ods choosing a Sheet costs a pass over `content.xml`.
+        let sheet = SheetReader::open(&mut self.zip, position, name, &mut self.budget)
+            .map_err(|error| error.with_location(Location::default().with_sheet(name)))?;
+        self.sheet = Some(sheet);
+        self.selected = Some(index);
         Ok(())
     }
 }
 
-/// The methods of the facade that ods reads in 6.11–6.14: until then they
+/// The methods of the facade that ods reads in 6.14: until then they
 /// are not public here, and the facade gives `UnsupportedFormat`.
 #[expect(
     clippy::unused_self,
-    reason = "the signatures of the facade, until 6.11–6.14 read the Sheet"
+    reason = "the signatures of the facade, until 6.14 reads them"
 )]
 impl<R> Reader<R> {
-    pub(crate) fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
-        Err(not_yet("the rows"))
-    }
-
     pub(crate) fn properties(&mut self) -> Result<DocumentProperties> {
         Err(not_yet("the Document Properties"))
     }
@@ -167,7 +225,7 @@ impl<R> Reader<R> {
 
     /// The [`StyleId`] of the cell style `name`, the default for a style
     /// that does not exist (spec §9.3).
-    #[cfg_attr(not(test), expect(dead_code, reason = "used by next_row (6.12)"))]
+    #[cfg(test)]
     pub(crate) fn style_id(&self, name: &str) -> StyleId {
         self.styles.id(name)
     }
@@ -425,9 +483,6 @@ impl HiddenStyles {
         self.names.contains(name)
     }
 }
-
-/// The part with the body of the document (ODF 1.4 Part 3 §3.1.3.2).
-const CONTENT: &str = "content.xml";
 
 /// The manifest of the package (ODF 1.4 Part 2 §3.2).
 const MANIFEST: &str = "META-INF/manifest.xml";
