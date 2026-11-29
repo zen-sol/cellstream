@@ -8,7 +8,10 @@
 
 use std::io::{Cursor, Write};
 
-use cellstream::{Date, DateTime, Duration, ErrorValue, ReadOptions, Row, Style, Value, ods};
+use cellstream::{
+    Date, DateTime, DocumentProperties, Duration, ErrorValue, ReadOptions, Row, Style, Timestamp,
+    Value, ods,
+};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
@@ -17,6 +20,11 @@ type Reader = ods::Reader<Cursor<Vec<u8>>>;
 /// A package with the automatic styles `styles` and the tables `tables`
 /// in `content.xml`.
 fn package(styles: &str, tables: &str) -> Cursor<Vec<u8>> {
+    package_with(styles, tables, &[])
+}
+
+/// A package like [`package`] with the other parts `parts`, by name.
+fn package_with(styles: &str, tables: &str, parts: &[(&str, &str)]) -> Cursor<Vec<u8>> {
     let content = format!(
         r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2"><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:spreadsheet>{tables}</office:spreadsheet></office:body></office:document-content>"#
     );
@@ -24,8 +32,11 @@ fn package(styles: &str, tables: &str) -> Cursor<Vec<u8>> {
     for (name, text) in [
         ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
         ("content.xml", content.as_str()),
-    ] {
-        zip.start_file(name, SimpleFileOptions::default()).unwrap();
+    ]
+    .iter()
+    .chain(parts)
+    {
+        zip.start_file(*name, SimpleFileOptions::default()).unwrap();
         zip.write_all(text.as_bytes()).unwrap();
     }
     let mut file = zip.finish().unwrap();
@@ -908,4 +919,107 @@ fn the_formula_of_a_matrix_is_only_in_its_anchor() {
             (2, 11, false, None),
         ]
     );
+}
+
+/// The Document Properties of a package whose `meta.xml` has `meta` in
+/// `office:meta`.
+fn properties(meta: &str) -> cellstream::Result<DocumentProperties> {
+    let part = format!(
+        r#"<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><office:meta>{meta}</office:meta></office:document-meta>"#
+    );
+    let file = package_with("", &table("A", ""), &[("meta.xml", &part)]);
+    ods::Reader::open(file, ReadOptions::default())?.properties()
+}
+
+// Spec §5.6: the eight properties come from `meta.xml`, the author from
+// `meta:initial-creator` and the last author from `dc:creator`; the
+// keywords join with ", " after trimming each, and the empty ones go (user
+// decision in 6.14); dates without a time zone are UTC, with one converted.
+#[test]
+fn properties_come_from_meta_xml() {
+    let read = properties(
+        "<meta:generator>x</meta:generator><dc:title>Titolo</dc:title>\
+         <dc:subject>Oggetto</dc:subject><meta:initial-creator>Anna</meta:initial-creator>\
+         <meta:keyword>uno</meta:keyword><meta:keyword> due </meta:keyword>\
+         <meta:keyword> </meta:keyword><meta:keyword> tre</meta:keyword>\
+         <dc:description>Su\ndue righe</dc:description><dc:creator>Bruno</dc:creator>\
+         <meta:creation-date>2026-11-18T20:51:06</meta:creation-date>\
+         <dc:date>2026-11-18T22:51:06.5+02:00</dc:date>",
+    )
+    .unwrap();
+    let mut expected = DocumentProperties::default();
+    expected.title = Some("Titolo".to_owned());
+    expected.subject = Some("Oggetto".to_owned());
+    expected.author = Some("Anna".to_owned());
+    expected.keywords = Some("uno, due, tre".to_owned());
+    expected.description = Some("Su\ndue righe".to_owned());
+    expected.last_modified_by = Some("Bruno".to_owned());
+    expected.created = Some(Timestamp::from_unix_seconds(1_795_035_066));
+    expected.modified = Some(Timestamp::from_unix_seconds(1_795_035_066));
+    assert_eq!(read, expected);
+}
+
+// Spec §5.6, as in xlsx (user decision in 6.14): of a repeated property
+// the first counts, an empty one is the empty string (a date `None`), the
+// text of its children joins its own; empty keywords alone give the empty
+// string; a date that cannot be read is `None`.
+#[test]
+fn properties_read_like_the_ones_of_xlsx() {
+    let read = properties(
+        "<dc:title>Primo</dc:title><dc:title>Secondo</dc:title><dc:subject/>\
+         <dc:description>a<text:span xmlns:text=\"t\">b</text:span>c</dc:description>\
+         <meta:keyword> </meta:keyword><meta:creation-date/><dc:date>ieri</dc:date>",
+    )
+    .unwrap();
+    let mut expected = DocumentProperties::default();
+    expected.title = Some("Primo".to_owned());
+    expected.subject = Some(String::new());
+    expected.description = Some("abc".to_owned());
+    expected.keywords = Some(String::new());
+    assert_eq!(read, expected);
+}
+
+// Spec §5.6: without `meta.xml` every property is `None`; a broken part is
+// Corrupt only from properties(), and the Reader goes on.
+#[test]
+fn a_missing_meta_xml_is_empty_and_a_broken_one_corrupt() {
+    let file = package("", &table("A", ""));
+    let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+    assert_eq!(reader.properties().unwrap(), DocumentProperties::default());
+    for broken in ["<office:document-meta", "<other/>"] {
+        let file = package_with("", &table("A", ""), &[("meta.xml", broken)]);
+        let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+        let error = reader.properties().unwrap_err();
+        assert_eq!(error.kind(), cellstream::ErrorKind::Corrupt, "{broken}");
+        assert_eq!(error.location().part(), Some("meta.xml"), "{broken}");
+        reader.select_sheet(0).unwrap();
+    }
+}
+
+// Spec §5.6: the properties of the fixtures of Excel and LibreOffice; Excel
+// writes the keywords after the first with a space before, and the authors
+// empty.
+#[test]
+fn the_properties_of_excel_and_libreoffice_read() {
+    for (folder, author) in [("excel", Some(String::new())), ("libreoffice", None)] {
+        let path = format!(
+            "{}/tests/files/{folder}/properties.ods",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let file = std::fs::File::open(path).unwrap();
+        let read = ods::Reader::open(file, ReadOptions::default())
+            .unwrap()
+            .properties()
+            .unwrap();
+        let mut expected = DocumentProperties::default();
+        expected.title = Some("Titolo è € 日本語 😀".to_owned());
+        expected.subject = Some("Oggetto àèìòù".to_owned());
+        expected.author.clone_from(&author);
+        expected.keywords = Some("uno, due, tre".to_owned());
+        expected.description = Some("Descrizione su\ndue righe".to_owned());
+        expected.last_modified_by = author;
+        expected.created = Some(Timestamp::from_unix_seconds(1_795_035_066));
+        expected.modified = Some(Timestamp::from_unix_seconds(1_795_035_066));
+        assert_eq!(read, expected, "{folder}");
+    }
 }

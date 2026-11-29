@@ -1,6 +1,7 @@
 //! ods: `OpenDocument` spreadsheets in an ODF package (ODF 1.4 Parts 2–4;
 //! spec §9.3).
 
+mod meta;
 mod reader;
 mod sheet;
 mod styles;

@@ -2,4 +2,13 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/spreadsheet/SampleSS.ods
 ---
-error UnsupportedFormat: reading the Document Properties of ods is not available yet
+property title Some("Sample Spreadsheet")
+property subject Some("Spreadsheet for testing")
+property author Some("Nick Burch")
+property keywords Some("Testing, Sample, Formulas")
+property description Some("This is a sample spreadsheet, for use when testing things")
+property last_modified_by Some("Nick Burch")
+property created Some(Timestamp { seconds: 1199447496 })
+property modified Some(Timestamp { seconds: 1199447720 })
+sheet 0 First Sheet Visible
+error UnsupportedFormat: reading the column widths of ods is not available yet

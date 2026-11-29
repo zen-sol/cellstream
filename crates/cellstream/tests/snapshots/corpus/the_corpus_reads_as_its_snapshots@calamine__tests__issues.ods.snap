@@ -2,4 +2,13 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/calamine/tests/issues.ods
 ---
-error UnsupportedFormat: reading the Document Properties of ods is not available yet
+property title None
+property subject None
+property author Some("Johann Tuffe (jtuffe010814)")
+property keywords None
+property description None
+property last_modified_by Some("Johann Tuffe (jtuffe010814)")
+property created Some(Timestamp { seconds: 1476785990 })
+property modified Some(Timestamp { seconds: 1492590997 })
+sheet 0 datatypes Visible
+error UnsupportedFormat: reading the column widths of ods is not available yet

@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read, Seek};
 
+use super::meta::read_properties;
 use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
 use super::{CONTENT, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
@@ -54,6 +55,8 @@ pub struct Reader<R> {
     poisoned: Option<Error>,
     /// The cell styles, in the Memory Budget for the life of the Reader.
     styles: CellStyles,
+    /// The Document Properties, once read.
+    properties: Option<DocumentProperties>,
 }
 
 impl<R> fmt::Debug for Reader<R> {
@@ -112,6 +115,7 @@ impl<R: Read + Seek> Reader<R> {
             row: RowBuffer::default(),
             poisoned: None,
             styles,
+            properties: None,
         })
     }
 
@@ -193,6 +197,38 @@ impl<R: Read + Seek> Reader<R> {
         self.selected = Some(index);
         Ok(())
     }
+
+    /// The Document Properties of the Workbook (spec §5.6), read from
+    /// `meta.xml` the first time: all `None` without the part, and `None`
+    /// for a field that cannot be read.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Corrupt`] for a part that is not well formed, which
+    ///   does not poison the Reader;
+    /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if a property does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn properties(&mut self) -> Result<DocumentProperties> {
+        self.check_poisoned()?;
+        if let Some(properties) = &self.properties {
+            return Ok(properties.clone());
+        }
+        match read_properties(&mut self.zip, &mut self.budget) {
+            Ok(properties) => {
+                self.properties = Some(properties.clone());
+                Ok(properties)
+            }
+            Err(error) => {
+                // Spec §5.6, §8.2: Corrupt from properties() does not
+                // poison.
+                if error.poisons() && error.kind() != ErrorKind::Corrupt {
+                    self.poisoned = Some(error.share());
+                }
+                Err(error)
+            }
+        }
+    }
 }
 
 /// The methods of the facade that ods reads in 6.14: until then they
@@ -202,10 +238,6 @@ impl<R: Read + Seek> Reader<R> {
     reason = "the signatures of the facade, until 6.14 reads them"
 )]
 impl<R> Reader<R> {
-    pub(crate) fn properties(&mut self) -> Result<DocumentProperties> {
-        Err(not_yet("the Document Properties"))
-    }
-
     pub(crate) fn column_widths(&mut self) -> Result<ColumnWidths> {
         Err(not_yet("the column widths"))
     }

@@ -7,9 +7,9 @@ use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::corrupt;
 use super::package::DECLARATION;
-use crate::iso8601::{self, digits};
+use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
-use crate::serial::{civil_from_days, days_from_unix_epoch};
+use crate::serial::civil_from_days;
 use crate::xml::{check_xml_text, push_text};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
@@ -147,8 +147,8 @@ pub(super) fn read_properties<R: Read + Seek>(
     properties.description = description;
     properties.last_modified_by = last_modified_by;
     // Spec §5.6: a date that cannot be read is none.
-    properties.created = created.as_deref().and_then(parse_w3cdtf);
-    properties.modified = modified.as_deref().and_then(parse_w3cdtf);
+    properties.created = created.as_deref().and_then(iso8601::instant);
+    properties.modified = modified.as_deref().and_then(iso8601::instant);
     Ok(properties)
 }
 
@@ -204,64 +204,6 @@ fn parse_properties<B: BufRead>(
             XmlEvent::Eof => return Ok(()),
             XmlEvent::Other => {}
         }
-    }
-}
-
-/// The instant of a W3CDTF date (spec §5.6, §9.1): `YYYY`, `YYYY-MM`,
-/// `YYYY-MM-DD`, then `Thh:mm[:ss[.fraction]]` with `Z` or `±hh:mm`. A
-/// partial date is the start of its period; a time without a time zone is
-/// UTC; fractions of a second are truncated.
-fn parse_w3cdtf(text: &str) -> Option<Timestamp> {
-    let text = text.trim();
-    let (date, time) = match text.split_once('T') {
-        Some((date, time)) => (date, Some(time)),
-        None => (text, None),
-    };
-    let date = iso8601::date(date, true)?;
-    let mut seconds = days_from_unix_epoch(date).checked_mul(86_400)?;
-    if let Some(time) = time {
-        let (clock, offset) = match time.find(['Z', '+', '-']) {
-            Some(at) => {
-                let (clock, zone) = time.split_at(at);
-                (clock, zone_offset(zone)?)
-            }
-            None => (time, 0),
-        };
-        let clock = clock.split_once('.').map_or(clock, |(whole, fraction)| {
-            if !fraction.is_empty() && fraction.bytes().all(|digit| digit.is_ascii_digit()) {
-                whole
-            } else {
-                ""
-            }
-        });
-        let mut fields = clock.split(':');
-        let hour = digits(fields.next()?, 2)?;
-        let minute = digits(fields.next()?, 2)?;
-        let second = fields.next().map_or(Some(0), |second| digits(second, 2))?;
-        if fields.next().is_some() || hour > 23 || minute > 59 || second > 59 {
-            return None;
-        }
-        seconds = seconds.checked_add(i64::from(hour * 3600 + minute * 60 + second) - offset)?;
-    }
-    Some(Timestamp::from_unix_seconds(seconds))
-}
-
-/// The seconds east of UTC of `Z` or `±hh:mm`.
-fn zone_offset(zone: &str) -> Option<i64> {
-    if zone == "Z" {
-        return Some(0);
-    }
-    let (sign, rest) = zone.split_at_checked(1)?;
-    let (hours, minutes) = rest.split_once(':')?;
-    let (hours, minutes) = (digits(hours, 2)?, digits(minutes, 2)?);
-    if hours > 23 || minutes > 59 {
-        return None;
-    }
-    let offset = i64::from(hours * 3600 + minutes * 60);
-    match sign {
-        "+" => Some(offset),
-        "-" => Some(-offset),
-        _ => None,
     }
 }
 

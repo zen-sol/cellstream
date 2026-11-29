@@ -2,4 +2,13 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/openspout/tests/resources/ods/file_generated_by_excel_office_online.ods
 ---
-error UnsupportedFormat: reading the Document Properties of ods is not available yet
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords None
+property description Some("")
+property last_modified_by Some("Adrien Loison")
+property created Some(Timestamp { seconds: 1345769506 })
+property modified Some(Timestamp { seconds: 1441124148 })
+sheet 0 Sheet1 Visible
+error UnsupportedFormat: reading the column widths of ods is not available yet
