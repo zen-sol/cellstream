@@ -18,7 +18,7 @@ use crate::{
 ///
 /// The File Format is recognised from the content, never from the name:
 /// csv must be declared with [`ReadOptions::format`]. csv, xlsx and xls are
-/// read; of ods, only the Sheets for now: the rest gives
+/// read; of ods, only the Sheets and the Styles for now: the rest gives
 /// [`ErrorKind::UnsupportedFormat`]. The methods need a source with
 /// [`Seek`]: a csv without one is read by [`csv::Reader`](crate::csv::Reader).
 ///
