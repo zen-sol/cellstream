@@ -403,7 +403,7 @@ enum Part {
 
 /// The 8 colours a Number Format names ([MS-XLS] 2.4.126 `NFPartColor`),
 /// as Excel writes them in `number-formats.ods`.
-const COLORS: [(&str, &str); 8] = [
+pub(super) const COLORS: [(&str, &str); 8] = [
     ("Black", "#000000"),
     ("Blue", "#0000FF"),
     ("Cyan", "#00FFFF"),
