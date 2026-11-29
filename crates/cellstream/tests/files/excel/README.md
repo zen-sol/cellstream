@@ -119,6 +119,16 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 - Lo Sheet `Altro foglio`, che Excel ha rinominato `Altro_foglio` salvando l'ods, resta `Altro_foglio`.
 - `=LAMBDA(x,x+1)(1)` non arriva nell'ods: Excel salva la Cell senza `table:formula`.
 
+### Data style di Excel (`number-formats`, Excel 16.0)
+
+[`number-formats-dump.txt`](number-formats-dump.txt), scritto da `python -I scripts/number_formats_dump.py`, mette accanto per ogni riga il Number Format (il `formatCode` dell'xlsx, o per un ID predefinito la stringa del log) e i data style che Excel scrive nell'ods, rinominati `N`, `NP0`...; è l'oracolo del traduttore Number Format → data style ([Fase 6, 6.7](https://github.com/zen-sol/cellstream/issues/357)), in `number_format/ods.rs`.
+
+- **Sezioni**: l'ultima è lo stile, le altre stili applicati con `style:map`: `value()>=0` per la prima di 2, `value()>0` e `value()<0` per 3, anche `value()=0` per 4; una condizione prende il posto del segno. Una sezione senza cifre (`"zero"`, o vuota) è un `number:text-style`.
+- **Testo**: dopo un intero senza decimali va dentro il numero, in `number:embedded-text` alla posizione 0 (`(0)`, `#,##0,"K"`, `"-"??\ [$€-410]`); dopo i decimali è un `number:text`.
+- **Lingua**: `[$-410]` dà `number:language="it" number:country="IT"` sullo stile, e anche sul `number:currency-symbol`; per `[$€]` senza LCID e per `[$-1FFF]` Excel scrive la sua lingua, e tiene `[$-1FFF]0.00` nell'xlsx come `[$]0.00`.
+- Le date e le ore predefinite si scrivono nella lingua di Excel: `h:mm` (ID 20) ha le ore lunghe, `#,##0.00_);[Red](#,##0.00)` (ID 40) ha `-` al posto delle parentesi e nessuno spazio.
+- Fuori dal sottoinsieme Excel scrive comunque qualcosa (`mmmmm` come `mmm`, `A/P` come `AM/PM`, le ere e i calendari con `number:calendar`), salvo `[>100]0;[>10]0.0;[>1]0.00;@`, che rifiuta: la Cell resta `General` e la riga manca da `numberFormats`.
+
 ### Dialetto csv di Excel (impostazioni italiane)
 
 - Separatore = separatore di elenco di Windows (`;`), **anche con "CSV UTF-8"**, che aggiunge il BOM. La variante "CSV (delimitato da separatore di elenco)" è in cp1252 e sostituisce con `?` i caratteri che non ci stanno.
