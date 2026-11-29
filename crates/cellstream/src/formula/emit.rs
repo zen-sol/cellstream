@@ -6,10 +6,10 @@
 use std::fmt::Write as _;
 
 use super::ast::{
-    Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, Name, OperandKind, PrefixOp,
-    Reference, Row, Scope, Sheets,
+    Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, OperandKind,
+    PrefixOp, Reference, Row, Scope, Sheets,
 };
-use super::{Prefix, future_function};
+use super::{Prefix, future_function, ods_function_name};
 use crate::number_text::number_text;
 
 /// The prefix of a `LET` or `LAMBDA` parameter in xlsx, as [MS-XLSX] 2.2.2
@@ -17,34 +17,59 @@ use crate::number_text::number_text;
 /// repairs `_xlpm.`, which it writes itself only with a `calcFeatures`
 /// declaration (spec §9.1, checklist of phase 3).
 const PARAMETER_PREFIX: &str = "xlpm.";
+/// The prefix of a `LET` or `LAMBDA` parameter in ods, as Excel and
+/// LibreOffice write it (user decision 6.5).
+const ODS_PARAMETER_PREFIX: &str = "_xlpm.";
 
 /// The Formula with its leading `=`.
 pub(crate) fn canonical(formula: &Formula) -> String {
-    let mut emitter = Emitter {
-        out: String::from("="),
-        xlsx: false,
-        parameters: Vec::new(),
-    };
-    emitter.expr(&formula.expr);
-    emitter.out
+    emit(formula, "=", Dialect::Canonical)
 }
 
 /// The text of `<f>` in xlsx (spec §9.1): without `=`, with the prefixes of
 /// the future function table ([MS-XLSX] 2.2.3) and `xlpm.` on the
 /// parameters of `LET` and `LAMBDA` where they are in scope.
 pub(crate) fn xlsx(formula: &Formula) -> String {
+    emit(formula, "", Dialect::Xlsx)
+}
+
+/// The value of `table:formula` in ods (spec §9.3): OpenFormula (ODF 1.4
+/// Part 4) after `of:=`.
+pub(crate) fn ods(formula: &Formula) -> String {
+    emit(formula, "of:=", Dialect::Ods)
+}
+
+fn emit(formula: &Formula, start: &str, dialect: Dialect) -> String {
     let mut emitter = Emitter {
-        out: String::new(),
-        xlsx: true,
+        out: String::from(start),
+        dialect,
         parameters: Vec::new(),
     };
     emitter.expr(&formula.expr);
     emitter.out
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Dialect {
+    Canonical,
+    Xlsx,
+    Ods,
+}
+
+impl Dialect {
+    /// The prefix of the parameters of `LET` and `LAMBDA`.
+    fn parameter_prefix(self) -> Option<&'static str> {
+        match self {
+            Self::Canonical => None,
+            Self::Xlsx => Some(PARAMETER_PREFIX),
+            Self::Ods => Some(ODS_PARAMETER_PREFIX),
+        }
+    }
+}
+
 struct Emitter {
     out: String,
-    xlsx: bool,
+    dialect: Dialect,
     /// The `LET` and `LAMBDA` parameters in scope, uppercase: names ignore
     /// case.
     parameters: Vec<String>,
@@ -54,13 +79,13 @@ impl Emitter {
     fn expr(&mut self, expr: &Expr) {
         match expr {
             Expr::Operand(operand) => {
-                self.out.push_str(&operand.before);
+                self.space(&operand.before);
                 self.kind(&operand.kind);
-                self.out.push_str(&operand.after);
+                self.space(&operand.after);
             }
             Expr::Prefix { ops, expr } => {
                 for (space, op) in ops {
-                    self.out.push_str(space);
+                    self.space(space);
                     self.out.push(match op {
                         PrefixOp::Plus => '+',
                         PrefixOp::Minus => '-',
@@ -72,48 +97,69 @@ impl Emitter {
                 self.expr(expr);
                 for space in spaces {
                     self.out.push('%');
-                    self.out.push_str(space);
+                    self.space(space);
                 }
             }
             Expr::Infix { first, rest } => {
                 self.expr(first);
                 for (op, operand) in rest {
-                    self.out.push_str(op.text());
+                    self.out.push_str(match (self.dialect, op) {
+                        (Dialect::Ods, InfixOp::Union) => "~",
+                        (Dialect::Ods, InfixOp::Intersection) => "!",
+                        _ => op.text(),
+                    });
                     self.expr(operand);
                 }
             }
         }
     }
 
+    /// Whitespace; OpenFormula has LF where the Canonical Formula Syntax has
+    /// CR LF (ODF 1.4 Part 4 §5.14).
+    fn space(&mut self, space: &str) {
+        if self.dialect == Dialect::Ods {
+            self.out.push_str(&space.replace("\r\n", "\n"));
+        } else {
+            self.out.push_str(space);
+        }
+    }
+
     fn kind(&mut self, kind: &OperandKind) {
+        let ods = self.dialect == Dialect::Ods;
         match kind {
-            OperandKind::Constant(value) => constant(&mut self.out, value),
+            OperandKind::Constant(value) => constant(&mut self.out, value, ods),
             OperandKind::Array(rows) => {
+                let (column_separator, row_separator) = if ods { (';', '|') } else { (',', ';') };
                 let out = &mut self.out;
                 out.push('{');
                 for (r, row) in rows.iter().enumerate() {
                     if r > 0 {
-                        out.push(';');
+                        out.push(row_separator);
                     }
                     for (c, value) in row.iter().enumerate() {
                         if c > 0 {
-                            out.push(',');
+                            out.push(column_separator);
                         }
-                        constant(out, value);
+                        constant(out, value, ods);
                     }
                 }
                 out.push('}');
             }
-            OperandKind::Reference(reference_) => reference(&mut self.out, reference_),
-            OperandKind::Name(name_) => {
-                let parameter = self.xlsx
-                    && name_.scope == Scope::Workbook
-                    && self.parameters.contains(&name_.text.to_uppercase());
-                if parameter {
-                    self.out.push_str(PARAMETER_PREFIX);
-                }
-                name(&mut self.out, name_);
+            OperandKind::Reference(reference_) if self.dialect == Dialect::Ods => {
+                ods_reference(&mut self.out, reference_);
             }
+            OperandKind::Reference(reference_) => reference(&mut self.out, reference_),
+            OperandKind::Name(name_) => match self.dialect.parameter_prefix() {
+                Some(prefix)
+                    if name_.scope == Scope::Workbook
+                        && self.parameters.contains(&name_.text.to_uppercase()) =>
+                {
+                    self.out.push_str(prefix);
+                    self.out.push_str(&name_.text);
+                }
+                _ if self.dialect == Dialect::Ods => ods_name(&mut self.out, name_),
+                _ => name(&mut self.out, name_),
+            },
             OperandKind::StructuredReference(text) => self.out.push_str(text),
             OperandKind::Paren(inner) => {
                 self.out.push('(');
@@ -133,7 +179,7 @@ impl Emitter {
     }
 
     fn call(&mut self, call: &Call) {
-        if self.xlsx
+        if self.dialect == Dialect::Xlsx
             && let Some(&(_, prefix)) = future_function(&call.name)
         {
             self.out.push_str(match prefix {
@@ -142,10 +188,13 @@ impl Emitter {
                 Prefix::XlfnXlws => "_xlfn._xlws.",
             });
         }
-        self.out.push_str(&call.name);
+        let renamed = (self.dialect == Dialect::Ods)
+            .then(|| ods_function_name(&call.name))
+            .flatten();
+        self.out.push_str(renamed.unwrap_or(&call.name));
         self.out.push('(');
         if call.args.is_empty() {
-            self.out.push_str(&call.space);
+            self.space(&call.space);
         }
         // The parser checked that the parameters are names (spec §5.2). A
         // `LET` parameter is in scope after its value, a `LAMBDA` parameter
@@ -155,7 +204,11 @@ impl Emitter {
         let mut pending = None;
         for (i, argument) in call.args.iter().enumerate() {
             if i > 0 {
-                self.out.push(',');
+                self.out.push(if self.dialect == Dialect::Ods {
+                    ';'
+                } else {
+                    ','
+                });
             }
             let is_parameter = match call.name.as_str() {
                 "LET" => i % 2 == 0 && i < last,
@@ -163,7 +216,7 @@ impl Emitter {
                 _ => false,
             };
             match argument {
-                Argument::Empty(space) => self.out.push_str(space),
+                Argument::Empty(space) => self.space(space),
                 Argument::Expr(inner) => match parameter_name(inner).filter(|_| is_parameter) {
                     Some(text) => {
                         self.parameter(inner);
@@ -188,16 +241,16 @@ impl Emitter {
 }
 
 impl Emitter {
-    /// A parameter where it is declared, with its prefix in xlsx.
+    /// A parameter where it is declared, with its prefix in xlsx and ods.
     fn parameter(&mut self, expr: &Expr) {
         if let Expr::Operand(operand) = expr
             && let OperandKind::Name(name) = &operand.kind
-            && self.xlsx
+            && let Some(prefix) = self.dialect.parameter_prefix()
         {
-            self.out.push_str(&operand.before);
-            self.out.push_str(PARAMETER_PREFIX);
+            self.space(&operand.before);
+            self.out.push_str(prefix);
             self.out.push_str(&name.text);
-            self.out.push_str(&operand.after);
+            self.space(&operand.after);
         } else {
             self.expr(expr);
         }
@@ -217,7 +270,9 @@ fn parameter_name(expr: &Expr) -> Option<String> {
     }
 }
 
-fn constant(out: &mut String, value: &Constant) {
+/// A constant; in OpenFormula a Bool is the call `TRUE()` or `FALSE()`
+/// (ODF 1.4 Part 4 §5.6, user decision 6.5).
+fn constant(out: &mut String, value: &Constant, ods: bool) {
     match value {
         Constant::Number(number) => out.push_str(&number_text(*number)),
         Constant::Text(text) => {
@@ -225,8 +280,8 @@ fn constant(out: &mut String, value: &Constant) {
             out.push_str(&text.replace('"', "\"\""));
             out.push('"');
         }
-        Constant::Bool(true) => out.push_str("TRUE"),
-        Constant::Bool(false) => out.push_str("FALSE"),
+        Constant::Bool(true) => out.push_str(if ods { "TRUE()" } else { "TRUE" }),
+        Constant::Bool(false) => out.push_str(if ods { "FALSE()" } else { "FALSE" }),
         Constant::Error(code) => out.push_str(code.code()),
     }
 }
@@ -254,6 +309,69 @@ fn reference(out: &mut String, reference: &Reference) {
         }
         Area::Error => out.push_str("#REF!"),
     }
+}
+
+/// A reference in OpenFormula (ODF 1.4 Part 4 §5.8): `[.A1:.B2]`,
+/// `[$Sheet2.A1]`, `[$S1.A1:$S3.B2]`; a 3D reference to one Cell repeats it.
+fn ods_reference(out: &mut String, reference: &Reference) {
+    let (first, last) = match reference.area {
+        Area::Error => {
+            out.push_str("[#REF!]");
+            return;
+        }
+        Area::Cell(at) => match &reference.sheets {
+            Some(Sheets { last: Some(_), .. }) => (Area::Cell(at), Some(Area::Cell(at))),
+            _ => (Area::Cell(at), None),
+        },
+        Area::Cells(first, last) => (Area::Cell(first), Some(Area::Cell(last))),
+        Area::Columns(first, last) => {
+            (Area::Columns(first, first), Some(Area::Columns(last, last)))
+        }
+        Area::Rows(first, last) => (Area::Rows(first, first), Some(Area::Rows(last, last))),
+    };
+    let (first_sheet, last_sheet) = match &reference.sheets {
+        Some(prefix) => (Some(prefix.first.as_str()), prefix.last.as_deref()),
+        None => (None, None),
+    };
+    out.push('[');
+    ods_locator(out, first_sheet, first);
+    if let Some(last) = last {
+        out.push(':');
+        ods_locator(out, last_sheet, last);
+    }
+    out.push(']');
+}
+
+/// `$Sheet.A1`, or `.A1` without a Sheet; for columns and rows, the first
+/// of the pair.
+fn ods_locator(out: &mut String, sheet: Option<&str>, at: Area) {
+    if let Some(name) = sheet {
+        out.push('$');
+        if is_plain_sheet_name(name) {
+            out.push_str(name);
+        } else {
+            out.push('\'');
+            out.push_str(&name.replace('\'', "''"));
+            out.push('\'');
+        }
+    }
+    out.push('.');
+    match at {
+        Area::Cell(at) => cell(out, at),
+        Area::Columns(at, _) => column(out, at),
+        Area::Rows(at, _) => row(out, at),
+        Area::Cells(..) | Area::Error => {}
+    }
+}
+
+/// Whether a Sheet name goes without apostrophes in OpenFormula: letters,
+/// digits and `_`, not starting with a digit. Part 4 §5.8 `SheetName` allows
+/// more; quoting the rest is always valid.
+fn is_plain_sheet_name(name: &str) -> bool {
+    name.chars().next().is_some_and(|first| !first.is_numeric())
+        && name
+            .chars()
+            .all(|letter| letter.is_alphanumeric() || letter == '_')
 }
 
 /// The prefix with its `!`.
@@ -288,6 +406,39 @@ fn name(out: &mut String, name: &Name) {
         }
     }
     out.push_str(&name.text);
+}
+
+/// A name in OpenFormula (ODF 1.4 Part 4 §5.11): `x`, `$$'a.b'` when it is
+/// not an `Identifier`, after `'Sheet1'.` when the Sheet scopes it. The
+/// parser rejects names of other Workbooks.
+fn ods_name(out: &mut String, name: &Name) {
+    if let Scope::Sheet(prefix) = &name.scope {
+        out.push('\'');
+        out.push_str(&prefix.first.replace('\'', "''"));
+        out.push_str("'.");
+    }
+    if is_identifier(&name.text) {
+        out.push_str(&name.text);
+    } else {
+        out.push_str("$$'");
+        out.push_str(&name.text.replace('\'', "''"));
+        out.push('\'');
+    }
+}
+
+/// Whether `text` is an `Identifier` of Part 4 §5.11: a letter, then
+/// letters, digits and `_`, neither a cell such as `AB12` nor `TRUE` or
+/// `FALSE`. Combining characters, which the rule also allows, are left to
+/// the quoted form, always valid.
+fn is_identifier(text: &str) -> bool {
+    let mut chars = text.chars();
+    let plain = chars.next().is_some_and(char::is_alphabetic)
+        && chars.all(|letter| letter.is_alphanumeric() || letter == '_');
+    let letters = text.trim_end_matches(|letter: char| letter.is_ascii_digit());
+    let cell_like = letters.len() < text.len()
+        && !letters.is_empty()
+        && letters.chars().all(|letter| letter.is_ascii_alphabetic());
+    plain && !cell_like && !text.eq_ignore_ascii_case("TRUE") && !text.eq_ignore_ascii_case("FALSE")
 }
 
 fn cell(out: &mut String, at: CellRef) {

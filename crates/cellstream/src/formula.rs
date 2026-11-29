@@ -5,6 +5,8 @@ pub(crate) mod ast;
 mod emit;
 #[rustfmt::skip]
 mod functions;
+#[rustfmt::skip]
+mod ods_functions;
 mod parser;
 #[cfg(test)]
 mod tests;
@@ -37,6 +39,16 @@ fn future_function(upper: &str) -> Option<&'static (&'static str, Prefix)> {
         .and_then(|index| functions::FUTURE.get(index))
 }
 
+/// The OpenFormula name of `name`, an uppercase Excel name without prefix,
+/// when Excel writes it under another name (spec §9.3).
+fn ods_function_name(name: &str) -> Option<&'static str> {
+    ods_functions::RENAMED
+        .binary_search_by(|(excel, _)| (*excel).cmp(name))
+        .ok()
+        .and_then(|index| ods_functions::RENAMED.get(index))
+        .map(|(_, open_formula)| *open_formula)
+}
+
 /// The most UTF-16 code units of a Formula after its `=`, of a text constant
 /// in it and of the arguments of a call (spec §9.1, "Excel specifications and
 /// limits").
@@ -67,6 +79,20 @@ pub(crate) fn xlsx_text(text: &str) -> Result<XlsxFormula> {
         text: emit::xlsx(&formula),
         sheets: cited_sheets(&formula),
     })
+}
+
+/// The value of `table:formula` for `text`, a Formula in Canonical Formula
+/// Syntax: OpenFormula after `of:=` (spec §9.3).
+///
+/// # Errors
+///
+/// As [`parse`].
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the ods Writer from 6.18")
+)]
+pub(crate) fn ods_text(text: &str) -> Result<String> {
+    Ok(emit::ods(&parse(text)?))
 }
 
 /// Parses `text`, a Formula in Canonical Formula Syntax, with the checks

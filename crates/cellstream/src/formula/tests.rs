@@ -574,3 +574,136 @@ fn let_and_lambda_need_names() {
     assert_eq!(round("=LAMBDA(1)"), "=LAMBDA(1)");
     assert_eq!(round("=LET(x,,x)"), "=LET(x,,x)");
 }
+
+// ---- the ods text (spec §9.3) ----
+
+fn ods(text: &str) -> String {
+    match super::ods_text(text) {
+        Ok(formula) => formula,
+        Err(error) => panic!("{text:?} should translate: {error}"),
+    }
+}
+
+// Spec §9.3: `of:=`, references between brackets, `;` between arguments.
+#[test]
+fn ods_references_on_the_same_sheet() {
+    assert_eq!(ods("=SUM(A1:A5,$B$2)"), "of:=SUM([.A1:.A5];[.$B$2])");
+    assert_eq!(ods("=A:B"), "of:=[.A:.B]");
+    assert_eq!(ods("=$1:3"), "of:=[.$1:.3]");
+}
+
+// Spec §9.3: `[$Sheet2.A1]`, apostrophes when the name needs them (ODF 1.4
+// Part 4 §5.8 `SheetName`; here, unless it is letters, digits and `_` not
+// starting with a digit), 3D as two Sheet locators.
+#[test]
+fn ods_references_to_other_sheets() {
+    assert_eq!(ods("=Sheet2!A1"), "of:=[$Sheet2.A1]");
+    assert_eq!(ods("='Foglio_è'!A1"), "of:=[$Foglio_è.A1]");
+    assert_eq!(ods("='My Sheet'!A1:B2"), "of:=[$'My Sheet'.A1:.B2]");
+    assert_eq!(ods("='It''s'!A1"), "of:=[$'It''s'.A1]");
+    assert_eq!(ods("='2024'!A1"), "of:=[$'2024'.A1]");
+    assert_eq!(ods("='a.b'!A1"), "of:=[$'a.b'.A1]");
+    assert_eq!(ods("='a-b'!A1"), "of:=[$'a-b'.A1]");
+    assert_eq!(ods("=Sheet2!A:B"), "of:=[$Sheet2.A:.B]");
+    assert_eq!(ods("=S1:S3!A1:B2"), "of:=[$S1.A1:$S3.B2]");
+    assert_eq!(ods("=S1:S3!A1"), "of:=[$S1.A1:$S3.A1]");
+    assert_eq!(ods("='S 1:S3'!1:2"), "of:=[$'S 1'.1:$S3.2]");
+    // Part 4 §5.8 `ReferenceError` has no Sheet.
+    assert_eq!(ods("=Sheet2!#REF!+1"), "of:=[#REF!]+1");
+}
+
+// Spec §9.3: union `~`, intersection `!`, arrays `{1;2|3;4}`, CR LF → LF
+// (Part 4 §5.14); Bool as `TRUE()` and `FALSE()`, since OpenFormula has no
+// logical constant (Part 4 §5.6, user decision 6.5).
+#[test]
+fn ods_operators_and_constants() {
+    assert_eq!(ods("=SUM((A1,B1:B2))"), "of:=SUM(([.A1]~[.B1:.B2]))");
+    assert_eq!(ods("=SUM(A1:B2 B1:C3)"), "of:=SUM([.A1:.B2]![.B1:.C3])");
+    assert_eq!(ods("=A1:INDEX(B:B,2)"), "of:=[.A1]:INDEX([.B:.B];2)");
+    assert_eq!(ods("={1,2;3,4}"), "of:={1;2|3;4}");
+    assert_eq!(
+        ods("={-1.5,\"a\"\"b\";TRUE,#N/A}"),
+        "of:={-1.5;\"a\"\"b\"|TRUE();#N/A}"
+    );
+    assert_eq!(ods("=IF(FALSE,TRUE)"), "of:=IF(FALSE();TRUE())");
+    assert_eq!(
+        ods("=-(1+2)%^2&\"x\"<>#DIV/0!"),
+        "of:=-(1+2)%^2&\"x\"<>#DIV/0!"
+    );
+    assert_eq!(ods("= SUM( A1 ,\r\n B1 ) "), "of:= SUM( [.A1] ;\n [.B1] ) ");
+    assert_eq!(ods("=IF(A1,,B1)"), "of:=IF([.A1];;[.B1])");
+}
+
+// Spec §9.3: the names of the table generated from the fixture
+// `function-names`; a function outside it keeps its name. The parameters of
+// LET and LAMBDA take `_xlpm.`, as Excel and LibreOffice write them (user
+// decision 6.5).
+#[test]
+fn ods_function_names() {
+    assert_eq!(
+        ods("=xlookup(1,A:A,B:B)"),
+        "of:=COM.MICROSOFT.XLOOKUP(1;[.A:.A];[.B:.B])"
+    );
+    assert_eq!(ods("=CEILING.MATH(1)"), "of:=CEILING(1)");
+    assert_eq!(ods("=CEILING(1,2)"), "of:=COM.MICROSOFT.CEILING(1;2)");
+    assert_eq!(ods("=CHISQ.DIST.RT(1,2)"), "of:=LEGACY.CHIDIST(1;2)");
+    assert_eq!(
+        ods("=BETA.DIST(1,1,1,TRUE)"),
+        "of:=COM.MICROSOFT.BETA.DIST(1;1;1;TRUE())"
+    );
+    assert_eq!(ods("=SUM(ABS(-1))"), "of:=SUM(ABS(-1))");
+    assert_eq!(ods("=myUdf(1)"), "of:=myUdf(1)");
+    assert_eq!(
+        ods("=LET(x,1,x+1)"),
+        "of:=COM.MICROSOFT.LET(_xlpm.x;1;_xlpm.x+1)"
+    );
+    assert_eq!(
+        ods("=LAMBDA(a,a+b)"),
+        "of:=COM.MICROSOFT.LAMBDA(_xlpm.a;_xlpm.a+b)"
+    );
+}
+
+// ODF 1.4 Part 4 §5.11 (user decision 6.5): an `Identifier` as it is,
+// anything else as `$$'…'`; a Sheet-scoped name after `'Sheet'.`, always
+// quoted.
+#[test]
+fn ods_names() {
+    assert_eq!(ods("=Tax*2"), "of:=Tax*2");
+    assert_eq!(ods("=città_2"), "of:=città_2");
+    assert_eq!(ods("=_x.y?"), "of:=$$'_x.y?'");
+    assert_eq!(ods("=\\back"), "of:=$$'\\back'");
+    assert_eq!(ods("=Rate.2"), "of:=$$'Rate.2'");
+    // Part 4 excludes what looks like a cell, also beyond the grid of Excel.
+    assert_eq!(ods("=ABCD1"), "of:=$$'ABCD1'");
+    assert_eq!(ods("=SUM(Sheet1!rate)"), "of:=SUM('Sheet1'.rate)");
+    assert_eq!(ods("='It''s'!a.b"), "of:='It''s'.$$'a.b'");
+}
+
+// The oracle of Excel: every Formula of the fixtures `function-names` and
+// `formulas`, read from the xlsx, gives the `table:formula` Excel wrote in
+// the ods, but for the choices of spec §9.3 listed here.
+#[test]
+fn ods_text_matches_excel() {
+    let dump = include_str!("../../tests/files/excel/ods-formulas-dump.txt");
+    let mut checked = 0;
+    for line in dump.lines().filter(|line| !line.starts_with('#')) {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [_, _, _, _, xlsx, excel] = fields.as_slice() else {
+            panic!("malformed line {line:?}");
+        };
+        let expected = match *xlsx {
+            // User decision 6.5: only the name changes.
+            "_xlfn.BETA.DIST(1,1,1,1)" => "of:=COM.MICROSOFT.BETA.DIST(1;1;1;1)".to_owned(),
+            // Excel renames the Sheet `Altro_foglio` and omits the `$`.
+            "'Altro foglio'!A1+1" => "of:=[$'Altro foglio'.A1]+1".to_owned(),
+            // User decision 6.5: `FALSE()`, where Excel writes `FALSE`.
+            _ => excel.replace("IF(FALSE;", "IF(FALSE();"),
+        };
+        let Some(canonical) = super::from_xlsx(xlsx, crate::row::Shift::default()) else {
+            panic!("{xlsx:?} should read");
+        };
+        assert_eq!(ods(&canonical), expected, "from {xlsx:?}");
+        checked += 1;
+    }
+    assert_eq!(checked, 537);
+}
