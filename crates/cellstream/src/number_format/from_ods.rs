@@ -37,6 +37,9 @@ pub(crate) struct Opening {
     name: String,
     /// Whether it is a `number:percentage-style` (§16.29.10).
     percentage: bool,
+    /// Whether it is a `number:time-style` that counts past 24 hours or
+    /// 60 minutes (§19.369).
+    elapsed: bool,
 }
 
 impl DataStyles {
@@ -49,17 +52,25 @@ impl DataStyles {
     /// formed.
     pub(crate) fn opening(element: &Element<'_>) -> Result<Option<Opening>> {
         let percentage = element.is(NUMBER_NS, "percentage-style");
+        let time = element.is(NUMBER_NS, "time-style");
         if !(percentage
+            || time
             || element.is(NUMBER_NS, "number-style")
             || element.is(NUMBER_NS, "currency-style")
-            || element.is(NUMBER_NS, "text-style"))
+            || element.is(NUMBER_NS, "text-style")
+            || element.is(NUMBER_NS, "date-style"))
         {
             return Ok(None);
         }
+        let elapsed = time
+            && element
+                .attribute(Some(NUMBER_NS), "truncate-on-overflow")?
+                .is_some_and(|truncate| truncate == "false");
         let name = element.attribute(Some(STYLE_NS), "name")?;
         Ok(name.map(|name| Opening {
             name: name.into_owned(),
             percentage,
+            elapsed,
         }))
     }
 
@@ -124,7 +135,7 @@ impl DataStyles {
                 XmlEvent::Other | XmlEvent::Eof => {}
             }
         }
-        let section = section(&nodes, opening.percentage);
+        let section = section(&nodes, &opening);
         self.charge.add(
             budget,
             opening.name.len() + section.as_ref().map_or(0, String::len),
@@ -193,6 +204,17 @@ enum Node {
     Fill(String),
     /// `<number:currency-symbol>` (§16.29.9).
     Currency(String),
+    /// A part of a date or a time (§16.29.12–§16.29.22): `number:style`
+    /// long, and `number:textual` for a month.
+    Date {
+        unit: Unit,
+        long: bool,
+        textual: bool,
+        /// The decimals of the seconds (§19.343.3).
+        decimals: usize,
+    },
+    /// `<number:am-pm>` (§16.29.23).
+    AmPm,
     /// The name of the colour of `<style:text-properties>` (§16.29.29),
     /// `None` for one that none of the 8 names of Excel has.
     Color(Option<&'static str>),
@@ -294,6 +316,24 @@ impl Node {
             Self::Fill(String::new())
         } else if element.is(NUMBER_NS, "currency-symbol") {
             Self::Currency(String::new())
+        } else if let Some(&(_, unit)) =
+            UNITS.iter().find(|(local, _)| element.is(NUMBER_NS, local))
+        {
+            // §19.341: Excel has no calendar but the Gregorian one here.
+            if element.attribute(Some(NUMBER_NS), "calendar")?.is_some() {
+                return Ok(Self::Unknown);
+            }
+            let long = element
+                .attribute(Some(NUMBER_NS), "style")?
+                .is_some_and(|style| style == "long");
+            Self::Date {
+                unit,
+                long,
+                textual: flag("textual")?,
+                decimals: count("decimal-places")?.unwrap_or(0),
+            }
+        } else if element.is(NUMBER_NS, "am-pm") {
+            Self::AmPm
         } else if element.is(STYLE_NS, "text-properties") {
             let color = element.attribute(Some(FO_NS), "color")?;
             Self::Color(color.and_then(|color| {
@@ -307,6 +347,29 @@ impl Node {
         })
     }
 }
+
+/// A part of a date or a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Unit {
+    Year,
+    Month,
+    Day,
+    DayOfWeek,
+    Hours,
+    Minutes,
+    Seconds,
+}
+
+/// The elements of the parts of a date or a time.
+const UNITS: [(&str, Unit); 7] = [
+    ("year", Unit::Year),
+    ("month", Unit::Month),
+    ("day", Unit::Day),
+    ("day-of-week", Unit::DayOfWeek),
+    ("hours", Unit::Hours),
+    ("minutes", Unit::Minutes),
+    ("seconds", Unit::Seconds),
+];
 
 /// The powers of 1000 that make `factor`, a `number:display-factor`, or
 /// `None` if it is not one: Excel divides only by 1000 for each trailing
@@ -325,14 +388,22 @@ fn thousands(factor: &str) -> Option<usize> {
     None
 }
 
-/// The section in Excel syntax of a data style with `nodes`, `None` if the
-/// translator cannot read one of them. In a `percentage` style, `%` is the
-/// percent sign.
-fn section(nodes: &[Node], percentage: bool) -> Option<String> {
+/// The section in Excel syntax of the data style `opening` with `nodes`,
+/// `None` if the translator cannot read one of them. In a percentage
+/// style, `%` is the percent sign.
+fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
+    let units: Vec<Unit> = nodes
+        .iter()
+        .filter_map(|node| match node {
+            Node::Date { unit, .. } => Some(*unit),
+            _ => None,
+        })
+        .collect();
+    let mut code = 0;
     let mut out = String::new();
     let mut text = String::new();
     let flush = |out: &mut String, text: &mut String| {
-        if percentage {
+        if opening.percentage {
             let mut pieces = text.split('%').map(str::to_owned).peekable();
             while let Some(mut piece) = pieces.next() {
                 push_text(out, &mut piece);
@@ -372,6 +443,11 @@ fn section(nodes: &[Node], percentage: bool) -> Option<String> {
                 out.push_str(symbol);
                 out.push(']');
             }
+            Node::Date { .. } => {
+                push_date(&mut out, node, &units, code, opening.elapsed)?;
+                code += 1;
+            }
+            Node::AmPm => out.push_str("AM/PM"),
             Node::General => out.push_str("General"),
             Node::Number { .. } | Node::Scientific { .. } | Node::Fraction { .. } => {
                 push_digits(&mut out, node);
@@ -381,6 +457,70 @@ fn section(nodes: &[Node], percentage: bool) -> Option<String> {
     }
     flush(&mut out, &mut text);
     Some(out)
+}
+
+/// The code of `node`, the part `code` of a date or time with `units`;
+/// the first of an `elapsed` time between brackets. Excel reads `m` as
+/// the minute right after an hour or right before a second, as the month
+/// elsewhere ([ECMA-376] Part 1 §18.8.31): `None` for a minute or a month
+/// that it would read as the other, and for an elapsed time with a date.
+fn push_date(
+    out: &mut String,
+    node: &Node,
+    units: &[Unit],
+    code: usize,
+    elapsed: bool,
+) -> Option<()> {
+    let Node::Date {
+        unit,
+        long,
+        textual,
+        decimals,
+    } = node
+    else {
+        return None;
+    };
+    let minute = code
+        .checked_sub(1)
+        .and_then(|before| units.get(before))
+        .is_some_and(|&before| before == Unit::Hours)
+        || units.get(code + 1) == Some(&Unit::Seconds);
+    let date = |unit: &Unit| matches!(unit, Unit::Year | Unit::Month | Unit::Day | Unit::DayOfWeek);
+    let bracket = elapsed && code == 0;
+    if (elapsed && units.iter().any(date))
+        || (*unit == Unit::Minutes && !minute && !bracket)
+        || (*unit == Unit::Month && minute)
+    {
+        return None;
+    }
+    let codes = match (unit, long, textual) {
+        (Unit::Year, false, _) => "yy",
+        (Unit::Year, true, _) => "yyyy",
+        (Unit::Month, false, false) | (Unit::Minutes, false, _) => "m",
+        (Unit::Month, true, false) | (Unit::Minutes, true, _) => "mm",
+        (Unit::Month, false, true) => "mmm",
+        (Unit::Month, true, true) => "mmmm",
+        (Unit::Day, false, _) => "d",
+        (Unit::Day, true, _) => "dd",
+        (Unit::DayOfWeek, false, _) => "ddd",
+        (Unit::DayOfWeek, true, _) => "dddd",
+        (Unit::Hours, false, _) => "h",
+        (Unit::Hours, true, _) => "hh",
+        (Unit::Seconds, false, _) => "s",
+        (Unit::Seconds, true, _) => "ss",
+    };
+    if bracket {
+        out.push('[');
+        out.push_str(codes);
+        out.push(']');
+    } else {
+        out.push_str(codes);
+    }
+    if *unit == Unit::Seconds && *decimals > 0 {
+        out.push('.');
+        out.push_str(&"0".repeat(*decimals));
+    }
+    Some(())
 }
 
 /// The placeholders of a number, a scientific number or a fraction.
@@ -922,6 +1062,180 @@ mod tests {
         }
     }
 
+    /// The rows `date-dmy`, `date-dmy-short`, `date-iso`, `date-mmm`,
+    /// `date-long`, `date-ddd`, `date-mmm-yy`, `date-mmmm` and `date-yy` of
+    /// `number-formats.ods` (ODF 1.4 Part 3 §16.29.11–§16.29.16), and the
+    /// default data style of a Date, which reads back as the built-in
+    /// format 14 (spec §5.3.1, Q28).
+    #[test]
+    fn dates() {
+        for (children, format) in [
+            (
+                r#"<number:day/><number:text>/</number:text><number:month/><number:text>/</number:text><number:year number:style="long"/>"#,
+                "d/m/yyyy",
+            ),
+            (
+                r#"<number:day number:style="long"/><number:text>/</number:text><number:month number:style="long"/><number:text>/</number:text><number:year/>"#,
+                "dd/mm/yy",
+            ),
+            (
+                r#"<number:year number:style="long"/><number:text>-</number:text><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/>"#,
+                "yyyy-mm-dd",
+            ),
+            (
+                r#"<number:day/><number:text> </number:text><number:month number:textual="true"/><number:text> </number:text><number:year number:style="long"/>"#,
+                "d mmm yyyy",
+            ),
+            (
+                r#"<number:day-of-week number:style="long"/><number:text> </number:text><number:day/><number:text> </number:text><number:month number:style="long" number:textual="true"/><number:text>, </number:text><number:year number:style="long"/>"#,
+                r#"dddd d mmmm", "yyyy"#,
+            ),
+            ("<number:day-of-week/>", "ddd"),
+            (
+                r#"<number:month number:textual="true"/><number:text>-</number:text><number:year/>"#,
+                "mmm-yy",
+            ),
+            (
+                r#"<number:month number:style="long" number:textual="true"/>"#,
+                "mmmm",
+            ),
+            ("<number:year/>", "yy"),
+        ] {
+            assert_eq!(
+                format_of(&format!(
+                    r#"<number:date-style style:name="N">{children}</number:date-style>"#
+                )),
+                format,
+                "{children}"
+            );
+        }
+        assert_eq!(
+            format_of(
+                r#"<number:date-style style:name="N" number:automatic-order="true"><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/><number:text>-</number:text><number:year/></number:date-style>"#
+            ),
+            super::super::built_in_format(super::super::DATE_FORMAT)
+        );
+    }
+
+    /// The rows `time-hms`, `time-ampm`, `time-ms`, `time-ms-minutes`,
+    /// `elapsed-h`, `elapsed-m`, `elapsed-s`, `elapsed-ms` and
+    /// `datetime-iso` of `number-formats.ods` (ODF 1.4 Part 3
+    /// §16.29.19–§16.29.23, §19.369), and the default data style of a
+    /// `DateTime`, which reads back as the built-in format 22 (Q28).
+    #[test]
+    fn times() {
+        let long = r#" number:style="long""#;
+        for (style, children, format) in [
+            (
+                "time-style",
+                format!(
+                    "<number:hours{long}/><number:text>:</number:text><number:minutes{long}/><number:text>:</number:text><number:seconds{long}/>"
+                ),
+                "hh:mm:ss",
+            ),
+            (
+                "time-style",
+                format!(
+                    "<number:hours/><number:text>:</number:text><number:minutes{long}/><number:text> </number:text><number:am-pm/>"
+                ),
+                "h:mm AM/PM",
+            ),
+            (
+                "time-style",
+                format!(
+                    r#"<number:hours{long}/><number:text>:</number:text><number:minutes{long}/><number:text>:</number:text><number:seconds{long} number:decimal-places="3"/>"#
+                ),
+                "hh:mm:ss.000",
+            ),
+            (
+                "time-style",
+                format!(
+                    r#"<number:minutes{long}/><number:text>:</number:text><number:seconds{long} number:decimal-places="2"/>"#
+                ),
+                "mm:ss.00",
+            ),
+            (
+                r#"time-style number:truncate-on-overflow="false""#,
+                format!(
+                    "<number:hours/><number:text>:</number:text><number:minutes{long}/><number:text>:</number:text><number:seconds{long}/>"
+                ),
+                "[h]:mm:ss",
+            ),
+            (
+                r#"time-style number:truncate-on-overflow="false""#,
+                format!(
+                    "<number:minutes{long}/><number:text>:</number:text><number:seconds{long}/>"
+                ),
+                "[mm]:ss",
+            ),
+            (
+                r#"time-style number:truncate-on-overflow="false""#,
+                format!("<number:seconds{long}/>"),
+                "[ss]",
+            ),
+            (
+                r#"time-style number:truncate-on-overflow="false""#,
+                format!(
+                    r#"<number:hours/><number:text>:</number:text><number:minutes{long}/><number:text>:</number:text><number:seconds{long} number:decimal-places="2"/>"#
+                ),
+                "[h]:mm:ss.00",
+            ),
+            (
+                "date-style",
+                format!(
+                    "<number:year{long}/><number:text>-</number:text><number:month{long}/><number:text>-</number:text><number:day{long}/><number:text> </number:text><number:hours{long}/><number:text>:</number:text><number:minutes{long}/><number:text>:</number:text><number:seconds{long}/>"
+                ),
+                "yyyy-mm-dd hh:mm:ss",
+            ),
+            (
+                r#"date-style number:automatic-order="true""#,
+                format!(
+                    "<number:month/><number:text>/</number:text><number:day/><number:text>/</number:text><number:year/><number:text> </number:text><number:hours/><number:text>:</number:text><number:minutes{long}/>"
+                ),
+                super::super::built_in_format(super::super::DATE_TIME_FORMAT),
+            ),
+        ] {
+            assert_eq!(
+                format_of(&format!(
+                    r#"<number:{style} style:name="N">{children}</number:{}>"#,
+                    style.split(' ').next().unwrap_or_default()
+                )),
+                format,
+                "{children}"
+            );
+        }
+    }
+
+    /// Excel reads `m` as the minute right after an hour or right before a
+    /// second, as the month elsewhere ([ECMA-376] Part 1 §18.8.31): a
+    /// minute or a month that it would read as the other gives `General`.
+    #[test]
+    fn minutes_and_months_excel_would_mistake_give_general() {
+        for (style, children) in [
+            ("time-style", "<number:minutes/>"),
+            (
+                "date-style",
+                "<number:day/><number:text> </number:text><number:minutes/>",
+            ),
+            (
+                "date-style",
+                "<number:hours/><number:text>:</number:text><number:month/>",
+            ),
+            (
+                "date-style",
+                "<number:month/><number:text>:</number:text><number:seconds/>",
+            ),
+        ] {
+            assert_eq!(
+                format_of(&format!(
+                    r#"<number:{style} style:name="N">{children}</number:{style}>"#
+                )),
+                "General",
+                "{children}"
+            );
+        }
+    }
+
     /// The counts of a data style come from the file: one beyond what a
     /// Number Format can hold gives `General`, without building it.
     #[test]
@@ -947,8 +1261,9 @@ mod tests {
     }
 
     /// Every data style that Excel writes in `number-formats.ods` with one
-    /// section and no date nor language reads back as a Number Format that
-    /// the writer turns into the same XML (6.8c covers the others).
+    /// section and no language reads back as a Number Format that the
+    /// writer turns into the same XML (6.8c covers the others); those with
+    /// a calendar give `General`.
     #[test]
     fn excel_data_styles_read_back_alike() {
         let dump = include_str!("../../tests/files/excel/number-formats-dump.txt");
@@ -959,19 +1274,23 @@ mod tests {
             else {
                 panic!("a line of the dump has fewer than 3 fields: {line}");
             };
-            if ["NP0", "date-style", "time-style", "number:language"]
+            if ["NP0", "number:language"]
                 .iter()
                 .any(|skip| excel.contains(skip))
             {
                 continue;
             }
             let format = format_of(excel);
+            if excel.contains("number:calendar") {
+                assert_eq!(format, "General", "{id}");
+                continue;
+            }
             let written = super::super::ods::data_style(&format, "N")
                 .unwrap_or_else(|error| panic!("{id}: {format}: {error}"));
             assert_eq!(written, excel, "{id}: {format}");
             read += 1;
         }
-        assert_eq!(read, 31);
+        assert_eq!(read, 58);
     }
 
     /// The styles give back to the Memory Budget what they held.
