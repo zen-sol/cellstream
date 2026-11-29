@@ -7,18 +7,18 @@ pub(super) fn to_xlsx(text: &str) -> Option<String> {
     let mut translator = Translator {
         rest: text,
         out: String::with_capacity(text.len()),
-        frames: vec![Frame::arguments(0)],
+        // The whole Formula is like parentheses: a union there needs none,
+        // a `;` has no meaning.
+        frames: vec![Frame {
+            kind: FrameKind::Group,
+            ..Frame::arguments(0)
+        }],
         previous: Previous::Other,
     };
     while let Some(c) = translator.rest.chars().next() {
         translator.previous = translator.token(c)?;
     }
-    let [top] = translator.frames.as_slice() else {
-        return None;
-    };
-    let top = *top;
-    translator.close_argument(top);
-    Some(translator.out)
+    (translator.frames.len() == 1).then_some(translator.out)
 }
 
 struct Translator<'a> {

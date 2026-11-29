@@ -803,7 +803,8 @@ fn from_ods_names() {
 fn from_ods_operators_and_constants() {
     assert_eq!(from_ods("=SUM(([.A1]~[.A3]))"), "=SUM((A1,A3))");
     assert_eq!(from_ods("=SUM([.A1]~[.A3];1)"), "=SUM((A1,A3),1)");
-    assert_eq!(from_ods("=[.A1]~[.B1]"), "=(A1,B1)");
+    assert_eq!(from_ods("=[.A1]~[.B1]"), "=A1,B1");
+    assert_eq!(super::from_ods("=1;2"), None);
     assert_eq!(from_ods("=SUM([.A1:.A2]![.A2:.A3])"), "=SUM(A1:A2 A2:A3)");
     assert_eq!(from_ods("=SUM({1;2|3;4})"), "=SUM({1,2;3,4})");
     assert_eq!(
