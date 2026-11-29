@@ -2,4 +2,13 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/phpspreadsheet/tests/data/Reader/Ods/odsstyles5.ods
 ---
-error UnsupportedFormat: reading the Document Properties of ods is not available yet
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1770197457 })
+property modified Some(Timestamp { seconds: 1770925752 })
+sheet 0 Sheet1 Visible
+error UnsupportedFormat: reading the column widths of ods is not available yet

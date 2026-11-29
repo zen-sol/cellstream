@@ -1,9 +1,11 @@
 //! The ISO 8601 pieces that the readers share: the `YYYY-MM-DD` dates of a
 //! `t="d"` Cell of xlsx ([ECMA-376-1] §18.17.4.1), of the W3CDTF dates of
 //! `docProps/core.xml` ([ECMA-376-2] §8.3.4), of the Type Inference of csv
-//! (spec §9.4) and of the `office:date-value` of ods (spec §9.3).
+//! (spec §9.4) and of the `office:date-value` and the dates of `meta.xml`
+//! of ods (spec §9.3).
 
-use crate::Date;
+use crate::serial::days_from_unix_epoch;
+use crate::{Date, Timestamp};
 
 /// The date of `YYYY-MM-DD`; with `partial`, also `YYYY` and `YYYY-MM`,
 /// the start of their period.
@@ -72,6 +74,65 @@ pub(super) fn micros(fraction: &str) -> Option<u32> {
         .take(6)
         .collect();
     kept.parse().ok()
+}
+
+/// The instant of a W3CDTF date (spec §5.6, §9.1, §9.3): `YYYY`,
+/// `YYYY-MM`, `YYYY-MM-DD`, then `Thh:mm[:ss[.fraction]]` with `Z` or
+/// `±hh:mm`, spaces around ignored. A partial date is the start of its
+/// period; a time without a time zone is UTC; fractions of a second are
+/// truncated.
+pub(super) fn instant(text: &str) -> Option<Timestamp> {
+    let text = text.trim();
+    let (date, time) = match text.split_once('T') {
+        Some((date, time)) => (date, Some(time)),
+        None => (text, None),
+    };
+    let date = self::date(date, true)?;
+    let mut seconds = days_from_unix_epoch(date).checked_mul(86_400)?;
+    if let Some(time) = time {
+        let (clock, offset) = match time.find(['Z', '+', '-']) {
+            Some(at) => {
+                let (clock, zone) = time.split_at(at);
+                (clock, zone_offset(zone)?)
+            }
+            None => (time, 0),
+        };
+        let clock = clock.split_once('.').map_or(clock, |(whole, fraction)| {
+            if !fraction.is_empty() && fraction.bytes().all(|digit| digit.is_ascii_digit()) {
+                whole
+            } else {
+                ""
+            }
+        });
+        let mut fields = clock.split(':');
+        let hour = digits(fields.next()?, 2)?;
+        let minute = digits(fields.next()?, 2)?;
+        let second = fields.next().map_or(Some(0), |second| digits(second, 2))?;
+        if fields.next().is_some() || hour > 23 || minute > 59 || second > 59 {
+            return None;
+        }
+        seconds = seconds.checked_add(i64::from(hour * 3600 + minute * 60 + second) - offset)?;
+    }
+    Some(Timestamp::from_unix_seconds(seconds))
+}
+
+/// The seconds east of UTC of `Z` or `±hh:mm`.
+fn zone_offset(zone: &str) -> Option<i64> {
+    if zone == "Z" {
+        return Some(0);
+    }
+    let (sign, rest) = zone.split_at_checked(1)?;
+    let (hours, minutes) = rest.split_once(':')?;
+    let (hours, minutes) = (digits(hours, 2)?, digits(minutes, 2)?);
+    if hours > 23 || minutes > 59 {
+        return None;
+    }
+    let offset = i64::from(hours * 3600 + minutes * 60);
+    match sign {
+        "+" => Some(offset),
+        "-" => Some(-offset),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

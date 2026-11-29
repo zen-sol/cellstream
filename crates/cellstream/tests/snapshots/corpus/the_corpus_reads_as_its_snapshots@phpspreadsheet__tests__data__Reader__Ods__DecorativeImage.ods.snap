@@ -2,4 +2,13 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/phpspreadsheet/tests/data/Reader/Ods/DecorativeImage.ods
 ---
-error UnsupportedFormat: reading the Document Properties of ods is not available yet
+property title Some("Untitled Spreadsheet")
+property subject None
+property author Some("Unknown Creator")
+property keywords None
+property description None
+property last_modified_by Some("Unknown Creator")
+property created Some(Timestamp { seconds: 1790630277 })
+property modified Some(Timestamp { seconds: 1790630277 })
+sheet 0 Worksheet Visible
+error UnsupportedFormat: reading the column widths of ods is not available yet

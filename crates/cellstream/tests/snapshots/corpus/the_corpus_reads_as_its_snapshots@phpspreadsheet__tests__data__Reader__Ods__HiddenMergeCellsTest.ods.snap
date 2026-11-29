@@ -2,4 +2,13 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/phpspreadsheet/tests/data/Reader/Ods/HiddenMergeCellsTest.ods
 ---
-error UnsupportedFormat: reading the Document Properties of ods is not available yet
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1663291282 })
+property modified Some(Timestamp { seconds: 1663291427 })
+sheet 0 Sheet1 Visible
+error UnsupportedFormat: reading the column widths of ods is not available yet

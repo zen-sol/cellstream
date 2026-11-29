@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/phpspreadsheet/tests/data/Reader/Ods/corruptMeta.ods
 ---
-error UnsupportedFormat: reading the Document Properties of ods is not available yet
+error Corrupt: the XML is not well formed: ill-formed document: expected `</meta:user-defined>`, but `</meta:user-definedx>` was found (part 'meta.xml', offset 1478)

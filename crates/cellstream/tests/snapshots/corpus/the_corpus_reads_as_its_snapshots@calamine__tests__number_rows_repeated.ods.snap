@@ -2,4 +2,13 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/calamine/tests/number_rows_repeated.ods
 ---
-error UnsupportedFormat: reading the Document Properties of ods is not available yet
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords None
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1683869211 })
+property modified Some(Timestamp { seconds: 1694147493 })
+sheet 0 Sheet1 Visible
+error UnsupportedFormat: reading the column widths of ods is not available yet

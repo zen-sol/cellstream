@@ -2,4 +2,13 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/phpspreadsheet/tests/data/Reader/Ods/RepeatedCells.ods
 ---
-error UnsupportedFormat: reading the Document Properties of ods is not available yet
+property title None
+property subject None
+property author Some("Jokūbas Ramanauskas")
+property keywords None
+property description None
+property last_modified_by Some("Jokūbas Ramanauskas")
+property created Some(Timestamp { seconds: 1667029202 })
+property modified Some(Timestamp { seconds: 1667031932 })
+sheet 0 Sheet1 Visible
+error UnsupportedFormat: reading the column widths of ods is not available yet

@@ -2,4 +2,13 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/openspout/tests/resources/ods/sheet_with_boolean_true_false.ods
 ---
-error UnsupportedFormat: reading the Document Properties of ods is not available yet
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("OpenSpout")
+property created Some(Timestamp { seconds: 1786616874 })
+property modified Some(Timestamp { seconds: 1786616874 })
+sheet 0 Sheet1 Visible
+error UnsupportedFormat: reading the column widths of ods is not available yet
