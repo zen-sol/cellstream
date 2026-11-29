@@ -43,6 +43,11 @@ enum Raw {
     /// The `rgce` and the `RgbExtra` of an xls Formula in the buffer's
     /// bytes.
     Xls(Range<usize>, Range<usize>),
+    /// The OpenFormula text of an ods `table:formula` in the buffer's
+    /// string, without its namespace prefix.
+    Ods(Range<usize>),
+    /// A Formula in a syntax the Reader does not translate.
+    Opaque,
 }
 
 /// A Formula given to [`RowBuffer::push`], as its file holds it.
@@ -52,6 +57,12 @@ pub(crate) enum FormulaSource<'s> {
     Xlsx(&'s str, Shift),
     /// The Ptg tokens of an xls Formula ([MS-XLS] 2.5.198.3).
     Xls { rgce: &'s [u8], rgb_extra: &'s [u8] },
+    /// The OpenFormula text of an ods `table:formula`, without its
+    /// namespace prefix (ODF 1.4 Part 3 §19.646).
+    Ods(&'s str),
+    /// A Formula in a syntax the Reader does not translate: `has_formula`
+    /// without a text (spec §5.2).
+    Opaque,
 }
 
 /// How far the Cell of a shared Formula is from its master, by which its
@@ -117,7 +128,7 @@ impl RowBuffer {
             Value::Error(ErrorValue::Other(text)) => text.len(),
             _ => 0,
         } + match formula {
-            Some(FormulaSource::Xlsx(text, _)) => text.len(),
+            Some(FormulaSource::Xlsx(text, _) | FormulaSource::Ods(text)) => text.len(),
             _ => 0,
         };
         let bytes_len = match formula {
@@ -143,6 +154,8 @@ impl RowBuffer {
             FormulaSource::Xls { rgce, rgb_extra } => {
                 Raw::Xls(self.append_bytes(rgce), self.append_bytes(rgb_extra))
             }
+            FormulaSource::Ods(text) => Raw::Ods(self.append(text)),
+            FormulaSource::Opaque => Raw::Opaque,
         });
         self.cells.push(Entry {
             column,
@@ -397,6 +410,8 @@ impl<'a> CellRef<'a> {
                     self.entry.column,
                 )
             }
+            Raw::Ods(range) => crate::formula::from_ods(text.get(range)?),
+            Raw::Opaque => None,
         }
         .map(Cow::Owned)
     }

@@ -18,7 +18,7 @@ type Reader = ods::Reader<Cursor<Vec<u8>>>;
 /// in `content.xml`.
 fn package(styles: &str, tables: &str) -> Cursor<Vec<u8>> {
     let content = format!(
-        r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:spreadsheet>{tables}</office:spreadsheet></office:body></office:document-content>"#
+        r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2"><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:spreadsheet>{tables}</office:spreadsheet></office:body></office:document-content>"#
     );
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, text) in [
@@ -696,11 +696,13 @@ fn error_cells_are_error_values() {
 }
 
 // Spec §9.3: every row of every Sheet of the ods of Excel and LibreOffice
-// reads.
+// reads, and so do their Formulas.
 #[test]
 fn the_rows_of_excel_and_libreoffice_read() {
     let files = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files");
     let mut cells = 0_usize;
+    let mut formulas = 0_usize;
+    let mut untranslated = Vec::new();
     for folder in ["excel", "libreoffice"] {
         for entry in std::fs::read_dir(format!("{files}/{folder}")).unwrap() {
             let path = entry.unwrap().path();
@@ -713,7 +715,17 @@ fn the_rows_of_excel_and_libreoffice_read() {
                 reader.select_sheet(index).unwrap();
                 loop {
                     match reader.next_row() {
-                        Ok(Some(row)) => cells += row.cells().count(),
+                        Ok(Some(row)) => {
+                            cells += row.cells().count();
+                            for (column, cell) in row.cells().filter(|(_, cell)| cell.has_formula())
+                            {
+                                formulas += 1;
+                                if cell.formula().is_none() {
+                                    let name = path.file_name().unwrap().to_string_lossy();
+                                    untranslated.push(format!("{name} {} {column}", row.index()));
+                                }
+                            }
+                        }
                         Ok(None) => break,
                         Err(error) => panic!("{}: {error}", path.display()),
                     }
@@ -722,6 +734,10 @@ fn the_rows_of_excel_and_libreoffice_read() {
         }
     }
     assert!(cells > 10_000, "{cells}");
+    // Spec §9.3: every Formula translates but the one past the 64 levels of
+    // the parser (§5.2).
+    assert!(formulas > 1_000, "{formulas}");
+    assert_eq!(untranslated, ["excel-13-formula-65-levels.ods 0 1"]);
 }
 
 // ODF 1.4 Part 3 §19.389, Table 14; spec §9.3 (user decision in 6.12): a
@@ -794,6 +810,102 @@ fn cells_without_a_style_take_the_one_of_their_row_or_column() {
                 (5, false, 'I'),
             ],
             vec![(0, false, 'I'), (1, true, 'B'), (2, false, '-')],
+        ]
+    );
+}
+
+/// Each Cell of `rows` as its row, column, whether it has a Formula and the
+/// Formula.
+fn formulas(rows: &[Row]) -> Vec<(u32, u16, bool, Option<String>)> {
+    rows.iter()
+        .flat_map(|row| {
+            row.cells().map(|(column, cell)| {
+                let formula = cell.formula().map(str::to_owned);
+                (row.index(), column, cell.has_formula(), formula)
+            })
+        })
+        .collect()
+}
+
+// ODF 1.4 Part 3 §19.646 table:formula; spec §9.3 (Q20), §5.2: an `of:`
+// Formula reads in Canonical Formula Syntax, and a Cell with a Formula is
+// present even when its Cached Result is Empty (§9.0).
+#[test]
+fn of_formulas_read_in_canonical_syntax() {
+    let row = r#"<table:table-row><table:table-cell table:formula="of:=SUM([.B1:.C1];1)" office:value-type="float" office:value="3"/><table:table-cell table:formula="of:=[.A1]&amp;&quot;x&quot;"/></table:table-row>"#;
+    let rows = read_rows(row).unwrap();
+    assert_eq!(
+        formulas(&rows),
+        [
+            (0, 0, true, Some("=SUM(B1:C1,1)".to_owned())),
+            (0, 1, true, Some("=A1&\"x\"".to_owned())),
+        ]
+    );
+    assert_eq!(
+        rows[0].cells().next().unwrap().1.value(),
+        Value::Number(3.0)
+    );
+}
+
+// ODF 1.4 Part 3 §19.646: the namespace bound to the prefix, not the prefix,
+// says the syntax, and without a prefix it is OpenFormula. Spec §9.3 (user
+// decisions in 6.13): the prefix is resolved by URI; another namespace, an
+// undeclared prefix and `msoxl:`, whose URI no public source gives, keep the
+// Formula without its text.
+#[test]
+fn the_namespace_of_the_prefix_says_the_syntax() {
+    let cell = |attributes: &str| format!("<table:table-cell {attributes}/>");
+    let row = [
+        cell(r#"table:formula="=[.B1]*2""#),
+        cell(r#"xmlns:f="urn:oasis:names:tc:opendocument:xmlns:of:1.2" table:formula="f:=[.B1]*3""#),
+        cell(r#"xmlns:of="urn:example:other" table:formula="of:=[.B1]*4""#),
+        cell(r#"table:formula="oooc:=[.B1]*5""#),
+        cell(r#"xmlns:msoxl="http://schemas.microsoft.com/office/excel/formula" table:formula="msoxl:=B1*6""#),
+    ]
+    .concat();
+    let rows = read_rows(&format!("<table:table-row>{row}</table:table-row>")).unwrap();
+    assert_eq!(
+        formulas(&rows),
+        [
+            (0, 0, true, Some("=B1*2".to_owned())),
+            (0, 1, true, Some("=B1*3".to_owned())),
+            (0, 2, true, None),
+            (0, 3, true, None),
+            (0, 4, true, None),
+        ]
+    );
+}
+
+// Spec §9.3, §5.2: the Cells of a matrix read as `t="array"` of xlsx, the
+// Formula only in the anchor, which has number-matrix-columns-spanned and
+// -rows-spanned (§19.683, §19.684); LibreOffice wrote the fixture.
+#[test]
+fn the_formula_of_a_matrix_is_only_in_its_anchor() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/files/libreoffice/array-formulas.ods"
+    );
+    let file = std::fs::File::open(path).unwrap();
+    let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut rows = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        rows.push(row.to_row());
+    }
+    // The matrix =A1:B3*2 fills K1:L3.
+    let matrix: Vec<_> = formulas(&rows)
+        .into_iter()
+        .filter(|&(row, column, ..)| row < 3 && (10..=11).contains(&column))
+        .collect();
+    assert_eq!(
+        matrix,
+        [
+            (0, 10, true, Some("=A1:B3*2".to_owned())),
+            (0, 11, false, None),
+            (1, 10, false, None),
+            (1, 11, false, None),
+            (2, 10, false, None),
+            (2, 11, false, None),
         ]
     );
 }

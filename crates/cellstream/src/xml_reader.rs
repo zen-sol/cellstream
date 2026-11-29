@@ -13,7 +13,7 @@ use quick_xml::NsReader;
 use quick_xml::encoding::DecodingReader;
 use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesRef, BytesStart, Event};
-use quick_xml::name::{NamespaceResolver, ResolveResult};
+use quick_xml::name::{NamespaceResolver, QName, ResolveResult};
 
 use crate::memory::{Charge, MemoryBudget};
 use crate::{Error, ErrorKind, Location, Result};
@@ -269,6 +269,19 @@ impl Element<'_> {
             }
         }
         Ok(None)
+    }
+
+    /// Whether the prefix of `name`, a qualified name in the value of an
+    /// attribute such as `table:formula`, is bound to `namespace` here
+    /// (Namespaces in XML §6.1): `false` without a prefix or for one that
+    /// is not declared.
+    pub(crate) fn prefix_is(&self, name: &str, namespace: &str) -> bool {
+        let prefix = QName(name).prefix();
+        prefix.is_some()
+            && in_namespace(
+                &self.resolver.resolve_prefix(prefix, false),
+                Some(namespace),
+            )
     }
 
     fn attribute_is(
