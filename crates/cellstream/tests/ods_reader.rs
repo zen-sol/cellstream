@@ -9,8 +9,8 @@
 use std::io::{Cursor, Write};
 
 use cellstream::{
-    Date, DateTime, DocumentProperties, Duration, ErrorValue, ReadOptions, Row, Style, Timestamp,
-    Value, ods,
+    CellRange, Date, DateTime, DocumentProperties, Duration, ErrorValue, ReadOptions, Row, Style,
+    Timestamp, Value, ods,
 };
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
@@ -1112,6 +1112,131 @@ fn the_column_widths_of_excel_and_libreoffice_read() {
         let widths = reader.column_widths().unwrap();
         let pixels: Vec<_> = (0..10).map(|column| widths.get_pixels(column)).collect();
         assert_eq!(pixels, expected.map(Some), "{folder}");
+    }
+}
+
+/// The merged ranges of the Sheet `rows`, after its rows.
+fn merges_of(rows: &str) -> cellstream::Result<Vec<CellRange>> {
+    let mut reader = reader("", &table("A", rows), 0);
+    self::rows(&mut reader)?;
+    Ok(reader.merged_ranges()?.to_vec())
+}
+
+/// The range from (`first_row`, `first_column`) to (`last_row`,
+/// `last_column`).
+fn range(first_row: u32, first_column: u16, last_row: u32, last_column: u16) -> CellRange {
+    CellRange::new(first_row, first_column, last_row, last_column).unwrap()
+}
+
+// Spec §9.3 (Q10): the merged ranges come from `table:number-columns-spanned`
+// (ODF 1.4 Part 3 §19.680) and `table:number-rows-spanned` (§19.682) while
+// the rows are read, also on Cells that are not present; a 1×1 span goes;
+// a repeated Cell or row gives a range per repetition (user decision in
+// 6.14). Spec §5.5: merged_ranges() comes after the last row.
+#[test]
+fn merged_ranges_are_collected_with_the_rows() {
+    let rows = r#"<table:table-row>
+        <table:table-cell office:value-type="string" table:number-columns-spanned="3"><text:p>a</text:p></table:table-cell>
+        <table:covered-table-cell table:number-columns-repeated="2"/>
+        <table:table-cell table:number-columns-spanned="1" table:number-rows-spanned="1"/>
+        <table:table-cell table:number-rows-spanned="2"/>
+      </table:table-row>
+      <table:table-row table:number-rows-repeated="2"><table:table-cell table:number-columns-spanned="2"/></table:table-row>
+      <table:table-row><table:table-cell table:number-columns-repeated="2" table:number-rows-spanned="2"/></table:table-row>"#;
+    let mut reader = reader("", &table("A", rows), 0);
+    assert_eq!(
+        reader.merged_ranges().unwrap_err().kind(),
+        cellstream::ErrorKind::Usage
+    );
+    self::rows(&mut reader).unwrap();
+    let expected = [
+        range(0, 0, 0, 2),
+        range(0, 4, 1, 4),
+        range(1, 0, 1, 1),
+        range(2, 0, 2, 1),
+        range(3, 0, 4, 0),
+        range(3, 1, 4, 1),
+    ];
+    assert_eq!(reader.merged_ranges().unwrap(), expected);
+    assert_eq!(reader.merged_ranges().unwrap(), expected);
+}
+
+// Spec §9.3 (Q10): a span past the grid is Corrupt, also from a repetition
+// of its row or Cell (user decision in 6.14); a span that is not a positive
+// integer is Corrupt like a repetition; two overlapping spans are reported
+// as written.
+#[test]
+fn spans_past_the_grid_or_unreadable_are_corrupt() {
+    let row = |attributes: &str, cell: &str| {
+        format!("<table:table-row {attributes}><table:table-cell {cell}/></table:table-row>")
+    };
+    let corrupt = [
+        empty_rows(1_048_575) + &row("", r#"table:number-rows-spanned="2""#),
+        row(
+            "",
+            r#"table:number-columns-repeated="16383"/><table:table-cell table:number-columns-spanned="2""#,
+        ),
+        row(
+            "",
+            r#"table:number-columns-repeated="16383" table:number-columns-spanned="3""#,
+        ),
+        format!(
+            "{}{}",
+            empty_rows(1_048_574),
+            row(
+                r#"table:number-rows-repeated="3""#,
+                r#"table:number-columns-spanned="2""#
+            )
+        ),
+        row("", r#"table:number-columns-spanned="0""#),
+        row("", r#"table:number-rows-spanned="x""#),
+    ];
+    for (rows, why) in corrupt.iter().zip([
+        "merged range is past the grid",
+        "merged range is past the grid",
+        "merged range is past the grid",
+        "merged range is past the grid",
+        "number-columns-spanned \"0\"",
+        "number-rows-spanned \"x\"",
+    ]) {
+        let error = merges_of(rows).unwrap_err();
+        assert_eq!(error.kind(), cellstream::ErrorKind::Corrupt, "{error}");
+        assert!(error.to_string().contains(why), "{error}");
+    }
+    let overlapping = row("", r#"table:number-columns-spanned="2""#).replace(
+        "</table:table-row>",
+        r#"<table:table-cell table:number-rows-spanned="2"/></table:table-row>"#,
+    );
+    assert_eq!(
+        merges_of(&overlapping).unwrap(),
+        [range(0, 0, 0, 1), range(0, 1, 1, 1)]
+    );
+}
+
+// Spec §9.3 (Q10): the merged ranges of the fixture `merged`, saved as ods
+// by Excel and converted by LibreOffice: A1:C1, A3:A6, C3:E5, A10:Z2000, as
+// in `merged.xlsx`.
+#[test]
+fn the_merged_ranges_of_excel_and_libreoffice_read() {
+    for folder in ["excel", "libreoffice"] {
+        let path = format!(
+            "{}/tests/files/{folder}/merged.ods",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let file = std::fs::File::open(path).unwrap();
+        let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        while reader.next_row().unwrap().is_some() {}
+        assert_eq!(
+            reader.merged_ranges().unwrap(),
+            [
+                range(0, 0, 0, 2),
+                range(2, 0, 5, 0),
+                range(2, 2, 4, 4),
+                range(9, 0, 1999, 25),
+            ],
+            "{folder}"
+        );
     }
 }
 

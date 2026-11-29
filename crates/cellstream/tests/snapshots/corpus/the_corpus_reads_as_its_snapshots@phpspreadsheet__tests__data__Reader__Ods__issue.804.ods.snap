@@ -49,4 +49,3 @@ cell 0 1 10 String("") None s1
 cell 0 1 11 String("") None s1
 cell 0 1 12 String("") None s1
 cell 0 1 13 String("") None s1
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

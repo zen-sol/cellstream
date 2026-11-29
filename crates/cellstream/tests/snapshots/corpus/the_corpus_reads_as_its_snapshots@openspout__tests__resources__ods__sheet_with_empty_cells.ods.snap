@@ -19,4 +19,3 @@ cell 0 0 2 String("C") None s0
 cell 0 1 0 Number(0.0) None s0
 cell 0 2 0 Number(1.0) None s0
 cell 0 2 1 Number(1.0) None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

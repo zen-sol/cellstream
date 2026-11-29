@@ -18,4 +18,10 @@ cell 0 0 2 String("ods--sheet1--13") None s0
 cell 0 1 0 String("ods--sheet1--21") None s0
 cell 0 1 1 String("ods--sheet1--22") None s0
 cell 0 1 2 String("ods--sheet1--23") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+sheet 1 Sheet2 Visible
+cell 1 0 0 String("ods--sheet2--11") None s0
+cell 1 0 1 String("ods--sheet2--12") None s0
+cell 1 0 2 String("ods--sheet2--13") None s0
+cell 1 1 0 String("ods--sheet2--21") None s0
+cell 1 1 1 String("ods--sheet2--22") None s0
+cell 1 1 2 String("ods--sheet2--23") None s0

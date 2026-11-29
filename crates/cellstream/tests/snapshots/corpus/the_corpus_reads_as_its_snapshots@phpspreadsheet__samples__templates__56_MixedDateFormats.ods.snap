@@ -30,4 +30,3 @@ cell 0 5 1 Date(Date { year: 2025, month: 12, day: 30 }) None s4
 cell 0 6 0 String("TODAY(), LO picks its own style") None s0
 cell 0 6 1 Date(Date { year: 2026, month: 2, day: 6 }) Some("=TODAY()") s2
 cell 0 8 0 String("Sample56 will change all dates to\nISO-8601 format.") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

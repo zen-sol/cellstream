@@ -14,4 +14,16 @@ sheet 0 sheet1 Visible
 width 0 0..=63 85
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 0 0 String("First sheet") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+sheet 1 sheet with data Visible
+width 1 0 115
+width 1 1 179
+width 1 2..=63 85
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-409]General") }
+cell 1 0 0 String("Date") None s1
+cell 1 0 1 String("Text") None s1
+cell 1 0 2 String("Number") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-409]mm/dd/yy") }
+cell 1 1 0 Date(Date { year: 2019, month: 12, day: 1 }) None s2
+cell 1 1 1 String("text value ,;") None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-409]#,##0.00") }
+cell 1 1 2 Number(11.2) None s3

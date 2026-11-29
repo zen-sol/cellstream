@@ -33,4 +33,3 @@ cell 0 1 2 Duration(Duration { micros: 5025000000 }) None s6
 style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("hh:mm:ss AM/PM") }
 cell 0 1 3 Duration(Duration { micros: 5025000000 }) None s7
 cell 0 1 4 Duration(Duration { micros: 48225000000 }) None s7
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

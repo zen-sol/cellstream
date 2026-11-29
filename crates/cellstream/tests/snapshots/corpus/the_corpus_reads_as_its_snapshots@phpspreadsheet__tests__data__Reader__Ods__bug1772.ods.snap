@@ -25,4 +25,3 @@ cell 0 3 0 String("Employee id") None s3
 style 4 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 204, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 3 1 String("First name") None s4
 cell 0 3 2 String("Surname") None s4
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

@@ -15,4 +15,6 @@ width 0 0..=16383 64
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 0 0 String("שלום") None s0
 cell 0 0 1 Number(1.0) None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+sheet 1 LTR Visible
+width 1 0..=16383 64
+cell 1 0 0 String("hello") None s0

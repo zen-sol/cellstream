@@ -16,4 +16,4 @@ style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, u
 cell 0 0 0 String("a1") None s0
 cell 0 1 0 String("a2") None s0
 cell 0 2 0 String("a3") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+merge 0 CellRange { first_row: 1, last_row: 2, first_column: 0, last_column: 0 }

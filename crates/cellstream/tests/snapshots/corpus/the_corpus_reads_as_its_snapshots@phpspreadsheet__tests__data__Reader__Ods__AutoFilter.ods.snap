@@ -40,4 +40,3 @@ cell 0 7 2 Number(0.0) None s0
 cell 0 8 0 Number(2021.0) None s0
 cell 0 8 1 Number(4.0) None s0
 cell 0 8 2 Number(0.0) None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

@@ -35,4 +35,7 @@ cell 0 9 0 String("Test with DIFFERENT styles and multiple spaces:") None s6
 cell 0 10 0 String("test with new\nLines") None s6
 style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 11 0 String("merged cells") None s7
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+merge 0 CellRange { first_row: 11, last_row: 11, first_column: 0, last_column: 1 }
+sheet 1 Second Sheet Visible
+width 1 0..=1 85
+cell 1 1 1 String("Data on second sheet") None s6

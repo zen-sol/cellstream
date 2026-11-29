@@ -25,4 +25,3 @@ cell 0 0 4 String("ColE") None s0
 cell 0 0 5 String("ColF") None s0
 cell 0 0 6 String("ColG") None s0
 cell 0 0 7 String("ColH") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

@@ -17,4 +17,3 @@ cell 0 0 0 Number(123.0) None s0
 cell 0 1 0 Number(124.0) Some("=A1+1") s0
 cell 0 2 0 String("00123") Some("=\"00\"&A1") s0
 cell 0 3 0 String("WNT") Some("=INFO(\"SYSTEM\")") s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

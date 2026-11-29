@@ -57,4 +57,3 @@ cell 0 4 5 String("foo") None s0
 cell 0 4 6 String("foo") None s0
 cell 0 4 7 String("foo") None s0
 cell 0 4 8 String("foo") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

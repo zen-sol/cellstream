@@ -21,4 +21,4 @@ cell 0 1 0 String("A") None s1
 cell 0 1 1 String("B") None s0
 cell 0 1 2 String("C") None s0
 cell 0 2 2 String("C") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+merge 0 CellRange { first_row: 1, last_row: 2, first_column: 0, last_column: 0 }

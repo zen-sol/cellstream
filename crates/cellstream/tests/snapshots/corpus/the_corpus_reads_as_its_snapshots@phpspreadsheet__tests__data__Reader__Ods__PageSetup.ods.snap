@@ -24,4 +24,42 @@ cell 0 2 1 Number(8.0) None s0
 cell 0 2 2 Number(9.0) None s0
 cell 0 4 0 Number(30.0) Some("=SUM(A2:C2,B1:B3)") s0
 cell 0 4 1 Number(6.0) Some("=COUNT(A2:C2,B1:B3)") s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+sheet 1 Sheet2 Visible
+width 1 0..=16383 68
+cell 1 0 0 Number(1.0) None s0
+cell 1 0 1 Number(2.0) None s0
+cell 1 0 2 Number(3.0) None s0
+cell 1 1 0 Number(4.0) None s0
+cell 1 1 1 Number(5.0) None s0
+cell 1 1 2 Number(6.0) None s0
+cell 1 2 0 Number(7.0) None s0
+cell 1 2 1 Number(8.0) None s0
+cell 1 2 2 Number(9.0) None s0
+cell 1 4 0 Number(60.0) Some("=SUM($A$1:$C$1,$A$3:$C$3,$A$1:$A$3,$C$1:$C$3)") s0
+cell 1 4 1 Number(12.0) Some("=COUNT($A$1:$C$1,$A$3:$C$3,$A$1:$A$3,$C$1:$C$3)") s0
+sheet 2 Sheet3 Visible
+width 2 0..=16383 68
+cell 2 0 0 Number(1.0) None s0
+cell 2 0 1 Number(2.0) None s0
+cell 2 0 2 Number(3.0) None s0
+cell 2 1 0 Number(4.0) None s0
+cell 2 1 1 Number(5.0) None s0
+cell 2 1 2 Number(6.0) None s0
+cell 2 2 0 Number(7.0) None s0
+cell 2 2 1 Number(8.0) None s0
+cell 2 2 2 Number(9.0) None s0
+cell 2 4 0 Number(60.0) Some("=SUM($A$1:$C$1,$A$3:$C$3,$A$1:$A$3,$C$1:$C$3)") s0
+cell 2 4 1 Number(12.0) Some("=COUNT($A$1:$C$1,$A$3:$C$3,$A$1:$A$3,$C$1:$C$3)") s0
+sheet 3 Sheet4 Visible
+width 3 0..=16383 68
+cell 3 0 0 Number(1.0) None s0
+cell 3 0 1 Number(2.0) None s0
+cell 3 0 2 Number(3.0) None s0
+cell 3 1 0 Number(4.0) None s0
+cell 3 1 1 Number(5.0) None s0
+cell 3 1 2 Number(6.0) None s0
+cell 3 2 0 Number(7.0) None s0
+cell 3 2 1 Number(8.0) None s0
+cell 3 2 2 Number(9.0) None s0
+cell 3 4 0 Number(60.0) Some("=SUM($A$1:$C$1,$A$3:$C$3,$A$1:$A$3,$C$1:$C$3)") s0
+cell 3 4 1 Number(12.0) Some("=COUNT($A$1:$C$1,$A$3:$C$3,$A$1:$A$3,$C$1:$C$3)") s0

@@ -113,4 +113,3 @@ cell 0 2 29 Number(87.0) None s0
 cell 0 2 30 Number(90.0) None s0
 cell 0 2 31 Number(93.0) None s0
 cell 0 2 32 Number(96.0) None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

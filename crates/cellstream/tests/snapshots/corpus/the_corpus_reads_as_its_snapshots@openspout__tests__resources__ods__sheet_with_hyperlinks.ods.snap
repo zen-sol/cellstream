@@ -19,4 +19,3 @@ cell 0 1 0 String("1@example.com") None s0
 cell 0 1 1 String("text") None s0
 cell 0 2 0 String("2@example.com") None s0
 cell 0 2 1 String("text and https://github.com/box/spout/issues/218 and text") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

@@ -20,4 +20,3 @@ cell 0 0 7 String("A") None s0
 cell 0 0 8 String("A") None s0
 cell 0 0 9 String("A") None s0
 cell 0 0 10 String("TestK") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

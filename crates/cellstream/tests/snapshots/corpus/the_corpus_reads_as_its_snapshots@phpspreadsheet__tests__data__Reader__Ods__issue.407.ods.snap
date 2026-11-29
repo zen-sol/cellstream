@@ -25,4 +25,3 @@ cell 0 2 0 Number(2.0) Some("=FLOOR.PRECISE(2.5,1)") s0
 cell 0 2 2 Number(3.0) Some("=CEILING.PRECISE(2.5,1)") s0
 cell 0 3 0 Number(2.0) Some("=FLOOR.MATH(2.5,1,0)") s0
 cell 0 3 2 Number(3.0) Some("=CEILING.MATH(2.5,1)") s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
