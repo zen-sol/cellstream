@@ -460,6 +460,12 @@ proptest! {
         let _ = parse(&format!("={text}"));
     }
 
+    // No OpenFormula makes the translation panic.
+    #[test]
+    fn from_ods_never_panics(text in "=[A-Za-z0-9 ;:~!|()+\\-*/^&%$\"'.#{}<>=_\\[\\]\n€]{0,40}") {
+        let _ = super::from_ods(&text);
+    }
+
     // Formula-like noise: whatever parses emits text that parses to the same
     // tree.
     #[test]
@@ -706,4 +712,211 @@ fn ods_text_matches_excel() {
         checked += 1;
     }
     assert_eq!(checked, 537);
+}
+
+// ---- reading OpenFormula (spec §9.3) ----
+
+fn from_ods(text: &str) -> String {
+    match super::from_ods(text) {
+        Some(formula) => formula,
+        None => panic!("{text:?} should translate"),
+    }
+}
+
+// Spec §9.3, Part 4 §5.2: the `=` is optional, a second `=` (forced
+// recalculation, which Excel does not have) is dropped; a LF is CR LF.
+#[test]
+fn from_ods_intro_and_line_feeds() {
+    assert_eq!(from_ods("SUM(1)"), "=SUM(1)");
+    assert_eq!(from_ods("==NOW()"), "=NOW()");
+    assert_eq!(from_ods("=1+\n2"), "=1+\r\n2");
+}
+
+// Spec §9.3: the references between brackets lose them, `;` is `,`.
+#[test]
+fn from_ods_references_on_the_same_sheet() {
+    assert_eq!(from_ods("=[.A1]"), "=A1");
+    assert_eq!(from_ods("=SUM([.A1:.A5];[.$B$2])"), "=SUM(A1:A5,$B$2)");
+    assert_eq!(from_ods("=[.A:.B]+[.$1:.3]"), "=A:B+$1:3");
+}
+
+// Spec §9.3, ODF 1.4 Part 4 §5.8: the Sheet locator, with or without `$`
+// and apostrophes, before `!`, between apostrophes where the Canonical
+// Formula Syntax needs them; two locators are a 3D reference; one Sheet
+// twice is that Sheet.
+#[test]
+fn from_ods_references_to_other_sheets() {
+    assert_eq!(from_ods("=[$Sheet2.A1]"), "=Sheet2!A1");
+    assert_eq!(from_ods("=[data.A1:.B2]"), "=data!A1:B2");
+    assert_eq!(from_ods("=[$'My Sheet'.A1]"), "='My Sheet'!A1");
+    assert_eq!(from_ods("=['It''s'.A1]"), "='It''s'!A1");
+    assert_eq!(from_ods("=['a.b:c'.A1]"), "='a.b:c'!A1");
+    assert_eq!(from_ods("=[$S1.A1:$S3.B2]"), "='S1:S3'!A1:B2");
+    assert_eq!(from_ods("=['data'.A1:'S3'.B2]"), "='data:S3'!A1:B2");
+    assert_eq!(from_ods("=[$S1.A1:$S1.B2]"), "='S1'!A1:B2");
+    assert_eq!(from_ods("=[$S1.A1:$S3.A1]"), "='S1:S3'!A1");
+    assert_eq!(from_ods("=[.A1:.A1]"), "=A1:A1");
+    assert_eq!(from_ods("=[data.A:.B]"), "=data!A:B");
+}
+
+// Spec §9.3: `[#REF!]` and the forms Excel writes, `[.#REF!]` and
+// `[Sheet.#REF!]` (fixture ods-reopened).
+#[test]
+fn from_ods_reference_errors() {
+    assert_eq!(from_ods("=[#REF!]+1"), "=#REF!+1");
+    assert_eq!(from_ods("=[.#REF!]+1"), "=#REF!+1");
+    assert_eq!(from_ods("=[Altro_foglio.#REF!]"), "=Altro_foglio!#REF!");
+    assert_eq!(from_ods("=SUM([.A1]:[.#REF!])"), "=SUM(A1:#REF!)");
+}
+
+// Spec §9.3: `:` between two references on the same Sheet joins them; on
+// two different Sheets it has no counterpart in Excel.
+#[test]
+fn from_ods_range_operator() {
+    assert_eq!(from_ods("=[.A1]:[.B2]"), "=A1:B2");
+    assert_eq!(from_ods("=[data.A1] : [data.B2]"), "=data!A1 : B2");
+    assert_eq!(
+        from_ods("=SUM([data.A1]:INDEX([data.A1:.A3];2))"),
+        "=SUM(data!A1:INDEX(data!A1:A3,2))"
+    );
+    assert_eq!(super::from_ods("=[data.A1]:[.B2]"), None);
+    assert_eq!(super::from_ods("=[S1.A1]:[S2.B2]"), None);
+    assert_eq!(super::from_ods("=[.A1]:[S2.B2]"), None);
+}
+
+// Spec §9.3, Part 4 §5.11: a name with or without `$$`, between
+// apostrophes after `$$`, local to a Sheet after `'Sheet'.`.
+#[test]
+fn from_ods_names() {
+    assert_eq!(from_ods("=Rate*2"), "=Rate*2");
+    assert_eq!(from_ods("=$$Rate*2"), "=Rate*2");
+    assert_eq!(from_ods("=$$my.rate"), "=my.rate");
+    assert_eq!(from_ods("=$$'Rate'"), "=Rate");
+    assert_eq!(from_ods("='data'.$$Local"), "=data!Local");
+    assert_eq!(from_ods("='My Sheet'.Local"), "='My Sheet'!Local");
+}
+
+// Spec §9.3: `~` is `,`, between parentheses where it would be an argument
+// separator; `!` is the space; arrays `{1;2|3;4}` are `{1,2;3,4}`; strings
+// and errors as they are.
+#[test]
+fn from_ods_operators_and_constants() {
+    assert_eq!(from_ods("=SUM(([.A1]~[.A3]))"), "=SUM((A1,A3))");
+    assert_eq!(from_ods("=SUM([.A1]~[.A3];1)"), "=SUM((A1,A3),1)");
+    assert_eq!(from_ods("=[.A1]~[.B1]"), "=A1,B1");
+    assert_eq!(super::from_ods("=1;2"), None);
+    assert_eq!(from_ods("=SUM([.A1:.A2]![.A2:.A3])"), "=SUM(A1:A2 A2:A3)");
+    assert_eq!(from_ods("=SUM({1;2|3;4})"), "=SUM({1,2;3,4})");
+    assert_eq!(
+        from_ods("=INDEX({1;\"a;|\"|TRUE;#N/A};2;2)"),
+        "=INDEX({1,\"a;|\";TRUE,#N/A},2,2)"
+    );
+    assert_eq!(
+        from_ods("=\"a\"\"b\"&#DIV/0!&#NAME?"),
+        "=\"a\"\"b\"&#DIV/0!&#NAME?"
+    );
+    assert_eq!(from_ods("=-2^2%+.5e-1"), "=-2^2%+0.05");
+    assert_eq!(from_ods("=[.A1]<>1"), "=A1<>1");
+}
+
+// Spec §9.3, user decision 6.6 (fixture ods-reopened): the inverse of the
+// table, with the modern name where two Excel names share an OpenFormula
+// name; `COM.MICROSOFT.X` is `X` for a function of the lists of §9.1, and
+// `ANCHORARRAY` and `SINGLE` are `#` and `@`; the other names stay.
+#[test]
+fn from_ods_function_names() {
+    assert_eq!(from_ods("=LEGACY.CHIDIST(1;1)"), "=CHISQ.DIST.RT(1,1)");
+    assert_eq!(from_ods("=legacy.normsinv(1)"), "=NORM.S.INV(1)");
+    assert_eq!(from_ods("=NORMDIST(1;1;1;1)"), "=NORM.DIST(1,1,1,1)");
+    assert_eq!(
+        from_ods("=CEILING(1)+FDIST(1;1;1)"),
+        "=CEILING.MATH(1)+F.DIST(1,1,1)"
+    );
+    assert_eq!(from_ods("=COM.MICROSOFT.CEILING(1;1)"), "=CEILING(1,1)");
+    assert_eq!(
+        from_ods("=COM.MICROSOFT.NORM.DIST(1;1;1;1)"),
+        "=NORM.DIST(1,1,1,1)"
+    );
+    assert_eq!(
+        from_ods("=COM.MICROSOFT.FILTER([.A1:.A2];1)"),
+        "=FILTER(A1:A2,1)"
+    );
+    assert_eq!(
+        from_ods("=SUM(COM.MICROSOFT.ANCHORARRAY([.E1]))"),
+        "=SUM(E1#)"
+    );
+    assert_eq!(from_ods("=COM.MICROSOFT.SINGLE([.A1:.A3])"), "=@A1:A3");
+    assert_eq!(
+        from_ods("=COM.MICROSOFT.LET(_xlpm.x;1;_xlpm.x+1)"),
+        "=LET(x,1,x+1)"
+    );
+    assert_eq!(from_ods("=COM.MICROSOFT.NOPE(1)"), "=COM.MICROSOFT.NOPE(1)");
+    assert_eq!(
+        from_ods("=ORG.LIBREOFFICE.WEEKNUM_OOO(1)"),
+        "=ORG.LIBREOFFICE.WEEKNUM_OOO(1)"
+    );
+    assert_eq!(from_ods("=ACOT(1)+abs(1)"), "=ACOT(1)+ABS(1)");
+}
+
+// Spec §9.3, user decision 6.6: `BETADIST` with the cumulative argument is
+// `BETA.DIST` with it fourth, as Excel reads it; `TRUE()` and `FALSE()`
+// stay calls, as Excel reads them.
+#[test]
+fn from_ods_rewritten_calls() {
+    assert_eq!(
+        from_ods("=BETADIST(1;2;3;0;1;[.A1])"),
+        "=BETA.DIST(1,2,3,A1,0,1)"
+    );
+    assert_eq!(from_ods("=BETADIST(1;2;3)"), "=BETADIST(1,2,3)");
+    assert_eq!(
+        from_ods("=COM.MICROSOFT.BETADIST(1;2;3)"),
+        "=BETADIST(1,2,3)"
+    );
+    assert_eq!(
+        from_ods("=IF(TRUE();FALSE( );TRUE)"),
+        "=IF(TRUE(),FALSE( ),TRUE)"
+    );
+}
+
+// The oracle of Excel (fixture ods-reopened): every Formula of the ods
+// Excel saved reads as the `<f>` Excel writes when it opens that ods again.
+#[test]
+fn from_ods_matches_excel() {
+    let dump = include_str!("../../tests/files/excel/ods-reopened-dump.txt");
+    let unescape = |field: &str| field.replace("\\n", "\n").replace("\\\\", "\\");
+    let mut checked = 0;
+    for line in dump.lines().filter(|line| !line.starts_with('#')) {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [_, _, _, _, ods, excel] = fields.as_slice() else {
+            panic!("malformed line {line:?}");
+        };
+        let Some(open_formula) = ods.strip_prefix("of:") else {
+            panic!("{ods:?} has no of: prefix");
+        };
+        let expected = match *ods {
+            // The implicit intersection: Excel leaves it implicit in the
+            // xlsx of a Formula that does not spill, the reading of
+            // `_xlfn.SINGLE` gives `@` (spec §5.2).
+            "of:=COM.MICROSOFT.SINGLE([.A1:.A3])" => Some("=@A1:A3".to_owned()),
+            _ => crate::xlsx::read_formula(&unescape(excel), crate::row::Shift::default()),
+        };
+        assert!(expected.is_some(), "{excel:?} should read");
+        assert_eq!(
+            super::from_ods(&unescape(open_formula)),
+            expected,
+            "from {ods:?}"
+        );
+        checked += 1;
+    }
+    assert_eq!(checked, 593);
+}
+
+// Spec §9.3: a reference or a name in another file (`'file'#`, Part 4
+// §5.8) has no counterpart, nor has a quoted label (§5.10).
+#[test]
+fn from_ods_refuses_what_excel_cannot_hold() {
+    assert_eq!(super::from_ods("=['file:///b.ods'#$Sheet1.A1]"), None);
+    assert_eq!(super::from_ods("='file:///b.ods'#$$Rate"), None);
+    assert_eq!(super::from_ods("='label'"), None);
+    assert_eq!(super::from_ods("=$Rate"), None);
 }
