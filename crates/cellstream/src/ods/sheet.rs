@@ -33,9 +33,8 @@ pub(super) struct SheetReader<R> {
     /// one given (spec §9.0).
     copies: u64,
     copy_index: u64,
-    /// The text of the current Cell, accounted in the budget.
-    text: String,
-    text_charge: Charge,
+    /// The text of the current Cell.
+    text: CellText,
     /// The repeated empty Cells with a Style of the current row that wait
     /// for a present Cell, accounted in the budget.
     pending: Vec<Pending>,
@@ -54,10 +53,175 @@ struct CellState {
     boolean: Option<String>,
     string: Option<String>,
     style: StyleId,
-    /// The `text:p` read so far.
+}
+
+/// The text of a Cell from its paragraphs (ODF 1.4 Part 3 §6.1; spec §9.3,
+/// Q5), accounted in the budget.
+#[derive(Default)]
+struct CellText {
+    text: String,
+    charge: Charge,
+    /// The `text:p` of the Cell read so far.
     paragraphs: usize,
-    /// Inside a `text:p`, at this depth.
-    in_paragraph: Option<usize>,
+    /// The paragraph open now.
+    paragraph: Option<Paragraph>,
+}
+
+/// A `text:p` being read, with its white space collapsed as in ODF 1.4 Part
+/// 3 §6.1.2.
+struct Paragraph {
+    depth: usize,
+    /// Nothing is in the paragraph yet: white space here goes.
+    at_start: bool,
+    /// White space waits for what comes next: none at the end.
+    space: bool,
+    /// Inside an element whose text goes, at this depth.
+    skip: Option<usize>,
+}
+
+/// Spaces for `text:s`, given a slice at a time.
+const SPACES: &str = "                                                                ";
+
+impl CellText {
+    /// Starts the text of a new Cell, keeping the capacity.
+    fn clear(&mut self) {
+        self.text.clear();
+        self.paragraphs = 0;
+        self.paragraph = None;
+    }
+
+    fn as_str(&self) -> &str {
+        &self.text
+    }
+
+    /// Reads `element`, which opens at `depth` inside the Cell opened at
+    /// `cell_depth`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a `text:c` that is not a non-negative
+    /// integer, [`ErrorKind::MemoryBudgetExceeded`] if the text does not
+    /// fit.
+    fn start(
+        &mut self,
+        element: &Element<'_>,
+        depth: usize,
+        cell_depth: usize,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let Some(paragraph) = self.paragraph.as_mut() else {
+            // §5.1.3 text:p, the paragraphs of the Cell, joined by LF.
+            if depth == cell_depth + 1 && element.is(TEXT_NS, "p") {
+                if self.paragraphs > 0 {
+                    self.charge.push_str(&mut self.text, "\n", budget)?;
+                }
+                self.paragraphs += 1;
+                self.paragraph = Some(Paragraph {
+                    depth,
+                    at_start: true,
+                    space: false,
+                    skip: None,
+                });
+            }
+            return Ok(());
+        };
+        if paragraph.skip.is_some() {
+            return Ok(());
+        }
+        // Spec §9.3 (user decision in 6.12): a note, the ruby text and an
+        // annotation go with their text; the text of the fields stays.
+        if element.is(TEXT_NS, "note")
+            || element.is(TEXT_NS, "ruby-text")
+            || element.is(OFFICE_NS, "annotation")
+        {
+            paragraph.skip = Some(depth);
+            return Ok(());
+        }
+        let mut count = 1_u64;
+        let piece = if element.is(TEXT_NS, "s") {
+            // §6.1.3 text:s, §19.768 text:c.
+            if let Some(c) = element.attribute(Some(TEXT_NS), "c")? {
+                count = c.trim().parse().map_err(|_| {
+                    Error::new(
+                        ErrorKind::Corrupt,
+                        format!("the ods is broken: the space count {c:?} cannot be read"),
+                    )
+                })?;
+            }
+            " "
+        } else if element.is(TEXT_NS, "tab") {
+            // §6.1.4 text:tab.
+            "\t"
+        } else if element.is(TEXT_NS, "line-break") {
+            // §6.1.5 text:line-break.
+            "\n"
+        } else {
+            return Ok(());
+        };
+        if std::mem::take(&mut paragraph.space) {
+            self.charge.push_str(&mut self.text, " ", budget)?;
+        }
+        paragraph.at_start = false;
+        if piece == " " {
+            while count > 0 {
+                let take = usize::try_from(count)
+                    .unwrap_or(usize::MAX)
+                    .min(SPACES.len());
+                self.charge
+                    .push_str(&mut self.text, &SPACES[..take], budget)?;
+                count -= take as u64;
+            }
+            Ok(())
+        } else {
+            self.charge.push_str(&mut self.text, piece, budget)
+        }
+    }
+
+    /// Reads a piece of character data.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the text does not fit.
+    fn characters(&mut self, piece: &str, budget: &mut MemoryBudget) -> Result<()> {
+        let Some(paragraph) = self.paragraph.as_mut() else {
+            return Ok(());
+        };
+        if paragraph.skip.is_some() {
+            return Ok(());
+        }
+        // §6.1.2: TAB, CR and LF are a space, and a run of spaces is one.
+        let white = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
+        for (i, part) in piece.split(white).enumerate() {
+            if i > 0 && !paragraph.at_start {
+                paragraph.space = true;
+            }
+            if !part.is_empty() {
+                if std::mem::take(&mut paragraph.space) {
+                    self.charge.push_str(&mut self.text, " ", budget)?;
+                }
+                self.charge.push_str(&mut self.text, part, budget)?;
+                paragraph.at_start = false;
+            }
+        }
+        Ok(())
+    }
+
+    /// Closes the element open at `depth`.
+    fn end(&mut self, depth: usize) {
+        if let Some(paragraph) = self.paragraph.as_mut() {
+            if paragraph.skip == Some(depth) {
+                paragraph.skip = None;
+            } else if paragraph.depth == depth {
+                // §6.1.2: the spaces at the end of the paragraph go.
+                self.paragraph = None;
+            }
+        }
+    }
+
+    fn release(&mut self, budget: &mut MemoryBudget) {
+        self.charge.clear(budget);
+        self.text = String::new();
+    }
 }
 
 impl<R: Read + Seek> SheetReader<R> {
@@ -86,8 +250,7 @@ impl<R: Read + Seek> SheetReader<R> {
             next_index: 0,
             copies: 0,
             copy_index: 0,
-            text: String::new(),
-            text_charge: Charge::default(),
+            text: CellText::default(),
             pending: Vec::new(),
             pending_charge: Charge::default(),
         };
@@ -132,10 +295,6 @@ impl<R: Read + Seek> SheetReader<R> {
     /// [`ErrorKind::Corrupt`] for a broken part or a value that cannot be
     /// read; [`ErrorKind::MemoryBudgetExceeded`] if the row does not fit;
     /// [`ErrorKind::Io`] if reading fails.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one loop over the elements of the table reads best whole, as in xlsx"
-    )]
     pub(super) fn next_row(
         &mut self,
         styles: &CellStyles,
@@ -162,15 +321,16 @@ impl<R: Read + Seek> SheetReader<R> {
             match self.xml.next(budget)? {
                 XmlEvent::Start(element) => {
                     self.depth += 1;
-                    if let Some(cell) = cell.as_mut() {
-                        // §6.1.1 text:p, the paragraphs of the Cell.
-                        if self.depth == cell.depth + 1 && element.is(TEXT_NS, "p") {
-                            if cell.paragraphs > 0 {
-                                self.text_charge.push_str(&mut self.text, "\n", budget)?;
-                            }
-                            cell.paragraphs += 1;
-                            cell.in_paragraph = Some(self.depth);
-                        }
+                    if let Some(cell) = cell.as_ref() {
+                        self.text
+                            .start(&element, self.depth, cell.depth, budget)
+                            .map_err(|error| {
+                                error.with_location(place(
+                                    &self.sheet,
+                                    self.next_index,
+                                    Some(cell.column),
+                                ))
+                            })?;
                     } else if let Some(depth) = row_depth {
                         // §9.1.4 table:table-cell; spec §9.3: §9.1.5
                         // table:covered-table-cell reads the same.
@@ -208,20 +368,15 @@ impl<R: Read + Seek> SheetReader<R> {
                     }
                 }
                 XmlEvent::Text(text) => {
-                    if cell
-                        .as_ref()
-                        .is_some_and(|cell| cell.in_paragraph.is_some())
-                    {
-                        self.text_charge.push_str(&mut self.text, &text, budget)?;
+                    if cell.is_some() {
+                        self.text.characters(&text, budget)?;
                     }
                 }
                 XmlEvent::End => {
                     let depth = self.depth;
                     self.depth = depth.saturating_sub(1);
-                    if let Some(state) = cell.as_mut() {
-                        if state.in_paragraph == Some(depth) {
-                            state.in_paragraph = None;
-                        }
+                    if let Some(state) = cell.as_ref() {
+                        self.text.end(depth);
                         if state.depth == depth
                             && let Some(state) = cell.take()
                         {
@@ -262,7 +417,7 @@ impl<R: Read + Seek> SheetReader<R> {
         row: &mut RowBuffer,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let value = cell_value(state, &self.text).map_err(|error| {
+        let value = cell_value(state, self.text.as_str()).map_err(|error| {
             error.with_location(place(&self.sheet, self.next_index, Some(state.column)))
         })?;
         let formatted = styles
@@ -324,8 +479,7 @@ impl<R: Read + Seek> SheetReader<R> {
     /// Gives back what the reader holds in the budget.
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.xml.release(budget);
-        self.text_charge.clear(budget);
-        self.text = String::new();
+        self.text.release(budget);
         self.drop_pending(budget);
     }
 }
@@ -468,7 +622,5 @@ fn open_cell(
         boolean: owned("boolean-value", OFFICE_NS)?,
         string: owned("string-value", OFFICE_NS)?,
         style,
-        paragraphs: 0,
-        in_paragraph: None,
     })
 }
