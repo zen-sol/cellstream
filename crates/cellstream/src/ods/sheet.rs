@@ -7,7 +7,7 @@ use super::styles::CellStyles;
 use super::{CALCEXT_NS, CONTENT, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
-use crate::row::RowBuffer;
+use crate::row::{FormulaSource, RowBuffer};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
@@ -22,6 +22,9 @@ const TABLE_DEPTH: usize = 4;
 const MAX_ROW: u32 = 1_048_575;
 const MAX_COLUMN: u64 = 16_383;
 const PAST_THE_GRID: &str = "a Cell is past the grid of 1,048,576 rows by 16,384 columns";
+
+/// The namespace of OpenFormula (ODF 1.4 Part 3 §19.646).
+const OF_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
 
 /// The reader of the rows of one Sheet.
 pub(super) struct SheetReader<R> {
@@ -68,6 +71,16 @@ struct CellState {
     calc_error: bool,
     /// The style of its `table:style-name`.
     style: Option<StyleId>,
+    /// Its `table:formula`.
+    formula: Option<CellFormula>,
+}
+
+/// The `table:formula` of a Cell (ODF 1.4 Part 3 §19.646).
+enum CellFormula {
+    /// The OpenFormula text after the prefix.
+    Open(String),
+    /// A Formula in another syntax.
+    Other,
 }
 
 /// The text of a Cell from its paragraphs (ODF 1.4 Part 3 §6.1; spec §9.3,
@@ -448,6 +461,10 @@ impl<R: Read + Seek> SheetReader<R> {
         })?;
         let content = Content {
             value: &value,
+            formula: state.formula.as_ref().map(|formula| match formula {
+                CellFormula::Open(text) => FormulaSource::Ods(text),
+                CellFormula::Other => FormulaSource::Opaque,
+            }),
             repeated: state.repeat > 1,
         };
         // Spec §9.3 (user decision in 6.11): the style of the Cell, else the
@@ -490,7 +507,8 @@ impl<R: Read + Seek> SheetReader<R> {
         let formatted = styles
             .style(style)
             .is_some_and(|found| *found != Style::default());
-        let empty = matches!(value, Value::Empty);
+        // Spec §9.0: a Cell with a Formula is present even when Empty.
+        let empty = matches!(value, Value::Empty) && content.formula.is_none();
         if empty && !formatted {
             return Ok(());
         }
@@ -512,18 +530,22 @@ impl<R: Read + Seek> SheetReader<R> {
         };
         for pending in self.pending.drain(..) {
             let empty = Value::Empty;
+            let cell = Content {
+                value: &empty,
+                formula: None,
+                repeated: true,
+            };
             at.push(
                 row,
-                pending.column,
-                pending.repeat,
-                &empty,
+                (pending.column, pending.repeat),
+                &cell,
                 pending.style,
                 budget,
             )?;
         }
         self.pending_charge.clear(budget);
         // Spec §9.0: a repeated Cell with a Value is expanded.
-        at.push(row, column, repeat, value, style, budget)
+        at.push(row, (column, repeat), content, style, budget)
     }
 
     /// Adds the `repeat` columns of a `table:table-column` with the default
@@ -580,9 +602,11 @@ impl<R: Read + Seek> SheetReader<R> {
     }
 }
 
-/// The Value of a Cell, and whether its element repeats it.
+/// The Value and the Formula of a Cell, and whether its element repeats
+/// it.
 struct Content<'v> {
     value: &'v Value<'v>,
+    formula: Option<FormulaSource<'v>>,
     repeated: bool,
 }
 
@@ -738,8 +762,8 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// Pushes `value` with `style` to `row` in the `repeat` columns from
-    /// `column` (spec §9.0).
+    /// Pushes `content` with `style` to `row` in the `run` of columns, its
+    /// first column and how many (spec §9.0).
     ///
     /// # Errors
     ///
@@ -748,9 +772,8 @@ impl Run<'_> {
     fn push(
         &self,
         row: &mut RowBuffer,
-        column: u64,
-        repeat: u64,
-        value: &Value<'_>,
+        (column, repeat): (u64, u64),
+        content: &Content<'_>,
         style: StyleId,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
@@ -762,7 +785,7 @@ impl Run<'_> {
                 .ok()
                 .filter(|_| column <= MAX_COLUMN)
                 .ok_or_else(|| fault(self.sheet, self.row, Some(column), PAST_THE_GRID))?;
-            row.push(index, value.clone(), style, None, budget)
+            row.push(index, content.value.clone(), style, content.formula, budget)
                 .map_err(|error| error.with_location(place(self.sheet, self.row, Some(column))))?;
         }
         Ok(())
@@ -850,5 +873,31 @@ fn open_cell(
             .attribute(Some(CALCEXT_NS), "value-type")?
             .is_some_and(|kind| kind == "error"),
         style,
+        formula: element
+            .attribute(Some(TABLE_NS), "formula")?
+            .map(|formula| match open_formula(element, &formula) {
+                Some(text) => CellFormula::Open(text.to_owned()),
+                None => CellFormula::Other,
+            }),
     })
+}
+
+/// The OpenFormula of `text`, the `table:formula` of `element`, after its
+/// prefix; `None` in another syntax (ODF 1.4 Part 3 §19.646: the namespace
+/// bound to the prefix says the syntax, OpenFormula without a prefix).
+/// Spec §9.3 (user decisions in 6.13): the prefix is resolved by URI, and
+/// one that is not declared is another syntax, as `msoxl:` is.
+fn open_formula<'t>(element: &Element<'_>, text: &'t str) -> Option<&'t str> {
+    // A prefix is an NCName (Namespaces in XML §3) before a `:`.
+    let name_char = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '.');
+    let starts_name = text
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_alphabetic() || c == '_');
+    match text.find(|c: char| !name_char(c)) {
+        Some(at) if starts_name && text[at..].starts_with(':') => {
+            element.prefix_is(text, OF_NS).then(|| &text[at + 1..])
+        }
+        _ => Some(text),
+    }
 }

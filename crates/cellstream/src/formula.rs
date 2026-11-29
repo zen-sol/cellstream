@@ -214,10 +214,6 @@ fn finish_reading(mut formula: Formula) -> Option<String> {
 /// The Formula of `text`, the OpenFormula of a `table:formula` after its
 /// namespace prefix, in Canonical Formula Syntax with its `=`; `None` if it
 /// cannot be translated (spec §9.3).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the ods Reader from 6.13")
-)]
 pub(crate) fn from_ods(text: &str) -> Option<String> {
     // ODF 1.4 Part 4 §5.2: an optional `=`, then an optional second `=`
     // that forces the recalculation, which Excel does not have.
