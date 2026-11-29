@@ -5,12 +5,13 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read, Seek};
 
-use super::styles::CellStyles;
+use super::styles::{Automatic, CellStyles, StyleSheet};
 use super::{OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
 use crate::memory::{Charge, MemoryBudget};
+use crate::number_format::from_ods::DataStyles;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::RowRef;
-use crate::xml_reader::{XmlEvent, XmlReader};
+use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Format, Location, ReadOptions,
@@ -85,8 +86,17 @@ impl<R: Read + Seek> Reader<R> {
         if !zip.has(CONTENT) {
             return Err(corrupt(CONTENT, "the part is missing"));
         }
-        let styles = CellStyles::read(&mut zip, &mut budget)?;
-        let tables = Tables::read(&mut zip, &mut budget)?;
+        let mut sheet = StyleSheet::read(&mut zip, &mut budget)?;
+        let tables = match Tables::read(&mut zip, &mut sheet, &mut budget) {
+            Ok(tables) => tables,
+            Err(error) => {
+                sheet.release(&mut budget);
+                return Err(error);
+            }
+        };
+        let styles = sheet
+            .finish(&mut budget)
+            .map_err(|error| error.with_location(Location::default().with_part(CONTENT)))?;
         Ok(Self {
             zip,
             budget,
@@ -151,7 +161,7 @@ impl<R> Reader<R> {
     /// The Style `id` of a Cell, holding only what differs from the default
     /// of the Workbook; an id that names no Style gives the default (spec
     /// §5.3, §8.4).
-    pub(crate) fn style(&self, id: StyleId) -> &Style {
+    pub fn style(&self, id: StyleId) -> &Style {
         self.styles.style(id).unwrap_or(&DEFAULT_STYLE)
     }
 
@@ -195,7 +205,11 @@ impl Tables {
     /// another root or a table without a name;
     /// [`ErrorKind::MemoryBudgetExceeded`] if the Sheets do not fit;
     /// [`ErrorKind::Io`] if reading fails.
-    fn read<R: Read + Seek>(zip: &mut ZipSource<R>, budget: &mut MemoryBudget) -> Result<Self> {
+    fn read<R: Read + Seek>(
+        zip: &mut ZipSource<R>,
+        sheet: &mut StyleSheet,
+        budget: &mut MemoryBudget,
+    ) -> Result<Self> {
         let entry = zip
             .entry(CONTENT)?
             .ok_or_else(|| corrupt(CONTENT, "the part is missing"))?;
@@ -206,7 +220,7 @@ impl Tables {
         };
         let mut hidden = HiddenStyles::default();
         let mut xml = XmlReader::new(BufReader::new(entry), CONTENT);
-        let read = tables.parse(&mut xml, &mut hidden, budget);
+        let read = tables.parse(&mut xml, &mut hidden, sheet, budget);
         xml.release(budget);
         hidden.charge.clear(budget);
         match read {
@@ -222,17 +236,20 @@ impl Tables {
         &mut self,
         xml: &mut XmlReader<B>,
         hidden: &mut HiddenStyles,
+        sheet: &mut StyleSheet,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let at_part = |error: Error| error.with_location(Location::default().with_part(CONTENT));
         let mut depth = 0_usize;
-        // The element open at depth 2 is `office:automatic-styles`, the one
-        // at depth 3 is `office:spreadsheet` in `office:body`.
+        // The element open at depth 2 is `office:font-face-decls` or
+        // `office:automatic-styles`, the one at depth 3 is
+        // `office:spreadsheet` in `office:body`.
+        let mut in_faces = false;
         let mut in_styles = false;
         let mut in_body = false;
         let mut in_spreadsheet = false;
-        // The table style open at depth 3, and whether it hides its table.
-        let mut style: Option<(String, bool)> = None;
+        // The automatic style open at depth 3.
+        let mut style: Option<OpenStyle> = None;
         // The table open at depth 4: its name, whether it is hidden, and
         // whether it is a Sheet.
         let mut table: Option<(String, bool, bool)> = None;
@@ -246,24 +263,28 @@ impl Tables {
                             return Err(corrupt(CONTENT, "the root is not document-content"));
                         }
                         2 => {
+                            in_faces = element.is(OFFICE_NS, "font-face-decls");
                             in_styles = element.is(OFFICE_NS, "automatic-styles");
                             in_body = element.is(OFFICE_NS, "body");
                         }
                         3 if in_body => in_spreadsheet = element.is(OFFICE_NS, "spreadsheet"),
-                        // ODF 1.4 Part 3 §16.2 style:style, §19.476
-                        // style:family.
-                        3 if in_styles && element.is(STYLE_NS, "style") => {
-                            let family = element.attribute(Some(STYLE_NS), "family")?;
-                            if family.as_deref() == Some("table") {
-                                let name = element.attribute(Some(STYLE_NS), "name")?;
-                                style = name.map(|name| (name.into_owned(), false));
+                        // §16.23 style:font-face.
+                        3 if in_faces => sheet.add_face(&element, budget).map_err(at_part)?,
+                        3 if in_styles => {
+                            // §16.29 a data style, read to its end.
+                            if let Some(opening) = DataStyles::opening(&element)? {
+                                sheet
+                                    .data_styles()
+                                    .read(opening, xml, budget)
+                                    .map_err(at_part)?;
+                                depth -= 1;
+                                continue;
                             }
+                            style = OpenStyle::open(&element, sheet)?;
                         }
-                        // §17.15 style:table-properties, §20.416 table:display.
-                        4 if style.is_some() && element.is(STYLE_NS, "table-properties") => {
-                            let display = element.attribute(Some(TABLE_NS), "display")?;
-                            if let Some((_, hides)) = style.as_mut() {
-                                *hides = display.as_deref() == Some("false");
+                        4 if style.is_some() => {
+                            if let Some(style) = style.as_mut() {
+                                style.child(&element, sheet)?;
                             }
                         }
                         // §9.1.2 table:table, §19.677 table:name, §19.659
@@ -293,13 +314,14 @@ impl Tables {
                 XmlEvent::End => {
                     match depth {
                         2 => {
+                            in_faces = false;
                             in_styles = false;
                             in_body = false;
                         }
                         3 => {
                             in_spreadsheet = false;
-                            if let Some((name, true)) = style.take() {
-                                hidden.add(name, budget).map_err(at_part)?;
+                            if let Some(style) = style.take() {
+                                style.close(hidden, sheet, budget).map_err(at_part)?;
                             }
                         }
                         4 => {
@@ -326,6 +348,60 @@ impl Tables {
                 XmlEvent::Eof => return Ok(()),
                 XmlEvent::Text(_) | XmlEvent::Other => {}
             }
+        }
+    }
+}
+
+/// An automatic style of `content.xml` whose children are being read.
+enum OpenStyle {
+    /// A cell style (spec §9.3, Q4).
+    Cell(Automatic),
+    /// A table style, and whether it hides its table (spec §9.3, Q9).
+    Table(String, bool),
+}
+
+impl OpenStyle {
+    /// The style that `element`, a child of `office:automatic-styles`
+    /// other than a data style, opens, if it counts.
+    fn open(element: &Element<'_>, sheet: &StyleSheet) -> Result<Option<Self>> {
+        if let Some(cell) = sheet.open_automatic(element)? {
+            return Ok(Some(Self::Cell(cell)));
+        }
+        // ODF 1.4 Part 3 §16.2 style:style, §19.476 style:family.
+        let family = element.attribute(Some(STYLE_NS), "family")?;
+        if !element.is(STYLE_NS, "style") || family.as_deref() != Some("table") {
+            return Ok(None);
+        }
+        let name = element.attribute(Some(STYLE_NS), "name")?;
+        Ok(name.map(|name| Self::Table(name.into_owned(), false)))
+    }
+
+    /// Reads `element`, a child of the style.
+    fn child(&mut self, element: &Element<'_>, sheet: &StyleSheet) -> Result<()> {
+        match self {
+            Self::Cell(cell) => sheet.apply(cell, element),
+            // §17.15 style:table-properties, §20.416 table:display.
+            Self::Table(_, hides) => {
+                if element.is(STYLE_NS, "table-properties") {
+                    let display = element.attribute(Some(TABLE_NS), "display")?;
+                    *hides = display.as_deref() == Some("false");
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// Keeps the style, whose children are all read.
+    fn close(
+        self,
+        hidden: &mut HiddenStyles,
+        sheet: &mut StyleSheet,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        match self {
+            Self::Cell(cell) => sheet.add_automatic(cell, budget),
+            Self::Table(name, true) => hidden.add(name, budget),
+            Self::Table(_, false) => Ok(()),
         }
     }
 }
@@ -847,6 +923,55 @@ mod tests {
         assert_eq!(style_of(&reader, "Orphan"), formatted("General"));
     }
 
+    /// A package with the common styles `common` and a `content.xml` with
+    /// the font faces `faces` and the automatic styles `automatic`.
+    fn with_automatic(common: &str, faces: &str, automatic: &str) -> Cursor<Vec<u8>> {
+        let content = format!(
+            r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"><office:font-face-decls>{faces}</office:font-face-decls><office:automatic-styles>{automatic}</office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S"/></office:spreadsheet></office:body></office:document-content>"#
+        );
+        zip(&[
+            ("mimetype", SPREADSHEET),
+            ("styles.xml", &styles_part("", common)),
+            ("content.xml", &content),
+        ])
+    }
+
+    // ODF 1.4 Part 3 §3.15.3, §16.2, §19.510; spec §9.3 (Q4): an automatic
+    // style of `content.xml` starts from its common parent, with the font
+    // faces and the data styles of `content.xml` too, also written after
+    // it; it wins over a common style with its name, as a reference looks
+    // in its own file first (§16.1).
+    #[test]
+    fn automatic_styles_start_from_their_common_parent() {
+        let common = r#"<style:default-style style:family="table-cell"><style:text-properties fo:font-size="10pt"/></style:default-style>
+            <style:style style:name="Default" style:family="table-cell" style:data-style-name="N2"><style:text-properties fo:font-size="11pt"/></style:style>
+            <style:style style:name="Shared" style:family="table-cell"><style:text-properties fo:font-style="italic"/></style:style>
+            <number:number-style style:name="N2"><number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1"/></number:number-style>"#;
+        let faces = r#"<style:font-face style:name="Mono" svg:font-family="'DejaVu Sans Mono'"/>"#;
+        let automatic = r#"<style:style style:name="ce1" style:family="table-cell" style:parent-style-name="Default"><style:text-properties fo:font-weight="bold"/></style:style>
+            <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="P1"/>
+            <style:style style:name="ce3" style:family="table-cell"><style:text-properties style:font-name="Mono"/></style:style>
+            <style:style style:name="ce4" style:family="table-cell" style:parent-style-name="Missing"/>
+            <style:style style:name="Shared" style:family="table-cell" style:parent-style-name="Default"/>
+            <style:style style:name="co1" style:family="table-column"/>
+            <number:percentage-style style:name="P1"><number:number number:decimal-places="1" number:min-decimal-places="1" number:min-integer-digits="1"/><number:text>%</number:text></number:percentage-style>"#;
+        let reader = open(with_automatic(common, faces, automatic)).unwrap();
+        let mut bold = crate::Style::default();
+        bold.font.bold = Some(true);
+        assert_eq!(style_of(&reader, "ce1"), bold);
+        assert_eq!(style_of(&reader, "ce2"), formatted("0.0%"));
+        // Without a parent: the default style, General, 10 points.
+        let mut mono = formatted("General");
+        mono.font.name = Some("DejaVu Sans Mono".to_owned());
+        mono.font.size = Some(10.0);
+        assert_eq!(style_of(&reader, "ce3"), mono);
+        let mut orphan = formatted("General");
+        orphan.font.size = Some(10.0);
+        assert_eq!(style_of(&reader, "ce4"), orphan);
+        assert_eq!(style_of(&reader, "Shared"), crate::Style::default());
+        assert_eq!(style_of(&reader, "co1"), crate::Style::default());
+    }
+
     // The common styles of LibreOffice: "Heading 1" over "Heading" over
     // "Default", whose font is the default of the Workbook; the default
     // style wraps the text and "Heading" does not.
@@ -912,5 +1037,43 @@ mod tests {
         let error = Reader::open(with_styles("", &styles), options).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("styles.xml"));
+        let mut automatic = String::new();
+        for i in 0..5000 {
+            let _ = write!(
+                automatic,
+                r#"<style:style style:name="ce{i}" style:family="table-cell"/>"#
+            );
+        }
+        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let error = Reader::open(with_automatic("", "", &automatic), options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("content.xml"));
+    }
+
+    // The automatic styles of Excel (spec §9.3): each over "Default", which
+    // Excel writes with its font, so a Style holds only what the cell
+    // changes, through the public facade.
+    #[test]
+    fn excel_automatic_styles_hold_what_differs() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/excel/styles.ods");
+        let file = std::fs::File::open(path).unwrap();
+        let ods = Reader::open(file, ReadOptions::default()).unwrap();
+        let id = |name| ods.style_id(name);
+        let (arial, bold, orange) = (id("ce2"), id("ce3"), id("ce9"));
+        let file = std::fs::File::open(path).unwrap();
+        let reader = crate::Reader::open(file, ReadOptions::default()).unwrap();
+        let mut expected = crate::Style::default();
+        expected.font.name = Some("Arial".to_owned());
+        expected.font.size = Some(14.0);
+        assert_eq!(*reader.style(arial), expected);
+        let mut expected = crate::Style::default();
+        expected.font.bold = Some(true);
+        assert_eq!(*reader.style(bold), expected);
+        let expected = crate::Style {
+            fill: Some(crate::Color::rgb(0xFF, 0xC0, 0x00)),
+            ..crate::Style::default()
+        };
+        assert_eq!(*reader.style(orange), expected);
+        assert_eq!(*reader.style(id("ce1")), crate::Style::default());
     }
 }

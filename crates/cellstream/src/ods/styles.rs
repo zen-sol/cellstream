@@ -20,6 +20,8 @@ const STYLES: &str = "styles.xml";
 
 /// Bytes accounted for one style or font face besides its strings.
 const ENTRY_ESTIMATE: usize = 64;
+/// Bytes accounted for one resolved style besides its strings.
+const PROPERTIES_ESTIMATE: usize = size_of::<Properties>() + ENTRY_ESTIMATE;
 
 /// The Styles of the cell styles of an ods, each holding what differs from
 /// the default of the Workbook, and the [`StyleId`] of each by name.
@@ -33,7 +35,34 @@ pub(super) struct CellStyles {
     charge: Charge,
 }
 
-impl CellStyles {
+/// The cell styles while the package opens: the common styles of
+/// `styles.xml` with their parents resolved, then the automatic styles of
+/// `content.xml`, which [`Tables`](super::reader) reads in its pass.
+#[derive(Default)]
+pub(super) struct StyleSheet {
+    /// The font family of each `style:font-face` (§16.23) by name, of both
+    /// parts.
+    faces: BTreeMap<String, String>,
+    /// The data styles (§16.29) of both parts, in their own charge.
+    data_styles: DataStyles,
+    /// The properties of `style:default-style` (§16.4).
+    base: Properties,
+    /// Each common style with its parents: its properties and data style.
+    common: BTreeMap<String, (Properties, Option<String>)>,
+    /// Each automatic style of `content.xml`, as `common`.
+    automatic: Vec<(String, Properties, Option<String>)>,
+    /// What `faces`, `common` and `automatic` hold in the Memory Budget.
+    charge: Charge,
+}
+
+/// An automatic cell style whose elements of properties are being read.
+pub(super) struct Automatic {
+    name: String,
+    properties: Properties,
+    data_style: Option<String>,
+}
+
+impl StyleSheet {
     /// Reads the cell styles of `styles.xml`; a package without it has only
     /// the default Style.
     ///
@@ -56,10 +85,178 @@ impl CellStyles {
             }
             None => Ok(()),
         };
-        let built = read.and_then(|()| common.build(budget));
+        let resolved = read.and_then(|()| common.resolve_all(budget));
         common.charge.clear(budget);
-        common.data_styles.release(budget);
-        built.map_err(|error| error.with_location(Location::default().with_part(STYLES)))
+        if resolved.is_err() {
+            common.data_styles.release(budget);
+        }
+        resolved.map_err(|error| error.with_location(Location::default().with_part(STYLES)))
+    }
+
+    /// Adds the font face `element` of `content.xml`, if it is one.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::ErrorKind::Corrupt`] for attributes that are not well
+    /// formed, [`crate::ErrorKind::MemoryBudgetExceeded`] if it does not
+    /// fit.
+    pub(super) fn add_face(
+        &mut self,
+        element: &Element<'_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        if let Some((name, family)) = font_face(element)? {
+            self.charge
+                .add(budget, name.len() + family.len() + ENTRY_ESTIMATE)?;
+            self.faces.entry(name).or_insert(family);
+        }
+        Ok(())
+    }
+
+    /// The data styles, for the automatic ones of `content.xml`.
+    pub(super) fn data_styles(&mut self) -> &mut DataStyles {
+        &mut self.data_styles
+    }
+
+    /// The automatic cell style that `element`, a child of
+    /// `office:automatic-styles`, opens: a copy of its common parent, or of
+    /// the default style for a parent that does not exist (spec §9.3).
+    ///
+    /// # Errors
+    ///
+    /// [`crate::ErrorKind::Corrupt`] for attributes that are not well
+    /// formed.
+    pub(super) fn open_automatic(&self, element: &Element<'_>) -> Result<Option<Automatic>> {
+        let family = element.attribute(Some(STYLE_NS), "family")?;
+        if !element.is(STYLE_NS, "style") || family.as_deref() != Some("table-cell") {
+            return Ok(None);
+        }
+        let Some(name) = element.attribute(Some(STYLE_NS), "name")? else {
+            return Ok(None);
+        };
+        // §19.510: the parent is a common style.
+        let parent = element
+            .attribute(Some(STYLE_NS), "parent-style-name")?
+            .and_then(|parent| self.common.get(parent.as_ref()));
+        let data_style = element.attribute(Some(STYLE_NS), "data-style-name")?;
+        let (properties, inherited) = parent.map_or((&self.base, None), |(properties, data)| {
+            (properties, data.as_ref())
+        });
+        Ok(Some(Automatic {
+            name: name.into_owned(),
+            properties: properties.clone(),
+            data_style: data_style
+                .map(Cow::into_owned)
+                .or_else(|| inherited.cloned()),
+        }))
+    }
+
+    /// Applies the element of properties `element` to `automatic`.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::ErrorKind::Corrupt`] for attributes that are not well
+    /// formed.
+    pub(super) fn apply(&self, automatic: &mut Automatic, element: &Element<'_>) -> Result<()> {
+        automatic.properties.apply(element, &self.faces)
+    }
+
+    /// Adds `automatic`, whose elements are all read.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::ErrorKind::MemoryBudgetExceeded`] if it does not fit.
+    pub(super) fn add_automatic(
+        &mut self,
+        automatic: Automatic,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let data = automatic.data_style.as_ref().map_or(0, String::len);
+        self.charge
+            .add(budget, automatic.name.len() + data + PROPERTIES_ESTIMATE)?;
+        self.automatic
+            .push((automatic.name, automatic.properties, automatic.data_style));
+        Ok(())
+    }
+
+    /// The Styles of all the cell styles, each holding what differs from the
+    /// default of the Workbook: the default style with "Default" (spec
+    /// §9.3). An automatic style wins over a common one with its name, as a
+    /// reference looks in its own file first (ODF 1.4 Part 3 §16.1).
+    ///
+    /// # Errors
+    ///
+    /// [`crate::ErrorKind::MemoryBudgetExceeded`] if the Styles do not fit.
+    pub(super) fn finish(mut self, budget: &mut MemoryBudget) -> Result<CellStyles> {
+        let built = self.build(budget);
+        self.release(budget);
+        built
+    }
+
+    fn build(&self, budget: &mut MemoryBudget) -> Result<CellStyles> {
+        let default = self.common.get("Default").map_or_else(
+            || self.style(&self.base, None),
+            |(properties, data)| self.style(properties, data.as_deref()),
+        );
+        let mut styles = CellStyles {
+            styles: vec![Style::default()],
+            ..CellStyles::default()
+        };
+        styles
+            .charge
+            .add(budget, size_of::<Style>() + ENTRY_ESTIMATE)?;
+        let entries = self
+            .common
+            .iter()
+            .map(|(name, (properties, data))| (name, properties, data))
+            .chain(
+                self.automatic
+                    .iter()
+                    .map(|(name, properties, data)| (name, properties, data)),
+            );
+        for (name, properties, data) in entries {
+            let style = difference(self.style(properties, data.as_deref()), &default);
+            if let Err(error) = styles.push(name, style, budget) {
+                styles.charge.clear(budget);
+                return Err(error);
+            }
+        }
+        Ok(styles)
+    }
+
+    /// The full Style of `properties` with the Number Format of the data
+    /// style `data_style`: General without one, or for one that is missing
+    /// (spec §5.3.1).
+    fn style(&self, properties: &Properties, data_style: Option<&str>) -> Style {
+        let mut style = properties.style();
+        style.number_format = Some(match data_style {
+            Some(name) => self.data_styles.number_format(name),
+            None => "General".to_owned(),
+        });
+        style
+    }
+
+    /// Gives back to `budget` what the style sheet holds.
+    pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
+        self.common.clear();
+        self.automatic.clear();
+        self.charge.clear(budget);
+        self.data_styles.release(budget);
+    }
+}
+
+impl CellStyles {
+    /// Adds the Style of the cell style `name` as the next [`StyleId`].
+    fn push(&mut self, name: &str, style: Style, budget: &mut MemoryBudget) -> Result<()> {
+        let strings = style.font.name.as_ref().map_or(0, String::len)
+            + style.number_format.as_ref().map_or(0, String::len)
+            + name.len();
+        self.charge
+            .add(budget, size_of::<Style>() + strings + ENTRY_ESTIMATE)?;
+        let index = u32::try_from(self.styles.len()).unwrap_or(u32::MAX);
+        self.ids.insert(name.to_owned(), StyleId::from_index(index));
+        self.styles.push(style);
+        Ok(())
     }
 
     /// The Style `id`, the default for an id that names none (spec §8.4).
@@ -195,46 +392,38 @@ impl Common {
 
     /// The Styles of the default and of the common styles, each with its
     /// parents resolved.
-    fn build(&self, budget: &mut MemoryBudget) -> Result<CellStyles> {
-        let mut base = Properties::default();
+    fn resolve_all(&mut self, budget: &mut MemoryBudget) -> Result<StyleSheet> {
+        let mut sheet = StyleSheet::default();
         for element in &self.default {
-            base.apply(element, &self.faces)?;
+            sheet.base.apply(element, &self.faces)?;
         }
         let mut resolved = BTreeMap::new();
         for name in self.named.keys() {
-            self.resolve(name, &base, &mut resolved)?;
+            self.resolve(name, &sheet.base, &mut resolved)?;
         }
-        // Spec §9.3: the default style with the common style "Default".
-        let default = resolved.get("Default").map_or_else(
-            || self.style(&base, None),
-            |found| self.style(&found.properties, found.data_style),
-        );
-        let mut styles = CellStyles {
-            styles: vec![Style::default()],
-            ..CellStyles::default()
-        };
-        styles
-            .charge
-            .add(budget, size_of::<Style>() + ENTRY_ESTIMATE)?;
         for (name, found) in resolved {
-            let style = difference(self.style(&found.properties, found.data_style), &default);
-            let strings = style.font.name.as_ref().map_or(0, String::len)
-                + style.number_format.as_ref().map_or(0, String::len)
-                + name.len();
-            if let Err(error) = styles
-                .charge
-                .add(budget, size_of::<Style>() + strings + ENTRY_ESTIMATE)
-            {
-                styles.charge.clear(budget);
+            let data = found.data_style.map(str::to_owned);
+            let bytes = name.len() + data.as_ref().map_or(0, String::len) + PROPERTIES_ESTIMATE;
+            if let Err(error) = sheet.charge.add(budget, bytes) {
+                sheet.charge.clear(budget);
                 return Err(error);
             }
-            let index = u32::try_from(styles.styles.len()).unwrap_or(u32::MAX);
-            styles
-                .ids
-                .insert(name.to_owned(), StyleId::from_index(index));
-            styles.styles.push(style);
+            sheet
+                .common
+                .insert(name.to_owned(), (found.properties, data));
         }
-        Ok(styles)
+        let faces = self
+            .faces
+            .iter()
+            .map(|(name, family)| name.len() + family.len() + ENTRY_ESTIMATE)
+            .sum();
+        if let Err(error) = sheet.charge.add(budget, faces) {
+            sheet.charge.clear(budget);
+            return Err(error);
+        }
+        sheet.faces = std::mem::take(&mut self.faces);
+        sheet.data_styles = std::mem::take(&mut self.data_styles);
+        Ok(sheet)
     }
 
     /// The style that `element`, a child of `office:styles`, opens.
@@ -268,18 +457,6 @@ impl Common {
             }
             _ => Ok(Open::Skipped),
         }
-    }
-
-    /// The full Style of `properties` with the Number Format of the data
-    /// style `data_style`: General without one, or for one that is missing
-    /// (spec §5.3.1).
-    fn style(&self, properties: &Properties, data_style: Option<&str>) -> Style {
-        let mut style = properties.style();
-        style.number_format = Some(match data_style {
-            Some(name) => self.data_styles.number_format(name),
-            None => "General".to_owned(),
-        });
-        style
     }
 
     /// The properties of the common style `name` with its parents, into
