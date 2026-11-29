@@ -11,7 +11,7 @@ Si implementa solo dalle specifiche pubbliche ([ADR 0001](docs/adr/0001-clean-ro
 - [docs/spec/v1.md](docs/spec/v1.md): la spec, fonte di verità, un file per capitolo in `docs/spec/v1/` (§5 e §9 uno per sezione) e `v1.md` come indice. Una lacuna o una contraddizione è una domanda per l'utente, mai un'ipotesi. Ogni voce è una riga lunga: si legge una sezione con `python scripts/spec.py 9.2`, o solo le sue righe con una parola con `python scripts/spec.py 9.2 MulRk`; ogni riga stampata dice file e numero di riga.
 - [GLOSSARY.md](GLOSSARY.md): i nomi pubblici usano questi termini così come sono.
 - [docs/adr/](docs/adr/): le decisioni architetturali.
-- [crates/cellstream/tests/files/excel/](crates/cellstream/tests/files/excel/README.md): le fixture salvate da Excel desktop e i fatti ricavati.
+- [crates/cellstream/tests/files/excel/](crates/cellstream/tests/files/excel/README.md): le fixture salvate da Excel desktop e i fatti ricavati; in [libreoffice/](crates/cellstream/tests/files/libreoffice/README.md) le stesse xlsx convertite in ods da LibreOffice.
 - [CONTRIBUTING.md](CONTRIBUTING.md): regole su codice, commit e SemVer. Da leggere prima di scrivere codice.
 - `.specs/` nel clone principale: il testo delle specifiche pubbliche citate (ECMA-376, ODF 1.4 con i suoi schemi RelaxNG, dove `ODF-1.4-3.txt` è la Parte 3, [MS-*]), con la revisione nella prima riga; una sezione si trova con `grep -n "^2\.4\.265 " .specs/MS-XLS.txt`. Per citare si cerca qui prima di scaricare; se manca un file, `python scripts/fetch_specs.py`.
 

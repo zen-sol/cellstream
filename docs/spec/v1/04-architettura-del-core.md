@@ -6,7 +6,7 @@
 
 - **`cellstream`**: l'unica crate pubblicata. Un modulo per File Format (`csv`, `xlsx`, `xls`, `ods`), più i moduli condivisi (modello, errori, Formule, Memory Budget, file temporanei, writer CFB privato). Nessuna feature Cargo per File Format nella v1.
 - **`cellstream-php`**: il Binding, `cdylib`, `publish = false`.
-- **`xtask`**: script di servizio in Rust (fetch del corpus, controllo degli stub, differenziale con LibreOffice), `publish = false`.
+- **`xtask`**: script di servizio in Rust (fetch del corpus, controllo degli stub, differenziale con LibreOffice, fixture di LibreOffice), `publish = false`.
 
 ### 4.2 Due livelli per File Format
 

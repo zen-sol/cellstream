@@ -7,9 +7,14 @@
 //!   needed when GitHub cannot tell it;
 //! - `corpus compare`: compares the Values cellstream reads with the csv
 //!   export of `LibreOffice` (`CELLSTREAM_SOFFICE`), report in
-//!   `target/libreoffice-compare.txt`.
+//!   `target/libreoffice-compare.txt`;
+//! - `libreoffice fixtures [name...]`: converts the xlsx fixtures of
+//!   `crates/cellstream/tests/files/excel/` (only the named ones, when
+//!   given) into ods in `crates/cellstream/tests/files/libreoffice/` with
+//!   `LibreOffice` (`CELLSTREAM_SOFFICE`).
 
 mod corpus;
+mod fixtures;
 mod libreoffice;
 
 use std::path::Path;
@@ -32,8 +37,18 @@ fn main() -> ExitCode {
                 &target.join("libreoffice-compare.txt"),
             )
         }
+        ["libreoffice", "fixtures", only @ ..] => {
+            let files = root.join("../crates/cellstream/tests/files");
+            fixtures::fixtures_command(
+                &files.join("excel"),
+                &files.join("libreoffice"),
+                &root.join("../target/libreoffice-fixtures"),
+                only,
+            )
+        }
         _ => Err(
-            "usage: cargo xtask corpus fetch | corpus pin <owner/repo> [SPDX] | corpus compare"
+            "usage: cargo xtask corpus fetch | corpus pin <owner/repo> [SPDX] \
+                  | corpus compare | libreoffice fixtures [name...]"
                 .to_owned(),
         ),
     };
