@@ -816,6 +816,37 @@ mod tests {
         assert_eq!(style_of(&reader, "Missing"), crate::Style::default());
     }
 
+    /// A Style with only the Number Format `format`.
+    fn formatted(format: &str) -> crate::Style {
+        crate::Style {
+            number_format: Some(format.to_owned()),
+            ..crate::Style::default()
+        }
+    }
+
+    // ODF 1.4 Part 3 §19.473.3; spec §5.3.1, §9.3 (user decision in 6.11):
+    // the data style of a common style, also one written after it, gives
+    // its Number Format, and a style without one inherits it from its
+    // parent; a data style that is missing is General, as no data style.
+    #[test]
+    fn common_styles_have_the_number_format_of_their_data_style() {
+        let styles = r#"<style:style style:name="Default" style:family="table-cell" style:data-style-name="N2"/>
+            <style:style style:name="Percent" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="P0"/>
+            <style:style style:name="Child" style:family="table-cell" style:parent-style-name="Percent"/>
+            <style:style style:name="Inherits" style:family="table-cell" style:parent-style-name="Default"/>
+            <style:style style:name="Missing" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="Nope"/>
+            <style:style style:name="Orphan" style:family="table-cell"/>
+            <number:number-style style:name="N2"><number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1"/></number:number-style>
+            <number:percentage-style style:name="P0"><number:number number:decimal-places="0" number:min-decimal-places="0" number:min-integer-digits="1"/><number:text>%</number:text></number:percentage-style>"#;
+        let reader = open(with_styles("", styles)).unwrap();
+        assert_eq!(style_of(&reader, "Default"), crate::Style::default());
+        assert_eq!(style_of(&reader, "Percent"), formatted("0%"));
+        assert_eq!(style_of(&reader, "Child"), formatted("0%"));
+        assert_eq!(style_of(&reader, "Inherits"), crate::Style::default());
+        assert_eq!(style_of(&reader, "Missing"), formatted("General"));
+        assert_eq!(style_of(&reader, "Orphan"), formatted("General"));
+    }
+
     // The common styles of LibreOffice: "Heading 1" over "Heading" over
     // "Default", whose font is the default of the Workbook; the default
     // style wraps the text and "Heading" does not.
