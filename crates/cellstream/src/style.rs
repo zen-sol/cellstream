@@ -7,6 +7,8 @@ use std::hash::{Hash, Hasher};
 use crate::memory::MemoryBudget;
 use crate::{Error, ErrorKind, Result};
 
+mod ods;
+
 /// The look of a Cell: font, fill, borders, alignment, protection and Number
 /// Format.
 ///

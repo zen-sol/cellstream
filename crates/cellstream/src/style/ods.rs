@@ -1,0 +1,599 @@
+//! Style → the formatting properties of an ods cell style (spec §5.3,
+//! "Tabella fissa per ods"; ODF 1.4 Part 3 §17.18, §17.6, §16.29.29).
+
+use std::fmt::{self, Write as _};
+
+use crate::{
+    BorderStyle, Error, ErrorKind, HAlign, Result, Style, StyleFidelity, Underline, VAlign,
+};
+
+/// The formatting properties of `style` as the children of an ods
+/// `<style:style style:family="table-cell">`: `style:table-cell-properties`,
+/// `style:paragraph-properties` and `style:text-properties`, each only if
+/// it has an attribute. The Number Format is a data style of its own.
+///
+/// # Errors
+///
+/// [`crate::ErrorKind::InvalidValue`] with [`StyleFidelity::Strict`] for an
+/// attribute that ods can only approximate.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the ods Writer from 6.17")
+)]
+pub(crate) fn properties(style: &Style, fidelity: StyleFidelity) -> Result<String> {
+    let h_align = h_align(style.h_align, fidelity)?;
+    let mut out = String::new();
+    element(
+        &mut out,
+        "style:table-cell-properties",
+        &cell_properties(style, h_align, fidelity)?,
+    );
+    if let Some((text_align, _)) = h_align {
+        // §20.223
+        let _ = write!(
+            out,
+            r#"<style:paragraph-properties fo:text-align="{text_align}"/>"#
+        );
+    }
+    element(&mut out, "style:text-properties", &text_properties(style));
+    Ok(out)
+}
+
+/// The `fo:text-align` of a horizontal alignment, and whether it repeats
+/// the content (§20.342); `None` for `General`, which aligns by the type
+/// of the Value.
+fn h_align(align: Option<HAlign>, fidelity: StyleFidelity) -> Result<Option<(&'static str, bool)>> {
+    let Some(align) = align else {
+        return Ok(None);
+    };
+    let (text_align, exact) = match align {
+        HAlign::General => return Ok(None),
+        HAlign::Left => ("start", true),
+        HAlign::Center => ("center", true),
+        HAlign::Right => ("end", true),
+        HAlign::Justify => ("justify", true),
+        HAlign::Fill => return Ok(Some(("start", true))),
+        HAlign::CenterContinuous => ("center", false),
+        HAlign::Distributed => ("justify", false),
+    };
+    approximate(
+        Some((text_align, false)),
+        exact,
+        &format_args!("the horizontal alignment {align:?}"),
+        fidelity,
+    )
+}
+
+/// The `style:vertical-align` of a vertical alignment (§20.396.2).
+fn v_align(align: VAlign, fidelity: StyleFidelity) -> Result<&'static str> {
+    let (value, exact) = match align {
+        VAlign::Top => ("top", true),
+        VAlign::Center => ("middle", true),
+        VAlign::Bottom => ("bottom", true),
+        VAlign::Justify => ("top", false),
+        VAlign::Distributed => ("middle", false),
+    };
+    approximate(
+        value,
+        exact,
+        &format_args!("the vertical alignment {align:?}"),
+        fidelity,
+    )
+}
+
+/// `value`, the ods form of `attribute`, if it is `exact` or `fidelity`
+/// allows an approximation.
+fn approximate<T>(
+    value: T,
+    exact: bool,
+    attribute: &dyn fmt::Display,
+    fidelity: StyleFidelity,
+) -> Result<T> {
+    if exact || fidelity == StyleFidelity::Approximate {
+        Ok(value)
+    } else {
+        Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!("{attribute} has no exact form in ods, and the Style Fidelity is Strict"),
+        ))
+    }
+}
+
+/// The attributes of `style:table-cell-properties` (§17.18).
+fn cell_properties(
+    style: &Style,
+    h_align: Option<(&str, bool)>,
+    fidelity: StyleFidelity,
+) -> Result<String> {
+    let mut out = String::new();
+    if let Some(fill) = style.fill {
+        // §20.182
+        let _ = write!(out, r#" fo:background-color="{fill}""#);
+    }
+    borders(&mut out, style, fidelity)?;
+    if let Some((_, repeat)) = h_align {
+        // §20.364: the fo:text-align of the paragraph, not the type of the
+        // Value.
+        out.push_str(r#" style:text-align-source="fix""#);
+        if repeat {
+            out.push_str(r#" style:repeat-content="true""#);
+        }
+    }
+    if let Some(align) = style.v_align {
+        let _ = write!(
+            out,
+            r#" style:vertical-align="{}""#,
+            v_align(align, fidelity)?
+        );
+    }
+    if style.wrap_text == Some(true) {
+        // §20.230
+        out.push_str(r#" fo:wrap-option="wrap""#);
+    }
+    if style.shrink_to_fit == Some(true) {
+        // §20.360
+        out.push_str(r#" style:shrink-to-fit="true""#);
+    }
+    if let Some(rotation) = style.rotation {
+        // §20.347: counterclockwise degrees, as Excel writes -45 as 315.
+        let _ = write!(
+            out,
+            r#" style:rotation-angle="{}""#,
+            rotation.rem_euclid(360)
+        );
+    }
+    if style.vertical_text == Some(true) {
+        // §20.263: top to bottom.
+        out.push_str(r#" style:direction="ttb""#);
+    }
+    // §20.253; a locked Cell whose Formula shows is the default.
+    let protect = match (style.locked != Some(false), style.hidden == Some(true)) {
+        (false, false) => Some("none"),
+        (true, true) => Some("hidden-and-protected"),
+        (false, true) => Some("formula-hidden"),
+        (true, false) => None,
+    };
+    if let Some(protect) = protect {
+        let _ = write!(out, r#" style:cell-protect="{protect}""#);
+    }
+    Ok(out)
+}
+
+/// The borders side by side, as Excel writes them (§20.183).
+fn borders(out: &mut String, style: &Style, fidelity: StyleFidelity) -> Result<()> {
+    let borders = &style.borders;
+    for (side, border) in [
+        ("top", borders.top),
+        ("bottom", borders.bottom),
+        ("left", borders.left),
+        ("right", borders.right),
+    ] {
+        if let Some(border) = border {
+            let _ = write!(out, r#" fo:border-{side}=""#);
+            out.push_str(border_line(border.style, fidelity)?);
+            if let Some(color) = border.color {
+                let _ = write!(out, " {color}");
+            }
+            out.push('"');
+        }
+    }
+    Ok(())
+}
+
+/// The width and style of a border line (§20.183.3, XSL §7.8.20), as Excel
+/// writes them in `styles.ods` ([MS-OODF14] 2.1.1144): ODF has no hair
+/// nor dash-dot lines (#352).
+fn border_line(style: BorderStyle, fidelity: StyleFidelity) -> Result<&'static str> {
+    let (line, exact) = match style {
+        BorderStyle::Thin => ("thin solid", true),
+        BorderStyle::Medium => ("2pt solid", true),
+        BorderStyle::Thick => ("thick solid", true),
+        BorderStyle::Dashed => ("thin dashed", true),
+        BorderStyle::MediumDashed => ("2pt dashed", true),
+        BorderStyle::Dotted => ("thin dotted", true),
+        BorderStyle::Double => ("thin double", true),
+        BorderStyle::Hair => ("thin solid", false),
+        BorderStyle::DashDot | BorderStyle::DashDotDot => ("thin dashed", false),
+        BorderStyle::MediumDashDot | BorderStyle::MediumDashDotDot | BorderStyle::SlantDashDot => {
+            ("2pt dashed", false)
+        }
+    };
+    approximate(
+        line,
+        exact,
+        &format_args!("the border style {style:?}"),
+        fidelity,
+    )
+}
+
+/// The declaration of the font `name` that a `style:font-name` cites
+/// (§16.23, §20.277). `svg:font-family` is a CSS font family (§19.528,
+/// CSS 2 §15.3.2): quoted, as Excel writes it, unless it is an identifier,
+/// with `\` before `"` and `\` (CSS 2 §4.3.7).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the ods Writer from 6.17")
+)]
+pub(crate) fn font_face(name: &str) -> String {
+    let identifier = name.starts_with(|c: char| c.is_ascii_alphabetic())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    let mut family = String::new();
+    if identifier {
+        family.push_str(name);
+    } else {
+        family.push('"');
+        for c in name.chars() {
+            if matches!(c, '"' | '\\') {
+                family.push('\\');
+            }
+            family.push(c);
+        }
+        family.push('"');
+    }
+    let mut out = String::from(r#"<style:font-face style:name=""#);
+    crate::xml::push_attribute(&mut out, name);
+    out.push_str(r#"" svg:font-family=""#);
+    crate::xml::push_attribute(&mut out, &family);
+    out.push_str(r#""/>"#);
+    out
+}
+
+/// `<name attributes/>`, if there are attributes.
+fn element(out: &mut String, name: &str, attributes: &str) {
+    if !attributes.is_empty() {
+        let _ = write!(out, "<{name}{attributes}/>");
+    }
+}
+
+/// The attributes of `style:text-properties` (§16.29.29): the Western
+/// font only, not `-asian` nor `-complex`.
+fn text_properties(style: &Style) -> String {
+    let font = &style.font;
+    let mut out = String::new();
+    if let Some(name) = &font.name {
+        // §20.277: the name of a style:font-face, which the writer declares.
+        out.push_str(r#" style:font-name=""#);
+        crate::xml::push_attribute(&mut out, name);
+        out.push('"');
+    }
+    if let Some(size) = font.size {
+        let _ = write!(out, r#" fo:font-size="{size}pt""#);
+    }
+    if font.bold == Some(true) {
+        out.push_str(r#" fo:font-weight="bold""#);
+    }
+    if font.italic == Some(true) {
+        out.push_str(r#" fo:font-style="italic""#);
+    }
+    if let Some(underline) = font.underline {
+        let kind = match underline {
+            Underline::Single => "single",
+            Underline::Double => "double",
+        };
+        let _ = write!(
+            out,
+            r#" style:text-underline-style="solid" style:text-underline-type="{kind}""#
+        );
+    }
+    if font.strikethrough == Some(true) {
+        out.push_str(r#" style:text-line-through-style="solid""#);
+    }
+    if let Some(color) = font.color {
+        let _ = write!(out, r#" fo:color="{color}""#);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn written(style: &Style) -> String {
+        properties(style, StyleFidelity::Approximate).unwrap()
+    }
+
+    // As Excel writes a bold font in `styles.ods` (ce3), Western only.
+    #[test]
+    fn bold_font_is_a_text_property() {
+        let mut style = Style::default();
+        style.font.bold = Some(true);
+        assert_eq!(
+            written(&style),
+            r#"<style:text-properties fo:font-weight="bold"/>"#
+        );
+    }
+
+    // `styles.ods` of Excel, ce2 and ce4–ce8.
+    #[test]
+    fn font_attributes_are_text_properties() {
+        let mut style = Style::default();
+        style.font.name = Some("Arial".into());
+        style.font.size = Some(14.0);
+        style.font.italic = Some(true);
+        style.font.underline = Some(Underline::Double);
+        style.font.strikethrough = Some(true);
+        style.font.color = Some(crate::Color::rgb(0xFF, 0, 0));
+        assert_eq!(
+            written(&style),
+            concat!(
+                r#"<style:text-properties style:font-name="Arial" fo:font-size="14pt""#,
+                r#" fo:font-style="italic" style:text-underline-style="solid""#,
+                r#" style:text-underline-type="double" style:text-line-through-style="solid""#,
+                r##" fo:color="#FF0000"/>"##
+            )
+        );
+        style.font = crate::Font::default();
+        style.font.size = Some(10.5);
+        style.font.underline = Some(Underline::Single);
+        assert_eq!(
+            written(&style),
+            concat!(
+                r#"<style:text-properties fo:font-size="10.5pt" style:text-underline-style="solid""#,
+                r#" style:text-underline-type="single"/>"#
+            )
+        );
+    }
+
+    fn bordered(style: BorderStyle) -> Style {
+        let mut bordered = Style::default();
+        bordered.borders.bottom = Some(crate::Border::new(style, None));
+        bordered
+    }
+
+    // `styles.ods` of Excel, ce13–ce21 and ce26.
+    #[test]
+    fn borders_are_written_side_by_side() {
+        for (style, line) in [
+            (BorderStyle::Thin, "thin solid"),
+            (BorderStyle::Medium, "2pt solid"),
+            (BorderStyle::Thick, "thick solid"),
+            (BorderStyle::Dashed, "thin dashed"),
+            (BorderStyle::MediumDashed, "2pt dashed"),
+            (BorderStyle::Dotted, "thin dotted"),
+            (BorderStyle::Double, "thin double"),
+        ] {
+            assert_eq!(
+                properties(&bordered(style), StyleFidelity::Strict).unwrap(),
+                format!(r#"<style:table-cell-properties fo:border-bottom="{line}"/>"#)
+            );
+        }
+        let mut style = Style::default();
+        let blue = Some(crate::Color::rgb(0, 0, 0xFF));
+        style.borders.top = Some(crate::Border::new(BorderStyle::Thick, blue));
+        style.borders.right = Some(crate::Border::new(BorderStyle::Dotted, None));
+        style.borders.left = Some(crate::Border::new(
+            BorderStyle::Thin,
+            Some(crate::Color::rgb(0xFF, 0, 0)),
+        ));
+        assert_eq!(
+            written(&style),
+            concat!(
+                r##"<style:table-cell-properties fo:border-top="thick solid #0000FF""##,
+                r##" fo:border-left="thin solid #FF0000" fo:border-right="thin dotted"/>"##
+            )
+        );
+    }
+
+    // Spec §5.3: ODF has no hair nor dash-dot lines (#352).
+    #[test]
+    fn approximate_borders_fail_with_strict_fidelity() {
+        for (style, line) in [
+            (BorderStyle::Hair, "thin solid"),
+            (BorderStyle::DashDot, "thin dashed"),
+            (BorderStyle::DashDotDot, "thin dashed"),
+            (BorderStyle::MediumDashDot, "2pt dashed"),
+            (BorderStyle::MediumDashDotDot, "2pt dashed"),
+            (BorderStyle::SlantDashDot, "2pt dashed"),
+        ] {
+            assert_eq!(
+                written(&bordered(style)),
+                format!(r#"<style:table-cell-properties fo:border-bottom="{line}"/>"#)
+            );
+            let error = properties(&bordered(style), StyleFidelity::Strict).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue);
+            assert!(error.to_string().contains(&format!("{style:?}")), "{error}");
+            assert!(error.to_string().contains("ods"), "{error}");
+        }
+    }
+
+    // `styles.ods` of Excel, ce9 and ce28–ce47, without the attributes
+    // that only repeat the defaults.
+    #[test]
+    fn fill_alignment_and_protection_are_cell_properties() {
+        let style = Style {
+            fill: Some(crate::Color::rgb(0xFF, 0xC0, 0)),
+            v_align: Some(VAlign::Center),
+            wrap_text: Some(true),
+            shrink_to_fit: Some(true),
+            rotation: Some(-45),
+            locked: Some(false),
+            ..Style::default()
+        };
+        assert_eq!(
+            written(&style),
+            concat!(
+                r##"<style:table-cell-properties fo:background-color="#FFC000""##,
+                r#" style:vertical-align="middle" fo:wrap-option="wrap""#,
+                r#" style:shrink-to-fit="true" style:rotation-angle="315""#,
+                r#" style:cell-protect="none"/>"#
+            )
+        );
+        let style = Style {
+            h_align: Some(HAlign::Right),
+            v_align: Some(VAlign::Top),
+            rotation: Some(90),
+            hidden: Some(true),
+            ..Style::default()
+        };
+        assert_eq!(
+            written(&style),
+            concat!(
+                r#"<style:table-cell-properties style:text-align-source="fix""#,
+                r#" style:vertical-align="top" style:rotation-angle="90""#,
+                r#" style:cell-protect="hidden-and-protected"/>"#,
+                r#"<style:paragraph-properties fo:text-align="end"/>"#
+            )
+        );
+    }
+
+    #[test]
+    fn horizontal_alignments() {
+        for (align, cell, paragraph) in [
+            (HAlign::General, "", ""),
+            (HAlign::Left, r#" style:text-align-source="fix""#, "start"),
+            (
+                HAlign::Center,
+                r#" style:text-align-source="fix""#,
+                "center",
+            ),
+            (
+                HAlign::Justify,
+                r#" style:text-align-source="fix""#,
+                "justify",
+            ),
+            (
+                HAlign::Fill,
+                r#" style:text-align-source="fix" style:repeat-content="true""#,
+                "start",
+            ),
+        ] {
+            let style = Style {
+                h_align: Some(align),
+                ..Style::default()
+            };
+            let mut expected = String::new();
+            if !cell.is_empty() {
+                expected = format!(
+                    r#"<style:table-cell-properties{cell}/><style:paragraph-properties fo:text-align="{paragraph}"/>"#
+                );
+            }
+            assert_eq!(
+                properties(&style, StyleFidelity::Strict).unwrap(),
+                expected,
+                "{align:?}"
+            );
+        }
+    }
+
+    // Spec §5.3: CenterContinuous ≈ center, Distributed ≈ justify, and
+    // vertical Justify ≈ top, Distributed ≈ middle.
+    #[test]
+    fn approximate_alignments_fail_with_strict_fidelity() {
+        for (style, expected) in [
+            (
+                Style {
+                    h_align: Some(HAlign::CenterContinuous),
+                    ..Style::default()
+                },
+                r#"<style:table-cell-properties style:text-align-source="fix"/><style:paragraph-properties fo:text-align="center"/>"#,
+            ),
+            (
+                Style {
+                    h_align: Some(HAlign::Distributed),
+                    ..Style::default()
+                },
+                r#"<style:table-cell-properties style:text-align-source="fix"/><style:paragraph-properties fo:text-align="justify"/>"#,
+            ),
+            (
+                Style {
+                    v_align: Some(VAlign::Justify),
+                    ..Style::default()
+                },
+                r#"<style:table-cell-properties style:vertical-align="top"/>"#,
+            ),
+            (
+                Style {
+                    v_align: Some(VAlign::Distributed),
+                    ..Style::default()
+                },
+                r#"<style:table-cell-properties style:vertical-align="middle"/>"#,
+            ),
+        ] {
+            assert_eq!(written(&style), expected);
+            let error = properties(&style, StyleFidelity::Strict).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        }
+    }
+
+    // `styles.ods` of Excel, ce41–ce45.
+    #[test]
+    fn rotation_and_vertical_text() {
+        for (rotation, angle) in [(0, "0"), (45, "45"), (-90, "270"), (-1, "359")] {
+            let style = Style {
+                rotation: Some(rotation),
+                ..Style::default()
+            };
+            assert_eq!(
+                written(&style),
+                format!(r#"<style:table-cell-properties style:rotation-angle="{angle}"/>"#)
+            );
+        }
+        let style = Style {
+            vertical_text: Some(true),
+            ..Style::default()
+        };
+        assert_eq!(
+            written(&style),
+            r#"<style:table-cell-properties style:direction="ttb"/>"#
+        );
+    }
+
+    // Spec §5.3: locked alone is the default.
+    #[test]
+    fn protection() {
+        for (locked, hidden, protect) in [
+            (Some(false), None, Some("none")),
+            (Some(false), Some(false), Some("none")),
+            (None, Some(true), Some("hidden-and-protected")),
+            (Some(true), Some(true), Some("hidden-and-protected")),
+            (Some(false), Some(true), Some("formula-hidden")),
+            (Some(true), None, None),
+            (Some(true), Some(false), None),
+            (None, Some(false), None),
+        ] {
+            let style = Style {
+                locked,
+                hidden,
+                ..Style::default()
+            };
+            let expected = protect.map_or(String::new(), |protect| {
+                format!(r#"<style:table-cell-properties style:cell-protect="{protect}"/>"#)
+            });
+            assert_eq!(written(&style), expected, "{locked:?} {hidden:?}");
+        }
+    }
+
+    // `styles.ods` of Excel: a name with a space is quoted.
+    #[test]
+    fn font_faces_are_declared_as_excel_does() {
+        assert_eq!(
+            font_face("Arial"),
+            r#"<style:font-face style:name="Arial" svg:font-family="Arial"/>"#
+        );
+        assert_eq!(
+            font_face("Aptos Narrow"),
+            r#"<style:font-face style:name="Aptos Narrow" svg:font-family="&quot;Aptos Narrow&quot;"/>"#
+        );
+        assert_eq!(
+            font_face(r#"A "b" \c 1"#),
+            r#"<style:font-face style:name="A &quot;b&quot; \c 1" svg:font-family="&quot;A \&quot;b\&quot; \\c 1&quot;"/>"#
+        );
+        assert_eq!(
+            font_face("1Font"),
+            r#"<style:font-face style:name="1Font" svg:font-family="&quot;1Font&quot;"/>"#
+        );
+    }
+
+    // A false flag is the default: nothing to write.
+    #[test]
+    fn default_style_has_no_properties() {
+        let mut style = Style::default();
+        style.font.bold = Some(false);
+        style.font.italic = Some(false);
+        style.font.strikethrough = Some(false);
+        style.wrap_text = Some(false);
+        style.shrink_to_fit = Some(false);
+        style.vertical_text = Some(false);
+        assert_eq!(written(&style), "");
+    }
+}
