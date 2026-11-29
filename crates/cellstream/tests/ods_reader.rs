@@ -18,7 +18,7 @@ type Reader = ods::Reader<Cursor<Vec<u8>>>;
 /// in `content.xml`.
 fn package(styles: &str, tables: &str) -> Cursor<Vec<u8>> {
     let content = format!(
-        r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:spreadsheet>{tables}</office:spreadsheet></office:body></office:document-content>"#
+        r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:spreadsheet>{tables}</office:spreadsheet></office:body></office:document-content>"#
     );
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, text) in [
@@ -451,4 +451,93 @@ fn groups_and_covered_cells_are_crossed() {
             (2, vec![(0, Value::String("outer"))]),
         ]
     );
+}
+
+/// The String of a Cell whose content is `content`, with the attributes
+/// `attributes`.
+fn cell_text(attributes: &str, content: &str) -> cellstream::Result<Option<String>> {
+    let row = format!(
+        "<table:table-row><table:table-cell {attributes}>{content}</table:table-cell></table:table-row>"
+    );
+    let rows = read_rows(&row)?;
+    Ok(rows.first().and_then(|row| match row.get(0)?.value() {
+        Value::String(text) => Some(text.to_owned()),
+        other => panic!("{other:?}"),
+    }))
+}
+
+// ODF 1.4 Part 3 §6.1.2–§6.1.5; spec §9.3 (Q5): literal CR, LF and TAB are
+// a space, spaces at the edges of a paragraph go and repeated ones become
+// one; text:s, text:tab and text:line-break are kept as they are.
+#[test]
+fn white_space_follows_the_odf_rules() {
+    let cases = [
+        ("<text:p>  a \t\r\n b  </text:p>", "a b"),
+        ("<text:p>a<text:s/>b</text:p>", "a b"),
+        (r#"<text:p>a <text:s text:c="3"/>b</text:p>"#, "a    b"),
+        (r#"<text:p><text:s text:c="2"/>a<text:s/></text:p>"#, "  a "),
+        (r#"<text:p> <text:s text:c="0"/> a</text:p>"#, " a"),
+        ("<text:p>a <text:tab/> b</text:p>", "a \t b"),
+        ("<text:p>a<text:line-break/>b</text:p>", "a\nb"),
+        ("<text:p> a </text:p><text:p> b </text:p>", "a\nb"),
+        ("<text:p/><text:p>b</text:p>", "\nb"),
+    ];
+    for (content, text) in cases {
+        let read = cell_text(r#"office:value-type="string""#, content).unwrap();
+        assert_eq!(read.as_deref(), Some(text), "{content}");
+    }
+}
+
+// Spec §9.3 (Q5, user decisions in 6.12): the text of spans, links and
+// fields stays; an annotation, a note and the ruby text go; the
+// `office:string-value` wins over the paragraphs; a Cell without a value
+// type is a String with text and Empty without.
+#[test]
+fn the_text_of_a_cell_keeps_what_it_shows() {
+    let string = r#"office:value-type="string""#;
+    let cases = [
+        (
+            string,
+            r#"<office:annotation><text:p>comment</text:p></office:annotation><text:p>a <text:span text:style-name="T1">b <text:a xlink:href="x">c</text:a></text:span> d</text:p>"#,
+            Some("a b c d"),
+        ),
+        (
+            string,
+            "<text:p>Sheet <text:sheet-name>S1</text:sheet-name>, <text:date>2026-11-29</text:date></text:p>",
+            Some("Sheet S1, 2026-11-29"),
+        ),
+        (
+            string,
+            "<text:p>x<text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>note</text:p></text:note-body></text:note><text:ruby><text:ruby-base>y</text:ruby-base><text:ruby-text>z</text:ruby-text></text:ruby></text:p>",
+            Some("xy"),
+        ),
+        (
+            r#"office:value-type="string" office:string-value="from the attribute""#,
+            "<text:p>shown</text:p>",
+            Some("from the attribute"),
+        ),
+        ("", "<text:p>untyped</text:p>", Some("untyped")),
+        ("", "<text:p> </text:p>", None),
+        ("", "", None),
+    ];
+    for (attributes, content, text) in cases {
+        let read = cell_text(attributes, content).unwrap();
+        assert_eq!(read.as_deref(), text, "{content}");
+    }
+}
+
+// ODF 1.4 Part 3 §19.768: text:c is a nonNegativeInteger; spec §9.3 (user
+// decision in 6.12): another one is broken, at its Cell.
+#[test]
+fn a_space_count_that_is_not_a_number_is_corrupt() {
+    for count in ["-1", "abc", "", "1.5"] {
+        let content = format!(r#"<text:p>a<text:s text:c="{count}"/></text:p>"#);
+        let error = cell_text(r#"office:value-type="string""#, &content).unwrap_err();
+        assert_eq!(error.kind(), cellstream::ErrorKind::Corrupt, "{count:?}");
+        assert_eq!(error.location().column(), Some(0), "{count:?}");
+    }
+    // Spec §10.1: the spaces count in the Memory Budget.
+    let content = r#"<text:p>a<text:s text:c="18446744073709551615"/></text:p>"#;
+    let error = cell_text(r#"office:value-type="string""#, content).unwrap_err();
+    assert_eq!(error.kind(), cellstream::ErrorKind::MemoryBudgetExceeded);
 }
