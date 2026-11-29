@@ -17,6 +17,7 @@ mod memory;
 mod merges;
 mod number_format;
 mod number_text;
+pub mod ods;
 mod options;
 mod output;
 mod properties;
