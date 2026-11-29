@@ -37,6 +37,12 @@ fn section_style(parts: &[Part], name: &str) -> std::result::Result<String, Stri
             _ => None,
         })
         .unwrap_or_default();
+    if parts
+        .iter()
+        .any(|p| matches!(p, Part::Date(..) | Part::Elapsed(..)))
+    {
+        return date_style(parts, name, language);
+    }
     let element = if parts.contains(&Part::At) {
         "number:text-style"
     } else if parts.contains(&Part::Percent) {
@@ -51,13 +57,7 @@ fn section_style(parts: &[Part], name: &str) -> std::result::Result<String, Stri
     }
     let mut out = String::new();
     let _ = write!(out, r#"<{element} style:name="{name}"{language}>"#);
-    // ODF 1.4 Part 3 §16.29.29: the colour comes first.
-    if let Some(rgb) = parts.iter().find_map(|p| match p {
-        Part::Color(rgb) => Some(rgb),
-        _ => None,
-    }) {
-        let _ = write!(out, r#"<style:text-properties fo:color="{rgb}"/>"#);
-    }
+    push_color(&mut out, parts);
     let mut text = String::new();
     let is_number = |p: &Part| {
         matches!(
@@ -112,9 +112,7 @@ fn section_style(parts: &[Part], name: &str) -> std::result::Result<String, Stri
                 Part::Locale { symbol, .. } => text.push_str(symbol),
                 Part::Fill(c) => {
                     push_text(&mut out, &mut text);
-                    out.push_str("<number:fill-character>");
-                    crate::xml::push_text(&mut out, &c.to_string());
-                    out.push_str("</number:fill-character>");
+                    push_fill(&mut out, *c);
                 }
                 _ => text.push_str(part.text()),
             },
@@ -123,6 +121,132 @@ fn section_style(parts: &[Part], name: &str) -> std::result::Result<String, Stri
     push_text(&mut out, &mut text);
     let _ = write!(out, "</{element}>");
     Ok(out)
+}
+
+/// The colour of `parts`, if any, which comes first in a data style (ODF
+/// 1.4 Part 3 §16.29.29).
+fn push_color(out: &mut String, parts: &[Part]) {
+    if let Some(rgb) = parts.iter().find_map(|p| match p {
+        Part::Color(rgb) => Some(rgb),
+        _ => None,
+    }) {
+        let _ = write!(out, r#"<style:text-properties fo:color="{rgb}"/>"#);
+    }
+}
+
+/// The date or time style `name` of a section with date or time codes
+/// (ODF 1.4 Part 3 §16.29.11, §16.29.19): a date-style with a year, a
+/// month or a day, otherwise a time-style. `m` is the minute right after
+/// an hour or right before a second ([ECMA-376] Part 1 18.8.31), the
+/// month elsewhere; one code is short, two long, and `mmm`/`mmmm`,
+/// `ddd`/`dddd` are the names.
+fn date_style(parts: &[Part], name: &str, language: &str) -> std::result::Result<String, String> {
+    let codes: Vec<(usize, char)> = parts
+        .iter()
+        .enumerate()
+        .filter_map(|(i, p)| match p {
+            Part::Date(unit, _) | Part::Elapsed(unit, _) => Some((i, *unit)),
+            _ => None,
+        })
+        .collect();
+    let unit_at = |k: Option<usize>| k.and_then(|k| codes.get(k)).map(|&(_, unit)| unit);
+    let elapsed = parts.iter().any(|p| matches!(p, Part::Elapsed(..)));
+    let minute = |k: usize| {
+        codes[k].1 == 'm'
+            && (matches!(parts[codes[k].0], Part::Elapsed(..))
+                || unit_at(k.checked_sub(1)) == Some('h')
+                || unit_at(Some(k + 1)) == Some('s'))
+    };
+    let date = (0..codes.len()).any(|k| matches!(codes[k].1, 'y' | 'd' | 'm') && !minute(k));
+    if date && elapsed {
+        return Err("a date-style has no elapsed time".into());
+    }
+    if parts.contains(&Part::General) {
+        return Err("a date or time has no General in ods".into());
+    }
+    let element = if date {
+        "number:date-style"
+    } else {
+        "number:time-style"
+    };
+    // ODF 1.4 Part 3 §19.369: an elapsed time keeps counting past 24 hours
+    // or 60 minutes.
+    let truncate = if elapsed {
+        r#" number:truncate-on-overflow="false""#
+    } else {
+        ""
+    };
+    let mut out = String::new();
+    let _ = write!(
+        out,
+        r#"<{element} style:name="{name}"{language}{truncate}>"#
+    );
+    push_color(&mut out, parts);
+    let mut text = String::new();
+    let mut code = 0;
+    let mut i = 0;
+    while let Some(part) = parts.get(i) {
+        i += 1;
+        let (unit, len) = match part {
+            Part::Date(unit, len) | Part::Elapsed(unit, len) => (*unit, *len),
+            Part::AmPm => {
+                push_text(&mut out, &mut text);
+                out.push_str("<number:am-pm/>");
+                continue;
+            }
+            Part::Fill(c) => {
+                push_text(&mut out, &mut text);
+                push_fill(&mut out, *c);
+                continue;
+            }
+            _ => {
+                text.push_str(part.text());
+                continue;
+            }
+        };
+        push_text(&mut out, &mut text);
+        let (element, attributes) = match (unit, len) {
+            ('y', 2) => ("year", ""),
+            ('y', _) => ("year", r#" number:style="long""#),
+            ('m', 1) if minute(code) => ("minutes", ""),
+            ('m', _) if minute(code) => ("minutes", r#" number:style="long""#),
+            ('m', 1) => ("month", ""),
+            ('m', 2) => ("month", r#" number:style="long""#),
+            ('m', 3) => ("month", r#" number:textual="true""#),
+            ('m', 4) => ("month", r#" number:style="long" number:textual="true""#),
+            ('d', 1) => ("day", ""),
+            ('d', 2) => ("day", r#" number:style="long""#),
+            ('d', 3) => ("day-of-week", ""),
+            ('d', _) => ("day-of-week", r#" number:style="long""#),
+            ('h', 1) => ("hours", ""),
+            ('h', _) => ("hours", r#" number:style="long""#),
+            ('s', 1) => ("seconds", ""),
+            ('s', _) => ("seconds", r#" number:style="long""#),
+            _ => return Err(format!("{len} {unit:?} in a row has no ods form")),
+        };
+        code += 1;
+        let _ = write!(out, "<number:{element}{attributes}");
+        // The sub-seconds, `.0` to `.000` after the seconds (§16.29.22).
+        if unit == 's' && parts.get(i) == Some(&Part::Dot) {
+            let zeros = parts[i + 1..]
+                .iter()
+                .take_while(|p| **p == Part::Placeholder('0'))
+                .count();
+            let _ = write!(out, r#" number:decimal-places="{zeros}""#);
+            i += 1 + zeros;
+        }
+        out.push_str("/>");
+    }
+    push_text(&mut out, &mut text);
+    let _ = write!(out, "</{element}>");
+    Ok(out)
+}
+
+/// `<number:fill-character>` for `*c` (Q26).
+fn push_fill(out: &mut String, c: char) {
+    out.push_str("<number:fill-character>");
+    crate::xml::push_text(out, &c.to_string());
+    out.push_str("</number:fill-character>");
 }
 
 /// Writes the text gathered so far as one `<number:text>`, since two in a
@@ -165,6 +289,12 @@ enum Part {
         symbol: String,
         language: String,
     },
+    /// A run of `y`, `m`, `d`, `h` or `s`, and its length.
+    Date(char, usize),
+    /// `[h]`, `[mm]`, `[ss]`...: the unit and the length.
+    Elapsed(char, usize),
+    /// `AM/PM`.
+    AmPm,
 }
 
 /// The 8 colours a Number Format names ([MS-XLS] 2.4.126 `NFPartColor`),
@@ -184,6 +314,12 @@ const COLORS: [(&str, &str); 8] = [
 fn bracket(inside: &str) -> std::result::Result<Part, String> {
     if let Some(&(_, rgb)) = COLORS.iter().find(|(color, _)| *color == inside) {
         return Ok(Part::Color(rgb));
+    }
+    if let Some(unit) = inside.chars().next()
+        && matches!(unit, 'h' | 'm' | 's')
+        && inside.chars().all(|c| c == unit)
+    {
+        return Ok(Part::Elapsed(unit, inside.len()));
     }
     // [MS-XLS] 2.4.126 `NFPartLocaleID`: `$`, the symbol, then `-` and the
     // LCID in hexadecimal.
@@ -212,6 +348,7 @@ impl Part {
     fn text(&self) -> &str {
         match self {
             Self::Percent => "%",
+            Self::Slash => "/",
             Self::Literal(text) => text,
             _ => "",
         }
@@ -239,6 +376,17 @@ fn parts(section: &str) -> std::result::Result<Vec<Part>, String> {
             }
             '%' => Part::Percent,
             '@' => Part::At,
+            'y' | 'm' | 'd' | 'h' | 's' => {
+                len = rest.iter().take_while(|&&r| r == c).count();
+                Part::Date(c, len)
+            }
+            'A' if rest.starts_with(&['A', 'M', '/', 'P', 'M']) => {
+                len = "AM/PM".len();
+                Part::AmPm
+            }
+            'A' | 'a' if rest.get(1) == Some(&'/') => {
+                return Err("A/P is outside the subset that ods holds".into());
+            }
             'E' => {
                 len = 2;
                 Part::Exponent(rest.get(1).copied().unwrap_or('+'))
@@ -845,6 +993,202 @@ mod tests {
     #[test]
     fn a_fraction_outside_odf() {
         for format in ["?/1?", "# ?\"x\"/?", "?/?\" \"?"] {
+            let error = data_style(format, "N1").unwrap_err();
+            assert_eq!(error.kind(), crate::ErrorKind::InvalidValue, "{format}");
+        }
+    }
+
+    /// The rows `date-dmy`, `date-dmy-short`, `date-iso`, `date-mmm`,
+    /// `date-long`, `date-ddd`, `date-mmm-yy`, `date-mmmm`, `date-yy` and
+    /// `date-default` of `number-formats.ods`, with the formats Excel
+    /// keeps in `number-formats.xlsx`.
+    #[test]
+    fn date_codes_give_a_date_style() {
+        let style = |body: &str| {
+            format!(r#"<number:date-style style:name="N1">{body}</number:date-style>"#)
+        };
+        for (format, body) in [
+            (
+                "d/m/yyyy",
+                r#"<number:day/><number:text>/</number:text><number:month/><number:text>/</number:text><number:year number:style="long"/>"#,
+            ),
+            (
+                "dd/mm/yy",
+                r#"<number:day number:style="long"/><number:text>/</number:text><number:month number:style="long"/><number:text>/</number:text><number:year/>"#,
+            ),
+            (
+                r"yyyy\-mm\-dd",
+                r#"<number:year number:style="long"/><number:text>-</number:text><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/>"#,
+            ),
+            (
+                r"d\ mmm\ yyyy",
+                r#"<number:day/><number:text> </number:text><number:month number:textual="true"/><number:text> </number:text><number:year number:style="long"/>"#,
+            ),
+            (
+                r"dddd\ d\ mmmm\ yyyy",
+                r#"<number:day-of-week number:style="long"/><number:text> </number:text><number:day/><number:text> </number:text><number:month number:style="long" number:textual="true"/><number:text> </number:text><number:year number:style="long"/>"#,
+            ),
+            ("ddd", "<number:day-of-week/>"),
+            (
+                "mmm-yy",
+                r#"<number:month number:textual="true"/><number:text>-</number:text><number:year/>"#,
+            ),
+            (
+                "mmmm",
+                r#"<number:month number:style="long" number:textual="true"/>"#,
+            ),
+            ("yy", "<number:year/>"),
+            (
+                r"mm\-dd\-yy",
+                r#"<number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/><number:text>-</number:text><number:year/>"#,
+            ),
+        ] {
+            assert_eq!(n1(format), style(body), "{format}");
+        }
+    }
+
+    /// The rows `datetime-default`, `datetime-iso`, `datetime-ms`,
+    /// `time-hms`, `time-ampm`, `time-tenths`, `time-ms` and
+    /// `time-ms-minutes` of `number-formats.ods`. `time-hm` is `h:mm`,
+    /// which Excel writes with long hours, as it shows its built-in format
+    /// 20 in Italian; cellstream writes what the format says.
+    #[test]
+    fn time_codes_give_hours_minutes_and_seconds() {
+        let time = |body: &str| {
+            format!(r#"<number:time-style style:name="N1">{body}</number:time-style>"#)
+        };
+        let date = |body: &str| {
+            format!(r#"<number:date-style style:name="N1">{body}</number:date-style>"#)
+        };
+        let hms = r#"<number:hours number:style="long"/><number:text>:</number:text><number:minutes number:style="long"/><number:text>:</number:text>"#;
+        for (format, expected) in [
+            (
+                r"m/d/yy\ h:mm",
+                date(
+                    r#"<number:month/><number:text>/</number:text><number:day/><number:text>/</number:text><number:year/><number:text> </number:text><number:hours/><number:text>:</number:text><number:minutes number:style="long"/>"#,
+                ),
+            ),
+            (
+                r"yyyy\-mm\-dd\ hh:mm:ss",
+                date(&format!(
+                    r#"<number:year number:style="long"/><number:text>-</number:text><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/><number:text> </number:text>{hms}<number:seconds number:style="long"/>"#
+                )),
+            ),
+            (
+                r"d/m/yyyy\ h:mm:ss.000",
+                date(
+                    r#"<number:day/><number:text>/</number:text><number:month/><number:text>/</number:text><number:year number:style="long"/><number:text> </number:text><number:hours/><number:text>:</number:text><number:minutes number:style="long"/><number:text>:</number:text><number:seconds number:style="long" number:decimal-places="3"/>"#,
+                ),
+            ),
+            (
+                "h:mm",
+                time(
+                    r#"<number:hours/><number:text>:</number:text><number:minutes number:style="long"/>"#,
+                ),
+            ),
+            (
+                "hh:mm:ss",
+                time(&format!(r#"{hms}<number:seconds number:style="long"/>"#)),
+            ),
+            (
+                r"h:mm\ AM/PM",
+                time(
+                    r#"<number:hours/><number:text>:</number:text><number:minutes number:style="long"/><number:text> </number:text><number:am-pm/>"#,
+                ),
+            ),
+            (
+                "hh:mm:ss.0",
+                time(&format!(
+                    r#"{hms}<number:seconds number:style="long" number:decimal-places="1"/>"#
+                )),
+            ),
+            (
+                "mm:ss.00",
+                time(
+                    r#"<number:minutes number:style="long"/><number:text>:</number:text><number:seconds number:style="long" number:decimal-places="2"/>"#,
+                ),
+            ),
+        ] {
+            assert_eq!(n1(format), expected, "{format}");
+        }
+    }
+
+    /// The rows `elapsed-h`, `elapsed-h-short`, `elapsed-m`, `elapsed-s` and
+    /// `elapsed-ms` of `number-formats.ods`, and `[m]` alone.
+    #[test]
+    fn an_elapsed_time_does_not_truncate() {
+        let time = |body: &str| {
+            format!(
+                r#"<number:time-style style:name="N1" number:truncate-on-overflow="false">{body}</number:time-style>"#
+            )
+        };
+        let hm =
+            r#"<number:hours/><number:text>:</number:text><number:minutes number:style="long"/>"#;
+        for (format, body) in [
+            (
+                "[h]:mm:ss",
+                format!(
+                    r#"{hm}<number:text>:</number:text><number:seconds number:style="long"/>"#
+                ),
+            ),
+            ("[h]:mm", hm.to_string()),
+            (
+                "[mm]:ss",
+                r#"<number:minutes number:style="long"/><number:text>:</number:text><number:seconds number:style="long"/>"#.into(),
+            ),
+            ("[ss]", r#"<number:seconds number:style="long"/>"#.into()),
+            ("[m]", "<number:minutes/>".into()),
+            (
+                "[h]:mm:ss.00",
+                format!(
+                    r#"{hm}<number:text>:</number:text><number:seconds number:style="long" number:decimal-places="2"/>"#
+                ),
+            ),
+        ] {
+            assert_eq!(n1(format), time(&body), "{format}");
+        }
+    }
+
+    /// The rows `lang-it-date`, `lang-us-date` and `lang-ja-date` of
+    /// `number-formats.ods`, with the formats of `number-formats.xlsx`.
+    #[test]
+    fn a_date_in_a_language() {
+        let date = |language: &str, body: &str| {
+            format!(r#"<number:date-style style:name="N1"{language}>{body}</number:date-style>"#)
+        };
+        for (format, expected) in [
+            (
+                r"[$-410]dddd\ d\ mmmm\ yyyy",
+                date(
+                    r#" number:language="it" number:country="IT""#,
+                    r#"<number:day-of-week number:style="long"/><number:text> </number:text><number:day/><number:text> </number:text><number:month number:style="long" number:textual="true"/><number:text> </number:text><number:year number:style="long"/>"#,
+                ),
+            ),
+            (
+                r"[$-409]mmmm\ d\,\ yyyy",
+                date(
+                    r#" number:language="en" number:country="US""#,
+                    r#"<number:month number:style="long" number:textual="true"/><number:text> </number:text><number:day/><number:text>, </number:text><number:year number:style="long"/>"#,
+                ),
+            ),
+            (
+                r#"[$-411]yyyy"年"m"月"d"日""#,
+                date(
+                    r#" number:language="ja" number:country="JP""#,
+                    r#"<number:year number:style="long"/><number:text>年</number:text><number:month/><number:text>月</number:text><number:day/><number:text>日</number:text>"#,
+                ),
+            ),
+        ] {
+            assert_eq!(n1(format), expected, "{format}");
+        }
+    }
+
+    /// The rows `out-mmmmm` and `out-ap` of `number-formats.ods` (#350),
+    /// an elapsed time in a date, which a time-style alone can hold, and
+    /// General in a date.
+    #[test]
+    fn dates_outside_the_subset() {
+        for format in ["mmmmm", r"h:mm\ A/P", "h:mm a/p", "d/m [h]", "d/m General"] {
             let error = data_style(format, "N1").unwrap_err();
             assert_eq!(error.kind(), crate::ErrorKind::InvalidValue, "{format}");
         }
