@@ -318,6 +318,10 @@ fn the_corpus_reads_the_same_with_the_smallest_budget() {
     assert_eq!(
         stopped,
         [
+            // A Cell repeated past the grid fills the 16,384 columns of its
+            // row before it is Corrupt (spec §9.0).
+            "calamine/tests/dos_protection.ods",
+            "phpspreadsheet/tests/data/Reader/Ods/BadRepeatCol.ods",
             // A row with Cells up to column LCC: the row buffer, doubling,
             // asks for 576 KiB more.
             "poi/test-data/spreadsheet/53105.xlsx",

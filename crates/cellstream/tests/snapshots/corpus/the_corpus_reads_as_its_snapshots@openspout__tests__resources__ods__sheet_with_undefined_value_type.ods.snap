@@ -11,4 +11,8 @@ property last_modified_by Some("Spout")
 property created Some(Timestamp { seconds: 1441065232 })
 property modified Some(Timestamp { seconds: 1441065232 })
 sheet 0 Sheet1 Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("ods--11") None s0
+cell 0 0 1 String("foo") None s0
+cell 0 0 2 String("ods--13") None s0
+error UnsupportedFormat: reading the merged ranges of ods is not available yet

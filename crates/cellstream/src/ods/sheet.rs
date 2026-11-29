@@ -3,15 +3,18 @@
 
 use std::io::{BufReader, Read, Seek};
 
+use super::columns::{ColumnStyles, Width};
 use super::styles::CellStyles;
 use super::{CALCEXT_NS, CONTENT, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
+use crate::reader::WidthRange;
 use crate::row::{FormulaSource, RowBuffer};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value,
+    ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, Style,
+    StyleId, Value,
 };
 
 /// The depth of a `table:table` of the spreadsheet: `office:document-content`,
@@ -52,6 +55,19 @@ pub(super) struct SheetReader<R> {
     column_count: u64,
     /// The default cell style of the current row.
     row_style: Option<StyleId>,
+    /// The column widths, in increasing columns, accounted in the budget.
+    widths: Vec<WidthRange>,
+    widths_charge: Charge,
+    /// The first row, met by `open` after the columns, for `next_row`.
+    first_row: Option<Result<RowStart>>,
+}
+
+/// The attributes of a `table:table-row` (ODF 1.4 Part 3 §9.1.3).
+struct RowStart {
+    /// §19.615 table:default-cell-style-name.
+    style: Option<StyleId>,
+    /// §19.684 table:number-rows-repeated.
+    repeat: u64,
 }
 
 /// The Cell being read.
@@ -263,8 +279,9 @@ impl<R: Read + Seek> SheetReader<R> {
     /// fit, [`ErrorKind::Io`] if reading fails.
     pub(super) fn open(
         zip: &mut ZipSource<R>,
-        position: usize,
-        sheet: &str,
+        (position, sheet): (usize, &str),
+        styles: &CellStyles,
+        columns: &ColumnStyles,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
         let entry = zip
@@ -285,12 +302,102 @@ impl<R: Read + Seek> SheetReader<R> {
             columns_charge: Charge::default(),
             column_count: 0,
             row_style: None,
+            widths: Vec::new(),
+            widths_charge: Charge::default(),
+            first_row: None,
         };
-        if let Err(error) = reader.skip_to(position, budget) {
+        let read = reader
+            .skip_to(position, budget)
+            .and_then(|()| reader.read_columns(styles, columns, budget));
+        if let Err(error) = read {
             reader.release(budget);
             return Err(error);
         }
         Ok(reader)
+    }
+
+    /// Reads the `table:table-column` of the table up to its first row
+    /// (ODF 1.4 Part 3 §9.1.6), with their widths and default cell styles:
+    /// in ods the columns come before the rows (spec §5.4, §9.3).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a broken part, a repetition that is not a
+    /// positive integer or a width that cannot be read;
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the columns do not fit;
+    /// [`ErrorKind::Io`] if reading fails.
+    fn read_columns(
+        &mut self,
+        styles: &CellStyles,
+        columns: &ColumnStyles,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        loop {
+            match self.xml.next(budget)? {
+                XmlEvent::Start(element) => {
+                    self.depth += 1;
+                    let at = place(&self.sheet, 0, None);
+                    if element.is(TABLE_NS, "table-row") {
+                        self.first_row = Some(row_start(&element, styles, at));
+                        return Ok(());
+                    }
+                    if element.is(TABLE_NS, "table-column") {
+                        let repeat = repeated(&element, "number-columns-repeated", at.clone())?;
+                        let style = default_style(&element, styles)?;
+                        let width = column_width(&element, columns, at)?;
+                        self.add_width(width, repeat, budget)?;
+                        self.add_column(repeat, style, budget)?;
+                    }
+                }
+                XmlEvent::End => {
+                    let depth = self.depth;
+                    self.depth = depth.saturating_sub(1);
+                    if depth == TABLE_DEPTH {
+                        self.done = true;
+                        return Ok(());
+                    }
+                }
+                XmlEvent::Eof => {
+                    self.done = true;
+                    return Ok(());
+                }
+                XmlEvent::Text(_) | XmlEvent::Other => {}
+            }
+        }
+    }
+
+    /// Adds the width `pixels` of the `repeat` columns of the next
+    /// `table:table-column`, up to the end of the grid (spec §9.3, Q11).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the width does not fit.
+    fn add_width(
+        &mut self,
+        pixels: Option<u16>,
+        repeat: u64,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let first = self.column_count;
+        let (Some(pixels), Ok(first)) = (pixels, u16::try_from(first)) else {
+            return Ok(());
+        };
+        if u64::from(first) > MAX_COLUMN {
+            return Ok(());
+        }
+        let last = (u64::from(first) + repeat - 1).min(MAX_COLUMN);
+        self.widths_charge.add(budget, size_of::<WidthRange>())?;
+        self.widths.push(WidthRange {
+            first,
+            last: u16::try_from(last).unwrap_or(u16::MAX),
+            pixels,
+        });
+        Ok(())
+    }
+
+    /// The column widths read by `open`.
+    pub(super) fn widths(&self) -> ColumnWidths {
+        ColumnWidths::from_pixels(self.widths.clone())
     }
 
     /// Reads up to the start of the table at `position`.
@@ -349,6 +456,10 @@ impl<R: Read + Seek> SheetReader<R> {
         let mut rows_repeat = 1_u64;
         let mut column = 0_u64;
         let mut cell: Option<CellState> = None;
+        // The first row, whose element `open` read.
+        if let Some(start) = self.first_row.take() {
+            (row_depth, rows_repeat) = (Some(self.depth), self.begin_row(&start?, row));
+        }
         loop {
             match self.xml.next(budget)? {
                 XmlEvent::Start(element) => {
@@ -378,18 +489,17 @@ impl<R: Read + Seek> SheetReader<R> {
                             cell = Some(state);
                         }
                     } else if element.is(TABLE_NS, "table-column") {
-                        // §9.1.6 table:table-column, before the rows.
-                        let at = place(&self.sheet, self.next_index, None);
-                        let repeat = repeated(&element, "number-columns-repeated", at)?;
-                        let style = default_style(&element, styles)?;
-                        self.add_column(repeat, style, budget)?;
+                        // Spec §5.4: the columns come before the rows.
+                        return Err(fault(
+                            &self.sheet,
+                            self.next_index,
+                            None,
+                            "a table-column comes after the rows",
+                        ));
                     } else if element.is(TABLE_NS, "table-row") {
-                        // §9.1.3 table:table-row.
-                        self.row_style = default_style(&element, styles)?;
                         let at = place(&self.sheet, self.next_index, None);
-                        rows_repeat = repeated(&element, "number-rows-repeated", at)?;
-                        row_depth = Some(self.depth);
-                        row.start(u32::try_from(self.next_index).unwrap_or(u32::MAX));
+                        let start = row_start(&element, styles, at)?;
+                        (row_depth, rows_repeat) = (Some(self.depth), self.begin_row(&start, row));
                     }
                 }
                 XmlEvent::Text(text) => {
@@ -574,6 +684,13 @@ impl<R: Read + Seek> SheetReader<R> {
         Ok(())
     }
 
+    /// Starts the row `start` in `row`; how many rows it fills.
+    fn begin_row(&mut self, start: &RowStart, row: &mut RowBuffer) -> u64 {
+        self.row_style = start.style;
+        row.start(u32::try_from(self.next_index).unwrap_or(u32::MAX));
+        start.repeat
+    }
+
     /// Drops the repeated empty Cells at the end of the row (spec §9.0).
     fn drop_pending(&mut self, budget: &mut MemoryBudget) {
         self.pending.clear();
@@ -599,6 +716,8 @@ impl<R: Read + Seek> SheetReader<R> {
         self.drop_pending(budget);
         self.columns_charge.clear(budget);
         self.columns = Vec::new();
+        self.widths_charge.clear(budget);
+        self.widths = Vec::new();
     }
 }
 
@@ -838,6 +957,47 @@ fn repeated(element: &Element<'_>, name: &str, at: Location) -> Result<u64> {
 
 /// The style that the `table:default-cell-style-name` of `element` names
 /// (ODF 1.4 Part 3 §19.619).
+/// The attributes of the `table:table-row` `element`, at `at`.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for attributes that are not well formed or a
+/// repetition that is not a positive integer.
+fn row_start(element: &Element<'_>, styles: &CellStyles, at: Location) -> Result<RowStart> {
+    let style = default_style(element, styles)?;
+    let repeat = repeated(element, "number-rows-repeated", at)?;
+    Ok(RowStart { style, repeat })
+}
+
+/// The width in pixels of the `table:table-column` `element` (spec §9.3,
+/// Q11): 0 for §19.754 `table:visibility` `collapse` or `filter`, else the
+/// width of its style, if it has one.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for attributes that are not well formed or a
+/// width that cannot be read (user decision in 6.14).
+fn column_width(
+    element: &Element<'_>,
+    columns: &ColumnStyles,
+    at: Location,
+) -> Result<Option<u16>> {
+    let visibility = element.attribute(Some(TABLE_NS), "visibility")?;
+    if matches!(visibility.as_deref(), Some("collapse" | "filter")) {
+        return Ok(Some(0));
+    }
+    let style = element.attribute(Some(TABLE_NS), "style-name")?;
+    match style.and_then(|name| columns.width(&name).cloned()) {
+        Some(Width::Pixels(pixels)) => Ok(Some(pixels)),
+        Some(Width::Unreadable(text)) => Err(Error::new(
+            ErrorKind::Corrupt,
+            format!("the ods is broken: the column width {text:?} cannot be read"),
+        )
+        .with_location(at)),
+        None => Ok(None),
+    }
+}
+
 fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<StyleId>> {
     let name = element.attribute(Some(TABLE_NS), "default-cell-style-name")?;
     Ok(name.map(|name| styles.id(&name)))

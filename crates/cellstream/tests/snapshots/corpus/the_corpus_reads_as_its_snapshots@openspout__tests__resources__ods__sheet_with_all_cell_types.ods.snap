@@ -11,4 +11,4 @@ property last_modified_by Some("Spout")
 property created Some(Timestamp { seconds: 1441047748 })
 property modified Some(Timestamp { seconds: 1441047748 })
 sheet 0 Sheet1 Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+error Corrupt: the ods is broken: the date "1987-11-29T13:37:00-10:00" cannot be read (sheet 'Sheet1', cell J1, part 'content.xml')

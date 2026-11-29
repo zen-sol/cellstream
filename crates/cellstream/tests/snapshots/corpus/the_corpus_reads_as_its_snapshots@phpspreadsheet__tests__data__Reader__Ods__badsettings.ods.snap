@@ -11,4 +11,14 @@ property last_modified_by Some("Maarten Balliauw")
 property created Some(Timestamp { seconds: 1788709955 })
 property modified Some(Timestamp { seconds: 1788709955 })
 sheet 0 Simple Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+style 0 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Bottom), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Hello") None s0
+cell 0 0 2 String("Hello") None s0
+cell 0 1 1 String("world!") None s0
+cell 0 1 3 String("world!") None s0
+cell 0 3 0 String("Miscellaneous glyphs") None s0
+cell 0 4 0 String("éàèùâêîôûëïüÿäöüç") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Bottom), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 0 String("Hello World") None s1
+cell 0 9 0 String("-ValueA -Value B -Value C") None s1
+error UnsupportedFormat: reading the merged ranges of ods is not available yet

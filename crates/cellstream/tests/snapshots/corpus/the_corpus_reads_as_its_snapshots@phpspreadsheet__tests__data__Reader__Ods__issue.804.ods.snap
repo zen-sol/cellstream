@@ -11,4 +11,42 @@ property last_modified_by Some("Administrator")
 property created Some(Timestamp { seconds: 1565635825 })
 property modified Some(Timestamp { seconds: 1565635825 })
 sheet 0 Report Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+width 0 0 173
+width 0 1..=3 54
+width 0 4..=5 135
+width 0 6..=7 108
+width 0 8 54
+width 0 9 108
+width 0 10 81
+width 0 11..=13 135
+style 0 Style { font: Font { name: Some("Arial"), size: Some(8.5), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 246, b: 248 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 242, g: 246, b: 248 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 242, g: 246, b: 248 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 242, g: 246, b: 248 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 242, g: 246, b: 248 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Name") None s0
+cell 0 0 1 String("Anrede") None s0
+cell 0 0 2 String("Titel") None s0
+cell 0 0 3 String("Master Titel") None s0
+cell 0 0 4 String("Vorname") None s0
+cell 0 0 5 String("Ansprechpartner") None s0
+cell 0 0 6 String("Straße") None s0
+cell 0 0 7 String("Straße 2") None s0
+cell 0 0 8 String("Plz") None s0
+cell 0 0 9 String("Ort") None s0
+cell 0 0 10 String("Land") None s0
+cell 0 0 11 String("Telefon 1") None s0
+cell 0 0 12 String("Mobil") None s0
+cell 0 0 13 String("E-mail") None s0
+style 1 Style { font: Font { name: Some("Arial"), size: Some(8.5), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 242, g: 246, b: 248 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 242, g: 246, b: 248 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 242, g: 246, b: 248 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Fodfdsnad") None s1
+cell 0 1 1 String("") None s1
+cell 0 1 2 String("") None s1
+cell 0 1 3 String("") None s1
+cell 0 1 4 String("") None s1
+cell 0 1 5 String("") None s1
+cell 0 1 6 String("addas") None s1
+cell 0 1 7 String("") None s1
+cell 0 1 8 String("") None s1
+cell 0 1 9 String("") None s1
+cell 0 1 10 String("") None s1
+cell 0 1 11 String("") None s1
+cell 0 1 12 String("") None s1
+cell 0 1 13 String("") None s1
+error UnsupportedFormat: reading the merged ranges of ods is not available yet

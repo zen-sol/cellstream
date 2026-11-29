@@ -11,4 +11,17 @@ property last_modified_by Some("Mark Baker")
 property created Some(Timestamp { seconds: 1593452220 })
 property modified Some(Timestamp { seconds: 1593864042 })
 sheet 0 Sheet1 Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+width 0 0..=16383 68
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(2.0) None s0
+cell 0 0 2 Number(3.0) None s0
+cell 0 1 0 Number(4.0) None s0
+cell 0 1 1 Number(5.0) None s0
+cell 0 1 2 Number(6.0) None s0
+cell 0 2 0 Number(7.0) None s0
+cell 0 2 1 Number(8.0) None s0
+cell 0 2 2 Number(9.0) None s0
+cell 0 4 0 Number(30.0) Some("=SUM(A2:C2,B1:B3)") s0
+cell 0 4 1 Number(6.0) Some("=COUNT(A2:C2,B1:B3)") s0
+error UnsupportedFormat: reading the merged ranges of ods is not available yet
