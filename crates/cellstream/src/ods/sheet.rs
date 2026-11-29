@@ -4,12 +4,15 @@
 use std::io::{BufReader, Read, Seek};
 
 use super::styles::CellStyles;
-use super::{CONTENT, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
+use super::{CALCEXT_NS, CONTENT, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
+use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
 use crate::row::RowBuffer;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
-use crate::{Error, ErrorKind, Location, Result, Style, StyleId, Value};
+use crate::{
+    DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value,
+};
 
 /// The depth of a `table:table` of the spreadsheet: `office:document-content`,
 /// `office:body`, `office:spreadsheet`, `table:table`.
@@ -52,6 +55,10 @@ struct CellState {
     value: Option<String>,
     boolean: Option<String>,
     string: Option<String>,
+    date: Option<String>,
+    time: Option<String>,
+    /// `calcext:value-type="error"`.
+    calc_error: bool,
     style: StyleId,
 }
 
@@ -485,16 +492,23 @@ impl<R: Read + Seek> SheetReader<R> {
 }
 
 /// The Value of the Cell `state` with the text `text` (ODF 1.4 Part 3
-/// §19.385 office:value-type; spec §9.3, Q5, Q8).
+/// §19.389 office:value-type; spec §9.3, Q5, Q8).
 ///
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] for a value that cannot be read.
 fn cell_value<'a>(state: &'a CellState, text: &'a str) -> Result<Value<'a>> {
     let broken = |why: String| Error::new(ErrorKind::Corrupt, format!("the ods is broken: {why}"));
+    // Spec §9.3 (Q23): the code comes from office:string-value, otherwise
+    // from the text; an empty string-value, as LibreOffice writes it, is
+    // none (my choice in 6.12).
+    if state.kind.as_deref() == Some("error") || state.calc_error {
+        let code = state.string.as_deref().filter(|code| !code.is_empty());
+        return Ok(Value::Error(ErrorValue::from_code(code.unwrap_or(text))));
+    }
     Ok(match state.kind.as_deref() {
         Some("float" | "percentage" | "currency") => {
-            // §19.384 office:value.
+            // §19.388 office:value.
             let text = state.value.as_deref().unwrap_or_default();
             let number = text
                 .trim()
@@ -504,23 +518,106 @@ fn cell_value<'a>(state: &'a CellState, text: &'a str) -> Result<Value<'a>> {
                 .ok_or_else(|| broken(format!("the number {text:?} cannot be read")))?;
             Value::Number(number)
         }
-        // §19.367 office:boolean-value.
+        // §19.371 office:boolean-value.
         Some("boolean") => match state.boolean.as_deref().map(str::trim) {
             Some("true" | "1") => Value::Bool(true),
             Some("false" | "0") => Value::Bool(false),
             other => return Err(broken(format!("the boolean {other:?} cannot be read"))),
         },
-        // §19.381 office:string-value, otherwise the paragraphs.
+        // §19.374 office:date-value.
+        Some("date") => {
+            let text = state.date.as_deref().unwrap_or_default();
+            date_value(text).ok_or_else(|| broken(format!("the date {text:?} cannot be read")))?
+        }
+        // §19.386 office:time-value.
+        Some("time") => {
+            let text = state.time.as_deref().unwrap_or_default();
+            let duration = duration_value(text)
+                .ok_or_else(|| broken(format!("the duration {text:?} cannot be read")))?;
+            Value::Duration(duration)
+        }
+        // §19.383 office:string-value, otherwise the paragraphs.
         Some("string") => Value::String(state.string.as_deref().unwrap_or(text)),
         None if text.is_empty() => Value::Empty,
         None => Value::String(text),
-        Some(other) => {
-            return Err(Error::new(
-                ErrorKind::UnsupportedFormat,
-                format!("reading the value type {other:?} of ods is not available yet"),
-            ));
-        }
+        // Table 14: a void Cell has no value (spec §9.3, user decision in
+        // 6.12); another type is outside the table.
+        Some("void") => Value::Empty,
+        Some(other) => return Err(broken(format!("the value type {other:?} is unknown"))),
     })
+}
+
+/// The Value of an `office:date-value`: a Date, or a `DateTime` with the
+/// time (spec §9.3, Q8).
+fn date_value(text: &str) -> Option<Value<'static>> {
+    match text.split_once('T') {
+        None => iso8601::date(text, false).map(Value::Date),
+        Some((date, time)) => {
+            let date = iso8601::date(date, false)?;
+            // Spec §9.3: a `Z` after the time goes, like `t="d"` of xlsx.
+            let (hour, minute, second, micros) =
+                iso8601::time(time.strip_suffix('Z').unwrap_or(time))?;
+            DateTime::new(date, hour, minute, second, micros).map(Value::DateTime)
+        }
+    }
+}
+
+/// The Duration of an `office:time-value`, an ISO 8601 duration
+/// `[-]PnDTnHnMnS` (ODF 1.4 Part 3 §19.386, XML Schema `duration`; spec
+/// §9.3, Q8): years and months, which have no fixed length, and a Duration
+/// past the `i64` of microseconds give `None`.
+fn duration_value(text: &str) -> Option<Duration> {
+    const SECOND: i128 = 1_000_000;
+    let whole = |digits: &str| -> Option<i128> {
+        if digits.is_empty() || !digits.bytes().all(|digit| digit.is_ascii_digit()) {
+            return None;
+        }
+        digits.parse::<u64>().ok().map(i128::from)
+    };
+    let (negative, rest) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text),
+    };
+    let rest = rest.strip_prefix('P')?;
+    let (days, clock) = match rest.split_once('T') {
+        Some((days, clock)) => (days, Some(clock)),
+        None => (rest, None),
+    };
+    let mut total = 0_i128;
+    let mut parts = 0;
+    if !days.is_empty() {
+        total += whole(days.strip_suffix('D')?)? * 86_400 * SECOND;
+        parts += 1;
+    }
+    if let Some(mut clock) = clock {
+        // Hours, minutes and seconds, each at most once and in this order.
+        let mut units = [('H', 3_600 * SECOND), ('M', 60 * SECOND), ('S', SECOND)].iter();
+        let mut in_clock = 0;
+        while !clock.is_empty() {
+            let at = clock.find(|c: char| !c.is_ascii_digit() && c != '.')?;
+            let (number, unit) = (&clock[..at], clock[at..].chars().next()?);
+            let &(_, scale) = units.find(|(name, _)| *name == unit)?;
+            let amount = match number.split_once('.') {
+                Some((integer, fraction)) if unit == 'S' => {
+                    whole(integer)? * SECOND + i128::from(iso8601::micros(fraction)?)
+                }
+                Some(_) => return None,
+                None => whole(number)? * scale,
+            };
+            total += amount;
+            in_clock += 1;
+            clock = &clock[at + unit.len_utf8()..];
+        }
+        if in_clock == 0 {
+            return None;
+        }
+        parts += in_clock;
+    }
+    if parts == 0 {
+        return None;
+    }
+    let micros = i64::try_from(if negative { -total } else { total }).ok()?;
+    Some(Duration::from_micros(micros))
 }
 
 /// Repeated empty Cells with a Style, waiting for a present Cell after them
@@ -611,7 +708,7 @@ fn open_cell(
             .attribute(Some(namespace), name)?
             .map(std::borrow::Cow::into_owned))
     };
-    // §19.615 table:style-name.
+    // §19.730 table:style-name.
     let style = owned("style-name", TABLE_NS)?.map_or(StyleId::DEFAULT, |name| styles.id(&name));
     Ok(CellState {
         depth,
@@ -621,6 +718,13 @@ fn open_cell(
         value: owned("value", OFFICE_NS)?,
         boolean: owned("boolean-value", OFFICE_NS)?,
         string: owned("string-value", OFFICE_NS)?,
+        date: owned("date-value", OFFICE_NS)?,
+        time: owned("time-value", OFFICE_NS)?,
+        // The calcext:value-type of LibreOffice, outside ODF (spec §9.3,
+        // Q8).
+        calc_error: element
+            .attribute(Some(CALCEXT_NS), "value-type")?
+            .is_some_and(|kind| kind == "error"),
         style,
     })
 }

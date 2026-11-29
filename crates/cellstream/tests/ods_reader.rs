@@ -8,7 +8,7 @@
 
 use std::io::{Cursor, Write};
 
-use cellstream::{ReadOptions, Row, Style, Value, ods};
+use cellstream::{Date, DateTime, Duration, ErrorValue, ReadOptions, Row, Style, Value, ods};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
@@ -60,7 +60,7 @@ fn table(name: &str, rows: &str) -> String {
     format!(r#"<table:table table:name="{name}">{rows}</table:table>"#)
 }
 
-// ODF 1.4 Part 3 §9.1.3 table:table-row, §9.1.4 table:table-cell, §19.385
+// ODF 1.4 Part 3 §9.1.3 table:table-row, §9.1.4 table:table-cell, §19.389
 // office:value-type; spec §9.3 (Q8): a float is a Number, a boolean a Bool,
 // a string a String; rows and Cells come in the order of the file.
 #[test]
@@ -132,7 +132,7 @@ fn next_row_reads_the_selected_sheet() {
     assert_eq!(texts(&mut reader), ["b1"]);
 }
 
-// ODF 1.4 Part 3 §19.615 table:style-name; spec §9.0: an empty Cell is
+// ODF 1.4 Part 3 §19.730 table:style-name; spec §9.0: an empty Cell is
 // present only with a Style that differs from the default; spec §9.3 (Q4):
 // the StyleId is the style the Cell names, and one that does not exist is
 // the default; a row without present Cells is skipped but counts.
@@ -540,4 +540,201 @@ fn a_space_count_that_is_not_a_number_is_corrupt() {
     let content = r#"<text:p>a<text:s text:c="18446744073709551615"/></text:p>"#;
     let error = cell_text(r#"office:value-type="string""#, content).unwrap_err();
     assert_eq!(error.kind(), cellstream::ErrorKind::MemoryBudgetExceeded);
+}
+
+/// The Value of the Cell with the attributes `attributes`, or the kind of
+/// the error it gives.
+fn cell_value(attributes: &str) -> Result<String, cellstream::ErrorKind> {
+    let row = format!(
+        "<table:table-row><table:table-cell {attributes}><text:p>shown</text:p></table:table-cell></table:table-row>"
+    );
+    let rows = read_rows(&row).map_err(|error| error.kind())?;
+    Ok(format!("{:?}", rows[0].get(0).unwrap().value()))
+}
+
+// ODF 1.4 Part 3 §19.374 office:date-value; spec §9.3 (Q8): with the time a
+// DateTime, without a Date; the fraction is cut at the microsecond; a `Z`
+// after a time goes, another zone is broken; a year outside 1–9999 is
+// broken.
+#[test]
+fn dates_are_dates_or_date_times() {
+    let date = |value: &str| {
+        cell_value(&format!(
+            r#"office:value-type="date" office:date-value="{value}""#
+        ))
+    };
+    let datetime = |y, mo, d, h, mi, s, us| {
+        let date = Date::new(y, mo, d).unwrap();
+        format!(
+            "{:?}",
+            Value::DateTime(DateTime::new(date, h, mi, s, us).unwrap())
+        )
+    };
+    assert_eq!(
+        date("2024-03-01"),
+        Ok(format!("{:?}", Value::Date(Date::new(2024, 3, 1).unwrap())))
+    );
+    assert_eq!(
+        date("2026-11-29T14:24:46.14289"),
+        Ok(datetime(2026, 11, 29, 14, 24, 46, 142_890))
+    );
+    assert_eq!(
+        date("1896-08-12T10:22:22.0812345"),
+        Ok(datetime(1896, 8, 12, 10, 22, 22, 81_234))
+    );
+    assert_eq!(
+        date("2025-01-21T12:00:00Z"),
+        Ok(datetime(2025, 1, 21, 12, 0, 0, 0))
+    );
+    assert_eq!(
+        date("0001-01-01T00:00:00"),
+        Ok(datetime(1, 1, 1, 0, 0, 0, 0))
+    );
+    for broken in [
+        "2025-01-21T12:00:00+01:00",
+        "2025-01-21Z",
+        "0000-01-01",
+        "-0001-01-01",
+        "10000-01-01",
+        "2025-02-30",
+        "2025-01-21T24:00:00",
+        "2025-01-21 12:00:00",
+        "",
+    ] {
+        assert_eq!(
+            date(broken),
+            Err(cellstream::ErrorKind::Corrupt),
+            "{broken}"
+        );
+    }
+    let missing = cell_value(r#"office:value-type="date""#);
+    assert_eq!(missing, Err(cellstream::ErrorKind::Corrupt));
+}
+
+// ODF 1.4 Part 3 §19.386 office:time-value; spec §9.3 (Q8): an ISO 8601
+// duration `[-]PnDTnHnMnS` is a Duration, with the fraction of a second cut
+// at the microsecond; years, months and a Duration past the i64 of
+// microseconds are broken.
+#[test]
+fn times_are_durations() {
+    let time = |value: &str| {
+        cell_value(&format!(
+            r#"office:value-type="time" office:time-value="{value}""#
+        ))
+    };
+    let micros = |n: i64| Ok(format!("{:?}", Value::Duration(Duration::from_micros(n))));
+    let hour = 3_600_000_000_i64;
+    assert_eq!(time("PT1H1M1S"), micros(hour + 61_000_000));
+    assert_eq!(time("PT01H01M01S"), micros(hour + 61_000_000));
+    assert_eq!(time("-PT29628H00M00S"), micros(-29_628 * hour));
+    assert_eq!(time("PT1088448H00M00S"), micros(1_088_448 * hour));
+    assert_eq!(time("P2DT3H"), micros(51 * hour));
+    assert_eq!(time("P1D"), micros(24 * hour));
+    assert_eq!(time("PT0.1234567S"), micros(123_456));
+    assert_eq!(time("PT90M"), micros(90 * 60_000_000));
+    assert_eq!(time("PT0S"), micros(0));
+    for broken in [
+        "P1Y",
+        "P1M",
+        "P1Y2M3DT4H",
+        "PT",
+        "P",
+        "",
+        "PT1H1M1",
+        "PT1.5H",
+        "PT1S1M",
+        "T1H",
+        "+PT1H",
+        "PT-1H",
+        "PT9223372036855S",
+        "P99999999999999999999D",
+        "12:00:00",
+    ] {
+        assert_eq!(
+            time(broken),
+            Err(cellstream::ErrorKind::Corrupt),
+            "{broken}"
+        );
+    }
+    let missing = cell_value(r#"office:value-type="time""#);
+    assert_eq!(missing, Err(cellstream::ErrorKind::Corrupt));
+}
+
+/// The Value of the Cell with the attributes `attributes` and the paragraph
+/// `shown`, as its Debug text.
+fn error_cell(attributes: &str, shown: &str) -> String {
+    let row = format!(
+        "<table:table-row><table:table-cell {attributes}><text:p>{shown}</text:p></table:table-cell></table:table-row>"
+    );
+    let rows = read_rows(&row).unwrap();
+    format!("{:?}", rows[0].get(0).unwrap().value())
+}
+
+// ODF 1.4 Part 3 §19.389 office:value-type "error"; spec §9.3 (Q8, Q23):
+// the error type of ODF 1.4 and the calcext:value-type of LibreOffice are
+// Error Values; the code comes from office:string-value, otherwise from the
+// text of the Cell, and an unknown one is Other.
+#[test]
+fn error_cells_are_error_values() {
+    let error = |value: ErrorValue| format!("{:?}", Value::Error(value));
+    let calcext = r#"xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" office:value-type="string" calcext:value-type="error""#;
+    // Excel: the code in office:string-value, the localized text shown.
+    let excel = r##"office:value-type="error" office:string-value="#N/A""##;
+    assert_eq!(error_cell(excel, "#N/D"), error(ErrorValue::Na));
+    let excel = r##"office:value-type="error" office:string-value="#DIV/0!""##;
+    assert_eq!(error_cell(excel, "#DIV/0!"), error(ErrorValue::Div0));
+    // LibreOffice: an empty office:string-value and the code shown.
+    let libreoffice = format!(r#"{calcext} office:string-value="""#);
+    assert_eq!(error_cell(&libreoffice, "#NULL!"), error(ErrorValue::Null));
+    assert_eq!(
+        error_cell(&libreoffice, "Err:509"),
+        error(ErrorValue::Other("Err:509".to_owned()))
+    );
+    assert_eq!(error_cell(calcext, "#REF!"), error(ErrorValue::Ref));
+    let bare = r#"office:value-type="error""#;
+    assert_eq!(error_cell(bare, "#NAME?"), error(ErrorValue::Name));
+}
+
+// Spec §9.3: every row of every Sheet of the ods of Excel and LibreOffice
+// reads.
+#[test]
+fn the_rows_of_excel_and_libreoffice_read() {
+    let files = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files");
+    let mut cells = 0_usize;
+    for folder in ["excel", "libreoffice"] {
+        for entry in std::fs::read_dir(format!("{files}/{folder}")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|extension| extension != "ods") {
+                continue;
+            }
+            let file = std::fs::File::open(&path).unwrap();
+            let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+            for index in 0..reader.sheets().unwrap().len() {
+                reader.select_sheet(index).unwrap();
+                loop {
+                    match reader.next_row() {
+                        Ok(Some(row)) => cells += row.cells().count(),
+                        Ok(None) => break,
+                        Err(error) => panic!("{}: {error}", path.display()),
+                    }
+                }
+            }
+        }
+    }
+    assert!(cells > 10_000, "{cells}");
+}
+
+// ODF 1.4 Part 3 §19.389, Table 14; spec §9.3 (user decision in 6.12): a
+// void Cell is Empty even with text, and a value type outside the table is
+// broken.
+#[test]
+fn void_cells_are_empty_and_unknown_types_corrupt() {
+    let row = r#"<table:table-row><table:table-cell office:value-type="void"><text:p>shown</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="1"/></table:table-row>"#;
+    let rows = read_rows(row).unwrap();
+    assert_eq!(
+        rows.iter().map(values).collect::<Vec<_>>(),
+        [(0, vec![(1, Value::Number(1.0))])]
+    );
+    let unknown = cell_value(r#"office:value-type="xyz""#);
+    assert_eq!(unknown, Err(cellstream::ErrorKind::Corrupt));
 }
