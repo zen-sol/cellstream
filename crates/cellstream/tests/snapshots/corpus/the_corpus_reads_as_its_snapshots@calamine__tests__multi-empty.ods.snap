@@ -30,4 +30,3 @@ cell 0 10 0 Empty None s1
 cell 0 11 0 Empty None s1
 style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 12 0 String("zzz") None s3
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

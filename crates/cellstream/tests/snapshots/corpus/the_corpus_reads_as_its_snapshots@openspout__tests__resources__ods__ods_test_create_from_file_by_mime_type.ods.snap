@@ -23,4 +23,3 @@ cell 0 1 2 String("csv--23") None s0
 cell 0 2 0 String("csv--31") None s0
 cell 0 2 1 String("csv--32") None s0
 cell 0 2 2 String("csv--33") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

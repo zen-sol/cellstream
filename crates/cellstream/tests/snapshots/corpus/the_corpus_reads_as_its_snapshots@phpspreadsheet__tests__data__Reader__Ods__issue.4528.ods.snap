@@ -279,5 +279,4 @@ cell 0 4 11 Empty None s26
 cell 0 4 12 Empty None s26
 cell 0 4 13 Empty None s26
 cell 0 4 14 Empty None s26
-… 11258 more lines, 11235 Cells, sha256 f5b5ea15f2a09216c1d2d44f3063602ac9b3b98e4740b402dabbf3d71da36418
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+… 11383 more lines, 11235 Cells, sha256 46bcb29d95fce40d826d7a9627ec7e8f939a9c71240b16a3fb9200d18bd56040

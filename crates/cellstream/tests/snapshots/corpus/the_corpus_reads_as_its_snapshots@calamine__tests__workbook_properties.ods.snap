@@ -26,4 +26,3 @@ cell 0 2 1 Number(17.0) None s1
 style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("hh:mm:ss.00") }
 cell 0 3 0 Duration(Duration { micros: 36610123456 }) None s4
 cell 0 3 1 Number(18.0) None s1
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

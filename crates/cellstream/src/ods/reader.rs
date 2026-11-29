@@ -228,6 +228,29 @@ impl<R: Read + Seek> Reader<R> {
         })
     }
 
+    /// The merged ranges of the selected Sheet (spec §5.5, §9.3), after
+    /// its last row: in ods they come with the rows.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    /// or if an earlier error poisoned the Reader.
+    pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
+        self.check_poisoned()?;
+        let Some(sheet) = self.sheet.as_ref() else {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "merged_ranges needs a Sheet chosen with select_sheet",
+            ));
+        };
+        sheet.merges().ok_or_else(|| {
+            Error::new(
+                ErrorKind::Usage,
+                "merged_ranges comes after the last row of the Sheet",
+            )
+        })
+    }
+
     /// The Document Properties of the Workbook (spec §5.6), read from
     /// `meta.xml` the first time: all `None` without the part, and `None`
     /// for a field that cannot be read.
@@ -261,18 +284,6 @@ impl<R: Read + Seek> Reader<R> {
     }
 }
 
-/// The methods of the facade that ods reads in 6.14: until then they
-/// are not public here, and the facade gives `UnsupportedFormat`.
-#[expect(
-    clippy::unused_self,
-    reason = "the signatures of the facade, until 6.14 reads them"
-)]
-impl<R> Reader<R> {
-    pub(crate) fn merged_ranges(&mut self) -> Result<&[CellRange]> {
-        Err(not_yet("the merged ranges"))
-    }
-}
-
 impl<R> Reader<R> {
     /// The Style `id` of a Cell, holding only what differs from the default
     /// of the Workbook; an id that names no Style gives the default (spec
@@ -291,14 +302,6 @@ impl<R> Reader<R> {
 
 /// The Style of a Cell without format.
 static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
-
-/// The error for what the ods Reader does not read yet.
-fn not_yet(what: &str) -> Error {
-    Error::new(
-        ErrorKind::UnsupportedFormat,
-        format!("reading {what} of ods is not available yet"),
-    )
-}
 
 /// Bytes accounted for a Sheet besides its name, and for a hidden table
 /// style besides its name.

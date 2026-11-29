@@ -15,4 +15,3 @@ style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, u
 cell 0 0 0 String("INV-SEC-1") None s0
 cell 0 0 1 Number(125.5) None s0
 cell 0 0 2 Bool(true) None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

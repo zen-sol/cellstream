@@ -22,4 +22,3 @@ cell 0 1 2 Number(3.0) None s0
 cell 0 2 0 Number(0.0) None s0
 cell 0 2 1 Number(0.0) None s0
 cell 0 2 2 Number(0.0) None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

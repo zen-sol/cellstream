@@ -20,4 +20,8 @@ cell 0 1 1 Number(4.0) None s0
 cell 0 2 0 Number(5.0) None s0
 cell 0 2 1 Number(6.0) None s0
 cell 0 4 0 String("This workbook contains 4 sheets: Visible, Hidden, VeryHidden and Chart") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+sheet 1 Hidden Hidden
+width 1 0..=16383 77
+sheet 2 VeryHidden Hidden
+width 2 0..=16383 77
+sheet 3 Chart Visible

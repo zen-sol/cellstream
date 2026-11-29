@@ -17,4 +17,3 @@ cell 0 0 0 String("tab\tchar") None s0
 cell 0 1 0 String("two\ttabs\t") None s0
 cell 0 2 0 String("line\nbreak") None s0
 cell 0 3 0 String("a  b") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

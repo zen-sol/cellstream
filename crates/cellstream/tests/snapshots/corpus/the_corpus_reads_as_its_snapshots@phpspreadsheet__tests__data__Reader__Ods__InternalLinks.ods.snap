@@ -18,4 +18,9 @@ cell 0 1 0 String("link 1") None s0
 cell 0 2 0 String("link 2") None s0
 cell 0 3 0 String("link 3") None s0
 cell 0 4 0 String("link 4") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+sheet 1 Sheet2 Visible
+width 1 0..=16383 64
+sheet 2 My Sheet Visible
+width 2 0..=16383 64
+sheet 3 a.b Visible
+width 3 0..=16383 64

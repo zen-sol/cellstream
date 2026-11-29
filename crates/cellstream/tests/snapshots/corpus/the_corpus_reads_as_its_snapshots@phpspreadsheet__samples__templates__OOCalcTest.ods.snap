@@ -266,5 +266,4 @@ cell 0 17 5 Empty None s2
 style 47 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(false), italic: Some(false), underline: None, strikethrough: Some(false), color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: Some(false), rotation: Some(0), vertical_text: None, locked: Some(true), hidden: Some(false), number_format: None }
 cell 0 17 6 String("Test Column 1") None s47
 style 48 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(false), italic: Some(false), underline: None, strikethrough: Some(false), color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(General), v_align: Some(Bottom), wrap_text: Some(true), shrink_to_fit: Some(false), rotation: Some(0), vertical_text: None, locked: Some(true), hidden: Some(false), number_format: None }
-… 74 more lines, 58 Cells, sha256 577eb789a0c0ce68b24b0bd03786cf5ef190eb5abbee72841c55e481f468d4cb
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+… 253 more lines, 219 Cells, sha256 aa079f8d551eb0b27ae03933d8dbcaf520a728f0251070d92f2329a6fb476f5b

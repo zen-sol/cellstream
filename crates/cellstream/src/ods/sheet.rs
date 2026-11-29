@@ -13,8 +13,8 @@ use crate::row::{FormulaSource, RowBuffer};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, Style,
-    StyleId, Value,
+    CellRange, ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
+    Style, StyleId, Value,
 };
 
 /// The depth of a `table:table` of the spreadsheet: `office:document-content`,
@@ -60,6 +60,26 @@ pub(super) struct SheetReader<R> {
     widths_charge: Charge,
     /// The first row, met by `open` after the columns, for `next_row`.
     first_row: Option<Result<RowStart>>,
+    /// The spans of the current row, and the merged ranges of the rows read,
+    /// in the order of the file, accounted in the budget (spec §9.3, Q10).
+    spans: Vec<Span>,
+    spans_charge: Charge,
+    merges: Vec<CellRange>,
+    merges_charge: Charge,
+}
+
+/// Bytes accounted for one merged range (spec §5.5).
+const RANGE_ESTIMATE: usize = 12;
+
+/// A Cell of the current row that spans more than one Cell (ODF 1.4 Part 3
+/// §19.680, §19.682).
+struct Span {
+    /// The first column of the Cell and how many columns it repeats.
+    column: u64,
+    repeat: u64,
+    /// How many columns and rows it spans.
+    columns: u64,
+    rows: u64,
 }
 
 /// The attributes of a `table:table-row` (ODF 1.4 Part 3 §9.1.3).
@@ -77,6 +97,9 @@ struct CellState {
     column: u64,
     /// How many columns the Cell fills (ODF 1.4 Part 3 §19.679).
     repeat: u64,
+    /// The columns and rows it spans, if more than one Cell (§19.680,
+    /// §19.682).
+    span: Option<(u64, u64)>,
     kind: Option<String>,
     value: Option<String>,
     boolean: Option<String>,
@@ -305,6 +328,10 @@ impl<R: Read + Seek> SheetReader<R> {
             widths: Vec::new(),
             widths_charge: Charge::default(),
             first_row: None,
+            spans: Vec::new(),
+            spans_charge: Charge::default(),
+            merges: Vec::new(),
+            merges_charge: Charge::default(),
         };
         let read = reader
             .skip_to(position, budget)
@@ -395,6 +422,11 @@ impl<R: Read + Seek> SheetReader<R> {
         Ok(())
     }
 
+    /// The merged ranges of the table, once all its rows are read.
+    pub(super) fn merges(&self) -> Option<&[CellRange]> {
+        self.done.then_some(&self.merges[..])
+    }
+
     /// The column widths read by `open`.
     pub(super) fn widths(&self) -> ColumnWidths {
         ColumnWidths::from_pixels(self.widths.clone())
@@ -483,10 +515,7 @@ impl<R: Read + Seek> SheetReader<R> {
                         {
                             self.text.clear();
                             let at = place(&self.sheet, self.next_index, Some(column));
-                            let repeat = repeated(&element, "number-columns-repeated", at)?;
-                            let mut state = open_cell(&element, self.depth, column, styles)?;
-                            state.repeat = repeat;
-                            cell = Some(state);
+                            cell = Some(open_cell(&element, (self.depth, column), styles, at)?);
                         }
                     } else if element.is(TABLE_NS, "table-column") {
                         // Spec §5.4: the columns come before the rows.
@@ -521,6 +550,7 @@ impl<R: Read + Seek> SheetReader<R> {
                     } else if row_depth == Some(depth) {
                         self.drop_pending(budget);
                         let index = self.next_index;
+                        self.add_merges(index, rows_repeat, budget)?;
                         self.next_index = index.saturating_add(rows_repeat);
                         if !row.is_empty() {
                             self.copies = rows_repeat - 1;
@@ -552,6 +582,16 @@ impl<R: Read + Seek> SheetReader<R> {
         row: &mut RowBuffer,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
+        // Spec §9.3 (Q10): the span counts even if the Cell is not present.
+        if let Some((columns, rows)) = state.span {
+            self.spans_charge.add(budget, size_of::<Span>())?;
+            self.spans.push(Span {
+                column: state.column,
+                repeat: state.repeat,
+                columns,
+                rows,
+            });
+        }
         let text = std::mem::take(&mut self.text);
         let finished = self.place_cell(state, text.as_str(), styles, row, budget);
         self.text = text;
@@ -684,6 +724,59 @@ impl<R: Read + Seek> SheetReader<R> {
         Ok(())
     }
 
+    /// Adds the merged ranges of the spans of the row at `first_row`, which
+    /// repeats `rows_repeat` times: one per repetition of the row and of
+    /// the Cell (spec §9.3, Q10, user decision in 6.14).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a range past the grid,
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the ranges do not fit.
+    fn add_merges(
+        &mut self,
+        first_row: u64,
+        rows_repeat: u64,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let spans = std::mem::take(&mut self.spans);
+        self.spans_charge.clear(budget);
+        // Each repetition adds a range or stops past the grid, so the
+        // loops end within the grid or the budget.
+        for row in (0..rows_repeat).map(|copy| first_row.saturating_add(copy)) {
+            for span in &spans {
+                for column in (0..span.repeat).map(|copy| span.column.saturating_add(copy)) {
+                    let last_row = row.saturating_add(span.rows - 1);
+                    let last_column = column.saturating_add(span.columns - 1);
+                    let range = u32::try_from(row)
+                        .ok()
+                        .zip(u32::try_from(last_row).ok().filter(|&last| last <= MAX_ROW))
+                        .zip(u16::try_from(column).ok())
+                        .zip(
+                            u16::try_from(last_column)
+                                .ok()
+                                .filter(|&last| u64::from(last) <= MAX_COLUMN),
+                        )
+                        .and_then(|(((first_row, last_row), first), last)| {
+                            CellRange::new(first_row, first, last_row, last)
+                        })
+                        .ok_or_else(|| {
+                            fault(
+                                &self.sheet,
+                                row,
+                                Some(column),
+                                "a merged range is past the grid",
+                            )
+                        })?;
+                    self.merges_charge.add(budget, RANGE_ESTIMATE)?;
+                    self.merges.push(range);
+                }
+            }
+        }
+        self.spans = spans;
+        self.spans.clear();
+        Ok(())
+    }
+
     /// Starts the row `start` in `row`; how many rows it fills.
     fn begin_row(&mut self, start: &RowStart, row: &mut RowBuffer) -> u64 {
         self.row_style = start.style;
@@ -718,6 +811,10 @@ impl<R: Read + Seek> SheetReader<R> {
         self.columns = Vec::new();
         self.widths_charge.clear(budget);
         self.widths = Vec::new();
+        self.spans_charge.clear(budget);
+        self.spans = Vec::new();
+        self.merges_charge.clear(budget);
+        self.merges = Vec::new();
     }
 }
 
@@ -969,6 +1066,20 @@ fn row_start(element: &Element<'_>, styles: &CellStyles, at: Location) -> Result
     Ok(RowStart { style, repeat })
 }
 
+/// The columns and rows that the `table:table-cell` `element` spans, at
+/// `at` (ODF 1.4 Part 3 §19.680, §19.682), or `None` for one Cell (spec
+/// §9.3, Q10).
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for attributes that are not well formed or a
+/// span that is not a positive integer, like a repetition (spec §9.3).
+fn cell_span(element: &Element<'_>, at: Location) -> Result<Option<(u64, u64)>> {
+    let columns = repeated(element, "number-columns-spanned", at.clone())?;
+    let rows = repeated(element, "number-rows-spanned", at)?;
+    Ok((columns > 1 || rows > 1).then_some((columns, rows)))
+}
+
 /// The width in pixels of the `table:table-column` `element` (spec §9.3,
 /// Q11): 0 for §19.754 `table:visibility` `collapse` or `filter`, else the
 /// width of its style, if it has one.
@@ -1003,24 +1114,38 @@ fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<St
     Ok(name.map(|name| styles.id(&name)))
 }
 
-/// The Cell that `element`, a `table:table-cell`, opens at `column`.
+/// The Cell that `element`, a `table:table-cell` or a
+/// `table:covered-table-cell`, opens at `column`, the place `at`.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for attributes that are not well formed, or a
+/// repetition or a span that is not a positive integer.
 fn open_cell(
     element: &Element<'_>,
-    depth: usize,
-    column: u64,
+    (depth, column): (usize, u64),
     styles: &CellStyles,
+    at: Location,
 ) -> Result<CellState> {
     let owned = |name: &str, namespace: &str| -> Result<Option<String>> {
         Ok(element
             .attribute(Some(namespace), name)?
             .map(std::borrow::Cow::into_owned))
     };
+    let repeat = repeated(element, "number-columns-repeated", at.clone())?;
+    // Spec §9.3 (Q10): a covered Cell spans nothing.
+    let span = if element.is(TABLE_NS, "table-cell") {
+        cell_span(element, at)?
+    } else {
+        None
+    };
     // §19.730 table:style-name.
     let style = owned("style-name", TABLE_NS)?.map(|name| styles.id(&name));
     Ok(CellState {
         depth,
         column,
-        repeat: 1,
+        repeat,
+        span,
         kind: owned("value-type", OFFICE_NS)?,
         value: owned("value", OFFICE_NS)?,
         boolean: owned("boolean-value", OFFICE_NS)?,

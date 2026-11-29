@@ -12,4 +12,7 @@ property created Some(Timestamp { seconds: 1675866126 })
 property modified Some(Timestamp { seconds: 1675866290 })
 sheet 0 工作表1 Visible
 width 0 0 86
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+sheet 1 工作表2 Visible
+width 1 0 86
+sheet 2 工作表3 Visible
+width 2 0 86

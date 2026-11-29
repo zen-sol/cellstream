@@ -18,4 +18,3 @@ cell 0 1 0 String("Value  With spaces") None s0
 cell 0 2 0 String("Value   With 3 spaces") None s0
 cell 0 3 0 String(" Value   With spaces before and after") None s0
 cell 0 4 0 String("  Value   With 2 spaces before and after  ") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

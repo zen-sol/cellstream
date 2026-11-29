@@ -15,4 +15,27 @@ style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, u
 cell 0 0 0 String("INV-SEC-1") None s0
 cell 0 0 1 Number(125.5) None s0
 cell 0 0 2 Bool(true) None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+sheet 1 Indented Visible
+cell 1 0 0 String("INV-SEC-1") None s0
+cell 1 0 1 Number(125.5) None s0
+cell 1 0 2 Bool(true) None s0
+sheet 2 Space Visible
+cell 2 0 0 String("INV-SEC-1") None s0
+cell 2 0 1 Number(125.5) None s0
+cell 2 0 2 Bool(true) None s0
+sheet 3 Tab Visible
+cell 3 0 0 String("INV-SEC-1") None s0
+cell 3 0 1 Number(125.5) None s0
+cell 3 0 2 Bool(true) None s0
+sheet 4 Carriage return Visible
+cell 4 0 0 String("INV-SEC-1") None s0
+cell 4 0 1 Number(125.5) None s0
+cell 4 0 2 Bool(true) None s0
+sheet 5 Line feed Visible
+cell 5 0 0 String("INV-SEC-1") None s0
+cell 5 0 1 Number(125.5) None s0
+cell 5 0 2 Bool(true) None s0
+sheet 6 Mixed Visible
+cell 6 0 0 String("INV-SEC-1") None s0
+cell 6 0 1 Number(125.5) None s0
+cell 6 0 2 Bool(true) None s0

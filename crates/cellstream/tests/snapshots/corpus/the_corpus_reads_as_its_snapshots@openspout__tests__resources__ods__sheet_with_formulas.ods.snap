@@ -25,4 +25,3 @@ cell 0 2 0 Number(11.0) None s0
 cell 0 2 1 Number(21.0) None s0
 cell 0 2 2 Number(32.0) Some("=A3+B3") s0
 cell 0 2 3 Number(41.0) Some("=B2+B3") s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

@@ -18,4 +18,4 @@ style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, u
 cell 0 1 0 Number(12.0) None s1
 cell 0 1 1 Number(4.0) Some("=6-B1") s0
 cell 0 1 2 Number(3.0) Some("=A2/B2") s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
+merge 0 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 2 }

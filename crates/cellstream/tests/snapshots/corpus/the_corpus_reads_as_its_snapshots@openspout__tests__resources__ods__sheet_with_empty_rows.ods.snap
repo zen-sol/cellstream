@@ -23,4 +23,3 @@ cell 0 4 2 String("ods--53") None s1
 cell 0 5 0 String("ods--61") None s0
 cell 0 5 1 String("ods--62") None s0
 cell 0 5 2 String("ods--63") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet

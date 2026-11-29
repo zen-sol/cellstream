@@ -17,4 +17,3 @@ cell 0 0 1 String(" 1 space before and after") None s0
 cell 0 0 2 String("2 spaces after  ") None s0
 cell 0 0 3 String("  2 spaces before") None s0
 cell 0 0 4 String("3 spaces   in the middle\nand 2 spaces  in the middle") None s0
-error UnsupportedFormat: reading the merged ranges of ods is not available yet
