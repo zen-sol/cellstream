@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/calamine/tests/merged_cells.ods
 ---
-error UnsupportedFormat: reading Ods is not available yet
+error UnsupportedFormat: reading the Document Properties of ods is not available yet

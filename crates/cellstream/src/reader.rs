@@ -11,14 +11,14 @@ use crate::sheet_name::same_sheet_name;
 use crate::zip_source::ZipSource;
 use crate::{
     CellRange, DocumentProperties, Error, ErrorKind, Format, ReadOptions, Result, Row, RowRef,
-    Style, StyleId, csv, xls, xlsx,
+    Style, StyleId, csv, ods, xls, xlsx,
 };
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
 ///
 /// The File Format is recognised from the content, never from the name:
 /// csv must be declared with [`ReadOptions::format`]. csv, xlsx and xls are
-/// read; until the reader of ods exists, opening it gives
+/// read; of ods, only the Sheets for now: the rest gives
 /// [`ErrorKind::UnsupportedFormat`]. The methods need a source with
 /// [`Seek`]: a csv without one is read by [`csv::Reader`](crate::csv::Reader).
 ///
@@ -49,6 +49,8 @@ pub enum Reader<R> {
     Xlsx(xlsx::Reader<R>),
     /// An xls Workbook.
     Xls(xls::Reader<R>),
+    /// An ods Workbook.
+    Ods(ods::Reader<R>),
 }
 
 impl<R: Read + Seek> Reader<R> {
@@ -82,6 +84,7 @@ impl<R: Read + Seek> Reader<R> {
         match format {
             Format::Xlsx => Ok(Self::Xlsx(xlsx::Reader::open(source, options)?)),
             Format::Xls => Ok(Self::Xls(xls::Reader::open(source, options)?)),
+            Format::Ods => Ok(Self::Ods(ods::Reader::open(source, options)?)),
             other => Err(no_reader(other)),
         }
     }
@@ -97,6 +100,7 @@ impl<R: Read + Seek> Reader<R> {
             Self::Csv(reader) => reader.sheets(),
             Self::Xlsx(reader) => reader.sheets(),
             Self::Xls(reader) => reader.sheets(),
+            Self::Ods(reader) => reader.sheets(),
         }
     }
 
@@ -116,6 +120,7 @@ impl<R: Read + Seek> Reader<R> {
             Self::Csv(reader) => reader.select_sheet(sheet),
             Self::Xlsx(reader) => reader.select_sheet(sheet),
             Self::Xls(reader) => reader.select_sheet(sheet),
+            Self::Ods(reader) => reader.select_sheet(sheet),
         }
     }
 
@@ -136,6 +141,7 @@ impl<R: Read + Seek> Reader<R> {
             Self::Csv(reader) => reader.next_row(),
             Self::Xlsx(reader) => reader.next_row(),
             Self::Xls(reader) => reader.next_row(),
+            Self::Ods(reader) => reader.next_row(),
         }
     }
 
@@ -155,6 +161,7 @@ impl<R: Read + Seek> Reader<R> {
             Self::Csv(reader) => reader.properties(),
             Self::Xlsx(reader) => reader.properties(),
             Self::Xls(reader) => reader.properties(),
+            Self::Ods(reader) => reader.properties(),
         }
     }
 
@@ -170,6 +177,7 @@ impl<R: Read + Seek> Reader<R> {
             Self::Csv(reader) => reader.column_widths(),
             Self::Xlsx(reader) => reader.column_widths(),
             Self::Xls(reader) => reader.column_widths(),
+            Self::Ods(reader) => reader.column_widths(),
         }
     }
 
@@ -189,6 +197,7 @@ impl<R: Read + Seek> Reader<R> {
             Self::Csv(reader) => reader.merged_ranges(),
             Self::Xlsx(reader) => reader.merged_ranges(),
             Self::Xls(reader) => reader.merged_ranges(),
+            Self::Ods(reader) => reader.merged_ranges(),
         }
     }
 
@@ -294,6 +303,7 @@ impl<R> Reader<R> {
             Self::Csv(_) => Format::Csv,
             Self::Xlsx(_) => Format::Xlsx,
             Self::Xls(_) => Format::Xls,
+            Self::Ods(_) => Format::Ods,
         }
     }
 
@@ -305,6 +315,7 @@ impl<R> Reader<R> {
             Self::Csv(reader) => reader.style(id),
             Self::Xlsx(reader) => reader.style(id),
             Self::Xls(reader) => reader.style(id),
+            Self::Ods(reader) => reader.style(id),
         }
     }
 }

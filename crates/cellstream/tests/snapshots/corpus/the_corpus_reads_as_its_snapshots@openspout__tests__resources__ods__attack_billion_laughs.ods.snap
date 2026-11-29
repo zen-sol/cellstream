@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/openspout/tests/resources/ods/attack_billion_laughs.ods
 ---
-error UnsupportedFormat: reading Ods is not available yet
+error Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'content.xml', offset 2906)

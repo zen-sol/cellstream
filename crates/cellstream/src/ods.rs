@@ -6,6 +6,11 @@ mod reader;
 pub use self::reader::Reader;
 use crate::{Error, ErrorKind, Location};
 
+/// The namespaces of ODF 1.4 Part 3 §3.1.3, Table 1.
+const OFFICE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
+const STYLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
+const TABLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:table:1.0";
+
 /// The [`ErrorKind::Corrupt`] error of the part `part`, for `why`.
 fn corrupt(part: &str, why: &str) -> Error {
     Error::new(ErrorKind::Corrupt, format!("the ods is broken: {why}"))
