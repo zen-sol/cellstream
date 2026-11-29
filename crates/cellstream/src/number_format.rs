@@ -7,6 +7,9 @@
 //! < > =` and the space), so the built-in formats such as `# ?/?` would not
 //! parse: they are accepted here as literals, like quoted text.
 
+mod lcids;
+mod ods;
+
 use crate::serial::DateKind;
 use crate::{Error, ErrorKind, Result};
 
