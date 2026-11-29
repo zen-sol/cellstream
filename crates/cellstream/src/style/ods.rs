@@ -207,7 +207,7 @@ fn border_line(style: BorderStyle, fidelity: StyleFidelity) -> Result<&'static s
 }
 
 /// The declaration of the font `name` that a `style:font-name` cites
-/// (§16.23, §20.277). `svg:font-family` is a CSS font family (§19.528,
+/// (§16.23, §20.277). `svg:font-family` is a CSS font family (§19.532,
 /// CSS 2 §15.3.2): quoted, as Excel writes it, unless it is an identifier,
 /// with `\` before `"` and `\` (CSS 2 §4.3.7).
 #[cfg_attr(
