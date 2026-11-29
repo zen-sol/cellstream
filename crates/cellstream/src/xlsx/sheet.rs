@@ -10,7 +10,7 @@ use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
 use crate::columns::xlsx_pixels;
-use crate::iso8601::{self, digits};
+use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer, Shift};
@@ -988,7 +988,7 @@ fn iso_value(text: &str) -> Option<Value<'static>> {
         None => None,
     };
     let time = match time {
-        Some(time) => Some(iso_time(time)?),
+        Some(time) => Some(iso8601::time(time)?),
         None => None,
     };
     Some(match (date, time) {
@@ -1004,29 +1004,4 @@ fn iso_value(text: &str) -> Option<Value<'static>> {
         }
         (None, None) => return None,
     })
-}
-
-/// `hh:mm`, `hh:mm:ss` or `hh:mm:ss.fff…` (at most microseconds kept); a
-/// time zone is not allowed.
-fn iso_time(text: &str) -> Option<(u8, u8, u8, u32)> {
-    let (clock, fraction) = match text.split_once('.') {
-        Some((clock, fraction)) => (clock, Some(fraction)),
-        None => (text, None),
-    };
-    let mut parts = clock.split(':');
-    let hour = u8::try_from(digits(parts.next()?, 2)?).ok()?;
-    let minute = u8::try_from(digits(parts.next()?, 2)?).ok()?;
-    let second = match parts.next() {
-        Some(second) => u8::try_from(digits(second, 2)?).ok()?,
-        None if fraction.is_none() => 0,
-        None => return None,
-    };
-    if parts.next().is_some() || hour > 23 || minute > 59 || second > 59 {
-        return None;
-    }
-    let micros = match fraction {
-        None => 0,
-        Some(fraction) => iso8601::micros(fraction)?,
-    };
-    Some((hour, minute, second, micros))
 }

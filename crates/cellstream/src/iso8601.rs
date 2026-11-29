@@ -1,7 +1,7 @@
 //! The ISO 8601 pieces that the readers share: the `YYYY-MM-DD` dates of a
 //! `t="d"` Cell of xlsx ([ECMA-376-1] §18.17.4.1), of the W3CDTF dates of
-//! `docProps/core.xml` ([ECMA-376-2] §8.3.4) and of the Type Inference of
-//! csv (spec §9.4).
+//! `docProps/core.xml` ([ECMA-376-2] §8.3.4), of the Type Inference of csv
+//! (spec §9.4) and of the `office:date-value` of ods (spec §9.3).
 
 use crate::Date;
 
@@ -33,6 +33,31 @@ pub(super) fn digits(text: &str, len: usize) -> Option<u32> {
     } else {
         None
     }
+}
+
+/// `hh:mm`, `hh:mm:ss` or `hh:mm:ss.fff…` (at most microseconds kept); a
+/// time zone is not allowed.
+pub(super) fn time(text: &str) -> Option<(u8, u8, u8, u32)> {
+    let (clock, fraction) = match text.split_once('.') {
+        Some((clock, fraction)) => (clock, Some(fraction)),
+        None => (text, None),
+    };
+    let mut parts = clock.split(':');
+    let hour = u8::try_from(digits(parts.next()?, 2)?).ok()?;
+    let minute = u8::try_from(digits(parts.next()?, 2)?).ok()?;
+    let second = match parts.next() {
+        Some(second) => u8::try_from(digits(second, 2)?).ok()?,
+        None if fraction.is_none() => 0,
+        None => return None,
+    };
+    if parts.next().is_some() || hour > 23 || minute > 59 || second > 59 {
+        return None;
+    }
+    let micros = match fraction {
+        None => 0,
+        Some(fraction) => micros(fraction)?,
+    };
+    Some((hour, minute, second, micros))
 }
 
 /// The microseconds of the fraction of a second after the `.`: at least one
