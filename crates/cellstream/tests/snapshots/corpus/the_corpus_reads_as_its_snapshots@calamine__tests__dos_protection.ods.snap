@@ -11,4 +11,4 @@ property last_modified_by None
 property created None
 property modified None
 sheet 0 Sheet1 Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+error Corrupt: the ods is broken: a Cell is past the grid of 1,048,576 rows by 16,384 columns (sheet 'Sheet1', cell XFE1, part 'content.xml')

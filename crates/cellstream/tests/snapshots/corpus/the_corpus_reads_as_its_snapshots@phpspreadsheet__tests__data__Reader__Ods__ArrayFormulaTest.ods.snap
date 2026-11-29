@@ -11,4 +11,47 @@ property last_modified_by None
 property created Some(Timestamp { seconds: 1645909093 })
 property modified Some(Timestamp { seconds: 1646475800 })
 sheet 0 Sheet1 Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+width 0 0..=7 85
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 4 Number(-0.841470984807896) Some("=SIN({-1,0,1,2})") s0
+cell 0 0 5 Number(0.0) None s0
+cell 0 0 6 Number(0.841470984807896) None s0
+cell 0 0 7 Number(0.909297426825682) None s0
+cell 0 1 1 Number(8.0) Some("={2,3}*{4;5}") s0
+cell 0 1 2 Number(12.0) None s0
+cell 0 2 1 Number(10.0) None s0
+cell 0 2 2 Number(15.0) None s0
+cell 0 2 4 Number(0.909297426825682) Some("=MAX(SIN({-1,0,1,2}))") s0
+cell 0 4 0 Number(2.0) None s0
+cell 0 4 1 Number(3.0) None s0
+cell 0 4 3 Number(4.0) Some("=A5:B5*A5:A6") s0
+cell 0 4 4 Number(6.0) None s0
+cell 0 5 0 Number(4.0) None s0
+cell 0 5 1 Number(5.0) None s0
+cell 0 5 3 Number(8.0) None s0
+cell 0 5 4 Number(12.0) None s0
+cell 0 7 0 Number(3.0) None s0
+cell 0 7 1 Number(4.0) None s0
+cell 0 7 3 Number(9.0) Some("=A8:B8*A8:A9") s0
+cell 0 7 4 Number(12.0) None s0
+cell 0 8 0 Number(5.0) None s0
+cell 0 8 1 Number(6.0) None s0
+cell 0 8 3 Number(15.0) None s0
+cell 0 8 4 Number(20.0) None s0
+cell 0 10 0 Number(4.0) None s0
+cell 0 10 1 Number(5.0) None s0
+cell 0 10 3 Number(16.0) Some("=A11:B11*A11:A12") s0
+cell 0 10 4 Number(20.0) None s0
+cell 0 11 0 Number(6.0) None s0
+cell 0 11 1 Number(7.0) None s0
+cell 0 11 3 Number(24.0) None s0
+cell 0 11 4 Number(30.0) None s0
+cell 0 13 0 Number(5.0) None s0
+cell 0 13 1 Number(6.0) None s0
+cell 0 13 3 Number(25.0) Some("=A14:B14*A14:A15") s0
+cell 0 13 4 Number(30.0) None s0
+cell 0 14 0 Number(7.0) None s0
+cell 0 14 1 Number(8.0) None s0
+cell 0 14 3 Number(35.0) None s0
+cell 0 14 4 Number(42.0) None s0
+error UnsupportedFormat: reading the merged ranges of ods is not available yet

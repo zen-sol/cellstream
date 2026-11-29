@@ -11,4 +11,24 @@ property last_modified_by None
 property created Some(Timestamp { seconds: 1770800914 })
 property modified Some(Timestamp { seconds: 1770815706 })
 sheet 0 Sheet1 Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+width 0 0..=1 85
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$$-1009]#,##0.00;[Red]-[$$-1009]#,##0.00") }
+cell 0 0 0 Number(1.23) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("CAD") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$£-809]#,##0.00;[Red]-[$£-809]#,##0.00") }
+cell 0 1 0 Number(2.23) None s2
+cell 0 1 1 String("GBP") None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$￥-411]#,##0;[Red]-[$￥-411]#,##0") }
+cell 0 2 0 Number(3.23) None s3
+cell 0 2 1 String("JPY") None s1
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$￥-804]#,##0.00;[Red]-[$￥-804]#,##0.00") }
+cell 0 3 0 Number(4.23) None s4
+cell 0 3 1 String("Chinese") None s1
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$$-409]#,##0.00;[Red]-[$$-409]#,##0.00") }
+cell 0 4 0 Number(6.23) None s5
+cell 0 4 1 String("USD") None s1
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00 [$€-40C];[Red]-#,##0.00 [$€-40C]") }
+cell 0 5 0 Number(7.23) None s6
+cell 0 5 1 String("EUR (France)") None s1
+error UnsupportedFormat: reading the merged ranges of ods is not available yet

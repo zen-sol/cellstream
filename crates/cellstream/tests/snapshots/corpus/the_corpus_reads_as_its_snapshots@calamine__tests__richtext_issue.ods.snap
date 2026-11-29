@@ -11,4 +11,10 @@ property last_modified_by Some("nabero ")
 property created Some(Timestamp { seconds: 1476785990 })
 property modified Some(Timestamp { seconds: 1530120879 })
 sheet 0 datatypes Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+width 0 0 75
+width 0 1..=1023 64
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("abc") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
+cell 0 5 0 Empty None s1
+error UnsupportedFormat: reading the merged ranges of ods is not available yet

@@ -11,4 +11,19 @@ property last_modified_by Some("Last Modifier")
 property created Some(Timestamp { seconds: 1705307400 })
 property modified Some(Timestamp { seconds: 1718893320 })
 sheet 0 Sheet1 Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+width 0 0 138
+width 0 1..=1023 86
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yyyy") }
+cell 0 0 0 Date(Date { year: 2021, month: 1, day: 1 }) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Number(15.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yyyy hh:mm AM/PM") }
+cell 0 1 0 DateTime(DateTime { date: Date { year: 2021, month: 1, day: 1 }, hour: 10, minute: 10, second: 10, microsecond: 0 }) None s2
+cell 0 1 1 Number(16.0) None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("hh:mm:ss") }
+cell 0 2 0 Duration(Duration { micros: 36610000000 }) None s3
+cell 0 2 1 Number(17.0) None s1
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("hh:mm:ss.00") }
+cell 0 3 0 Duration(Duration { micros: 36610123456 }) None s4
+cell 0 3 1 Number(18.0) None s1
+error UnsupportedFormat: reading the merged ranges of ods is not available yet

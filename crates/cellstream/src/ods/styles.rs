@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Read, Seek};
 
+use super::columns::{ColumnSheet, Written};
 use super::{OFFICE_NS, STYLE_NS, corrupt};
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
@@ -51,6 +52,8 @@ pub(super) struct StyleSheet {
     common: BTreeMap<String, (Properties, Option<String>)>,
     /// Each automatic style of `content.xml`, as `common`.
     automatic: Vec<(String, Properties, Option<String>)>,
+    /// The column styles of both parts, in their own charge.
+    columns: ColumnSheet,
     /// What `faces`, `common` and `automatic` hold in the Memory Budget.
     charge: Charge,
 }
@@ -89,6 +92,7 @@ impl StyleSheet {
         common.charge.clear(budget);
         if resolved.is_err() {
             common.data_styles.release(budget);
+            common.columns.release(budget);
         }
         resolved.map_err(|error| error.with_location(Location::default().with_part(STYLES)))
     }
@@ -116,6 +120,17 @@ impl StyleSheet {
     /// The data styles, for the automatic ones of `content.xml`.
     pub(super) fn data_styles(&mut self) -> &mut DataStyles {
         &mut self.data_styles
+    }
+
+    /// The column styles, for the automatic ones of `content.xml`.
+    pub(super) fn columns(&mut self) -> &mut ColumnSheet {
+        &mut self.columns
+    }
+
+    /// Takes the column styles, which [`finish`](Self::finish) does not
+    /// build.
+    pub(super) fn take_columns(&mut self) -> ColumnSheet {
+        std::mem::take(&mut self.columns)
     }
 
     /// The automatic cell style that `element`, a child of
@@ -242,6 +257,7 @@ impl StyleSheet {
         self.automatic.clear();
         self.charge.clear(budget);
         self.data_styles.release(budget);
+        self.columns.release(budget);
     }
 }
 
@@ -284,6 +300,8 @@ struct Common {
     named: BTreeMap<String, Named>,
     /// The data styles (§16.29), in their own charge.
     data_styles: DataStyles,
+    /// The column styles, in their own charge.
+    columns: ColumnSheet,
     /// What these hold in the Memory Budget.
     charge: Charge,
 }
@@ -300,6 +318,8 @@ struct Named {
 enum Open {
     Default,
     Named(String, Named),
+    /// A column style (spec §9.3, Q11).
+    Column(String, Written),
     /// A style that does not count: of another family, without a name, or
     /// repeating a name.
     Skipped,
@@ -351,6 +371,10 @@ impl Common {
                             let elements = match open.as_mut() {
                                 Some(Open::Default) => Some(&mut self.default),
                                 Some(Open::Named(_, named)) => Some(&mut named.elements),
+                                Some(Open::Column(_, written)) => {
+                                    written.child(&element)?;
+                                    None
+                                }
                                 Some(Open::Skipped) | None => None,
                             };
                             if let Some(elements) = elements {
@@ -369,7 +393,15 @@ impl Common {
                             in_styles = false;
                         }
                         3 => {
-                            if let Some(Open::Named(name, named)) = open.take() {
+                            let named = match open.take() {
+                                Some(Open::Column(name, written)) => {
+                                    self.columns.add_common(name, written, budget)?;
+                                    None
+                                }
+                                Some(Open::Named(name, named)) => Some((name, named)),
+                                _ => None,
+                            };
+                            if let Some((name, named)) = named {
                                 let strings = [&named.parent, &named.data_style]
                                     .into_iter()
                                     .flatten()
@@ -423,11 +455,15 @@ impl Common {
         }
         sheet.faces = std::mem::take(&mut self.faces);
         sheet.data_styles = std::mem::take(&mut self.data_styles);
+        sheet.columns = std::mem::take(&mut self.columns);
         Ok(sheet)
     }
 
     /// The style that `element`, a child of `office:styles`, opens.
     fn open(&self, element: &Element<'_>) -> Result<Open> {
+        if let Some((name, written)) = Written::open(element)? {
+            return Ok(Open::Column(name, written));
+        }
         let family = element.attribute(Some(STYLE_NS), "family")?;
         if family.as_deref() != Some("table-cell") {
             return Ok(Open::Skipped);

@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read, Seek};
 
+use super::columns::{ColumnStyles, Written};
 use super::meta::read_properties;
 use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
@@ -55,6 +56,9 @@ pub struct Reader<R> {
     poisoned: Option<Error>,
     /// The cell styles, in the Memory Budget for the life of the Reader.
     styles: CellStyles,
+    /// The widths of the column styles, in the Memory Budget for the life
+    /// of the Reader.
+    columns: ColumnStyles,
     /// The Document Properties, once read.
     properties: Option<DocumentProperties>,
 }
@@ -101,9 +105,10 @@ impl<R: Read + Seek> Reader<R> {
                 return Err(error);
             }
         };
-        let styles = sheet
-            .finish(&mut budget)
-            .map_err(|error| error.with_location(Location::default().with_part(CONTENT)))?;
+        let at_content = |error: Error| error.with_location(Location::default().with_part(CONTENT));
+        let columns = sheet.take_columns();
+        let styles = sheet.finish(&mut budget).map_err(at_content)?;
+        let columns = columns.finish(&mut budget).map_err(at_content)?;
         Ok(Self {
             zip,
             budget,
@@ -115,6 +120,7 @@ impl<R: Read + Seek> Reader<R> {
             row: RowBuffer::default(),
             poisoned: None,
             styles,
+            columns,
             properties: None,
         })
     }
@@ -190,12 +196,36 @@ impl<R: Read + Seek> Reader<R> {
         self.selected = None;
         let name = self.sheets.get(index).map_or("", SheetInfo::name);
         let position = self.positions.get(index).copied().unwrap_or_default();
-        // Spec §6: on ods choosing a Sheet costs a pass over `content.xml`.
-        let sheet = SheetReader::open(&mut self.zip, position, name, &mut self.budget)
-            .map_err(|error| error.with_location(Location::default().with_sheet(name)))?;
+        // Spec §6: on ods choosing a Sheet costs a pass over `content.xml`;
+        // spec §5.4: it reads the columns, which come before the rows.
+        let sheet = SheetReader::open(
+            &mut self.zip,
+            (position, name),
+            &self.styles,
+            &self.columns,
+            &mut self.budget,
+        )
+        .map_err(|error| error.with_location(Location::default().with_sheet(name)))?;
         self.sheet = Some(sheet);
         self.selected = Some(index);
         Ok(())
+    }
+
+    /// The explicit column widths of the selected Sheet (spec §5.4, §9.3),
+    /// at any time after `select_sheet`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
+    /// error poisoned the Reader.
+    pub fn column_widths(&mut self) -> Result<ColumnWidths> {
+        self.check_poisoned()?;
+        self.sheet.as_ref().map(SheetReader::widths).ok_or_else(|| {
+            Error::new(
+                ErrorKind::Usage,
+                "column_widths needs a Sheet chosen with select_sheet",
+            )
+        })
     }
 
     /// The Document Properties of the Workbook (spec §5.6), read from
@@ -238,10 +268,6 @@ impl<R: Read + Seek> Reader<R> {
     reason = "the signatures of the facade, until 6.14 reads them"
 )]
 impl<R> Reader<R> {
-    pub(crate) fn column_widths(&mut self) -> Result<ColumnWidths> {
-        Err(not_yet("the column widths"))
-    }
-
     pub(crate) fn merged_ranges(&mut self) -> Result<&[CellRange]> {
         Err(not_yet("the merged ranges"))
     }
@@ -448,6 +474,8 @@ enum OpenStyle {
     Cell(Automatic),
     /// A table style, and whether it hides its table (spec §9.3, Q9).
     Table(String, bool),
+    /// A column style (spec §9.3, Q11).
+    Column(String, Written),
 }
 
 impl OpenStyle {
@@ -456,6 +484,9 @@ impl OpenStyle {
     fn open(element: &Element<'_>, sheet: &StyleSheet) -> Result<Option<Self>> {
         if let Some(cell) = sheet.open_automatic(element)? {
             return Ok(Some(Self::Cell(cell)));
+        }
+        if let Some((name, written)) = Written::open(element)? {
+            return Ok(Some(Self::Column(name, written)));
         }
         // ODF 1.4 Part 3 §16.2 style:style, §19.476 style:family.
         let family = element.attribute(Some(STYLE_NS), "family")?;
@@ -478,6 +509,7 @@ impl OpenStyle {
                 }
                 Ok(())
             }
+            Self::Column(_, written) => written.child(element),
         }
     }
 
@@ -492,6 +524,7 @@ impl OpenStyle {
             Self::Cell(cell) => sheet.add_automatic(cell, budget),
             Self::Table(name, true) => hidden.add(name, budget),
             Self::Table(_, false) => Ok(()),
+            Self::Column(name, written) => sheet.columns().add_automatic(name, written, budget),
         }
     }
 }

@@ -11,4 +11,26 @@ property last_modified_by None
 property created Some(Timestamp { seconds: 1463678483 })
 property modified Some(Timestamp { seconds: 1463682023 })
 sheet 0 Sheet1 Visible
-error UnsupportedFormat: reading the column widths of ods is not available yet
+width 0 0 149
+width 0 1..=2 151
+width 0 3 140
+width 0 4 139
+style 0 Style { font: Font { name: Some("Calibri"), size: Some(12.0), bold: Some(false), italic: Some(false), underline: None, strikethrough: Some(false), color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yyyy") }
+cell 0 0 0 DateTime(DateTime { date: Date { year: 2016, month: 5, day: 19 }, hour: 16, minute: 39, second: 0, microsecond: 0 }) None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(12.0), bold: Some(false), italic: Some(false), underline: None, strikethrough: Some(false), color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy") }
+cell 0 0 1 DateTime(DateTime { date: Date { year: 2016, month: 5, day: 19 }, hour: 16, minute: 39, second: 0, microsecond: 0 }) None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: Some(12.0), bold: Some(false), italic: Some(false), underline: None, strikethrough: Some(false), color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm/dd/yyyy hh:mm:ss") }
+cell 0 0 2 DateTime(DateTime { date: Date { year: 2016, month: 5, day: 19 }, hour: 16, minute: 39, second: 0, microsecond: 0 }) None s2
+style 3 Style { font: Font { name: Some("Calibri"), size: Some(12.0), bold: Some(false), italic: Some(false), underline: None, strikethrough: Some(false), color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy hh:mm AM/PM") }
+cell 0 0 3 DateTime(DateTime { date: Date { year: 2016, month: 5, day: 19 }, hour: 16, minute: 39, second: 0, microsecond: 0 }) None s3
+style 4 Style { font: Font { name: Some("Calibri"), size: Some(12.0), bold: Some(false), italic: Some(false), underline: None, strikethrough: Some(false), color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
+cell 0 0 4 DateTime(DateTime { date: Date { year: 2016, month: 5, day: 19 }, hour: 16, minute: 39, second: 0, microsecond: 0 }) None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("hh:mm") }
+cell 0 1 0 Duration(Duration { micros: 41340000000 }) None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("hh:mm:ss") }
+cell 0 1 1 Duration(Duration { micros: 48225000000 }) None s6
+cell 0 1 2 Duration(Duration { micros: 5025000000 }) None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("hh:mm:ss AM/PM") }
+cell 0 1 3 Duration(Duration { micros: 5025000000 }) None s7
+cell 0 1 4 Duration(Duration { micros: 48225000000 }) None s7
+error UnsupportedFormat: reading the merged ranges of ods is not available yet

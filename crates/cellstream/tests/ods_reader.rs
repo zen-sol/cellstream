@@ -921,6 +921,200 @@ fn the_formula_of_a_matrix_is_only_in_its_anchor() {
     );
 }
 
+/// A column style named `name` of width `width`, for `office:styles` or
+/// `office:automatic-styles`.
+fn column_style(name: &str, width: &str) -> String {
+    format!(
+        r#"<style:style style:name="{name}" style:family="table-column"><style:table-column-properties style:column-width="{width}"/></style:style>"#
+    )
+}
+
+/// The widths in pixels of the columns `columns` of the first Sheet of
+/// the package `file`, right after `select_sheet`.
+fn widths_of(file: Cursor<Vec<u8>>, columns: &[u16]) -> cellstream::Result<Vec<Option<u16>>> {
+    let mut reader = ods::Reader::open(file, ReadOptions::default())?;
+    reader.select_sheet(0)?;
+    let widths = reader.column_widths()?;
+    Ok(columns
+        .iter()
+        .map(|&column| widths.get_pixels(column))
+        .collect())
+}
+
+// Spec §9.3 (Q11): each `table:table-column` (ODF 1.4 Part 3 §9.1.6) with a
+// style that has `style:column-width` (§20.254) gives its width, in pixels
+// at 96 DPI rounded to the pixel, for all the columns it repeats up to the
+// end of the grid; `table:visibility="collapse"` (§19.754) is 0; a column
+// without a width, or with a style that does not exist, has none.
+#[test]
+fn column_widths_come_from_the_styles_of_the_columns() {
+    let styles = [
+        ("co1", "1in"),
+        ("co2", "1.69333333333333cm"),
+        ("co3", "72pt"),
+        ("co4", "25.4mm"),
+        ("co5", "6pc"),
+        ("co6", "100px"),
+        ("co7", "0.6075in"),
+    ]
+    .map(|(name, width)| column_style(name, width))
+    .concat()
+        + r#"<style:style style:name="co8" style:family="table-column"><style:table-column-properties fo:break-before="auto"/></style:style>"#;
+    let column = |style: &str, more: &str| {
+        format!(r#"<table:table-column table:style-name="{style}" {more}/>"#)
+    };
+    let columns = [
+        column("co1", r#"table:number-columns-repeated="2""#),
+        "<table:table-column/>".to_owned(),
+        column("co2", ""),
+        column("co3", r#"table:visibility="collapse""#),
+        column("co4", ""),
+        column("co5", r#"table:visibility="filter""#),
+        column("co6", ""),
+        column("co7", ""),
+        column("co8", ""),
+        column("nope", ""),
+        column("co1", r#"table:number-columns-repeated="20000""#),
+    ]
+    .concat();
+    let rows = format!("<table:table-row>{}</table:table-row>", number(1, ""));
+    let file = package(&styles, &table("A", &format!("{columns}{rows}")));
+    assert_eq!(
+        widths_of(file, &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16_383]).unwrap(),
+        [
+            Some(96),
+            Some(96),
+            None,
+            Some(64),
+            Some(0),
+            Some(96),
+            Some(0),
+            Some(100),
+            Some(58),
+            None,
+            None,
+            Some(96),
+            Some(96),
+        ]
+    );
+}
+
+// Spec §9.3 (user decision in 6.14): the column styles follow the rules of
+// the cell styles: the common ones of `styles.xml` with their parents, the
+// chain stopping at a parent that does not exist or already met; an
+// automatic style has a common parent, and wins over a common style with
+// its name.
+#[test]
+fn column_styles_inherit_their_width() {
+    let style = |name: &str, parent: &str, properties: &str| {
+        format!(
+            r#"<style:style style:name="{name}" style:family="table-column" style:parent-style-name="{parent}">{properties}</style:style>"#
+        )
+    };
+    let wide = r#"<style:table-column-properties style:column-width="1in"/>"#;
+    let common = [
+        style("base", "", wide),
+        style("child", "base", ""),
+        style("grandchild", "child", ""),
+        style("orphan", "missing", ""),
+        style("a", "b", ""),
+        style("b", "a", ""),
+        style("shadowed", "", wide),
+    ]
+    .concat();
+    let part = format!(
+        r#"<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"><office:styles><style:default-style style:family="table-column"><style:table-column-properties style:column-width="2in"/></style:default-style>{common}</office:styles></office:document-styles>"#
+    );
+    let automatic = [
+        style("auto", "grandchild", ""),
+        style("shadowed", "", ""),
+        column_style("own", "50px").replace(
+            "table-column\"",
+            "table-column\" style:parent-style-name=\"base\"",
+        ),
+    ]
+    .concat();
+    let names = [
+        "base",
+        "child",
+        "grandchild",
+        "orphan",
+        "a",
+        "auto",
+        "shadowed",
+        "own",
+    ];
+    let columns = names
+        .map(|name| format!(r#"<table:table-column table:style-name="{name}"/>"#))
+        .concat();
+    let file = package_with(&automatic, &table("A", &columns), &[("styles.xml", &part)]);
+    assert_eq!(
+        widths_of(file, &[0, 1, 2, 3, 4, 5, 6, 7]).unwrap(),
+        [
+            Some(96),
+            Some(96),
+            Some(96),
+            None,
+            None,
+            Some(96),
+            None,
+            Some(50),
+        ]
+    );
+}
+
+// Spec §9.3 (user decision in 6.14): a column width that cannot be read is
+// Corrupt from select_sheet, for a column that uses it; spec §5.4: a
+// column after the rows is Corrupt from next_row, and the widths need a
+// Sheet.
+#[test]
+fn column_widths_that_cannot_be_read_are_corrupt() {
+    let styles = column_style("bad", "1em") + &column_style("good", "1in");
+    let column = |style: &str| format!(r#"<table:table-column table:style-name="{style}"/>"#);
+    let row = "<table:table-row><table:table-cell/></table:table-row>";
+    let file = package(&styles, &table("A", &format!("{}{row}", column("good"))));
+    assert_eq!(widths_of(file, &[0]).unwrap(), [Some(96)]);
+    let file = package(&styles, &table("A", &format!("{}{row}", column("bad"))));
+    let error = widths_of(file, &[0]).unwrap_err();
+    assert_eq!(error.kind(), cellstream::ErrorKind::Corrupt);
+    assert_eq!(error.location().sheet(), Some("A"));
+    assert!(error.to_string().contains("\"1em\""), "{error}");
+
+    let file = package(&styles, &table("A", &format!("{row}{}", column("good"))));
+    let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+    assert_eq!(
+        reader.column_widths().unwrap_err().kind(),
+        cellstream::ErrorKind::Usage
+    );
+    reader.select_sheet(0).unwrap();
+    assert_eq!(reader.column_widths().unwrap().iter().count(), 0);
+    let error = rows(&mut reader).unwrap_err();
+    assert_eq!(error.kind(), cellstream::ErrorKind::Corrupt);
+}
+
+// Spec §5.4, §9.3: the widths of A–J of the fixture `column-widths-*`, in
+// pixels as Excel shows them (tests/files/excel/README.md), from the ods of
+// Excel; LibreOffice converts them to other lengths when it opens the xlsx
+// (`0.1319in` for 12 px), read as written.
+#[test]
+fn the_column_widths_of_excel_and_libreoffice_read() {
+    for (folder, expected) in [
+        ("excel", [0, 6, 12, 19, 64, 75, 114, 355, 705, 1790]),
+        ("libreoffice", [0, 6, 13, 20, 64, 79, 121, 375, 745, 1790]),
+    ] {
+        let path = format!(
+            "{}/tests/files/{folder}/column-widths-calibri11.ods",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let file = std::fs::File::open(path).unwrap();
+        let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let widths = reader.column_widths().unwrap();
+        let pixels: Vec<_> = (0..10).map(|column| widths.get_pixels(column)).collect();
+        assert_eq!(pixels, expected.map(Some), "{folder}");
+    }
+}
+
 /// The Document Properties of a package whose `meta.xml` has `meta` in
 /// `office:meta`.
 fn properties(meta: &str) -> cellstream::Result<DocumentProperties> {
