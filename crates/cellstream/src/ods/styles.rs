@@ -2,14 +2,16 @@
 //! `styles.xml`, with their inheritance (ODF 1.4 Part 3 §16.2, §16.4; spec
 //! §5.3, §9.3).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::{OFFICE_NS, STYLE_NS, corrupt};
 use crate::memory::{Charge, MemoryBudget};
+use crate::number_format::from_ods::DataStyles;
 use crate::style::difference;
 use crate::style::from_ods::{Properties, font_face};
-use crate::xml_reader::{OwnedElement, XmlEvent, XmlReader};
+use crate::xml_reader::{Element, OwnedElement, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{Location, Result, Style, StyleId};
 
@@ -56,6 +58,7 @@ impl CellStyles {
         };
         let built = read.and_then(|()| common.build(budget));
         common.charge.clear(budget);
+        common.data_styles.release(budget);
         built.map_err(|error| error.with_location(Location::default().with_part(STYLES)))
     }
 
@@ -82,6 +85,8 @@ struct Common {
     default: Vec<OwnedElement>,
     /// Each `style:style` of the family `table-cell`, by name.
     named: BTreeMap<String, Named>,
+    /// The data styles (§16.29), in their own charge.
+    data_styles: DataStyles,
     /// What these hold in the Memory Budget.
     charge: Charge,
 }
@@ -89,6 +94,8 @@ struct Common {
 /// A common cell style as written.
 struct Named {
     parent: Option<String>,
+    /// `style:data-style-name` (§19.473.3).
+    data_style: Option<String>,
     elements: Vec<OwnedElement>,
 }
 
@@ -135,34 +142,13 @@ impl Common {
                         // §16.2 style:style, §16.4 style:default-style,
                         // §19.480 style:family.
                         3 if in_styles => {
-                            let family = element.attribute(Some(STYLE_NS), "family")?;
-                            let cell = family.as_deref() == Some("table-cell");
-                            open = Some(if !cell {
-                                Open::Skipped
-                            } else if element.is(STYLE_NS, "default-style") {
-                                Open::Default
-                            } else if element.is(STYLE_NS, "style") {
-                                let name = element.attribute(Some(STYLE_NS), "name")?;
-                                match name {
-                                    // ODF 1.4 Part 3 §19.502.2: one name per
-                                    // family; the first wins (my choice).
-                                    Some(name) if !self.named.contains_key(name.as_ref()) => {
-                                        let parent = element
-                                            .attribute(Some(STYLE_NS), "parent-style-name")?
-                                            .map(std::borrow::Cow::into_owned);
-                                        Open::Named(
-                                            name.into_owned(),
-                                            Named {
-                                                parent,
-                                                elements: Vec::new(),
-                                            },
-                                        )
-                                    }
-                                    _ => Open::Skipped,
-                                }
-                            } else {
-                                Open::Skipped
-                            });
+                            // §16.29 a data style, read to its end.
+                            if let Some(opening) = DataStyles::opening(&element)? {
+                                self.data_styles.read(opening, xml, budget)?;
+                                depth -= 1;
+                                continue;
+                            }
+                            open = Some(self.open(&element)?);
                         }
                         4 => {
                             let elements = match open.as_mut() {
@@ -187,9 +173,13 @@ impl Common {
                         }
                         3 => {
                             if let Some(Open::Named(name, named)) = open.take() {
-                                let parent = named.parent.as_ref().map_or(0, String::len);
+                                let strings = [&named.parent, &named.data_style]
+                                    .into_iter()
+                                    .flatten()
+                                    .map(String::len)
+                                    .sum::<usize>();
                                 self.charge
-                                    .add(budget, name.len() + parent + ENTRY_ESTIMATE)?;
+                                    .add(budget, name.len() + strings + ENTRY_ESTIMATE)?;
                                 self.named.insert(name, named);
                             }
                         }
@@ -215,10 +205,10 @@ impl Common {
             self.resolve(name, &base, &mut resolved)?;
         }
         // Spec §9.3: the default style with the common style "Default".
-        let default = resolved
-            .get("Default")
-            .map_or(&base, |found| &found.properties)
-            .style();
+        let default = resolved.get("Default").map_or_else(
+            || self.style(&base, None),
+            |found| self.style(&found.properties, found.data_style),
+        );
         let mut styles = CellStyles {
             styles: vec![Style::default()],
             ..CellStyles::default()
@@ -227,8 +217,10 @@ impl Common {
             .charge
             .add(budget, size_of::<Style>() + ENTRY_ESTIMATE)?;
         for (name, found) in resolved {
-            let style = difference(found.properties.style(), &default);
-            let strings = style.font.name.as_ref().map_or(0, String::len) + name.len();
+            let style = difference(self.style(&found.properties, found.data_style), &default);
+            let strings = style.font.name.as_ref().map_or(0, String::len)
+                + style.number_format.as_ref().map_or(0, String::len)
+                + name.len();
             if let Err(error) = styles
                 .charge
                 .add(budget, size_of::<Style>() + strings + ENTRY_ESTIMATE)
@@ -245,6 +237,51 @@ impl Common {
         Ok(styles)
     }
 
+    /// The style that `element`, a child of `office:styles`, opens.
+    fn open(&self, element: &Element<'_>) -> Result<Open> {
+        let family = element.attribute(Some(STYLE_NS), "family")?;
+        if family.as_deref() != Some("table-cell") {
+            return Ok(Open::Skipped);
+        }
+        if element.is(STYLE_NS, "default-style") {
+            return Ok(Open::Default);
+        }
+        if !element.is(STYLE_NS, "style") {
+            return Ok(Open::Skipped);
+        }
+        match element.attribute(Some(STYLE_NS), "name")? {
+            // ODF 1.4 Part 3 §19.502.2: one name per family; the first wins
+            // (my choice).
+            Some(name) if !self.named.contains_key(name.as_ref()) => {
+                let parent = element
+                    .attribute(Some(STYLE_NS), "parent-style-name")?
+                    .map(Cow::into_owned);
+                let data_style = element
+                    .attribute(Some(STYLE_NS), "data-style-name")?
+                    .map(Cow::into_owned);
+                let named = Named {
+                    parent,
+                    data_style,
+                    elements: Vec::new(),
+                };
+                Ok(Open::Named(name.into_owned(), named))
+            }
+            _ => Ok(Open::Skipped),
+        }
+    }
+
+    /// The full Style of `properties` with the Number Format of the data
+    /// style `data_style`: General without one, or for one that is missing
+    /// (spec §5.3.1).
+    fn style(&self, properties: &Properties, data_style: Option<&str>) -> Style {
+        let mut style = properties.style();
+        style.number_format = Some(match data_style {
+            Some(name) => self.data_styles.number_format(name),
+            None => "General".to_owned(),
+        });
+        style
+    }
+
     /// The properties of the common style `name` with its parents, into
     /// `resolved`. The chain stops at a parent that does not exist or that
     /// it has already met (spec §9.3, user decision in 6.11).
@@ -252,7 +289,7 @@ impl Common {
         &'a self,
         name: &'a str,
         base: &Properties,
-        resolved: &mut BTreeMap<&'a str, Resolved>,
+        resolved: &mut BTreeMap<&'a str, Resolved<'a>>,
     ) -> Result<()> {
         if resolved.contains_key(name) {
             return Ok(());
@@ -260,6 +297,7 @@ impl Common {
         let mut chain = vec![name];
         let mut met = BTreeSet::from([name]);
         let mut start = base;
+        let mut data_style = None;
         // The style met again, which ends a cycle.
         let mut again = None;
         while let Some(parent) = chain
@@ -276,6 +314,7 @@ impl Common {
             // members: its properties do not stand for its parents.
             if let Some(found) = resolved.get(parent).filter(|found| !found.cyclic) {
                 start = &found.properties;
+                data_style = found.data_style;
                 break;
             }
             chain.push(parent);
@@ -287,27 +326,38 @@ impl Common {
                 for element in &named.elements {
                     properties.apply(element, &self.faces)?;
                 }
+                // Spec §9.3 (user decision in 6.11): inherited.
+                data_style = named.data_style.as_deref().or(data_style);
             }
             // Without a cycle, each parent of the chain is resolved too.
             if again.is_none() && position > 0 {
-                links.push((*link, properties.clone()));
+                links.push((*link, properties.clone(), data_style));
             }
         }
-        for (link, properties) in links {
+        for (link, properties, data_style) in links {
             resolved.entry(link).or_insert(Resolved {
                 properties,
+                data_style,
                 cyclic: false,
             });
         }
         let cyclic = again == Some(name);
-        resolved.insert(name, Resolved { properties, cyclic });
+        resolved.insert(
+            name,
+            Resolved {
+                properties,
+                data_style,
+                cyclic,
+            },
+        );
         Ok(())
     }
 }
 
-/// The properties of a common style with its parents, and whether the
-/// style is on a cycle of parents.
-struct Resolved {
+/// The properties and the data style of a common style with its parents,
+/// and whether the style is on a cycle of parents.
+struct Resolved<'a> {
     properties: Properties,
+    data_style: Option<&'a str>,
     cyclic: bool,
 }
