@@ -7,6 +7,7 @@ mod emit;
 mod functions;
 #[rustfmt::skip]
 mod ods_functions;
+mod open_formula;
 mod parser;
 #[cfg(test)]
 mod tests;
@@ -47,6 +48,35 @@ fn ods_function_name(name: &str) -> Option<&'static str> {
         .ok()
         .and_then(|index| ods_functions::RENAMED.get(index))
         .map(|(_, open_formula)| *open_formula)
+}
+
+/// The Excel name of `word`, the name of a function called in OpenFormula
+/// (spec §9.3): the inverse of the table, and where two Excel names give
+/// the same OpenFormula name, the newer, a future function, as Excel reads
+/// it (user decision 6.6); `COM.MICROSOFT.X` is `X` for a function of the
+/// lists of §9.1, and `_xlfn.X` for `ANCHORARRAY` and `SINGLE`, which read
+/// as `#` and `@`. Any other name stays as written.
+fn excel_function_name(word: &str) -> String {
+    let upper = word.to_ascii_uppercase();
+    if let Some(bare) = upper.strip_prefix("COM.MICROSOFT.") {
+        if functions::FUNCTIONS.binary_search(&bare).is_ok() || future_function(bare).is_some() {
+            return bare.to_owned();
+        }
+        return [ANCHOR_ARRAY, SINGLE]
+            .into_iter()
+            .find(|prefixed| prefixed.strip_prefix("_xlfn.") == Some(bare))
+            .unwrap_or(word)
+            .to_owned();
+    }
+    let mut excel = ods_functions::RENAMED
+        .iter()
+        .filter(|(_, open_formula)| *open_formula == upper)
+        .map(|(excel, _)| *excel);
+    match (excel.next(), excel.next()) {
+        (Some(one), Some(other)) if future_function(one).is_none() => other.to_owned(),
+        (Some(one), _) => one.to_owned(),
+        (None, _) => word.to_owned(),
+    }
 }
 
 /// The most UTF-16 code units of a Formula after its `=`, of a text constant
@@ -162,6 +192,13 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
     if shift != Shift::default() {
         move_references(&mut formula.expr, shift)?;
     }
+    finish_reading(formula)
+}
+
+/// The text of `formula`, parsed from a file, in Canonical Formula Syntax,
+/// after the rewrites of reading (spec §5.2); `None` if it refers to another
+/// Workbook.
+fn finish_reading(mut formula: Formula) -> Option<String> {
     as_read(&mut formula.expr);
     walk(&formula.expr, &mut |kind| {
         if is_external(kind) {
@@ -172,6 +209,69 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
     })
     .ok()?;
     Some(emit::canonical(&formula))
+}
+
+/// The Formula of `text`, the OpenFormula of a `table:formula` after its
+/// namespace prefix, in Canonical Formula Syntax with its `=`; `None` if it
+/// cannot be translated (spec §9.3).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by the ods Reader from 6.13")
+)]
+pub(crate) fn from_ods(text: &str) -> Option<String> {
+    // ODF 1.4 Part 4 §5.2: an optional `=`, then an optional second `=`
+    // that forces the recalculation, which Excel does not have.
+    let body = text
+        .strip_prefix('=')
+        .map_or(text, |rest| rest.strip_prefix('=').unwrap_or(rest));
+    let xlsx = open_formula::to_xlsx(body)?;
+    // A LF is the CR LF of the grammar, as in xlsx (spec §9.1).
+    let mut text = String::with_capacity(xlsx.len() + 1);
+    text.push('=');
+    let mut after_cr = false;
+    for c in xlsx.chars() {
+        if c == '\n' && !after_cr {
+            text.push('\r');
+        }
+        text.push(c);
+        after_cr = c == '\r';
+    }
+    let mut formula = parser::parse(&text).ok()?;
+    calls_mut(&mut formula.expr, &mut |call| {
+        // User decision 6.6: Excel reads BETADIST(x;α;β;A;B;cumulative) as
+        // BETA.DIST(x,α,β,cumulative,A,B).
+        if call.name == "BETADIST" && call.args.len() == 6 {
+            "BETA.DIST".clone_into(&mut call.name);
+            let cumulative = call.args.remove(5);
+            call.args.insert(3, cumulative);
+        }
+    });
+    finish_reading(formula)
+}
+
+/// Calls `visit` on every call in `expr`, outer calls first.
+fn calls_mut(expr: &mut Expr, visit: &mut impl FnMut(&mut Call)) {
+    match expr {
+        Expr::Operand(operand) => match &mut operand.kind {
+            OperandKind::Call(call) => {
+                visit(call);
+                for argument in &mut call.args {
+                    if let Argument::Expr(inner) = argument {
+                        calls_mut(inner, visit);
+                    }
+                }
+            }
+            OperandKind::Paren(inner) | OperandKind::Single(inner) => calls_mut(inner, visit),
+            _ => {}
+        },
+        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => calls_mut(expr, visit),
+        Expr::Infix { first, rest } => {
+            calls_mut(first, visit);
+            for (_, operand) in rest {
+                calls_mut(operand, visit);
+            }
+        }
+    }
 }
 
 /// The text of a Formula read from a binary file, with its `=`, as Excel

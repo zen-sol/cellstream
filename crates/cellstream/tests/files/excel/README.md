@@ -115,7 +115,7 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 - `COM.MICROSOFT.X` torna `X`; `COM.MICROSOFT.ANCHORARRAY([.E1])` e `COM.MICROSOFT.SINGLE([.A1:.A3])` tornano `_xlfn.ANCHORARRAY(E1)` e `A1:A3` con l'implicit intersection, cioè `E1#` e `@A1:A3`.
 - Riferimenti: `[.#REF!]` → `#REF!`, `[Altro_foglio.#REF!]` → `Altro_foglio!#REF!`, `[.A1]:[.#REF!]` → `A1:#REF!`, il 3D `['data'.A1:'S3'.B2]` → `'data:S3'!A1:B2`, `[data.A1]:INDEX(…)` → `data!A1:INDEX(…)`.
 - Nomi: `$$Rate` → `Rate`, `$$my.rate` → `my.rate`, `'data'.$$Local` → `data!Local`. Excel scrive `$$` davanti a ogni nome, anche a un `Identifier`.
-- Spazi e a capo restano come sono (`SUM( [.A1]; [.A2] )` → `SUM( A1, A2 )`, `1+` LF `2`); `TRUE` e `FALSE` senza parentesi tornano Bool.
+- Spazi e a capo restano come sono (`SUM( [.A1]; [.A2] )` → `SUM( A1, A2 )`, `1+` LF `2`); `TRUE` e `FALSE` senza parentesi tornano Bool, `TRUE()` e `FALSE()` tornano chiamate.
 - Lo Sheet `Altro foglio`, che Excel ha rinominato `Altro_foglio` salvando l'ods, resta `Altro_foglio`.
 - `=LAMBDA(x,x+1)(1)` non arriva nell'ods: Excel salva la Cell senza `table:formula`.
 
