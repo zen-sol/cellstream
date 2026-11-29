@@ -93,6 +93,17 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 - Le parole chiave vengono spezzate sulle virgole in più `meta:keyword`, **con lo spazio iniziale**: `uno`, ` due`, ` tre`.
 - Author va in `meta:initial-creator`, LastAuthor in `dc:creator`.
 
+### Formule in ods (dialetto di Excel, `function-names` e `formulas`)
+
+[`ods-formulas-dump.txt`](ods-formulas-dump.txt), scritto da `python -I scripts/ods_function_names.py --dump`, mette accanto per ogni Formula il testo dell'`<f>` xlsx e il `table:formula` ods; è l'oracolo dell'emettitore OpenFormula ([Fase 6, 6.5](https://github.com/zen-sol/cellstream/issues/357)).
+
+- 143 funzioni cambiano nome (la tabella in `src/formula/ods_functions.rs`); più nomi Excel possono dare lo stesso nome OpenFormula: `CHIDIST` e `CHISQ.DIST.RT` danno entrambi `LEGACY.CHIDIST`, `NORM.DIST` e `NORMDIST` danno `NORMDIST`, mentre `CEILING.MATH` dà `CEILING` e `CEILING` dà `COM.MICROSOFT.CEILING`.
+- `BETA.DIST(x,α,β,cum)` diventa `BETADIST(x;α;β;0;1;cum)`: l'unica chiamata di cui Excel cambia gli argomenti.
+- Le costanti logiche restano `FALSE` e `TRUE`, senza parentesi; i parametri di `LET` e `LAMBDA` sono `_xlpm.x`.
+- `FORECAST.ETS`, `FORECAST.LINEAR`, `AMORDEGRC`, `GET.FIELD` e altri sette nomi escono come sono, anche se la Parte 4 §6 non li ha.
+- Uno Sheet `Altro foglio` diventa `table:name="Altro_foglio"`, e un riferimento a esso `[Altro_foglio.A1]`, senza `$`.
+- LibreOffice, convertendo la stessa xlsx ([libreoffice/function-names.ods](../libreoffice/function-names.ods)), fa il contrario per i nomi moderni: `COM.MICROSOFT.CEILING.MATH`, `COM.MICROSOFT.NORM.DIST`, e scrive in minuscolo con `_xlfn.` le funzioni che non conosce.
+
 ### Dialetto csv di Excel (impostazioni italiane)
 
 - Separatore = separatore di elenco di Windows (`;`), **anche con "CSV UTF-8"**, che aggiunge il BOM. La variante "CSV (delimitato da separatore di elenco)" è in cp1252 e sostituisce con `?` i caratteri che non ci stanno.
