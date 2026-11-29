@@ -941,6 +941,194 @@ function Build-ThemeColors {
     $wb.Close($false)
 }
 
+# --- function-names (phase 6, 6.2) -----------------------------------------
+# The names Excel gives each function in OpenFormula (COM.MICROSOFT.*,
+# LEGACY.*, ...): no public source has the table (spec §9.3, Q21). One call
+# per row of `functions` for every function of the function-list and of the
+# future function table of [MS-XLSX], read from the generated functions.rs:
+# A the name, B the formula as text, C the formula. Excel refuses a call with
+# too few or too many arguments, so the script tries 0, 1, 2, ... arguments
+# (constants, then ranges, then strings) until Excel takes it; the log lists what Excel stored and the
+# functions it refused at every count (macro-sheet functions, for instance).
+# Functions that reach the network, the cloud or the system sit in a branch
+# of IF(FALSE, ...) that Excel never evaluates.
+$FunctionsRs = Join-Path $PSScriptRoot '..\..\..\src\formula\functions.rs'
+function Get-FunctionNames {
+    $text = Get-Content -Raw -Encoding UTF8 $FunctionsRs
+    $list = [regex]::Match($text, '(?s)const FUNCTIONS: &\[&str\] = &\[(.*?)\n\];').Groups[1].Value
+    $future = [regex]::Match($text, '(?s)const FUTURE: &\[\(&str, Prefix\)\] = &\[(.*?)\n\];').Groups[1].Value
+    if (-not $list -or -not $future) { throw "function lists not found in $FunctionsRs" }
+    $names = @([regex]::Matches($list, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+    $names += @([regex]::Matches($future, '\("([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+    @($names | Sort-Object -Unique)
+}
+
+function Build-FunctionNames {
+    $guarded = @('CALL', 'REGISTER.ID', 'EXEC', 'EXECUTE', 'FILES', 'DIRECTORY', 'FOPEN', 'SEND.KEYS',
+        'RTD', 'PY', 'WEBSERVICE', 'FILTERXML', 'HYPERLINK', 'CUBEKPIMEMBER', 'CUBEMEMBER',
+        'CUBEMEMBERPROPERTY', 'CUBERANKEDMEMBER', 'CUBESET', 'CUBESETCOUNT', 'CUBEVALUE')
+    # Calls the arity search cannot find: a name where the grammar wants one.
+    $fixed = @{ 'LET' = '=LET(x,1,x)'; 'LAMBDA' = '=LAMBDA(x,x)'; 'PY' = '=IF(FALSE,PY("1",0))' }
+    # Constants first; then references (COUNTIF, OFFSET, the D functions
+    # want a range), then strings.
+    $argSets = @('1', 'Z1:Z2', '"a"')
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'functions'
+    $stored = @(); $refused = @()
+    $row = 1
+    foreach ($name in Get-FunctionNames) {
+        $candidates = if ($fixed.ContainsKey($name)) { @($fixed[$name]) } else {
+            foreach ($arg in $argSets) {
+                foreach ($n in 0..9) {
+                    $call = "$name(" + ((@($arg) * $n) -join ',') + ')'
+                    if ($guarded -contains $name) { "=IF(FALSE,$call)" } else { "=$call" }
+                }
+            }
+        }
+        $cell = $ws.Cells.Item($row, 3)
+        $taken = $null
+        foreach ($formula in $candidates) {
+            try { $cell.Formula2 = $formula; $taken = $formula; break } catch { }
+        }
+        if ($null -eq $taken) { $refused += $name; continue }
+        $ws.Cells.Item($row, 1).Formula = "'$name"
+        $ws.Cells.Item($row, 2).Formula = "'$taken"
+        $stored += [ordered]@{ row = $row; name = $name; typed = $taken; formula2 = $cell.Formula2 }
+        $row++
+    }
+    $log['functionNames'] = [ordered]@{ stored = $stored; refused = $refused }
+    Write-Host "  $($stored.Count) calls, $($refused.Count) functions refused"
+    Save-All $wb 'function-names' @('xlsx', 'ods')
+    $wb.Close($false)
+}
+
+# --- number-formats (phase 6, 6.2) -----------------------------------------
+# The data style Excel writes in ods for each Number Format, next to the same
+# format in xlsx: the oracle of the Number Format <-> data style translator
+# (spec §5.3, Q25-Q27). One format per row of `formats`: A the id, B the
+# format as text, C..F the values 1234.5678, -1234.5678, 0 and "abc" in that
+# format (the four sections). Covers the translated subset, the approximations
+# of `?`, `_x` and `*x`, languages and currencies, and formats outside the
+# subset (#350): Excel may refuse some, and the log says which. The log also
+# has the format Excel reports back for each row.
+function Build-NumberFormats {
+    $formats = [ordered]@{
+        'general'            = 'General'
+        'int'                = '0'
+        'dec2'               = '0.00'
+        'thousands'          = '#,##0'
+        'thousands-dec2'     = '#,##0.00'
+        'hash'               = '#'
+        'hash-dec'           = '#.##'
+        'leading-zeros'      = '000.0'
+        'scale-thousands'    = '#,##0,'
+        'scale-millions'     = '0.0,,'
+        'percent'            = '0%'
+        'percent-dec2'       = '0.00%'
+        'sci'                = '0.00E+00'
+        'sci-engineering'    = '##0.0E+0'
+        'sci-minus'          = '0.00E-00'
+        'fraction-1'         = '# ?/?'
+        'fraction-2'         = '# ??/??'
+        'fraction-quarters'  = '# ?/4'
+        'fraction-hundredths' = '# ??/100'
+        'fraction-improper'  = '?/?'
+        'text'               = '@'
+        'text-literal'       = '"text: "@'
+        'text-suffix'        = '@" suffix"'
+        'literal-quoted'     = '"EUR "0.00'
+        'literal-backslash'  = '\$0.00'
+        'literal-unit'       = '0.00" kg"'
+        'sections-2'         = '0;-0'
+        'sections-2-paren'   = '0;(0)'
+        'sections-2-red'     = '0.00;[Red]-0.00'
+        'sections-3'         = '0;-0;"zero"'
+        'sections-4'         = '0;-0;"zero";"text "@'
+        'sections-hide-all'  = ';;;'
+        'sections-empty-neg' = '0;;0'
+        'colors-4'           = '[Blue]0;[Red]-0;[Green]0;[Magenta]@'
+        'colors-other'       = '[Black]0;[White]-0;[Yellow]0;[Cyan]@'
+        'color-only'         = '[Red]0.00'
+        'condition-2'        = '[>100]0.00;[<=-100]-0.0;0'
+        'condition-scale'    = '[>=1000]#,##0,"K";0'
+        'condition-text'     = '[<0]"neg";[=0]"zero";0'
+        'date-dmy'           = 'd/m/yyyy'
+        'date-dmy-short'     = 'dd/mm/yy'
+        'date-iso'           = 'yyyy-mm-dd'
+        'date-mmm'           = 'd mmm yyyy'
+        'date-long'          = 'dddd d mmmm yyyy'
+        'date-ddd'           = 'ddd'
+        'date-mmm-yy'        = 'mmm-yy'
+        'date-mmmm'          = 'mmmm'
+        'date-yy'            = 'yy'
+        'date-default'       = 'mm-dd-yy'
+        'datetime-default'   = 'm/d/yy h:mm'
+        'datetime-iso'       = 'yyyy-mm-dd hh:mm:ss'
+        'datetime-ms'        = 'd/m/yyyy h:mm:ss.000'
+        'time-hm'            = 'h:mm'
+        'time-hms'           = 'hh:mm:ss'
+        'time-ampm'          = 'h:mm AM/PM'
+        'time-ampm-seconds'  = 'h:mm:ss am/pm'
+        'time-tenths'        = 'hh:mm:ss.0'
+        'time-ms'            = 'hh:mm:ss.000'
+        'time-ms-minutes'    = 'mm:ss.00'
+        'elapsed-h'          = '[h]:mm:ss'
+        'elapsed-h-short'    = '[h]:mm'
+        'elapsed-m'          = '[mm]:ss'
+        'elapsed-s'          = '[ss]'
+        'elapsed-ms'         = '[h]:mm:ss.00'
+        'pad-underscore'     = '0_);(0)'
+        'pad-accounting'     = '#,##0.00_);[Red](#,##0.00)'
+        'accounting-euro'    = '_-* #,##0.00 [$€-410]_-;-* #,##0.00 [$€-410]_-;_-* "-"?? [$€-410]_-;_-@_-'
+        'question-dec'       = '0.0??'
+        'question-int'       = '??0.0'
+        'fill-before'        = '*-0'
+        'fill-after'         = '0*.'
+        'lang-it-date'       = '[$-410]dddd d mmmm yyyy'
+        'lang-us-date'       = '[$-409]mmmm d, yyyy'
+        'lang-de-day'        = '[$-407]dddd'
+        'lang-ja-date'       = '[$-411]yyyy"年"m"月"d"日"'
+        'lang-unknown'       = '[$-1FFF]0.00'
+        'currency-euro-it'   = '[$€-410] #,##0.00'
+        'currency-dollar-us' = '[$$-409]#,##0.00'
+        'currency-pound-gb'  = '[$£-809]#,##0.00'
+        'currency-no-lcid'   = '[$€]#,##0.00'
+        'out-mmmmm'          = 'mmmmm'
+        'out-ap'             = 'h:mm A/P'
+        'out-dbnum'          = '[DBNum1]0'
+        'out-sysdate'        = '[$-F800]dddd, mmmm dd, yyyy'
+        'out-systime'        = '[$-F400]h:mm:ss AM/PM'
+        'out-era-ja'         = '[$-411]ggge"年"m"月"d"日"'
+        'out-buddhist'       = '[$-41E]bbbb'
+        'out-calendar'       = '[$-1010409]d/m/yyyy'
+        'out-condition-3'    = '[>100]0;[>10]0.0;[>1]0.00;@'
+    }
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'formats'
+    $back = @()
+    $row = 1
+    foreach ($id in $formats.Keys) {
+        $ws.Cells.Item($row, 1).Formula = "'$id"
+        $ws.Cells.Item($row, 2).Formula = "'" + $formats[$id]
+        Set-Value $ws.Cells.Item($row, 3) (1234.5678)
+        Set-Value $ws.Cells.Item($row, 4) (-1234.5678)
+        Set-Value $ws.Cells.Item($row, 5) (0.0)
+        Set-Value $ws.Cells.Item($row, 6) ('abc')
+        $range = $ws.Range($ws.Cells.Item($row, 3), $ws.Cells.Item($row, 6))
+        try {
+            Set-NumberFormat $range $formats[$id]
+            $back += [ordered]@{ row = $row; id = $id; numberFormat = (Get-NumberFormat $ws.Cells.Item($row, 3)) }
+        } catch {
+            $log.notes += "number-formats: Excel refused $id ($($formats[$id]))"
+            Write-Warning "number-formats: Excel refused $id"
+        }
+        $row++
+    }
+    $log['numberFormats'] = $back
+    $ws.Columns.Item(1).AutoFit() | Out-Null
+    $ws.Columns.Item(2).AutoFit() | Out-Null
+    Save-All $wb 'number-formats' @('xlsx', 'ods')
+    $wb.Close($false)
+}
+
 # --- properties ------------------------------------------------------------
 function Build-Properties {
     $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'properties'
@@ -1175,6 +1363,7 @@ $builders = [ordered]@{
     'sst-rich-continue' = ${function:Build-SstRichContinue}; 'formula-names' = ${function:Build-FormulaNames}
     'shared-formulas' = ${function:Build-SharedFormulas}; 'array-formulas' = ${function:Build-ArrayFormulas}
     'csv-probes' = ${function:Build-CsvProbes}
+    'function-names' = ${function:Build-FunctionNames}; 'number-formats' = ${function:Build-NumberFormats}
 }
 # A fixture that fails does not stop the others: its error and line go to
 # the log and to the screen, its open workbooks are closed, and the script
