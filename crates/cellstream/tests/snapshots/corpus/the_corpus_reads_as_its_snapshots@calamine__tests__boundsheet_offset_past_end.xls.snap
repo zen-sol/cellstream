@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/boundsheet_offset_past_end.xls
+---
+error Corrupt: the xls is broken: the first substream is not the Globals Substream

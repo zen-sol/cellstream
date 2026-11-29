@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/ods_tabs_line_breaks.ods
+---
+error UnsupportedFormat: reading Ods is not available yet

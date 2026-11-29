@@ -3,7 +3,7 @@
 //! - `corpus fetch`: downloads the files of `corpus/manifest.toml` missing
 //!   from `corpus/files/` and checks their sha256 (spec §12);
 //! - `corpus pin <owner/repo> [SPDX]`: pins a GitHub repo in the manifest,
-//!   with every xlsx, xlsm, xls and csv of its default branch; the license is
+//!   with every xlsx, xlsm, xls, ods and csv of its default branch; the license is
 //!   needed when GitHub cannot tell it;
 //! - `corpus compare`: compares the Values cellstream reads with the csv
 //!   export of `LibreOffice` (`CELLSTREAM_SOFFICE`), report in

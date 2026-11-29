@@ -1,0 +1,25 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/format_id_overrides_builtin.xls
+---
+property title None
+property subject None
+property author Some("openpyxl")
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1794436147 })
+property modified Some(Timestamp { seconds: 1794436147 })
+sheet 0 Лист_1 Visible
+width 0 0..=255 61
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Артикул") None s0
+cell 0 0 1 String("Остаток") None s0
+cell 0 1 0 String("V-RTLA02140") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000") }
+cell 0 1 1 Number(3.505) None s1
+cell 0 2 0 String("36501003") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0") }
+cell 0 2 1 Number(286.5) None s2
+cell 0 3 0 String("LA550") None s0
+cell 0 3 1 Number(5.0) None s0

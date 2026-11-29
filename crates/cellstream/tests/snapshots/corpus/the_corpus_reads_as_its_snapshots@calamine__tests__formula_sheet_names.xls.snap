@@ -1,0 +1,134 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/formula_sheet_names.xls
+---
+property title None
+property subject None
+property author Some("Alex Ley")
+property keywords None
+property description None
+property last_modified_by Some("Alex Ley")
+property created Some(Timestamp { seconds: 1793877656 })
+property modified Some(Timestamp { seconds: 1793877670 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Plain") None s0
+cell 0 0 1 Number(1.0) Some("=Plain!$A$1") s0
+cell 0 0 2 String("=Plain!$A$1") None s0
+cell 0 1 0 String("_under") None s0
+cell 0 1 1 Number(3.0) Some("=SUM(_under!$A$1:$A$2)") s0
+cell 0 1 2 String("=SUM(_under!$A$1:$A$2)") None s0
+cell 0 2 0 String("Sales.2024") None s0
+cell 0 2 1 Number(1.0) Some("=Sales.2024!$A$1") s0
+cell 0 2 2 String("=Sales.2024!$A$1") None s0
+cell 0 3 0 String("Ünicode") None s0
+cell 0 3 1 Number(3.0) Some("=SUM(Ünicode!$A$1:$A$2)") s0
+cell 0 3 2 String("=SUM(Ünicode!$A$1:$A$2)") None s0
+cell 0 4 0 String("Rates") None s0
+cell 0 4 1 Number(1.0) Some("=Rates!$A$1") s0
+cell 0 4 2 String("=Rates!$A$1") None s0
+cell 0 5 0 String("My Sheet") None s0
+cell 0 5 1 Number(3.0) Some("=SUM('My Sheet'!$A$1:$A$2)") s0
+cell 0 5 2 String("=SUM('My Sheet'!$A$1:$A$2)") None s0
+cell 0 6 0 String("Bob's") None s0
+cell 0 6 1 Number(1.0) Some("='Bob''s'!$A$1") s0
+cell 0 6 2 String("='Bob''s'!$A$1") None s0
+cell 0 7 0 String("a-b") None s0
+cell 0 7 1 Number(3.0) Some("=SUM('a-b'!$A$1:$A$2)") s0
+cell 0 7 2 String("=SUM('a-b'!$A$1:$A$2)") None s0
+cell 0 8 0 String("€uro") None s0
+cell 0 8 1 Number(1.0) Some("=€uro!$A$1") s0
+cell 0 8 2 String("='€uro'!$A$1") None s0
+cell 0 9 0 String("2024") None s0
+cell 0 9 1 Number(3.0) Some("=SUM(2024!$A$1:$A$2)") s0
+cell 0 9 2 String("=SUM('2024'!$A$1:$A$2)") None s0
+cell 0 10 0 String("A1") None s0
+cell 0 10 1 Number(1.0) Some("='A1'!$A$1") s0
+cell 0 10 2 String("='A1'!$A$1") None s0
+cell 0 11 0 String("XFD1") None s0
+cell 0 11 1 Number(3.0) Some("=SUM('XFD1'!$A$1:$A$2)") s0
+cell 0 11 2 String("=SUM('XFD1'!$A$1:$A$2)") None s0
+cell 0 12 0 String("XFE1") None s0
+cell 0 12 1 Number(1.0) Some("=XFE1!$A$1") s0
+cell 0 12 2 String("=XFE1!$A$1") None s0
+cell 0 13 0 String("R") None s0
+cell 0 13 1 Number(3.0) Some("=SUM(R!$A$1:$A$2)") s0
+cell 0 13 2 String("=SUM('R'!$A$1:$A$2)") None s0
+cell 0 14 0 String("C") None s0
+cell 0 14 1 Number(1.0) Some("=C!$A$1") s0
+cell 0 14 2 String("='C'!$A$1") None s0
+cell 0 15 0 String("RC") None s0
+cell 0 15 1 Number(3.0) Some("=SUM(RC!$A$1:$A$2)") s0
+cell 0 15 2 String("=SUM('RC'!$A$1:$A$2)") None s0
+cell 0 16 0 String("R2C3") None s0
+cell 0 16 1 Number(1.0) Some("='R2C3'!$A$1") s0
+cell 0 16 2 String("='R2C3'!$A$1") None s0
+cell 0 17 0 String("TRUE") None s0
+cell 0 17 1 Number(3.0) Some("=SUM(TRUE!$A$1:$A$2)") s0
+cell 0 17 2 String("=SUM('TRUE'!$A$1:$A$2)") None s0
+cell 0 18 0 String("SALES") None s0
+cell 0 18 1 Number(1.0) Some("=SALES!$A$1") s0
+cell 0 18 2 String("=SALES!$A$1") None s0
+cell 0 19 0 String("Q3 SALES") None s0
+cell 0 19 1 Number(3.0) Some("=SUM('Q3 SALES'!$A$1:$A$2)") s0
+cell 0 19 2 String("=SUM('Q3 SALES'!$A$1:$A$2)") None s0
+sheet 1 Plain Visible
+cell 1 0 0 Number(1.0) None s0
+cell 1 1 0 Number(2.0) None s0
+sheet 2 _under Visible
+cell 2 0 0 Number(1.0) None s0
+cell 2 1 0 Number(2.0) None s0
+sheet 3 Sales.2024 Visible
+cell 3 0 0 Number(1.0) None s0
+cell 3 1 0 Number(2.0) None s0
+sheet 4 Ünicode Visible
+cell 4 0 0 Number(1.0) None s0
+cell 4 1 0 Number(2.0) None s0
+sheet 5 Rates Visible
+cell 5 0 0 Number(1.0) None s0
+cell 5 1 0 Number(2.0) None s0
+sheet 6 My Sheet Visible
+cell 6 0 0 Number(1.0) None s0
+cell 6 1 0 Number(2.0) None s0
+sheet 7 Bob's Visible
+cell 7 0 0 Number(1.0) None s0
+cell 7 1 0 Number(2.0) None s0
+sheet 8 a-b Visible
+cell 8 0 0 Number(1.0) None s0
+cell 8 1 0 Number(2.0) None s0
+sheet 9 €uro Visible
+cell 9 0 0 Number(1.0) None s0
+cell 9 1 0 Number(2.0) None s0
+sheet 10 2024 Visible
+cell 10 0 0 Number(1.0) None s0
+cell 10 1 0 Number(2.0) None s0
+sheet 11 A1 Visible
+cell 11 0 0 Number(1.0) None s0
+cell 11 1 0 Number(2.0) None s0
+sheet 12 XFD1 Visible
+cell 12 0 0 Number(1.0) None s0
+cell 12 1 0 Number(2.0) None s0
+sheet 13 XFE1 Visible
+cell 13 0 0 Number(1.0) None s0
+cell 13 1 0 Number(2.0) None s0
+sheet 14 R Visible
+cell 14 0 0 Number(1.0) None s0
+cell 14 1 0 Number(2.0) None s0
+sheet 15 C Visible
+cell 15 0 0 Number(1.0) None s0
+cell 15 1 0 Number(2.0) None s0
+sheet 16 RC Visible
+cell 16 0 0 Number(1.0) None s0
+cell 16 1 0 Number(2.0) None s0
+sheet 17 R2C3 Visible
+cell 17 0 0 Number(1.0) None s0
+cell 17 1 0 Number(2.0) None s0
+sheet 18 TRUE Visible
+cell 18 0 0 Number(1.0) None s0
+cell 18 1 0 Number(2.0) None s0
+sheet 19 SALES Visible
+cell 19 0 0 Number(1.0) None s0
+cell 19 1 0 Number(2.0) None s0
+sheet 20 Q3 SALES Visible
+cell 20 0 0 Number(1.0) None s0
+cell 20 1 0 Number(2.0) None s0

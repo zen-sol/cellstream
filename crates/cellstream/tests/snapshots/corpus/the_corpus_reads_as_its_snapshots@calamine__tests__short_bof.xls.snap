@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/calamine/tests/short_bof.xls
+---
+error Corrupt: the xls is broken: a substream does not start with a BOF record

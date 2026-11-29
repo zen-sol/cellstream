@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/phpspreadsheet/tests/data/Reader/Ods/issue.4081.ods
+---
+error UnsupportedFormat: reading Ods is not available yet
