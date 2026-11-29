@@ -738,3 +738,62 @@ fn void_cells_are_empty_and_unknown_types_corrupt() {
     let unknown = cell_value(r#"office:value-type="xyz""#);
     assert_eq!(unknown, Err(cellstream::ErrorKind::Corrupt));
 }
+
+// ODF 1.4 Part 3 §19.619 table:default-cell-style-name; spec §9.3 (user
+// decision in 6.11): a Cell without table:style-name has the default cell
+// style of its row, otherwise of its column, otherwise the default; an
+// empty Cell is present when that style differs from the default (§9.0).
+#[test]
+fn cells_without_a_style_take_the_one_of_their_row_or_column() {
+    let styles = r#"<style:style style:name="ce1" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="ce2" style:family="table-cell"><style:text-properties fo:font-style="italic"/></style:style><style:style style:name="ce0" style:family="table-cell"/>"#;
+    let columns = r#"<table:table-column table:default-cell-style-name="ce1"/><table:table-columns><table:table-column table:number-columns-repeated="2"/></table:table-columns><table:table-column table:default-cell-style-name="ce2" table:number-columns-repeated="3"/>"#;
+    let rows = format!(
+        r#"<table:table-row>{}{}<table:table-cell/>{}<table:table-cell/><table:table-cell table:number-columns-repeated="5"/></table:table-row><table:table-row>{}</table:table-row><table:table-row table:default-cell-style-name="ce2">{}<table:table-cell table:style-name="ce1"/>{}</table:table-row>"#,
+        number(1, ""),
+        number(2, ""),
+        number(3, r#"table:style-name="ce0""#),
+        number(5, r#"table:number-columns-repeated="6""#),
+        number(7, ""),
+        number(8, r#"table:style-name="Missing""#),
+    );
+    let mut reader = reader(styles, &table("S", &format!("{columns}{rows}")), 0);
+    let rows = self::rows(&mut reader).unwrap();
+    // Each Cell as its column, whether it is Empty, and its style: B for
+    // bold, I for italic, - for the default.
+    let shape: Vec<Vec<(u16, bool, char)>> = rows
+        .iter()
+        .map(|row| {
+            row.cells()
+                .map(|(column, cell)| {
+                    let font = &reader.style(cell.style()).font;
+                    let style = match (font.bold, font.italic) {
+                        (Some(true), _) => 'B',
+                        (_, Some(true)) => 'I',
+                        _ => '-',
+                    };
+                    (column, cell.value() == Value::Empty, style)
+                })
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        shape,
+        [
+            vec![
+                (0, false, 'B'),
+                (1, false, '-'),
+                (3, false, '-'),
+                (4, true, 'I')
+            ],
+            vec![
+                (0, false, 'B'),
+                (1, false, '-'),
+                (2, false, '-'),
+                (3, false, 'I'),
+                (4, false, 'I'),
+                (5, false, 'I'),
+            ],
+            vec![(0, false, 'I'), (1, true, 'B'), (2, false, '-')],
+        ]
+    );
+}

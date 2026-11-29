@@ -42,6 +42,13 @@ pub(super) struct SheetReader<R> {
     /// for a present Cell, accounted in the budget.
     pending: Vec<Pending>,
     pending_charge: Charge,
+    /// The columns with a default cell style, in order, accounted in the
+    /// budget; and the columns of the table met so far.
+    columns: Vec<ColumnStyle>,
+    columns_charge: Charge,
+    column_count: u64,
+    /// The default cell style of the current row.
+    row_style: Option<StyleId>,
 }
 
 /// The Cell being read.
@@ -59,7 +66,8 @@ struct CellState {
     time: Option<String>,
     /// `calcext:value-type="error"`.
     calc_error: bool,
-    style: StyleId,
+    /// The style of its `table:style-name`.
+    style: Option<StyleId>,
 }
 
 /// The text of a Cell from its paragraphs (ODF 1.4 Part 3 §6.1; spec §9.3,
@@ -260,6 +268,10 @@ impl<R: Read + Seek> SheetReader<R> {
             text: CellText::default(),
             pending: Vec::new(),
             pending_charge: Charge::default(),
+            columns: Vec::new(),
+            columns_charge: Charge::default(),
+            column_count: 0,
+            row_style: None,
         };
         if let Err(error) = reader.skip_to(position, budget) {
             reader.release(budget);
@@ -346,30 +358,23 @@ impl<R: Read + Seek> SheetReader<R> {
                                 || element.is(TABLE_NS, "covered-table-cell"))
                         {
                             self.text.clear();
-                            let repeat = repeated(&element, "number-columns-repeated")?
-                                .ok_or_else(|| {
-                                    fault(
-                                        &self.sheet,
-                                        self.next_index,
-                                        Some(column),
-                                        "number-columns-repeated is not a positive integer",
-                                    )
-                                })?;
+                            let at = place(&self.sheet, self.next_index, Some(column));
+                            let repeat = repeated(&element, "number-columns-repeated", at)?;
                             let mut state = open_cell(&element, self.depth, column, styles)?;
                             state.repeat = repeat;
                             cell = Some(state);
                         }
+                    } else if element.is(TABLE_NS, "table-column") {
+                        // §9.1.6 table:table-column, before the rows.
+                        let at = place(&self.sheet, self.next_index, None);
+                        let repeat = repeated(&element, "number-columns-repeated", at)?;
+                        let style = default_style(&element, styles)?;
+                        self.add_column(repeat, style, budget)?;
                     } else if element.is(TABLE_NS, "table-row") {
                         // §9.1.3 table:table-row.
-                        rows_repeat =
-                            repeated(&element, "number-rows-repeated")?.ok_or_else(|| {
-                                fault(
-                                    &self.sheet,
-                                    self.next_index,
-                                    None,
-                                    "number-rows-repeated is not a positive integer",
-                                )
-                            })?;
+                        self.row_style = default_style(&element, styles)?;
+                        let at = place(&self.sheet, self.next_index, None);
+                        rows_repeat = repeated(&element, "number-rows-repeated", at)?;
                         row_depth = Some(self.depth);
                         row.start(u32::try_from(self.next_index).unwrap_or(u32::MAX));
                     }
@@ -424,24 +429,80 @@ impl<R: Read + Seek> SheetReader<R> {
         row: &mut RowBuffer,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let value = cell_value(state, self.text.as_str()).map_err(|error| {
+        let text = std::mem::take(&mut self.text);
+        let finished = self.place_cell(state, text.as_str(), styles, row, budget);
+        self.text = text;
+        finished
+    }
+
+    fn place_cell(
+        &mut self,
+        state: &CellState,
+        text: &str,
+        styles: &CellStyles,
+        row: &mut RowBuffer,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let value = cell_value(state, text).map_err(|error| {
             error.with_location(place(&self.sheet, self.next_index, Some(state.column)))
         })?;
+        let content = Content {
+            value: &value,
+            repeated: state.repeat > 1,
+        };
+        // Spec §9.3 (user decision in 6.11): the style of the Cell, else the
+        // default cell style of its row, else of its column.
+        if let Some(style) = state.style.or(self.row_style) {
+            let run = (state.column, state.repeat);
+            return self.place_run(run, style, &content, styles, row, budget);
+        }
+        let end = state.column.saturating_add(state.repeat);
+        let mut column = state.column;
+        let mut next = self.columns.partition_point(|range| range.end <= column);
+        while column < end {
+            let (until, style) = match self.columns.get(next).copied() {
+                Some(range) if range.first <= column => {
+                    next += 1;
+                    (range.end.min(end), range.style)
+                }
+                Some(range) => (range.first.min(end), StyleId::DEFAULT),
+                None => (end, StyleId::DEFAULT),
+            };
+            let run = (column, until - column);
+            self.place_run(run, style, &content, styles, row, budget)?;
+            column = until;
+        }
+        Ok(())
+    }
+
+    /// Adds `content` with `style` to `row` in the `run` of columns, its
+    /// first column and how many, if it is present (spec §9.0).
+    fn place_run(
+        &mut self,
+        (column, repeat): (u64, u64),
+        style: StyleId,
+        content: &Content<'_>,
+        styles: &CellStyles,
+        row: &mut RowBuffer,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let value = content.value;
         let formatted = styles
-            .style(state.style)
+            .style(style)
             .is_some_and(|found| *found != Style::default());
         let empty = matches!(value, Value::Empty);
         if empty && !formatted {
             return Ok(());
         }
         // Spec §9.0 (user decision in 6.12): repeated empty Cells with a
-        // Style wait for a present Cell after them in the row.
-        if empty && state.repeat > 1 {
+        // Style wait for a present Cell after them in the row; a repeated
+        // Cell counts as such in each run of its columns.
+        if empty && content.repeated {
             self.pending_charge.add(budget, size_of::<Pending>())?;
             self.pending.push(Pending {
-                column: state.column,
-                repeat: state.repeat,
-                style: state.style,
+                column,
+                repeat,
+                style,
             });
             return Ok(());
         }
@@ -462,7 +523,33 @@ impl<R: Read + Seek> SheetReader<R> {
         }
         self.pending_charge.clear(budget);
         // Spec §9.0: a repeated Cell with a Value is expanded.
-        at.push(row, state.column, state.repeat, &value, state.style, budget)
+        at.push(row, column, repeat, value, style, budget)
+    }
+
+    /// Adds the `repeat` columns of a `table:table-column` with the default
+    /// cell style `style` (ODF 1.4 Part 3 §9.1.6, §19.619).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the columns do not fit.
+    fn add_column(
+        &mut self,
+        repeat: u64,
+        style: Option<StyleId>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let first = self.column_count;
+        self.column_count = first.saturating_add(repeat);
+        // Past the grid no Cell is read (spec §9.0).
+        if let Some(style) = style.filter(|_| first <= MAX_COLUMN) {
+            self.columns_charge.add(budget, size_of::<ColumnStyle>())?;
+            self.columns.push(ColumnStyle {
+                first,
+                end: self.column_count,
+                style,
+            });
+        }
+        Ok(())
     }
 
     /// Drops the repeated empty Cells at the end of the row (spec §9.0).
@@ -488,7 +575,23 @@ impl<R: Read + Seek> SheetReader<R> {
         self.xml.release(budget);
         self.text.release(budget);
         self.drop_pending(budget);
+        self.columns_charge.clear(budget);
+        self.columns = Vec::new();
     }
+}
+
+/// The Value of a Cell, and whether its element repeats it.
+struct Content<'v> {
+    value: &'v Value<'v>,
+    repeated: bool,
+}
+
+/// The columns from `first` to before `end` with a default cell style.
+#[derive(Clone, Copy)]
+struct ColumnStyle {
+    first: u64,
+    end: u64,
+    style: StyleId,
 }
 
 /// The Value of the Cell `state` with the text `text` (ODF 1.4 Part 3
@@ -686,14 +789,35 @@ fn fault(sheet: &str, row: u64, column: Option<u64>, why: &str) -> Error {
         .with_location(place(sheet, row, column))
 }
 
-/// The repetition `name` of `element` (ODF 1.4 Part 3 §19.679, §19.681): 1
-/// without it, `None` if it is not a positive integer (§18.2; spec §9.0,
-/// user decision in 6.12).
-fn repeated(element: &Element<'_>, name: &str) -> Result<Option<u64>> {
-    Ok(match element.attribute(Some(TABLE_NS), name)? {
-        None => Some(1),
-        Some(text) => text.trim().parse::<u64>().ok().filter(|&count| count > 0),
-    })
+/// The repetition `name` of `element` (ODF 1.4 Part 3 §19.679, §19.681), 1
+/// without it.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] at `at` if it is not a positive integer (§18.2;
+/// spec §9.0, user decision in 6.12).
+fn repeated(element: &Element<'_>, name: &str, at: Location) -> Result<u64> {
+    let Some(text) = element.attribute(Some(TABLE_NS), name)? else {
+        return Ok(1);
+    };
+    text.trim()
+        .parse::<u64>()
+        .ok()
+        .filter(|&count| count > 0)
+        .ok_or_else(|| {
+            Error::new(
+                ErrorKind::Corrupt,
+                format!("the ods is broken: {name} {text:?} is not a positive integer"),
+            )
+            .with_location(at)
+        })
+}
+
+/// The style that the `table:default-cell-style-name` of `element` names
+/// (ODF 1.4 Part 3 §19.619).
+fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<StyleId>> {
+    let name = element.attribute(Some(TABLE_NS), "default-cell-style-name")?;
+    Ok(name.map(|name| styles.id(&name)))
 }
 
 /// The Cell that `element`, a `table:table-cell`, opens at `column`.
@@ -709,7 +833,7 @@ fn open_cell(
             .map(std::borrow::Cow::into_owned))
     };
     // §19.730 table:style-name.
-    let style = owned("style-name", TABLE_NS)?.map_or(StyleId::DEFAULT, |name| styles.id(&name));
+    let style = owned("style-name", TABLE_NS)?.map(|name| styles.id(&name));
     Ok(CellState {
         depth,
         column,
