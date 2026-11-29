@@ -8,10 +8,12 @@ Writes .specs/<NAME>.txt in the main clone (ignored by git, shared by the
 worktrees). The first line names the
 revision and the source; numbered headings start their line with the
 section number, so `grep -n "^2\\.4\\.265 " .specs/MS-XLS.txt` finds a
-section. The ECMA-376 parts need pypdf (`python -m pip install --user pypdf`).
+section. The ODF 1.4 parts come as HTML, the RelaxNG schemas as they
+are. The ECMA-376 parts need pypdf (`python -m pip install --user pypdf`).
 """
 
 import html
+import html.parser
 import io
 import re
 import subprocess
@@ -44,11 +46,23 @@ MS_DOCS = {
     "MS-OSHARED": OFFICE,
     "MS-DTYP": WINDOWS,
     "MS-UCODEREF": WINDOWS,
+    "MS-LCID": WINDOWS,
+    "MS-OODF3": OFFICE,
+    "MS-OODF13": OFFICE,
+    "MS-OODF14": OFFICE,
 }
 ECMA_BASE = "https://ecma-international.org/wp-content/uploads"
 ECMA_DOCS = {
     "ECMA-376-1": "ECMA-376-1_5th_edition_december_2016.zip",
     "ECMA-376-2": "ECMA-376-2_5th_edition_december_2021.zip",
+}
+ODF_BASE = "https://docs.oasis-open.org/office/OpenDocument/v1.4/os"
+ODF_DOCS = {
+    "ODF-1.4-2": "part2-packages/OpenDocument-v1.4-os-part2-packages.html",
+    "ODF-1.4-3": "part3-schema/OpenDocument-v1.4-os-part3-schema.html",
+    "ODF-1.4-4": "part4-formula/OpenDocument-v1.4-os-part4-formula.html",
+    "ODF-1.4-schema": "schemas/OpenDocument-v1.4-schema.rng",
+    "ODF-1.4-manifest-schema": "schemas/OpenDocument-v1.4-manifest-schema.rng",
 }
 
 
@@ -64,10 +78,10 @@ def latest_ms_docx(name):
     item = feed.split("<item>", 1)[1]
     revision = re.search(r"Revision:&lt;/b&gt; ([\d.]+)", item).group(1)
     docx = re.search(r'href="([^"]+\.docx)"', item).group(1)
-    # Older feeds still link a retired host that answers 409.
+    # Some feeds still link retired hosts, which answer 409 or 404.
     docx = docx.replace(
         "https://winprotocoldoc.blob.core.windows.net/productionwindowsarchives", WINDOWS
-    )
+    ).replace("https://msopenspecs.azureedge.net/files", OFFICE)
     return revision, docx.replace("[", "%5b").replace("]", "%5d")
 
 
@@ -105,6 +119,61 @@ def docx_text(data):
     return "\n".join(lines) + "\n"
 
 
+class HtmlText(html.parser.HTMLParser):
+    """The text of an XHTML page, one block per line, cells split by tabs.
+
+    The ODF headings carry their number in the text ("5.3 Value Types"),
+    so a heading line starts with it.
+    """
+
+    BLOCKS = {"p", "div", "li", "tr", "br", "pre", "table", "dt", "dd"}
+    BLOCKS |= {f"h{n}" for n in range(1, 7)}
+    SKIP = {"head", "style", "script"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.skipping = 0
+        self.pre = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self.skipping += 1
+        elif tag in self.BLOCKS:
+            self.parts.append("\n")
+        elif tag in ("td", "th"):
+            self.parts.append("\t")
+        if tag == "pre":
+            self.pre += 1
+
+    def handle_startendtag(self, tag, attrs):
+        if tag == "br":
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP:
+            self.skipping -= 1
+        elif tag in self.BLOCKS:
+            self.parts.append("\n")
+        if tag == "pre":
+            self.pre -= 1
+
+    def handle_data(self, data):
+        if not self.skipping:
+            self.parts.append(data if self.pre else re.sub(r"\s+", " ", data))
+
+    def text(self):
+        lines = (line.strip(" ") for line in "".join(self.parts).split("\n"))
+        return "\n".join(line for line in lines if line.strip()) + "\n"
+
+
+def html_text(data):
+    parser = HtmlText()
+    parser.feed(data.decode("utf8"))
+    parser.close()
+    return parser.text()
+
+
 def pdf_text(data):
     try:
         from pypdf import PdfReader
@@ -118,7 +187,7 @@ def pdf_text(data):
 
 def main(args):
     refresh = "--refresh" in args
-    known = list(MS_DOCS) + list(ECMA_DOCS)
+    known = list(MS_DOCS) + list(ECMA_DOCS) + list(ODF_DOCS)
     names = [a for a in args if not a.startswith("--")] or known
     unknown = [n for n in names if n not in known]
     if unknown:
@@ -136,6 +205,11 @@ def main(args):
                 revision, url = latest_ms_docx(name)
                 head = f"[{name}] revision {revision}, {url}"
                 text = docx_text(fetch(url))
+            elif name in ODF_DOCS:
+                url = f"{ODF_BASE}/{ODF_DOCS[name]}"
+                head = f"[{name}] OpenDocument v1.4 OASIS Standard, {url}"
+                data = fetch(url)
+                text = html_text(data) if url.endswith(".html") else data.decode("utf8")
             else:
                 url = f"{ECMA_BASE}/{ECMA_DOCS[name]}"
                 head = f"[{name}] {ECMA_DOCS[name].removesuffix('.zip')}, {url}"
