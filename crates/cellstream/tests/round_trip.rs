@@ -132,6 +132,26 @@ proptest! {
         round_trip::check_cross(Format::Ods, Format::Xls, &workbook)?;
     }
 
+    // Spec §12, the diagonal of the matrix: a Workbook read back and
+    // written again in the same File Format reads back alike, so the
+    // losses of `normalize_for` happen once.
+    #[test]
+    fn xlsx_reads_back_through_xlsx(workbook in round_trip::workbook(Format::Xlsx)) {
+        round_trip::check_cross(Format::Xlsx, Format::Xlsx, &workbook)?;
+    }
+
+    // Spec §12, the diagonal of the matrix: the same for xls.
+    #[test]
+    fn xls_reads_back_through_xls(workbook in round_trip::workbook(Format::Xls)) {
+        round_trip::check_cross(Format::Xls, Format::Xls, &workbook)?;
+    }
+
+    // Spec §12, the diagonal of the matrix: the same for ods.
+    #[test]
+    fn ods_reads_back_through_ods(workbook in round_trip::workbook(Format::Ods)) {
+        round_trip::check_cross(Format::Ods, Format::Ods, &workbook)?;
+    }
+
     // Spec §12, the cross-format matrix: the same from xls to ods.
     #[test]
     fn xls_reads_back_through_ods(workbook in round_trip::pair(Format::Xls, Format::Ods)) {
