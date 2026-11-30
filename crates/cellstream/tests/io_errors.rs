@@ -54,15 +54,20 @@ impl Seek for FailingRead {
 }
 
 /// Fixtures with Document Properties, Shared Strings, Styles, Formulas and
-/// several Sheets, in xlsx and xls; csv with every type of Value, and with
-/// line endings inside enclosures.
-const FIXTURES: [&str; 8] = [
+/// several Sheets, in xlsx and xls; Excel's ods with Document Properties,
+/// every type of Value, Formulas and Styles; csv with every type of Value,
+/// and with line endings inside enclosures.
+const FIXTURES: [&str; 12] = [
     "excel-01-properties.xlsx",
     "excel-01-properties.xls",
     "values.xlsx",
     "values.xls",
     "formulas.xlsx",
     "formulas.xls",
+    "properties.ods",
+    "values.ods",
+    "formulas.ods",
+    "styles.ods",
     "values-utf8.csv",
     "csv-probes/quoted-newlines.csv",
 ];

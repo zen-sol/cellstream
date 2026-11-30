@@ -32,7 +32,7 @@ fn entries(dir: &Path) -> Vec<String> {
 
 #[test]
 fn a_bad_temp_dir_fails_create() {
-    for format in [Format::Xlsx, Format::Xls] {
+    for format in [Format::Xlsx, Format::Xls, Format::Ods] {
         let dir = tempfile::tempdir().unwrap();
         for (bad, temp_dir) in bad_temp_dirs(dir.path()) {
             let options = WriteOptions::default().temp_dir(&temp_dir);
@@ -45,7 +45,7 @@ fn a_bad_temp_dir_fails_create() {
 
 #[test]
 fn a_bad_temp_dir_leaves_no_output_file() {
-    for name in ["out.xlsx", "out.xls"] {
+    for name in ["out.xlsx", "out.xls", "out.ods"] {
         let dir = tempfile::tempdir().unwrap();
         for (bad, temp_dir) in bad_temp_dirs(dir.path()) {
             let options = WriteOptions::default().temp_dir(&temp_dir);
