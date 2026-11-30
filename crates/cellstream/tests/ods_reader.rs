@@ -684,6 +684,51 @@ fn dates_are_dates_or_date_times() {
     assert_eq!(missing, Err(cellstream::ErrorKind::Corrupt));
 }
 
+// Spec §9.3 (user decision in 6.15): a date at midnight with a Number Format
+// of a date without time is a Date, as Excel writes each Date with
+// `T00:00:00`; with a time, with another Number Format or without a Style it
+// stays a DateTime. A Cell takes the style of its column too.
+#[test]
+fn dates_at_midnight_with_a_date_format_are_dates() {
+    let number = r#"xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0""#;
+    let automatic = format!(
+        r#"<number:date-style {number} style:name="D"><number:day/><number:text>/</number:text><number:month/><number:text>/</number:text><number:year number:style="long"/></number:date-style><number:date-style {number} style:name="DT"><number:day/><number:text>/</number:text><number:month/><number:text> </number:text><number:hours/></number:date-style><style:style style:name="date" style:family="table-cell" style:data-style-name="D"/><style:style style:name="date-time" style:family="table-cell" style:data-style-name="DT"/>"#
+    );
+    let cell = |style: &str, value: &str| {
+        format!(
+            r#"<table:table-cell{style} office:value-type="date" office:date-value="{value}"/>"#
+        )
+    };
+    let cells = [
+        cell(r#" table:style-name="date""#, "2025-01-21T00:00:00"),
+        cell(r#" table:style-name="date""#, "2025-01-21T00:00:00.5"),
+        cell(r#" table:style-name="date""#, "2025-01-21T12:00:00"),
+        cell(r#" table:style-name="date-time""#, "2025-01-21T00:00:00"),
+        cell("", "2025-01-21T00:00:00"),
+        cell("", "2025-01-21T00:00:00"),
+    ]
+    .concat();
+    let tables = format!(
+        r#"<table:table table:name="S"><table:table-column table:number-columns-repeated="5"/><table:table-column table:default-cell-style-name="date"/><table:table-row>{cells}</table:table-row></table:table>"#
+    );
+    let mut reader = reader(&automatic, &tables, 0);
+    let date = Date::new(2025, 1, 21).unwrap();
+    let at = |h, us| Value::DateTime(DateTime::new(date, h, 0, 0, us).unwrap());
+    let rows = rows(&mut reader).unwrap();
+    let (_, values) = values(&rows[0]);
+    assert_eq!(
+        values,
+        [
+            (0, Value::Date(date)),
+            (1, at(0, 500_000)),
+            (2, at(12, 0)),
+            (3, at(0, 0)),
+            (4, at(0, 0)),
+            (5, Value::Date(date)),
+        ]
+    );
+}
+
 // ODF 1.4 Part 3 §19.386 office:time-value; spec §9.3 (Q8): an ISO 8601
 // duration `[-]PnDTnHnMnS` is a Duration, with the fraction of a second cut
 // at the microsecond; years, months and a Duration past the i64 of
