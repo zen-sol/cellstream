@@ -218,6 +218,31 @@ fn data_styles_of_the_automatic_styles_of_styles_xml_count() {
     assert_eq!(formats, [Some("0.00".to_owned()), Some("0.0".to_owned())]);
 }
 
+// Spec §9.3 (user decision in 6.15): `fo:wrap-option` of the
+// `style:default-style` of the cells does not count: LibreOffice writes
+// `wrap` there, but does not wrap a Cell without a style of its own.
+#[test]
+fn the_wrap_option_of_the_default_style_does_not_count() {
+    let part = r#"<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:styles><style:default-style style:family="table-cell"><style:table-cell-properties fo:wrap-option="wrap"/></style:default-style></office:styles></office:document-styles>"#;
+    let automatic = r#"<style:style style:name="wrap" style:family="table-cell"><style:table-cell-properties fo:wrap-option="wrap"/></style:style><style:style style:name="no-wrap" style:family="table-cell"><style:table-cell-properties fo:wrap-option="no-wrap"/></style:style>"#;
+    let tables = table(
+        "S",
+        r#"<table:table-row><table:table-cell table:style-name="wrap" office:value-type="float" office:value="1"/><table:table-cell table:style-name="no-wrap" office:value-type="float" office:value="1"/><table:table-cell office:value-type="float" office:value="1"/></table:table-row>"#,
+    );
+    let file = package_with(automatic, &tables, &[("styles.xml", part)]);
+    let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let styles: Vec<_> = rows(&mut reader).unwrap()[0]
+        .cells()
+        .map(|(_, cell)| cell.style())
+        .collect();
+    let wraps: Vec<_> = styles
+        .into_iter()
+        .map(|style| reader.style(style).wrap_text)
+        .collect();
+    assert_eq!(wraps, [Some(true), Some(false), None]);
+}
+
 // Spec §9.3 (Q8): a float, percentage or currency without a readable
 // `office:value`, or a boolean other than true/false/1/0, is broken, at its
 // Cell; spec §8.3: the error poisons the Reader.

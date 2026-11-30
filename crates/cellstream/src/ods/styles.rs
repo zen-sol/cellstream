@@ -442,6 +442,7 @@ impl Common {
         for element in &self.default {
             sheet.base.apply(element, &self.faces)?;
         }
+        sheet.base.forget_wrap();
         let mut resolved = BTreeMap::new();
         for name in self.named.keys() {
             self.resolve(name, &sheet.base, &mut resolved)?;

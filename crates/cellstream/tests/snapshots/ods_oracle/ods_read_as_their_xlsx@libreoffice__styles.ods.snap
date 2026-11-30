@@ -156,7 +156,8 @@ last_modified_by Some("") → None
 0!B34 - → Some(false)
 0!B35 - → Some(false)
 0!B36 - → Some(false)
-0!B39 Some(true) → -
+0!B37 - → Some(true)
+0!B38 - → Some(true)
 0!B40 - → Some(false)
 0!B41 - → Some(false)
 0!B42 - → Some(false)

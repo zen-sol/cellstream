@@ -187,7 +187,8 @@ input_file: crates/cellstream/tests/files/libreoffice/excel-03-styles.ods
 0!B69 - → Some(false)
 0!B71 - → Some(false)
 0!B73 - → Some(false)
-0!B81 Some(true) → -
+0!B77 - → Some(true)
+0!B79 - → Some(true)
 0!B83 - → Some(false)
 0!B85 - → Some(false)
 0!B87 - → Some(false)
