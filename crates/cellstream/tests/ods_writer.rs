@@ -1193,12 +1193,138 @@ fn automatic_styles_precede_the_body() {
     );
 }
 
-// Until 6.19 the ods Writer has no merged ranges.
+fn range(first_row: u32, first_column: u16, last_row: u32, last_column: u16) -> CellRange {
+    CellRange::new(first_row, first_column, last_row, last_column).unwrap()
+}
+
+// Spec §5.5, §9.3 (Q30), ODF 1.4 Part 3 §9.1.5, §19.681, §19.683: the
+// merged ranges of the fixture `merged.ods` of Excel, in the rows the user
+// writes: each anchor has both spans, each covered Cell is a
+// `covered-table-cell`, with the Value the user wrote in it.
 #[test]
-fn merges_are_not_written_yet() {
-    let mut writer = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap();
-    writer.start_sheet("Data", &[]).unwrap();
-    let range = CellRange::new(0, 0, 1, 1).unwrap();
-    let error = writer.merge_cells(range).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+fn merged_ranges_are_inline_as_excel_writes_them() {
+    let mut writer = writer();
+    writer.start_sheet("Merged", &[]).unwrap();
+    writer.merge_cells(range(0, 0, 0, 2)).unwrap();
+    writer.merge_cells(range(2, 2, 4, 4)).unwrap();
+    writer.merge_cells(range(2, 0, 5, 0)).unwrap();
+    writer
+        .add_row(0, cells([(0, Value::String("A1:C1"))]), None)
+        .unwrap();
+    writer
+        .add_row(
+            2,
+            cells([(0, Value::String("A3:A6")), (2, Value::String("C3:E5"))]),
+            None,
+        )
+        .unwrap();
+    writer
+        .add_row(3, cells([(3, Value::Number(4.0))]), None)
+        .unwrap();
+    writer.add_row(4, cells([]), None).unwrap();
+    writer.add_row(5, cells([]), None).unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        tables(&file),
+        [
+            r#"<table:table table:name="Merged">"#,
+            r#"<table:table-column table:number-columns-repeated="16384"/>"#,
+            r#"<table:table-row><table:table-cell table:number-columns-spanned="3" table:number-rows-spanned="1" office:value-type="string"><text:p>A1:C1</text:p></table:table-cell>"#,
+            r#"<table:covered-table-cell table:number-columns-repeated="2"/></table:table-row>"#,
+            "<table:table-row><table:table-cell/></table:table-row>",
+            r#"<table:table-row><table:table-cell table:number-columns-spanned="1" table:number-rows-spanned="4" office:value-type="string"><text:p>A3:A6</text:p></table:table-cell>"#,
+            "<table:table-cell/>",
+            r#"<table:table-cell table:number-columns-spanned="3" table:number-rows-spanned="3" office:value-type="string"><text:p>C3:E5</text:p></table:table-cell>"#,
+            r#"<table:covered-table-cell table:number-columns-repeated="2"/></table:table-row>"#,
+            "<table:table-row><table:covered-table-cell/><table:table-cell/><table:covered-table-cell/>",
+            r#"<table:covered-table-cell office:value-type="float" office:value="4"/>"#,
+            "<table:covered-table-cell/></table:table-row>",
+            "<table:table-row><table:covered-table-cell/><table:table-cell/>",
+            r#"<table:covered-table-cell table:number-columns-repeated="3"/></table:table-row>"#,
+            "<table:table-row><table:covered-table-cell/></table:table-row>",
+            "</table:table>",
+        ]
+        .concat()
+    );
+    let mut reader = reader(file);
+    reader.select_sheet(0).unwrap();
+    let mut values = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        for (column, cell) in row.cells() {
+            values.push((row.index(), column, format!("{:?}", cell.value())));
+        }
+    }
+    assert_eq!(
+        values,
+        [
+            (0, 0, format!("{:?}", Value::String("A1:C1"))),
+            (2, 0, format!("{:?}", Value::String("A3:A6"))),
+            (2, 2, format!("{:?}", Value::String("C3:E5"))),
+            (3, 3, format!("{:?}", Value::Number(4.0))),
+        ]
+    );
+    assert_eq!(
+        reader.merged_ranges().unwrap(),
+        [range(0, 0, 0, 2), range(2, 0, 5, 0), range(2, 2, 4, 4)]
+    );
+}
+
+// Spec §5.5: the checks of the merged ranges, shared with xlsx and xls; the
+// Writer stays usable.
+#[test]
+fn merge_errors_are_recoverable() {
+    let mut writer = writer();
+    let kind = |result: cellstream::Result<()>| result.unwrap_err().kind();
+    assert_eq!(
+        kind(writer.merge_cells(range(0, 0, 0, 1))),
+        ErrorKind::Usage
+    );
+    writer.start_sheet("S", &[]).unwrap();
+    writer.merge_cells(range(2, 2, 4, 4)).unwrap();
+    assert_eq!(
+        kind(writer.merge_cells(range(4, 4, 5, 5))),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.merge_cells(range(7, 7, 7, 7))),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.merge_cells(range(0, 16_383, 0, 16_384))),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.merge_cells(range(1_048_575, 0, 1_048_576, 0))),
+        ErrorKind::LimitExceeded
+    );
+    writer
+        .add_row(6, cells([(0, Value::Number(1.0))]), None)
+        .unwrap();
+    assert_eq!(
+        kind(writer.merge_cells(range(6, 1, 7, 1))),
+        ErrorKind::Usage
+    );
+    writer.merge_cells(range(7, 1, 8, 1)).unwrap();
+    writer.finish().unwrap();
+}
+
+// Spec §5.5: the merged ranges belong to their Sheet.
+#[test]
+fn merged_ranges_belong_to_their_sheet() {
+    let mut facade = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap();
+    facade.start_sheet("A", &[]).unwrap();
+    facade.merge_cells(range(0, 0, 1, 1)).unwrap();
+    facade.start_sheet("B", &[]).unwrap();
+    facade.merge_cells(range(0, 0, 1, 1)).unwrap();
+    facade
+        .add_row(0, [(0, CellInput::new(Value::Number(1.0)))], None)
+        .unwrap();
+    facade
+        .add_row(1, [(2, CellInput::new(Value::Number(2.0)))], None)
+        .unwrap();
+    let file = facade.finish().unwrap();
+    let mut reader = reader(file);
+    reader.select_sheet(1).unwrap();
+    while reader.next_row().unwrap().is_some() {}
+    assert_eq!(reader.merged_ranges().unwrap(), [range(0, 0, 1, 1)]);
 }
