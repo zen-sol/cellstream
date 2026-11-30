@@ -15,7 +15,7 @@ use crate::memory::MemoryBudget;
 use crate::number_text::number_text;
 use crate::sheet_name::same_sheet_name;
 use crate::temp::temp_file;
-use crate::xml::{check_xml_text, push_attribute};
+use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::ZipArchive;
 use crate::{
     CellInput, Date, Duration, Error, ErrorKind, Format, Location, Result, StyleId, Value,
@@ -360,6 +360,13 @@ impl<W: Write> Writer<W> {
                         " office:value-type=\"time\" office:time-value=\"{text}\""
                     );
                 }
+                Prepared::String(paragraphs) => {
+                    xml.push_str(" office:value-type=\"string\">");
+                    xml.push_str(paragraphs);
+                    xml.push_str("</table:table-cell>");
+                    next_column = column + 1;
+                    continue;
+                }
             }
             xml.push_str("/>");
             next_column = column + 1;
@@ -504,6 +511,8 @@ enum Prepared {
     Date(String),
     /// The text of `office:time-value`.
     Duration(String),
+    /// The `<text:p>` elements of a String.
+    String(String),
 }
 
 /// The content of `input` as a `table:table-cell` (spec §9.3).
@@ -524,7 +533,11 @@ fn prepare(input: &CellInput<'_>) -> Result<Prepared> {
             Prepared::Number(number_text(n))
         }
         Value::Bool(b) => Prepared::Bool(b),
-        Value::String(_) => return Err(not_implemented("Strings")),
+        Value::String(text) => {
+            // Spec §9.3: ods has no escape for what XML 1.0 cannot hold.
+            check_xml_text("String", text)?;
+            Prepared::String(paragraphs(text))
+        }
         Value::Error(_) => return Err(not_implemented("Error Values")),
         Value::Date(date) => Prepared::Date(date_text(date)),
         Value::DateTime(moment) => {
@@ -541,6 +554,62 @@ fn prepare(input: &CellInput<'_>) -> Result<Prepared> {
         }
         Value::Duration(duration) => Prepared::Duration(duration_text(duration)),
     })
+}
+
+/// The `<text:p>` elements of `text`, which XML 1.0 can hold (spec §9.3,
+/// Q6): a paragraph per line, where CR LF and a lone CR end a line as LF
+/// does, since a literal CR would be a space; TAB as `<text:tab/>`; the
+/// spaces that the white space handling of ODF 1.4 Part 3 §6.1.2 would drop
+/// (at either end of a paragraph, after a tab, after another space) as
+/// `<text:s/>` (§6.1.3).
+fn paragraphs(text: &str) -> String {
+    let mut xml = String::with_capacity(text.len() + 16);
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    for line in normalized.split('\n') {
+        if line.is_empty() {
+            xml.push_str("<text:p/>");
+            continue;
+        }
+        xml.push_str("<text:p>");
+        // Whether the last thing written is a character other than a space
+        // or a tab, after which one literal space is kept.
+        let mut after_text = false;
+        let mut chars = line.chars().peekable();
+        while let Some(c) = chars.next() {
+            match c {
+                ' ' => {
+                    let mut run: u32 = 1;
+                    while chars.next_if_eq(&' ').is_some() {
+                        run += 1;
+                    }
+                    let at_end = chars.peek().is_none();
+                    if after_text && !at_end {
+                        xml.push(' ');
+                        run -= 1;
+                    }
+                    match run {
+                        0 => {}
+                        1 => xml.push_str("<text:s/>"),
+                        n => {
+                            let _ = write!(xml, "<text:s text:c=\"{n}\"/>");
+                        }
+                    }
+                    after_text = false;
+                }
+                '\t' => {
+                    xml.push_str("<text:tab/>");
+                    after_text = false;
+                }
+                c => {
+                    let mut buffer = [0; 4];
+                    push_text(&mut xml, c.encode_utf8(&mut buffer));
+                    after_text = true;
+                }
+            }
+        }
+        xml.push_str("</text:p>");
+    }
+    xml
 }
 
 /// The `office:date-value` of `date`: `YYYY-MM-DD`, every year from 1 to

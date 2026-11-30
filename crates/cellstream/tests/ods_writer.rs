@@ -189,6 +189,64 @@ fn numbers_and_bools_are_read_back_in_their_places() {
     );
 }
 
+// Spec §9.3 (Q6): LF opens a new `<text:p>`, TAB is `<text:tab/>`, the
+// spaces that ODF white space handling would drop are `<text:s/>`
+// (ODF 1.4 Part 3 §6.1.2).
+#[test]
+fn strings_read_back_with_their_white_space() {
+    let texts = [
+        "plain & <marked>",
+        "  two leading, two  inside, two trailing  ",
+        " ",
+        "one\ntwo\n\nfour\n",
+        "\ttab\t \tand space",
+        "a    b",
+        "😀 ünïcode",
+    ];
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let values = texts
+        .iter()
+        .zip(0..)
+        .map(|(&text, column)| (column, Value::String(text)));
+    writer.add_row(0, cells(values.clone()), None).unwrap();
+    let file = writer.finish().unwrap();
+    let xml = tables(&file);
+    for text in [
+        r#"<table:table-cell office:value-type="string"><text:p>plain &amp; &lt;marked&gt;</text:p>"#,
+        r#"<text:p><text:s text:c="2"/>two leading, two <text:s/>inside, two trailing<text:s text:c="2"/></text:p>"#,
+        "<text:p>one</text:p><text:p>two</text:p><text:p/><text:p>four</text:p><text:p/>",
+        "<text:p><text:tab/>tab<text:tab/><text:s/><text:tab/>and space</text:p>",
+        r#"<text:p>a <text:s text:c="3"/>b</text:p>"#,
+    ] {
+        assert!(xml.contains(text), "{text} in {xml}");
+    }
+    assert_eq!(read_rows(file), [row(0, values)]);
+}
+
+// Spec §9.3 (Q6): CR LF and a lone CR are a line break, read back as LF; a
+// character that XML 1.0 cannot hold is InvalidValue, since ods has no
+// escape for it.
+#[test]
+fn carriage_returns_are_line_breaks_and_control_characters_are_invalid() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    for text in ["a\u{1}b", "\u{FFFE}"] {
+        let error = writer
+            .add_row(0, cells([(0, Value::String(text))]), None)
+            .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text:?}: {error}");
+        assert_eq!(error.location().column(), Some(0));
+    }
+    writer
+        .add_row(0, cells([(0, Value::String("a\r\nb\rc\r"))]), None)
+        .unwrap();
+    assert_eq!(
+        read_rows(writer.finish().unwrap()),
+        [row(0, [(0, Value::String("a\nb\nc\n"))])]
+    );
+}
+
 // Spec §9.3 (Q12): a Date and a DateTime are a `date`, with the fraction of
 // a second only when it is not zero, and every year from 1 to 9999; a
 // Duration is a `time`, with hours beyond a day.
