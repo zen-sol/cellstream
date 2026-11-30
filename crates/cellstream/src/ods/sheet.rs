@@ -1078,8 +1078,6 @@ fn repeated(element: &Element<'_>, name: &str, at: Location) -> Result<u64> {
         })
 }
 
-/// The style that the `table:default-cell-style-name` of `element` names
-/// (ODF 1.4 Part 3 §19.619).
 /// The attributes of the `table:table-row` `element`, at `at`.
 ///
 /// # Errors
@@ -1135,6 +1133,12 @@ fn column_width(
     }
 }
 
+/// The style that the `table:default-cell-style-name` of `element` names
+/// (ODF 1.4 Part 3 §19.619).
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for an attribute that cannot be read.
 fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<StyleId>> {
     let name = element.attribute(Some(TABLE_NS), "default-cell-style-name")?;
     Ok(name.map(|name| styles.id(&name)))
