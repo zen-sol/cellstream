@@ -1,4 +1,4 @@
-//! The private ZIP writer of xlsx (and later ods): with
+//! The private ZIP writer of xlsx and ods: with
 //! [`zip_source`](crate::zip_source) for reading, the only module that knows
 //! the `zip` crate (spec §4.6).
 //!
@@ -10,7 +10,7 @@
 use std::io::Write;
 
 use zip::write::{SimpleFileOptions, StreamWriter};
-use zip::{CompressionMethod, ZipWriter};
+use zip::{CompressionMethod, PreparedZipFile, ZipWriter};
 
 use crate::{Error, ErrorKind, Location, Result};
 
@@ -53,6 +53,30 @@ impl<W: Write> ZipArchive<W> {
             .start_file(name, options)
             .map_err(|source| zip_error(name, source))?;
         self.entry = Some(name.to_owned());
+        self.entry_len = 0;
+        Ok(())
+    }
+
+    /// Closes the open entry, if any, and adds the entry `name` holding
+    /// `bytes` without compression and without a data descriptor, its CRC and
+    /// sizes in the local header: the `mimetype` of ODF 1.4 Part 2 §3.3,
+    /// which LibreOffice cannot open with a data descriptor (6.16a).
+    ///
+    /// # Errors
+    ///
+    /// As [`start_entry`](Self::start_entry).
+    pub(crate) fn add_stored_entry(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
+        // External attributes of 0 give no Unix mode, so the crate writes no
+        // data descriptor even to a stream; a prepared entry knows its CRC
+        // and sizes before its local header.
+        let options = SimpleFileOptions::DEFAULT
+            .compression_method(CompressionMethod::Stored)
+            .external_attributes(0)
+            .large_file(false);
+        PreparedZipFile::from_data(name, options, bytes)
+            .and_then(|prepared| self.zip.add_prepared_file(prepared))
+            .map_err(|source| zip_error(name, source))?;
+        self.entry = None;
         self.entry_len = 0;
         Ok(())
     }
