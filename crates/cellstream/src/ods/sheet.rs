@@ -413,7 +413,7 @@ impl<R: Read + Seek> SheetReader<R> {
         if u64::from(first) > MAX_COLUMN {
             return Ok(());
         }
-        let last = (u64::from(first) + repeat - 1).min(MAX_COLUMN);
+        let last = u64::from(first).saturating_add(repeat - 1).min(MAX_COLUMN);
         self.widths_charge.add(budget, size_of::<WidthRange>())?;
         self.widths.push(WidthRange {
             first,
@@ -749,6 +749,11 @@ impl<R: Read + Seek> SheetReader<R> {
     ) -> Result<()> {
         let spans = std::mem::take(&mut self.spans);
         self.spans_charge.clear(budget);
+        // Without spans the repetitions add nothing: a huge repetition
+        // costs nothing (spec §9.0).
+        if spans.is_empty() {
+            return Ok(());
+        }
         // Each repetition adds a range or stops past the grid, so the
         // loops end within the grid or the budget.
         for row in (0..rows_repeat).map(|copy| first_row.saturating_add(copy)) {

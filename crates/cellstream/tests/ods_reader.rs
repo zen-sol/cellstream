@@ -1106,6 +1106,25 @@ fn column_widths_come_from_the_styles_of_the_columns() {
     );
 }
 
+// Spec §9.0: a repetition is a positiveInteger with no upper bound; the
+// widths stop at the end of the grid even for the largest u64.
+#[test]
+fn the_largest_column_repetition_stops_at_the_grid() {
+    let columns = format!(
+        r#"<table:table-column table:style-name="co1"/><table:table-column table:style-name="co1" table:number-columns-repeated="{}"/>"#,
+        u64::MAX
+    );
+    let rows = format!("<table:table-row>{}</table:table-row>", number(1, ""));
+    let file = package(
+        &column_style("co1", "1in"),
+        &table("A", &format!("{columns}{rows}")),
+    );
+    assert_eq!(
+        widths_of(file, &[0, 1, 16_383]).unwrap(),
+        [Some(96), Some(96), Some(96)]
+    );
+}
+
 // Spec §9.3 (user decision in 6.14): the column styles follow the rules of
 // the cell styles: the common ones of `styles.xml` with their parents, the
 // chain stopping at a parent that does not exist or already met; an
@@ -1266,6 +1285,18 @@ fn merged_ranges_are_collected_with_the_rows() {
     ];
     assert_eq!(reader.merged_ranges().unwrap(), expected);
     assert_eq!(reader.merged_ranges().unwrap(), expected);
+}
+
+// Spec §9.0: the cost follows the output and the size of the file, never a
+// repetition: a huge repeated row without spans gives no merged range at
+// once.
+#[test]
+fn a_huge_repeated_row_without_spans_is_read_at_once() {
+    let rows = format!(
+        r#"<table:table-row>{}</table:table-row><table:table-row table:number-rows-repeated="1000000000000"><table:table-cell/></table:table-row>"#,
+        number(1, "")
+    );
+    assert_eq!(merges_of(&rows).unwrap(), []);
 }
 
 // Spec §9.3 (Q10): a span past the grid is Corrupt, also from a repetition

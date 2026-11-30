@@ -397,7 +397,9 @@ fn protection_of(protect: &str) -> Option<(bool, bool)> {
 
 /// The colour `#rrggbb` (§18.3.9), in either case.
 fn color_of(text: &str) -> Option<Color> {
-    let hex = text.strip_prefix('#').filter(|hex| hex.len() == 6)?;
+    let hex = text
+        .strip_prefix('#')
+        .filter(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))?;
     let rgb = u32::from_str_radix(hex, 16).ok()?;
     let [_, r, g, b] = rgb.to_be_bytes();
     Some(Color::rgb(r, g, b))
@@ -504,6 +506,21 @@ mod tests {
         let mut expected = Style::default();
         expected.font.bold = Some(true);
         assert_eq!(style, expected);
+    }
+
+    // §18.3.9: a colour is `#` and six hexadecimal digits; a sign that
+    // u32::from_str_radix would take is not a digit, so the colour is not
+    // read and the property keeps its value.
+    #[test]
+    fn colors_with_other_than_six_hex_digits_are_not_read() {
+        for color in [
+            "#+fffff", "#-fffff", "# fffff", "#fffffg", "#fffff", "fffffff",
+        ] {
+            let mut xml = String::from(r#"<style:text-properties fo:color=""#);
+            crate::xml::push_attribute(&mut xml, color);
+            xml.push_str(r#""/>"#);
+            assert_eq!(read(&xml).font.color, None, "{color}");
+        }
     }
 
     // `styles.ods` of LibreOffice, ce1 and ce5: the face of style:font-name
