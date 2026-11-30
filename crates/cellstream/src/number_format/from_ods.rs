@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::BufRead;
 
+use super::COLORS;
 use super::lcids::LANGUAGE_TAGS;
-use super::ods::COLORS;
 use crate::Result;
 use crate::memory::{Charge, MemoryBudget};
 use crate::ods::{FO_NS, LOEXT_NS, STYLE_NS};

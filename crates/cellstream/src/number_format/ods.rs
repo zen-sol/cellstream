@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 
 use super::lcids::LANGUAGE_TAGS;
+use super::{COLORS, Token};
 use crate::serial::DateKind;
 use crate::{Error, ErrorKind, Result};
 
@@ -40,8 +41,8 @@ pub(crate) fn default_style(kind: Option<DateKind>, name: &str) -> String {
         Some(DateKind::DateTime) => (super::built_in_format(super::DATE_TIME_FORMAT), true),
         Some(DateKind::Duration) => (super::built_in_format(super::DURATION_FORMAT), false),
     };
-    let style = parts(format)
-        .and_then(|parts| section_style(&parts, name, ""))
+    let style = super::tokenize(format)
+        .and_then(|tokens| section_style(&tokens, name, ""))
         .unwrap_or_default();
     if automatic_order {
         style.replacen(
@@ -65,13 +66,21 @@ pub(crate) fn default_style(kind: Option<DateKind>, name: &str) -> String {
 fn sections_style(format: &str, name: &str) -> std::result::Result<String, String> {
     let sections = super::split_sections(format)?
         .into_iter()
-        .map(parts)
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    let conditions: Vec<Option<&str>> = sections
+        .map(|section| {
+            let tokens = super::tokenize(section)?;
+            in_subset(&tokens)?;
+            Ok(tokens)
+        })
+        .collect::<std::result::Result<Vec<_>, String>>()?;
+    let conditions: Vec<Option<String>> = sections
         .iter()
         .map(|parts| {
             parts.iter().find_map(|p| match p {
-                Part::Condition(condition) => Some(condition.as_str()),
+                // ODF 1.4 Part 3 §19.472 writes `<>` as `!=`.
+                Token::Condition { operator, number } => {
+                    let operator = if *operator == "<>" { "!=" } else { operator };
+                    Some(format!("{operator}{number}"))
+                }
                 _ => None,
             })
         })
@@ -92,7 +101,7 @@ fn sections_style(format: &str, name: &str) -> std::result::Result<String, Strin
     for (k, parts) in sections[..mapped].iter().enumerate() {
         out.push_str(&section_style(parts, &format!("{name}P{k}"), "")?);
         maps.push_str(r#"<style:map style:condition="value()"#);
-        crate::xml::push_attribute(&mut maps, conditions[k].unwrap_or(defaults[k]));
+        crate::xml::push_attribute(&mut maps, conditions[k].as_deref().unwrap_or(defaults[k]));
         let _ = write!(maps, r#"" style:apply-style-name="{name}P{k}"/>"#);
     }
     out.push_str(&section_style(&sections[mapped], name, &maps)?);
@@ -110,46 +119,45 @@ fn element(element: &str, attributes: &str, children: &str) -> String {
 }
 
 /// `true` for a part of a number.
-fn is_number(part: &Part) -> bool {
+fn is_number(part: &Token) -> bool {
     matches!(
         part,
-        Part::Placeholder(_)
-            | Part::Digit(_)
-            | Part::Dot
-            | Part::Comma
-            | Part::Slash
-            | Part::General
-            | Part::Exponent(_)
+        Token::Placeholder(_)
+            | Token::Digit(_)
+            | Token::Dot
+            | Token::Comma
+            | Token::Slash
+            | Token::General
+            | Token::Exponent(_)
     )
 }
 
 /// The data style `name` of one section, ending with `maps`, or why ods
 /// cannot hold it. A section with neither digits nor `@` is a text-style,
 /// as Excel writes `"zero"`.
-fn section_style(parts: &[Part], name: &str, maps: &str) -> std::result::Result<String, String> {
-    let (symbol, language) = parts
-        .iter()
-        .find_map(|p| match p {
-            Part::Locale { symbol, language } => Some((symbol.as_str(), language.as_str())),
-            _ => None,
-        })
-        .unwrap_or_default();
+fn section_style(parts: &[Token], name: &str, maps: &str) -> std::result::Result<String, String> {
+    let locale = parts.iter().find_map(|p| match p {
+        Token::Locale(locale) => Some(locale.as_str()),
+        _ => None,
+    });
+    let symbol = locale.map_or("", symbol_of);
+    let language = locale.map(language_of).transpose()?.unwrap_or_default();
     if parts
         .iter()
-        .any(|p| matches!(p, Part::Date(..) | Part::Elapsed(..)))
+        .any(|p| matches!(p, Token::DateTime(..) | Token::Elapsed(..)))
     {
-        return date_style(parts, name, language, maps);
+        return date_style(parts, name, &language, maps);
     }
-    let element_name = if parts.contains(&Part::At) || !parts.iter().any(is_number) {
+    let element_name = if parts.contains(&Token::At) || !parts.iter().any(is_number) {
         "number:text-style"
-    } else if parts.contains(&Part::Percent) {
+    } else if parts.contains(&Token::Percent) {
         "number:percentage-style"
     } else if !symbol.is_empty() {
         "number:currency-style"
     } else {
         "number:number-style"
     };
-    if parts.iter().filter(|p| matches!(p, Part::Fill(_))).count() > 1 {
+    if parts.iter().filter(|p| matches!(p, Token::Fill(_))).count() > 1 {
         return Err("ods has room for one fill character".into());
     }
     let mut out = String::new();
@@ -162,13 +170,13 @@ fn section_style(parts: &[Part], name: &str, maps: &str) -> std::result::Result<
         let integer = !parts[first..end].iter().any(|p| {
             matches!(
                 p,
-                Part::Dot | Part::Slash | Part::General | Part::Exponent(_)
+                Token::Dot | Token::Slash | Token::General | Token::Exponent(_)
             )
         });
         if integer {
             end += parts[end..]
                 .iter()
-                .take_while(|p| matches!(p, Part::Literal(_)))
+                .take_while(|p| matches!(p, Token::Literal(_)))
                 .count();
         }
         first..end
@@ -180,25 +188,25 @@ fn section_style(parts: &[Part], name: &str, maps: &str) -> std::result::Result<
                 push_number(&mut out, &parts[number])?;
             }
             Some(number) if number.contains(&i) => {}
-            _ if *part == Part::At => {
+            _ if *part == Token::At => {
                 push_text(&mut out, &mut text);
                 out.push_str("<number:text-content/>");
             }
             _ => match part {
                 // ODF 1.4 Part 3 §16.29.9; a percentage or a text style
                 // has no symbol, only text.
-                Part::Locale { symbol, .. } if element_name == "number:currency-style" => {
+                Token::Locale(_) if element_name == "number:currency-style" => {
                     push_text(&mut out, &mut text);
                     let _ = write!(out, "<number:currency-symbol{language}>");
                     crate::xml::push_text(&mut out, symbol);
                     out.push_str("</number:currency-symbol>");
                 }
-                Part::Locale { symbol, .. } => text.push_str(symbol),
-                Part::Fill(c) => {
+                Token::Locale(_) => text.push_str(symbol),
+                Token::Fill(c) => {
                     push_text(&mut out, &mut text);
                     push_fill(&mut out, *c);
                 }
-                _ => text.push_str(part.text()),
+                _ => text.push_str(shown(part)),
             },
         }
     }
@@ -213,9 +221,9 @@ fn section_style(parts: &[Part], name: &str, maps: &str) -> std::result::Result<
 
 /// The colour of `parts`, if any, which comes first in a data style (ODF
 /// 1.4 Part 3 §16.29.29).
-fn push_color(out: &mut String, parts: &[Part]) {
+fn push_color(out: &mut String, parts: &[Token]) {
     if let Some(rgb) = parts.iter().find_map(|p| match p {
-        Part::Color(rgb) => Some(rgb),
+        Token::Color(color) => rgb(color),
         _ => None,
     }) {
         let _ = write!(out, r#"<style:text-properties fo:color="{rgb}"/>"#);
@@ -229,7 +237,7 @@ fn push_color(out: &mut String, parts: &[Part]) {
 /// month elsewhere; one code is short, two long, and `mmm`/`mmmm`,
 /// `ddd`/`dddd` are the names. It ends with `maps`.
 fn date_style(
-    parts: &[Part],
+    parts: &[Token],
     name: &str,
     language: &str,
     maps: &str,
@@ -238,15 +246,15 @@ fn date_style(
         .iter()
         .enumerate()
         .filter_map(|(i, p)| match p {
-            Part::Date(unit, _) | Part::Elapsed(unit, _) => Some((i, *unit)),
+            Token::DateTime(unit, _) | Token::Elapsed(unit, _) => Some((i, *unit)),
             _ => None,
         })
         .collect();
     let unit_at = |k: Option<usize>| k.and_then(|k| codes.get(k)).map(|&(_, unit)| unit);
-    let elapsed = parts.iter().any(|p| matches!(p, Part::Elapsed(..)));
+    let elapsed = parts.iter().any(|p| matches!(p, Token::Elapsed(..)));
     let minute = |k: usize| {
         codes[k].1 == 'm'
-            && (matches!(parts[codes[k].0], Part::Elapsed(..))
+            && (matches!(parts[codes[k].0], Token::Elapsed(..))
                 || unit_at(k.checked_sub(1)) == Some('h')
                 || unit_at(Some(k + 1)) == Some('s'))
     };
@@ -254,7 +262,7 @@ fn date_style(
     if date && elapsed {
         return Err("a date-style has no elapsed time".into());
     }
-    if parts.contains(&Part::General) {
+    if parts.contains(&Token::General) {
         return Err("a date or time has no General in ods".into());
     }
     let element_name = if date {
@@ -277,19 +285,19 @@ fn date_style(
     while let Some(part) = parts.get(i) {
         i += 1;
         let (unit, len) = match part {
-            Part::Date(unit, len) | Part::Elapsed(unit, len) => (*unit, *len),
-            Part::AmPm => {
+            Token::DateTime(unit, len) | Token::Elapsed(unit, len) => (*unit, *len),
+            Token::AmPm { .. } => {
                 push_text(&mut out, &mut text);
                 out.push_str("<number:am-pm/>");
                 continue;
             }
-            Part::Fill(c) => {
+            Token::Fill(c) => {
                 push_text(&mut out, &mut text);
                 push_fill(&mut out, *c);
                 continue;
             }
             _ => {
-                text.push_str(part.text());
+                text.push_str(shown(part));
                 continue;
             }
         };
@@ -316,10 +324,10 @@ fn date_style(
         code += 1;
         let _ = write!(out, "<number:{element}{attributes}");
         // The sub-seconds, `.0` to `.000` after the seconds (§16.29.22).
-        if unit == 's' && parts.get(i) == Some(&Part::Dot) {
+        if unit == 's' && parts.get(i) == Some(&Token::Dot) {
             let zeros = parts[i + 1..]
                 .iter()
-                .take_while(|p| **p == Part::Placeholder('0'))
+                .take_while(|p| **p == Token::Placeholder('0'))
                 .count();
             let _ = write!(out, r#" number:decimal-places="{zeros}""#);
             i += 1 + zeros;
@@ -353,193 +361,70 @@ fn push_text(out: &mut String, text: &mut String) {
     }
 }
 
-/// One part of a section, with what the data style needs of it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Part {
-    /// `0`, `#` or `?`.
-    Placeholder(char),
-    /// `1` to `9`, in the denominator of a fraction.
-    Digit(char),
-    Dot,
-    Comma,
-    Slash,
-    General,
-    Percent,
-    /// `@`, the text of the Cell.
-    At,
-    /// `E+` or `E-`, with its sign.
-    Exponent(char),
-    /// Text shown as it is: quoted, after `\`, an unquoted literal
-    /// character, or the space of `_x` (Q26).
-    Literal(String),
-    /// `*x`, the character that fills the width of the Cell (Q26).
-    Fill(char),
-    /// One of the 8 named colours, as `#RRGGBB`.
-    Color(&'static str),
-    /// `[$symbol-LCID]`: the currency symbol, maybe empty, and the
-    /// attributes of the language, empty without an LCID.
-    Locale {
-        symbol: String,
-        language: String,
-    },
-    /// A run of `y`, `m`, `d`, `h` or `s`, and its length.
-    Date(char, usize),
-    /// `[h]`, `[mm]`, `[ss]`...: the unit and the length.
-    Elapsed(char, usize),
-    /// `AM/PM`.
-    AmPm,
-    /// `[>100]`, as the operator and the number of a `style:condition`
-    /// after `value()`: `>100`.
-    Condition(String),
-}
-
-/// The 8 colours a Number Format names ([MS-XLS] 2.4.126 `NFPartColor`),
-/// as Excel writes them in `number-formats.ods`.
-pub(super) const COLORS: [(&str, &str); 8] = [
-    ("Black", "#000000"),
-    ("Blue", "#0000FF"),
-    ("Cyan", "#00FFFF"),
-    ("Green", "#00FF00"),
-    ("Magenta", "#FF00FF"),
-    ("Red", "#FF0000"),
-    ("White", "#FFFFFF"),
-    ("Yellow", "#FFFF00"),
-];
-
-/// The part of `[inside]`.
-fn bracket(inside: &str) -> std::result::Result<Part, String> {
-    if let Some(&(_, rgb)) = COLORS.iter().find(|(color, _)| *color == inside) {
-        return Ok(Part::Color(rgb));
-    }
-    if let Some(unit) = inside.chars().next()
-        && matches!(unit, 'h' | 'm' | 's')
-        && inside.chars().all(|c| c == unit)
-    {
-        return Ok(Part::Elapsed(unit, inside.len()));
-    }
-    // [MS-XLS] 2.4.126 `NFPartLocaleID`: `$`, the symbol, then `-` and the
-    // LCID in hexadecimal.
-    if let Some(locale) = inside.strip_prefix('$') {
-        let (symbol, lcid) = match locale.rsplit_once('-') {
-            Some((symbol, lcid)) => (symbol, Some(lcid)),
-            None => (locale, None),
-        };
-        let language = match lcid {
-            None => String::new(),
-            Some(lcid) => u32::from_str_radix(lcid, 16)
-                .ok()
-                .and_then(language_attributes)
-                .ok_or_else(|| format!("the LCID of [{inside}] is not in [MS-LCID]"))?,
-        };
-        return Ok(Part::Locale {
-            symbol: symbol.into(),
-            language,
-        });
-    }
-    // [MS-XLS] 2.4.126 `NFPartCond`; ODF 1.4 Part 3 §19.472 writes `<>` as
-    // `!=`.
-    for (excel, odf) in [
-        ("<=", "<="),
-        ("<>", "!="),
-        (">=", ">="),
-        ("<", "<"),
-        (">", ">"),
-        ("=", "="),
-    ] {
-        if let Some(number) = inside.strip_prefix(excel) {
-            return Ok(Part::Condition(format!("{odf}{number}")));
-        }
-    }
-    Err(format!("[{inside}] is outside the subset that ods holds"))
-}
-
-impl Part {
-    /// What the part shows as text, outside a number.
-    fn text(&self) -> &str {
-        match self {
-            Self::Percent => "%",
-            Self::Slash => "/",
-            Self::Literal(text) => text,
-            _ => "",
-        }
-    }
-}
-
-/// The parts of a well-formed section ([MS-XLS] 2.4.126).
-fn parts(section: &str) -> std::result::Result<Vec<Part>, String> {
-    let chars: Vec<char> = section.chars().collect();
-    let mut parts = Vec::new();
-    let mut i = 0;
-    while let Some(&c) = chars.get(i) {
-        let rest = &chars[i..];
-        let mut len = 1;
-        let part = match c {
-            '0' | '#' | '?' => Part::Placeholder(c),
-            '1'..='9' => Part::Digit(c),
-            '.' => Part::Dot,
-            ',' => Part::Comma,
-            '/' => Part::Slash,
-            '[' => {
-                let end = rest.iter().position(|&c| c == ']').unwrap_or(rest.len());
-                len = end + 1;
-                bracket(&rest[1..end].iter().collect::<String>())?
-            }
-            '%' => Part::Percent,
-            '@' => Part::At,
-            'y' | 'm' | 'd' | 'h' | 's' => {
-                len = rest.iter().take_while(|&&r| r == c).count();
-                Part::Date(c, len)
-            }
-            'A' if rest.starts_with(&['A', 'M', '/', 'P', 'M']) => {
-                len = "AM/PM".len();
-                Part::AmPm
-            }
-            'A' | 'a' if rest.get(1) == Some(&'/') => {
+/// Why the tokens of a section are outside the subset that ods holds, at
+/// the first token that is: `A/P`, `[ColorN]`, an LCID outside [MS-LCID]
+/// (Q25, Q27).
+fn in_subset(tokens: &[Token]) -> std::result::Result<(), String> {
+    for token in tokens {
+        match token {
+            Token::AmPm { short: true } => {
                 return Err("A/P is outside the subset that ods holds".into());
             }
-            'E' => {
-                len = 2;
-                Part::Exponent(rest.get(1).copied().unwrap_or('+'))
+            Token::Color(color) if rgb(color).is_none() => {
+                return Err(format!("[{color}] is outside the subset that ods holds"));
             }
-            'G' => {
-                len = "General".len();
-                Part::General
+            Token::Locale(locale) => {
+                language_of(locale)?;
             }
-            '"' => {
-                let end = rest[1..]
-                    .iter()
-                    .position(|&c| c == '"')
-                    .map_or(rest.len(), |at| at + 2);
-                len = end;
-                Part::Literal(rest[1..end.saturating_sub(1).max(1)].iter().collect())
-            }
-            '\\' => {
-                len = 2;
-                Part::Literal(rest.get(1).map_or_else(String::new, char::to_string))
-            }
-            // Q26: the room of a character becomes a space.
-            '_' => {
-                len = 2;
-                Part::Literal(" ".into())
-            }
-            '*' => {
-                len = 2;
-                Part::Fill(rest.get(1).copied().unwrap_or(' '))
-            }
-            other => Part::Literal(other.to_string()),
-        };
-        parts.push(part);
-        i += len;
+            _ => {}
+        }
     }
-    Ok(parts)
+    Ok(())
+}
+
+/// The `#RRGGBB` of one of the 8 named colours.
+fn rgb(color: &str) -> Option<&'static str> {
+    COLORS
+        .iter()
+        .find(|&&(name, _)| name == color)
+        .map(|&(_, rgb)| rgb)
+}
+
+/// The currency symbol of `[$symbol-LCID]`, maybe empty, from the text after
+/// `$` ([MS-XLS] 2.4.126 `NFPartLocaleID`: the LCID follows the last `-`).
+fn symbol_of(locale: &str) -> &str {
+    locale.rsplit_once('-').map_or(locale, |(symbol, _)| symbol)
+}
+
+/// The attributes of the language of `[$symbol-LCID]`, from the text after
+/// `$`: empty without an LCID, [`language_attributes`] of the hexadecimal
+/// LCID otherwise, or why it is not in [MS-LCID].
+fn language_of(locale: &str) -> std::result::Result<String, String> {
+    let Some((_, lcid)) = locale.rsplit_once('-') else {
+        return Ok(String::new());
+    };
+    u32::from_str_radix(lcid, 16)
+        .ok()
+        .and_then(language_attributes)
+        .ok_or_else(|| format!("the LCID of [${locale}] is not in [MS-LCID]"))
+}
+
+/// What `token` shows as text, outside a number.
+fn shown(token: &Token) -> &str {
+    match token {
+        Token::Percent => "%",
+        Token::Slash => "/",
+        Token::Literal(text) => text,
+        _ => "",
+    }
 }
 
 /// The digit placeholders of `parts`.
-fn placeholders(parts: &[Part]) -> Vec<char> {
+fn placeholders(parts: &[Token]) -> Vec<char> {
     parts
         .iter()
         .filter_map(|p| match p {
-            Part::Placeholder(c) => Some(*c),
+            Token::Placeholder(c) => Some(*c),
             _ => None,
         })
         .collect()
@@ -563,28 +448,28 @@ fn min_integer_digits(placeholders: &[char]) -> usize {
 /// and in digits.
 fn push_fraction(
     out: &mut String,
-    before: &[Part],
-    after: &[Part],
+    before: &[Token],
+    after: &[Token],
 ) -> std::result::Result<(), String> {
-    let spaces = |p: &Part| match p {
-        Part::Literal(text) => text.chars().all(|c| c == ' '),
+    let spaces = |p: &Token| match p {
+        Token::Literal(text) => text.chars().all(|c| c == ' '),
         _ => true,
     };
-    if !before.iter().all(spaces) || after.iter().any(|p| matches!(p, Part::Literal(_))) {
+    if !before.iter().all(spaces) || after.iter().any(|p| matches!(p, Token::Literal(_))) {
         return Err("a fraction has text among its digits".into());
     }
     // A fixed denominator starts with 1 to 9; its zeros are digits.
-    let fixed = after.iter().any(|p| matches!(p, Part::Digit(_)));
-    let mixed = !matches!(after.first(), Some(Part::Digit(_)))
+    let fixed = after.iter().any(|p| matches!(p, Token::Digit(_)));
+    let mixed = !matches!(after.first(), Some(Token::Digit(_)))
         || after
             .iter()
-            .any(|p| matches!(p, Part::Placeholder('#' | '?')));
+            .any(|p| matches!(p, Token::Placeholder('#' | '?')));
     if fixed && mixed {
         return Err("a denominator mixes digits and placeholders".into());
     }
     let numerator_start = before
         .iter()
-        .rposition(|p| !matches!(p, Part::Placeholder(_)))
+        .rposition(|p| !matches!(p, Token::Placeholder(_)))
         .map_or(0, |at| at + 1);
     let (integer, numerator) = before.split_at(numerator_start);
     out.push_str("<number:fraction");
@@ -603,7 +488,7 @@ fn push_fraction(
     let denominator: String = after
         .iter()
         .filter_map(|p| match p {
-            Part::Digit(c) | Part::Placeholder(c) => Some(*c),
+            Token::Digit(c) | Token::Placeholder(c) => Some(*c),
             _ => None,
         })
         .collect();
@@ -634,15 +519,15 @@ fn push_fraction(
 /// embedded at its position counted from the decimal separator (§16.29.4);
 /// elsewhere in a number it has no place, but the space before the
 /// numerator of a fraction.
-fn push_number(out: &mut String, parts: &[Part]) -> std::result::Result<(), String> {
-    if parts.contains(&Part::General) {
+fn push_number(out: &mut String, parts: &[Token]) -> std::result::Result<(), String> {
+    if parts.contains(&Token::General) {
         out.push_str(r#"<number:number number:min-integer-digits="1"/>"#);
         return Ok(());
     }
-    if let Some(slash) = parts.iter().position(|p| *p == Part::Slash) {
+    if let Some(slash) = parts.iter().position(|p| *p == Token::Slash) {
         return push_fraction(out, &parts[..slash], &parts[slash + 1..]);
     }
-    let exponent = parts.iter().position(|p| matches!(p, Part::Exponent(_)));
+    let exponent = parts.iter().position(|p| matches!(p, Token::Exponent(_)));
     let (parts, exponent) = match exponent {
         Some(at) => (&parts[..at], Some(&parts[at..])),
         None => (parts, None),
@@ -651,13 +536,13 @@ fn push_number(out: &mut String, parts: &[Part]) -> std::result::Result<(), Stri
         && parts
             .iter()
             .chain(exponent.into_iter().flatten())
-            .any(|p| matches!(p, Part::Literal(_)))
+            .any(|p| matches!(p, Token::Literal(_)))
     {
         return Err("a scientific number has text among its digits".into());
     }
     let dot = parts
         .iter()
-        .position(|p| *p == Part::Dot)
+        .position(|p| *p == Token::Dot)
         .unwrap_or(parts.len());
     let (integer, decimals) = parts.split_at(dot);
     let (integer_digits, decimal_digits) = (placeholders(integer), placeholders(decimals));
@@ -673,7 +558,7 @@ fn push_number(out: &mut String, parts: &[Part]) -> std::result::Result<(), Stri
     // ODF 1.4 Part 3 §16.29.6: the integer placeholders are the interval
     // of the exponent (3 for engineering notation, `##0.0E+0`).
     if let Some(exponent) = exponent {
-        let forced = exponent.first() == Some(&Part::Exponent('+'));
+        let forced = exponent.first() == Some(&Token::Exponent('+'));
         let _ = write!(
             out,
             r#"<number:scientific-number{common} number:min-exponent-digits="{}" number:exponent-interval="{}" number:forced-exponent-sign="{forced}"/>"#,
@@ -682,13 +567,13 @@ fn push_number(out: &mut String, parts: &[Part]) -> std::result::Result<(), Stri
         );
         return Ok(());
     }
-    if decimals.iter().any(|p| matches!(p, Part::Literal(_))) {
+    if decimals.iter().any(|p| matches!(p, Token::Literal(_))) {
         return Err("text among the decimals has no place in ods".into());
     }
     // (position, text), from the left; texts at the same position merge.
     let mut embedded: Vec<(usize, String)> = Vec::new();
     for (i, part) in integer.iter().enumerate() {
-        if let Part::Literal(text) = part {
+        if let Token::Literal(text) = part {
             let position = placeholders(&integer[i..]).len();
             match embedded.last_mut() {
                 Some((last, merged)) if *last == position => merged.push_str(text),
@@ -699,11 +584,11 @@ fn push_number(out: &mut String, parts: &[Part]) -> std::result::Result<(), Stri
     let groups = |i: usize| {
         integer[i..]
             .iter()
-            .any(|p| matches!(p, Part::Placeholder(_)))
+            .any(|p| matches!(p, Token::Placeholder(_)))
     };
-    let grouping = (0..integer.len()).any(|i| integer[i] == Part::Comma && groups(i));
+    let grouping = (0..integer.len()).any(|i| integer[i] == Token::Comma && groups(i));
     let scale = (0..parts.len())
-        .filter(|&i| parts[i] == Part::Comma && !(i < dot && groups(i)))
+        .filter(|&i| parts[i] == Token::Comma && !(i < dot && groups(i)))
         .count();
     let _ = write!(out, "<number:number{common}");
     if grouping {
