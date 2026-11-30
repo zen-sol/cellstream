@@ -1,10 +1,12 @@
 //! The column styles of an ods and their widths (ODF 1.4 Part 3 §17.16,
 //! §20.254; spec §5.4, §9.3, Q11).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use super::STYLE_NS;
 use super::length::Length;
+use super::parents::Parents;
 use crate::Result;
 use crate::columns::MAX_PIXELS;
 use crate::memory::{Charge, MemoryBudget};
@@ -120,11 +122,7 @@ impl ColumnSheet {
         written: Written,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        if !self.common.contains_key(&name) {
-            self.charge.add(budget, written.bytes(&name))?;
-            self.common.insert(name, written);
-        }
-        Ok(())
+        first_wins(&mut self.common, &mut self.charge, name, written, budget)
     }
 
     /// Adds the automatic style `name`, as [`add_common`](Self::add_common).
@@ -138,11 +136,7 @@ impl ColumnSheet {
         written: Written,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        if !self.automatic.contains_key(&name) {
-            self.charge.add(budget, written.bytes(&name))?;
-            self.automatic.insert(name, written);
-        }
-        Ok(())
+        first_wins(&mut self.automatic, &mut self.charge, name, written, budget)
     }
 
     /// The width of each column style that has one, with its parents
@@ -189,19 +183,10 @@ impl ColumnSheet {
     }
 
     /// The width of the common style `name` or of its nearest parent with
-    /// one; the chain stops at a parent that does not exist or that it has
-    /// already met (spec §9.3, user decision in 6.11).
+    /// one, along its [`Parents`].
     fn inherited(&self, name: &str) -> Option<&Width> {
-        let mut met = BTreeSet::new();
-        let mut next = Some(name);
-        while let Some(name) = next.filter(|name| met.insert(*name)) {
-            let written = self.common.get(name)?;
-            if let Some(width) = &written.width {
-                return Some(width);
-            }
-            next = written.parent.as_deref();
-        }
-        None
+        Parents::new(name, |name| self.common.get(name)?.parent.as_deref())
+            .find_map(|name| self.common.get(name)?.width.as_ref())
     }
 
     /// Gives back to `budget` what the column styles hold.
@@ -210,6 +195,22 @@ impl ColumnSheet {
         self.automatic.clear();
         self.charge.clear(budget);
     }
+}
+
+/// Adds the style `name` to `styles`, charged to `charge`, unless `styles`
+/// has one with its name already.
+fn first_wins(
+    styles: &mut BTreeMap<String, Written>,
+    charge: &mut Charge,
+    name: String,
+    written: Written,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    if let Entry::Vacant(entry) = styles.entry(name) {
+        charge.add(budget, written.bytes(entry.key()))?;
+        entry.insert(written);
+    }
+    Ok(())
 }
 
 /// The width of each column style that has one, by name, in the Memory
