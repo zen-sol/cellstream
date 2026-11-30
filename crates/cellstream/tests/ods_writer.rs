@@ -8,8 +8,8 @@
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    CellInput, CellRange, Date, DateTime, Duration, ErrorKind, Format, ReadOptions,
-    SheetVisibility, Style, Value, WriteOptions, Writer, ods,
+    BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, Duration, ErrorKind, Format,
+    HAlign, ReadOptions, SheetVisibility, Style, StyleFidelity, Value, WriteOptions, Writer, ods,
 };
 
 /// The parts of `file`, in the order of the archive.
@@ -469,13 +469,148 @@ fn the_facade_and_create_path_write_ods() {
     assert_eq!(read.get(1).unwrap().value(), Value::Number(4.0));
 }
 
-// Until 6.17 and 6.19 the ods Writer has no Styles and no merged ranges.
+/// Every Cell of the first Sheet of `file`: row, column and Style.
+fn read_styles(file: Vec<u8>) -> Vec<(u32, u16, Style)> {
+    let mut reader = reader(file);
+    reader.select_sheet(0).unwrap();
+    let mut cells = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        let index = row.index();
+        let ids: Vec<_> = row.cells().map(|(c, cell)| (c, cell.style())).collect();
+        for (column, id) in ids {
+            cells.push((index, column, id));
+        }
+    }
+    cells
+        .into_iter()
+        .map(|(row, column, id)| (row, column, reader.style(id).clone()))
+        .collect()
+}
+
+fn bold() -> Style {
+    let mut style = Style::default();
+    style.font.bold = Some(true);
+    style
+}
+
+// Spec §5.3, §9.3: a registered Style reaches the Cells that cite it, or
+// whose row cites it, empty Cells included; equal Styles share one id.
 #[test]
-fn styles_and_merges_are_not_written_yet() {
+fn styles_read_back_on_their_cells() {
+    let mut writer = writer();
+    let bold = writer.add_style(bold()).unwrap();
+    assert_eq!(writer.add_style(self::bold()).unwrap(), bold);
+    let mut framed = Style::default();
+    framed.font.name = Some("Aptos Narrow".into());
+    framed.font.color = Some(Color::rgb(0xC0, 0, 0));
+    framed.fill = Some(Color::rgb(0xFF, 0xFF, 0));
+    framed.borders = Borders::all(BorderStyle::Thin, Some(Color::rgb(0, 0, 0xFF)));
+    framed.h_align = Some(HAlign::Center);
+    framed.wrap_text = Some(true);
+    let framed_id = writer.add_style(framed.clone()).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    writer
+        .add_row(
+            0,
+            [
+                (0, CellInput::new(1.0)),
+                (1, CellInput::new("x").with_style(framed_id)),
+                (2, CellInput::new(Value::Empty)),
+            ],
+            Some(bold),
+        )
+        .unwrap();
+    // An empty Cell without a Style is not written.
+    writer.add_row(1, cells([(0, Value::Empty)]), None).unwrap();
+    writer
+        .add_row(2, cells([(1, Value::Number(2.0))]), None)
+        .unwrap();
+    assert_eq!(
+        read_styles(writer.finish().unwrap()),
+        [
+            (0, 0, self::bold()),
+            (0, 1, framed),
+            (0, 2, self::bold()),
+            (2, 1, Style::default()),
+        ]
+    );
+}
+
+// Spec §5.3: an empty font name (user decision in 6.17, as xlsx and xls)
+// and an attribute ods only approximates with `Strict` are `InvalidValue`
+// in `add_style`; a StyleId of another Writer is a usage error.
+#[test]
+fn style_errors() {
+    let mut writer = writer();
+    let mut empty_font = Style::default();
+    empty_font.font.name = Some(String::new());
+    assert_eq!(
+        writer.add_style(empty_font).unwrap_err().kind(),
+        ErrorKind::InvalidValue
+    );
+    let mut hair = Style::default();
+    hair.borders = Borders::all(BorderStyle::Hair, None);
+    assert!(writer.add_style(hair.clone()).is_ok(), "approximated");
+    let options = WriteOptions::default().style_fidelity(StyleFidelity::Strict);
+    let mut strict = ods::Writer::create(Vec::new(), options).unwrap();
+    assert_eq!(
+        strict.add_style(hair).unwrap_err().kind(),
+        ErrorKind::InvalidValue
+    );
+    // `writer` has one Style besides the default, `strict` two.
+    strict.add_style(bold()).unwrap();
+    let mut italic = Style::default();
+    italic.font.italic = Some(true);
+    let foreign = strict.add_style(italic).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    let error = writer
+        .add_row(0, [(0, CellInput::new(1.0).with_style(foreign))], None)
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Usage);
+}
+
+// Spec §9.3: the automatic styles and the fonts they name come before the
+// body of `content.xml`, and a Cell names its style.
+#[test]
+fn automatic_styles_precede_the_body() {
+    let mut writer = writer();
+    let mut arial = bold();
+    arial.font.name = Some("Arial".into());
+    let arial = writer.add_style(arial).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    writer
+        .add_row(
+            0,
+            [(1, CellInput::new(Value::Empty).with_style(arial))],
+            None,
+        )
+        .unwrap();
+    let file = writer.finish().unwrap();
+    let (_, content) = parts(&file)
+        .into_iter()
+        .find(|(name, _)| name == "content.xml")
+        .unwrap();
+    let head = &content[..content.find("<office:body>").unwrap()];
+    assert!(
+        head.ends_with(
+            r#"<office:font-face-decls><style:font-face style:name="Arial" svg:font-family="Arial"/></office:font-face-decls><office:automatic-styles><style:style style:name="ce1" style:family="table-cell"><style:text-properties style:font-name="Arial" fo:font-weight="bold"/></style:style></office:automatic-styles>"#
+        ),
+        "{head}"
+    );
+    assert!(
+        tables(&file).contains(
+            r#"<table:table-row><table:table-cell/><table:table-cell table:style-name="ce1"/></table:table-row>"#
+        ),
+        "{}",
+        tables(&file)
+    );
+}
+
+// Until 6.19 the ods Writer has no merged ranges.
+#[test]
+fn merges_are_not_written_yet() {
     let mut writer = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap();
     writer.start_sheet("Data", &[]).unwrap();
-    let error = writer.add_style(Style::default()).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
     let range = CellRange::new(0, 0, 1, 1).unwrap();
     let error = writer.merge_cells(range).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);

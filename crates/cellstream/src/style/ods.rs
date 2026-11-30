@@ -16,10 +16,6 @@ use crate::{
 ///
 /// [`crate::ErrorKind::InvalidValue`] with [`StyleFidelity::Strict`] for an
 /// attribute that ods can only approximate.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the ods Writer from 6.17")
-)]
 pub(crate) fn properties(style: &Style, fidelity: StyleFidelity) -> Result<String> {
     let h_align = h_align(style.h_align, fidelity)?;
     let mut out = String::new();
