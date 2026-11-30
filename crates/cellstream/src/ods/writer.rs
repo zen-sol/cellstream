@@ -15,6 +15,7 @@ use std::marker::PhantomData;
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{DEFAULT_PIXELS, check_widths, runs};
 use crate::formula::{self, WrittenFormula};
+use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::MemoryBudget;
 use crate::merges::{Grid, MergedRanges};
 use crate::number_format::ods::{data_style, default_style};
@@ -34,10 +35,6 @@ use crate::{
 const MEDIA_TYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
 /// The XML declaration of every part (spec §9.3).
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-/// The last 0-based row of the grid (spec §9.0).
-const MAX_ROW: u32 = 1_048_575;
-/// The last 0-based column of the grid.
-const MAX_COLUMN: u16 = 16_383;
 /// The row of a table without rows.
 const EMPTY_ROW: &str = "<table:table-row><table:table-cell/></table:table-row>";
 /// Bytes kept for a Sheet until `finish` besides its name.

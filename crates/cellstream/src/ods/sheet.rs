@@ -6,6 +6,7 @@ use std::io::{BufReader, Read, Seek};
 use super::columns::{ColumnStyles, Width};
 use super::styles::CellStyles;
 use super::{CALCEXT_NS, CONTENT, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
+use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::WidthRange;
 use crate::row::{FormulaSource, RowBuffer};
@@ -22,9 +23,7 @@ use crate::{iso8601, number_format};
 /// `office:body`, `office:spreadsheet`, `table:table`.
 const TABLE_DEPTH: usize = 4;
 
-/// The last row and the last column of the grid (spec §9.0).
-const MAX_ROW: u32 = 1_048_575;
-const MAX_COLUMN: u64 = 16_383;
+/// The error of a present Cell past the grid (spec §9.0).
 const PAST_THE_GRID: &str = "a Cell is past the grid of 1,048,576 rows by 16,384 columns";
 
 /// The namespace of OpenFormula (ODF 1.4 Part 3 §19.646).
@@ -410,10 +409,12 @@ impl<R: Read + Seek> SheetReader<R> {
         let (Some(pixels), Ok(first)) = (pixels, u16::try_from(first)) else {
             return Ok(());
         };
-        if u64::from(first) > MAX_COLUMN {
+        if first > MAX_COLUMN {
             return Ok(());
         }
-        let last = u64::from(first).saturating_add(repeat - 1).min(MAX_COLUMN);
+        let last = u64::from(first)
+            .saturating_add(repeat - 1)
+            .min(u64::from(MAX_COLUMN));
         self.widths_charge.add(budget, size_of::<WidthRange>())?;
         self.widths.push(WidthRange {
             first,
@@ -722,7 +723,7 @@ impl<R: Read + Seek> SheetReader<R> {
         let first = self.column_count;
         self.column_count = first.saturating_add(repeat);
         // Past the grid no Cell is read (spec §9.0).
-        if let Some(style) = style.filter(|_| first <= MAX_COLUMN) {
+        if let Some(style) = style.filter(|_| first <= u64::from(MAX_COLUMN)) {
             self.columns_charge.add(budget, size_of::<ColumnStyle>())?;
             self.columns.push(ColumnStyle {
                 first,
@@ -768,7 +769,7 @@ impl<R: Read + Seek> SheetReader<R> {
                         .zip(
                             u16::try_from(last_column)
                                 .ok()
-                                .filter(|&last| u64::from(last) <= MAX_COLUMN),
+                                .filter(|&last| last <= MAX_COLUMN),
                         )
                         .and_then(|(((first_row, last_row), first), last)| {
                             CellRange::new(first_row, first, last_row, last)
@@ -1025,7 +1026,7 @@ impl Run<'_> {
         for column in column..column.saturating_add(repeat) {
             let index = u16::try_from(column)
                 .ok()
-                .filter(|_| column <= MAX_COLUMN)
+                .filter(|_| column <= u64::from(MAX_COLUMN))
                 .ok_or_else(|| fault(self.sheet, self.row, Some(column), PAST_THE_GRID))?;
             row.push(index, content.value.clone(), style, content.formula, budget)
                 .map_err(|error| error.with_location(place(self.sheet, self.row, Some(column))))?;

@@ -10,6 +10,7 @@ use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
 use crate::columns::xlsx_pixels;
+use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
@@ -22,10 +23,6 @@ use crate::{
     Style, StyleId, Value,
 };
 
-/// The last 0-based row of the grid (spec §9.0).
-const MAX_ROW: u32 = 1_048_575;
-/// The last 0-based column of the grid.
-const MAX_COLUMN: u32 = 16_383;
 /// Bytes accounted for a width range or a merged range (spec §5.5).
 const RANGE_ESTIMATE: usize = 12;
 /// Bytes accounted for a shared Formula master besides its text.
@@ -771,7 +768,7 @@ fn finish_cell<R: Read + Seek>(
         return Ok(());
     }
     // Spec §9.0: a present Cell past the grid is broken.
-    if index > MAX_ROW || state.column > MAX_COLUMN {
+    if index > MAX_ROW || state.column > u32::from(MAX_COLUMN) {
         return Err(at(
             "a Cell is past the grid of 1,048,576 rows by 16,384 columns",
         ));
@@ -874,8 +871,8 @@ fn col_range(element: &Element<'_>, at: &Location) -> Result<Option<WidthRange>>
     // Spec §9.1: a range past the grid stops at it.
     let first = u16::try_from(min - 1)
         .ok()
-        .filter(|&first| u32::from(first) <= MAX_COLUMN);
-    let last = u16::try_from(max.min(MAX_COLUMN + 1) - 1).ok();
+        .filter(|&first| first <= MAX_COLUMN);
+    let last = u16::try_from(max.min(u32::from(MAX_COLUMN) + 1) - 1).ok();
     Ok(match (pixels, first, last) {
         (Some(pixels), Some(first), Some(last)) => Some(WidthRange {
             first,
@@ -925,13 +922,13 @@ fn parse_range(reference: &str) -> Option<Merge> {
         ((0, column(first)?), (MAX_ROW, column(last)?))
     } else if numeric(first) && numeric(last) {
         let row = |part: &str| parse_reference(&format!("A{part}")).map(|(r, _)| r);
-        ((row(first)?, 0), (row(last)?, MAX_COLUMN))
+        ((row(first)?, 0), (row(last)?, u32::from(MAX_COLUMN)))
     } else {
         (parse_reference(first)?, parse_reference(last)?)
     };
     let (first_row, last_row) = (row_a.min(row_b), row_a.max(row_b));
     let (first_column, last_column) = (column_a.min(column_b), column_a.max(column_b));
-    if last_row > MAX_ROW || last_column > MAX_COLUMN {
+    if last_row > MAX_ROW || last_column > u32::from(MAX_COLUMN) {
         return None;
     }
     if first_row == last_row && first_column == last_column {

@@ -26,6 +26,7 @@ use self::styles::{Styles, Xf, XfLookup};
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{check_widths, runs};
 use crate::error::column_name;
+use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::MemoryBudget;
 use crate::merges::{Grid, MergedRanges};
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
@@ -72,10 +73,6 @@ pub(crate) fn read_formula(raw: &str, shift: Shift) -> Option<String> {
     crate::formula::from_xlsx(&text, shift)
 }
 
-/// The last 0-based row of the grid ([ECMA-376-1] §18.17.5.1, spec §9.0).
-const MAX_ROW: u32 = 1_048_575;
-/// The last 0-based column of the grid.
-const MAX_COLUMN: u16 = 16_383;
 /// The most UTF-16 code units in a String (spec §9.1).
 const MAX_STRING_UNITS: usize = 32_767;
 /// Bytes kept for a Sheet until `finish` besides its name.
