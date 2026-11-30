@@ -40,3 +40,19 @@ Non convertita: `protection-encrypted.xlsx`, cifrata con password; LibreOffice h
 - **Style**: LibreOffice scrive esplicitamente i valori neutri (`fo:font-weight="normal"`, `style:text-align-source="value-type"`, `style:rotation-angle="0"`, `style:shrink-to-fit="false"`, `style:direction="ltr"`), che si leggono `Some(false)`, `General` e `Some(0)` dove l'xlsx dà `None` ([#392](https://github.com/zen-sol/cellstream/issues/392)); ogni bordo ha il suo colore; `centerContinuous` diventa `Center`; la protezione è un attributo solo, come in Excel; la dimensione 10,3 è `10.3000001907349pt`; il pattern fuori perimetro diventa un riempimento grigio e i colori di tema con tinta differiscono di 1–2 per canale.
 - **Data style**: LibreOffice mette alcuni data style (`N2` = `0.00`) negli `office:automatic-styles` di `styles.xml` e li cita da `content.xml`; si leggono (§9.3, decisione dell'utente in 6.15).
 - **A capo**: lo `style:default-style` di LibreOffice ha `fo:wrap-option="wrap"`, che non conta (§9.3, decisione dell'utente in 6.15); `wrap_text` è `Some(true)` dove l'xlsx lo dice e sulle celle giustificate in verticale (`justify` e `distributed`, dove l'xlsx non lo dice), `Some(false)` dove LibreOffice scrive `no-wrap`.
+
+## Oracolo dei nomi di funzione ([Fase 6, 6.18](https://github.com/zen-sol/cellstream/issues/357))
+
+In [`written/`](written/) i file scritti da cellstream, non da Excel: `written-function-names.ods` e `written-formulas.ods` hanno ogni Formula delle fixture di Excel `function-names` e `formulas`, rilette dall'xlsx e scritte senza Cached Result da `ods::Writer`; `written-*.xlsx` sono gli stessi ods convertiti in xlsx da LibreOffice. Stanno in una sottocartella perché l'oracolo del lettore prende ogni ods di questa cartella come conversione di un xlsx di Excel.
+
+```sh
+CELLSTREAM_SOFFICE="C:/Program Files/LibreOffice/program/soffice.exe" cargo xtask libreoffice written-formulas
+python -I scripts/ods_function_names.py --libreoffice > crates/cellstream/tests/files/libreoffice/written/formulas-dump.txt
+```
+
+Il dump mette accanto, Cell per Cell, l'`<f>` di Excel, il `table:formula` di cellstream e l'`<f>` di LibreOffice; il test `ods_text_is_read_by_libreoffice` (`src/formula/tests.rs`) controlla che il `table:formula` sia ancora quello che l'emettitore scrive (altrimenti si rigenera) e che LibreOffice chiami le funzioni di Excel, tranne quelle elencate nel test (spec §9.3). Generato il 2026-11-30 con LibreOffice 26.8.3.1:
+
+- 452 Formule su 522 di `function-names` e tutte quelle di `formulas` chiamano le stesse funzioni, a parte `TRUE()` e `FALSE()` al posto delle costanti (decisione 6.5);
+- 36 funzioni nuove tornano col nome vecchio che OpenFormula dà a entrambe, come le scrive anche Excel (`NORM.DIST` → `NORMDIST`, `STDEV.S` → `STDEV`, `DBCS` → `JIS`); `BINOM.DIST.RANGE` LibreOffice la riconosce ma nel suo xlsx la chiama `B`;
+- 31 funzioni LibreOffice non le ha (`LAMBDA`, `MAP`, `REDUCE`, `CUBE*`, `THAI*`, `RTD`, `PHONETIC`…): restano un nome sconosciuto, `com.microsoft.map`, come quando converte l'xlsx di Excel;
+- `BETADIST` a 3 argomenti, `HYPGEOMDIST` a 4 e `LOGNORMDIST` a 3, le funzioni vecchie, LibreOffice le ha col nome nudo, che OpenFormula dà alle funzioni nuove (`HYPGEOM.DIST` a 5 argomenti è `HYPGEOMDIST`); cellstream scrive `COM.MICROSOFT.BETADIST`, come Excel, e LibreOffice non lo riconosce (decisione dell'utente, 6.18).
