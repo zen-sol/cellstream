@@ -121,7 +121,7 @@ fn len(file: &File) -> i128 {
 
 #[test]
 fn the_live_memory_does_not_grow_with_the_rows() {
-    for format in [Format::Xlsx, Format::Xls] {
+    for format in [Format::Xlsx, Format::Xls, Format::Ods] {
         let (short, short_write) = write(format, SHORT);
         let (long, long_write) = write(format, LONG);
         assert!(
