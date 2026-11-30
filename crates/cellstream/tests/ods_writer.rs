@@ -1269,6 +1269,101 @@ fn merged_ranges_are_inline_as_excel_writes_them() {
     );
 }
 
+// Spec §5.5, §9.3 (Q30): every covered Cell is a `covered-table-cell`,
+// also in the rows the user does not write, as in the fixture `merged.ods`
+// of Excel, which writes only the anchors; equal rows are one row with
+// `table:number-rows-repeated`.
+#[test]
+fn rows_not_written_hold_their_covered_cells() {
+    let mut writer = writer();
+    writer.start_sheet("Merged", &[]).unwrap();
+    writer.merge_cells(range(0, 0, 0, 2)).unwrap();
+    writer.merge_cells(range(2, 0, 5, 0)).unwrap();
+    writer.merge_cells(range(2, 2, 4, 4)).unwrap();
+    writer.merge_cells(range(9, 0, 1999, 25)).unwrap();
+    writer
+        .add_row(0, cells([(0, Value::String("A1:C1"))]), None)
+        .unwrap();
+    writer
+        .add_row(
+            2,
+            cells([(0, Value::String("A3:A6")), (2, Value::String("C3:E5"))]),
+            None,
+        )
+        .unwrap();
+    writer
+        .add_row(9, cells([(0, Value::String("A10:Z2000"))]), None)
+        .unwrap();
+    writer
+        .add_row(1500, cells([(1, Value::Number(7.0))]), None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        tables(&file),
+        [
+            r#"<table:table table:name="Merged">"#,
+            r#"<table:table-column table:number-columns-repeated="16384"/>"#,
+            r#"<table:table-row><table:table-cell table:number-columns-spanned="3" table:number-rows-spanned="1" office:value-type="string"><text:p>A1:C1</text:p></table:table-cell>"#,
+            r#"<table:covered-table-cell table:number-columns-repeated="2"/></table:table-row>"#,
+            "<table:table-row><table:table-cell/></table:table-row>",
+            r#"<table:table-row><table:table-cell table:number-columns-spanned="1" table:number-rows-spanned="4" office:value-type="string"><text:p>A3:A6</text:p></table:table-cell>"#,
+            "<table:table-cell/>",
+            r#"<table:table-cell table:number-columns-spanned="3" table:number-rows-spanned="3" office:value-type="string"><text:p>C3:E5</text:p></table:table-cell>"#,
+            r#"<table:covered-table-cell table:number-columns-repeated="2"/></table:table-row>"#,
+            r#"<table:table-row table:number-rows-repeated="2"><table:covered-table-cell/><table:table-cell/>"#,
+            r#"<table:covered-table-cell table:number-columns-repeated="3"/></table:table-row>"#,
+            "<table:table-row><table:covered-table-cell/></table:table-row>",
+            r#"<table:table-row table:number-rows-repeated="3"><table:table-cell/></table:table-row>"#,
+            r#"<table:table-row><table:table-cell table:number-columns-spanned="26" table:number-rows-spanned="1991" office:value-type="string"><text:p>A10:Z2000</text:p></table:table-cell>"#,
+            r#"<table:covered-table-cell table:number-columns-repeated="25"/></table:table-row>"#,
+            r#"<table:table-row table:number-rows-repeated="1490"><table:covered-table-cell table:number-columns-repeated="26"/></table:table-row>"#,
+            r#"<table:table-row><table:covered-table-cell/><table:covered-table-cell office:value-type="float" office:value="7"/>"#,
+            r#"<table:covered-table-cell table:number-columns-repeated="24"/></table:table-row>"#,
+            r#"<table:table-row table:number-rows-repeated="499"><table:covered-table-cell table:number-columns-repeated="26"/></table:table-row>"#,
+            "</table:table>",
+        ]
+        .concat()
+    );
+    let mut reader = reader(file);
+    reader.select_sheet(0).unwrap();
+    while reader.next_row().unwrap().is_some() {}
+    assert_eq!(
+        reader.merged_ranges().unwrap(),
+        [
+            range(0, 0, 0, 2),
+            range(2, 0, 5, 0),
+            range(2, 2, 4, 4),
+            range(9, 0, 1999, 25)
+        ]
+    );
+}
+
+// Spec §5.5, §9.3: a merged range without rows written still has its
+// anchor, empty, and its covered Cells.
+#[test]
+fn a_merged_range_without_rows_is_written() {
+    let mut writer = writer();
+    writer.start_sheet("Merged", &[]).unwrap();
+    writer.merge_cells(range(1, 1, 2, 2)).unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        tables(&file),
+        [
+            r#"<table:table table:name="Merged">"#,
+            r#"<table:table-column table:number-columns-repeated="16384"/>"#,
+            "<table:table-row><table:table-cell/></table:table-row>",
+            r#"<table:table-row><table:table-cell/><table:table-cell table:number-columns-spanned="2" table:number-rows-spanned="2"/><table:covered-table-cell/></table:table-row>"#,
+            r#"<table:table-row><table:table-cell/><table:covered-table-cell table:number-columns-repeated="2"/></table:table-row>"#,
+            "</table:table>",
+        ]
+        .concat()
+    );
+    let mut reader = reader(file);
+    reader.select_sheet(0).unwrap();
+    while reader.next_row().unwrap().is_some() {}
+    assert_eq!(reader.merged_ranges().unwrap(), [range(1, 1, 2, 2)]);
+}
+
 // Spec §5.5: the checks of the merged ranges, shared with xlsx and xls; the
 // Writer stays usable.
 #[test]
