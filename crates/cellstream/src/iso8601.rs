@@ -97,21 +97,9 @@ pub(super) fn instant(text: &str) -> Option<Timestamp> {
             }
             None => (time, 0),
         };
-        let clock = clock.split_once('.').map_or(clock, |(whole, fraction)| {
-            if !fraction.is_empty() && fraction.bytes().all(|digit| digit.is_ascii_digit()) {
-                whole
-            } else {
-                ""
-            }
-        });
-        let mut fields = clock.split(':');
-        let hour = digits(fields.next()?, 2)?;
-        let minute = digits(fields.next()?, 2)?;
-        let second = fields.next().map_or(Some(0), |second| digits(second, 2))?;
-        if fields.next().is_some() || hour > 23 || minute > 59 || second > 59 {
-            return None;
-        }
-        seconds = seconds.checked_add(i64::from(hour * 3600 + minute * 60 + second) - offset)?;
+        let (hour, minute, second, _) = self::time(clock)?;
+        let clock = i64::from(hour) * 3600 + i64::from(minute) * 60 + i64::from(second);
+        seconds = seconds.checked_add(clock - offset)?;
     }
     Some(Timestamp::from_unix_seconds(seconds))
 }
@@ -149,6 +137,26 @@ mod tests {
         assert_eq!(date("2026-11-25-1", true), None);
         assert_eq!(date("26-11-25", false), None);
         assert_eq!(date("2026-02-30", false), None);
+    }
+
+    // Spec §5.6, §9.1, §9.3: the time of a W3CDTF date is the one of
+    // `time`, with a time zone; a fraction needs the seconds.
+    #[test]
+    fn instants_take_the_time_of_time() {
+        let at = |seconds| Some(Timestamp::from_unix_seconds(seconds));
+        assert_eq!(instant("1970-01-02"), at(86_400));
+        assert_eq!(instant(" 1970-01-01T01:02Z "), at(3_720));
+        assert_eq!(instant("1970-01-01T01:02:03.999+01:00"), at(123));
+        assert_eq!(instant("1970-01-01T01:02:03"), at(3_723));
+        for text in [
+            "1970-01-01T01:02.5Z",
+            "1970-01-01T01:02:03.Z",
+            "1970-01-01T24:00Z",
+            "1970-01-01T01Z",
+            "1970-01-01T01:02+1:00",
+        ] {
+            assert_eq!(instant(text), None, "{text:?}");
+        }
     }
 
     #[test]
