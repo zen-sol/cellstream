@@ -317,7 +317,7 @@ impl<W: Write> Writer<W> {
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         self.guard(|this| {
             let location = this.location();
-            let sheet = this.current.as_mut().ok_or_else(no_sheet)?;
+            let sheet = this.current.as_mut().ok_or_else(Error::no_sheet)?;
             sheet
                 .merges
                 .check(range, sheet.last_row, GRID)
@@ -477,7 +477,7 @@ impl<W: Write> Writer<W> {
         row_style: Option<StyleId>,
     ) -> Result<()> {
         let location = self.location().with_row(row);
-        let sheet = self.current.as_mut().ok_or_else(no_sheet)?;
+        let sheet = self.current.as_mut().ok_or_else(Error::no_sheet)?;
         if row > MAX_ROW {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
@@ -1109,10 +1109,6 @@ fn push_cell(
     }
 }
 
-fn no_sheet() -> Error {
-    Error::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
-}
-
 /// A Cell checked and ready to become a `table:table-cell`.
 enum Prepared {
     Empty,
@@ -1138,22 +1134,19 @@ enum Prepared {
 /// [`ErrorKind::InvalidValue`] for any other code, `#GETTING_DATA` and
 /// `#SPILL!` included, or an [`ErrorValue::Other`] not shaped like a code.
 fn error_code(value: &ErrorValue) -> Result<&'static str> {
-    Ok(match value.for_writing()? {
-        ErrorValue::Null => "#NULL!",
-        ErrorValue::Div0 => "#DIV/0!",
-        ErrorValue::Value => "#VALUE!",
-        ErrorValue::Ref => "#REF!",
-        ErrorValue::Name => "#NAME?",
-        ErrorValue::Num => "#NUM!",
-        ErrorValue::Na => "#N/A",
-        other => {
-            return Err(Error::new(
-                ErrorKind::InvalidValue,
-                format!("error value {} cannot be written to ods", other.code()),
-            ));
-        }
-    })
+    value.written_code(&ERROR_VALUES, "ods")
 }
+
+/// The Error Values of OpenFormula (ODF 1.4 Part 4 §5.12 `Error`).
+const ERROR_VALUES: [ErrorValue; 7] = [
+    ErrorValue::Null,
+    ErrorValue::Div0,
+    ErrorValue::Value,
+    ErrorValue::Ref,
+    ErrorValue::Name,
+    ErrorValue::Num,
+    ErrorValue::Na,
+];
 
 /// A Cell checked and ready to become a `table:table-cell`: its
 /// `table:formula`, if any, and its Value.

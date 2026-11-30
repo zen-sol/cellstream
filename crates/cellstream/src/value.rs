@@ -187,6 +187,28 @@ impl ErrorValue {
         Ok(Self::from_code(code))
     }
 
+    /// The code that `format` stores, after
+    /// [`for_writing`](Self::for_writing), if it is one of `accepted`: the
+    /// known Error Values that `format` holds.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for an Error Value outside `accepted`, or
+    /// an [`Other`](Self::Other) not shaped like a code.
+    pub(crate) fn written_code(&self, accepted: &[Self], format: &str) -> Result<&'static str> {
+        let value = self.for_writing()?;
+        KNOWN_CODES
+            .iter()
+            .find(|(known, _)| *known == value && accepted.contains(known))
+            .map(|(_, code)| *code)
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorKind::InvalidValue,
+                    format!("error value {} cannot be written to {format}", value.code()),
+                )
+            })
+    }
+
     /// The code, such as `#N/A`.
     pub fn code(&self) -> &str {
         match self {

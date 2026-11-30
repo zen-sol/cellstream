@@ -311,7 +311,7 @@ impl<W: Write> Writer<W> {
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         self.guard(|this| {
             let location = this.location();
-            let sheet = this.current.as_mut().ok_or_else(no_sheet)?;
+            let sheet = this.current.as_mut().ok_or_else(Error::no_sheet)?;
             sheet
                 .merges
                 .check(range, sheet.last_row, GRID)
@@ -366,7 +366,7 @@ impl<W: Write> Writer<W> {
         cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
         row_style: Option<StyleId>,
     ) -> Result<()> {
-        let sheet = self.current.as_ref().ok_or_else(no_sheet)?;
+        let sheet = self.current.as_ref().ok_or_else(Error::no_sheet)?;
         let location = self.location().with_row(row);
         if row > MAX_ROW {
             return Err(Error::new(
@@ -661,10 +661,6 @@ fn push_formula(out: &mut String, text: &str, result: &Prepared<'_>) {
     out.push_str("</c>");
 }
 
-fn no_sheet() -> Error {
-    Error::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
-}
-
 /// A Cell checked and ready to become a `<c>` element.
 enum Prepared<'a> {
     Empty,
@@ -749,23 +745,20 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
 /// [`ErrorKind::InvalidValue`] for any other code, such as `#SPILL!`, or an
 /// [`ErrorValue::Other`] not shaped like a code.
 fn error_code(value: &ErrorValue) -> Result<&'static str> {
-    Ok(match value.for_writing()? {
-        ErrorValue::Null => "#NULL!",
-        ErrorValue::Div0 => "#DIV/0!",
-        ErrorValue::Value => "#VALUE!",
-        ErrorValue::Ref => "#REF!",
-        ErrorValue::Name => "#NAME?",
-        ErrorValue::Num => "#NUM!",
-        ErrorValue::Na => "#N/A",
-        ErrorValue::GettingData => "#GETTING_DATA",
-        other => {
-            return Err(Error::new(
-                ErrorKind::InvalidValue,
-                format!("error value {} cannot be written to xlsx", other.code()),
-            ));
-        }
-    })
+    value.written_code(&ERROR_VALUES, "xlsx")
 }
+
+/// The Error Values of `t="e"` ([ECMA-376-1] §18.17.3; spec §9.1).
+const ERROR_VALUES: [ErrorValue; 8] = [
+    ErrorValue::Null,
+    ErrorValue::Div0,
+    ErrorValue::Value,
+    ErrorValue::Ref,
+    ErrorValue::Name,
+    ErrorValue::Num,
+    ErrorValue::Na,
+    ErrorValue::GettingData,
+];
 
 #[cfg(test)]
 mod tests {
