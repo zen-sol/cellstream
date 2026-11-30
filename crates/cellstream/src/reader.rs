@@ -17,9 +17,8 @@ use crate::{
 /// A Workbook open for Streaming Read, one Sheet at a time.
 ///
 /// The File Format is recognised from the content, never from the name:
-/// csv must be declared with [`ReadOptions::format`]. csv, xlsx and xls are
-/// read; of ods, only the Sheets and the Styles for now: the rest gives
-/// [`ErrorKind::UnsupportedFormat`]. The methods need a source with
+/// csv must be declared with [`ReadOptions::format`]. The methods need a
+/// source with
 /// [`Seek`]: a csv without one is read by [`csv::Reader`](crate::csv::Reader).
 ///
 /// # Examples
@@ -62,7 +61,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, or a declared
     ///   format other than the content;
     /// - [`ErrorKind::UnsupportedFormat`] for content that is not xls, xlsx
-    ///   or ods, and for a File Format without a reader yet;
+    ///   or ods, when csv is not declared;
     /// - [`ErrorKind::Encrypted`] for an encrypted Workbook;
     /// - [`ErrorKind::Corrupt`] for a ZIP or a Compound File that cannot be
     ///   read;
@@ -85,7 +84,7 @@ impl<R: Read + Seek> Reader<R> {
             Format::Xlsx => Ok(Self::Xlsx(xlsx::Reader::open(source, options)?)),
             Format::Xls => Ok(Self::Xls(xls::Reader::open(source, options)?)),
             Format::Ods => Ok(Self::Ods(ods::Reader::open(source, options)?)),
-            other => Err(no_reader(other)),
+            Format::Csv => unreachable!("csv is never recognised from the content"),
         }
     }
 
@@ -378,14 +377,6 @@ pub fn open_path(path: impl AsRef<Path>, options: ReadOptions) -> Result<Reader<
     } else {
         Reader::open(file, options)
     }
-}
-
-/// The error for a File Format whose reader does not exist yet.
-fn no_reader(format: Format) -> Error {
-    Error::new(
-        ErrorKind::UnsupportedFormat,
-        format!("reading {format:?} is not available yet"),
-    )
 }
 
 /// [MS-CFB] 2.2: the signature of a Compound File, the container of xls.
