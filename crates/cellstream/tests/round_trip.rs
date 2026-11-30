@@ -40,10 +40,16 @@ fn an_empty_cell_with_a_default_style_reads_like_no_cell() {
 }
 
 // Spec §9.3, §12: a Bool in a Formula reads back as the call `TRUE()`
-// through ods, whichever of the pair it is, and xlsx keeps the call.
+// through ods, whichever of the pair it is, and xlsx and xls keep the
+// call.
 #[test]
 fn a_bool_in_a_formula_reads_back_as_a_call_through_ods() {
-    for (from, to) in [(Format::Xlsx, Format::Ods), (Format::Ods, Format::Xlsx)] {
+    for (from, to) in [
+        (Format::Xlsx, Format::Ods),
+        (Format::Ods, Format::Xlsx),
+        (Format::Xls, Format::Ods),
+        (Format::Ods, Format::Xls),
+    ] {
         let mut workbook = round_trip::one_cell(round_trip::Owned::Bool(true));
         for sheet in &mut workbook.sheets {
             for cell in sheet.cells.values_mut() {
@@ -116,5 +122,19 @@ proptest! {
     #[test]
     fn xlsx_reads_back_through_ods(workbook in round_trip::pair(Format::Xlsx, Format::Ods)) {
         round_trip::check_cross(Format::Xlsx, Format::Ods, &workbook)?;
+    }
+
+    // Spec §12, the cross-format matrix: an ods read back and written as
+    // xls, within the limits of both: the grid, the palette and the
+    // functions of BIFF8, dates from 1900 and the 7 codes of §5.1.
+    #[test]
+    fn ods_reads_back_through_xls(workbook in round_trip::pair(Format::Ods, Format::Xls)) {
+        round_trip::check_cross(Format::Ods, Format::Xls, &workbook)?;
+    }
+
+    // Spec §12, the cross-format matrix: the same from xls to ods.
+    #[test]
+    fn xls_reads_back_through_ods(workbook in round_trip::pair(Format::Xls, Format::Ods)) {
+        round_trip::check_cross(Format::Xls, Format::Ods, &workbook)?;
     }
 }
