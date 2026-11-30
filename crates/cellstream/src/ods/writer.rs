@@ -6,16 +6,18 @@
 //! after the automatic styles (spec §9.3, Q13).
 
 use std::cell::Cell;
+use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
 use crate::memory::MemoryBudget;
+use crate::number_text::number_text;
 use crate::sheet_name::same_sheet_name;
 use crate::temp::temp_file;
 use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
-use crate::{Error, ErrorKind, Format, Result, WriteOptions};
+use crate::{CellInput, Error, ErrorKind, Format, Location, Result, StyleId, Value, WriteOptions};
 
 /// The media type of an ods (ODF 1.4 Part 2 §3.3, Part 3 Appendix C).
 const MEDIA_TYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
@@ -23,6 +25,12 @@ const MEDIA_TYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 /// The 16,384 columns of the grid (spec §9.0), without a width.
 const GRID_COLUMNS: &str = "<table:table-column table:number-columns-repeated=\"16384\"/>";
+/// The last 0-based row of the grid (spec §9.0).
+const MAX_ROW: u32 = 1_048_575;
+/// The last 0-based column of the grid.
+const MAX_COLUMN: u16 = 16_383;
+/// The row of a table without rows.
+const EMPTY_ROW: &str = "<table:table-row><table:table-cell/></table:table-row>";
 /// Bytes kept for a Sheet until `finish` besides its name.
 const SHEET_ESTIMATE: usize = 64;
 
@@ -80,11 +88,23 @@ pub struct Writer<W: Write> {
     body: BufWriter<File>,
     /// The names of the Sheets, the current one last.
     sheets: Vec<String>,
-    /// Whether a Sheet is open.
-    open: bool,
+    current: Option<Sheet>,
+    /// The XML of the row being written, reused.
+    row: String,
+    /// Bytes of `row` reserved in the Memory Budget.
+    row_reserved: usize,
     poisoned: Option<Error>,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
+}
+
+/// The Sheet being written.
+#[derive(Default)]
+struct Sheet {
+    /// The last row given to `add_row`, written or not.
+    last_row: Option<u32>,
+    /// The first row the table does not hold yet.
+    next_row: u32,
 }
 
 impl<W: Write> std::fmt::Debug for Writer<W> {
@@ -119,7 +139,9 @@ impl<W: Write> Writer<W> {
             budget,
             body: BufWriter::new(temp_file(&dir)?),
             sheets: Vec::new(),
-            open: false,
+            current: None,
+            row: String::new(),
+            row_reserved: 0,
             poisoned: None,
             _not_sync: PhantomData,
         })
@@ -173,7 +195,7 @@ impl<W: Write> Writer<W> {
             xml.push_str(GRID_COLUMNS);
             this.write_body(xml.as_bytes())?;
             this.sheets.push(name.to_owned());
-            this.open = true;
+            this.current = Some(Sheet::default());
             Ok(())
         })
     }
@@ -182,10 +204,158 @@ impl<W: Write> Writer<W> {
     /// empty row, since the schema of ODF 1.4 Part 3 §9.1.2 asks for at
     /// least one.
     fn close_sheet(&mut self) -> Result<()> {
-        if !std::mem::take(&mut self.open) {
+        let Some(sheet) = self.current.take() else {
             return Ok(());
+        };
+        if sheet.next_row == 0 {
+            self.write_body(EMPTY_ROW.as_bytes())?;
         }
-        self.write_body(b"<table:table-row><table:table-cell/></table:table-row></table:table>")
+        self.write_body(b"</table:table>")
+    }
+
+    fn location(&self) -> Location {
+        match self.sheets.last() {
+            Some(name) => Location::default().with_sheet(name),
+            None => Location::default(),
+        }
+    }
+
+    /// Writes row `row` (0-based) with its Cells, in strictly increasing
+    /// columns. `row_style` applies to every Cell without a Style of its own.
+    ///
+    /// The row is checked whole before anything is written: on an error
+    /// nothing of it is written.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
+    /// one, columns not increasing or a [`StyleId`] beyond the Styles of
+    /// this Writer; [`ErrorKind::LimitExceeded`] beyond 1,048,576 rows or
+    /// 16,384 columns; [`ErrorKind::InvalidValue`] for a Number that is not
+    /// finite; [`ErrorKind::UnsupportedFormat`] for a Formula, a String, an
+    /// Error Value or a date, not written yet; [`ErrorKind::Io`] if writing
+    /// the temporary file fails.
+    pub fn add_row<'a>(
+        &mut self,
+        row: u32,
+        cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+        row_style: Option<StyleId>,
+    ) -> Result<()> {
+        self.guard(|this| this.write_row(row, cells, row_style))
+    }
+
+    fn write_row<'a>(
+        &mut self,
+        row: u32,
+        cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+        row_style: Option<StyleId>,
+    ) -> Result<()> {
+        let sheet = self.current.as_ref().ok_or_else(no_sheet)?;
+        let location = self.location().with_row(row);
+        if row > MAX_ROW {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                "row beyond the 1,048,576 rows of ods",
+            )
+            .with_location(location));
+        }
+        if sheet.last_row.is_some_and(|last| row <= last) {
+            return Err(
+                Error::new(ErrorKind::Usage, "rows must be written in increasing order")
+                    .with_location(location),
+            );
+        }
+        let next_row = sheet.next_row;
+        // First pass: check every Cell, change nothing.
+        let mut prepared: Vec<(u16, Prepared)> = Vec::new();
+        let mut previous: Option<u16> = None;
+        for (column, input) in cells {
+            let at = location.clone().with_column(column);
+            if previous.is_some_and(|p| column <= p) {
+                return Err(
+                    Error::new(ErrorKind::Usage, "columns must increase within a row")
+                        .with_location(at),
+                );
+            }
+            previous = Some(column);
+            if column > MAX_COLUMN {
+                return Err(Error::new(
+                    ErrorKind::LimitExceeded,
+                    "column beyond the 16,384 columns of ods",
+                )
+                .with_location(at));
+            }
+            // No Style is registered before 6.17: only the default exists.
+            if input.style.or(row_style).unwrap_or(StyleId::DEFAULT) != StyleId::DEFAULT {
+                return Err(
+                    Error::new(ErrorKind::Usage, "the StyleId is not one of this Writer")
+                        .with_location(at),
+                );
+            }
+            let cell = prepare(&input).map_err(|e| e.with_location(at))?;
+            // Spec §9.3: an empty Cell is written only with a Style.
+            if !matches!(cell, Prepared::Empty) {
+                prepared.push((column, cell));
+            }
+        }
+        if !prepared.is_empty() {
+            self.serialize_row(row, next_row, &prepared)?;
+            let xml = std::mem::take(&mut self.row);
+            let written = self.write_body(xml.as_bytes());
+            self.row = xml;
+            written?;
+        }
+        if let Some(sheet) = self.current.as_mut() {
+            sheet.last_row = Some(row);
+            if !prepared.is_empty() {
+                sheet.next_row = row + 1;
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes the `table:table-row` of a checked row to `self.row`, after
+    /// the rows skipped since `next_row`, with its capacity in the Memory
+    /// Budget (ODF 1.4 Part 3 §9.1.3, §9.1.4; spec §9.3).
+    fn serialize_row(&mut self, row: u32, next_row: u32, cells: &[(u16, Prepared)]) -> Result<()> {
+        let xml = &mut self.row;
+        xml.clear();
+        if row > next_row {
+            xml.push_str("<table:table-row");
+            push_repeated(xml, "rows", row - next_row);
+            xml.push_str("><table:table-cell/></table:table-row>");
+        }
+        xml.push_str("<table:table-row>");
+        let mut next_column = 0;
+        for (column, cell) in cells {
+            if *column > next_column {
+                xml.push_str("<table:table-cell");
+                push_repeated(xml, "columns", u32::from(column - next_column));
+                xml.push_str("/>");
+            }
+            xml.push_str("<table:table-cell");
+            match cell {
+                Prepared::Empty => {}
+                Prepared::Number(text) => {
+                    let _ = write!(xml, " office:value-type=\"float\" office:value=\"{text}\"");
+                }
+                Prepared::Bool(b) => {
+                    let _ = write!(
+                        xml,
+                        " office:value-type=\"boolean\" office:boolean-value=\"{b}\""
+                    );
+                }
+            }
+            xml.push_str("/>");
+            next_column = column + 1;
+        }
+        xml.push_str("</table:table-row>");
+        let capacity = self.row.capacity();
+        if capacity > self.row_reserved {
+            self.budget.reserve(capacity - self.row_reserved)?;
+            self.row_reserved = capacity;
+        }
+        Ok(())
     }
 
     fn write_body(&mut self, bytes: &[u8]) -> Result<()> {
@@ -295,6 +465,52 @@ fn check_name(name: &str, others: &[String]) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+/// Appends `table:number-{what}-repeated` for `count` repetitions, if more
+/// than one (ODF 1.4 Part 3 §19.679, §19.681).
+fn push_repeated(xml: &mut String, what: &str, count: u32) {
+    if count > 1 {
+        let _ = write!(xml, " table:number-{what}-repeated=\"{count}\"");
+    }
+}
+
+fn no_sheet() -> Error {
+    Error::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
+}
+
+/// A Cell checked and ready to become a `table:table-cell`.
+enum Prepared {
+    Empty,
+    /// The text of `office:value`.
+    Number(String),
+    Bool(bool),
+}
+
+/// The content of `input` as a `table:table-cell` (spec §9.3).
+fn prepare(input: &CellInput<'_>) -> Result<Prepared> {
+    if input.formula.is_some() {
+        return Err(not_implemented("Formulas"));
+    }
+    Ok(match input.value {
+        // Spec §9.3: an empty String is an empty Cell, as in xlsx.
+        Value::Empty | Value::String("") => Prepared::Empty,
+        Value::Number(n) => {
+            if !n.is_finite() {
+                return Err(Error::new(
+                    ErrorKind::InvalidValue,
+                    format!("{n} is not a finite Number"),
+                ));
+            }
+            Prepared::Number(number_text(n))
+        }
+        Value::Bool(b) => Prepared::Bool(b),
+        Value::String(_) => return Err(not_implemented("Strings")),
+        Value::Error(_) => return Err(not_implemented("Error Values")),
+        Value::Date(_) | Value::DateTime(_) | Value::Duration(_) => {
+            return Err(not_implemented("dates and durations"));
+        }
+    })
 }
 
 /// The error of a feature of the ods Writer that comes in a later step of

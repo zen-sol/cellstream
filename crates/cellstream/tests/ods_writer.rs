@@ -7,7 +7,7 @@
 
 use std::io::{Cursor, Read};
 
-use cellstream::{ErrorKind, ReadOptions, SheetVisibility, WriteOptions, ods};
+use cellstream::{CellInput, ErrorKind, ReadOptions, SheetVisibility, Value, WriteOptions, ods};
 
 /// The parts of `file`, in the order of the archive.
 fn parts(file: &[u8]) -> Vec<(String, String)> {
@@ -28,6 +28,51 @@ fn writer() -> ods::Writer<Vec<u8>> {
 
 fn reader(file: Vec<u8>) -> ods::Reader<Cursor<Vec<u8>>> {
     ods::Reader::open(Cursor::new(file), ReadOptions::default()).unwrap()
+}
+
+fn cells<'a>(values: impl IntoIterator<Item = (u16, Value<'a>)>) -> Vec<(u16, CellInput<'a>)> {
+    values
+        .into_iter()
+        .map(|(column, value)| (column, CellInput::new(value)))
+        .collect()
+}
+
+/// A row as `read_rows` gives it: its index and its Values, as `Debug`.
+type ReadRow = (u32, Vec<(u16, String)>);
+
+/// Every row of the first Sheet of `file`.
+fn read_rows(file: Vec<u8>) -> Vec<ReadRow> {
+    let mut reader = reader(file);
+    reader.select_sheet(0).unwrap();
+    let mut rows = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        let cells = row
+            .cells()
+            .map(|(column, cell)| (column, format!("{:?}", cell.value())))
+            .collect();
+        rows.push((row.index(), cells));
+    }
+    rows
+}
+
+/// The row `index` with `values`, as `read_rows` gives it.
+fn row<'a>(index: u32, values: impl IntoIterator<Item = (u16, Value<'a>)>) -> ReadRow {
+    let cells = values
+        .into_iter()
+        .map(|(column, value)| (column, format!("{value:?}")))
+        .collect();
+    (index, cells)
+}
+
+/// The `table:table` elements of `content.xml`.
+fn tables(file: &[u8]) -> String {
+    let (_, content) = parts(file)
+        .into_iter()
+        .find(|(name, _)| name == "content.xml")
+        .unwrap();
+    let start = content.find("<table:table ").unwrap();
+    let end = content.rfind("</table:table>").unwrap() + "</table:table>".len();
+    content[start..end].to_owned()
 }
 
 #[test]
@@ -119,4 +164,168 @@ fn sheet_names_must_be_unique_and_not_empty() {
 fn finish_without_a_sheet_is_a_usage_error() {
     let error = writer().finish().unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Usage);
+}
+
+// Spec §9.3: a Number is a `float`, a Bool a `boolean`; skipped rows and
+// Cells come back as gaps.
+#[test]
+fn numbers_and_bools_are_read_back_in_their_places() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let first = [(0, Value::Number(1.5)), (3, Value::Bool(true))];
+    let second = [
+        (1, Value::Number(-0.000_001)),
+        (2, Value::Number(1e300)),
+        (16_383, Value::Bool(false)),
+    ];
+    writer.add_row(1, cells(first.clone()), None).unwrap();
+    writer.add_row(5, cells(second.clone()), None).unwrap();
+    assert_eq!(
+        read_rows(writer.finish().unwrap()),
+        [row(1, first), row(5, second)]
+    );
+}
+
+// Spec §9.3: the shortest `office:value` that reads back identical, `-0` as
+// `0`; subnormals are written, since LibreOffice reads them exactly (6.16).
+#[test]
+fn numbers_read_back_identical() {
+    let numbers = [
+        0.1,
+        1.0 / 3.0,
+        f64::MAX,
+        f64::MIN_POSITIVE,
+        f64::from_bits(1),
+        -1e-310,
+        123_456_789_012_345_680_000.0,
+        1e21,
+    ];
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let values = numbers
+        .iter()
+        .zip(0..)
+        .map(|(&n, column)| (column, Value::Number(n)));
+    writer.add_row(0, cells(values.clone()), None).unwrap();
+    writer
+        .add_row(1, cells([(0, Value::Number(-0.0))]), None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    assert!(tables(&file).contains(r#"office:value="0""#), "-0 as 0");
+    assert_eq!(
+        read_rows(file),
+        [row(0, values), row(1, [(0, Value::Number(0.0))])]
+    );
+}
+
+// Spec §9.3 (6.16): the columns cover the grid; skipped rows and Cells are
+// repetitions, with nothing up to the end of the grid; a row of empty Cells
+// without a Style writes nothing.
+#[test]
+fn skipped_rows_and_cells_are_repetitions() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let one = || cells([(1, Value::Number(1.0))]);
+    writer.add_row(1, one(), None).unwrap();
+    writer.add_row(2, one(), None).unwrap();
+    let empty = [(0, Value::Empty), (1, Value::String(""))];
+    writer.add_row(3, cells(empty), None).unwrap();
+    writer
+        .add_row(
+            6,
+            cells([(0, Value::Bool(false)), (4, Value::Number(2.0))]),
+            None,
+        )
+        .unwrap();
+    let error = writer.add_row(3, one(), None).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Usage, "the empty row 3 counts");
+    let number = r#"<table:table-cell office:value-type="float" office:value="1"/>"#;
+    assert_eq!(
+        tables(&writer.finish().unwrap()),
+        [
+            r#"<table:table table:name="Data">"#,
+            r#"<table:table-column table:number-columns-repeated="16384"/>"#,
+            "<table:table-row><table:table-cell/></table:table-row>",
+            "<table:table-row><table:table-cell/>",
+            number,
+            "</table:table-row><table:table-row><table:table-cell/>",
+            number,
+            "</table:table-row>",
+            r#"<table:table-row table:number-rows-repeated="3"><table:table-cell/></table:table-row>"#,
+            r#"<table:table-row><table:table-cell office:value-type="boolean" office:boolean-value="false"/>"#,
+            r#"<table:table-cell table:number-columns-repeated="3"/>"#,
+            r#"<table:table-cell office:value-type="float" office:value="2"/>"#,
+            "</table:table-row></table:table>",
+        ]
+        .concat()
+    );
+}
+
+// Spec §9.0 grid, §8: a row with an error writes nothing, and the Writer
+// stays usable.
+#[test]
+fn rows_outside_the_rules_write_nothing() {
+    let mut writer = writer();
+    let one = || cells([(0, Value::Number(1.0))]);
+    assert_eq!(
+        writer.add_row(0, one(), None).unwrap_err().kind(),
+        ErrorKind::Usage,
+        "no Sheet"
+    );
+    writer.start_sheet("Data", &[]).unwrap();
+    let cases = [
+        (
+            1_048_576,
+            cells([(0, Value::Number(1.0))]),
+            ErrorKind::LimitExceeded,
+        ),
+        (
+            0,
+            cells([(16_384, Value::Number(1.0))]),
+            ErrorKind::LimitExceeded,
+        ),
+        (
+            0,
+            cells([(1, Value::Number(1.0)), (1, Value::Number(2.0))]),
+            ErrorKind::Usage,
+        ),
+        (
+            0,
+            cells([(0, Value::Number(1.0)), (1, Value::Number(f64::NAN))]),
+            ErrorKind::InvalidValue,
+        ),
+        (
+            0,
+            cells([(0, Value::Number(f64::INFINITY))]),
+            ErrorKind::InvalidValue,
+        ),
+    ];
+    for (index, row_cells, kind) in cases {
+        let error = writer.add_row(index, row_cells, None).unwrap_err();
+        assert_eq!(error.kind(), kind, "{error}");
+    }
+    writer
+        .add_row(1_048_575, cells([(16_383, Value::Number(3.0))]), None)
+        .unwrap();
+    assert_eq!(
+        read_rows(writer.finish().unwrap()),
+        [row(1_048_575, [(16_383, Value::Number(3.0))])]
+    );
+}
+
+// The schema of `table:table` asks for one column and one row.
+#[test]
+fn a_sheet_without_rows_has_one_empty_row() {
+    let mut writer = writer();
+    writer.start_sheet("Empty", &[]).unwrap();
+    writer.add_row(0, cells([(2, Value::Empty)]), None).unwrap();
+    assert_eq!(
+        tables(&writer.finish().unwrap()),
+        [
+            r#"<table:table table:name="Empty">"#,
+            r#"<table:table-column table:number-columns-repeated="16384"/>"#,
+            "<table:table-row><table:table-cell/></table:table-row></table:table>",
+        ]
+        .concat()
+    );
 }
