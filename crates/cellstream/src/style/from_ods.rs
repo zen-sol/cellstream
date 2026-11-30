@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::ods::length::Length;
 use crate::ods::{FO_NS, LOEXT_NS, STYLE_NS};
 use crate::xml_reader::{Attributes, Element};
 use crate::{Border, BorderStyle, Borders, Color, HAlign, Result, Style, Underline, VAlign};
@@ -400,22 +401,9 @@ fn color_of(text: &str) -> Option<Color> {
     Some(Color::rgb(r, g, b))
 }
 
-/// A length (§18.3.19) in points: a number and one of the units of ODF.
+/// A [`Length`] (§18.3.19) in points.
 fn points(text: &str) -> Option<f64> {
-    let text = text.trim();
-    let split = text.find(|c: char| c.is_ascii_alphabetic())?;
-    let (number, unit) = text.split_at(split);
-    let number: f64 = number.trim_end().parse().ok()?;
-    let factor = match unit {
-        "pt" => 1.0,
-        "pc" => 12.0,
-        "in" => 72.0,
-        "cm" => 72.0 / 2.54,
-        "mm" => 72.0 / 25.4,
-        "px" => 0.75,
-        _ => return None,
-    };
-    Some(number * factor).filter(|points| points.is_finite())
+    Length::parse(text)?.points()
 }
 
 /// The first family of a CSS list of font families (CSS 2 §15.3.2):
@@ -566,6 +554,14 @@ mod tests {
         assert_eq!(style.font.bold, None);
         assert_eq!(style.font.name.as_deref(), Some("Missing"));
         assert_eq!(style.font.size, None);
+        // User decision (6.25 R4): a size is an ODF length as the schema
+        // writes it, without `+` or a space before the unit.
+        for size in ["+12pt", "12 pt", "0pt", "-1pt"] {
+            let style = read(&format!(
+                r#"<style:text-properties fo:font-size="{size}"/>"#
+            ));
+            assert_eq!(style.font.size, None, "{size}");
+        }
         for (families, name) in [
             ("'Liberation Sans', serif", Some("Liberation Sans")),
             (r#""A \"b\"""#, Some(r#"A "b""#)),
