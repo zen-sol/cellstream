@@ -6,7 +6,7 @@
 //! after the automatic styles (spec §9.3, Q13).
 
 use std::cell::Cell;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
@@ -16,6 +16,7 @@ use crate::cited_sheets::CitedSheets;
 use crate::columns::{DEFAULT_PIXELS, check_widths, runs};
 use crate::formula::{self, WrittenFormula};
 use crate::memory::MemoryBudget;
+use crate::merges::{Grid, MergedRanges};
 use crate::number_format::ods::{data_style, default_style};
 use crate::number_text::number_text;
 use crate::serial::DateKind;
@@ -41,6 +42,15 @@ const MAX_COLUMN: u16 = 16_383;
 const EMPTY_ROW: &str = "<table:table-row><table:table-cell/></table:table-row>";
 /// Bytes kept for a Sheet until `finish` besides its name.
 const SHEET_ESTIMATE: usize = 64;
+/// Bytes of a merged range in the queue of the ranges no row has reached,
+/// besides those of [`MergedRanges`] (spec §5.5).
+const PENDING_ESTIMATE: usize = 48;
+/// The grid of ods for the merged ranges.
+const GRID: Grid = Grid {
+    last_row: MAX_ROW,
+    last_column: MAX_COLUMN,
+    name: "the 1,048,576 rows and 16,384 columns of ods",
+};
 /// Bytes kept for an automatic column style until `finish`.
 const COLUMN_STYLE_ESTIMATE: usize = 16;
 /// Bytes kept for a cell style with a default data style until `finish`.
@@ -141,6 +151,32 @@ struct Sheet {
     last_row: Option<u32>,
     /// The first row the table does not hold yet.
     next_row: u32,
+    /// The merged ranges declared, for the checks of spec §5.5.
+    merges: MergedRanges,
+    /// The merged ranges no row has reached yet, by first row and column.
+    pending: BTreeMap<(u32, u16), CellRange>,
+    /// The merged ranges that cover the last row reached, by first column.
+    active: Vec<CellRange>,
+}
+
+impl Sheet {
+    /// Moves to `active` the merged ranges that cover `row`, not before the
+    /// rows already reached.
+    fn reach(&mut self, row: u32) {
+        self.active.retain(|range| range.last_row() >= row);
+        while let Some(entry) = self.pending.first_entry() {
+            if entry.key().0 > row {
+                break;
+            }
+            let range = entry.remove();
+            if range.last_row() >= row {
+                let at = self
+                    .active
+                    .partition_point(|other| other.first_column() < range.first_column());
+                self.active.insert(at, range);
+            }
+        }
+    }
 }
 
 impl<W: Write> std::fmt::Debug for Writer<W> {
@@ -278,14 +314,33 @@ impl<W: Write> Writer<W> {
         })
     }
 
-    /// Merges the Cells of `range` in the current Sheet.
+    /// Merges the Cells of `range` in the current Sheet, before its first
+    /// row is written: ods holds the merged ranges in the rows (spec §5.5,
+    /// §9.3).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`]: merged ranges are not written yet.
+    /// [`ErrorKind::Usage`] without a Sheet or after a row of the range;
+    /// [`ErrorKind::LimitExceeded`] for a range of one Cell, outside the grid
+    /// or overlapping one already declared.
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
-        let _ = range;
-        self.guard(|_| Err(not_implemented("merged ranges")))
+        self.guard(|this| {
+            let location = this.location();
+            let sheet = this.current.as_mut().ok_or_else(no_sheet)?;
+            sheet
+                .merges
+                .check(range, sheet.last_row, GRID)
+                .map_err(|e| e.with_location(location))?;
+            this.budget.reserve(PENDING_ESTIMATE)?;
+            if let Err(error) = sheet.merges.add(range, &mut this.budget) {
+                this.budget.release(PENDING_ESTIMATE);
+                return Err(error);
+            }
+            sheet
+                .pending
+                .insert((range.first_row(), range.first_column()), range);
+            Ok(())
+        })
     }
 
     /// Starts a new Sheet named `name`, closing the previous one, with the
@@ -370,6 +425,9 @@ impl<W: Write> Writer<W> {
         let Some(sheet) = self.current.take() else {
             return Ok(());
         };
+        self.budget
+            .release(sheet.merges.ranges().len() * PENDING_ESTIMATE);
+        sheet.merges.release(&mut self.budget);
         if sheet.next_row == 0 {
             self.write_body(EMPTY_ROW.as_bytes())?;
         }
@@ -416,8 +474,8 @@ impl<W: Write> Writer<W> {
         cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
         row_style: Option<StyleId>,
     ) -> Result<()> {
-        let sheet = self.current.as_ref().ok_or_else(no_sheet)?;
         let location = self.location().with_row(row);
+        let sheet = self.current.as_mut().ok_or_else(no_sheet)?;
         if row > MAX_ROW {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
@@ -432,6 +490,10 @@ impl<W: Write> Writer<W> {
             );
         }
         let next_row = sheet.next_row;
+        // Spec §5.5: the merged ranges of the row; rows only increase, so
+        // this holds even if the row turns out wrong.
+        sheet.reach(row);
+        let merged = !sheet.active.is_empty();
         // First pass: check every Cell, change nothing.
         let mut prepared: Vec<(u16, CellName, Ready)> = Vec::new();
         let mut previous: Option<u16> = None;
@@ -492,8 +554,19 @@ impl<W: Write> Writer<W> {
                 self.default_order.push(name);
             }
         }
-        if !prepared.is_empty() {
-            self.serialize_row(row, next_row, &prepared)?;
+        // Spec §5.5: a row in a merged range holds its anchors and covered
+        // Cells even without Cells to write.
+        let write = !prepared.is_empty() || merged;
+        if write {
+            let active = self
+                .current
+                .as_mut()
+                .map_or_else(Vec::new, |sheet| std::mem::take(&mut sheet.active));
+            let serialized = self.serialize_row(row, next_row, &prepared, &active);
+            if let Some(sheet) = self.current.as_mut() {
+                sheet.active = active;
+            }
+            serialized?;
             let xml = std::mem::take(&mut self.row);
             let written = self.write_body(xml.as_bytes());
             self.row = xml;
@@ -501,7 +574,7 @@ impl<W: Write> Writer<W> {
         }
         if let Some(sheet) = self.current.as_mut() {
             sheet.last_row = Some(row);
-            if !prepared.is_empty() {
+            if write {
                 sheet.next_row = row + 1;
             }
         }
@@ -509,13 +582,16 @@ impl<W: Write> Writer<W> {
     }
 
     /// Writes the `table:table-row` of a checked row to `self.row`, after
-    /// the rows skipped since `next_row`, with its capacity in the Memory
-    /// Budget (ODF 1.4 Part 3 §9.1.3, §9.1.4; spec §9.3).
+    /// the rows skipped since `next_row`, with the anchors and covered
+    /// Cells of the merged ranges `active` that cover it and its capacity
+    /// in the Memory Budget (ODF 1.4 Part 3 §9.1.3, §9.1.4, §9.1.5; spec
+    /// §9.3).
     fn serialize_row(
         &mut self,
         row: u32,
         next_row: u32,
         cells: &[(u16, CellName, Ready)],
+        active: &[CellRange],
     ) -> Result<()> {
         let xml = &mut self.row;
         xml.clear();
@@ -527,68 +603,20 @@ impl<W: Write> Writer<W> {
         xml.push_str("<table:table-row>");
         let mut next_column = 0;
         for (column, name, cell) in cells {
-            if *column > next_column {
-                xml.push_str("<table:table-cell");
-                push_repeated(xml, "columns", u32::from(column - next_column));
-                xml.push_str("/>");
-            }
-            xml.push_str("<table:table-cell");
-            if name.kind.is_some() || name.style != StyleId::DEFAULT {
-                xml.push_str(" table:style-name=\"");
-                name.push(xml);
-                xml.push('"');
-            }
-            // ODF 1.4 Part 3 §19.642 table:formula (spec §9.3).
-            if let Some(formula) = &cell.formula {
-                xml.push_str(" table:formula=\"");
-                push_attribute(xml, &formula.text);
-                xml.push('"');
-            }
-            match &cell.value {
-                Prepared::Empty => {}
-                Prepared::Number(text) => {
-                    let _ = write!(xml, " office:value-type=\"float\" office:value=\"{text}\"");
-                }
-                Prepared::Bool(b) => {
-                    let _ = write!(
-                        xml,
-                        " office:value-type=\"boolean\" office:boolean-value=\"{b}\""
-                    );
-                }
-                Prepared::Date(text) => {
-                    let _ = write!(
-                        xml,
-                        " office:value-type=\"date\" office:date-value=\"{text}\""
-                    );
-                }
-                Prepared::Duration(text) => {
-                    let _ = write!(
-                        xml,
-                        " office:value-type=\"time\" office:time-value=\"{text}\""
-                    );
-                }
-                Prepared::String(paragraphs) => {
-                    xml.push_str(" office:value-type=\"string\">");
-                    xml.push_str(paragraphs);
-                    xml.push_str("</table:table-cell>");
-                    next_column = column + 1;
-                    continue;
-                }
-                // ODF 1.4 Part 3 §19.389 `error`, the code in
-                // office:string-value and as the text (spec §9.3, Q23).
-                Prepared::Error(code) => {
-                    let _ = write!(
-                        xml,
-                        " office:value-type=\"error\" office:string-value=\"{code}\">\
-                         <text:p>{code}</text:p></table:table-cell>"
-                    );
-                    next_column = column + 1;
-                    continue;
-                }
-            }
-            xml.push_str("/>");
-            next_column = column + 1;
+            push_gap(xml, row, active, next_column, u32::from(*column));
+            let merge = containing(active, *column);
+            let anchor = merge.filter(|m| m.first_row() == row && m.first_column() == *column);
+            let element = if merge.is_some() && anchor.is_none() {
+                "table:covered-table-cell"
+            } else {
+                "table:table-cell"
+            };
+            push_cell(xml, element, *name, cell, anchor);
+            next_column = u32::from(*column) + 1;
         }
+        // The merged ranges do not overlap: the last one ends last.
+        let end = active.last().map_or(0, |m| u32::from(m.last_column()) + 1);
+        push_gap(xml, row, active, next_column, end);
         xml.push_str("</table:table-row>");
         let capacity = self.row.capacity();
         if capacity > self.row_reserved {
@@ -898,6 +926,133 @@ fn push_repeated(xml: &mut String, what: &str, count: u32) {
     }
 }
 
+/// The merged range of `active`, sorted by first column and without
+/// overlaps, that covers `column`.
+fn containing(active: &[CellRange], column: u16) -> Option<&CellRange> {
+    let i = active.partition_point(|m| m.last_column() < column);
+    active.get(i).filter(|m| m.first_column() <= column)
+}
+
+/// Appends ` table:number-columns-spanned` and `-rows-spanned` of the anchor
+/// of `range`, both as Excel writes them (ODF 1.4 Part 3 §19.681, §19.683;
+/// spec §9.3, Q30).
+fn push_spans(xml: &mut String, range: &CellRange) {
+    let _ = write!(
+        xml,
+        " table:number-columns-spanned=\"{}\" table:number-rows-spanned=\"{}\"",
+        range.last_column() - range.first_column() + 1,
+        range.last_row() - range.first_row() + 1
+    );
+}
+
+/// Appends the columns `from..to` of row `row`, without Cells to write: an
+/// empty anchor or `table:covered-table-cell` where the merged ranges of
+/// `active` cover them (ODF 1.4 Part 3 §9.1.5), an empty `table:table-cell`
+/// elsewhere, each run with its repetition.
+fn push_gap(xml: &mut String, row: u32, active: &[CellRange], from: u32, to: u32) {
+    let push_run = |xml: &mut String, element: &str, count: u32| {
+        if count > 0 {
+            let _ = write!(xml, "<{element}");
+            push_repeated(xml, "columns", count);
+            xml.push_str("/>");
+        }
+    };
+    let mut at = from;
+    let start = active.partition_point(|m| u32::from(m.last_column()) < from);
+    for range in &active[start..] {
+        let first = u32::from(range.first_column());
+        if first >= to {
+            break;
+        }
+        let low = first.max(at);
+        push_run(xml, "table:table-cell", low - at);
+        let high = (u32::from(range.last_column()) + 1).min(to);
+        let mut covered = low;
+        if range.first_row() == row && low == first {
+            xml.push_str("<table:table-cell");
+            push_spans(xml, range);
+            xml.push_str("/>");
+            covered += 1;
+        }
+        push_run(
+            xml,
+            "table:covered-table-cell",
+            high.saturating_sub(covered),
+        );
+        at = high;
+    }
+    push_run(xml, "table:table-cell", to.saturating_sub(at));
+}
+
+/// Appends a checked Cell as `element`, `table:table-cell` or
+/// `table:covered-table-cell`, with the spans of the merged range it
+/// anchors.
+fn push_cell(
+    xml: &mut String,
+    element: &str,
+    name: CellName,
+    cell: &Ready,
+    anchor: Option<&CellRange>,
+) {
+    let _ = write!(xml, "<{element}");
+    if name.kind.is_some() || name.style != StyleId::DEFAULT {
+        xml.push_str(" table:style-name=\"");
+        name.push(xml);
+        xml.push('"');
+    }
+    if let Some(range) = anchor {
+        push_spans(xml, range);
+    }
+    // ODF 1.4 Part 3 §19.642 table:formula (spec §9.3).
+    if let Some(formula) = &cell.formula {
+        xml.push_str(" table:formula=\"");
+        push_attribute(xml, &formula.text);
+        xml.push('"');
+    }
+    match &cell.value {
+        Prepared::Empty => xml.push_str("/>"),
+        Prepared::Number(text) => {
+            let _ = write!(
+                xml,
+                " office:value-type=\"float\" office:value=\"{text}\"/>"
+            );
+        }
+        Prepared::Bool(b) => {
+            let _ = write!(
+                xml,
+                " office:value-type=\"boolean\" office:boolean-value=\"{b}\"/>"
+            );
+        }
+        Prepared::Date(text) => {
+            let _ = write!(
+                xml,
+                " office:value-type=\"date\" office:date-value=\"{text}\"/>"
+            );
+        }
+        Prepared::Duration(text) => {
+            let _ = write!(
+                xml,
+                " office:value-type=\"time\" office:time-value=\"{text}\"/>"
+            );
+        }
+        Prepared::String(paragraphs) => {
+            let _ = write!(
+                xml,
+                " office:value-type=\"string\">{paragraphs}</{element}>"
+            );
+        }
+        // ODF 1.4 Part 3 §19.389 `error`, the code in office:string-value
+        // and as the text (spec §9.3, Q23).
+        Prepared::Error(code) => {
+            let _ = write!(
+                xml,
+                " office:value-type=\"error\" office:string-value=\"{code}\">\
+                 <text:p>{code}</text:p></{element}>"
+            );
+        }
+    }
+}
+
 fn no_sheet() -> Error {
     Error::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
 }
@@ -1102,13 +1257,4 @@ fn duration_text(duration: Duration) -> String {
     push_fraction(&mut text, (magnitude % 1_000_000) as u32);
     text.push('S');
     text
-}
-
-/// The error of a feature of the ods Writer that comes in a later step of
-/// Phase 6.
-fn not_implemented(what: &str) -> Error {
-    Error::new(
-        ErrorKind::UnsupportedFormat,
-        format!("writing {what} to ods is not implemented yet"),
-    )
 }
