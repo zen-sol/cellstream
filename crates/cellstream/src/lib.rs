@@ -11,6 +11,7 @@ pub mod csv;
 mod date;
 mod error;
 mod formula;
+mod grid;
 mod insertion_order;
 mod iso8601;
 mod memory;

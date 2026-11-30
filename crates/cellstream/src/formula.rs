@@ -17,6 +17,7 @@ pub(crate) use parser::MAX_NESTING;
 use self::ast::{
     Area, Argument, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
 };
+use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::row::Shift;
 use crate::{Error, ErrorKind, ErrorValue, Result};
 
@@ -364,25 +365,24 @@ pub(crate) fn needs_quotes(first: &str, last: Option<&str>) -> bool {
     )
 }
 
-/// The last 0-based row of the xlsx grid (spec §9.0).
-const MAX_ROW: i64 = 1_048_575;
-/// The last 0-based column of the xlsx grid.
-const MAX_COLUMN: i64 = 16_383;
-
 /// Moves the relative references of `expr` by `shift` (spec §5.2); `None`
 /// if one leaves the grid.
 fn move_references(expr: &mut Expr, shift: Shift) -> Option<()> {
     let row = |row: &mut ast::Row| -> Option<()> {
         if !row.absolute {
             let moved = i64::from(row.index) + i64::from(shift.rows);
-            row.index = u32::try_from(moved).ok().filter(|_| moved <= MAX_ROW)?;
+            row.index = u32::try_from(moved)
+                .ok()
+                .filter(|_| moved <= i64::from(MAX_ROW))?;
         }
         Some(())
     };
     let column = |column: &mut ast::Column| -> Option<()> {
         if !column.absolute {
             let moved = i64::from(column.index) + i64::from(shift.columns);
-            column.index = u16::try_from(moved).ok().filter(|_| moved <= MAX_COLUMN)?;
+            column.index = u16::try_from(moved)
+                .ok()
+                .filter(|_| moved <= i64::from(MAX_COLUMN))?;
         }
         Some(())
     };

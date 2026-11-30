@@ -10,6 +10,7 @@ use super::ast::{
     InfixOp, Name, Operand, OperandKind, PrefixOp, Reference, Row, Scope, Sheets, Space,
 };
 use super::{Prefix, functions};
+use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::{Error, ErrorKind, ErrorValue, Result};
 
 /// The deepest nesting of parentheses and function calls the parser accepts.
@@ -17,10 +18,9 @@ use crate::{Error, ErrorKind, ErrorValue, Result};
 /// build, and match the 64 levels of functions Excel allows (spec §9.1).
 pub(crate) const MAX_NESTING: u32 = 64;
 
-/// The 16,384 columns and 1,048,576 rows of the xlsx grid, which the grammar
-/// encodes in `A1-column` and `row-digit-sequence`.
-const COLUMNS: u32 = 16_384;
-const ROWS: u32 = 1_048_576;
+/// The 1,048,576 rows of the grid, which the grammar encodes in
+/// `row-digit-sequence`; the columns are in `A1-column`.
+const ROWS: u32 = MAX_ROW + 1;
 
 /// The error codes of `error-constant`.
 const ERROR_CODES: [ErrorValue; 8] = [
@@ -767,7 +767,7 @@ impl Parser<'_> {
         }
         let letters = self.pos - letters_start;
         match u16::try_from(index - u32::from(letters > 0)) {
-            Ok(index) if (1..=3).contains(&letters) && u32::from(index) < COLUMNS => {
+            Ok(index) if (1..=3).contains(&letters) && index <= MAX_COLUMN => {
                 Some(Column { index, absolute })
             }
             _ => {
@@ -1051,7 +1051,8 @@ fn is_r1c1(upper: &str) -> bool {
                     == Some(upper.len() - len)
         })
     };
-    both('R', ROWS, 'C', COLUMNS) || both('C', COLUMNS, 'R', ROWS)
+    let columns = u32::from(MAX_COLUMN) + 1;
+    both('R', ROWS, 'C', columns) || both('C', columns, 'R', ROWS)
 }
 
 /// `name-start-character`: a letter, `_`, `\` or a character beyond ASCII.
