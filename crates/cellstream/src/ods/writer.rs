@@ -6,14 +6,16 @@
 //! after the automatic styles (spec §9.3, Q13).
 
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
 use crate::memory::MemoryBudget;
-use crate::number_format::ods::data_style;
+use crate::number_format::ods::{data_style, default_style};
 use crate::number_text::number_text;
+use crate::serial::DateKind;
 use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::temp_file;
@@ -38,6 +40,8 @@ const MAX_COLUMN: u16 = 16_383;
 const EMPTY_ROW: &str = "<table:table-row><table:table-cell/></table:table-row>";
 /// Bytes kept for a Sheet until `finish` besides its name.
 const SHEET_ESTIMATE: usize = 64;
+/// Bytes kept for a cell style with a default data style until `finish`.
+const DEFAULT_STYLE_ESTIMATE: usize = 64;
 
 /// The manifest (ODF 1.4 Part 2 §4): the entry `/` and one per part.
 const MANIFEST: &str = concat!(
@@ -105,6 +109,10 @@ pub struct Writer<W: Write> {
     cell_styles: Vec<CellStyle>,
     /// The data styles of the Number Formats: `Nn` for [`StyleId`] `n`.
     data_styles: String,
+    /// The cell styles with a default data style the Cells named so far,
+    /// in order of first use.
+    default_order: Vec<CellName>,
+    defaults: HashSet<CellName>,
     /// The fonts the automatic styles name, each once, in order.
     fonts: Vec<String>,
     poisoned: Option<Error>,
@@ -161,6 +169,8 @@ impl<W: Write> Writer<W> {
             registry,
             cell_styles: vec![CellStyle::default()],
             data_styles: String::new(),
+            default_order: Vec::new(),
+            defaults: HashSet::new(),
             fonts: Vec::new(),
             poisoned: None,
             _not_sync: PhantomData,
@@ -359,7 +369,7 @@ impl<W: Write> Writer<W> {
         }
         let next_row = sheet.next_row;
         // First pass: check every Cell, change nothing.
-        let mut prepared: Vec<(u16, StyleId, Prepared)> = Vec::new();
+        let mut prepared: Vec<(u16, CellName, Prepared)> = Vec::new();
         let mut previous: Option<u16> = None;
         for (column, input) in cells {
             let at = location.clone().with_column(column);
@@ -385,9 +395,24 @@ impl<W: Write> Writer<W> {
                 );
             }
             let cell = prepare(&input).map_err(|e| e.with_location(at))?;
+            // Spec §5.3.1 (Q28): without a Number Format, a date or a Bool
+            // takes the default data style of its kind.
+            let kind = DefaultKind::of(&input.value).filter(|_| {
+                self.registry
+                    .get(style)
+                    .is_some_and(|s| s.number_format.is_none())
+            });
+            let name = CellName { style, kind };
             // Spec §9.3: an empty Cell is written only with a Style.
             if !matches!(cell, Prepared::Empty) || style != StyleId::DEFAULT {
-                prepared.push((column, style, cell));
+                prepared.push((column, name, cell));
+            }
+        }
+        for &(_, name, _) in &prepared {
+            if name.kind.is_some() && !self.defaults.contains(&name) {
+                self.budget.reserve(DEFAULT_STYLE_ESTIMATE)?;
+                self.defaults.insert(name);
+                self.default_order.push(name);
             }
         }
         if !prepared.is_empty() {
@@ -413,7 +438,7 @@ impl<W: Write> Writer<W> {
         &mut self,
         row: u32,
         next_row: u32,
-        cells: &[(u16, StyleId, Prepared)],
+        cells: &[(u16, CellName, Prepared)],
     ) -> Result<()> {
         let xml = &mut self.row;
         xml.clear();
@@ -424,15 +449,17 @@ impl<W: Write> Writer<W> {
         }
         xml.push_str("<table:table-row>");
         let mut next_column = 0;
-        for (column, style, cell) in cells {
+        for (column, name, cell) in cells {
             if *column > next_column {
                 xml.push_str("<table:table-cell");
                 push_repeated(xml, "columns", u32::from(column - next_column));
                 xml.push_str("/>");
             }
             xml.push_str("<table:table-cell");
-            if let Some(index) = style.index().filter(|&i| i > 0) {
-                let _ = write!(xml, " table:style-name=\"ce{index}\"");
+            if name.kind.is_some() || name.style != StyleId::DEFAULT {
+                xml.push_str(" table:style-name=\"");
+                name.push(xml);
+                xml.push('"');
             }
             match cell {
                 Prepared::Empty => {}
@@ -522,7 +549,13 @@ impl<W: Write> Writer<W> {
         zip.write(
             format!("<office:document-content{NAMESPACES} office:version=\"1.4\">").as_bytes(),
         )?;
-        zip.write(automatic_styles(&self.fonts, &self.data_styles, &self.cell_styles).as_bytes())?;
+        let head = automatic_styles(
+            &self.fonts,
+            &self.data_styles,
+            &self.cell_styles,
+            &self.default_order,
+        );
+        zip.write(head.as_bytes())?;
         zip.write(b"<office:body><office:spreadsheet>")?;
         let mut chunk = vec![0; 64 * 1024];
         loop {
@@ -566,6 +599,69 @@ fn styles() -> String {
     )
 }
 
+/// A Value that takes a default data style without a Number Format (spec
+/// §5.3.1, Q28).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum DefaultKind {
+    Date,
+    DateTime,
+    Duration,
+    Bool,
+}
+
+impl DefaultKind {
+    fn of(value: &Value<'_>) -> Option<Self> {
+        Some(match value {
+            Value::Date(_) => Self::Date,
+            Value::DateTime(_) => Self::DateTime,
+            Value::Duration(_) => Self::Duration,
+            Value::Bool(_) => Self::Bool,
+            _ => return None,
+        })
+    }
+
+    const ALL: [Self; 4] = [Self::Date, Self::DateTime, Self::Duration, Self::Bool];
+
+    /// The suffix of the names of its styles.
+    fn suffix(self) -> &'static str {
+        match self {
+            Self::Date => "date",
+            Self::DateTime => "datetime",
+            Self::Duration => "duration",
+            Self::Bool => "boolean",
+        }
+    }
+
+    /// Its default data style `N-suffix`.
+    fn data_style(self) -> String {
+        let kind = match self {
+            Self::Date => Some(DateKind::Date),
+            Self::DateTime => Some(DateKind::DateTime),
+            Self::Duration => Some(DateKind::Duration),
+            Self::Bool => None,
+        };
+        default_style(kind, &format!("N-{}", self.suffix()))
+    }
+}
+
+/// The automatic cell style a Cell names: `cen` for the [`StyleId`] `n`,
+/// none for the default, or `cen-suffix` for a Style without a Number
+/// Format and a Value of a [`DefaultKind`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct CellName {
+    style: StyleId,
+    kind: Option<DefaultKind>,
+}
+
+impl CellName {
+    fn push(self, xml: &mut String) {
+        let _ = write!(xml, "ce{}", self.style.index().unwrap_or_default());
+        if let Some(kind) = self.kind {
+            let _ = write!(xml, "-{}", kind.suffix());
+        }
+    }
+}
+
 /// An automatic cell style.
 #[derive(Default)]
 struct CellStyle {
@@ -579,7 +675,12 @@ struct CellStyle {
 /// `fonts`, then the data styles and the automatic cell style `cen` of each
 /// Style but the default (ODF 1.4 Part 3 §3.14, §3.15.3, §16.2; spec §9.3),
 /// only those that exist.
-fn automatic_styles(fonts: &[String], data_styles: &str, cell_styles: &[CellStyle]) -> String {
+fn automatic_styles(
+    fonts: &[String],
+    data_styles: &str,
+    cell_styles: &[CellStyle],
+    defaults: &[CellName],
+) -> String {
     let mut xml = String::new();
     if !fonts.is_empty() {
         xml.push_str("<office:font-face-decls>");
@@ -588,23 +689,44 @@ fn automatic_styles(fonts: &[String], data_styles: &str, cell_styles: &[CellStyl
         }
         xml.push_str("</office:font-face-decls>");
     }
-    if cell_styles.len() > 1 {
-        xml.push_str("<office:automatic-styles>");
-        xml.push_str(data_styles);
-        for (index, style) in cell_styles.iter().enumerate().skip(1) {
-            let _ = write!(
-                xml,
-                "<style:style style:name=\"ce{index}\" style:family=\"table-cell\""
-            );
-            if let Some(name) = &style.data_style {
-                let _ = write!(xml, " style:data-style-name=\"{name}\"");
-            }
-            xml.push('>');
-            xml.push_str(&style.properties);
-            xml.push_str("</style:style>");
-        }
-        xml.push_str("</office:automatic-styles>");
+    if cell_styles.len() == 1 && defaults.is_empty() {
+        return xml;
     }
+    xml.push_str("<office:automatic-styles>");
+    xml.push_str(data_styles);
+    for kind in DefaultKind::ALL {
+        if defaults.iter().any(|name| name.kind == Some(kind)) {
+            xml.push_str(&kind.data_style());
+        }
+    }
+    let mut push_style = |name: CellName, data_style: Option<&str>| {
+        let properties = name
+            .style
+            .index()
+            .and_then(|i| cell_styles.get(i))
+            .map_or("", |style| &style.properties);
+        xml.push_str("<style:style style:name=\"");
+        name.push(&mut xml);
+        xml.push_str("\" style:family=\"table-cell\"");
+        if let Some(data_style) = data_style {
+            let _ = write!(xml, " style:data-style-name=\"{data_style}\"");
+        }
+        xml.push('>');
+        xml.push_str(properties);
+        xml.push_str("</style:style>");
+    };
+    for (index, style) in cell_styles.iter().enumerate().skip(1) {
+        let name = CellName {
+            style: StyleId::from_index(u32::try_from(index).unwrap_or_default()),
+            kind: None,
+        };
+        push_style(name, style.data_style.as_deref());
+    }
+    for &name in defaults {
+        let data_style = name.kind.map(|kind| format!("N-{}", kind.suffix()));
+        push_style(name, data_style.as_deref());
+    }
+    xml.push_str("</office:automatic-styles>");
     xml
 }
 
