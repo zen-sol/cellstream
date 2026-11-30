@@ -7,7 +7,10 @@
 
 use std::io::{Cursor, Read};
 
-use cellstream::{CellInput, ErrorKind, ReadOptions, SheetVisibility, Value, WriteOptions, ods};
+use cellstream::{
+    CellInput, Date, DateTime, Duration, ErrorKind, ReadOptions, SheetVisibility, Value,
+    WriteOptions, ods,
+};
 
 /// The parts of `file`, in the order of the archive.
 fn parts(file: &[u8]) -> Vec<(String, String)> {
@@ -184,6 +187,53 @@ fn numbers_and_bools_are_read_back_in_their_places() {
         read_rows(writer.finish().unwrap()),
         [row(1, first), row(5, second)]
     );
+}
+
+// Spec §9.3 (Q12): a Date and a DateTime are a `date`, with the fraction of
+// a second only when it is not zero, and every year from 1 to 9999; a
+// Duration is a `time`, with hours beyond a day.
+#[test]
+fn dates_and_durations_read_back() {
+    let date = |y, m, d| Date::new(y, m, d).unwrap();
+    let moment = |d, h, m, s, us| DateTime::new(d, h, m, s, us).unwrap();
+    let values = [
+        Value::Date(date(2024, 2, 29)),
+        Value::Date(date(1, 1, 1)),
+        Value::Date(date(9999, 12, 31)),
+        Value::DateTime(moment(date(1899, 12, 30), 13, 5, 9, 0)),
+        Value::DateTime(moment(date(2024, 3, 1), 0, 0, 0, 0)),
+        Value::DateTime(moment(date(2024, 3, 1), 23, 59, 59, 120_000)),
+        Value::DateTime(moment(date(9999, 12, 31), 0, 0, 0, 1)),
+        Value::Duration(Duration::from_micros(0)),
+        Value::Duration(Duration::from_micros(-90_000_000)),
+        Value::Duration(Duration::from_micros(
+            ((36 * 60 + 30) * 60 + 5) * 1_000_000 + 7,
+        )),
+        Value::Duration(Duration::from_micros(i64::MAX)),
+        Value::Duration(Duration::from_micros(i64::MIN)),
+    ];
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let values = values
+        .into_iter()
+        .zip(0..)
+        .map(|(value, column)| (column, value));
+    writer.add_row(0, cells(values.clone()), None).unwrap();
+    let file = writer.finish().unwrap();
+    let xml = tables(&file);
+    for text in [
+        r#"office:value-type="date" office:date-value="2024-02-29""#,
+        r#"office:date-value="0001-01-01""#,
+        r#"office:date-value="2024-03-01T00:00:00""#,
+        r#"office:date-value="2024-03-01T23:59:59.12""#,
+        r#"office:date-value="9999-12-31T00:00:00.000001""#,
+        r#"office:value-type="time" office:time-value="PT00H00M00S""#,
+        r#"office:time-value="-PT00H01M30S""#,
+        r#"office:time-value="PT36H30M05.000007S""#,
+    ] {
+        assert!(xml.contains(text), "{text} in {xml}");
+    }
+    assert_eq!(read_rows(file), [row(0, values)]);
 }
 
 // Spec §9.3: the shortest `office:value` that reads back identical, `-0` as
