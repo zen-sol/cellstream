@@ -3,7 +3,7 @@
 //! §5.3, §9.3).
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::columns::{ColumnSheet, Written};
@@ -51,8 +51,11 @@ pub(super) struct StyleSheet {
     base: Properties,
     /// Each common style with its parents: its properties and data style.
     common: BTreeMap<String, (Properties, Option<String>)>,
-    /// Each automatic style of `content.xml`, as `common`.
+    /// Each automatic style of `content.xml`, as `common`, in the order of
+    /// the file.
     automatic: Vec<(String, Properties, Option<String>)>,
+    /// The names in `automatic`.
+    automatic_names: BTreeSet<String>,
     /// The column styles of both parts, in their own charge.
     columns: ColumnSheet,
     /// What `faces`, `common` and `automatic` hold in the Memory Budget.
@@ -177,7 +180,9 @@ impl StyleSheet {
         automatic.properties.apply(element, &self.faces)
     }
 
-    /// Adds `automatic`, whose elements are all read.
+    /// Adds `automatic`, whose elements are all read, unless an automatic
+    /// style with its name came first (ODF 1.4 Part 3 §19.502.2: one name
+    /// per family; spec §9.3, user decision in 6.25).
     ///
     /// # Errors
     ///
@@ -187,9 +192,15 @@ impl StyleSheet {
         automatic: Automatic,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
+        if self.automatic_names.contains(&automatic.name) {
+            return Ok(());
+        }
         let data = automatic.data_style.as_ref().map_or(0, String::len);
-        self.charge
-            .add(budget, automatic.name.len() + data + PROPERTIES_ESTIMATE)?;
+        self.charge.add(
+            budget,
+            2 * automatic.name.len() + data + PROPERTIES_ESTIMATE,
+        )?;
+        self.automatic_names.insert(automatic.name.clone());
         self.automatic
             .push((automatic.name, automatic.properties, automatic.data_style));
         Ok(())
@@ -256,6 +267,7 @@ impl StyleSheet {
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.common.clear();
         self.automatic.clear();
+        self.automatic_names.clear();
         self.charge.clear(budget);
         self.data_styles.release(budget);
         self.columns.release(budget);
@@ -297,6 +309,9 @@ struct Common {
     faces: BTreeMap<String, String>,
     /// The elements of properties of `style:default-style` (§16.4).
     default: Vec<OwnedElement>,
+    /// Whether a `style:default-style` of the cells was read: only the
+    /// first counts (spec §9.3, user decision in 6.25).
+    default_read: bool,
     /// Each `style:style` of the family `table-cell`, by name.
     named: BTreeMap<String, Named>,
     /// The data styles (§16.29), in their own charge.
@@ -413,6 +428,10 @@ impl Common {
                                     None
                                 }
                                 Some(Open::Named(name, named)) => Some((name, named)),
+                                Some(Open::Default) => {
+                                    self.default_read = true;
+                                    None
+                                }
                                 _ => None,
                             };
                             if let Some((name, named)) = named {
@@ -484,7 +503,12 @@ impl Common {
             return Ok(Open::Skipped);
         }
         if element.is(STYLE_NS, "default-style") {
-            return Ok(Open::Default);
+            // Spec §9.3 (user decision in 6.25): the first one wins.
+            return Ok(if self.default_read {
+                Open::Skipped
+            } else {
+                Open::Default
+            });
         }
         if !element.is(STYLE_NS, "style") {
             return Ok(Open::Skipped);

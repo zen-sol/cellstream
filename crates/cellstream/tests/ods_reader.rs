@@ -218,6 +218,87 @@ fn data_styles_of_the_automatic_styles_of_styles_xml_count() {
     assert_eq!(formats, [Some("0.00".to_owned()), Some("0.0".to_owned())]);
 }
 
+// ODF 1.4 Part 3 §20.190 fo:font-size; spec §9.3 (user decision in 6.25):
+// a size that is not a length above 0, nor a percentage, is broken when
+// opening, in the part of its style, used or not, as `sz` of xlsx (§9.1).
+#[test]
+fn a_font_size_that_cannot_be_read_is_corrupt() {
+    let style = r#"<style:style style:name="ce1" style:family="table-cell"><style:text-properties fo:font-size="0pt"/></style:style>"#;
+    let tables = table("S", &text_row("x"));
+    let error = ods::Reader::open(package(style, &tables), ReadOptions::default())
+        .err()
+        .unwrap();
+    assert_eq!(error.kind(), cellstream::ErrorKind::Corrupt);
+    assert_eq!(error.location().part(), Some("content.xml"));
+    let part = format!(
+        r#"<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:styles>{}</office:styles></office:document-styles>"#,
+        style.replace("ce1", "Named").replace("0pt", "big")
+    );
+    let file = package_with("", &tables, &[("styles.xml", &part)]);
+    let error = ods::Reader::open(file, ReadOptions::default())
+        .err()
+        .unwrap();
+    assert_eq!(error.kind(), cellstream::ErrorKind::Corrupt);
+    assert_eq!(error.location().part(), Some("styles.xml"));
+    let file = package_with(
+        &style.replace("0pt", "120%"),
+        &tables,
+        &[("styles.xml", &part.replace("big", "10pt"))],
+    );
+    assert!(ods::Reader::open(file, ReadOptions::default()).is_ok());
+}
+
+// ODF 1.4 Part 3 §19.502.2: one name per family. Spec §9.3 (user decision
+// in 6.25): of two styles of a file with one name the first wins, for the
+// default style of the cells, the automatic cell styles and the data
+// styles; a data style of `content.xml` still wins over one of `styles.xml`.
+#[test]
+fn of_two_styles_with_one_name_the_first_wins() {
+    let data_style = |name: &str, places: u8| {
+        format!(
+            r#"<number:number-style xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" style:name="{name}"><number:number number:decimal-places="{places}" number:min-integer-digits="1"/></number:number-style>"#
+        )
+    };
+    let part = format!(
+        r#"<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:styles><style:default-style style:family="table-cell"><style:text-properties fo:font-style="italic"/></style:default-style><style:default-style style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:default-style>{}{}</office:styles></office:document-styles>"#,
+        data_style("N1", 1),
+        data_style("N1", 3)
+    );
+    let automatic = format!(
+        r#"{}{}<style:style style:name="ce1" style:family="table-cell" style:data-style-name="N2"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="ce1" style:family="table-cell" style:data-style-name="N1"><style:text-properties fo:font-weight="normal"/></style:style><style:style style:name="ce2" style:family="table-cell" style:data-style-name="N1"/>"#,
+        data_style("N2", 2),
+        data_style("N2", 4)
+    );
+    let tables = table(
+        "S",
+        r#"<table:table-row><table:table-cell table:style-name="ce1" office:value-type="float" office:value="1"/><table:table-cell table:style-name="ce2" office:value-type="float" office:value="1"/><table:table-cell office:value-type="float" office:value="1"/></table:table-row>"#,
+    );
+    let file = package_with(&automatic, &tables, &[("styles.xml", &part)]);
+    let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let styles: Vec<_> = rows(&mut reader).unwrap()[0]
+        .cells()
+        .map(|(_, cell)| cell.style())
+        .collect();
+    // A Style holds what differs from the default of the Workbook, the first
+    // default style (italic): with the second one too, `ce1` would not be bold.
+    let read: Vec<_> = styles
+        .into_iter()
+        .map(|id| {
+            let style = reader.style(id);
+            (style.number_format.clone(), style.font.bold)
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (Some("0.00".to_owned()), Some(true)),
+            (Some("0.0".to_owned()), None),
+            (None, None),
+        ]
+    );
+}
+
 // Spec §9.3 (user decision in 6.15): `fo:wrap-option` of the
 // `style:default-style` of the cells does not count: LibreOffice writes
 // `wrap` there, but does not wrap a Cell without a style of its own.
@@ -554,6 +635,16 @@ fn white_space_follows_the_odf_rules() {
         ("<text:p>a<text:line-break/>b</text:p>", "a\nb"),
         ("<text:p> a </text:p><text:p> b </text:p>", "a\nb"),
         ("<text:p/><text:p>b</text:p>", "\nb"),
+        // Spec §9.3 (user decision in 6.25): a heading (§5.1.2) is a
+        // paragraph too; the paragraphs of a list (§5.3) do not count.
+        (
+            r#"<text:h text:outline-level="1"> a </text:h><text:p>b</text:p>"#,
+            "a\nb",
+        ),
+        (
+            "<text:list><text:list-item><text:p>x</text:p></text:list-item></text:list><text:p>b</text:p>",
+            "b",
+        ),
     ];
     for (content, text) in cases {
         let read = cell_text(r#"office:value-type="string""#, content).unwrap();
@@ -663,6 +754,16 @@ fn dates_are_dates_or_date_times() {
         date("0001-01-01T00:00:00"),
         Ok(datetime(1, 1, 1, 0, 0, 0, 0))
     );
+    // Spec §9.3 (user decision in 6.25): XML Schema collapses the white
+    // space of a date.
+    assert_eq!(
+        date(" 2024-03-01 "),
+        Ok(format!("{:?}", Value::Date(Date::new(2024, 3, 1).unwrap())))
+    );
+    assert_eq!(
+        date("\n2025-01-21T12:00:00Z "),
+        Ok(datetime(2025, 1, 21, 12, 0, 0, 0))
+    );
     for broken in [
         "2025-01-21T12:00:00+01:00",
         "2025-01-21Z",
@@ -751,6 +852,9 @@ fn times_are_durations() {
     assert_eq!(time("PT0.1234567S"), micros(123_456));
     assert_eq!(time("PT90M"), micros(90 * 60_000_000));
     assert_eq!(time("PT0S"), micros(0));
+    // Spec §9.3 (user decision in 6.25): XML Schema collapses the white
+    // space of a duration.
+    assert_eq!(time(" PT1H\t"), micros(hour));
     for broken in [
         "P1Y",
         "P1M",

@@ -1,7 +1,8 @@
 //! Streaming Read of ods: the package (ODF 1.4 Part 2 §3) and `content.xml`
 //! (ODF 1.4 Part 3; spec §9.3).
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read, Seek};
 
@@ -348,6 +349,9 @@ impl Tables {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let at_part = |error: Error| error.with_location(Location::default().with_part(CONTENT));
+        // Spec §9.3: a data style of `content.xml` wins over one of
+        // `styles.xml` with its name.
+        sheet.data_styles().next_part();
         let mut depth = 0_usize;
         // The element open at depth 2 is `office:font-face-decls` or
         // `office:automatic-styles`, the one at depth 3 is
@@ -392,7 +396,7 @@ impl Tables {
                         }
                         4 if style.is_some() => {
                             if let Some(style) = style.as_mut() {
-                                style.child(&element, sheet)?;
+                                style.child(&element, sheet).map_err(at_part)?;
                             }
                         }
                         // §9.1.2 table:table, §19.677 table:name, §19.659
@@ -514,30 +518,35 @@ impl OpenStyle {
     ) -> Result<()> {
         match self {
             Self::Cell(cell) => sheet.add_automatic(cell, budget),
-            Self::Table(name, true) => hidden.add(name, budget),
-            Self::Table(_, false) => Ok(()),
+            Self::Table(name, hides) => hidden.add(name, hides, budget),
             Self::Column(name, written) => sheet.columns().add_automatic(name, written, budget),
         }
     }
 }
 
-/// The names of the automatic table styles that hide their table, sorted,
-/// in the Memory Budget.
+/// The automatic table styles by name, each with whether it hides its
+/// table, in the Memory Budget.
 #[derive(Default)]
 struct HiddenStyles {
-    names: BTreeSet<String>,
+    names: BTreeMap<String, bool>,
     charge: Charge,
 }
 
 impl HiddenStyles {
-    fn add(&mut self, name: String, budget: &mut MemoryBudget) -> Result<()> {
-        self.charge.add(budget, name.len() + ENTRY_ESTIMATE)?;
-        self.names.insert(name);
+    /// Adds the style `name`, unless one with its name came first (ODF 1.4
+    /// Part 3 §19.502.2: one name per family; spec §9.3, user decision in
+    /// 6.25).
+    fn add(&mut self, name: String, hides: bool, budget: &mut MemoryBudget) -> Result<()> {
+        if let Entry::Vacant(entry) = self.names.entry(name) {
+            self.charge
+                .add(budget, entry.key().len() + ENTRY_ESTIMATE)?;
+            entry.insert(hides);
+        }
         Ok(())
     }
 
     fn has(&self, name: &str) -> bool {
-        self.names.contains(name)
+        self.names.get(name).copied().unwrap_or(false)
     }
 }
 
@@ -592,7 +601,8 @@ fn check_mimetype<R: Read + Seek>(zip: &mut ZipSource<R>) -> Result<()> {
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Encrypted`] for a file entry with `encryption-data`,
+/// [`ErrorKind::Encrypted`] for `encryption-data` anywhere in the manifest
+/// (spec §9.3, user decision in 6.25),
 /// [`ErrorKind::Corrupt`] for a manifest that is not well formed,
 /// [`ErrorKind::MemoryBudgetExceeded`] for an XML event that does not fit,
 /// [`ErrorKind::Io`] if reading fails.
@@ -869,6 +879,28 @@ mod tests {
         assert_eq!(
             names(&mut reader),
             expected.map(|(name, visibility)| (name.to_owned(), visibility))
+        );
+    }
+
+    // ODF 1.4 Part 3 §19.502.2: one name per family; spec §9.3 (user
+    // decision in 6.25): of two table styles with one name the first wins.
+    #[test]
+    fn of_two_table_styles_with_one_name_the_first_wins() {
+        let styles = [
+            table_style("one", "true"),
+            table_style("one", "false"),
+            table_style("two", "false"),
+            table_style("two", "true"),
+        ]
+        .concat();
+        let tables = r#"<table:table table:name="A" table:style-name="one"/><table:table table:name="B" table:style-name="two"/>"#;
+        let mut reader = open(with_content(&styles, tables)).unwrap();
+        assert_eq!(
+            names(&mut reader),
+            [
+                ("A".to_owned(), SheetVisibility::Visible),
+                ("B".to_owned(), SheetVisibility::Hidden),
+            ]
         );
     }
 
