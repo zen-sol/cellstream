@@ -2,6 +2,7 @@
 //! spec §9.3).
 
 mod columns;
+pub(crate) mod length;
 mod meta;
 mod reader;
 mod sheet;

@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::STYLE_NS;
+use super::length::Length;
 use crate::Result;
 use crate::columns::MAX_PIXELS;
 use crate::memory::{Charge, MemoryBudget};
@@ -22,30 +23,17 @@ pub(super) enum Width {
     Unreadable(String),
 }
 
-/// The pixels at 96 DPI of an ODF length (ODF 1.4 Part 3 §18.3.19) in cm,
-/// mm, in, pt, pc or px, rounded to the pixel and at most [`MAX_PIXELS`]
-/// (spec §5.4, §9.3); another unit, a negative length or one that is not a
-/// number cannot be read.
+/// The pixels at 96 DPI of an ODF [`Length`], rounded to the pixel and at
+/// most [`MAX_PIXELS`] (spec §5.4, §9.3); a negative length, or one that is
+/// not a [`Length`], cannot be read.
 pub(super) fn width(text: &str) -> Width {
-    let trimmed = text.trim();
-    let unit = trimmed.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
-    let number = &trimmed[..trimmed.len() - unit.len()];
-    let per_unit = match unit {
-        "cm" => 96.0 / 2.54,
-        "mm" => 96.0 / 25.4,
-        "in" => 96.0,
-        "pt" => 96.0 / 72.0,
-        "pc" => 96.0 / 6.0,
-        "px" => 1.0,
-        _ => return Width::Unreadable(text.to_owned()),
-    };
-    match number.parse::<f64>() {
-        Ok(value) if value.is_finite() => {
-            let pixels = (value * per_unit).round().min(f64::from(MAX_PIXELS));
+    match Length::parse(text).map(Length::pixels) {
+        Some(pixels) if !pixels.is_sign_negative() => {
+            let pixels = pixels.round().min(f64::from(MAX_PIXELS));
             #[expect(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
-                reason = "pixels is finite, not negative and capped at MAX_PIXELS"
+                reason = "pixels is not negative and capped at MAX_PIXELS"
             )]
             let pixels = pixels as u16;
             Width::Pixels(pixels)
@@ -268,7 +256,9 @@ mod tests {
         assert_eq!(width(" 0.5in "), Width::Pixels(48));
         assert_eq!(width("0cm"), Width::Pixels(0));
         assert_eq!(width("1000in"), Width::Pixels(1790));
-        for text in ["", "cm", "1", "1em", "1%", "-1cm", "1.2.3cm", "1 cm", "1CM"] {
+        for text in [
+            "", "cm", "1", "1em", "1%", "-1cm", "-0cm", "+1cm", "1.2.3cm", "1 cm", "1CM",
+        ] {
             assert_eq!(width(text), Width::Unreadable(text.to_owned()), "{text:?}");
         }
     }
