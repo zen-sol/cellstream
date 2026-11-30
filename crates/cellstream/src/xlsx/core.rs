@@ -9,11 +9,10 @@ use super::corrupt;
 use super::package::DECLARATION;
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
-use crate::serial::civil_from_days;
 use crate::xml::{check_xml_text, push_text};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{DocumentProperties, Location, Result, Timestamp};
+use crate::{DocumentProperties, Location, Result};
 
 /// Checks the rule of spec §9.0: every string property holds only
 /// characters of XML 1.0.
@@ -67,26 +66,12 @@ pub(super) fn xml(properties: &DocumentProperties) -> String {
             let _ = write!(
                 xml,
                 "<{element} xsi:type=\"dcterms:W3CDTF\">{}</{element}>",
-                w3cdtf(value)
+                value.w3cdtf()
             );
         }
     }
     xml.push_str("</cp:coreProperties>");
     xml
-}
-
-/// `YYYY-MM-DDThh:mm:ssZ`, the W3CDTF form Excel writes, in UTC.
-fn w3cdtf(value: Timestamp) -> String {
-    let seconds = value.unix_seconds();
-    let days = seconds.div_euclid(86_400);
-    let of_day = seconds.rem_euclid(86_400);
-    let (year, month, day) = civil_from_days(days);
-    format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
-        of_day / 3600,
-        of_day / 60 % 60,
-        of_day % 60
-    )
 }
 
 /// The namespaces of the Core Properties part ([ECMA-376-2] Annex E).
@@ -210,11 +195,11 @@ fn parse_properties<B: BufRead>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ErrorKind;
+    use crate::{ErrorKind, Timestamp};
 
     #[test]
     fn dates_are_w3cdtf_in_utc() {
-        let at = |seconds| w3cdtf(Timestamp::from_unix_seconds(seconds));
+        let at = |seconds| Timestamp::from_unix_seconds(seconds).w3cdtf();
         assert_eq!(at(0), "1970-01-01T00:00:00Z");
         assert_eq!(at(-1), "1969-12-31T23:59:59Z");
         assert_eq!(at(951_782_400), "2000-02-29T00:00:00Z");

@@ -25,8 +25,8 @@ use crate::temp::temp_file;
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::ZipArchive;
 use crate::{
-    CellInput, CellRange, Date, Duration, Error, ErrorKind, ErrorValue, Format, Location, Result,
-    Style, StyleFidelity, StyleId, Value, WriteOptions,
+    CellInput, CellRange, Date, DocumentProperties, Duration, Error, ErrorKind, ErrorValue, Format,
+    Location, Result, Style, StyleFidelity, StyleId, Value, WriteOptions,
 };
 
 /// The media type of an ods (ODF 1.4 Part 2 §3.3, Part 3 Appendix C).
@@ -46,7 +46,8 @@ const COLUMN_STYLE_ESTIMATE: usize = 16;
 /// Bytes kept for a cell style with a default data style until `finish`.
 const DEFAULT_STYLE_ESTIMATE: usize = 64;
 
-/// The manifest (ODF 1.4 Part 2 §4): the entry `/` and one per part.
+/// The manifest (ODF 1.4 Part 2 §4): the entry `/` and one per part, but
+/// `meta.xml` ([`META_ENTRY`]) and the end ([`MANIFEST_END`]).
 const MANIFEST: &str = concat!(
     "<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\"",
     " manifest:version=\"1.4\">",
@@ -54,8 +55,11 @@ const MANIFEST: &str = concat!(
     " manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/>",
     "<manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/>",
     "<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>",
-    "</manifest:manifest>",
 );
+/// The entry of `meta.xml` in the manifest, only with properties.
+const META_ENTRY: &str =
+    "<manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>";
+const MANIFEST_END: &str = "</manifest:manifest>";
 
 /// The namespaces of the document parts (ODF 1.4 Part 3 §3.1.3, Table 1).
 const NAMESPACES: &str = concat!(
@@ -123,6 +127,8 @@ pub struct Writer<W: Write> {
     column_styles: Vec<u16>,
     /// The Sheets the Formulas cite, checked at `finish` (spec §5.2).
     cited: CitedSheets,
+    /// Written to `meta.xml` if not empty.
+    properties: DocumentProperties,
     poisoned: Option<Error>,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
@@ -152,16 +158,17 @@ impl<W: Write> Writer<W> {
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB or the options
-    /// declare another File Format; [`ErrorKind::UnsupportedFormat`] for
-    /// Document Properties, not written yet; [`ErrorKind::Io`] if the
+    /// declare another File Format; [`ErrorKind::LimitExceeded`] or
+    /// [`ErrorKind::InvalidValue`] for Document Properties outside the
+    /// limits of [`DocumentProperties`](crate::DocumentProperties), or with
+    /// a character that XML 1.0 cannot hold; [`ErrorKind::Io`] if the
     /// temporary file of the body cannot be created in
     /// [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         Format::Ods.check_declared(options.format)?;
         let mut budget = MemoryBudget::new(options.memory_budget)?;
-        if !options.properties.is_empty() {
-            return Err(not_implemented("Document Properties"));
-        }
+        options.properties.validate()?;
+        super::meta::check(&options.properties)?;
         let registry = StyleRegistry::new(&mut budget)?;
         let dir = options.temp_dir.unwrap_or_else(std::env::temp_dir);
         Ok(Self {
@@ -182,6 +189,7 @@ impl<W: Write> Writer<W> {
             fonts: Vec::new(),
             column_styles: Vec::new(),
             cited: CitedSheets::default(),
+            properties: options.properties,
             poisoned: None,
             _not_sync: PhantomData,
         })
@@ -630,6 +638,11 @@ impl<W: Write> Writer<W> {
         zip.start_entry("META-INF/manifest.xml")?;
         zip.write(DECLARATION.as_bytes())?;
         zip.write(MANIFEST.as_bytes())?;
+        let meta = !self.properties.is_empty();
+        if meta {
+            zip.write(META_ENTRY.as_bytes())?;
+        }
+        zip.write(MANIFEST_END.as_bytes())?;
         zip.start_entry("styles.xml")?;
         zip.write(styles().as_bytes())?;
         zip.start_entry(super::CONTENT)?;
@@ -657,6 +670,11 @@ impl<W: Write> Writer<W> {
             zip.write(&chunk[..read])?;
         }
         zip.write(b"</office:spreadsheet></office:body></office:document-content>")?;
+        // Spec §5.6, §9.3: `meta.xml` only with properties.
+        if meta {
+            zip.start_entry(super::meta::META)?;
+            zip.write(super::meta::xml(&self.properties, DECLARATION).as_bytes())?;
+        }
         let sink = zip
             .finish()?
             .into_inner()
