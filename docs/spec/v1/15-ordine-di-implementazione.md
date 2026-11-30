@@ -55,17 +55,17 @@ La fase comprende `ods::Reader`, `ods::Writer` e le varianti `Ods` della facciat
 20. Superficie di §7, eccezioni con `getFile()`/`getLine()` verificati, INI, contatore globale, `E_WARNING`, PHPUnit.
 21. Stub generato e controllato da `xtask`.
 
-Prima della fase, un breve grilling decide se la scrittura agnostica rispetto al formato ([#459](https://github.com/zen-sol/cellstream/issues/459)) e la lettura e scrittura in base64 ([#460](https://github.com/zen-sol/cellstream/issues/460)) toccano la forma dell'API PHP; se la toccano, entrano nella Fase 9.
+Il grilling prima della fase (2026-11-30) ha stabilito che né la scrittura agnostica rispetto al formato ([#459](https://github.com/zen-sol/cellstream/issues/459), Fase 11) né la lettura e scrittura in base64 ([#460](https://github.com/zen-sol/cellstream/issues/460)) toccano la forma di §7. La fase comprende la verifica di #460: un test PHPUnit per `data://` in lettura, per `php://filter/write=convert.base64-encode` in scrittura e per `ob_start()` con `php://output` (§7.2).
 
-Le fasi 8–11 seguono la decisione dell'utente alla chiusura della Fase 6 ([ADR 0005](../../adr/0005-0x-release-before-the-v1-plan-ends.md)): prima una 0.x pubblica, poi le perdite di dati e le nuove funzionalità.
+Le fasi 8–11 seguono la decisione dell'utente alla chiusura della Fase 6 ([ADR 0005](../../adr/0005-0x-release-before-the-v1-plan-ends.md)): prima una 0.x pubblica, poi le perdite di dati e le nuove funzionalità. Le issue `futuro` di ogni fase stanno nella sua milestone di GitHub. Il criterio della Fase 9: con lo stesso file o la stessa chiamata, chi usa la 0.x vedrebbe la stessa informazione rappresentata in un altro modo; recuperare un dato che oggi si perde è invece una correzione della Fase 10.
 
 ### Fase 8: analisi, senza rilascio
 
-22. Generatore e runner in `bench/`, misure contro le soglie di §11 e indagine dei risultati, fuzzing dei lettori (cargo-fuzz), revisione della codebase. I risultati diventano issue: i crash del fuzzing si correggono prima del rilascio della 0.x, il resto si smista fra le fasi 9, 10 e 11.
+22. Generatore e runner in `bench/`, misure contro le soglie di §11 e indagine dei risultati, fuzzing dei lettori (cargo-fuzz), revisione della codebase. I risultati diventano issue: i crash del fuzzing si correggono prima del rilascio della 0.x, il resto si smista fra le fasi 9, 10 e 11. Le issue `futuro` di misura, pulizia e infrastruttura dei test sono nella milestone [Fase 8](https://github.com/zen-sol/cellstream/milestone/1).
 
 ### Fase 9: issue `futuro` che cambiano l'API
 
-23. Le issue `futuro` che cambiano l'API pubblica del Core o del Binding (nomi, firme, comportamento promesso da §6 e §7), smistate alla chiusura della Fase 6; dopo il rilascio sarebbero breaking change.
+23. Le issue `futuro` che cambiano l'API pubblica del Core o del Binding (nomi, firme, comportamento promesso da §6 e §7), smistate nel grilling prima della Fase 7; dopo il rilascio sarebbero breaking change. Milestone [Fase 9](https://github.com/zen-sol/cellstream/milestone/2).
 
 ### Rilascio della 0.x
 
@@ -73,10 +73,10 @@ Le fasi 8–11 seguono la decisione dell'utente alla chiusura della Fase 6 ([ADR
 
 ### Fase 10: issue `futuro` sulle perdite di dati
 
-25. Le issue `futuro` in cui un dato si perde o un altro programma lo legge male, come aggiornamenti 0.x.
+25. Le issue `futuro` in cui un dato si perde o un altro programma lo legge male, come aggiornamenti 0.x. Milestone [Fase 10](https://github.com/zen-sol/cellstream/milestone/3).
 
 ### Fase 11: nuove funzionalità
 
-26. Le issue `futuro` che aggiungono funzionalità, come aggiornamenti 0.x; la `1.0.0` quando l'API è considerata stabile.
+26. Le issue `futuro` che aggiungono funzionalità, come aggiornamenti 0.x; la `1.0.0` quando l'API è considerata stabile. Milestone [Fase 11](https://github.com/zen-sol/cellstream/milestone/4).
 
 Il Binding può partire prima (per esempio subito dopo la fase 4) se serve provare l'API con casi reali: l'ordine delle fasi 4–8 non è vincolante, quello delle fasi 1–3 sì.
