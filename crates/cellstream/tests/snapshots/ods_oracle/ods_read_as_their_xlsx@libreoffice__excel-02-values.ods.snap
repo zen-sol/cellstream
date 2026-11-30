@@ -1,0 +1,46 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/excel-02-values.ods
+---
+[borders.bottom]
+0!B35 Some(Border { style: Thin, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[borders.left]
+0!B35 Some(Border { style: Thin, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[borders.right]
+0!B35 Some(Border { style: Thin, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[borders.top]
+0!B35 Some(Border { style: Thin, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[formula]
+0!B17 - → Some("=TRUE()")
+0!B18 - → Some("=FALSE()")
+0!B19 - → Some("=#NULL!")
+0!B20 - → Some("=#DIV/0!")
+0!B21 - → Some("=#VALUE!")
+0!B22 - → Some("=#REF!")
+0!B23 - → Some("=#NAME?")
+0!B24 - → Some("=#NUM!")
+0!B25 - → Some("=#N/A")
+0!B26 - → Some("=#N/A")
+[number_format]
+0!B27 Some("mm-dd-yy") → Some("m/d/yyyy")
+0!B28 Some("mm-dd-yy") → Some("m/d/yyyy")
+0!B29 Some("mm-dd-yy") → Some("m/d/yyyy")
+0!B30 Some("mm-dd-yy") → Some("m/d/yyyy")
+0!B31 Some("mm-dd-yy") → Some("m/d/yyyy")
+0!B32 Some("m/d/yy h:mm") → Some("m/d/yyyy h:mm")
+[value]
+0!B6 String("a\0b") → String("ab")
+0!B7 String(".\u{1}.\u{1f}.\u{fffe}.") → String("....")
+0!B12 Number(9007199254740992.0) → Number(9007199254740990.0)
+0!B13 Number(2.2250738585072014e-308) → Number(2.2250738585072e-308)
+0!B21 Error(Value) → Error(Other("#VALORE!"))
+0!B22 Error(Ref) → Error(Other("#NOME?"))
+0!B23 Error(Name) → Error(Other("#NOME?"))
+0!B25 Error(Na) → Error(Other("#N/D"))
+0!B26 Error(Na) → Error(Other("#N/D"))
+0!B27 Date(Date { year: 1900, month: 1, day: 1 }) → Date(Date { year: 1899, month: 12, day: 31 })
+0!B28 Date(Date { year: 1900, month: 2, day: 28 }) → Date(Date { year: 1900, month: 2, day: 27 })
+[width]
+0!A 285 → 301
+0!B 215 → 227
+0!C:XFD - → 64

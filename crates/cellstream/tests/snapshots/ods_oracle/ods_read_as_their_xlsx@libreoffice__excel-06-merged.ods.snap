@@ -1,0 +1,7 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/excel-06-merged.ods
+---
+[width]
+0!A:XFD - → 64
+1!A:XFD - → 64

@@ -1,0 +1,51 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/styles.ods
+---
+[borders.bottom]
+0!B12 Some(Border { style: Thin, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B13 Some(Border { style: Medium, color: None }) → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B14 Some(Border { style: Thick, color: None }) → Some(Border { style: Thick, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B15 Some(Border { style: Hair, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B16 Some(Border { style: Dashed, color: None }) → Some(Border { style: Dashed, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B17 Some(Border { style: MediumDashed, color: None }) → Some(Border { style: MediumDashed, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B18 Some(Border { style: Dotted, color: None }) → Some(Border { style: Dotted, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B19 Some(Border { style: Double, color: None }) → Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B20 Some(Border { style: DashDot, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B21 Some(Border { style: MediumDashDot, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B22 Some(Border { style: DashDotDot, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B23 Some(Border { style: MediumDashDotDot, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B25 Some(Border { style: Double, color: None }) → Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[borders.right]
+0!B25 Some(Border { style: Dotted, color: None }) → Some(Border { style: Dotted, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[borders.top]
+0!B13 Some(Border { style: Thin, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B14 Some(Border { style: Medium, color: None }) → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B15 Some(Border { style: Thick, color: None }) → Some(Border { style: Thick, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B16 Some(Border { style: Hair, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B17 Some(Border { style: Dashed, color: None }) → Some(Border { style: Dashed, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B18 Some(Border { style: MediumDashed, color: None }) → Some(Border { style: MediumDashed, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B19 Some(Border { style: Dotted, color: None }) → Some(Border { style: Dotted, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B20 Some(Border { style: Double, color: None }) → Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B21 Some(Border { style: DashDot, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B22 Some(Border { style: MediumDashDot, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B23 Some(Border { style: DashDotDot, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+0!B24 Some(Border { style: MediumDashDotDot, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[h_align]
+0!B32 Some(CenterContinuous) → Some(Left)
+0!B33 Some(Distributed) → Some(Left)
+[hidden]
+0!B46 - → Some(false)
+[locked]
+0!B47 - → Some(true)
+[number_format]
+0!B53 Some("#,##0.00\\ [$€-410]") → Some("#,##0.00 [$€-410]")
+0!B54 Some("[$-410]dddd\\ d\\ mmmm\\ yyyy") → Some("[$-410]dddd d mmmm yyyy")
+0!B55 Some("#,##0.00;[Red]\\-#,##0.00;\"zero\";\"text: \"@") → Some("#,##0.00;[Red]-#,##0.00;\"zero\";\"text: \"@")
+[v_align]
+0!B37 Some(Justify) → -
+0!B38 Some(Distributed) → -
+[value]
+0!B57 Duration(Duration { micros: -106660800000000 }) → Number(-1234.5)
+[width]
+0!C:XFD - → 64

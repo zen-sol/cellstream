@@ -119,6 +119,20 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 - Lo Sheet `Altro foglio`, che Excel ha rinominato `Altro_foglio` salvando l'ods, resta `Altro_foglio`.
 - `=LAMBDA(x,x+1)(1)` non arriva nell'ods: Excel salva la Cell senza `table:formula`.
 
+### Oracolo del lettore ods (dialetto di Excel, [Fase 6, 6.15](https://github.com/zen-sol/cellstream/issues/357))
+
+`tests/ods_oracle.rs` legge ogni ods di questa cartella e la sua xlsx con la facciata e scrive in uno snapshot (`tests/snapshots/ods_oracle/`) le differenze, raggruppate per attributo. Quelle degli ods di Excel vengono tutte dal file, non dal lettore:
+
+- **Larghezze**: l'ods dà una larghezza a ogni colonna fino a `XFD` (64 px quelle di default), l'xlsx solo alle colonne con `<col>` (§9.3).
+- **Sheet**: `Altro foglio` è `Altro_foglio`, anche nelle Formule che lo citano.
+- **Error Value costanti**: Excel scrive `table:formula="of:=#NULL!"`, quindi si rileggono con la Formula `=#NULL!` ([#355](https://github.com/zen-sol/cellstream/issues/355)); `#SPILL!` e `#CALC!` diventano `#VALUE!`, che ODF ha.
+- **Date**: Excel scrive ogni Date come `office:date-value="2025-01-21T00:00:00"`, che §9.3 legge DateTime; i microsecondi (`NOW()`, 1903-05-18 13:37:37,92) non arrivano nell'ods.
+- **Duration negativa**: in `styles` la durata −1234,5 giorni è un `float`, quindi Number.
+- **Number Format**: i data style dicono meno dell'Excel: niente `\` davanti a spazi e trattini, `mm-dd-yy` e `m/d/yy h:mm` (ID 14 e 22) sono le date della lingua di Excel (`dd/mm/yyyy`, `dd/mm/yyyy hh:mm`), la valuta `"€"` diventa `[$€]`.
+- **Style**: ogni bordo ha il suo colore (nero dove l'xlsx dice automatico); `hair` e i tratto-punto diventano `Thin`, che ODF non distingue; `centerContinuous` e `distributed` orizzontali diventano `Left`, `justify` e `distributed` verticali spariscono; la protezione è un attributo solo (`style:cell-protect`), quindi una cella con solo `locked` o solo `hidden` nell'xlsx ha entrambi nell'ods.
+- **Colori di tema**: l'ods dà l'RGB che Excel risolve, 1–2 per canale diverso da quello che calcoliamo dall'xlsx in 11 riempimenti e 11 font ([#214](https://github.com/zen-sol/cellstream/issues/214)).
+- **Formule**: le 32 funzioni con due nomi Excel tornano col nome moderno (`CHIDIST` → `CHISQ.DIST.RT`, `BETA.DIST` con sei argomenti), come le rilegge Excel (`ods-reopened` sopra); `=A1:A3` in una matrice dinamica è `=@A1:A3`.
+
 ### Data style di Excel (`number-formats`, Excel 16.0)
 
 [`number-formats-dump.txt`](number-formats-dump.txt), scritto da `python -I scripts/number_formats_dump.py`, mette accanto per ogni riga il Number Format (il `formatCode` dell'xlsx, o per un ID predefinito la stringa del log) e i data style che Excel scrive nell'ods, rinominati `N`, `NP0`...; è l'oracolo del traduttore Number Format → data style ([Fase 6, 6.7](https://github.com/zen-sol/cellstream/issues/357)), in `number_format/ods.rs`.

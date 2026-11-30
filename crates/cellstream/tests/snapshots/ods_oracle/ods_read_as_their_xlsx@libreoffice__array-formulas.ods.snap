@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/array-formulas.ods
+---
+[formula]
+0!G3 None → Some("=MULTIPLE.OPERATIONS(G$2,$H$1,$F3)")
+0!G4 - → Some("=MULTIPLE.OPERATIONS(G$2,$H$1,$F4)")
+0!G5 - → Some("=MULTIPLE.OPERATIONS(G$2,$H$1,$F5)")
+0!G6 - → Some("=MULTIPLE.OPERATIONS(G$2,$H$1,$F6)")
+0!G10 None → Some("=MULTIPLE.OPERATIONS($F10,$H$1,G$9)")
+0!H10 - → Some("=MULTIPLE.OPERATIONS($F10,$H$1,H$9)")
+0!I10 - → Some("=MULTIPLE.OPERATIONS($F10,$H$1,I$9)")
+0!J10 - → Some("=MULTIPLE.OPERATIONS($F10,$H$1,J$9)")
+0!G14 None → Some("=MULTIPLE.OPERATIONS($F$13,$H$2,$F14,$H$1,G$13)")
+0!H14 - → Some("=MULTIPLE.OPERATIONS($F$13,$H$2,$F14,$H$1,H$13)")
+0!I14 - → Some("=MULTIPLE.OPERATIONS($F$13,$H$2,$F14,$H$1,I$13)")
+0!G15 - → Some("=MULTIPLE.OPERATIONS($F$13,$H$2,$F15,$H$1,G$13)")
+0!H15 - → Some("=MULTIPLE.OPERATIONS($F$13,$H$2,$F15,$H$1,H$13)")
+0!I15 - → Some("=MULTIPLE.OPERATIONS($F$13,$H$2,$F15,$H$1,I$13)")
+0!G16 - → Some("=MULTIPLE.OPERATIONS($F$13,$H$2,$F16,$H$1,G$13)")
+0!H16 - → Some("=MULTIPLE.OPERATIONS($F$13,$H$2,$F16,$H$1,H$13)")
+0!I16 - → Some("=MULTIPLE.OPERATIONS($F$13,$H$2,$F16,$H$1,I$13)")
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[width]
+0!A:XFD - → 58
+1!A:XFD - → 58

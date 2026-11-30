@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/excel-05-widths.ods
+---
+[width]
+0!B 6 → 7
+0!D 19 → 20
+0!E - → 64
+0!F 75 → 79
+0!G 114 → 121
+0!H 355 → 375
+0!I 705 → 745
+0!K:XFD - → 64

@@ -1,0 +1,7 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/excel-16-let-xlpm.ods
+---
+[width]
+0!A 355 → 375
+0!B:XFD - → 64

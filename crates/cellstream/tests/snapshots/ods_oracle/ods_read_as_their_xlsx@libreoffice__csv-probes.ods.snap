@@ -1,0 +1,120 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/csv-probes.ods
+---
+[formula]
+18!A31 - → Some("=TRUE()")
+18!A32 - → Some("=TRUE()")
+18!A33 - → Some("=FALSE()")
+18!A34 - → Some("=TRUE()")
+18!A35 - → Some("=#N/A")
+18!A36 - → Some("=#N/A")
+18!A37 - → Some("=#DIV/0!")
+18!A38 - → Some("=#NULL!")
+18!A39 - → Some("=#VALUE!")
+18!A40 - → Some("=#REF!")
+18!A41 - → Some("=#NAME?")
+18!A42 - → Some("=#NUM!")
+18!A43 - → Some("=#N/A")
+18!A44 - → Some("=#VALUE!")
+18!A45 - → Some("=#VALUE!")
+19!A10 - → Some("=TRUE()")
+19!A11 - → Some("=FALSE()")
+19!A13 - → Some("=#N/A")
+19!A15 - → Some("=#VALUE!")
+[h_align]
+6!B1 - → Some(General)
+10!A1 - → Some(General)
+10!C1 - → Some(General)
+[number_format]
+18!A24 Some("#,##0\\ \"€\";[Red]\\-#,##0\\ \"€\"") → Some("#,##0\" €\";[Red]-#,##0\" €\"")
+18!A47 Some("mm-dd-yy") → Some("m/d/yyyy")
+18!A51 Some("m/d/yy h:mm") → Some("m/d/yyyy h:mm")
+18!A53 Some("m/d/yy h:mm") → Some("m/d/yyyy h:mm")
+18!A54 Some("mmss.0") → Some("mm:ss.0")
+18!A55 Some("mmss.0") → Some("mm:ss.0")
+18!A66 Some("mmss.0") → Some("mm:ss.0")
+19!A16 Some("mm-dd-yy") → Some("m/d/yyyy")
+19!A17 Some("mm-dd-yy") → Some("m/d/yyyy")
+19!A18 Some("mm-dd-yy") → Some("m/d/yyyy")
+19!A19 Some("m/d/yy h:mm") → Some("m/d/yyyy h:mm")
+19!A20 Some("m/d/yy h:mm") → Some("m/d/yyyy h:mm")
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[rotation]
+6!B1 - → Some(0)
+10!A1 - → Some(0)
+10!C1 - → Some(0)
+[shrink_to_fit]
+6!B1 - → Some(false)
+10!A1 - → Some(false)
+10!C1 - → Some(false)
+[value]
+3!A1 String("a ") → String("a")
+6!B1 String("b\r\nc,d\r\ne,f\r\n") → String("b\nc,d\ne,f\n")
+10!A1 String("x\r\ny") → String("x\ny")
+10!B1 String("p\rq") → String("p q")
+14!A1 String(" a ") → String(" a")
+14!B1 String(" b ") → String(" b")
+18!A35 Error(Na) → Error(Other("#N/D"))
+18!A36 Error(Na) → Error(Other("#N/D"))
+18!A39 Error(Value) → Error(Other("#VALORE!"))
+18!A40 Error(Ref) → Error(Other("#NOME?"))
+18!A41 Error(Name) → Error(Other("#NOME?"))
+18!A43 Error(Na) → Error(Other("#N/D"))
+18!A44 Error(Spill) → Error(Other("#VALORE!"))
+18!A45 Error(Calc) → Error(Other("#VALORE!"))
+18!A65 Number(0.08333333333333333) → Number(0.0833333333333333)
+18!A69 Error(Name) → Error(Other("#NOME?"))
+18!A70 Error(Name) → Error(Other("#NOME?"))
+19!A13 Error(Na) → Error(Other("#N/D"))
+19!A15 Error(Value) → Error(Other("#VALORE!"))
+[vertical_text]
+6!B1 - → Some(false)
+10!A1 - → Some(false)
+10!C1 - → Some(false)
+[width]
+0!A:XFD - → 58
+1!A:XFD - → 58
+2!A:XFD - → 58
+3!A:XFD - → 58
+4!A:XFD - → 58
+5!A:XFD - → 58
+6!A:XFD - → 58
+7!A:XFD - → 58
+8!A:XFD - → 58
+9!A:XFD - → 58
+10!A:XFD - → 58
+11!A:XFD - → 58
+12!A:XFD - → 58
+13!A:XFD - → 58
+14!A:XFD - → 58
+15!A:XFD - → 58
+16!A:XFD - → 58
+17!A:XFD - → 58
+18!A:XFD - → 58
+19!A:XFD - → 58
+20!A:XFD - → 58
+21!A:XFD - → 58
+22!A:XFD - → 58
+23!A:XFD - → 58
+24!A:XFD - → 58
+25!A:XFD - → 58
+26!A:XFD - → 58
+27!A:XFD - → 58
+28!A:XFD - → 58
+29!A:XFD - → 58
+30!A:XFD - → 58
+31!A:XFD - → 58
+32!A:XFD - → 58
+33!A:XFD - → 58
+34!A:XFD - → 58
+35!A:XFD - → 58
+36!A:XFD - → 58
+37!A:XFD - → 58
+38!A:XFD - → 58
+[wrap_text]
+6!B1 Some(true) → -
+10!A1 Some(true) → -
+10!C1 Some(true) → -
