@@ -180,6 +180,21 @@ In xlsx (`tests/xlsx_checklist.rs`, [Fase 4, 4.24](https://github.com/zen-sol/ce
 - **Formule di `11-formulas.xlsx`** riscritte da Excel: `data!B2:A1` diventa `data!A1:B2`; `data:S3!A1` diventa `'data:S3'!A1` (`S3` si legge come una cella; il lettore xls dà già gli apici); in `=SUM( data!A1 , data!A2 )` sparisce lo spazio prima della `,`; `DATA!A1` prende le minuscole dello Sheet; `=""` scritto senza Cached Result torna con la stringa vuota.
 - **Ricalcolo**: oltre al foglio *Recalc*, la copia con la costante da 256 caratteri dà 256 (cellstream aveva lasciato il 255 dell'originale).
 
+In ods (`tests/ods_checklist.rs`, [Fase 6, 6.24d](https://github.com/zen-sol/cellstream/issues/357)), con `examples/common/ods_checklist.rs`, gli stessi confronti sui sei file della Fase 6. Oltre alle Document Properties e al ricalcolo del foglio *Recalc*, ecco cosa cambia Excel:
+
+- **Larghezze**: ogni colonna senza larghezza, fino alla fine della griglia, prende la larghezza predefinita di Excel (64 px con Calibri 11).
+- **Testo**: il TAB (`<text:tab/>`) diventa uno spazio.
+- **Duration negativa**: diventa `#VALUE!`, con la Formula `=#VALUE!` ([#433](https://github.com/zen-sol/cellstream/issues/433)).
+- **Style**:
+  - un bordo senza colore diventa nero;
+  - un font da 10,3 punti diventa da 10 (in xlsx Excel lo tiene);
+  - l'allineamento verticale `bottom` diventa `automatic`, cioè nessuno.
+- **Una Date con un Number Format che non è una data** (`0.00`, `@`, una valuta…): Excel ignora il data style, le dà il proprio `dd/mm/yyyy` e la risalva così. Con `[h]:mm:ss` la risalva come Duration del suo seriale (45352 giorni, `PT1088448H`). Si decide in [#435](https://github.com/zen-sol/cellstream/issues/435).
+- **Nomi di Sheet**: gli spazi diventano `_` (`Many_merges`, `Altro_foglio`), anche nelle Formule che li citano, come negli ods che Excel salva da sé.
+- **Formule**:
+  - `data!B2:A1` diventa `data!A1:B2`;
+  - `=F2:F3 F3:F4` diventa `COM.MICROSOFT.SINGLE(…)` nel file, che il lettore mostra come `=@(F2:F3 F3:F4)`.
+
 ### Formule in xls (`formula-probes.xls`, Excel 16.0.20527)
 
 Ricavati dai record `Formula` del foglio `probes` ([#106](https://github.com/zen-sol/cellstream/issues/106)); la riga N è la prova N dello script, nell'ordine in cui la elenca.
