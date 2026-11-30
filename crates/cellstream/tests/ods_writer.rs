@@ -241,6 +241,192 @@ fn an_error_value_is_the_formula_of_its_code() {
     assert_eq!(cell.formula().as_deref(), Some("=#N/A"));
 }
 
+/// Every Cell of the first Sheet of `file` with a Formula: its place, its
+/// Formula and its Cached Result, as `Debug`.
+fn read_formulas(file: Vec<u8>) -> Vec<(u32, u16, Option<String>, String)> {
+    let mut reader = reader(file);
+    reader.select_sheet(0).unwrap();
+    let mut formulas = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        for (column, cell) in row.cells().filter(|(_, cell)| cell.has_formula()) {
+            formulas.push((
+                row.index(),
+                column,
+                cell.formula().map(String::from),
+                format!("{:?}", cell.value()),
+            ));
+        }
+    }
+    formulas
+}
+
+// Spec §5.2, §9.3 (Q21): a Formula is `table:formula` in OpenFormula after
+// `of:=`, with its Cached Result as the Value of the Cell.
+#[test]
+fn formulas_read_back_with_their_cached_result() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let input = CellInput::new(Value::Number(3.0)).with_formula("=SUM(A1:A2,1)");
+    writer.add_row(2, [(1, input)], None).unwrap();
+    assert_eq!(
+        read_formulas(writer.finish().unwrap()),
+        [(
+            2,
+            1,
+            Some("=SUM(A1:A2,1)".to_owned()),
+            format!("{:?}", Value::Number(3.0))
+        )]
+    );
+}
+
+// Spec §5.2: without a Cached Result the Formula is written alone, even
+// without a Style; an empty String stays an empty String, as in xlsx (user
+// decision 6.18).
+#[test]
+fn an_empty_cached_result_is_not_an_empty_string() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let cells = [
+        (0, CellInput::new(Value::Empty).with_formula("=A2")),
+        (1, CellInput::new(Value::String("")).with_formula("=\"\"")),
+    ];
+    writer.add_row(0, cells, None).unwrap();
+    assert_eq!(
+        read_formulas(writer.finish().unwrap()),
+        [
+            (0, 0, Some("=A2".to_owned()), format!("{:?}", Value::Empty)),
+            (
+                0,
+                1,
+                Some("=\"\"".to_owned()),
+                format!("{:?}", Value::String(""))
+            ),
+        ]
+    );
+}
+
+// Spec §5.2: a Cached Result is written as the Value of a Cell: an Error
+// Value keeps the Formula of the user, a Date takes the default data style
+// of spec §5.3.1.
+#[test]
+fn cached_results_are_written_as_values() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let date = Date::new(2024, 2, 29).unwrap();
+    let cells = [
+        (
+            0,
+            CellInput::new(Value::Error(ErrorValue::Div0)).with_formula("=1/0"),
+        ),
+        (
+            1,
+            CellInput::new(Value::Date(date)).with_formula("=TODAY()"),
+        ),
+    ];
+    writer.add_row(0, cells, None).unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        read_formulas(file.clone()),
+        [
+            (
+                0,
+                0,
+                Some("=1/0".to_owned()),
+                format!("{:?}", Value::Error(ErrorValue::Div0))
+            ),
+            (
+                0,
+                1,
+                Some("=TODAY()".to_owned()),
+                format!("{:?}", Value::Date(date))
+            ),
+        ]
+    );
+    let formats: Vec<_> = read_styles(file)
+        .into_iter()
+        .map(|(_, column, style)| (column, style.number_format))
+        .collect();
+    assert_eq!(formats, [(0, None), (1, Some("mm-dd-yy".into()))]);
+}
+
+// Spec §9.3: the Formula is escaped in its attribute and its CR LF are LF
+// (ODF 1.4 Part 4 §5.14), read back as CR LF; a character that XML 1.0
+// cannot hold is outside the grammar of spec §5.2.
+#[test]
+fn formula_text_survives_the_attribute() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let text = "=\"<&>\"\"\"&\r\n\"\tx\"";
+    writer
+        .add_row(
+            0,
+            [(0, CellInput::new(Value::Empty).with_formula(text))],
+            None,
+        )
+        .unwrap();
+    for text in ["=\"a\u{1}\"", "=\"\u{FFFE}\""] {
+        let error = writer
+            .add_row(
+                1,
+                [(2, CellInput::new(Value::Empty).with_formula(text))],
+                None,
+            )
+            .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text:?}: {error}");
+        assert_eq!(error.location().column(), Some(2));
+    }
+    assert_eq!(
+        read_formulas(writer.finish().unwrap()),
+        [(0, 0, Some(text.to_owned()), format!("{:?}", Value::Empty))]
+    );
+}
+
+// Spec §5.2: a Formula may cite a Sheet started later, ignoring case; a
+// Sheet that never exists is `InvalidValue` at `finish`, with the first
+// Cell that cites it.
+#[test]
+fn cited_sheets_are_checked_at_finish() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let later = CellInput::new(Value::Empty).with_formula("=summary!A1+'Other Sheet'!B2");
+    writer.add_row(0, [(0, later)], None).unwrap();
+    writer.start_sheet("Summary", &[]).unwrap();
+    writer.start_sheet("Other Sheet", &[]).unwrap();
+    assert!(writer.finish().is_ok());
+
+    let mut other = self::writer();
+    other.start_sheet("Data", &[]).unwrap();
+    let missing = CellInput::new(Value::Empty).with_formula("=Missing!A1");
+    other.add_row(3, [(4, missing)], None).unwrap();
+    let error = other.finish().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue, "{error}");
+    assert_eq!(error.location().sheet(), Some("Data"));
+    assert_eq!(error.location().row(), Some(3));
+    assert_eq!(error.location().column(), Some(4));
+}
+
+// Spec §5.2, §9.3 (user decision 6.18): a Formula outside the grammar, or
+// with the constant `#GETTING_DATA`, which ODF 1.4 Part 4 §5.12 does not
+// have, is `InvalidValue`; so is a Cached Result that is not a Value of ods.
+#[test]
+fn formula_errors() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    for (text, value) in [
+        ("=SUM(", Value::Empty),
+        ("SUM(1)", Value::Empty),
+        ("=IF(A1,#GETTING_DATA)", Value::Empty),
+        ("={1,#GETTING_DATA}", Value::Empty),
+        ("=A1", Value::Error(ErrorValue::Spill)),
+        ("=A1", Value::Number(f64::NAN)),
+    ] {
+        let input = CellInput::new(value).with_formula(text);
+        let error = writer.add_row(0, [(1, input)], None).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text:?}: {error}");
+        assert_eq!(error.location().column(), Some(1));
+    }
+}
+
 // Spec §5.1: the other codes, `#GETTING_DATA` too, which the grammar of
 // ODF 1.4 Part 4 §5.12 rejects, would not read back the same.
 #[test]
