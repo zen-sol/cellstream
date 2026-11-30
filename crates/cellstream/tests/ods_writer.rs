@@ -1423,3 +1423,66 @@ fn merged_ranges_belong_to_their_sheet() {
     while reader.next_row().unwrap().is_some() {}
     assert_eq!(reader.merged_ranges().unwrap(), [range(0, 0, 1, 1)]);
 }
+
+/// A Workbook with every kind of output of the ods Writer: properties,
+/// Styles with a Number Format, widths and a hidden column, a merged range
+/// over a row not written, skipped rows and cells, every Value type, a
+/// Formula and an Error Value, and a second Sheet without rows.
+fn every_kind() -> Vec<u8> {
+    let mut properties = DocumentProperties::default();
+    properties.title = Some("Snapshot".into());
+    properties.modified = Some(Timestamp::from_unix_seconds(1_700_000_000));
+    let options = WriteOptions::default().properties(properties);
+    let mut writer = Writer::create(Vec::new(), Format::Ods, options).unwrap();
+    let style = writer
+        .add_style({
+            let mut s = bold();
+            s.number_format = Some("0.000".into());
+            s
+        })
+        .unwrap();
+    writer.start_sheet("First", &[(0, 20.0), (1, 0.0)]).unwrap();
+    writer.merge_cells(range(0, 0, 1, 1)).unwrap();
+    writer
+        .add_row(
+            0,
+            [(0, CellInput::new("title & <more>").with_style(style))],
+            None,
+        )
+        .unwrap();
+    writer
+        .add_row(
+            3,
+            [
+                (0, CellInput::new(2.5)),
+                (1, CellInput::new(true)),
+                (3, CellInput::new(Date::new(2024, 2, 29).unwrap())),
+                (4, CellInput::new(5.0).with_formula("=A4*2")),
+                (5, CellInput::new(ErrorValue::Na)),
+            ],
+            None,
+        )
+        .unwrap();
+    writer.start_sheet("Second", &[]).unwrap();
+    writer.finish().unwrap()
+}
+
+// Spec §12: the XML parts of the output, never the bytes of the ZIP.
+#[test]
+fn structure_snapshot() {
+    let mut out = String::new();
+    for (name, text) in parts(&every_kind()) {
+        out.push_str("== ");
+        out.push_str(&name);
+        out.push('\n');
+        out.push_str(&text);
+        out.push('\n');
+    }
+    insta::assert_snapshot!(out);
+}
+
+// Spec §12: two writes, the same bytes.
+#[test]
+fn output_is_deterministic() {
+    assert_eq!(every_kind(), every_kind());
+}
