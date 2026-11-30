@@ -1,0 +1,26 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+expression: shown
+---
+General,0.1
+0,1235
+0.00,1234.57
+"#,##0","1,234,567"
+"#,##0.00;[Red]-#,##0.00","-1,234.50"
+0%,26%
+0.0%,12.5%
+0.00E+00,1.23E+04
+# ?/?,1 1/2
+"""Total: ""0",Total: 3
+"0.0,",1234.6
+000-000,012-345
+@,text
+yyyy-mm-dd,2024-02-29
+dd/mm/yyyy hh:mm:ss,29/02/2024 13:05:09
+d mmmm yyyy,29 February 2024
+ddd dd mmm yy,Thu 29 Feb 24
+hh:mm AM/PM,01:05 PM
+[h]:mm:ss,36:30:05
+mm:ss.0,01:05.4
+"[$€-410] #,##0.00","€ 1.234,50"
+"""TRUE"";""TRUE"";""FALSE""",TRUE

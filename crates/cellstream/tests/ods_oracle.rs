@@ -17,8 +17,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use cellstream::{
-    CellInput, Date, DateTime, Duration, ErrorValue, ReadOptions, Value, WriteOptions, create_path,
-    open_path,
+    BorderStyle, Borders, CellInput, Color, Date, DateTime, Duration, ErrorValue, HAlign,
+    ReadOptions, Style, Underline, VAlign, Value, WriteOptions, create_path, open_path,
 };
 
 /// Where a fact of a Workbook is: the Sheet by index, rows and columns
@@ -367,7 +367,9 @@ fn write_values(writer: &mut cellstream::Writer<std::fs::File>) {
 /// `LibreOffice` opens an ods that the Writer wrote, recalculates it and
 /// converts it into xlsx; the snapshot holds the differences between the
 /// facts of our ods and of that xlsx, both read by cellstream, each kind
-/// explained in the `README.md` of the `LibreOffice` fixtures. Runs only
+/// explained in the `README.md` of the `LibreOffice` fixtures. A second
+/// snapshot holds the Sheet `Formats` converted into csv, with the Values
+/// as `LibreOffice` shows them through their Number Format. Runs only
 /// with `CELLSTREAM_SOFFICE` set to the path of `soffice`.
 #[test]
 fn libreoffice_reads_what_the_writer_wrote() {
@@ -383,7 +385,153 @@ fn libreoffice_reads_what_the_writer_wrote() {
     let ods = dir.join("written.ods");
     let mut writer = create_path(&ods, WriteOptions::default()).unwrap();
     write_values(&mut writer);
+    write_styles(&mut writer);
+    write_formats(&mut writer);
     writer.finish().unwrap();
     convert(&soffice, &dir, "xlsx:Calc Office Open XML", &ods);
     insta::assert_snapshot!(differences(&facts(&ods), &facts(&dir.join("written.xlsx"))));
+    // Every Sheet in a csv of its own, `written-<Sheet>.csv`, with the
+    // Values as shown.
+    convert(
+        &soffice,
+        &dir,
+        "csv:Text - txt - csv (StarCalc):44,34,76,1,,1033,false,true,true,false,false,-1",
+        &ods,
+    );
+    let shown = std::fs::read_to_string(dir.join("written-Formats.csv")).unwrap();
+    insta::assert_snapshot!("formats_as_shown", shown);
+}
+
+/// The Sheet `Styles` of the oracle: one Cell for each attribute of a
+/// Style.
+fn write_styles(writer: &mut cellstream::Writer<std::fs::File>) {
+    let red = Some(Color::rgb(0xC0, 0, 0));
+    let mut styles: Vec<Style> = Vec::new();
+    let mut add = |change: &dyn Fn(&mut Style)| {
+        let mut style = Style::default();
+        change(&mut style);
+        styles.push(style);
+    };
+    add(&|s| s.font.name = Some("Arial".into()));
+    add(&|s| s.font.size = Some(14.0));
+    add(&|s| s.font.size = Some(10.5));
+    add(&|s| s.font.bold = Some(true));
+    add(&|s| s.font.italic = Some(true));
+    add(&|s| s.font.underline = Some(Underline::Single));
+    add(&|s| s.font.underline = Some(Underline::Double));
+    add(&|s| s.font.strikethrough = Some(true));
+    add(&|s| s.font.color = red);
+    add(&|s| s.fill = Some(Color::rgb(0xFF, 0xFF, 0)));
+    for border in [
+        BorderStyle::Thin,
+        BorderStyle::Medium,
+        BorderStyle::Dashed,
+        BorderStyle::Dotted,
+        BorderStyle::Thick,
+        BorderStyle::Double,
+        BorderStyle::Hair,
+        BorderStyle::MediumDashed,
+        BorderStyle::DashDot,
+        BorderStyle::MediumDashDot,
+        BorderStyle::DashDotDot,
+        BorderStyle::MediumDashDotDot,
+        BorderStyle::SlantDashDot,
+    ] {
+        add(&|s| s.borders = Borders::all(border, red));
+    }
+    add(&|s| s.borders.bottom = Some(cellstream::Border::new(BorderStyle::Thin, None)));
+    for align in [
+        HAlign::General,
+        HAlign::Left,
+        HAlign::Center,
+        HAlign::Right,
+        HAlign::Fill,
+        HAlign::Justify,
+        HAlign::CenterContinuous,
+        HAlign::Distributed,
+    ] {
+        add(&|s| s.h_align = Some(align));
+    }
+    for align in [
+        VAlign::Top,
+        VAlign::Center,
+        VAlign::Bottom,
+        VAlign::Justify,
+        VAlign::Distributed,
+    ] {
+        add(&|s| s.v_align = Some(align));
+    }
+    add(&|s| s.wrap_text = Some(true));
+    add(&|s| s.shrink_to_fit = Some(true));
+    add(&|s| s.rotation = Some(45));
+    add(&|s| s.rotation = Some(-90));
+    add(&|s| s.vertical_text = Some(true));
+    add(&|s| s.locked = Some(false));
+    add(&|s| s.hidden = Some(true));
+    let ids: Vec<_> = styles
+        .into_iter()
+        .map(|style| writer.add_style(style).unwrap())
+        .collect();
+    writer.start_sheet("Styles", &[]).unwrap();
+    for (row, id) in (0..).zip(ids) {
+        writer
+            .add_row(row, [(0, CellInput::new("text").with_style(id))], None)
+            .unwrap();
+    }
+}
+
+/// The Sheet `Formats` of the oracle: a row for each Number Format, its
+/// text and a Value with it.
+fn write_formats(writer: &mut cellstream::Writer<std::fs::File>) {
+    let date = Date::new(2024, 2, 29).unwrap();
+    let moment = DateTime::new(date, 13, 5, 9, 0).unwrap();
+    let hours = Duration::from_micros(((36 * 60 + 30) * 60 + 5) * 1_000_000);
+    let formats: [(&str, Value<'_>); 22] = [
+        ("General", Value::Number(0.1)),
+        ("0", Value::Number(1234.5)),
+        ("0.00", Value::Number(1234.567)),
+        ("#,##0", Value::Number(1_234_567.0)),
+        ("#,##0.00;[Red]-#,##0.00", Value::Number(-1234.5)),
+        ("0%", Value::Number(0.256)),
+        ("0.0%", Value::Number(0.125)),
+        ("0.00E+00", Value::Number(12345.0)),
+        ("# ?/?", Value::Number(1.5)),
+        ("\"Total: \"0", Value::Number(3.0)),
+        ("0.0,", Value::Number(1_234_567.0)),
+        ("000-000", Value::Number(12345.0)),
+        ("@", Value::String("text")),
+        ("yyyy-mm-dd", Value::Date(date)),
+        ("dd/mm/yyyy hh:mm:ss", Value::DateTime(moment)),
+        ("d mmmm yyyy", Value::Date(date)),
+        ("ddd dd mmm yy", Value::Date(date)),
+        ("hh:mm AM/PM", Value::DateTime(moment)),
+        ("[h]:mm:ss", Value::Duration(hours)),
+        (
+            "mm:ss.0",
+            Value::Duration(Duration::from_micros(65_400_000)),
+        ),
+        ("[$€-410] #,##0.00", Value::Number(1234.5)),
+        ("\"TRUE\";\"TRUE\";\"FALSE\"", Value::Bool(true)),
+    ];
+    let ids: Vec<_> = formats
+        .iter()
+        .map(|(format, _)| {
+            let mut style = Style::default();
+            style.number_format = Some((*format).into());
+            writer.add_style(style).unwrap()
+        })
+        .collect();
+    writer.start_sheet("Formats", &[]).unwrap();
+    for ((row, (format, value)), id) in (0..).zip(formats).zip(ids) {
+        writer
+            .add_row(
+                row,
+                [
+                    (0, CellInput::new(format)),
+                    (1, CellInput::new(value).with_style(id)),
+                ],
+                None,
+            )
+            .unwrap();
+    }
 }
