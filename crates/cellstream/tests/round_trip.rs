@@ -160,6 +160,39 @@ proptest! {
         round_trip::check_cross(Format::Csv, Format::Csv, &workbook)?;
     }
 
+    // Spec §12, the cross-format matrix: the pairs with the csv, one Sheet
+    // within the limits of both. To the csv, the Values alone; from the
+    // csv, the Values its Type Inference reads (§9.4).
+    #[test]
+    fn xlsx_reads_back_through_csv(workbook in round_trip::pair(Format::Xlsx, Format::Csv)) {
+        round_trip::check_cross(Format::Xlsx, Format::Csv, &workbook)?;
+    }
+
+    #[test]
+    fn csv_reads_back_through_xlsx(workbook in round_trip::pair(Format::Csv, Format::Xlsx)) {
+        round_trip::check_cross(Format::Csv, Format::Xlsx, &workbook)?;
+    }
+
+    #[test]
+    fn xls_reads_back_through_csv(workbook in round_trip::pair(Format::Xls, Format::Csv)) {
+        round_trip::check_cross(Format::Xls, Format::Csv, &workbook)?;
+    }
+
+    #[test]
+    fn csv_reads_back_through_xls(workbook in round_trip::pair(Format::Csv, Format::Xls)) {
+        round_trip::check_cross(Format::Csv, Format::Xls, &workbook)?;
+    }
+
+    #[test]
+    fn ods_reads_back_through_csv(workbook in round_trip::pair(Format::Ods, Format::Csv)) {
+        round_trip::check_cross(Format::Ods, Format::Csv, &workbook)?;
+    }
+
+    #[test]
+    fn csv_reads_back_through_ods(workbook in round_trip::pair(Format::Csv, Format::Ods)) {
+        round_trip::check_cross(Format::Csv, Format::Ods, &workbook)?;
+    }
+
     // Spec §12, the cross-format matrix: the same from xls to ods.
     #[test]
     fn xls_reads_back_through_ods(workbook in round_trip::pair(Format::Xls, Format::Ods)) {

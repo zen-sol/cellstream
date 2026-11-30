@@ -1922,6 +1922,10 @@ fn text(format: Formats) -> impl Strategy<Value = String> {
     if !format.serials() {
         look_alikes.extend(["5e-324", "0001-01-01", "1899-12-31 23:59:59"]);
     }
+    // §9.3: the Error Value it reads back as is not one of the 7 of ods.
+    if !format.has(Format::Ods) {
+        look_alikes.push("#GETTING_DATA");
+    }
     prop_oneof![
         4 => chars,
         1 => prop::sample::select(vec!["", "_x000D_", "_x005F_x0041_", " edge ", "\r\n", "a\rb"])
@@ -1933,7 +1937,7 @@ fn text(format: Formats) -> impl Strategy<Value = String> {
 /// Strings with the form of another Value of the csv, or just outside it,
 /// which its Type Inference reads back as that Value or as a String
 /// (§9.4).
-const LOOK_ALIKES: [&str; 27] = [
+const LOOK_ALIKES: [&str; 26] = [
     "1",
     "-0",
     "1e3",
@@ -1949,7 +1953,6 @@ const LOOK_ALIKES: [&str; 27] = [
     "true",
     "False",
     "#n/a",
-    "#GETTING_DATA",
     "#FOO",
     "2024-03-01",
     "2024-02-30",
