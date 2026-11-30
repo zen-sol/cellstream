@@ -1014,6 +1014,24 @@ fn from_ods_operators_and_constants() {
 // table, with the modern name where two Excel names share an OpenFormula
 // name; `COM.MICROSOFT.X` is `X` for a function of the lists of §9.1, and
 // `ANCHORARRAY` and `SINGLE` are `#` and `@`; the other names stay.
+// Spec §5.2: a Formula that refers to another Workbook does not translate,
+// even inside the `@` or the `#` that reading makes of `_xlfn.SINGLE` and
+// `_xlfn.ANCHORARRAY`.
+#[test]
+fn another_workbook_inside_single_or_spill() {
+    let shift = crate::row::Shift::default();
+    assert_eq!(super::from_xlsx("_xlfn.SINGLE([1]Sheet1!A1)", shift), None);
+    assert_eq!(
+        super::from_xlsx("_xlfn.SINGLE([1]Sheet1!A1+1)", shift),
+        None
+    );
+    assert_eq!(super::from_xlsx("_xlfn.ANCHORARRAY([1]!Tax)", shift), None);
+    assert_eq!(
+        super::from_xlsx("_xlfn.ANCHORARRAY([1]Sheet1!A1)", shift),
+        None
+    );
+}
+
 #[test]
 fn from_ods_function_names() {
     assert_eq!(from_ods("=LEGACY.CHIDIST(1;1)"), "=CHISQ.DIST.RT(1,1)");

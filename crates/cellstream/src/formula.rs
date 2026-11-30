@@ -621,27 +621,34 @@ fn check_common(formula: &Formula) -> Result<()> {
     })
 }
 
-/// Calls `visit` on every operand of `expr`, depth first.
+/// Calls `visit` on every operand of `expr`, depth first, also inside `@`
+/// and `#`.
 pub(crate) fn walk(expr: &Expr, visit: &mut impl FnMut(&OperandKind) -> Result<()>) -> Result<()> {
     match expr {
-        Expr::Operand(operand) => {
-            visit(&operand.kind)?;
-            match &operand.kind {
-                OperandKind::Paren(inner) => walk(inner, visit),
-                OperandKind::Call(call) => {
-                    call.args.iter().try_for_each(|argument| match argument {
-                        Argument::Expr(inner) => walk(inner, visit),
-                        Argument::Empty(_) => Ok(()),
-                    })
-                }
-                _ => Ok(()),
-            }
-        }
+        Expr::Operand(operand) => walk_kind(&operand.kind, visit),
         Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => walk(expr, visit),
         Expr::Infix { first, rest } => {
             walk(first, visit)?;
             rest.iter()
                 .try_for_each(|(_, operand)| walk(operand, visit))
         }
+    }
+}
+
+/// [`walk`] from an operand: `kind`, then the operands inside it.
+fn walk_kind(kind: &OperandKind, visit: &mut impl FnMut(&OperandKind) -> Result<()>) -> Result<()> {
+    visit(kind)?;
+    match kind {
+        OperandKind::Paren(inner) | OperandKind::Single(inner) => walk(inner, visit),
+        OperandKind::Spill(inner) => walk_kind(inner, visit),
+        OperandKind::Call(call) => call.args.iter().try_for_each(|argument| match argument {
+            Argument::Expr(inner) => walk(inner, visit),
+            Argument::Empty(_) => Ok(()),
+        }),
+        OperandKind::Constant(_)
+        | OperandKind::Array(_)
+        | OperandKind::Reference(_)
+        | OperandKind::Name(_)
+        | OperandKind::StructuredReference(_) => Ok(()),
     }
 }
