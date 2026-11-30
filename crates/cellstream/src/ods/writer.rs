@@ -13,6 +13,7 @@ use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
 use crate::cited_sheets::CitedSheets;
+use crate::columns::{DEFAULT_PIXELS, check_widths, runs};
 use crate::formula::{self, WrittenFormula};
 use crate::memory::MemoryBudget;
 use crate::number_format::ods::{data_style, default_style};
@@ -32,8 +33,6 @@ use crate::{
 const MEDIA_TYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
 /// The XML declaration of every part (spec §9.3).
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-/// The 16,384 columns of the grid (spec §9.0), without a width.
-const GRID_COLUMNS: &str = "<table:table-column table:number-columns-repeated=\"16384\"/>";
 /// The last 0-based row of the grid (spec §9.0).
 const MAX_ROW: u32 = 1_048_575;
 /// The last 0-based column of the grid.
@@ -42,6 +41,8 @@ const MAX_COLUMN: u16 = 16_383;
 const EMPTY_ROW: &str = "<table:table-row><table:table-cell/></table:table-row>";
 /// Bytes kept for a Sheet until `finish` besides its name.
 const SHEET_ESTIMATE: usize = 64;
+/// Bytes kept for an automatic column style until `finish`.
+const COLUMN_STYLE_ESTIMATE: usize = 16;
 /// Bytes kept for a cell style with a default data style until `finish`.
 const DEFAULT_STYLE_ESTIMATE: usize = 64;
 
@@ -117,6 +118,9 @@ pub struct Writer<W: Write> {
     defaults: HashSet<CellName>,
     /// The fonts the automatic styles name, each once, in order.
     fonts: Vec<String>,
+    /// The widths in pixels of the automatic column styles: `con` is
+    /// the width at `n - 1`, each once, in order of first use.
+    column_styles: Vec<u16>,
     /// The Sheets the Formulas cite, checked at `finish` (spec §5.2).
     cited: CitedSheets,
     poisoned: Option<Error>,
@@ -176,6 +180,7 @@ impl<W: Write> Writer<W> {
             default_order: Vec::new(),
             defaults: HashSet::new(),
             fonts: Vec::new(),
+            column_styles: Vec::new(),
             cited: CitedSheets::default(),
             poisoned: None,
             _not_sync: PhantomData,
@@ -275,35 +280,79 @@ impl<W: Write> Writer<W> {
         self.guard(|_| Err(not_implemented("merged ranges")))
     }
 
-    /// Starts a new Sheet named `name`, closing the previous one.
+    /// Starts a new Sheet named `name`, closing the previous one, with the
+    /// widths in characters of `column_widths` (spec §5.4): each width
+    /// becomes an automatic column style, 0 a hidden column.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::InvalidValue`] for a name with a character that XML 1.0
-    /// cannot hold (spec §9.0); [`ErrorKind::LimitExceeded`] for an empty
-    /// name or one already used, regardless of case;
-    /// [`ErrorKind::UnsupportedFormat`] for column widths, not written yet;
-    /// [`ErrorKind::Io`] if writing the temporary file fails.
+    /// cannot hold (spec §9.0) or a width that is not a number from 0 to
+    /// 255; [`ErrorKind::LimitExceeded`] for an empty name or one already
+    /// used, regardless of case, or a column beyond 16,384;
+    /// [`ErrorKind::Usage`] for a column given twice; [`ErrorKind::Io`] if
+    /// writing the temporary file fails.
     pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
         self.guard(|this| {
             check_xml_text("Sheet name", name)?;
             check_name(name, &this.sheets)?;
-            if !column_widths.is_empty() {
-                return Err(not_implemented("column widths"));
-            }
-            this.budget.reserve(name.len() + SHEET_ESTIMATE)?;
+            check_widths(column_widths, MAX_COLUMN, "the 16,384 columns of ods")?;
+            let runs = runs(column_widths);
+            let new_styles = runs
+                .iter()
+                .filter(|&&(_, _, px)| !this.column_styles.contains(&px))
+                .count();
+            this.budget
+                .reserve(name.len() + SHEET_ESTIMATE + new_styles * COLUMN_STYLE_ESTIMATE)?;
             this.close_sheet()?;
-            // The schema of `table:table` (ODF 1.4 Part 3 §9.1.2) asks for
-            // at least one column; they cover the grid (spec §9.3).
             let mut xml = String::from("<table:table table:name=\"");
             push_attribute(&mut xml, name);
             xml.push_str("\">");
-            xml.push_str(GRID_COLUMNS);
+            this.push_columns(&mut xml, &runs);
             this.write_body(xml.as_bytes())?;
             this.sheets.push(name.to_owned());
             this.current = Some(Sheet::default());
             Ok(())
         })
+    }
+
+    /// Appends the `table:table-column` elements of a table with the
+    /// widths of `runs` (spec §5.4, §9.3): they cover the grid, since the
+    /// schema of `table:table` (ODF 1.4 Part 3 §9.1.2) asks for at least
+    /// one; a run of a width has its automatic column style (§9.1.6), and a
+    /// hidden column `table:visibility="collapse"` (§19.749.2).
+    fn push_columns(&mut self, xml: &mut String, runs: &[(u16, u16, u16)]) {
+        let mut next: u32 = 0;
+        let push_plain = |xml: &mut String, until: u32, next: u32| {
+            if until > next {
+                xml.push_str("<table:table-column");
+                push_repeated(xml, "columns", until - next);
+                xml.push_str("/>");
+            }
+        };
+        for &(first, last, px) in runs {
+            push_plain(xml, u32::from(first), next);
+            let index = self
+                .column_styles
+                .iter()
+                .position(|&p| p == px)
+                .unwrap_or_else(|| {
+                    self.column_styles.push(px);
+                    self.column_styles.len() - 1
+                });
+            let _ = write!(
+                xml,
+                "<table:table-column table:style-name=\"co{}\"",
+                index + 1
+            );
+            if px == 0 {
+                xml.push_str(" table:visibility=\"collapse\"");
+            }
+            push_repeated(xml, "columns", u32::from(last - first) + 1);
+            xml.push_str("/>");
+            next = u32::from(last) + 1;
+        }
+        push_plain(xml, u32::from(MAX_COLUMN) + 1, next);
     }
 
     /// Writes the end of the current Sheet; a table without rows gets one
@@ -593,6 +642,7 @@ impl<W: Write> Writer<W> {
             &self.data_styles,
             &self.cell_styles,
             &self.default_order,
+            &self.column_styles,
         );
         zip.write(head.as_bytes())?;
         zip.write(b"<office:body><office:spreadsheet>")?;
@@ -621,8 +671,6 @@ impl<W: Write> Writer<W> {
 /// `styles.xml`: only the default styles of cells, with Liberation Sans 10
 /// (spec §5.4), and of columns, 64 px wide (spec §9.3, Q13, Q29).
 fn styles() -> String {
-    // 64 px at 96 DPI in cm, with the 15 significant digits of spec §9.3.
-    const DEFAULT_WIDTH: &str = "1.69333333333333cm";
     format!(
         "{DECLARATION}<office:document-styles{NAMESPACES} office:version=\"1.4\">\
          <office:font-face-decls>{}</office:font-face-decls>\
@@ -631,11 +679,37 @@ fn styles() -> String {
          <style:text-properties style:font-name=\"Liberation Sans\" fo:font-size=\"10pt\"/>\
          </style:default-style>\
          <style:default-style style:family=\"table-column\">\
-         <style:table-column-properties style:column-width=\"{DEFAULT_WIDTH}\"/>\
+         <style:table-column-properties style:column-width=\"{}\"/>\
          </style:default-style>\
          </office:styles></office:document-styles>",
-        crate::style::ods::font_face("Liberation Sans")
+        crate::style::ods::font_face("Liberation Sans"),
+        centimetres(DEFAULT_PIXELS)
     )
+}
+
+/// Spec §5.4, §9.3 (Q29): `px` at 96 DPI as a length in cm, with 15
+/// significant digits and no trailing zeros, as Excel writes it
+/// (`1.69333333333333cm` for 64 px).
+fn centimetres(px: u16) -> String {
+    if px == 0 {
+        return "0cm".to_owned();
+    }
+    let cm = f64::from(px) * 2.54 / 96.0;
+    let scientific = format!("{cm:.14e}");
+    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
+    let exponent: i32 = exponent.parse().unwrap_or_default();
+    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+    let mut text = match usize::try_from(exponent + 1) {
+        Ok(point) if point > 0 => format!("{}.{}", &digits[..point], &digits[point..]),
+        _ => {
+            let zeros = usize::try_from(-exponent - 1).unwrap_or_default();
+            format!("0.{}{digits}", "0".repeat(zeros))
+        }
+    };
+    let trimmed = text.trim_end_matches('0').trim_end_matches('.').len();
+    text.truncate(trimmed);
+    text.push_str("cm");
+    text
 }
 
 /// A Value that takes a default data style without a Number Format (spec
@@ -712,13 +786,15 @@ struct CellStyle {
 
 /// The part of `content.xml` before its body: the `style:font-face` of
 /// `fonts`, then the data styles and the automatic cell style `cen` of each
-/// Style but the default (ODF 1.4 Part 3 §3.14, §3.15.3, §16.2; spec §9.3),
-/// only those that exist.
+/// Style but the default, then the automatic column style `con` of each
+/// width in pixels of `columns` (ODF 1.4 Part 3 §3.14, §3.15.3, §16.2,
+/// §17.16; spec §9.3), only those that exist.
 fn automatic_styles(
     fonts: &[String],
     data_styles: &str,
     cell_styles: &[CellStyle],
     defaults: &[CellName],
+    columns: &[u16],
 ) -> String {
     let mut xml = String::new();
     if !fonts.is_empty() {
@@ -728,7 +804,7 @@ fn automatic_styles(
         }
         xml.push_str("</office:font-face-decls>");
     }
-    if cell_styles.len() == 1 && defaults.is_empty() {
+    if cell_styles.len() == 1 && defaults.is_empty() && columns.is_empty() {
         return xml;
     }
     xml.push_str("<office:automatic-styles>");
@@ -764,6 +840,15 @@ fn automatic_styles(
     for &name in defaults {
         let data_style = name.kind.map(|kind| format!("N-{}", kind.suffix()));
         push_style(name, data_style.as_deref());
+    }
+    for (index, &px) in columns.iter().enumerate() {
+        let _ = write!(
+            xml,
+            "<style:style style:name=\"co{}\" style:family=\"table-column\">\
+             <style:table-column-properties style:column-width=\"{}\"/></style:style>",
+            index + 1,
+            centimetres(px)
+        );
     }
     xml.push_str("</office:automatic-styles>");
     xml

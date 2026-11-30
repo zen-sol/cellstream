@@ -700,6 +700,130 @@ fn a_sheet_without_rows_has_one_empty_row() {
     );
 }
 
+/// The `office:automatic-styles` of `content.xml`.
+fn automatic_styles(file: &[u8]) -> String {
+    let (_, content) = parts(file)
+        .into_iter()
+        .find(|(name, _)| name == "content.xml")
+        .unwrap();
+    let start = content.find("<office:automatic-styles").unwrap();
+    let end = content.find("</office:automatic-styles>").unwrap() + 26;
+    content[start..end].to_owned()
+}
+
+// Spec §5.4, §9.3 (Q29): the widths of the fixture `column-widths-calibri11`
+// become automatic column styles with the `style:column-width` Excel wrote
+// in its ods; the default width is not written, a hidden column is `0cm`
+// and collapsed, and the widths read back in the pixels of Excel.
+#[test]
+fn widths_become_column_styles_as_excel_writes_them() {
+    let widths = [
+        (0, 0.0),
+        (1, 0.5),
+        (2, 1.0),
+        (3, 2.0),
+        (4, 8.43),
+        (5, 10.0),
+        (6, 15.5),
+        (7, 50.0),
+        (8, 100.0),
+        (9, 255.0),
+        (10, 255.0),
+    ];
+    let mut writer = writer();
+    writer.start_sheet("Widths", &widths).unwrap();
+    writer.start_sheet("Again", &[(2, 15.5), (5, 1.0)]).unwrap();
+    let file = writer.finish().unwrap();
+    let column = |name: &str, width: &str| {
+        format!(
+            r#"<style:style style:name="{name}" style:family="table-column"><style:table-column-properties style:column-width="{width}"/></style:style>"#
+        )
+    };
+    assert_eq!(
+        automatic_styles(&file),
+        [
+            "<office:automatic-styles>".to_owned(),
+            column("co1", "0cm"),
+            column("co2", "0.15875cm"),
+            column("co3", "0.3175cm"),
+            column("co4", "0.502708333333333cm"),
+            column("co5", "1.984375cm"),
+            column("co6", "3.01625cm"),
+            column("co7", "9.39270833333333cm"),
+            column("co8", "18.653125cm"),
+            column("co9", "47.3604166666667cm"),
+            "</office:automatic-styles>".to_owned(),
+        ]
+        .concat()
+    );
+    assert_eq!(
+        tables(&file),
+        [
+            r#"<table:table table:name="Widths">"#,
+            r#"<table:table-column table:style-name="co1" table:visibility="collapse"/>"#,
+            r#"<table:table-column table:style-name="co2"/>"#,
+            r#"<table:table-column table:style-name="co3"/>"#,
+            r#"<table:table-column table:style-name="co4"/>"#,
+            "<table:table-column/>",
+            r#"<table:table-column table:style-name="co5"/>"#,
+            r#"<table:table-column table:style-name="co6"/>"#,
+            r#"<table:table-column table:style-name="co7"/>"#,
+            r#"<table:table-column table:style-name="co8"/>"#,
+            r#"<table:table-column table:style-name="co9" table:number-columns-repeated="2"/>"#,
+            r#"<table:table-column table:number-columns-repeated="16373"/>"#,
+            "<table:table-row><table:table-cell/></table:table-row></table:table>",
+            r#"<table:table table:name="Again">"#,
+            r#"<table:table-column table:number-columns-repeated="2"/>"#,
+            r#"<table:table-column table:style-name="co6"/>"#,
+            r#"<table:table-column table:number-columns-repeated="2"/>"#,
+            r#"<table:table-column table:style-name="co3"/>"#,
+            r#"<table:table-column table:number-columns-repeated="16378"/>"#,
+            "<table:table-row><table:table-cell/></table:table-row></table:table>",
+        ]
+        .concat()
+    );
+    let mut reader = reader(file);
+    reader.select_sheet(0).unwrap();
+    let pixels: Vec<(u16, u16)> = reader.column_widths().unwrap().iter_pixels().collect();
+    assert_eq!(
+        pixels,
+        [
+            (0, 0),
+            (1, 6),
+            (2, 12),
+            (3, 19),
+            (5, 75),
+            (6, 114),
+            (7, 355),
+            (8, 705),
+            (9, 1790),
+            (10, 1790)
+        ]
+    );
+}
+
+// Spec §5.4: the checks of the widths, shared with the other writers; the
+// Writer stays usable.
+#[test]
+fn width_errors_are_recoverable() {
+    let mut writer = writer();
+    let kind = |result: cellstream::Result<()>| result.unwrap_err().kind();
+    assert_eq!(
+        kind(writer.start_sheet("S", &[(16_384, 1.0)])),
+        ErrorKind::LimitExceeded
+    );
+    assert_eq!(
+        kind(writer.start_sheet("S", &[(0, f64::NAN)])),
+        ErrorKind::InvalidValue
+    );
+    assert_eq!(
+        kind(writer.start_sheet("S", &[(1, 2.0), (1, 3.0)])),
+        ErrorKind::Usage
+    );
+    writer.start_sheet("S", &[(16_383, 2.0)]).unwrap();
+    writer.finish().unwrap();
+}
+
 // Spec §6 (Q1): the facade writes ods, and `create_path` picks it from
 // `.ods` in any case, renaming the sibling file at `finish`.
 #[test]
