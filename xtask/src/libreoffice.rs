@@ -5,14 +5,13 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
-use std::time::Instant;
 
 use cellstream::{Date, ErrorValue, ReadOptions, Value, open_path};
 
 use crate::corpus::{Manifest, target};
+use crate::soffice::Soffice;
 
 /// A Cell where cellstream and `LibreOffice` disagree, or that cannot be
 /// compared.
@@ -309,8 +308,7 @@ fn same_number(ours: f64, theirs: f64) -> bool {
 /// and prints the counts. The csv are kept in `work`: a file already
 /// converted is not converted again.
 pub fn compare_command(root: &Path, work: &Path, report: &Path) -> Result<(), String> {
-    let soffice = std::env::var("CELLSTREAM_SOFFICE")
-        .map_err(|_| "CELLSTREAM_SOFFICE must be the path of soffice".to_owned())?;
+    let soffice = Soffice::from_env(work.join("profile"))?;
     let text = std::fs::read_to_string(root.join("manifest.toml"))
         .map_err(|error| format!("corpus/manifest.toml: {error}"))?;
     let manifest = Manifest::parse(&text)?;
@@ -343,20 +341,16 @@ pub fn compare_command(root: &Path, work: &Path, report: &Path) -> Result<(), St
     let outcomes = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for worker in 0..8 {
-            let (files, next, outcomes, soffice) = (&files, &next, &outcomes, &soffice);
+            let (files, next, outcomes) = (&files, &next, &outcomes);
+            let soffice = soffice.with_profile(work.join(format!("profile-{worker}")));
             scope.spawn(move || {
-                let profile = work.join(format!("profile-{worker}"));
-                if let Err(error) = prepare_profile(&profile) {
-                    eprintln!("{error}");
-                    return;
-                }
                 loop {
                     let at = next.fetch_add(1, Ordering::Relaxed);
                     let Some((name, path, csv)) = files.get(at) else {
                         break;
                     };
-                    let outcome = convert(soffice, &profile, path, csv)
-                        .and_then(|()| compare_file(path, csv));
+                    let outcome =
+                        convert(&soffice, path, csv).and_then(|()| compare_file(path, csv));
                     eprintln!("{}/{} {name}", at + 1, files.len());
                     outcomes
                         .lock()
@@ -449,108 +443,22 @@ fn render<'a>(outcomes: impl ExactSizeIterator<Item = (&'a str, Outcome)>) -> (S
 }
 
 /// Converts the workbook at `path` into one csv per Sheet in the folder
-/// `csv`, with `LibreOffice` in en-US through its own `profile`. A folder
-/// already complete is kept.
-fn convert(soffice: &str, profile: &Path, path: &Path, csv: &Path) -> Result<(), String> {
+/// `csv` with `soffice`. A folder already complete is kept.
+fn convert(soffice: &Soffice, path: &Path, csv: &Path) -> Result<(), String> {
     let done = csv.join(".done");
     if done.is_file() {
         return Ok(());
     }
     let _ = std::fs::remove_dir_all(csv);
     std::fs::create_dir_all(csv).map_err(|error| error.to_string())?;
-    run(soffice, profile, CSV_FILTER, path, csv)?;
+    soffice.convert(CSV_FILTER, path, csv)?;
     std::fs::write(done, "").map_err(|error| error.to_string())
-}
-
-/// Writes the settings of a `LibreOffice` profile in the folder `profile`.
-/// Written before each run: `LibreOffice` rewrites the file.
-pub fn prepare_profile(profile: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(profile.join("user"))
-        .and_then(|()| std::fs::write(profile.join("user/registrymodifications.xcu"), SETTINGS))
-        .map_err(|error| format!("{}: {error}", profile.display()))
-}
-
-/// Converts the workbook at `path` with the export `filter` of `soffice`
-/// into the folder `out`, through its own `profile`; killed after
-/// `TIMEOUT`.
-pub fn run(
-    soffice: &str,
-    profile: &Path,
-    filter: &str,
-    path: &Path,
-    out: &Path,
-) -> Result<(), String> {
-    let mut command = Command::new(soffice);
-    // On Unix soffice leads a process group of its own, so a timeout kills
-    // the process it starts too.
-    #[cfg(unix)]
-    std::os::unix::process::CommandExt::process_group(&mut command, 0);
-    let mut child = command
-        .arg(format!("-env:UserInstallation={}", file_url(profile)?))
-        .args(["--headless", "--convert-to", filter, "--outdir"])
-        .arg(file_url(out)?)
-        .arg(file_url(path)?)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|error| format!("soffice: {error}"))?;
-    let started = Instant::now();
-    loop {
-        if let Some(status) = child.try_wait().map_err(|error| error.to_string())? {
-            if !status.success() {
-                return Err(format!("LibreOffice: {status}"));
-            }
-            break;
-        }
-        if started.elapsed() > TIMEOUT {
-            // soffice starts a process of its own: the whole tree goes.
-            let pid = child.id().to_string();
-            let tree = if cfg!(windows) {
-                Command::new("taskkill")
-                    .args(["/F", "/T", "/PID", &pid])
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status()
-            } else {
-                Command::new("kill")
-                    .args(["-KILL", "--", &format!("-{pid}")])
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status()
-            };
-            drop(tree);
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(format!(
-                "LibreOffice: no output after {} s",
-                TIMEOUT.as_secs()
-            ));
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-    Ok(())
 }
 
 /// The csv export of every Sheet: `,`, `"`, UTF-8, from line 1, Values not
 /// as shown, one file per Sheet.
 const CSV_FILTER: &str =
     "csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,false,false,false,-1";
-
-/// How long a conversion may take: some files of the corpus are built to
-/// exhaust a reader.
-const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
-
-/// The settings of a profile: the en-US locale, for numbers with a decimal
-/// point and dates as `MM/DD/YYYY`, and Formulas never computed again on
-/// load (1), so the csv holds the Cached Results of the file.
-const SETTINGS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-<item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="ooSetupSystemLocale" oor:op="fuse"><value>en-US</value></prop></item>
-<item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="ooLocale" oor:op="fuse"><value>en-US</value></prop></item>
-<item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="OOXMLRecalcMode" oor:op="fuse"><value>1</value></prop></item>
-<item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="ODFRecalcMode" oor:op="fuse"><value>1</value></prop></item>
-</oor:items>
-"#;
 
 /// The findings of every Sheet of the workbook at `path`, with the name of
 /// their Sheet. `LibreOffice` names the csv of a Sheet `<stem>-<Sheet>.csv`.
@@ -609,22 +517,6 @@ enum SheetFinding {
     },
     /// A Sheet `LibreOffice` wrote no csv for.
     NoCsv(String),
-}
-
-/// The URL `LibreOffice` reads for a local path: a bare path with `%` in
-/// its name would be decoded as a URL.
-fn file_url(path: &Path) -> Result<String, String> {
-    let absolute = std::path::absolute(path).map_err(|error| error.to_string())?;
-    let text = absolute.to_string_lossy().replace('\\', "/");
-    let mut url = "file:///".to_owned();
-    for byte in text.trim_start_matches('/').bytes() {
-        if byte.is_ascii_alphanumeric() || b"-._~/:".contains(&byte) {
-            url.push(char::from(byte));
-        } else {
-            let _ = write!(url, "%{byte:02X}");
-        }
-    }
-    Ok(url)
 }
 
 /// `B3` for row 2, column 1.
@@ -850,16 +742,6 @@ mod tests {
                 "Duration(Duration { micros: 3600000000 })",
                 "01:00:01"
             )]
-        );
-    }
-
-    #[test]
-    fn a_path_reaches_libreoffice_as_a_url_with_its_percent_encoded() {
-        let url = file_url(Path::new("/corpus/maldives%20august è.xls")).unwrap();
-        assert!(
-            url.starts_with("file:///")
-                && url.ends_with("/corpus/maldives%2520august%20%C3%A8.xls"),
-            "{url}"
         );
     }
 

@@ -20,6 +20,7 @@
 mod corpus;
 mod fixtures;
 mod libreoffice;
+mod soffice;
 mod written;
 
 use std::path::Path;
