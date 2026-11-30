@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# The CI checks of .github/workflows/ci.yml, run locally, plus the docs.
+# The CI checks of .github/workflows/ci.yml, run locally, plus the docs,
+# the hook's cases, the generated files (scripts/generate.py) and the
+# constants copied in several files (scripts/duplicate_consts.py).
 #
 #   scripts/check                  every check, in the order of the CI
 #   scripts/check test [ARGS...]   clippy as in the CI, then only
@@ -67,8 +69,9 @@ trap 'rm -f "$log"' EXIT
 step() {
   local name=$1
   shift
+  SECONDS=0
   if "$@" >"$log" 2>&1; then
-    echo "ok   $name"
+    echo "ok   $name (${SECONDS}s)"
   else
     echo "FAIL $name"
     if grep -qE "$relevant" "$log"; then
@@ -86,6 +89,9 @@ step clippy cargo clippy -q --workspace --all-targets --locked -- -D warnings
 step test cargo test -q --workspace --locked
 step doc env RUSTDOCFLAGS="-D warnings" cargo doc -q --workspace --no-deps
 step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
+py=$(command -v python || command -v python3)
+step generated "$py" -I scripts/generate.py --check
+step consts "$py" -I scripts/duplicate_consts.py
 
 # The tree that passed, through a copy of the index so that the real one
 # stays as it is.

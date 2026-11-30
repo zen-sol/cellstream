@@ -850,10 +850,7 @@ pub(super) mod tests {
             .split(' ')
             .find_map(|field| field.strip_prefix("rgce="))
             .unwrap();
-        (0..hex.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
-            .collect()
+        crate::hex::bytes(hex).unwrap()
     }
 
     /// The probes of `Build-FormulaProbes` in make-fixtures.ps1 that the

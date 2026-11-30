@@ -1,0 +1,51 @@
+# Mappa del codice
+
+Chi possiede cosa nel Core, per riusare invece di riscrivere. Nella Fase 6, 12 dei 16 punti Standards della review erano copie di codice che esisteva già per un altro formato: tokenizer, parser di lunghezze e di ore, risalita dei parent, visite dell'AST, Document Properties, costanti ([#357](https://github.com/zen-sol/cellstream/issues/357), R3–R9).
+
+Prima di scrivere un parser, una tabella, una costante o un helper, si cerca qui il tema. Se c'è, si usa o si estende quel modulo. Se si crea qualcosa che un altro formato potrà usare, si aggiunge una riga qui nella stessa PR.
+
+L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `grep -m1 '^//!' -r crates/cellstream/src`.
+
+## Core (`crates/cellstream/src`)
+
+| Tema | Dove |
+|---|---|
+| Limiti della griglia di xlsx e ods (`MAX_ROW`, `MAX_COLUMN`) | `grid.rs`; quelli di xls in `xls/sheet.rs` |
+| Errori: costruttori comuni (`Error::no_sheet`), Reader o Writer avvelenato dopo un errore (`Poison`) | `error.rs` |
+| Codice di un Error Value accettato da un formato (`ErrorValue::written_code`) | `value.rs` |
+| Date ISO 8601 e W3CDTF dei lettori (`iso8601::date`, `time`, `instant`) | `iso8601.rs`; in scrittura `Timestamp::w3cdtf` in `properties.rs` |
+| Serial del 1900 Date System | `serial.rs` |
+| Number come testo (`<v>`, ods, csv) | `number_text.rs` |
+| Cifre esadecimali lette da un file | `hex.rs` (`from_str_radix` è vietato in `clippy.toml`) |
+| Colori: palette indicizzata, temi | `color.rs` |
+| Number Format: validazione, tokenizer (`Token`), colori `[Red]`… (`COLORS`) | `number_format.rs`; ↔ data style ods in `number_format/ods.rs` e `from_ods.rs` |
+| Style: modello e registro deduplicato dei Writer | `style.rs`; ↔ ods in `style/ods.rs` e `from_ods.rs` |
+| Larghezze delle colonne in caratteri | `columns.rs`; in ods `ods/columns.rs` |
+| Celle unite del foglio in scrittura | `merges.rs` |
+| Regola dei nomi degli Sheet | `sheet_name.rs` |
+| Document Properties: modello e validazione | `properties.rs`; parti XML (`core.xml`, `meta.xml`) con una tabella `Layout` per formato in `properties/xml.rs` |
+| Formule: AST, visite (`walk`, `walk_mut`), parser canonico | `formula.rs`, `formula/ast.rs`, `formula/parser.rs` |
+| Formule: testo per formato (`Dialect`: canonico, xlsx, ods) | `formula/emit.rs`; OpenFormula → AST in `formula/open_formula.rs` |
+| XML in scrittura (escape, caratteri validi) | `xml.rs` |
+| XML in lettura (pull parser, prefisso risolto per URI con `Element::prefix_is`) | `xml_reader.rs` |
+| Namespace ODF | `ods.rs` (`STYLE_NS`, `FO_NS`, `LOEXT_NS` condivisi); xlsx in `xlsx/package.rs` |
+| Lunghezze ODF (`Length`) e catena dei parent degli stili (`Parents`) | `ods/length.rs`, `ods/parents.rs` |
+| ZIP in scrittura e in lettura | `zip_archive.rs`, `zip_source.rs` |
+| Memory Budget | `memory.rs` |
+| File temporanei; output su path con file nascosto | `temp.rs`, `output.rs` |
+| Stringhe dei lettori, con spill su disco | `string_store.rs` |
+| Chiavi in ordine d'inserimento | `insertion_order.rs` |
+
+I file generati (`formula/functions.rs`, `formula/ods_functions.rs`, `number_format/lcids.rs`, `xls/formula/functions.rs`, `ftab.rs`) non si modificano a mano: li scrive `python -I scripts/generate.py`, e `scripts/check` controlla che coincidano con i generatori.
+
+## Test (`crates/cellstream/tests/common`)
+
+| Tema | Dove |
+|---|---|
+| Dump testuale di tutto ciò che il Reader dà | `dump.rs` |
+| Fixture e file di una cartella | `files.rs` |
+| Opzioni di lettura di un file del corpus | `options.rs` |
+| Un lavoro per file su tutti i core | `parallel.rs` |
+| Round trip e matrice dei formati (`pair`, `check_cross`, `normalize_for`) | `round_trip.rs` |
+| Checklist riscritta da cellstream (`report_adding`) | `checklist.rs` |
+| LibreOffice come oracolo nei test (`Soffice`) | `soffice.rs`; per le conversioni di `cargo xtask`, `xtask/src/soffice.rs` |

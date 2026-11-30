@@ -569,6 +569,10 @@ fn theme_tints_are_those_of_excel() {
         let excel = EXCEL_TINTS[row as usize - 2][usize::from(column) - 1];
         let fill = fill.unwrap();
         let ours = [fill.r(), fill.g(), fill.b()];
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a constant of this test, not the text of a file"
+        )]
         let channel = |at: usize| u8::from_str_radix(&excel[at..at + 2], 16).unwrap();
         let theirs = [channel(0), channel(2), channel(4)];
         if ours != theirs {

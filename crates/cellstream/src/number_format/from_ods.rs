@@ -1551,7 +1551,7 @@ mod tests {
             let read = format
                 .strip_prefix("[$-")
                 .and_then(|rest| rest.split_once(']'))
-                .and_then(|(hex, _)| u32::from_str_radix(hex, 16).ok())
+                .and_then(|(hex, _)| crate::hex::parse(hex))
                 .unwrap_or_else(|| panic!("{lcid:#X}: {format}"));
             assert_eq!(
                 super::super::ods::language_attributes(read).as_deref(),

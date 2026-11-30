@@ -2,3 +2,12 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 doc-valid-idents = ["OpenFormula", "LibreOffice", ".."]
+
+# from_str_radix takes a leading `+`, so `#+fffff` read as a colour (phase 6
+# review, R1): text from a file goes through `hex::parse`, ASCII hex digits
+# only.
+disallowed-methods = [
+    { path = "u8::from_str_radix", reason = "it takes a leading +: use crate::hex::parse" },
+    { path = "u16::from_str_radix", reason = "it takes a leading +: use crate::hex::parse" },
+    { path = "u32::from_str_radix", reason = "it takes a leading +: use crate::hex::parse" },
+]

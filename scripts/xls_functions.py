@@ -1,7 +1,10 @@
 """Generate the BIFF8 function tables of the xls formula compiler and decompiler.
 
-Usage: python -I scripts/xls_functions.py <MS-XLS.txt> <ECMA-376-1.txt> > crates/cellstream/src/xls/formula/functions.rs
-       python -I scripts/xls_functions.py --read <MS-XLS.txt> > crates/cellstream/src/xls/formula/ftab.rs
+Usage: python -I scripts/xls_functions.py <MS-XLS.txt> <ECMA-376-1.txt>
+       python -I scripts/xls_functions.py --read <MS-XLS.txt>
+
+They print crates/cellstream/src/xls/formula/functions.rs and ftab.rs,
+which `python -I scripts/generate.py` writes.
 
 The inputs are the text of the PDFs (pdftotext -layout) or of the docx, as
 .specs/ holds them. The table comes from

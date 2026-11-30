@@ -23,6 +23,8 @@ mod dump;
 mod files;
 #[path = "common/options.rs"]
 mod options;
+#[path = "common/parallel.rs"]
+mod parallel;
 
 use files::{SMALLEST_BUDGET as SMALLEST, files};
 use options::read_options;
@@ -294,9 +296,10 @@ fn the_fixtures_read_the_same_with_the_smallest_budget() {
     let libreoffice = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files/libreoffice");
     fixtures.extend(files(&libreoffice, &["ods"]));
     assert!(fixtures.len() >= 150, "{}", fixtures.len());
-    for path in fixtures {
+    let read = parallel::map(&fixtures, reads_the_same);
+    for (path, read) in fixtures.iter().zip(read) {
         // Excel's fixtures are small: none stops for the budget.
-        assert!(reads_the_same(&path), "{}", path.display());
+        assert!(read, "{}", path.display());
     }
 }
 
@@ -309,10 +312,12 @@ fn the_corpus_reads_the_same_with_the_smallest_budget() {
     if corpus.is_empty() {
         return;
     }
+    let read = parallel::map(&corpus, reads_the_same);
     let stopped: Vec<_> = corpus
         .iter()
-        .filter(|path| !reads_the_same(path))
-        .map(|path| {
+        .zip(read)
+        .filter(|(_, read)| !read)
+        .map(|(path, _)| {
             let path = path.strip_prefix(&dir).unwrap().to_string_lossy();
             path.replace('\\', "/")
         })

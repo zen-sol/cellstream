@@ -251,7 +251,7 @@ pub(crate) fn decode_xstring(text: &str) -> Cow<'_, str> {
 /// The UTF-16 unit of the escape `_xHHHH_` at the start of `text`, if any.
 fn escaped_unit(text: &str) -> Option<u16> {
     if text.starts_with('_') && looks_escaped(text) {
-        u16::from_str_radix(text.get(2..6)?, 16).ok()
+        crate::hex::parse(text.get(2..6)?).and_then(|unit| u16::try_from(unit).ok())
     } else {
         None
     }

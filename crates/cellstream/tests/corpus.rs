@@ -3,15 +3,21 @@
 //! error, so that a `Corrupt` is a case to look at, not a broken test.
 //! Runs only when `cargo xtask corpus fetch` has filled `corpus/files/`.
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
 #[path = "common/dump.rs"]
 mod dump;
+#[expect(dead_code, reason = "only `files` is used here")]
+#[path = "common/files.rs"]
+mod files;
 #[path = "common/options.rs"]
 mod options;
+#[path = "common/parallel.rs"]
+mod parallel;
 
 /// The Cells shown in a snapshot (user decision: whole dumps weigh 282 MB).
 const SHOWN_CELLS: usize = 200;
@@ -78,12 +84,27 @@ fn the_corpus_reads_as_its_snapshots() {
     settings.set_omit_expression(true);
     // Without `corpus/files/` there is nothing to read.
     settings.set_allow_empty_glob(true);
+    // The dumps first, on every core; the glob, one file at a time, only
+    // compares them and names the snapshots as before.
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/files");
+    let paths = files::files(&dir, &["xlsx", "xlsm", "xls", "ods", "csv"]);
+    let dumped = parallel::map(&paths, snapshot);
+    let mut snapshots: HashMap<PathBuf, String> = paths
+        .iter()
+        .zip(dumped)
+        .filter_map(|(path, text)| Some((path.canonicalize().ok()?, text)))
+        .collect();
     settings.bind(|| {
         insta::glob!(
             "../../../corpus/files",
             "**/*.{xlsx,xlsm,xls,ods,csv}",
             |path| {
-                insta::assert_snapshot!(snapshot(path));
+                let text = path
+                    .canonicalize()
+                    .ok()
+                    .and_then(|path| snapshots.remove(&path))
+                    .unwrap_or_else(|| snapshot(path));
+                insta::assert_snapshot!(text);
             }
         );
     });

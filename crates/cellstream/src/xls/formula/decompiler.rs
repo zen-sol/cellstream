@@ -860,10 +860,7 @@ mod tests {
     fn dumped(name: &str) -> Vec<u8> {
         let line = DUMP.lines().find(|line| line.starts_with(name)).unwrap();
         let hex = line.split(' ').nth(1).unwrap();
-        (0..hex.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
-            .collect()
+        crate::hex::bytes(hex).unwrap()
     }
 
     /// A stream of the records `(type, data)`.
@@ -1291,12 +1288,7 @@ mod tests {
     // in all 14 (`3FFC`). The absolute parts stay.
     #[test]
     fn shared_references_move_with_the_cell() {
-        let hex = |text: &str| {
-            (0..text.len())
-                .step_by(2)
-                .map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap())
-                .collect::<Vec<u8>>()
-        };
+        let hex = |text: &str| crate::hex::bytes(text).unwrap();
         for (rgce, row, column, text) in [
             // rel-left-up: `=A{r-1}` from E.
             ("4CFFFFFCC0", 1, 4, "=A1"),
@@ -1795,10 +1787,7 @@ mod tests {
             .split(' ')
             .find_map(|field| field.strip_prefix("extra="))
             .unwrap();
-        (0..hex.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
-            .collect()
+        crate::hex::bytes(hex).unwrap()
     }
 
     /// A `PtgArray` of class array.

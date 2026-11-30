@@ -86,6 +86,14 @@ function Restore-Dpi([int] $targetDpi, [int] $guess) {
     Write-Warning "Could not restore display scaling to $([int]($targetDpi * 100 / 96))%: set it by hand in Settings > Display."
 }
 
+# --- Conditions ------------------------------------------------------------
+# The script checks what the user would otherwise prepare by hand, so the
+# agent runs it without asking first and asks only when it stops here (phase
+# 6 retro): Excel closed, since an open Excel keeps its DPI and its state.
+if (Get-Process -Name EXCEL -ErrorAction SilentlyContinue) {
+    throw 'Excel is running: close every Excel window (and any EXCEL.EXE left in Task Manager), then rerun.'
+}
+
 $startDpi = Measure-FreshDpi
 $restoreGuess = $null
 if ($startDpi -ne 96) {

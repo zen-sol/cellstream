@@ -1,10 +1,11 @@
 """Generate the table of the function names that differ between Excel and
 OpenFormula, from what Excel desktop writes when it saves a Workbook as ods.
 
-Usage: python -I scripts/ods_function_names.py <ODF-1.4-4.txt> > crates/cellstream/src/formula/ods_functions.rs
-       python -I scripts/ods_function_names.py --dump > crates/cellstream/tests/files/excel/ods-formulas-dump.txt
-       python -I scripts/ods_function_names.py --reopened > crates/cellstream/tests/files/excel/ods-reopened-dump.txt
-       python -I scripts/ods_function_names.py --libreoffice > crates/cellstream/tests/files/libreoffice/written/formulas-dump.txt
+Usage: python -I scripts/ods_function_names.py <ODF-1.4-4.txt>
+       python -I scripts/ods_function_names.py --dump | --reopened | --libreoffice
+
+Each form prints one file; `python -I scripts/generate.py` writes them all
+(crates/cellstream/src/formula/ods_functions.rs and three dumps).
 
 No public source gives this table ([MS-OODF14] does not), so it comes from
 the fixture `function-names`, one call per function of [MS-XLSX] saved by

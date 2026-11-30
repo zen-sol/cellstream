@@ -403,8 +403,7 @@ fn language_of(locale: &str) -> std::result::Result<String, String> {
     let Some((_, lcid)) = locale.rsplit_once('-') else {
         return Ok(String::new());
     };
-    u32::from_str_radix(lcid, 16)
-        .ok()
+    crate::hex::parse(lcid)
         .and_then(language_attributes)
         .ok_or_else(|| format!("the LCID of [${locale}] is not in [MS-LCID]"))
 }
