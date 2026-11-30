@@ -17,8 +17,9 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use cellstream::{
-    BorderStyle, Borders, CellInput, Color, Date, DateTime, Duration, ErrorValue, HAlign,
-    ReadOptions, Style, Underline, VAlign, Value, WriteOptions, create_path, open_path,
+    BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
+    Duration, ErrorValue, HAlign, ReadOptions, Style, Timestamp, Underline, VAlign, Value,
+    WriteOptions, create_path, open_path,
 };
 
 /// Where a fact of a Workbook is: the Sheet by index, rows and columns
@@ -383,10 +384,11 @@ fn libreoffice_reads_what_the_writer_wrote() {
     std::fs::create_dir_all(dir.join("profile/user")).unwrap();
     std::fs::write(dir.join("profile/user/registrymodifications.xcu"), PROFILE).unwrap();
     let ods = dir.join("written.ods");
-    let mut writer = create_path(&ods, WriteOptions::default()).unwrap();
+    let mut writer = create_path(&ods, WriteOptions::default().properties(properties())).unwrap();
     write_values(&mut writer);
     write_styles(&mut writer);
     write_formats(&mut writer);
+    write_layout(&mut writer);
     writer.finish().unwrap();
     convert(&soffice, &dir, "xlsx:Calc Office Open XML", &ods);
     insta::assert_snapshot!(differences(&facts(&ods), &facts(&dir.join("written.xlsx"))));
@@ -478,6 +480,70 @@ fn write_styles(writer: &mut cellstream::Writer<std::fs::File>) {
             .add_row(row, [(0, CellInput::new("text").with_style(id))], None)
             .unwrap();
     }
+}
+
+/// Every Document Property of the oracle.
+fn properties() -> DocumentProperties {
+    let mut properties = DocumentProperties::default();
+    properties.title = Some("Oracle & <title>".into());
+    properties.subject = Some("Subject".into());
+    properties.author = Some("Author è".into());
+    properties.keywords = Some("one two".into());
+    properties.description = Some("line\nbreak".into());
+    properties.last_modified_by = Some("Editor".into());
+    properties.created = Some(Timestamp::from_unix_seconds(1_700_000_000));
+    properties.modified = Some(Timestamp::from_unix_seconds(1_710_000_000));
+    properties
+}
+
+/// The Sheet `Layout` of the oracle: widths, a hidden column and merged
+/// ranges over written rows, over rows not written and past the last row.
+fn write_layout(writer: &mut cellstream::Writer<std::fs::File>) {
+    let range = |first_row, first_column, last_row, last_column| {
+        CellRange::new(first_row, first_column, last_row, last_column).unwrap()
+    };
+    writer
+        .start_sheet(
+            "Layout",
+            &[
+                (0, 20.0),
+                (1, 0.0),
+                (2, 8.43),
+                (3, 50.0),
+                (5, 1.0),
+                (7, 255.0),
+            ],
+        )
+        .unwrap();
+    for merged in [
+        range(0, 0, 1, 1),
+        range(0, 3, 0, 4),
+        range(3, 0, 5, 2),
+        range(8, 0, 9, 0),
+        range(11, 6, 13, 7),
+    ] {
+        writer.merge_cells(merged).unwrap();
+    }
+    writer
+        .add_row(
+            0,
+            [
+                (0, CellInput::new("anchor")),
+                (1, CellInput::new("covered")),
+                (3, CellInput::new(1.0)),
+            ],
+            None,
+        )
+        .unwrap();
+    writer
+        .add_row(1, [(2, CellInput::new("beside"))], None)
+        .unwrap();
+    writer
+        .add_row(8, [(0, CellInput::new("down"))], None)
+        .unwrap();
+    writer
+        .add_row(10, [(7, CellInput::new("last"))], None)
+        .unwrap();
 }
 
 /// The Sheet `Formats` of the oracle: a row for each Number Format, its

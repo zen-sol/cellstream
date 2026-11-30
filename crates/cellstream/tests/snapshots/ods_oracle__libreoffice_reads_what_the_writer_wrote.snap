@@ -59,12 +59,6 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 3!B17 Some("ddd dd mmm yy") → Some("ddd\\ dd\\ mmm\\ yy")
 3!B18 Some("hh:mm AM/PM") → Some("hh:mm\\ AM/PM")
 3!B21 Some("[$€-410] #,##0.00") → Some("[$€-410]\\ #,##0.00")
-[property]
-author None → Some("")
-description None → Some("")
-last_modified_by None → Some("")
-subject None → Some("")
-title None → Some("")
 [v_align]
 2!A35 Some(Bottom) → -
 [value]
@@ -90,5 +84,10 @@ title None → Some("")
 3!B15 DateTime(DateTime { date: Date { year: 2024, month: 2, day: 29 }, hour: 13, minute: 5, second: 9, microsecond: 0 }) → DateTime(DateTime { date: Date { year: 2024, month: 2, day: 29 }, hour: 13, minute: 5, second: 9, microsecond: 4 })
 3!B18 DateTime(DateTime { date: Date { year: 2024, month: 2, day: 29 }, hour: 13, minute: 5, second: 9, microsecond: 0 }) → Duration(Duration { micros: 3918373509000004 })
 3!B22 Bool(true) → Number(1.0)
+[width]
+4!A 145 → 137
+4!D 355 → 336
+4!F 12 → 11
+4!H 1790 → 1693
 [wrap_text]
 0!E2 - → Some(true)
