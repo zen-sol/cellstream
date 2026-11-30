@@ -2,7 +2,7 @@
 
 ([API PHP di Streaming Read e Streaming Write](https://github.com/zen-sol/cellstream/issues/12), più le decisioni di Style, csv, errori e Document Properties)
 
-La forma di partenza è lo [stub del prototipo](https://github.com/zen-sol/cellstream/blob/prototype/php-api/prototype/php-api/cellstream.stub.php), con i segnaposto `[F]` ormai decisi. Questa sezione è la superficie della v1; il `cellstream.stub.php` vero si scrive da qui. Le docblock dello stub sono in inglese.
+La forma di partenza è lo [stub del prototipo](https://github.com/zen-sol/cellstream/blob/prototype/php-api/prototype/php-api/cellstream.stub.php), con i segnaposto `[F]` ormai decisi. Questa sezione è la superficie della v1; il `cellstream.stub.php` vero si scrive a mano da qui, con le docblock in inglese, i generici per PHPStan e `final`, e `cargo xtask stub --check` ne confronta la forma con lo stub che genera `cargo php stubs` (§14). Tutte le classi sono `final`. I metodi che §7 chiamava generatori restituiscono un `\Iterator`: ext-php-rs non sa creare un `\Generator`; le classi concrete degli iteratori non sono API, e si comportano come un generatore: `rewind()` prima del primo `next()` non fa niente, dopo dà `InvalidUsage` ([Grilling della Fase 7](https://github.com/zen-sol/cellstream/issues/466), Q2, Q16).
 
 ```php
 namespace CellStream;
@@ -12,8 +12,8 @@ final class Reader {
     public static function open(string $path, ?Format $format = null, ?int $memoryBudget = null,
         ?string $tempDir = null, bool $rawDates = false, ?CsvOptions $csv = null): self;
     public function format(): Format;
-    /** @return \Generator<int, Sheet> chiave = indice da 0 */
-    public function sheets(): \Generator;
+    /** @return \Iterator<int, Sheet> chiave = indice da 0 */
+    public function sheets(): \Iterator;
     /** @return list<string> */
     public function sheetNames(): array;
     public function sheet(string|int $nameOrIndex): Sheet;   // InvalidUsage se non esiste
@@ -25,10 +25,10 @@ final class Sheet {
     public readonly string $name;
     public readonly int $index;
     public readonly SheetVisibility $visibility;
-    /** @return \Generator<int, list<mixed>> chiave = numero di riga da 1 */
-    public function rows(bool $skipEmptyRows = true): \Generator;
-    /** @return \Generator<int, list<?Cell>> null = nessuna Cell presente in quella colonna */
-    public function cells(bool $skipEmptyRows = true): \Generator;
+    /** @return \Iterator<int, list<mixed>> chiave = numero di riga da 1 */
+    public function rows(bool $skipEmptyRows = true): \Iterator;
+    /** @return \Iterator<int, list<?Cell>> null = nessuna Cell presente in quella colonna */
+    public function cells(bool $skipEmptyRows = true): \Iterator;
     /** @return list<string> per esempio ['A1:C1']; solo dopo aver consumato le righe */
     public function mergedRanges(): array;
     /** @return list<?float> indice 0 = colonna A, null = larghezza di default; in qualsiasi momento */
@@ -43,6 +43,7 @@ final class Writer {
     /** @param array<int, float> $columnWidths chiave = colonna da 0 */
     public function addSheet(string $name, array $columnWidths = []): SheetWriter;
     public function close(): void;
+    public function __destruct();   // E_WARNING senza close() (§7.2)
 }
 final class SheetWriter {
     /** @param array<int, mixed> $values chiave = colonna da 0; valori semplici o Cell */
@@ -70,6 +71,8 @@ final class DocumentProperties {
 }
 
 // ── Style (readonly, argomenti con nome, with(...); null = default del File Format)
+// with() ha gli stessi parametri del costruttore, tutti facoltativi: null = invariato.
+// Per riportare una proprietà a null si costruisce un oggetto nuovo (Q15).
 final class Style {
     public function __construct(
         public readonly ?Font $font = null, public readonly ?string $fill = null,
@@ -80,7 +83,7 @@ final class Style {
         public readonly ?bool $locked = null, public readonly ?bool $hidden = null,
         public readonly ?string $numberFormat = null,
     ) {}
-    public function with(mixed ...$changes): self;
+    public function with(?Font $font = null, ?string $fill = null, /* … ogni proprietà */): self;
 }
 final class Font {
     public function __construct(
@@ -89,6 +92,7 @@ final class Font {
         public readonly ?Underline $underline = null, public readonly ?bool $strikethrough = null,
         public readonly ?string $color = null,
     ) {}
+    public function with(?string $name = null, ?float $size = null, /* … ogni proprietà */): self;
 }
 final class Borders {
     public function __construct(public readonly ?Border $top = null, public readonly ?Border $right = null,
@@ -97,6 +101,7 @@ final class Borders {
 }
 final class Border {
     public function __construct(public readonly BorderStyle $style, public readonly ?string $color = null) {}
+    public function with(?BorderStyle $style = null, ?string $color = null): self;
 }
 
 enum Format: string { case Csv = 'csv'; case Xls = 'xls'; case Xlsx = 'xlsx'; case Ods = 'ods'; }
@@ -120,7 +125,8 @@ final class CsvOptions {
 }
 
 // ── Eccezioni (§8.5) e osservabilità
-interface Exception extends \Throwable { /* getSheet, getRow, getColumn, getPart, getOffset */ }
+interface Exception extends \Throwable { /* getSheet, getRow, getRowIndex, getColumn, getColumnIndex,
+    getPart, getOffset, getCsvLine, getCsvLineIndex */ }
 function memory_usage(): int {}
 function memory_peak_usage(): int {}
 ```
@@ -141,25 +147,32 @@ Document Properties: le date sono `DateTimeImmutable` in UTC.
 
 ### 7.2 Comportamento
 
-- **Opzioni** come argomenti con nome; i default vengono dagli INI `cellstream.memory_budget` (notazione di `memory_limit`, default `64M`) e `cellstream.temp_dir` (default `sys_get_temp_dir()`). Opzioni non valide o in conflitto: `\ValueError`.
+- **Indici e numeri**: in PHP un nome con `Index` è un indice a base 0 (`Sheet::$index`, `getRowIndex()`, `getColumnIndex()`, `getCsvLineIndex()`); un nome senza è un numero a base 1, come lo vede l'utente (la chiave di `rows()`, `at:`, `getRow()`, `getColumn()`, `getCsvLine()`). Le colonne di una riga e le chiavi di `addRow` e di `columnWidths` sono indici di array, da 0. Vale anche per i metodi futuri ([Grilling della Fase 7](https://github.com/zen-sol/cellstream/issues/466), Q3).
+- **Opzioni** come argomenti con nome; i default vengono dagli INI `cellstream.memory_budget` (notazione di `memory_limit`, default `64M`) e `cellstream.temp_dir` (default `sys_get_temp_dir()`), entrambi `PHP_INI_ALL`. Opzioni non valide o in conflitto: `\ValueError`. Le INI accettano qualsiasi stringa: il valore si valida in `Reader::open` e `Writer::create` quando l'argomento con nome manca, e il `\ValueError` nomina l'INI; una cartella che non esiste resta `IoFailure` dal Core (§10.3) (Q4).
+- **Argomenti** (Q6): `\TypeError` per un valore che §7.1 non mappa (array, risorsa, oggetto che non è `Cell`, `ErrorValue`, `DateTimeInterface` o `DateInterval`) e per una chiave stringa in `addRow` o `columnWidths`; `\ValueError` per una chiave negativa e per un intervallo che non si legge in notazione A1; `LimitExceeded` per una colonna oltre la griglia del File Format; `InvalidValue` per i valori di §7.1. Le chiavi di `addRow` possono stare in qualsiasi ordine: il Binding le ordina. `\TypeError` e `\ValueError` non avvelenano.
+- **Oggetti valore** (`Cell`, `ErrorValue`, `DocumentProperties`, `Style`, `Font`, `Borders`, `Border`) sono dati puri: il costruttore non valida, e il Core controlla il valore quando lo scrive (lo Style alla prima `addRow` che lo usa, un codice di `ErrorValue` sconosciuto con `InvalidValue`). Fa eccezione `CsvOptions`, che dà `\ValueError` all'apertura (§9.4) (Q7). Le proprietà `readonly` sono proprietà con il solo getter di ext-php-rs: scriverle lancia un `\Exception` ("No setter available"), non l'`\Error` di PHP, e il valore non cambia (Q14).
 - **Riconoscimento del formato in lettura** dal contenuto, mai dall'estensione: CFB → xls, ZIP con `[Content_Types].xml` → xlsx/xlsm, ZIP con `mimetype` → ods, con i nomi confrontati come in §9.1. Altro → `UnsupportedFormat`, anche un ZIP vuoto o senza nessuna delle due parti; un ZIP la cui central directory non si legge dà gli errori della lettura degli xlsx (`Corrupt`, o `Io` dalla sorgente) ([#296](https://github.com/zen-sol/cellstream/issues/296)). Un CFB con lo stream `EncryptionInfo` nello storage radice è un xlsx cifrato ([MS-OFFCRYPTO] 2.3.4) e dà `Encrypted`, prima del confronto con il formato dichiarato; un CFB che non si riesce a leggere dà `Corrupt`. Il csv va sempre dichiarato con `format: Format::Csv`. Un `$path` non seekable (per esempio `php://stdin`) passa da `spool` in `tempDir`.
-- **`$path`**: un percorso del filesystem passa dall'output su percorso del Core (file fratello e rinomina, §10.4) e da `open_path`; ogni altro URL (`php://output`, `php://stdin`, `data://`, `php://filter/…`) passa dallo strato degli stream di PHP, e `close()` chiude lo stream PHP, così un filtro di scrittura emette la sua coda. Base64 senza API dedicata: `Reader::open('data://application/octet-stream;base64,' . $b64)` in lettura; in scrittura `php://filter/write=convert.base64-encode/resource=…`, oppure `ob_start()`, `php://output` e `base64_encode(ob_get_clean())`. `php://memory` e `php://temp` come `$path` non servono: lo stream lo apre il Binding e l'utente non lo raggiunge ([#460](https://github.com/zen-sol/cellstream/issues/460)).
+- **`$path`**: un percorso del filesystem passa dall'output su percorso del Core (file fratello e rinomina, §10.4) e da `open_path`; ogni altro URL (`php://output`, `php://stdin`, `data://`, `php://filter/…`) passa dallo strato degli stream di PHP, e `close()` chiude lo stream PHP, così un filtro di scrittura emette la sua coda. Base64 senza API dedicata: `Reader::open('data://application/octet-stream;base64,' . $b64)` in lettura; in scrittura `php://filter/write=convert.base64-encode/resource=…`, oppure `ob_start()`, `php://output` e `base64_encode(ob_get_clean())`. `php://memory` e `php://temp` come `$path` non servono: lo stream lo apre il Binding e l'utente non lo raggiunge ([#460](https://github.com/zen-sol/cellstream/issues/460)). `$path` è un URL quando comincia con `scheme://` e lo schema ha almeno due caratteri, così `C:\x` e `C:/x` restano percorsi su Windows; con `file://` il resto è un percorso; un percorso relativo si risolve nella cartella corrente del processo. Prima di `open_path` e `create_path` il Binding chiama `php_check_open_basedir`: un percorso fuori da `open_basedir` dà `IoFailure`, con il warning di PHP come per `fopen` (Q5).
 - **Formato in scrittura** dall'estensione di `$path` (`.csv`, `.xls`, `.xlsx`, `.ods`); con `php://output` o un'estensione diversa va dichiarato, altrimenti `\ValueError`.
 - **Righe**: la chiave è il numero di riga del file, da 1. La riga è una lista densa indicizzata da 0 (colonna A), senza gli Empty finali. Con `skipEmptyRows: false` arriva `[]` per le righe mancanti fra due righe presenti.
 - **`rows()` e `cells()`** vedono righe diverse quando ci sono Cell vuote con Style (§9.0): per `rows()` una riga di sole Cell vuote è vuota, per `cells()` no.
 - **Uno Sheet alla volta**: aprirne un altro invalida l'iterazione in corso (`InvalidUsage` se la si riprende). Un `Sheet` si itera una volta sola.
 - **Scrittura**: un solo Sheet aperto, `addSheet()` chiude il precedente; i metodi di un `SheetWriter` chiuso danno `InvalidUsage`. `at:` è il numero di riga da 1, strettamente crescente, altrimenti `InvalidUsage`. Lo Style di riga vale per le Cell che non ne hanno uno proprio. `Cell(null, style: ...)` scrive una Cell vuota con Style.
-- **`close()` è obbligatorio.** Un Writer distrutto senza `close()` scarta il file parziale ed emette `E_WARNING`. Con un csv su `php://output` i byte già inviati restano.
-- **Style**: il Binding mappa ogni oggetto `Style` su uno `StyleId` con una cache; con `StyleFidelity::Strict` l'errore arriva la prima volta che il Binding vede l'oggetto.
-- **Osservabilità**: `memory_usage()` e `memory_peak_usage()` riportano la memoria nativa di cellstream in tutto il processo (contatore globale, §10.1).
+- **`close()` è obbligatorio.** Un Writer distrutto senza `close()` scarta il file parziale ed emette `E_WARNING` da `__destruct()`, che gira mentre lo script è vivo, anche con `exit()`; dopo un errore fatale resta solo il `Drop`, che scarta in silenzio (Q17). Con un csv su `php://output` i byte già inviati restano.
+- **Dopo `close()`** (Q8): un secondo `close()` non fa niente; ogni altro metodo dà `InvalidUsage`. Un Reader distrutto senza `close()` chiude in silenzio. Un `close()` del Writer che fallisce avvelena e libera comunque tutto: buffer, temporanei e file fratello (§10.4).
+- **Style**: il Binding mappa ogni oggetto `Style` su uno `StyleId` con una cache; con `StyleFidelity::Strict` l'errore arriva la prima volta che il Binding vede l'oggetto. In lettura, una cache per Reader dà lo stesso oggetto `Style` per lo stesso `StyleId` (`===`), fino a `close()` (Q9).
+- **Osservabilità**: `memory_usage()` e `memory_peak_usage()` riportano la memoria nativa di cellstream in tutto il processo (contatore globale, §10.1): tutto ciò che alloca l'estensione, cioè Core, Binding ed ext-php-rs (Q11).
 
 ### 7.3 Requisiti del Binding
 
 ([Panic ed eccezioni PHP con ext-php-rs 0.16](https://github.com/zen-sol/cellstream/issues/23))
 
-- ext-php-rs 0.16.x a versione bloccata; **solo handler generati dalle macro**, nessun `extern "C"` scritto a mano.
-- `panic = "unwind"` obbligatorio, con `compile_error!` sotto `cfg(not(panic = "unwind"))`. Un panic diventa `\Error` ("Rust panic: …") e avvelena l'oggetto.
+- ext-php-rs 0.16.x a versione bloccata (`=0.16.5`); **solo handler generati dalle macro**, nessun `extern "C"` scritto a mano.
+- `panic = "unwind"` obbligatorio, con `compile_error!` sotto `cfg(not(panic = "unwind"))`. Un panic diventa `\Error` ("Rust panic: …") e avvelena l'oggetto. Il test PHPUnit del panic usa la feature cargo `test-hooks`, mai attiva nei binari rilasciati e assente dallo stub, che aggiunge `CellStream\Internal\panic()` e un panic su un Writer aperto (Q12).
+- **Eccezioni**: un `#[php_class]` sostituisce `create_object` senza chiamare quello di `\RuntimeException`, quindi `getFile()` sarebbe vuoto, `getLine()` 0 e la trace vuota (ext-php-rs #203). Le eccezioni restano `#[php_class]` `final` con i getter generati dalle macro, e il Binding riempie `file`, `line` e `trace` come `zend_default_exception_new` (`zend_get_executed_filename`, `zend_get_executed_lineno`, `zend_fetch_debug_backtrace`), sia quando le lancia sia nel `__construct` chiamato da PHP; `final` evita anche le sottoclassi PHP, che ext-php-rs crea con la classe sbagliata (#827) (Q13).
+- **Stream PHP**: ext-php-rs non espone le funzioni di I/O degli stream né `php_check_open_basedir`. Si aggiungono ai bindings con `EXT_PHP_RS_ALLOWED_BINDINGS` in `.cargo/config.toml`, insieme a quelli delle eccezioni e di `zend_ini_string_ex`/`zend_ini_parse_quantity` per le INI, e si chiamano con `unsafe` in un solo modulo, `stream.rs`. Le build debug di PHP cambiano la firma di quelle funzioni: solo build non debug, con `compile_error!` su `PHP_DEBUG` (Q18).
 - Lo stato di Reader e Writer sta negli oggetti `#[php_class]`, non sullo stack degli handler: il bailout di PHP salta i `Drop` su Linux e macOS, mentre `free_obj` li esegue sempre allo shutdown.
 - Il Binding non emette mai `E_ERROR`. Gli unici `E_WARNING` sono il Writer distrutto senza `close()` e il panic in `Drop` (di ext-php-rs).
 - `#[global_allocator]` che avvolge `System` con contatori atomici, per `memory_usage()`.
-- Su Windows serve una Rust nightly fissata (vectorcall); il Core resta su stable. Gli stub si generano su Linux.
+- Su Windows serve una Rust nightly fissata (vectorcall); il Core resta su stable. `cargo php stubs` gira solo su Linux.
+- **Ambiente di sviluppo** (Q1): su Windows `scripts/check` esclude `cellstream-php`; un passo `php` gira in WSL (Ubuntu 24.04, PHP 8.3 e 8.5 NTS, composer, clang) con build, clippy, PHPUnit, PHPStan, PER-CS e il controllo dello stub, e si salta quando una PR non tocca né il Core né il Binding. La build su Windows arriva con la CI della fase pubblica (§13).
