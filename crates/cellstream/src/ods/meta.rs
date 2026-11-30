@@ -1,13 +1,12 @@
 //! `meta.xml`, the metadata of the document (ODF 1.4 Part 3 §3.1.3.4,
 //! §4.3), for the Document Properties (spec §5.6, §9.3).
 
-use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::{OFFICE_NS, corrupt};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
-use crate::xml::{check_xml_text, push_text};
+use crate::properties::xml::{Field, Layout};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{DocumentProperties, Location, Result};
@@ -37,61 +36,25 @@ const FIELDS: [(&str, &str); 7] = [
 /// property.
 const FIELD_DEPTH: usize = 3;
 
-/// The string properties with the element that holds each one, in the
-/// order of the fixture `properties.ods` of Excel (ODF 1.4 Part 3 §4.3.2).
-fn strings(properties: &DocumentProperties) -> [(&'static str, &Option<String>); 6] {
-    [
-        ("dc:title", &properties.title),
-        ("dc:description", &properties.description),
-        ("dc:subject", &properties.subject),
-        ("meta:keyword", &properties.keywords),
-        ("meta:initial-creator", &properties.author),
-        ("dc:creator", &properties.last_modified_by),
-    ]
-}
-
-/// Checks the rule of spec §9.0: every string property holds only
-/// characters of XML 1.0.
-///
-/// # Errors
-///
-/// [`ErrorKind::InvalidValue`](crate::ErrorKind::InvalidValue) naming the
-/// element and the character.
-pub(super) fn check(properties: &DocumentProperties) -> Result<()> {
-    for (name, value) in strings(properties) {
-        if let Some(value) = value {
-            check_xml_text(&format!("document property {name}"), value)?;
-        }
-    }
-    Ok(())
-}
-
-/// `meta.xml` for `properties`, which are not empty, after `declaration`
-/// (spec §5.6, §9.3): only the properties set, an empty string empty, the
-/// keywords in one `meta:keyword`, the dates in UTC.
-pub(super) fn xml(properties: &DocumentProperties, declaration: &str) -> String {
-    let mut xml = format!(
-        "{declaration}<office:document-meta xmlns:office=\"{OFFICE_NS}\" \
-         xmlns:meta=\"{META_NS}\" xmlns:dc=\"{DC_NS}\" office:version=\"1.4\"><office:meta>"
-    );
-    for (element, value) in strings(properties) {
-        if let Some(value) = value {
-            let _ = write!(xml, "<{element}>");
-            push_text(&mut xml, value);
-            let _ = write!(xml, "</{element}>");
-        }
-    }
-    for (element, value) in [
-        ("meta:creation-date", properties.created),
-        ("dc:date", properties.modified),
-    ] {
-        if let Some(value) = value {
-            let _ = write!(xml, "<{element}>{}</{element}>", value.w3cdtf());
-        }
-    }
-    xml.push_str("</office:meta></office:document-meta>");
-    xml
-}
+/// `meta.xml` (spec §5.6, §9.3), in the order of the fixture
+/// `properties.ods` of Excel (ODF 1.4 Part 3 §4.3.2): the keywords in one
+/// `meta:keyword`, the dates last.
+pub(super) const LAYOUT: Layout = Layout {
+    path: &["office:document-meta", "office:meta"],
+    namespaces: &[("office", OFFICE_NS), ("meta", META_NS), ("dc", DC_NS)],
+    root_attributes: " office:version=\"1.4\"",
+    properties: &[
+        (Field::Title, "dc:title"),
+        (Field::Description, "dc:description"),
+        (Field::Subject, "dc:subject"),
+        (Field::Keywords, "meta:keyword"),
+        (Field::Author, "meta:initial-creator"),
+        (Field::LastModifiedBy, "dc:creator"),
+        (Field::Created, "meta:creation-date"),
+        (Field::Modified, "dc:date"),
+    ],
+    date_attributes: "",
+};
 
 /// Reads the Document Properties of `meta.xml`; a missing part gives none
 /// (spec §5.6).

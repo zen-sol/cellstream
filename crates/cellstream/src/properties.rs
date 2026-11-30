@@ -1,5 +1,7 @@
 //! Document Properties.
 
+pub(crate) mod xml;
+
 use crate::{Error, ErrorKind, Result};
 
 /// The Document Properties of a Workbook. Every field is optional.

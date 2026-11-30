@@ -2,82 +2,44 @@
 //! spec §5.6), with the elements in the order Excel writes them (fixture
 //! `properties.xlsx`).
 
-use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::corrupt;
-use super::package::DECLARATION;
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
-use crate::xml::{check_xml_text, push_text};
+use crate::properties::xml::{Field, Layout};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{DocumentProperties, Location, Result};
-
-/// Checks the rule of spec §9.0: every string property holds only
-/// characters of XML 1.0.
-///
-/// # Errors
-///
-/// [`ErrorKind::InvalidValue`](crate::ErrorKind::InvalidValue) naming the
-/// property and the character.
-pub(super) fn check(properties: &DocumentProperties) -> Result<()> {
-    for (name, value) in strings(properties) {
-        if let Some(value) = value {
-            check_xml_text(&format!("document property {name}"), value)?;
-        }
-    }
-    Ok(())
-}
-
-/// The string properties with the element that holds each one.
-fn strings(properties: &DocumentProperties) -> [(&'static str, &Option<String>); 6] {
-    [
-        ("dc:title", &properties.title),
-        ("dc:subject", &properties.subject),
-        ("dc:creator", &properties.author),
-        ("cp:keywords", &properties.keywords),
-        ("dc:description", &properties.description),
-        ("cp:lastModifiedBy", &properties.last_modified_by),
-    ]
-}
-
-/// The part for `properties`, which are not empty. Only the properties set
-/// are written; an empty string is written empty.
-pub(super) fn xml(properties: &DocumentProperties) -> String {
-    let mut xml = format!(
-        "{DECLARATION}<cp:coreProperties \
-         xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" \
-         xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" \
-         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">"
-    );
-    for (element, value) in strings(properties) {
-        if let Some(value) = value {
-            let _ = write!(xml, "<{element}>");
-            push_text(&mut xml, value);
-            let _ = write!(xml, "</{element}>");
-        }
-    }
-    for (element, value) in [
-        ("dcterms:created", properties.created),
-        ("dcterms:modified", properties.modified),
-    ] {
-        if let Some(value) = value {
-            let _ = write!(
-                xml,
-                "<{element} xsi:type=\"dcterms:W3CDTF\">{}</{element}>",
-                value.w3cdtf()
-            );
-        }
-    }
-    xml.push_str("</cp:coreProperties>");
-    xml
-}
 
 /// The namespaces of the Core Properties part ([ECMA-376-2] Annex E).
 const CORE_NS: &str = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties";
 const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
 const DCTERMS_NS: &str = "http://purl.org/dc/terms/";
+
+/// The Core Properties part, written as Excel does (fixture
+/// `properties.xlsx`): the strings, then the dates as `dcterms:W3CDTF`.
+pub(super) const CORE: Layout = Layout {
+    path: &["cp:coreProperties"],
+    namespaces: &[
+        ("cp", CORE_NS),
+        ("dc", DC_NS),
+        ("dcterms", DCTERMS_NS),
+        ("xsi", "http://www.w3.org/2001/XMLSchema-instance"),
+    ],
+    root_attributes: "",
+    properties: &[
+        (Field::Title, "dc:title"),
+        (Field::Subject, "dc:subject"),
+        (Field::Author, "dc:creator"),
+        (Field::Keywords, "cp:keywords"),
+        (Field::Description, "dc:description"),
+        (Field::LastModifiedBy, "cp:lastModifiedBy"),
+        (Field::Created, "dcterms:created"),
+        (Field::Modified, "dcterms:modified"),
+    ],
+    date_attributes: " xsi:type=\"dcterms:W3CDTF\"",
+};
 
 /// The eight properties: namespace, local name, field (spec §5.6).
 const FIELDS: [(&str, &str); 8] = [
@@ -217,7 +179,17 @@ mod tests {
             modified: Some(Timestamp::from_unix_seconds(0)),
             ..DocumentProperties::default()
         };
-        let xml = xml(&properties);
+        let xml = CORE.xml(&properties, "");
+        assert!(
+            xml.starts_with(
+                "<cp:coreProperties \
+                 xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" \
+                 xmlns:dc=\"http://purl.org/dc/elements/1.1/\" \
+                 xmlns:dcterms=\"http://purl.org/dc/terms/\" \
+                 xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>"
+            ),
+            "{xml}"
+        );
         assert!(
             xml.ends_with(
                 "<dc:title>A &amp; B &lt;c&gt;</dc:title><dc:creator></dc:creator>\
@@ -236,7 +208,7 @@ mod tests {
             ..DocumentProperties::default()
         };
         assert_eq!(
-            check(&properties).unwrap_err().kind(),
+            CORE.check(&properties).unwrap_err().kind(),
             ErrorKind::InvalidValue
         );
     }
