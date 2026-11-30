@@ -100,6 +100,13 @@ impl Properties {
         Ok(())
     }
 
+    /// Forgets `fo:wrap-option`: the one of `style:default-style` does not
+    /// count, as LibreOffice writes `wrap` there but does not wrap a Cell
+    /// without a style of its own (spec §9.3, user decision in 6.15).
+    pub(crate) fn forget_wrap(&mut self) {
+        self.style.wrap_text = None;
+    }
+
     /// `style:table-cell-properties` (§17.18).
     fn cell_properties(&mut self, element: &impl Attributes) -> Result<()> {
         let borders = &mut self.style.borders;
