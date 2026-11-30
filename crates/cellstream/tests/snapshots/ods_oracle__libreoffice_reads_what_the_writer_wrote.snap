@@ -1,0 +1,42 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
+---
+[number_format]
+0!A2 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")
+0!B2 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")
+0!A3 Some("mm-dd-yy") → Some("mm/dd/yy")
+0!B3 Some("mm-dd-yy") → Some("mm/dd/yy")
+0!C3 Some("mm-dd-yy") → Some("mm/dd/yy")
+0!D3 Some("m/d/yy h:mm") → Some("m/d/yy\\ h:mm")
+0!E3 Some("m/d/yy h:mm") → Some("m/d/yy\\ h:mm")
+0!D6 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")
+0!G6 - → Some("mm/dd/yy")
+[property]
+author None → Some("")
+description None → Some("")
+last_modified_by None → Some("")
+subject None → Some("")
+title None → Some("")
+[value]
+0!D1 Number(1.2345678901234567e300) → Number(1.23456789012346e300)
+0!E1 Number(9007199254740992.0) → Number(9007199254740990.0)
+0!B3 Date(Date { year: 1, month: 1, day: 1 }) → Number(-693593.0)
+0!D3 DateTime(DateTime { date: Date { year: 1899, month: 12, day: 30 }, hour: 13, minute: 5, second: 9, microsecond: 0 }) → Number(0.545243055555556)
+0!E3 DateTime(DateTime { date: Date { year: 2024, month: 3, day: 1 }, hour: 23, minute: 59, second: 59, microsecond: 120000 }) → DateTime(DateTime { date: Date { year: 2024, month: 3, day: 1 }, hour: 23, minute: 59, second: 59, microsecond: 119999 })
+0!A6 Number(0.0) → Number(2.5)
+0!B6 Empty → Number(1.23456789012346e300)
+0!C6 String("x") → String("0-24")
+0!D6 Bool(false) → Number(1.0)
+0!E6 Number(0.0) → Error(Div0)
+0!F6 String("wrong") → String("")
+0!G6 Number(0.0) → Date(Date { year: 2024, month: 3, day: 1 })
+0!A7 Number(0.0) → Number(40.0)
+0!B7 Number(0.0) → Number(10.0)
+0!C7 Number(0.0) → Number(1.0)
+0!D7 Number(0.0) → Number(1.25)
+0!E7 Number(0.0) → Number(1.25)
+0!F7 Number(0.0) → Number(7.0)
+0!G7 Number(0.0) → Number(3.14)
+[wrap_text]
+0!E2 - → Some(true)

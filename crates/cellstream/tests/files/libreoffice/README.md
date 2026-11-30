@@ -56,3 +56,16 @@ Il dump mette accanto, Cell per Cell, l'`<f>` di Excel, il `table:formula` di ce
 - 36 funzioni nuove tornano col nome vecchio che OpenFormula dà a entrambe, come le scrive anche Excel (`NORM.DIST` → `NORMDIST`, `STDEV.S` → `STDEV`, `DBCS` → `JIS`); `BINOM.DIST.RANGE` LibreOffice la riconosce ma nel suo xlsx la chiama `B`;
 - 31 funzioni LibreOffice non le ha (`LAMBDA`, `MAP`, `REDUCE`, `CUBE*`, `THAI*`, `RTD`, `PHONETIC`…): restano un nome sconosciuto, `com.microsoft.map`, come quando converte l'xlsx di Excel;
 - `BETADIST` a 3 argomenti, `HYPGEOMDIST` a 4 e `LOGNORMDIST` a 3, le funzioni vecchie, LibreOffice le ha col nome nudo, che OpenFormula dà alle funzioni nuove (`HYPGEOM.DIST` a 5 argomenti è `HYPGEOMDIST`); cellstream scrive `COM.MICROSOFT.BETADIST`, come Excel, e LibreOffice non lo riconosce (decisione dell'utente, 6.18).
+
+## Oracolo del writer ([Fase 6, 6.20](https://github.com/zen-sol/cellstream/issues/357))
+
+Il test `libreoffice_reads_what_the_writer_wrote` (`tests/ods_oracle.rs`), solo con `CELLSTREAM_SOFFICE`, scrive un ods con `ods::Writer`, lo fa aprire a LibreOffice con un profilo proprio in `target/tmp/ods-oracle/` (en-US, ricalcolo di ogni ods all'apertura, `ODFRecalcMode` 0), lo converte in xlsx e mette nello snapshot le differenze fra i fatti dell'ods e dell'xlsx, entrambi letti da cellstream. Le Formule si scrivono con un Cached Result sbagliato, così la differenza mostra il risultato di LibreOffice. Con LibreOffice 26.8.3.1 su Windows (2026-11-30):
+
+```sh
+CELLSTREAM_SOFFICE="C:/Program Files/LibreOffice/program/soffice.exe" cargo test -p cellstream --test ods_oracle libreoffice_reads
+```
+
+- **Formule**: LibreOffice le ricalcola tutte e dà il risultato atteso (riferimenti a un altro Sheet, array, intersezione, unione, colonne intere, risultato String, vuoto, errore, data); le rilegge con lo stesso testo. Un Bool concatenato diventa `0` (`FALSE&"-"`, dove Excel dà `FALSE-`) e un confronto dà un Number con il formato `"TRUE";"TRUE";"FALSE"`: semantica di LibreOffice, non del writer.
+- **Value**: i 7 Error Value, le Duration, le String con spazi, a capo e `_x0041_` si rileggono uguali. Un Number torna a 15 cifre significative (come in 6.16); nell'xlsx una data prima del 1900 diventa un Number negativo, un DateTime del 1899-12-30 un Number sotto 1, e i microsecondi perdono un'unità nel seriale.
+- **Number Format**: LibreOffice esporta i Bool come Number con `"TRUE";"TRUE";"FALSE"`, le date con `mm/dd/yy` e lo spazio dei DateTime come `\ `; una String su più righe prende `wrap_text`.
+- **Document Properties**: senza proprietà scritte, LibreOffice mette nell'xlsx titolo, oggetto, autore, descrizione e ultimo autore vuoti, che si leggono `Some("")`.
