@@ -180,7 +180,7 @@ impl<W: Write> Writer<W> {
         Format::Xlsx.check_declared(options.format)?;
         let mut budget = MemoryBudget::new(options.memory_budget)?;
         options.properties.validate()?;
-        core::check(&options.properties)?;
+        core::CORE.check(&options.properties)?;
         let dir = options.temp_dir.unwrap_or_else(std::env::temp_dir);
         let registry = StyleRegistry::new(&mut budget)?;
         Ok(Self {
@@ -619,7 +619,8 @@ impl<W: Write> Writer<W> {
             // Spec §9.1: core.xml, if any, before the package relationships.
             if core && name == "xl/_rels/workbook.xml.rels" {
                 self.zip.start_entry(package::CORE)?;
-                self.zip.write(core::xml(&self.properties).as_bytes())?;
+                let xml = core::CORE.xml(&self.properties, package::DECLARATION);
+                self.zip.write(xml.as_bytes())?;
             }
         }
         let sink = self

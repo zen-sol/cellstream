@@ -202,7 +202,7 @@ impl<W: Write> Writer<W> {
         Format::Ods.check_declared(options.format)?;
         let mut budget = MemoryBudget::new(options.memory_budget)?;
         options.properties.validate()?;
-        super::meta::check(&options.properties)?;
+        super::meta::LAYOUT.check(&options.properties)?;
         let registry = StyleRegistry::new(&mut budget)?;
         let dir = options.temp_dir.unwrap_or_else(std::env::temp_dir);
         Ok(Self {
@@ -757,7 +757,8 @@ impl<W: Write> Writer<W> {
         // Spec §5.6, §9.3: `meta.xml` only with properties.
         if meta {
             zip.start_entry(super::meta::META)?;
-            zip.write(super::meta::xml(&self.properties, DECLARATION).as_bytes())?;
+            let xml = super::meta::LAYOUT.xml(&self.properties, DECLARATION);
+            zip.write(xml.as_bytes())?;
         }
         let sink = zip
             .finish()?
