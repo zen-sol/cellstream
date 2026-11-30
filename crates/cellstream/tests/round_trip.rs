@@ -7,7 +7,7 @@ mod round_trip;
 use cellstream::Format;
 use proptest::prelude::*;
 
-const FORMATS: [Format; 2] = [Format::Xlsx, Format::Xls];
+const FORMATS: [Format; 3] = [Format::Xlsx, Format::Xls, Format::Ods];
 
 // Spec §5.1, precision: the last microsecond of 9999 still reads back as a
 // DateTime, at the precision of its serial, not as the Number of 10000-01-01.
@@ -57,6 +57,15 @@ proptest! {
     #[test]
     fn xls_reads_back_what_it_wrote(workbook in round_trip::workbook(Format::Xls)) {
         round_trip::check(Format::Xls, &workbook)?;
+    }
+
+    // Spec §12, round trip: the same for ods (§9.3): any date of the model,
+    // the subnormal Numbers, only the 7 codes of §5.1 and the characters of
+    // XML 1.0; the text reads back with LF for CR LF and CR, and an Error
+    // Value with the Formula of its code.
+    #[test]
+    fn ods_reads_back_what_it_wrote(workbook in round_trip::workbook(Format::Ods)) {
+        round_trip::check(Format::Ods, &workbook)?;
     }
 
     // Spec §12, the cross-format matrix: an xls read back and written as

@@ -110,7 +110,13 @@ pub(crate) struct Workbook {
 pub(crate) fn check(format: Format, workbook: &Workbook) -> Result<(), TestCaseError> {
     let bytes = write(format, workbook).map_err(|error| fail("write", &error))?;
     let read = read(bytes).map_err(|error| TestCaseError::fail(format!("read: {error}")))?;
-    same(&normalize_for(format, workbook), &read)
+    same(&normalize_for(format, workbook), &read, !serials(format))
+}
+
+/// Whether `format` writes the dates and the Durations as serials (§5.1),
+/// which round trip at their precision; ods writes them as text (§9.3).
+fn serials(format: Format) -> bool {
+    matches!(format, Format::Xlsx | Format::Xls)
 }
 
 /// The cross-format pair of the matrix of spec §12: writes `workbook` in
@@ -127,7 +133,12 @@ pub(crate) fn check_cross(
     let bytes = write(to, &first).map_err(|error| fail("write again", &error))?;
     let second =
         read(bytes).map_err(|error| TestCaseError::fail(format!("read again: {error}")))?;
-    same(&normalize_for(to, &normalize_for(from, workbook)), &second)
+    let exact = !serials(from) && !serials(to);
+    same(
+        &normalize_for(to, &normalize_for(from, workbook)),
+        &second,
+        exact,
+    )
 }
 
 fn fail(step: &str, error: &cellstream::Error) -> TestCaseError {
@@ -221,7 +232,7 @@ fn read(bytes: Vec<u8>) -> Result<Workbook, String> {
 /// reads back, but for the precision of the serials, which [`same`] allows.
 pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
     assert!(
-        matches!(format, Format::Xlsx | Format::Xls),
+        matches!(format, Format::Xlsx | Format::Xls | Format::Ods),
         "the losses of {format:?} are not known yet"
     );
     let palette = (format == Format::Xls).then(|| Palette::of(workbook));
@@ -262,10 +273,12 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
             }
         })
         .collect();
-    Workbook {
-        sheets,
-        properties: workbook.properties.clone(),
+    let mut properties = workbook.properties.clone();
+    // §5.6: ods reads the keywords without the spaces at their edges.
+    if format == Format::Ods {
+        properties.keywords = properties.keywords.map(|text| text.trim().to_owned());
     }
+    Workbook { sheets, properties }
 }
 
 /// The custom palette of an xls (§5.3): the first 56 distinct colours, in
@@ -397,10 +410,25 @@ fn normalized(
     if format == Format::Xls {
         style.font.size = style.font.size.map(|size| (size * 20.0).round() / 20.0);
     }
+    let mut formula = cell.formula.clone();
     let value = match &cell.value {
         // §9.1: the empty string is written as an Empty Cell, but as the
         // Cached Result of a Formula it stays the empty string (§5.2).
         Owned::String(text) if text.is_empty() && cell.formula.is_none() => Owned::Empty,
+        // §9.3: ods has no literal CR, which reads back as LF.
+        Owned::String(text) if format == Format::Ods => {
+            Owned::String(text.replace("\r\n", "\n").replace('\r', "\n"))
+        }
+        // §9.3: in ods an Error Value reads back with the Formula of its
+        // code, as Excel writes it.
+        Owned::Error(error) if format == Format::Ods && formula.is_none() => {
+            let code = format!("={}", error.code());
+            formula = Some(Formula {
+                text: code.clone(),
+                canonical: code,
+            });
+            Owned::Error(ErrorValue::from_code(error.code()))
+        }
         // §9.1: negative zero is written `0`.
         Owned::Number(number) if *number == 0.0 => Owned::Number(0.0),
         // §5.1: an `Other` holding a known code is that code.
@@ -422,9 +450,14 @@ fn normalized(
     if style.number_format.is_none() {
         style.number_format = default_format.map(str::to_owned);
     }
-    let value = retyped(value, kind_of(style.number_format.as_deref()));
+    // §9.3: ods keeps the type of a Value whatever its Number Format.
+    let value = if format == Format::Ods {
+        value
+    } else {
+        retyped(value, kind_of(style.number_format.as_deref()))
+    };
     // §5.2: the Formula reads back in its canonical text.
-    let formula = cell.formula.as_ref().map(|formula| Formula {
+    let formula = formula.as_ref().map(|formula| Formula {
         text: formula.canonical.clone(),
         canonical: formula.canonical.clone(),
     });
@@ -580,10 +613,10 @@ fn without_defaults(format: Format, style: Style) -> Style {
     fn drop<T: PartialEq>(value: Option<T>, default: &T) -> Option<T> {
         value.filter(|value| value != default)
     }
-    let (font, size) = if format == Format::Xls {
-        ("Arial", 10.0)
-    } else {
-        ("Calibri", 11.0)
+    let (font, size) = match format {
+        Format::Xls => ("Arial", 10.0),
+        Format::Ods => ("Liberation Sans", 10.0),
+        _ => ("Calibri", 11.0),
     };
     let mut out = style;
     out.font.name = out.font.name.filter(|name| name != font);
@@ -603,10 +636,10 @@ fn without_defaults(format: Format, style: Style) -> Style {
     out
 }
 
-/// Compares what was written, normalized, with what was read: equal, but
-/// for the `DateTime` and `Duration` Values, which round trip at the precision of
-/// their serial (§5.1, §12).
-fn same(expected: &Workbook, read: &Workbook) -> Result<(), TestCaseError> {
+/// Compares what was written, normalized, with what was read: equal, but,
+/// unless `exact`, for the `DateTime` and `Duration` Values, which round
+/// trip at the precision of their serial (§5.1, §12).
+fn same(expected: &Workbook, read: &Workbook, exact: bool) -> Result<(), TestCaseError> {
     let names = |workbook: &Workbook| -> Vec<String> {
         workbook
             .sheets
@@ -640,8 +673,13 @@ fn same(expected: &Workbook, read: &Workbook) -> Result<(), TestCaseError> {
         for ((at, expected), read) in expected.cells.iter().zip(read.cells.values()) {
             prop_assert_eq!(&expected.style, &read.style, "Cell {:?}", at);
             prop_assert_eq!(&expected.formula, &read.formula, "Cell {:?}", at);
+            let same = if exact {
+                same_bits(&expected.value, &read.value)
+            } else {
+                same_value(&expected.value, &read.value)
+            };
             prop_assert!(
-                same_value(&expected.value, &read.value),
+                same,
                 "Cell {:?}: written {:?}, read {:?}",
                 at,
                 expected.value,
@@ -652,10 +690,17 @@ fn same(expected: &Workbook, read: &Workbook) -> Result<(), TestCaseError> {
     Ok(())
 }
 
+/// Equal, the Numbers bit for bit, so that `-0` and `0` differ.
+fn same_bits(expected: &Owned, read: &Owned) -> bool {
+    match (expected, read) {
+        (Owned::Number(expected), Owned::Number(read)) => expected.to_bits() == read.to_bits(),
+        _ => expected == read,
+    }
+}
+
 fn same_value(expected: &Owned, read: &Owned) -> bool {
     match (expected, read) {
-        // Bit for bit, so that `-0` and `0` differ.
-        (Owned::Number(expected), Owned::Number(read)) => expected.to_bits() == read.to_bits(),
+        (Owned::Number(_), Owned::Number(_)) => same_bits(expected, read),
         // §5.1: exact up to the serial 65,536; beyond, within one gap
         // between two serials (±20 µs in 9999).
         (Owned::DateTime(expected), Owned::DateTime(read)) => {
@@ -979,19 +1024,34 @@ fn sheet(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPar
     let row = move || prop_oneof![4 => 0_u32..30, 1 => Just(last_row)];
     let column = move || prop_oneof![4 => 0_u16..20, 1 => Just(last_column)];
     let count = style_count(format);
+    // The round trip of ods has no Styles nor Formulas yet.
+    let ods = format == Format::Ods;
+    let (styled, with_formula, styled_rows) = if ods { (0, 0, 0) } else { (50, 30, 4) };
     let cell = (
-        value(),
-        prop::option::of(0..count),
-        prop::option::weighted(0.3, formula(format, prefixes)),
+        value(format),
+        sometimes(styled, 0..count),
+        sometimes(with_formula, formula(format, prefixes)),
     );
     let cells = prop::collection::btree_map((row(), column()), cell, 0..30);
-    let row_styles = prop::collection::btree_map(row(), 0..count, 0..5);
+    let row_styles = prop::collection::btree_map(row(), 0..count, 0..=styled_rows);
     let width = prop_oneof![
         prop::sample::select(vec![0.0, 0.5, 1.0, 8.43, 15.5, 255.0]),
         0.0_f64..=255.0,
     ];
     let widths = prop::collection::btree_map(column(), width, 0..6);
     (cells, row_styles, widths, merges(format))
+}
+
+/// `Some` of `strategy` `percent` times out of 100, `None` the others.
+fn sometimes<S>(percent: u32, strategy: S) -> impl Strategy<Value = Option<S::Value>>
+where
+    S: Strategy,
+    S::Value: Clone,
+{
+    prop_oneof![
+        100 - percent => Just(None),
+        percent => strategy.prop_map(Some),
+    ]
 }
 
 /// Merged ranges of two Cells or more that do not overlap, one of them
@@ -1506,43 +1566,55 @@ fn borders() -> impl Strategy<Value = Borders> {
     })
 }
 
-fn value() -> impl Strategy<Value = Owned> {
+/// A Value the writer of `format` accepts.
+fn value(format: Format) -> impl Strategy<Value = Owned> {
     prop_oneof![
         Just(Owned::Empty),
-        text().prop_map(Owned::String),
-        number().prop_map(Owned::Number),
+        text(format).prop_map(Owned::String),
+        number(format).prop_map(Owned::Number),
         any::<bool>().prop_map(Owned::Bool),
-        error().prop_map(Owned::Error),
-        a_date().prop_map(Owned::Date),
-        date_time().prop_map(Owned::DateTime),
+        error(format).prop_map(Owned::Error),
+        a_date(format).prop_map(Owned::Date),
+        date_time(format).prop_map(Owned::DateTime),
         duration().prop_map(Owned::Duration),
     ]
 }
 
 /// Any text within the limits, with the characters that the writers
-/// escape (§9.1) more likely than chance.
-fn text() -> impl Strategy<Value = String> {
+/// escape (§9.1) more likely than chance; in ods only the characters of
+/// XML 1.0, which has no escape for the others (§9.3).
+fn text(format: Format) -> impl Strategy<Value = String> {
     let special = prop::sample::select(vec![
         '_', 'x', '0', 'D', '\r', '\n', '\t', ' ', '\u{0}', '\u{1}', '\u{FFFE}', '<', '&', '"',
     ]);
+    let ods = format == Format::Ods;
     let chars = prop::collection::vec(prop_oneof![any::<char>(), special], 0..20)
-        .prop_map(String::from_iter);
+        .prop_map(String::from_iter)
+        .prop_map(move |text| {
+            if ods {
+                text.chars().filter(|&c| xml_char(c)).collect()
+            } else {
+                text
+            }
+        });
     prop_oneof![
         4 => chars,
-        1 => prop::sample::select(vec!["", "_x000D_", "_x005F_x0041_", " edge ", "\r\n"])
+        1 => prop::sample::select(vec!["", "_x000D_", "_x005F_x0041_", " edge ", "\r\n", "a\rb"])
             .prop_map(str::to_owned),
     ]
 }
 
-/// Any finite Number that is not subnormal (§9.1).
-fn number() -> impl Strategy<Value = f64> {
+/// Any finite Number: in xlsx and xls not subnormal (§9.1, §9.2), in ods
+/// also subnormal (§9.3).
+fn number(format: Format) -> impl Strategy<Value = f64> {
+    let subnormal_weight = u32::from(format == Format::Ods);
     prop_oneof![
-        (-1_000_000_i32..1_000_000).prop_map(f64::from),
-        prop::num::f64::POSITIVE
+        4 => (-1_000_000_i32..1_000_000).prop_map(f64::from),
+        4 => prop::num::f64::POSITIVE
             | prop::num::f64::NEGATIVE
             | prop::num::f64::NORMAL
             | prop::num::f64::ZERO,
-        prop::sample::select(vec![
+        4 => prop::sample::select(vec![
             -0.0,
             f64::MAX,
             f64::MIN,
@@ -1550,21 +1622,21 @@ fn number() -> impl Strategy<Value = f64> {
             1e21,
             1e-7
         ]),
+        subnormal_weight => prop::num::f64::POSITIVE
+            | prop::num::f64::NEGATIVE
+            | prop::num::f64::SUBNORMAL,
     ]
 }
 
-/// The codes xlsx and xls write (§5.1), also as `Other`.
-fn error() -> impl Strategy<Value = ErrorValue> {
-    let codes = vec![
-        "#NULL!",
-        "#DIV/0!",
-        "#VALUE!",
-        "#REF!",
-        "#NAME?",
-        "#NUM!",
-        "#N/A",
-        "#GETTING_DATA",
+/// The codes the writer of `format` writes (§5.1), also as `Other`: in
+/// ods only the 7 codes of §5.1 (§9.3).
+fn error(format: Format) -> impl Strategy<Value = ErrorValue> {
+    let mut codes = vec![
+        "#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A",
     ];
+    if format != Format::Ods {
+        codes.push("#GETTING_DATA");
+    }
     (prop::sample::select(codes), any::<bool>()).prop_map(|(code, other)| {
         if other {
             ErrorValue::Other(code.to_owned())
@@ -1575,27 +1647,33 @@ fn error() -> impl Strategy<Value = ErrorValue> {
 }
 
 /// A date of the 1900 Date System, from 1900-01-01 to 9999-12-31 (§5.1),
-/// with its edges more likely than chance.
-fn a_date() -> impl Strategy<Value = Date> {
+/// with its edges more likely than chance; in ods any date of the model,
+/// from the year 1 (§9.3).
+fn a_date(format: Format) -> impl Strategy<Value = Date> {
+    let first = if format == Format::Ods { 1 } else { 1900 };
+    let mut edges = vec![
+        date(1900, 1, 1),
+        date(1900, 2, 28),
+        date(1900, 3, 1),
+        date(2079, 6, 6),
+        date(9999, 12, 31),
+    ];
+    if format == Format::Ods {
+        edges.extend([date(1, 1, 1), date(1899, 12, 31), date(1600, 2, 29)]);
+    }
     prop_oneof![
-        4 => (1900_u16..=9999, 1_u8..=12, 1_u8..=31)
+        4 => (first..=9999_u16, 1_u8..=12, 1_u8..=31)
             .prop_filter_map("a valid date", |(y, m, d)| Date::new(y, m, d)),
-        1 => prop::sample::select(vec![
-            date(1900, 1, 1),
-            date(1900, 2, 28),
-            date(1900, 3, 1),
-            date(2079, 6, 6),
-            date(9999, 12, 31),
-        ]),
+        1 => prop::sample::select(edges),
     ]
 }
 
-fn date_time() -> impl Strategy<Value = DateTime> {
+fn date_time(format: Format) -> impl Strategy<Value = DateTime> {
     let time = prop_oneof![
         4 => (0_u8..24, 0_u8..60, 0_u8..60, 0_u32..1_000_000),
         1 => prop::sample::select(vec![(0, 0, 0, 0), (0, 0, 0, 1), (23, 59, 59, 999_999)]),
     ];
-    (a_date(), time).prop_filter_map("a valid time", |(date, (h, m, s, us))| {
+    (a_date(format), time).prop_filter_map("a valid time", |(date, (h, m, s, us))| {
         DateTime::new(date, h, m, s, us)
     })
 }
