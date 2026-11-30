@@ -4,7 +4,7 @@
 use std::fmt;
 use std::io::{BufReader, Read, Seek};
 
-use super::core::read_properties;
+use super::core::CORE;
 use super::corrupt;
 use super::package::{MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS};
 use super::rich_values::{RichErrors, RichParts};
@@ -340,7 +340,7 @@ impl<R: Read + Seek> Reader<R> {
         if let Some(properties) = &self.properties {
             return Ok(properties.clone());
         }
-        match read_properties(&mut self.zip, &self.core_part, &mut self.budget) {
+        match CORE.read(&mut self.zip, &self.core_part, &mut self.budget) {
             Ok(properties) => {
                 self.properties = Some(properties.clone());
                 Ok(properties)

@@ -1453,6 +1453,21 @@ fn a_missing_meta_xml_is_empty_and_a_broken_one_corrupt() {
     }
 }
 
+// ODF 1.4 Part 3 §3.3: the properties are the children of office:meta; one
+// in another element of office:document-meta is skipped.
+#[test]
+fn only_the_properties_in_office_meta_read() {
+    let part = r#"<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><office:other><dc:title>No</dc:title></office:other><dc:subject>No</dc:subject><office:meta><office:meta><dc:creator>No</dc:creator></office:meta><dc:title>Yes</dc:title></office:meta></office:document-meta>"#;
+    let file = package_with("", &table("A", ""), &[("meta.xml", part)]);
+    let read = ods::Reader::open(file, ReadOptions::default())
+        .unwrap()
+        .properties()
+        .unwrap();
+    let mut expected = DocumentProperties::default();
+    expected.title = Some("Yes".to_owned());
+    assert_eq!(read, expected);
+}
+
 // Spec §5.6: the properties of the fixtures of Excel and LibreOffice; Excel
 // writes the keywords after the first with a space before, and the authors
 // empty.

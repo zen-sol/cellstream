@@ -6,7 +6,7 @@ use std::fmt;
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::columns::{ColumnStyles, Written};
-use super::meta::read_properties;
+use super::meta::{LAYOUT, META};
 use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
 use super::{CONTENT, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
@@ -256,7 +256,7 @@ impl<R: Read + Seek> Reader<R> {
         if let Some(properties) = &self.properties {
             return Ok(properties.clone());
         }
-        match read_properties(&mut self.zip, &mut self.budget) {
+        match LAYOUT.read(&mut self.zip, META, &mut self.budget) {
             Ok(properties) => {
                 self.properties = Some(properties.clone());
                 Ok(properties)
