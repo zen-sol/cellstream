@@ -332,10 +332,11 @@ impl Common {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let mut depth = 0_usize;
-        // The element open at depth 2 is `office:font-face-decls` or
-        // `office:styles`.
+        // The element open at depth 2 is `office:font-face-decls`,
+        // `office:styles` or `office:automatic-styles`.
         let mut in_faces = false;
         let mut in_styles = false;
+        let mut in_automatic = false;
         let mut open: Option<Open> = None;
         loop {
             match xml.next(budget)? {
@@ -348,6 +349,7 @@ impl Common {
                         2 => {
                             in_faces = element.is(OFFICE_NS, "font-face-decls");
                             in_styles = element.is(OFFICE_NS, "styles");
+                            in_automatic = element.is(OFFICE_NS, "automatic-styles");
                         }
                         3 if in_faces => {
                             if let Some((name, family)) = font_face(&element)? {
@@ -366,6 +368,16 @@ impl Common {
                                 continue;
                             }
                             open = Some(self.open(&element)?);
+                        }
+                        // §3.15.3: the automatic styles of `styles.xml` are
+                        // for its own styles, but LibreOffice cites their
+                        // data styles from `content.xml` (spec §9.3, user
+                        // decision in 6.15); the other ones do not count.
+                        3 if in_automatic => {
+                            if let Some(opening) = DataStyles::opening(&element)? {
+                                self.data_styles.read(opening, xml, budget)?;
+                                depth -= 1;
+                            }
                         }
                         4 => {
                             let elements = match open.as_mut() {
@@ -391,6 +403,7 @@ impl Common {
                         2 => {
                             in_faces = false;
                             in_styles = false;
+                            in_automatic = false;
                         }
                         3 => {
                             let named = match open.take() {

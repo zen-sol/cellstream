@@ -75,7 +75,6 @@ input_file: crates/cellstream/tests/files/libreoffice/styles.ods
 [locked]
 0!B47 - → Some(true)
 [number_format]
-0!B48 Some("0.00") → -
 0!B53 Some("#,##0.00\\ [$€-410]") → Some("#,##0.00 [$€-410]")
 0!B54 Some("[$-410]dddd\\ d\\ mmmm\\ yyyy") → Some("[$-410]dddd d mmmm yyyy")
 0!B55 Some("#,##0.00;[Red]\\-#,##0.00;\"zero\";\"text: \"@") → Some("#,##0.00;[Red]-#,##0.00;\"zero\";\"text: \"@")
