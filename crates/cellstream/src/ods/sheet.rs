@@ -32,12 +32,11 @@ const OF_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
 /// The reader of the rows of one Sheet.
 pub(super) struct SheetReader<R> {
     xml: XmlReader<BufReader<ZipEntry<R>>>,
-    sheet: String,
+    /// The Sheet and its next row.
+    next: NextRow,
     depth: usize,
     /// The table has closed.
     done: bool,
-    /// The index of the next row, past the grid too.
-    next_index: u64,
     /// The copies of the last row still to give, and the index of the last
     /// one given (spec §9.0).
     copies: u64,
@@ -74,12 +73,31 @@ const RANGE_ESTIMATE: usize = 12;
 /// A Cell of the current row that spans more than one Cell (ODF 1.4 Part 3
 /// §19.680, §19.682).
 struct Span {
-    /// The first column of the Cell and how many columns it repeats.
-    column: u64,
-    repeat: u64,
+    /// The columns of the Cell.
+    run: ColumnRun,
     /// How many columns and rows it spans.
     columns: u64,
     rows: u64,
+}
+
+/// The columns that a Cell fills: its first column and how many (ODF 1.4
+/// Part 3 §19.679), past the grid too.
+#[derive(Clone, Copy)]
+struct ColumnRun {
+    column: u64,
+    repeat: u64,
+}
+
+impl ColumnRun {
+    /// The column after the last one.
+    fn end(self) -> u64 {
+        self.column.saturating_add(self.repeat)
+    }
+
+    /// Each column of the run, in order.
+    fn columns(self) -> std::ops::Range<u64> {
+        self.column..self.end()
+    }
 }
 
 /// The attributes of a `table:table-row` (ODF 1.4 Part 3 §9.1.3).
@@ -93,10 +111,8 @@ struct RowStart {
 /// The Cell being read.
 struct CellState {
     depth: usize,
-    /// The first column of the Cell, past the grid too.
-    column: u64,
-    /// How many columns the Cell fills (ODF 1.4 Part 3 §19.679).
-    repeat: u64,
+    /// The columns the Cell fills.
+    run: ColumnRun,
     /// The columns and rows it spans, if more than one Cell (§19.680,
     /// §19.682).
     span: Option<(u64, u64)>,
@@ -312,10 +328,12 @@ impl<R: Read + Seek> SheetReader<R> {
             .ok_or_else(|| corrupt(CONTENT, "the part is missing"))?;
         let mut reader = Self {
             xml: XmlReader::new(BufReader::new(entry), CONTENT),
-            sheet: sheet.to_owned(),
+            next: NextRow {
+                sheet: sheet.to_owned(),
+                index: 0,
+            },
             depth: 0,
             done: false,
-            next_index: 0,
             copies: 0,
             copy_index: 0,
             text: CellText::default(),
@@ -363,7 +381,7 @@ impl<R: Read + Seek> SheetReader<R> {
             match self.xml.next(budget)? {
                 XmlEvent::Start(element) => {
                     self.depth += 1;
-                    let at = place(&self.sheet, 0, None);
+                    let at = self.next.at(None);
                     if element.is(TABLE_NS, "table-row") {
                         self.first_row = Some(row_start(&element, styles, at));
                         return Ok(());
@@ -502,11 +520,7 @@ impl<R: Read + Seek> SheetReader<R> {
                         self.text
                             .start(&element, self.depth, cell.depth, budget)
                             .map_err(|error| {
-                                error.with_location(place(
-                                    &self.sheet,
-                                    self.next_index,
-                                    Some(cell.column),
-                                ))
+                                error.with_location(self.next.at(Some(cell.run.column)))
                             })?;
                     } else if let Some(depth) = row_depth {
                         // §9.1.4 table:table-cell; spec §9.3: §9.1.5
@@ -516,20 +530,17 @@ impl<R: Read + Seek> SheetReader<R> {
                                 || element.is(TABLE_NS, "covered-table-cell"))
                         {
                             self.text.clear();
-                            let at = place(&self.sheet, self.next_index, Some(column));
-                            cell = Some(open_cell(&element, (self.depth, column), styles, at)?);
+                            let at = self.next.at(Some(column));
+                            cell = Some(open_cell(&element, self.depth, column, styles, at)?);
                         }
                     } else if element.is(TABLE_NS, "table-column") {
                         // Spec §5.4: the columns come before the rows.
                         return Err(fault(
-                            &self.sheet,
-                            self.next_index,
-                            None,
+                            self.next.at(None),
                             "a table-column comes after the rows",
                         ));
                     } else if element.is(TABLE_NS, "table-row") {
-                        let at = place(&self.sheet, self.next_index, None);
-                        let start = row_start(&element, styles, at)?;
+                        let start = row_start(&element, styles, self.next.at(None))?;
                         (row_depth, rows_repeat) = (Some(self.depth), self.begin_row(&start, row));
                     }
                 }
@@ -547,13 +558,13 @@ impl<R: Read + Seek> SheetReader<R> {
                             && let Some(state) = cell.take()
                         {
                             self.finish_cell(&state, styles, row, budget)?;
-                            column = column.saturating_add(state.repeat);
+                            column = state.run.end();
                         }
                     } else if row_depth == Some(depth) {
                         self.drop_pending(budget);
-                        let index = self.next_index;
+                        let index = self.next.index;
                         self.add_merges(index, rows_repeat, budget)?;
-                        self.next_index = index.saturating_add(rows_repeat);
+                        self.next.index = index.saturating_add(rows_repeat);
                         if !row.is_empty() {
                             self.copies = rows_repeat - 1;
                             self.copy_index = index;
@@ -588,8 +599,7 @@ impl<R: Read + Seek> SheetReader<R> {
         if let Some((columns, rows)) = state.span {
             self.spans_charge.add(budget, size_of::<Span>())?;
             self.spans.push(Span {
-                column: state.column,
-                repeat: state.repeat,
+                run: state.run,
                 columns,
                 rows,
             });
@@ -608,25 +618,23 @@ impl<R: Read + Seek> SheetReader<R> {
         row: &mut RowBuffer,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let value = cell_value(state, text).map_err(|error| {
-            error.with_location(place(&self.sheet, self.next_index, Some(state.column)))
-        })?;
+        let value = cell_value(state, text)
+            .map_err(|error| error.with_location(self.next.at(Some(state.run.column))))?;
         let content = Content {
             value: &value,
             formula: state.formula.as_ref().map(|formula| match formula {
                 CellFormula::Open(text) => FormulaSource::Ods(text),
                 CellFormula::Other => FormulaSource::Opaque,
             }),
-            repeated: state.repeat > 1,
+            repeated: state.run.repeat > 1,
         };
         // Spec §9.3 (user decision in 6.11): the style of the Cell, else the
         // default cell style of its row, else of its column.
         if let Some(style) = state.style.or(self.row_style) {
-            let run = (state.column, state.repeat);
-            return self.place_run(run, style, &content, styles, row, budget);
+            return self.place_run(state.run, style, &content, styles, row, budget);
         }
-        let end = state.column.saturating_add(state.repeat);
-        let mut column = state.column;
+        let end = state.run.end();
+        let mut column = state.run.column;
         let mut next = self.columns.partition_point(|range| range.end <= column);
         while column < end {
             let (until, style) = match self.columns.get(next).copied() {
@@ -637,18 +645,21 @@ impl<R: Read + Seek> SheetReader<R> {
                 Some(range) => (range.first.min(end), StyleId::DEFAULT),
                 None => (end, StyleId::DEFAULT),
             };
-            let run = (column, until - column);
+            let run = ColumnRun {
+                column,
+                repeat: until - column,
+            };
             self.place_run(run, style, &content, styles, row, budget)?;
             column = until;
         }
         Ok(())
     }
 
-    /// Adds `content` with `style` to `row` in the `run` of columns, its
-    /// first column and how many, if it is present (spec §9.0).
+    /// Adds `content` with `style` to `row` in the columns of `run`, if it
+    /// is present (spec §9.0).
     fn place_run(
         &mut self,
-        (column, repeat): (u64, u64),
+        run: ColumnRun,
         style: StyleId,
         content: &Content<'_>,
         styles: &CellStyles,
@@ -669,17 +680,10 @@ impl<R: Read + Seek> SheetReader<R> {
         // Cell counts as such in each run of its columns.
         if empty && content.repeated {
             self.pending_charge.add(budget, size_of::<Pending>())?;
-            self.pending.push(Pending {
-                column,
-                repeat,
-                style,
-            });
+            self.pending.push(Pending { run, style });
             return Ok(());
         }
-        let at = Run {
-            sheet: &self.sheet,
-            row: self.next_index,
-        };
+        let at = &self.next;
         for pending in self.pending.drain(..) {
             let empty = Value::Empty;
             let cell = Content {
@@ -687,13 +691,7 @@ impl<R: Read + Seek> SheetReader<R> {
                 formula: None,
                 repeated: true,
             };
-            at.push(
-                row,
-                (pending.column, pending.repeat),
-                &cell,
-                pending.style,
-                budget,
-            )?;
+            at.push(row, pending.run, &cell, pending.style, budget)?;
         }
         self.pending_charge.clear(budget);
         // Spec §9.0: a repeated Cell with a Value is expanded.
@@ -703,9 +701,9 @@ impl<R: Read + Seek> SheetReader<R> {
                 value: &date,
                 ..*content
             };
-            return at.push(row, (column, repeat), &content, style, budget);
+            return at.push(row, run, &content, style, budget);
         }
-        at.push(row, (column, repeat), content, style, budget)
+        at.push(row, run, content, style, budget)
     }
 
     /// Adds the `repeat` columns of a `table:table-column` with the default
@@ -759,7 +757,7 @@ impl<R: Read + Seek> SheetReader<R> {
         // loops end within the grid or the budget.
         for row in (0..rows_repeat).map(|copy| first_row.saturating_add(copy)) {
             for span in &spans {
-                for column in (0..span.repeat).map(|copy| span.column.saturating_add(copy)) {
+                for column in span.run.columns() {
                     let last_row = row.saturating_add(span.rows - 1);
                     let last_column = column.saturating_add(span.columns - 1);
                     let range = u32::try_from(row)
@@ -776,9 +774,7 @@ impl<R: Read + Seek> SheetReader<R> {
                         })
                         .ok_or_else(|| {
                             fault(
-                                &self.sheet,
-                                row,
-                                Some(column),
+                                place(&self.next.sheet, row, Some(column)),
                                 "a merged range is past the grid",
                             )
                         })?;
@@ -795,7 +791,7 @@ impl<R: Read + Seek> SheetReader<R> {
     /// Starts the row `start` in `row`; how many rows it fills.
     fn begin_row(&mut self, start: &RowStart, row: &mut RowBuffer) -> u64 {
         self.row_style = start.style;
-        row.start(u32::try_from(self.next_index).unwrap_or(u32::MAX));
+        row.start(u32::try_from(self.next.index).unwrap_or(u32::MAX));
         start.repeat
     }
 
@@ -814,7 +810,7 @@ impl<R: Read + Seek> SheetReader<R> {
         u32::try_from(index)
             .ok()
             .filter(|&index| index <= MAX_ROW)
-            .ok_or_else(|| fault(&self.sheet, index, None, PAST_THE_GRID))
+            .ok_or_else(|| fault(place(&self.next.sheet, index, None), PAST_THE_GRID))
     }
 
     /// Gives back what the reader holds in the budget.
@@ -993,20 +989,25 @@ fn duration_value(text: &str) -> Option<Duration> {
 /// Repeated empty Cells with a Style, waiting for a present Cell after them
 /// in the row (spec §9.0).
 struct Pending {
-    column: u64,
-    repeat: u64,
+    run: ColumnRun,
     style: StyleId,
 }
 
-/// The row of the Sheet where Cells are expanded.
-struct Run<'a> {
-    sheet: &'a str,
-    row: u64,
+/// The Sheet and the index of its next row, past the grid too: where the
+/// Cells of the row being read are expanded.
+struct NextRow {
+    sheet: String,
+    index: u64,
 }
 
-impl Run<'_> {
-    /// Pushes `content` with `style` to `row` in the `run` of columns, its
-    /// first column and how many (spec §9.0).
+impl NextRow {
+    /// Where the row is, or its Cell at `column`.
+    fn at(&self, column: Option<u64>) -> Location {
+        place(&self.sheet, self.index, column)
+    }
+
+    /// Pushes `content` with `style` to `row` in the columns of `run` (spec
+    /// §9.0).
     ///
     /// # Errors
     ///
@@ -1015,21 +1016,21 @@ impl Run<'_> {
     fn push(
         &self,
         row: &mut RowBuffer,
-        (column, repeat): (u64, u64),
+        run: ColumnRun,
         content: &Content<'_>,
         style: StyleId,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        if self.row > u64::from(MAX_ROW) {
-            return Err(fault(self.sheet, self.row, Some(column), PAST_THE_GRID));
+        if self.index > u64::from(MAX_ROW) {
+            return Err(fault(self.at(Some(run.column)), PAST_THE_GRID));
         }
-        for column in column..column.saturating_add(repeat) {
+        for column in run.columns() {
             let index = u16::try_from(column)
                 .ok()
                 .filter(|_| column <= u64::from(MAX_COLUMN))
-                .ok_or_else(|| fault(self.sheet, self.row, Some(column), PAST_THE_GRID))?;
+                .ok_or_else(|| fault(self.at(Some(column)), PAST_THE_GRID))?;
             row.push(index, content.value.clone(), style, content.formula, budget)
-                .map_err(|error| error.with_location(place(self.sheet, self.row, Some(column))))?;
+                .map_err(|error| error.with_location(self.at(Some(column))))?;
         }
         Ok(())
     }
@@ -1048,11 +1049,9 @@ fn place(sheet: &str, row: u64, column: Option<u64>) -> Location {
     }
 }
 
-/// The [`ErrorKind::Corrupt`] error of the Cell at `row` and `column` of
-/// the Sheet `sheet`, for `why`.
-fn fault(sheet: &str, row: u64, column: Option<u64>, why: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, format!("the ods is broken: {why}"))
-        .with_location(place(sheet, row, column))
+/// The [`ErrorKind::Corrupt`] error at `at`, for `why`.
+fn fault(at: Location, why: &str) -> Error {
+    Error::new(ErrorKind::Corrupt, format!("the ods is broken: {why}")).with_location(at)
 }
 
 /// The repetition `name` of `element` (ODF 1.4 Part 3 §19.679, §19.681), 1
@@ -1146,7 +1145,8 @@ fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<St
 }
 
 /// The Cell that `element`, a `table:table-cell` or a
-/// `table:covered-table-cell`, opens at `column`, the place `at`.
+/// `table:covered-table-cell` at `depth`, opens at `column`, the place
+/// `at`.
 ///
 /// # Errors
 ///
@@ -1154,7 +1154,8 @@ fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<St
 /// repetition or a span that is not a positive integer.
 fn open_cell(
     element: &Element<'_>,
-    (depth, column): (usize, u64),
+    depth: usize,
+    column: u64,
     styles: &CellStyles,
     at: Location,
 ) -> Result<CellState> {
@@ -1174,8 +1175,7 @@ fn open_cell(
     let style = owned("style-name", TABLE_NS)?.map(|name| styles.id(&name));
     Ok(CellState {
         depth,
-        column,
-        repeat,
+        run: ColumnRun { column, repeat },
         span,
         kind: owned("value-type", OFFICE_NS)?,
         value: owned("value", OFFICE_NS)?,
