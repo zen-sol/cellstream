@@ -535,14 +535,14 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
         if opening.percentage {
             let mut pieces = text.split('%').map(str::to_owned).peekable();
             while let Some(mut piece) = pieces.next() {
-                push_text(out, &mut piece);
+                push_quoted_literal(out, &mut piece);
                 if pieces.peek().is_some() {
                     out.push('%');
                 }
             }
             text.clear();
         } else {
-            push_text(out, text);
+            push_quoted_literal(out, text);
         }
     };
     for node in nodes {
@@ -688,11 +688,11 @@ fn push_digits(out: &mut String, node: &Node) {
                 .map(|(_, content)| content.as_str())
                 .collect::<String>();
             if *decimal_places > 0 {
-                push_text(out, &mut last);
+                push_quoted_literal(out, &mut last);
             }
             push_decimals(out, *decimal_places, *min_decimal_places);
             out.push_str(&",".repeat(*scale));
-            push_text(out, &mut last);
+            push_quoted_literal(out, &mut last);
         }
         Node::Scientific {
             decimal_places,
@@ -754,7 +754,7 @@ const BARE: &str = "$-+/():!^&'~{}<>= ";
 /// 6.8): bare if all its characters are [`BARE`], after `\` if it is one
 /// character, quoted otherwise; with a `"`, which quotes cannot hold,
 /// each character after `\`.
-fn push_text(out: &mut String, text: &mut String) {
+fn push_quoted_literal(out: &mut String, text: &mut String) {
     if text.chars().all(|c| BARE.contains(c)) {
         out.push_str(text);
     } else if text.chars().count() == 1 || text.contains('"') {
@@ -789,7 +789,7 @@ fn push_integer(out: &mut String, min: usize, grouping: bool, embedded: &[(usize
             .filter(|(position, _)| *position == len - i)
             .map(|(_, content)| content.as_str())
             .collect();
-        push_text(out, &mut text);
+        push_quoted_literal(out, &mut text);
         out.push(if i < len - min { '#' } else { '0' });
     }
 }
