@@ -1,0 +1,57 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/excel-11-formulas.ods
+---
+[formula]
+0!B15 Some("=VLOOKUP(2,data!A1:B3,2,FALSE)") → Some("=VLOOKUP(2,data!A1:B3,2,FALSE())")
+0!C35 - → Some("=TRUE()")
+0!C42 - → Some("=#VALUE!")
+0!C43 - → Some("=#VALUE!")
+0!C52 - → Some("=TRUE()")
+0!C53 - → Some("=#REF!")
+0!B54 Some("='Altro foglio'!#REF!") → Some("=#REF!")
+0!C54 - → Some("=#REF!")
+0!C55 - → Some("=#N/A")
+0!B66 Some("=\"_x0041_\"") → Some("=\"_x005F_x0041_\"")
+0!B67 Some("=MyName+1") → Some("=myname+1")
+0!C67 - → Some("=#NAME?")
+0!B68 Some("=XFE1") → Some("=xfe1")
+0!C68 - → Some("=#NAME?")
+0!B69 Some("=_xlfn.MYFUNCTION(1)") → Some("=_xlfn.myfunction(1)")
+0!C69 - → Some("=#NAME?")
+[value]
+0!B30 Number(1.0) → Error(Other("Err:509"))
+0!D30 String("ok") → Error(Other("Err:509"))
+0!B42 Error(Value) → Error(Other("#VALORE!"))
+0!C42 Error(Value) → Error(Other("#VALORE!"))
+0!B43 Error(Value) → Number(6.0)
+0!C43 Error(Value) → Error(Other("#VALORE!"))
+0!D43 String("ok") → Error(Other("#N/D"))
+0!B53 Error(Ref) → Error(Other("#NOME?"))
+0!C53 Error(Ref) → Error(Other("#NOME?"))
+0!B54 Error(Ref) → Error(Other("#RIF!"))
+0!C54 Error(Ref) → Error(Other("#NOME?"))
+0!D54 String("ok") → String("DIFF")
+0!B55 Error(Na) → Error(Other("#N/D"))
+0!C55 Error(Na) → Error(Other("#N/D"))
+0!B65 String("a\u{1}b") → String("ab")
+0!C65 String("a\u{1}b") → String("ab")
+0!B66 String("_x0041_") → String("_x005F_x0041_")
+0!D66 String("ok") → String("DIFF")
+0!B67 Error(Name) → Error(Other("#NOME?"))
+0!C67 Error(Name) → Error(Other("#NOME?"))
+0!B68 Error(Name) → Error(Other("#NOME?"))
+0!C68 Error(Name) → Error(Other("#NOME?"))
+0!B69 Error(Name) → Error(Other("#NOME?"))
+0!C69 Error(Name) → Error(Other("#NOME?"))
+0!B70 String("") → Empty
+0!B71 String("") → Empty
+[width]
+0!A 320 → 338
+0!B:C 89 → 94
+0!D:XFD - → 64
+1!A 320 → 338
+1!B:XFD - → 64
+2!A:XFD - → 64
+3!A:XFD - → 64
+4!A:XFD - → 64

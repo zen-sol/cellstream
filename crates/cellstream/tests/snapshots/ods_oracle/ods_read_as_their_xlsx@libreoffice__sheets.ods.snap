@@ -1,0 +1,17 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/sheets.ods
+---
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[sheet]
+5 "veryhidden" VeryHidden → "veryhidden" Hidden
+[width]
+0!A:XFD - → 58
+1!A:XFD - → 58
+2!A:XFD - → 58
+3!A:XFD - → 58
+4!A:XFD - → 58
+5!A:XFD - → 58
+6!A:XFD - → 58

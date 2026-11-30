@@ -1,0 +1,21 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/values.ods
+---
+[formula]
+0!B16 - → Some("=#NULL!")
+0!B17 - → Some("=#DIV/0!")
+0!B18 - → Some("=#VALUE!")
+0!B19 - → Some("=#REF!")
+0!B20 - → Some("=#NAME?")
+0!B21 - → Some("=#NUM!")
+0!B22 - → Some("=#N/A")
+[number_format]
+0!B23 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B24 Some("mm-dd-yy") → Some("dd/mm/yyyy")
+0!B25 Some("yyyy\\-mm\\-dd\\ hh:mm:ss") → Some("yyyy-mm-dd hh:mm:ss")
+[value]
+0!B23 Date(Date { year: 2025, month: 1, day: 21 }) → DateTime(DateTime { date: Date { year: 2025, month: 1, day: 21 }, hour: 0, minute: 0, second: 0, microsecond: 0 })
+0!B24 Date(Date { year: 2025, month: 1, day: 21 }) → DateTime(DateTime { date: Date { year: 2025, month: 1, day: 21 }, hour: 0, minute: 0, second: 0, microsecond: 0 })
+[width]
+0!B:XFD - → 64

@@ -1,0 +1,22 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/ods-formulas.ods
+---
+[formula]
+0!G1 Some("=A1:A3") → Some("=@A1:A3")
+0!C6 Some("='Altro foglio'!A1") → Some("=Altro_foglio!A1")
+0!C9 Some("=SUM('data:Altro foglio'!A1)") → Some("=SUM(data:Altro_foglio!A1)")
+0!C30 Some("='Altro foglio'!#REF!") → Some("=Altro_foglio!#REF!")
+0!C50 None → -
+[number_format]
+0!C46 Some("m/d/yy h:mm") → Some("dd/mm/yyyy hh:mm")
+[sheet]
+2 "Altro foglio" Visible → "Altro_foglio" Visible
+[value]
+0!C46 DateTime(DateTime { date: Date { year: 2026, month: 11, day: 29 }, hour: 15, minute: 6, second: 18, microsecond: 590000 }) → DateTime(DateTime { date: Date { year: 2026, month: 11, day: 29 }, hour: 15, minute: 6, second: 18, microsecond: 0 })
+[width]
+0!A:XFD - → 64
+1!A:XFD - → 64
+2!A:XFD - → 64
+3!A:XFD - → 64
+4!A:XFD - → 64

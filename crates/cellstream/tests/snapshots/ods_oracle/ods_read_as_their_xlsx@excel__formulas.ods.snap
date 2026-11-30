@@ -1,0 +1,11 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/formulas.ods
+---
+[formula]
+0!C3 Some("='Altro foglio'!A1+1") → Some("=Altro_foglio!A1+1")
+[sheet]
+1 "Altro foglio" Visible → "Altro_foglio" Visible
+[width]
+0!A:XFD - → 64
+1!A:XFD - → 64

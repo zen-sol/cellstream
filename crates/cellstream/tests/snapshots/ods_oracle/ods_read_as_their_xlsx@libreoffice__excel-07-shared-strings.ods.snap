@@ -1,0 +1,8 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/excel-07-shared-strings.ods
+---
+[width]
+0!A 355 → 375
+0!B 145 → 153
+0!C:XFD - → 64

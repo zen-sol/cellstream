@@ -1,0 +1,30 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/theme-colors.ods
+---
+[fill]
+0!F3 Some(Color { r: 63, g: 63, b: 63 }) → Some(Color { r: 64, g: 64, b: 64 })
+0!G3 Some(Color { r: 101, g: 101, b: 101 }) → Some(Color { r: 102, g: 102, b: 102 })
+0!H3 Some(Color { r: 152, g: 152, b: 152 }) → Some(Color { r: 153, g: 153, b: 153 })
+0!I3 Some(Color { r: 203, g: 203, b: 203 }) → Some(Color { r: 204, g: 204, b: 204 })
+0!F10 Some(Color { r: 206, g: 72, b: 192 }) → Some(Color { r: 206, g: 74, b: 193 })
+0!F11 Some(Color { r: 114, g: 206, b: 79 }) → Some(Color { r: 115, g: 206, b: 81 })
+0!G11 Some(Color { r: 141, g: 216, b: 114 }) → Some(Color { r: 142, g: 217, b: 115 })
+0!H11 Some(Color { r: 180, g: 228, b: 160 }) → Some(Color { r: 181, g: 230, b: 162 })
+0!I11 Some(Color { r: 217, g: 241, b: 207 }) → Some(Color { r: 218, g: 242, b: 208 })
+0!F12 Some(Color { r: 103, g: 159, b: 175 }) → Some(Color { r: 104, g: 160, b: 176 })
+0!F13 Some(Color { r: 177, g: 133, b: 156 }) → Some(Color { r: 179, g: 134, b: 157 })
+[font.color]
+0!O3 Some(Color { r: 63, g: 63, b: 63 }) → Some(Color { r: 64, g: 64, b: 64 })
+0!P3 Some(Color { r: 101, g: 101, b: 101 }) → Some(Color { r: 102, g: 102, b: 102 })
+0!Q3 Some(Color { r: 152, g: 152, b: 152 }) → Some(Color { r: 153, g: 153, b: 153 })
+0!R3 Some(Color { r: 203, g: 203, b: 203 }) → Some(Color { r: 204, g: 204, b: 204 })
+0!O10 Some(Color { r: 206, g: 72, b: 192 }) → Some(Color { r: 206, g: 74, b: 193 })
+0!O11 Some(Color { r: 114, g: 206, b: 79 }) → Some(Color { r: 115, g: 206, b: 81 })
+0!P11 Some(Color { r: 141, g: 216, b: 114 }) → Some(Color { r: 142, g: 217, b: 115 })
+0!Q11 Some(Color { r: 180, g: 228, b: 160 }) → Some(Color { r: 181, g: 230, b: 162 })
+0!R11 Some(Color { r: 217, g: 241, b: 207 }) → Some(Color { r: 218, g: 242, b: 208 })
+0!O12 Some(Color { r: 103, g: 159, b: 175 }) → Some(Color { r: 104, g: 160, b: 176 })
+0!O13 Some(Color { r: 177, g: 133, b: 156 }) → Some(Color { r: 179, g: 134, b: 157 })
+[width]
+0!A:XFD - → 64

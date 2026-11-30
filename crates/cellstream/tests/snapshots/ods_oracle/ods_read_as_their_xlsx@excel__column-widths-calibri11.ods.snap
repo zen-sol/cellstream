@@ -1,0 +1,7 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/column-widths-calibri11.ods
+---
+[width]
+0!E - → 64
+0!K:XFD - → 64

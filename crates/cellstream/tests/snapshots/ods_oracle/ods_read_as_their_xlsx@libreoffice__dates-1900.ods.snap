@@ -1,0 +1,29 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/dates-1900.ods
+---
+[number_format]
+0!B1 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C1 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B2 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C2 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B3 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C3 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B4 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C4 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B5 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C5 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B6 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C6 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C7 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[value]
+0!B1 Date(Date { year: 1900, month: 1, day: 1 }) → Date(Date { year: 1899, month: 12, day: 31 })
+0!C1 Date(Date { year: 1900, month: 1, day: 1 }) → Date(Date { year: 1899, month: 12, day: 31 })
+0!B2 Date(Date { year: 1900, month: 2, day: 28 }) → Date(Date { year: 1900, month: 2, day: 27 })
+0!C2 Date(Date { year: 1900, month: 2, day: 28 }) → Date(Date { year: 1900, month: 2, day: 27 })
+0!C7 Number(60.0) → Date(Date { year: 1900, month: 2, day: 28 })
+[width]
+0!A:XFD - → 58

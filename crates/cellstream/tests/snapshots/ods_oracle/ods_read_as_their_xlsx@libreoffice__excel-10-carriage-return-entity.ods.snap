@@ -1,0 +1,10 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/excel-10-carriage-return-entity.ods
+---
+[value]
+0!B1 String("one\rtwo") → String("one two")
+[width]
+0!A 285 → 301
+0!B 215 → 227
+0!C:XFD - → 64

@@ -1,0 +1,30 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/dates-1904.ods
+---
+[formula]
+0!C1 - → Some("=#NUM!")
+0!C2 - → Some("=#NUM!")
+0!C3 - → Some("=#NUM!")
+[number_format]
+0!B1 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C1 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B2 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C2 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B3 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C3 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B4 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C4 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B5 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C5 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!B6 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+0!C6 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[value]
+0!B1 Error(Num) → Date(Date { year: 1900, month: 1, day: 1 })
+0!B2 Error(Num) → Date(Date { year: 1900, month: 2, day: 28 })
+0!B3 Error(Num) → Date(Date { year: 1900, month: 3, day: 1 })
+[width]
+0!A:XFD - → 58
