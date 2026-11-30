@@ -9,7 +9,7 @@ use super::Encoding;
 use super::encoder::Encoder;
 use super::text::{Field, Text};
 use super::value::value_text;
-use crate::error::{Error, ErrorKind, Location, Result};
+use crate::error::{Error, ErrorKind, Location, Poison, Result};
 use crate::memory::MemoryBudget;
 use crate::{CellInput, CellRange, Format, Style, StyleId, Value, WriteOptions};
 
@@ -55,7 +55,7 @@ pub struct Writer<W: Write> {
     /// The last row written.
     last_row: Option<u32>,
     /// The error that made the Writer unusable (spec §8.2).
-    poisoned: Option<Error>,
+    poisoned: Poison,
     rename: Option<Rename<W>>,
 }
 
@@ -66,7 +66,7 @@ impl<W: Write> fmt::Debug for Writer<W> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("csv::Writer")
             .field("last_row", &self.last_row)
-            .field("poisoned", &self.poisoned.is_some())
+            .field("poisoned", &self.poisoned.is_poisoned())
             .finish_non_exhaustive()
     }
 }
@@ -148,7 +148,7 @@ impl<W: Write> Writer<W> {
             reserved: 0,
             sheet: None,
             last_row: None,
-            poisoned: None,
+            poisoned: Poison::default(),
             rename: None,
         })
     }
@@ -162,16 +162,9 @@ impl<W: Write> Writer<W> {
     /// Runs `f`, unless the Writer is poisoned, and poisons it on an error
     /// that poisons (spec §8.2).
     fn guard<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
-        if let Some(error) = &self.poisoned {
-            return Err(error.poisoned_by());
-        }
+        self.poisoned.check()?;
         let result = f(self);
-        if let Err(error) = &result
-            && error.poisons()
-        {
-            self.poisoned = Some(error.share());
-        }
-        result
+        self.poisoned.record(result)
     }
 
     /// Accepts `style` without any validation and discards it: every
@@ -409,9 +402,7 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Usage`] if an earlier error poisoned the Writer;
     /// [`ErrorKind::Io`] if writing the sink fails.
     pub fn finish(mut self) -> Result<W> {
-        if let Some(error) = &self.poisoned {
-            return Err(error.poisoned_by());
-        }
+        self.poisoned.check()?;
         if self.last_row.is_none() {
             self.row.clear();
             self.text.sep_line(&mut self.row);

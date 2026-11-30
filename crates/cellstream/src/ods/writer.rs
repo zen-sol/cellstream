@@ -14,6 +14,7 @@ use std::marker::PhantomData;
 
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{DEFAULT_PIXELS, check_widths, runs};
+use crate::error::Poison;
 use crate::formula::{self, WrittenFormula};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::MemoryBudget;
@@ -136,7 +137,7 @@ pub struct Writer<W: Write> {
     cited: CitedSheets,
     /// Written to `meta.xml` if not empty.
     properties: DocumentProperties,
-    poisoned: Option<Error>,
+    poisoned: Poison,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
 }
@@ -180,7 +181,7 @@ impl<W: Write> std::fmt::Debug for Writer<W> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ods::Writer")
             .field("sheets", &self.sheets.len())
-            .field("poisoned", &self.poisoned.is_some())
+            .field("poisoned", &self.poisoned.is_poisoned())
             .finish_non_exhaustive()
     }
 }
@@ -223,7 +224,7 @@ impl<W: Write> Writer<W> {
             column_styles: Vec::new(),
             cited: CitedSheets::default(),
             properties: options.properties,
-            poisoned: None,
+            poisoned: Poison::default(),
             _not_sync: PhantomData,
         })
     }
@@ -237,16 +238,9 @@ impl<W: Write> Writer<W> {
     /// Runs `f`, unless the Writer is poisoned, and poisons it on an error
     /// that poisons (spec §8.2).
     fn guard<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
-        if let Some(error) = &self.poisoned {
-            return Err(error.poisoned_by());
-        }
+        self.poisoned.check()?;
         let result = f(self);
-        if let Err(error) = &result
-            && error.poisons()
-        {
-            self.poisoned = Some(error.share());
-        }
-        result
+        self.poisoned.record(result)
     }
 
     /// Registers `style` and returns its id; equal Styles share one id.
@@ -706,9 +700,7 @@ impl<W: Write> Writer<W> {
     /// uncompressed; [`ErrorKind::InvalidValue`] if a Formula cites a Sheet
     /// that does not exist, with the first Cell that cites it.
     pub fn finish(mut self) -> Result<W> {
-        if let Some(error) = &self.poisoned {
-            return Err(error.poisoned_by());
-        }
+        self.poisoned.check()?;
         if self.sheets.is_empty() {
             return Err(Error::new(
                 ErrorKind::Usage,
