@@ -22,8 +22,8 @@ use crate::temp::temp_file;
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::ZipArchive;
 use crate::{
-    CellInput, CellRange, Date, Duration, Error, ErrorKind, Format, Location, Result, Style,
-    StyleFidelity, StyleId, Value, WriteOptions,
+    CellInput, CellRange, Date, Duration, Error, ErrorKind, ErrorValue, Format, Location, Result,
+    Style, StyleFidelity, StyleId, Value, WriteOptions,
 };
 
 /// The media type of an ods (ODF 1.4 Part 2 §3.3, Part 3 Appendix C).
@@ -333,9 +333,10 @@ impl<W: Write> Writer<W> {
     /// one, columns not increasing or a [`StyleId`] beyond the Styles of
     /// this Writer; [`ErrorKind::LimitExceeded`] beyond 1,048,576 rows or
     /// 16,384 columns; [`ErrorKind::InvalidValue`] for a Number that is not
-    /// finite or a String with a character that XML 1.0 cannot hold;
-    /// [`ErrorKind::UnsupportedFormat`] for a Formula or an Error Value,
-    /// not written yet; [`ErrorKind::Io`] if writing
+    /// finite, a String with a character that XML 1.0 cannot hold or an
+    /// Error Value outside the 7 codes of OpenFormula;
+    /// [`ErrorKind::UnsupportedFormat`] for a Formula, not written yet;
+    /// [`ErrorKind::Io`] if writing
     /// the temporary file fails.
     pub fn add_row<'a>(
         &mut self,
@@ -488,6 +489,20 @@ impl<W: Write> Writer<W> {
                     xml.push_str(" office:value-type=\"string\">");
                     xml.push_str(paragraphs);
                     xml.push_str("</table:table-cell>");
+                    next_column = column + 1;
+                    continue;
+                }
+                // ODF 1.4 Part 3 §19.389 `error`, the code in
+                // office:string-value and as the text, after a
+                // table:formula of the code, as Excel writes it: LibreOffice
+                // reads an error only as the result of a formula (spec §9.3,
+                // Q23, user decision 6.18).
+                Prepared::Error(code) => {
+                    let _ = write!(
+                        xml,
+                        " table:formula=\"of:={code}\" office:value-type=\"error\" \
+                         office:string-value=\"{code}\"><text:p>{code}</text:p></table:table-cell>"
+                    );
                     next_column = column + 1;
                     continue;
                 }
@@ -772,6 +787,34 @@ enum Prepared {
     Duration(String),
     /// The `<text:p>` elements of a String.
     String(String),
+    /// The code of an Error Value.
+    Error(&'static str),
+}
+
+/// The code of an Error Value, after the common rules of
+/// [`ErrorValue::for_writing`] (spec §5.1): the 7 of OpenFormula (ODF 1.4
+/// Part 4 §5.12 `Error`).
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] for any other code, `#GETTING_DATA` and
+/// `#SPILL!` included, or an [`ErrorValue::Other`] not shaped like a code.
+fn error_code(value: &ErrorValue) -> Result<&'static str> {
+    Ok(match value.for_writing()? {
+        ErrorValue::Null => "#NULL!",
+        ErrorValue::Div0 => "#DIV/0!",
+        ErrorValue::Value => "#VALUE!",
+        ErrorValue::Ref => "#REF!",
+        ErrorValue::Name => "#NAME?",
+        ErrorValue::Num => "#NUM!",
+        ErrorValue::Na => "#N/A",
+        other => {
+            return Err(Error::new(
+                ErrorKind::InvalidValue,
+                format!("error value {} cannot be written to ods", other.code()),
+            ));
+        }
+    })
 }
 
 /// The content of `input` as a `table:table-cell` (spec §9.3).
@@ -797,7 +840,7 @@ fn prepare(input: &CellInput<'_>) -> Result<Prepared> {
             check_xml_text("String", text)?;
             Prepared::String(paragraphs(text))
         }
-        Value::Error(_) => return Err(not_implemented("Error Values")),
+        Value::Error(ref code) => Prepared::Error(error_code(code)?),
         Value::Date(date) => Prepared::Date(date_text(date)),
         Value::DateTime(moment) => {
             let mut text = date_text(moment.date());

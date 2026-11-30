@@ -8,8 +8,9 @@
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, Duration, ErrorKind, Format,
-    HAlign, ReadOptions, SheetVisibility, Style, StyleFidelity, Value, WriteOptions, Writer, ods,
+    BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, Duration, ErrorKind,
+    ErrorValue, Format, HAlign, ReadOptions, SheetVisibility, Style, StyleFidelity, Value,
+    WriteOptions, Writer, ods,
 };
 
 /// The parts of `file`, in the order of the archive.
@@ -186,6 +187,81 @@ fn numbers_and_bools_are_read_back_in_their_places() {
     assert_eq!(
         read_rows(writer.finish().unwrap()),
         [row(1, first), row(5, second)]
+    );
+}
+
+// Spec §5.1, §9.3 (Q23): the 7 codes of OpenFormula (ODF 1.4 Part 4
+// §5.12) read back as the same Error Values.
+#[test]
+fn error_values_read_back() {
+    let codes = [
+        ErrorValue::Null,
+        ErrorValue::Div0,
+        ErrorValue::Value,
+        ErrorValue::Ref,
+        ErrorValue::Name,
+        ErrorValue::Num,
+        ErrorValue::Na,
+    ];
+    let values: Vec<(u16, Value<'_>)> = (0..)
+        .zip(codes)
+        .map(|(column, code)| (column, Value::Error(code)))
+        .collect();
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer.add_row(0, cells(values.clone()), None).unwrap();
+    assert_eq!(read_rows(writer.finish().unwrap()), [row(0, values)]);
+}
+
+// Spec §9.3 (Q23, user decision 6.18 with the oracle of LibreOffice, which
+// reads an error only as the result of a formula): an Error Value is a
+// `table:formula` of its code, as Excel writes it, and reads back with that
+// Formula.
+#[test]
+fn an_error_value_is_the_formula_of_its_code() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer
+        .add_row(0, cells([(0, Value::Error(ErrorValue::Na))]), None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    assert!(
+        tables(&file).contains(
+            "<table:table-cell table:formula=\"of:=#N/A\" office:value-type=\"error\" \
+             office:string-value=\"#N/A\"><text:p>#N/A</text:p></table:table-cell>"
+        ),
+        "{}",
+        tables(&file)
+    );
+    let mut reader = reader(file);
+    reader.select_sheet(0).unwrap();
+    let row = reader.next_row().unwrap().unwrap();
+    let (_, cell) = row.cells().next().unwrap();
+    assert_eq!(cell.value(), Value::Error(ErrorValue::Na));
+    assert_eq!(cell.formula().as_deref(), Some("=#N/A"));
+}
+
+// Spec §5.1: the other codes, `#GETTING_DATA` too, which the grammar of
+// ODF 1.4 Part 4 §5.12 rejects, would not read back the same.
+#[test]
+fn other_error_values_are_invalid() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    for code in ["#GETTING_DATA", "#SPILL!", "#CALC!", "#MINE!"] {
+        let value = Value::Error(ErrorValue::from_code(code));
+        let error = writer
+            .add_row(0, cells([(1, Value::Number(1.0)), (2, value)]), None)
+            .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{code}: {error}");
+        assert_eq!(error.location().column(), Some(2));
+    }
+    // The rejected rows wrote nothing.
+    writer
+        .add_row(0, cells([(0, Value::Number(2.0))]), None)
+        .unwrap();
+    assert_eq!(
+        read_rows(writer.finish().unwrap()),
+        [row(0, [(0, Value::Number(2.0))])]
     );
 }
 
