@@ -937,12 +937,41 @@ type SheetParts = (
     Vec<CellRange>,
 );
 
+/// The File Formats a Workbook of the generator passes through: one for
+/// the round trip, two for a pair of the matrix (§12). The generator stays
+/// within the limits of both, and a Formula carries the text it reads back
+/// with after both.
+#[derive(Debug, Clone, Copy)]
+struct Formats(Format, Format);
+
+impl Formats {
+    fn has(self, format: Format) -> bool {
+        self.0 == format || self.1 == format
+    }
+
+    /// Whether one of the two writes the dates as serials (§5.1), which
+    /// start in 1900 and know no subnormal Number.
+    fn serials(self) -> bool {
+        serials(self.0) || serials(self.1)
+    }
+}
+
+/// A Workbook of the pair `from` → `to` of the matrix (§12), within the
+/// limits of both File Formats.
+pub(crate) fn pair(from: Format, to: Format) -> impl Strategy<Value = Workbook> {
+    workbook_in(Formats(from, to))
+}
+
 /// A Workbook that the writers accept: one to four Sheets with Cells of
 /// every Value, some with a Style of their own and some in a row with a
 /// Style, taken from a few Styles so that they repeat (in xls more, so that
 /// their colours can pass the 56 of the palette); Formulas that cite the
 /// Sheets; widths, merged ranges and Document Properties.
 pub(crate) fn workbook(format: Format) -> impl Strategy<Value = Workbook> {
+    workbook_in(Formats(format, format))
+}
+
+fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
     names().prop_flat_map(move |names| {
         let count = style_count(format);
         let sheets = prop::collection::vec(sheet(format, prefixes(&names, format)), names.len());
@@ -1015,8 +1044,9 @@ fn names() -> impl Strategy<Value = Vec<String>> {
 /// between two of them. xlsx keeps the text (§5.2). xls keeps the Sheets,
 /// not the text: it reads back the name of the Sheet, quoted only when the
 /// parser needs it (§9.2). ods reads back the name as written, quoted only
-/// when the parser needs it (§9.3).
-fn prefixes(names: &[String], format: Format) -> Vec<Piece> {
+/// when the parser needs it (§9.3). Through both, a lowercase name reads
+/// back as the Sheet's name if one of the two is xls.
+fn prefixes(names: &[String], format: Formats) -> Vec<Piece> {
     let known: Vec<&String> = names
         .iter()
         .filter(|name| NAMES.contains(&name.as_str()))
@@ -1034,7 +1064,7 @@ fn prefixes(names: &[String], format: Format) -> Vec<Piece> {
         prefixes.push((format!("'{}'!", escaped(name)), read.clone()));
         if plain(name) {
             let lower = format!("{}!", name.to_lowercase());
-            let lower_read = if format == Format::Ods {
+            let lower_read = if format.has(Format::Ods) && !format.has(Format::Xls) {
                 lower.clone()
             } else {
                 read.clone()
@@ -1052,7 +1082,7 @@ fn prefixes(names: &[String], format: Format) -> Vec<Piece> {
         };
         prefixes.push((format!("'{range}'!"), read));
     }
-    if format == Format::Xlsx {
+    if !format.has(Format::Xls) && !format.has(Format::Ods) {
         for (written, read) in &mut prefixes {
             read.clone_from(written);
         }
@@ -1067,8 +1097,8 @@ fn xml_char(c: char) -> bool {
 }
 
 /// The last row and the last column of the grid of `format` (§9.0).
-fn last_cell(format: Format) -> (u32, u16) {
-    if format == Format::Xls {
+fn last_cell(format: Formats) -> (u32, u16) {
+    if format.has(Format::Xls) {
         (65_535, 255)
     } else {
         (1_048_575, 16_383)
@@ -1077,13 +1107,13 @@ fn last_cell(format: Format) -> (u32, u16) {
 
 /// The Styles of a Workbook of `format`: in xls enough, half of them full
 /// of colours, to pass the 56 slots of the palette (§5.3).
-fn style_count(format: Format) -> usize {
-    if format == Format::Xls { 24 } else { 4 }
+fn style_count(format: Formats) -> usize {
+    if format.has(Format::Xls) { 24 } else { 4 }
 }
 
 /// A Style of `format`: in xls half of them with six colours, so that the
 /// Workbook passes the 56 slots of the palette.
-fn styles(format: Format) -> impl Strategy<Value = Style> {
+fn styles(format: Formats) -> impl Strategy<Value = Style> {
     let colorful = (style(), prop::collection::vec(color(), 6)).prop_map(|(mut style, colors)| {
         style.font.color = Some(colors[0]);
         style.fill = Some(colors[1]);
@@ -1098,13 +1128,13 @@ fn styles(format: Format) -> impl Strategy<Value = Style> {
         }
         style
     });
-    let colorful_weight = u32::from(format == Format::Xls);
+    let colorful_weight = u32::from(format.has(Format::Xls));
     prop_oneof![1 => style(), colorful_weight => colorful]
 }
 
 /// The parts of a Sheet of `format` whose Formulas cite the Sheets with
 /// `prefixes`.
-fn sheet(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetParts> {
+fn sheet(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetParts> {
     let (last_row, last_column) = last_cell(format);
     let row = move || prop_oneof![4 => 0_u32..30, 1 => Just(last_row)];
     let column = move || prop_oneof![4 => 0_u16..20, 1 => Just(last_column)];
@@ -1126,7 +1156,7 @@ fn sheet(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPar
 
 /// Merged ranges of two Cells or more that do not overlap, one of them
 /// sometimes at the corner of the grid of `format` (§5.5).
-fn merges(format: Format) -> impl Strategy<Value = Vec<CellRange>> {
+fn merges(format: Formats) -> impl Strategy<Value = Vec<CellRange>> {
     let (last_row, last_column) = last_cell(format);
     let range = prop_oneof![
         5 => (0_u32..30, 0_u16..20, 0_u32..3, 0_u16..3),
@@ -1226,8 +1256,8 @@ type Piece = (String, String);
 /// functions of BIFF8 with their number of arguments, no names nor arrays,
 /// and the text reads back without spaces and with the ranges turned
 /// around.
-fn formula(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = Formula> {
-    let xls = format == Format::Xls;
+fn formula(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = Formula> {
+    let xls = format.has(Format::Xls);
     let mut constants = vec!["\"a\"\"b\"", "\"\"", "\"some text\""];
     if !xls {
         constants.push("{1,2;3,4}");
@@ -1240,7 +1270,7 @@ fn formula(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = Formul
     let names_weight = u32::from(!xls);
     // §9.3: OpenFormula has no logical constants, so in ods a Bool is a
     // call and reads back as one.
-    let ods = format == Format::Ods;
+    let ods = format.has(Format::Ods);
     let booleans = cased(&["TRUE", "FALSE"]).prop_map(move |(text, upper)| {
         let canonical = if ods { format!("{upper}()") } else { upper };
         (text, canonical)
@@ -1401,8 +1431,8 @@ type CellParts = (
 /// written (§5.2); xls reads back the Sheet's own name and turns the
 /// ranges written backwards around, each end of a dimension with its `$`
 /// (§9.2).
-fn reference(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = Piece> {
-    let xls = format == Format::Xls;
+fn reference(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = Piece> {
+    let xls = format.has(Format::Xls);
     let (columns, rows) = if xls {
         (["A", "B", "Z", "AA", "IV"], ["1", "2", "10", "65536"])
     } else {
@@ -1453,7 +1483,7 @@ fn reference(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = Piec
         }),
     ];
     let sheet = prop::sample::select(prefixes);
-    let ods = format == Format::Ods;
+    let ods = format.has(Format::Ods);
     (sheet, area).prop_map(move |((written, read), (text, upper))| {
         // §9.3: in ods a 3D reference to one Cell reads back with the Cell
         // once.
@@ -1661,7 +1691,7 @@ fn borders() -> impl Strategy<Value = Borders> {
 }
 
 /// A Value the writer of `format` accepts.
-fn value(format: Format) -> impl Strategy<Value = Owned> {
+fn value(format: Formats) -> impl Strategy<Value = Owned> {
     prop_oneof![
         Just(Owned::Empty),
         text(format).prop_map(Owned::String),
@@ -1677,11 +1707,11 @@ fn value(format: Format) -> impl Strategy<Value = Owned> {
 /// Any text within the limits, with the characters that the writers
 /// escape (§9.1) more likely than chance; in ods only the characters of
 /// XML 1.0, which has no escape for the others (§9.3).
-fn text(format: Format) -> impl Strategy<Value = String> {
+fn text(format: Formats) -> impl Strategy<Value = String> {
     let special = prop::sample::select(vec![
         '_', 'x', '0', 'D', '\r', '\n', '\t', ' ', '\u{0}', '\u{1}', '\u{FFFE}', '<', '&', '"',
     ]);
-    let ods = format == Format::Ods;
+    let ods = format.has(Format::Ods);
     let chars = prop::collection::vec(prop_oneof![any::<char>(), special], 0..20)
         .prop_map(String::from_iter)
         .prop_map(move |text| {
@@ -1700,8 +1730,8 @@ fn text(format: Format) -> impl Strategy<Value = String> {
 
 /// Any finite Number: in xlsx and xls not subnormal (§9.1, §9.2), in ods
 /// also subnormal (§9.3).
-fn number(format: Format) -> impl Strategy<Value = f64> {
-    let subnormal_weight = u32::from(format == Format::Ods);
+fn number(format: Formats) -> impl Strategy<Value = f64> {
+    let subnormal_weight = u32::from(!format.serials());
     prop_oneof![
         4 => (-1_000_000_i32..1_000_000).prop_map(f64::from),
         4 => prop::num::f64::POSITIVE
@@ -1724,11 +1754,11 @@ fn number(format: Format) -> impl Strategy<Value = f64> {
 
 /// The codes the writer of `format` writes (§5.1), also as `Other`: in
 /// ods only the 7 codes of §5.1 (§9.3).
-fn error(format: Format) -> impl Strategy<Value = ErrorValue> {
+fn error(format: Formats) -> impl Strategy<Value = ErrorValue> {
     let mut codes = vec![
         "#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A",
     ];
-    if format != Format::Ods {
+    if !format.has(Format::Ods) {
         codes.push("#GETTING_DATA");
     }
     (prop::sample::select(codes), any::<bool>()).prop_map(|(code, other)| {
@@ -1743,8 +1773,8 @@ fn error(format: Format) -> impl Strategy<Value = ErrorValue> {
 /// A date of the 1900 Date System, from 1900-01-01 to 9999-12-31 (§5.1),
 /// with its edges more likely than chance; in ods any date of the model,
 /// from the year 1 (§9.3).
-fn a_date(format: Format) -> impl Strategy<Value = Date> {
-    let first = if format == Format::Ods { 1 } else { 1900 };
+fn a_date(format: Formats) -> impl Strategy<Value = Date> {
+    let first = if format.serials() { 1900 } else { 1 };
     let mut edges = vec![
         date(1900, 1, 1),
         date(1900, 2, 28),
@@ -1752,7 +1782,7 @@ fn a_date(format: Format) -> impl Strategy<Value = Date> {
         date(2079, 6, 6),
         date(9999, 12, 31),
     ];
-    if format == Format::Ods {
+    if !format.serials() {
         edges.extend([date(1, 1, 1), date(1899, 12, 31), date(1600, 2, 29)]);
     }
     prop_oneof![
@@ -1762,7 +1792,7 @@ fn a_date(format: Format) -> impl Strategy<Value = Date> {
     ]
 }
 
-fn date_time(format: Format) -> impl Strategy<Value = DateTime> {
+fn date_time(format: Formats) -> impl Strategy<Value = DateTime> {
     let time = prop_oneof![
         4 => (0_u8..24, 0_u8..60, 0_u8..60, 0_u32..1_000_000),
         1 => prop::sample::select(vec![(0, 0, 0, 0), (0, 0, 0, 1), (23, 59, 59, 999_999)]),

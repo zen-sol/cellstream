@@ -39,6 +39,25 @@ fn an_empty_cell_with_a_default_style_reads_like_no_cell() {
     }
 }
 
+// Spec §9.3, §12: a Bool in a Formula reads back as the call `TRUE()`
+// through ods, whichever of the pair it is, and xlsx keeps the call.
+#[test]
+fn a_bool_in_a_formula_reads_back_as_a_call_through_ods() {
+    for (from, to) in [(Format::Xlsx, Format::Ods), (Format::Ods, Format::Xlsx)] {
+        let mut workbook = round_trip::one_cell(round_trip::Owned::Bool(true));
+        for sheet in &mut workbook.sheets {
+            for cell in sheet.cells.values_mut() {
+                cell.formula = Some(round_trip::Formula {
+                    text: "=true".to_owned(),
+                    canonical: "=TRUE()".to_owned(),
+                });
+            }
+        }
+        let result = round_trip::check_cross(from, to, &workbook);
+        assert!(result.is_ok(), "{from:?} → {to:?}: {result:?}");
+    }
+}
+
 proptest! {
     // Spec §12, round trip: an xlsx written by cellstream reads back as it
     // was written, but for the losses that `normalize_for` declares: Values
@@ -80,5 +99,22 @@ proptest! {
     #[test]
     fn xlsx_reads_back_through_xls(workbook in round_trip::workbook(Format::Xls)) {
         round_trip::check_cross(Format::Xlsx, Format::Xls, &workbook)?;
+    }
+
+    // Spec §12, the cross-format matrix: an ods read back and written as
+    // xlsx keeps what ods kept and loses what xlsx loses. The Workbooks are
+    // within the limits of both: dates from 1900, no subnormal Numbers,
+    // the 7 codes of §5.1 and the characters of XML 1.0.
+    #[test]
+    fn ods_reads_back_through_xlsx(workbook in round_trip::pair(Format::Ods, Format::Xlsx)) {
+        round_trip::check_cross(Format::Ods, Format::Xlsx, &workbook)?;
+    }
+
+    // Spec §12, the cross-format matrix: the same from xlsx to ods, which
+    // reads again what xlsx normalized: a Style without the defaults of
+    // Excel, a Value retyped by its Number Format.
+    #[test]
+    fn xlsx_reads_back_through_ods(workbook in round_trip::pair(Format::Xlsx, Format::Ods)) {
+        round_trip::check_cross(Format::Xlsx, Format::Ods, &workbook)?;
     }
 }
