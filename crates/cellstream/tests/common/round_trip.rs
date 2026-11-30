@@ -453,11 +453,20 @@ fn normalized(
     if style.number_format.is_none() {
         style.number_format = default_format.map(str::to_owned);
     }
-    // §9.3: ods keeps the type of a Value whatever its Number Format.
+    let kind = kind_of(style.number_format.as_deref());
     let value = if format == Format::Ods {
-        value
+        // §9.3: ods keeps the type of a Value whatever its Number Format,
+        // but a DateTime at midnight with the format of a date alone reads
+        // back as a Date, as Excel writes every Date.
+        style.number_format = style.number_format.map(read_in_ods);
+        match value {
+            Owned::DateTime(value) if kind == Kind::Date && micros_of_day(value) == 0 => {
+                Owned::Date(value.date())
+            }
+            other => other,
+        }
     } else {
-        retyped(value, kind_of(style.number_format.as_deref()))
+        retyped(value, kind)
     };
     // §5.2: the Formula reads back in its canonical text.
     let formula = formula.as_ref().map(|formula| Formula {
@@ -542,6 +551,19 @@ const FORMATS: [(&str, Kind); 22] = [
     ("mm:ss.0", Kind::Duration),
     ("[Blue]0;\"negative\"", Kind::Number),
 ];
+
+/// The formats of [`FORMATS`] that ods reads back in another form, the
+/// canonical form of the translator (§5.3.1): adjacent texts are one
+/// `number:text`. The others read back as written.
+const IN_ODS: [(&str, &str); 1] = [("\"cost\" 0.00;[Red]-0.00", "\"cost \"0.00;[Red]-0.00")];
+
+/// `format` as ods reads it back (§5.3.1).
+fn read_in_ods(format: String) -> String {
+    IN_ODS
+        .iter()
+        .find(|(written, _)| *written == format)
+        .map_or(format, |(_, read)| (*read).to_owned())
+}
 
 /// The kind of `format`: every format of the round trip is in [`FORMATS`],
 /// and without one the Cell is General.
@@ -1049,23 +1071,22 @@ fn style_count(format: Format) -> usize {
 /// A Style of `format`: in xls half of them with six colours, so that the
 /// Workbook passes the 56 slots of the palette.
 fn styles(format: Format) -> impl Strategy<Value = Style> {
-    let colorful =
-        (style(format), prop::collection::vec(color(), 6)).prop_map(|(mut style, colors)| {
-            style.font.color = Some(colors[0]);
-            style.fill = Some(colors[1]);
-            let sides = [
-                &mut style.borders.top,
-                &mut style.borders.right,
-                &mut style.borders.bottom,
-                &mut style.borders.left,
-            ];
-            for (side, &color) in sides.into_iter().zip(&colors[2..]) {
-                *side = Some(Border::new(BorderStyle::Thin, Some(color)));
-            }
-            style
-        });
+    let colorful = (style(), prop::collection::vec(color(), 6)).prop_map(|(mut style, colors)| {
+        style.font.color = Some(colors[0]);
+        style.fill = Some(colors[1]);
+        let sides = [
+            &mut style.borders.top,
+            &mut style.borders.right,
+            &mut style.borders.bottom,
+            &mut style.borders.left,
+        ];
+        for (side, &color) in sides.into_iter().zip(&colors[2..]) {
+            *side = Some(Border::new(BorderStyle::Thin, Some(color)));
+        }
+        style
+    });
     let colorful_weight = u32::from(format == Format::Xls);
-    prop_oneof![1 => style(format), colorful_weight => colorful]
+    prop_oneof![1 => style(), colorful_weight => colorful]
 }
 
 /// The parts of a Sheet of `format` whose Formulas cite the Sheets with
@@ -1468,10 +1489,9 @@ fn row_index(row: &str) -> u32 {
     row.parse().unwrap_or(0)
 }
 
-/// A Style that the writer of `format` accepts (§5.3, §9.1), every
-/// attribute present or absent; in ods without a Number Format yet.
-fn style(format: Format) -> impl Strategy<Value = Style> {
-    let with_format = if format == Format::Ods { 0 } else { 50 };
+/// A Style that the writers accept (§5.3, §9.1, §9.3), every attribute
+/// present or absent.
+fn style() -> impl Strategy<Value = Style> {
     let alignment = (
         prop::option::of(prop::sample::select(vec![
             HAlign::General,
@@ -1505,7 +1525,7 @@ fn style(format: Format) -> impl Strategy<Value = Style> {
         prop::option::of(any::<bool>()),
         prop::option::of(any::<bool>()),
     );
-    let format = sometimes(with_format, prop::sample::select(FORMATS.to_vec()));
+    let format = prop::option::of(prop::sample::select(FORMATS.to_vec()));
     (
         font(),
         prop::option::of(color()),
