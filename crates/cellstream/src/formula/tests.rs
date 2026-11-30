@@ -930,6 +930,11 @@ fn from_ods_references_to_other_sheets() {
     assert_eq!(from_ods("=['data'.A1:'S3'.B2]"), "='data:S3'!A1:B2");
     assert_eq!(from_ods("=[$S1.A1:$S1.B2]"), "='S1'!A1:B2");
     assert_eq!(from_ods("=[$S1.A1:$S3.A1]"), "='S1:S3'!A1");
+    // Only a Cell: one column or row of a 3D reference keeps both ends
+    // (found by the round trip, 6.21).
+    assert_eq!(from_ods("=[$S1.A:$S3.A]"), "='S1:S3'!A:A");
+    assert_eq!(from_ods("=[$S1.$A:$S3.$A]"), "='S1:S3'!$A:$A");
+    assert_eq!(from_ods("=[$S1.3:$S3.3]"), "='S1:S3'!3:3");
     assert_eq!(from_ods("=[.A1:.A1]"), "=A1:A1");
     assert_eq!(from_ods("=[data.A:.B]"), "=data!A:B");
 }
@@ -969,6 +974,17 @@ fn from_ods_names() {
     assert_eq!(from_ods("=$$'Rate'"), "=Rate");
     assert_eq!(from_ods("='data'.$$Local"), "=data!Local");
     assert_eq!(from_ods("='My Sheet'.Local"), "='My Sheet'!Local");
+}
+
+// Spec §9.3, Part 4 §5.12: an error constant ends where its grammar does,
+// after one letter or a digit and `!` or `?` past its `/`, so an operator
+// and a Number can follow it (found by the round trip, 6.21).
+#[test]
+fn from_ods_error_constants_end_with_their_grammar() {
+    assert_eq!(from_ods("=#N/A/1.5"), "=#N/A/1.5");
+    assert_eq!(from_ods("=#N/A/[.A1]"), "=#N/A/A1");
+    assert_eq!(from_ods("=#DIV/0!/2"), "=#DIV/0!/2");
+    assert_eq!(from_ods("=#NULL!/#N/A"), "=#NULL!/#N/A");
 }
 
 // Spec §9.3: `~` is `,`, between parentheses where it would be an argument

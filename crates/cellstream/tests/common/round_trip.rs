@@ -945,7 +945,7 @@ type SheetParts = (
 pub(crate) fn workbook(format: Format) -> impl Strategy<Value = Workbook> {
     names().prop_flat_map(move |names| {
         let count = style_count(format);
-        let sheets = prop::collection::vec(sheet(format, prefixes(&names)), names.len());
+        let sheets = prop::collection::vec(sheet(format, prefixes(&names, format)), names.len());
         let styles = prop::collection::vec(styles(format), count);
         (Just(names), sheets, styles, properties()).prop_map(
             |(names, sheets, styles, properties)| {
@@ -1010,11 +1010,13 @@ fn names() -> impl Strategy<Value = Vec<String>> {
 }
 
 /// The prefixes a reference can take with the Sheets `names`, as written
-/// and as xls reads them back: none, each Sheet of [`NAMES`] quoted, the
-/// plain ones also without quotes and in lowercase, and a 3D range between
-/// two of them. xls keeps the Sheets, not the text: it reads back the name
-/// of the Sheet, quoted only when the parser needs it (§9.2).
-fn prefixes(names: &[String]) -> Vec<Piece> {
+/// and as `format` reads them back: none, each Sheet of [`NAMES`] quoted,
+/// the plain ones also without quotes and in lowercase, and a 3D range
+/// between two of them. xlsx keeps the text (§5.2). xls keeps the Sheets,
+/// not the text: it reads back the name of the Sheet, quoted only when the
+/// parser needs it (§9.2). ods reads back the name as written, quoted only
+/// when the parser needs it (§9.3).
+fn prefixes(names: &[String], format: Format) -> Vec<Piece> {
     let known: Vec<&String> = names
         .iter()
         .filter(|name| NAMES.contains(&name.as_str()))
@@ -1031,8 +1033,14 @@ fn prefixes(names: &[String]) -> Vec<Piece> {
         };
         prefixes.push((format!("'{}'!", escaped(name)), read.clone()));
         if plain(name) {
-            prefixes.push((format!("{name}!"), read.clone()));
-            prefixes.push((format!("{}!", name.to_lowercase()), read));
+            let lower = format!("{}!", name.to_lowercase());
+            let lower_read = if format == Format::Ods {
+                lower.clone()
+            } else {
+                read.clone()
+            };
+            prefixes.push((format!("{name}!"), read));
+            prefixes.push((lower, lower_read));
         }
     }
     if let [first, second, ..] = known.as_slice() {
@@ -1043,6 +1051,11 @@ fn prefixes(names: &[String]) -> Vec<Piece> {
             format!("'{range}'!")
         };
         prefixes.push((format!("'{range}'!"), read));
+    }
+    if format == Format::Xlsx {
+        for (written, read) in &mut prefixes {
+            read.clone_from(written);
+        }
     }
     prefixes
 }
@@ -1096,34 +1109,19 @@ fn sheet(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPar
     let row = move || prop_oneof![4 => 0_u32..30, 1 => Just(last_row)];
     let column = move || prop_oneof![4 => 0_u16..20, 1 => Just(last_column)];
     let count = style_count(format);
-    // The round trip of ods has no Formulas yet.
-    let with_formula = if format == Format::Ods { 0 } else { 30 };
-    let (styled, styled_rows) = (50, 4);
     let cell = (
         value(format),
-        sometimes(styled, 0..count),
-        sometimes(with_formula, formula(format, prefixes)),
+        prop::option::of(0..count),
+        prop::option::weighted(0.3, formula(format, prefixes)),
     );
     let cells = prop::collection::btree_map((row(), column()), cell, 0..30);
-    let row_styles = prop::collection::btree_map(row(), 0..count, 0..=styled_rows);
+    let row_styles = prop::collection::btree_map(row(), 0..count, 0..5);
     let width = prop_oneof![
         prop::sample::select(vec![0.0, 0.5, 1.0, 8.43, 15.5, 255.0]),
         0.0_f64..=255.0,
     ];
     let widths = prop::collection::btree_map(column(), width, 0..6);
     (cells, row_styles, widths, merges(format))
-}
-
-/// `Some` of `strategy` `percent` times out of 100, `None` the others.
-fn sometimes<S>(percent: u32, strategy: S) -> impl Strategy<Value = Option<S::Value>>
-where
-    S: Strategy,
-    S::Value: Clone,
-{
-    prop_oneof![
-        100 - percent => Just(None),
-        percent => strategy.prop_map(Some),
-    ]
 }
 
 /// Merged ranges of two Cells or more that do not overlap, one of them
@@ -1240,10 +1238,18 @@ fn formula(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = Formul
         .prop_map(|name| (name.to_owned(), name.to_owned()));
     // §9.2: xls writes no names.
     let names_weight = u32::from(!xls);
+    // §9.3: OpenFormula has no logical constants, so in ods a Bool is a
+    // call and reads back as one.
+    let ods = format == Format::Ods;
+    let booleans = cased(&["TRUE", "FALSE"]).prop_map(move |(text, upper)| {
+        let canonical = if ods { format!("{upper}()") } else { upper };
+        (text, canonical)
+    });
     let leaf = prop_oneof![
         1 => number_text(),
         1 => constant,
-        1 => cased(&["TRUE", "FALSE", "#N/A", "#DIV/0!", "#REF!"]),
+        1 => booleans,
+        1 => cased(&["#N/A", "#DIV/0!", "#REF!"]),
         1 => reference(format, prefixes),
         names_weight => names,
     ];
@@ -1447,10 +1453,26 @@ fn reference(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = Piec
         }),
     ];
     let sheet = prop::sample::select(prefixes);
+    let ods = format == Format::Ods;
     (sheet, area).prop_map(move |((written, read), (text, upper))| {
-        let prefix = if xls { read } else { written.clone() };
-        (format!("{written}{text}"), format!("{prefix}{upper}"))
+        // §9.3: in ods a 3D reference to one Cell reads back with the Cell
+        // once.
+        let three_d = read.contains(':');
+        let upper = match upper.split_once(':') {
+            Some((first, last)) if ods && three_d && first == last && is_cell(first) => {
+                first.to_owned()
+            }
+            _ => upper,
+        };
+        (format!("{written}{text}"), format!("{read}{upper}"))
     })
+}
+
+/// Whether `address` is one Cell, with a column and a row (`$A$1`), not a
+/// whole column or row.
+fn is_cell(address: &str) -> bool {
+    address.contains(|c: char| c.is_ascii_alphabetic())
+        && address.contains(|c: char| c.is_ascii_digit())
 }
 
 /// The text xls reads back for the area from column `c1` to `c2` and from

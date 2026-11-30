@@ -272,18 +272,28 @@ fn identifier_end(text: &str) -> usize {
 }
 
 /// The length of the error constant at the start of `text` (Part 4 §5.12):
-/// `#`, letters, digits and `/`, then `!` or `?` if there is one.
+/// `#`, letters and digits, then `!` or `?`, or `/` and a letter, or `/`, a
+/// digit and `!` or `?`, if there is one.
 fn error_end(text: &str) -> usize {
     let bytes = text.as_bytes();
+    let mark = |at: usize| bytes.get(at).is_some_and(|b| *b == b'!' || *b == b'?');
     let mut i = 1;
     while bytes
         .get(i)
-        .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'/' || *b == b'_')
+        .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
     {
         i += 1;
     }
-    if bytes.get(i).is_some_and(|b| *b == b'!' || *b == b'?') {
-        i += 1;
+    if mark(i) {
+        return i + 1;
+    }
+    if bytes.get(i) == Some(&b'/') {
+        if bytes.get(i + 1).is_some_and(u8::is_ascii_alphabetic) {
+            return i + 2;
+        }
+        if bytes.get(i + 1).is_some_and(u8::is_ascii_digit) && mark(i + 2) {
+            return i + 3;
+        }
     }
     i
 }
@@ -371,9 +381,15 @@ fn reference(inner: &str) -> Option<Reference> {
         (None, Some(Some(_))) => return None,
     };
     let mut area = first.1.to_owned();
-    // A 3D reference to one Cell repeats it, as cellstream and Excel write it.
+    // A 3D reference to one Cell repeats it, as cellstream and Excel write it;
+    // one whole column or row keeps both ends (`A:A`, `3:3`).
     let three_d = matches!(sheets, Some((_, Some(_))));
-    if let Some((_, address)) = last.filter(|(_, address)| !three_d || *address != first.1) {
+    let cell = |address: &str| {
+        address.contains(|c: char| c.is_ascii_alphabetic())
+            && address.contains(|c: char| c.is_ascii_digit())
+    };
+    let one_cell = |address: &str| three_d && address == first.1 && cell(address);
+    if let Some((_, address)) = last.filter(|(_, address)| !one_cell(address)) {
         area.push(':');
         area.push_str(address);
     }
