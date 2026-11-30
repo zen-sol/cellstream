@@ -17,7 +17,10 @@ use crate::sheet_name::same_sheet_name;
 use crate::temp::temp_file;
 use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
-use crate::{CellInput, Error, ErrorKind, Format, Location, Result, StyleId, Value, WriteOptions};
+use crate::{
+    CellInput, Date, Duration, Error, ErrorKind, Format, Location, Result, StyleId, Value,
+    WriteOptions,
+};
 
 /// The media type of an ods (ODF 1.4 Part 2 §3.3, Part 3 Appendix C).
 const MEDIA_TYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
@@ -345,6 +348,18 @@ impl<W: Write> Writer<W> {
                         " office:value-type=\"boolean\" office:boolean-value=\"{b}\""
                     );
                 }
+                Prepared::Date(text) => {
+                    let _ = write!(
+                        xml,
+                        " office:value-type=\"date\" office:date-value=\"{text}\""
+                    );
+                }
+                Prepared::Duration(text) => {
+                    let _ = write!(
+                        xml,
+                        " office:value-type=\"time\" office:time-value=\"{text}\""
+                    );
+                }
             }
             xml.push_str("/>");
             next_column = column + 1;
@@ -485,6 +500,10 @@ enum Prepared {
     /// The text of `office:value`.
     Number(String),
     Bool(bool),
+    /// The text of `office:date-value`.
+    Date(String),
+    /// The text of `office:time-value`.
+    Duration(String),
 }
 
 /// The content of `input` as a `table:table-cell` (spec §9.3).
@@ -507,10 +526,58 @@ fn prepare(input: &CellInput<'_>) -> Result<Prepared> {
         Value::Bool(b) => Prepared::Bool(b),
         Value::String(_) => return Err(not_implemented("Strings")),
         Value::Error(_) => return Err(not_implemented("Error Values")),
-        Value::Date(_) | Value::DateTime(_) | Value::Duration(_) => {
-            return Err(not_implemented("dates and durations"));
+        Value::Date(date) => Prepared::Date(date_text(date)),
+        Value::DateTime(moment) => {
+            let mut text = date_text(moment.date());
+            let _ = write!(
+                text,
+                "T{:02}:{:02}:{:02}",
+                moment.hour(),
+                moment.minute(),
+                moment.second()
+            );
+            push_fraction(&mut text, moment.microsecond());
+            Prepared::Date(text)
         }
+        Value::Duration(duration) => Prepared::Duration(duration_text(duration)),
     })
+}
+
+/// The `office:date-value` of `date`: `YYYY-MM-DD`, every year from 1 to
+/// 9999 (ODF 1.4 Part 3 §19.374, XML Schema `date`; spec §9.3).
+fn date_text(date: Date) -> String {
+    format!("{:04}-{:02}-{:02}", date.year(), date.month(), date.day())
+}
+
+/// Appends the fraction of a second of `micros` microseconds, without its
+/// trailing zeros, unless it is zero.
+fn push_fraction(text: &mut String, micros: u32) {
+    if micros != 0 {
+        let fraction = format!("{micros:06}");
+        text.push('.');
+        text.push_str(fraction.trim_end_matches('0'));
+    }
+}
+
+/// The `office:time-value` of `duration`: `[-]PThhHmmMss[.fraction]S`, the
+/// hours without limit (ODF 1.4 Part 3 §19.386, XML Schema `duration`; spec
+/// §9.3).
+fn duration_text(duration: Duration) -> String {
+    let micros = duration.as_micros();
+    let magnitude = micros.unsigned_abs();
+    let seconds = magnitude / 1_000_000;
+    let mut text = String::from(if micros < 0 { "-PT" } else { "PT" });
+    let _ = write!(
+        text,
+        "{:02}H{:02}M{:02}",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
+    );
+    // Below 1,000,000: it fits.
+    push_fraction(&mut text, (magnitude % 1_000_000) as u32);
+    text.push('S');
+    text
 }
 
 /// The error of a feature of the ods Writer that comes in a later step of
