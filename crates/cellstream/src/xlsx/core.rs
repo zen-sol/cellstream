@@ -2,15 +2,8 @@
 //! spec §5.6), with the elements in the order Excel writes them (fixture
 //! `properties.xlsx`).
 
-use std::io::{BufRead, BufReader, Read, Seek};
-
 use super::corrupt;
-use crate::iso8601;
-use crate::memory::{Charge, MemoryBudget};
-use crate::properties::xml::{Field, Layout};
-use crate::xml_reader::{XmlEvent, XmlReader};
-use crate::zip_source::ZipSource;
-use crate::{DocumentProperties, Location, Result};
+use crate::properties::xml::{Field, Keywords, Layout};
 
 /// The namespaces of the Core Properties part ([ECMA-376-2] Annex E).
 const CORE_NS: &str = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties";
@@ -39,125 +32,14 @@ pub(super) const CORE: Layout = Layout {
         (Field::Modified, "dcterms:modified"),
     ],
     date_attributes: " xsi:type=\"dcterms:W3CDTF\"",
+    keywords: Keywords::First,
+    corrupt,
 };
-
-/// The eight properties: namespace, local name, field (spec §5.6).
-const FIELDS: [(&str, &str); 8] = [
-    (DC_NS, "title"),
-    (DC_NS, "subject"),
-    (DC_NS, "creator"),
-    (CORE_NS, "keywords"),
-    (DC_NS, "description"),
-    (CORE_NS, "lastModifiedBy"),
-    (DCTERMS_NS, "created"),
-    (DCTERMS_NS, "modified"),
-];
-
-/// Reads the Document Properties of the Core Properties part `part`; a
-/// missing part gives none (spec §5.6).
-///
-/// # Errors
-///
-/// [`ErrorKind::Corrupt`] for a part that is not well formed;
-/// [`ErrorKind::MemoryBudgetExceeded`] if a property does not fit;
-/// [`ErrorKind::Io`] if reading fails.
-pub(super) fn read_properties<R: Read + Seek>(
-    zip: &mut ZipSource<R>,
-    part: &str,
-    budget: &mut MemoryBudget,
-) -> Result<DocumentProperties> {
-    let mut properties = DocumentProperties::default();
-    let Some(entry) = zip.entry(part)? else {
-        return Ok(properties);
-    };
-    let mut xml = XmlReader::new(BufReader::new(entry), part);
-    let mut texts: [Option<String>; 8] = Default::default();
-    let mut charge = Charge::default();
-    let read = parse_properties(&mut xml, part, &mut texts, &mut charge, budget);
-    xml.release(budget);
-    charge.clear(budget);
-    read?;
-    let [
-        title,
-        subject,
-        author,
-        keywords,
-        description,
-        last_modified_by,
-        created,
-        modified,
-    ] = texts;
-    properties.title = title;
-    properties.subject = subject;
-    properties.author = author;
-    properties.keywords = keywords;
-    properties.description = description;
-    properties.last_modified_by = last_modified_by;
-    // Spec §5.6: a date that cannot be read is none.
-    properties.created = created.as_deref().and_then(iso8601::instant);
-    properties.modified = modified.as_deref().and_then(iso8601::instant);
-    Ok(properties)
-}
-
-fn parse_properties<B: BufRead>(
-    xml: &mut XmlReader<B>,
-    part: &str,
-    texts: &mut [Option<String>; 8],
-    charge: &mut Charge,
-    budget: &mut MemoryBudget,
-) -> Result<()> {
-    let mut depth = 0_usize;
-    // The field being read, if it is the first of its kind.
-    let mut field: Option<usize> = None;
-    loop {
-        match xml.next(budget)? {
-            XmlEvent::Start(element) => {
-                depth += 1;
-                match depth {
-                    1 if !element.is(CORE_NS, "coreProperties") => {
-                        return Err(corrupt(part, "the root is not coreProperties"));
-                    }
-                    2 => {
-                        // Spec §9.1: of a repeated property the first counts.
-                        field = FIELDS
-                            .iter()
-                            .position(|(namespace, name)| element.is(namespace, name))
-                            .filter(|&at| texts.get(at).is_some_and(Option::is_none));
-                        if let Some(text) = field.and_then(|at| texts.get_mut(at)) {
-                            *text = Some(String::new());
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            XmlEvent::Text(piece) => {
-                if let Some(text) = field
-                    .and_then(|at| texts.get_mut(at))
-                    .and_then(Option::as_mut)
-                {
-                    charge.add(budget, piece.len()).map_err(|error| {
-                        error.with_location(Location::default().with_part(part))
-                    })?;
-                    text.reserve_exact(piece.len());
-                    text.push_str(&piece);
-                }
-            }
-            XmlEvent::End => {
-                if depth == 2 {
-                    field = None;
-                }
-                depth = depth.saturating_sub(1);
-            }
-            XmlEvent::Eof => return Ok(()),
-            XmlEvent::Other => {}
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ErrorKind, Timestamp};
+    use crate::{DocumentProperties, ErrorKind, Timestamp};
 
     #[test]
     fn dates_are_w3cdtf_in_utc() {

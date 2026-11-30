@@ -4,14 +4,21 @@
 //! other names and another order.
 
 use std::fmt::Write as _;
+use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::{DocumentProperties, Timestamp};
-use crate::Result;
+use crate::iso8601;
+use crate::memory::{Charge, MemoryBudget};
 use crate::xml::{check_xml_text, push_text};
+use crate::xml_reader::{Element, XmlEvent, XmlReader};
+use crate::zip_source::ZipSource;
+use crate::{Error, Location, Result};
 
 /// Where a File Format keeps the Document Properties in its XML part.
 pub(crate) struct Layout {
-    /// The root and the elements down to the parent of the properties.
+    /// The root and the elements down to the parent of the properties. In
+    /// reading another root is Corrupt; the properties in another element
+    /// below it are skipped.
     pub(crate) path: &'static [&'static str],
     /// The namespaces declared on the root: prefix and URI.
     pub(crate) namespaces: &'static [(&'static str, &'static str)],
@@ -22,6 +29,21 @@ pub(crate) struct Layout {
     pub(crate) properties: &'static [(Field, &'static str)],
     /// The attributes of the element of a date, each with its leading space.
     pub(crate) date_attributes: &'static str,
+    /// How the keywords are read.
+    pub(crate) keywords: Keywords,
+    /// The [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) error of the
+    /// File Format for a part and why.
+    pub(crate) corrupt: fn(&str, &str) -> Error,
+}
+
+/// How the element of [`Field::Keywords`] is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Keywords {
+    /// One element with all the keywords, like any other string.
+    First,
+    /// One element for each keyword: they join with `", "`, each trimmed,
+    /// and an empty one goes (spec §5.6).
+    Joined,
 }
 
 /// A field of [`DocumentProperties`].
@@ -54,6 +76,20 @@ impl Field {
             Self::LastModifiedBy => Value::Text(properties.last_modified_by.as_deref()),
             Self::Created => Value::Date(properties.created),
             Self::Modified => Value::Date(properties.modified),
+        }
+    }
+
+    /// The place of the field in [`Texts::fields`].
+    fn index(self) -> usize {
+        match self {
+            Self::Title => 0,
+            Self::Subject => 1,
+            Self::Author => 2,
+            Self::Keywords => 3,
+            Self::Description => 4,
+            Self::LastModifiedBy => 5,
+            Self::Created => 6,
+            Self::Modified => 7,
         }
     }
 }
@@ -113,6 +149,195 @@ impl Layout {
         }
         xml
     }
+
+    /// Reads the Document Properties of the part `part`; a missing part
+    /// gives none (spec §5.6). Of a repeated property the first counts, an
+    /// empty one is the empty string, the text of its children joins its
+    /// own; a date is W3CDTF in UTC, and one that cannot be read is none.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) for a part that is
+    /// not well formed or with another root;
+    /// [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
+    /// if a property does not fit; [`ErrorKind::Io`](crate::ErrorKind::Io) if
+    /// reading fails.
+    pub(crate) fn read<R: Read + Seek>(
+        &self,
+        zip: &mut ZipSource<R>,
+        part: &str,
+        budget: &mut MemoryBudget,
+    ) -> Result<DocumentProperties> {
+        let Some(entry) = zip.entry(part)? else {
+            return Ok(DocumentProperties::default());
+        };
+        let mut xml = XmlReader::new(BufReader::new(entry), part);
+        let mut texts = Texts::default();
+        let read = texts.parse(self, &mut xml, part, budget);
+        xml.release(budget);
+        texts.charge.clear(budget);
+        read?;
+        Ok(texts.properties())
+    }
+
+    /// `true` if `element` is the element named `name` in this layout.
+    fn is(&self, element: &Element<'_>, name: &str) -> bool {
+        let (prefix, local) = name.split_once(':').unwrap_or(("", name));
+        self.namespaces
+            .iter()
+            .any(|&(known, namespace)| known == prefix && element.is(namespace, local))
+    }
+}
+
+/// The texts of the properties read so far, in the Memory Budget.
+#[derive(Default)]
+struct Texts {
+    /// The text of each [`Field`], at its [`Field::index`].
+    fields: [Option<String>; 8],
+    /// The keywords joined so far, for [`Keywords::Joined`].
+    keywords: Option<String>,
+    /// The keyword being read, for [`Keywords::Joined`].
+    keyword: String,
+    charge: Charge,
+}
+
+/// The property being read.
+#[derive(Clone, Copy)]
+enum Open {
+    /// The first of its kind.
+    Field(Field),
+    /// A keyword of [`Keywords::Joined`].
+    Keyword,
+}
+
+impl Texts {
+    fn parse<B: BufRead>(
+        &mut self,
+        layout: &Layout,
+        xml: &mut XmlReader<B>,
+        part: &str,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let at = || Location::default().with_part(part);
+        // The depth of the properties, below the path.
+        let properties = layout.path.len().saturating_add(1);
+        let mut depth = 0_usize;
+        // How many elements of the path are open around the current one.
+        let mut inside = 0_usize;
+        let mut open: Option<Open> = None;
+        loop {
+            match xml.next(budget)? {
+                XmlEvent::Start(element) => {
+                    depth = depth.saturating_add(1);
+                    if let Some(name) = layout.path.get(depth.saturating_sub(1)) {
+                        if inside.saturating_add(1) == depth && layout.is(&element, name) {
+                            inside = depth;
+                        } else if depth == 1 {
+                            let local = name.split_once(':').map_or(*name, |(_, local)| local);
+                            return Err((layout.corrupt)(
+                                part,
+                                &format!("the root is not {local}"),
+                            ));
+                        }
+                    } else if depth == properties && inside == layout.path.len() {
+                        open = self.open(layout, &element);
+                    }
+                }
+                // Spec §5.6: the text of the children of a property joins
+                // its own.
+                XmlEvent::Text(piece) => {
+                    let text = match open {
+                        Some(Open::Field(field)) => {
+                            self.fields.get_mut(field.index()).and_then(Option::as_mut)
+                        }
+                        Some(Open::Keyword) => Some(&mut self.keyword),
+                        None => None,
+                    };
+                    if let Some(text) = text {
+                        self.charge
+                            .add(budget, piece.len())
+                            .map_err(|error| error.with_location(at()))?;
+                        text.reserve_exact(piece.len());
+                        text.push_str(&piece);
+                    }
+                }
+                XmlEvent::End => {
+                    if depth == properties
+                        && let Some(Open::Keyword) = open.take()
+                    {
+                        self.add_keyword(budget, part)?;
+                    }
+                    if inside == depth {
+                        inside = inside.saturating_sub(1);
+                    }
+                    depth = depth.saturating_sub(1);
+                }
+                XmlEvent::Eof => return Ok(()),
+                XmlEvent::Other => {}
+            }
+        }
+    }
+
+    /// The property `element` opens, if any.
+    fn open(&mut self, layout: &Layout, element: &Element<'_>) -> Option<Open> {
+        let &(field, _) = layout
+            .properties
+            .iter()
+            .find(|&&(_, name)| layout.is(element, name))?;
+        if field == Field::Keywords && layout.keywords == Keywords::Joined {
+            self.keyword.clear();
+            return Some(Open::Keyword);
+        }
+        let text = self.fields.get_mut(field.index())?;
+        // Spec §5.6, §9.1: of a repeated property the first counts.
+        if text.is_some() {
+            return None;
+        }
+        *text = Some(String::new());
+        Some(Open::Field(field))
+    }
+
+    /// Joins the keyword read to the others with ", ", trimmed; an empty
+    /// one goes (spec §5.6, user decision in 6.14).
+    fn add_keyword(&mut self, budget: &mut MemoryBudget, part: &str) -> Result<()> {
+        let keywords = self.keywords.get_or_insert_with(String::new);
+        let keyword = self.keyword.trim();
+        if keyword.is_empty() {
+            return Ok(());
+        }
+        let separator = if keywords.is_empty() { "" } else { ", " };
+        self.charge
+            .add(budget, separator.len() + keyword.len())
+            .map_err(|error| error.with_location(Location::default().with_part(part)))?;
+        keywords.push_str(separator);
+        keywords.push_str(keyword);
+        Ok(())
+    }
+
+    /// The properties read; a date that cannot be read is none (spec §5.6).
+    fn properties(self) -> DocumentProperties {
+        let [
+            title,
+            subject,
+            author,
+            keywords,
+            description,
+            last_modified_by,
+            created,
+            modified,
+        ] = self.fields;
+        DocumentProperties {
+            title,
+            subject,
+            author,
+            // Only one of the two is read, after `Layout::keywords`.
+            keywords: self.keywords.or(keywords),
+            description,
+            last_modified_by,
+            created: created.as_deref().and_then(iso8601::instant),
+            modified: modified.as_deref().and_then(iso8601::instant),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -131,6 +356,8 @@ mod tests {
             (Field::Keywords, "p:keywords"),
         ],
         date_attributes: " p:type=\"date\"",
+        keywords: Keywords::First,
+        corrupt: |_, why| Error::new(ErrorKind::Corrupt, why),
     };
 
     #[test]
