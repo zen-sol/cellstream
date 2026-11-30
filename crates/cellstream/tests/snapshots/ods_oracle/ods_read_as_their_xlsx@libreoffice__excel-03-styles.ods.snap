@@ -108,8 +108,6 @@ input_file: crates/cellstream/tests/files/libreoffice/excel-03-styles.ods
 [locked]
 0!B25 - → Some(true)
 [number_format]
-0!B95 Some("0.00") → -
-0!C95 Some("0.00") → -
 0!B102 Some("mm\\-dd\\-yy") → Some("mm-dd-yy")
 0!C102 Some("mm\\-dd\\-yy") → Some("mm-dd-yy")
 0!B103 Some("mm-dd-yy") → Some("m/d/yyyy")

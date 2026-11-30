@@ -181,6 +181,43 @@ fn cells_have_the_style_they_name() {
     assert_eq!(rows.iter().map(Row::index).collect::<Vec<_>>(), [0, 2]);
 }
 
+// Spec §9.3 (user decision in 6.15): the data styles of the
+// `office:automatic-styles` of `styles.xml` count too, as LibreOffice cites
+// them from `content.xml`; one of `content.xml` with the same name wins.
+#[test]
+fn data_styles_of_the_automatic_styles_of_styles_xml_count() {
+    let data_style = |name: &str, places: u8| {
+        format!(
+            r#"<number:number-style xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" style:name="{name}"><number:number number:decimal-places="{places}" number:min-integer-digits="1"/></number:number-style>"#
+        )
+    };
+    let part = format!(
+        r#"<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"><office:styles/><office:automatic-styles>{}{}</office:automatic-styles></office:document-styles>"#,
+        data_style("N2", 2),
+        data_style("N3", 3)
+    );
+    let automatic = format!(
+        r#"{}<style:style style:name="ce1" style:family="table-cell" style:data-style-name="N2"/><style:style style:name="ce2" style:family="table-cell" style:data-style-name="N3"/>"#,
+        data_style("N3", 1)
+    );
+    let tables = table(
+        "S",
+        r#"<table:table-row><table:table-cell table:style-name="ce1" office:value-type="float" office:value="1"/><table:table-cell table:style-name="ce2" office:value-type="float" office:value="1"/></table:table-row>"#,
+    );
+    let file = package_with(&automatic, &tables, &[("styles.xml", &part)]);
+    let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let styles: Vec<_> = rows(&mut reader).unwrap()[0]
+        .cells()
+        .map(|(_, cell)| cell.style())
+        .collect();
+    let formats: Vec<_> = styles
+        .into_iter()
+        .map(|style| reader.style(style).number_format.clone())
+        .collect();
+    assert_eq!(formats, [Some("0.00".to_owned()), Some("0.0".to_owned())]);
+}
+
 // Spec §9.3 (Q8): a float, percentage or currency without a readable
 // `office:value`, or a boolean other than true/false/1/0, is broken, at its
 // Cell; spec §8.3: the error poisons the Reader.

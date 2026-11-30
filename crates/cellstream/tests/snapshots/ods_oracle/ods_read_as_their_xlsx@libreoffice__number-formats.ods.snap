@@ -3,10 +3,6 @@ source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/number-formats.ods
 ---
 [number_format]
-0!C3 Some("0.00") → -
-0!D3 Some("0.00") → -
-0!E3 Some("0.00") → -
-0!F3 Some("0.00") → -
 0!C18 Some("#\\ ?/4") → Some("# ?/4")
 0!D18 Some("#\\ ?/4") → Some("# ?/4")
 0!E18 Some("#\\ ?/4") → Some("# ?/4")
@@ -115,10 +111,10 @@ input_file: crates/cellstream/tests/files/libreoffice/number-formats.ods
 0!D75 Some("[$-411]yyyy\"年\"m\"月\"d\"日\"") → Some("[$-411]yyyy\\年m\\月d\\日")
 0!E75 Some("[$-411]yyyy\"年\"m\"月\"d\"日\"") → Some("[$-411]yyyy\\年m\\月d\\日")
 0!F75 Some("[$-411]yyyy\"年\"m\"月\"d\"日\"") → Some("[$-411]yyyy\\年m\\月d\\日")
-0!C76 Some("[$]0.00") → -
-0!D76 Some("[$]0.00") → -
-0!E76 Some("[$]0.00") → -
-0!F76 Some("[$]0.00") → -
+0!C76 Some("[$]0.00") → Some("0.00")
+0!D76 Some("[$]0.00") → Some("0.00")
+0!E76 Some("[$]0.00") → Some("0.00")
+0!F76 Some("[$]0.00") → Some("0.00")
 0!C77 Some("[$€-410]\\ #,##0.00") → Some("[$€-410] #,##0.00")
 0!D77 Some("[$€-410]\\ #,##0.00") → Some("[$€-410] #,##0.00")
 0!E77 Some("[$€-410]\\ #,##0.00") → Some("[$€-410] #,##0.00")
