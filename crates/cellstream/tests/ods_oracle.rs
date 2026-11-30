@@ -249,6 +249,11 @@ fn ods_read_as_their_xlsx() {
     settings.bind(|| {
         insta::glob!("files", "{excel,libreoffice}/*.ods", |ods| {
             let name = ods.file_stem().unwrap().to_str().unwrap();
+            // Written by cellstream and resaved by Excel: they have no xlsx,
+            // and `ods_checklist.rs` compares them with what was written.
+            if name.starts_with("excel-") {
+                return;
+            }
             let xlsx = ods.parent().unwrap().join(format!("../excel/{name}.xlsx"));
             assert!(xlsx.exists(), "{} has no xlsx", ods.display());
             insta::assert_snapshot!(differences(&facts(&xlsx), &facts(ods)));
