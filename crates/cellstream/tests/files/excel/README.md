@@ -60,6 +60,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `excel-01-…` a `excel-10-…` | xlsx | I file della checklist della Fase 2 scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse, salvati da `C:\cellstream-fixtures\`); esclusi `08-…-128` (Excel lo ripara) e `10-…-x000D` (uguale all'altro `10`) | Rilettura dal lettore xlsx della Fase 4: confronto con quanto scritto |
 | `excel-rgdb-overflow.xls` | xls | Tre righe; nella prima `=REPT("€",32767)` con il Cached Result, 65.613 byte di Cell: scritto da cellstream (con `rgdb` saturato a 0xFFFF, che Excel apre senza riparazione) e risalvato da Excel 16.0.20527 (informazioni personali rimosse) | `rgdb` del `DBCell` oltre 65.535 ([#165](https://github.com/zen-sol/cellstream/issues/165)): Excel scrive 0 |
 | `excel-11-…` a `excel-16-…` | xlsx | I file della checklist della Fase 3 (Formule) scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse, salvati da `C:\cellstream-fixtures\`), comprese le copie da 65 livelli e con la costante da 256 caratteri, che Excel apre; esclusi 8.193 caratteri, 256 argomenti e `_xlpm.`, che Excel ripara | Rilettura delle Formule dal lettore xlsx della Fase 4: `_xlpm.`, `_xlfn._LONGTEXT`, `calcChain.xml` |
+| `excel-01-…` a `excel-11-…` | ods | I sei file della checklist della Fase 6 (`01`, `02`, `03`, `05`, `06`, `11`) scritti da cellstream, aperti e risalvati da Excel 16.0.20625 con `make-fixtures.ps1 -Only ods-checklist` (utente `cellstream`, informazioni personali rimosse tranne in `01`, salvati da `C:\cellstream-fixtures\checklist-ods`); log in `generation-log-ods-checklist.json` | Rilettura dal lettore ods: confronto con quanto scritto (6.24d) |
 
 ## Fatti ricavati dalle fixture
 
@@ -442,3 +443,12 @@ Tutto finisce nel campo `odsChecklist` di `generation-log-ods-checklist.json`. P
 Verificati prima con LibreOffice 26.8 (ricalcolo all'apertura): in `11-formulas.ods` tutti i controlli danno `ok` tranne `=SUM(TRANSPOSE(data!A1:A3))`, che LibreOffice calcola 6 come negli xls e negli xlsx; il foglio *Recalc* mostra 2.
 
 Si committano le copie `excel-` dei file che Excel apre senza riparazione, insieme al log, dopo aver cercato a mano nelle parti decompresse anche il nome e il cognome dell'utente.
+
+**Esito** (2026-11-30, Excel per Microsoft 365, build 16.0.20625, `generation-log-ods-checklist.json`):
+- Excel apre tutti e sei i file senza rifiuti né rapporti di riparazione, e il titolo della finestra è il nome del file;
+- `01`: le Document Properties si leggono come scritte, con le date nell'ora locale;
+- `02`: tutti i Value come scritti, tranne due casi. Il TAB (`<text:tab/>`) diventa uno spazio, e Excel lo risalva così. La Duration negativa (`-PT01H00M00S`) diventa `#VALUE!`, risalvata come `of:=#VALUE!`. LibreOffice rilegge entrambi i casi come scritti. Decisione dell'utente: per la Duration si resta sulla forma di §9.3 e si sonda ([#433](https://github.com/zen-sol/cellstream/issues/433)). Gli Error Value costanti si mostrano come Formula (`=#N/A`);
+- `05`: larghezze in pixel uguali a quelle di `column-widths-calibri11`, 15,5 caratteri mostrati 15,57;
+- `06`: `A1:D1` e `A10:Z2000` unite;
+- `11`: tutti i controlli danno `ok`, all'apertura e dopo `CalculateFull`, compreso `=SUM(TRANSPOSE(data!A1:A3))` (`#VALUE!`). Il foglio *Recalc* mostra 2, cioè Excel ricalcola all'apertura;
+- nessuna copia contiene nome, cognome o account dell'utente; `dc:creator` è `cellstream`.

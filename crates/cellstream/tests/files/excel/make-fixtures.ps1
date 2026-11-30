@@ -1545,9 +1545,15 @@ function Build-OdsChecklist {
         $result['sheets'] = @($wb.Worksheets | ForEach-Object Name)
         switch -Wildcard ($name) {
             '01-*' {
+                # Through IDispatch, as in Build-Properties.
+                $builtin = $wb.BuiltinDocumentProperties
+                $flags = [Reflection.BindingFlags]
                 $props = [ordered]@{}
                 foreach ($p in 'Title', 'Subject', 'Author', 'Keywords', 'Comments', 'Last Author', 'Creation Date', 'Last Save Time') {
-                    try { $props[$p] = "$($wb.BuiltinDocumentProperties.Item($p).Value)" } catch { $props[$p] = '(unset)' }
+                    try {
+                        $item = [System.__ComObject].InvokeMember('Item', $flags::GetProperty, $null, $builtin, @($p))
+                        $props[$p] = "$([System.__ComObject].InvokeMember('Value', $flags::GetProperty, $null, $item, $null))"
+                    } catch { $props[$p] = "(unset: $($_.Exception.InnerException.Message))" }
                 }
                 $result['properties'] = $props
             }
