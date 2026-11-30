@@ -24,6 +24,8 @@ pub(crate) struct DataStyles {
     styles: BTreeMap<String, Style>,
     /// The bytes of `styles` in the Memory Budget.
     charge: Charge,
+    /// The part being read, counted from 0.
+    part: u8,
 }
 
 /// One data style: its section, `None` if the translator cannot read it,
@@ -33,6 +35,8 @@ pub(crate) struct DataStyles {
 struct Style {
     section: Option<String>,
     maps: Vec<(String, String)>,
+    /// The part it was read from.
+    part: u8,
 }
 
 /// The element that opens a data style, with what the translator needs of
@@ -161,6 +165,16 @@ impl DataStyles {
                 XmlEvent::Other | XmlEvent::Eof => {}
             }
         }
+        // ODF 1.4 Part 3 §19.502.2: one name per family. Within a part the
+        // first wins; a part read later wins over an earlier one (spec §9.3,
+        // user decisions in 6.15 and 6.25).
+        if self
+            .styles
+            .get(&opening.name)
+            .is_some_and(|style| style.part == self.part)
+        {
+            return Ok(());
+        }
         let section = section(&nodes, &opening);
         let bytes = maps
             .iter()
@@ -169,8 +183,22 @@ impl DataStyles {
             + opening.name.len()
             + section.as_ref().map_or(0, String::len);
         self.charge.add(budget, bytes)?;
-        self.styles.insert(opening.name, Style { section, maps });
+        let part = self.part;
+        self.styles.insert(
+            opening.name,
+            Style {
+                section,
+                maps,
+                part,
+            },
+        );
         Ok(())
+    }
+
+    /// Starts the data styles of the next part: they win over those read
+    /// so far.
+    pub(crate) fn next_part(&mut self) {
+        self.part = self.part.saturating_add(1);
     }
 
     /// The Number Format of the data style `name`, `General` for a style

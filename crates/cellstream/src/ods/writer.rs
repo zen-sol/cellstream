@@ -26,7 +26,7 @@ use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::temp_file;
 use crate::xml::{check_xml_text, push_attribute, push_text};
-use crate::zip_archive::ZipArchive;
+use crate::zip_archive::{MAX_ENTRY_LEN, ZipArchive};
 use crate::{
     CellInput, CellRange, Date, DocumentProperties, Duration, Error, ErrorKind, ErrorValue, Format,
     Location, Result, Style, StyleFidelity, StyleId, Value, WriteOptions,
@@ -110,6 +110,8 @@ pub struct Writer<W: Write> {
     budget: MemoryBudget,
     /// The body of `content.xml`: the `table:table` of the Sheets.
     body: BufWriter<File>,
+    /// The bytes written to `body`.
+    body_len: u64,
     /// The names of the Sheets, the current one last.
     sheets: Vec<String>,
     current: Option<Sheet>,
@@ -210,6 +212,7 @@ impl<W: Write> Writer<W> {
             rename: None,
             budget,
             body: BufWriter::new(temp_file(&dir)?),
+            body_len: 0,
             sheets: Vec::new(),
             current: None,
             row: String::new(),
@@ -459,7 +462,8 @@ impl<W: Write> Writer<W> {
     /// Error Value outside the 7 codes of OpenFormula, or a Formula outside
     /// the grammar of Canonical Formula Syntax or with `#GETTING_DATA`;
     /// [`ErrorKind::LimitExceeded`] also for a Formula beyond the limits of
-    /// Excel; [`ErrorKind::Io`] if writing
+    /// Excel, or for the row that would bring `content.xml` to 4 GiB
+    /// uncompressed, which leaves the Writer usable; [`ErrorKind::Io`] if writing
     /// the temporary file fails.
     pub fn add_row<'a>(
         &mut self,
@@ -565,16 +569,14 @@ impl<W: Write> Writer<W> {
         }
         let write = !prepared.is_empty() || merged;
         if write {
-            self.fill_rows(row)?;
-            let active = self.current.as_mut().map_or_else(Vec::new, |sheet| {
-                sheet.reach(row);
-                std::mem::take(&mut sheet.active)
-            });
-            self.serialize_row(row, &prepared, &active);
-            if let Some(sheet) = self.current.as_mut() {
-                sheet.active = active;
-            }
-            self.write_row_buffer()?;
+            // The row that would bring the body to 4 GiB names itself.
+            self.write_checked_row(row, &prepared).map_err(|error| {
+                if error.kind() == ErrorKind::LimitExceeded {
+                    error.with_location(location.with_part(super::CONTENT))
+                } else {
+                    error
+                }
+            })?;
         }
         if let Some(sheet) = self.current.as_mut() {
             sheet.last_row = Some(row);
@@ -583,6 +585,20 @@ impl<W: Write> Writer<W> {
             }
         }
         Ok(())
+    }
+
+    /// Writes row `row`, its Cells checked, after the rows before it.
+    fn write_checked_row(&mut self, row: u32, prepared: &[(u16, CellName, Ready)]) -> Result<()> {
+        self.fill_rows(row)?;
+        let active = self.current.as_mut().map_or_else(Vec::new, |sheet| {
+            sheet.reach(row);
+            std::mem::take(&mut sheet.active)
+        });
+        self.serialize_row(row, prepared, &active);
+        if let Some(sheet) = self.current.as_mut() {
+            sheet.active = active;
+        }
+        self.write_row_buffer()
     }
 
     /// Writes the rows from the first the table does not hold yet up to
@@ -639,6 +655,8 @@ impl<W: Write> Writer<W> {
             xml.push_str("</table:table-row>");
             self.write_row_buffer()?;
             row += count;
+            // A row refused at 4 GiB leaves the rows written so far.
+            sheet.next_row = row;
         }
         sheet.next_row = sheet.next_row.max(until);
         Ok(())
@@ -684,10 +702,30 @@ impl<W: Write> Writer<W> {
         xml.push_str("</table:table-row>");
     }
 
+    /// Writes `bytes` to the body.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::LimitExceeded`] if the body would reach 4 GiB, the most
+    /// in a ZIP entry without Zip64 (spec §9.3, user decision in 6.25), with
+    /// nothing written; [`ErrorKind::Io`] if writing fails.
     fn write_body(&mut self, bytes: &[u8]) -> Result<()> {
-        self.body
-            .write_all(bytes)
-            .map_err(|source| Error::io("cannot write the temporary file of content.xml", source))
+        let total = u64::try_from(bytes.len())
+            .ok()
+            .and_then(|len| self.body_len.checked_add(len))
+            .filter(|&total| total <= MAX_ENTRY_LEN)
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorKind::LimitExceeded,
+                    "content.xml would reach 4 GiB uncompressed, the most without Zip64",
+                )
+                .with_location(self.location().with_part(super::CONTENT))
+            })?;
+        self.body.write_all(bytes).map_err(|source| {
+            Error::io("cannot write the temporary file of content.xml", source)
+        })?;
+        self.body_len = total;
+        Ok(())
     }
 
     /// Writes the Workbook to the sink and returns it.
@@ -1307,4 +1345,30 @@ fn duration_text(duration: Duration) -> String {
     push_fraction(&mut text, (magnitude % 1_000_000) as u32);
     text.push('S');
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn number(value: f64) -> Vec<(u16, CellInput<'static>)> {
+        vec![(0, CellInput::new(Value::Number(value)))]
+    }
+
+    // Spec §9.3 (user decision in 6.25): `add_row` refuses the row that
+    // would bring the body of `content.xml` to 4 GiB, like xlsx (§9.1).
+    #[test]
+    fn add_row_refuses_the_row_past_4_gib() {
+        let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+        writer.start_sheet("Data", &[]).unwrap();
+        writer.add_row(0, number(1.0), None).unwrap();
+        writer.body_len = MAX_ENTRY_LEN - 10;
+        let error = writer.add_row(1, number(2.0), None).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        assert_eq!(error.location().sheet(), Some("Data"));
+        assert_eq!(error.location().row(), Some(1));
+        // Not poisoned: the next row gets the same answer, not Usage.
+        let again = writer.add_row(2, number(3.0), None).unwrap_err();
+        assert_eq!(again.kind(), ErrorKind::LimitExceeded);
+    }
 }

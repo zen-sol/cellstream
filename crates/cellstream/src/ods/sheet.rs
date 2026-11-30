@@ -193,8 +193,11 @@ impl CellText {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let Some(paragraph) = self.paragraph.as_mut() else {
-            // §5.1.3 text:p, the paragraphs of the Cell, joined by LF.
-            if depth == cell_depth + 1 && element.is(TEXT_NS, "p") {
+            // §5.1.3 text:p, the paragraphs of the Cell, joined by LF; a
+            // §5.1.2 text:h heading is one too (spec §9.3, user decision in
+            // 6.25), and the paragraphs of a §5.3 text:list do not count.
+            let paragraph = element.is(TEXT_NS, "p") || element.is(TEXT_NS, "h");
+            if depth == cell_depth + 1 && paragraph {
                 if self.paragraphs > 0 {
                     self.charge.push_str(&mut self.text, "\n", budget)?;
                 }
@@ -880,13 +883,16 @@ fn cell_value<'a>(state: &'a CellState, text: &'a str) -> Result<Value<'a>> {
         },
         // §19.374 office:date-value.
         Some("date") => {
+            // Spec §9.3 (user decision in 6.25): without the white space
+            // around, which XML Schema collapses, like the other values.
             let text = state.date.as_deref().unwrap_or_default();
-            date_value(text).ok_or_else(|| broken(format!("the date {text:?} cannot be read")))?
+            date_value(text.trim())
+                .ok_or_else(|| broken(format!("the date {text:?} cannot be read")))?
         }
         // §19.386 office:time-value.
         Some("time") => {
             let text = state.time.as_deref().unwrap_or_default();
-            let duration = duration_value(text)
+            let duration = duration_value(text.trim())
                 .ok_or_else(|| broken(format!("the duration {text:?} cannot be read")))?;
             Value::Duration(duration)
         }

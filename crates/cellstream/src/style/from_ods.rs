@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use crate::ods::length::Length;
 use crate::ods::{FO_NS, LOEXT_NS, STYLE_NS};
 use crate::xml_reader::{Attributes, Element};
-use crate::{Border, BorderStyle, Borders, Color, HAlign, Result, Style, Underline, VAlign};
+use crate::{
+    Border, BorderStyle, Borders, Color, Error, ErrorKind, HAlign, Result, Style, Underline, VAlign,
+};
 
 /// The namespace of the properties that ODF takes from SVG.
 const SVG_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0";
@@ -244,8 +246,20 @@ impl Properties {
         }
         if let Some(size) = element.attribute(Some(FO_NS), "font-size")? {
             // §20.190: a length, or a percentage of the parent, which is
-            // ignored.
-            if let Some(points) = points(&size).filter(|&points| points > 0.0) {
+            // ignored; anything else, or a length not above 0, is broken,
+            // as `sz` of xlsx (spec §9.1, §9.3, user decision in 6.25).
+            let percentage = size
+                .strip_suffix('%')
+                .is_some_and(|number| number.parse::<f64>().is_ok());
+            if !percentage {
+                let points = points(&size)
+                    .filter(|&points| points > 0.0)
+                    .ok_or_else(|| {
+                        Error::new(
+                            ErrorKind::Corrupt,
+                            format!("the ods is broken: the font size {size:?} cannot be read"),
+                        )
+                    })?;
                 font.size = Some(points);
             }
         }
@@ -462,18 +476,22 @@ mod tests {
 
     /// The Style of the elements of properties `xml`, applied in order.
     fn read_with(xml: &str, faces: &BTreeMap<String, String>) -> Style {
+        try_read(xml, faces).unwrap()
+    }
+
+    fn try_read(xml: &str, faces: &BTreeMap<String, String>) -> Result<Style> {
         let part = format!("<style:style{NAMESPACES}>{xml}</style:style>");
         let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
         let mut reader = XmlReader::new(part.as_bytes(), "content.xml");
         let mut properties = Properties::default();
         loop {
             match reader.next(&mut budget).unwrap() {
-                XmlEvent::Start(element) => properties.apply(&element, faces).unwrap(),
+                XmlEvent::Start(element) => properties.apply(&element, faces)?,
                 XmlEvent::Eof => break,
                 _ => {}
             }
         }
-        properties.style()
+        Ok(properties.style())
     }
 
     fn read(xml: &str) -> Style {
@@ -554,13 +572,16 @@ mod tests {
         assert_eq!(style.font.bold, None);
         assert_eq!(style.font.name.as_deref(), Some("Missing"));
         assert_eq!(style.font.size, None);
-        // User decision (6.25 R4): a size is an ODF length as the schema
-        // writes it, without `+` or a space before the unit.
-        for size in ["+12pt", "12 pt", "0pt", "-1pt"] {
-            let style = read(&format!(
-                r#"<style:text-properties fo:font-size="{size}"/>"#
-            ));
-            assert_eq!(style.font.size, None, "{size}");
+        // User decisions (6.25 R4, Q6): a size is an ODF length as the
+        // schema writes it, without `+` or a space before the unit; one
+        // that is not, or not above 0, is broken, as `sz` of xlsx (spec
+        // §9.1, §9.3).
+        for size in ["+12pt", "12 pt", "0pt", "-1pt", "big", "1e999pt", ""] {
+            let read = try_read(
+                &format!(r#"<style:text-properties fo:font-size="{size}"/>"#),
+                &BTreeMap::new(),
+            );
+            assert_eq!(read.unwrap_err().kind(), ErrorKind::Corrupt, "{size}");
         }
         for (families, name) in [
             ("'Liberation Sans', serif", Some("Liberation Sans")),
@@ -1097,9 +1118,9 @@ mod tests {
                 crate::xml::push_attribute(&mut attributes, value);
                 attributes.push('"');
             }
-            let _ = read(&format!(
+            let _ = try_read(&format!(
                 "<style:table-cell-properties{attributes}/><style:paragraph-properties{attributes}/><style:text-properties{attributes}/>"
-            ));
+            ), &BTreeMap::new());
             let _ = face(&format!(r#"<style:font-face style:name="N" svg:font-family="{}"/>"#, values[0].replace(['"', '&', '<'], "")));
         }
     }
