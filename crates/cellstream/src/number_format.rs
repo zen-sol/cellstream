@@ -85,33 +85,60 @@ pub(crate) fn validate(format: &str) -> Result<()> {
     })
 }
 
-/// One token of a section.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// One token of a section, with what it holds: [`check`] looks at the
+/// tokens, the ods data style (`ods.rs`) at what they hold too.
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Token {
-    /// Quoted text, an escaped character, `*x`, `_x` or an unquoted literal
-    /// character of ECMA-376 18.8.31.
-    Literal,
-    Color,
-    Condition,
-    Locale,
-    /// `[h]`, `[m]` or `[s]` with the letter repeated.
-    AbsoluteTime(u8),
+    /// Text shown as it is: quoted, after `\`, or an unquoted literal
+    /// character of ECMA-376 18.8.31. `_x`, the room of a character, is a
+    /// space (Q26).
+    Literal(String),
+    /// `*x`, the character that fills the width of the Cell (Q26).
+    Fill(char),
+    /// `[Red]` or `[Color7]`: the text inside the brackets.
+    Color(String),
+    /// `[>100]`: the operator as Excel writes it and the number.
+    Condition {
+        operator: &'static str,
+        number: String,
+    },
+    /// `[$symbol-LCID]`: the text after `$`, never empty.
+    Locale(String),
+    /// `[h]`, `[mm]`, `[ss]`...: an elapsed time, its unit and its length.
+    Elapsed(char, usize),
     /// `0`, `#` or `?`.
-    Placeholder(u8),
+    Placeholder(char),
     Dot,
     Comma,
     Percent,
-    /// `E+` or `E-`.
-    Exponent,
+    /// `E+` or `E-`, with its sign.
+    Exponent(char),
     /// `1` to `9`, only in a fraction denominator.
-    Digit,
+    Digit(char),
     Slash,
-    /// `y`, `m`, `d`, `h` or `s`.
-    DateTime(u8),
-    AmPm,
+    /// A run of `y`, `m`, `d`, `h` or `s`: the unit and its length.
+    DateTime(char, usize),
+    /// `AM/PM`, or `A/P` in any case (`short`).
+    AmPm {
+        short: bool,
+    },
+    /// `@`, the text of the Cell.
     At,
     General,
 }
+
+/// The 8 colours a Number Format names ([MS-XLS] 2.4.126 `NFPartColor`),
+/// with the `#RRGGBB` Excel writes for them in `number-formats.ods`.
+const COLORS: [(&str, &str); 8] = [
+    ("Black", "#000000"),
+    ("Blue", "#0000FF"),
+    ("Cyan", "#00FFFF"),
+    ("Green", "#00FF00"),
+    ("Magenta", "#FF00FF"),
+    ("Red", "#FF0000"),
+    ("White", "#FFFFFF"),
+    ("Yellow", "#FFFF00"),
+];
 
 /// What a section is, once its tokens are known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -260,28 +287,36 @@ fn tokenize(section: &str) -> std::result::Result<Vec<Token>, String> {
                 if len == 2 {
                     return Err("a quoted text is empty".into());
                 }
-                (Token::Literal, len)
+                (Token::Literal(rest[1..len - 1].iter().collect()), len)
             }
-            '\\' | '*' | '_' => (Token::Literal, hidden()?),
+            '\\' | '*' | '_' => {
+                let len = hidden()?;
+                let token = match c {
+                    '\\' => Token::Literal(rest[1].to_string()),
+                    '*' => Token::Fill(rest[1]),
+                    _ => Token::Literal(" ".into()),
+                };
+                (token, len)
+            }
             '[' => {
                 let len = hidden()?;
                 let inside: String = rest[1..len - 1].iter().collect();
                 (bracket(&inside)?, len)
             }
             'E' => match rest.get(1) {
-                Some('+' | '-') => (Token::Exponent, 2),
+                Some(&sign @ ('+' | '-')) => (Token::Exponent(sign), 2),
                 _ => return Err("E must be followed by + or -".into()),
             },
             'G' if starts_with(rest, "General") => (Token::General, 7),
-            'A' if starts_with(rest, "AM/PM") => (Token::AmPm, 5),
+            'A' if starts_with(rest, "AM/PM") => (Token::AmPm { short: false }, 5),
             // INTL-AMPM: "A/P" is a quoted ABNF string, so any case.
             'A' | 'a'
                 if rest.len() >= 3 && rest[1] == '/' && rest[2].eq_ignore_ascii_case(&'P') =>
             {
-                (Token::AmPm, 3)
+                (Token::AmPm { short: true }, 3)
             }
-            '0' | '#' | '?' => (Token::Placeholder(c as u8), 1),
-            '1'..='9' => (Token::Digit, 1),
+            '0' | '#' | '?' => (Token::Placeholder(c), 1),
+            '1'..='9' => (Token::Digit(c), 1),
             '.' => (Token::Dot, 1),
             ',' => (Token::Comma, 1),
             '%' => (Token::Percent, 1),
@@ -298,11 +333,11 @@ fn tokenize(section: &str) -> std::result::Result<Vec<Token>, String> {
                 if !allowed {
                     return Err(format!("{len} {c:?} in a row is not a date or time part"));
                 }
-                (Token::DateTime(c as u8), len)
+                (Token::DateTime(c, len), len)
             }
             // ECMA-376 18.8.31: shown as they are, without quotes.
             '$' | '-' | '+' | '(' | ')' | ':' | '!' | '^' | '&' | '\'' | '~' | '{' | '}' | '<'
-            | '>' | '=' | ' ' => (Token::Literal, 1),
+            | '>' | '=' | ' ' => (Token::Literal(c.to_string()), 1),
             other => return Err(format!("{other:?} must be quoted or escaped")),
         };
         tokens.push(token);
@@ -317,11 +352,8 @@ fn starts_with(chars: &[char], text: &str) -> bool {
 
 /// The token of a `[...]` part: colour, condition, locale or absolute time.
 fn bracket(inside: &str) -> std::result::Result<Token, String> {
-    const COLORS: [&str; 8] = [
-        "Black", "Blue", "Cyan", "Green", "Magenta", "Red", "White", "Yellow",
-    ];
-    if COLORS.contains(&inside) {
-        return Ok(Token::Color);
+    if COLORS.iter().any(|&(name, _)| name == inside) {
+        return Ok(Token::Color(inside.into()));
     }
     if let Some(n) = inside.strip_prefix("Color") {
         // NFPart1To56: 1 to 56 without leading zeros.
@@ -329,7 +361,7 @@ fn bracket(inside: &str) -> std::result::Result<Token, String> {
             && n.parse::<u8>().is_ok_and(|n| (1..=56).contains(&n))
             && n.chars().all(|c| c.is_ascii_digit());
         return if valid {
-            Ok(Token::Color)
+            Ok(Token::Color(inside.into()))
         } else {
             Err(format!("[{inside}] is not a colour from Color1 to Color56"))
         };
@@ -338,20 +370,23 @@ fn bracket(inside: &str) -> std::result::Result<Token, String> {
         return if locale.is_empty() {
             Err("[$] has no locale".into())
         } else {
-            Ok(Token::Locale)
+            Ok(Token::Locale(locale.into()))
         };
     }
     if let Some(first) = inside.chars().next()
         && matches!(first, 'h' | 'm' | 's')
         && inside.chars().all(|c| c == first)
     {
-        return Ok(Token::AbsoluteTime(first as u8));
+        return Ok(Token::Elapsed(first, inside.chars().count()));
     }
-    let number = ["<=", "<>", ">=", "<", ">", "="]
-        .iter()
-        .find_map(|op| inside.strip_prefix(op));
-    match number {
-        Some(number) if is_condition_number(number) => Ok(Token::Condition),
+    let condition = ["<=", "<>", ">=", "<", ">", "="]
+        .into_iter()
+        .find_map(|operator| Some((operator, inside.strip_prefix(operator)?)));
+    match condition {
+        Some((operator, number)) if is_condition_number(number) => Ok(Token::Condition {
+            operator,
+            number: number.into(),
+        }),
         Some(_) => Err(format!("[{inside}] has no valid number in its condition")),
         None => Err(format!(
             "[{inside}] is not a colour, a condition, a locale or a time"
@@ -382,23 +417,25 @@ fn classify(tokens: &[Token]) -> std::result::Result<Section, String> {
     let mut locale = false;
     let mut started = false;
     let mut content = Vec::new();
-    for &token in tokens {
+    for token in tokens {
         match token {
-            Token::Literal => {}
-            Token::Locale if locale => return Err("a section has two locales".into()),
-            Token::Locale => locale = true,
-            Token::Color | Token::Condition if started => {
+            Token::Literal(_) | Token::Fill(_) => {}
+            Token::Locale(_) if locale => return Err("a section has two locales".into()),
+            Token::Locale(_) => locale = true,
+            Token::Color(_) | Token::Condition { .. } if started => {
                 return Err("a colour or a condition comes after the content".into());
             }
-            Token::Color if color || condition => {
+            Token::Color(_) if color || condition => {
                 return Err("a section has two colours, or a colour after a condition".into());
             }
-            Token::Color => color = true,
-            Token::Condition if condition => return Err("a section has two conditions".into()),
-            Token::Condition => condition = true,
+            Token::Color(_) => color = true,
+            Token::Condition { .. } if condition => {
+                return Err("a section has two conditions".into());
+            }
+            Token::Condition { .. } => condition = true,
             other => {
                 started = true;
-                content.push(other);
+                content.push(other.clone());
             }
         }
     }
@@ -406,11 +443,11 @@ fn classify(tokens: &[Token]) -> std::result::Result<Section, String> {
     let kind = if content.is_empty() {
         Kind::Empty
     } else if has(|t| *t == Token::At) {
-        if has(|t| !matches!(t, Token::At | Token::AmPm)) {
+        if has(|t| !matches!(t, Token::At | Token::AmPm { .. })) {
             return Err("@ is mixed with number or date parts".into());
         }
         Kind::Text
-    } else if has(|t| matches!(t, Token::DateTime(_) | Token::AbsoluteTime(_))) {
+    } else if has(|t| matches!(t, Token::DateTime(..) | Token::Elapsed(..))) {
         check_date_time(&content)?;
         Kind::DateTime
     } else if has(|t| *t == Token::General) {
@@ -435,17 +472,17 @@ fn check_date_time(content: &[Token]) -> std::result::Result<(), String> {
     let mut absolute = None;
     let mut i = 0;
     while i < content.len() {
-        match content[i] {
-            Token::DateTime(_) | Token::AmPm | Token::Slash | Token::General => {}
-            Token::AbsoluteTime(unit) => {
-                if absolute.replace(unit).is_some() {
+        match &content[i] {
+            Token::DateTime(..) | Token::AmPm { .. } | Token::Slash | Token::General => {}
+            Token::Elapsed(unit, _) => {
+                if absolute.replace(*unit).is_some() {
                     return Err("a date or time has two absolute times".into());
                 }
             }
             Token::Dot => {
                 let zeros = content[i + 1..]
                     .iter()
-                    .take_while(|t| **t == Token::Placeholder(b'0'))
+                    .take_while(|t| **t == Token::Placeholder('0'))
                     .count();
                 if !(1..=3).contains(&zeros) {
                     return Err("fractions of a second take 1 to 3 zeros".into());
@@ -457,7 +494,9 @@ fn check_date_time(content: &[Token]) -> std::result::Result<(), String> {
         i += 1;
     }
     if let Some(unit) = absolute
-        && content.contains(&Token::DateTime(unit))
+        && content
+            .iter()
+            .any(|t| matches!(t, Token::DateTime(plain, _) if *plain == unit))
     {
         return Err("an absolute time is next to the plain one of the same unit".into());
     }
@@ -482,12 +521,15 @@ fn check_fraction(content: &[Token]) -> std::result::Result<(), String> {
     }
     let denominator = after
         .iter()
-        .take_while(|t| matches!(t, Token::Placeholder(_) | Token::Digit))
+        .take_while(|t| matches!(t, Token::Placeholder(_) | Token::Digit(_)))
         .count();
     if denominator == 0 {
         return Err("a fraction needs a denominator after the slash".into());
     }
-    if after[denominator..].iter().any(|t| *t != Token::AmPm) {
+    if after[denominator..]
+        .iter()
+        .any(|t| !matches!(t, Token::AmPm { .. }))
+    {
         return Err("only AM/PM can follow a fraction".into());
     }
     Ok(())
@@ -499,8 +541,12 @@ fn check_number(content: &[Token]) -> std::result::Result<(), String> {
     let mut exponent = None;
     for (i, token) in content.iter().enumerate() {
         match token {
-            Token::Placeholder(_) | Token::Dot | Token::Comma | Token::Percent | Token::AmPm => {}
-            Token::Exponent => {
+            Token::Placeholder(_)
+            | Token::Dot
+            | Token::Comma
+            | Token::Percent
+            | Token::AmPm { .. } => {}
+            Token::Exponent(_) => {
                 if exponent.replace(i).is_some() {
                     return Err("a number has two exponents".into());
                 }
