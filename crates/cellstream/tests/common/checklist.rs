@@ -139,9 +139,16 @@ fn compare(
 /// The differences between each file of `files` and its fixture, after the
 /// changes Excel makes; empty if they read alike.
 pub(crate) fn report(files: &[Checked]) -> Result<String> {
+    report_adding(files, |_| false)
+}
+
+/// As `report`, without the lines only in the fixture that `added` says
+/// Excel adds of its own, such as the default widths of ods.
+pub(crate) fn report_adding(files: &[Checked], added: fn(&str) -> bool) -> Result<String> {
     let mut report = String::new();
     for &(name, write, excel_changes) in files {
-        let (written, excel) = compare(name, write, excel_changes)?;
+        let (written, mut excel) = compare(name, write, excel_changes)?;
+        excel.retain(|line| !added(line));
         if !written.is_empty() || !excel.is_empty() {
             writeln!(
                 report,
