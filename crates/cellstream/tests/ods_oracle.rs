@@ -22,6 +22,11 @@ use cellstream::{
     WriteOptions, create_path, open_path,
 };
 
+#[path = "common/soffice.rs"]
+mod soffice;
+
+use soffice::Soffice;
+
 /// Where a fact of a Workbook is: the Sheet by index, rows and columns
 /// from 0.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -273,32 +278,6 @@ const PROFILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </oor:items>
 "#;
 
-/// The `file:` URL of the absolute `path`, as `soffice` takes it.
-fn file_url(path: &Path) -> String {
-    let path = path.to_str().unwrap().replace('\\', "/");
-    if path.starts_with('/') {
-        format!("file://{path}")
-    } else {
-        format!("file:///{path}")
-    }
-}
-
-/// Converts `ods` into `<stem>.<extension>` next to it with the export
-/// `filter` of `soffice`, through the profile in `dir`.
-fn convert(soffice: &str, dir: &Path, filter: &str, ods: &Path) {
-    let status = std::process::Command::new(soffice)
-        .arg(format!(
-            "-env:UserInstallation={}",
-            file_url(&dir.join("profile"))
-        ))
-        .args(["--headless", "--convert-to", filter, "--outdir"])
-        .arg(file_url(dir))
-        .arg(file_url(ods))
-        .status()
-        .unwrap();
-    assert!(status.success(), "soffice: {status}");
-}
-
 /// The Sheet `Values` of the oracle: every Value type, and a Formula with
 /// each kind of result, written with a wrong Cached Result that
 /// `LibreOffice` recalculates.
@@ -379,15 +358,13 @@ fn write_values(writer: &mut cellstream::Writer<std::fs::File>) {
 /// with `CELLSTREAM_SOFFICE` set to the path of `soffice`.
 #[test]
 fn libreoffice_reads_what_the_writer_wrote() {
-    let Ok(soffice) = std::env::var("CELLSTREAM_SOFFICE") else {
-        eprintln!("CELLSTREAM_SOFFICE not set: skipped");
+    let Some(soffice) = Soffice::from_env() else {
         return;
     };
     // Under `target/`: soffice does not load a file with a long path.
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ods-oracle");
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("profile/user")).unwrap();
-    std::fs::write(dir.join("profile/user/registrymodifications.xcu"), PROFILE).unwrap();
+    let soffice = soffice.with_profile(&dir.join("profile"), PROFILE);
     let ods = dir.join("written.ods");
     let mut writer = create_path(&ods, WriteOptions::default().properties(properties())).unwrap();
     write_values(&mut writer);
@@ -395,15 +372,14 @@ fn libreoffice_reads_what_the_writer_wrote() {
     write_formats(&mut writer);
     write_layout(&mut writer);
     writer.finish().unwrap();
-    convert(&soffice, &dir, "xlsx:Calc Office Open XML", &ods);
+    soffice.convert("xlsx:Calc Office Open XML", &ods, &dir);
     insta::assert_snapshot!(differences(&facts(&ods), &facts(&dir.join("written.xlsx"))));
     // Every Sheet in a csv of its own, `written-<Sheet>.csv`, with the
     // Values as shown.
-    convert(
-        &soffice,
-        &dir,
+    soffice.convert(
         "csv:Text - txt - csv (StarCalc):44,34,76,1,,1033,false,true,true,false,false,-1",
         &ods,
+        &dir,
     );
     let shown = std::fs::read_to_string(dir.join("written-Formats.csv")).unwrap();
     insta::assert_snapshot!("formats_as_shown", shown);

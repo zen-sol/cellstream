@@ -16,6 +16,12 @@ use cellstream::{
     WriteOptions, Writer,
 };
 
+#[path = "common/soffice.rs"]
+#[expect(dead_code, reason = "the profile of the user here")]
+mod soffice;
+
+use soffice::Soffice;
+
 // ---------------------------------------------------------------- decoder
 
 /// One record: type and data.
@@ -1069,25 +1075,13 @@ fn create_path_renames_at_finish() {
     drop(w);
 }
 
-/// Converts the xls at `path` to csv next to it with `LibreOffice`, one
-/// conversion at a time: two `soffice` processes compete for the profile.
-fn convert_to_csv(soffice: &str, path: &std::path::Path) {
-    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ONE_AT_A_TIME
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let status = std::process::Command::new(soffice)
-        .args([
-            "--headless",
-            "--convert-to",
-            "csv:Text - txt - csv (StarCalc):44,34,76",
-        ])
-        .arg("--outdir")
-        .arg(path.parent().unwrap())
-        .arg(path)
-        .status()
-        .unwrap();
-    assert!(status.success());
+/// Converts the xls at `path` to csv next to it with `LibreOffice`.
+fn convert_to_csv(soffice: &Soffice, path: &std::path::Path) {
+    soffice.convert(
+        "csv:Text - txt - csv (StarCalc):44,34,76",
+        path,
+        path.parent().unwrap(),
+    );
 }
 
 /// Formulas for the `LibreOffice` oracle, with the result `LibreOffice` must
@@ -1162,8 +1156,7 @@ const ORACLE_FORMULAS: &[(&str, &str)] = &[
 /// `soffice`.
 #[test]
 fn libreoffice_computes_the_formulas() {
-    let Ok(soffice) = std::env::var("CELLSTREAM_SOFFICE") else {
-        eprintln!("CELLSTREAM_SOFFICE not set: skipped");
+    let Some(soffice) = Soffice::from_env() else {
         return;
     };
     let dir = tempfile::tempdir().unwrap();
@@ -1206,8 +1199,7 @@ fn libreoffice_computes_the_formulas() {
 /// with `CELLSTREAM_SOFFICE` set to the path of `soffice`.
 #[test]
 fn libreoffice_reads_the_values() {
-    let Ok(soffice) = std::env::var("CELLSTREAM_SOFFICE") else {
-        eprintln!("CELLSTREAM_SOFFICE not set: skipped");
+    let Some(soffice) = Soffice::from_env() else {
         return;
     };
     let dir = tempfile::tempdir().unwrap();

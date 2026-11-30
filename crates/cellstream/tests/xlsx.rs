@@ -12,6 +12,12 @@ use cellstream::{
     Format, Style, Timestamp, Value, WriteOptions, Writer, xlsx,
 };
 
+#[path = "common/soffice.rs"]
+#[expect(dead_code, reason = "the profile of the user here")]
+mod soffice;
+
+use soffice::Soffice;
+
 /// The parts of `file`, in the order of the archive.
 fn parts(file: &[u8]) -> Vec<(String, String)> {
     let mut zip = zip::ZipArchive::new(Cursor::new(file)).unwrap();
@@ -795,8 +801,7 @@ fn unique_strings_do_not_exhaust_the_memory_budget() {
 /// with `CELLSTREAM_SOFFICE` set to the path of `soffice`.
 #[test]
 fn libreoffice_reads_the_values() {
-    let Ok(soffice) = std::env::var("CELLSTREAM_SOFFICE") else {
-        eprintln!("CELLSTREAM_SOFFICE not set: skipped");
+    let Some(soffice) = Soffice::from_env() else {
         return;
     };
     let dir = tempfile::tempdir().unwrap();
@@ -841,18 +846,11 @@ fn libreoffice_reads_the_values() {
             .unwrap();
     }
     writer.finish().unwrap();
-    let status = std::process::Command::new(soffice)
-        .args([
-            "--headless",
-            "--convert-to",
-            "csv:Text - txt - csv (StarCalc):44,34,76",
-        ])
-        .arg("--outdir")
-        .arg(dir.path())
-        .arg(&path)
-        .status()
-        .unwrap();
-    assert!(status.success());
+    soffice.convert(
+        "csv:Text - txt - csv (StarCalc):44,34,76",
+        &path,
+        dir.path(),
+    );
     let csv = std::fs::read_to_string(dir.path().join("oracle.csv")).unwrap();
     // The csv follows the locale of LibreOffice: fields are compared without
     // quotes and with the decimal comma read as a point.
