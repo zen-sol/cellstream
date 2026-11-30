@@ -3,10 +3,11 @@
 //! §5.3, §9.3).
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::columns::{ColumnSheet, Written};
+use super::parents::Parents;
 use super::{OFFICE_NS, STYLE_NS, corrupt};
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
@@ -509,9 +510,8 @@ impl Common {
         }
     }
 
-    /// The properties of the common style `name` with its parents, into
-    /// `resolved`. The chain stops at a parent that does not exist or that
-    /// it has already met (spec §9.3, user decision in 6.11).
+    /// The properties of the common style `name` with its [`Parents`], into
+    /// `resolved`.
     fn resolve<'a>(
         &'a self,
         name: &'a str,
@@ -521,31 +521,28 @@ impl Common {
         if resolved.contains_key(name) {
             return Ok(());
         }
-        let mut chain = vec![name];
-        let mut met = BTreeSet::from([name]);
+        let mut parents = Parents::new(name, |link| {
+            self.named
+                .get(link)?
+                .parent
+                .as_deref()
+                .filter(|parent| self.named.contains_key(*parent))
+        });
+        let mut chain = Vec::new();
         let mut start = base;
         let mut data_style = None;
-        // The style met again, which ends a cycle.
-        let mut again = None;
-        while let Some(parent) = chain
-            .last()
-            .and_then(|last| self.named.get(*last))
-            .and_then(|named| named.parent.as_deref())
-            .filter(|parent| self.named.contains_key(*parent))
-        {
-            if !met.insert(parent) {
-                again = Some(parent);
-                break;
-            }
+        for link in &mut parents {
             // A style on a cycle has another chain from each of its
             // members: its properties do not stand for its parents.
-            if let Some(found) = resolved.get(parent).filter(|found| !found.cyclic) {
+            if let Some(found) = resolved.get(link).filter(|found| !found.cyclic) {
                 start = &found.properties;
                 data_style = found.data_style;
                 break;
             }
-            chain.push(parent);
+            chain.push(link);
         }
+        // The style met again, which ends a cycle.
+        let again = parents.again();
         let mut properties = start.clone();
         let mut links = Vec::with_capacity(chain.len());
         for (position, link) in chain.iter().enumerate().rev() {
