@@ -1461,6 +1461,138 @@ function Build-OdsReopened {
     }
 }
 
+# --- ods-checklist (phase 6, 6.24) -----------------------------------------
+# Not built by Excel: cellstream writes the ods of the checklist (the
+# `ods_checklist` example), Excel opens each one, the log says whether it
+# repaired it and what it shows, and the file Excel saves again as ods
+# becomes the fixture `excel-<name>.ods` (Q18 of the phase 6 grilling).
+# Everything happens in a folder without the user name, because Excel may
+# write the path into the file; the copies go to $Out at the end.
+$ChecklistDir = 'C:\cellstream-fixtures\checklist-ods'
+
+# The rows of column $column of $ws from row $first down to the first empty
+# label in A, as "row: text".
+function Get-ColumnTexts($ws, [int] $first, [int] $column) {
+    $texts = @()
+    for ($row = $first; $ws.Cells.Item($row, 1).Text -ne ''; $row++) {
+        $texts += "${row}: $($ws.Cells.Item($row, $column).Text)"
+    }
+    $texts
+}
+
+# The checks of column D of the Sheet Formulas that do not say `ok`, with
+# the Formula of A.
+function Get-FormulaDiffs($wb) {
+    $ws = $wb.Worksheets.Item('Formulas')
+    $diffs = @()
+    for ($row = 2; $ws.Cells.Item($row, 1).Text -ne ''; $row++) {
+        $check = $ws.Cells.Item($row, 4).Text
+        if ($check -ne 'ok') { $diffs += "${row}: $($ws.Cells.Item($row, 1).Text) -> B '$($ws.Cells.Item($row, 2).Text)', D '$check'" }
+    }
+    $diffs
+}
+
+# The decompressed parts of the ods at $path that contain $needle, ignoring
+# case: the guard against personal data before the commit.
+function Find-InOds([string] $path, [string] $needle) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($path)
+    try {
+        $found = @()
+        foreach ($entry in $zip.Entries) {
+            $reader = New-Object IO.StreamReader($entry.Open())
+            try { $text = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            if ($text.IndexOf($needle, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $found += $entry.FullName }
+        }
+        $found
+    } finally { $zip.Dispose() }
+}
+
+function Build-OdsChecklist {
+    # Only 01-properties keeps its personal data, as in phases 1-3: Excel
+    # stamps the last author with the user name, which must be `cellstream`.
+    if ($xl.UserName -ne 'cellstream') {
+        throw "Excel user name is '$($xl.UserName)': set File > Options > General > User name to cellstream, with 'Always use these values regardless of sign in to Office', and rerun."
+    }
+    if (Test-Path $ChecklistDir) { Remove-Item $ChecklistDir -Recurse -Force }
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    Push-Location $repo
+    try {
+        & cargo run --quiet --release --example ods_checklist -- $ChecklistDir
+        if ($LASTEXITCODE -ne 0) { throw "cargo run --example ods_checklist failed ($LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $results = [ordered]@{}
+    foreach ($file in Get-ChildItem $ChecklistDir -Filter '*.ods' | Sort-Object Name) {
+        $name = $file.Name
+        Write-Host "  $name"
+        $result = [ordered]@{ opened = $false; repairLogs = @() }
+        # With DisplayAlerts off Excel shows no repair dialog: a repair leaves
+        # its report as error*.xml in %TEMP%, and the window caption changes.
+        $before = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | ForEach-Object Name)
+        try {
+            $wb = $xl.Workbooks.Open($file.FullName)
+        } catch {
+            $result['refused'] = $_.Exception.Message
+            $results[$name] = $result
+            Write-Warning "ods-checklist: Excel refused $name"
+            continue
+        }
+        $result.opened = $true
+        foreach ($report in Get-ChildItem $env:TEMP -Filter 'error*.xml' | Where-Object { $before -notcontains $_.Name }) {
+            $result.repairLogs += [ordered]@{ file = $report.Name; text = (Get-Content $report.FullName -Raw) }
+        }
+        $result['caption'] = $wb.Windows.Item(1).Caption
+        $result['sheets'] = @($wb.Worksheets | ForEach-Object Name)
+        switch -Wildcard ($name) {
+            '01-*' {
+                $props = [ordered]@{}
+                foreach ($p in 'Title', 'Subject', 'Author', 'Keywords', 'Comments', 'Last Author', 'Creation Date', 'Last Save Time') {
+                    try { $props[$p] = "$($wb.BuiltinDocumentProperties.Item($p).Value)" } catch { $props[$p] = '(unset)' }
+                }
+                $result['properties'] = $props
+            }
+            '02-*' {
+                $ws = $wb.Worksheets.Item(1)
+                $result['shown'] = @(Get-ColumnTexts $ws 1 2)
+                $result['formulas'] = @(for ($row = 1; $ws.Cells.Item($row, 1).Text -ne ''; $row++) {
+                    $c = $ws.Cells.Item($row, 2)
+                    if ($c.HasFormula) { "${row}: $($c.Formula)" }
+                })
+            }
+            '05-*' {
+                $ws = $wb.Worksheets.Item(1)
+                $result['widthsPx'] = @(for ($col = 1; $col -le 10; $col++) {
+                    $c = $ws.Columns.Item($col)
+                    "$($ws.Cells.Item(1, $col).Text): $($c.ColumnWidth) ch, $([math]::Round($c.Width * $dpi / 72)) px, hidden $($c.Hidden)"
+                })
+            }
+            '06-*' {
+                $result['mergedA1'] = $wb.Worksheets.Item('Merged').Range('A1').MergeArea.Address($false, $false)
+                $result['mergedA10'] = $wb.Worksheets.Item('Merged').Range('A10').MergeArea.Address($false, $false)
+            }
+            '11-*' {
+                $result['diffsAtOpen'] = @(Get-FormulaDiffs $wb)
+                $result['recalcAtOpen'] = $wb.Worksheets.Item('Recalc').Range('B1').Text
+            }
+        }
+        if ($name -notlike '01-*') { $wb.RemovePersonalInformation = $true }
+        $copy = Join-Path $ChecklistDir "excel-$name"
+        $wb.SaveAs($copy, $xlOpenDocumentSpreadsheet)
+        if ($name -like '11-*') {
+            # After saving: Ctrl+Alt+F9 must not change any check.
+            $xl.CalculateFull()
+            $result['diffsAfterRecalc'] = @(Get-FormulaDiffs $wb)
+        }
+        $wb.Close($false)
+        $result['personalData'] = @(Find-InOds $copy $env:USERNAME)
+        if ($result.personalData.Count -gt 0) { Write-Warning "ods-checklist: '$env:USERNAME' in excel-$name ($($result.personalData -join ', '))" }
+        Copy-Item $copy (Join-Path $Out "excel-$name") -Force
+        Write-Host "  saved excel-$name"
+        $results[$name] = $result
+    }
+    $log['odsChecklist'] = $results
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -1473,6 +1605,9 @@ $builders = [ordered]@{
     'function-names' = ${function:Build-FunctionNames}; 'number-formats' = ${function:Build-NumberFormats}
     'ods-formulas' = ${function:Build-OdsFormulas}; 'ods-reopened' = ${function:Build-OdsReopened}
 }
+# Not part of a full run: it needs cargo, and it saves files that cellstream
+# wrote (README of the fixtures, phase 6 checklist).
+if ($Only -contains 'ods-checklist') { $builders['ods-checklist'] = ${function:Build-OdsChecklist} }
 # A fixture that fails does not stop the others: its error and line go to
 # the log and to the screen, its open workbooks are closed, and the script
 # ends with exit code 1, so that one run shows every problem (#311).

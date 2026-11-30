@@ -416,10 +416,19 @@ Generata il 22 novembre 2026 con `-Only sst-rich-continue` ([Fase 4, 4.26c](http
 Una checklist breve ([Grilling della Fase 6](https://github.com/zen-sol/cellstream/issues/348), Q18): Excel apre gli ods scritti da cellstream senza ripararli e li risalva come ods; le copie risalvate diventano fixture e si rileggono. I file sono quelli della Fase 2 e della Fase 3 che non provano un limite proprio di xlsx o di xls, con gli stessi dati quando l'ods li può tenere:
 
 ```powershell
-cargo run --release --example ods_checklist -- C:\percorso\checklist-ods
+powershell -ExecutionPolicy Bypass -File crates\cellstream\tests\files\excel\make-fixtures.ps1 -Only ods-checklist
 ```
 
-Le condizioni sono quelle delle fasi precedenti: schermo al 100%, disconnettersi e rientrare, Excel chiuso. Per ogni file: si apre **senza dialogo di riparazione**. Poi, file per file:
+Lo lancia l'agente, come le altre fixture, dopo che l'utente ha preparato le stesse condizioni: schermo al 100%, disconnettersi e rientrare, Excel chiuso, e in più il nome utente di Excel `cellstream` (File > Opzioni > Generale, con "Usa sempre questi valori indipendentemente dall'accesso a Office"), senza il quale lo script si ferma. `ods-checklist` non fa parte del giro completo: si chiede solo con `-Only`. In `C:\cellstream-fixtures\checklist-ods` (un percorso senza il nome utente) lo script:
+
+1. scrive gli ods con `cargo run --release --example ods_checklist`;
+2. li apre uno alla volta in Excel. Con `DisplayAlerts` spento Excel non mostra il dialogo di riparazione: nel log, `refused` dice che Excel non l'ha aperto, `repairLogs` riporta i rapporti `error*.xml` comparsi in `%TEMP%` e `caption` il titolo della finestra. Una riparazione dovrebbe lasciare un segno in uno di questi campi, ma nessuno è garantito: in caso di dubbio l'utente riapre il file a mano;
+3. annota ciò che Excel mostra: Document Properties di `01`, testo e Formula delle celle B di `02`, larghezze in pixel di `05`, aree unite di `06`. Per `11` annota i controlli diversi da `ok` all'apertura e il valore del foglio *Recalc*;
+4. toglie i dati personali da tutti i file tranne `01` e risalva come `excel-<nome>.ods`;
+5. per `11`, dopo il salvataggio, fa `CalculateFull` (Ctrl+Alt+F9) e annota di nuovo i controlli; il file salvato resta quello dell'apertura;
+6. cerca il nome dell'account di Windows nelle parti decompresse di ogni copia, poi la copia in questa cartella.
+
+Tutto finisce nel campo `odsChecklist` di `generation-log-ods-checklist.json`. Poi, file per file:
 
 | File | Cosa guardare |
 |---|---|
@@ -432,4 +441,4 @@ Le condizioni sono quelle delle fasi precedenti: schermo al 100%, disconnettersi
 
 Verificati prima con LibreOffice 26.8 (ricalcolo all'apertura): in `11-formulas.ods` tutti i controlli danno `ok` tranne `=SUM(TRANSPOSE(data!A1:A3))`, che LibreOffice calcola 6 come negli xls e negli xlsx; il foglio *Recalc* mostra 2.
 
-Infine si risalvano come ods, con il prefisso `excel-`, i file che Excel apre senza riparazione, con le precauzioni della Fase 2 per i dati personali e il percorso.
+Si committano le copie `excel-` dei file che Excel apre senza riparazione, insieme al log, dopo aver cercato a mano nelle parti decompresse anche il nome e il cognome dell'utente.
