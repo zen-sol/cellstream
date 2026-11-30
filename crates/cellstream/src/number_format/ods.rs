@@ -29,11 +29,7 @@ pub(crate) fn data_style(format: &str, name: &str) -> Result<String> {
 /// the application shows them in the order of the user's language, as Excel
 /// does with the built-in identifiers; for a Duration, `[h]:mm:ss`; for a
 /// Bool (`None`), a `number:boolean-style`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the ods Writer from 6.17")
-)]
-pub(super) fn default_style(kind: Option<DateKind>, name: &str) -> String {
+pub(crate) fn default_style(kind: Option<DateKind>, name: &str) -> String {
     let (format, automatic_order) = match kind {
         None => {
             return format!(

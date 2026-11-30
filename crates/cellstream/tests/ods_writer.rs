@@ -360,7 +360,7 @@ fn skipped_rows_and_cells_are_repetitions() {
             number,
             "</table:table-row>",
             r#"<table:table-row table:number-rows-repeated="3"><table:table-cell/></table:table-row>"#,
-            r#"<table:table-row><table:table-cell office:value-type="boolean" office:boolean-value="false"/>"#,
+            r#"<table:table-row><table:table-cell table:style-name="ce0-boolean" office:value-type="boolean" office:boolean-value="false"/>"#,
             r#"<table:table-cell table:number-columns-repeated="3"/>"#,
             r#"<table:table-cell office:value-type="float" office:value="2"/>"#,
             "</table:table-row></table:table>",
@@ -579,6 +579,66 @@ fn number_formats_read_back() {
         .map(|(_, _, style)| style)
         .collect();
     assert_eq!(read, formats);
+}
+
+// Spec §5.3.1 (Q28): a date or a Bool whose Style has no Number Format
+// gets the default data style of its kind, read back in the canonical form
+// (a Bool as General), with the other attributes of its Style; a DateTime
+// at midnight stays a DateTime; an explicit Number Format wins.
+#[test]
+fn dates_and_bools_get_default_data_styles() {
+    let mut writer = writer();
+    let bold = writer.add_style(bold()).unwrap();
+    let explicit = writer.add_style(formatted("yyyy-mm-dd")).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    let day = Date::new(2024, 2, 29).unwrap();
+    let midnight = DateTime::new(day, 0, 0, 0, 0).unwrap();
+    let values = [
+        (0, CellInput::new(day)),
+        (1, CellInput::new(midnight)),
+        (2, CellInput::new(Duration::from_micros(-90_000_000))),
+        (3, CellInput::new(true)),
+        (4, CellInput::new(day).with_style(bold)),
+        (5, CellInput::new(day)),
+        (6, CellInput::new(day).with_style(explicit)),
+    ];
+    writer.add_row(0, values, None).unwrap();
+    let file = writer.finish().unwrap();
+    let with = |mut style: Style, format: &str| {
+        style.number_format = Some(format.into());
+        style
+    };
+    let read: Vec<_> = read_styles(file.clone())
+        .into_iter()
+        .map(|(_, column, style)| (column, style))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (0, formatted("mm-dd-yy")),
+            (1, formatted("m/d/yy h:mm")),
+            (2, formatted("[h]:mm:ss")),
+            (3, Style::default()),
+            (4, with(self::bold(), "mm-dd-yy")),
+            (5, formatted("mm-dd-yy")),
+            (6, formatted("yyyy-mm-dd")),
+        ]
+    );
+    assert_eq!(
+        read_rows(file),
+        [row(
+            0,
+            [
+                (0, Value::Date(day)),
+                (1, Value::DateTime(midnight)),
+                (2, Value::Duration(Duration::from_micros(-90_000_000))),
+                (3, Value::Bool(true)),
+                (4, Value::Date(day)),
+                (5, Value::Date(day)),
+                (6, Value::Date(day)),
+            ]
+        )]
+    );
 }
 
 // Spec §5.3: an empty font name (user decision in 6.17, as xlsx and xls)
