@@ -6,7 +6,7 @@ use std::io::Read;
 
 use super::infer::infer;
 use super::tokenizer::Tokenizer;
-use crate::error::{Error, ErrorKind, Location, Result};
+use crate::error::{Error, ErrorKind, Location, Poison, Result};
 use crate::memory::MemoryBudget;
 use crate::options::ReadOptions;
 use crate::reader::{LendRows, Rows, find_sheet};
@@ -48,7 +48,7 @@ pub struct Reader<R> {
     /// may then be a Value other than String.
     inference: Option<char>,
     /// The error that made the Reader unusable (spec §8.2).
-    poisoned: Option<Error>,
+    poisoned: Poison,
 }
 
 impl<R: Read> LendRows for Reader<R> {
@@ -62,7 +62,7 @@ impl<R> fmt::Debug for Reader<R> {
         f.debug_struct("csv::Reader")
             .field("selected", &self.selected)
             .field("done", &self.done)
-            .field("poisoned", &self.poisoned.is_some())
+            .field("poisoned", &self.poisoned.is_poisoned())
             .finish_non_exhaustive()
     }
 }
@@ -107,7 +107,7 @@ impl<R: Read> Reader<R> {
                 .csv
                 .infer_types
                 .then_some(options.csv.decimal_separator),
-            poisoned: None,
+            poisoned: Poison::default(),
         })
     }
 
@@ -117,7 +117,7 @@ impl<R: Read> Reader<R> {
     ///
     /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
     pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         Ok(&self.sheets)
     }
 
@@ -131,7 +131,7 @@ impl<R: Read> Reader<R> {
     /// [`ErrorKind::Usage`] for no such Sheet, or if an earlier error
     /// poisoned the Reader.
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         find_sheet(&self.sheets, sheet.into())?;
         self.selected = true;
         Ok(())
@@ -154,7 +154,7 @@ impl<R: Read> Reader<R> {
     ///   the Memory Budget;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         if !self.selected {
             return Err(Error::new(
                 ErrorKind::Usage,
@@ -179,7 +179,7 @@ impl<R: Read> Reader<R> {
                 // Spec §9.0: past the indices of the API, LimitExceeded
                 // poisons too.
                 if error.poisons() || error.kind() == ErrorKind::LimitExceeded {
-                    self.poisoned = Some(error.share());
+                    self.poisoned.poison(&error);
                 }
                 Err(error)
             }
@@ -192,7 +192,7 @@ impl<R: Read> Reader<R> {
     ///
     /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
     pub fn properties(&mut self) -> Result<DocumentProperties> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         Ok(DocumentProperties::default())
     }
 
@@ -203,7 +203,7 @@ impl<R: Read> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
     /// error poisoned the Reader.
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         if !self.selected {
             return Err(Error::new(
                 ErrorKind::Usage,
@@ -221,7 +221,7 @@ impl<R: Read> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
     /// or if an earlier error poisoned the Reader.
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         if !self.done {
             return Err(Error::new(
                 ErrorKind::Usage,
@@ -236,13 +236,6 @@ impl<R: Read> Reader<R> {
     /// row and without the rows that have no Value (spec §6, §9.0).
     pub fn rows(&mut self) -> Rows<'_> {
         Rows::new(self)
-    }
-
-    fn check_poisoned(&self) -> Result<()> {
-        match &self.poisoned {
-            Some(error) => Err(error.poisoned_by()),
-            None => Ok(()),
-        }
     }
 
     /// Reads the next record with present Cells into the row buffer;

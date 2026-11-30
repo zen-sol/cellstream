@@ -39,7 +39,7 @@ use self::styles::{Styles, XfLookup};
 use crate::cfb::{Stream, write_container};
 use crate::cited_sheets::CitedSheets;
 use crate::columns::check_widths;
-use crate::error::fit;
+use crate::error::{Poison, fit};
 use crate::memory::MemoryBudget;
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::serial::{date_serial, date_time_serial, duration_serial};
@@ -95,7 +95,7 @@ pub struct Writer<W: Write> {
     sheets: Vec<SheetSummary>,
     current: Option<Sheet>,
     properties: DocumentProperties,
-    poisoned: Option<Error>,
+    poisoned: Poison,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
 }
@@ -107,7 +107,7 @@ impl<W: Write> std::fmt::Debug for Writer<W> {
                 "sheets",
                 &(self.sheets.len() + usize::from(self.current.is_some())),
             )
-            .field("poisoned", &self.poisoned.is_some())
+            .field("poisoned", &self.poisoned.is_poisoned())
             .finish_non_exhaustive()
     }
 }
@@ -143,7 +143,7 @@ impl<W: Write> Writer<W> {
             sheets: Vec::new(),
             current: None,
             properties: options.properties,
-            poisoned: None,
+            poisoned: Poison::default(),
             _not_sync: PhantomData,
         })
     }
@@ -157,16 +157,9 @@ impl<W: Write> Writer<W> {
     /// Runs `f`, unless the Writer is poisoned, and poisons it on an error
     /// that poisons (spec §8.2).
     fn guard<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
-        if let Some(error) = &self.poisoned {
-            return Err(error.poisoned_by());
-        }
+        self.poisoned.check()?;
         let result = f(self);
-        if let Err(error) = &result
-            && error.poisons()
-        {
-            self.poisoned = Some(error.share());
-        }
-        result
+        self.poisoned.record(result)
     }
 
     /// Registers `style` and returns its id; equal Styles share one id.
@@ -503,9 +496,7 @@ impl<W: Write> Writer<W> {
     /// version 3 compound file, before writing anything; [`ErrorKind::Io`] if
     /// reading the temporary files or writing the sink fails.
     pub fn finish(mut self) -> Result<W> {
-        if let Some(error) = &self.poisoned {
-            return Err(error.poisoned_by());
-        }
+        self.poisoned.check()?;
         self.close_sheet()?;
         if self.sheets.is_empty() {
             return Err(Error::new(

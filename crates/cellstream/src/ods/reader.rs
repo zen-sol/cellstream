@@ -10,6 +10,7 @@ use super::meta::read_properties;
 use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
 use super::{CONTENT, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
+use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
@@ -53,7 +54,7 @@ pub struct Reader<R> {
     /// The buffer of the current row.
     row: RowBuffer,
     /// The error that poisoned the Reader (spec §8.3).
-    poisoned: Option<Error>,
+    poisoned: Poison,
     /// The cell styles, in the Memory Budget for the life of the Reader.
     styles: CellStyles,
     /// The widths of the column styles, in the Memory Budget for the life
@@ -118,7 +119,7 @@ impl<R: Read + Seek> Reader<R> {
             selected: None,
             sheet: None,
             row: RowBuffer::default(),
-            poisoned: None,
+            poisoned: Poison::default(),
             styles,
             columns,
             properties: None,
@@ -138,7 +139,7 @@ impl<R: Read + Seek> Reader<R> {
     ///   Memory Budget;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         let Some(sheet) = self.sheet.as_mut() else {
             return Err(Error::new(
                 ErrorKind::Usage,
@@ -148,19 +149,7 @@ impl<R: Read + Seek> Reader<R> {
         match sheet.next_row(&self.styles, &mut self.row, &mut self.budget) {
             Ok(true) => Ok(Some(self.row.as_row())),
             Ok(false) => Ok(None),
-            Err(error) => {
-                if error.poisons() {
-                    self.poisoned = Some(error.share());
-                }
-                Err(error)
-            }
-        }
-    }
-
-    fn check_poisoned(&self) -> Result<()> {
-        match &self.poisoned {
-            Some(error) => Err(error.poisoned_by()),
-            None => Ok(()),
+            Err(error) => self.poisoned.record(Err(error)),
         }
     }
 
@@ -172,7 +161,7 @@ impl<R: Read + Seek> Reader<R> {
     ///
     /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
     pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         Ok(&self.sheets)
     }
 
@@ -187,7 +176,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Corrupt`] if `content.xml` cannot be read again;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         let index = find_sheet(&self.sheets, sheet.into())?;
         // Spec §6: choosing a Sheet closes the previous one.
         if let Some(mut previous) = self.sheet.take() {
@@ -219,7 +208,7 @@ impl<R: Read + Seek> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
     /// error poisoned the Reader.
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         self.sheet.as_ref().map(SheetReader::widths).ok_or_else(|| {
             Error::new(
                 ErrorKind::Usage,
@@ -236,7 +225,7 @@ impl<R: Read + Seek> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
     /// or if an earlier error poisoned the Reader.
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         let Some(sheet) = self.sheet.as_ref() else {
             return Err(Error::new(
                 ErrorKind::Usage,
@@ -263,7 +252,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::MemoryBudgetExceeded`] if a property does not fit;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn properties(&mut self) -> Result<DocumentProperties> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         if let Some(properties) = &self.properties {
             return Ok(properties.clone());
         }
@@ -276,7 +265,7 @@ impl<R: Read + Seek> Reader<R> {
                 // Spec §5.6, §8.2: Corrupt from properties() does not
                 // poison.
                 if error.poisons() && error.kind() != ErrorKind::Corrupt {
-                    self.poisoned = Some(error.share());
+                    self.poisoned.poison(&error);
                 }
                 Err(error)
             }

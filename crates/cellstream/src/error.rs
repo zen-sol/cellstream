@@ -111,7 +111,7 @@ impl Error {
 
     /// The [`ErrorKind::Usage`] error of every call on an object that this
     /// error poisoned, with this error as its source.
-    pub(crate) fn poisoned_by(&self) -> Self {
+    fn poisoned_by(&self) -> Self {
         Self::new(
             ErrorKind::Usage,
             "the object is unusable after an earlier error",
@@ -127,6 +127,45 @@ impl Error {
     /// Where it went wrong. Every field may be absent.
     pub fn location(&self) -> &Location {
         &self.inner.location
+    }
+}
+
+/// The poisoning of a Reader or a Writer (spec §8.2): after an error that
+/// poisons, every call fails with [`ErrorKind::Usage`] and that error as its
+/// source.
+#[derive(Default)]
+pub(crate) struct Poison(Option<Error>);
+
+impl Poison {
+    /// Fails with [`ErrorKind::Usage`] if an earlier error poisoned the
+    /// object.
+    pub(crate) fn check(&self) -> Result<()> {
+        match &self.0 {
+            Some(error) => Err(error.poisoned_by()),
+            None => Ok(()),
+        }
+    }
+
+    /// `result` as it is, after poisoning the object with its error if that
+    /// error [poisons](Error::poisons).
+    pub(crate) fn record<T>(&mut self, result: Result<T>) -> Result<T> {
+        if let Err(error) = &result
+            && error.poisons()
+        {
+            self.poison(error);
+        }
+        result
+    }
+
+    /// Poisons the object with `error`, whatever its kind: for the calls
+    /// whose rule differs from [`Error::poisons`].
+    pub(crate) fn poison(&mut self, error: &Error) {
+        self.0 = Some(error.share());
+    }
+
+    /// `true` once an error poisoned the object.
+    pub(crate) fn is_poisoned(&self) -> bool {
+        self.0.is_some()
     }
 }
 

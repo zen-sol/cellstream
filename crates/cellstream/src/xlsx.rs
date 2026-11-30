@@ -25,7 +25,7 @@ use self::sst::{SharedStrings, decode_xstring, push_xstring, si_len};
 use self::styles::{Styles, Xf, XfLookup};
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{check_widths, runs};
-use crate::error::column_name;
+use crate::error::{Poison, column_name};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::MemoryBudget;
 use crate::merges::{Grid, MergedRanges};
@@ -125,7 +125,7 @@ pub struct Writer<W: Write> {
     /// The Sheets that Formulas cite (spec §5.2).
     cited: CitedSheets,
     properties: DocumentProperties,
-    poisoned: Option<Error>,
+    poisoned: Poison,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
 }
@@ -161,7 +161,7 @@ impl<W: Write> std::fmt::Debug for Writer<W> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("xlsx::Writer")
             .field("sheets", &self.sheets.len())
-            .field("poisoned", &self.poisoned.is_some())
+            .field("poisoned", &self.poisoned.is_poisoned())
             .finish_non_exhaustive()
     }
 }
@@ -196,7 +196,7 @@ impl<W: Write> Writer<W> {
             row_reserved: 0,
             cited: CitedSheets::default(),
             properties: options.properties,
-            poisoned: None,
+            poisoned: Poison::default(),
             _not_sync: PhantomData,
         })
     }
@@ -210,16 +210,9 @@ impl<W: Write> Writer<W> {
     /// Runs `f`, unless the Writer is poisoned, and poisons it on an error
     /// that poisons (spec §8.2).
     fn guard<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
-        if let Some(error) = &self.poisoned {
-            return Err(error.poisoned_by());
-        }
+        self.poisoned.check()?;
         let result = f(self);
-        if let Err(error) = &result
-            && error.poisons()
-        {
-            self.poisoned = Some(error.share());
-        }
-        result
+        self.poisoned.record(result)
     }
 
     /// Registers `style` and returns its id; equal Styles share one id.
@@ -583,9 +576,7 @@ impl<W: Write> Writer<W> {
     /// does not have, located at the first Cell that cites it;
     /// [`ErrorKind::Io`] if writing the sink fails.
     pub fn finish(mut self) -> Result<W> {
-        if let Some(error) = &self.poisoned {
-            return Err(error.poisoned_by());
-        }
+        self.poisoned.check()?;
         if self.sheets.is_empty() {
             return Err(Error::new(
                 ErrorKind::Usage,

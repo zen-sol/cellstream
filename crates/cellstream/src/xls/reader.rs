@@ -14,6 +14,7 @@ use super::string_table::StringTable;
 use super::strings::short_xl_unicode_string;
 use super::stylesheet::StyleRecords;
 use super::summary_information;
+use crate::error::Poison;
 use crate::memory::MemoryBudget;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
@@ -82,7 +83,7 @@ pub struct Reader<R> {
     /// The Document Properties, once read.
     properties: Option<DocumentProperties>,
     /// The error that made the Reader unusable (spec §8.2).
-    poisoned: Option<Error>,
+    poisoned: Poison,
     /// What the Formulas point to (spec §9.2).
     formulas: FormulaContext,
 }
@@ -93,7 +94,7 @@ impl<R> fmt::Debug for Reader<R> {
             .field("sheets", &self.sheets)
             .field("date1904", &self.date1904)
             .field("selected", &self.selected)
-            .field("poisoned", &self.poisoned.is_some())
+            .field("poisoned", &self.poisoned.is_poisoned())
             .finish_non_exhaustive()
     }
 }
@@ -198,7 +199,7 @@ impl<R: Read + Seek> Reader<R> {
             rows: None,
             row: RowBuffer::default(),
             properties: None,
-            poisoned: None,
+            poisoned: Poison::default(),
             formulas: FormulaContext::new(names, links),
         })
     }
@@ -210,7 +211,7 @@ impl<R: Read + Seek> Reader<R> {
     ///
     /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
     pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         Ok(&self.sheets)
     }
 
@@ -226,7 +227,7 @@ impl<R: Read + Seek> Reader<R> {
     ///   a worksheet;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         let index = find_sheet(&self.sheets, sheet.into())?;
         self.selected = None;
         // Spec §5.2: the masters are those of the current Sheet.
@@ -234,12 +235,10 @@ impl<R: Read + Seek> Reader<R> {
             previous.release(&mut self.budget);
         }
         let opened = self.open_sheet(index);
-        match &opened {
-            Ok(()) => self.selected = Some(index),
-            Err(error) if error.poisons() => self.poisoned = Some(error.share()),
-            Err(_) => {}
+        if opened.is_ok() {
+            self.selected = Some(index);
         }
-        opened
+        self.poisoned.record(opened)
     }
 
     fn open_sheet(&mut self, index: usize) -> Result<()> {
@@ -306,12 +305,7 @@ impl<R: Read + Seek> Reader<R> {
         ) {
             Ok(true) => Ok(Some(self.row.as_xls_row(&self.formulas, rows.masters()))),
             Ok(false) => Ok(None),
-            Err(error) => {
-                if error.poisons() {
-                    self.poisoned = Some(error.share());
-                }
-                Err(error)
-            }
+            Err(error) => self.poisoned.record(Err(error)),
         }
     }
 
@@ -327,7 +321,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the stream does not fit;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn properties(&mut self) -> Result<DocumentProperties> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         if let Some(properties) = &self.properties {
             return Ok(properties.clone());
         }
@@ -339,7 +333,7 @@ impl<R: Read + Seek> Reader<R> {
             Err(error) => {
                 // Spec §8.2: Corrupt from properties() does not poison.
                 if error.poisons() && error.kind() != ErrorKind::Corrupt {
-                    self.poisoned = Some(error.share());
+                    self.poisoned.poison(&error);
                 }
                 Err(error)
             }
@@ -396,7 +390,7 @@ impl<R: Read + Seek> Reader<R> {
     }
 
     fn check_selected(&self) -> Result<()> {
-        self.check_poisoned()?;
+        self.poisoned.check()?;
         if self.selected.is_none() {
             return Err(Error::new(
                 ErrorKind::Usage,
@@ -404,13 +398,6 @@ impl<R: Read + Seek> Reader<R> {
             ));
         }
         Ok(())
-    }
-
-    fn check_poisoned(&self) -> Result<()> {
-        match &self.poisoned {
-            Some(error) => Err(error.poisoned_by()),
-            None => Ok(()),
-        }
     }
 }
 
