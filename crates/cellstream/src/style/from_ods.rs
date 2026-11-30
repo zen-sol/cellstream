@@ -3,17 +3,12 @@
 
 use std::collections::BTreeMap;
 
+use crate::ods::{FO_NS, LOEXT_NS, STYLE_NS};
 use crate::xml_reader::{Attributes, Element};
 use crate::{Border, BorderStyle, Borders, Color, HAlign, Result, Style, Underline, VAlign};
 
-/// The namespace of the style properties.
-const STYLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
-/// The namespace of the properties that ODF takes from XSL.
-const FO_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
 /// The namespace of the properties that ODF takes from SVG.
 const SVG_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0";
-/// The namespace of the extensions of LibreOffice.
-const LOEXT_NS: &str = "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0";
 /// The namespace of the CSS 3 text properties that LibreOffice writes.
 const CSS3T_NS: &str = "http://www.w3.org/TR/css3-text/";
 

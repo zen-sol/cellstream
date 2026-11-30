@@ -13,7 +13,7 @@ use crate::zip_source::ZipSource;
 use crate::{ErrorKind, ErrorValue, Result};
 
 /// The namespace of the Rich Value parts and of `rvb` ([MS-XLSX] 2.4.77).
-const RICH_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata";
+pub(super) const RICH_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata";
 /// The metadata type of the Rich Values in the Metadata part.
 const RICH_VALUE_TYPE: &str = "XLRICHVALUE";
 /// Bytes accounted for each entry of the tables while loading.

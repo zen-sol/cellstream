@@ -8,20 +8,14 @@ use super::lcids::LANGUAGE_TAGS;
 use super::ods::COLORS;
 use crate::Result;
 use crate::memory::{Charge, MemoryBudget};
+use crate::ods::{FO_NS, LOEXT_NS, STYLE_NS};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 
 /// The namespace of the data styles (ODF 1.4 Part 3 §16.29).
 const NUMBER_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
-/// The namespace of `style:name` and `style:map`.
-const STYLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
 /// The largest count of a data style that the translator reads: a Number
 /// Format holds at most 255 characters ([MS-XLS] 2.4.126).
 const MAX_COUNT: usize = 255;
-
-/// The namespace of `fo:color`.
-const FO_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
-/// The namespace of the extensions of LibreOffice.
-const LOEXT_NS: &str = "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0";
 
 /// The data styles of an ods by name, as the reader meets them in
 /// `styles.xml` and `content.xml`, each already in Excel syntax.

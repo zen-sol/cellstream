@@ -14,11 +14,16 @@ use crate::{Error, ErrorKind, Location};
 
 /// The namespaces of ODF 1.4 Part 3 §3.1.3, Table 1.
 const OFFICE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
-const STYLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
+pub(crate) const STYLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
 const TABLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:table:1.0";
 const TEXT_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+/// The properties that ODF takes from XSL.
+pub(crate) const FO_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
 /// The extensions of LibreOffice Calc, outside ODF.
 const CALCEXT_NS: &str = "urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0";
+/// The extensions of LibreOffice, outside ODF.
+pub(crate) const LOEXT_NS: &str =
+    "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0";
 
 /// The part with the body of the document (ODF 1.4 Part 3 §3.1.3.2).
 const CONTENT: &str = "content.xml";

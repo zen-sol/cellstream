@@ -2236,7 +2236,7 @@ mod tests {
         }
     }
 
-    const RICH_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata";
+    use crate::xlsx::rich_values::RICH_NS;
 
     /// The Values of the first row of a Sheet whose `<sheetData>` holds
     /// `data`, with the Metadata, Rich Value Data and Rich Value Structure
