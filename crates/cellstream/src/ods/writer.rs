@@ -14,12 +14,13 @@ use std::marker::PhantomData;
 use crate::memory::MemoryBudget;
 use crate::number_text::number_text;
 use crate::sheet_name::same_sheet_name;
+use crate::style::StyleRegistry;
 use crate::temp::temp_file;
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::ZipArchive;
 use crate::{
     CellInput, CellRange, Date, Duration, Error, ErrorKind, Format, Location, Result, Style,
-    StyleId, Value, WriteOptions,
+    StyleFidelity, StyleId, Value, WriteOptions,
 };
 
 /// The media type of an ods (ODF 1.4 Part 2 §3.3, Part 3 Appendix C).
@@ -96,6 +97,14 @@ pub struct Writer<W: Write> {
     row: String,
     /// Bytes of `row` reserved in the Memory Budget.
     row_reserved: usize,
+    fidelity: StyleFidelity,
+    /// The registered Styles: [`StyleId`] `n` is the automatic style `cen`.
+    registry: StyleRegistry,
+    /// The properties of each automatic style, by [`StyleId`]; the default
+    /// has none and is not written.
+    cell_styles: Vec<String>,
+    /// The fonts the automatic styles name, each once, in order.
+    fonts: Vec<String>,
     poisoned: Option<Error>,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
@@ -131,10 +140,11 @@ impl<W: Write> Writer<W> {
     /// [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         Format::Ods.check_declared(options.format)?;
-        let budget = MemoryBudget::new(options.memory_budget)?;
+        let mut budget = MemoryBudget::new(options.memory_budget)?;
         if !options.properties.is_empty() {
             return Err(not_implemented("Document Properties"));
         }
+        let registry = StyleRegistry::new(&mut budget)?;
         let dir = options.temp_dir.unwrap_or_else(std::env::temp_dir);
         Ok(Self {
             sink,
@@ -145,6 +155,10 @@ impl<W: Write> Writer<W> {
             current: None,
             row: String::new(),
             row_reserved: 0,
+            fidelity: options.style_fidelity,
+            registry,
+            cell_styles: vec![String::new()],
+            fonts: Vec::new(),
             poisoned: None,
             _not_sync: PhantomData,
         })
@@ -171,18 +185,47 @@ impl<W: Write> Writer<W> {
         result
     }
 
-    /// Registers `style` and returns its id.
+    /// Registers `style` and returns its id; equal Styles share one id.
+    ///
+    /// Each Style becomes an automatic cell style of `content.xml` (spec
+    /// §9.3), with the properties of the fixed table of spec §5.3: with
+    /// [`StyleFidelity::Approximate`](crate::StyleFidelity::Approximate) the
+    /// attributes ods cannot hold are approximated.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`]: Styles are not written yet.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the signature of every Writer; the Style is kept from 6.17"
-    )]
+    /// [`ErrorKind::InvalidValue`] for an attribute no File Format accepts,
+    /// an empty font name, a character that XML 1.0 cannot hold in the font
+    /// name, or, with [`StyleFidelity::Strict`](crate::StyleFidelity::Strict),
+    /// an attribute ods can only approximate;
+    /// [`ErrorKind::UnsupportedFormat`] for a Number Format, not written yet.
     pub fn add_style(&mut self, style: Style) -> Result<StyleId> {
-        let _ = style;
-        self.guard(|_| Err(not_implemented("Styles")))
+        self.guard(|this| {
+            if let Some(id) = this.registry.find(&style)? {
+                return Ok(id);
+            }
+            if let Some(name) = &style.font.name {
+                if name.is_empty() {
+                    return Err(Error::new(ErrorKind::InvalidValue, "font name is empty"));
+                }
+                check_xml_text("font name", name)?;
+            }
+            if style.number_format.is_some() {
+                return Err(not_implemented("Number Formats"));
+            }
+            let properties = crate::style::ods::properties(&style, this.fidelity)?;
+            let new_font = style
+                .font
+                .name
+                .clone()
+                .filter(|name| !this.fonts.contains(name));
+            this.budget
+                .reserve(properties.len() + new_font.as_ref().map_or(0, String::len))?;
+            let id = this.registry.add(style, &mut this.budget)?;
+            this.cell_styles.push(properties);
+            this.fonts.extend(new_font);
+            Ok(id)
+        })
     }
 
     /// Merges the Cells of `range` in the current Sheet.
@@ -258,8 +301,9 @@ impl<W: Write> Writer<W> {
     /// one, columns not increasing or a [`StyleId`] beyond the Styles of
     /// this Writer; [`ErrorKind::LimitExceeded`] beyond 1,048,576 rows or
     /// 16,384 columns; [`ErrorKind::InvalidValue`] for a Number that is not
-    /// finite; [`ErrorKind::UnsupportedFormat`] for a Formula, a String, an
-    /// Error Value or a date, not written yet; [`ErrorKind::Io`] if writing
+    /// finite or a String with a character that XML 1.0 cannot hold;
+    /// [`ErrorKind::UnsupportedFormat`] for a Formula or an Error Value,
+    /// not written yet; [`ErrorKind::Io`] if writing
     /// the temporary file fails.
     pub fn add_row<'a>(
         &mut self,
@@ -293,7 +337,7 @@ impl<W: Write> Writer<W> {
         }
         let next_row = sheet.next_row;
         // First pass: check every Cell, change nothing.
-        let mut prepared: Vec<(u16, Prepared)> = Vec::new();
+        let mut prepared: Vec<(u16, StyleId, Prepared)> = Vec::new();
         let mut previous: Option<u16> = None;
         for (column, input) in cells {
             let at = location.clone().with_column(column);
@@ -311,8 +355,8 @@ impl<W: Write> Writer<W> {
                 )
                 .with_location(at));
             }
-            // No Style is registered before 6.17: only the default exists.
-            if input.style.or(row_style).unwrap_or(StyleId::DEFAULT) != StyleId::DEFAULT {
+            let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
+            if self.registry.get(style).is_none() {
                 return Err(
                     Error::new(ErrorKind::Usage, "the StyleId is not one of this Writer")
                         .with_location(at),
@@ -320,8 +364,8 @@ impl<W: Write> Writer<W> {
             }
             let cell = prepare(&input).map_err(|e| e.with_location(at))?;
             // Spec §9.3: an empty Cell is written only with a Style.
-            if !matches!(cell, Prepared::Empty) {
-                prepared.push((column, cell));
+            if !matches!(cell, Prepared::Empty) || style != StyleId::DEFAULT {
+                prepared.push((column, style, cell));
             }
         }
         if !prepared.is_empty() {
@@ -343,7 +387,12 @@ impl<W: Write> Writer<W> {
     /// Writes the `table:table-row` of a checked row to `self.row`, after
     /// the rows skipped since `next_row`, with its capacity in the Memory
     /// Budget (ODF 1.4 Part 3 §9.1.3, §9.1.4; spec §9.3).
-    fn serialize_row(&mut self, row: u32, next_row: u32, cells: &[(u16, Prepared)]) -> Result<()> {
+    fn serialize_row(
+        &mut self,
+        row: u32,
+        next_row: u32,
+        cells: &[(u16, StyleId, Prepared)],
+    ) -> Result<()> {
         let xml = &mut self.row;
         xml.clear();
         if row > next_row {
@@ -353,13 +402,16 @@ impl<W: Write> Writer<W> {
         }
         xml.push_str("<table:table-row>");
         let mut next_column = 0;
-        for (column, cell) in cells {
+        for (column, style, cell) in cells {
             if *column > next_column {
                 xml.push_str("<table:table-cell");
                 push_repeated(xml, "columns", u32::from(column - next_column));
                 xml.push_str("/>");
             }
             xml.push_str("<table:table-cell");
+            if let Some(index) = style.index().filter(|&i| i > 0) {
+                let _ = write!(xml, " table:style-name=\"ce{index}\"");
+            }
             match cell {
                 Prepared::Empty => {}
                 Prepared::Number(text) => {
@@ -446,12 +498,10 @@ impl<W: Write> Writer<W> {
         zip.start_entry(super::CONTENT)?;
         zip.write(DECLARATION.as_bytes())?;
         zip.write(
-            format!(
-                "<office:document-content{NAMESPACES} office:version=\"1.4\">\
-                 <office:body><office:spreadsheet>"
-            )
-            .as_bytes(),
+            format!("<office:document-content{NAMESPACES} office:version=\"1.4\">").as_bytes(),
         )?;
+        zip.write(automatic_styles(&self.fonts, &self.cell_styles).as_bytes())?;
+        zip.write(b"<office:body><office:spreadsheet>")?;
         let mut chunk = vec![0; 64 * 1024];
         loop {
             let read = body.read(&mut chunk).map_err(|source| {
@@ -492,6 +542,32 @@ fn styles() -> String {
          </office:styles></office:document-styles>",
         crate::style::ods::font_face("Liberation Sans")
     )
+}
+
+/// The part of `content.xml` before its body: the `style:font-face` of
+/// `fonts` and the automatic cell style `cen` of each Style but the default
+/// (ODF 1.4 Part 3 §3.14, §3.15.3, §16.2; spec §9.3), only those that exist.
+fn automatic_styles(fonts: &[String], cell_styles: &[String]) -> String {
+    let mut xml = String::new();
+    if !fonts.is_empty() {
+        xml.push_str("<office:font-face-decls>");
+        for name in fonts {
+            xml.push_str(&crate::style::ods::font_face(name));
+        }
+        xml.push_str("</office:font-face-decls>");
+    }
+    if cell_styles.len() > 1 {
+        xml.push_str("<office:automatic-styles>");
+        for (index, properties) in cell_styles.iter().enumerate().skip(1) {
+            let _ = write!(
+                xml,
+                "<style:style style:name=\"ce{index}\" style:family=\"table-cell\">\
+                 {properties}</style:style>"
+            );
+        }
+        xml.push_str("</office:automatic-styles>");
+    }
+    xml
 }
 
 /// Checks a Sheet name of ods: not empty and unique regardless of case,
