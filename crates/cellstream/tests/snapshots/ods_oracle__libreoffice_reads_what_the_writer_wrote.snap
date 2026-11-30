@@ -2,6 +2,45 @@
 source: crates/cellstream/tests/ods_oracle.rs
 expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 ---
+[borders.bottom]
+2!A11 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A13 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A14 Some(Border { style: Dotted, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A17 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A19 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A21 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A24 Some(Border { style: Thin, color: None }) → Some(Border { style: Hair, color: None })
+[borders.left]
+2!A11 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A13 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A14 Some(Border { style: Dotted, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A17 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A19 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A21 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+[borders.right]
+2!A11 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A13 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A14 Some(Border { style: Dotted, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A17 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A19 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A21 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+[borders.top]
+2!A11 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A13 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A14 Some(Border { style: Dotted, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A17 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A19 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A21 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+[font.name]
+2!A1 Some("Arial") → -
+[hidden]
+2!A43 Some(false) → -
+[locked]
+2!A44 Some(true) → -
 [number_format]
 0!A2 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")
 0!B2 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")
@@ -12,12 +51,22 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 0!E3 Some("m/d/yy h:mm") → Some("m/d/yy\\ h:mm")
 0!D6 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")
 0!G6 - → Some("mm/dd/yy")
+3!B5 Some("#,##0.00;[Red]-#,##0.00") → Some("#,##0.00;[RED]\\-#,##0.00")
+3!B12 Some("000-000") → Some("000\\-000")
+3!B14 Some("yyyy-mm-dd") → Some("yyyy\\-mm\\-dd")
+3!B15 Some("dd/mm/yyyy hh:mm:ss") → Some("dd/mm/yyyy\\ hh:mm:ss")
+3!B16 Some("d mmmm yyyy") → Some("d\\ mmmm\\ yyyy")
+3!B17 Some("ddd dd mmm yy") → Some("ddd\\ dd\\ mmm\\ yy")
+3!B18 Some("hh:mm AM/PM") → Some("hh:mm\\ AM/PM")
+3!B21 Some("[$€-410] #,##0.00") → Some("[$€-410]\\ #,##0.00")
 [property]
 author None → Some("")
 description None → Some("")
 last_modified_by None → Some("")
 subject None → Some("")
 title None → Some("")
+[v_align]
+2!A35 Some(Bottom) → -
 [value]
 0!D1 Number(1.2345678901234567e300) → Number(1.23456789012346e300)
 0!E1 Number(9007199254740992.0) → Number(9007199254740990.0)
@@ -38,5 +87,8 @@ title None → Some("")
 0!E7 Number(0.0) → Number(1.25)
 0!F7 Number(0.0) → Number(7.0)
 0!G7 Number(0.0) → Number(3.14)
+3!B15 DateTime(DateTime { date: Date { year: 2024, month: 2, day: 29 }, hour: 13, minute: 5, second: 9, microsecond: 0 }) → DateTime(DateTime { date: Date { year: 2024, month: 2, day: 29 }, hour: 13, minute: 5, second: 9, microsecond: 4 })
+3!B18 DateTime(DateTime { date: Date { year: 2024, month: 2, day: 29 }, hour: 13, minute: 5, second: 9, microsecond: 0 }) → Duration(Duration { micros: 3918373509000004 })
+3!B22 Bool(true) → Number(1.0)
 [wrap_text]
 0!E2 - → Some(true)
