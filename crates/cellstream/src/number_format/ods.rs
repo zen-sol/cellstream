@@ -184,33 +184,33 @@ fn section_style(parts: &[Token], name: &str, maps: &str) -> std::result::Result
     for (i, part) in parts.iter().enumerate() {
         match number.clone() {
             Some(number) if i == number.start => {
-                push_text(&mut out, &mut text);
+                push_number_text(&mut out, &mut text);
                 push_number(&mut out, &parts[number])?;
             }
             Some(number) if number.contains(&i) => {}
             _ if *part == Token::At => {
-                push_text(&mut out, &mut text);
+                push_number_text(&mut out, &mut text);
                 out.push_str("<number:text-content/>");
             }
             _ => match part {
                 // ODF 1.4 Part 3 §16.29.9; a percentage or a text style
                 // has no symbol, only text.
                 Token::Locale(_) if element_name == "number:currency-style" => {
-                    push_text(&mut out, &mut text);
+                    push_number_text(&mut out, &mut text);
                     let _ = write!(out, "<number:currency-symbol{language}>");
                     crate::xml::push_text(&mut out, symbol);
                     out.push_str("</number:currency-symbol>");
                 }
                 Token::Locale(_) => text.push_str(symbol),
                 Token::Fill(c) => {
-                    push_text(&mut out, &mut text);
+                    push_number_text(&mut out, &mut text);
                     push_fill(&mut out, *c);
                 }
                 _ => text.push_str(shown(part)),
             },
         }
     }
-    push_text(&mut out, &mut text);
+    push_number_text(&mut out, &mut text);
     out.push_str(maps);
     Ok(element(
         element_name,
@@ -287,12 +287,12 @@ fn date_style(
         let (unit, len) = match part {
             Token::DateTime(unit, len) | Token::Elapsed(unit, len) => (*unit, *len),
             Token::AmPm { .. } => {
-                push_text(&mut out, &mut text);
+                push_number_text(&mut out, &mut text);
                 out.push_str("<number:am-pm/>");
                 continue;
             }
             Token::Fill(c) => {
-                push_text(&mut out, &mut text);
+                push_number_text(&mut out, &mut text);
                 push_fill(&mut out, *c);
                 continue;
             }
@@ -301,7 +301,7 @@ fn date_style(
                 continue;
             }
         };
-        push_text(&mut out, &mut text);
+        push_number_text(&mut out, &mut text);
         let (element, attributes) = match (unit, len) {
             ('y', 2) => ("year", ""),
             ('y', _) => ("year", r#" number:style="long""#),
@@ -334,7 +334,7 @@ fn date_style(
         }
         out.push_str("/>");
     }
-    push_text(&mut out, &mut text);
+    push_number_text(&mut out, &mut text);
     out.push_str(maps);
     Ok(element(
         element_name,
@@ -352,7 +352,7 @@ fn push_fill(out: &mut String, c: char) {
 
 /// Writes the text gathered so far as one `<number:text>`, since two in a
 /// row are not allowed (ODF 1.4 Part 3 §16.29.1), and empties it.
-fn push_text(out: &mut String, text: &mut String) {
+fn push_number_text(out: &mut String, text: &mut String) {
     if !text.is_empty() {
         out.push_str("<number:text>");
         crate::xml::push_text(out, text);
