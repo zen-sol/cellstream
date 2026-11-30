@@ -6,8 +6,10 @@ mod meta;
 mod reader;
 mod sheet;
 mod styles;
+mod writer;
 
 pub use self::reader::Reader;
+pub use self::writer::Writer;
 use crate::{Error, ErrorKind, Location};
 
 /// The namespaces of ODF 1.4 Part 3 §3.1.3, Table 1.

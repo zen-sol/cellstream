@@ -8,7 +8,7 @@ use crate::memory::MemoryBudget;
 use crate::{Error, ErrorKind, Result};
 
 pub(crate) mod from_ods;
-mod ods;
+pub(crate) mod ods;
 
 /// The look of a Cell: font, fill, borders, alignment, protection and Number
 /// Format.

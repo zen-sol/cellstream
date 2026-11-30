@@ -210,10 +210,6 @@ fn border_line(style: BorderStyle, fidelity: StyleFidelity) -> Result<&'static s
 /// (§16.23, §20.277). `svg:font-family` is a CSS font family (§19.532,
 /// CSS 2 §15.3.2): quoted, as Excel writes it, unless it is an identifier,
 /// with `\` before `"` and `\` (CSS 2 §4.3.7).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the ods Writer from 6.17")
-)]
 pub(crate) fn font_face(name: &str) -> String {
     let identifier = name.starts_with(|c: char| c.is_ascii_alphabetic())
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
