@@ -65,6 +65,94 @@ impl Dialect {
             Self::Ods => Some(ODS_PARAMETER_PREFIX),
         }
     }
+
+    /// The text of an infix operator; OpenFormula writes the union `~` and
+    /// the intersection `!` (ODF 1.4 Part 4 §6.4.12, §6.4.13).
+    fn infix(self, op: InfixOp) -> &'static str {
+        match (self, op) {
+            (Self::Ods, InfixOp::Union) => "~",
+            (Self::Ods, InfixOp::Intersection) => "!",
+            _ => op.text(),
+        }
+    }
+
+    /// The separator of the arguments of a call and of the columns of an
+    /// array.
+    fn list_separator(self) -> char {
+        if self == Self::Ods { ';' } else { ',' }
+    }
+
+    /// The separator of the rows of an array.
+    fn row_separator(self) -> char {
+        if self == Self::Ods { '|' } else { ';' }
+    }
+
+    /// Whitespace; OpenFormula has LF where the Canonical Formula Syntax has
+    /// CR LF (ODF 1.4 Part 4 §5.14).
+    fn space(self, out: &mut String, space: &str) {
+        if self == Self::Ods {
+            out.push_str(&space.replace("\r\n", "\n"));
+        } else {
+            out.push_str(space);
+        }
+    }
+
+    /// A constant; in OpenFormula a Bool is the call `TRUE()` or `FALSE()`
+    /// (ODF 1.4 Part 4 §5.6, user decision 6.5).
+    fn constant(self, out: &mut String, value: &Constant) {
+        match value {
+            Constant::Number(number) => out.push_str(&number_text(*number)),
+            Constant::Text(text) => {
+                out.push('"');
+                out.push_str(&text.replace('"', "\"\""));
+                out.push('"');
+            }
+            Constant::Bool(value) => {
+                out.push_str(if *value { "TRUE" } else { "FALSE" });
+                if self == Self::Ods {
+                    out.push_str("()");
+                }
+            }
+            Constant::Error(code) => out.push_str(code.code()),
+        }
+    }
+
+    fn reference(self, out: &mut String, reference_: &Reference) {
+        if self == Self::Ods {
+            ods_reference(out, reference_);
+        } else {
+            reference(out, reference_);
+        }
+    }
+
+    /// A name that is not a parameter in scope.
+    fn name(self, out: &mut String, name_: &Name) {
+        if self == Self::Ods {
+            ods_name(out, name_);
+        } else {
+            name(out, name_);
+        }
+    }
+
+    /// The name of a function as the dialect writes it: in xlsx with the
+    /// prefix of the future function table ([MS-XLSX] 2.2.3), in ods with
+    /// its OpenFormula name (spec §9.3).
+    fn function(self, out: &mut String, name: &str) {
+        match self {
+            Self::Canonical => out.push_str(name),
+            Self::Xlsx => {
+                if let Some(&(_, prefix)) = future_function(name) {
+                    out.push_str(match prefix {
+                        Prefix::None => "",
+                        Prefix::Xlfn => "_xlfn.",
+                        Prefix::XlfnXlws => "_xlfn._xlws.",
+                    });
+                }
+                out.push_str(name);
+            }
+            Self::Ods => out.push_str(ods_function_name(name).unwrap_or(name)),
+        }
+    }
 }
 
 struct Emitter {
@@ -103,53 +191,39 @@ impl Emitter {
             Expr::Infix { first, rest } => {
                 self.expr(first);
                 for (op, operand) in rest {
-                    self.out.push_str(match (self.dialect, op) {
-                        (Dialect::Ods, InfixOp::Union) => "~",
-                        (Dialect::Ods, InfixOp::Intersection) => "!",
-                        _ => op.text(),
-                    });
+                    self.out.push_str(self.dialect.infix(*op));
                     self.expr(operand);
                 }
             }
         }
     }
 
-    /// Whitespace; OpenFormula has LF where the Canonical Formula Syntax has
-    /// CR LF (ODF 1.4 Part 4 §5.14).
     fn space(&mut self, space: &str) {
-        if self.dialect == Dialect::Ods {
-            self.out.push_str(&space.replace("\r\n", "\n"));
-        } else {
-            self.out.push_str(space);
-        }
+        self.dialect.space(&mut self.out, space);
     }
 
     fn kind(&mut self, kind: &OperandKind) {
-        let ods = self.dialect == Dialect::Ods;
+        let dialect = self.dialect;
         match kind {
-            OperandKind::Constant(value) => constant(&mut self.out, value, ods),
+            OperandKind::Constant(value) => dialect.constant(&mut self.out, value),
             OperandKind::Array(rows) => {
-                let (column_separator, row_separator) = if ods { (';', '|') } else { (',', ';') };
                 let out = &mut self.out;
                 out.push('{');
                 for (r, row) in rows.iter().enumerate() {
                     if r > 0 {
-                        out.push(row_separator);
+                        out.push(dialect.row_separator());
                     }
                     for (c, value) in row.iter().enumerate() {
                         if c > 0 {
-                            out.push(column_separator);
+                            out.push(dialect.list_separator());
                         }
-                        constant(out, value, ods);
+                        dialect.constant(out, value);
                     }
                 }
                 out.push('}');
             }
-            OperandKind::Reference(reference_) if self.dialect == Dialect::Ods => {
-                ods_reference(&mut self.out, reference_);
-            }
-            OperandKind::Reference(reference_) => reference(&mut self.out, reference_),
-            OperandKind::Name(name_) => match self.dialect.parameter_prefix() {
+            OperandKind::Reference(reference_) => dialect.reference(&mut self.out, reference_),
+            OperandKind::Name(name_) => match dialect.parameter_prefix() {
                 Some(prefix)
                     if name_.scope == Scope::Workbook
                         && self.parameters.contains(&name_.text.to_uppercase()) =>
@@ -157,8 +231,7 @@ impl Emitter {
                     self.out.push_str(prefix);
                     self.out.push_str(&name_.text);
                 }
-                _ if self.dialect == Dialect::Ods => ods_name(&mut self.out, name_),
-                _ => name(&mut self.out, name_),
+                _ => dialect.name(&mut self.out, name_),
             },
             OperandKind::StructuredReference(text) => self.out.push_str(text),
             OperandKind::Paren(inner) => {
@@ -179,19 +252,7 @@ impl Emitter {
     }
 
     fn call(&mut self, call: &Call) {
-        if self.dialect == Dialect::Xlsx
-            && let Some(&(_, prefix)) = future_function(&call.name)
-        {
-            self.out.push_str(match prefix {
-                Prefix::None => "",
-                Prefix::Xlfn => "_xlfn.",
-                Prefix::XlfnXlws => "_xlfn._xlws.",
-            });
-        }
-        let renamed = (self.dialect == Dialect::Ods)
-            .then(|| ods_function_name(&call.name))
-            .flatten();
-        self.out.push_str(renamed.unwrap_or(&call.name));
+        self.dialect.function(&mut self.out, &call.name);
         self.out.push('(');
         if call.args.is_empty() {
             self.space(&call.space);
@@ -204,11 +265,7 @@ impl Emitter {
         let mut pending = None;
         for (i, argument) in call.args.iter().enumerate() {
             if i > 0 {
-                self.out.push(if self.dialect == Dialect::Ods {
-                    ';'
-                } else {
-                    ','
-                });
+                self.out.push(self.dialect.list_separator());
             }
             let is_parameter = match call.name.as_str() {
                 "LET" => i % 2 == 0 && i < last,
@@ -267,22 +324,6 @@ fn parameter_name(expr: &Expr) -> Option<String> {
             _ => None,
         },
         _ => None,
-    }
-}
-
-/// A constant; in OpenFormula a Bool is the call `TRUE()` or `FALSE()`
-/// (ODF 1.4 Part 4 §5.6, user decision 6.5).
-fn constant(out: &mut String, value: &Constant, ods: bool) {
-    match value {
-        Constant::Number(number) => out.push_str(&number_text(*number)),
-        Constant::Text(text) => {
-            out.push('"');
-            out.push_str(&text.replace('"', "\"\""));
-            out.push('"');
-        }
-        Constant::Bool(true) => out.push_str(if ods { "TRUE()" } else { "TRUE" }),
-        Constant::Bool(false) => out.push_str(if ods { "FALSE()" } else { "FALSE" }),
-        Constant::Error(code) => out.push_str(code.code()),
     }
 }
 
