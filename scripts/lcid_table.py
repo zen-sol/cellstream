@@ -4,8 +4,8 @@ grilling Q27).
 
 Usage: python -I scripts/lcid_table.py .specs/MS-LCID.txt
 
-It prints crates/cellstream/src/number_format/lcids.rs, which an agent
-writes with its Write tool (the repo's hook blocks shell writes of .rs).
+It prints crates/cellstream/src/number_format/lcids.rs, which
+`python -I scripts/generate.py` writes.
 
 The table is the "Language ID" table of [MS-LCID] 2.2 as the text of
 `.specs/MS-LCID.txt` gives it: a line `0xNNNN`, then a line with the tag.

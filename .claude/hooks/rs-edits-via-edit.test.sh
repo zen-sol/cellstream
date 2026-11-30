@@ -32,6 +32,9 @@ p='src/x.rs'; s=open(p).read()
 open(p,'w').write(s)
 EOF"
 expect block "Set-Content -Path src/x.rs -Value x"
+expect block "sed -i 's/a/b/' src/x.rs src/y.rs"
+# Phase 6 (#357): a generator goes through scripts/generate.py.
+expect block "python -I scripts/lcid_table.py .specs/MS-LCID.txt > crates/cellstream/src/number_format/lcids.rs"
 
 expect allow "cargo test -q"
 expect allow "sed -n 1,20p src/x.rs"
@@ -41,6 +44,9 @@ expect allow "sed -i 's/a/b/' Cargo.toml
 grep -n a src/x.rs"
 expect allow "cargo test 2>&1 | grep -E 'x' ; cat src/x.rs"
 expect allow "grep -n fn src/a.rs > \"\$TEMP/out.txt\""
+expect allow "python -I scripts/generate.py"
+# Phase 6 (#357): a sed on a memory file whose text names a .rs file.
+expect allow "sed -i 's/R2 in ods\/sheet.rs/R2 done/' \"\$HOME/memory/phase6-ods.md\""
 expect allow "git commit -q -F - <<'EOF'
 fix: a sed -i on Cargo.toml no longer blocks a grep of a .rs file
 EOF"

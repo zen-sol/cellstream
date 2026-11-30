@@ -407,10 +407,8 @@ fn protection_of(protect: &str) -> Option<(bool, bool)> {
 
 /// The colour `#rrggbb` (§18.3.9), in either case.
 fn color_of(text: &str) -> Option<Color> {
-    let hex = text
-        .strip_prefix('#')
-        .filter(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))?;
-    let rgb = u32::from_str_radix(hex, 16).ok()?;
+    let hex = text.strip_prefix('#').filter(|hex| hex.len() == 6)?;
+    let rgb = crate::hex::parse(hex)?;
     let [_, r, g, b] = rgb.to_be_bytes();
     Some(Color::rgb(r, g, b))
 }

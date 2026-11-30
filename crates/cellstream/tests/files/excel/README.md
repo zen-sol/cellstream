@@ -8,7 +8,7 @@ Origine: [Raccolta dei file di riferimento da Excel desktop](https://github.com/
 
 I file li produce [`make-fixtures.ps1`](make-fixtures.ps1), che pilota Excel via COM: digita in Excel ciò che digiterebbe una persona e salva con **Salva con nome**. Lo script è in PowerShell e non in `xtask` perché, per sua natura, richiede Windows ed Excel.
 
-Lo lancia l'agente, sulla stessa macchina di Excel, e lo rilancia finché genera senza errori. L'utente prepara solo le condizioni qui sotto (schermo al 100%, disconnettersi e rientrare, Excel chiuso) e dice quando sono pronte.
+Lo lancia l'agente, sulla stessa macchina di Excel, senza chiedere prima all'utente, e lo rilancia finché genera senza errori. Lo script controlla da solo le condizioni qui sotto: Excel chiuso, lo schermo al 100% (lo imposta lui e misura una colonna) e, per la checklist, il nome utente `cellstream`. Se una manca, si ferma con un messaggio. Solo allora l'agente chiede all'utente di sistemarla (per esempio disconnettersi e rientrare) e lo rilancia.
 
 Prima di lanciarlo:
 

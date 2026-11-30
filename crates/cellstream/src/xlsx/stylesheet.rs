@@ -711,10 +711,10 @@ fn v_align(name: &str) -> Option<VAlign> {
 /// (spec §5.3).
 fn parse_rgb(text: &str) -> Option<Color> {
     let text = text.trim();
-    if !matches!(text.len(), 6 | 8) || !text.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+    if !matches!(text.len(), 6 | 8) {
         return None;
     }
-    let value = u32::from_str_radix(text, 16).ok()?;
+    let value = crate::hex::parse(text)?;
     let [_, r, g, b] = value.to_be_bytes();
     Some(Color::rgb(r, g, b))
 }

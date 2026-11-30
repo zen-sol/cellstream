@@ -1,6 +1,9 @@
 """Extract the function name lists of the formula grammar from [MS-XLSX].
 
-Usage: python scripts/formula_functions.py <MS-XLSX.txt> > crates/cellstream/src/formula/functions.rs
+Usage: python -I scripts/formula_functions.py <MS-XLSX.txt>
+
+It prints crates/cellstream/src/formula/functions.rs, which
+`python -I scripts/generate.py` writes.
 
 <MS-XLSX.txt> is the text of the [MS-XLSX] PDF (pdftotext -layout). The lists
 come from section 2.2.2 (function-list, command-list, future-function-list,
@@ -35,9 +38,15 @@ def main():
     with open(sys.argv[1], encoding="utf-8", errors="replace") as file:
         lines = file.read().splitlines()
     for line in lines:
-        match = re.match(r"^\[MS-XLSX\] - (v\d+)", line.strip())
+        # The page header of pdftotext, or the first line of .specs/MS-XLSX.txt
+        # (fetch_specs.py), which names the docx: ...%5d-261118.docx.
+        match = re.match(r"^\[MS-XLSX\] - (v\d+)", line.strip()) or re.match(
+            r"^\[MS-XLSX\] revision .*-(\d{6})\.docx$", line.strip()
+        )
         if match:
             revision = match.group(1)
+            if not revision.startswith("v"):
+                revision = "v20" + revision
             break
     text = clean(lines)
 
