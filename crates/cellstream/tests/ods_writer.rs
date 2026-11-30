@@ -536,6 +536,51 @@ fn styles_read_back_on_their_cells() {
     );
 }
 
+fn formatted(format: &str) -> Style {
+    let mut style = Style::default();
+    style.number_format = Some(format.into());
+    style
+}
+
+// Spec §5.3.1: the Number Format of a Style is a data style of its own,
+// read back in the canonical form; one ods cannot hold is `InvalidValue`
+// in `add_style` with any Style Fidelity.
+#[test]
+fn number_formats_read_back() {
+    let mut writer = writer();
+    let mut bold_percent = formatted("0.0%");
+    bold_percent.font.bold = Some(true);
+    let formats = [
+        bold_percent,
+        formatted("#,##0.00;[Red]-#,##0.00"),
+        formatted("yyyy-mm-dd hh:mm"),
+        formatted("@"),
+    ];
+    let ids: Vec<_> = formats
+        .iter()
+        .map(|style| writer.add_style(style.clone()).unwrap())
+        .collect();
+    assert_eq!(
+        writer.add_style(formatted("[DBNum1]0")).unwrap_err().kind(),
+        ErrorKind::InvalidValue
+    );
+    writer.start_sheet("S", &[]).unwrap();
+    writer
+        .add_row(
+            0,
+            ids.iter()
+                .zip(0..)
+                .map(|(&id, column)| (column, CellInput::new(Value::Empty).with_style(id))),
+            None,
+        )
+        .unwrap();
+    let read: Vec<_> = read_styles(writer.finish().unwrap())
+        .into_iter()
+        .map(|(_, _, style)| style)
+        .collect();
+    assert_eq!(read, formats);
+}
+
 // Spec §5.3: an empty font name (user decision in 6.17, as xlsx and xls)
 // and an attribute ods only approximates with `Strict` are `InvalidValue`
 // in `add_style`; a StyleId of another Writer is a usage error.

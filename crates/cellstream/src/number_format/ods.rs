@@ -13,11 +13,7 @@ use crate::{Error, ErrorKind, Result};
 ///
 /// [`crate::ErrorKind::InvalidValue`] for a malformed format, or one outside
 /// the subset that ods can hold.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the ods Writer from 6.17")
-)]
-pub(super) fn data_style(format: &str, name: &str) -> Result<String> {
+pub(crate) fn data_style(format: &str, name: &str) -> Result<String> {
     super::validate(format)?;
     sections_style(format, name).map_err(|reason| {
         Error::new(
@@ -747,10 +743,6 @@ fn push_number(out: &mut String, parts: &[Part]) -> std::result::Result<(), Stri
 /// (`es-ES_tradnl`). A tag with other subtags (`ca-ES-valencia`) adds
 /// `number:rfc-language-tag` (§19.360). `None` for an LCID outside the
 /// table, bits beyond the 16 of the Language ID included (spec §5.3.1, Q27).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the data styles from 6.7b")
-)]
 pub(super) fn language_attributes(lcid: u32) -> Option<String> {
     let lcid = u16::try_from(lcid).ok()?;
     let at = LANGUAGE_TAGS
