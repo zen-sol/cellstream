@@ -251,41 +251,20 @@ pub(crate) fn from_ods(text: &str) -> Option<String> {
         after_cr = c == '\r';
     }
     let mut formula = parser::parse(&text).ok()?;
-    calls_mut(&mut formula.expr, &mut |call| {
+    walk_mut(&mut formula.expr, &mut |operand| {
         // User decision 6.6: Excel reads BETADIST(x;α;β;A;B;cumulative) as
         // BETA.DIST(x,α,β,cumulative,A,B).
-        if call.name == "BETADIST" && call.args.len() == 6 {
+        if let OperandKind::Call(call) = &mut operand.kind
+            && call.name == "BETADIST"
+            && call.args.len() == 6
+        {
             "BETA.DIST".clone_into(&mut call.name);
             let cumulative = call.args.remove(5);
             call.args.insert(3, cumulative);
         }
+        Some(())
     });
     finish_reading(formula)
-}
-
-/// Calls `visit` on every call in `expr`, outer calls first.
-fn calls_mut(expr: &mut Expr, visit: &mut impl FnMut(&mut Call)) {
-    match expr {
-        Expr::Operand(operand) => match &mut operand.kind {
-            OperandKind::Call(call) => {
-                visit(call);
-                for argument in &mut call.args {
-                    if let Argument::Expr(inner) = argument {
-                        calls_mut(inner, visit);
-                    }
-                }
-            }
-            OperandKind::Paren(inner) | OperandKind::Single(inner) => calls_mut(inner, visit),
-            _ => {}
-        },
-        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => calls_mut(expr, visit),
-        Expr::Infix { first, rest } => {
-            calls_mut(first, visit);
-            for (_, operand) in rest {
-                calls_mut(operand, visit);
-            }
-        }
-    }
 }
 
 /// The text of a Formula read from a binary file, with its `=`, as Excel
@@ -390,49 +369,28 @@ fn move_references(expr: &mut Expr, shift: Shift) -> Option<()> {
         row(&mut at.row)?;
         column(&mut at.column)
     };
-    match expr {
-        Expr::Operand(operand) => match &mut operand.kind {
-            OperandKind::Reference(reference) => match &mut reference.area {
-                Area::Cell(first) => one_cell(first)?,
-                Area::Cells(first, last) => {
-                    one_cell(first)?;
-                    one_cell(last)?;
-                }
-                Area::Columns(first, last) => {
-                    column(first)?;
-                    column(last)?;
-                }
-                Area::Rows(first, last) => {
-                    row(first)?;
-                    row(last)?;
-                }
-                Area::Error => {}
-            },
-            OperandKind::Paren(inner) => move_references(inner, shift)?,
-            OperandKind::Call(call) => {
-                for argument in &mut call.args {
-                    if let Argument::Expr(inner) = argument {
-                        move_references(inner, shift)?;
-                    }
-                }
+    // `Spill` and `Single` are made by `as_read`, after the move.
+    walk_mut(expr, &mut |operand| {
+        let OperandKind::Reference(reference) = &mut operand.kind else {
+            return Some(());
+        };
+        match &mut reference.area {
+            Area::Cell(first) => one_cell(first),
+            Area::Cells(first, last) => {
+                one_cell(first)?;
+                one_cell(last)
             }
-            // `Spill` and `Single` are made by `as_read`, after the move.
-            OperandKind::Constant(_)
-            | OperandKind::Array(_)
-            | OperandKind::Name(_)
-            | OperandKind::StructuredReference(_)
-            | OperandKind::Spill(_)
-            | OperandKind::Single(_) => {}
-        },
-        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => move_references(expr, shift)?,
-        Expr::Infix { first, rest } => {
-            move_references(first, shift)?;
-            for (_, operand) in rest {
-                move_references(operand, shift)?;
+            Area::Columns(first, last) => {
+                column(first)?;
+                column(last)
             }
+            Area::Rows(first, last) => {
+                row(first)?;
+                row(last)
+            }
+            Area::Error => Some(()),
         }
-    }
-    Some(())
+    })
 }
 
 /// The parameter prefixes of `LET` and `LAMBDA`, which reading always
@@ -446,72 +404,64 @@ const LONG_TEXT: &str = "_xlfn._LONGTEXT";
 /// Rewrites what a file holds as Excel shows it (spec §5.2): names without
 /// `_xlpm.` or `xlpm.`, `_xlfn._LONGTEXT("…")` as its constant.
 fn as_read(expr: &mut Expr) {
-    match expr {
-        Expr::Operand(operand) => match &mut operand.kind {
-            OperandKind::Call(call) if call.name.eq_ignore_ascii_case(LONG_TEXT) => {
-                // The chunks are text constants only, or the call stays.
-                let chunks: Option<Vec<&ast::Operand>> = call
-                    .args
-                    .iter()
-                    .map(|argument| match argument {
-                        Argument::Expr(Expr::Operand(
-                            inner @ ast::Operand {
-                                kind: OperandKind::Constant(Constant::Text(_)),
-                                ..
-                            },
-                        )) => Some(inner),
-                        _ => None,
-                    })
-                    .collect();
-                if let Some(chunks) = chunks.filter(|chunks| !chunks.is_empty()) {
-                    let mut text = String::new();
-                    for chunk in &chunks {
-                        if let OperandKind::Constant(Constant::Text(part)) = &chunk.kind {
-                            text.push_str(part);
-                        }
-                    }
-                    let before = chunks.first().map_or("", |first| first.before.as_str());
-                    let after = chunks.last().map_or("", |last| last.after.as_str());
-                    operand.before = format!("{}{before}", operand.before);
-                    operand.after = format!("{after}{}", operand.after);
-                    operand.kind = OperandKind::Constant(Constant::Text(text));
-                }
-            }
-            OperandKind::Name(name) => {
-                // Spec §5.2 (user decision, #296): `[0]` is the Workbook
-                // itself.
-                if name.scope == Scope::Book(0) {
-                    name.scope = Scope::Workbook;
-                }
-                if let Some(bare) = PARAMETER_PREFIXES.iter().find_map(|prefix| {
-                    name.text
-                        .get(..prefix.len())
-                        .filter(|head| head.eq_ignore_ascii_case(prefix))
-                        .and_then(|_| name.text.get(prefix.len()..))
-                }) {
-                    name.text = bare.to_owned();
-                }
-            }
-            OperandKind::Paren(inner) => as_read(inner),
-            OperandKind::Call(call) => {
-                for argument in &mut call.args {
-                    if let Argument::Expr(inner) = argument {
-                        as_read(inner);
+    walk_mut(expr, &mut |operand| {
+        operand_as_read(operand);
+        Some(())
+    });
+}
+
+/// [`as_read`] of one operand, whose inner operands are already rewritten.
+fn operand_as_read(operand: &mut ast::Operand) {
+    match &mut operand.kind {
+        OperandKind::Call(call) if call.name.eq_ignore_ascii_case(LONG_TEXT) => {
+            // The chunks are text constants only, or the call stays.
+            let chunks: Option<Vec<&ast::Operand>> = call
+                .args
+                .iter()
+                .map(|argument| match argument {
+                    Argument::Expr(Expr::Operand(
+                        inner @ ast::Operand {
+                            kind: OperandKind::Constant(Constant::Text(_)),
+                            ..
+                        },
+                    )) => Some(inner),
+                    _ => None,
+                })
+                .collect();
+            if let Some(chunks) = chunks.filter(|chunks| !chunks.is_empty()) {
+                let mut text = String::new();
+                for chunk in &chunks {
+                    if let OperandKind::Constant(Constant::Text(part)) = &chunk.kind {
+                        text.push_str(part);
                     }
                 }
-                if let Some(kind) = spill_or_single(call) {
-                    operand.kind = kind;
-                }
-            }
-            _ => {}
-        },
-        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => as_read(expr),
-        Expr::Infix { first, rest } => {
-            as_read(first);
-            for (_, operand) in rest {
-                as_read(operand);
+                let before = chunks.first().map_or("", |first| first.before.as_str());
+                let after = chunks.last().map_or("", |last| last.after.as_str());
+                operand.before = format!("{}{before}", operand.before);
+                operand.after = format!("{after}{}", operand.after);
+                operand.kind = OperandKind::Constant(Constant::Text(text));
             }
         }
+        OperandKind::Name(name) => {
+            // Spec §5.2 (user decision, #296): `[0]` is the Workbook itself.
+            if name.scope == Scope::Book(0) {
+                name.scope = Scope::Workbook;
+            }
+            if let Some(bare) = PARAMETER_PREFIXES.iter().find_map(|prefix| {
+                name.text
+                    .get(..prefix.len())
+                    .filter(|head| head.eq_ignore_ascii_case(prefix))
+                    .and_then(|_| name.text.get(prefix.len()..))
+            }) {
+                name.text = bare.to_owned();
+            }
+        }
+        OperandKind::Call(call) => {
+            if let Some(kind) = spill_or_single(call) {
+                operand.kind = kind;
+            }
+        }
+        _ => {}
     }
 }
 
@@ -650,5 +600,42 @@ fn walk_kind(kind: &OperandKind, visit: &mut impl FnMut(&OperandKind) -> Result<
         | OperandKind::Reference(_)
         | OperandKind::Name(_)
         | OperandKind::StructuredReference(_) => Ok(()),
+    }
+}
+
+/// Calls `visit` on every operand of `expr`, the operands inside it first,
+/// so `visit` sees an operand already rewritten inside; stops at the first
+/// `None`. The reference or name of a `#` is not an operand of its own and
+/// is not visited.
+fn walk_mut(
+    expr: &mut Expr,
+    visit: &mut impl FnMut(&mut ast::Operand) -> Option<()>,
+) -> Option<()> {
+    match expr {
+        Expr::Operand(operand) => {
+            match &mut operand.kind {
+                OperandKind::Paren(inner) | OperandKind::Single(inner) => walk_mut(inner, visit)?,
+                OperandKind::Call(call) => {
+                    for argument in &mut call.args {
+                        if let Argument::Expr(inner) = argument {
+                            walk_mut(inner, visit)?;
+                        }
+                    }
+                }
+                OperandKind::Constant(_)
+                | OperandKind::Array(_)
+                | OperandKind::Reference(_)
+                | OperandKind::Name(_)
+                | OperandKind::StructuredReference(_)
+                | OperandKind::Spill(_) => {}
+            }
+            visit(operand)
+        }
+        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => walk_mut(expr, visit),
+        Expr::Infix { first, rest } => {
+            walk_mut(first, visit)?;
+            rest.iter_mut()
+                .try_for_each(|(_, operand)| walk_mut(operand, visit))
+        }
     }
 }
