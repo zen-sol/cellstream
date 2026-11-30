@@ -53,9 +53,9 @@ La fase comprende `ods::Reader`, `ods::Writer` e le varianti `Ods` della facciat
 ### Fase 7: Binding PHP
 
 20. Superficie di §7, eccezioni con `getFile()`/`getLine()` verificati, INI, contatore globale, `E_WARNING`, PHPUnit.
-21. Stub generato e controllato da `xtask`.
+21. Stub scritto a mano, con la forma controllata da `xtask` contro quello generato da `cargo php stubs` (§14).
 
-Il grilling prima della fase (2026-11-30) ha stabilito che né la scrittura agnostica rispetto al formato ([#459](https://github.com/zen-sol/cellstream/issues/459), Fase 11) né la lettura e scrittura in base64 ([#460](https://github.com/zen-sol/cellstream/issues/460)) toccano la forma di §7. La fase comprende la verifica di #460: un test PHPUnit per `data://` in lettura, per `php://filter/write=convert.base64-encode` in scrittura e per `ob_start()` con `php://output` (§7.2).
+La fase comprende la superficie di §7 con ext-php-rs `=0.16.5`, il passo `php` di `scripts/check` in WSL e i test PHPUnit su PHP 8.3 e 8.5; la build su Windows resta alla fase pubblica ([Grilling della Fase 7](https://github.com/zen-sol/cellstream/issues/466), Q1, Q19). Il grilling prima della fase (2026-11-30) ha stabilito che né la scrittura agnostica rispetto al formato ([#459](https://github.com/zen-sol/cellstream/issues/459), Fase 11) né la lettura e scrittura in base64 ([#460](https://github.com/zen-sol/cellstream/issues/460)) toccano la forma di §7. La fase comprende la verifica di #460: un test PHPUnit per `data://` in lettura, per `php://filter/write=convert.base64-encode` in scrittura e per `ob_start()` con `php://output` (§7.2).
 
 Le fasi 8–11 seguono la decisione dell'utente alla chiusura della Fase 6 ([ADR 0005](../../adr/0005-0x-release-before-the-v1-plan-ends.md)): prima una 0.x pubblica, poi le perdite di dati e le nuove funzionalità. Le issue `futuro` di ogni fase stanno nella sua milestone di GitHub. Il criterio della Fase 9: con lo stesso file o la stessa chiamata, chi usa la 0.x vedrebbe la stessa informazione rappresentata in un altro modo; recuperare un dato che oggi si perde è invece una correzione della Fase 10.
 

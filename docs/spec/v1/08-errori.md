@@ -25,7 +25,7 @@
 
 ### 8.3 Posizione
 
-`Location` ha tutti i campi facoltativi: `sheet` (nome), `row` e `column` (base 0 nel Core, base 1 in PHP), `part` (per esempio `xl/worksheets/sheet2.xml` o lo stream `Workbook`), `offset` (byte nella parte) e `line` (riga fisica del csv, a base 0 come gli altri getter) ([#343](https://github.com/zen-sol/cellstream/issues/343)). Il messaggio è in inglese, nomina la regola o il limite e include la posizione come la vede l'utente: la Cell in notazione A1 (`cell B5`), la riga e la colonna da sole a base 1 (`row 5`, `column B`). I getter di `Location` restano a base 0. Si riporta ciò che si sa già quando l'errore nasce, e niente di indovinato (decisione dell'utente, [#296](https://github.com/zen-sol/cellstream/issues/296)): un numero di riga illeggibile non nomina una riga; un errore di una Cell (indice di Style illeggibile in xlsx, record di Cell troncato in xls dopo riga e colonna) nomina la Cell; un record troncato prima della Cell nomina lo Sheet.
+`Location` ha tutti i campi facoltativi: `sheet` (nome), `row` e `column` (base 0 nel Core; in PHP un getter per base, §8.5), `part` (per esempio `xl/worksheets/sheet2.xml` o lo stream `Workbook`), `offset` (byte nella parte) e `line` (riga fisica del csv, a base 0 come gli altri getter) ([#343](https://github.com/zen-sol/cellstream/issues/343)). Il messaggio è in inglese, nomina la regola o il limite e include la posizione come la vede l'utente: la Cell in notazione A1 (`cell B5`), la riga e la colonna da sole a base 1 (`row 5`, `column B`). I getter di `Location` restano a base 0. Si riporta ciò che si sa già quando l'errore nasce, e niente di indovinato (decisione dell'utente, [#296](https://github.com/zen-sol/cellstream/issues/296)): un numero di riga illeggibile non nomina una riga; un errore di una Cell (indice di Style illeggibile in xlsx, record di Cell troncato in xls dopo riga e colonna) nomina la Cell; un record troncato prima della Cell nomina lo Sheet.
 
 ### 8.4 Tolleranza
 
@@ -36,7 +36,7 @@
 
 ### 8.5 Eccezioni PHP
 
-Interfaccia marcatore `CellStream\Exception extends \Throwable` con `getSheet(): ?string`, `getRow(): ?int`, `getColumn(): ?int`, `getPart(): ?string`, `getOffset(): ?int`.
+Interfaccia marcatore `CellStream\Exception extends \Throwable` con `getSheet(): ?string`, `getRow(): ?int`, `getRowIndex(): ?int`, `getColumn(): ?int`, `getColumnIndex(): ?int`, `getPart(): ?string`, `getOffset(): ?int`, `getCsvLine(): ?int` e `getCsvLineIndex(): ?int`. Con la convenzione di §7.2, `getRow()`, `getColumn()` e `getCsvLine()` sono numeri a base 1 come nel messaggio (`row 5`, la colonna A è 1, `line 7`), le varianti `Index` sono a base 0 come i getter di `Location`; `getOffset()` è un byte, da 0. La riga del csv non si chiama `getLine()`, che è di `\Throwable` ([Grilling della Fase 7](https://github.com/zen-sol/cellstream/issues/466), Q3). Le classi sono `final`.
 
 | `ErrorKind` | Classe | Estende |
 |---|---|---|
@@ -51,4 +51,4 @@ Interfaccia marcatore `CellStream\Exception extends \Throwable` con `getSheet():
 
 - Un oggetto avvelenato dà `InvalidUsage` con l'errore originale in `getPrevious()`.
 - Un panic è `\Error`, fuori dalla gerarchia. Le opzioni non valide sono `\ValueError`.
-- **Requisito con un test PHPUnit**: le eccezioni di cellstream hanno `getFile()` e `getLine()` del chiamante PHP e una trace non vuota. Se `#[php_class]` non ci riesce, si usa `ClassBuilder`.
+- **Requisito con un test PHPUnit**: le eccezioni di cellstream hanno `getFile()` e `getLine()` del chiamante PHP e una trace non vuota. `#[php_class]` da solo non ci riesce (ext-php-rs #203): il Binding li riempie da sé (§7.3, Q13).
