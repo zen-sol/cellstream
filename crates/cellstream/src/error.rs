@@ -119,6 +119,12 @@ impl Error {
         .with_source(self.share())
     }
 
+    /// The [`ErrorKind::Usage`] error of a Writer asked to write before
+    /// `start_sheet`.
+    pub(crate) fn no_sheet() -> Self {
+        Self::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
+    }
+
     /// What went wrong.
     pub fn kind(&self) -> ErrorKind {
         self.inner.kind

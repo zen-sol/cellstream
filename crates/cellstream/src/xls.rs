@@ -227,7 +227,7 @@ impl<W: Write> Writer<W> {
     /// or overlapping one already declared.
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         self.guard(|this| {
-            let sheet = this.current.as_mut().ok_or_else(no_sheet)?;
+            let sheet = this.current.as_mut().ok_or_else(Error::no_sheet)?;
             sheet
                 .check_merge(range)
                 .map_err(|e| e.with_location(sheet.location()))?;
@@ -288,7 +288,7 @@ impl<W: Write> Writer<W> {
         cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
         row_style: Option<StyleId>,
     ) -> Result<CheckedRow<'a>> {
-        let sheet = self.current.as_ref().ok_or_else(no_sheet)?;
+        let sheet = self.current.as_ref().ok_or_else(Error::no_sheet)?;
         let location = sheet.location().with_row(row);
         if row > MAX_ROW {
             return Err(Error::new(
@@ -481,7 +481,7 @@ impl<W: Write> Writer<W> {
                 records: vec![record],
             });
         }
-        let sheet = self.current.as_mut().ok_or_else(no_sheet)?;
+        let sheet = self.current.as_mut().ok_or_else(Error::no_sheet)?;
         sheet.add_row(row, &records, &mut self.body, &mut self.budget)
     }
 
@@ -601,10 +601,6 @@ impl Sheet {
     fn location(&self) -> Location {
         Location::default().with_sheet(self.name())
     }
-}
-
-fn no_sheet() -> Error {
-    Error::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
 }
 
 /// A Cell checked and ready to become records.

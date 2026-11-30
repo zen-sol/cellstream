@@ -248,10 +248,7 @@ impl<W: Write> Writer<W> {
         cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
     ) -> Result<()> {
         let Some(sheet) = &self.sheet else {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "no Sheet: call start_sheet first",
-            ));
+            return Err(Error::no_sheet());
         };
         let location = Location::default().with_sheet(sheet).with_row(row);
         // Spec §9.4, Q10: the rows missing before this one, before the
