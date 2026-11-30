@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::libreoffice::{prepare_profile, run};
+use crate::soffice::Soffice;
 
 /// The ods export of `LibreOffice` (`calc8`).
 const ODS_FILTER: &str = "ods:calc8";
@@ -52,28 +52,15 @@ pub fn fixtures_command(
     work: &Path,
     only: &[&str],
 ) -> Result<(), String> {
-    let soffice = std::env::var("CELLSTREAM_SOFFICE")
-        .map_err(|_| "CELLSTREAM_SOFFICE must be the path of soffice".to_owned())?;
+    let soffice = Soffice::from_env(work.join("profile"))?;
     let files = select(excel, only)?;
-    let profile = work.join("profile");
     std::fs::create_dir_all(out).map_err(|error| format!("{}: {error}", out.display()))?;
     let mut failed = Vec::new();
     for (at, path) in files.iter().enumerate() {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         eprintln!("{}/{} {name}", at + 1, files.len());
         let ods = out.join(path.with_extension("ods").file_name().unwrap_or_default());
-        // Removed first: soffice may end without error and without a file.
-        let _ = std::fs::remove_file(&ods);
-        let outcome = prepare_profile(&profile)
-            .and_then(|()| run(&soffice, &profile, ODS_FILTER, path, out))
-            .and_then(|()| {
-                if ods.is_file() {
-                    Ok(())
-                } else {
-                    Err("LibreOffice wrote no ods".to_owned())
-                }
-            });
-        if let Err(error) = outcome {
+        if let Err(error) = soffice.convert_to(ODS_FILTER, path, &ods) {
             failed.push(format!("{name}: {error}"));
         }
     }

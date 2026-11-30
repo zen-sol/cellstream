@@ -7,7 +7,7 @@ use std::path::Path;
 
 use cellstream::{CellInput, ReadOptions, Value, WriteOptions, create_path, open_path};
 
-use crate::libreoffice::{prepare_profile, run};
+use crate::soffice::Soffice;
 
 /// The fixtures whose Formulas are written.
 const FIXTURES: [&str; 2] = ["function-names", "formulas"];
@@ -19,21 +19,13 @@ const XLSX_FILTER: &str = "xlsx:Calc Office Open XML";
 /// then converts it into `written-<fixture>.xlsx` with `LibreOffice`
 /// (`CELLSTREAM_SOFFICE`) through a profile in `work`.
 pub fn written_formulas_command(excel: &Path, out: &Path, work: &Path) -> Result<(), String> {
-    let soffice = std::env::var("CELLSTREAM_SOFFICE")
-        .map_err(|_| "CELLSTREAM_SOFFICE must be the path of soffice".to_owned())?;
-    let profile = work.join("profile");
+    let soffice = Soffice::from_env(work.join("profile"))?;
     std::fs::create_dir_all(out).map_err(|error| format!("{}: {error}", out.display()))?;
     for fixture in FIXTURES {
         let ods = out.join(format!("written-{fixture}.ods"));
         write_formulas(&excel.join(format!("{fixture}.xlsx")), &ods)?;
         let xlsx = ods.with_extension("xlsx");
-        // Removed first: soffice may end without error and without a file.
-        let _ = std::fs::remove_file(&xlsx);
-        prepare_profile(&profile)?;
-        run(&soffice, &profile, XLSX_FILTER, &ods, out)?;
-        if !xlsx.is_file() {
-            return Err(format!("LibreOffice wrote no {}", xlsx.display()));
-        }
+        soffice.convert_to(XLSX_FILTER, &ods, &xlsx)?;
         println!("{} and {}", ods.display(), xlsx.display());
     }
     Ok(())
