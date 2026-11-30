@@ -18,7 +18,7 @@ use self::ast::{
     Area, Argument, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
 };
 use crate::row::Shift;
-use crate::{Error, ErrorKind, Result};
+use crate::{Error, ErrorKind, ErrorValue, Result};
 
 /// The prefix a file gives a future function ([MS-XLSX] 2.2.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,7 +96,7 @@ const MAX_ARGUMENTS: usize = 255;
 /// another Workbook or a structured reference; [`ErrorKind::LimitExceeded`]
 /// beyond the limits of Excel: 8,192 characters, 64 levels of nesting, 255
 /// arguments, text constants of 255 characters.
-pub(crate) fn xlsx_text(text: &str) -> Result<XlsxFormula> {
+pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
     walk(&formula.expr, &mut |kind| match kind {
         OperandKind::Call(call) if call.args.len() > MAX_ARGUMENTS => Err(Error::new(
@@ -105,24 +105,41 @@ pub(crate) fn xlsx_text(text: &str) -> Result<XlsxFormula> {
         )),
         _ => Ok(()),
     })?;
-    Ok(XlsxFormula {
+    Ok(WrittenFormula {
         text: emit::xlsx(&formula),
         sheets: cited_sheets(&formula),
     })
 }
 
 /// The value of `table:formula` for `text`, a Formula in Canonical Formula
-/// Syntax: OpenFormula after `of:=` (spec §9.3).
+/// Syntax: OpenFormula after `of:=` (spec §9.3), with the Sheets it cites.
 ///
 /// # Errors
 ///
-/// As [`parse`].
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the ods Writer from 6.18")
-)]
-pub(crate) fn ods_text(text: &str) -> Result<String> {
-    Ok(emit::ods(&parse(text)?))
+/// As [`parse`]; [`ErrorKind::InvalidValue`] for the constant
+/// `#GETTING_DATA`, which OpenFormula does not have (ODF 1.4 Part 4 §5.12;
+/// spec §9.3, user decision 6.18).
+pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
+    let formula = parse(text)?;
+    let getting_data = |constant: &Constant| {
+        if matches!(constant, Constant::Error(ErrorValue::GettingData)) {
+            Err(Error::new(
+                ErrorKind::InvalidValue,
+                "#GETTING_DATA is not an error of OpenFormula and cannot be written to ods",
+            ))
+        } else {
+            Ok(())
+        }
+    };
+    walk(&formula.expr, &mut |kind| match kind {
+        OperandKind::Constant(constant) => getting_data(constant),
+        OperandKind::Array(rows) => rows.iter().flatten().try_for_each(getting_data),
+        _ => Ok(()),
+    })?;
+    Ok(WrittenFormula {
+        text: emit::ods(&formula),
+        sheets: cited_sheets(&formula),
+    })
 }
 
 /// Parses `text`, a Formula in Canonical Formula Syntax, with the checks
@@ -545,9 +562,9 @@ fn spill_or_single(call: &Call) -> Option<OperandKind> {
     })))
 }
 
-/// A Formula ready for `<f>`.
-pub(crate) struct XlsxFormula {
-    /// The text of `<f>`.
+/// A Formula ready for `<f>` of xlsx or `table:formula` of ods.
+pub(crate) struct WrittenFormula {
+    /// The text of `<f>` or `table:formula`.
     pub(crate) text: String,
     /// The Sheets it cites, possibly repeated, to check at `finish` (spec
     /// §5.2).

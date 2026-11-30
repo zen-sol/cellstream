@@ -585,7 +585,7 @@ fn let_and_lambda_need_names() {
 
 fn ods(text: &str) -> String {
     match super::ods_text(text) {
-        Ok(formula) => formula,
+        Ok(formula) => formula.text,
         Err(error) => panic!("{text:?} should translate: {error}"),
     }
 }

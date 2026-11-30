@@ -12,6 +12,8 @@ use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
+use crate::cited_sheets::CitedSheets;
+use crate::formula::{self, WrittenFormula};
 use crate::memory::MemoryBudget;
 use crate::number_format::ods::{data_style, default_style};
 use crate::number_text::number_text;
@@ -115,6 +117,8 @@ pub struct Writer<W: Write> {
     defaults: HashSet<CellName>,
     /// The fonts the automatic styles name, each once, in order.
     fonts: Vec<String>,
+    /// The Sheets the Formulas cite, checked at `finish` (spec §5.2).
+    cited: CitedSheets,
     poisoned: Option<Error>,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
@@ -172,6 +176,7 @@ impl<W: Write> Writer<W> {
             default_order: Vec::new(),
             defaults: HashSet::new(),
             fonts: Vec::new(),
+            cited: CitedSheets::default(),
             poisoned: None,
             _not_sync: PhantomData,
         })
@@ -333,10 +338,11 @@ impl<W: Write> Writer<W> {
     /// one, columns not increasing or a [`StyleId`] beyond the Styles of
     /// this Writer; [`ErrorKind::LimitExceeded`] beyond 1,048,576 rows or
     /// 16,384 columns; [`ErrorKind::InvalidValue`] for a Number that is not
-    /// finite, a String with a character that XML 1.0 cannot hold or an
-    /// Error Value outside the 7 codes of OpenFormula;
-    /// [`ErrorKind::UnsupportedFormat`] for a Formula, not written yet;
-    /// [`ErrorKind::Io`] if writing
+    /// finite, a String with a character that XML 1.0 cannot hold, an
+    /// Error Value outside the 7 codes of OpenFormula, or a Formula outside
+    /// the grammar of Canonical Formula Syntax or with `#GETTING_DATA`;
+    /// [`ErrorKind::LimitExceeded`] also for a Formula beyond the limits of
+    /// Excel; [`ErrorKind::Io`] if writing
     /// the temporary file fails.
     pub fn add_row<'a>(
         &mut self,
@@ -370,7 +376,7 @@ impl<W: Write> Writer<W> {
         }
         let next_row = sheet.next_row;
         // First pass: check every Cell, change nothing.
-        let mut prepared: Vec<(u16, CellName, Prepared)> = Vec::new();
+        let mut prepared: Vec<(u16, CellName, Ready)> = Vec::new();
         let mut previous: Option<u16> = None;
         for (column, input) in cells {
             let at = location.clone().with_column(column);
@@ -405,10 +411,23 @@ impl<W: Write> Writer<W> {
             });
             let name = CellName { style, kind };
             // Spec §9.3: an empty Cell is written only with a Style.
-            if !matches!(cell, Prepared::Empty) || style != StyleId::DEFAULT {
+            if cell.formula.is_some()
+                || !matches!(cell.value, Prepared::Empty)
+                || style != StyleId::DEFAULT
+            {
                 prepared.push((column, name, cell));
             }
         }
+        // Spec §5.2: the Sheets the Formulas cite, checked at `finish`.
+        let sheet = self.sheets.len().saturating_sub(1);
+        self.cited.add_row(
+            (sheet, row),
+            prepared.iter().map(|(column, _, cell)| {
+                let sheets = cell.formula.as_ref().map(|f| f.sheets.as_slice());
+                (*column, sheets.unwrap_or_default())
+            }),
+            &mut self.budget,
+        )?;
         for &(_, name, _) in &prepared {
             if name.kind.is_some() && !self.defaults.contains(&name) {
                 self.budget.reserve(DEFAULT_STYLE_ESTIMATE)?;
@@ -439,7 +458,7 @@ impl<W: Write> Writer<W> {
         &mut self,
         row: u32,
         next_row: u32,
-        cells: &[(u16, CellName, Prepared)],
+        cells: &[(u16, CellName, Ready)],
     ) -> Result<()> {
         let xml = &mut self.row;
         xml.clear();
@@ -462,7 +481,13 @@ impl<W: Write> Writer<W> {
                 name.push(xml);
                 xml.push('"');
             }
-            match cell {
+            // ODF 1.4 Part 3 §19.642 table:formula (spec §9.3).
+            if let Some(formula) = &cell.formula {
+                xml.push_str(" table:formula=\"");
+                push_attribute(xml, &formula.text);
+                xml.push('"');
+            }
+            match &cell.value {
                 Prepared::Empty => {}
                 Prepared::Number(text) => {
                     let _ = write!(xml, " office:value-type=\"float\" office:value=\"{text}\"");
@@ -493,15 +518,12 @@ impl<W: Write> Writer<W> {
                     continue;
                 }
                 // ODF 1.4 Part 3 §19.389 `error`, the code in
-                // office:string-value and as the text, after a
-                // table:formula of the code, as Excel writes it: LibreOffice
-                // reads an error only as the result of a formula (spec §9.3,
-                // Q23, user decision 6.18).
+                // office:string-value and as the text (spec §9.3, Q23).
                 Prepared::Error(code) => {
                     let _ = write!(
                         xml,
-                        " table:formula=\"of:={code}\" office:value-type=\"error\" \
-                         office:string-value=\"{code}\"><text:p>{code}</text:p></table:table-cell>"
+                        " office:value-type=\"error\" office:string-value=\"{code}\">\
+                         <text:p>{code}</text:p></table:table-cell>"
                     );
                     next_column = column + 1;
                     continue;
@@ -532,7 +554,8 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Usage`] if no Sheet was started; [`ErrorKind::Io`] if
     /// reading the temporary file or writing the sink fails;
     /// [`ErrorKind::LimitExceeded`] if `content.xml` would reach 4 GiB
-    /// uncompressed.
+    /// uncompressed; [`ErrorKind::InvalidValue`] if a Formula cites a Sheet
+    /// that does not exist, with the first Cell that cites it.
     pub fn finish(mut self) -> Result<W> {
         if let Some(error) = &self.poisoned {
             return Err(error.poisoned_by());
@@ -544,6 +567,7 @@ impl<W: Write> Writer<W> {
             ));
         }
         self.close_sheet()?;
+        self.cited.check(&self.sheets)?;
         let mut body = self.body.into_inner().map_err(|e| {
             Error::io(
                 "cannot write the temporary file of content.xml",
@@ -817,12 +841,38 @@ fn error_code(value: &ErrorValue) -> Result<&'static str> {
     })
 }
 
-/// The content of `input` as a `table:table-cell` (spec §9.3).
-fn prepare(input: &CellInput<'_>) -> Result<Prepared> {
-    if input.formula.is_some() {
-        return Err(not_implemented("Formulas"));
-    }
-    Ok(match input.value {
+/// A Cell checked and ready to become a `table:table-cell`: its
+/// `table:formula`, if any, and its Value.
+struct Ready {
+    formula: Option<WrittenFormula>,
+    value: Prepared,
+}
+
+/// The content of `input` as a `table:table-cell` (spec §5.2, §9.3).
+fn prepare(input: &CellInput<'_>) -> Result<Ready> {
+    let formula = input.formula.map(formula::ods_text).transpose()?;
+    let value = match input.value {
+        // Spec §5.2: an empty String as Cached Result stays a String, an
+        // `office:value-type="string"` without text (user decision 6.18).
+        Value::String("") if formula.is_some() => Prepared::String(String::new()),
+        ref value => prepare_value(value)?,
+    };
+    // Spec §9.3 (user decision 6.18): LibreOffice reads an error only as the
+    // result of a formula, so an Error Value is the formula of its code, as
+    // Excel writes it.
+    let formula = match (formula, &value) {
+        (None, Prepared::Error(code)) => Some(WrittenFormula {
+            text: format!("of:={code}"),
+            sheets: Vec::new(),
+        }),
+        (formula, _) => formula,
+    };
+    Ok(Ready { formula, value })
+}
+
+/// The content of a Cell holding `value`, or of a Cached Result.
+fn prepare_value(value: &Value<'_>) -> Result<Prepared> {
+    Ok(match *value {
         // Spec §9.3: an empty String is an empty Cell, as in xlsx.
         Value::Empty | Value::String("") => Prepared::Empty,
         Value::Number(n) => {
