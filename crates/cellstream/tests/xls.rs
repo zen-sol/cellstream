@@ -1026,8 +1026,6 @@ fn create_checks_the_format() {
             .kind(),
         ErrorKind::Usage
     );
-    let error = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
 }
 
 #[test]
@@ -1069,13 +1067,6 @@ fn create_path_renames_at_finish() {
     );
     let w = cellstream::create_path(&other, WriteOptions::default().format(Format::Xls)).unwrap();
     drop(w);
-    let ods = dir.path().join("out.ods");
-    assert_eq!(
-        cellstream::create_path(&ods, WriteOptions::default())
-            .unwrap_err()
-            .kind(),
-        ErrorKind::UnsupportedFormat
-    );
 }
 
 /// Converts the xls at `path` to csv next to it with `LibreOffice`, one

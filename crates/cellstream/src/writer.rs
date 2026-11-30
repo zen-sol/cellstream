@@ -6,8 +6,8 @@ use std::path::Path;
 
 use crate::output::SiblingFile;
 use crate::{
-    CellInput, CellRange, Error, ErrorKind, Format, Result, Style, StyleId, WriteOptions, csv, xls,
-    xlsx,
+    CellInput, CellRange, Error, ErrorKind, Format, Result, Style, StyleId, WriteOptions, csv, ods,
+    xls, xlsx,
 };
 
 /// Streaming Write of a Workbook in any File Format.
@@ -44,6 +44,8 @@ pub enum Writer<W: Write> {
     Xls(xls::Writer<W>),
     /// An xlsx Workbook.
     Xlsx(xlsx::Writer<W>),
+    /// An ods Workbook.
+    Ods(ods::Writer<W>),
 }
 
 impl<W: Write> Writer<W> {
@@ -51,8 +53,7 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for a File Format whose writer is not
-    /// implemented yet; [`ErrorKind::Usage`] if `options` declare another
+    /// [`ErrorKind::Usage`] if `options` declare another
     /// File Format, or for csv with invalid [`CsvOptions`](crate::CsvOptions);
     /// the errors of the Writer of `format`.
     pub fn create(sink: W, format: Format, options: WriteOptions) -> Result<Self> {
@@ -61,7 +62,7 @@ impl<W: Write> Writer<W> {
             Format::Csv => csv::Writer::create(sink, options).map(Self::Csv),
             Format::Xls => xls::Writer::create(sink, options).map(Self::Xls),
             Format::Xlsx => xlsx::Writer::create(sink, options).map(Self::Xlsx),
-            other => Err(not_implemented(other)),
+            Format::Ods => ods::Writer::create(sink, options).map(Self::Ods),
         }
     }
 
@@ -76,6 +77,7 @@ impl<W: Write> Writer<W> {
             Self::Csv(writer) => writer.add_style(style),
             Self::Xls(writer) => writer.add_style(style),
             Self::Xlsx(writer) => writer.add_style(style),
+            Self::Ods(writer) => writer.add_style(style),
         }
     }
 
@@ -91,6 +93,7 @@ impl<W: Write> Writer<W> {
             Self::Csv(writer) => writer.start_sheet(name, column_widths),
             Self::Xls(writer) => writer.start_sheet(name, column_widths),
             Self::Xlsx(writer) => writer.start_sheet(name, column_widths),
+            Self::Ods(writer) => writer.start_sheet(name, column_widths),
         }
     }
 
@@ -105,6 +108,7 @@ impl<W: Write> Writer<W> {
             Self::Csv(writer) => writer.merge_cells(range),
             Self::Xls(writer) => writer.merge_cells(range),
             Self::Xlsx(writer) => writer.merge_cells(range),
+            Self::Ods(writer) => writer.merge_cells(range),
         }
     }
 
@@ -125,6 +129,7 @@ impl<W: Write> Writer<W> {
             Self::Csv(writer) => writer.add_row(row, cells, row_style),
             Self::Xls(writer) => writer.add_row(row, cells, row_style),
             Self::Xlsx(writer) => writer.add_row(row, cells, row_style),
+            Self::Ods(writer) => writer.add_row(row, cells, row_style),
         }
     }
 
@@ -139,6 +144,7 @@ impl<W: Write> Writer<W> {
             Self::Csv(writer) => writer.finish(),
             Self::Xls(writer) => writer.finish(),
             Self::Xlsx(writer) => writer.finish(),
+            Self::Ods(writer) => writer.finish(),
         }
     }
 }
@@ -155,9 +161,8 @@ impl<W: Write> Writer<W> {
 ///
 /// [`ErrorKind::Usage`] for an extension that names no File Format, without
 /// [`WriteOptions::format`], or for csv with invalid
-/// [`CsvOptions`](crate::CsvOptions); [`ErrorKind::UnsupportedFormat`] for a File
-/// Format whose writer is not implemented yet; [`ErrorKind::Io`] if the
-/// sibling file cannot be created.
+/// [`CsvOptions`](crate::CsvOptions); [`ErrorKind::Io`] if the sibling file
+/// cannot be created.
 ///
 /// # Examples
 ///
@@ -185,9 +190,6 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
         Format::Csv => Some(options.csv.validate_write()?),
         _ => None,
     };
-    if !matches!(format, Format::Csv | Format::Xls | Format::Xlsx) {
-        return Err(not_implemented(format));
-    }
     let (file, pending) = SiblingFile::create(path)?.split();
     let rename = Box::new(move |file: &File| pending.persist(file));
     Ok(match (format, encoding) {
@@ -195,6 +197,7 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
             Writer::Csv(csv::Writer::create_in(file, &options, encoding)?.with_rename(rename))
         }
         (Format::Xls, _) => Writer::Xls(xls::Writer::create(file, options)?.with_rename(rename)),
+        (Format::Ods, _) => Writer::Ods(ods::Writer::create(file, options)?.with_rename(rename)),
         _ => Writer::Xlsx(xlsx::Writer::create(file, options)?.with_rename(rename)),
     })
 }
@@ -218,13 +221,6 @@ fn format_of(path: &Path) -> Result<Format> {
             ),
         )),
     }
-}
-
-fn not_implemented(format: Format) -> Error {
-    Error::new(
-        ErrorKind::UnsupportedFormat,
-        format!("writing {format:?} is not implemented yet"),
-    )
 }
 
 #[cfg(test)]

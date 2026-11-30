@@ -8,8 +8,8 @@
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    CellInput, Date, DateTime, Duration, ErrorKind, ReadOptions, SheetVisibility, Value,
-    WriteOptions, ods,
+    CellInput, CellRange, Date, DateTime, Duration, ErrorKind, Format, ReadOptions,
+    SheetVisibility, Style, Value, WriteOptions, Writer, ods,
 };
 
 /// The parts of `file`, in the order of the archive.
@@ -436,4 +436,47 @@ fn a_sheet_without_rows_has_one_empty_row() {
         ]
         .concat()
     );
+}
+
+// Spec §6 (Q1): the facade writes ods, and `create_path` picks it from
+// `.ods` in any case, renaming the sibling file at `finish`.
+#[test]
+fn the_facade_and_create_path_write_ods() {
+    let mut writer = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer
+        .add_row(0, cells([(0, Value::String("hello"))]), None)
+        .unwrap();
+    assert_eq!(
+        read_rows(writer.finish().unwrap()),
+        [row(0, [(0, Value::String("hello"))])]
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("out.ODS");
+    let mut writer = cellstream::create_path(&path, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer
+        .add_row(2, cells([(1, Value::Number(4.0))]), None)
+        .unwrap();
+    assert!(!path.exists(), "nothing at the path before finish");
+    writer.finish().unwrap();
+    let mut reader = cellstream::open_path(&path, ReadOptions::default()).unwrap();
+    assert_eq!(reader.format(), Format::Ods);
+    reader.select_sheet(0).unwrap();
+    let read = reader.next_row().unwrap().unwrap();
+    assert_eq!(read.index(), 2);
+    assert_eq!(read.get(1).unwrap().value(), Value::Number(4.0));
+}
+
+// Until 6.17 and 6.19 the ods Writer has no Styles and no merged ranges.
+#[test]
+fn styles_and_merges_are_not_written_yet() {
+    let mut writer = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let error = writer.add_style(Style::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+    let range = CellRange::new(0, 0, 1, 1).unwrap();
+    let error = writer.merge_cells(range).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
 }

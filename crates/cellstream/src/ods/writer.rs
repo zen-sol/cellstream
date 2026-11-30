@@ -18,8 +18,8 @@ use crate::temp::temp_file;
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::ZipArchive;
 use crate::{
-    CellInput, Date, Duration, Error, ErrorKind, Format, Location, Result, StyleId, Value,
-    WriteOptions,
+    CellInput, CellRange, Date, Duration, Error, ErrorKind, Format, Location, Result, Style,
+    StyleId, Value, WriteOptions,
 };
 
 /// The media type of an ods (ODF 1.4 Part 2 §3.3, Part 3 Appendix C).
@@ -151,7 +151,6 @@ impl<W: Write> Writer<W> {
     }
 
     /// Renames the output over its destination at `finish`.
-    #[expect(dead_code, reason = "used by create_path from 6.16e")]
     pub(crate) fn with_rename(mut self, rename: Rename<W>) -> Self {
         self.rename = Some(rename);
         self
@@ -170,6 +169,30 @@ impl<W: Write> Writer<W> {
             self.poisoned = Some(error.share());
         }
         result
+    }
+
+    /// Registers `style` and returns its id.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`]: Styles are not written yet.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the signature of every Writer; the Style is kept from 6.17"
+    )]
+    pub fn add_style(&mut self, style: Style) -> Result<StyleId> {
+        let _ = style;
+        self.guard(|_| Err(not_implemented("Styles")))
+    }
+
+    /// Merges the Cells of `range` in the current Sheet.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`]: merged ranges are not written yet.
+    pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
+        let _ = range;
+        self.guard(|_| Err(not_implemented("merged ranges")))
     }
 
     /// Starts a new Sheet named `name`, closing the previous one.
