@@ -422,6 +422,17 @@ impl<W: Write> Writer<W> {
     /// empty row, since the schema of ODF 1.4 Part 3 §9.1.2 asks for at
     /// least one.
     fn close_sheet(&mut self) -> Result<()> {
+        // Spec §5.5: the rows of the merged ranges after the last row.
+        let end = self.current.as_ref().map_or(0, |sheet| {
+            sheet
+                .active
+                .iter()
+                .chain(sheet.pending.values())
+                .map(|range| range.last_row() + 1)
+                .max()
+                .unwrap_or(0)
+        });
+        self.fill_rows(end)?;
         let Some(sheet) = self.current.take() else {
             return Ok(());
         };
@@ -489,11 +500,18 @@ impl<W: Write> Writer<W> {
                     .with_location(location),
             );
         }
-        let next_row = sheet.next_row;
-        // Spec §5.5: the merged ranges of the row; rows only increase, so
-        // this holds even if the row turns out wrong.
-        sheet.reach(row);
-        let merged = !sheet.active.is_empty();
+        // Spec §5.5: a row in a merged range holds its anchors and covered
+        // Cells even without Cells to write.
+        let merged = sheet
+            .active
+            .iter()
+            .chain(
+                sheet
+                    .pending
+                    .range(..=(row, MAX_COLUMN))
+                    .map(|(_, range)| range),
+            )
+            .any(|range| range.last_row() >= row);
         // First pass: check every Cell, change nothing.
         let mut prepared: Vec<(u16, CellName, Ready)> = Vec::new();
         let mut previous: Option<u16> = None;
@@ -554,23 +572,18 @@ impl<W: Write> Writer<W> {
                 self.default_order.push(name);
             }
         }
-        // Spec §5.5: a row in a merged range holds its anchors and covered
-        // Cells even without Cells to write.
         let write = !prepared.is_empty() || merged;
         if write {
-            let active = self
-                .current
-                .as_mut()
-                .map_or_else(Vec::new, |sheet| std::mem::take(&mut sheet.active));
-            let serialized = self.serialize_row(row, next_row, &prepared, &active);
+            self.fill_rows(row)?;
+            let active = self.current.as_mut().map_or_else(Vec::new, |sheet| {
+                sheet.reach(row);
+                std::mem::take(&mut sheet.active)
+            });
+            self.serialize_row(row, &prepared, &active);
             if let Some(sheet) = self.current.as_mut() {
                 sheet.active = active;
             }
-            serialized?;
-            let xml = std::mem::take(&mut self.row);
-            let written = self.write_body(xml.as_bytes());
-            self.row = xml;
-            written?;
+            self.write_row_buffer()?;
         }
         if let Some(sheet) = self.current.as_mut() {
             sheet.last_row = Some(row);
@@ -581,25 +594,85 @@ impl<W: Write> Writer<W> {
         Ok(())
     }
 
-    /// Writes the `table:table-row` of a checked row to `self.row`, after
-    /// the rows skipped since `next_row`, with the anchors and covered
-    /// Cells of the merged ranges `active` that cover it and its capacity
-    /// in the Memory Budget (ODF 1.4 Part 3 §9.1.3, §9.1.4, §9.1.5; spec
-    /// §9.3).
-    fn serialize_row(
-        &mut self,
-        row: u32,
-        next_row: u32,
-        cells: &[(u16, CellName, Ready)],
-        active: &[CellRange],
-    ) -> Result<()> {
+    /// Writes the rows from the first the table does not hold yet up to
+    /// `until`, excluded, without Cells to write: an empty row where no
+    /// merged range covers them, otherwise their anchors and covered Cells
+    /// (spec §5.5, §9.3), equal rows as one with
+    /// `table:number-rows-repeated` (ODF 1.4 Part 3 §19.685).
+    fn fill_rows(&mut self, until: u32) -> Result<()> {
+        let Some(mut sheet) = self.current.take() else {
+            return Ok(());
+        };
+        let result = self.fill_sheet_rows(&mut sheet, until);
+        self.current = Some(sheet);
+        result
+    }
+
+    fn fill_sheet_rows(&mut self, sheet: &mut Sheet, until: u32) -> Result<()> {
+        let mut row = sheet.next_row;
+        while row < until {
+            sheet.reach(row);
+            // `reach` leaves only the ranges that start after `row`.
+            let next_start = sheet
+                .pending
+                .first_key_value()
+                .map_or(until, |(&(first, _), _)| first.min(until));
+            let count = if sheet.active.is_empty() {
+                next_start - row
+            } else if sheet.active.iter().any(|range| range.first_row() == row) {
+                1
+            } else {
+                sheet
+                    .active
+                    .iter()
+                    .map(|range| range.last_row() + 1)
+                    .min()
+                    .unwrap_or(next_start)
+                    .min(next_start)
+                    - row
+            };
+            let xml = &mut self.row;
+            xml.clear();
+            xml.push_str("<table:table-row");
+            push_repeated(xml, "rows", count);
+            xml.push('>');
+            if sheet.active.is_empty() {
+                xml.push_str("<table:table-cell/>");
+            } else {
+                let end = sheet
+                    .active
+                    .last()
+                    .map_or(0, |range| u32::from(range.last_column()) + 1);
+                push_gap(xml, row, &sheet.active, 0, end);
+            }
+            xml.push_str("</table:table-row>");
+            self.write_row_buffer()?;
+            row += count;
+        }
+        sheet.next_row = sheet.next_row.max(until);
+        Ok(())
+    }
+
+    /// Writes `self.row` to the body, with its capacity in the Memory
+    /// Budget.
+    fn write_row_buffer(&mut self) -> Result<()> {
+        let capacity = self.row.capacity();
+        if capacity > self.row_reserved {
+            self.budget.reserve(capacity - self.row_reserved)?;
+            self.row_reserved = capacity;
+        }
+        let xml = std::mem::take(&mut self.row);
+        let written = self.write_body(xml.as_bytes());
+        self.row = xml;
+        written
+    }
+
+    /// Writes the `table:table-row` of a checked row to `self.row`, with
+    /// the anchors and covered Cells of the merged ranges `active` that
+    /// cover it (ODF 1.4 Part 3 §9.1.3, §9.1.4, §9.1.5; spec §9.3).
+    fn serialize_row(&mut self, row: u32, cells: &[(u16, CellName, Ready)], active: &[CellRange]) {
         let xml = &mut self.row;
         xml.clear();
-        if row > next_row {
-            xml.push_str("<table:table-row");
-            push_repeated(xml, "rows", row - next_row);
-            xml.push_str("><table:table-cell/></table:table-row>");
-        }
         xml.push_str("<table:table-row>");
         let mut next_column = 0;
         for (column, name, cell) in cells {
@@ -618,12 +691,6 @@ impl<W: Write> Writer<W> {
         let end = active.last().map_or(0, |m| u32::from(m.last_column()) + 1);
         push_gap(xml, row, active, next_column, end);
         xml.push_str("</table:table-row>");
-        let capacity = self.row.capacity();
-        if capacity > self.row_reserved {
-            self.budget.reserve(capacity - self.row_reserved)?;
-            self.row_reserved = capacity;
-        }
-        Ok(())
     }
 
     fn write_body(&mut self, bytes: &[u8]) -> Result<()> {
