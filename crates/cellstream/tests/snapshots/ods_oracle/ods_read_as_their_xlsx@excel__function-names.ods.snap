@@ -59,7 +59,6 @@ input_file: crates/cellstream/tests/files/excel/function-names.ods
 0!C54 String("\u{1}") → String("")
 0!C87 Error(Spill) → Error(Value)
 0!C88 Error(Spill) → Error(Value)
-0!C110 Date(Date { year: 1901, month: 1, day: 1 }) → DateTime(DateTime { date: Date { year: 1901, month: 1, day: 1 }, hour: 0, minute: 0, second: 0, microsecond: 0 })
 0!C138 Error(Calc) → Error(Value)
 0!C169 Error(Field) → Error(Value)
 0!C187 Error(Spill) → Error(Value)
@@ -76,7 +75,6 @@ input_file: crates/cellstream/tests/files/excel/function-names.ods
 0!C437 Error(Spill) → Error(Value)
 0!C439 Error(Spill) → Error(Value)
 0!C440 Error(Spill) → Error(Value)
-0!C478 Date(Date { year: 2026, month: 11, day: 29 }) → DateTime(DateTime { date: Date { year: 2026, month: 11, day: 29 }, hour: 0, minute: 0, second: 0, microsecond: 0 })
 0!C488 String("\u{1}") → String("")
 [width]
 0!A:XFD - → 64

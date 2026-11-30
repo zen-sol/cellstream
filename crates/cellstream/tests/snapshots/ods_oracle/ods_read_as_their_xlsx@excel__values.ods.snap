@@ -14,8 +14,5 @@ input_file: crates/cellstream/tests/files/excel/values.ods
 0!B23 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
 0!B24 Some("mm-dd-yy") → Some("dd/mm/yyyy")
 0!B25 Some("yyyy\\-mm\\-dd\\ hh:mm:ss") → Some("yyyy-mm-dd hh:mm:ss")
-[value]
-0!B23 Date(Date { year: 2025, month: 1, day: 21 }) → DateTime(DateTime { date: Date { year: 2025, month: 1, day: 21 }, hour: 0, minute: 0, second: 0, microsecond: 0 })
-0!B24 Date(Date { year: 2025, month: 1, day: 21 }) → DateTime(DateTime { date: Date { year: 2025, month: 1, day: 21 }, hour: 0, minute: 0, second: 0, microsecond: 0 })
 [width]
 0!B:XFD - → 64

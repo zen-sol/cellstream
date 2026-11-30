@@ -6,16 +6,17 @@ use std::io::{BufReader, Read, Seek};
 use super::columns::{ColumnStyles, Width};
 use super::styles::CellStyles;
 use super::{CALCEXT_NS, CONTENT, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
-use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::WidthRange;
 use crate::row::{FormulaSource, RowBuffer};
+use crate::serial::DateKind;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    CellRange, ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
-    Style, StyleId, Value,
+    CellRange, ColumnWidths, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location,
+    Result, Style, StyleId, Value,
 };
+use crate::{iso8601, number_format};
 
 /// The depth of a `table:table` of the spreadsheet: `office:document-content`,
 /// `office:body`, `office:spreadsheet`, `table:table`.
@@ -695,6 +696,14 @@ impl<R: Read + Seek> SheetReader<R> {
         }
         self.pending_charge.clear(budget);
         // Spec §9.0: a repeated Cell with a Value is expanded.
+        if let Some(date) = midnight_date(value, styles.style(style)) {
+            let date = Value::Date(date);
+            let content = Content {
+                value: &date,
+                ..*content
+            };
+            return at.push(row, (column, repeat), &content, style, budget);
+        }
         at.push(row, (column, repeat), content, style, budget)
     }
 
@@ -888,6 +897,18 @@ fn cell_value<'a>(state: &'a CellState, text: &'a str) -> Result<Value<'a>> {
         Some("void") => Value::Empty,
         Some(other) => return Err(broken(format!("the value type {other:?} is unknown"))),
     })
+}
+
+/// The Date of `value`, a `DateTime` at midnight, if `style` has the Number
+/// Format of a date without time: Excel writes each Date with `T00:00:00`
+/// (spec §9.3, user decision in 6.15).
+fn midnight_date(value: &Value<'_>, style: Option<&Style>) -> Option<Date> {
+    let Value::DateTime(at) = value else {
+        return None;
+    };
+    let midnight = (at.hour(), at.minute(), at.second(), at.microsecond()) == (0, 0, 0, 0);
+    let format = style?.number_format.as_deref()?;
+    (midnight && number_format::date_kind(format) == Some(DateKind::Date)).then(|| at.date())
 }
 
 /// The Value of an `office:date-value`: a Date, or a `DateTime` with the
