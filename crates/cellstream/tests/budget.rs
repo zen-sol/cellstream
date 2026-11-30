@@ -81,7 +81,7 @@ fn read_error(reader: &mut Reader<Cursor<Vec<u8>>>) -> Option<cellstream::Error>
 // later call is a `Usage` error caused by it.
 #[test]
 fn memory_budget_exceeded_poisons_the_reader() {
-    for format in [Format::Xlsx, Format::Xls] {
+    for format in [Format::Xlsx, Format::Xls, Format::Ods] {
         let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
         writer.start_sheet("S", &[]).unwrap();
         for i in 0..200_000_u32 {
@@ -290,8 +290,10 @@ fn the_spill_leaves_no_temporary_file() {
 
 #[test]
 fn the_fixtures_read_the_same_with_the_smallest_budget() {
-    let fixtures = files(&files::fixture(""), &["xlsx", "xls", "csv"]);
-    assert!(fixtures.len() >= 100, "{}", fixtures.len());
+    let mut fixtures = files(&files::fixture(""), &["xlsx", "xls", "ods", "csv"]);
+    let libreoffice = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files/libreoffice");
+    fixtures.extend(files(&libreoffice, &["ods"]));
+    assert!(fixtures.len() >= 150, "{}", fixtures.len());
     for path in fixtures {
         // Excel's fixtures are small: none stops for the budget.
         assert!(reads_the_same(&path), "{}", path.display());
