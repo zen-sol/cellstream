@@ -410,6 +410,9 @@ fn normalized(
     if format == Format::Xls {
         style.font.size = style.font.size.map(|size| (size * 20.0).round() / 20.0);
     }
+    if format == Format::Ods {
+        approximated_in_ods(&mut style);
+    }
     let mut formula = cell.formula.clone();
     let value = match &cell.value {
         // §9.1: the empty string is written as an Empty Cell, but as the
@@ -466,6 +469,40 @@ fn normalized(
         style: Some(without_defaults(format, style)),
         formula,
     }
+}
+
+/// `style` as ods reads it back, by the fixed table of §5.3: ODF has no
+/// hair nor dash-dot borders, nor the alignments of Excel alone.
+fn approximated_in_ods(style: &mut Style) {
+    for border in [
+        &mut style.borders.top,
+        &mut style.borders.right,
+        &mut style.borders.bottom,
+        &mut style.borders.left,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let approximated = match border.style {
+            BorderStyle::Hair => BorderStyle::Thin,
+            BorderStyle::DashDot | BorderStyle::DashDotDot => BorderStyle::Dashed,
+            BorderStyle::MediumDashDot
+            | BorderStyle::MediumDashDotDot
+            | BorderStyle::SlantDashDot => BorderStyle::MediumDashed,
+            other => other,
+        };
+        *border = Border::new(approximated, border.color);
+    }
+    style.h_align = style.h_align.map(|align| match align {
+        HAlign::CenterContinuous => HAlign::Center,
+        HAlign::Distributed => HAlign::Justify,
+        other => other,
+    });
+    style.v_align = style.v_align.map(|align| match align {
+        VAlign::Justify => VAlign::Top,
+        VAlign::Distributed => VAlign::Center,
+        other => other,
+    });
 }
 
 /// What a Number Format makes of a serial (§5.1).
@@ -625,13 +662,26 @@ fn without_defaults(format: Format, style: Style) -> Style {
     out.font.italic = drop(out.font.italic, &false);
     out.font.strikethrough = drop(out.font.strikethrough, &false);
     out.h_align = drop(out.h_align, &HAlign::General);
-    out.v_align = drop(out.v_align, &VAlign::Bottom);
+    // §5.3: the default Style of ods names no vertical alignment (it is
+    // `automatic`, not `Bottom`) nor rotation, so a `Bottom` or a rotation
+    // of 0 written reads back.
+    if format != Format::Ods {
+        out.v_align = drop(out.v_align, &VAlign::Bottom);
+        out.rotation = drop(out.rotation, &0);
+    }
     out.wrap_text = drop(out.wrap_text, &false);
     out.shrink_to_fit = drop(out.shrink_to_fit, &false);
-    out.rotation = drop(out.rotation, &0);
     out.vertical_text = drop(out.vertical_text, &false);
-    out.locked = drop(out.locked, &true);
-    out.hidden = drop(out.hidden, &false);
+    // §5.3: ods has one attribute for both, written when one of them is
+    // not the default; then both read back.
+    let protected = out.locked == Some(false) || out.hidden == Some(true);
+    if format == Format::Ods && protected {
+        out.locked = Some(out.locked.unwrap_or(true));
+        out.hidden = Some(out.hidden.unwrap_or(false));
+    } else {
+        out.locked = drop(out.locked, &true);
+        out.hidden = drop(out.hidden, &false);
+    }
     out.number_format = out.number_format.filter(|format| format != "General");
     out
 }
@@ -999,22 +1049,23 @@ fn style_count(format: Format) -> usize {
 /// A Style of `format`: in xls half of them with six colours, so that the
 /// Workbook passes the 56 slots of the palette.
 fn styles(format: Format) -> impl Strategy<Value = Style> {
-    let colorful = (style(), prop::collection::vec(color(), 6)).prop_map(|(mut style, colors)| {
-        style.font.color = Some(colors[0]);
-        style.fill = Some(colors[1]);
-        let sides = [
-            &mut style.borders.top,
-            &mut style.borders.right,
-            &mut style.borders.bottom,
-            &mut style.borders.left,
-        ];
-        for (side, &color) in sides.into_iter().zip(&colors[2..]) {
-            *side = Some(Border::new(BorderStyle::Thin, Some(color)));
-        }
-        style
-    });
+    let colorful =
+        (style(format), prop::collection::vec(color(), 6)).prop_map(|(mut style, colors)| {
+            style.font.color = Some(colors[0]);
+            style.fill = Some(colors[1]);
+            let sides = [
+                &mut style.borders.top,
+                &mut style.borders.right,
+                &mut style.borders.bottom,
+                &mut style.borders.left,
+            ];
+            for (side, &color) in sides.into_iter().zip(&colors[2..]) {
+                *side = Some(Border::new(BorderStyle::Thin, Some(color)));
+            }
+            style
+        });
     let colorful_weight = u32::from(format == Format::Xls);
-    prop_oneof![1 => style(), colorful_weight => colorful]
+    prop_oneof![1 => style(format), colorful_weight => colorful]
 }
 
 /// The parts of a Sheet of `format` whose Formulas cite the Sheets with
@@ -1024,9 +1075,9 @@ fn sheet(format: Format, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPar
     let row = move || prop_oneof![4 => 0_u32..30, 1 => Just(last_row)];
     let column = move || prop_oneof![4 => 0_u16..20, 1 => Just(last_column)];
     let count = style_count(format);
-    // The round trip of ods has no Styles nor Formulas yet.
-    let ods = format == Format::Ods;
-    let (styled, with_formula, styled_rows) = if ods { (0, 0, 0) } else { (50, 30, 4) };
+    // The round trip of ods has no Formulas yet.
+    let with_formula = if format == Format::Ods { 0 } else { 30 };
+    let (styled, styled_rows) = (50, 4);
     let cell = (
         value(format),
         sometimes(styled, 0..count),
@@ -1417,9 +1468,10 @@ fn row_index(row: &str) -> u32 {
     row.parse().unwrap_or(0)
 }
 
-/// A Style that the xlsx writer accepts (§5.3, §9.1), every attribute
-/// present or absent.
-fn style() -> impl Strategy<Value = Style> {
+/// A Style that the writer of `format` accepts (§5.3, §9.1), every
+/// attribute present or absent; in ods without a Number Format yet.
+fn style(format: Format) -> impl Strategy<Value = Style> {
+    let with_format = if format == Format::Ods { 0 } else { 50 };
     let alignment = (
         prop::option::of(prop::sample::select(vec![
             HAlign::General,
@@ -1453,7 +1505,7 @@ fn style() -> impl Strategy<Value = Style> {
         prop::option::of(any::<bool>()),
         prop::option::of(any::<bool>()),
     );
-    let format = prop::option::of(prop::sample::select(FORMATS.to_vec()));
+    let format = sometimes(with_format, prop::sample::select(FORMATS.to_vec()));
     (
         font(),
         prop::option::of(color()),
