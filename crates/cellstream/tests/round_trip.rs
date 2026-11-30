@@ -152,6 +152,14 @@ proptest! {
         round_trip::check_cross(Format::Ods, Format::Ods, &workbook)?;
     }
 
+    // Spec §12, the diagonal of the matrix: the same for the csv, read with
+    // Type Inference: one Sheet, the Values alone, a String that has the
+    // form of another Value read back as that Value (§9.4).
+    #[test]
+    fn csv_reads_back_through_csv(workbook in round_trip::workbook(Format::Csv)) {
+        round_trip::check_cross(Format::Csv, Format::Csv, &workbook)?;
+    }
+
     // Spec §12, the cross-format matrix: the same from xls to ods.
     #[test]
     fn xls_reads_back_through_ods(workbook in round_trip::pair(Format::Xls, Format::Ods)) {
