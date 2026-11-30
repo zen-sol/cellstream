@@ -714,6 +714,181 @@ fn ods_text_matches_excel() {
     assert_eq!(checked, 537);
 }
 
+/// The functions `text` calls, in order, in capitals and without the
+/// prefixes of xlsx: each name before `(` outside a text constant.
+fn called_functions(text: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut name = String::new();
+    let mut in_text = false;
+    for c in text.chars() {
+        match c {
+            '"' => in_text = !in_text,
+            _ if in_text => {}
+            '(' if !name.is_empty() => {
+                let bare = name
+                    .trim_start_matches("_xlfn.")
+                    .trim_start_matches("_xlws.");
+                names.push(bare.to_uppercase());
+            }
+            c if c.is_alphanumeric() || c == '.' || c == '_' => {
+                name.push(c);
+                continue;
+            }
+            _ => {}
+        }
+        name.clear();
+    }
+    names
+}
+
+/// The functions of Excel that `LibreOffice` reads under another name in
+/// the ods cellstream writes: OpenFormula has one name for the old function
+/// and the new one (spec §9.3, Excel's table), and `LibreOffice` gives the
+/// old one back. `JIS` is `DBCS` (ODF 1.4 Part 4 §6.20.11); `B` is the name
+/// `LibreOffice` gives in xlsx to `BINOM.DIST.RANGE` (Part 4 §6.18.9), which
+/// it reads.
+const OLD_NAMES_IN_LIBREOFFICE: &[(&str, &str)] = &[
+    ("BETA.INV", "BETAINV"),
+    ("BINOM.DIST", "BINOMDIST"),
+    ("BINOM.DIST.RANGE", "B"),
+    ("BINOM.INV", "CRITBINOM"),
+    ("CHISQ.DIST", "CHISQDIST"),
+    ("CHISQ.DIST.RT", "CHIDIST"),
+    ("CHISQ.INV", "CHISQINV"),
+    ("CHISQ.INV.RT", "CHIINV"),
+    ("CHISQ.TEST", "CHITEST"),
+    ("CONFIDENCE.NORM", "CONFIDENCE"),
+    ("COVARIANCE.P", "COVAR"),
+    ("DBCS", "JIS"),
+    ("ERFC.PRECISE", "ERFC"),
+    ("EXPON.DIST", "EXPONDIST"),
+    ("F.DIST.RT", "FDIST"),
+    ("F.INV.RT", "FINV"),
+    ("GAMMA.DIST", "GAMMADIST"),
+    ("GAMMA.INV", "GAMMAINV"),
+    ("GAMMALN.PRECISE", "GAMMALN"),
+    ("LOGNORM.INV", "LOGINV"),
+    ("MODE.SNGL", "MODE"),
+    ("NORM.DIST", "NORMDIST"),
+    ("NORM.INV", "NORMINV"),
+    ("NORM.S.INV", "NORMSINV"),
+    ("PERCENTILE.INC", "PERCENTILE"),
+    ("PERCENTRANK.INC", "PERCENTRANK"),
+    ("POISSON.DIST", "POISSON"),
+    ("QUARTILE.INC", "QUARTILE"),
+    ("RANK.EQ", "RANK"),
+    ("STDEV.P", "STDEVP"),
+    ("STDEV.S", "STDEV"),
+    ("T.INV.2T", "TINV"),
+    ("VAR.P", "VARP"),
+    ("VAR.S", "VAR"),
+    ("WEIBULL.DIST", "WEIBULL"),
+    ("Z.TEST", "ZTEST"),
+];
+
+/// The functions of Excel that `LibreOffice` 26.8.3.1 does not have: it
+/// keeps the name cellstream writes, `COM.MICROSOFT.X`, as an unknown name,
+/// as it does with the xlsx of Excel.
+const UNKNOWN_TO_LIBREOFFICE: &[&str] = &[
+    "BYCOL",
+    "BYROW",
+    "CUBEKPIMEMBER",
+    "CUBEMEMBER",
+    "CUBEMEMBERPROPERTY",
+    "CUBERANKEDMEMBER",
+    "CUBESET",
+    "CUBESETCOUNT",
+    "CUBEVALUE",
+    "DATESTRING",
+    "ECMA.CEILING",
+    "FIELDVALUE",
+    "ISOMITTED",
+    "ISTHAIDIGIT",
+    "LAMBDA",
+    "MAKEARRAY",
+    "MAP",
+    "NUMBERSTRING",
+    "PHONETIC",
+    "REDUCE",
+    "ROUNDBAHTDOWN",
+    "ROUNDBAHTUP",
+    "RTD",
+    "SCAN",
+    "THAIDAYOFWEEK",
+    "THAIDIGIT",
+    "THAIMONTHOFYEAR",
+    "THAINUMSOUND",
+    "THAINUMSTRING",
+    "THAISTRINGLENGTH",
+    "THAIYEAR",
+    "USDOLLAR",
+];
+
+/// Old functions that `LibreOffice` has under the bare name, which
+/// OpenFormula gives to the new function (`HYPGEOM.DIST` is `HYPGEOMDIST`):
+/// cellstream writes `COM.MICROSOFT.X`, as Excel, and `LibreOffice` does not
+/// know it (spec §9.3, user decision 6.18).
+const EXCEL_NAMES_UNKNOWN_TO_LIBREOFFICE: &[&str] = &["BETADIST", "HYPGEOMDIST", "LOGNORMDIST"];
+
+// The oracle of LibreOffice (6.18): every Formula of the fixtures
+// `function-names` and `formulas`, written by cellstream and converted into
+// xlsx by LibreOffice 26.8.3.1 (`cargo xtask libreoffice written-formulas`),
+// calls the functions of the xlsx of Excel, but for the facts listed above;
+// `TRUE()` and `FALSE()` are the Bools of user decision 6.5.
+#[test]
+fn ods_text_is_read_by_libreoffice() {
+    let dump = include_str!("../../tests/files/libreoffice/written/formulas-dump.txt");
+    let mut differences = Vec::new();
+    let mut used = std::collections::BTreeSet::new();
+    let mut checked = 0;
+    for line in dump.lines().filter(|line| !line.starts_with('#')) {
+        assert!(!line.contains('\\'), "escaped field in {line:?}");
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [_, _, _, _, excel, ours, libreoffice] = fields.as_slice() else {
+            panic!("malformed line {line:?}");
+        };
+        let Some(canonical) = super::from_xlsx(excel, crate::row::Shift::default()) else {
+            panic!("{excel:?} should read");
+        };
+        assert_eq!(ods(&canonical), *ours, "the dump is older than the emitter");
+        let functions = |text: &str| -> Vec<String> {
+            called_functions(text)
+                .into_iter()
+                .filter(|name| name != "TRUE" && name != "FALSE")
+                .collect()
+        };
+        let (mine, theirs) = (functions(excel), functions(libreoffice));
+        assert_eq!(
+            mine.len(),
+            theirs.len(),
+            "{excel:?} against {libreoffice:?}"
+        );
+        for (excel_name, their_name) in mine.into_iter().zip(theirs) {
+            if excel_name == their_name {
+                continue;
+            }
+            let known = if their_name == format!("COM.MICROSOFT.{excel_name}") {
+                UNKNOWN_TO_LIBREOFFICE.contains(&excel_name.as_str())
+                    || EXCEL_NAMES_UNKNOWN_TO_LIBREOFFICE.contains(&excel_name.as_str())
+            } else {
+                OLD_NAMES_IN_LIBREOFFICE.contains(&(excel_name.as_str(), their_name.as_str()))
+            };
+            if known {
+                used.insert(excel_name);
+            } else {
+                differences.push(format!("{excel_name} -> {their_name}"));
+            }
+        }
+        checked += 1;
+    }
+    assert_eq!(differences, Vec::<String>::new());
+    let listed = OLD_NAMES_IN_LIBREOFFICE.len()
+        + UNKNOWN_TO_LIBREOFFICE.len()
+        + EXCEL_NAMES_UNKNOWN_TO_LIBREOFFICE.len();
+    assert_eq!(used.len(), listed, "a listed function no longer differs");
+    assert_eq!(checked, 537);
+}
+
 // ---- reading OpenFormula (spec §9.3) ----
 
 fn from_ods(text: &str) -> String {

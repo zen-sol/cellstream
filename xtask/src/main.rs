@@ -11,11 +11,16 @@
 //! - `libreoffice fixtures [name...]`: converts the xlsx fixtures of
 //!   `crates/cellstream/tests/files/excel/` (only the named ones, when
 //!   given) into ods in `crates/cellstream/tests/files/libreoffice/` with
-//!   `LibreOffice` (`CELLSTREAM_SOFFICE`).
+//!   `LibreOffice` (`CELLSTREAM_SOFFICE`);
+//! - `libreoffice written-formulas`: writes the Formulas of the fixtures
+//!   `function-names` and `formulas` to ods with cellstream and converts
+//!   them into xlsx with `LibreOffice`, in
+//!   `crates/cellstream/tests/files/libreoffice/written/`.
 
 mod corpus;
 mod fixtures;
 mod libreoffice;
+mod written;
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -46,9 +51,18 @@ fn main() -> ExitCode {
                 only,
             )
         }
+        ["libreoffice", "written-formulas"] => {
+            let files = root.join("../crates/cellstream/tests/files");
+            written::written_formulas_command(
+                &files.join("excel"),
+                &files.join("libreoffice/written"),
+                &root.join("../target/libreoffice-fixtures"),
+            )
+        }
         _ => Err(
             "usage: cargo xtask corpus fetch | corpus pin <owner/repo> [SPDX] \
-                  | corpus compare | libreoffice fixtures [name...]"
+                  | corpus compare | libreoffice fixtures [name...] \
+                  | libreoffice written-formulas"
                 .to_owned(),
         ),
     };
