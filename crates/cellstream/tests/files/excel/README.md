@@ -410,3 +410,26 @@ Generate il 22 novembre 2026 con `-Only rich-errors,theme-colors` ([Fase 4, 4.22
 ### Fase 4: `sst-rich-continue` (Excel 16.0.20625)
 
 Generata il 22 novembre 2026 con `-Only sst-rich-continue` ([Fase 4, 4.26c](https://github.com/zen-sol/cellstream/issues/178)). La SST ha 500 stringhe in 14 frammenti (il record `SST` e 13 `Continue`). Dei 13 confini, 8 cadono dentro `rgRun` e 5 dentro i caratteri; nessuno fra due stringhe. Leggendo senza byte di flag nei `Continue` che cadono in `rgRun` si ritrovano esattamente le 500 stringhe attese; con il byte di flag a ogni confine, come vorrebbe la lettera di [MS-XLS] 2.5.293, la lettura si sfasa dopo 23 stringhe. Excel in italiano ha rifiutato tutte le 200 guide fonetiche (`Phonetics.Add`, nota nel log): la fixture non ha `ExtRst` ([#220](https://github.com/zen-sol/cellstream/issues/220)).
+
+### Fase 6: gli ods
+
+Una checklist breve ([Grilling della Fase 6](https://github.com/zen-sol/cellstream/issues/348), Q18): Excel apre gli ods scritti da cellstream senza ripararli e li risalva come ods; le copie risalvate diventano fixture e si rileggono. I file sono quelli della Fase 2 e della Fase 3 che non provano un limite proprio di xlsx o di xls, con gli stessi dati quando l'ods li può tenere:
+
+```powershell
+cargo run --release --example ods_checklist -- C:\percorso\checklist-ods
+```
+
+Le condizioni sono quelle delle fasi precedenti: schermo al 100%, disconnettersi e rientrare, Excel chiuso. Per ogni file: si apre **senza dialogo di riparazione**. Poi, file per file:
+
+| File | Cosa guardare |
+|---|---|
+| `01-properties.ods` | Le Document Properties di `01-properties.xlsx`: titolo `Titolo è € 日本語`, oggetto con emoji, autore `Autore Àccentato`, parole chiave `uno, due, tre`, commenti su due righe, ultimo autore, creato 01/03/2024 e modificato 21/01/2025 (ora locale). |
+| `02-values.ods` | Ogni riga dice cosa c'è in B. I Value di `02-values.xlsx` che l'ods può tenere (niente `#GETTING_DATA` né caratteri che XML 1.0 rifiuta, che danno `InvalidValue`, §9.3), più un TAB (`<text:tab/>`) e tre spazi di fila (`<text:s/>`). Gli Error Value costanti si scrivono come Formula (`of:=#N/A`, §9.3), come li scrive Excel: si annota come li mostra. Date, DateTime e durate con il formato che il data style dichiara. |
+| `03-styles.ods` | Gli Style di `03-styles.xlsx`: ogni etichetta in A descrive lo Style della cella in B; in fondo i Number Format su `-1234,5` e su una data, tradotti in data style. |
+| `05-widths.ods` | Larghezze di A–J uguali, **in pixel**, a quelle di `column-widths-calibri11.ods`: 0 (nascosta), 6, 12, 19, 64, 75, 114, 355, 705, 1790 px. |
+| `06-merged.ods` | Foglio *Merged*: `A1:D1`, `A3:A6`, `C3:E5`, `A10:Z2000` unite. Foglio *Many merges*: 1.100 coppie `A:B` unite. |
+| `11-formulas.ods` | Il campione di `11-formulas.xlsx` tradotto in OpenFormula (§9.3), con il controllo in D: **all'apertura e dopo Ctrl+Alt+F9** D dice `ok` su ogni riga. In più: costante matrice (`{1;2|3;4}`), unione `~` e intersezione `!` (`=SUM((data!A1:B2,data!B2:C3 data!B2))` = 17), `CONCAT` e `XLOOKUP` (`COM.MICROSOFT.` nel file), `=""`. Foglio *Recalc*: si annota se Excel mostra 2 (ricalcola all'apertura) o 5. |
+
+Verificati prima con LibreOffice 26.8 (ricalcolo all'apertura): in `11-formulas.ods` tutti i controlli danno `ok` tranne `=SUM(TRANSPOSE(data!A1:A3))`, che LibreOffice calcola 6 come negli xls e negli xlsx; il foglio *Recalc* mostra 2.
+
+Infine si risalvano come ods, con il prefisso `excel-`, i file che Excel apre senza riparazione, con le precauzioni della Fase 2 per i dati personali e il percorso.
