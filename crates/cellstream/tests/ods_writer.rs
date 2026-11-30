@@ -8,9 +8,9 @@
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, Duration, ErrorKind,
-    ErrorValue, Format, HAlign, ReadOptions, SheetVisibility, Style, StyleFidelity, Value,
-    WriteOptions, Writer, ods,
+    BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
+    Duration, ErrorKind, ErrorValue, Format, HAlign, ReadOptions, SheetVisibility, Style,
+    StyleFidelity, Timestamp, Value, WriteOptions, Writer, ods,
 };
 
 /// The parts of `file`, in the order of the archive.
@@ -822,6 +822,102 @@ fn width_errors_are_recoverable() {
     );
     writer.start_sheet("S", &[(16_383, 2.0)]).unwrap();
     writer.finish().unwrap();
+}
+
+// Spec §5.6, §9.3: the properties go to `meta.xml`, the last part, in the
+// order and with the elements of the fixture `properties.ods` of Excel, one
+// `meta:keyword`, the dates in UTC; they read back as written.
+#[test]
+fn properties_go_to_meta_xml_and_read_back() {
+    let mut properties = DocumentProperties::default();
+    properties.title = Some("Titolo è € 日本語 😀".into());
+    properties.subject = Some("Oggetto <&>".into());
+    properties.author = Some("Ada".into());
+    properties.keywords = Some("uno, due, tre".into());
+    properties.description = Some("Descrizione su\ndue righe".into());
+    properties.last_modified_by = Some(String::new());
+    properties.created = Some(Timestamp::from_unix_seconds(1_779_137_466));
+    properties.modified = Some(Timestamp::from_unix_seconds(-11_644_473_600));
+    let options = WriteOptions::default().properties(properties.clone());
+    let mut writer = ods::Writer::create(Vec::new(), options).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    let parts = parts(&file);
+    let names: Vec<&str> = parts.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "mimetype",
+            "META-INF/manifest.xml",
+            "styles.xml",
+            "content.xml",
+            "meta.xml"
+        ]
+    );
+    assert!(
+        parts[1].1.contains(
+            r#"<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>"#
+        ),
+        "{}",
+        parts[1].1
+    );
+    assert_eq!(
+        parts[4].1,
+        [
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+            "\n",
+            r#"<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0""#,
+            r#" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0""#,
+            r#" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.4"><office:meta>"#,
+            "<dc:title>Titolo è € 日本語 😀</dc:title>",
+            "<dc:description>Descrizione su\ndue righe</dc:description>",
+            "<dc:subject>Oggetto &lt;&amp;&gt;</dc:subject>",
+            "<meta:keyword>uno, due, tre</meta:keyword>",
+            "<meta:initial-creator>Ada</meta:initial-creator>",
+            "<dc:creator></dc:creator>",
+            "<meta:creation-date>2026-05-18T20:51:06Z</meta:creation-date>",
+            "<dc:date>1601-01-01T00:00:00Z</dc:date>",
+            "</office:meta></office:document-meta>",
+        ]
+        .concat()
+    );
+    assert_eq!(reader(file).properties().unwrap(), properties);
+}
+
+// Spec §5.6: only the properties set are written.
+#[test]
+fn only_the_properties_set_are_written() {
+    let mut properties = DocumentProperties::default();
+    properties.title = Some(String::new());
+    let options = WriteOptions::default().properties(properties);
+    let mut writer = ods::Writer::create(Vec::new(), options).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    let parts = parts(&writer.finish().unwrap());
+    assert!(
+        parts[4]
+            .1
+            .ends_with("<office:meta><dc:title></dc:title></office:meta></office:document-meta>"),
+        "{}",
+        parts[4].1
+    );
+}
+
+// Spec §5.6, §9.0: the properties are checked by `create`.
+#[test]
+fn properties_outside_the_limits_are_refused_by_create() {
+    let kind = |properties: DocumentProperties| {
+        let options = WriteOptions::default().properties(properties);
+        ods::Writer::create(Vec::new(), options).unwrap_err().kind()
+    };
+    let mut properties = DocumentProperties::default();
+    properties.keywords = Some("a\u{1}b".into());
+    assert_eq!(kind(properties), ErrorKind::InvalidValue);
+    let mut properties = DocumentProperties::default();
+    properties.last_modified_by = Some("x".repeat(32_768));
+    assert_eq!(kind(properties), ErrorKind::LimitExceeded);
+    let mut properties = DocumentProperties::default();
+    properties.created = Some(Timestamp::from_unix_seconds(-11_644_473_601));
+    assert_eq!(kind(properties), ErrorKind::InvalidValue);
 }
 
 // Spec §6 (Q1): the facade writes ods, and `create_path` picks it from
