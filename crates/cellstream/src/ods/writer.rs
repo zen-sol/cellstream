@@ -12,6 +12,7 @@ use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
 use crate::memory::MemoryBudget;
+use crate::number_format::ods::data_style;
 use crate::number_text::number_text;
 use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
@@ -100,9 +101,10 @@ pub struct Writer<W: Write> {
     fidelity: StyleFidelity,
     /// The registered Styles: [`StyleId`] `n` is the automatic style `cen`.
     registry: StyleRegistry,
-    /// The properties of each automatic style, by [`StyleId`]; the default
-    /// has none and is not written.
-    cell_styles: Vec<String>,
+    /// Each automatic style, by [`StyleId`]; the default is not written.
+    cell_styles: Vec<CellStyle>,
+    /// The data styles of the Number Formats: `Nn` for [`StyleId`] `n`.
+    data_styles: String,
     /// The fonts the automatic styles name, each once, in order.
     fonts: Vec<String>,
     poisoned: Option<Error>,
@@ -157,7 +159,8 @@ impl<W: Write> Writer<W> {
             row_reserved: 0,
             fidelity: options.style_fidelity,
             registry,
-            cell_styles: vec![String::new()],
+            cell_styles: vec![CellStyle::default()],
+            data_styles: String::new(),
             fonts: Vec::new(),
             poisoned: None,
             _not_sync: PhantomData,
@@ -197,8 +200,9 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::InvalidValue`] for an attribute no File Format accepts,
     /// an empty font name, a character that XML 1.0 cannot hold in the font
     /// name, or, with [`StyleFidelity::Strict`](crate::StyleFidelity::Strict),
-    /// an attribute ods can only approximate;
-    /// [`ErrorKind::UnsupportedFormat`] for a Number Format, not written yet.
+    /// an attribute ods can only approximate, or, with any Style Fidelity, a
+    /// Number Format that is malformed, outside the subset ods can hold
+    /// (spec §5.3.1) or with a character that XML 1.0 cannot hold.
     pub fn add_style(&mut self, style: Style) -> Result<StyleId> {
         self.guard(|this| {
             if let Some(id) = this.registry.find(&style)? {
@@ -210,19 +214,37 @@ impl<W: Write> Writer<W> {
                 }
                 check_xml_text("font name", name)?;
             }
-            if style.number_format.is_some() {
-                return Err(not_implemented("Number Formats"));
-            }
+            let index = this.cell_styles.len();
+            let data_style = match &style.number_format {
+                Some(format) => {
+                    check_xml_text("Number Format", format)?;
+                    let name = format!("N{index}");
+                    Some((data_style(format, &name)?, name))
+                }
+                None => None,
+            };
             let properties = crate::style::ods::properties(&style, this.fidelity)?;
             let new_font = style
                 .font
                 .name
                 .clone()
                 .filter(|name| !this.fonts.contains(name));
-            this.budget
-                .reserve(properties.len() + new_font.as_ref().map_or(0, String::len))?;
+            this.budget.reserve(
+                properties.len()
+                    + new_font.as_ref().map_or(0, String::len)
+                    + data_style
+                        .as_ref()
+                        .map_or(0, |(xml, name)| xml.len() + name.len()),
+            )?;
             let id = this.registry.add(style, &mut this.budget)?;
-            this.cell_styles.push(properties);
+            let data_style = data_style.map(|(xml, name)| {
+                this.data_styles.push_str(&xml);
+                name
+            });
+            this.cell_styles.push(CellStyle {
+                data_style,
+                properties,
+            });
             this.fonts.extend(new_font);
             Ok(id)
         })
@@ -500,7 +522,7 @@ impl<W: Write> Writer<W> {
         zip.write(
             format!("<office:document-content{NAMESPACES} office:version=\"1.4\">").as_bytes(),
         )?;
-        zip.write(automatic_styles(&self.fonts, &self.cell_styles).as_bytes())?;
+        zip.write(automatic_styles(&self.fonts, &self.data_styles, &self.cell_styles).as_bytes())?;
         zip.write(b"<office:body><office:spreadsheet>")?;
         let mut chunk = vec![0; 64 * 1024];
         loop {
@@ -544,10 +566,20 @@ fn styles() -> String {
     )
 }
 
+/// An automatic cell style.
+#[derive(Default)]
+struct CellStyle {
+    /// The name of its data style, if any.
+    data_style: Option<String>,
+    /// Its formatting properties, the children of `style:style`.
+    properties: String,
+}
+
 /// The part of `content.xml` before its body: the `style:font-face` of
-/// `fonts` and the automatic cell style `cen` of each Style but the default
-/// (ODF 1.4 Part 3 §3.14, §3.15.3, §16.2; spec §9.3), only those that exist.
-fn automatic_styles(fonts: &[String], cell_styles: &[String]) -> String {
+/// `fonts`, then the data styles and the automatic cell style `cen` of each
+/// Style but the default (ODF 1.4 Part 3 §3.14, §3.15.3, §16.2; spec §9.3),
+/// only those that exist.
+fn automatic_styles(fonts: &[String], data_styles: &str, cell_styles: &[CellStyle]) -> String {
     let mut xml = String::new();
     if !fonts.is_empty() {
         xml.push_str("<office:font-face-decls>");
@@ -558,12 +590,18 @@ fn automatic_styles(fonts: &[String], cell_styles: &[String]) -> String {
     }
     if cell_styles.len() > 1 {
         xml.push_str("<office:automatic-styles>");
-        for (index, properties) in cell_styles.iter().enumerate().skip(1) {
+        xml.push_str(data_styles);
+        for (index, style) in cell_styles.iter().enumerate().skip(1) {
             let _ = write!(
                 xml,
-                "<style:style style:name=\"ce{index}\" style:family=\"table-cell\">\
-                 {properties}</style:style>"
+                "<style:style style:name=\"ce{index}\" style:family=\"table-cell\""
             );
+            if let Some(name) = &style.data_style {
+                let _ = write!(xml, " style:data-style-name=\"{name}\"");
+            }
+            xml.push('>');
+            xml.push_str(&style.properties);
+            xml.push_str("</style:style>");
         }
         xml.push_str("</office:automatic-styles>");
     }

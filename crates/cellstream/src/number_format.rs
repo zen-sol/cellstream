@@ -9,7 +9,7 @@
 
 pub(crate) mod from_ods;
 mod lcids;
-mod ods;
+pub(crate) mod ods;
 
 use crate::serial::DateKind;
 use crate::{Error, ErrorKind, Result};
