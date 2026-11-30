@@ -43,12 +43,12 @@ pub(crate) fn write_all(dir: &Path) -> Result {
     Ok(())
 }
 
-fn create(dir: &Path, name: &str, options: WriteOptions) -> Result<Writer<File>> {
+pub(crate) fn create(dir: &Path, name: &str, options: WriteOptions) -> Result<Writer<File>> {
     Ok(cellstream::create_path(dir.join(name), options)?)
 }
 
 /// A label in column A and a value in column B.
-fn labelled<'a>(
+pub(crate) fn labelled<'a>(
     writer: &mut Writer<File>,
     row: u32,
     label: &'a str,
@@ -89,6 +89,12 @@ fn rewrite(from: &Path, to: &Path, name: &str, old: &str, new: &str) -> Result {
 }
 
 pub(crate) fn properties(dir: &Path) -> Result {
+    properties_in(dir, "01-properties.xlsx")
+}
+
+/// The Document Properties file, named `name` (its extension gives the
+/// File Format): also the ods checklist.
+pub(crate) fn properties_in(dir: &Path, name: &str) -> Result {
     let mut p = DocumentProperties::default();
     p.title = Some("Titolo è € 日本語".into());
     p.subject = Some("Oggetto con emoji 😀".into());
@@ -99,11 +105,7 @@ pub(crate) fn properties(dir: &Path) -> Result {
     // 2024-03-01T12:34:56Z and 2025-01-21T08:00:00Z.
     p.created = Some(Timestamp::from_unix_seconds(1_709_296_496));
     p.modified = Some(Timestamp::from_unix_seconds(1_737_446_400));
-    let mut w = create(
-        dir,
-        "01-properties.xlsx",
-        WriteOptions::default().properties(p),
-    )?;
+    let mut w = create(dir, name, WriteOptions::default().properties(p))?;
     w.start_sheet("Properties", &[(0, 40.0)])?;
     labelled(
         &mut w,
@@ -328,7 +330,12 @@ const NUMBER_FORMATS: [&str; 12] = [
 ];
 
 pub(crate) fn styles(dir: &Path) -> Result {
-    let mut w = create(dir, "03-styles.xlsx", WriteOptions::default())?;
+    styles_in(dir, "03-styles.xlsx")
+}
+
+/// The Style file, named `name`: also the ods checklist.
+pub(crate) fn styles_in(dir: &Path, name: &str) -> Result {
+    let mut w = create(dir, name, WriteOptions::default())?;
     let mut samples = font_samples();
     samples.extend(border_samples());
     samples.extend(alignment_samples());
@@ -394,8 +401,13 @@ pub(crate) fn fonts(dir: &Path) -> Result {
 
 /// The widths of the `column-widths-calibri11` fixture (spec §5.4).
 pub(crate) fn widths(dir: &Path) -> Result {
+    widths_in(dir, "05-widths.xlsx")
+}
+
+/// The widths file, named `name`: also the ods checklist.
+pub(crate) fn widths_in(dir: &Path, name: &str) -> Result {
     let widths = [0.0, 0.5, 1.0, 2.0, 8.43, 10.0, 15.5, 50.0, 100.0, 255.0];
-    let mut w = create(dir, "05-widths.xlsx", WriteOptions::default())?;
+    let mut w = create(dir, name, WriteOptions::default())?;
     let columns: Vec<(u16, f64)> = (0..).zip(widths).collect();
     w.start_sheet("Widths", &columns)?;
     let labels: Vec<String> = widths.iter().map(|c| format!("{c}")).collect();
@@ -409,7 +421,12 @@ pub(crate) fn widths(dir: &Path) -> Result {
 }
 
 pub(crate) fn merged(dir: &Path) -> Result {
-    let mut w = create(dir, "06-merged.xlsx", WriteOptions::default())?;
+    merged_in(dir, "06-merged.xlsx")
+}
+
+/// The merged cells file, named `name`: also the ods checklist.
+pub(crate) fn merged_in(dir: &Path, name: &str) -> Result {
+    let mut w = create(dir, name, WriteOptions::default())?;
     w.start_sheet("Merged", &[])?;
     let range = |r0, c0, r1, c1| CellRange::new(r0, c0, r1, c1).ok_or("range");
     w.merge_cells(range(0, 0, 0, 3)?)?;
