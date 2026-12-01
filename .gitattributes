@@ -5,3 +5,5 @@ corpus/files/** -text
 scripts/* text eol=lf
 .githooks/* text eol=lf
 .claude/hooks/* text eol=lf
+# Checked in WSL by PHP-CS-Fixer, which wants LF.
+crates/cellstream-php/** text eol=lf

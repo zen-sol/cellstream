@@ -7,3 +7,6 @@ Cargo.lock.bak
 .claude/settings.local.json
 /.specs/
 __pycache__/
+/crates/cellstream-php/vendor/
+/crates/cellstream-php/.phpunit.cache/
+/crates/cellstream-php/.php-cs-fixer.cache
