@@ -20,6 +20,81 @@ function memory_usage(): int {}
  */
 function memory_peak_usage(): int {}
 
+/** A File Format, backed by its file extension. */
+enum Format: string
+{
+    case Csv = 'csv';
+    case Xls = 'xls';
+    case Xlsx = 'xlsx';
+    case Ods = 'ods';
+}
+
+/** Whether a Sheet shows in the tabs; a very hidden one only comes back through a macro. */
+enum SheetVisibility
+{
+    case Visible;
+    case Hidden;
+    case VeryHidden;
+}
+
+/**
+ * What the Writer does with a Style the target File Format cannot represent:
+ * write the closest one it can, or throw `InvalidValue`.
+ */
+enum StyleFidelity
+{
+    case Approximate;
+    case Strict;
+}
+
+/** The underline of a Font. */
+enum Underline
+{
+    case Single;
+    case Double;
+}
+
+/** The line of a Border. */
+enum BorderStyle
+{
+    case Thin;
+    case Medium;
+    case Dashed;
+    case Dotted;
+    case Thick;
+    case Double;
+    case Hair;
+    case MediumDashed;
+    case DashDot;
+    case MediumDashDot;
+    case DashDotDot;
+    case MediumDashDotDot;
+    case SlantDashDot;
+}
+
+/** The horizontal alignment of a Style. */
+enum HAlign
+{
+    case General;
+    case Left;
+    case Center;
+    case Right;
+    case Fill;
+    case Justify;
+    case CenterContinuous;
+    case Distributed;
+}
+
+/** The vertical alignment of a Style. */
+enum VAlign
+{
+    case Top;
+    case Center;
+    case Bottom;
+    case Justify;
+    case Distributed;
+}
+
 /**
  * Every exception cellstream throws implements this (spec §8.5): a panic is a
  * `\Error` outside it, an invalid option a `\ValueError`. A getter is `null`
