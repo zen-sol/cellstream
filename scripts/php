@@ -3,7 +3,8 @@
 # Linux against a non-debug PHP (§7.3):
 #
 #   scripts/php   for PHP 8.3 and 8.5: clippy, build, `php` loading the
-#                 extension and PHPUnit; then PHPStan and PER-CS once
+#                 extension and PHPUnit; then the stub check against
+#                 `cargo php stubs`, PHPStan and PER-CS once
 #
 # From Git Bash on Windows it copies the working tree with rsync (untracked
 # files included, what .gitignore ignores left out) to ~/cellstream-php in
@@ -43,6 +44,16 @@ for version in 8.3 8.5; do
   fi
   echo "ok   php $version"
 done
+
+# The hand-written stub against the one cargo-php generates from the extension
+# (§14). cargo-php is pinned with ext-php-rs, whose describe ABI it reads, and
+# installed once under target/tools.
+tools=$PWD/target/tools
+grep -qs '^"cargo-php 0.2.3 ' "$tools/.crates.toml" ||
+  cargo install -q --locked cargo-php@0.2.3 --root "$tools"
+PATH=$tools/bin:$PATH CARGO_TARGET_DIR=target cargo xtask stub --check \
+  target/php8.3/debug/libcellstream_php.so
+echo "ok   stub"
 
 # The PHP tools, from the dev composer.json of the Binding. Composer resolves
 # for the oldest PHP; PHPUnit runs on each version, with the system ini for the
