@@ -361,10 +361,16 @@ impl<'a> Parser<'a> {
             self.pos -= 1;
             return Err(self.error("expected a method or a property"));
         }
+        let readonly = property.contains("readonly ");
         property = format!("{property}{}::{variable}", self.class);
         if self.eat("=") {
-            property.push_str(" = ");
-            property.push_str(&self.constant_expression()?);
+            let default = self.constant_expression()?;
+            // PHP rejects a default on a readonly property, but cargo-php
+            // gives one to a nullable property with only a getter.
+            if !readonly {
+                property.push_str(" = ");
+                property.push_str(&default);
+            }
         }
         self.lines.insert(property);
         self.expect(";")
@@ -561,8 +567,10 @@ mod tests {
             public function __construct(\n        \
             public readonly BorderStyle $style,\n        \
             public readonly ?string $color = null,\n    ) {}\n}\n";
+        // cargo-php gives a nullable property with only a getter the default
+        // null, which PHP rejects on a readonly property.
         let generated = "<?php\n\nnamespace CellStream {\n    class Border {\n        \
-            public readonly ?string $color;\n\n        \
+            public readonly ?string $color = null;\n\n        \
             public readonly \\CellStream\\BorderStyle $style;\n\n        \
             public function __construct(\\CellStream\\BorderStyle $style, ?string $color = null) {}\n    }\n}\n";
         assert_eq!(differences(stub, generated), Ok(vec![]));
