@@ -33,11 +33,29 @@ confidence-threshold = 0.93
 # The list is a policy for future dependencies, not an inventory.
 unused-allowed-license = "allow"
 
+# Build-dependencies of ext-php-rs on Windows (its build script downloads
+# the PHP SDK): they run at build time and never reach the extension.
+[[licenses.exceptions]]
+crate = "libbz2-rs-sys"
+allow = ["bzip2-1.0.6"]
+
+[[licenses.exceptions]]
+crate = "ppmd-rust"
+allow = ["CC0-1.0"]
+
+[[licenses.exceptions]]
+crate = "webpki-root-certs"
+allow = ["CDLA-Permissive-2.0"]
+
 [bans]
 multiple-versions = "deny"
 wildcards = "deny"
 # A path dependency of a crate that is not published (xtask) has no version.
 allow-wildcard-paths = true
+# skeptic is a build-dependency of ext-php-rs (it turns its guide into
+# doctests) and brings older thiserror and syn; nothing of it reaches the
+# extension.
+skip-tree = [{ crate = "skeptic", reason = "build-dependency of ext-php-rs, never in the extension" }]
 
 [sources]
 unknown-registry = "deny"

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The checks of the PHP Binding (crates/cellstream-php), which builds only on
+# Linux against a non-debug PHP (§7.3):
+#
+#   scripts/php   for PHP 8.3 and 8.5: clippy, build, and `php` loading the
+#                 extension
+#
+# From Git Bash on Windows it copies the working tree with rsync (untracked
+# files included, what .gitignore ignores left out) to ~/cellstream-php in
+# Ubuntu 24.04 under WSL2 and runs there: the same script serves the TDD loop
+# and the php step of scripts/check. Each PHP version has its own target
+# directory, so the build after a small change is incremental.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ "$(uname -s)" != Linux ]; then
+  # shellcheck disable=SC2016 # expanded by the bash inside WSL
+  linux='
+    set -eu
+    src=$(wslpath "$1")
+    mkdir -p cellstream-php
+    rsync -a --delete --exclude=/.git --exclude=/corpus \
+      --filter=":- .gitignore" "$src/" cellstream-php/
+    cd cellstream-php
+    exec scripts/php
+  '
+  MSYS_NO_PATHCONV=1 exec wsl.exe -d Ubuntu-24.04 --cd '~' \
+    --exec bash -lc "$linux" _ "$(pwd -W)"
+fi
+
+for version in 8.3 8.5; do
+  # Read by the build script of ext-php-rs, which wants full paths.
+  PHP=$(command -v "php$version")
+  PHP_CONFIG=$(command -v "php-config$version")
+  export PHP PHP_CONFIG
+  export CARGO_TARGET_DIR=target/php$version
+  cargo clippy -q -p cellstream-php --all-targets --locked -- -D warnings
+  cargo build -q -p cellstream-php --locked
+  if ! "$PHP" -n -d extension="$PWD/$CARGO_TARGET_DIR/debug/libcellstream_php.so" \
+    -r 'exit(extension_loaded("cellstream") ? 0 : 1);'; then
+    echo "error: PHP $version does not load the extension cellstream" >&2
+    exit 1
+  fi
+  echo "ok   php $version"
+done
