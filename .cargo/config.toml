@@ -1,2 +1,15 @@
 [alias]
 xtask = "run --quiet --package xtask --"
+
+# The PHP functions and constants that ext-php-rs does not bind on its own
+# (§7.3), as bindgen regexes separated by commas; src/bindings.rs of
+# cellstream-php pins each one with its signature.
+[env]
+EXT_PHP_RS_ALLOWED_BINDINGS = """\
+  _php_stream_open_wrapper_ex,_php_stream_read,_php_stream_write,\
+  _php_stream_seek,_php_stream_tell,_php_stream_flush,_php_stream_free,\
+  php_check_open_basedir,REPORT_ERRORS,PHP_STREAM_FREE_CLOSE,\
+  PHP_STREAM_FLAG_NO_SEEK,\
+  zend_get_executed_filename,zend_get_executed_lineno,\
+  zend_ini_string_ex,zend_ini_parse_quantity\
+  """

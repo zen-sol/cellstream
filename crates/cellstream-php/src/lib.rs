@@ -1,0 +1,25 @@
+//! The PHP extension of cellstream (§7): the `CellStream\` classes over the
+//! Core.
+
+mod bindings;
+
+use ext_php_rs::prelude::*;
+
+// ext-php-rs turns a panic into a PHP `\Error` by catching the unwind (§7.3).
+#[cfg(not(panic = "unwind"))]
+compile_error!("cellstream-php needs panic = \"unwind\": a panic must become a PHP \\Error");
+
+// A debug build of PHP adds file and line arguments to the stream functions
+// (§7.3). ext-php-rs sets its `php_debug` cfg only for itself, hence a
+// constant rather than a `cfg`.
+const _: () = assert!(
+    !ext_php_rs::PHP_DEBUG,
+    "cellstream-php builds only against a non-debug PHP"
+);
+
+/// The extension, named `cellstream` like the asset of PIE (§13) rather than
+/// after the crate.
+#[php_module]
+pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
+    module.name("cellstream")
+}

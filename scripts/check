@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The CI checks of .github/workflows/ci.yml, run locally, plus the docs,
-# the hook's cases, the generated files (scripts/generate.py) and the
-# constants copied in several files (scripts/duplicate_consts.py).
+# the hook's cases, the generated files (scripts/generate.py), the
+# constants copied in several files (scripts/duplicate_consts.py) and the
+# PHP Binding (scripts/php, in WSL).
 #
 #   scripts/check                  every check, in the order of the CI
 #   scripts/check test [ARGS...]   clippy as in the CI, then only
@@ -21,6 +22,9 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 relevant='^(error|warning)|-->|^test result|panicked|^  left|^ right|^failures:|^---- '
+
+# The PHP Binding builds only against a PHP on Linux: scripts/php checks it.
+rust=(--workspace --exclude cellstream-php)
 
 if [ "${1:-}" = --linux ]; then
   # From Git Bash on Windows: every check in Ubuntu 24.04 under WSL2, the
@@ -54,7 +58,7 @@ fi
 if [ "${1:-}" = test ]; then
   shift
   [ $# -eq 0 ] && set -- -p cellstream
-  if ! lints=$(cargo clippy -q --workspace --all-targets --locked -- -D warnings 2>&1); then
+  if ! lints=$(cargo clippy -q "${rust[@]}" --all-targets --locked -- -D warnings 2>&1); then
     echo "FAIL clippy"
     grep -E "$relevant" <<<"$lints" | head -60
     exit 1
@@ -85,13 +89,24 @@ step() {
 
 step fmt cargo fmt --all --check
 step deny cargo deny --locked check
-step clippy cargo clippy -q --workspace --all-targets --locked -- -D warnings
-step test cargo test -q --workspace --locked
-step doc env RUSTDOCFLAGS="-D warnings" cargo doc -q --workspace --no-deps
+step clippy cargo clippy -q "${rust[@]}" --all-targets --locked -- -D warnings
+step test cargo test -q "${rust[@]}" --locked
+step doc env RUSTDOCFLAGS="-D warnings" cargo doc -q "${rust[@]}" --no-deps
 step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
 py=$(command -v python || command -v python3)
 step generated "$py" -I scripts/generate.py --check
 step consts "$py" -I scripts/duplicate_consts.py
+
+# Skipped when the branch, working tree included, changes neither the Core
+# nor the Binding nor their build (§7.3).
+php_paths=(crates/ Cargo.toml Cargo.lock .cargo/ rust-toolchain.toml scripts/php)
+base=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD)
+if [ -n "$(git diff --name-only "$base" -- "${php_paths[@]}")" ] ||
+  [ -n "$(git ls-files --others --exclude-standard -- "${php_paths[@]}")" ]; then
+  step php scripts/php
+else
+  echo "skip php (no change to the Core or the Binding)"
+fi
 
 # The tree that passed, through a copy of the index so that the real one
 # stays as it is.

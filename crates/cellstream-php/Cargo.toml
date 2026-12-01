@@ -1,0 +1,22 @@
+[package]
+name = "cellstream-php"
+version = "0.0.0"
+description = "PHP extension for cellstream: streaming read and write of csv, xls, xlsx and ods"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Distributed as a PHP extension (§13), never on crates.io.
+publish = false
+
+[lib]
+name = "cellstream_php"
+crate-type = ["cdylib"]
+
+[dependencies]
+# Pinned: the Binding relies on the generated handlers and bindings of this
+# exact version (§7.3).
+ext-php-rs = "=0.16.5"
+
+[lints]
+workspace = true
