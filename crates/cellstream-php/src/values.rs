@@ -9,15 +9,21 @@
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
 )]
 
-use ext_php_rs::convert::{FromZval, IntoZval};
+use cellstream::LineEnding;
+use ext_php_rs::convert::{FromZval, IntoZval, StubLiteral};
+use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ClassEntry;
+use ext_php_rs::zend::ce;
 
 /// Adds the classes of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module.class::<ErrorValue>().class::<DocumentProperties>()
+    module
+        .class::<ErrorValue>()
+        .class::<DocumentProperties>()
+        .class::<CsvOptions>()
 }
 
 /// An error value of a Cell, such as `#DIV/0!`.
@@ -155,4 +161,239 @@ impl DocumentProperties {
     fn get_modified(&self) -> Option<Date> {
         self.modified.clone()
     }
+}
+
+/// A PHP string kept as its bytes, so that a string that is not UTF-8 reaches
+/// the check of the options on opening rather than failing as a `\TypeError`.
+#[derive(Clone)]
+pub struct Bytes(Vec<u8>);
+
+impl From<&str> for Bytes {
+    fn from(text: &str) -> Self {
+        Self(text.as_bytes().to_vec())
+    }
+}
+
+impl FromZval<'_> for Bytes {
+    const TYPE: DataType = DataType::String;
+
+    fn from_zval(zval: &Zval) -> Option<Self> {
+        zval.binary().map(Self)
+    }
+}
+
+impl IntoZval for Bytes {
+    const TYPE: DataType = DataType::String;
+    const NULLABLE: bool = false;
+
+    fn set_zval(self, zval: &mut Zval, _persistent: bool) -> ext_php_rs::error::Result<()> {
+        zval.set_binary(self.0);
+        Ok(())
+    }
+}
+
+impl StubLiteral for Bytes {
+    // Double quotes for "\r\n"; the defaults have no `$` to escape.
+    fn stub_literal(&self) -> String {
+        format!("\"{}\"", self.0.escape_ascii())
+    }
+}
+
+/// The options of a csv (§9.4), checked on opening (§7.2).
+#[php_class]
+#[php(name = "CellStream\\CsvOptions")]
+#[php(flags = ClassFlags::Final)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent switches of spec §9.4"
+)]
+pub struct CsvOptions {
+    delimiter: Option<Bytes>,
+    enclosure: Bytes,
+    escape: Option<Bytes>,
+    encoding: Bytes,
+    line_ending: Bytes,
+    sep_line: bool,
+    bom: bool,
+    infer_types: bool,
+    decimal_separator: Bytes,
+    escape_formulas: bool,
+}
+
+#[php_impl]
+impl CsvOptions {
+    // A string default is the Rust expression it contains.
+    #[php(defaults(
+        enclosure = r#""\"""#,
+        encoding = r#""UTF-8""#,
+        lineEnding = r#""\r\n""#,
+        sepLine = false,
+        bom = false,
+        inferTypes = false,
+        decimalSeparator = r#"".""#,
+        escapeFormulas = false,
+    ))]
+    #[php(optional = delimiter)]
+    #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]
+    #[expect(clippy::fn_params_excessive_bools, reason = "the constructor of §7")]
+    fn __construct(
+        delimiter: Option<Bytes>,
+        enclosure: Bytes,
+        escape: Option<Bytes>,
+        encoding: Bytes,
+        lineEnding: Bytes,
+        sepLine: bool,
+        bom: bool,
+        inferTypes: bool,
+        decimalSeparator: Bytes,
+        escapeFormulas: bool,
+    ) -> Self {
+        Self {
+            delimiter,
+            enclosure,
+            escape,
+            encoding,
+            line_ending: lineEnding,
+            sep_line: sepLine,
+            bom,
+            infer_types: inferTypes,
+            decimal_separator: decimalSeparator,
+            escape_formulas: escapeFormulas,
+        }
+    }
+
+    /// The field delimiter; `null` is the one of a `sep=` line when reading,
+    /// otherwise `,`.
+    #[php(getter)]
+    fn get_delimiter(&self) -> Option<Bytes> {
+        self.delimiter.clone()
+    }
+
+    #[php(getter)]
+    fn get_enclosure(&self) -> Bytes {
+        self.enclosure.clone()
+    }
+
+    /// The escape; `null` is off.
+    #[php(getter)]
+    fn get_escape(&self) -> Option<Bytes> {
+        self.escape.clone()
+    }
+
+    /// The WHATWG label of the encoding, or `utf-32`, `utf-32le`, `utf-32be`.
+    #[php(getter)]
+    fn get_encoding(&self) -> Bytes {
+        self.encoding.clone()
+    }
+
+    /// `"\r\n"`, `"\n"` or `"\r"`; writing only.
+    #[php(getter)]
+    fn get_line_ending(&self) -> Bytes {
+        self.line_ending.clone()
+    }
+
+    /// Writes a `sep=` line first; writing only.
+    #[php(getter)]
+    fn get_sep_line(&self) -> bool {
+        self.sep_line
+    }
+
+    /// Writes the BOM of a Unicode encoding; writing only.
+    #[php(getter)]
+    fn get_bom(&self) -> bool {
+        self.bom
+    }
+
+    /// Type Inference; reading only.
+    #[php(getter)]
+    fn get_infer_types(&self) -> bool {
+        self.infer_types
+    }
+
+    /// `.` or `,`.
+    #[php(getter)]
+    fn get_decimal_separator(&self) -> Bytes {
+        self.decimal_separator.clone()
+    }
+
+    /// Prefixes `'` to a String a spreadsheet would run as a formula; writing
+    /// only.
+    #[php(getter)]
+    fn get_escape_formulas(&self) -> bool {
+        self.escape_formulas
+    }
+}
+
+// Reader::open and Writer::create call these from 7.10 and 7.13.
+impl CsvOptions {
+    /// The options of the Core, checked for reading (§9.4).
+    ///
+    /// # Errors
+    ///
+    /// `\ValueError` for an invalid option.
+    pub fn read_options(&self) -> PhpResult<cellstream::CsvOptions> {
+        let options = self.core()?;
+        options
+            .validate_read()
+            .map_err(|error| value_error(error.to_string()))?;
+        Ok(options)
+    }
+
+    /// The options of the Core, checked for writing (§9.4).
+    ///
+    /// # Errors
+    ///
+    /// `\ValueError` for an invalid option.
+    pub fn write_options(&self) -> PhpResult<cellstream::CsvOptions> {
+        let line_ending = match self.line_ending.0.as_slice() {
+            b"\r\n" => LineEnding::CrLf,
+            b"\n" => LineEnding::Lf,
+            b"\r" => LineEnding::Cr,
+            _ => {
+                return Err(value_error(
+                    r#"CsvOptions::$lineEnding must be "\r\n", "\n" or "\r""#,
+                ));
+            }
+        };
+        let options = self.core()?.line_ending(line_ending);
+        options
+            .validate_write()
+            .map_err(|error| value_error(error.to_string()))?;
+        Ok(options)
+    }
+
+    /// The options of the Core but the line ending, which reading ignores.
+    fn core(&self) -> PhpResult<cellstream::CsvOptions> {
+        let mut options = cellstream::CsvOptions::default()
+            .enclosure(character("enclosure", &self.enclosure)?)
+            // A label that is not UTF-8 stays unknown to the Core.
+            .encoding(String::from_utf8_lossy(&self.encoding.0))
+            .sep_line(self.sep_line)
+            .bom(self.bom)
+            .infer_types(self.infer_types)
+            .decimal_separator(character("decimalSeparator", &self.decimal_separator)?)
+            .escape_formulas(self.escape_formulas);
+        if let Some(delimiter) = &self.delimiter {
+            options = options.delimiter(character("delimiter", delimiter)?);
+        }
+        if let Some(escape) = &self.escape {
+            options = options.escape(character("escape", escape)?);
+        }
+        Ok(options)
+    }
+}
+
+/// The character of a one-byte option; the Core checks that it is ASCII.
+fn character(option: &str, bytes: &Bytes) -> PhpResult<char> {
+    match bytes.0.as_slice() {
+        [byte] => Ok(char::from(*byte)),
+        other => Err(value_error(format!(
+            "CsvOptions::${option} must be one ASCII character, {} bytes given",
+            other.len()
+        ))),
+    }
+}
+
+fn value_error(message: impl Into<String>) -> PhpException {
+    PhpException::new(message.into(), 0, ce::value_error())
 }

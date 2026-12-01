@@ -212,3 +212,31 @@ final class DocumentProperties
         public readonly ?\DateTimeInterface $modified = null,
     ) {}
 }
+
+/**
+ * The options of a csv (§9.4); ignored for the other formats. The constructor
+ * keeps any string, even one that is not UTF-8: `Reader::open` and
+ * `Writer::create` throw a `\ValueError` for an invalid option. `delimiter`,
+ * `enclosure` and `escape` are ASCII characters different from one another,
+ * never CR or LF; `lineEnding` is `"\r\n"`, `"\n"` or `"\r"`; `bom` needs
+ * UTF-8, UTF-16 or UTF-32. Writing a property throws an `\Exception` and
+ * leaves it as it is.
+ *
+ * Unlike `fgetcsv()`, the escape is not kept in the value: inside an enclosed
+ * field it gives the character after it (`"a\"b"` is `a"b`).
+ */
+final class CsvOptions
+{
+    public function __construct(
+        public readonly ?string $delimiter = null,
+        public readonly string $enclosure = "\"",
+        public readonly ?string $escape = null,
+        public readonly string $encoding = "UTF-8",
+        public readonly string $lineEnding = "\r\n",
+        public readonly bool $sepLine = false,
+        public readonly bool $bom = false,
+        public readonly bool $inferTypes = false,
+        public readonly string $decimalSeparator = ".",
+        public readonly bool $escapeFormulas = false,
+    ) {}
+}
