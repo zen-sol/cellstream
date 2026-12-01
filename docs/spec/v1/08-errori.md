@@ -49,6 +49,7 @@ Interfaccia marcatore `CellStream\Exception extends \Throwable` con `getSheet():
 | MemoryBudgetExceeded | `CellStream\MemoryBudgetExceeded` | `\RuntimeException` |
 | Usage | `CellStream\InvalidUsage` | `\LogicException` |
 
+- Da PHP si costruiscono con gli argomenti di `\Exception`: `__construct(string $message = '', int $code = 0, ?\Throwable $previous = null)`; un'eccezione costruita da PHP non ha posizione, e ogni getter di posizione dà `null` (decisione dell'utente, [7.5](https://github.com/zen-sol/cellstream/issues/471)).
 - Un oggetto avvelenato dà `InvalidUsage` con l'errore originale in `getPrevious()`.
 - Un panic è `\Error`, fuori dalla gerarchia. Le opzioni non valide sono `\ValueError`.
 - **Requisito con un test PHPUnit**: le eccezioni di cellstream hanno `getFile()` e `getLine()` del chiamante PHP e una trace non vuota. `#[php_class]` da solo non ci riesce (ext-php-rs #203): il Binding li riempie da sé (§7.3, Q13).

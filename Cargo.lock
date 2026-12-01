@@ -232,6 +232,7 @@ dependencies = [
 name = "cellstream-php"
 version = "0.0.0"
 dependencies = [
+ "cellstream",
  "ext-php-rs",
 ]
 

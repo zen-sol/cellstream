@@ -19,3 +19,91 @@ function memory_usage(): int {}
  * loaded the extension.
  */
 function memory_peak_usage(): int {}
+
+/**
+ * Every exception cellstream throws implements this (spec §8.5): a panic is a
+ * `\Error` outside it, an invalid option a `\ValueError`. A getter is `null`
+ * when the error has no such position. A name with `Index` is 0-based; one
+ * without is a 1-based number, as in the message (`row 5`, column A is 1,
+ * `line 7`).
+ */
+interface Exception extends \Throwable
+{
+    /** The name of the Sheet. */
+    public function getSheet(): ?string;
+
+    /** The row, from 1. */
+    public function getRow(): ?int;
+
+    /** The row, from 0. */
+    public function getRowIndex(): ?int;
+
+    /** The column, from 1: column A is 1. */
+    public function getColumn(): ?int;
+
+    /** The column, from 0: column A is 0. */
+    public function getColumnIndex(): ?int;
+
+    /** The part of the file, such as `xl/worksheets/sheet2.xml` or the `Workbook` stream of an xls. */
+    public function getPart(): ?string;
+
+    /** The byte in the part, from 0. */
+    public function getOffset(): ?int;
+
+    /** The physical line of a csv, from 1; `getLine()` is the PHP line of `\Throwable`. */
+    public function getCsvLine(): ?int;
+
+    /** The physical line of a csv, from 0. */
+    public function getCsvLineIndex(): ?int;
+}
+
+/** The operating system failed on the input, the output or the temporary directory. */
+final class IoFailure extends \RuntimeException implements Exception
+{
+    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+}
+
+/** The content is not recognised, or it is a format cellstream does not support (xlsb, fods, xlsx Strict, BIFF5 and earlier). */
+final class UnsupportedFormat extends \RuntimeException implements Exception
+{
+    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+}
+
+/** The Workbook is encrypted or protected by a password. */
+final class EncryptedWorkbook extends \RuntimeException implements Exception
+{
+    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+}
+
+/** The file breaks its specification in a way cellstream does not tolerate; the Reader is unusable afterwards. */
+final class CorruptWorkbook extends \RuntimeException implements Exception
+{
+    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+}
+
+/** A limit of the target File Format is exceeded; the message names it. The call has no effect. */
+final class LimitExceeded extends \DomainException implements Exception
+{
+    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+}
+
+/** The target File Format cannot represent a value. The call has no effect. */
+final class InvalidValue extends \DomainException implements Exception
+{
+    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+}
+
+/** A structure that cannot spill to disk outgrew the Memory Budget; the object is unusable afterwards. */
+final class MemoryBudgetExceeded extends \RuntimeException implements Exception
+{
+    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+}
+
+/**
+ * The API was misused, the options conflict, or the object is unusable after
+ * an earlier error, which `getPrevious()` then holds.
+ */
+final class InvalidUsage extends \LogicException implements Exception
+{
+    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+}

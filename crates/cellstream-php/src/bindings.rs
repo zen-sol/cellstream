@@ -39,6 +39,12 @@ const _: u32 = ext_php_rs::ffi::PHP_STREAM_FLAG_NO_SEEK;
 // ext-php-rs does not include, so bindgen cannot bind it.
 const _: unsafe extern "C" fn() -> *const c_char = ext_php_rs::ffi::zend_get_executed_filename;
 const _: unsafe extern "C" fn() -> u32 = ext_php_rs::ffi::zend_get_executed_lineno;
+// Writes the private and protected properties of `\Exception` with its scope.
+// Only its existence: the scope is `zend_class_entry *` in PHP 8.3 and
+// `const zend_class_entry *` in 8.5, and exception.rs passes a `*mut` to both.
+const _: () = {
+    let _ = ext_php_rs::ffi::zend_update_property;
+};
 
 // The INI settings.
 const _: unsafe extern "C" fn(*const c_char, usize, c_int, *mut bool) -> *mut c_char =
