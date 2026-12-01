@@ -2,5 +2,7 @@ parameters:
     level: max
     paths:
         - tests
-    stubFiles:
+    # scanFiles, not stubFiles: PHPStan finds the functions of a stub only
+    # when it scans the file.
+    scanFiles:
         - cellstream.stub.php
