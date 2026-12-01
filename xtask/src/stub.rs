@@ -37,7 +37,9 @@ pub fn check_command(stub: &Path, extension: &str) -> Result<(), String> {
 /// The declarations found in only one of the two stubs, each as one line.
 pub fn differences(stub: &str, generated: &str) -> Result<Vec<String>, String> {
     let stub = shape(stub).map_err(|e| format!("cellstream.stub.php: {e}"))?;
-    let generated = shape(generated).map_err(|e| format!("cargo php stubs: {e}"))?;
+    let mut generated = shape(generated).map_err(|e| format!("cargo php stubs: {e}"))?;
+    // The hooks of the cargo feature test-hooks, absent from the stub (§7.3).
+    generated.retain(|line| !line.contains("\\CellStream\\Internal\\"));
     let only = |label: &str, a: &BTreeSet<String>, b: &BTreeSet<String>| {
         a.difference(b)
             .map(|line| format!("only in {label}: {line}"))
@@ -62,7 +64,30 @@ fn shape(source: &str) -> Result<BTreeSet<String>, String> {
     while !parser.at_end() {
         parser.item()?;
     }
-    Ok(parser.lines)
+    Ok(without_interface_methods(parser.lines))
+}
+
+/// `lines` without the methods a class repeats from an interface of the same
+/// stub: the generated stub repeats them, the hand-written one does not.
+fn without_interface_methods(mut lines: BTreeSet<String>) -> BTreeSet<String> {
+    let mut repeated = BTreeSet::new();
+    for header in &lines {
+        let Some((class, interfaces)) = header
+            .strip_prefix("class ")
+            .and_then(|rest| rest.split_once(" implements "))
+        else {
+            continue;
+        };
+        let class = class.split(' ').next().unwrap_or(class);
+        for interface in interfaces.split(", ") {
+            let prefix = format!("public function {interface}::");
+            for method in lines.iter().filter_map(|line| line.strip_prefix(&prefix)) {
+                repeated.insert(format!("public function {class}::{method}"));
+            }
+        }
+    }
+    lines.retain(|line| !repeated.contains(line));
+    lines
 }
 
 struct Token<'a> {
@@ -540,6 +565,27 @@ mod tests {
             public readonly ?string $color;\n\n        \
             public readonly \\CellStream\\BorderStyle $style;\n\n        \
             public function __construct(\\CellStream\\BorderStyle $style, ?string $color = null) {}\n    }\n}\n";
+        assert_eq!(differences(stub, generated), Ok(vec![]));
+    }
+
+    #[test]
+    fn the_test_hooks_are_not_in_the_stub() {
+        let generated = "<?php\n\nnamespace CellStream\\Internal {\n    \
+            function panic(): void {}\n}\n";
+        assert_eq!(differences(EMPTY, generated), Ok(vec![]));
+    }
+
+    #[test]
+    fn a_class_need_not_repeat_the_methods_of_its_interfaces() {
+        let stub = "<?php\n\nnamespace CellStream;\n\n\
+            interface Exception extends \\Throwable\n{\n    \
+            public function getRow(): ?int;\n}\n\n\
+            final class IoFailure extends \\RuntimeException implements Exception\n{\n}\n";
+        let generated = "<?php\n\nnamespace CellStream {\n    \
+            interface Exception extends \\Throwable {\n        \
+            public function getRow(): ?int;\n    }\n\n    \
+            class IoFailure extends \\RuntimeException implements \\CellStream\\Exception {\n        \
+            public function getRow(): ?int {}\n    }\n}\n";
         assert_eq!(differences(stub, generated), Ok(vec![]));
     }
 

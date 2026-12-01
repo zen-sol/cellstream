@@ -2,6 +2,9 @@
 //! Core.
 
 mod bindings;
+mod exception;
+#[cfg(feature = "test-hooks")]
+mod internal;
 mod memory;
 
 use ext_php_rs::prelude::*;
@@ -22,5 +25,8 @@ const _: () = assert!(
 /// after the crate.
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
-    memory::register(module.name("cellstream"))
+    let module = exception::register(memory::register(module.name("cellstream")));
+    #[cfg(feature = "test-hooks")]
+    let module = internal::register(module);
+    module
 }

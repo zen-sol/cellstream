@@ -38,6 +38,17 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 
 I file generati (`formula/functions.rs`, `formula/ods_functions.rs`, `number_format/lcids.rs`, `xls/formula/functions.rs`, `ftab.rs`) non si modificano a mano: li scrive `python -I scripts/generate.py`, e `scripts/check` controlla che coincidano con i generatori.
 
+## Binding PHP (`crates/cellstream-php/src`)
+
+Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`: `wrap_function!` vuole il nome nudo della funzione, nello stesso modulo.
+
+| Tema | Dove |
+|---|---|
+| Funzioni e costanti di PHP aggiunte ai bindings, con la firma fissata | `bindings.rs`; l'elenco in `.cargo/config.toml` |
+| Eccezioni: interfaccia, classi, file/riga/trace, classi SPL al MINIT (`spl`) | `exception.rs` |
+| Contatore globale della memoria nativa | `memory.rs` |
+| Hook dei test (feature `test-hooks`) | `internal.rs` |
+
 ## Test (`crates/cellstream/tests/common`)
 
 | Tema | Dove |

@@ -13,7 +13,13 @@ publish = false
 name = "cellstream_php"
 crate-type = ["cdylib"]
 
+[features]
+# CellStream\Internal\: hooks for the PHPUnit tests, never in a released
+# binary (§7.3).
+test-hooks = []
+
 [dependencies]
+cellstream = { path = "../cellstream" }
 # Pinned: the Binding relies on the generated handlers and bindings of this
 # exact version (§7.3).
 ext-php-rs = "=0.16.5"

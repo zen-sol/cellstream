@@ -35,8 +35,10 @@ for version in 8.3 8.5; do
   PHP_CONFIG=$(command -v "php-config$version")
   export PHP PHP_CONFIG
   export CARGO_TARGET_DIR=target/php$version
-  cargo clippy -q -p cellstream-php --all-targets --locked -- -D warnings
-  cargo build -q -p cellstream-php --locked
+  cargo clippy -q -p cellstream-php --all-targets --all-features --locked -- -D warnings
+  # The PHPUnit tests need the hooks of test-hooks (§7.3); the stub check
+  # leaves out the namespace CellStream\Internal they live in.
+  cargo build -q -p cellstream-php --features test-hooks --locked
   if ! "$PHP" -n -d extension="$PWD/$CARGO_TARGET_DIR/debug/libcellstream_php.so" \
     -r 'exit(extension_loaded("cellstream") ? 0 : 1);'; then
     echo "error: PHP $version does not load the extension cellstream" >&2
@@ -51,8 +53,13 @@ done
 tools=$PWD/target/tools
 grep -qs '^"cargo-php 0.2.3 ' "$tools/.crates.toml" ||
   cargo install -q --locked cargo-php@0.2.3 --root "$tools"
-PATH=$tools/bin:$PATH CARGO_TARGET_DIR=target cargo xtask stub --check \
-  target/php8.3/debug/libcellstream_php.so
+# cargo-php loads the extension without PHP and defines a null symbol only for
+# the bindings of ext-php-rs: those .cargo/config.toml adds get one here.
+sed -n '/^EXT_PHP_RS_ALLOWED_BINDINGS/,/^ *"""$/p' .cargo/config.toml |
+  grep -o '[A-Za-z_][A-Za-z0-9_]*' | grep -vx EXT_PHP_RS_ALLOWED_BINDINGS |
+  sed 's/.*/char &;/' | clang -shared -x c - -o "$tools/bindings.so"
+LD_PRELOAD=$tools/bindings.so PATH=$tools/bin:$PATH CARGO_TARGET_DIR=target \
+  cargo xtask stub --check target/php8.3/debug/libcellstream_php.so
 echo "ok   stub"
 
 # The PHP tools, from the dev composer.json of the Binding. Composer resolves
