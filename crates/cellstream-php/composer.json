@@ -1,0 +1,22 @@
+{
+    "name": "cellstream/cellstream-php-dev",
+    "description": "Development tools of the cellstream PHP extension: PHPUnit, PHPStan and PHP-CS-Fixer (the PIE package is the composer.json at the repository root)",
+    "license": ["MIT", "Apache-2.0"],
+    "type": "project",
+    "require": {
+        "php": ">=8.3"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^12.0"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "CellStream\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

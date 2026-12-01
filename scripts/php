@@ -2,8 +2,8 @@
 # The checks of the PHP Binding (crates/cellstream-php), which builds only on
 # Linux against a non-debug PHP (§7.3):
 #
-#   scripts/php   for PHP 8.3 and 8.5: clippy, build, and `php` loading the
-#                 extension
+#   scripts/php   for PHP 8.3 and 8.5: clippy, build, `php` loading the
+#                 extension and PHPUnit; then PHPStan and PER-CS once
 #
 # From Git Bash on Windows it copies the working tree with rsync (untracked
 # files included, what .gitignore ignores left out) to ~/cellstream-php in
@@ -43,3 +43,19 @@ for version in 8.3 8.5; do
   fi
   echo "ok   php $version"
 done
+
+# The PHP tools, from the dev composer.json of the Binding. Composer resolves
+# for the oldest PHP; PHPUnit runs on each version, with the system ini for the
+# extensions it needs (dom, mbstring, xml). The progress bar of the composer
+# of Ubuntu needs intl, which PHP 8.3 lacks.
+cd crates/cellstream-php
+php8.3 "$(command -v composer)" install -q --no-interaction --no-progress
+for version in 8.3 8.5; do
+  "php$version" -d extension="$OLDPWD/target/php$version/debug/libcellstream_php.so" \
+    vendor/bin/phpunit
+  echo "ok   phpunit $version"
+done
+php8.3 vendor/bin/phpstan analyse --no-progress -q
+echo "ok   phpstan"
+php8.3 vendor/bin/php-cs-fixer check -q
+echo "ok   per-cs"
