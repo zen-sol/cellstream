@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CellStream\Tests;
+
+use CellStream\DocumentProperties;
+use CellStream\ErrorValue;
+use PHPUnit\Framework\TestCase;
+
+final class ValueObjectTest extends TestCase
+{
+    public function testAnErrorValueKeepsAnyCodeWithoutValidatingIt(): void
+    {
+        // Spec §7.3: the Core checks the code when it writes it.
+        self::assertSame('#DIV/0!', (new ErrorValue('#DIV/0!'))->code);
+        self::assertSame('not an error', (new ErrorValue('not an error'))->code);
+    }
+
+    public function testWritingTheCodeOfAnErrorValueThrowsAndKeepsIt(): void
+    {
+        $error = new ErrorValue('#N/A');
+
+        try {
+            // @phpstan-ignore property.readOnlyAssignOutOfClass
+            $error->code = '#REF!';
+            self::fail('the code was written');
+        } catch (\Exception $e) {
+            self::assertSame(\Exception::class, $e::class);
+            self::assertStringStartsWith('No setter available', $e->getMessage());
+        }
+        self::assertSame('#N/A', $error->code);
+    }
+
+    public function testDocumentPropertiesAreAllNullByDefault(): void
+    {
+        self::assertSame([
+            'title' => null, 'subject' => null, 'author' => null, 'keywords' => null,
+            'description' => null, 'lastModifiedBy' => null, 'created' => null, 'modified' => null,
+        ], self::properties(new DocumentProperties()));
+    }
+
+    public function testDocumentPropertiesKeepTheStringsWithoutValidatingThem(): void
+    {
+        // Spec §5.6: the empty string counts as set; the Writer checks the length.
+        $properties = new DocumentProperties(
+            title: 'Budget',
+            subject: '',
+            author: 'Ada',
+            keywords: 'a, b',
+            description: str_repeat('x', 40_000),
+            lastModifiedBy: "\u{0}",
+        );
+
+        self::assertSame([
+            'title' => 'Budget', 'subject' => '', 'author' => 'Ada', 'keywords' => 'a, b',
+            'description' => str_repeat('x', 40_000), 'lastModifiedBy' => "\u{0}",
+            'created' => null, 'modified' => null,
+        ], self::properties($properties));
+    }
+
+    public function testTheDatesAreTheObjectsPassedIn(): void
+    {
+        $created = new \DateTime('2026-01-02 03:04:05.678', new \DateTimeZone('Europe/Rome'));
+        $modified = new \DateTimeImmutable('0001-01-01T00:00:00Z');
+
+        $properties = new DocumentProperties(created: $created, modified: $modified);
+        unset($modified);
+
+        self::assertSame($created, $properties->created);
+        self::assertSame($properties->modified, $properties->modified);
+        self::assertSame('0001-01-01', $properties->modified?->format('Y-m-d'));
+    }
+
+    public function testADateMustBeADateTimeInterface(): void
+    {
+        $this->expectException(\TypeError::class);
+
+        // @phpstan-ignore argument.type
+        new DocumentProperties(created: new \stdClass());
+    }
+
+    public function testWritingADocumentPropertyThrowsAndKeepsIt(): void
+    {
+        $created = new \DateTimeImmutable();
+        $properties = new DocumentProperties(title: 'Budget', created: $created);
+
+        try {
+            // @phpstan-ignore property.readOnlyAssignOutOfClass
+            $properties->created = new \DateTimeImmutable();
+            self::fail('the date was written');
+        } catch (\Exception $e) {
+            self::assertStringStartsWith('No setter available', $e->getMessage());
+        }
+        try {
+            // @phpstan-ignore property.readOnlyAssignOutOfClass
+            $properties->title = 'Other';
+            self::fail('the title was written');
+        } catch (\Exception $e) {
+            self::assertStringStartsWith('No setter available', $e->getMessage());
+        }
+        self::assertSame($created, $properties->created);
+        self::assertSame('Budget', $properties->title);
+    }
+
+    /** @return array<string, mixed> */
+    private static function properties(DocumentProperties $p): array
+    {
+        return [
+            'title' => $p->title, 'subject' => $p->subject, 'author' => $p->author,
+            'keywords' => $p->keywords, 'description' => $p->description,
+            'lastModifiedBy' => $p->lastModifiedBy, 'created' => $p->created, 'modified' => $p->modified,
+        ];
+    }
+}

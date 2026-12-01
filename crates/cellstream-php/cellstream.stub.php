@@ -182,3 +182,33 @@ final class InvalidUsage extends \LogicException implements Exception
 {
     public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
 }
+
+/**
+ * An error value of a Cell, such as `#DIV/0!`. The constructor does not check
+ * the code: writing an unknown one throws `InvalidValue`. Writing the property
+ * throws an `\Exception` and leaves it as it is.
+ */
+final class ErrorValue
+{
+    public function __construct(public readonly string $code) {}
+}
+
+/**
+ * The Document Properties of a Workbook: `null` is not set, the empty string
+ * is set and empty. The constructor checks nothing: the Writer does in
+ * `create()`. A date stays the object passed in. Writing a property throws an
+ * `\Exception` and leaves it as it is.
+ */
+final class DocumentProperties
+{
+    public function __construct(
+        public readonly ?string $title = null,
+        public readonly ?string $subject = null,
+        public readonly ?string $author = null,
+        public readonly ?string $keywords = null,
+        public readonly ?string $description = null,
+        public readonly ?string $lastModifiedBy = null,
+        public readonly ?\DateTimeInterface $created = null,
+        public readonly ?\DateTimeInterface $modified = null,
+    ) {}
+}
