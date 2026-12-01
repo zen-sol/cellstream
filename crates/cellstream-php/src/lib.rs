@@ -2,6 +2,7 @@
 //! Core.
 
 mod bindings;
+mod memory;
 
 use ext_php_rs::prelude::*;
 
@@ -21,5 +22,5 @@ const _: () = assert!(
 /// after the crate.
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
-    module.name("cellstream")
+    memory::register(module.name("cellstream"))
 }
