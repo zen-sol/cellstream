@@ -1,0 +1,131 @@
+//! The INI settings `cellstream.memory_budget` and `cellstream.temp_dir`
+//! (§7.2, Q4): defaults for the named arguments of `Reader::open` and
+//! `Writer::create`, any string accepted, checked only when read.
+
+use std::ffi::{CStr, c_int, c_void};
+use std::panic;
+
+use ext_php_rs::exception::PhpException;
+use ext_php_rs::ffi::{ZEND_RESULT_CODE_SUCCESS, zend_ini_entry, zend_string};
+use ext_php_rs::flags::IniEntryPermission;
+use ext_php_rs::prelude::*;
+use ext_php_rs::types::ZendCallable;
+use ext_php_rs::zend::{ExecutorGlobals, IniEntryDef, IniEntryDefs, ce};
+
+const MEMORY_BUDGET: &str = "cellstream.memory_budget";
+const TEMP_DIR: &str = "cellstream.temp_dir";
+
+/// The smallest budget the Core accepts (§10.1).
+const MIN_BUDGET: usize = 1024 * 1024;
+
+// PHP keeps the table for the life of the process.
+static ENTRIES: IniEntryDefs<3> = IniEntryDefs::new([
+    entry(c"cellstream.memory_budget", c"64M"),
+    // Empty: the directory of sys_get_temp_dir().
+    entry(c"cellstream.temp_dir", c""),
+    IniEntryDef::end(),
+]);
+
+const fn entry(name: &'static CStr, default: &'static CStr) -> IniEntryDef {
+    IniEntryDef {
+        on_modify: Some(accept),
+        ..IniEntryDef::new(name, default, IniEntryPermission::All)
+    }
+}
+
+// Any string is accepted (§7.2). Without an `on_modify`, PHP refuses
+// `ini_restore()` at runtime: it counts only on the handler for success.
+extern "C" fn accept(
+    _entry: *mut zend_ini_entry,
+    _value: *mut zend_string,
+    _arg1: *mut c_void,
+    _arg2: *mut c_void,
+    _arg3: *mut c_void,
+    _stage: c_int,
+) -> c_int {
+    ZEND_RESULT_CODE_SUCCESS
+}
+
+/// Registers the settings when the extension starts.
+pub fn register(module: ModuleBuilder) -> ModuleBuilder {
+    module.startup_function(startup)
+}
+
+// The MINIT, which ext-php-rs takes only as a function pointer. No unwind may
+// cross into C, hence `catch_unwind`, though the table above cannot fail.
+extern "C" fn startup(_type: i32, module_number: i32) -> i32 {
+    const SUCCESS: i32 = 0;
+    const FAILURE: i32 = -1;
+    panic::catch_unwind(|| IniEntryDef::register(ENTRIES.as_slice(), module_number))
+        .map_or(FAILURE, |()| SUCCESS)
+}
+
+/// The current value of `name`, empty if it has none.
+fn value(name: &str) -> String {
+    ExecutorGlobals::get()
+        .ini_values()
+        .remove(name)
+        .flatten()
+        .unwrap_or_default()
+}
+
+/// `cellstream.memory_budget` in bytes.
+///
+/// # Errors
+///
+/// `\ValueError` naming the setting when its value is not a quantity of at
+/// least 1 MiB.
+#[cfg_attr(
+    not(feature = "test-hooks"),
+    expect(dead_code, reason = "Reader::open calls it from 7.10")
+)]
+pub fn memory_budget() -> PhpResult<usize> {
+    let setting = value(MEMORY_BUDGET);
+    quantity(&setting)
+        .filter(|&bytes| bytes >= MIN_BUDGET)
+        .ok_or_else(|| {
+            PhpException::new(
+                format!("{MEMORY_BUDGET} must be a quantity of at least 1M, \"{setting}\" given"),
+                0,
+                ce::value_error(),
+            )
+        })
+}
+
+/// The bytes of `setting` in a subset of the notation of `memory_limit`
+/// (§7.2): decimal digits and an optional `K`, `M` or `G`, in either case,
+/// with spaces around. `None` for anything else and on overflow.
+fn quantity(setting: &str) -> Option<usize> {
+    let setting = setting.trim_ascii();
+    let (digits, unit) = match setting.as_bytes().last()?.to_ascii_uppercase() {
+        b'K' => (&setting[..setting.len() - 1], 1 << 10),
+        b'M' => (&setting[..setting.len() - 1], 1 << 20),
+        b'G' => (&setting[..setting.len() - 1], 1 << 30),
+        _ => (setting, 1),
+    };
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse::<usize>().ok()?.checked_mul(unit)
+}
+
+/// `cellstream.temp_dir`, or `sys_get_temp_dir()` when it is empty. Taken as
+/// it is: a directory that does not exist is the Core's `Io` (§10.3).
+///
+/// # Errors
+///
+/// When `sys_get_temp_dir()` cannot be called.
+#[cfg_attr(
+    not(feature = "test-hooks"),
+    expect(dead_code, reason = "Reader::open calls it from 7.10")
+)]
+pub fn temp_dir() -> PhpResult<String> {
+    // shortcut: ini_values() decodes a non-UTF-8 path lossily, so such a path
+    // names another directory; revisit if a user needs one.
+    let setting = value(TEMP_DIR);
+    if !setting.is_empty() {
+        return Ok(setting);
+    }
+    let dir = ZendCallable::try_from_name("sys_get_temp_dir")?.try_call(vec![])?;
+    Ok(dir.string().unwrap_or_default())
+}

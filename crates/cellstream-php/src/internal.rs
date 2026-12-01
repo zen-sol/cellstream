@@ -6,7 +6,24 @@ use ext_php_rs::prelude::*;
 
 /// Adds the functions of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module.function(wrap_function!(panic))
+    module
+        .function(wrap_function!(panic))
+        .function(wrap_function!(memory_budget))
+        .function(wrap_function!(temp_dir))
+}
+
+/// The budget `Reader::open` would take from `cellstream.memory_budget`.
+#[php_function]
+#[php(name = "CellStream\\Internal\\memory_budget")]
+pub fn memory_budget() -> PhpResult<usize> {
+    crate::ini::memory_budget()
+}
+
+/// The directory `Reader::open` would take from `cellstream.temp_dir`.
+#[php_function]
+#[php(name = "CellStream\\Internal\\temp_dir")]
+pub fn temp_dir() -> PhpResult<String> {
+    crate::ini::temp_dir()
 }
 
 /// Panics, for the test that a panic reaches PHP as `\Error`.

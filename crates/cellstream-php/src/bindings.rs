@@ -6,7 +6,7 @@
 
 use std::os::raw::{c_char, c_int};
 
-use ext_php_rs::ffi::{php_stream, php_stream_context, zend_long, zend_off_t, zend_string};
+use ext_php_rs::ffi::{php_stream, php_stream_context, zend_off_t, zend_string};
 
 // The streams, for stream.rs.
 const _: unsafe extern "C" fn(
@@ -45,9 +45,3 @@ const _: unsafe extern "C" fn() -> u32 = ext_php_rs::ffi::zend_get_executed_line
 const _: () = {
     let _ = ext_php_rs::ffi::zend_update_property;
 };
-
-// The INI settings.
-const _: unsafe extern "C" fn(*const c_char, usize, c_int, *mut bool) -> *mut c_char =
-    ext_php_rs::ffi::zend_ini_string_ex;
-const _: unsafe extern "C" fn(*mut zend_string, *mut *mut zend_string) -> zend_long =
-    ext_php_rs::ffi::zend_ini_parse_quantity;
