@@ -1,0 +1,98 @@
+//! The enums of the PHP API (§7).
+
+use ext_php_rs::prelude::*;
+
+/// Adds the enums of this module.
+pub fn register(module: ModuleBuilder) -> ModuleBuilder {
+    module
+        .enumeration::<Format>()
+        .enumeration::<SheetVisibility>()
+        .enumeration::<StyleFidelity>()
+        .enumeration::<Underline>()
+        .enumeration::<BorderStyle>()
+        .enumeration::<HAlign>()
+        .enumeration::<VAlign>()
+}
+
+/// Whether a Sheet shows in the tabs.
+#[php_enum]
+#[php(name = "CellStream\\SheetVisibility")]
+pub enum SheetVisibility {
+    Visible,
+    Hidden,
+    VeryHidden,
+}
+
+/// What the Writer does with a Style the File Format cannot represent.
+#[php_enum]
+#[php(name = "CellStream\\StyleFidelity")]
+pub enum StyleFidelity {
+    Approximate,
+    Strict,
+}
+
+/// The underline of a Font.
+#[php_enum]
+#[php(name = "CellStream\\Underline")]
+pub enum Underline {
+    Single,
+    Double,
+}
+
+/// The line of a Border.
+#[php_enum]
+#[php(name = "CellStream\\BorderStyle")]
+pub enum BorderStyle {
+    Thin,
+    Medium,
+    Dashed,
+    Dotted,
+    Thick,
+    Double,
+    Hair,
+    MediumDashed,
+    DashDot,
+    MediumDashDot,
+    DashDotDot,
+    MediumDashDotDot,
+    SlantDashDot,
+}
+
+/// The horizontal alignment of a Style.
+#[php_enum]
+#[php(name = "CellStream\\HAlign")]
+pub enum HAlign {
+    General,
+    Left,
+    Center,
+    Right,
+    Fill,
+    Justify,
+    CenterContinuous,
+    Distributed,
+}
+
+/// The vertical alignment of a Style.
+#[php_enum]
+#[php(name = "CellStream\\VAlign")]
+pub enum VAlign {
+    Top,
+    Center,
+    Bottom,
+    Justify,
+    Distributed,
+}
+
+/// A File Format, backed by its extension.
+#[php_enum]
+#[php(name = "CellStream\\Format")]
+pub enum Format {
+    #[php(value = "csv")]
+    Csv,
+    #[php(value = "xls")]
+    Xls,
+    #[php(value = "xlsx")]
+    Xlsx,
+    #[php(value = "ods")]
+    Ods,
+}

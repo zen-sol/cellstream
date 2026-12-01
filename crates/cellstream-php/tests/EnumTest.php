@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CellStream\Tests;
+
+use CellStream\BorderStyle;
+use CellStream\Format;
+use CellStream\HAlign;
+use CellStream\SheetVisibility;
+use CellStream\StyleFidelity;
+use CellStream\Underline;
+use CellStream\VAlign;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class EnumTest extends TestCase
+{
+    public function testFormatIsBackedByTheExtension(): void
+    {
+        self::assertSame([Format::Csv, Format::Xls, Format::Xlsx, Format::Ods], Format::cases());
+        self::assertSame(['csv', 'xls', 'xlsx', 'ods'], array_column(Format::cases(), 'value'));
+        self::assertSame(Format::Xlsx, Format::from('xlsx'));
+    }
+
+    /** @return iterable<string, array{class-string<\UnitEnum>, list<string>}> */
+    public static function pureEnums(): iterable
+    {
+        // The cases of spec §7, in its order.
+        yield 'SheetVisibility' => [SheetVisibility::class, ['Visible', 'Hidden', 'VeryHidden']];
+        yield 'StyleFidelity' => [StyleFidelity::class, ['Approximate', 'Strict']];
+        yield 'Underline' => [Underline::class, ['Single', 'Double']];
+        yield 'BorderStyle' => [BorderStyle::class, [
+            'Thin', 'Medium', 'Dashed', 'Dotted', 'Thick', 'Double', 'Hair', 'MediumDashed',
+            'DashDot', 'MediumDashDot', 'DashDotDot', 'MediumDashDotDot', 'SlantDashDot',
+        ]];
+        yield 'HAlign' => [HAlign::class, [
+            'General', 'Left', 'Center', 'Right', 'Fill', 'Justify', 'CenterContinuous', 'Distributed',
+        ]];
+        yield 'VAlign' => [VAlign::class, ['Top', 'Center', 'Bottom', 'Justify', 'Distributed']];
+    }
+
+    /**
+     * @param class-string<\UnitEnum> $enum
+     * @param list<string> $cases
+     */
+    #[DataProvider('pureEnums')]
+    public function testThePureEnumsHaveTheCasesOfTheSpec(string $enum, array $cases): void
+    {
+        self::assertFalse((new \ReflectionEnum($enum))->isBacked());
+        self::assertSame($cases, array_column($enum::cases(), 'name'));
+    }
+}
