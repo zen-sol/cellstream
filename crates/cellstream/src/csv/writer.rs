@@ -126,7 +126,7 @@ impl<W: Write> Writer<W> {
         reason = "the signature of spec §6, like xlsx::Writer::create"
     )]
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
-        let encoding = options.csv.validate_write()?;
+        let encoding = options.csv.write_encoding()?;
         Self::create_in(sink, &options, encoding)
     }
 
