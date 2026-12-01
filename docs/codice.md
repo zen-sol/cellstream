@@ -47,7 +47,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Funzioni e costanti di PHP aggiunte ai bindings, con la firma fissata | `bindings.rs`; l'elenco in `.cargo/config.toml` |
 | Eccezioni: interfaccia, classi, file/riga/trace, classi SPL al MINIT (`spl`) | `exception.rs` |
 | Enum di §7 (`Format`, `SheetVisibility`, `StyleFidelity`, `Underline`, `BorderStyle`, `HAlign`, `VAlign`) | `enums.rs` |
-| Oggetti valore `ErrorValue`, `DocumentProperties`; un `\DateTimeInterface` dell'utente tenuto come lo stesso oggetto (`Date`) | `values.rs` |
+| Oggetti valore `ErrorValue`, `DocumentProperties`, `CsvOptions`; un `\DateTimeInterface` dell'utente tenuto come lo stesso oggetto (`Date`); una stringa PHP tenuta come byte, anche non UTF-8 (`Bytes`); `CsvOptions` → `cellstream::CsvOptions` con il `\ValueError` di §9.4 (`read_options`, `write_options`) | `values.rs` |
 | Contatore globale della memoria nativa | `memory.rs` |
 | INI `cellstream.*`: registrazione al MINIT (l'unica `startup_function`), lettura e validazione (`memory_budget`, `temp_dir`) | `ini.rs` |
 | Hook dei test (feature `test-hooks`) | `internal.rs` |

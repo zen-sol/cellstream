@@ -187,7 +187,7 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
     };
     // The csv options are checked before creating anything.
     let encoding = match format {
-        Format::Csv => Some(options.csv.validate_write()?),
+        Format::Csv => Some(options.csv.write_encoding()?),
         _ => None,
     };
     let (file, pending) = SiblingFile::create(path)?.split();

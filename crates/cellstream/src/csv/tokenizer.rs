@@ -132,7 +132,7 @@ impl<R: Read> Tokenizer<R> {
     /// [`ErrorKind::Usage`](crate::ErrorKind::Usage) for invalid options.
     pub(crate) fn new(source: R, options: &CsvOptions) -> Result<Self> {
         Ok(Self {
-            decoder: Decoder::new(source, options.validate_read()?),
+            decoder: Decoder::new(source, options.read_encoding()?),
             text: String::new(),
             ends: Vec::new(),
             text_charge: Charge::default(),

@@ -221,3 +221,18 @@ fn create_path_validates_the_csv_options() {
     assert_eq!(error.map(|error| error.kind()), USAGE);
     assert!(!path.exists());
 }
+
+// Spec §9.4: the validation of opening and creating is public, for a binding
+// that checks the options before it opens (§7.2).
+#[test]
+fn the_validation_is_public() {
+    let kind = |result: cellstream::Result<()>| result.err().map(|error| error.kind());
+    let bom = CsvOptions::default().encoding("windows-1252").bom(true);
+
+    assert_eq!(kind(CsvOptions::default().validate_read()), VALID);
+    assert_eq!(kind(CsvOptions::default().validate_write()), VALID);
+    assert_eq!(kind(invalid().validate_read()), USAGE);
+    assert_eq!(kind(invalid().validate_write()), USAGE);
+    assert_eq!(kind(bom.validate_read()), VALID);
+    assert_eq!(kind(bom.validate_write()), USAGE);
+}
