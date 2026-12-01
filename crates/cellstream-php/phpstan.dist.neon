@@ -6,3 +6,4 @@ parameters:
     # when it scans the file.
     scanFiles:
         - cellstream.stub.php
+        - internal.stub.php

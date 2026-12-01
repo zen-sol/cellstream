@@ -100,9 +100,8 @@ final class ExceptionTest extends TestCase
     public function testAPanicIsAPlainErrorOutsideTheHierarchy(): void
     {
         // Spec §8.5 and §7.3; panic() exists only with the cargo feature
-        // test-hooks, so the stub lacks it.
+        // test-hooks, so only internal.stub.php has it.
         try {
-            // @phpstan-ignore function.notFound
             \CellStream\Internal\panic();
             self::fail('no panic');
         } catch (\Error $error) {

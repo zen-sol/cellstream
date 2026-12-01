@@ -3,6 +3,7 @@
 
 mod bindings;
 mod exception;
+mod ini;
 #[cfg(feature = "test-hooks")]
 mod internal;
 mod memory;
@@ -25,7 +26,9 @@ const _: () = assert!(
 /// after the crate.
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
-    let module = exception::register(memory::register(module.name("cellstream")));
+    let module = ini::register(exception::register(memory::register(
+        module.name("cellstream"),
+    )));
     #[cfg(feature = "test-hooks")]
     let module = internal::register(module);
     module
