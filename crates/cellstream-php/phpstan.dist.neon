@@ -2,3 +2,5 @@ parameters:
     level: max
     paths:
         - tests
+    stubFiles:
+        - cellstream.stub.php

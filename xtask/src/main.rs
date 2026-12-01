@@ -15,12 +15,17 @@
 //! - `libreoffice written-formulas`: writes the Formulas of the fixtures
 //!   `function-names` and `formulas` to ods with cellstream and converts
 //!   them into xlsx with `LibreOffice`, in
-//!   `crates/cellstream/tests/files/libreoffice/written/`.
+//!   `crates/cellstream/tests/files/libreoffice/written/`;
+//! - `stub --check <extension.so>`: compares the shape of
+//!   `crates/cellstream-php/cellstream.stub.php` with the stub that
+//!   `cargo php stubs` generates from the built extension (§14), only on
+//!   Linux; docblocks, `final` and bodies are left out.
 
 mod corpus;
 mod fixtures;
 mod libreoffice;
 mod soffice;
+mod stub;
 mod written;
 
 use std::path::Path;
@@ -52,6 +57,12 @@ fn main() -> ExitCode {
                 only,
             )
         }
+        ["stub", "--check", extension] => stub::check_command(
+            // Not through corpus/, which scripts/php does not copy to WSL.
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../crates/cellstream-php/cellstream.stub.php"),
+            extension,
+        ),
         ["libreoffice", "written-formulas"] => {
             let files = root.join("../crates/cellstream/tests/files");
             written::written_formulas_command(
@@ -63,7 +74,7 @@ fn main() -> ExitCode {
         _ => Err(
             "usage: cargo xtask corpus fetch | corpus pin <owner/repo> [SPDX] \
                   | corpus compare | libreoffice fixtures [name...] \
-                  | libreoffice written-formulas"
+                  | libreoffice written-formulas | stub --check <extension.so>"
                 .to_owned(),
         ),
     };
