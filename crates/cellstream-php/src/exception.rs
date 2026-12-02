@@ -119,6 +119,17 @@ pub fn invalid_value(message: &str) -> PhpException {
     ))
 }
 
+/// The `LimitExceeded` of an index past those of the API, which the Binding
+/// catches before the Core (§7.2), without location.
+pub fn limit_exceeded(message: &str) -> PhpException {
+    thrown(new(
+        ErrorKind::LimitExceeded,
+        Location::default(),
+        message,
+        None,
+    ))
+}
+
 fn thrown(exception: PhpResult<Zval>) -> PhpException {
     match exception {
         // The object carries its class and message.

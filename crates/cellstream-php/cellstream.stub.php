@@ -413,9 +413,16 @@ final class Writer
     /**
      * Starts the Sheet `$name`, after the one written before.
      *
-     * @throws Exception an `InvalidValue` for a name that is not UTF-8
+     * @param array<int, float>|null $columnWidths widths in characters, 0 to
+     *     255 (0 hides the column), keyed by 0-based column in any order;
+     *     `null` is `[]`
+     * @throws Exception an `InvalidValue` for a name that is not UTF-8 or a
+     *     width that is not finite or outside 0 to 255, a `LimitExceeded` for
+     *     a column past the grid of the File Format
+     * @throws \TypeError for a string key or a width that is not an int or a float
+     * @throws \ValueError for a negative key
      */
-    public function addSheet(string $name): SheetWriter {}
+    public function addSheet(string $name, ?array $columnWidths = null): SheetWriter {}
 
     /**
      * Completes the Workbook; a second call does nothing.
@@ -432,8 +439,8 @@ final class SheetWriter
     public function __construct() {}
 
     /**
-     * Writes the row after the last one written in this Sheet, the first one
-     * at row 1.
+     * Writes the row numbered `$at` from 1, or without it the row after the
+     * last one written in this Sheet, the first one at row 1.
      *
      * @param array<int, mixed> $values keyed by 0-based column, in any order;
      *     `null`, `string` (never inferred), `int`, `float`, `bool`,
@@ -441,10 +448,13 @@ final class SheetWriter
      *     DateTime) or `\DateInterval` (a day is 24 hours)
      * @throws Exception an `InvalidValue` for a string that is not UTF-8, an
      *     `int` beyond ±2^53, `NAN`, `INF`, a year outside 1 to 9999, or a
-     *     `\DateInterval` with years or months and no days of `diff()`
-     * @throws \TypeError for a value of another type
+     *     `\DateInterval` with years or months and no days of `diff()`, a
+     *     `LimitExceeded` for a column or a row past the grid of the File
+     *     Format, an `InvalidUsage` for an `$at` not after the last row written
+     * @throws \TypeError for a string key or a value of another type
+     * @throws \ValueError for a negative key or an `$at` below 1
      */
-    public function addRow(array $values): void {}
+    public function addRow(array $values, ?int $at = null): void {}
 }
 
 /**

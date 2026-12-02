@@ -74,11 +74,33 @@ impl Writer {
         })
     }
 
-    /// Starts the Sheet `$name`, closing the previous one (§7.2).
-    fn add_sheet(self_: &mut ZendClassObject<Self>, name: Bytes) -> PhpResult<SheetWriter> {
+    /// Starts the Sheet `$name` with the widths in characters of
+    /// `$columnWidths`, keyed by 0-based column, closing the previous one
+    /// (§5.4, §7.2).
+    #[php(optional = columnWidths)]
+    fn add_sheet(
+        self_: &mut ZendClassObject<Self>,
+        name: Bytes,
+        columnWidths: Option<&ZendHashTable>,
+    ) -> PhpResult<SheetWriter> {
+        let mut widths = Vec::new();
+        for (key, width) in columnWidths.into_iter().flatten() {
+            let column = column(&key, "$columnWidths")?;
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "an int that loses precision is beyond 0..=255 either way, an InvalidValue"
+            )]
+            let width = width.double().or_else(|| width.long().map(|w| w as f64));
+            let width = width.ok_or_else(|| {
+                type_error(&format!(
+                    "the value of the key {column} of $columnWidths is not an int or a float"
+                ))
+            })?;
+            widths.push((column, width));
+        }
         let sink = self_.sink.as_mut().ok_or_else(closed)?;
         let Bytes(name) = name;
-        sink.start_sheet(utf8(&name, "the name of a Sheet")?, &[])
+        sink.start_sheet(utf8(&name, "the name of a Sheet")?, &widths)
             .map_err(|e| exception::throw(&e))?;
         self_.next_row = 0;
         Ok(SheetWriter {
@@ -107,28 +129,60 @@ pub struct SheetWriter {
 
 #[php_impl]
 impl SheetWriter {
-    /// Writes the row after the last one, keyed by 0-based column in any
-    /// order (§7.2).
-    fn add_row(&mut self, values: &ZendHashTable) -> PhpResult<()> {
+    /// Writes the row numbered `$at` from 1, or the row after the last one,
+    /// keyed by 0-based column in any order (§7.2).
+    #[php(optional = at)]
+    fn add_row(&mut self, values: &ZendHashTable, at: Option<i64>) -> PhpResult<()> {
+        let at = match at {
+            Some(at) if at < 1 => {
+                return Err(PhpException::new(
+                    format!("at: {at} is not a row number from 1"),
+                    0,
+                    ce::value_error(),
+                ));
+            }
+            Some(at) => Some(u32::try_from(at - 1).map_err(|_| {
+                exception::limit_exceeded(&format!(
+                    "at: {at} is past row 4,294,967,296, the last of the API"
+                ))
+            })?),
+            None => None,
+        };
         let mut cells = Vec::with_capacity(values.len());
         for (key, value) in values {
-            let ArrayKey::Long(key) = key else {
-                return Err(type_error("the keys of $values must be int"));
-            };
-            let column = u16::try_from(key)
-                .map_err(|_| PhpException::new(format!("no column {key}"), 0, ce::value_error()))?;
-            cells.push((column, CellInput::new(value_of(value)?)));
+            cells.push((column(&key, "$values")?, CellInput::new(value_of(value)?)));
         }
         cells.sort_by_key(|&(column, _)| column);
         let writer = <&mut ZendClassObject<Writer>>::from_zval_mut(&mut self.writer)
             .ok_or("the Writer of the Sheet is gone")?;
-        let row = writer.next_row;
+        let row = at.unwrap_or(writer.next_row);
         let sink = writer.sink.as_mut().ok_or_else(closed)?;
         sink.add_row(row, cells, None)
             .map_err(|e| exception::throw(&e))?;
         writer.next_row = row.saturating_add(1);
         Ok(())
     }
+}
+
+/// The 0-based column of `key`, a key of the array `array` (§7.2, Q6).
+fn column(key: &ArrayKey<'_>, array: &str) -> PhpResult<u16> {
+    let &ArrayKey::Long(key) = key else {
+        return Err(type_error(&format!(
+            "the key \"{key}\" of {array} is not an int"
+        )));
+    };
+    if key < 0 {
+        return Err(PhpException::new(
+            format!("the key {key} of {array} is negative"),
+            0,
+            ce::value_error(),
+        ));
+    }
+    u16::try_from(key).map_err(|_| {
+        exception::limit_exceeded(&format!(
+            "the key {key} of {array} is past column 65,536, the last of the API"
+        ))
+    })
 }
 
 /// The Value of the PHP `value` (§7.1).
