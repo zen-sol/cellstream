@@ -69,8 +69,9 @@ echo "ok   stub"
 cd crates/cellstream-php
 php8.3 "$(command -v composer)" install -q --no-interaction --no-progress
 for version in 8.3 8.5; do
-  "php$version" -d extension="$OLDPWD/target/php$version/debug/libcellstream_php.so" \
-    vendor/bin/phpunit
+  # Also for the tests that start a PHP of their own (StreamTest).
+  export CELLSTREAM_EXTENSION=$OLDPWD/target/php$version/debug/libcellstream_php.so
+  "php$version" -d extension="$CELLSTREAM_EXTENSION" vendor/bin/phpunit
   echo "ok   phpunit $version"
 done
 php8.3 vendor/bin/phpstan analyse --no-progress -q

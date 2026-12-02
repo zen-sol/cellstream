@@ -1,0 +1,201 @@
+//! Where a `$path` leads (§7.2): a filesystem path for the Core, or a URL
+//! opened through PHP's stream layer. The only module that calls the stream
+//! functions of PHP (§7.3).
+
+use std::ffi::{CStr, CString};
+use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::os::raw::c_int;
+use std::path::PathBuf;
+use std::ptr::{self, NonNull};
+
+use ext_php_rs::ffi::{self, php_stream, zend_off_t, zend_resource};
+use ext_php_rs::prelude::*;
+use ext_php_rs::zend::ce;
+
+/// A `$path` of `Reader::open` or `Writer::create`.
+pub enum Target {
+    /// A filesystem path, `file://` already removed.
+    Path(CString),
+    /// Any other URL, for PHP's stream layer.
+    Url(CString),
+}
+
+/// Reads `$path` as §7.2 does: a URL starts with `scheme://` and a scheme of
+/// two characters or more, so that `C:\x` and `C:/x` stay paths on Windows.
+///
+/// # Errors
+///
+/// `\ValueError` for a NUL byte, as `fopen()`.
+pub fn target(path: Vec<u8>) -> PhpResult<Target> {
+    let path = CString::new(path).map_err(|_| {
+        PhpException::new(
+            "$path must not contain any null bytes".into(),
+            0,
+            ce::value_error(),
+        )
+    })?;
+    let bytes = path.as_bytes();
+    // The characters of a scheme for PHP's php_stream_locate_url_wrapper.
+    let scheme = bytes
+        .iter()
+        .take_while(|&&byte| byte.is_ascii_alphanumeric() || b"+-.".contains(&byte))
+        .count();
+    if scheme < 2 || !bytes[scheme..].starts_with(b"://") {
+        return Ok(Target::Path(path));
+    }
+    if bytes[..scheme].eq_ignore_ascii_case(b"file") {
+        let rest = bytes[scheme + 3..].to_vec();
+        // A part of a CString has no NUL either: never the default.
+        return Ok(Target::Path(CString::new(rest).unwrap_or_default()));
+    }
+    Ok(Target::Url(path))
+}
+
+/// A filesystem path of [`target`] for the Core, when `open_basedir` allows
+/// it (Q5).
+///
+/// # Errors
+///
+/// `PermissionDenied` outside `open_basedir`, after PHP's warning as for
+/// `fopen()`; `InvalidInput` for a path that is not UTF-8 on Windows, where PHP
+/// wants UTF-8 too.
+pub fn allowed_path(path: CString) -> io::Result<PathBuf> {
+    // SAFETY: the string ends with NUL and PHP is running a script.
+    if unsafe { ffi::php_check_open_basedir(path.as_ptr()) } != 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!("{} is outside open_basedir", path.to_string_lossy()),
+        ));
+    }
+    os_path(path.into_bytes())
+}
+
+/// The bytes of a PHP string as a path: the path itself on Unix.
+#[cfg(unix)]
+#[expect(clippy::unnecessary_wraps, reason = "fails on Windows")]
+fn os_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    Ok(std::ffi::OsString::from_vec(bytes).into())
+}
+
+/// The bytes of a PHP string as a path: UTF-8 on Windows.
+#[cfg(not(unix))]
+fn os_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
+    String::from_utf8(bytes)
+        .map(PathBuf::from)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))
+}
+
+/// A stream of PHP, closed on drop.
+pub struct Stream {
+    stream: NonNull<php_stream>,
+    /// Kept apart from the stream, which PHP may free first (see `Drop`).
+    resource: *mut zend_resource,
+}
+
+impl Stream {
+    /// Opens `url` as `fopen($url, $mode)` would, without a context.
+    ///
+    /// # Errors
+    ///
+    /// When PHP cannot open it, after PHP's own warning.
+    pub fn open(url: &CStr, mode: &CStr) -> io::Result<Self> {
+        // SAFETY: both strings end with NUL and PHP is running a script.
+        let stream = unsafe {
+            ffi::_php_stream_open_wrapper_ex(
+                url.as_ptr(),
+                mode.as_ptr(),
+                c_int::try_from(ffi::REPORT_ERRORS).unwrap_or_default(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+            )
+        };
+        let stream = NonNull::new(stream)
+            .ok_or_else(|| io::Error::other(format!("cannot open {}", url.to_string_lossy())))?;
+        // SAFETY: the stream PHP just opened.
+        let resource = unsafe { stream.as_ref() }.res;
+        Ok(Self { stream, resource })
+    }
+
+    /// Whether the stream can seek: a pipe cannot (`PHP_STREAM_FLAG_NO_SEEK`),
+    /// nor a wrapper without a seek, such as `php://output`.
+    pub fn seekable(&self) -> bool {
+        // SAFETY: the stream is open.
+        let stream = unsafe { self.stream.as_ref() };
+        // SAFETY: the operations of a stream are static.
+        let ops = unsafe { &*stream.ops };
+        stream.flags & ffi::PHP_STREAM_FLAG_NO_SEEK == 0 && ops.seek.is_some()
+    }
+}
+
+impl Seek for Stream {
+    fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+        // SEEK_SET, SEEK_CUR and SEEK_END of C, the same on every platform.
+        let (offset, whence) = match position {
+            SeekFrom::Start(offset) => (
+                zend_off_t::try_from(offset)
+                    .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?,
+                0,
+            ),
+            SeekFrom::Current(offset) => (offset, 1),
+            SeekFrom::End(offset) => (offset, 2),
+        };
+        // SAFETY: the stream is open.
+        if unsafe { ffi::_php_stream_seek(self.stream.as_ptr(), offset, whence) } != 0 {
+            return Err(io::Error::other("cannot seek the PHP stream"));
+        }
+        // SAFETY: the stream is open.
+        let position = unsafe { ffi::_php_stream_tell(self.stream.as_ptr()) };
+        u64::try_from(position)
+            .map_err(|_| io::Error::other("cannot tell the position of the PHP stream"))
+    }
+}
+
+impl Read for Stream {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        // SAFETY: the stream is open and `buf` is writable for its length.
+        let read = unsafe {
+            ffi::_php_stream_read(self.stream.as_ptr(), buf.as_mut_ptr().cast(), buf.len())
+        };
+        usize::try_from(read).map_err(|_| io::Error::other("cannot read the PHP stream"))
+    }
+}
+
+impl Write for Stream {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        // SAFETY: the stream is open and `buf` is readable for its length.
+        let written =
+            unsafe { ffi::_php_stream_write(self.stream.as_ptr(), buf.as_ptr().cast(), buf.len()) };
+        usize::try_from(written).map_err(|_| io::Error::other("cannot write the PHP stream"))
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        // SAFETY: the stream is open; 0 is not the flush of closing, which
+        // would end the filters too early.
+        if unsafe { ffi::_php_stream_flush(self.stream.as_ptr(), 0) } != 0 {
+            return Err(io::Error::other("cannot flush the PHP stream"));
+        }
+        Ok(())
+    }
+}
+
+// shortcut: closing ignores the result of PHP's close, as `fclose()` mostly
+// does; a close() that reports it comes when the Writer needs it (7.13).
+impl Drop for Stream {
+    fn drop(&mut self) {
+        // At shutdown PHP closes every resource, this stream included, before
+        // it frees the objects that may hold it; the resource itself lives on
+        // without its pointer until after them.
+        // SAFETY: the resource of an open stream, still allocated (above).
+        if self.resource.is_null() || unsafe { (*self.resource).ptr.is_null() } {
+            return;
+        }
+        // SAFETY: the stream is still open, and nothing uses it after this.
+        unsafe {
+            ffi::_php_stream_free(
+                self.stream.as_ptr(),
+                c_int::try_from(ffi::PHP_STREAM_FREE_CLOSE).unwrap_or_default(),
+            );
+        }
+    }
+}

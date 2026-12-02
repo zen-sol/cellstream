@@ -2,9 +2,13 @@
 //! feature `test-hooks`, never in a released binary and absent from the stub
 //! (§7.3, Q12).
 
+use std::ffi::CString;
+use std::io::{Read, Seek, SeekFrom, Write};
+
 use ext_php_rs::prelude::*;
 
-use crate::values::CsvOptions;
+use crate::stream::{self, Target};
+use crate::values::{Bytes, CsvOptions};
 
 /// Adds the functions of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -14,6 +18,74 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .function(wrap_function!(temp_dir))
         .function(wrap_function!(csv_read_options))
         .function(wrap_function!(csv_write_options))
+        .function(wrap_function!(filesystem_path))
+        .class::<Stream>()
+}
+
+/// A URL opened through the streams of PHP, as `Reader::open` and
+/// `Writer::create` open it.
+#[php_class]
+#[php(name = "CellStream\\Internal\\Stream")]
+pub struct Stream(stream::Stream);
+
+#[php_impl]
+impl Stream {
+    /// Opens `$url` with `$mode` of `fopen()`.
+    pub fn __construct(url: Bytes, mode: Bytes) -> PhpResult<Self> {
+        let Target::Url(url) = stream::target(url.0)? else {
+            return Err("a filesystem path, not a URL".into());
+        };
+        let mode = CString::new(mode.0).map_err(|error| error.to_string())?;
+        Ok(Self(
+            stream::Stream::open(&url, &mode).map_err(|error| error.to_string())?,
+        ))
+    }
+
+    /// Up to `$length` bytes, fewer at the end of the stream.
+    pub fn read(&mut self, length: u64) -> PhpResult<Bytes> {
+        let mut bytes = Vec::new();
+        (&mut self.0)
+            .take(length)
+            .read_to_end(&mut bytes)
+            .map_err(|error| error.to_string())?;
+        Ok(Bytes(bytes))
+    }
+
+    /// Writes all of `$data`.
+    pub fn write(&mut self, data: Bytes) -> PhpResult<()> {
+        let Bytes(data) = data;
+        Ok(self.0.write_all(&data).map_err(|error| error.to_string())?)
+    }
+
+    /// Whether the stream can seek, or goes through spool.
+    pub fn seekable(&self) -> bool {
+        self.0.seekable()
+    }
+
+    /// Moves to `$offset` from `SEEK_SET`, `SEEK_CUR` or `SEEK_END`, and
+    /// returns the new position.
+    pub fn seek(&mut self, offset: i64, whence: i64) -> PhpResult<u64> {
+        let position = match whence {
+            0 => SeekFrom::Start(u64::try_from(offset).map_err(|error| error.to_string())?),
+            1 => SeekFrom::Current(offset),
+            _ => SeekFrom::End(offset),
+        };
+        Ok(self.0.seek(position).map_err(|error| error.to_string())?)
+    }
+}
+
+/// The filesystem path `Reader::open` would open for `$path`, checked
+/// against `open_basedir`, or `null` for a URL.
+#[php_function]
+#[php(name = "CellStream\\Internal\\path")]
+pub fn filesystem_path(path: Bytes) -> PhpResult<Option<Bytes>> {
+    Ok(match stream::target(path.0)? {
+        Target::Path(path) => {
+            let path = stream::allowed_path(path).map_err(|error| error.to_string())?;
+            Some(Bytes(path.into_os_string().into_encoded_bytes()))
+        }
+        Target::Url(_) => None,
+    })
 }
 
 /// The check `Reader::open` would make of the csv options.

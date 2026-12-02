@@ -33,3 +33,33 @@ function csv_read_options(\CellStream\CsvOptions $options): void {}
  * @throws \ValueError
  */
 function csv_write_options(\CellStream\CsvOptions $options): void {}
+
+/**
+ * The filesystem path Reader::open would open for $path, or null for a URL.
+ *
+ * @throws \ValueError
+ */
+function path(string $path): ?string {}
+
+/** A URL opened through the streams of PHP, as Reader::open opens it. */
+final class Stream
+{
+    /** @throws \Exception */
+    public function __construct(string $url, string $mode) {}
+
+    /** @throws \Exception */
+    public function read(int $length): string {}
+
+    /** @throws \Exception */
+    public function write(string $data): void {}
+
+    /** Whether the stream can seek, or goes through spool. */
+    public function seekable(): bool {}
+
+    /**
+     * The new position.
+     *
+     * @throws \Exception
+     */
+    public function seek(int $offset, int $whence): int {}
+}

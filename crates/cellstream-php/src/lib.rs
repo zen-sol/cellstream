@@ -8,6 +8,11 @@ mod ini;
 #[cfg(feature = "test-hooks")]
 mod internal;
 mod memory;
+#[cfg_attr(
+    not(feature = "test-hooks"),
+    expect(dead_code, reason = "Reader::open uses it from 7.10")
+)]
+mod stream;
 mod style;
 mod values;
 
