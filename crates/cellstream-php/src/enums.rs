@@ -36,6 +36,55 @@ impl From<cellstream::SheetVisibility> for SheetVisibility {
     }
 }
 
+/// `From` the enum of the Core with the same name and these cases.
+macro_rules! from_core {
+    ($name:ident { $($case:ident),* $(,)? }) => {
+        impl From<cellstream::$name> for $name {
+            fn from(value: cellstream::$name) -> Self {
+                match value {
+                    $(cellstream::$name::$case => Self::$case,)*
+                    // A panic is a PHP `\Error` (§7.3), until the Binding learns it.
+                    _ => unreachable!(concat!("the Core has a ", stringify!($name), " without a PHP case")),
+                }
+            }
+        }
+    };
+}
+
+from_core!(Underline { Single, Double });
+from_core!(BorderStyle {
+    Thin,
+    Medium,
+    Dashed,
+    Dotted,
+    Thick,
+    Double,
+    Hair,
+    MediumDashed,
+    DashDot,
+    MediumDashDot,
+    DashDotDot,
+    MediumDashDotDot,
+    SlantDashDot,
+});
+from_core!(HAlign {
+    General,
+    Left,
+    Center,
+    Right,
+    Fill,
+    Justify,
+    CenterContinuous,
+    Distributed,
+});
+from_core!(VAlign {
+    Top,
+    Center,
+    Bottom,
+    Justify,
+    Distributed,
+});
+
 /// What the Writer does with a Style the File Format cannot represent.
 #[php_enum]
 #[php(name = "CellStream\\StyleFidelity")]

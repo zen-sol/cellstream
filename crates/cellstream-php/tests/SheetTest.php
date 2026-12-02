@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\Border;
+use CellStream\BorderStyle;
 use CellStream\Cell;
 use CellStream\CorruptWorkbook;
 use CellStream\CsvOptions;
 use CellStream\ErrorValue;
+use CellStream\Font;
 use CellStream\Format;
+use CellStream\HAlign;
 use CellStream\InvalidUsage;
 use CellStream\Reader;
+use CellStream\Underline;
+use CellStream\VAlign;
 use PHPUnit\Framework\TestCase;
 
 final class SheetTest extends TestCase
@@ -202,6 +208,62 @@ final class SheetTest extends TestCase
         self::assertSame([2 => ['x']], $rows);
         self::assertSame([1, 2], array_keys($cells));
         self::assertSame([null, null, false], array_slice(self::described($cells)[1][0] ?? [], 0, 3));
+        $style = $cells[1][0]?->style;
+        self::assertSame(['#FF0000', null, null], [$style?->fill, $style?->font, $style?->borders]);
+        unlink($path);
+    }
+
+    public function testACellGivesEachPropertyOfItsStyleAndNullForTheOthers(): void
+    {
+        // Spec §5.3, §5.3.1, §7, §9.3.
+        $path = self::ods(['content.xml' => self::table(
+            '<table:table-row><table:table-cell table:style-name="ce1"/><table:table-cell table:style-name="ce2"/></table:table-row>',
+            '<number:number-style style:name="N1" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0">'
+            . '<number:number number:decimal-places="2" number:min-integer-digits="1"/></number:number-style>'
+            . '<style:style style:name="ce1" style:family="table-cell" style:data-style-name="N1">'
+            . '<style:table-cell-properties fo:background-color="#ffff00" fo:border-top="thick solid #00ff00"'
+            . ' fo:border-bottom="thin solid #000000" style:vertical-align="top" fo:wrap-option="wrap"'
+            . ' style:shrink-to-fit="true" style:rotation-angle="45" style:direction="ttb" style:cell-protect="hidden-and-protected"/>'
+            . '<style:paragraph-properties fo:text-align="center"/>'
+            . '<style:text-properties fo:font-family="Arial" fo:font-size="14pt" fo:font-weight="bold" fo:font-style="italic"'
+            . ' style:text-underline-style="solid" style:text-line-through-style="solid" fo:color="#0000ff"/></style:style>'
+            . '<style:style style:name="ce2" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style>',
+        )]);
+
+        $cells = Reader::open($path)->firstSheet()->cells()->current();
+
+        $font = static fn(?Font $font): ?array => $font === null ? null
+            : [$font->name, $font->size, $font->bold, $font->italic, $font->underline, $font->strikethrough, $font->color];
+        $border = static fn(?Border $border): ?array => $border === null ? null : [$border->style, $border->color];
+        $described = array_map(static fn(?Cell $cell): ?array => ($style = $cell?->style) === null ? null : [
+            $font($style->font), $style->fill,
+            $style->borders === null ? null : array_map($border, [$style->borders->top, $style->borders->right, $style->borders->bottom, $style->borders->left]),
+            $style->hAlign, $style->vAlign, $style->wrapText, $style->shrinkToFit, $style->rotation,
+            $style->verticalText, $style->locked, $style->hidden, $style->numberFormat,
+        ], $cells);
+        self::assertSame([
+            [
+                ['Arial', 14.0, true, true, Underline::Single, true, '#0000FF'], '#FFFF00',
+                [[BorderStyle::Thick, '#00FF00'], null, [BorderStyle::Thin, '#000000'], null],
+                HAlign::Center, VAlign::Top, true, true, 45, true, true, true, '0.00',
+            ],
+            [[null, null, true, null, null, null, null], null, null, null, null, null, null, null, null, null, null, null],
+        ], $described);
+        unlink($path);
+    }
+
+    public function testTheSameStyleIsTheSameObjectInEveryRow(): void
+    {
+        // Spec §7.2 (Q9): one cache per Reader.
+        $path = self::ods(['content.xml' => self::table(
+            str_repeat('<table:table-row><table:table-cell table:style-name="ce1"/></table:table-row>', 2),
+            '<style:style style:name="ce1" style:family="table-cell"><style:table-cell-properties fo:background-color="#ff0000"/></style:style>',
+        )]);
+
+        $rows = iterator_to_array(Reader::open($path)->firstSheet()->cells());
+
+        self::assertNotNull($rows[1][0]?->style);
+        self::assertSame($rows[1][0]->style, $rows[2][0]?->style);
         unlink($path);
     }
 

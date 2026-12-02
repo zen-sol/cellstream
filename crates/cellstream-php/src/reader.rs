@@ -5,10 +5,11 @@
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
 )]
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek};
 
-use cellstream::{ReadOptions, SheetInfo, SheetSelector};
+use cellstream::{ReadOptions, SheetInfo, SheetSelector, StyleId};
 use ext_php_rs::convert::{FromZvalMut, IntoZval};
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
@@ -19,7 +20,8 @@ use ext_php_rs::zend::ce;
 use crate::enums::Format;
 use crate::sheet::{self, Sheet};
 use crate::stream::{self, Target};
-use crate::values::{Bytes, CsvOptions, DocumentProperties};
+use crate::style::Style;
+use crate::values::{Bytes, Cell, CsvOptions, DocumentProperties, Object};
 use crate::{exception, ini};
 
 /// Adds the classes of this module.
@@ -33,10 +35,12 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 #[php(flags = ClassFlags::Final)]
 pub struct Reader {
     /// `None` after `close()`; a Reader dropped without it closes silently.
-    reader: Option<Source>,
+    source: Option<Source>,
     /// How many times a Sheet was chosen: a Sheet keeps the count of its own
     /// choice, and reads only while it is still the last (§7.2).
     opened: u64,
+    /// The Styles given so far, until `close()` (Q9).
+    styles: HashMap<StyleId, Option<Object<Style>>>,
 }
 
 /// The Reader of the Core over a file, or over a stream of PHP that can seek.
@@ -123,20 +127,21 @@ impl Reader {
             }
         };
         Ok(Self {
-            reader: Some(reader),
+            source: Some(reader),
             opened: 0,
+            styles: HashMap::new(),
         })
     }
 
     /// The File Format of the Workbook.
     fn format(&self) -> PhpResult<Format> {
-        let reader = self.reader.as_ref().ok_or_else(closed)?;
+        let reader = self.source.as_ref().ok_or_else(closed)?;
         Ok(each!(reader, reader => reader.format().into()))
     }
 
     /// The names of the Sheets, in their order.
     fn sheet_names(&mut self) -> PhpResult<Vec<String>> {
-        let reader = self.reader.as_mut().ok_or_else(closed)?;
+        let reader = self.source.as_mut().ok_or_else(closed)?;
         let sheets = each!(reader, reader => reader.sheets()
             .map(|sheets| sheets.iter().map(|sheet| sheet.name().to_owned()).collect()));
         sheets.map_err(|e| exception::throw(&e))
@@ -170,7 +175,7 @@ impl Reader {
     /// The Sheets in their order, keyed by index, each chosen when the
     /// iteration reaches it (§7.2).
     fn sheets(self_: &mut ZendClassObject<Self>) -> PhpResult<Sheets> {
-        self_.reader.as_ref().ok_or_else(closed)?;
+        self_.source.as_ref().ok_or_else(closed)?;
         Ok(Sheets {
             reader: self_.into_zval(false)?,
             next: 0,
@@ -181,7 +186,7 @@ impl Reader {
 
     /// The Document Properties of the Workbook.
     fn properties(&mut self) -> PhpResult<DocumentProperties> {
-        let reader = self.reader.as_mut().ok_or_else(closed)?;
+        let reader = self.source.as_mut().ok_or_else(closed)?;
         let properties =
             each!(reader, reader => reader.properties()).map_err(|e| exception::throw(&e))?;
         DocumentProperties::read(properties)
@@ -189,14 +194,15 @@ impl Reader {
 
     /// Closes the file or the stream; a second call does nothing (Q8).
     fn close(&mut self) {
-        self.reader = None;
+        self.source = None;
+        self.styles = HashMap::new();
     }
 }
 
 impl Reader {
     /// Whether the Sheet of the choice `opening` can still be read.
     pub fn check(&self, opening: u64) -> PhpResult<()> {
-        self.reader.as_ref().ok_or_else(closed)?;
+        self.source.as_ref().ok_or_else(closed)?;
         if self.opened == opening {
             Ok(())
         } else {
@@ -212,21 +218,34 @@ impl Reader {
         skip_empty: bool,
         row_of: sheet::RowOf,
     ) -> PhpResult<Option<(u32, Zval)>> {
-        let reader = self.reader.as_mut().ok_or_else(closed)?;
+        let reader = self.source.as_mut().ok_or_else(closed)?;
+        let mut ids = Vec::new();
         each!(reader, reader => loop {
             let Some(row) = reader.next_row().map_err(|e| exception::throw(&e))? else {
                 break Ok(None);
             };
-            let values = row_of(&row)?;
+            ids.clear();
+            let mut values = row_of(&row, &mut ids)?;
+            let index = row.index();
             if !(skip_empty && values.is_empty()) {
-                break Ok(Some((row.index(), values.into_zval(false)?)));
+                for &(position, id) in &ids {
+                    let Some(style) = style_of(&mut self.styles, reader, id)? else {
+                        continue;
+                    };
+                    let cell = values
+                        .get_mut(position)
+                        .and_then(<&mut ZendClassObject<Cell>>::from_zval_mut)
+                        .ok_or("a Cell of the row is gone")?;
+                    cell.set_style(style);
+                }
+                break Ok(Some((index, values.into_zval(false)?)));
             }
         })
     }
 
     /// The number of Sheets.
     fn sheet_count(&mut self) -> PhpResult<usize> {
-        let reader = self.reader.as_mut().ok_or_else(closed)?;
+        let reader = self.source.as_mut().ok_or_else(closed)?;
         each!(reader, reader => reader.sheets().map(<[_]>::len)).map_err(|e| exception::throw(&e))
     }
 }
@@ -318,7 +337,7 @@ enum SheetKey {
 
 /// Chooses the Sheet of `selector` on the Reader `object`.
 fn choose(object: &mut ZendClassObject<Reader>, selector: SheetSelector<'_>) -> PhpResult<Sheet> {
-    let reader = object.reader.as_mut().ok_or_else(closed)?;
+    let reader = object.source.as_mut().ok_or_else(closed)?;
     let (index, info) =
         each!(reader, reader => select(reader, selector)).map_err(|e| exception::throw(&e))?;
     object.opened += 1;
@@ -335,6 +354,21 @@ fn select<R: Read + Seek>(
     let sheets = reader.sheets()?;
     // `select_sheet` gives the index of one of `sheets`.
     Ok((index, sheets[index].clone()))
+}
+
+/// The Style `id` of `reader` from `cache`, made once: the same object for
+/// the same id (Q9); `None` for the default.
+fn style_of<R: Read + Seek>(
+    cache: &mut HashMap<StyleId, Option<Object<Style>>>,
+    reader: &cellstream::Reader<R>,
+    id: StyleId,
+) -> PhpResult<Option<Object<Style>>> {
+    if let Some(style) = cache.get(&id) {
+        return Ok(style.clone());
+    }
+    let style = Style::read(reader.style(id))?;
+    cache.insert(id, style.clone());
+    Ok(style)
 }
 
 /// The `InvalidUsage` of every method but `close()` after `close()` (Q8).
