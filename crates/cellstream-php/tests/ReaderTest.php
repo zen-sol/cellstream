@@ -417,6 +417,41 @@ final class ReaderTest extends TestCase
         self::assertSame('CellStream\IoFailure', $output);
     }
 
+    public function testATemporaryDirectoryWithANulByteIsAValueError(): void
+    {
+        // Spec §7.2: $tempDir as $path.
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('$tempDir must not contain any null bytes');
+
+        Reader::open(self::fixture('excel/sheets.xlsx'), tempDir: "/tmp/a\0b");
+    }
+
+    /** @return iterable<string, array{string, list<string>}> */
+    public static function temporaryDirectoriesOutsideOpenBasedir(): iterable
+    {
+        yield '$tempDir' => ["tempDir: '/etc'", []];
+        yield 'cellstream.temp_dir' => ['', ['cellstream.temp_dir=/etc']];
+    }
+
+    /** @param list<string> $ini */
+    #[DataProvider('temporaryDirectoriesOutsideOpenBasedir')]
+    public function testATemporaryDirectoryOutsideOpenBasedirIsAnIoFailure(string $argument, array $ini): void
+    {
+        $allowed = sys_get_temp_dir();
+
+        $output = self::php(<<<PHP
+            try {
+                CellStream\\Reader::open('php://stdin', $argument);
+            } catch (CellStream\\IoFailure \$e) {
+                echo get_class(\$e), ': ', \$e->getMessage(), "\\n";
+            }
+            PHP, ["open_basedir=$allowed", ...$ini], 'a,b');
+
+        // Spec §7.2 (Q5), as for $path.
+        self::assertStringContainsString('open_basedir restriction in effect. File(/etc)', $output);
+        self::assertStringContainsString('CellStream\IoFailure: /etc is outside open_basedir', $output);
+    }
+
     public function testAUrlThatCannotBeOpenedIsAnIoFailureAfterTheWarningOfPhp(): void
     {
         error_clear_last();
