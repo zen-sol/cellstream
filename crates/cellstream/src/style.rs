@@ -164,6 +164,12 @@ impl Border {
 /// let orange = Color::rgb(0xFF, 0xA5, 0x00);
 /// assert_eq!(orange.to_string(), "#FFA500");
 /// assert_eq!((orange.r(), orange.g(), orange.b()), (255, 165, 0));
+/// assert_eq!("#ffa500".parse::<Color>().ok(), Some(orange));
+/// assert_eq!("F00".parse::<Color>().ok(), Some(Color::rgb(0xFF, 0, 0)));
+/// for text in ["", "#", "FFA50", "#FFA5000", "GGG", "##F00", " F00", "+F00", "F٠0"] {
+///     let error = text.parse::<Color>().unwrap_err();
+///     assert_eq!(error.kind(), cellstream::ErrorKind::InvalidValue, "{text}");
+/// }
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Color {
@@ -197,6 +203,34 @@ impl Color {
 impl fmt::Display for Color {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "#{:02X}{:02X}{:02X}", self.r, self.g, self.b)
+    }
+}
+
+/// 3 or 6 hex digits, in any case, after an optional `#`; `#F00` is
+/// `#FF0000` (spec §7.1).
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] for any other text.
+impl std::str::FromStr for Color {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self> {
+        let digits = text.strip_prefix('#').unwrap_or(text);
+        let nibbles: Option<Vec<u8>> = digits
+            .chars()
+            .map(|c| c.to_digit(16).and_then(|d| u8::try_from(d).ok()))
+            .collect();
+        match nibbles.as_deref() {
+            Some(&[r, g, b]) => Ok(Self::rgb(r * 0x11, g * 0x11, b * 0x11)),
+            Some(&[r1, r2, g1, g2, b1, b2]) => {
+                Ok(Self::rgb(r1 << 4 | r2, g1 << 4 | g2, b1 << 4 | b2))
+            }
+            _ => Err(Error::new(
+                ErrorKind::InvalidValue,
+                format!("the colour \"{text}\" is not 3 or 6 hex digits"),
+            )),
+        }
     }
 }
 

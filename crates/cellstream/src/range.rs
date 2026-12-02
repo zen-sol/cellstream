@@ -103,41 +103,48 @@ impl FromStr for CellRange {
 /// The 0-based row and column of the Cell `text`, such as `b3`, in the range
 /// `range`: letters, then a number without leading zeros.
 fn cell(text: &str, range: &str) -> Result<(u32, u16)> {
-    let split = text
-        .find(|c: char| !c.is_ascii_alphabetic())
-        .unwrap_or(text.len());
-    let (letters, digits) = text.split_at_checked(split).unwrap_or_default();
-    if letters.is_empty()
-        || digits.is_empty()
-        || digits.starts_with('0')
-        || !digits.bytes().all(|b| b.is_ascii_digit())
-    {
-        return Err(Error::new(
+    let leading_zero = text
+        .trim_start_matches(|c: char| c.is_ascii_alphabetic())
+        .starts_with('0');
+    let (row, column) = parse_cell(text).filter(|_| !leading_zero).ok_or_else(|| {
+        Error::new(
             ErrorKind::Usage,
             format!("\"{range}\" is not a range in A1 notation, such as A1:C2"),
-        ));
-    }
-    let column = letters.bytes().try_fold(0_u32, |n, letter| {
-        n.checked_mul(26)?
-            .checked_add(u32::from(letter.to_ascii_uppercase() - b'A') + 1)
-    });
-    let column = column
-        .and_then(|n| u16::try_from(n - 1).ok())
-        .ok_or_else(|| {
-            Error::new(
-                ErrorKind::LimitExceeded,
-                format!("a column of \"{range}\" is past column 65,536, the last of the API"),
-            )
-        })?;
-    // Only digits past an u64 fail to parse here.
-    let row = digits.parse::<u64>().ok();
-    let row = row.and_then(|n| u32::try_from(n - 1).ok()).ok_or_else(|| {
+        )
+    })?;
+    let column = u16::try_from(column).map_err(|_| {
+        Error::new(
+            ErrorKind::LimitExceeded,
+            format!("a column of \"{range}\" is past column 65,536, the last of the API"),
+        )
+    })?;
+    let row = u32::try_from(row).map_err(|_| {
         Error::new(
             ErrorKind::LimitExceeded,
             format!("a row of \"{range}\" is past row 4,294,967,296, the last of the API"),
         )
     })?;
     Ok((row, column))
+}
+
+/// The 0-based row and column of an A1 reference such as `b3`: letters in
+/// any case, then a number above zero, also with leading zeros. A row or a
+/// column too large saturates, so the caller's limit refuses it.
+pub(crate) fn parse_cell(text: &str) -> Option<(u64, u32)> {
+    let split = text
+        .find(|c: char| !c.is_ascii_alphabetic())
+        .unwrap_or(text.len());
+    let (letters, digits) = text.split_at(split);
+    if letters.is_empty() || digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let column = letters.bytes().fold(0_u32, |n, letter| {
+        n.saturating_mul(26)
+            .saturating_add(u32::from(letter.to_ascii_uppercase() - b'A') + 1)
+    });
+    // Only digits past an u64 fail to parse here.
+    let row = digits.parse::<u64>().unwrap_or(u64::MAX);
+    Some((row.checked_sub(1)?, column - 1))
 }
 
 #[cfg(test)]

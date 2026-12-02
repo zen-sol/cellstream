@@ -183,7 +183,15 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
     let path = path.as_ref();
     let format = match options.format {
         Some(format) => format,
-        None => format_of(path)?,
+        None => Format::from_path(path).ok_or_else(|| {
+            Error::new(
+                ErrorKind::Usage,
+                format!(
+                    "the extension of '{}' names no File Format: declare it with WriteOptions::format",
+                    path.display()
+                ),
+            )
+        })?,
     };
     // The csv options are checked before creating anything.
     let encoding = match format {
@@ -202,41 +210,23 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
     })
 }
 
-/// The File Format of the extension of `path`, in any case.
-fn format_of(path: &Path) -> Result<Format> {
-    let extension = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(str::to_ascii_lowercase);
-    match extension.as_deref() {
-        Some("csv") => Ok(Format::Csv),
-        Some("xls") => Ok(Format::Xls),
-        Some("xlsx") => Ok(Format::Xlsx),
-        Some("ods") => Ok(Format::Ods),
-        _ => Err(Error::new(
-            ErrorKind::Usage,
-            format!(
-                "the extension of '{}' names no File Format: declare it with WriteOptions::format",
-                path.display()
-            ),
-        )),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn formats_from_extensions() {
-        assert_eq!(format_of(Path::new("a/b.XLS")).unwrap(), Format::Xls);
-        assert_eq!(format_of(Path::new("b.ods")).unwrap(), Format::Ods);
-        assert_eq!(format_of(Path::new("b.Csv")).unwrap(), Format::Csv);
-        assert_eq!(format_of(Path::new("b.xlsx")).unwrap(), Format::Xlsx);
+        assert_eq!(Format::from_path("a/b.XLS"), Some(Format::Xls));
+        assert_eq!(Format::from_path("b.ods"), Some(Format::Ods));
+        assert_eq!(Format::from_path("b.Csv"), Some(Format::Csv));
+        assert_eq!(Format::from_path("b.xlsx"), Some(Format::Xlsx));
         for path in ["b.txt", "b", "b.xls.bak"] {
+            assert_eq!(Format::from_path(path), None, "{path}");
             assert_eq!(
-                format_of(Path::new(path)).unwrap_err().kind(),
-                ErrorKind::Usage
+                create_path(path, WriteOptions::default())
+                    .err()
+                    .map(|e| e.kind()),
+                Some(ErrorKind::Usage)
             );
         }
     }

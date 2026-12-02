@@ -80,6 +80,29 @@ pub enum Format {
 }
 
 impl Format {
+    /// The File Format of the extension of `path` (`.csv`, `.xls`, `.xlsx`,
+    /// `.ods`, in any case), or `None` if it names none.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cellstream::Format;
+    ///
+    /// assert_eq!(Format::from_path("out/Report.XLSX"), Some(Format::Xlsx));
+    /// assert_eq!(Format::from_path("report.txt"), None);
+    /// ```
+    pub fn from_path(path: impl AsRef<std::path::Path>) -> Option<Self> {
+        let extension = path.as_ref().extension()?.to_str()?;
+        [
+            ("csv", Self::Csv),
+            ("xls", Self::Xls),
+            ("xlsx", Self::Xlsx),
+            ("ods", Self::Ods),
+        ]
+        .into_iter()
+        .find_map(|(name, format)| extension.eq_ignore_ascii_case(name).then_some(format))
+    }
+
     /// Checks that the options, which declare `declared`, fit a Reader or
     /// Writer of this File Format (spec §6).
     ///

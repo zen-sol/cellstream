@@ -7,6 +7,7 @@ Schizzo delle firme pubbliche. Nomi e forma sono decisi; i dettagli dei tipi (li
 ```rust
 // ── Comuni
 #[non_exhaustive] pub enum Format { Csv, Xls, Xlsx, Ods }
+impl Format { pub fn from_path(path: impl AsRef<Path>) -> Option<Format>; }  // dall'estensione, come create_path
 pub type Result<T> = std::result::Result<T, cellstream::Error>;
 #[derive(Clone, Copy)] pub struct StyleId(/* opaco */);
 pub struct CellRange { /* prima e ultima riga u32, prima e ultima colonna u16, base 0 */ }  // Display e FromStr in notazione A1 (§7.2)

@@ -458,21 +458,13 @@ fn utf8<'a>(bytes: &'a [u8], what: &str) -> PhpResult<&'a str> {
 
 /// The File Format the extension of `path` names (§7.2).
 fn format_of(path: &Path) -> PhpResult<cellstream::Format> {
-    let extension = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(str::to_ascii_lowercase);
-    match extension.as_deref() {
-        Some("csv") => Ok(cellstream::Format::Csv),
-        Some("xls") => Ok(cellstream::Format::Xls),
-        Some("xlsx") => Ok(cellstream::Format::Xlsx),
-        Some("ods") => Ok(cellstream::Format::Ods),
-        _ => Err(PhpException::new(
+    cellstream::Format::from_path(path).ok_or_else(|| {
+        PhpException::new(
             "the extension of $path names no Format: declare it with $format".into(),
             0,
             ce::value_error(),
-        )),
-    }
+        )
+    })
 }
 
 fn type_error(message: &str) -> PhpException {
