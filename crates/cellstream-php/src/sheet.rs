@@ -1,13 +1,24 @@
-//! `CellStream\Sheet` (§7): a Sheet chosen on a Reader.
+//! `CellStream\Sheet` (§7): a Sheet chosen on a Reader, and its rows.
 
+#![expect(
+    non_snake_case,
+    reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
+)]
+
+use cellstream::{RowRef, Value};
+use ext_php_rs::convert::{FromZvalMut, IntoZval};
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
+use ext_php_rs::types::{ZendClassObject, Zval};
+use ext_php_rs::zend::ce;
 
 use crate::enums::SheetVisibility;
+use crate::exception;
+use crate::reader::Reader;
 
 /// Adds the classes of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module.class::<Sheet>()
+    module.class::<Sheet>().class::<Rows>()
 }
 
 /// A Sheet of a Workbook open for Streaming Read.
@@ -18,15 +29,25 @@ pub struct Sheet {
     name: String,
     index: usize,
     visibility: SheetVisibility,
+    /// The `CellStream\Reader`, which this keeps alive.
+    reader: Zval,
+    /// The choice of this Sheet among those of the Reader.
+    opening: u64,
+    /// Whether `rows()` was called.
+    iterated: bool,
 }
 
 impl Sheet {
-    /// The Sheet `info`, at `index` among the Sheets of the Workbook.
-    pub fn new(info: &cellstream::SheetInfo, index: usize) -> Self {
+    /// The Sheet `info`, at `index` among the Sheets of the Workbook, chosen
+    /// on `reader` as its choice `opening`.
+    pub fn new(info: &cellstream::SheetInfo, index: usize, reader: Zval, opening: u64) -> Self {
         Self {
             name: info.name().to_owned(),
             index,
             visibility: info.visibility().into(),
+            reader,
+            opening,
+            iterated: false,
         }
     }
 }
@@ -50,4 +71,145 @@ impl Sheet {
     fn get_visibility(&self) -> SheetVisibility {
         self.visibility
     }
+
+    /// The rows keyed by their 1-based number, once (§7.2).
+    #[php(defaults(skipEmptyRows = true))]
+    fn rows(&mut self, skipEmptyRows: bool) -> PhpResult<Rows> {
+        if self.iterated {
+            return Err(exception::usage(
+                "the rows of a Sheet can be read only once",
+            ));
+        }
+        self.iterated = true;
+        Ok(Rows {
+            reader: self.reader.shallow_clone(),
+            opening: self.opening,
+            skip_empty: skipEmptyRows,
+            started: false,
+            moved: false,
+            last: None,
+            pending: None,
+            current: None,
+        })
+    }
+}
+
+/// The `\Iterator` of `rows()`, which behaves as a generator (Q2).
+#[php_class]
+#[php(name = "CellStream\\Rows")]
+#[php(flags = ClassFlags::Final)]
+#[php(implements(ce = ce::iterator, stub = "\\Iterator"))]
+pub struct Rows {
+    /// The `CellStream\Reader`, which this keeps alive.
+    reader: Zval,
+    /// The choice of the Sheet among those of the Reader.
+    opening: u64,
+    skip_empty: bool,
+    started: bool,
+    /// Whether `next()` went past the first row.
+    moved: bool,
+    /// The 0-based index of the row given last.
+    last: Option<u32>,
+    /// A row read past the empty rows still to give before it.
+    pending: Option<(u32, Zval)>,
+    /// The row given now with its 1-based number; `None` at the end.
+    current: Option<(i64, Zval)>,
+}
+
+impl Rows {
+    /// Reads the first row, once.
+    fn start(&mut self) -> PhpResult<()> {
+        if self.started {
+            return Ok(());
+        }
+        self.started = true;
+        self.advance()
+    }
+
+    /// Goes to the next row: a missing one before the row read, unless they
+    /// are skipped, otherwise the row read.
+    fn advance(&mut self) -> PhpResult<()> {
+        let reader = <&mut ZendClassObject<Reader>>::from_zval_mut(&mut self.reader)
+            .ok_or("the Reader of the iteration is gone")?;
+        reader.check(self.opening)?;
+        self.current = None;
+        if self.pending.is_none() {
+            self.pending = reader.next_row(self.skip_empty)?;
+        }
+        let Some(&(index, _)) = self.pending.as_ref() else {
+            return Ok(());
+        };
+        let missing = self
+            .last
+            .map(|last| last + 1)
+            .filter(|&missing| !self.skip_empty && missing < index);
+        let (index, row) = match (missing, self.pending.take()) {
+            (Some(missing), pending) => {
+                self.pending = pending;
+                (missing, Vec::<Zval>::new().into_zval(false)?)
+            }
+            (None, Some(row)) => row,
+            (None, None) => return Ok(()),
+        };
+        self.last = Some(index);
+        self.current = Some((i64::from(index) + 1, row));
+        Ok(())
+    }
+}
+
+#[php_impl]
+impl Rows {
+    fn current(&mut self) -> PhpResult<Option<Zval>> {
+        self.start()?;
+        Ok(self.current.as_ref().map(|(_, row)| row.shallow_clone()))
+    }
+
+    fn key(&mut self) -> PhpResult<Option<i64>> {
+        self.start()?;
+        Ok(self.current.as_ref().map(|&(number, _)| number))
+    }
+
+    fn next(&mut self) -> PhpResult<()> {
+        self.start()?;
+        self.moved = true;
+        self.advance()
+    }
+
+    fn rewind(&mut self) -> PhpResult<()> {
+        if self.moved {
+            return Err(exception::usage("the iteration cannot go back"));
+        }
+        self.start()
+    }
+
+    fn valid(&mut self) -> PhpResult<bool> {
+        self.start()?;
+        Ok(self.current.is_some())
+    }
+}
+
+/// The Values of `row` as PHP values from column A, without the Empty ones
+/// at the end (§7.2).
+pub fn values(row: &RowRef<'_>) -> PhpResult<Vec<Zval>> {
+    let mut values = Vec::new();
+    for (column, cell) in row.cells() {
+        values.resize_with(usize::from(column), Zval::null);
+        values.push(value(&cell.value())?);
+    }
+    while values.last().is_some_and(Zval::is_null) {
+        values.pop();
+    }
+    Ok(values)
+}
+
+/// A Value as PHP value (§7.1).
+fn value(value: &Value<'_>) -> PhpResult<Zval> {
+    Ok(match *value {
+        Value::Empty => Zval::null(),
+        Value::String(text) => text.into_zval(false)?,
+        Value::Number(number) => number.into_zval(false)?,
+        Value::Bool(bool) => bool.into_zval(false)?,
+        // shortcut: the other Values come in 7.11c, the next sub-part.
+        _ => return Err("this Value is not mapped yet".into()),
+    })
 }
