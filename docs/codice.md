@@ -51,6 +51,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Oggetti valore dello Style (`Style`, `Font`, `Borders`, `Border`) con `with()` | `style.rs` |
 | Contatore globale della memoria nativa | `memory.rs` |
 | INI `cellstream.*`: registrazione al MINIT (l'unica `startup_function`), lettura e validazione (`memory_budget`, `temp_dir`) | `ini.rs` |
+| `$path`: percorso o URL (`target`), `open_basedir` (`allowed_path`), lo stream di PHP come `Read`/`Write`/`Seek` (`Stream`, `seekable`); l'unico modulo che chiama le funzioni degli stream | `stream.rs` |
 | Hook dei test (feature `test-hooks`) | `internal.rs` |
 
 ## Test (`crates/cellstream/tests/common`)

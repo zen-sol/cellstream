@@ -211,7 +211,7 @@ impl DocumentProperties {
 /// A PHP string kept as its bytes, so that a string that is not UTF-8 reaches
 /// the check of the options on opening rather than failing as a `\TypeError`.
 #[derive(Clone)]
-pub struct Bytes(Vec<u8>);
+pub struct Bytes(pub Vec<u8>);
 
 impl From<&str> for Bytes {
     fn from(text: &str) -> Self {
