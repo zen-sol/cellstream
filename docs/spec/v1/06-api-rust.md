@@ -32,7 +32,7 @@ pub fn spool(source: impl Read, temp_dir: &Path) -> Result<File>;
 impl<R> Reader<R> {
     pub fn format(&self) -> Format;
     pub fn sheets(&mut self) -> Result<&[SheetInfo]>;       // nome e visibilità, in ordine
-    pub fn select_sheet(&mut self, sheet: SheetSelector) -> Result<()>; // per indice o nome
+    pub fn select_sheet(&mut self, sheet: SheetSelector) -> Result<usize>; // per indice o nome; dà l'indice
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>>;
     pub fn column_widths(&mut self) -> Result<ColumnWidths>;  // dopo select_sheet
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]>;  // dopo l'ultima riga
@@ -82,7 +82,7 @@ Regole di comportamento:
 - **Indici** a base 0: righe `u32`, colonne `u16`, senza newtype. Il Binding converte a base 1 dove serve.
 - **`next_row()`** restituisce una riga presa in prestito, valida fino alla chiamata successiva. Non implementa `Iterator`. Un adattatore più lento produce righe possedute.
 - **Righe sparse**: una riga contiene le Cell presenti (§9.0). Le righe senza Cell presenti non si restituiscono.
-- **Uno Sheet alla volta**: `select_sheet()` chiude lo Sheet precedente. Gli Sheet si selezionano in qualsiasi ordine, anche all'indietro (su ods costa una passata su `content.xml`).
+- **Uno Sheet alla volta**: `select_sheet()` chiude lo Sheet precedente e dà l'indice dello Sheet scelto, anche per un nome abbinato senza maiuscole, così il Binding non ripete la regola dei nomi ([Fase 7, 7.11](https://github.com/zen-sol/cellstream/issues/471), decisione dell'utente). Gli Sheet si selezionano in qualsiasi ordine, anche all'indietro (su ods costa una passata su `content.xml`).
 - **`next_row()`** prima di qualsiasi `select_sheet()` dà `Usage` (recuperabile); dopo l'ultima riga dà `None` a ogni chiamata. **`rows()`** è l'adattatore con le righe possedute (`Rows`, un `Iterator<Item = Result<Row>>`): toglie le Cell Empty in fondo alla riga e salta le righe senza Value (§9.0); dopo un errore l'iteratore finisce ([Fase 4, 4.15](https://github.com/zen-sol/cellstream/issues/178)).
 - **Selezione per nome**: vince il primo nome esatto (un file può avere due Sheet con lo stesso nome: si leggono entrambi, per nome vale il primo; un nome vuoto dà `Corrupt` in `open`, in xlsx come in xls; decisione dell'utente, [#296](https://github.com/zen-sol/cellstream/issues/296)); se non c'è, il primo nome uguale senza distinzione fra maiuscole e minuscole, con lo stesso confronto dell'unicità in scrittura; nessuna corrispondenza dà `Usage`. Per indice contano solo gli Sheet di `sheets()` (§9.0) ([Grilling della Fase 4](https://github.com/zen-sol/cellstream/issues/171), Q18).
 - **Writer**: un solo Sheet aperto; `start_sheet()` chiude il precedente. Righe strettamente crescenti e colonne strettamente crescenti nella riga, altrimenti `Usage`. `CellInput` è preso in prestito: il Core copia subito ciò che gli serve.

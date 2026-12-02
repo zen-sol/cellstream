@@ -9,6 +9,7 @@ mod ini;
 mod internal;
 mod memory;
 mod reader;
+mod sheet;
 mod stream;
 mod style;
 mod values;
@@ -31,10 +32,10 @@ const _: () = assert!(
 /// after the crate.
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
-    let module = reader::register(style::register(values::register(enums::register(
-        ini::register(exception::register(memory::register(
+    let module = sheet::register(reader::register(style::register(values::register(
+        enums::register(ini::register(exception::register(memory::register(
             module.name("cellstream"),
-        ))),
+        )))),
     ))));
     #[cfg(feature = "test-hooks")]
     let module = internal::register(module);

@@ -12,6 +12,7 @@ use CellStream\InvalidUsage;
 use CellStream\IoFailure;
 use CellStream\MemoryBudgetExceeded;
 use CellStream\Reader;
+use CellStream\SheetVisibility;
 use CellStream\UnsupportedFormat;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -129,6 +130,93 @@ final class ReaderTest extends TestCase
         );
     }
 
+    public function testASheetIsChosenByIndexOrByNameInAnyCase(): void
+    {
+        // Spec §6, §7: the name of the Workbook, the 0-based index.
+        $reader = Reader::open(self::fixture('excel/sheets.xls'));
+
+        $sheet = $reader->sheet('VERYHIDDEN');
+
+        self::assertSame('veryhidden', $sheet->name);
+        self::assertSame(5, $sheet->index);
+        self::assertSame(SheetVisibility::VeryHidden, $sheet->visibility);
+        self::assertSame('Foglio con spazi', $reader->sheet(1)->name);
+    }
+
+    /** @return iterable<string, array{string|int, string}> */
+    public static function missingSheets(): iterable
+    {
+        yield 'name' => ['nope', 'the Workbook has no Sheet named "nope" among its 7 Sheets'];
+        yield 'index past the end' => [7, 'the Workbook has no Sheet at index 7 among its 7 Sheets'];
+        yield 'negative index' => [-1, 'the Workbook has no Sheet at index -1'];
+    }
+
+    #[DataProvider('missingSheets')]
+    public function testASheetThatDoesNotExistIsInvalidUsage(string|int $nameOrIndex, string $message): void
+    {
+        // Spec §7: the Usage of the Core, which does not poison (§8.2).
+        $reader = Reader::open(self::fixture('excel/sheets.xls'));
+        try {
+            $reader->sheet($nameOrIndex);
+            self::fail('no exception');
+        } catch (InvalidUsage $e) {
+            self::assertSame($message, $e->getMessage());
+        }
+
+        self::assertSame('corner', $reader->sheet(6)->name);
+    }
+
+    public function testASheetIsNamedByAStringOrAnInt(): void
+    {
+        $this->expectException(\TypeError::class);
+
+        // @phpstan-ignore argument.type
+        Reader::open(self::fixture('excel/sheets.xls'))->sheet(1.0);
+    }
+
+    public function testTheFirstSheetIsTheSheetAtIndex0(): void
+    {
+        $sheet = Reader::open(self::fixture('excel/sheets.xls'))->firstSheet();
+
+        self::assertSame(['first', 0], [$sheet->name, $sheet->index]);
+    }
+
+    public function testSheetsComeInTheirOrderKeyedByIndex(): void
+    {
+        // Spec §7: hidden and very hidden too.
+        $reader = Reader::open(self::fixture('excel/sheets.xls'));
+
+        $sheets = [];
+        foreach ($reader->sheets() as $index => $sheet) {
+            $sheets[$index] = [$sheet->name, $sheet->visibility];
+        }
+
+        self::assertSame([
+            ['first', SheetVisibility::Visible],
+            ['Foglio con spazi', SheetVisibility::Visible],
+            ['àèé 日本', SheetVisibility::Visible],
+            ['empty', SheetVisibility::Visible],
+            ['hidden', SheetVisibility::Hidden],
+            ['veryhidden', SheetVisibility::VeryHidden],
+            ['corner', SheetVisibility::Visible],
+        ], $sheets);
+    }
+
+    public function testSheetsRewindsLikeAGenerator(): void
+    {
+        // Spec §7 (Q2): rewind() before the first next() does nothing.
+        $sheets = Reader::open(self::fixture('excel/sheets.xls'))->sheets();
+        $sheets->rewind();
+        $sheets->rewind();
+        self::assertSame('first', $sheets->current()->name);
+        $sheets->next();
+        self::assertSame(1, $sheets->key());
+
+        $this->expectException(InvalidUsage::class);
+        $this->expectExceptionMessage('the iteration cannot go back');
+        $sheets->rewind();
+    }
+
     public function testPropertiesHaveTheirDatesAsDateTimeImmutableInUtc(): void
     {
         // Spec §5.6, §7.1: the values of the Core test excel_properties_are_read.
@@ -197,6 +285,9 @@ final class ReaderTest extends TestCase
         yield 'format' => [static fn(Reader $reader) => $reader->format()];
         yield 'sheetNames' => [static fn(Reader $reader) => $reader->sheetNames()];
         yield 'properties' => [static fn(Reader $reader) => $reader->properties()];
+        yield 'sheet' => [static fn(Reader $reader) => $reader->sheet(0)];
+        yield 'firstSheet' => [static fn(Reader $reader) => $reader->firstSheet()];
+        yield 'sheets' => [static fn(Reader $reader) => $reader->sheets()];
     }
 
     /** @param \Closure(Reader): mixed $method */

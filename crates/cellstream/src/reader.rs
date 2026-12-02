@@ -105,7 +105,8 @@ impl<R: Read + Seek> Reader<R> {
 
     /// Chooses the Sheet to read, by its 0-based index among
     /// [`sheets`](Self::sheets) or by its name: the exact name wins, then
-    /// the first name equal regardless of case (spec §6).
+    /// the first name equal regardless of case (spec §6). Gives the index
+    /// of the chosen Sheet.
     ///
     /// # Errors
     ///
@@ -114,7 +115,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Corrupt`] if the part of the Sheet is missing or
     ///   cannot be read;
     /// - [`ErrorKind::Io`] if reading the source fails.
-    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
+    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<usize> {
         match self {
             Self::Csv(reader) => reader.select_sheet(sheet),
             Self::Xlsx(reader) => reader.select_sheet(sheet),

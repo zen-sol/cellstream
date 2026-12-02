@@ -176,7 +176,7 @@ impl<R: Read + Seek> Reader<R> {
     ///   poisoned the Reader;
     /// - [`ErrorKind::Corrupt`] if `content.xml` cannot be read again;
     /// - [`ErrorKind::Io`] if reading the source fails.
-    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
+    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<usize> {
         self.poisoned.check()?;
         let index = find_sheet(&self.sheets, sheet.into())?;
         // Spec §6: choosing a Sheet closes the previous one.
@@ -198,7 +198,7 @@ impl<R: Read + Seek> Reader<R> {
         .map_err(|error| error.with_location(Location::default().with_sheet(name)))?;
         self.sheet = Some(sheet);
         self.selected = Some(index);
-        Ok(())
+        Ok(index)
     }
 
     /// The explicit column widths of the selected Sheet (spec §5.4, §9.3),

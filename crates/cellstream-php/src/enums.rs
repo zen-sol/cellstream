@@ -17,10 +17,23 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 /// Whether a Sheet shows in the tabs.
 #[php_enum]
 #[php(name = "CellStream\\SheetVisibility")]
+#[derive(Clone, Copy)]
 pub enum SheetVisibility {
     Visible,
     Hidden,
     VeryHidden,
+}
+
+impl From<cellstream::SheetVisibility> for SheetVisibility {
+    fn from(visibility: cellstream::SheetVisibility) -> Self {
+        match visibility {
+            cellstream::SheetVisibility::Visible => Self::Visible,
+            cellstream::SheetVisibility::Hidden => Self::Hidden,
+            cellstream::SheetVisibility::VeryHidden => Self::VeryHidden,
+            // A panic is a PHP `\Error` (§7.3), until the Binding learns it.
+            _ => unreachable!("the Core has a visibility without a PHP case"),
+        }
+    }
 }
 
 /// What the Writer does with a Style the File Format cannot represent.
