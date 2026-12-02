@@ -399,6 +399,8 @@ final class Writer
      * @param ?Format $format `null` takes it from the extension of `$path`; required with `php://output`
      * @param ?int $memoryBudget in bytes, at least 1 MiB; `null` takes `cellstream.memory_budget`
      * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
+     * @param StyleFidelity $styleFidelity with `Strict`, a Style the format cannot hold is an
+     *     `InvalidValue` from the first `addRow()` that passes the object
      * @param ?DocumentProperties $properties a date is written as its instant, `getTimestamp()`
      * @param ?CsvOptions $csv ignored for the other formats, but checked
      * @throws \ValueError for an invalid option, or without `$format` an extension that names none
@@ -409,6 +411,7 @@ final class Writer
         ?Format $format = null,
         ?int $memoryBudget = null,
         ?string $tempDir = null,
+        StyleFidelity $styleFidelity = StyleFidelity::Approximate,
         ?DocumentProperties $properties = null,
         ?CsvOptions $csv = null,
     ): self {}
@@ -456,6 +459,9 @@ final class SheetWriter
      *     `ErrorValue`, `\DateTimeInterface` (its wall time, always a
      *     DateTime), `\DateInterval` (a day is 24 hours), or a `Cell` with
      *     one of these as its value, the Cached Result of its Formula
+     * @param ?Style $style for the Cells without their own; the Writer keeps
+     *     each Style object it sees, and a colour is 3 or 6 hex digits in
+     *     any case, with or without `#`
      * @throws Exception an `InvalidValue` for a string that is not UTF-8, an
      *     `int` beyond ±2^53, `NAN`, `INF`, a year outside 1 to 9999, or a
      *     `\DateInterval` with years or months and no days of `diff()`, a
@@ -466,7 +472,7 @@ final class SheetWriter
      * @throws \TypeError for a string key or a value of another type
      * @throws \ValueError for a negative key or an `$at` below 1
      */
-    public function addRow(array $values, ?int $at = null): void {}
+    public function addRow(array $values, ?Style $style = null, ?int $at = null): void {}
 }
 
 /**

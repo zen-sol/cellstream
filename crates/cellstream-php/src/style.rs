@@ -9,6 +9,7 @@
 )]
 
 use crate::enums::{BorderStyle, HAlign, Underline, VAlign};
+use crate::exception;
 use crate::values::Object;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -92,6 +93,91 @@ impl Style {
             number_format: style.number_format.clone(),
         })?))
     }
+}
+
+impl Style {
+    /// The Style for the Core; the Core checks the rest when it registers it
+    /// (§7.2, Q7).
+    ///
+    /// # Errors
+    ///
+    /// `InvalidValue` for a colour that is not hex RGB, or a rotation
+    /// outside an `i16`.
+    pub fn write(&self) -> PhpResult<cellstream::Style> {
+        let mut style = cellstream::Style::default();
+        if let Some(font) = &self.font {
+            let font = font.get()?;
+            let core = &mut style.font;
+            core.name.clone_from(&font.name);
+            core.size = font.size;
+            core.bold = font.bold;
+            core.italic = font.italic;
+            core.underline = font.underline.map(Into::into);
+            core.strikethrough = font.strikethrough;
+            core.color = color(font.color.as_deref(), "Font::$color")?;
+        }
+        style.fill = color(self.fill.as_deref(), "Style::$fill")?;
+        if let Some(borders) = &self.borders {
+            let borders = borders.get()?;
+            let side = |border: &Option<Object<Border>>| -> PhpResult<_> {
+                border
+                    .as_ref()
+                    .map(|border| {
+                        let border = border.get()?;
+                        let color = color(border.color.as_deref(), "Border::$color")?;
+                        Ok(cellstream::Border::new(border.style.into(), color))
+                    })
+                    .transpose()
+            };
+            style.borders.top = side(&borders.top)?;
+            style.borders.right = side(&borders.right)?;
+            style.borders.bottom = side(&borders.bottom)?;
+            style.borders.left = side(&borders.left)?;
+        }
+        style.h_align = self.h_align.map(Into::into);
+        style.v_align = self.v_align.map(Into::into);
+        style.wrap_text = self.wrap_text;
+        style.shrink_to_fit = self.shrink_to_fit;
+        style.rotation = self
+            .rotation
+            .map(|rotation| {
+                i16::try_from(rotation).map_err(|_| {
+                    exception::invalid_value(&format!(
+                        "the rotation {rotation} of Style::$rotation is outside -90 to 90 degrees"
+                    ))
+                })
+            })
+            .transpose()?;
+        style.vertical_text = self.vertical_text;
+        style.locked = self.locked;
+        style.hidden = self.hidden;
+        style.number_format.clone_from(&self.number_format);
+        Ok(style)
+    }
+}
+
+/// The colour of `text`: 3 or 6 hex digits, in any case, after an optional
+/// `#` (7.14c, user decision).
+fn color(text: Option<&str>, property: &str) -> PhpResult<Option<cellstream::Color>> {
+    let Some(text) = text else {
+        return Ok(None);
+    };
+    let digits = text.strip_prefix('#').unwrap_or(text);
+    let nibbles: Option<Vec<u8>> = digits
+        .chars()
+        .map(|c| c.to_digit(16).and_then(|d| u8::try_from(d).ok()))
+        .collect();
+    let rgb = match nibbles.as_deref() {
+        // #F00 is #FF0000.
+        Some(&[r, g, b]) => (r * 0x11, g * 0x11, b * 0x11),
+        Some(&[r1, r2, g1, g2, b1, b2]) => (r1 << 4 | r2, g1 << 4 | g2, b1 << 4 | b2),
+        _ => {
+            return Err(exception::invalid_value(&format!(
+                "the colour \"{text}\" of {property} is not 3 or 6 hex digits"
+            )));
+        }
+    };
+    Ok(Some(cellstream::Color::rgb(rgb.0, rgb.1, rgb.2)))
 }
 
 impl Border {

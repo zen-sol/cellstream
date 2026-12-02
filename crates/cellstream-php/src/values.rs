@@ -55,10 +55,10 @@ impl Cell {
         }
     }
 
-    /// The value and the Formula to write; a Formula without text, read and
-    /// written back, leaves only the value.
-    pub fn written(&self) -> (&Zval, Option<&str>) {
-        (&self.value, self.formula.as_deref())
+    /// The value, the Formula and the Style to write; a Formula without
+    /// text, read and written back, leaves only the value.
+    pub fn written(&self) -> (&Zval, Option<&str>, Option<&Object<Style>>) {
+        (&self.value, self.formula.as_deref(), self.style.as_ref())
     }
 
     /// Gives a Cell read its Style.
@@ -184,6 +184,27 @@ impl<T: RegisteredClass + IntoZval> Object<T> {
     /// When PHP cannot create the object.
     pub fn new(value: T) -> ext_php_rs::error::Result<Self> {
         Ok(Self(value.into_zval(false)?, PhantomData))
+    }
+}
+
+impl<T> Object<T> {
+    /// The PHP object, whose address is its identity while this lives.
+    pub fn zval(&self) -> &Zval {
+        &self.0
+    }
+}
+
+impl<'a, T: RegisteredClass> Object<T>
+where
+    &'a T: FromZval<'a>,
+{
+    /// The Rust value of the object.
+    ///
+    /// # Errors
+    ///
+    /// Never: `from_zval` made it from a `T`.
+    pub fn get(&'a self) -> PhpResult<&'a T> {
+        <&T>::from_zval(&self.0).ok_or_else(|| "an Object holds no T".into())
     }
 }
 
