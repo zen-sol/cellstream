@@ -9,14 +9,27 @@ use CellStream\ErrorValue;
 use CellStream\Format;
 use CellStream\InvalidUsage;
 use CellStream\InvalidValue;
+use CellStream\IoFailure;
 use CellStream\LimitExceeded;
 use CellStream\Reader;
+use CellStream\SheetWriter;
 use CellStream\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class WriterTest extends TestCase
 {
+    use RunsPhp;
+
+    /** Closed by tearDown(), for a test that ends on an exception. */
+    private ?Writer $writer = null;
+
+    protected function tearDown(): void
+    {
+        // Left open, it would warn from __destruct (§7.2).
+        $this->writer?->close();
+    }
+
     /** @return iterable<string, array{string}> */
     public static function workbookExtensions(): iterable
     {
@@ -88,7 +101,7 @@ final class WriterTest extends TestCase
     public function testAStringThatIsNotUtf8IsAnInvalidValue(): void
     {
         // Spec §7.1 (7.13a, user decision): the Core takes only UTF-8.
-        $writer = Writer::create(self::temporary('xlsx'));
+        $writer = $this->writer = Writer::create(self::temporary('xlsx'));
         try {
             $writer->addSheet("\xff");
             self::fail('no exception');
@@ -113,7 +126,7 @@ final class WriterTest extends TestCase
     public function testANumberTheFormatsCannotHoldIsAnInvalidValue(int|float $number, string $message): void
     {
         // Spec §7.1: InvalidValue for an int beyond ±2^53, NAN, INF.
-        $sheet = Writer::create(self::temporary('csv'))->addSheet('S');
+        $sheet = $this->sheet();
         $this->expectException(InvalidValue::class);
         $this->expectExceptionMessage($message);
         $sheet->addRow([$number]);
@@ -172,7 +185,7 @@ final class WriterTest extends TestCase
     public function testADateOutsideTheYears1To9999IsAnInvalidValue(int $year, string $shown): void
     {
         // Spec §5.1: a DateTime covers the years 1 to 9999.
-        $sheet = Writer::create(self::temporary('csv'))->addSheet('S');
+        $sheet = $this->sheet();
         $this->expectException(InvalidValue::class);
         $this->expectExceptionMessage("the date $shown 00:00:00.000000 is outside the years 1 to 9999");
         $sheet->addRow([(new \DateTimeImmutable('2024-01-01'))->setDate($year, 1, 1)]);
@@ -210,7 +223,7 @@ final class WriterTest extends TestCase
     {
         // Spec §7.1 (7.13b, user decision): a year or a month has no fixed
         // length, unless diff() counted the days.
-        $sheet = Writer::create(self::temporary('csv'))->addSheet('S');
+        $sheet = $this->sheet();
         $this->expectException(InvalidValue::class);
         $this->expectExceptionMessage('a DateInterval with years or months and no days of diff() has no fixed length');
         $sheet->addRow([new \DateInterval($interval)]);
@@ -221,7 +234,7 @@ final class WriterTest extends TestCase
         // Spec §5.1: a Duration is microseconds in an i64.
         $interval = new \DateInterval('PT0S');
         $interval->h = PHP_INT_MAX;
-        $sheet = Writer::create(self::temporary('csv'))->addSheet('S');
+        $sheet = $this->sheet();
         $this->expectException(InvalidValue::class);
         $this->expectExceptionMessage('a DateInterval is beyond the microseconds of an i64');
         $sheet->addRow([$interval]);
@@ -258,7 +271,7 @@ final class WriterTest extends TestCase
     public function testAValueSection71DoesNotMapIsATypeError(mixed $value): void
     {
         // Spec §7.2 (Q6): \TypeError for a value that §7.1 does not map.
-        $sheet = Writer::create(self::temporary('csv'))->addSheet('S');
+        $sheet = $this->sheet();
         $this->expectException(\TypeError::class);
         $this->expectExceptionMessage('a value of $values has a type §7.1 does not map');
         $sheet->addRow([$value]);
@@ -433,6 +446,108 @@ final class WriterTest extends TestCase
         // Spec §7.2 (7.10): new throws the \Exception of ext-php-rs.
         $this->expectExceptionMessage('You cannot instantiate this class from PHP.');
         new Writer();
+    }
+
+    public function testAfterCloseASecondCloseDoesNothingAndEveryOtherMethodIsAnInvalidUsage(): void
+    {
+        // Spec §7.2 (Q8).
+        $writer = Writer::create(self::temporary('csv'));
+        $sheet = $writer->addSheet('S');
+        $writer->close();
+        $writer->close();
+
+        foreach ([static fn() => $writer->addSheet('T'), static fn() => $sheet->addRow(['x'])] as $call) {
+            try {
+                $call();
+                self::fail('no exception');
+            } catch (InvalidUsage $e) {
+                self::assertSame('the Writer is closed', $e->getMessage());
+            }
+        }
+    }
+
+    public function testTheSheetWriterOfASheetThatAddSheetClosedIsAnInvalidUsage(): void
+    {
+        // Spec §7.2: addSheet closes the previous Sheet.
+        $path = self::temporary('xlsx');
+        $writer = Writer::create($path);
+        $first = $writer->addSheet('A');
+        $second = $writer->addSheet('B');
+
+        try {
+            $first->addRow(['a1']);
+            self::fail('no exception');
+        } catch (InvalidUsage $e) {
+            self::assertSame('the Sheet is closed: addSheet started another', $e->getMessage());
+        }
+        $second->addRow(['b1']);
+        $writer->close();
+
+        $reader = Reader::open($path);
+        self::assertSame([], iterator_to_array($reader->sheet('A')->rows()));
+        self::assertSame([1 => ['b1']], iterator_to_array($reader->sheet('B')->rows()));
+    }
+
+    public function testACloseThatFailsPoisonsTheWriterAndLeavesNoTemporaryFile(): void
+    {
+        // Spec §7.2, §8.2, §10.4: a directory took the path, so the rename fails.
+        $dir = sys_get_temp_dir() . '/cellstream-' . bin2hex(random_bytes(8));
+        mkdir($dir);
+        $path = "$dir/a.xlsx";
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow(['x']);
+        mkdir($path);
+
+        try {
+            $writer->close();
+            self::fail('no exception');
+        } catch (IoFailure $failure) {
+        }
+        self::assertSame(['a.xlsx'], array_values(array_diff((array) scandir($dir), ['.', '..'])));
+        $writer->close();
+        try {
+            $writer->addSheet('T');
+            self::fail('no exception');
+        } catch (InvalidUsage $e) {
+            self::assertSame('the object is unusable after an earlier error', $e->getMessage());
+            self::assertInstanceOf(IoFailure::class, $e->getPrevious());
+            self::assertSame($failure->getMessage(), $e->getPrevious()->getMessage());
+        }
+        rmdir($path);
+        rmdir($dir);
+    }
+
+    public function testAWriterDestroyedWithoutCloseDiscardsItsFileWithAWarning(): void
+    {
+        // Spec §7.2 (Q17): __destruct runs even with exit(); a closed Writer is silent.
+        $dir = sys_get_temp_dir() . '/cellstream-' . bin2hex(random_bytes(8));
+        mkdir($dir);
+
+        $output = self::php(<<<PHP
+            \$closed = CellStream\\Writer::create('$dir/closed.csv');
+            \$closed->addSheet('S')->addRow(['x']);
+            \$closed->close();
+            \$open = CellStream\\Writer::create('$dir/open.csv');
+            \$open->addSheet('S')->addRow(['x']);
+            exit();
+            PHP);
+
+        self::assertSame(1, substr_count($output, 'Warning'), $output);
+        self::assertStringContainsString(
+            'CellStream\Writer::__destruct(): the Writer was destroyed without close(): its file is discarded',
+            $output,
+        );
+        self::assertSame(['closed.csv'], array_values(array_diff((array) scandir($dir), ['.', '..'])));
+        unlink("$dir/closed.csv");
+        rmdir($dir);
+    }
+
+    /** The Sheet 'S' of a csv Writer that tearDown() closes. */
+    private function sheet(): SheetWriter
+    {
+        $this->writer = Writer::create(self::temporary('csv'));
+
+        return $this->writer->addSheet('S');
     }
 
     private static function temporary(string $extension): string

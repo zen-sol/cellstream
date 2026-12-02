@@ -108,6 +108,20 @@ pub fn usage(message: &str) -> PhpException {
     thrown(new(ErrorKind::Usage, Location::default(), message, None))
 }
 
+/// The `InvalidUsage` of a call on an object that `error` poisoned outside
+/// the Core, such as by a failed `close()` (§8.2), with the message of the
+/// Core's and `error` as `previous`.
+pub fn poisoned(error: &cellstream::Error) -> PhpException {
+    thrown(exception(error).and_then(|previous| {
+        new(
+            ErrorKind::Usage,
+            Location::default(),
+            "the object is unusable after an earlier error",
+            Some(&previous),
+        )
+    }))
+}
+
 /// The `InvalidValue` of a value the Binding cannot give the Core, such as a
 /// string that is not UTF-8 (§7.1), without location.
 pub fn invalid_value(message: &str) -> PhpException {

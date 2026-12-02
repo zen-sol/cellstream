@@ -425,11 +425,16 @@ final class Writer
     public function addSheet(string $name, ?array $columnWidths = null): SheetWriter {}
 
     /**
-     * Completes the Workbook; a second call does nothing.
+     * Completes the Workbook; a second call does nothing. When it fails the
+     * Writer is unusable and its temporary files are gone: every other
+     * method then throws an `InvalidUsage` with the failure as previous.
      *
      * @throws Exception
      */
     public function close(): void {}
+
+    /** Without `close()` the file is discarded with an `E_WARNING`. */
+    public function __destruct() {}
 }
 
 /** The Sheet a Writer is writing, from `Writer::addSheet()`. */
@@ -450,7 +455,9 @@ final class SheetWriter
      *     `int` beyond ±2^53, `NAN`, `INF`, a year outside 1 to 9999, or a
      *     `\DateInterval` with years or months and no days of `diff()`, a
      *     `LimitExceeded` for a column or a row past the grid of the File
-     *     Format, an `InvalidUsage` for an `$at` not after the last row written
+     *     Format, an `InvalidUsage` for an `$at` not after the last row
+     *     written, after `addSheet()` started another Sheet or after the
+     *     Writer's `close()`
      * @throws \TypeError for a string key or a value of another type
      * @throws \ValueError for a negative key or an `$at` below 1
      */
