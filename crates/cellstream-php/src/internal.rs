@@ -9,6 +9,7 @@ use ext_php_rs::prelude::*;
 
 use crate::stream::{self, Target};
 use crate::values::{Bytes, CsvOptions};
+use crate::writer::Writer;
 
 /// Adds the functions of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -19,6 +20,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .function(wrap_function!(csv_read_options))
         .function(wrap_function!(csv_write_options))
         .function(wrap_function!(filesystem_path))
+        .function(wrap_function!(row_written))
         .class::<Stream>()
 }
 
@@ -72,6 +74,14 @@ impl Stream {
         };
         Ok(self.0.seek(position).map_err(|error| error.to_string())?)
     }
+}
+
+/// The Writer goes on as if `addRow` had written the row numbered `$row`:
+/// the row 4,294,967,296 of a csv takes 8.6 GB of empty records.
+#[php_function]
+#[php(name = "CellStream\\Internal\\row_written")]
+pub fn row_written(writer: &mut Writer, row: u64) {
+    writer.next_row = row;
 }
 
 /// The filesystem path `Reader::open` would open for `$path`, checked

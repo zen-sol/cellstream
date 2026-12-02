@@ -40,8 +40,9 @@ pub struct Writer {
     sink: Option<Sink>,
     /// The error of a `close()` that failed, which poisons (§7.2, §8.2).
     poison: Option<Poison>,
-    /// The 0-based row the next `addRow` without `at:` writes.
-    next_row: u32,
+    /// The 0-based row the next `addRow` without `at:` writes, past `u32`
+    /// after the last row of the API (§7.2).
+    pub(crate) next_row: u64,
     /// How many Sheets `addSheet` started: the last is the open one.
     sheets: u32,
     /// The `StyleId` of each `Style` object seen, keyed by its address,
@@ -131,6 +132,8 @@ impl Writer {
         name: Bytes,
         columnWidths: Option<&ZendHashTable>,
     ) -> PhpResult<SheetWriter> {
+        // A closed or poisoned Writer comes before the arguments (§8.5).
+        let sink = self_.sink()?;
         let mut widths = Vec::new();
         for (key, width) in columnWidths.into_iter().flatten() {
             let column = column(&key, "$columnWidths")?;
@@ -146,7 +149,6 @@ impl Writer {
             })?;
             widths.push((column, width));
         }
-        let sink = self_.sink()?;
         let Bytes(name) = name;
         let name = utf8(&name, "the name of a Sheet")?;
         each!(sink, sink => sink.start_sheet(name, &widths)).map_err(|e| exception::throw(&e))?;
@@ -246,6 +248,8 @@ impl SheetWriter {
         style: Option<Object<Style>>,
         at: Option<i64>,
     ) -> PhpResult<()> {
+        // A closed or poisoned Writer comes before the arguments (§8.5).
+        let writer = self.open_writer()?;
         let at = match at {
             Some(at) if at < 1 => {
                 return Err(PhpException::new(
@@ -268,8 +272,12 @@ impl SheetWriter {
             cells.push((column, input, style));
         }
         cells.sort_by_key(|&(column, _, _)| column);
-        let writer = self.open_writer()?;
-        let row = at.unwrap_or(writer.next_row);
+        let row = match at {
+            Some(row) => row,
+            None => u32::try_from(writer.next_row).map_err(|_| {
+                exception::limit_exceeded("the row after 4,294,967,296 is past the last of the API")
+            })?,
+        };
         let row_style = style.map(|style| writer.style_id(&style)).transpose()?;
         let cells = cells
             .into_iter()
@@ -283,13 +291,15 @@ impl SheetWriter {
         let sink = writer.sink()?;
         each!(sink, sink => sink.add_row(row, cells, row_style))
             .map_err(|e| exception::throw(&e))?;
-        writer.next_row = row.saturating_add(1);
+        writer.next_row = u64::from(row) + 1;
         Ok(())
     }
 
     /// Merges the Cells of `$range` in A1 notation, such as `A1:C2`, before
     /// the first row of the range is written (§5.5, §7.2).
     fn merge_cells(&mut self, range: Bytes) -> PhpResult<()> {
+        // A closed or poisoned Writer comes before the arguments (§8.5).
+        let sink = self.open_writer()?.sink()?;
         let Bytes(range) = range;
         // Text that is not UTF-8 is not A1 notation either.
         let range = String::from_utf8_lossy(&range)
@@ -298,7 +308,6 @@ impl SheetWriter {
                 ErrorKind::Usage => PhpException::new(error.to_string(), 0, ce::value_error()),
                 _ => exception::throw(&error),
             })?;
-        let sink = self.open_writer()?.sink()?;
         each!(sink, sink => sink.merge_cells(range)).map_err(|e| exception::throw(&e))
     }
 }
