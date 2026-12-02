@@ -16,7 +16,7 @@ const MEMORY_BUDGET: &str = "cellstream.memory_budget";
 const TEMP_DIR: &str = "cellstream.temp_dir";
 
 /// The smallest budget the Core accepts (§10.1).
-const MIN_BUDGET: usize = 1024 * 1024;
+pub const MIN_BUDGET: usize = 1024 * 1024;
 
 // PHP keeps the table for the life of the process.
 static ENTRIES: IniEntryDefs<3> = IniEntryDefs::new([
@@ -75,10 +75,6 @@ fn value(name: &str) -> String {
 ///
 /// `\ValueError` naming the setting when its value is not a quantity of at
 /// least 1 MiB.
-#[cfg_attr(
-    not(feature = "test-hooks"),
-    expect(dead_code, reason = "Reader::open calls it from 7.10")
-)]
 pub fn memory_budget() -> PhpResult<usize> {
     let setting = value(MEMORY_BUDGET);
     quantity(&setting)
@@ -115,10 +111,6 @@ fn quantity(setting: &str) -> Option<usize> {
 /// # Errors
 ///
 /// When `sys_get_temp_dir()` cannot be called.
-#[cfg_attr(
-    not(feature = "test-hooks"),
-    expect(dead_code, reason = "Reader::open calls it from 7.10")
-)]
 pub fn temp_dir() -> PhpResult<String> {
     // shortcut: ini_values() decodes a non-UTF-8 path lossily, so such a path
     // names another directory; revisit if a user needs one.

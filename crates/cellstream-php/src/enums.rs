@@ -100,3 +100,27 @@ pub enum Format {
     #[php(value = "ods")]
     Ods,
 }
+
+impl From<Format> for cellstream::Format {
+    fn from(format: Format) -> Self {
+        match format {
+            Format::Csv => Self::Csv,
+            Format::Xls => Self::Xls,
+            Format::Xlsx => Self::Xlsx,
+            Format::Ods => Self::Ods,
+        }
+    }
+}
+
+impl From<cellstream::Format> for Format {
+    fn from(format: cellstream::Format) -> Self {
+        match format {
+            cellstream::Format::Csv => Self::Csv,
+            cellstream::Format::Xls => Self::Xls,
+            cellstream::Format::Xlsx => Self::Xlsx,
+            cellstream::Format::Ods => Self::Ods,
+            // A panic is a PHP `\Error` (§7.3), until the Binding learns it.
+            _ => unreachable!("the Core has a File Format without a PHP case"),
+        }
+    }
+}

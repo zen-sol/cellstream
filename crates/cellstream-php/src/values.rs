@@ -15,7 +15,7 @@ use ext_php_rs::convert::{FromZval, IntoZval, StubLiteral};
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::Zval;
+use ext_php_rs::types::{ZendCallable, Zval};
 use ext_php_rs::zend::ClassEntry;
 use ext_php_rs::zend::ce;
 use std::marker::PhantomData;
@@ -208,6 +208,36 @@ impl DocumentProperties {
     }
 }
 
+impl DocumentProperties {
+    /// The properties the Core read, with their dates as
+    /// `DateTimeImmutable` in UTC (§7.1).
+    ///
+    /// # Errors
+    ///
+    /// When PHP cannot create a date.
+    pub fn read(properties: cellstream::DocumentProperties) -> PhpResult<Self> {
+        Ok(Self {
+            title: properties.title,
+            subject: properties.subject,
+            author: properties.author,
+            keywords: properties.keywords,
+            description: properties.description,
+            last_modified_by: properties.last_modified_by,
+            created: properties.created.map(utc).transpose()?,
+            modified: properties.modified.map(utc).transpose()?,
+        })
+    }
+}
+
+/// `$timestamp` as a `DateTimeImmutable` in the time zone `UTC`, rather than
+/// the `+00:00` that `@` gives.
+fn utc(timestamp: cellstream::Timestamp) -> PhpResult<Date> {
+    let zone = ZendCallable::try_from_name("timezone_open")?.try_call(vec![&"UTC"])?;
+    let date = ZendCallable::try_from_name("date_create_immutable")?
+        .try_call(vec![&format!("@{}", timestamp.unix_seconds())])?;
+    Ok(Date(date.try_call_method("setTimezone", vec![&zone])?))
+}
+
 /// A PHP string kept as its bytes, so that a string that is not UTF-8 reaches
 /// the check of the options on opening rather than failing as a `\TypeError`.
 #[derive(Clone)]
@@ -369,7 +399,6 @@ impl CsvOptions {
     }
 }
 
-// Reader::open and Writer::create call these from 7.10 and 7.13.
 impl CsvOptions {
     /// The options of the Core, checked for reading (§9.4).
     ///

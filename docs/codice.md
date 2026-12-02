@@ -45,13 +45,14 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Tema | Dove |
 |---|---|
 | Funzioni e costanti di PHP aggiunte ai bindings, con la firma fissata | `bindings.rs`; l'elenco in `.cargo/config.toml` |
-| Eccezioni: interfaccia, classi, file/riga/trace, classi SPL al MINIT (`spl`) | `exception.rs` |
+| Eccezioni: interfaccia, classi, file/riga/trace, classi SPL al MINIT (`spl`); un errore del Core nell'eccezione lanciata (`throw`, `previous` dell'avvelenato), un `io::Error` del Binding in `IoFailure` (`io`), un uso scorretto visto dal Binding in `InvalidUsage` (`usage`) | `exception.rs` |
 | Enum di §7 (`Format`, `SheetVisibility`, `StyleFidelity`, `Underline`, `BorderStyle`, `HAlign`, `VAlign`) | `enums.rs` |
-| Oggetti valore `ErrorValue`, `DocumentProperties`, `CsvOptions`; un `\DateTimeInterface` dell'utente tenuto come lo stesso oggetto (`Date`); un oggetto di una classe dell'estensione tenuto come lo stesso oggetto (`Object<T>`); una stringa PHP tenuta come byte, anche non UTF-8 (`Bytes`); `CsvOptions` → `cellstream::CsvOptions` con il `\ValueError` di §9.4 (`read_options`, `write_options`) | `values.rs` |
+| Oggetti valore `ErrorValue`, `DocumentProperties`, `CsvOptions`; un `\DateTimeInterface` dell'utente tenuto come lo stesso oggetto (`Date`); un oggetto di una classe dell'estensione tenuto come lo stesso oggetto (`Object<T>`); una stringa PHP tenuta come byte, anche non UTF-8 (`Bytes`); le Document Properties del Core con le date `DateTimeImmutable` in UTC (`DocumentProperties::read`); `CsvOptions` → `cellstream::CsvOptions` con il `\ValueError` di §9.4 (`read_options`, `write_options`) | `values.rs` |
+| `Reader`: `open` con le opzioni, `$path` su `open_path`, stream o `spool`, il Reader del Core su `File` o `Stream` (`Source`, `each!`), `close` | `reader.rs` |
 | Oggetti valore dello Style (`Style`, `Font`, `Borders`, `Border`) con `with()` | `style.rs` |
 | Contatore globale della memoria nativa | `memory.rs` |
 | INI `cellstream.*`: registrazione al MINIT (l'unica `startup_function`), lettura e validazione (`memory_budget`, `temp_dir`) | `ini.rs` |
-| `$path`: percorso o URL (`target`), `open_basedir` (`allowed_path`), lo stream di PHP come `Read`/`Write`/`Seek` (`Stream`, `seekable`); l'unico modulo che chiama le funzioni degli stream | `stream.rs` |
+| `$path`: percorso o URL (`target`), `open_basedir` (`allowed_path`), i byte di una stringa PHP come percorso (`os_path`), lo stream di PHP come `Read`/`Write`/`Seek` (`Stream`, `seekable`); l'unico modulo che chiama le funzioni degli stream | `stream.rs` |
 | Hook dei test (feature `test-hooks`) | `internal.rs` |
 
 ## Test (`crates/cellstream/tests/common`)

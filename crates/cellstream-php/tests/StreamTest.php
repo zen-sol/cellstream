@@ -12,6 +12,8 @@ use function CellStream\Internal\path;
 
 final class StreamTest extends TestCase
 {
+    use RunsPhp;
+
     /** @return iterable<string, array{string, ?string}> */
     public static function paths(): iterable
     {
@@ -59,7 +61,7 @@ final class StreamTest extends TestCase
             } catch (Exception $e) {
                 echo get_class($e), ': ', $e->getMessage(), "\n";
             }
-            PHP, "open_basedir=$allowed");
+            PHP, ["open_basedir=$allowed"]);
 
         // Spec §7.2: IoFailure from Reader::open, an \Exception from the hook.
         self::assertStringContainsString('open_basedir restriction in effect. File(/etc/hostname)', $output);
@@ -70,7 +72,7 @@ final class StreamTest extends TestCase
     {
         $allowed = sys_get_temp_dir();
 
-        $output = self::php("echo CellStream\\Internal\\path('$allowed/a.xlsx');", "open_basedir=$allowed");
+        $output = self::php("echo CellStream\\Internal\\path('$allowed/a.xlsx');", ["open_basedir=$allowed"]);
 
         self::assertSame("$allowed/a.xlsx", $output);
     }
@@ -150,33 +152,5 @@ final class StreamTest extends TestCase
         $output = self::php("var_export((new CellStream\\Internal\\Stream('php://stdin', 'rb'))->seekable());");
 
         self::assertSame('false', $output);
-    }
-
-    /**
-     * Runs `$code` in a PHP of its own with the extension and the `$ini`
-     * settings, for what a test cannot undo, such as tightening open_basedir.
-     *
-     * @return string what it prints, warnings included
-     */
-    private static function php(string $code, string ...$ini): string
-    {
-        $extension = getenv('CELLSTREAM_EXTENSION');
-        self::assertIsString($extension, 'scripts/php sets CELLSTREAM_EXTENSION');
-        $command = [PHP_BINARY, '-n', '-d', "extension=$extension", '-d', 'display_errors=stdout'];
-        foreach ($ini as $setting) {
-            $command[] = '-d';
-            $command[] = $setting;
-        }
-        $command[] = '-r';
-        $command[] = $code;
-        // The allocator of the C library, which stops on a double free.
-        $env = ['USE_ZEND_ALLOC' => '0'] + getenv();
-        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes, null, $env);
-        self::assertIsResource($process);
-        fclose($pipes[0]);
-        $output = stream_get_contents($pipes[1]);
-        self::assertSame(0, proc_close($process), (string) $output);
-
-        return (string) $output;
     }
 }

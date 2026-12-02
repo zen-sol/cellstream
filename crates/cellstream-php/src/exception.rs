@@ -2,9 +2,9 @@
 //! `CellStream\Exception` and one `final` class for each `ErrorKind`.
 
 use std::ffi::CStr;
-use std::ptr;
+use std::{io, ptr};
 
-use cellstream::Location;
+use cellstream::{ErrorKind, Location};
 use ext_php_rs::convert::{FromZval, IntoZval};
 use ext_php_rs::ffi;
 use ext_php_rs::flags::{ClassFlags, DataType};
@@ -74,14 +74,99 @@ impl<'a> FromZval<'a> for Throwable<'a> {
 /// `zend_default_exception_new` (file, line, trace) would: ext-php-rs creates
 /// the object without the latter (#203, §7.3).
 fn construct(message: &str, code: i64, previous: Option<&Zval>) -> PhpResult<()> {
-    let (frame, ignore_args) = {
-        let globals = ExecutorGlobals::get();
-        (globals.current_execute_data, globals.exception_ignore_args)
-    };
+    let frame = ExecutorGlobals::get().current_execute_data;
     // SAFETY: a constructor runs in its own frame, which outlives this call.
     let Some(object) = unsafe { frame.as_mut() }.and_then(ExecuteData::get_self) else {
         return Err("no object under construction".into());
     };
+    // The first frame is this constructor, which a native exception lacks:
+    // PHP fills it before calling the constructor.
+    fill(object, message, code, previous, 1)
+}
+
+/// The exception of `error` (§8.5): the class of its kind, its location, and
+/// the error that poisoned the object as `previous`, thrown from the running
+/// method of the extension.
+pub fn throw(error: &cellstream::Error) -> PhpException {
+    thrown(exception(error))
+}
+
+/// The `IoFailure` of an error of the Binding's own I/O, such as `stream.rs`
+/// (§7.2), without location.
+pub fn io(error: &io::Error) -> PhpException {
+    thrown(new(
+        ErrorKind::Io,
+        Location::default(),
+        &error.to_string(),
+        None,
+    ))
+}
+
+/// The `InvalidUsage` of a misuse the Binding catches itself, such as a call
+/// after `close()` (§7.2), without location.
+pub fn usage(message: &str) -> PhpException {
+    thrown(new(ErrorKind::Usage, Location::default(), message, None))
+}
+
+fn thrown(exception: PhpResult<Zval>) -> PhpException {
+    match exception {
+        // The object carries its class and message.
+        Ok(zval) => PhpException::new(String::new(), 0, ce::exception()).with_object(zval),
+        Err(failure) => failure,
+    }
+}
+
+fn exception(error: &cellstream::Error) -> PhpResult<Zval> {
+    // Poisoned: the error that poisoned the object (§8.2).
+    let previous = std::error::Error::source(error)
+        .and_then(|source| source.downcast_ref::<cellstream::Error>())
+        .map(exception)
+        .transpose()?;
+    new(
+        error.kind(),
+        error.location().clone(),
+        &error.to_string(),
+        previous.as_ref(),
+    )
+}
+
+/// A thrown exception of the class of `kind`, filled at the running method
+/// of the extension.
+fn new(
+    kind: ErrorKind,
+    location: Location,
+    message: &str,
+    previous: Option<&Zval>,
+) -> PhpResult<Zval> {
+    let mut zval = match kind {
+        ErrorKind::Io => IoFailure { location }.into_zval(false),
+        ErrorKind::UnsupportedFormat => UnsupportedFormat { location }.into_zval(false),
+        ErrorKind::Encrypted => EncryptedWorkbook { location }.into_zval(false),
+        ErrorKind::Corrupt => CorruptWorkbook { location }.into_zval(false),
+        ErrorKind::LimitExceeded => LimitExceeded { location }.into_zval(false),
+        ErrorKind::InvalidValue => InvalidValue { location }.into_zval(false),
+        ErrorKind::MemoryBudgetExceeded => MemoryBudgetExceeded { location }.into_zval(false),
+        ErrorKind::Usage => InvalidUsage { location }.into_zval(false),
+        // A panic is a PHP `\Error` (§7.3), until the Binding learns it.
+        _ => unreachable!("the Core has an ErrorKind without an exception class"),
+    }?;
+    let object = zval.object_mut().ok_or("the exception is not an object")?;
+    // Every frame stays: this method is the first, as for a native exception.
+    fill(object, message, 0, previous, 0)?;
+    Ok(zval)
+}
+
+/// Fills `object` as `Exception::__construct` (message, code, previous) and
+/// `zend_default_exception_new` (file, line, trace) would, leaving out the
+/// first `skip` frames of the trace.
+fn fill(
+    object: &mut ZendObject,
+    message: &str,
+    code: i64,
+    previous: Option<&Zval>,
+    skip: usize,
+) -> PhpResult<()> {
+    let ignore_args = ExecutorGlobals::get().exception_ignore_args;
     // SAFETY: PHP is running a script, so these name its innermost user frame.
     let (file, line) = unsafe {
         (
@@ -95,13 +180,11 @@ fn construct(message: &str, code: i64, previous: Option<&Zval>) -> PhpResult<()>
         0
     };
     let backtrace = ZendCallable::try_from_name("debug_backtrace")?.try_call(vec![&options])?;
-    // The first frame is this constructor, which a native exception lacks:
-    // PHP fills it before calling the constructor.
     let mut trace = ZendHashTable::new();
     for frame in backtrace
         .array()
         .into_iter()
-        .flat_map(|frames| frames.values().skip(1))
+        .flat_map(|frames| frames.values().skip(skip))
     {
         trace.push(frame.shallow_clone())?;
     }
