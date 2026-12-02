@@ -454,7 +454,8 @@ final class SheetWriter
      * @param array<int, mixed> $values keyed by 0-based column, in any order;
      *     `null`, `string` (never inferred), `int`, `float`, `bool`,
      *     `ErrorValue`, `\DateTimeInterface` (its wall time, always a
-     *     DateTime) or `\DateInterval` (a day is 24 hours)
+     *     DateTime), `\DateInterval` (a day is 24 hours), or a `Cell` with
+     *     one of these as its value, the Cached Result of its Formula
      * @throws Exception an `InvalidValue` for a string that is not UTF-8, an
      *     `int` beyond ±2^53, `NAN`, `INF`, a year outside 1 to 9999, or a
      *     `\DateInterval` with years or months and no days of `diff()`, a
