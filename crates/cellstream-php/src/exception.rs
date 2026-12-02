@@ -102,10 +102,12 @@ fn io_exception(error: &io::Error) -> PhpResult<Zval> {
 }
 
 /// An error that poisons an object outside the Core, such as a failed
-/// `close()` (§8.2): of the Core, or of the Binding's own I/O.
+/// `close()` (§8.2): of the Core, of the Binding's own I/O, or a panic with
+/// its message (§7.3).
 pub enum Poison {
     Core(cellstream::Error),
     Io(io::Error),
+    Panic(String),
 }
 
 impl Poison {
@@ -118,6 +120,12 @@ impl Poison {
         match self {
             Self::Core(error) => exception(error),
             Self::Io(error) => io_exception(error),
+            // The `\Error` of ext-php-rs for a panic, filled by PHP.
+            Self::Panic(message) => {
+                let error = ZendObject::new(ce::error());
+                error.try_call_method("__construct", vec![&format!("Rust panic: {message}")])?;
+                Ok(error.into_zval(false)?)
+            }
         }
     }
 }
