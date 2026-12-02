@@ -6,7 +6,6 @@
 use std::fmt::Write as _;
 
 use crate::CellRange;
-use crate::error::column_name;
 use crate::number_text::number_text;
 use crate::xml::push_attribute;
 
@@ -69,14 +68,7 @@ pub(super) const MERGE_CELLS_MAX: usize = 43;
 
 /// [ECMA-376-1] §18.3.1.54 mergeCell: `<mergeCell ref="A1:B2"/>`.
 pub(super) fn push_merge_cell(xml: &mut String, range: CellRange) {
-    let _ = write!(
-        xml,
-        "<mergeCell ref=\"{}{}:{}{}\"/>",
-        column_name(range.first_column()),
-        u64::from(range.first_row()) + 1,
-        column_name(range.last_column()),
-        u64::from(range.last_row()) + 1
-    );
+    let _ = write!(xml, "<mergeCell ref=\"{range}\"/>");
 }
 
 /// `xl/workbook.xml`: only `<sheets>` (spec §9.1, minimal package). The

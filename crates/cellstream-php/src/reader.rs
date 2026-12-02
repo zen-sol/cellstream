@@ -243,6 +243,28 @@ impl Reader {
         })
     }
 
+    /// The widths of the chosen Sheet in characters from column A, `None`
+    /// for the default, up to the last explicit one (§7).
+    pub fn column_widths(&mut self) -> PhpResult<Vec<Option<f64>>> {
+        let reader = self.source.as_mut().ok_or_else(closed)?;
+        let widths =
+            each!(reader, reader => reader.column_widths()).map_err(|e| exception::throw(&e))?;
+        let mut list = Vec::new();
+        for (column, width) in widths.iter() {
+            list.resize(usize::from(column), None);
+            list.push(Some(width));
+        }
+        Ok(list)
+    }
+
+    /// The merged ranges of the chosen Sheet in A1 notation, after its last
+    /// row (§7).
+    pub fn merged_ranges(&mut self) -> PhpResult<Vec<String>> {
+        let reader = self.source.as_mut().ok_or_else(closed)?;
+        each!(reader, reader => reader.merged_ranges().map(|ranges| ranges.iter().map(ToString::to_string).collect()))
+            .map_err(|e| exception::throw(&e))
+    }
+
     /// The number of Sheets.
     fn sheet_count(&mut self) -> PhpResult<usize> {
         let reader = self.source.as_mut().ok_or_else(closed)?;
