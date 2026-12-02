@@ -6,10 +6,11 @@
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
 )]
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::path::Path;
 
-use cellstream::{CellInput, Value, WriteOptions};
+use cellstream::{CellInput, StyleId, Value, WriteOptions};
 use ext_php_rs::convert::{FromZval, FromZvalMut, IntoZval};
 use ext_php_rs::error::php_error;
 use ext_php_rs::exception::PhpException;
@@ -18,10 +19,11 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::{ClassEntry, ce};
 
-use crate::enums::Format;
+use crate::enums::{Format, StyleFidelity};
 use crate::exception::Poison;
 use crate::stream::{self, Stream, Target};
-use crate::values::{self, Bytes, Cell, CsvOptions, DocumentProperties, ErrorValue};
+use crate::style::Style;
+use crate::values::{self, Bytes, Cell, CsvOptions, DocumentProperties, ErrorValue, Object};
 use crate::{exception, ini};
 
 /// Adds the classes of this module.
@@ -42,6 +44,9 @@ pub struct Writer {
     next_row: u32,
     /// How many Sheets `addSheet` started: the last is the open one.
     sheets: u32,
+    /// The `StyleId` of each `Style` object seen, keyed by its address,
+    /// which the kept object reserves (§7.2, Q9).
+    styles: HashMap<usize, (Object<Style>, StyleId)>,
 }
 
 /// The Writer of the Core to a file, through the sibling file of §10.4, or to
@@ -67,17 +72,20 @@ impl Writer {
     /// or of `$format`: a filesystem path for the Core, any other URL through
     /// the streams of PHP (§7.2).
     #[php(optional = format)]
+    #[php(defaults(styleFidelity = StyleFidelity::Approximate))]
     fn create(
         path: Bytes,
         format: Option<Format>,
         memoryBudget: Option<i64>,
         tempDir: Option<Bytes>,
+        styleFidelity: StyleFidelity,
         properties: Option<&DocumentProperties>,
         csv: Option<&CsvOptions>,
     ) -> PhpResult<Self> {
         let mut options = WriteOptions::default()
             .memory_budget(ini::memory_budget(memoryBudget)?)
-            .temp_dir(ini::temp_dir(tempDir)?);
+            .temp_dir(ini::temp_dir(tempDir)?)
+            .style_fidelity(styleFidelity.into());
         if let Some(properties) = properties {
             options = options.properties(properties.write()?);
         }
@@ -110,6 +118,7 @@ impl Writer {
             poison: None,
             next_row: 0,
             sheets: 0,
+            styles: HashMap::new(),
         })
     }
 
@@ -154,6 +163,7 @@ impl Writer {
         let Some(sink) = self.sink.take() else {
             return Ok(());
         };
+        self.styles.clear();
         // A failure has already dropped the Core Writer: buffers, temporary
         // files and the sibling file are gone (§10.4).
         let failure = match sink {
@@ -195,6 +205,23 @@ impl Writer {
             .as_mut()
             .ok_or_else(|| exception::usage("the Writer is closed"))
     }
+
+    /// The `StyleId` of `style`, registered the first time the Writer sees
+    /// the object: an error, such as `Strict`'s, comes from there (§7.2, Q9).
+    fn style_id(&mut self, style: &Object<Style>) -> PhpResult<StyleId> {
+        let key = style
+            .zval()
+            .object()
+            .map_or(0, |object| std::ptr::from_ref(object) as usize);
+        if let Some(&(_, id)) = self.styles.get(&key) {
+            return Ok(id);
+        }
+        let core = style.get()?.write()?;
+        let id =
+            each!(self.sink()?, sink => sink.add_style(core)).map_err(|e| exception::throw(&e))?;
+        self.styles.insert(key, (style.clone(), id));
+        Ok(id)
+    }
 }
 
 /// The Sheet a Writer is writing.
@@ -212,8 +239,13 @@ pub struct SheetWriter {
 impl SheetWriter {
     /// Writes the row numbered `$at` from 1, or the row after the last one,
     /// keyed by 0-based column in any order (§7.2).
-    #[php(optional = at)]
-    fn add_row(&mut self, values: &ZendHashTable, at: Option<i64>) -> PhpResult<()> {
+    #[php(optional = style)]
+    fn add_row(
+        &mut self,
+        values: &ZendHashTable,
+        style: Option<Object<Style>>,
+        at: Option<i64>,
+    ) -> PhpResult<()> {
         let at = match at {
             Some(at) if at < 1 => {
                 return Err(PhpException::new(
@@ -231,20 +263,34 @@ impl SheetWriter {
         };
         let mut cells = Vec::with_capacity(values.len());
         for (key, value) in values {
-            cells.push((column(&key, "$values")?, input_of(value)?));
+            let column = column(&key, "$values")?;
+            let (input, style) = input_of(value)?;
+            cells.push((column, input, style));
         }
-        cells.sort_by_key(|&(column, _)| column);
+        cells.sort_by_key(|&(column, _, _)| column);
         let writer = <&mut ZendClassObject<Writer>>::from_zval_mut(&mut self.writer)
             .ok_or("the Writer of the Sheet is gone")?;
         let row = at.unwrap_or(writer.next_row);
         let open = writer.sheets == self.sheet;
-        let sink = writer.sink()?;
+        writer.sink()?;
         if !open {
             return Err(exception::usage(
                 "the Sheet is closed: addSheet started another",
             ));
         }
-        each!(sink, sink => sink.add_row(row, cells, None)).map_err(|e| exception::throw(&e))?;
+        let row_style = style.map(|style| writer.style_id(&style)).transpose()?;
+        let cells = cells
+            .into_iter()
+            .map(|(column, input, style)| {
+                Ok(match style {
+                    Some(style) => (column, input.with_style(writer.style_id(style)?)),
+                    None => (column, input),
+                })
+            })
+            .collect::<PhpResult<Vec<_>>>()?;
+        let sink = writer.sink()?;
+        each!(sink, sink => sink.add_row(row, cells, row_style))
+            .map_err(|e| exception::throw(&e))?;
         writer.next_row = row.saturating_add(1);
         Ok(())
     }
@@ -271,17 +317,19 @@ fn column(key: &ArrayKey<'_>, array: &str) -> PhpResult<u16> {
     })
 }
 
-/// The Cell of the PHP `value`, a `Cell` or a value of §7.1.
-fn input_of(value: &Zval) -> PhpResult<CellInput<'_>> {
+/// The Cell of the PHP `value`, a `Cell` or a value of §7.1, and its Style
+/// still to register.
+fn input_of(value: &Zval) -> PhpResult<(CellInput<'_>, Option<&Object<Style>>)> {
     let Some(cell) = <&Cell>::from_zval(value.dereference()) else {
-        return Ok(CellInput::new(value_of(value)?));
+        return Ok((CellInput::new(value_of(value)?), None));
     };
-    let (value, formula) = cell.written();
+    let (value, formula, style) = cell.written();
     let input = CellInput::new(value_of(value)?);
-    Ok(match formula {
+    let input = match formula {
         Some(formula) => input.with_formula(formula),
         None => input,
-    })
+    };
+    Ok((input, style))
 }
 
 /// The Value of the PHP `value` (§7.1).

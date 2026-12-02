@@ -36,7 +36,7 @@ impl From<cellstream::SheetVisibility> for SheetVisibility {
     }
 }
 
-/// `From` the enum of the Core with the same name and these cases.
+/// `From` the enum of the Core with the same name and these cases, and back.
 macro_rules! from_core {
     ($name:ident { $($case:ident),* $(,)? }) => {
         impl From<cellstream::$name> for $name {
@@ -45,6 +45,14 @@ macro_rules! from_core {
                     $(cellstream::$name::$case => Self::$case,)*
                     // A panic is a PHP `\Error` (§7.3), until the Binding learns it.
                     _ => unreachable!(concat!("the Core has a ", stringify!($name), " without a PHP case")),
+                }
+            }
+        }
+
+        impl From<$name> for cellstream::$name {
+            fn from(value: $name) -> Self {
+                match value {
+                    $($name::$case => Self::$case,)*
                 }
             }
         }
@@ -88,9 +96,25 @@ from_core!(VAlign {
 /// What the Writer does with a Style the File Format cannot represent.
 #[php_enum]
 #[php(name = "CellStream\\StyleFidelity")]
+#[derive(Clone, Copy)]
 pub enum StyleFidelity {
     Approximate,
     Strict,
+}
+
+from_core!(StyleFidelity {
+    Approximate,
+    Strict,
+});
+
+impl ext_php_rs::convert::StubLiteral for StyleFidelity {
+    fn stub_literal(&self) -> String {
+        match self {
+            Self::Approximate => "\\CellStream\\StyleFidelity::Approximate",
+            Self::Strict => "\\CellStream\\StyleFidelity::Strict",
+        }
+        .into()
+    }
 }
 
 /// The underline of a Font.

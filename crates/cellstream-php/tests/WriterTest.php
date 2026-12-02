@@ -4,17 +4,23 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\BorderStyle;
+use CellStream\Borders;
 use CellStream\Cell;
 use CellStream\CsvOptions;
 use CellStream\DocumentProperties;
 use CellStream\ErrorValue;
+use CellStream\Font;
 use CellStream\Format;
+use CellStream\HAlign;
 use CellStream\InvalidUsage;
 use CellStream\InvalidValue;
 use CellStream\IoFailure;
 use CellStream\LimitExceeded;
 use CellStream\Reader;
 use CellStream\SheetWriter;
+use CellStream\Style;
+use CellStream\StyleFidelity;
 use CellStream\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -291,6 +297,118 @@ final class WriterTest extends TestCase
         yield 'an array' => [[1]];
         yield 'an object' => [new \stdClass()];
         yield 'a Cell in a Cell' => [new Cell(new Cell(1))];
+    }
+
+    #[DataProvider('workbookExtensions')]
+    public function testTheStyleOfARowGoesToItsCellsWithoutOne(string $extension): void
+    {
+        // Spec §5.3, §7.2: the Style of the row applies to the Cells without
+        // their own; Cell(null, style: ...) writes an empty Cell with Style.
+        $path = self::temporary($extension);
+        $bold = new Style(font: new Font(bold: true), hAlign: HAlign::Center, numberFormat: '0.00');
+        $filled = new Style(fill: '#ff0000', borders: Borders::all(BorderStyle::Thin, '#0000FF'));
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow([1.5, new Cell(2.5, style: $filled), new Cell(null, style: $filled)], $bold);
+        $writer->close();
+
+        [$first, $second, $empty] = Reader::open($path)->firstSheet()->cells()->current();
+
+        self::assertTrue($first?->style?->font?->bold);
+        self::assertSame(HAlign::Center, $first->style->hAlign);
+        self::assertSame('0.00', $first->style->numberFormat);
+        self::assertSame('#FF0000', $second?->style?->fill);
+        self::assertSame('#0000FF', $second->style->borders?->left?->color);
+        self::assertSame(BorderStyle::Thin, $second->style->borders->top?->style);
+        self::assertNull($second->style->font);
+        self::assertNull($empty?->value);
+        self::assertSame($second->style, $empty?->style);
+    }
+
+    public function testAColourIs3Or6HexDigitsInAnyCaseWithAnOptionalHash(): void
+    {
+        // 7.14c, user decision.
+        $path = self::temporary('xlsx');
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow([
+            new Cell(1, style: new Style(fill: '#abc')),
+            new Cell(2, style: new Style(fill: 'ABCDEF')),
+            new Cell(3, style: new Style(font: new Font(color: 'f00'))),
+            new Cell(4, style: new Style(borders: Borders::all(BorderStyle::Thin, '#00Ff00'))),
+        ]);
+        $writer->close();
+
+        [$short, $long, $font, $border] = Reader::open($path)->firstSheet()->cells()->current();
+
+        self::assertSame('#AABBCC', $short?->style?->fill);
+        self::assertSame('#ABCDEF', $long?->style?->fill);
+        self::assertSame('#FF0000', $font?->style?->font?->color);
+        self::assertSame('#00FF00', $border?->style?->borders?->top?->color);
+    }
+
+    /** @return iterable<string, array{Style, string}> */
+    public static function badColours(): iterable
+    {
+        yield 'a name' => [new Style(fill: 'red'), 'the colour "red" of Style::$fill is not 3 or 6 hex digits'];
+        yield '4 digits' => [new Style(fill: '#FFFF'), 'the colour "#FFFF" of Style::$fill is not 3 or 6 hex digits'];
+        yield 'a sign' => [new Style(font: new Font(color: '+ff')), 'the colour "+ff" of Font::$color is not 3 or 6 hex digits'];
+        yield 'two hashes' => [
+            new Style(borders: Borders::all(BorderStyle::Thin, '##fff')),
+            'the colour "##fff" of Border::$color is not 3 or 6 hex digits',
+        ];
+    }
+
+    #[DataProvider('badColours')]
+    public function testAnotherColourIsInvalidValueAndTheWriterGoesOn(Style $style, string $message): void
+    {
+        $path = self::temporary('xlsx');
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        try {
+            $sheet->addRow([new Cell(1, style: $style)]);
+            self::fail('no exception');
+        } catch (InvalidValue $e) {
+            self::assertSame($message, $e->getMessage());
+        }
+        $sheet->addRow(['next']);
+        $writer->close();
+
+        self::assertSame([1 => ['next']], iterator_to_array(Reader::open($path)->firstSheet()->rows()));
+    }
+
+    public function testWithStrictAStyleTheFormatCannotHoldIsInvalidValueEachTimeTheWriterSeesIt(): void
+    {
+        // Spec §5.3, §7.2 (Q9): the error comes when the Binding first sees
+        // the object, even as the Style of a row without Cells; a Style that
+        // failed is not kept. ods has no hair line (#352).
+        $hair = new Style(borders: Borders::all(BorderStyle::Hair));
+        $path = self::temporary('ods');
+        $writer = Writer::create($path, styleFidelity: StyleFidelity::Strict);
+        $sheet = $writer->addSheet('S');
+        foreach ([[], [new Cell('x', style: $hair)]] as $values) {
+            try {
+                $sheet->addRow($values, $values === [] ? $hair : null);
+                self::fail('no exception');
+            } catch (InvalidValue $e) {
+                self::assertStringContainsString('Hair', $e->getMessage());
+            }
+        }
+        $sheet->addRow(['next']);
+        $writer->close();
+
+        self::assertSame([1 => ['next']], iterator_to_array(Reader::open($path)->firstSheet()->rows()));
+    }
+
+    public function testApproximateIsTheDefault(): void
+    {
+        // Spec §5.3, §7: a hair line is a thin one in ods.
+        $path = self::temporary('ods');
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow(['x'], new Style(borders: Borders::all(BorderStyle::Hair)));
+        $writer->close();
+
+        $cell = Reader::open($path)->firstSheet()->cells()->current()[0];
+
+        self::assertSame(BorderStyle::Thin, $cell?->style?->borders?->top?->style);
     }
 
     #[DataProvider('workbookExtensions')]
