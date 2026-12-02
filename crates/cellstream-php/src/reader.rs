@@ -19,7 +19,7 @@ use ext_php_rs::zend::ce;
 
 use crate::enums::Format;
 use crate::exception::OrThrow;
-use crate::sheet::{self, Sheet};
+use crate::sheet::{self, Generation, Generator, Sheet};
 use crate::stream::{self, Target};
 use crate::style::Style;
 use crate::values::{Bytes, Cell, CsvOptions, DocumentProperties, Object};
@@ -112,14 +112,14 @@ impl Reader {
     }
 
     /// The File Format of the Workbook.
-    fn format(&self) -> PhpResult<Format> {
-        let reader = self.source.as_ref().ok_or_else(closed)?;
+    fn format(&mut self) -> PhpResult<Format> {
+        let reader = self.source()?;
         Ok(each!(reader, reader => reader.format().into()))
     }
 
     /// The names of the Sheets, in their order.
     fn sheet_names(&mut self) -> PhpResult<Vec<String>> {
-        let reader = self.source.as_mut().ok_or_else(closed)?;
+        let reader = self.source()?;
         let sheets = each!(reader, reader => reader.sheets()
             .map(|sheets| sheets.iter().map(|sheet| sheet.name().to_owned()).collect()));
         sheets.or_throw()
@@ -153,18 +153,17 @@ impl Reader {
     /// The Sheets in their order, keyed by index, each chosen when the
     /// iteration reaches it (§7.2).
     fn sheets(self_: &mut ZendClassObject<Self>) -> PhpResult<Sheets> {
-        self_.source.as_ref().ok_or_else(closed)?;
+        self_.source()?;
         Ok(Sheets {
             reader: self_.into_zval(false)?,
             next: 0,
-            current: None,
-            moved: false,
+            generation: Generation::default(),
         })
     }
 
     /// The Document Properties of the Workbook.
     fn properties(&mut self) -> PhpResult<DocumentProperties> {
-        let reader = self.source.as_mut().ok_or_else(closed)?;
+        let reader = self.source()?;
         let properties = each!(reader, reader => reader.properties()).or_throw()?;
         DocumentProperties::read(properties)
     }
@@ -177,9 +176,14 @@ impl Reader {
 }
 
 impl Reader {
+    /// The Reader of the Core, or the `InvalidUsage` of a closed Reader.
+    fn source(&mut self) -> PhpResult<&mut Source> {
+        self.source.as_mut().ok_or_else(closed)
+    }
+
     /// Whether the Sheet of the choice `opening` can still be read.
-    pub fn check(&self, opening: u64) -> PhpResult<()> {
-        self.source.as_ref().ok_or_else(closed)?;
+    pub fn check(&mut self, opening: u64) -> PhpResult<()> {
+        self.source()?;
         if self.opened == opening {
             Ok(())
         } else {
@@ -195,18 +199,18 @@ impl Reader {
         skip_empty: bool,
         row_of: sheet::RowOf,
     ) -> PhpResult<Option<(u32, Zval)>> {
-        let reader = self.source.as_mut().ok_or_else(closed)?;
-        let mut ids = Vec::new();
+        // Not `source()`, which would borrow the Styles too.
+        let Self { source, styles, .. } = self;
+        let reader = source.as_mut().ok_or_else(closed)?;
         each!(reader, reader => loop {
             let Some(row) = reader.next_row().or_throw()? else {
                 break Ok(None);
             };
-            ids.clear();
-            let mut values = row_of(&row, &mut ids)?;
+            let (mut values, ids) = row_of(&row)?;
             let index = row.index();
             if !(skip_empty && values.is_empty()) {
                 for &(position, id) in &ids {
-                    let Some(style) = style_of(&mut self.styles, reader, id)? else {
+                    let Some(style) = style_of(styles, reader, id)? else {
                         continue;
                     };
                     let cell = values
@@ -223,7 +227,7 @@ impl Reader {
     /// The widths of the chosen Sheet in characters from column A, `None`
     /// for the default, up to the last explicit one (§7).
     pub fn column_widths(&mut self) -> PhpResult<Vec<Option<f64>>> {
-        let reader = self.source.as_mut().ok_or_else(closed)?;
+        let reader = self.source()?;
         let widths = each!(reader, reader => reader.column_widths()).or_throw()?;
         let mut list = Vec::new();
         for (column, width) in widths.iter() {
@@ -236,14 +240,14 @@ impl Reader {
     /// The merged ranges of the chosen Sheet in A1 notation, after its last
     /// row (§7).
     pub fn merged_ranges(&mut self) -> PhpResult<Vec<String>> {
-        let reader = self.source.as_mut().ok_or_else(closed)?;
+        let reader = self.source()?;
         each!(reader, reader => reader.merged_ranges().map(|ranges| ranges.iter().map(ToString::to_string).collect()))
             .or_throw()
     }
 
     /// The number of Sheets.
     fn sheet_count(&mut self) -> PhpResult<usize> {
-        let reader = self.source.as_mut().ok_or_else(closed)?;
+        let reader = self.source()?;
         each!(reader, reader => reader.sheets().map(<[_]>::len)).or_throw()
     }
 }
@@ -259,69 +263,48 @@ pub struct Sheets {
     reader: Zval,
     /// The index of the Sheet to choose next.
     next: usize,
-    /// The Sheet chosen last with its index; `None` before the start and at
-    /// the end.
-    current: Option<(i64, Zval)>,
-    /// Whether `next()` went past the first Sheet.
-    moved: bool,
+    generation: Generation,
 }
 
-impl Sheets {
-    /// Chooses the first Sheet, once.
-    fn start(&mut self) -> PhpResult<()> {
-        if self.next == 0 {
-            self.advance()
-        } else {
-            Ok(())
-        }
+impl Generator for Sheets {
+    fn generation(&mut self) -> &mut Generation {
+        &mut self.generation
     }
 
-    /// Chooses the next Sheet, or ends.
-    fn advance(&mut self) -> PhpResult<()> {
+    /// Chooses the next Sheet, keyed by its index.
+    fn generate(&mut self) -> PhpResult<Option<(i64, Zval)>> {
         let reader = <&mut ZendClassObject<Reader>>::from_zval_mut(&mut self.reader)
             .ok_or("the Reader of the iteration is gone")?;
-        self.current = None;
-        if self.next < reader.sheet_count()? {
-            let sheet = choose(reader, SheetSelector::Index(self.next))?;
-            let index = exception::int(self.next);
-            self.current = Some((index, sheet.into_zval(false)?));
+        if self.next >= reader.sheet_count()? {
+            return Ok(None);
         }
+        let sheet = choose(reader, SheetSelector::Index(self.next))?;
+        let index = exception::int(self.next);
         self.next += 1;
-        Ok(())
+        Ok(Some((index, sheet.into_zval(false)?)))
     }
 }
 
 #[php_impl]
 impl Sheets {
     fn current(&mut self) -> PhpResult<Option<Zval>> {
-        self.start()?;
-        Ok(self
-            .current
-            .as_ref()
-            .map(|(_, sheet)| sheet.shallow_clone()))
+        Generator::current(self)
     }
 
     fn key(&mut self) -> PhpResult<Option<i64>> {
-        self.start()?;
-        Ok(self.current.as_ref().map(|&(index, _)| index))
+        Generator::key(self)
     }
 
     fn next(&mut self) -> PhpResult<()> {
-        self.start()?;
-        self.moved = true;
-        self.advance()
+        Generator::next(self)
     }
 
     fn rewind(&mut self) -> PhpResult<()> {
-        if self.moved {
-            return Err(exception::usage("the iteration cannot go back"));
-        }
-        self.start()
+        Generator::rewind(self)
     }
 
     fn valid(&mut self) -> PhpResult<bool> {
-        self.start()?;
-        Ok(self.current.is_some())
+        Generator::valid(self)
     }
 }
 
@@ -335,8 +318,7 @@ enum SheetKey {
 
 /// Chooses the Sheet of `selector` on the Reader `object`.
 fn choose(object: &mut ZendClassObject<Reader>, selector: SheetSelector<'_>) -> PhpResult<Sheet> {
-    let reader = object.source.as_mut().ok_or_else(closed)?;
-    let (index, info) = each!(reader, reader => select(reader, selector)).or_throw()?;
+    let (index, info) = each!(object.source()?, reader => select(reader, selector))?;
     object.opened += 1;
     let opening = object.opened;
     Ok(Sheet::new(&info, index, object.into_zval(false)?, opening))
@@ -346,11 +328,11 @@ fn choose(object: &mut ZendClassObject<Reader>, selector: SheetSelector<'_>) -> 
 fn select<R: Read + Seek>(
     reader: &mut cellstream::Reader<R>,
     selector: SheetSelector<'_>,
-) -> cellstream::Result<(usize, SheetInfo)> {
-    let index = reader.select_sheet(selector)?;
-    let sheets = reader.sheets()?;
-    // `select_sheet` gives the index of one of `sheets`.
-    Ok((index, sheets[index].clone()))
+) -> PhpResult<(usize, SheetInfo)> {
+    let index = reader.select_sheet(selector).or_throw()?;
+    let sheets = reader.sheets().or_throw()?;
+    let info = sheets.get(index).ok_or("the chosen Sheet is not listed")?;
+    Ok((index, info.clone()))
 }
 
 /// The Style `id` of `reader` from `cache`, made once: the same object for
