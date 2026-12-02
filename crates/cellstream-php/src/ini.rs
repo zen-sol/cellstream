@@ -4,6 +4,7 @@
 
 use std::ffi::{CStr, c_int, c_void};
 use std::panic;
+use std::path::PathBuf;
 
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::ffi::{ZEND_RESULT_CODE_SUCCESS, zend_ini_entry, zend_string};
@@ -11,6 +12,9 @@ use ext_php_rs::flags::IniEntryPermission;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendCallable;
 use ext_php_rs::zend::{ExecutorGlobals, IniEntryDef, IniEntryDefs, ce};
+
+use crate::values::Bytes;
+use crate::{exception, stream};
 
 const MEMORY_BUDGET: &str = "cellstream.memory_budget";
 const TEMP_DIR: &str = "cellstream.temp_dir";
@@ -69,13 +73,26 @@ fn value(name: &str) -> String {
         .unwrap_or_default()
 }
 
-/// `cellstream.memory_budget` in bytes.
+/// The `$memoryBudget` of `open` or `create` in bytes, or else
+/// `cellstream.memory_budget`.
 ///
 /// # Errors
 ///
-/// `\ValueError` naming the setting when its value is not a quantity of at
-/// least 1 MiB.
-pub fn memory_budget() -> PhpResult<usize> {
+/// `\ValueError` for less than 1 MiB, naming the setting when the budget
+/// comes from it.
+pub fn memory_budget(argument: Option<i64>) -> PhpResult<usize> {
+    if let Some(bytes) = argument {
+        return usize::try_from(bytes)
+            .ok()
+            .filter(|&bytes| bytes >= MIN_BUDGET)
+            .ok_or_else(|| {
+                PhpException::new(
+                    format!("$memoryBudget must be at least {MIN_BUDGET} bytes, {bytes} given"),
+                    0,
+                    ce::value_error(),
+                )
+            });
+    }
     let setting = value(MEMORY_BUDGET);
     quantity(&setting)
         .filter(|&bytes| bytes >= MIN_BUDGET)
@@ -105,19 +122,24 @@ fn quantity(setting: &str) -> Option<usize> {
     digits.parse::<usize>().ok()?.checked_mul(unit)
 }
 
-/// `cellstream.temp_dir`, or `sys_get_temp_dir()` when it is empty. Taken as
-/// it is: a directory that does not exist is the Core's `Io` (§10.3).
+/// The `$tempDir` of `open` or `create`, or else `cellstream.temp_dir`, or
+/// `sys_get_temp_dir()` when that is empty. Taken as it is: a directory that
+/// does not exist is the Core's `Io` (§10.3).
 ///
 /// # Errors
 ///
-/// When `sys_get_temp_dir()` cannot be called.
-pub fn temp_dir() -> PhpResult<String> {
+/// `IoFailure` for a `$tempDir` that is not UTF-8 on Windows; when
+/// `sys_get_temp_dir()` cannot be called.
+pub fn temp_dir(argument: Option<Bytes>) -> PhpResult<PathBuf> {
+    if let Some(dir) = argument {
+        return stream::os_path(dir.0).map_err(|e| exception::io(&e));
+    }
     // shortcut: ini_values() decodes a non-UTF-8 path lossily, so such a path
     // names another directory; revisit if a user needs one.
     let setting = value(TEMP_DIR);
     if !setting.is_empty() {
-        return Ok(setting);
+        return Ok(setting.into());
     }
     let dir = ZendCallable::try_from_name("sys_get_temp_dir")?.try_call(vec![])?;
-    Ok(dir.string().unwrap_or_default())
+    Ok(dir.string().unwrap_or_default().into())
 }

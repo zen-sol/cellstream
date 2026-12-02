@@ -73,26 +73,8 @@ impl Reader {
         rawDates: bool,
         csv: Option<&CsvOptions>,
     ) -> PhpResult<Self> {
-        let memory_budget = match memoryBudget {
-            Some(bytes) => usize::try_from(bytes)
-                .ok()
-                .filter(|&bytes| bytes >= ini::MIN_BUDGET)
-                .ok_or_else(|| {
-                    PhpException::new(
-                        format!(
-                            "$memoryBudget must be at least {} bytes, {bytes} given",
-                            ini::MIN_BUDGET
-                        ),
-                        0,
-                        ce::value_error(),
-                    )
-                })?,
-            None => ini::memory_budget()?,
-        };
-        let temp_dir = match tempDir {
-            Some(dir) => stream::os_path(dir.0).map_err(|e| exception::io(&e))?,
-            None => ini::temp_dir()?.into(),
-        };
+        let memory_budget = ini::memory_budget(memoryBudget)?;
+        let temp_dir = ini::temp_dir(tempDir)?;
         let mut options = ReadOptions::default()
             .memory_budget(memory_budget)
             .temp_dir(&temp_dir)
