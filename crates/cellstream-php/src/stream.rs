@@ -4,6 +4,7 @@
 
 use std::ffi::{CStr, CString};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::mem::ManuallyDrop;
 use std::os::raw::c_int;
 use std::path::PathBuf;
 use std::ptr::{self, NonNull};
@@ -126,6 +127,43 @@ impl Stream {
         let ops = unsafe { &*stream.ops };
         stream.flags & ffi::PHP_STREAM_FLAG_NO_SEEK == 0 && ops.seek.is_some()
     }
+
+    /// Closes the stream as `fclose()` does, but reports a failure of the
+    /// flush that ends its write filters or of the close itself (§7.2).
+    ///
+    /// # Errors
+    ///
+    /// When PHP's flush or close fails.
+    pub fn close(self) -> io::Result<()> {
+        let this = ManuallyDrop::new(self);
+        if !this.alive() {
+            return Ok(());
+        }
+        let stream = this.stream.as_ptr();
+        // SAFETY: the stream is open; 1 is the flush of closing.
+        let flushed = unsafe { ffi::_php_stream_flush(stream, 1) };
+        // SAFETY: the stream is open, and `ManuallyDrop` keeps `Drop` from
+        // freeing it again.
+        let closed = unsafe {
+            ffi::_php_stream_free(
+                stream,
+                c_int::try_from(ffi::PHP_STREAM_FREE_CLOSE).unwrap_or_default(),
+            )
+        };
+        if flushed != 0 || closed != 0 {
+            return Err(io::Error::other("cannot close the PHP stream"));
+        }
+        Ok(())
+    }
+
+    /// Whether PHP has not closed the stream yet: at shutdown it closes every
+    /// resource, this stream included, before it frees the objects that may
+    /// hold it; the resource itself lives on without its pointer until after
+    /// them.
+    fn alive(&self) -> bool {
+        // SAFETY: the resource of an open stream, still allocated (above).
+        !self.resource.is_null() && !unsafe { (*self.resource).ptr.is_null() }
+    }
 }
 
 impl Seek for Stream {
@@ -179,15 +217,11 @@ impl Write for Stream {
     }
 }
 
-// shortcut: closing ignores the result of PHP's close, as `fclose()` mostly
-// does; a close() that reports it comes when the Writer needs it (7.13).
+/// Closes the stream ignoring the result, as `fclose()` does; `close()`
+/// reports it.
 impl Drop for Stream {
     fn drop(&mut self) {
-        // At shutdown PHP closes every resource, this stream included, before
-        // it frees the objects that may hold it; the resource itself lives on
-        // without its pointer until after them.
-        // SAFETY: the resource of an open stream, still allocated (above).
-        if self.resource.is_null() || unsafe { (*self.resource).ptr.is_null() } {
+        if !self.alive() {
             return;
         }
         // SAFETY: the stream is still open, and nothing uses it after this.

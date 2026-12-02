@@ -542,6 +542,58 @@ final class WriterTest extends TestCase
         rmdir($dir);
     }
 
+    public function testAUrlIsWrittenThroughTheStreamsOfPhp(): void
+    {
+        // Spec §7.2: php://output names no Format, so it is declared.
+        ob_start();
+        $writer = Writer::create('php://output', format: Format::Csv);
+        $writer->addSheet('S')->addRow(['a', 1]);
+        $writer->close();
+
+        self::assertSame("a,1\r\n", ob_get_clean());
+    }
+
+    public function testPhpOutputNeedsTheFormatDeclared(): void
+    {
+        // Spec §7.2: a URL without an extension names no Format.
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('the extension of $path names no Format: declare it with $format');
+        Writer::create('php://output');
+    }
+
+    public function testCloseClosesTheStreamOfPhpSoThatAWriteFilterEmitsItsTail(): void
+    {
+        // Spec §7.2 and #460: the padding of base64 comes only on closing.
+        $file = self::temporary('b64');
+        $writer = Writer::create("php://filter/write=convert.base64-encode/resource=$file", format: Format::Csv);
+        $writer->addSheet('S')->addRow(['a']);
+        $writer->close();
+
+        self::assertSame("a\r\n", base64_decode((string) file_get_contents($file), true));
+    }
+
+    public function testCloseReportsTheErrorOfTheStreamOfPhpAndPoisons(): void
+    {
+        // Spec §7.2, §8.2: close() closes the stream and reports its error.
+        stream_wrapper_register('unflushable', UnflushableStream::class);
+        try {
+            $writer = Writer::create('unflushable://a', format: Format::Csv);
+            $writer->addSheet('S')->addRow(['x']);
+            try {
+                $writer->close();
+                self::fail('no exception');
+            } catch (IoFailure $failure) {
+                self::assertSame('cannot close the PHP stream', $failure->getMessage());
+            }
+            $writer->close();
+            $this->expectException(InvalidUsage::class);
+            $this->expectExceptionMessage('the object is unusable after an earlier error');
+            $writer->addSheet('T');
+        } finally {
+            stream_wrapper_unregister('unflushable');
+        }
+    }
+
     /** The Sheet 'S' of a csv Writer that tearDown() closes. */
     private function sheet(): SheetWriter
     {

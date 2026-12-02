@@ -94,12 +94,32 @@ pub fn throw(error: &cellstream::Error) -> PhpException {
 /// The `IoFailure` of an error of the Binding's own I/O, such as `stream.rs`
 /// (§7.2), without location.
 pub fn io(error: &io::Error) -> PhpException {
-    thrown(new(
-        ErrorKind::Io,
-        Location::default(),
-        &error.to_string(),
-        None,
-    ))
+    thrown(io_exception(error))
+}
+
+fn io_exception(error: &io::Error) -> PhpResult<Zval> {
+    new(ErrorKind::Io, Location::default(), &error.to_string(), None)
+}
+
+/// An error that poisons an object outside the Core, such as a failed
+/// `close()` (§8.2): of the Core, or of the Binding's own I/O.
+pub enum Poison {
+    Core(cellstream::Error),
+    Io(io::Error),
+}
+
+impl Poison {
+    /// The exception of the error, as [`throw`] or [`io`].
+    pub fn throw(&self) -> PhpException {
+        thrown(self.exception())
+    }
+
+    fn exception(&self) -> PhpResult<Zval> {
+        match self {
+            Self::Core(error) => exception(error),
+            Self::Io(error) => io_exception(error),
+        }
+    }
 }
 
 /// The `InvalidUsage` of a misuse the Binding catches itself, such as a call
@@ -111,8 +131,8 @@ pub fn usage(message: &str) -> PhpException {
 /// The `InvalidUsage` of a call on an object that `error` poisoned outside
 /// the Core, such as by a failed `close()` (§8.2), with the message of the
 /// Core's and `error` as `previous`.
-pub fn poisoned(error: &cellstream::Error) -> PhpException {
-    thrown(exception(error).and_then(|previous| {
+pub fn poisoned(error: &Poison) -> PhpException {
+    thrown(error.exception().and_then(|previous| {
         new(
             ErrorKind::Usage,
             Location::default(),

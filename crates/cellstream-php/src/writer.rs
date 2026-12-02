@@ -6,7 +6,6 @@
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
 )]
 
-use std::ffi::CStr;
 use std::fs::File;
 use std::path::Path;
 
@@ -20,7 +19,8 @@ use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, ZendObject, Zv
 use ext_php_rs::zend::{ClassEntry, ce};
 
 use crate::enums::Format;
-use crate::stream::{self, Target};
+use crate::exception::Poison;
+use crate::stream::{self, Stream, Target};
 use crate::values::{self, Bytes, CsvOptions, ErrorValue};
 use crate::{exception, ini};
 
@@ -35,19 +35,37 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 #[php(flags = ClassFlags::Final)]
 pub struct Writer {
     /// `None` after `close()`.
-    sink: Option<cellstream::Writer<File>>,
+    sink: Option<Sink>,
     /// The error of a `close()` that failed, which poisons (§7.2, §8.2).
-    poison: Option<cellstream::Error>,
+    poison: Option<Poison>,
     /// The 0-based row the next `addRow` without `at:` writes.
     next_row: u32,
     /// How many Sheets `addSheet` started: the last is the open one.
     sheets: u32,
 }
 
+/// The Writer of the Core to a file, through the sibling file of §10.4, or to
+/// a stream of PHP.
+enum Sink {
+    File(cellstream::Writer<File>),
+    Stream(cellstream::Writer<Stream>),
+}
+
+/// `$body` with `$writer` bound to the Writer of the Core in `$sink`.
+macro_rules! each {
+    ($sink:expr, $writer:ident => $body:expr) => {
+        match $sink {
+            Sink::File($writer) => $body,
+            Sink::Stream($writer) => $body,
+        }
+    };
+}
+
 #[php_impl]
 impl Writer {
-    /// Creates the Workbook at the filesystem path `$path`, in the File
-    /// Format of its extension or of `$format` (§7.2).
+    /// Creates the Workbook at `$path`, in the File Format of its extension
+    /// or of `$format`: a filesystem path for the Core, any other URL through
+    /// the streams of PHP (§7.2).
     #[php(optional = format)]
     fn create(
         path: Bytes,
@@ -62,17 +80,27 @@ impl Writer {
         if let Some(csv) = csv {
             options = options.csv(csv.write_options()?);
         }
-        let path = match stream::target(path.0)? {
-            Target::Path(path) => stream::allowed_path(path).map_err(|e| exception::io(&e))?,
-            // shortcut: no URL yet; the streams of PHP come in 7.13e.
-            Target::Url(url) => return Err(exception::usage(&unsupported(&url))),
+        let format = |path: &Path| match format {
+            Some(format) => Ok(format.into()),
+            None => format_of(path),
         };
-        let format = match format {
-            Some(format) => format.into(),
-            None => format_of(&path)?,
+        let sink = match stream::target(path.0)? {
+            Target::Path(path) => {
+                let path = stream::allowed_path(path).map_err(|e| exception::io(&e))?;
+                let options = options.format(format(&path)?);
+                Sink::File(
+                    cellstream::create_path(&path, options).map_err(|e| exception::throw(&e))?,
+                )
+            }
+            Target::Url(url) => {
+                let format = format(Path::new(&*url.to_string_lossy()))?;
+                let stream = Stream::open(&url, c"wb").map_err(|e| exception::io(&e))?;
+                Sink::Stream(
+                    cellstream::Writer::create(stream, format, options)
+                        .map_err(|e| exception::throw(&e))?,
+                )
+            }
         };
-        let sink = cellstream::create_path(&path, options.format(format))
-            .map_err(|e| exception::throw(&e))?;
         Ok(Self {
             sink: Some(sink),
             poison: None,
@@ -107,8 +135,8 @@ impl Writer {
         }
         let sink = self_.sink()?;
         let Bytes(name) = name;
-        sink.start_sheet(utf8(&name, "the name of a Sheet")?, &widths)
-            .map_err(|e| exception::throw(&e))?;
+        let name = utf8(&name, "the name of a Sheet")?;
+        each!(sink, sink => sink.start_sheet(name, &widths)).map_err(|e| exception::throw(&e))?;
         self_.next_row = 0;
         self_.sheets += 1;
         Ok(SheetWriter {
@@ -124,12 +152,19 @@ impl Writer {
         };
         // A failure has already dropped the Core Writer: buffers, temporary
         // files and the sibling file are gone (§10.4).
-        sink.finish().map_err(|e| {
-            let exception = exception::throw(&e);
-            self.poison = Some(e);
-            exception
-        })?;
-        Ok(())
+        let failure = match sink {
+            Sink::File(sink) => sink.finish().err().map(Poison::Core),
+            Sink::Stream(sink) => match sink.finish() {
+                Ok(stream) => stream.close().err().map(Poison::Io),
+                Err(error) => Some(Poison::Core(error)),
+            },
+        };
+        let Some(failure) = failure else {
+            return Ok(());
+        };
+        let exception = failure.throw();
+        self.poison = Some(failure);
+        Err(exception)
     }
 
     /// Discards the file of a Writer not closed, with `E_WARNING` (§7.2,
@@ -148,7 +183,7 @@ impl Writer {
 impl Writer {
     /// The Core Writer, or the `InvalidUsage` of a Writer closed or poisoned
     /// by its `close()` (Q8, §8.2).
-    fn sink(&mut self) -> PhpResult<&mut cellstream::Writer<File>> {
+    fn sink(&mut self) -> PhpResult<&mut Sink> {
         if let Some(error) = &self.poison {
             return Err(exception::poisoned(error));
         }
@@ -205,8 +240,7 @@ impl SheetWriter {
                 "the Sheet is closed: addSheet started another",
             ));
         }
-        sink.add_row(row, cells, None)
-            .map_err(|e| exception::throw(&e))?;
+        each!(sink, sink => sink.add_row(row, cells, None)).map_err(|e| exception::throw(&e))?;
         writer.next_row = row.saturating_add(1);
         Ok(())
     }
@@ -299,10 +333,6 @@ fn format_of(path: &Path) -> PhpResult<cellstream::Format> {
             ce::value_error(),
         )),
     }
-}
-
-fn unsupported(url: &CStr) -> String {
-    format!("cannot write to {} yet", url.to_string_lossy())
 }
 
 fn type_error(message: &str) -> PhpException {
