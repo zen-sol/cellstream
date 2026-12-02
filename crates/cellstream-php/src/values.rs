@@ -312,6 +312,35 @@ impl DocumentProperties {
             modified: properties.modified.map(utc).transpose()?,
         })
     }
+
+    /// The properties for the Core, with the instant of each date (7.14a,
+    /// user decision).
+    ///
+    /// # Errors
+    ///
+    /// When `getTimestamp()` fails.
+    pub fn write(&self) -> PhpResult<cellstream::DocumentProperties> {
+        let instant = |date: &Option<Date>| -> PhpResult<Option<cellstream::Timestamp>> {
+            let Some(Date(date)) = date else {
+                return Ok(None);
+            };
+            let seconds = date.try_call_method("getTimestamp", vec![])?;
+            let seconds = seconds.long().ok_or("getTimestamp() gave no int")?;
+            Ok(Some(cellstream::Timestamp::from_unix_seconds(seconds)))
+        };
+        let mut properties = cellstream::DocumentProperties::default();
+        properties.title.clone_from(&self.title);
+        properties.subject.clone_from(&self.subject);
+        properties.author.clone_from(&self.author);
+        properties.keywords.clone_from(&self.keywords);
+        properties.description.clone_from(&self.description);
+        properties
+            .last_modified_by
+            .clone_from(&self.last_modified_by);
+        properties.created = instant(&self.created)?;
+        properties.modified = instant(&self.modified)?;
+        Ok(properties)
+    }
 }
 
 /// `$timestamp` as a `DateTimeImmutable` in the time zone `UTC`, rather than

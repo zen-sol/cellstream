@@ -21,7 +21,7 @@ use ext_php_rs::zend::{ClassEntry, ce};
 use crate::enums::Format;
 use crate::exception::Poison;
 use crate::stream::{self, Stream, Target};
-use crate::values::{self, Bytes, CsvOptions, ErrorValue};
+use crate::values::{self, Bytes, CsvOptions, DocumentProperties, ErrorValue};
 use crate::{exception, ini};
 
 /// Adds the classes of this module.
@@ -72,11 +72,15 @@ impl Writer {
         format: Option<Format>,
         memoryBudget: Option<i64>,
         tempDir: Option<Bytes>,
+        properties: Option<&DocumentProperties>,
         csv: Option<&CsvOptions>,
     ) -> PhpResult<Self> {
         let mut options = WriteOptions::default()
             .memory_budget(ini::memory_budget(memoryBudget)?)
             .temp_dir(ini::temp_dir(tempDir)?);
+        if let Some(properties) = properties {
+            options = options.properties(properties.write()?);
+        }
         if let Some(csv) = csv {
             options = options.csv(csv.write_options()?);
         }
