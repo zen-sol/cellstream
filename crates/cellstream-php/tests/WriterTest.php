@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CellStream\Tests;
 
 use CellStream\CsvOptions;
+use CellStream\DocumentProperties;
 use CellStream\ErrorValue;
 use CellStream\Format;
 use CellStream\InvalidUsage;
@@ -53,6 +54,29 @@ final class WriterTest extends TestCase
         $rows = iterator_to_array(Reader::open($path)->sheet('Values')->rows());
 
         self::assertSame([1 => ['text', '=A1', 42, true], 2 => [null, 2.5, null, null, false]], $rows);
+    }
+
+    #[DataProvider('workbookExtensions')]
+    public function testThePropertiesComeBackFromTheReaderWithTheInstantOfTheirDates(string $extension): void
+    {
+        // Spec §5.6, §7.1: a date is its instant, getTimestamp() (7.14a,
+        // user decision), and comes back in UTC.
+        $path = self::temporary($extension);
+        $created = new \DateTimeImmutable('2026-12-02 10:30:00', new \DateTimeZone('Europe/Rome'));
+        $writer = Writer::create($path, properties: new DocumentProperties(
+            title: 'Titolo è €',
+            author: 'Autore',
+            created: $created,
+        ));
+        $writer->addSheet('S');
+        $writer->close();
+
+        $properties = Reader::open($path)->properties();
+
+        self::assertSame('Titolo è €', $properties->title);
+        self::assertSame('Autore', $properties->author);
+        self::assertNull($properties->subject);
+        self::assertSame('2026-12-02 09:30:00', $properties->created?->format('Y-m-d H:i:s'));
     }
 
     public function testAnExtensionThatNamesNoFormatNeedsItDeclared(): void

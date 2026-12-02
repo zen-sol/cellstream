@@ -399,6 +399,7 @@ final class Writer
      * @param ?Format $format `null` takes it from the extension of `$path`; required with `php://output`
      * @param ?int $memoryBudget in bytes, at least 1 MiB; `null` takes `cellstream.memory_budget`
      * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
+     * @param ?DocumentProperties $properties a date is written as its instant, `getTimestamp()`
      * @param ?CsvOptions $csv ignored for the other formats, but checked
      * @throws \ValueError for an invalid option, or without `$format` an extension that names none
      * @throws Exception when the Workbook cannot be created
@@ -408,6 +409,7 @@ final class Writer
         ?Format $format = null,
         ?int $memoryBudget = null,
         ?string $tempDir = null,
+        ?DocumentProperties $properties = null,
         ?CsvOptions $csv = null,
     ): self {}
 

@@ -39,7 +39,9 @@ def main(args):
         if not handoff.startswith(f"**{subpart} "):
             sys.exit(f"tick: the handoff must start with **{subpart} ")
     view = json.loads(gh("issue", "view", issue, "--json", "body,comments"))
-    body = view["body"]
+    # Without \r: the text-mode stdin of Windows turns each \n into \r\n, so
+    # a kept \r\n grew at every tick, and `.*$` below kept its \r.
+    body = view["body"].replace("\r\n", "\n")
     if any(c["body"].startswith(f"**{subpart} ") for c in view["comments"]):
         sys.exit(f"tick: #{issue} already has a handoff for {subpart}")
     # A nested sub-part (4.26a) is indented under its parent.
