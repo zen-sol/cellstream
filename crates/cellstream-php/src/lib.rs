@@ -2,6 +2,7 @@
 //! Core.
 
 mod bindings;
+mod dates;
 mod enums;
 mod exception;
 mod ini;

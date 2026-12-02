@@ -14,10 +14,11 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
 
+use crate::dates;
 use crate::enums::SheetVisibility;
 use crate::exception;
 use crate::reader::Reader;
-use crate::values::{self, Cell, ErrorValue};
+use crate::values::{Cell, ErrorValue};
 
 /// Adds the classes of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -324,10 +325,10 @@ fn value(value: &Value<'_>) -> PhpResult<Zval> {
         Value::Error(ref error) => ErrorValue::from(error).into_zval(false)?,
         Value::Date(date) => {
             let midnight = DateTime::new(date, 0, 0, 0, 0).ok_or("a Date has a midnight")?;
-            values::wall_time(midnight)?.into_zval(false)?
+            dates::wall_time(midnight)?.into_zval(false)?
         }
-        Value::DateTime(date_time) => values::wall_time(date_time)?.into_zval(false)?,
-        Value::Duration(duration) => values::interval(duration)?,
+        Value::DateTime(date_time) => dates::wall_time(date_time)?.into_zval(false)?,
+        Value::Duration(duration) => dates::interval(duration)?,
         // A panic is a PHP `\Error` (§7.3), until the Binding learns it.
         _ => unreachable!("the Core has a Value without a PHP mapping"),
     })
