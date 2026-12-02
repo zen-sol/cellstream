@@ -20,12 +20,77 @@ use ext_php_rs::zend::ClassEntry;
 use ext_php_rs::zend::ce;
 use std::marker::PhantomData;
 
+use crate::style::Style;
+
 /// Adds the classes of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
+        .class::<Cell>()
         .class::<ErrorValue>()
         .class::<DocumentProperties>()
         .class::<CsvOptions>()
+}
+
+/// A Cell with its Value, its Formula and its Style.
+#[php_class]
+#[php(name = "CellStream\\Cell")]
+#[php(flags = ClassFlags::Final)]
+pub struct Cell {
+    value: Zval,
+    formula: Option<String>,
+    /// `true` with `formula` `None` for a Formula that cannot be translated.
+    has_formula: bool,
+    style: Option<Object<Style>>,
+}
+
+impl Cell {
+    /// A Cell read from a Workbook, whose Formula may have no text.
+    pub fn read(value: Zval, formula: Option<String>, has_formula: bool) -> Self {
+        Self {
+            value,
+            formula,
+            has_formula,
+            style: None,
+        }
+    }
+}
+
+#[php_impl]
+impl Cell {
+    #[php(optional = value)]
+    fn __construct(
+        value: Option<&Zval>,
+        formula: Option<String>,
+        style: Option<Object<Style>>,
+    ) -> Self {
+        Self {
+            value: value.map_or_else(Zval::null, Zval::shallow_clone),
+            has_formula: formula.is_some(),
+            formula,
+            style,
+        }
+    }
+
+    #[php(getter)]
+    fn get_value(&self) -> Zval {
+        self.value.shallow_clone()
+    }
+
+    /// In Canonical Formula Syntax, with its `=`.
+    #[php(getter)]
+    fn get_formula(&self) -> Option<String> {
+        self.formula.clone()
+    }
+
+    #[php(getter)]
+    fn get_has_formula(&self) -> bool {
+        self.has_formula
+    }
+
+    #[php(getter)]
+    fn get_style(&self) -> Option<Object<Style>> {
+        self.style.clone()
+    }
 }
 
 /// An error value of a Cell, such as `#DIV/0!`.

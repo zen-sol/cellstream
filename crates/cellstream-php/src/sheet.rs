@@ -5,6 +5,8 @@
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
 )]
 
+use std::borrow::Cow;
+
 use cellstream::{DateTime, RowRef, Value};
 use ext_php_rs::convert::{FromZvalMut, IntoZval};
 use ext_php_rs::flags::ClassFlags;
@@ -15,7 +17,7 @@ use ext_php_rs::zend::ce;
 use crate::enums::SheetVisibility;
 use crate::exception;
 use crate::reader::Reader;
-use crate::values::{self, ErrorValue};
+use crate::values::{self, Cell, ErrorValue};
 
 /// Adds the classes of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -76,6 +78,20 @@ impl Sheet {
     /// The rows keyed by their 1-based number, once (§7.2).
     #[php(defaults(skipEmptyRows = true))]
     fn rows(&mut self, skipEmptyRows: bool) -> PhpResult<Rows> {
+        self.iterate(skipEmptyRows, values)
+    }
+
+    /// The rows as lists of `Cell`, keyed by their 1-based number, once:
+    /// a row of Empty Cells with a Style is not empty (§7.2).
+    #[php(defaults(skipEmptyRows = true))]
+    fn cells(&mut self, skipEmptyRows: bool) -> PhpResult<Rows> {
+        self.iterate(skipEmptyRows, cells)
+    }
+}
+
+impl Sheet {
+    /// The rows, each made by `row`, once.
+    fn iterate(&mut self, skip_empty: bool, row: RowOf) -> PhpResult<Rows> {
         if self.iterated {
             return Err(exception::usage(
                 "the rows of a Sheet can be read only once",
@@ -85,7 +101,8 @@ impl Sheet {
         Ok(Rows {
             reader: self.reader.shallow_clone(),
             opening: self.opening,
-            skip_empty: skipEmptyRows,
+            row,
+            skip_empty,
             started: false,
             moved: false,
             last: None,
@@ -105,6 +122,7 @@ pub struct Rows {
     reader: Zval,
     /// The choice of the Sheet among those of the Reader.
     opening: u64,
+    row: RowOf,
     skip_empty: bool,
     started: bool,
     /// Whether `next()` went past the first row.
@@ -135,7 +153,7 @@ impl Rows {
         reader.check(self.opening)?;
         self.current = None;
         if self.pending.is_none() {
-            self.pending = reader.next_row(self.skip_empty)?;
+            self.pending = reader.next_row(self.skip_empty, self.row)?;
         }
         let Some(&(index, _)) = self.pending.as_ref() else {
             return Ok(());
@@ -189,9 +207,25 @@ impl Rows {
     }
 }
 
+/// A row of the Core as a PHP list from column A, empty for a row that
+/// `skipEmptyRows` leaves out.
+pub type RowOf = fn(&RowRef<'_>) -> PhpResult<Vec<Zval>>;
+
+/// The Cells of `row` as `Cell`, `null` in a column without one (§7.2).
+fn cells(row: &RowRef<'_>) -> PhpResult<Vec<Zval>> {
+    let mut cells = Vec::new();
+    for (column, cell) in row.cells() {
+        cells.resize_with(usize::from(column), Zval::null);
+        let formula = cell.formula().map(Cow::into_owned);
+        let cell = Cell::read(value(&cell.value())?, formula, cell.has_formula());
+        cells.push(cell.into_zval(false)?);
+    }
+    Ok(cells)
+}
+
 /// The Values of `row` as PHP values from column A, without the Empty ones
 /// at the end (§7.2).
-pub fn values(row: &RowRef<'_>) -> PhpResult<Vec<Zval>> {
+fn values(row: &RowRef<'_>) -> PhpResult<Vec<Zval>> {
     let mut values = Vec::new();
     for (column, cell) in row.cells() {
         values.resize_with(usize::from(column), Zval::null);

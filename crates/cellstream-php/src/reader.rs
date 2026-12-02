@@ -204,16 +204,20 @@ impl Reader {
         }
     }
 
-    /// The next row of the chosen Sheet as a PHP list, with its 0-based
-    /// index; `None` after the last. A row without Values is an empty list,
-    /// left out with `skip_empty`.
-    pub fn next_row(&mut self, skip_empty: bool) -> PhpResult<Option<(u32, Zval)>> {
+    /// The next row of the chosen Sheet as the PHP list `row` makes, with its
+    /// 0-based index; `None` after the last. An empty list is left out with
+    /// `skip_empty`.
+    pub fn next_row(
+        &mut self,
+        skip_empty: bool,
+        row_of: sheet::RowOf,
+    ) -> PhpResult<Option<(u32, Zval)>> {
         let reader = self.reader.as_mut().ok_or_else(closed)?;
         each!(reader, reader => loop {
             let Some(row) = reader.next_row().map_err(|e| exception::throw(&e))? else {
                 break Ok(None);
             };
-            let values = sheet::values(&row)?;
+            let values = row_of(&row)?;
             if !(skip_empty && values.is_empty()) {
                 break Ok(Some((row.index(), values.into_zval(false)?)));
             }
