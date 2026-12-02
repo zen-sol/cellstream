@@ -436,8 +436,13 @@ final class SheetWriter
      * at row 1.
      *
      * @param array<int, mixed> $values keyed by 0-based column, in any order;
-     *     `null`, `string` (never inferred), `int`, `float` or `bool`
-     * @throws Exception an `InvalidValue` for a string that is not UTF-8
+     *     `null`, `string` (never inferred), `int`, `float`, `bool`,
+     *     `ErrorValue`, `\DateTimeInterface` (its wall time, always a
+     *     DateTime) or `\DateInterval` (a day is 24 hours)
+     * @throws Exception an `InvalidValue` for a string that is not UTF-8, an
+     *     `int` beyond ±2^53, `NAN`, `INF`, a year outside 1 to 9999, or a
+     *     `\DateInterval` with years or months and no days of `diff()`
+     * @throws \TypeError for a value of another type
      */
     public function addRow(array $values): void {}
 }

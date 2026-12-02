@@ -20,6 +20,7 @@ use ext_php_rs::zend::ClassEntry;
 use ext_php_rs::zend::ce;
 use std::marker::PhantomData;
 
+use crate::exception;
 use crate::style::Style;
 
 /// Adds the classes of this module.
@@ -124,6 +125,12 @@ impl From<&cellstream::ErrorValue> for ErrorValue {
         Self {
             code: error.code().to_owned(),
         }
+    }
+}
+
+impl From<&ErrorValue> for cellstream::ErrorValue {
+    fn from(error: &ErrorValue) -> Self {
+        Self::from_code(&error.code)
     }
 }
 
@@ -339,6 +346,80 @@ pub fn wall_time(date_time: cellstream::DateTime) -> PhpResult<Date> {
         return Err(format!("PHP cannot create the date {text}").into());
     }
     Ok(Date(created))
+}
+
+/// The wall time of the `\DateTimeInterface` `date`, its time zone ignored
+/// (§7.1).
+///
+/// # Errors
+///
+/// `InvalidValue` for a year outside 1..=9999, which a `DateTime` does not
+/// hold.
+pub fn date_time_of(date: &ZendObject) -> PhpResult<cellstream::DateTime> {
+    let text = date.try_call_method("format", vec![&"Y-m-d H:i:s.u"])?;
+    let text = text.string().ok_or("format() gave no string")?;
+    // A negative year starts with '-', so its first field is empty.
+    let mut fields = text.split(['-', ' ', ':', '.']);
+    let mut field = || fields.next()?.parse::<u32>().ok();
+    let made = (|| {
+        let date = cellstream::Date::new(
+            field()?.try_into().ok()?,
+            field()?.try_into().ok()?,
+            field()?.try_into().ok()?,
+        )?;
+        cellstream::DateTime::new(
+            date,
+            field()?.try_into().ok()?,
+            field()?.try_into().ok()?,
+            field()?.try_into().ok()?,
+            field()?,
+        )
+    })();
+    made.ok_or_else(|| {
+        exception::invalid_value(&format!("the date {text} is outside the years 1 to 9999"))
+    })
+}
+
+/// The Duration of the `DateInterval` `interval`: a day is 24 hours, and the
+/// days of `diff()` count its years and months (§7.1, 7.13b, user decision).
+///
+/// # Errors
+///
+/// `InvalidValue` for years or months without the days of `diff()`, which
+/// have no fixed length, and for a span beyond the microseconds of an `i64`.
+pub fn duration_of(interval: &ZendObject) -> PhpResult<cellstream::Duration> {
+    // The properties, not format(), whose %h and the like wrap at 32 bits.
+    let field = |name: &str| interval.get_property::<i64>(name);
+    // days is false for a DateInterval that diff() did not make.
+    let days = match field("days").ok() {
+        Some(days) => days,
+        None if field("y")? == 0 && field("m")? == 0 => field("d")?,
+        None => {
+            return Err(exception::invalid_value(
+                "a DateInterval with years or months and no days of diff() has no fixed length",
+            ));
+        }
+    };
+    let (hours, minutes, seconds) = (field("h")?, field("i")?, field("s")?);
+    let invert = field("invert")? != 0;
+    let fraction = (interval.get_property::<f64>("f")? * 1e6).round();
+    let span = (|| {
+        // Also false for NaN.
+        #[expect(clippy::cast_possible_truncation, reason = "within an i64, checked")]
+        let fraction = (fraction.abs() < 9.2e18).then_some(fraction as i64)?;
+        let hours = days.checked_mul(24)?.checked_add(hours)?;
+        let minutes = hours.checked_mul(60)?.checked_add(minutes)?;
+        let seconds = minutes.checked_mul(60)?.checked_add(seconds)?;
+        let micros = seconds.checked_mul(1_000_000)?.checked_add(fraction)?;
+        if invert {
+            micros.checked_neg()
+        } else {
+            Some(micros)
+        }
+    })();
+    span.map(cellstream::Duration::from_micros).ok_or_else(|| {
+        exception::invalid_value("a DateInterval is beyond the microseconds of an i64")
+    })
 }
 
 /// `duration` as a `DateInterval` in hours, minutes, seconds and `f`, without

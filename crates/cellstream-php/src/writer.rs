@@ -11,16 +11,16 @@ use std::fs::File;
 use std::path::Path;
 
 use cellstream::{CellInput, Value, WriteOptions};
-use ext_php_rs::convert::{FromZvalMut, IntoZval};
+use ext_php_rs::convert::{FromZval, FromZvalMut, IntoZval};
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, Zval};
-use ext_php_rs::zend::ce;
+use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, ZendObject, Zval};
+use ext_php_rs::zend::{ClassEntry, ce};
 
 use crate::enums::Format;
 use crate::stream::{self, Target};
-use crate::values::{Bytes, CsvOptions};
+use crate::values::{self, Bytes, CsvOptions, ErrorValue};
 use crate::{exception, ini};
 
 /// Adds the classes of this module.
@@ -139,9 +139,14 @@ fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
     } else if let Some(text) = value.zend_str() {
         utf8(text.as_bytes(), "a string").map(Value::String)
     } else if let Some(number) = value.long() {
+        if number.unsigned_abs() > 1 << 53 {
+            return Err(exception::invalid_value(&format!(
+                "the int {number} is beyond ±2^53"
+            )));
+        }
         #[expect(
             clippy::cast_precision_loss,
-            reason = "the range of ±2^53 comes in 7.13b"
+            reason = "exact within ±2^53, checked above"
         )]
         let number = number as f64;
         Ok(Value::Number(number))
@@ -149,11 +154,23 @@ fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
         Ok(Value::Number(number))
     } else if let Some(flag) = value.bool() {
         Ok(Value::Bool(flag))
+    } else if let Some(error) = <&ErrorValue>::from_zval(value) {
+        Ok(Value::Error(error.into()))
+    } else if let Some(date) = instance_of(value, "DateTimeInterface") {
+        values::date_time_of(date).map(Value::DateTime)
+    } else if let Some(interval) = instance_of(value, "DateInterval") {
+        values::duration_of(interval).map(Value::Duration)
     } else {
         Err(type_error(
             "a value of $values has a type §7.1 does not map",
         ))
     }
+}
+
+/// The object of `value` if it is a `class`.
+fn instance_of<'a>(value: &'a Zval, class: &str) -> Option<&'a ZendObject> {
+    let class = ClassEntry::try_find(class)?;
+    value.object().filter(|object| object.instance_of(class))
 }
 
 /// `bytes` as text, or the `InvalidValue` of `what` that is not UTF-8

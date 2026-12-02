@@ -141,7 +141,7 @@ function memory_peak_usage(): int {}
 | Bool | `bool` | `bool` |
 | Error | `ErrorValue` | `ErrorValue` |
 | Date, DateTime | `DateTimeImmutable` nel fuso `date_default_timezone_get()`, ora da parete invariata (Date alle 00:00:00) | qualsiasi `DateTimeInterface`: si scrive l'ora da parete, ignorando il fuso. Un `DateTimeInterface` produce sempre DateTime, mai Date |
-| Duration | `DateInterval` in ore, minuti, secondi e `f`, senza giorni, come `new DateInterval('PT36H30M')`, con `invert` se negativa ([Fase 7, 7.11](https://github.com/zen-sol/cellstream/issues/471), decisione dell'utente) | `DateInterval` |
+| Duration | `DateInterval` in ore, minuti, secondi e `f`, senza giorni, come `new DateInterval('PT36H30M')`, con `invert` se negativa ([Fase 7, 7.11](https://github.com/zen-sol/cellstream/issues/471), decisione dell'utente) | `DateInterval`: un giorno vale 24 ore e i giorni di `diff()` (la proprietà `days`) contano anni e mesi; senza di essi, anni o mesi diversi da 0 danno `InvalidValue`, perché non hanno una durata fissa, come una durata oltre i microsecondi di un `i64` ([Fase 7, 7.13b](https://github.com/zen-sol/cellstream/issues/471), decisione dell'utente) |
 
 Document Properties: le date sono `DateTimeImmutable` in UTC.
 
