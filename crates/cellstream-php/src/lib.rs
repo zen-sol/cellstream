@@ -8,6 +8,7 @@ mod ini;
 #[cfg(feature = "test-hooks")]
 mod internal;
 mod memory;
+mod style;
 mod values;
 
 use ext_php_rs::prelude::*;
@@ -28,8 +29,8 @@ const _: () = assert!(
 /// after the crate.
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
-    let module = values::register(enums::register(ini::register(exception::register(
-        memory::register(module.name("cellstream")),
+    let module = style::register(values::register(enums::register(ini::register(
+        exception::register(memory::register(module.name("cellstream"))),
     ))));
     #[cfg(feature = "test-hooks")]
     let module = internal::register(module);
