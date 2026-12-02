@@ -392,10 +392,11 @@ final class Writer
     public function __construct() {}
 
     /**
-     * Creates the Workbook at the filesystem path `$path` or `file://`. It is
-     * written beside it and renamed over it by `close()`.
+     * Creates the Workbook at the filesystem path `$path` or `file://`,
+     * written beside it and renamed over it by `close()`; or at any other URL
+     * of PHP's streams, such as `php://output` or `php://filter/…`.
      *
-     * @param ?Format $format `null` takes it from the extension of `$path`
+     * @param ?Format $format `null` takes it from the extension of `$path`; required with `php://output`
      * @param ?int $memoryBudget in bytes, at least 1 MiB; `null` takes `cellstream.memory_budget`
      * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
      * @param ?CsvOptions $csv ignored for the other formats, but checked
@@ -425,7 +426,8 @@ final class Writer
     public function addSheet(string $name, ?array $columnWidths = null): SheetWriter {}
 
     /**
-     * Completes the Workbook; a second call does nothing. When it fails the
+     * Completes the Workbook and closes the stream of a URL, so that a write
+     * filter emits its tail; a second call does nothing. When it fails the
      * Writer is unusable and its temporary files are gone: every other
      * method then throws an `InvalidUsage` with the failure as previous.
      *
