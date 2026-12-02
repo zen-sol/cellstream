@@ -29,6 +29,11 @@ const _: () = {
 };
 const _: unsafe extern "C" fn(*mut php_stream, c_int) -> c_int = ext_php_rs::ffi::_php_stream_flush;
 const _: unsafe extern "C" fn(*mut php_stream, c_int) -> c_int = ext_php_rs::ffi::_php_stream_free;
+// Only its existence: `call_dtor` is `int` in PHP 8.3 and `bool` in 8.5, and
+// stream.rs passes a value `From<bool>` to both.
+const _: () = {
+    let _ = ext_php_rs::ffi::php_stream_filter_remove;
+};
 const _: unsafe extern "C" fn(*const c_char) -> c_int = ext_php_rs::ffi::php_check_open_basedir;
 const _: u32 = ext_php_rs::ffi::REPORT_ERRORS;
 const _: u32 = ext_php_rs::ffi::PHP_STREAM_FREE_CLOSE;

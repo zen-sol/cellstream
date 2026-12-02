@@ -358,14 +358,34 @@ final class ReaderTest extends TestCase
         self::assertStringContainsString('CellStream\IoFailure: /etc/hostname is outside open_basedir at line 2', $output);
     }
 
-    public function testAUrlIsReadThroughTheStreamsOfPhp(): void
+    /** @return iterable<string, array{string, Format}> */
+    public static function zippedFixtures(): iterable
+    {
+        yield 'xlsx' => ['excel/sheets.xlsx', Format::Xlsx];
+        yield 'ods' => ['libreoffice/sheets.ods', Format::Ods];
+    }
+
+    #[DataProvider('zippedFixtures')]
+    public function testABase64DataUrlIsReadLikeItsFile(string $name, Format $format): void
     {
         // Spec §7.2 and #460: base64 without an API of its own.
-        $xlsx = (string) file_get_contents(self::fixture('excel/sheets.xlsx'));
+        $path = self::fixture($name);
 
-        $reader = Reader::open('data://application/octet-stream;base64,' . base64_encode($xlsx));
+        $reader = Reader::open('data://application/octet-stream;base64,' . base64_encode((string) file_get_contents($path)));
 
-        self::assertSame(Format::Xlsx, $reader->format());
+        self::assertSame($format, $reader->format());
+        self::assertSame(self::everyRow(Reader::open($path)), self::everyRow($reader));
+    }
+
+    /** @return array<int, array<int, array<int, mixed>>> */
+    private static function everyRow(Reader $reader): array
+    {
+        $rows = [];
+        foreach ($reader->sheets() as $index => $sheet) {
+            $rows[$index] = iterator_to_array($sheet->rows());
+        }
+
+        return $rows;
     }
 
     public function testAUrlThatCannotSeekIsSpooledInTheTemporaryDirectory(): void
