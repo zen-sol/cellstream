@@ -15,7 +15,7 @@ Non sono decisioni aperte: sono controlli che si fanno con il codice in mano.
 | Eccezioni con `getFile()`/`getLine()` e trace | test PHPUnit (fase 7). Dal sorgente di ext-php-rs 0.16.5 un `#[php_class]` non li ha (#203); il Binding li riempie da sé ([Grilling della Fase 7](https://github.com/zen-sol/cellstream/issues/466), Q13) | `ClassBuilder` registrato nella `startup` del modulo, con handler dei getter scritti a mano dentro `run_handler` |
 | Allocatore contatore con `cargo php stubs` (ext-php-rs #523: mimalloc lo rompeva) | build dello stub (fase 7). **Fatto**: con l'allocatore su `System` il controllo dello stub di `scripts/php` passa | contatore attivo solo fuori dalla generazione dello stub |
 | Costo di `run_handler` in ext-php-rs 0.16.5 | benchmark del Binding | API già a grana di riga; si rimisura |
-| `ru_maxrss` su Windows e macOS (unità, disponibilità) | runner di `bench/` | metrica di ripiego per piattaforma |
+| `ru_maxrss` su Windows e macOS (unità, disponibilità) | runner di `bench/`, nella fase pubblica: la Fase 8 misura solo su Linux ([#522](https://github.com/zen-sol/cellstream/issues/522)) | metrica di ripiego per piattaforma |
 | `miniz_oxide` contro `zlib-rs` | `criterion` | si cambia una feature di `zip` |
 | Bailout di PHP su Windows | CI della fase pubblica | lo stato resta negli oggetti PHP comunque |
 | `rust-version` minimo imposto dalle dipendenze | primo `Cargo.toml` | si allinea la stable fissata |

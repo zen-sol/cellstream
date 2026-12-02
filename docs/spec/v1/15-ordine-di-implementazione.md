@@ -63,6 +63,13 @@ Le fasi 8–11 seguono la decisione dell'utente alla chiusura della Fase 6 ([ADR
 
 22. Generatore e runner in `bench/`, misure contro le soglie di §11 e indagine dei risultati, fuzzing dei lettori (cargo-fuzz), revisione della codebase. I risultati diventano issue: i crash del fuzzing si correggono prima del rilascio della 0.x, il resto si smista fra le fasi 9, 10 e 11. Le issue `futuro` di misura, pulizia e infrastruttura dei test sono nella milestone [Fase 8](https://github.com/zen-sol/cellstream/milestone/1).
 
+Il [Grilling della Fase 8](https://github.com/zen-sol/cellstream/issues/519) (2026-12-02) ha stabilito:
+- **Dove**: benchmark e fuzzing girano in locale in WSL2 (Ubuntu 24.04); i tempi sono indicativi, quelli che contano sono della seconda analisi (punto 24). Nessuna CI settimanale e nessun job della memoria in CI prima della fase pubblica ([#520](https://github.com/zen-sol/cellstream/issues/520), [#521](https://github.com/zen-sol/cellstream/issues/521)), Q2, Q9.
+- **Concorrenti**: OpenSpout (xlsx, ods), PhpSpreadsheet (xls) e `fgetcsv`/`fputcsv` come scatole nere, configurate dalla sola documentazione e fissate nel `composer.lock` di `bench/`; `bench/vendor/` è ignorata da git e un hook ne rifiuta la lettura (clean-room); libxl esclusa, Q3.
+- **Correzioni nella fase**: i crash del fuzzing, le soglie di memoria di §11 che falliscono e i bug della revisione della codebase, una PR per caso; le soglie di tempo mancate e il resto diventano issue delle fasi 9, 10 e 11, Q7.
+- **Issue della milestone**: si fanno [#462](https://github.com/zen-sol/cellstream/issues/462), [#463](https://github.com/zen-sol/cellstream/issues/463), [#304](https://github.com/zen-sol/cellstream/issues/304), [#446](https://github.com/zen-sol/cellstream/issues/446) e la prova con `lxml` di [#349](https://github.com/zen-sol/cellstream/issues/349); #135, #91, #66, #43, #42, #303 e #73 si misurano e si decidono con l'utente; #470 e #101 vanno nella milestone [Rilascio 0.x](https://github.com/zen-sol/cellstream/milestone/5), #50 e #269 nella Fase 11, Q1, Q12.
+- **Revisione della codebase**: l'albero intero, a moduli (xls, xlsx, ods, csv, comuni, Binding, xtask, scripts), per ciò che le review per fase non vedono: duplicazioni fra formati, codice morto, `docs/codice.md` disallineato, nomi fuori dal GLOSSARY, `unsafe` e `unwrap`. Si fa per ultima, Q8.
+
 ### Fase 9: issue `futuro` che cambiano l'API
 
 23. Le issue `futuro` che cambiano l'API pubblica del Core o del Binding (nomi, firme, comportamento promesso da §6 e §7), smistate nel grilling prima della Fase 7; dopo il rilascio sarebbero breaking change. Milestone [Fase 9](https://github.com/zen-sol/cellstream/milestone/2).
