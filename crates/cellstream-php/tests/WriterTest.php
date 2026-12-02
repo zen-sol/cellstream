@@ -7,7 +7,9 @@ namespace CellStream\Tests;
 use CellStream\CsvOptions;
 use CellStream\ErrorValue;
 use CellStream\Format;
+use CellStream\InvalidUsage;
 use CellStream\InvalidValue;
+use CellStream\LimitExceeded;
 use CellStream\Reader;
 use CellStream\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -260,6 +262,170 @@ final class WriterTest extends TestCase
         $this->expectException(\TypeError::class);
         $this->expectExceptionMessage('a value of $values has a type §7.1 does not map');
         $sheet->addRow([$value]);
+    }
+
+    #[DataProvider('workbookExtensions')]
+    public function testTheColumnWidthsOfAddSheetComeBackFromTheReader(string $extension): void
+    {
+        // Spec §5.4, §7.2: in characters, keyed by 0-based column in any
+        // order, an int as a float; 0 hides the column. 8 characters are
+        // 61 px, read back as 8.
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $writer->addSheet('S', [2 => 8, 0 => 0.0])->addRow(['x']);
+        $writer->close();
+
+        self::assertSame([0.0, null, 8.0], Reader::open($path)->firstSheet()->columnWidths());
+    }
+
+    /** @return iterable<string, array{array<mixed>, class-string<\Throwable>, string}> */
+    public static function widthsThatAreRejected(): iterable
+    {
+        yield 'a string key' => [['a' => 1.0], \TypeError::class, 'the key "a" of $columnWidths is not an int'];
+        yield 'a negative key' => [[-1 => 1.0], \ValueError::class, 'the key -1 of $columnWidths is negative'];
+        yield 'a key past the API' => [
+            [65536 => 1.0],
+            LimitExceeded::class,
+            'the key 65536 of $columnWidths is past column 65,536, the last of the API',
+        ];
+        yield 'a key past the grid' => [
+            [16384 => 1.0],
+            LimitExceeded::class,
+            'column beyond the 16,384 columns of xlsx (column XFE)',
+        ];
+        yield 'a string width' => [
+            [1 => '8'],
+            \TypeError::class,
+            'the value of the key 1 of $columnWidths is not an int or a float',
+        ];
+        yield 'a width past 255' => [
+            [1 => 256],
+            InvalidValue::class,
+            'column width 256 is not a number of characters from 0 to 255 (column B)',
+        ];
+    }
+
+    /**
+     * @param array<mixed> $widths
+     * @param class-string<\Throwable> $class
+     */
+    #[DataProvider('widthsThatAreRejected')]
+    public function testARejectedColumnWidthLeavesTheWriterUsable(array $widths, string $class, string $message): void
+    {
+        // Spec §5.4, §7.2 (Q6): none of them poisons; no Sheet starts.
+        $path = self::temporary('xlsx');
+        $writer = Writer::create($path);
+        try {
+            // @phpstan-ignore argument.type
+            $writer->addSheet('S', $widths);
+            self::fail('no exception');
+        } catch (\Throwable $e) {
+            self::assertSame([$class, $message], [$e::class, $e->getMessage()]);
+        }
+        $writer->addSheet('S')->addRow(['x']);
+        $writer->close();
+
+        self::assertSame([1 => ['x']], iterator_to_array(Reader::open($path)->sheet('S')->rows()));
+    }
+
+    public function testAtWritesTheRowNumberedFrom1(): void
+    {
+        // Spec §7.2: at: is the row number from 1; without it, the row after
+        // the last one written; the rows skipped are empty records (§9.4).
+        $path = self::temporary('csv');
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        $sheet->addRow(['a'], at: 3);
+        $sheet->addRow(['b']);
+        $sheet->addRow(['c'], at: 6);
+        $writer->close();
+
+        self::assertSame("\r\n\r\na\r\nb\r\n\r\nc\r\n", file_get_contents($path));
+    }
+
+    /** @return iterable<string, array{string, int, class-string<\Throwable>, string}> */
+    public static function rowsThatAreRejected(): iterable
+    {
+        yield 'not after the last' => [
+            'csv',
+            2,
+            InvalidUsage::class,
+            "rows must be written in increasing order (sheet 'S', row 2)",
+        ];
+        yield 'row 0' => ['csv', 0, \ValueError::class, 'at: 0 is not a row number from 1'];
+        yield 'past the API' => [
+            'csv',
+            (1 << 32) + 1,
+            LimitExceeded::class,
+            'at: 4294967297 is past row 4,294,967,296, the last of the API',
+        ];
+        yield 'past the grid' => [
+            'xls',
+            65537,
+            LimitExceeded::class,
+            "row beyond the 65,536 rows of xls (sheet 'S', row 65537)",
+        ];
+    }
+
+    /** @param class-string<\Throwable> $class */
+    #[DataProvider('rowsThatAreRejected')]
+    public function testARejectedAtLeavesTheWriterUsable(string $extension, int $at, string $class, string $message): void
+    {
+        // Spec §7.2 (Q6, 7.13c user decisions): InvalidUsage for at: not
+        // strictly increasing, \ValueError below 1, LimitExceeded past the
+        // grid; none of them poisons, and the next row follows the last one.
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        $sheet->addRow(['first'], at: 2);
+        try {
+            $sheet->addRow(['x'], at: $at);
+            self::fail('no exception');
+        } catch (\Throwable $e) {
+            self::assertSame([$class, $message], [$e::class, $e->getMessage()]);
+        }
+        $sheet->addRow(['next']);
+        $writer->close();
+
+        $rows = Reader::open($path, format: Format::from($extension))->firstSheet()->rows();
+        self::assertSame([2 => ['first'], 3 => ['next']], iterator_to_array($rows));
+    }
+
+    /** @return iterable<string, array{array<mixed>, class-string<\Throwable>, string}> */
+    public static function keysThatAreNoColumn(): iterable
+    {
+        yield 'a string' => [['a' => 1], \TypeError::class, 'the key "a" of $values is not an int'];
+        yield 'a negative int' => [[-1 => 1], \ValueError::class, 'the key -1 of $values is negative'];
+        yield 'past the API' => [
+            [65536 => 1],
+            LimitExceeded::class,
+            'the key 65536 of $values is past column 65,536, the last of the API',
+        ];
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @param class-string<\Throwable> $class
+     */
+    #[DataProvider('keysThatAreNoColumn')]
+    public function testAKeyOfValuesThatIsNoColumnLeavesTheWriterUsable(array $values, string $class, string $message): void
+    {
+        // Spec §7.2 (Q6): \TypeError, \ValueError and LimitExceeded, none
+        // of them poisoning; the row is not written.
+        $path = self::temporary('csv');
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        try {
+            // @phpstan-ignore argument.type
+            $sheet->addRow($values);
+            self::fail('no exception');
+        } catch (\Throwable $e) {
+            self::assertSame([$class, $message], [$e::class, $e->getMessage()]);
+        }
+        $sheet->addRow(['next']);
+        $writer->close();
+
+        self::assertSame("next\r\n", file_get_contents($path));
     }
 
     public function testAWriterComesOnlyFromCreate(): void
