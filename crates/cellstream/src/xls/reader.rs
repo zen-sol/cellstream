@@ -226,7 +226,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Corrupt`] if the Sheet does not start with the BOF of
     ///   a worksheet;
     /// - [`ErrorKind::Io`] if reading the source fails.
-    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
+    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<usize> {
         self.poisoned.check()?;
         let index = find_sheet(&self.sheets, sheet.into())?;
         self.selected = None;
@@ -238,7 +238,7 @@ impl<R: Read + Seek> Reader<R> {
         if opened.is_ok() {
             self.selected = Some(index);
         }
-        self.poisoned.record(opened)
+        self.poisoned.record(opened).map(|()| index)
     }
 
     fn open_sheet(&mut self, index: usize) -> Result<()> {

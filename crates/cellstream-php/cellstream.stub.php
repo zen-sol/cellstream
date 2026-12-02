@@ -230,6 +230,33 @@ final class Reader
     public function sheetNames(): array {}
 
     /**
+     * Chooses a Sheet by its 0-based index or by its name: the exact name
+     * wins, then the first equal regardless of case. Only the Sheet chosen
+     * last can be read.
+     *
+     * @param string|int $nameOrIndex
+     * @throws Exception an `InvalidUsage` when there is no such Sheet
+     */
+    public function sheet(mixed $nameOrIndex): Sheet {}
+
+    /**
+     * Chooses the first Sheet, as `sheet(0)`.
+     *
+     * @throws Exception
+     */
+    public function firstSheet(): Sheet {}
+
+    /**
+     * The Sheets in their order, keyed by their 0-based index, each chosen
+     * when the iteration reaches it. It behaves as a generator: `rewind()`
+     * after `next()` throws `InvalidUsage`.
+     *
+     * @return \Iterator<int, Sheet>
+     * @throws Exception
+     */
+    public function sheets(): Sheets {}
+
+    /**
      * The Document Properties, with the dates in UTC.
      *
      * @throws Exception a `CorruptWorkbook` for broken properties, which leaves the Reader usable
@@ -242,6 +269,48 @@ final class Reader
      * closes silently.
      */
     public function close(): void {}
+}
+
+/** A Sheet chosen on a Reader, from `sheet()`, `firstSheet()` or `sheets()`. */
+final class Sheet
+{
+    public readonly string $name;
+
+    /** The 0-based position among the Sheets of the Workbook. */
+    public readonly int $index;
+
+    public readonly SheetVisibility $visibility;
+
+    /** Not callable: it throws an `\Exception`. */
+    public function __construct() {}
+}
+
+/**
+ * The iterator of `Reader::sheets()`: not part of the API, which promises an
+ * `\Iterator` only.
+ *
+ * @internal
+ * @implements \Iterator<int, Sheet>
+ */
+final class Sheets implements \Iterator
+{
+    /** Not callable: it throws an `\Exception`. */
+    public function __construct() {}
+
+    /** @throws Exception */
+    public function current(): mixed {}
+
+    /** @throws Exception */
+    public function key(): ?int {}
+
+    /** @throws Exception */
+    public function next(): void {}
+
+    /** @throws Exception an `InvalidUsage` after `next()` */
+    public function rewind(): void {}
+
+    /** @throws Exception */
+    public function valid(): bool {}
 }
 
 /**

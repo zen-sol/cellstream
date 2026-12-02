@@ -683,8 +683,9 @@ fn excel_xls_sheets_are_listed() {
             ("corner".to_owned(), visible),
         ]
     );
-    reader.select_sheet("CORNER").unwrap();
-    reader.select_sheet(2).unwrap();
+    // Spec §6: the index of the chosen Sheet, for a name in any case too.
+    assert_eq!(reader.select_sheet("CORNER").unwrap(), 6);
+    assert_eq!(reader.select_sheet(2).unwrap(), 2);
 }
 
 // Spec §9.1, §10.2: `excel-07-shared-strings.xlsx`, written by the phase 2

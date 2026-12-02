@@ -130,11 +130,11 @@ impl<R: Read> Reader<R> {
     ///
     /// [`ErrorKind::Usage`] for no such Sheet, or if an earlier error
     /// poisoned the Reader.
-    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
+    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<usize> {
         self.poisoned.check()?;
-        find_sheet(&self.sheets, sheet.into())?;
+        let index = find_sheet(&self.sheets, sheet.into())?;
         self.selected = true;
-        Ok(())
+        Ok(index)
     }
 
     /// The next record with a non-empty field, lent until the next call;

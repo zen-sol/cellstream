@@ -6,21 +6,25 @@
 )]
 
 use std::fs::File;
+use std::io::{Read, Seek};
 
-use cellstream::ReadOptions;
+use cellstream::{ReadOptions, SheetSelector};
+use ext_php_rs::convert::{FromZvalMut, IntoZval};
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
+use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
 
 use crate::enums::Format;
+use crate::sheet::Sheet;
 use crate::stream::{self, Target};
 use crate::values::{Bytes, CsvOptions, DocumentProperties};
 use crate::{exception, ini};
 
 /// Adds the classes of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module.class::<Reader>()
+    module.class::<Reader>().class::<Sheets>()
 }
 
 /// A Workbook open for Streaming Read.
@@ -134,6 +138,43 @@ impl Reader {
         sheets.map_err(|e| exception::throw(&e))
     }
 
+    /// Chooses the Sheet `$nameOrIndex`: the exact name wins, then the first
+    /// name equal regardless of case (§6). The Sheet chosen before can no
+    /// longer be read (§7.2).
+    fn sheet(&mut self, nameOrIndex: SheetKey) -> PhpResult<Sheet> {
+        let name;
+        let selector = match nameOrIndex {
+            SheetKey::Index(index) => {
+                SheetSelector::Index(usize::try_from(index).map_err(|_| {
+                    exception::usage(&format!("the Workbook has no Sheet at index {index}"))
+                })?)
+            }
+            SheetKey::Name(bytes) => {
+                // A name that is not UTF-8 matches no Sheet, as the Core says.
+                name = String::from_utf8_lossy(&bytes.0).into_owned();
+                SheetSelector::Name(&name)
+            }
+        };
+        self.choose(selector)
+    }
+
+    /// Chooses the first Sheet, as `sheet(0)`.
+    fn first_sheet(&mut self) -> PhpResult<Sheet> {
+        self.choose(SheetSelector::Index(0))
+    }
+
+    /// The Sheets in their order, keyed by index, each chosen when the
+    /// iteration reaches it (§7.2).
+    fn sheets(self_: &mut ZendClassObject<Self>) -> PhpResult<Sheets> {
+        self_.reader.as_ref().ok_or_else(closed)?;
+        Ok(Sheets {
+            reader: self_.into_zval(false)?,
+            next: 0,
+            current: None,
+            moved: false,
+        })
+    }
+
     /// The Document Properties of the Workbook.
     fn properties(&mut self) -> PhpResult<DocumentProperties> {
         let reader = self.reader.as_mut().ok_or_else(closed)?;
@@ -146,6 +187,116 @@ impl Reader {
     fn close(&mut self) {
         self.reader = None;
     }
+}
+
+impl Reader {
+    /// Chooses the Sheet of `selector`.
+    fn choose(&mut self, selector: SheetSelector<'_>) -> PhpResult<Sheet> {
+        let reader = self.reader.as_mut().ok_or_else(closed)?;
+        each!(reader, reader => select(reader, selector)).map_err(|e| exception::throw(&e))
+    }
+
+    /// The number of Sheets.
+    fn sheet_count(&mut self) -> PhpResult<usize> {
+        let reader = self.reader.as_mut().ok_or_else(closed)?;
+        each!(reader, reader => reader.sheets().map(<[_]>::len)).map_err(|e| exception::throw(&e))
+    }
+}
+
+/// The `\Iterator` of `sheets()`, which behaves as a generator (Q2): it
+/// chooses each Sheet when it gets there, and cannot go back.
+#[php_class]
+#[php(name = "CellStream\\Sheets")]
+#[php(flags = ClassFlags::Final)]
+#[php(implements(ce = ce::iterator, stub = "\\Iterator"))]
+pub struct Sheets {
+    /// The `CellStream\Reader`, which this keeps alive.
+    reader: Zval,
+    /// The index of the Sheet to choose next.
+    next: usize,
+    /// The Sheet chosen last with its index; `None` before the start and at
+    /// the end.
+    current: Option<(i64, Zval)>,
+    /// Whether `next()` went past the first Sheet.
+    moved: bool,
+}
+
+impl Sheets {
+    /// Chooses the first Sheet, once.
+    fn start(&mut self) -> PhpResult<()> {
+        if self.next == 0 {
+            self.advance()
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Chooses the next Sheet, or ends.
+    fn advance(&mut self) -> PhpResult<()> {
+        let reader = <&mut ZendClassObject<Reader>>::from_zval_mut(&mut self.reader)
+            .ok_or("the Reader of the iteration is gone")?;
+        self.current = None;
+        if self.next < reader.sheet_count()? {
+            let sheet = reader.choose(SheetSelector::Index(self.next))?;
+            let index = i64::try_from(self.next).unwrap_or(i64::MAX);
+            self.current = Some((index, sheet.into_zval(false)?));
+        }
+        self.next += 1;
+        Ok(())
+    }
+}
+
+#[php_impl]
+impl Sheets {
+    fn current(&mut self) -> PhpResult<Option<Zval>> {
+        self.start()?;
+        Ok(self
+            .current
+            .as_ref()
+            .map(|(_, sheet)| sheet.shallow_clone()))
+    }
+
+    fn key(&mut self) -> PhpResult<Option<i64>> {
+        self.start()?;
+        Ok(self.current.as_ref().map(|&(index, _)| index))
+    }
+
+    fn next(&mut self) -> PhpResult<()> {
+        self.start()?;
+        self.moved = true;
+        self.advance()
+    }
+
+    fn rewind(&mut self) -> PhpResult<()> {
+        if self.moved {
+            return Err(exception::usage("the iteration cannot go back"));
+        }
+        self.start()
+    }
+
+    fn valid(&mut self) -> PhpResult<bool> {
+        self.start()?;
+        Ok(self.current.is_some())
+    }
+}
+
+/// The `string|int $nameOrIndex` of `sheet()`, which ext-php-rs declares
+/// `mixed`: another type is a `\TypeError`.
+#[derive(ZvalConvert)]
+enum SheetKey {
+    Index(i64),
+    Name(Bytes),
+}
+
+/// Chooses the Sheet of `selector` on `reader`.
+fn select<R: Read + Seek>(
+    reader: &mut cellstream::Reader<R>,
+    selector: SheetSelector<'_>,
+) -> cellstream::Result<Sheet> {
+    let index = reader.select_sheet(selector)?;
+    let sheets = reader.sheets()?;
+    // `select_sheet` gives the index of one of `sheets`.
+    Ok(Sheet::new(&sheets[index], index))
 }
 
 /// The `InvalidUsage` of every method but `close()` after `close()` (Q8).
