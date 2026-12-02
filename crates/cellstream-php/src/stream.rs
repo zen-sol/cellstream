@@ -11,7 +11,8 @@ use std::ptr::{self, NonNull};
 
 use ext_php_rs::ffi::{self, php_stream, zend_off_t, zend_resource};
 use ext_php_rs::prelude::*;
-use ext_php_rs::zend::ce;
+
+use crate::exception;
 
 /// A `$path` of `Reader::open` or `Writer::create`.
 pub enum Target {
@@ -28,13 +29,8 @@ pub enum Target {
 ///
 /// `\ValueError` for a NUL byte, as `fopen()`.
 pub fn target(path: Vec<u8>) -> PhpResult<Target> {
-    let path = CString::new(path).map_err(|_| {
-        PhpException::new(
-            "$path must not contain any null bytes".into(),
-            0,
-            ce::value_error(),
-        )
-    })?;
+    let path = CString::new(path)
+        .map_err(|_| exception::value_error("$path must not contain any null bytes"))?;
     let bytes = path.as_bytes();
     // The characters of a scheme for PHP's php_stream_locate_url_wrapper.
     let scheme = bytes

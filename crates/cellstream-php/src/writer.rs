@@ -14,14 +14,12 @@ use std::path::Path;
 use cellstream::{CellInput, CellRange, ErrorKind, StyleId, Value, WriteOptions};
 use ext_php_rs::convert::{FromZval, FromZvalMut, IntoZval};
 use ext_php_rs::error::php_error;
-use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{ClassFlags, ErrorType};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, ZendObject, Zval};
-use ext_php_rs::zend::{ClassEntry, ce};
+use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, Zval};
 
 use crate::enums::{Format, StyleFidelity};
-use crate::exception::Poison;
+use crate::exception::{OrThrow, Poison, type_error, value_error};
 use crate::stream::{self, Stream, Target};
 use crate::style::Style;
 use crate::values::{self, Bytes, Cell, CsvOptions, DocumentProperties, ErrorValue, Object};
@@ -101,19 +99,14 @@ impl Writer {
         };
         let sink = match stream::target(path.0)? {
             Target::Path(path) => {
-                let path = stream::allowed_path(path).map_err(|e| exception::io(&e))?;
+                let path = stream::allowed_path(path).or_throw()?;
                 let options = options.format(format(&path)?);
-                Sink::File(
-                    cellstream::create_path(&path, options).map_err(|e| exception::throw(&e))?,
-                )
+                Sink::File(cellstream::create_path(&path, options).or_throw()?)
             }
             Target::Url(url) => {
                 let format = format(Path::new(&*url.to_string_lossy()))?;
-                let stream = Stream::open(&url, c"wb").map_err(|e| exception::io(&e))?;
-                Sink::Stream(
-                    cellstream::Writer::create(stream, format, options)
-                        .map_err(|e| exception::throw(&e))?,
-                )
+                let stream = Stream::open(&url, c"wb").or_throw()?;
+                Sink::Stream(cellstream::Writer::create(stream, format, options).or_throw()?)
             }
         };
         Ok(Self {
@@ -146,7 +139,7 @@ impl Writer {
                 )]
                 let width = width.double().or_else(|| width.long().map(|w| w as f64));
                 let width = width.ok_or_else(|| {
-                    type_error(&format!(
+                    type_error(format!(
                         "the value of the key {column} of $columnWidths is not an int or a float"
                     ))
                 })?;
@@ -154,8 +147,7 @@ impl Writer {
             }
             let Bytes(name) = name;
             let name = utf8(&name, "the name of a Sheet")?;
-            each!(sink, sink => sink.start_sheet(name, &widths))
-                .map_err(|e| exception::throw(&e))?;
+            each!(sink, sink => sink.start_sheet(name, &widths)).or_throw()?;
             writer.next_row = 0;
             writer.sheets += 1;
             Ok(writer.sheets)
@@ -250,8 +242,7 @@ impl Writer {
             return Ok(id);
         }
         let core = style.get()?.write()?;
-        let id =
-            each!(self.sink()?, sink => sink.add_style(core)).map_err(|e| exception::throw(&e))?;
+        let id = each!(self.sink()?, sink => sink.add_style(core)).or_throw()?;
         self.styles.insert(key, (style.clone(), id));
         Ok(id)
     }
@@ -296,10 +287,10 @@ impl SheetWriter {
             let range = String::from_utf8_lossy(&range)
                 .parse::<CellRange>()
                 .map_err(|error| match error.kind() {
-                    ErrorKind::Usage => PhpException::new(error.to_string(), 0, ce::value_error()),
+                    ErrorKind::Usage => value_error(error.to_string()),
                     _ => exception::throw(&error),
                 })?;
-            each!(sink, sink => sink.merge_cells(range)).map_err(|e| exception::throw(&e))
+            each!(sink, sink => sink.merge_cells(range)).or_throw()
         })
     }
 }
@@ -313,11 +304,7 @@ fn add_row(
 ) -> PhpResult<()> {
     let at = match at {
         Some(at) if at < 1 => {
-            return Err(PhpException::new(
-                format!("at: {at} is not a row number from 1"),
-                0,
-                ce::value_error(),
-            ));
+            return Err(value_error(format!("at: {at} is not a row number from 1")));
         }
         Some(at) => Some(u32::try_from(at - 1).map_err(|_| {
             exception::limit_exceeded(&format!(
@@ -350,7 +337,7 @@ fn add_row(
         })
         .collect::<PhpResult<Vec<_>>>()?;
     let sink = writer.sink()?;
-    each!(sink, sink => sink.add_row(row, cells, row_style)).map_err(|e| exception::throw(&e))?;
+    each!(sink, sink => sink.add_row(row, cells, row_style)).or_throw()?;
     writer.next_row = u64::from(row) + 1;
     Ok(())
 }
@@ -374,16 +361,12 @@ impl SheetWriter {
 /// The 0-based column of `key`, a key of the array `array` (§7.2, Q6).
 fn column(key: &ArrayKey<'_>, array: &str) -> PhpResult<u16> {
     let &ArrayKey::Long(key) = key else {
-        return Err(type_error(&format!(
+        return Err(type_error(format!(
             "the key \"{key}\" of {array} is not an int"
         )));
     };
     if key < 0 {
-        return Err(PhpException::new(
-            format!("the key {key} of {array} is negative"),
-            0,
-            ce::value_error(),
-        ));
+        return Err(value_error(format!("the key {key} of {array} is negative")));
     }
     u16::try_from(key).map_err(|_| {
         exception::limit_exceeded(&format!(
@@ -432,21 +415,15 @@ fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
         Ok(Value::Bool(flag))
     } else if let Some(error) = <&ErrorValue>::from_zval(value) {
         Ok(Value::Error(error.into()))
-    } else if let Some(date) = instance_of(value, "DateTimeInterface") {
+    } else if let Some(date) = values::instance_of(value, "DateTimeInterface") {
         values::date_time_of(date).map(Value::DateTime)
-    } else if let Some(interval) = instance_of(value, "DateInterval") {
+    } else if let Some(interval) = values::instance_of(value, "DateInterval") {
         values::duration_of(interval).map(Value::Duration)
     } else {
         Err(type_error(
             "a value of $values has a type §7.1 does not map",
         ))
     }
-}
-
-/// The object of `value` if it is a `class`.
-fn instance_of<'a>(value: &'a Zval, class: &str) -> Option<&'a ZendObject> {
-    let class = ClassEntry::try_find(class)?;
-    value.object().filter(|object| object.instance_of(class))
 }
 
 /// `bytes` as text, or the `InvalidValue` of `what` that is not UTF-8
@@ -459,14 +436,6 @@ fn utf8<'a>(bytes: &'a [u8], what: &str) -> PhpResult<&'a str> {
 /// The File Format the extension of `path` names (§7.2).
 fn format_of(path: &Path) -> PhpResult<cellstream::Format> {
     cellstream::Format::from_path(path).ok_or_else(|| {
-        PhpException::new(
-            "the extension of $path names no Format: declare it with $format".into(),
-            0,
-            ce::value_error(),
-        )
+        value_error("the extension of $path names no Format: declare it with $format")
     })
-}
-
-fn type_error(message: &str) -> PhpException {
-    PhpException::new(message.into(), 0, ce::type_error())
 }
