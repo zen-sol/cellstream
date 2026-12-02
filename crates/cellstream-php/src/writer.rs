@@ -18,6 +18,7 @@ use ext_php_rs::flags::{ClassFlags, ErrorType};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, Zval};
 
+use crate::dates;
 use crate::enums::{Format, StyleFidelity};
 use crate::exception::{OrThrow, Poison, type_error, value_error};
 use crate::stream::{self, Stream, Target};
@@ -416,9 +417,9 @@ fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
     } else if let Some(error) = <&ErrorValue>::from_zval(value) {
         Ok(Value::Error(error.into()))
     } else if let Some(date) = values::instance_of(value, "DateTimeInterface") {
-        values::date_time_of(date).map(Value::DateTime)
+        dates::date_time_of(date).map(Value::DateTime)
     } else if let Some(interval) = values::instance_of(value, "DateInterval") {
-        values::duration_of(interval).map(Value::Duration)
+        dates::duration_of(interval).map(Value::Duration)
     } else {
         Err(type_error(
             "a value of $values has a type §7.1 does not map",

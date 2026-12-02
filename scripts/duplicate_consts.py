@@ -23,6 +23,9 @@ ALLOWED = {
     # chance, tuned one by one (spec §10.1).
     "ENTRY_ESTIMATE", "ENTRY_OVERHEAD", "SHEET_ESTIMATE", "MASTER_ESTIMATE",
     "RANGE_ESTIMATE", "CACHE_ENTRY_OVERHEAD",
+    # The associated constant that IntoZval of ext-php-rs requires of each
+    # type, without a default.
+    "NULLABLE",
 }
 
 # The copies already there when the check was added (phase 6 retro), to be
