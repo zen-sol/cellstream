@@ -21,7 +21,7 @@ use ext_php_rs::zend::{ClassEntry, ce};
 use crate::enums::Format;
 use crate::exception::Poison;
 use crate::stream::{self, Stream, Target};
-use crate::values::{self, Bytes, CsvOptions, DocumentProperties, ErrorValue};
+use crate::values::{self, Bytes, Cell, CsvOptions, DocumentProperties, ErrorValue};
 use crate::{exception, ini};
 
 /// Adds the classes of this module.
@@ -231,7 +231,7 @@ impl SheetWriter {
         };
         let mut cells = Vec::with_capacity(values.len());
         for (key, value) in values {
-            cells.push((column(&key, "$values")?, CellInput::new(value_of(value)?)));
+            cells.push((column(&key, "$values")?, input_of(value)?));
         }
         cells.sort_by_key(|&(column, _)| column);
         let writer = <&mut ZendClassObject<Writer>>::from_zval_mut(&mut self.writer)
@@ -268,6 +268,19 @@ fn column(key: &ArrayKey<'_>, array: &str) -> PhpResult<u16> {
         exception::limit_exceeded(&format!(
             "the key {key} of {array} is past column 65,536, the last of the API"
         ))
+    })
+}
+
+/// The Cell of the PHP `value`, a `Cell` or a value of §7.1.
+fn input_of(value: &Zval) -> PhpResult<CellInput<'_>> {
+    let Some(cell) = <&Cell>::from_zval(value.dereference()) else {
+        return Ok(CellInput::new(value_of(value)?));
+    };
+    let (value, formula) = cell.written();
+    let input = CellInput::new(value_of(value)?);
+    Ok(match formula {
+        Some(formula) => input.with_formula(formula),
+        None => input,
     })
 }
 

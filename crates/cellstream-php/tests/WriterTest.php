@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\Cell;
 use CellStream\CsvOptions;
 use CellStream\DocumentProperties;
 use CellStream\ErrorValue;
@@ -289,6 +290,26 @@ final class WriterTest extends TestCase
     {
         yield 'an array' => [[1]];
         yield 'an object' => [new \stdClass()];
+        yield 'a Cell in a Cell' => [new Cell(new Cell(1))];
+    }
+
+    #[DataProvider('workbookExtensions')]
+    public function testACellWritesItsValueAndItsFormula(string $extension): void
+    {
+        // Spec §5.2, §7: the value of a Cell with a Formula is its Cached
+        // Result.
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow([new Cell('plain'), new Cell(42, formula: '=6*7'), 'next']);
+        $writer->close();
+
+        [$plain, $formula, $next] = Reader::open($path)->firstSheet()->cells()->current();
+
+        self::assertSame('plain', $plain?->value);
+        self::assertFalse($plain->hasFormula);
+        self::assertSame(42, $formula?->value);
+        self::assertSame('=6*7', $formula->formula);
+        self::assertSame('next', $next?->value);
     }
 
     #[DataProvider('valuesWithoutAMapping')]

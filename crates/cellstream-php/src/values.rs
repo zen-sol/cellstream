@@ -55,6 +55,12 @@ impl Cell {
         }
     }
 
+    /// The value and the Formula to write; a Formula without text, read and
+    /// written back, leaves only the value.
+    pub fn written(&self) -> (&Zval, Option<&str>) {
+        (&self.value, self.formula.as_deref())
+    }
+
     /// Gives a Cell read its Style.
     pub fn set_style(&mut self, style: Object<Style>) {
         self.style = Some(style);
