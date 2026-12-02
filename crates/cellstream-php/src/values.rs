@@ -53,6 +53,11 @@ impl Cell {
             style: None,
         }
     }
+
+    /// Gives a Cell read its Style.
+    pub fn set_style(&mut self, style: Object<Style>) {
+        self.style = Some(style);
+    }
 }
 
 #[php_impl]

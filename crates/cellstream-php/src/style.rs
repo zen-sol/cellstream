@@ -42,6 +42,71 @@ pub struct Style {
     number_format: Option<String>,
 }
 
+impl Style {
+    /// The Style of the Core as a PHP object, `None` for the default (§7.2).
+    ///
+    /// # Errors
+    ///
+    /// When PHP cannot create an object.
+    pub fn read(style: &cellstream::Style) -> PhpResult<Option<Object<Self>>> {
+        if *style == cellstream::Style::default() {
+            return Ok(None);
+        }
+        let font = &style.font;
+        let font = if *font == cellstream::Font::default() {
+            None
+        } else {
+            Some(Object::new(Font {
+                name: font.name.clone(),
+                size: font.size,
+                bold: font.bold,
+                italic: font.italic,
+                underline: font.underline.map(Into::into),
+                strikethrough: font.strikethrough,
+                color: font.color.map(|color| color.to_string()),
+            })?)
+        };
+        let borders = style.borders;
+        let borders = if borders == cellstream::Borders::default() {
+            None
+        } else {
+            Some(Object::new(Borders {
+                top: Border::read(borders.top)?,
+                right: Border::read(borders.right)?,
+                bottom: Border::read(borders.bottom)?,
+                left: Border::read(borders.left)?,
+            })?)
+        };
+        Ok(Some(Object::new(Self {
+            font,
+            fill: style.fill.map(|color| color.to_string()),
+            borders,
+            h_align: style.h_align.map(Into::into),
+            v_align: style.v_align.map(Into::into),
+            wrap_text: style.wrap_text,
+            shrink_to_fit: style.shrink_to_fit,
+            rotation: style.rotation.map(i64::from),
+            vertical_text: style.vertical_text,
+            locked: style.locked,
+            hidden: style.hidden,
+            number_format: style.number_format.clone(),
+        })?))
+    }
+}
+
+impl Border {
+    /// A Border of the Core as a PHP object.
+    fn read(border: Option<cellstream::Border>) -> PhpResult<Option<Object<Self>>> {
+        let Some(border) = border else {
+            return Ok(None);
+        };
+        Ok(Some(Object::new(Self {
+            style: border.style.into(),
+            color: border.color.map(|color| color.to_string()),
+        })?))
+    }
+}
+
 #[php_impl]
 impl Style {
     #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]

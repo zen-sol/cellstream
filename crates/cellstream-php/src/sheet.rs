@@ -7,7 +7,7 @@
 
 use std::borrow::Cow;
 
-use cellstream::{DateTime, RowRef, Value};
+use cellstream::{DateTime, RowRef, StyleId, Value};
 use ext_php_rs::convert::{FromZvalMut, IntoZval};
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -208,14 +208,17 @@ impl Rows {
 }
 
 /// A row of the Core as a PHP list from column A, empty for a row that
-/// `skipEmptyRows` leaves out.
-pub type RowOf = fn(&RowRef<'_>) -> PhpResult<Vec<Zval>>;
+/// `skipEmptyRows` leaves out. Each `Cell` of the list goes in `styles` with
+/// its position and its `StyleId`, for the Reader to give it its Style once
+/// the row of the Core is gone.
+pub type RowOf = fn(&RowRef<'_>, styles: &mut Vec<(usize, StyleId)>) -> PhpResult<Vec<Zval>>;
 
 /// The Cells of `row` as `Cell`, `null` in a column without one (§7.2).
-fn cells(row: &RowRef<'_>) -> PhpResult<Vec<Zval>> {
+fn cells(row: &RowRef<'_>, styles: &mut Vec<(usize, StyleId)>) -> PhpResult<Vec<Zval>> {
     let mut cells = Vec::new();
     for (column, cell) in row.cells() {
         cells.resize_with(usize::from(column), Zval::null);
+        styles.push((cells.len(), cell.style()));
         let formula = cell.formula().map(Cow::into_owned);
         let cell = Cell::read(value(&cell.value())?, formula, cell.has_formula());
         cells.push(cell.into_zval(false)?);
@@ -225,7 +228,7 @@ fn cells(row: &RowRef<'_>) -> PhpResult<Vec<Zval>> {
 
 /// The Values of `row` as PHP values from column A, without the Empty ones
 /// at the end (§7.2).
-fn values(row: &RowRef<'_>) -> PhpResult<Vec<Zval>> {
+fn values(row: &RowRef<'_>, _: &mut Vec<(usize, StyleId)>) -> PhpResult<Vec<Zval>> {
     let mut values = Vec::new();
     for (column, cell) in row.cells() {
         values.resize_with(usize::from(column), Zval::null);
