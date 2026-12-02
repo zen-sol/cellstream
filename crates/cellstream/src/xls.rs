@@ -32,7 +32,8 @@ use self::formula::compile;
 pub(crate) use self::formula::{FormulaContext, FormulaMasters};
 use self::links::Links;
 pub use self::reader::Reader;
-use self::record::{Record, kind, xl_unicode_string};
+pub(crate) use self::record::kind;
+use self::record::{Record, xl_unicode_string};
 use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
 use self::sst::SharedStrings;
 use self::styles::{Styles, XfLookup};
@@ -46,13 +47,11 @@ use crate::serial::{date_serial, date_time_serial, duration_serial};
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::temp_file;
+use crate::value::MAX_STRING_UNITS;
 use crate::{
     CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, HAlign, Location, Result,
     Style, StyleId, Value, WriteOptions,
 };
-
-/// The most UTF-16 code units in a String (spec §9.2).
-const MAX_STRING_UNITS: usize = 32_767;
 
 /// The function that renames the output of
 /// [`create_path`](crate::create_path) at `finish`.

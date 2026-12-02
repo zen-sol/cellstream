@@ -10,10 +10,12 @@
 use std::collections::HashMap;
 
 use super::record::{Record, kind, short_xl_unicode_string, xl_unicode_string};
+use super::stylesheet::{FIRST_PALETTE_ICV, ICV_FONT_AUTO};
 use crate::color::DEFAULT_PALETTE;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::number_format::FIRST_CUSTOM_FORMAT;
+use crate::style::MAX_FONT_NAME;
 use crate::{
     BorderStyle, Color, Error, ErrorKind, Font, HAlign, Result, Style, StyleFidelity, StyleId,
     Underline, VAlign, number_format,
@@ -25,8 +27,6 @@ const MAX_FONTS: usize = 510;
 const MAX_CUSTOM_FORMATS: usize = 210;
 /// [MS-XLS] 2.4.353 XFCRC: 4,050 XF records, 16 of them fixed.
 const MAX_CELL_XFS: usize = 4_034;
-/// [MS-XLS] 2.5.240, 2.4.122 Font.fontName: 1 to 31 characters.
-const MAX_FONT_NAME: usize = 31;
 /// [MS-XLS] 2.4.122 Font.dyHeight: 20 to 8191 twips.
 const FONT_HEIGHT: std::ops::RangeInclusive<u16> = 20..=8191;
 
@@ -34,14 +34,9 @@ const FONT_HEIGHT: std::ops::RangeInclusive<u16> = 20..=8191;
 const DEFAULT_FONT: &str = "Arial";
 const DEFAULT_HEIGHT: u16 = 200;
 
-/// [MS-XLS] 2.5.163 `IcvFont`: the automatic font colour.
-const ICV_FONT_AUTO: u16 = 0x7FFF;
 /// [MS-XLS] 2.5.164 `IcvXF`: default foreground and background.
 const ICV_FOREGROUND: u8 = 0x40;
 const ICV_BACKGROUND: u8 = 0x41;
-/// [MS-XLS] 2.5.161: palette colours are 0x08 to 0x3F.
-const FIRST_PALETTE_ICV: u8 = 0x08;
-const PALETTE_SIZE: usize = 56;
 
 /// The 8 Format records the Globals Substream needs at least ([MS-XLS]
 /// 2.1.7.20.3), on the locale-dependent identifiers 5–8 and 41–44, written
@@ -467,7 +462,7 @@ impl Colors<'_> {
         if let Some(slot) = palette.position(|c| *c == color) {
             return Ok(slot_icv(slot));
         }
-        if used < PALETTE_SIZE {
+        if used < DEFAULT_PALETTE.len() {
             self.new.push(color);
             return Ok(slot_icv(used));
         }
@@ -557,7 +552,7 @@ pub(crate) enum XfLookup {
 }
 
 fn slot_icv(slot: usize) -> u8 {
-    FIRST_PALETTE_ICV + u8::try_from(slot).unwrap_or(0)
+    u8::try_from(usize::from(FIRST_PALETTE_ICV) + slot).unwrap_or(0)
 }
 
 /// The slot of the colour of `palette` nearest to `color`, by Euclidean

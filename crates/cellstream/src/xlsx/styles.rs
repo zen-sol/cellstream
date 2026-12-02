@@ -16,6 +16,7 @@ use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::number_format::{self, FIRST_CUSTOM_FORMAT};
 use crate::number_text::number_text;
+use crate::style::MAX_FONT_NAME;
 use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
 use crate::{
@@ -29,9 +30,6 @@ const MAX_CELL_XFS: usize = 65_430;
 /// [MS-OI29500] 2.1.713 (Part 1 §18.8.31): at most 206 custom Number
 /// Formats besides the built-in ones.
 const MAX_CUSTOM_FORMATS: usize = 206;
-/// [MS-OI29500] 2.1.711 (Part 1 §18.8.29): font names of 1 to 31
-/// characters.
-const MAX_FONT_NAME: usize = 31;
 /// The font sizes Excel accepts, in points (spec §9.1).
 const FONT_SIZES: std::ops::RangeInclusive<f64> = 1.0..=409.0;
 /// The Normal font of every Workbook written (spec §5.4).

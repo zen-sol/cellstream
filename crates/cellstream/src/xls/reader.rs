@@ -4,7 +4,7 @@
 use std::fmt;
 use std::io::{Read, Seek};
 
-use super::container::{BOF, WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
+use super::container::{WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
 use super::formula::FormulaContext;
 use super::link_table::LinkTable;
 use super::record::kind;
@@ -528,7 +528,7 @@ fn is_dialog<R: Read + Seek>(records: &mut Records<R>, position: u64) -> Result<
                     records.read(&mut flags)?;
                     return Ok(flags[0] & DIALOG != 0);
                 }
-                Some(kind::EOF | BOF) | None => return Ok(false),
+                Some(kind::EOF | kind::BOF) | None => return Ok(false),
                 Some(_) => {}
             }
         }
@@ -741,10 +741,16 @@ mod tests {
     // Spec §5.3; [MS-XLS] 2.4.122 Font, 2.5.161 Icv, 2.5.163 IcvFont.
     #[test]
     fn fonts_give_their_attributes() {
-        const ITALIC: u16 = 0x02;
-        const STRIKE: u16 = 0x08;
+        use super::super::stylesheet::{ITALIC, STRIKE_OUT};
         let reader = with_fonts(vec![
-            font("Times New Roman", 14, 400, ITALIC | STRIKE, 0x7FFF, 0),
+            font(
+                "Times New Roman",
+                14,
+                400,
+                u16::from(ITALIC | STRIKE_OUT),
+                0x7FFF,
+                0,
+            ),
             font("Arial", 10, 600, 0, 0x7FFF, 0x01),
             font("Arial", 10, 400, 0, 0x7FFF, 0x02),
             font("Arial", 10, 400, 0, 0x7FFF, 0x21),

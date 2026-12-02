@@ -9,12 +9,13 @@ use std::collections::VecDeque;
 use std::io::{Read, Seek};
 
 use super::cell::error_value;
-use super::container::BOF;
 use super::formula::{FormulaMasters, MasterKind};
 use super::record::kind;
 use super::records::{Records, broken, u16_at};
+use super::sheet::MAX_COLUMN;
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
+use super::stylesheet::DEFAULT_XF;
 use crate::columns::xlsx_pixels;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
@@ -30,15 +31,10 @@ const WIDTH_ESTIMATE: usize = 12;
 const RANGE_ESTIMATE: usize = 12;
 /// The size of [MS-XLS] 2.5.208 `Ref8`.
 const REF8: usize = 8;
-/// The last column of the grid of xls (spec §9.0).
-const MAX_COLUMN: u16 = 255;
 /// Why a Cell past the grid is broken.
 const GRID: &str = "a Cell is past the grid of 65,536 rows by 256 columns";
 /// The size of [MS-XLS] 2.5.218 `RkRec`: an XF index and an `RkNumber`.
 const RK_REC: usize = 6;
-/// XF 15, the Cell without format ([MS-XLS] 2.5.282): the Style of an XF
-/// index past the XF records (spec §8.4).
-const DEFAULT_XF: u16 = 15;
 
 /// What the rows need from the Globals Substream.
 pub(super) struct Context<'a> {
@@ -232,7 +228,7 @@ impl SheetRows {
         loop {
             match records.next()? {
                 Some(kind::COL_INFO) => self.col_info(records, budget)?,
-                Some(record @ (BOF | kind::MERGE_CELLS)) => {
+                Some(record @ (kind::BOF | kind::MERGE_CELLS)) => {
                     self.take(Some(record), records, budget)?;
                 }
                 Some(
@@ -371,7 +367,7 @@ impl SheetRows {
         let mut depth = 1_usize;
         while depth > 0 {
             match records.next()? {
-                Some(BOF) => depth += 1,
+                Some(kind::BOF) => depth += 1,
                 Some(kind::EOF) => depth -= 1,
                 Some(_) => {}
                 None => return Err(self.no_eof()),
@@ -460,7 +456,7 @@ impl SheetRows {
             }
             // Spec §9.2: a nested substream (an embedded chart) is skipped
             // to its EOF without touching the Cells.
-            Some(BOF) => {
+            Some(kind::BOF) => {
                 self.skip_substream(records)?;
                 Ok(true)
             }

@@ -2,6 +2,7 @@
 
 pub(crate) mod xml;
 
+use crate::value::MAX_STRING_UNITS;
 use crate::{Error, ErrorKind, Result};
 
 /// The Document Properties of a Workbook. Every field is optional.
@@ -98,9 +99,6 @@ impl DocumentProperties {
         Ok(())
     }
 }
-
-/// The longest string of a property, in UTF-16 code units.
-const MAX_STRING_UNITS: usize = 32_767;
 
 /// An instant in UTC, in seconds since the Unix epoch.
 ///

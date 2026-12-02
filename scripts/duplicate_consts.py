@@ -28,15 +28,6 @@ ALLOWED = {
     "NULLABLE",
 }
 
-# The copies already there when the check was added (phase 6 retro), to be
-# removed one by one (issue #462); DC_NS stays by user decision (R3). The
-# list only shrinks: an entry that is no longer a copy fails too.
-BASELINE = {
-    "BOF", "COLUMNS", "CONTINUE", "DC_NS", "DEFAULT_XF", "FIRST_PALETTE_ICV",
-    "ICV_FONT_AUTO", "ITALIC", "MAX_COLUMN", "MAX_FONT_NAME", "MAX_STRING_UNITS",
-    "PALETTE_SIZE", "WS_BOOL",
-}
-
 
 def main():
     found = defaultdict(set)
@@ -48,13 +39,9 @@ def main():
                 if match and match.group(1) not in ALLOWED:
                     found[match.groups()].add(path.relative_to(REPO).as_posix())
     copies = sorted((key, paths) for key, paths in found.items() if len(paths) > 1)
-    new = [(key, paths) for key, paths in copies if key[0] not in BASELINE]
-    for (name, value), paths in new:
+    for (name, value), paths in copies:
         print(f"{name} = {value}: {', '.join(sorted(paths))}")
-    gone = BASELINE - {name for (name, _), _ in copies}
-    if gone:
-        print(f"no longer copies, remove them from BASELINE: {', '.join(sorted(gone))}")
-    if new or gone:
+    if copies:
         sys.exit("the same constant in several files: keep one and use it")
 
 

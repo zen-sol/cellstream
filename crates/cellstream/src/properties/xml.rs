@@ -14,6 +14,10 @@ use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{Error, Location, Result};
 
+/// The Dublin Core namespace, of `core.xml` ([ECMA-376-2] Annex E) and of
+/// `meta.xml` (ODF 1.4 Part 3 §3.1.3, Table 1).
+pub(crate) const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
+
 /// Where a File Format keeps the Document Properties in its XML part.
 pub(crate) struct Layout {
     /// The root and the elements down to the parent of the properties. In

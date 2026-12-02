@@ -302,7 +302,6 @@ pub(in crate::xls) mod tests {
     }
 
     const OWN: &[u8] = &[1, 0, 0x01, 0x04];
-    const CONTINUE: u16 = 0x003C;
 
     // [MS-XLS] 2.4.106 ExternSheet, continued by 2.4.58 Continue records
     // anywhere (2.1.4): the XTIs read across them.
@@ -312,8 +311,8 @@ pub(in crate::xls) mod tests {
             &[
                 (kind::SUP_BOOK, OWN),
                 (kind::EXTERN_SHEET, &[2, 0, 0, 0, 1, 0]),
-                (CONTINUE, &[1, 0, 0, 0]),
-                (CONTINUE, &[2, 0, 3, 0]),
+                (kind::CONTINUE, &[1, 0, 0, 0]),
+                (kind::CONTINUE, &[2, 0, 3, 0]),
             ],
             1 << 20,
         )
@@ -511,8 +510,8 @@ pub(in crate::xls) mod tests {
         let links = links_of(
             &[
                 (kind::LBL, &record[..12]),
-                (CONTINUE, &record[12..17]),
-                (CONTINUE, &record[17..]),
+                (kind::CONTINUE, &record[12..17]),
+                (kind::CONTINUE, &record[17..]),
             ],
             1 << 20,
         )

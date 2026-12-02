@@ -3,11 +3,10 @@
 //! `properties.xlsx`).
 
 use super::corrupt;
-use crate::properties::xml::{Field, Keywords, Layout};
+use crate::properties::xml::{DC_NS, Field, Keywords, Layout};
 
 /// The namespaces of the Core Properties part ([ECMA-376-2] Annex E).
 const CORE_NS: &str = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties";
-const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
 const DCTERMS_NS: &str = "http://purl.org/dc/terms/";
 
 /// The Core Properties part, written as Excel does (fixture
