@@ -4,12 +4,27 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\Cell;
 use CellStream\DocumentProperties;
 use CellStream\ErrorValue;
+use CellStream\Style;
 use PHPUnit\Framework\TestCase;
 
 final class ValueObjectTest extends TestCase
 {
+    public function testACellKeepsWhatItIsGivenAndHasAFormulaWhenOneIsGiven(): void
+    {
+        // Spec §7.3: the Writer checks the value when it writes it.
+        $date = new \DateTimeImmutable();
+        $style = new Style(fill: '#FF0000');
+        $empty = new Cell();
+        $cell = new Cell($date, '=A1', $style);
+
+        self::assertSame([null, null, false, null], [$empty->value, $empty->formula, $empty->hasFormula, $empty->style]);
+        self::assertSame([$date, '=A1', true, $style], [$cell->value, $cell->formula, $cell->hasFormula, $cell->style]);
+        self::assertSame([1, 2], (new Cell([1, 2]))->value);
+    }
+
     public function testAnErrorValueKeepsAnyCodeWithoutValidatingIt(): void
     {
         // Spec §7.3: the Core checks the code when it writes it.

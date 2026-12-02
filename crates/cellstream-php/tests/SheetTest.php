@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\Cell;
 use CellStream\CorruptWorkbook;
 use CellStream\CsvOptions;
 use CellStream\ErrorValue;
@@ -48,13 +49,13 @@ final class SheetTest extends TestCase
 
     public function testASheetGivesItsRowsOnce(): void
     {
-        // Spec §7.2.
+        // Spec §7.2: as rows() or as cells().
         $sheet = self::csv("a\n");
         iterator_to_array($sheet->rows());
 
         $this->expectException(InvalidUsage::class);
         $this->expectExceptionMessage('the rows of a Sheet can be read only once');
-        $sheet->rows();
+        $sheet->cells();
     }
 
     public function testChoosingAnotherSheetEndsTheRowsOfThePreviousOne(): void
@@ -169,6 +170,69 @@ final class SheetTest extends TestCase
 
         self::assertSame('1900-01-01', $date instanceof \DateTimeImmutable ? $date->format('Y-m-d') : $date);
         self::assertSame(1, $serial);
+    }
+
+    public function testCellsGiveTheValueAndTheFormulaOfEachCellAndNullWithoutOne(): void
+    {
+        // Spec §7, §9.3: a formula with another prefix has no text.
+        $path = self::ods(['content.xml' => self::table(
+            '<table:table-row><table:table-cell office:value-type="float" office:value="2" table:formula="of:=1+1"/>'
+            . '<table:table-cell/><table:table-cell office:value-type="string" table:formula="xx:=A1" xmlns:xx="urn:x">'
+            . '<text:p>x</text:p></table:table-cell></table:table-row>',
+        )]);
+
+        $rows = iterator_to_array(Reader::open($path)->firstSheet()->cells());
+
+        self::assertSame([1 => [[2, '=1+1', true, null], null, ['x', null, true, null]]], self::described($rows));
+        unlink($path);
+    }
+
+    public function testARowOfEmptyCellsWithAStyleIsEmptyOnlyForRows(): void
+    {
+        // Spec §7.2, §9.0.
+        $path = self::ods(['content.xml' => self::table(
+            '<table:table-row><table:table-cell table:style-name="ce1"/></table:table-row>'
+            . '<table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell></table:table-row>',
+            '<style:style style:name="ce1" style:family="table-cell"><style:table-cell-properties fo:background-color="#ff0000"/></style:style>',
+        )]);
+
+        $rows = iterator_to_array(Reader::open($path)->firstSheet()->rows());
+        $cells = iterator_to_array(Reader::open($path)->firstSheet()->cells());
+
+        self::assertSame([2 => ['x']], $rows);
+        self::assertSame([1, 2], array_keys($cells));
+        self::assertSame([null, null, false], array_slice(self::described($cells)[1][0] ?? [], 0, 3));
+        unlink($path);
+    }
+
+    /**
+     * Each Cell of `$rows` as its value, formula, hasFormula and style.
+     *
+     * @param array<int, list<?Cell>> $rows
+     * @return array<int, list<?list<mixed>>>
+     */
+    private static function described(array $rows): array
+    {
+        return array_map(static fn(array $row): array => array_map(
+            static fn(?Cell $cell): ?array => $cell === null ? null : [$cell->value, $cell->formula, $cell->hasFormula, $cell->style],
+            $row,
+        ), $rows);
+    }
+
+    /**
+     * The content.xml of an ods with one Sheet `S` of the `$rows` XML, and the
+     * automatic `$styles`.
+     */
+    private static function table(string $rows, string $styles = ''): string
+    {
+        return '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+            . 'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+            . 'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+            . 'xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" '
+            . 'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+            . 'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">'
+            . "<office:automatic-styles>$styles</office:automatic-styles><office:body><office:spreadsheet><table:table table:name=\"S\">$rows</table:table>"
+            . '</office:spreadsheet></office:body></office:document-content>';
     }
 
     /**

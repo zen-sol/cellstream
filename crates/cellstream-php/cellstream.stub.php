@@ -290,10 +290,21 @@ final class Sheet
      * `$skipEmptyRows`, a missing row between two others is `[]`. A Sheet
      * gives its rows once, and only while no other Sheet was chosen after it.
      *
-     * @return \Iterator<int, list<mixed>>
+     * @return Rows<mixed> an `\Iterator<int, list<mixed>>`
      * @throws Exception an `InvalidUsage` on a second call
      */
     public function rows(bool $skipEmptyRows = true): Rows {}
+
+    /**
+     * The rows as `rows()` gives them, each a list of `Cell` with `null` in a
+     * column without one. A row of empty cells with a Style is not empty here,
+     * while `rows()` leaves it out. A Sheet gives its rows once, by either
+     * method.
+     *
+     * @return Rows<?Cell> an `\Iterator<int, list<?Cell>>`
+     * @throws Exception an `InvalidUsage` on a second call
+     */
+    public function cells(bool $skipEmptyRows = true): Rows {}
 }
 
 /**
@@ -301,7 +312,8 @@ final class Sheet
  * `\Iterator` only.
  *
  * @internal
- * @implements \Iterator<int, list<mixed>>
+ * @template T the type of a column: `mixed` for `rows()`, `?Cell` for `cells()`
+ * @implements \Iterator<int, list<T>>
  */
 final class Rows implements \Iterator
 {
@@ -350,6 +362,25 @@ final class Sheets implements \Iterator
 
     /** @throws Exception */
     public function valid(): bool {}
+}
+
+/**
+ * A Cell with its value, its Formula in Canonical Formula Syntax and its
+ * Style. The constructor checks nothing: the Writer checks the value when it
+ * writes it. Read from a Workbook, `$hasFormula` is `true` with `$formula`
+ * `null` for a Formula that cannot be translated. Writing a property throws an
+ * `\Exception` and leaves it as it is.
+ */
+final class Cell
+{
+    /** Whether the Cell has a Formula; built here, whether `$formula` is given. */
+    public readonly bool $hasFormula;
+
+    public function __construct(
+        public readonly mixed $value = null,
+        public readonly ?string $formula = null,
+        public readonly ?Style $style = null,
+    ) {}
 }
 
 /**
