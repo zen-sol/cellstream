@@ -240,3 +240,94 @@ final class CsvOptions
         public readonly bool $escapeFormulas = false,
     ) {}
 }
+
+/**
+ * The Style of a row or a Cell (spec §5.3): `null` is the default of the File
+ * Format. The fill and the colors are `#RRGGBB`, the rotation in degrees, the
+ * number format in the syntax of Excel. Nothing is checked here: the Writer
+ * checks a Style at the first `addRow()` that uses it.
+ */
+final class Style
+{
+    public function __construct(
+        public readonly ?Font $font = null,
+        public readonly ?string $fill = null,
+        public readonly ?Borders $borders = null,
+        public readonly ?HAlign $hAlign = null,
+        public readonly ?VAlign $vAlign = null,
+        public readonly ?bool $wrapText = null,
+        public readonly ?bool $shrinkToFit = null,
+        public readonly ?int $rotation = null,
+        public readonly ?bool $verticalText = null,
+        public readonly ?bool $locked = null,
+        public readonly ?bool $hidden = null,
+        public readonly ?string $numberFormat = null,
+    ) {}
+
+    /** A copy with the given properties changed; `null` keeps one, a new Style sets one back to `null`. */
+    public function with(
+        ?Font $font = null,
+        ?string $fill = null,
+        ?Borders $borders = null,
+        ?HAlign $hAlign = null,
+        ?VAlign $vAlign = null,
+        ?bool $wrapText = null,
+        ?bool $shrinkToFit = null,
+        ?int $rotation = null,
+        ?bool $verticalText = null,
+        ?bool $locked = null,
+        ?bool $hidden = null,
+        ?string $numberFormat = null,
+    ): self {}
+}
+
+/** The Font of a Style; the size is in points, the color `#RRGGBB`. */
+final class Font
+{
+    public function __construct(
+        public readonly ?string $name = null,
+        public readonly ?float $size = null,
+        public readonly ?bool $bold = null,
+        public readonly ?bool $italic = null,
+        public readonly ?Underline $underline = null,
+        public readonly ?bool $strikethrough = null,
+        public readonly ?string $color = null,
+    ) {}
+
+    /** A copy with the given properties changed; `null` keeps one. */
+    public function with(
+        ?string $name = null,
+        ?float $size = null,
+        ?bool $bold = null,
+        ?bool $italic = null,
+        ?Underline $underline = null,
+        ?bool $strikethrough = null,
+        ?string $color = null,
+    ): self {}
+}
+
+/** The four Borders of a Style; `null` is no border on that side. */
+final class Borders
+{
+    public function __construct(
+        public readonly ?Border $top = null,
+        public readonly ?Border $right = null,
+        public readonly ?Border $bottom = null,
+        public readonly ?Border $left = null,
+    ) {}
+
+    /** The same Border on each side. */
+    public static function all(BorderStyle $style, ?string $color = null): self {}
+}
+
+/** One side of the Borders of a Style; the color is `#RRGGBB`. */
+final class Border
+{
+    public function __construct(
+        public readonly BorderStyle $style,
+        public readonly ?string $color = null,
+    ) {}
+
+    /** A copy with the given properties changed; `null` keeps one. */
+    public function with(?BorderStyle $style = null, ?string $color = null): self {}
+}

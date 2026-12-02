@@ -34,6 +34,7 @@ pub enum StyleFidelity {
 /// The underline of a Font.
 #[php_enum]
 #[php(name = "CellStream\\Underline")]
+#[derive(Clone, Copy)]
 pub enum Underline {
     Single,
     Double,
@@ -42,6 +43,7 @@ pub enum Underline {
 /// The line of a Border.
 #[php_enum]
 #[php(name = "CellStream\\BorderStyle")]
+#[derive(Clone, Copy)]
 pub enum BorderStyle {
     Thin,
     Medium,
@@ -61,6 +63,7 @@ pub enum BorderStyle {
 /// The horizontal alignment of a Style.
 #[php_enum]
 #[php(name = "CellStream\\HAlign")]
+#[derive(Clone, Copy)]
 pub enum HAlign {
     General,
     Left,
@@ -75,6 +78,7 @@ pub enum HAlign {
 /// The vertical alignment of a Style.
 #[php_enum]
 #[php(name = "CellStream\\VAlign")]
+#[derive(Clone, Copy)]
 pub enum VAlign {
     Top,
     Center,

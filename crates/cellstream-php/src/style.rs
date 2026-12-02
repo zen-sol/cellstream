@@ -1,0 +1,368 @@
+//! The Style of the PHP API (§7): value objects like those of `values.rs`,
+//! with `with()` for a copy with some properties changed (Q15).
+
+// On the module: the lint fires in the code `#[php_impl]` generates beside
+// the impl block, for `hAlign` and the others of `Style`.
+#![expect(
+    non_snake_case,
+    reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
+)]
+
+use crate::enums::{BorderStyle, HAlign, Underline, VAlign};
+use crate::values::Object;
+use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::prelude::*;
+
+/// Adds the classes of this module.
+pub fn register(module: ModuleBuilder) -> ModuleBuilder {
+    module
+        .class::<Style>()
+        .class::<Font>()
+        .class::<Borders>()
+        .class::<Border>()
+}
+
+/// The Style of a row or a Cell (§5.3); `null` is the default of the File
+/// Format.
+#[php_class]
+#[php(name = "CellStream\\Style")]
+#[php(flags = ClassFlags::Final)]
+pub struct Style {
+    font: Option<Object<Font>>,
+    fill: Option<String>,
+    borders: Option<Object<Borders>>,
+    h_align: Option<HAlign>,
+    v_align: Option<VAlign>,
+    wrap_text: Option<bool>,
+    shrink_to_fit: Option<bool>,
+    rotation: Option<i64>,
+    vertical_text: Option<bool>,
+    locked: Option<bool>,
+    hidden: Option<bool>,
+    number_format: Option<String>,
+}
+
+#[php_impl]
+impl Style {
+    #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]
+    fn __construct(
+        font: Option<Object<Font>>,
+        fill: Option<String>,
+        borders: Option<Object<Borders>>,
+        hAlign: Option<HAlign>,
+        vAlign: Option<VAlign>,
+        wrapText: Option<bool>,
+        shrinkToFit: Option<bool>,
+        rotation: Option<i64>,
+        verticalText: Option<bool>,
+        locked: Option<bool>,
+        hidden: Option<bool>,
+        numberFormat: Option<String>,
+    ) -> Self {
+        Self {
+            font,
+            fill,
+            borders,
+            h_align: hAlign,
+            v_align: vAlign,
+            wrap_text: wrapText,
+            shrink_to_fit: shrinkToFit,
+            rotation,
+            vertical_text: verticalText,
+            locked,
+            hidden,
+            number_format: numberFormat,
+        }
+    }
+
+    /// A copy with the given properties changed; `null` keeps one.
+    #[expect(clippy::too_many_arguments, reason = "the with() of §7")]
+    fn with(
+        &self,
+        font: Option<Object<Font>>,
+        fill: Option<String>,
+        borders: Option<Object<Borders>>,
+        hAlign: Option<HAlign>,
+        vAlign: Option<VAlign>,
+        wrapText: Option<bool>,
+        shrinkToFit: Option<bool>,
+        rotation: Option<i64>,
+        verticalText: Option<bool>,
+        locked: Option<bool>,
+        hidden: Option<bool>,
+        numberFormat: Option<String>,
+    ) -> Self {
+        Self {
+            font: font.or_else(|| self.font.clone()),
+            fill: fill.or_else(|| self.fill.clone()),
+            borders: borders.or_else(|| self.borders.clone()),
+            h_align: hAlign.or(self.h_align),
+            v_align: vAlign.or(self.v_align),
+            wrap_text: wrapText.or(self.wrap_text),
+            shrink_to_fit: shrinkToFit.or(self.shrink_to_fit),
+            rotation: rotation.or(self.rotation),
+            vertical_text: verticalText.or(self.vertical_text),
+            locked: locked.or(self.locked),
+            hidden: hidden.or(self.hidden),
+            number_format: numberFormat.or_else(|| self.number_format.clone()),
+        }
+    }
+
+    #[php(getter)]
+    fn get_font(&self) -> Option<Object<Font>> {
+        self.font.clone()
+    }
+
+    /// The solid fill, `#RRGGBB`.
+    #[php(getter)]
+    fn get_fill(&self) -> Option<String> {
+        self.fill.clone()
+    }
+
+    #[php(getter)]
+    fn get_borders(&self) -> Option<Object<Borders>> {
+        self.borders.clone()
+    }
+
+    #[php(getter)]
+    fn get_h_align(&self) -> Option<HAlign> {
+        self.h_align
+    }
+
+    #[php(getter)]
+    fn get_v_align(&self) -> Option<VAlign> {
+        self.v_align
+    }
+
+    #[php(getter)]
+    fn get_wrap_text(&self) -> Option<bool> {
+        self.wrap_text
+    }
+
+    #[php(getter)]
+    fn get_shrink_to_fit(&self) -> Option<bool> {
+        self.shrink_to_fit
+    }
+
+    /// In degrees.
+    #[php(getter)]
+    fn get_rotation(&self) -> Option<i64> {
+        self.rotation
+    }
+
+    #[php(getter)]
+    fn get_vertical_text(&self) -> Option<bool> {
+        self.vertical_text
+    }
+
+    #[php(getter)]
+    fn get_locked(&self) -> Option<bool> {
+        self.locked
+    }
+
+    #[php(getter)]
+    fn get_hidden(&self) -> Option<bool> {
+        self.hidden
+    }
+
+    /// In the syntax of Excel.
+    #[php(getter)]
+    fn get_number_format(&self) -> Option<String> {
+        self.number_format.clone()
+    }
+}
+
+/// The Font of a Style.
+#[php_class]
+#[php(name = "CellStream\\Font")]
+#[php(flags = ClassFlags::Final)]
+pub struct Font {
+    name: Option<String>,
+    size: Option<f64>,
+    bold: Option<bool>,
+    italic: Option<bool>,
+    underline: Option<Underline>,
+    strikethrough: Option<bool>,
+    color: Option<String>,
+}
+
+#[php_impl]
+impl Font {
+    fn __construct(
+        name: Option<String>,
+        size: Option<f64>,
+        bold: Option<bool>,
+        italic: Option<bool>,
+        underline: Option<Underline>,
+        strikethrough: Option<bool>,
+        color: Option<String>,
+    ) -> Self {
+        Self {
+            name,
+            size,
+            bold,
+            italic,
+            underline,
+            strikethrough,
+            color,
+        }
+    }
+
+    /// A copy with the given properties changed; `null` keeps one.
+    #[expect(clippy::too_many_arguments, reason = "the with() of §7")]
+    fn with(
+        &self,
+        name: Option<String>,
+        size: Option<f64>,
+        bold: Option<bool>,
+        italic: Option<bool>,
+        underline: Option<Underline>,
+        strikethrough: Option<bool>,
+        color: Option<String>,
+    ) -> Self {
+        Self {
+            name: name.or_else(|| self.name.clone()),
+            size: size.or(self.size),
+            bold: bold.or(self.bold),
+            italic: italic.or(self.italic),
+            underline: underline.or(self.underline),
+            strikethrough: strikethrough.or(self.strikethrough),
+            color: color.or_else(|| self.color.clone()),
+        }
+    }
+
+    #[php(getter)]
+    fn get_name(&self) -> Option<String> {
+        self.name.clone()
+    }
+
+    /// In points.
+    #[php(getter)]
+    fn get_size(&self) -> Option<f64> {
+        self.size
+    }
+
+    #[php(getter)]
+    fn get_bold(&self) -> Option<bool> {
+        self.bold
+    }
+
+    #[php(getter)]
+    fn get_italic(&self) -> Option<bool> {
+        self.italic
+    }
+
+    #[php(getter)]
+    fn get_underline(&self) -> Option<Underline> {
+        self.underline
+    }
+
+    #[php(getter)]
+    fn get_strikethrough(&self) -> Option<bool> {
+        self.strikethrough
+    }
+
+    /// `#RRGGBB`.
+    #[php(getter)]
+    fn get_color(&self) -> Option<String> {
+        self.color.clone()
+    }
+}
+
+/// The four Borders of a Style.
+#[php_class]
+#[php(name = "CellStream\\Borders")]
+#[php(flags = ClassFlags::Final)]
+pub struct Borders {
+    top: Option<Object<Border>>,
+    right: Option<Object<Border>>,
+    bottom: Option<Object<Border>>,
+    left: Option<Object<Border>>,
+}
+
+#[php_impl]
+impl Borders {
+    fn __construct(
+        top: Option<Object<Border>>,
+        right: Option<Object<Border>>,
+        bottom: Option<Object<Border>>,
+        left: Option<Object<Border>>,
+    ) -> Self {
+        Self {
+            top,
+            right,
+            bottom,
+            left,
+        }
+    }
+
+    /// The same Border on each side.
+    ///
+    /// # Errors
+    ///
+    /// When PHP cannot create the Border.
+    fn all(style: BorderStyle, color: Option<String>) -> PhpResult<Self> {
+        let border = Object::new(Border { style, color })?;
+        Ok(Self {
+            top: Some(border.clone()),
+            right: Some(border.clone()),
+            bottom: Some(border.clone()),
+            left: Some(border),
+        })
+    }
+
+    #[php(getter)]
+    fn get_top(&self) -> Option<Object<Border>> {
+        self.top.clone()
+    }
+
+    #[php(getter)]
+    fn get_right(&self) -> Option<Object<Border>> {
+        self.right.clone()
+    }
+
+    #[php(getter)]
+    fn get_bottom(&self) -> Option<Object<Border>> {
+        self.bottom.clone()
+    }
+
+    #[php(getter)]
+    fn get_left(&self) -> Option<Object<Border>> {
+        self.left.clone()
+    }
+}
+
+/// One side of the Borders of a Style.
+#[php_class]
+#[php(name = "CellStream\\Border")]
+#[php(flags = ClassFlags::Final)]
+pub struct Border {
+    style: BorderStyle,
+    color: Option<String>,
+}
+
+#[php_impl]
+impl Border {
+    fn __construct(style: BorderStyle, color: Option<String>) -> Self {
+        Self { style, color }
+    }
+
+    /// A copy with the given properties changed; `null` keeps one.
+    fn with(&self, style: Option<BorderStyle>, color: Option<String>) -> Self {
+        Self {
+            style: style.unwrap_or(self.style),
+            color: color.or_else(|| self.color.clone()),
+        }
+    }
+
+    #[php(getter)]
+    fn get_style(&self) -> BorderStyle {
+        self.style
+    }
+
+    /// `#RRGGBB`.
+    #[php(getter)]
+    fn get_color(&self) -> Option<String> {
+        self.color.clone()
+    }
+}

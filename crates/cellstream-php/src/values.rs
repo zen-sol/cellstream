@@ -10,6 +10,7 @@
 )]
 
 use cellstream::LineEnding;
+use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::{FromZval, IntoZval, StubLiteral};
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{ClassFlags, DataType};
@@ -17,6 +18,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ClassEntry;
 use ext_php_rs::zend::ce;
+use std::marker::PhantomData;
 
 /// Adds the classes of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -71,6 +73,49 @@ impl FromZval<'_> for Date {
 
 impl IntoZval for Date {
     const TYPE: DataType = DataType::object("DateTimeInterface");
+    const NULLABLE: bool = false;
+
+    fn set_zval(self, zval: &mut Zval, _persistent: bool) -> ext_php_rs::error::Result<()> {
+        *zval = self.0;
+        Ok(())
+    }
+}
+
+/// An object of a class of this extension, kept as the same object like
+/// `Date`.
+pub struct Object<T>(Zval, PhantomData<T>);
+
+impl<T: RegisteredClass + IntoZval> Object<T> {
+    /// A new PHP object holding `value`.
+    ///
+    /// # Errors
+    ///
+    /// When PHP cannot create the object.
+    pub fn new(value: T) -> ext_php_rs::error::Result<Self> {
+        Ok(Self(value.into_zval(false)?, PhantomData))
+    }
+}
+
+impl<T> Clone for Object<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.shallow_clone(), PhantomData)
+    }
+}
+
+impl<'a, T: RegisteredClass> FromZval<'a> for Object<T>
+where
+    &'a T: FromZval<'a>,
+{
+    const TYPE: DataType = DataType::object(T::CLASS_NAME);
+
+    fn from_zval(zval: &'a Zval) -> Option<Self> {
+        <&T>::from_zval(zval)?;
+        Some(Self(zval.shallow_clone(), PhantomData))
+    }
+}
+
+impl<T: RegisteredClass> IntoZval for Object<T> {
+    const TYPE: DataType = DataType::object(T::CLASS_NAME);
     const NULLABLE: bool = false;
 
     fn set_zval(self, zval: &mut Zval, _persistent: bool) -> ext_php_rs::error::Result<()> {
