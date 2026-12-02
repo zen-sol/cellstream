@@ -12,8 +12,9 @@ use std::path::Path;
 
 use cellstream::{CellInput, Value, WriteOptions};
 use ext_php_rs::convert::{FromZval, FromZvalMut, IntoZval};
+use ext_php_rs::error::php_error;
 use ext_php_rs::exception::PhpException;
-use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::flags::{ClassFlags, ErrorType};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::{ClassEntry, ce};
@@ -35,8 +36,12 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 pub struct Writer {
     /// `None` after `close()`.
     sink: Option<cellstream::Writer<File>>,
+    /// The error of a `close()` that failed, which poisons (§7.2, §8.2).
+    poison: Option<cellstream::Error>,
     /// The 0-based row the next `addRow` without `at:` writes.
     next_row: u32,
+    /// How many Sheets `addSheet` started: the last is the open one.
+    sheets: u32,
 }
 
 #[php_impl]
@@ -70,7 +75,9 @@ impl Writer {
             .map_err(|e| exception::throw(&e))?;
         Ok(Self {
             sink: Some(sink),
+            poison: None,
             next_row: 0,
+            sheets: 0,
         })
     }
 
@@ -98,12 +105,14 @@ impl Writer {
             })?;
             widths.push((column, width));
         }
-        let sink = self_.sink.as_mut().ok_or_else(closed)?;
+        let sink = self_.sink()?;
         let Bytes(name) = name;
         sink.start_sheet(utf8(&name, "the name of a Sheet")?, &widths)
             .map_err(|e| exception::throw(&e))?;
         self_.next_row = 0;
+        self_.sheets += 1;
         Ok(SheetWriter {
+            sheet: self_.sheets,
             writer: self_.into_zval(false)?,
         })
     }
@@ -113,8 +122,39 @@ impl Writer {
         let Some(sink) = self.sink.take() else {
             return Ok(());
         };
-        sink.finish().map_err(|e| exception::throw(&e))?;
+        // A failure has already dropped the Core Writer: buffers, temporary
+        // files and the sibling file are gone (§10.4).
+        sink.finish().map_err(|e| {
+            let exception = exception::throw(&e);
+            self.poison = Some(e);
+            exception
+        })?;
         Ok(())
+    }
+
+    /// Discards the file of a Writer not closed, with `E_WARNING` (§7.2,
+    /// Q17); after a fatal error only `Drop` runs, silently.
+    #[php(name = "__destruct")]
+    fn destruct(&mut self) {
+        if self.sink.take().is_some() {
+            php_error(
+                &ErrorType::Warning,
+                "the Writer was destroyed without close(): its file is discarded",
+            );
+        }
+    }
+}
+
+impl Writer {
+    /// The Core Writer, or the `InvalidUsage` of a Writer closed or poisoned
+    /// by its `close()` (Q8, §8.2).
+    fn sink(&mut self) -> PhpResult<&mut cellstream::Writer<File>> {
+        if let Some(error) = &self.poison {
+            return Err(exception::poisoned(error));
+        }
+        self.sink
+            .as_mut()
+            .ok_or_else(|| exception::usage("the Writer is closed"))
     }
 }
 
@@ -125,6 +165,8 @@ impl Writer {
 pub struct SheetWriter {
     /// The `CellStream\Writer`, which this keeps alive.
     writer: Zval,
+    /// Its `Writer::sheets` when `addSheet` started it.
+    sheet: u32,
 }
 
 #[php_impl]
@@ -156,7 +198,13 @@ impl SheetWriter {
         let writer = <&mut ZendClassObject<Writer>>::from_zval_mut(&mut self.writer)
             .ok_or("the Writer of the Sheet is gone")?;
         let row = at.unwrap_or(writer.next_row);
-        let sink = writer.sink.as_mut().ok_or_else(closed)?;
+        let open = writer.sheets == self.sheet;
+        let sink = writer.sink()?;
+        if !open {
+            return Err(exception::usage(
+                "the Sheet is closed: addSheet started another",
+            ));
+        }
         sink.add_row(row, cells, None)
             .map_err(|e| exception::throw(&e))?;
         writer.next_row = row.saturating_add(1);
@@ -259,9 +307,4 @@ fn unsupported(url: &CStr) -> String {
 
 fn type_error(message: &str) -> PhpException {
     PhpException::new(message.into(), 0, ce::type_error())
-}
-
-/// The `InvalidUsage` of every method but `close()` after `close()` (Q8).
-fn closed() -> PhpException {
-    exception::usage("the Writer is closed")
 }
