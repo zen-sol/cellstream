@@ -72,6 +72,6 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Fixture e file di una cartella | `files.rs` |
 | Opzioni di lettura di un file del corpus | `options.rs` |
 | Un lavoro per file su tutti i core | `parallel.rs` |
-| Round trip e matrice dei formati (`pair`, `check_cross`, `normalize_for`) | `round_trip.rs` |
+| Round trip e matrice dei formati (`pair`, `check_cross`, `normalize_for`) | `round_trip.rs`; il generatore in `round_trip/generate.rs`, i seriali in `round_trip/serial.rs`, ciò che è di un solo File Format in `round_trip/{xlsx,xls,ods,csv}.rs` |
 | Checklist riscritta da cellstream (`report_adding`) | `checklist.rs` |
 | LibreOffice come oracolo nei test (`Soffice`) | `soffice.rs`; per le conversioni di `cargo xtask`, `xtask/src/soffice.rs` |
