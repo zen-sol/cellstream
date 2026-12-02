@@ -21,6 +21,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .function(wrap_function!(csv_write_options))
         .function(wrap_function!(filesystem_path))
         .function(wrap_function!(row_written))
+        .function(wrap_function!(panic_in))
         .class::<Stream>()
 }
 
@@ -82,6 +83,17 @@ impl Stream {
 #[php(name = "CellStream\\Internal\\row_written")]
 pub fn row_written(writer: &mut Writer, row: u64) {
     writer.next_row = row;
+}
+
+/// Panics inside a method of `$writer`, for the test that a panic on an open
+/// Writer poisons it (§7.3, Q12).
+#[php_function]
+#[php(name = "CellStream\\Internal\\panic_in")]
+#[expect(clippy::panic, reason = "the hook exists to panic")]
+pub fn panic_in(writer: &mut Writer) -> PhpResult<()> {
+    crate::writer::guarded(writer, |_| {
+        panic!("CellStream\\Internal\\panic_in() was called")
+    })
 }
 
 /// The filesystem path `Reader::open` would open for `$path`, checked

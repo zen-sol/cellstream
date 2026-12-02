@@ -25,6 +25,7 @@ use CellStream\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function CellStream\Internal\panic_in;
 use function CellStream\Internal\row_written;
 
 final class WriterTest extends TestCase
@@ -782,6 +783,40 @@ final class WriterTest extends TestCase
             }
         }
         rmdir($path);
+        rmdir($dir);
+    }
+
+    public function testAPanicOnAnOpenWriterPoisonsItAndDiscardsItsFile(): void
+    {
+        // Spec §7.3 (Q12), §8.2: the Writer behaves as one destroyed without
+        // close(), without the warning (failOnWarning) of a destroyed one.
+        $dir = sys_get_temp_dir() . '/cellstream-' . bin2hex(random_bytes(8));
+        mkdir($dir);
+        $writer = Writer::create("$dir/a.xlsx");
+        $sheet = $writer->addSheet('S');
+        $sheet->addRow(['x']);
+
+        try {
+            panic_in($writer);
+            self::fail('no panic');
+        } catch (\Error $panic) {
+            self::assertSame(\Error::class, $panic::class);
+            self::assertStringStartsWith('Rust panic: ', $panic->getMessage());
+        }
+        self::assertSame([], array_values(array_diff((array) scandir($dir), ['.', '..'])));
+        $writer->close();
+        foreach (self::callsOnASheet($writer, $sheet) as $call) {
+            try {
+                $call();
+                self::fail('no exception');
+            } catch (InvalidUsage $e) {
+                self::assertSame('the object is unusable after an earlier error', $e->getMessage());
+                $previous = $e->getPrevious();
+                self::assertInstanceOf(\Error::class, $previous);
+                self::assertSame([\Error::class, $panic->getMessage()], [$previous::class, $previous->getMessage()]);
+            }
+        }
+        unset($writer, $sheet);
         rmdir($dir);
     }
 

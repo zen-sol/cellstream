@@ -41,6 +41,9 @@ function csv_write_options(\CellStream\CsvOptions $options): void {}
  */
 function path(string $path): ?string {}
 
+/** Panics inside a method of $writer, for the test that a panic poisons it. */
+function panic_in(\CellStream\Writer $writer): void {}
+
 /** The Writer goes on as if addRow had written the row numbered $row. */
 function row_written(\CellStream\Writer $writer, int $row): void {}
 

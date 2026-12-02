@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::fs::File;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 
 use cellstream::{CellInput, CellRange, ErrorKind, StyleId, Value, WriteOptions};
@@ -38,7 +39,8 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 pub struct Writer {
     /// `None` after `close()`.
     sink: Option<Sink>,
-    /// The error of a `close()` that failed, which poisons (§7.2, §8.2).
+    /// The error of a `close()` that failed, or a panic, which poisons
+    /// (§7.2, §7.3, §8.2).
     poison: Option<Poison>,
     /// The 0-based row the next `addRow` without `at:` writes, past `u32`
     /// after the last row of the API (§7.2).
@@ -132,55 +134,61 @@ impl Writer {
         name: Bytes,
         columnWidths: Option<&ZendHashTable>,
     ) -> PhpResult<SheetWriter> {
-        // A closed or poisoned Writer comes before the arguments (§8.5).
-        let sink = self_.sink()?;
-        let mut widths = Vec::new();
-        for (key, width) in columnWidths.into_iter().flatten() {
-            let column = column(&key, "$columnWidths")?;
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "an int that loses precision is beyond 0..=255 either way, an InvalidValue"
-            )]
-            let width = width.double().or_else(|| width.long().map(|w| w as f64));
-            let width = width.ok_or_else(|| {
-                type_error(&format!(
-                    "the value of the key {column} of $columnWidths is not an int or a float"
-                ))
-            })?;
-            widths.push((column, width));
-        }
-        let Bytes(name) = name;
-        let name = utf8(&name, "the name of a Sheet")?;
-        each!(sink, sink => sink.start_sheet(name, &widths)).map_err(|e| exception::throw(&e))?;
-        self_.next_row = 0;
-        self_.sheets += 1;
+        let sheet = guarded(self_, |writer| {
+            // A closed or poisoned Writer comes before the arguments (§8.5).
+            let sink = writer.sink()?;
+            let mut widths = Vec::new();
+            for (key, width) in columnWidths.into_iter().flatten() {
+                let column = column(&key, "$columnWidths")?;
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "an int that loses precision is beyond 0..=255 either way, an InvalidValue"
+                )]
+                let width = width.double().or_else(|| width.long().map(|w| w as f64));
+                let width = width.ok_or_else(|| {
+                    type_error(&format!(
+                        "the value of the key {column} of $columnWidths is not an int or a float"
+                    ))
+                })?;
+                widths.push((column, width));
+            }
+            let Bytes(name) = name;
+            let name = utf8(&name, "the name of a Sheet")?;
+            each!(sink, sink => sink.start_sheet(name, &widths))
+                .map_err(|e| exception::throw(&e))?;
+            writer.next_row = 0;
+            writer.sheets += 1;
+            Ok(writer.sheets)
+        })?;
         Ok(SheetWriter {
-            sheet: self_.sheets,
+            sheet,
             writer: self_.into_zval(false)?,
         })
     }
 
     /// Completes the Workbook and renames it over `$path`.
     fn close(&mut self) -> PhpResult<()> {
-        let Some(sink) = self.sink.take() else {
-            return Ok(());
-        };
-        self.styles.clear();
-        // A failure has already dropped the Core Writer: buffers, temporary
-        // files and the sibling file are gone (§10.4).
-        let failure = match sink {
-            Sink::File(sink) => sink.finish().err().map(Poison::Core),
-            Sink::Stream(sink) => match sink.finish() {
-                Ok(stream) => stream.close().err().map(Poison::Io),
-                Err(error) => Some(Poison::Core(error)),
-            },
-        };
-        let Some(failure) = failure else {
-            return Ok(());
-        };
-        let exception = failure.throw();
-        self.poison = Some(failure);
-        Err(exception)
+        guarded(self, |writer| {
+            let Some(sink) = writer.sink.take() else {
+                return Ok(());
+            };
+            writer.styles.clear();
+            // A failure has already dropped the Core Writer: buffers,
+            // temporary files and the sibling file are gone (§10.4).
+            let failure = match sink {
+                Sink::File(sink) => sink.finish().err().map(Poison::Core),
+                Sink::Stream(sink) => match sink.finish() {
+                    Ok(stream) => stream.close().err().map(Poison::Io),
+                    Err(error) => Some(Poison::Core(error)),
+                },
+            };
+            let Some(failure) = failure else {
+                return Ok(());
+            };
+            let exception = failure.throw();
+            writer.poison = Some(failure);
+            Err(exception)
+        })
     }
 
     /// Discards the file of a Writer not closed, with `E_WARNING` (§7.2,
@@ -196,9 +204,32 @@ impl Writer {
     }
 }
 
+/// `body` on `writer`, which a panic poisons: its Core Writer is dropped, as
+/// by a Writer destroyed without `close()` (§7.3, §8.2).
+pub(crate) fn guarded<T>(
+    writer: &mut Writer,
+    body: impl FnOnce(&mut Writer) -> PhpResult<T>,
+) -> PhpResult<T> {
+    let payload = match panic::catch_unwind(AssertUnwindSafe(|| body(writer))) {
+        Ok(result) => return result,
+        Err(payload) => payload,
+    };
+    let message = payload
+        .downcast_ref::<&str>()
+        .map(|message| (*message).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "non-string panic payload".to_owned());
+    writer.sink = None;
+    writer.styles.clear();
+    let poison = Poison::Panic(message);
+    let exception = poison.throw();
+    writer.poison = Some(poison);
+    Err(exception)
+}
+
 impl Writer {
     /// The Core Writer, or the `InvalidUsage` of a Writer closed or poisoned
-    /// by its `close()` (Q8, §8.2).
+    /// by its `close()` or a panic (Q8, §8.2).
     fn sink(&mut self) -> PhpResult<&mut Sink> {
         if let Some(error) = &self.poison {
             return Err(exception::poisoned(error));
@@ -249,67 +280,79 @@ impl SheetWriter {
         at: Option<i64>,
     ) -> PhpResult<()> {
         // A closed or poisoned Writer comes before the arguments (§8.5).
-        let writer = self.open_writer()?;
-        let at = match at {
-            Some(at) if at < 1 => {
-                return Err(PhpException::new(
-                    format!("at: {at} is not a row number from 1"),
-                    0,
-                    ce::value_error(),
-                ));
-            }
-            Some(at) => Some(u32::try_from(at - 1).map_err(|_| {
-                exception::limit_exceeded(&format!(
-                    "at: {at} is past row 4,294,967,296, the last of the API"
-                ))
-            })?),
-            None => None,
-        };
-        let mut cells = Vec::with_capacity(values.len());
-        for (key, value) in values {
-            let column = column(&key, "$values")?;
-            let (input, style) = input_of(value)?;
-            cells.push((column, input, style));
-        }
-        cells.sort_by_key(|&(column, _, _)| column);
-        let row = match at {
-            Some(row) => row,
-            None => u32::try_from(writer.next_row).map_err(|_| {
-                exception::limit_exceeded("the row after 4,294,967,296 is past the last of the API")
-            })?,
-        };
-        let row_style = style.map(|style| writer.style_id(&style)).transpose()?;
-        let cells = cells
-            .into_iter()
-            .map(|(column, input, style)| {
-                Ok(match style {
-                    Some(style) => (column, input.with_style(writer.style_id(style)?)),
-                    None => (column, input),
-                })
-            })
-            .collect::<PhpResult<Vec<_>>>()?;
-        let sink = writer.sink()?;
-        each!(sink, sink => sink.add_row(row, cells, row_style))
-            .map_err(|e| exception::throw(&e))?;
-        writer.next_row = u64::from(row) + 1;
-        Ok(())
+        guarded(self.open_writer()?, |writer| {
+            add_row(writer, values, style, at)
+        })
     }
 
     /// Merges the Cells of `$range` in A1 notation, such as `A1:C2`, before
     /// the first row of the range is written (§5.5, §7.2).
     fn merge_cells(&mut self, range: Bytes) -> PhpResult<()> {
         // A closed or poisoned Writer comes before the arguments (§8.5).
-        let sink = self.open_writer()?.sink()?;
-        let Bytes(range) = range;
-        // Text that is not UTF-8 is not A1 notation either.
-        let range = String::from_utf8_lossy(&range)
-            .parse::<CellRange>()
-            .map_err(|error| match error.kind() {
-                ErrorKind::Usage => PhpException::new(error.to_string(), 0, ce::value_error()),
-                _ => exception::throw(&error),
-            })?;
-        each!(sink, sink => sink.merge_cells(range)).map_err(|e| exception::throw(&e))
+        guarded(self.open_writer()?, |writer| {
+            let sink = writer.sink()?;
+            let Bytes(range) = range;
+            // Text that is not UTF-8 is not A1 notation either.
+            let range = String::from_utf8_lossy(&range)
+                .parse::<CellRange>()
+                .map_err(|error| match error.kind() {
+                    ErrorKind::Usage => PhpException::new(error.to_string(), 0, ce::value_error()),
+                    _ => exception::throw(&error),
+                })?;
+            each!(sink, sink => sink.merge_cells(range)).map_err(|e| exception::throw(&e))
+        })
     }
+}
+
+/// `addRow` on the Writer of an open Sheet.
+fn add_row(
+    writer: &mut Writer,
+    values: &ZendHashTable,
+    style: Option<Object<Style>>,
+    at: Option<i64>,
+) -> PhpResult<()> {
+    let at = match at {
+        Some(at) if at < 1 => {
+            return Err(PhpException::new(
+                format!("at: {at} is not a row number from 1"),
+                0,
+                ce::value_error(),
+            ));
+        }
+        Some(at) => Some(u32::try_from(at - 1).map_err(|_| {
+            exception::limit_exceeded(&format!(
+                "at: {at} is past row 4,294,967,296, the last of the API"
+            ))
+        })?),
+        None => None,
+    };
+    let mut cells = Vec::with_capacity(values.len());
+    for (key, value) in values {
+        let column = column(&key, "$values")?;
+        let (input, style) = input_of(value)?;
+        cells.push((column, input, style));
+    }
+    cells.sort_by_key(|&(column, _, _)| column);
+    let row = match at {
+        Some(row) => row,
+        None => u32::try_from(writer.next_row).map_err(|_| {
+            exception::limit_exceeded("the row after 4,294,967,296 is past the last of the API")
+        })?,
+    };
+    let row_style = style.map(|style| writer.style_id(&style)).transpose()?;
+    let cells = cells
+        .into_iter()
+        .map(|(column, input, style)| {
+            Ok(match style {
+                Some(style) => (column, input.with_style(writer.style_id(style)?)),
+                None => (column, input),
+            })
+        })
+        .collect::<PhpResult<Vec<_>>>()?;
+    let sink = writer.sink()?;
+    each!(sink, sink => sink.add_row(row, cells, row_style)).map_err(|e| exception::throw(&e))?;
+    writer.next_row = u64::from(row) + 1;
+    Ok(())
 }
 
 impl SheetWriter {
