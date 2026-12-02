@@ -49,6 +49,19 @@ final class ReaderTest extends TestCase
         }
     }
 
+    public function testAnErrorUnderAnInternalCallbackHasTheLineOfThePhpCaller(): void
+    {
+        // Spec §8.5: as a native exception, the innermost frame with a file.
+        $line = __LINE__ + 2;
+        try {
+            array_map([Reader::class, 'open'], ['/nowhere/a.xlsx']);
+            self::fail('no exception');
+        } catch (IoFailure $e) {
+            self::assertSame(__FILE__, $e->getFile());
+            self::assertSame($line, $e->getLine());
+        }
+    }
+
     public function testACsvIsReadOnlyWhenDeclared(): void
     {
         // Spec §7.2.

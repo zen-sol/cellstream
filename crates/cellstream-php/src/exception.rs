@@ -1,7 +1,6 @@
 //! The exceptions of cellstream (§8.5): the marker interface
 //! `CellStream\Exception` and one `final` class for each `ErrorKind`.
 
-use std::ffi::CStr;
 use std::{io, ptr};
 
 use cellstream::{ErrorKind, Location};
@@ -9,7 +8,7 @@ use ext_php_rs::convert::{FromZval, IntoZval};
 use ext_php_rs::ffi;
 use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendCallable, ZendHashTable, ZendObject, ZendStr, Zval};
+use ext_php_rs::types::{ZendCallable, ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecuteData, ExecutorGlobals, ce};
 
 use crate::values::Bytes;
@@ -258,19 +257,23 @@ fn fill(
     skip: usize,
 ) -> PhpResult<()> {
     let ignore_args = ExecutorGlobals::get().exception_ignore_args;
-    // SAFETY: PHP is running a script, so these name its innermost user frame.
-    let (file, line) = unsafe {
-        (
-            CStr::from_ptr(ffi::zend_get_executed_filename()),
-            ffi::zend_get_executed_lineno(),
-        )
-    };
     let options = if ignore_args {
         DEBUG_BACKTRACE_IGNORE_ARGS
     } else {
         0
     };
     let backtrace = ZendCallable::try_from_name("debug_backtrace")?.try_call(vec![&options])?;
+    // The innermost user frame, as zend_get_executed_filename() and _lineno():
+    // a frame called by an internal function, such as array_map(), has no file.
+    let (file, line) = backtrace
+        .array()
+        .into_iter()
+        .flat_map(|frames| frames.values())
+        .find_map(|frame| {
+            let frame = frame.array()?;
+            Some((frame.get("file")?.binary()?, frame.get("line")?.long()?))
+        })
+        .unwrap_or_else(|| (b"[no active file]".to_vec(), 0));
     let mut trace = ZendHashTable::new();
     for frame in backtrace
         .array()
@@ -288,9 +291,9 @@ fn fill(
         set(object, "previous", previous.shallow_clone());
     }
     let mut zval = Zval::new();
-    zval.set_zend_string(ZendStr::new(file.to_bytes(), false));
+    zval.set_binary(file);
     set(object, "file", zval);
-    set(object, "line", i64::from(line).into_zval(false)?);
+    set(object, "line", line.into_zval(false)?);
     let mut zval = Zval::new();
     zval.set_hashtable(trace);
     set(object, "trace", zval);

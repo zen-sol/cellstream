@@ -39,12 +39,8 @@ const _: u32 = ext_php_rs::ffi::REPORT_ERRORS;
 const _: u32 = ext_php_rs::ffi::PHP_STREAM_FREE_CLOSE;
 const _: u32 = ext_php_rs::ffi::PHP_STREAM_FLAG_NO_SEEK;
 
-// The file and line of the exceptions (§8.5). The trace comes from PHP's
-// debug_backtrace(): zend_fetch_debug_backtrace is declared in a header that
-// ext-php-rs does not include, so bindgen cannot bind it.
-const _: unsafe extern "C" fn() -> *const c_char = ext_php_rs::ffi::zend_get_executed_filename;
-const _: unsafe extern "C" fn() -> u32 = ext_php_rs::ffi::zend_get_executed_lineno;
-// Writes the private and protected properties of `\Exception` with its scope.
+// The file, line and trace of the exceptions (§8.5) come from PHP's
+// debug_backtrace(). Writes the private and protected properties of `\Exception` with its scope.
 // Only its existence: the scope is `zend_class_entry *` in PHP 8.3 and
 // `const zend_class_entry *` in 8.5, and exception.rs passes a `*mut` to both.
 const _: () = {
