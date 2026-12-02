@@ -31,6 +31,7 @@ use function CellStream\Internal\row_written;
 final class WriterTest extends TestCase
 {
     use RunsPhp;
+    use Workbooks;
 
     /** Closed by tearDown(), for a test that ends on an exception. */
     private ?Writer $writer = null;
@@ -761,8 +762,7 @@ final class WriterTest extends TestCase
     public function testACloseThatFailsPoisonsTheWriterAndLeavesNoTemporaryFile(): void
     {
         // Spec §7.2, §8.2, §10.4: a directory took the path, so the rename fails.
-        $dir = sys_get_temp_dir() . '/cellstream-' . bin2hex(random_bytes(8));
-        mkdir($dir);
+        $dir = self::emptyDirectory();
         $path = "$dir/a.xlsx";
         $writer = Writer::create($path);
         $sheet = $writer->addSheet('S');
@@ -795,8 +795,7 @@ final class WriterTest extends TestCase
     {
         // Spec §7.3 (Q12), §8.2: the Writer behaves as one destroyed without
         // close(), without the warning (failOnWarning) of a destroyed one.
-        $dir = sys_get_temp_dir() . '/cellstream-' . bin2hex(random_bytes(8));
-        mkdir($dir);
+        $dir = self::emptyDirectory();
         $writer = Writer::create("$dir/a.xlsx");
         $sheet = $writer->addSheet('S');
         $sheet->addRow(['x']);
@@ -828,8 +827,7 @@ final class WriterTest extends TestCase
     public function testAWriterDestroyedWithoutCloseDiscardsItsFileWithAWarning(): void
     {
         // Spec §7.2 (Q17): __destruct runs even with exit(); a closed Writer is silent.
-        $dir = sys_get_temp_dir() . '/cellstream-' . bin2hex(random_bytes(8));
-        mkdir($dir);
+        $dir = self::emptyDirectory();
 
         $output = self::php(<<<PHP
             \$closed = CellStream\\Writer::create('$dir/closed.csv');
@@ -952,7 +950,7 @@ final class WriterTest extends TestCase
 
     private static function temporary(string $extension): string
     {
-        $path = sys_get_temp_dir() . '/cellstream-' . uniqid() . ".$extension";
+        $path = self::temporaryPath(".$extension");
         register_shutdown_function(static fn() => @unlink($path));
 
         return $path;

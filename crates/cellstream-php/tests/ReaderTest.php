@@ -429,12 +429,4 @@ final class ReaderTest extends TestCase
 
         self::assertStringContainsString('Failed to open stream', error_get_last()['message'] ?? '');
     }
-
-    private static function emptyDirectory(): string
-    {
-        $dir = sys_get_temp_dir() . '/cellstream-' . bin2hex(random_bytes(8));
-        mkdir($dir);
-
-        return $dir;
-    }
 }
