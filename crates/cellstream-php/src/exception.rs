@@ -108,6 +108,17 @@ pub fn usage(message: &str) -> PhpException {
     thrown(new(ErrorKind::Usage, Location::default(), message, None))
 }
 
+/// The `InvalidValue` of a value the Binding cannot give the Core, such as a
+/// string that is not UTF-8 (§7.1), without location.
+pub fn invalid_value(message: &str) -> PhpException {
+    thrown(new(
+        ErrorKind::InvalidValue,
+        Location::default(),
+        message,
+        None,
+    ))
+}
+
 fn thrown(exception: PhpResult<Zval>) -> PhpException {
     match exception {
         // The object carries its class and message.

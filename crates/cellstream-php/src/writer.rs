@@ -1,0 +1,196 @@
+//! `CellStream\Writer` and `CellStream\SheetWriter` (§7): Streaming Write
+//! over the Core.
+
+#![expect(
+    non_snake_case,
+    reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
+)]
+
+use std::ffi::CStr;
+use std::fs::File;
+use std::path::Path;
+
+use cellstream::{CellInput, Value, WriteOptions};
+use ext_php_rs::convert::{FromZvalMut, IntoZval};
+use ext_php_rs::exception::PhpException;
+use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::prelude::*;
+use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, Zval};
+use ext_php_rs::zend::ce;
+
+use crate::enums::Format;
+use crate::stream::{self, Target};
+use crate::values::{Bytes, CsvOptions};
+use crate::{exception, ini};
+
+/// Adds the classes of this module.
+pub fn register(module: ModuleBuilder) -> ModuleBuilder {
+    module.class::<Writer>().class::<SheetWriter>()
+}
+
+/// A Workbook open for Streaming Write.
+#[php_class]
+#[php(name = "CellStream\\Writer")]
+#[php(flags = ClassFlags::Final)]
+pub struct Writer {
+    /// `None` after `close()`.
+    sink: Option<cellstream::Writer<File>>,
+    /// The 0-based row the next `addRow` without `at:` writes.
+    next_row: u32,
+}
+
+#[php_impl]
+impl Writer {
+    /// Creates the Workbook at the filesystem path `$path`, in the File
+    /// Format of its extension or of `$format` (§7.2).
+    #[php(optional = format)]
+    fn create(
+        path: Bytes,
+        format: Option<Format>,
+        memoryBudget: Option<i64>,
+        tempDir: Option<Bytes>,
+        csv: Option<&CsvOptions>,
+    ) -> PhpResult<Self> {
+        let mut options = WriteOptions::default()
+            .memory_budget(ini::memory_budget(memoryBudget)?)
+            .temp_dir(ini::temp_dir(tempDir)?);
+        if let Some(csv) = csv {
+            options = options.csv(csv.write_options()?);
+        }
+        let path = match stream::target(path.0)? {
+            Target::Path(path) => stream::allowed_path(path).map_err(|e| exception::io(&e))?,
+            // shortcut: no URL yet; the streams of PHP come in 7.13e.
+            Target::Url(url) => return Err(exception::usage(&unsupported(&url))),
+        };
+        let format = match format {
+            Some(format) => format.into(),
+            None => format_of(&path)?,
+        };
+        let sink = cellstream::create_path(&path, options.format(format))
+            .map_err(|e| exception::throw(&e))?;
+        Ok(Self {
+            sink: Some(sink),
+            next_row: 0,
+        })
+    }
+
+    /// Starts the Sheet `$name`, closing the previous one (§7.2).
+    fn add_sheet(self_: &mut ZendClassObject<Self>, name: Bytes) -> PhpResult<SheetWriter> {
+        let sink = self_.sink.as_mut().ok_or_else(closed)?;
+        let Bytes(name) = name;
+        sink.start_sheet(utf8(&name, "the name of a Sheet")?, &[])
+            .map_err(|e| exception::throw(&e))?;
+        self_.next_row = 0;
+        Ok(SheetWriter {
+            writer: self_.into_zval(false)?,
+        })
+    }
+
+    /// Completes the Workbook and renames it over `$path`.
+    fn close(&mut self) -> PhpResult<()> {
+        let Some(sink) = self.sink.take() else {
+            return Ok(());
+        };
+        sink.finish().map_err(|e| exception::throw(&e))?;
+        Ok(())
+    }
+}
+
+/// The Sheet a Writer is writing.
+#[php_class]
+#[php(name = "CellStream\\SheetWriter")]
+#[php(flags = ClassFlags::Final)]
+pub struct SheetWriter {
+    /// The `CellStream\Writer`, which this keeps alive.
+    writer: Zval,
+}
+
+#[php_impl]
+impl SheetWriter {
+    /// Writes the row after the last one, keyed by 0-based column in any
+    /// order (§7.2).
+    fn add_row(&mut self, values: &ZendHashTable) -> PhpResult<()> {
+        let mut cells = Vec::with_capacity(values.len());
+        for (key, value) in values {
+            let ArrayKey::Long(key) = key else {
+                return Err(type_error("the keys of $values must be int"));
+            };
+            let column = u16::try_from(key)
+                .map_err(|_| PhpException::new(format!("no column {key}"), 0, ce::value_error()))?;
+            cells.push((column, CellInput::new(value_of(value)?)));
+        }
+        cells.sort_by_key(|&(column, _)| column);
+        let writer = <&mut ZendClassObject<Writer>>::from_zval_mut(&mut self.writer)
+            .ok_or("the Writer of the Sheet is gone")?;
+        let row = writer.next_row;
+        let sink = writer.sink.as_mut().ok_or_else(closed)?;
+        sink.add_row(row, cells, None)
+            .map_err(|e| exception::throw(&e))?;
+        writer.next_row = row.saturating_add(1);
+        Ok(())
+    }
+}
+
+/// The Value of the PHP `value` (§7.1).
+fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
+    let value = value.dereference();
+    if value.is_null() {
+        Ok(Value::Empty)
+    } else if let Some(text) = value.zend_str() {
+        utf8(text.as_bytes(), "a string").map(Value::String)
+    } else if let Some(number) = value.long() {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "the range of ±2^53 comes in 7.13b"
+        )]
+        let number = number as f64;
+        Ok(Value::Number(number))
+    } else if let Some(number) = value.double() {
+        Ok(Value::Number(number))
+    } else if let Some(flag) = value.bool() {
+        Ok(Value::Bool(flag))
+    } else {
+        Err(type_error(
+            "a value of $values has a type §7.1 does not map",
+        ))
+    }
+}
+
+/// `bytes` as text, or the `InvalidValue` of `what` that is not UTF-8
+/// (§7.1, user decision).
+fn utf8<'a>(bytes: &'a [u8], what: &str) -> PhpResult<&'a str> {
+    std::str::from_utf8(bytes)
+        .map_err(|_| exception::invalid_value(&format!("{what} is not UTF-8")))
+}
+
+/// The File Format the extension of `path` names (§7.2).
+fn format_of(path: &Path) -> PhpResult<cellstream::Format> {
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase);
+    match extension.as_deref() {
+        Some("csv") => Ok(cellstream::Format::Csv),
+        Some("xls") => Ok(cellstream::Format::Xls),
+        Some("xlsx") => Ok(cellstream::Format::Xlsx),
+        Some("ods") => Ok(cellstream::Format::Ods),
+        _ => Err(PhpException::new(
+            "the extension of $path names no Format: declare it with $format".into(),
+            0,
+            ce::value_error(),
+        )),
+    }
+}
+
+fn unsupported(url: &CStr) -> String {
+    format!("cannot write to {} yet", url.to_string_lossy())
+}
+
+fn type_error(message: &str) -> PhpException {
+    PhpException::new(message.into(), 0, ce::type_error())
+}
+
+/// The `InvalidUsage` of every method but `close()` after `close()` (Q8).
+fn closed() -> PhpException {
+    exception::usage("the Writer is closed")
+}

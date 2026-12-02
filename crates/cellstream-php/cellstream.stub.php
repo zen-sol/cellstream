@@ -383,6 +383,66 @@ final class Sheets implements \Iterator
 }
 
 /**
+ * A Workbook open for Streaming Write. `close()` is mandatory: it completes
+ * the file; until then `$path` keeps what it had.
+ */
+final class Writer
+{
+    /** Not callable: it throws an `\Exception`. Use `create()`. */
+    public function __construct() {}
+
+    /**
+     * Creates the Workbook at the filesystem path `$path` or `file://`. It is
+     * written beside it and renamed over it by `close()`.
+     *
+     * @param ?Format $format `null` takes it from the extension of `$path`
+     * @param ?int $memoryBudget in bytes, at least 1 MiB; `null` takes `cellstream.memory_budget`
+     * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
+     * @param ?CsvOptions $csv ignored for the other formats, but checked
+     * @throws \ValueError for an invalid option, or without `$format` an extension that names none
+     * @throws Exception when the Workbook cannot be created
+     */
+    public static function create(
+        string $path,
+        ?Format $format = null,
+        ?int $memoryBudget = null,
+        ?string $tempDir = null,
+        ?CsvOptions $csv = null,
+    ): self {}
+
+    /**
+     * Starts the Sheet `$name`, after the one written before.
+     *
+     * @throws Exception an `InvalidValue` for a name that is not UTF-8
+     */
+    public function addSheet(string $name): SheetWriter {}
+
+    /**
+     * Completes the Workbook; a second call does nothing.
+     *
+     * @throws Exception
+     */
+    public function close(): void {}
+}
+
+/** The Sheet a Writer is writing, from `Writer::addSheet()`. */
+final class SheetWriter
+{
+    /** Not callable: it throws an `\Exception`. */
+    public function __construct() {}
+
+    /**
+     * Writes the row after the last one written in this Sheet, the first one
+     * at row 1.
+     *
+     * @param array<int, mixed> $values keyed by 0-based column, in any order;
+     *     `null`, `string` (never inferred), `int`, `float` or `bool`
+     * @throws Exception an `InvalidValue` for a string that is not UTF-8
+     */
+    public function addRow(array $values): void {}
+}
+
+/**
  * A Cell with its value, its Formula in Canonical Formula Syntax and its
  * Style. The constructor checks nothing: the Writer checks the value when it
  * writes it. Read from a Workbook, `$hasFormula` is `true` with `$formula`

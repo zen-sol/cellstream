@@ -106,14 +106,14 @@ pub fn csv_write_options(options: &CsvOptions) -> PhpResult<()> {
 #[php_function]
 #[php(name = "CellStream\\Internal\\memory_budget")]
 pub fn memory_budget() -> PhpResult<usize> {
-    crate::ini::memory_budget()
+    crate::ini::memory_budget(None)
 }
 
 /// The directory `Reader::open` would take from `cellstream.temp_dir`.
 #[php_function]
 #[php(name = "CellStream\\Internal\\temp_dir")]
 pub fn temp_dir() -> PhpResult<String> {
-    crate::ini::temp_dir()
+    Ok(crate::ini::temp_dir(None)?.to_string_lossy().into_owned())
 }
 
 /// Panics, for the test that a panic reaches PHP as `\Error`.
