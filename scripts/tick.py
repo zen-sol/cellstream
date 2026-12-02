@@ -6,9 +6,10 @@ its handoff comment.
 
 Finds the one line `- [ ] **SUBPART ...` of the issue body, ticks it and
 appends ` ([PR #N](url))`; with HANDOFF, posts that file as a comment,
-which starts with `**SUBPART `. Fails without editing when the line is
-missing, already ticked or ambiguous, or when a comment of the issue
-already starts with `**SUBPART `: another session may have done it.
+which starts with `**SUBPART fatta**`. Fails without editing when the line
+is missing, already ticked or ambiguous, or when a comment of the issue
+already starts with `**SUBPART fatta**`: another session may have done it.
+A fix of the phase review is a sub-part too: `7.16 R2`, nested under 7.16.
 """
 
 import json
@@ -28,6 +29,18 @@ def gh(*args, stdin=None):
     ).stdout
 
 
+def done_mark(subpart):
+    return f"**{subpart} fatta**"
+
+
+def box_pattern(subpart):
+    # A nested sub-part (4.26a, 7.16 R2) is indented under its parent, and
+    # the line of 7.16 is not the line of its review fix 7.16 R2.
+    return re.compile(
+        rf"^[ \t]*- \[( |x)\] \*\*{re.escape(subpart)}(?=[\s*])(?! R\d).*$", re.M
+    )
+
+
 def main(args):
     if len(args) not in (3, 4):
         sys.exit(__doc__)
@@ -36,16 +49,15 @@ def main(args):
     if len(args) == 4:
         with open(args[3], encoding="utf8") as file:
             handoff = file.read()
-        if not handoff.startswith(f"**{subpart} "):
-            sys.exit(f"tick: the handoff must start with **{subpart} ")
+        if not handoff.startswith(done_mark(subpart)):
+            sys.exit(f"tick: the handoff must start with {done_mark(subpart)}")
     view = json.loads(gh("issue", "view", issue, "--json", "body,comments"))
     # Without \r: the text-mode stdin of Windows turns each \n into \r\n, so
     # a kept \r\n grew at every tick, and `.*$` below kept its \r.
     body = view["body"].replace("\r\n", "\n")
-    if any(c["body"].startswith(f"**{subpart} ") for c in view["comments"]):
+    if any(c["body"].startswith(done_mark(subpart)) for c in view["comments"]):
         sys.exit(f"tick: #{issue} already has a handoff for {subpart}")
-    # A nested sub-part (4.26a) is indented under its parent.
-    box = re.compile(rf"^[ \t]*- \[( |x)\] \*\*{re.escape(subpart)}(?=[\s*]).*$", re.M)
+    box = box_pattern(subpart)
     lines = box.findall(body)
     found = list(box.finditer(body))
     if len(found) != 1:

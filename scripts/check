@@ -96,6 +96,7 @@ step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
 py=$(command -v python || command -v python3)
 step generated "$py" -I scripts/generate.py --check
 step consts "$py" -I scripts/duplicate_consts.py
+step tick "$py" -I scripts/tick_test.py
 
 # Skipped when the branch, working tree included, changes neither the Core
 # nor the Binding nor their build (§7.3).
