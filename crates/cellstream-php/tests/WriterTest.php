@@ -25,6 +25,8 @@ use CellStream\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function CellStream\Internal\row_written;
+
 final class WriterTest extends TestCase
 {
     use RunsPhp;
@@ -624,6 +626,25 @@ final class WriterTest extends TestCase
         self::assertSame([2 => ['first'], 3 => ['next']], iterator_to_array($rows));
     }
 
+    public function testWithoutAtTheRowAfterTheLastOfTheApiIsLimitExceeded(): void
+    {
+        // Spec §7.2 (7.16, user decision): the hook stands for
+        // addRow(['a'], at: 4294967296), whose empty csv records are 8.6 GB.
+        $path = self::temporary('csv');
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        row_written($writer, 1 << 32);
+        try {
+            $sheet->addRow(['b']);
+            self::fail('no exception');
+        } catch (LimitExceeded $e) {
+            self::assertSame('the row after 4,294,967,296 is past the last of the API', $e->getMessage());
+        }
+        $writer->close();
+
+        self::assertSame('', file_get_contents($path));
+    }
+
     /** @return iterable<string, array{array<mixed>, class-string<\Throwable>, string}> */
     public static function keysThatAreNoColumn(): iterable
     {
@@ -670,18 +691,13 @@ final class WriterTest extends TestCase
 
     public function testAfterCloseASecondCloseDoesNothingAndEveryOtherMethodIsAnInvalidUsage(): void
     {
-        // Spec §7.2 (Q8).
+        // Spec §7.2 (Q8): even with arguments that would be rejected.
         $writer = Writer::create(self::temporary('csv'));
         $sheet = $writer->addSheet('S');
         $writer->close();
         $writer->close();
 
-        $calls = [
-            static fn() => $writer->addSheet('T'),
-            static fn() => $sheet->addRow(['x']),
-            static fn() => $sheet->mergeCells('A1:B1'),
-        ];
-        foreach ($calls as $call) {
+        foreach (self::callsOnASheet($writer, $sheet) as $call) {
             try {
                 $call();
                 self::fail('no exception');
@@ -689,6 +705,27 @@ final class WriterTest extends TestCase
                 self::assertSame('the Writer is closed', $e->getMessage());
             }
         }
+    }
+
+    /**
+     * Every method of the Writer and of its Sheet, with valid arguments and
+     * with arguments rejected before the Core sees them.
+     *
+     * @return list<\Closure(): mixed>
+     */
+    private static function callsOnASheet(Writer $writer, SheetWriter $sheet): array
+    {
+        return [
+            static fn() => $writer->addSheet('T'),
+            static fn() => $writer->addSheet("\xff"),
+            static fn() => $writer->addSheet('T', columnWidths: [70000 => 1.0]),
+            static fn() => $sheet->addRow(['x']),
+            static fn() => $sheet->addRow(["\xff"]),
+            static fn() => $sheet->addRow([70000 => 1]),
+            static fn() => $sheet->addRow(['x'], at: 0),
+            static fn() => $sheet->mergeCells('A1:B1'),
+            static fn() => $sheet->mergeCells('not A1'),
+        ];
     }
 
     public function testTheSheetWriterOfASheetThatAddSheetClosedIsAnInvalidUsage(): void
@@ -722,7 +759,8 @@ final class WriterTest extends TestCase
         mkdir($dir);
         $path = "$dir/a.xlsx";
         $writer = Writer::create($path);
-        $writer->addSheet('S')->addRow(['x']);
+        $sheet = $writer->addSheet('S');
+        $sheet->addRow(['x']);
         mkdir($path);
 
         try {
@@ -732,13 +770,16 @@ final class WriterTest extends TestCase
         }
         self::assertSame(['a.xlsx'], array_values(array_diff((array) scandir($dir), ['.', '..'])));
         $writer->close();
-        try {
-            $writer->addSheet('T');
-            self::fail('no exception');
-        } catch (InvalidUsage $e) {
-            self::assertSame('the object is unusable after an earlier error', $e->getMessage());
-            self::assertInstanceOf(IoFailure::class, $e->getPrevious());
-            self::assertSame($failure->getMessage(), $e->getPrevious()->getMessage());
+        // Spec §8.5: even with arguments that would be rejected.
+        foreach (self::callsOnASheet($writer, $sheet) as $call) {
+            try {
+                $call();
+                self::fail('no exception');
+            } catch (InvalidUsage $e) {
+                self::assertSame('the object is unusable after an earlier error', $e->getMessage());
+                self::assertInstanceOf(IoFailure::class, $e->getPrevious());
+                self::assertSame($failure->getMessage(), $e->getPrevious()->getMessage());
+            }
         }
         rmdir($path);
         rmdir($dir);

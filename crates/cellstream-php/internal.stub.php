@@ -41,6 +41,9 @@ function csv_write_options(\CellStream\CsvOptions $options): void {}
  */
 function path(string $path): ?string {}
 
+/** The Writer goes on as if addRow had written the row numbered $row. */
+function row_written(\CellStream\Writer $writer, int $row): void {}
+
 /** A URL opened through the streams of PHP, as Reader::open opens it. */
 final class Stream
 {
