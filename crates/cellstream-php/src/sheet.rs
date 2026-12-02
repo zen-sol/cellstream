@@ -5,7 +5,7 @@
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
 )]
 
-use cellstream::{RowRef, Value};
+use cellstream::{DateTime, RowRef, Value};
 use ext_php_rs::convert::{FromZvalMut, IntoZval};
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -15,6 +15,7 @@ use ext_php_rs::zend::ce;
 use crate::enums::SheetVisibility;
 use crate::exception;
 use crate::reader::Reader;
+use crate::values::{self, ErrorValue};
 
 /// Adds the classes of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -202,14 +203,29 @@ pub fn values(row: &RowRef<'_>) -> PhpResult<Vec<Zval>> {
     Ok(values)
 }
 
+/// 2^53, beyond which an `f64` skips whole numbers.
+const MAX_SAFE: f64 = 9_007_199_254_740_992.0;
+
 /// A Value as PHP value (§7.1).
 fn value(value: &Value<'_>) -> PhpResult<Zval> {
     Ok(match *value {
         Value::Empty => Zval::null(),
         Value::String(text) => text.into_zval(false)?,
+        Value::Number(number) if number.fract() == 0.0 && number.abs() <= MAX_SAFE => {
+            // Exact: a whole number within ±2^53.
+            #[expect(clippy::cast_possible_truncation, reason = "checked above")]
+            (number as i64).into_zval(false)?
+        }
         Value::Number(number) => number.into_zval(false)?,
         Value::Bool(bool) => bool.into_zval(false)?,
-        // shortcut: the other Values come in 7.11c, the next sub-part.
-        _ => return Err("this Value is not mapped yet".into()),
+        Value::Error(ref error) => ErrorValue::from(error).into_zval(false)?,
+        Value::Date(date) => {
+            let midnight = DateTime::new(date, 0, 0, 0, 0).ok_or("a Date has a midnight")?;
+            values::wall_time(midnight)?.into_zval(false)?
+        }
+        Value::DateTime(date_time) => values::wall_time(date_time)?.into_zval(false)?,
+        Value::Duration(duration) => values::interval(duration)?,
+        // A panic is a PHP `\Error` (§7.3), until the Binding learns it.
+        _ => unreachable!("the Core has a Value without a PHP mapping"),
     })
 }

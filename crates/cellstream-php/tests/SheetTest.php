@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace CellStream\Tests;
 
 use CellStream\CorruptWorkbook;
+use CellStream\CsvOptions;
+use CellStream\ErrorValue;
 use CellStream\Format;
 use CellStream\InvalidUsage;
 use CellStream\Reader;
@@ -105,6 +107,70 @@ final class SheetTest extends TestCase
         $rows->next();
     }
 
+    public function testAWholeNumberWithin2To53IsAnInt(): void
+    {
+        // Spec §7.1, §9.4: the forms of the Type Inference of csv.
+        $rows = self::csv("3,3.5,9007199254740992,-9007199254740992,9.007199254740994E+15,1E+21\n", inferTypes: true)->rows();
+
+        self::assertSame([1 => [3, 3.5, 9007199254740992, -9007199254740992, 9007199254740994.0, 1.0E+21]], iterator_to_array($rows));
+    }
+
+    public function testAnErrorIsAnErrorValueWithItsCode(): void
+    {
+        // Spec §7.1, §9.4: a code in any case is the known one.
+        $row = self::csv("#DIV/0!,#n/a,TRUE\n", inferTypes: true)->rows()->current();
+
+        self::assertInstanceOf(ErrorValue::class, $row[0]);
+        self::assertSame('#DIV/0!', $row[0]->code);
+        self::assertInstanceOf(ErrorValue::class, $row[1]);
+        self::assertSame('#N/A', $row[1]->code);
+        self::assertTrue($row[2]);
+    }
+
+    public function testDatesAreDateTimeImmutableInTheDefaultTimeZoneWithTheirWallTime(): void
+    {
+        // Spec §7.1: a Date at midnight; the microseconds stay.
+        $zone = date_default_timezone_get();
+        date_default_timezone_set('America/New_York');
+        try {
+            $row = self::csv("2024-03-01,0001-01-01 13:37:05.25\n", inferTypes: true)->rows()->current();
+        } finally {
+            date_default_timezone_set($zone);
+        }
+
+        $dates = array_map(static fn(mixed $date): array => [
+            $date instanceof \DateTimeImmutable ? $date->format('Y-m-d H:i:s.u') : $date,
+            $date instanceof \DateTimeImmutable ? $date->getTimezone()->getName() : null,
+        ], $row);
+        self::assertSame([
+            ['2024-03-01 00:00:00.000000', 'America/New_York'],
+            ['0001-01-01 13:37:05.250000', 'America/New_York'],
+        ], $dates);
+    }
+
+    public function testADurationIsADateIntervalInHoursWithoutDays(): void
+    {
+        // Spec §7.1 (7.11, user decision): like new DateInterval('PT36H30M').
+        $row = self::csv("36:30:00,-0:00:01.5\n", inferTypes: true)->rows()->current();
+
+        $parts = array_map(static fn(mixed $interval): array => $interval instanceof \DateInterval
+            ? [$interval->d, $interval->h, $interval->i, $interval->s, $interval->f, $interval->invert, $interval->days]
+            : [$interval], $row);
+        self::assertSame([[0, 36, 30, 0, 0.0, 0, false], [0, 0, 0, 1, 0.5, 1, false]], $parts);
+    }
+
+    public function testRawDatesKeepTheSerialAsANumber(): void
+    {
+        // Spec §7.2: B1 of dates-1900.xlsx is 1900-01-01, serial 1.
+        $path = self::fixture('excel/dates-1900.xlsx');
+
+        $date = Reader::open($path)->firstSheet()->rows()->current()[1] ?? null;
+        $serial = Reader::open($path, rawDates: true)->firstSheet()->rows()->current()[1] ?? null;
+
+        self::assertSame('1900-01-01', $date instanceof \DateTimeImmutable ? $date->format('Y-m-d') : $date);
+        self::assertSame(1, $serial);
+    }
+
     /**
      * The content.xml of an ods with the `$sheets`, each a list of rows of one
      * String.
@@ -130,8 +196,10 @@ final class SheetTest extends TestCase
     }
 
     /** The one Sheet of the csv `$text`. */
-    private static function csv(string $text): \CellStream\Sheet
+    private static function csv(string $text, bool $inferTypes = false): \CellStream\Sheet
     {
-        return Reader::open('data://text/plain;base64,' . base64_encode($text), format: Format::Csv)->firstSheet();
+        $url = 'data://text/plain;base64,' . base64_encode($text);
+
+        return Reader::open($url, format: Format::Csv, csv: new CsvOptions(inferTypes: $inferTypes))->firstSheet();
     }
 }
