@@ -946,27 +946,8 @@ fn parse_range(reference: &str) -> Option<Merge> {
 /// The 0-based row and column of an A1 reference such as `B5`; a row or a
 /// column too large for the grid saturates, so the grid check refuses it.
 fn parse_reference(reference: &str) -> Option<(u32, u32)> {
-    let split = reference
-        .find(|c: char| c.is_ascii_digit())
-        .filter(|&at| at > 0)?;
-    let (letters, digits) = reference.split_at(split);
-    let mut column: u32 = 0;
-    for letter in letters.bytes() {
-        if !letter.is_ascii_alphabetic() {
-            return None;
-        }
-        let value = u32::from(letter.to_ascii_uppercase() - b'A') + 1;
-        column = column.saturating_mul(26).saturating_add(value);
-    }
-    if !digits.bytes().all(|digit| digit.is_ascii_digit()) {
-        return None;
-    }
-    let row = match digits.parse::<u32>() {
-        Ok(0) => return None,
-        Ok(row) => row - 1,
-        Err(_) => u32::MAX,
-    };
-    Some((row, column - 1))
+    let (row, column) = crate::range::parse_cell(reference)?;
+    Some((u32::try_from(row).unwrap_or(u32::MAX), column))
 }
 
 /// The Value of an ISO 8601 date of a `t="d"` Cell (spec §5.1): a date, a

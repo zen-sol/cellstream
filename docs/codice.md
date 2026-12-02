@@ -19,10 +19,10 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Cifre esadecimali lette da un file | `hex.rs` (`from_str_radix` è vietato in `clippy.toml`) |
 | Colori: palette indicizzata, temi | `color.rs` |
 | Number Format: validazione, tokenizer (`Token`), colori `[Red]`… (`COLORS`) | `number_format.rs`; ↔ data style ods in `number_format/ods.rs` e `from_ods.rs` |
-| Style: modello e registro deduplicato dei Writer | `style.rs`; ↔ ods in `style/ods.rs` e `from_ods.rs` |
+| Style: modello e registro deduplicato dei Writer, un `Color` dal testo `#RRGGBB` o `#RGB` (`FromStr`) | `style.rs`; ↔ ods in `style/ods.rs` e `from_ods.rs` |
 | Larghezze delle colonne in caratteri | `columns.rs`; in ods `ods/columns.rs` |
 | Celle unite del foglio in scrittura | `merges.rs` |
-| Notazione A1: lettere di una colonna (`column_name`), un `CellRange` come `A1:C2` (`Display`, `FromStr`) | `error.rs`, `range.rs` |
+| Notazione A1: lettere di una colonna (`column_name`), un `CellRange` come `A1:C2` (`Display`, `FromStr`), un riferimento come `B5` anche del reader xlsx (`parse_cell`) | `error.rs`, `range.rs` |
 | Regola dei nomi degli Sheet | `sheet_name.rs` |
 | Document Properties: modello e validazione | `properties.rs`; parti XML (`core.xml`, `meta.xml`) con una tabella `Layout` per formato in `properties/xml.rs` |
 | Formule: AST, visite (`walk`, `walk_mut`), parser canonico | `formula.rs`, `formula/ast.rs`, `formula/parser.rs` |
@@ -50,7 +50,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Enum di §7 (`Format`, `SheetVisibility`, `StyleFidelity`, `Underline`, `BorderStyle`, `HAlign`, `VAlign`), con `From` dagli enum del Core (`from_core!` per quelli dello Style) | `enums.rs` |
 | Oggetti valore `Cell` (con `Cell::read` per una Formula letta senza testo), `ErrorValue`, `DocumentProperties`, `CsvOptions`; un `\DateTimeInterface` dell'utente tenuto come lo stesso oggetto (`Date`); un oggetto di una classe dell'estensione tenuto come lo stesso oggetto (`Object<T>`); una stringa PHP tenuta come byte, anche non UTF-8 (`Bytes`); le Document Properties del Core con le date `DateTimeImmutable` in UTC (`DocumentProperties::read`); un Error Value del Core in `ErrorValue` (`From`); Date e DateTime in `DateTimeImmutable` nel fuso di default con l'ora da parete (`wall_time`); una Duration in `DateInterval` (`interval`); all'inverso un `ErrorValue` in Error Value del Core (`From`), un `\DateTimeInterface` in DateTime con l'ora da parete (`date_time_of`) e una `DateInterval` in Duration (`duration_of`); `CsvOptions` → `cellstream::CsvOptions` con il `\ValueError` di §9.4 (`read_options`, `write_options`) | `values.rs` |
 | `Reader`: `open` con le opzioni, `$path` su `open_path`, stream o `spool`, il Reader del Core su `File` o `Stream` (`Source`, `each!`), `close`; la scelta di uno Sheet (`choose`, contata in `opened`, controllata da `check`), `sheets()` (`Sheets`), la riga successiva come lista PHP (`next_row`), che dà alle `Cell` il loro Style dalla cache per Reader (`style_of`, Q9) | `reader.rs` |
-| `Writer`: `create` con il formato dall'estensione (`format_of`), `addSheet` con `columnWidths`, `close`; `SheetWriter::addRow` con le chiavi ordinate e `at:`, una chiave in colonna (`column`, Q6), la riga successiva in `next_row`, un valore PHP in Value (`value_of`, §7.1), una stringa non UTF-8 in `InvalidValue` (`utf8`) | `writer.rs` |
+| `Writer`: `create` con il formato dall'estensione (`format_of`, su `Format::from_path` del Core), `addSheet` con `columnWidths`, `close`; `SheetWriter::addRow` con le chiavi ordinate e `at:`, una chiave in colonna (`column`, Q6), la riga successiva in `next_row`, un valore PHP in Value (`value_of`, §7.1), una stringa non UTF-8 in `InvalidValue` (`utf8`) | `writer.rs` |
 | `Sheet`, `rows()` e `cells()` (lo stesso `Rows`, con le righe mancanti, e la conversione della riga in `RowOf`); una riga del Core in lista PHP (`values` per `rows()`, `cells` per `cells()`) e un Value in valore PHP (`value`, §7.1) | `sheet.rs` |
 | Oggetti valore dello Style (`Style`, `Font`, `Borders`, `Border`) con `with()`; uno Style del Core in oggetto PHP, `null` per il default (`Style::read`) | `style.rs` |
 | Contatore globale della memoria nativa | `memory.rs` |

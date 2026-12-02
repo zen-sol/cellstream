@@ -162,22 +162,11 @@ fn color(text: Option<&str>, property: &str) -> PhpResult<Option<cellstream::Col
     let Some(text) = text else {
         return Ok(None);
     };
-    let digits = text.strip_prefix('#').unwrap_or(text);
-    let nibbles: Option<Vec<u8>> = digits
-        .chars()
-        .map(|c| c.to_digit(16).and_then(|d| u8::try_from(d).ok()))
-        .collect();
-    let rgb = match nibbles.as_deref() {
-        // #F00 is #FF0000.
-        Some(&[r, g, b]) => (r * 0x11, g * 0x11, b * 0x11),
-        Some(&[r1, r2, g1, g2, b1, b2]) => (r1 << 4 | r2, g1 << 4 | g2, b1 << 4 | b2),
-        _ => {
-            return Err(exception::invalid_value(&format!(
-                "the colour \"{text}\" of {property} is not 3 or 6 hex digits"
-            )));
-        }
-    };
-    Ok(Some(cellstream::Color::rgb(rgb.0, rgb.1, rgb.2)))
+    text.parse().map(Some).map_err(|_| {
+        exception::invalid_value(&format!(
+            "the colour \"{text}\" of {property} is not 3 or 6 hex digits"
+        ))
+    })
 }
 
 impl Border {
