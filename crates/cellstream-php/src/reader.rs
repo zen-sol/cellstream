@@ -8,7 +8,7 @@
 use std::fs::File;
 use std::io::{Read, Seek};
 
-use cellstream::{ReadOptions, SheetSelector};
+use cellstream::{ReadOptions, SheetInfo, SheetSelector};
 use ext_php_rs::convert::{FromZvalMut, IntoZval};
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
@@ -17,7 +17,7 @@ use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
 
 use crate::enums::Format;
-use crate::sheet::Sheet;
+use crate::sheet::{self, Sheet};
 use crate::stream::{self, Target};
 use crate::values::{Bytes, CsvOptions, DocumentProperties};
 use crate::{exception, ini};
@@ -34,6 +34,9 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 pub struct Reader {
     /// `None` after `close()`; a Reader dropped without it closes silently.
     reader: Option<Source>,
+    /// How many times a Sheet was chosen: a Sheet keeps the count of its own
+    /// choice, and reads only while it is still the last (§7.2).
+    opened: u64,
 }
 
 /// The Reader of the Core over a file, or over a stream of PHP that can seek.
@@ -121,6 +124,7 @@ impl Reader {
         };
         Ok(Self {
             reader: Some(reader),
+            opened: 0,
         })
     }
 
@@ -141,7 +145,7 @@ impl Reader {
     /// Chooses the Sheet `$nameOrIndex`: the exact name wins, then the first
     /// name equal regardless of case (§6). The Sheet chosen before can no
     /// longer be read (§7.2).
-    fn sheet(&mut self, nameOrIndex: SheetKey) -> PhpResult<Sheet> {
+    fn sheet(self_: &mut ZendClassObject<Self>, nameOrIndex: SheetKey) -> PhpResult<Sheet> {
         let name;
         let selector = match nameOrIndex {
             SheetKey::Index(index) => {
@@ -155,12 +159,12 @@ impl Reader {
                 SheetSelector::Name(&name)
             }
         };
-        self.choose(selector)
+        choose(self_, selector)
     }
 
     /// Chooses the first Sheet, as `sheet(0)`.
-    fn first_sheet(&mut self) -> PhpResult<Sheet> {
-        self.choose(SheetSelector::Index(0))
+    fn first_sheet(self_: &mut ZendClassObject<Self>) -> PhpResult<Sheet> {
+        choose(self_, SheetSelector::Index(0))
     }
 
     /// The Sheets in their order, keyed by index, each chosen when the
@@ -190,10 +194,30 @@ impl Reader {
 }
 
 impl Reader {
-    /// Chooses the Sheet of `selector`.
-    fn choose(&mut self, selector: SheetSelector<'_>) -> PhpResult<Sheet> {
+    /// Whether the Sheet of the choice `opening` can still be read.
+    pub fn check(&self, opening: u64) -> PhpResult<()> {
+        self.reader.as_ref().ok_or_else(closed)?;
+        if self.opened == opening {
+            Ok(())
+        } else {
+            Err(exception::usage("another Sheet was chosen after this one"))
+        }
+    }
+
+    /// The next row of the chosen Sheet as a PHP list, with its 0-based
+    /// index; `None` after the last. A row without Values is an empty list,
+    /// left out with `skip_empty`.
+    pub fn next_row(&mut self, skip_empty: bool) -> PhpResult<Option<(u32, Zval)>> {
         let reader = self.reader.as_mut().ok_or_else(closed)?;
-        each!(reader, reader => select(reader, selector)).map_err(|e| exception::throw(&e))
+        each!(reader, reader => loop {
+            let Some(row) = reader.next_row().map_err(|e| exception::throw(&e))? else {
+                break Ok(None);
+            };
+            let values = sheet::values(&row)?;
+            if !(skip_empty && values.is_empty()) {
+                break Ok(Some((row.index(), values.into_zval(false)?)));
+            }
+        })
     }
 
     /// The number of Sheets.
@@ -237,7 +261,7 @@ impl Sheets {
             .ok_or("the Reader of the iteration is gone")?;
         self.current = None;
         if self.next < reader.sheet_count()? {
-            let sheet = reader.choose(SheetSelector::Index(self.next))?;
+            let sheet = choose(reader, SheetSelector::Index(self.next))?;
             let index = i64::try_from(self.next).unwrap_or(i64::MAX);
             self.current = Some((index, sheet.into_zval(false)?));
         }
@@ -288,15 +312,25 @@ enum SheetKey {
     Name(Bytes),
 }
 
-/// Chooses the Sheet of `selector` on `reader`.
+/// Chooses the Sheet of `selector` on the Reader `object`.
+fn choose(object: &mut ZendClassObject<Reader>, selector: SheetSelector<'_>) -> PhpResult<Sheet> {
+    let reader = object.reader.as_mut().ok_or_else(closed)?;
+    let (index, info) =
+        each!(reader, reader => select(reader, selector)).map_err(|e| exception::throw(&e))?;
+    object.opened += 1;
+    let opening = object.opened;
+    Ok(Sheet::new(&info, index, object.into_zval(false)?, opening))
+}
+
+/// Chooses the Sheet of `selector` on `reader`: its index and itself.
 fn select<R: Read + Seek>(
     reader: &mut cellstream::Reader<R>,
     selector: SheetSelector<'_>,
-) -> cellstream::Result<Sheet> {
+) -> cellstream::Result<(usize, SheetInfo)> {
     let index = reader.select_sheet(selector)?;
     let sheets = reader.sheets()?;
     // `select_sheet` gives the index of one of `sheets`.
-    Ok(Sheet::new(&sheets[index], index))
+    Ok((index, sheets[index].clone()))
 }
 
 /// The `InvalidUsage` of every method but `close()` after `close()` (Q8).

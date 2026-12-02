@@ -283,6 +283,45 @@ final class Sheet
 
     /** Not callable: it throws an `\Exception`. */
     public function __construct() {}
+
+    /**
+     * The rows keyed by their 1-based number in the file, each a list from
+     * column A at 0 without the empty cells at the end. Without
+     * `$skipEmptyRows`, a missing row between two others is `[]`. A Sheet
+     * gives its rows once, and only while no other Sheet was chosen after it.
+     *
+     * @return \Iterator<int, list<mixed>>
+     * @throws Exception an `InvalidUsage` on a second call
+     */
+    public function rows(bool $skipEmptyRows = true): Rows {}
+}
+
+/**
+ * The iterator of `Sheet::rows()`: not part of the API, which promises an
+ * `\Iterator` only.
+ *
+ * @internal
+ * @implements \Iterator<int, list<mixed>>
+ */
+final class Rows implements \Iterator
+{
+    /** Not callable: it throws an `\Exception`. */
+    public function __construct() {}
+
+    /** @throws Exception */
+    public function current(): mixed {}
+
+    /** @throws Exception */
+    public function key(): ?int {}
+
+    /** @throws Exception an `InvalidUsage` when another Sheet was chosen */
+    public function next(): void {}
+
+    /** @throws Exception an `InvalidUsage` after `next()` */
+    public function rewind(): void {}
+
+    /** @throws Exception */
+    public function valid(): bool {}
 }
 
 /**
