@@ -12,6 +12,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 # Resolved now: after the merge gh switches to main, which has no PR.
 pr=${1:-$(gh pr view --json number -q .number)} || exit 1
+branch=$(gh pr view $pr --json headRefName -q .headRefName) || exit 1
 
 head=$(gh pr view $pr --json headRefOid -q .headRefOid) || exit 1
 if [ "$(git rev-parse HEAD)" != "$head" ]; then
@@ -51,5 +52,8 @@ if [ "$(gh pr view $pr --json state -q .state)" != MERGED ]; then
   exit 1
 fi
 # main may be checked out by another worktree: then only fetch.
-{ git switch -q main 2>/dev/null && git pull -q --ff-only; } || git fetch -q origin
-git log --oneline -1 origin/main
+where="on main, pulled"
+{ git switch -q main 2>/dev/null && git pull -q --ff-only; } ||
+  { git fetch -q origin; where="main is in another worktree, only fetched"; }
+# Said in full, so no one deletes the branch or pulls main again.
+echo "merge: #$pr merged, branch $branch deleted, $where: $(git log --oneline -1 origin/main)"
