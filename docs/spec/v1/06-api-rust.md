@@ -9,7 +9,7 @@ Schizzo delle firme pubbliche. Nomi e forma sono decisi; i dettagli dei tipi (li
 #[non_exhaustive] pub enum Format { Csv, Xls, Xlsx, Ods }
 pub type Result<T> = std::result::Result<T, cellstream::Error>;
 #[derive(Clone, Copy)] pub struct StyleId(/* opaco */);
-pub struct CellRange { /* prima e ultima riga u32, prima e ultima colonna u16, base 0 */ }
+pub struct CellRange { /* prima e ultima riga u32, prima e ultima colonna u16, base 0 */ }  // Display e FromStr in notazione A1 (§7.2)
 
 // ── Streaming Read
 #[non_exhaustive] #[derive(Default)]

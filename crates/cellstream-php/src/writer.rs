@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::path::Path;
 
-use cellstream::{CellInput, StyleId, Value, WriteOptions};
+use cellstream::{CellInput, CellRange, ErrorKind, StyleId, Value, WriteOptions};
 use ext_php_rs::convert::{FromZval, FromZvalMut, IntoZval};
 use ext_php_rs::error::php_error;
 use ext_php_rs::exception::PhpException;
@@ -268,16 +268,8 @@ impl SheetWriter {
             cells.push((column, input, style));
         }
         cells.sort_by_key(|&(column, _, _)| column);
-        let writer = <&mut ZendClassObject<Writer>>::from_zval_mut(&mut self.writer)
-            .ok_or("the Writer of the Sheet is gone")?;
+        let writer = self.open_writer()?;
         let row = at.unwrap_or(writer.next_row);
-        let open = writer.sheets == self.sheet;
-        writer.sink()?;
-        if !open {
-            return Err(exception::usage(
-                "the Sheet is closed: addSheet started another",
-            ));
-        }
         let row_style = style.map(|style| writer.style_id(&style)).transpose()?;
         let cells = cells
             .into_iter()
@@ -293,6 +285,37 @@ impl SheetWriter {
             .map_err(|e| exception::throw(&e))?;
         writer.next_row = row.saturating_add(1);
         Ok(())
+    }
+
+    /// Merges the Cells of `$range` in A1 notation, such as `A1:C2`, before
+    /// the first row of the range is written (§5.5, §7.2).
+    fn merge_cells(&mut self, range: Bytes) -> PhpResult<()> {
+        let Bytes(range) = range;
+        // Text that is not UTF-8 is not A1 notation either.
+        let range = String::from_utf8_lossy(&range)
+            .parse::<CellRange>()
+            .map_err(|error| match error.kind() {
+                ErrorKind::Usage => PhpException::new(error.to_string(), 0, ce::value_error()),
+                _ => exception::throw(&error),
+            })?;
+        let sink = self.open_writer()?.sink()?;
+        each!(sink, sink => sink.merge_cells(range)).map_err(|e| exception::throw(&e))
+    }
+}
+
+impl SheetWriter {
+    /// The Writer, or the `InvalidUsage` of a Writer closed or poisoned, or
+    /// of a Sheet that `addSheet` closed.
+    fn open_writer(&mut self) -> PhpResult<&mut ZendClassObject<Writer>> {
+        let writer = <&mut ZendClassObject<Writer>>::from_zval_mut(&mut self.writer)
+            .ok_or("the Writer of the Sheet is gone")?;
+        writer.sink()?;
+        if writer.sheets != self.sheet {
+            return Err(exception::usage(
+                "the Sheet is closed: addSheet started another",
+            ));
+        }
+        Ok(writer)
     }
 }
 
