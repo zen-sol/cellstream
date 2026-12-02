@@ -8,6 +8,7 @@ xtask = "run --quiet --package xtask --"
 EXT_PHP_RS_ALLOWED_BINDINGS = """\
   _php_stream_open_wrapper_ex,_php_stream_read,_php_stream_write,\
   _php_stream_seek,_php_stream_tell,_php_stream_flush,_php_stream_free,\
+  php_stream_filter_remove,\
   php_check_open_basedir,REPORT_ERRORS,PHP_STREAM_FREE_CLOSE,\
   PHP_STREAM_FLAG_NO_SEEK,\
   zend_get_executed_filename,zend_get_executed_lineno,zend_update_property\

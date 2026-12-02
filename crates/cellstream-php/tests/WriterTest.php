@@ -799,6 +799,46 @@ final class WriterTest extends TestCase
         self::assertSame("a\r\n", base64_decode((string) file_get_contents($file), true));
     }
 
+    public function testAWriteFilterGetsOneFlushOfClosing(): void
+    {
+        // Spec §7.2, trap of 7.13e: PHP frees the stream after our flush of
+        // closing, and must not flush the filters a second time.
+        stream_filter_register('cellstream.tail', TailFilter::class);
+        $file = self::temporary('csv');
+        $writer = Writer::create("php://filter/write=cellstream.tail/resource=$file", format: Format::Csv);
+        $writer->addSheet('S')->addRow(['a']);
+        $writer->close();
+
+        self::assertSame("a\r\n!", file_get_contents($file));
+    }
+
+    public function testAnXlsxGoesToBase64ThroughAWriteFilter(): void
+    {
+        // #460: an xlsx in base64 without an API of its own.
+        $file = self::temporary('b64');
+        $writer = Writer::create("php://filter/write=convert.base64-encode/resource=$file", format: Format::Xlsx);
+        $writer->addSheet('S')->addRow(['a', 1]);
+        $writer->close();
+
+        $reader = Reader::open('data://application/octet-stream;base64,' . file_get_contents($file));
+
+        self::assertSame([1 => ['a', 1]], iterator_to_array($reader->sheet('S')->rows()));
+    }
+
+    public function testAnXlsxGoesToTheOutputBufferThroughPhpOutput(): void
+    {
+        // #460: ob_start() catches the xlsx of php://output.
+        ob_start();
+        $writer = Writer::create('php://output', format: Format::Xlsx);
+        $writer->addSheet('S')->addRow(['a', 1]);
+        $writer->close();
+        $xlsx = (string) ob_get_clean();
+
+        $reader = Reader::open('data://application/octet-stream;base64,' . base64_encode($xlsx));
+
+        self::assertSame([1 => ['a', 1]], iterator_to_array($reader->sheet('S')->rows()));
+    }
+
     public function testCloseReportsTheErrorOfTheStreamOfPhpAndPoisons(): void
     {
         // Spec §7.2, §8.2: close() closes the stream and reports its error.

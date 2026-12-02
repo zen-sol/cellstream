@@ -142,6 +142,14 @@ impl Stream {
         let stream = this.stream.as_ptr();
         // SAFETY: the stream is open; 1 is the flush of closing.
         let flushed = unsafe { ffi::_php_stream_flush(stream, 1) };
+        // _php_stream_free flushes the write filters again on closing, and a
+        // filter may emit its tail twice: they go now, as it would free them.
+        // SAFETY: the stream is open, and each filter of its chain too.
+        unsafe {
+            while !(*stream).writefilters.head.is_null() {
+                ffi::php_stream_filter_remove((*stream).writefilters.head, yes());
+            }
+        }
         // SAFETY: the stream is open, and `ManuallyDrop` keeps `Drop` from
         // freeing it again.
         let closed = unsafe {
@@ -164,6 +172,11 @@ impl Stream {
         // SAFETY: the resource of an open stream, still allocated (above).
         !self.resource.is_null() && !unsafe { (*self.resource).ptr.is_null() }
     }
+}
+
+/// `true` as the `int` of PHP 8.3 or the `bool` of 8.5.
+fn yes<T: From<bool>>() -> T {
+    T::from(true)
 }
 
 impl Seek for Stream {
