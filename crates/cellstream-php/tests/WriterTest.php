@@ -412,6 +412,63 @@ final class WriterTest extends TestCase
     }
 
     #[DataProvider('workbookExtensions')]
+    public function testMergedCellsComeBackFromTheReader(string $extension): void
+    {
+        // Spec §5.5, §7.2: A1 notation in any case, before the first row of
+        // the range.
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        $sheet->mergeCells('A1:B2');
+        $sheet->mergeCells('c3:d3');
+        $sheet->addRow(['a']);
+        $sheet->addRow([]);
+        $sheet->addRow([2 => 'c']);
+        $writer->close();
+
+        $read = Reader::open($path)->firstSheet();
+        iterator_to_array($read->rows());
+
+        self::assertSame(['A1:B2', 'C3:D3'], $read->mergedRanges());
+    }
+
+    /** @return iterable<string, array{string, class-string<\Throwable>, string}> */
+    public static function badRanges(): iterable
+    {
+        $notA1 = '"%s" is not a range in A1 notation, such as A1:C2';
+        yield 'a dash' => ['A1-B2', \ValueError::class, sprintf($notA1, 'A1-B2')];
+        yield 'a $' => ['$A$1:$B$2', \ValueError::class, sprintf($notA1, '$A$1:$B$2')];
+        yield 'backwards' => ['C1:A1', \ValueError::class, 'the first Cell of "C1:A1" is after the last one'];
+        yield 'past the API' => ['A1:CRXQ1', LimitExceeded::class, 'a column of "A1:CRXQ1" is past column 65,536, the last of the API'];
+        yield 'one Cell' => ['B2', LimitExceeded::class, 'a merged range needs more than one cell'];
+        yield 'past the grid' => ['A1:XFE1', LimitExceeded::class, 'the merged range is outside the 1,048,576 rows and 16,384 columns of xlsx'];
+    }
+
+    /** @param class-string<\Throwable> $class */
+    #[DataProvider('badRanges')]
+    public function testARangeThatIsNotA1IsAValueErrorAndTheWriterGoesOn(string $range, string $class, string $message): void
+    {
+        // Spec §5.5, §7.2 (Q6): neither poisons.
+        $path = self::temporary('xlsx');
+        $this->writer = Writer::create($path);
+        $sheet = $this->writer->addSheet('S');
+        try {
+            $sheet->mergeCells($range);
+            self::fail('no exception');
+        } catch (\Throwable $e) {
+            self::assertInstanceOf($class, $e);
+            self::assertStringContainsString($message, $e->getMessage());
+        }
+        $sheet->mergeCells('A1:B1');
+        $sheet->addRow(['next']);
+        $this->writer->close();
+
+        $read = Reader::open($path)->firstSheet();
+        iterator_to_array($read->rows());
+        self::assertSame(['A1:B1'], $read->mergedRanges());
+    }
+
+    #[DataProvider('workbookExtensions')]
     public function testACellWritesItsValueAndItsFormula(string $extension): void
     {
         // Spec §5.2, §7: the value of a Cell with a Formula is its Cached
@@ -619,7 +676,12 @@ final class WriterTest extends TestCase
         $writer->close();
         $writer->close();
 
-        foreach ([static fn() => $writer->addSheet('T'), static fn() => $sheet->addRow(['x'])] as $call) {
+        $calls = [
+            static fn() => $writer->addSheet('T'),
+            static fn() => $sheet->addRow(['x']),
+            static fn() => $sheet->mergeCells('A1:B1'),
+        ];
+        foreach ($calls as $call) {
             try {
                 $call();
                 self::fail('no exception');
@@ -637,11 +699,13 @@ final class WriterTest extends TestCase
         $first = $writer->addSheet('A');
         $second = $writer->addSheet('B');
 
-        try {
-            $first->addRow(['a1']);
-            self::fail('no exception');
-        } catch (InvalidUsage $e) {
-            self::assertSame('the Sheet is closed: addSheet started another', $e->getMessage());
+        foreach ([static fn() => $first->addRow(['a1']), static fn() => $first->mergeCells('A1:B1')] as $call) {
+            try {
+                $call();
+                self::fail('no exception');
+            } catch (InvalidUsage $e) {
+                self::assertSame('the Sheet is closed: addSheet started another', $e->getMessage());
+            }
         }
         $second->addRow(['b1']);
         $writer->close();

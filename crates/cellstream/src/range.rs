@@ -1,8 +1,10 @@
 //! Rectangular ranges of Cells.
 
 use std::fmt;
+use std::str::FromStr;
 
 use crate::error::column_name;
+use crate::{Error, ErrorKind, Result};
 
 /// A rectangle of Cells, from the first row and column to the last ones,
 /// inclusive and 0-based.
@@ -17,6 +19,7 @@ use crate::error::column_name;
 /// assert_eq!((range.first_row(), range.last_column()), (0, 2));
 /// assert!(CellRange::new(5, 0, 4, 0).is_none());
 /// assert_eq!(range.to_string(), "A1:C2");
+/// assert_eq!("a1:c2".parse::<CellRange>().ok(), Some(range));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CellRange {
@@ -70,5 +73,117 @@ impl fmt::Display for CellRange {
             column_name(self.last_column),
             u64::from(self.last_row) + 1
         )
+    }
+}
+
+/// A1 notation, such as `A1:C2` or `A1`, with letters in any case and
+/// without `$` or a Sheet name (spec §7.2).
+///
+/// # Errors
+///
+/// [`ErrorKind::Usage`] for text that is not A1 notation or a first Cell
+/// after the last one; [`ErrorKind::LimitExceeded`] for a column past 65,536
+/// or a row past 2^32, the last ones of the API.
+impl FromStr for CellRange {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self> {
+        let (first, last) = text.split_once(':').unwrap_or((text, text));
+        let (first_row, first_column) = cell(first, text)?;
+        let (last_row, last_column) = cell(last, text)?;
+        Self::new(first_row, first_column, last_row, last_column).ok_or_else(|| {
+            Error::new(
+                ErrorKind::Usage,
+                format!("the first Cell of \"{text}\" is after the last one"),
+            )
+        })
+    }
+}
+
+/// The 0-based row and column of the Cell `text`, such as `b3`, in the range
+/// `range`: letters, then a number without leading zeros.
+fn cell(text: &str, range: &str) -> Result<(u32, u16)> {
+    let split = text
+        .find(|c: char| !c.is_ascii_alphabetic())
+        .unwrap_or(text.len());
+    let (letters, digits) = text.split_at_checked(split).unwrap_or_default();
+    if letters.is_empty()
+        || digits.is_empty()
+        || digits.starts_with('0')
+        || !digits.bytes().all(|b| b.is_ascii_digit())
+    {
+        return Err(Error::new(
+            ErrorKind::Usage,
+            format!("\"{range}\" is not a range in A1 notation, such as A1:C2"),
+        ));
+    }
+    let column = letters.bytes().try_fold(0_u32, |n, letter| {
+        n.checked_mul(26)?
+            .checked_add(u32::from(letter.to_ascii_uppercase() - b'A') + 1)
+    });
+    let column = column
+        .and_then(|n| u16::try_from(n - 1).ok())
+        .ok_or_else(|| {
+            Error::new(
+                ErrorKind::LimitExceeded,
+                format!("a column of \"{range}\" is past column 65,536, the last of the API"),
+            )
+        })?;
+    // Only digits past an u64 fail to parse here.
+    let row = digits.parse::<u64>().ok();
+    let row = row.and_then(|n| u32::try_from(n - 1).ok()).ok_or_else(|| {
+        Error::new(
+            ErrorKind::LimitExceeded,
+            format!("a row of \"{range}\" is past row 4,294,967,296, the last of the API"),
+        )
+    })?;
+    Ok((row, column))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn range(text: &str) -> Result<CellRange> {
+        text.parse()
+    }
+
+    #[test]
+    fn a1_notation_is_read_in_any_case_also_for_a_single_cell() {
+        assert_eq!(range("A1:C2").ok(), CellRange::new(0, 0, 1, 2));
+        assert_eq!(range("b3").ok(), CellRange::new(2, 1, 2, 1));
+        assert_eq!(range("aB10:Ac20").ok(), CellRange::new(9, 27, 19, 28));
+        let last = CellRange::new(0, u16::MAX, u32::MAX, u16::MAX);
+        assert_eq!(last.and_then(|r| range(&r.to_string()).ok()), last);
+    }
+
+    #[test]
+    fn what_is_not_a1_notation_is_usage() {
+        for text in [
+            "", "A", "1", ":", "A0", "A01", "$A$1", "S!A1", "A1:", ":A1", "A1:B2:C3", "C1:A1",
+            "A3:A1", " A1", "A1 ", "Ä1", "A+1", "A-1",
+        ] {
+            assert_eq!(
+                range(text).map_err(|e| e.kind()),
+                Err(ErrorKind::Usage),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_column_or_a_row_past_the_api_is_limit_exceeded() {
+        for text in [
+            "CRXQ1",
+            "A4294967297",
+            "A1:A99999999999999999999999",
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1",
+        ] {
+            assert_eq!(
+                range(text).map_err(|e| e.kind()),
+                Err(ErrorKind::LimitExceeded),
+                "{text}"
+            );
+        }
     }
 }

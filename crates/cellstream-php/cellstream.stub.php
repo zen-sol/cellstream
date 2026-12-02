@@ -473,6 +473,21 @@ final class SheetWriter
      * @throws \ValueError for a negative key or an `$at` below 1
      */
     public function addRow(array $values, ?Style $style = null, ?int $at = null): void {}
+
+    /**
+     * Merges the Cells of `$range` before its first row is written; csv
+     * drops it.
+     *
+     * @param string $range in A1 notation, such as `A1:C2`, letters in any
+     *     case, without `$` or a Sheet name
+     * @throws \ValueError for a range not in A1 notation, or whose first
+     *     Cell is after the last
+     * @throws Exception a `LimitExceeded` for a single Cell, a range that
+     *     overlaps one merged before or leaves the grid of the File Format;
+     *     an `InvalidUsage` after its first row is written, after
+     *     `addSheet()` started another Sheet or after the Writer's `close()`
+     */
+    public function mergeCells(string $range): void {}
 }
 
 /**
