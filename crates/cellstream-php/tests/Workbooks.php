@@ -12,6 +12,20 @@ trait Workbooks
         return __DIR__ . "/../../cellstream/tests/files/$name";
     }
 
+    /** A path in the temporary directory that does not exist yet, ending with `$suffix`. */
+    private static function temporaryPath(string $suffix = ''): string
+    {
+        return sys_get_temp_dir() . '/cellstream-' . bin2hex(random_bytes(8)) . $suffix;
+    }
+
+    private static function emptyDirectory(): string
+    {
+        $dir = self::temporaryPath();
+        mkdir($dir);
+
+        return $dir;
+    }
+
     /**
      * A temporary ods with the `$parts`, by default one empty Sheet `S`, in a
      * ZIP of stored entries: PHP has no zip extension here.

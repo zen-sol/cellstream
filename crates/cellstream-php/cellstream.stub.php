@@ -138,7 +138,7 @@ final class IoFailure extends \RuntimeException implements Exception
     public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
 }
 
-/** The content is not recognised, or it is a format cellstream does not support (xlsb, fods, xlsx Strict, BIFF5 and earlier). */
+/** The content is not recognised, or it is a File Format cellstream does not support (xlsb, fods, xlsx Strict, BIFF5 and earlier). */
 final class UnsupportedFormat extends \RuntimeException implements Exception
 {
     public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
@@ -197,11 +197,11 @@ final class Reader
      * other URL of PHP's streams, such as `php://stdin` or `data://`; one
      * that cannot seek is first copied to `$tempDir`.
      *
-     * @param ?Format $format required for csv; another format than the content is an `InvalidUsage`
+     * @param ?Format $format required for csv; another File Format than the content is an `InvalidUsage`
      * @param ?int $memoryBudget in bytes, at least 1 MiB; `null` takes `cellstream.memory_budget`
      * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
      * @param bool $rawDates keeps the serial dates of xlsx and xls as numbers
-     * @param ?CsvOptions $csv ignored for the other formats, but checked
+     * @param ?CsvOptions $csv ignored for the other File Formats, but checked
      * @throws \ValueError for an invalid option
      * @throws Exception for a Workbook that cannot be opened
      */
@@ -399,10 +399,10 @@ final class Writer
      * @param ?Format $format `null` takes it from the extension of `$path`; required with `php://output`
      * @param ?int $memoryBudget in bytes, at least 1 MiB; `null` takes `cellstream.memory_budget`
      * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
-     * @param StyleFidelity $styleFidelity with `Strict`, a Style the format cannot hold is an
+     * @param StyleFidelity $styleFidelity with `Strict`, a Style the File Format cannot hold is an
      *     `InvalidValue` from the first `addRow()` that passes the object
      * @param ?DocumentProperties $properties a date is written as its instant, `getTimestamp()`
-     * @param ?CsvOptions $csv ignored for the other formats, but checked
+     * @param ?CsvOptions $csv ignored for the other File Formats, but checked
      * @throws \ValueError for an invalid option, or without `$format` an extension that names none
      * @throws Exception when the Workbook cannot be created
      */
@@ -540,7 +540,7 @@ final class DocumentProperties
 }
 
 /**
- * The options of a csv (§9.4); ignored for the other formats. The constructor
+ * The options of a csv (§9.4); ignored for the other File Formats. The constructor
  * keeps any string, even one that is not UTF-8: `Reader::open` and
  * `Writer::create` throw a `\ValueError` for an invalid option. `delimiter`,
  * `enclosure` and `escape` are ASCII characters different from one another,
