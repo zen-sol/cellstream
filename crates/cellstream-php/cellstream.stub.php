@@ -184,6 +184,67 @@ final class InvalidUsage extends \LogicException implements Exception
 }
 
 /**
+ * A Workbook open for Streaming Read, one Sheet at a time. The File Format is
+ * recognised from the content, never from the name; csv must be declared.
+ */
+final class Reader
+{
+    /** Not callable: it throws an `\Exception`. Use `open()`. */
+    public function __construct() {}
+
+    /**
+     * Opens the Workbook at `$path`: a filesystem path, `file://`, or any
+     * other URL of PHP's streams, such as `php://stdin` or `data://`; one
+     * that cannot seek is first copied to `$tempDir`.
+     *
+     * @param ?Format $format required for csv; another format than the content is an `InvalidUsage`
+     * @param ?int $memoryBudget in bytes, at least 1 MiB; `null` takes `cellstream.memory_budget`
+     * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
+     * @param bool $rawDates keeps the serial dates of xlsx and xls as numbers
+     * @param ?CsvOptions $csv ignored for the other formats, but checked
+     * @throws \ValueError for an invalid option
+     * @throws Exception for a Workbook that cannot be opened
+     */
+    public static function open(
+        string $path,
+        ?Format $format = null,
+        ?int $memoryBudget = null,
+        ?string $tempDir = null,
+        bool $rawDates = false,
+        ?CsvOptions $csv = null,
+    ): self {}
+
+    /**
+     * The File Format of the Workbook.
+     *
+     * @throws Exception an `InvalidUsage` after `close()`
+     */
+    public function format(): Format {}
+
+    /**
+     * The names of the Sheets, in their order, hidden ones included.
+     *
+     * @return list<string>
+     * @throws Exception
+     */
+    public function sheetNames(): array {}
+
+    /**
+     * The Document Properties, with the dates in UTC.
+     *
+     * @throws Exception a `CorruptWorkbook` for broken properties, which leaves the Reader usable
+     */
+    public function properties(): DocumentProperties {}
+
+    /**
+     * Closes the file or the stream. A second call does nothing; any other
+     * method throws `InvalidUsage` afterwards. A Reader destroyed without it
+     * closes silently.
+     */
+    public function close(): void {}
+}
+
+/**
  * An error value of a Cell, such as `#DIV/0!`. The constructor does not check
  * the code: writing an unknown one throws `InvalidValue`. Writing the property
  * throws an `\Exception` and leaves it as it is.

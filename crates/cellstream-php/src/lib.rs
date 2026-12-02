@@ -8,10 +8,7 @@ mod ini;
 #[cfg(feature = "test-hooks")]
 mod internal;
 mod memory;
-#[cfg_attr(
-    not(feature = "test-hooks"),
-    expect(dead_code, reason = "Reader::open uses it from 7.10")
-)]
+mod reader;
 mod stream;
 mod style;
 mod values;
@@ -34,8 +31,10 @@ const _: () = assert!(
 /// after the crate.
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
-    let module = style::register(values::register(enums::register(ini::register(
-        exception::register(memory::register(module.name("cellstream"))),
+    let module = reader::register(style::register(values::register(enums::register(
+        ini::register(exception::register(memory::register(
+            module.name("cellstream"),
+        ))),
     ))));
     #[cfg(feature = "test-hooks")]
     let module = internal::register(module);

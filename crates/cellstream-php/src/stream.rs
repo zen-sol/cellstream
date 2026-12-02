@@ -73,14 +73,14 @@ pub fn allowed_path(path: CString) -> io::Result<PathBuf> {
 /// The bytes of a PHP string as a path: the path itself on Unix.
 #[cfg(unix)]
 #[expect(clippy::unnecessary_wraps, reason = "fails on Windows")]
-fn os_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
+pub fn os_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
     use std::os::unix::ffi::OsStringExt;
     Ok(std::ffi::OsString::from_vec(bytes).into())
 }
 
 /// The bytes of a PHP string as a path: UTF-8 on Windows.
 #[cfg(not(unix))]
-fn os_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
+pub fn os_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
     String::from_utf8(bytes)
         .map(PathBuf::from)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))
