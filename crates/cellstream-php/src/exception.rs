@@ -130,10 +130,45 @@ impl Poison {
     }
 }
 
+/// `.map_err(|e| exception::throw(&e))` for the errors of the Core and of
+/// the Binding's own I/O.
+pub trait OrThrow<T> {
+    /// The exception of the error, as [`throw`] or [`io`].
+    fn or_throw(self) -> PhpResult<T>;
+}
+
+impl<T> OrThrow<T> for Result<T, cellstream::Error> {
+    fn or_throw(self) -> PhpResult<T> {
+        self.map_err(|e| throw(&e))
+    }
+}
+
+impl<T> OrThrow<T> for io::Result<T> {
+    fn or_throw(self) -> PhpResult<T> {
+        self.map_err(|e| io(&e))
+    }
+}
+
+/// PHP's `\ValueError`, for an argument PHP would refuse as well (§7.2).
+pub fn value_error(message: impl Into<String>) -> PhpException {
+    PhpException::new(message.into(), 0, ce::value_error())
+}
+
+/// PHP's `\TypeError`, for a type the API does not take (§7.2).
+pub fn type_error(message: impl Into<String>) -> PhpException {
+    PhpException::new(message.into(), 0, ce::type_error())
+}
+
+/// The exception of `kind`, without location, of an error the Binding
+/// catches itself.
+fn own(kind: ErrorKind, message: &str) -> PhpException {
+    thrown(new(kind, Location::default(), message, None))
+}
+
 /// The `InvalidUsage` of a misuse the Binding catches itself, such as a call
 /// after `close()` (§7.2), without location.
 pub fn usage(message: &str) -> PhpException {
-    thrown(new(ErrorKind::Usage, Location::default(), message, None))
+    own(ErrorKind::Usage, message)
 }
 
 /// The `InvalidUsage` of a call on an object that `error` poisoned outside
@@ -153,23 +188,13 @@ pub fn poisoned(error: &Poison) -> PhpException {
 /// The `InvalidValue` of a value the Binding cannot give the Core, such as a
 /// string that is not UTF-8 (§7.1), without location.
 pub fn invalid_value(message: &str) -> PhpException {
-    thrown(new(
-        ErrorKind::InvalidValue,
-        Location::default(),
-        message,
-        None,
-    ))
+    own(ErrorKind::InvalidValue, message)
 }
 
 /// The `LimitExceeded` of an index past those of the API, which the Binding
 /// catches before the Core (§7.2), without location.
 pub fn limit_exceeded(message: &str) -> PhpException {
-    thrown(new(
-        ErrorKind::LimitExceeded,
-        Location::default(),
-        message,
-        None,
-    ))
+    own(ErrorKind::LimitExceeded, message)
 }
 
 fn thrown(exception: PhpResult<Zval>) -> PhpException {

@@ -18,6 +18,7 @@ use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
 
 use crate::enums::Format;
+use crate::exception::OrThrow;
 use crate::sheet::{self, Sheet};
 use crate::stream::{self, Target};
 use crate::style::Style;
@@ -87,23 +88,18 @@ impl Reader {
         }
         let reader = match stream::target(path.0)? {
             Target::Path(path) => {
-                let path = stream::allowed_path(path).map_err(|e| exception::io(&e))?;
-                Source::File(
-                    cellstream::open_path(path, options).map_err(|e| exception::throw(&e))?,
-                )
+                let path = stream::allowed_path(path).or_throw()?;
+                Source::File(cellstream::open_path(path, options).or_throw()?)
             }
             Target::Url(url) => {
-                let stream = stream::Stream::open(&url, c"rb").map_err(|e| exception::io(&e))?;
+                let stream = stream::Stream::open(&url, c"rb").or_throw()?;
                 if stream.seekable() {
-                    Source::Stream(
-                        cellstream::Reader::open(stream, options)
-                            .map_err(|e| exception::throw(&e))?,
-                    )
+                    Source::Stream(cellstream::Reader::open(stream, options).or_throw()?)
                 } else {
                     // A pipe, such as php://stdin (§7.2).
                     let file = cellstream::spool(stream, &temp_dir)
                         .and_then(|file| cellstream::Reader::open(file, options))
-                        .map_err(|e| exception::throw(&e))?;
+                        .or_throw()?;
                     Source::File(file)
                 }
             }
@@ -126,7 +122,7 @@ impl Reader {
         let reader = self.source.as_mut().ok_or_else(closed)?;
         let sheets = each!(reader, reader => reader.sheets()
             .map(|sheets| sheets.iter().map(|sheet| sheet.name().to_owned()).collect()));
-        sheets.map_err(|e| exception::throw(&e))
+        sheets.or_throw()
     }
 
     /// Chooses the Sheet `$nameOrIndex`: the exact name wins, then the first
@@ -169,8 +165,7 @@ impl Reader {
     /// The Document Properties of the Workbook.
     fn properties(&mut self) -> PhpResult<DocumentProperties> {
         let reader = self.source.as_mut().ok_or_else(closed)?;
-        let properties =
-            each!(reader, reader => reader.properties()).map_err(|e| exception::throw(&e))?;
+        let properties = each!(reader, reader => reader.properties()).or_throw()?;
         DocumentProperties::read(properties)
     }
 
@@ -203,7 +198,7 @@ impl Reader {
         let reader = self.source.as_mut().ok_or_else(closed)?;
         let mut ids = Vec::new();
         each!(reader, reader => loop {
-            let Some(row) = reader.next_row().map_err(|e| exception::throw(&e))? else {
+            let Some(row) = reader.next_row().or_throw()? else {
                 break Ok(None);
             };
             ids.clear();
@@ -229,8 +224,7 @@ impl Reader {
     /// for the default, up to the last explicit one (§7).
     pub fn column_widths(&mut self) -> PhpResult<Vec<Option<f64>>> {
         let reader = self.source.as_mut().ok_or_else(closed)?;
-        let widths =
-            each!(reader, reader => reader.column_widths()).map_err(|e| exception::throw(&e))?;
+        let widths = each!(reader, reader => reader.column_widths()).or_throw()?;
         let mut list = Vec::new();
         for (column, width) in widths.iter() {
             list.resize(usize::from(column), None);
@@ -244,13 +238,13 @@ impl Reader {
     pub fn merged_ranges(&mut self) -> PhpResult<Vec<String>> {
         let reader = self.source.as_mut().ok_or_else(closed)?;
         each!(reader, reader => reader.merged_ranges().map(|ranges| ranges.iter().map(ToString::to_string).collect()))
-            .map_err(|e| exception::throw(&e))
+            .or_throw()
     }
 
     /// The number of Sheets.
     fn sheet_count(&mut self) -> PhpResult<usize> {
         let reader = self.source.as_mut().ok_or_else(closed)?;
-        each!(reader, reader => reader.sheets().map(<[_]>::len)).map_err(|e| exception::throw(&e))
+        each!(reader, reader => reader.sheets().map(<[_]>::len)).or_throw()
     }
 }
 
@@ -342,8 +336,7 @@ enum SheetKey {
 /// Chooses the Sheet of `selector` on the Reader `object`.
 fn choose(object: &mut ZendClassObject<Reader>, selector: SheetSelector<'_>) -> PhpResult<Sheet> {
     let reader = object.source.as_mut().ok_or_else(closed)?;
-    let (index, info) =
-        each!(reader, reader => select(reader, selector)).map_err(|e| exception::throw(&e))?;
+    let (index, info) = each!(reader, reader => select(reader, selector)).or_throw()?;
     object.opened += 1;
     let opening = object.opened;
     Ok(Sheet::new(&info, index, object.into_zval(false)?, opening))

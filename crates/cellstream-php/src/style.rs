@@ -143,7 +143,7 @@ impl Style {
             .map(|rotation| {
                 i16::try_from(rotation).map_err(|_| {
                     exception::invalid_value(&format!(
-                        "the rotation {rotation} of Style::$rotation is outside -90 to 90 degrees"
+                        "the rotation {rotation} of Style::$rotation is outside an i16, -32768 to 32767"
                     ))
                 })
             })

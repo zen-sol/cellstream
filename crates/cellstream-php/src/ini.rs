@@ -6,15 +6,15 @@ use std::ffi::{CStr, c_int, c_void};
 use std::panic;
 use std::path::PathBuf;
 
-use ext_php_rs::exception::PhpException;
 use ext_php_rs::ffi::{ZEND_RESULT_CODE_SUCCESS, zend_ini_entry, zend_string};
 use ext_php_rs::flags::IniEntryPermission;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendCallable;
-use ext_php_rs::zend::{ExecutorGlobals, IniEntryDef, IniEntryDefs, ce};
+use ext_php_rs::zend::{ExecutorGlobals, IniEntryDef, IniEntryDefs};
 
+use crate::exception::{OrThrow, value_error};
+use crate::stream;
 use crate::values::Bytes;
-use crate::{exception, stream};
 
 const MEMORY_BUDGET: &str = "cellstream.memory_budget";
 const TEMP_DIR: &str = "cellstream.temp_dir";
@@ -86,22 +86,18 @@ pub fn memory_budget(argument: Option<i64>) -> PhpResult<usize> {
             .ok()
             .filter(|&bytes| bytes >= MIN_BUDGET)
             .ok_or_else(|| {
-                PhpException::new(
-                    format!("$memoryBudget must be at least {MIN_BUDGET} bytes, {bytes} given"),
-                    0,
-                    ce::value_error(),
-                )
+                value_error(format!(
+                    "$memoryBudget must be at least {MIN_BUDGET} bytes, {bytes} given"
+                ))
             });
     }
     let setting = value(MEMORY_BUDGET);
     quantity(&setting)
         .filter(|&bytes| bytes >= MIN_BUDGET)
         .ok_or_else(|| {
-            PhpException::new(
-                format!("{MEMORY_BUDGET} must be a quantity of at least 1M, \"{setting}\" given"),
-                0,
-                ce::value_error(),
-            )
+            value_error(format!(
+                "{MEMORY_BUDGET} must be a quantity of at least 1M, \"{setting}\" given"
+            ))
         })
 }
 
@@ -132,7 +128,7 @@ fn quantity(setting: &str) -> Option<usize> {
 /// `sys_get_temp_dir()` cannot be called.
 pub fn temp_dir(argument: Option<Bytes>) -> PhpResult<PathBuf> {
     if let Some(dir) = argument {
-        return stream::os_path(dir.0).map_err(|e| exception::io(&e));
+        return stream::os_path(dir.0).or_throw();
     }
     // shortcut: ini_values() decodes a non-UTF-8 path lossily, so such a path
     // names another directory; revisit if a user needs one.

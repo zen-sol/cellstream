@@ -12,15 +12,13 @@
 use cellstream::LineEnding;
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::{FromZval, IntoZval, StubLiteral};
-use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendCallable, ZendObject, Zval};
 use ext_php_rs::zend::ClassEntry;
-use ext_php_rs::zend::ce;
 use std::marker::PhantomData;
 
-use crate::exception;
+use crate::exception::{self, value_error};
 use crate::style::Style;
 
 /// Adds the classes of this module.
@@ -154,12 +152,14 @@ impl FromZval<'_> for Date {
     const TYPE: DataType = DataType::object("DateTimeInterface");
 
     fn from_zval(zval: &Zval) -> Option<Self> {
-        let interface = ClassEntry::try_find("DateTimeInterface")?;
-        let object = zval.object()?;
-        object
-            .instance_of(interface)
-            .then(|| Self(zval.shallow_clone()))
+        instance_of(zval, "DateTimeInterface").map(|_| Self(zval.shallow_clone()))
     }
+}
+
+/// The object of `value` if it is a `class`, a class or interface of PHP.
+pub fn instance_of<'a>(value: &'a Zval, class: &str) -> Option<&'a ZendObject> {
+    let class = ClassEntry::try_find(class)?;
+    value.object().filter(|object| object.instance_of(class))
 }
 
 impl IntoZval for Date {
@@ -734,8 +734,4 @@ fn character(option: &str, bytes: &Bytes) -> PhpResult<char> {
             other.len()
         ))),
     }
-}
-
-fn value_error(message: impl Into<String>) -> PhpException {
-    PhpException::new(message.into(), 0, ce::value_error())
 }

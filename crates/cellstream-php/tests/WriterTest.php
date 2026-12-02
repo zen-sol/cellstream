@@ -349,7 +349,7 @@ final class WriterTest extends TestCase
     }
 
     /** @return iterable<string, array{Style, string}> */
-    public static function badColours(): iterable
+    public static function badStyleValues(): iterable
     {
         yield 'a name' => [new Style(fill: 'red'), 'the colour "red" of Style::$fill is not 3 or 6 hex digits'];
         yield '4 digits' => [new Style(fill: '#FFFF'), 'the colour "#FFFF" of Style::$fill is not 3 or 6 hex digits'];
@@ -358,10 +358,15 @@ final class WriterTest extends TestCase
             new Style(borders: Borders::all(BorderStyle::Thin, '##fff')),
             'the colour "##fff" of Border::$color is not 3 or 6 hex digits',
         ];
+        // Spec §7.2 (7.14c): the Binding checks only the i16 of the Core.
+        yield 'a rotation past an i16' => [
+            new Style(rotation: 40000),
+            'the rotation 40000 of Style::$rotation is outside an i16, -32768 to 32767',
+        ];
     }
 
-    #[DataProvider('badColours')]
-    public function testAnotherColourIsInvalidValueAndTheWriterGoesOn(Style $style, string $message): void
+    #[DataProvider('badStyleValues')]
+    public function testABadColourOrRotationIsInvalidValueAndTheWriterGoesOn(Style $style, string $message): void
     {
         $path = self::temporary('xlsx');
         $writer = Writer::create($path);
