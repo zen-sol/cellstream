@@ -14,6 +14,26 @@ use ext_php_rs::prelude::*;
 
 use crate::exception;
 
+// The whence of C and PHP, the same on every platform.
+pub const SEEK_SET: c_int = 0;
+pub const SEEK_CUR: c_int = 1;
+pub const SEEK_END: c_int = 2;
+
+/// Closes and frees `stream`, as `fclose()` does.
+///
+/// # Safety
+///
+/// `stream` is open, and nothing uses it after this.
+unsafe fn free(stream: *mut php_stream) -> c_int {
+    // SAFETY: as the caller promises.
+    unsafe {
+        ffi::_php_stream_free(
+            stream,
+            c_int::try_from(ffi::PHP_STREAM_FREE_CLOSE).unwrap_or_default(),
+        )
+    }
+}
+
 /// A `$path` of `Reader::open` or `Writer::create`.
 pub enum Target {
     /// A filesystem path, `file://` already removed.
@@ -148,12 +168,7 @@ impl Stream {
         }
         // SAFETY: the stream is open, and `ManuallyDrop` keeps `Drop` from
         // freeing it again.
-        let closed = unsafe {
-            ffi::_php_stream_free(
-                stream,
-                c_int::try_from(ffi::PHP_STREAM_FREE_CLOSE).unwrap_or_default(),
-            )
-        };
+        let closed = unsafe { free(stream) };
         if flushed != 0 || closed != 0 {
             return Err(io::Error::other("cannot close the PHP stream"));
         }
@@ -177,15 +192,14 @@ fn yes<T: From<bool>>() -> T {
 
 impl Seek for Stream {
     fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
-        // SEEK_SET, SEEK_CUR and SEEK_END of C, the same on every platform.
         let (offset, whence) = match position {
             SeekFrom::Start(offset) => (
                 zend_off_t::try_from(offset)
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?,
-                0,
+                SEEK_SET,
             ),
-            SeekFrom::Current(offset) => (offset, 1),
-            SeekFrom::End(offset) => (offset, 2),
+            SeekFrom::Current(offset) => (offset, SEEK_CUR),
+            SeekFrom::End(offset) => (offset, SEEK_END),
         };
         // SAFETY: the stream is open.
         if unsafe { ffi::_php_stream_seek(self.stream.as_ptr(), offset, whence) } != 0 {
@@ -235,10 +249,7 @@ impl Drop for Stream {
         }
         // SAFETY: the stream is still open, and nothing uses it after this.
         unsafe {
-            ffi::_php_stream_free(
-                self.stream.as_ptr(),
-                c_int::try_from(ffi::PHP_STREAM_FREE_CLOSE).unwrap_or_default(),
-            );
+            free(self.stream.as_ptr());
         }
     }
 }

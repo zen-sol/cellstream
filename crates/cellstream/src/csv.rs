@@ -16,8 +16,9 @@ use crate::error::{Error, ErrorKind, Result};
 
 /// 2^53: every integer up to it in absolute value is an exact `f64`, so
 /// Type Inference reads a whole number beyond it as a String, and the
-/// writer gives such a Number an exponent (spec §9.4, Q6 and 5.11).
-const MAX_EXACT_INTEGER: u64 = 1 << 53;
+/// writer gives such a Number an exponent (spec §9.4, Q6 and 5.11). The
+/// PHP Binding gives a PHP `int` within it (§7.1).
+pub const MAX_EXACT_INTEGER: u64 = 1 << 53;
 
 /// The encoding of the BOM at the start of `bytes`, and its length (spec
 /// §9.4). UTF-32LE before UTF-16LE: FF FE 00 00 is the BOM of UTF-32LE, not

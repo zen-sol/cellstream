@@ -16,6 +16,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Date ISO 8601 e W3CDTF dei lettori (`iso8601::date`, `time`, `instant`) | `iso8601.rs`; in scrittura `Timestamp::w3cdtf` in `properties.rs` |
 | Serial del 1900 Date System | `serial.rs` |
 | Number come testo (`<v>`, ods, csv) | `number_text.rs` |
+| 2^53, oltre cui un intero non è un `f64` esatto (`MAX_EXACT_INTEGER`), anche per gli `int` del Binding | `csv.rs` |
 | Cifre esadecimali lette da un file | `hex.rs` (`from_str_radix` è vietato in `clippy.toml`) |
 | Colori: palette indicizzata, temi | `color.rs` |
 | Number Format: validazione, tokenizer (`Token`), colori `[Red]`… (`COLORS`) | `number_format.rs`; ↔ data style ods in `number_format/ods.rs` e `from_ods.rs` |
@@ -32,7 +33,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Namespace ODF | `ods.rs` (`STYLE_NS`, `FO_NS`, `LOEXT_NS` condivisi); xlsx in `xlsx/package.rs` |
 | Lunghezze ODF (`Length`) e catena dei parent degli stili (`Parents`) | `ods/length.rs`, `ods/parents.rs` |
 | ZIP in scrittura e in lettura | `zip_archive.rs`, `zip_source.rs` |
-| Memory Budget | `memory.rs` |
+| Memory Budget, con il default e il minimo pubblici (`DEFAULT_MEMORY_BUDGET`, `MIN_MEMORY_BUDGET`) | `memory.rs` |
 | File temporanei; output su path con file nascosto | `temp.rs`, `output.rs` |
 | Stringhe dei lettori, con spill su disco | `string_store.rs` |
 | Chiavi in ordine d'inserimento | `insertion_order.rs` |
@@ -46,7 +47,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Tema | Dove |
 |---|---|
 | Funzioni e costanti di PHP aggiunte ai bindings, con la firma fissata | `bindings.rs`; l'elenco in `.cargo/config.toml` |
-| Eccezioni: interfaccia, classi, file/riga/trace, classi SPL al MINIT (`spl`); un errore del Core nell'eccezione lanciata (`throw`, `previous` dell'avvelenato), un `io::Error` del Binding in `IoFailure` (`io`), un uso scorretto visto dal Binding in `InvalidUsage` (`usage`), un valore che il Binding non dà al Core in `InvalidValue` (`invalid_value`), un indice oltre quelli dell'API in `LimitExceeded` (`limit_exceeded`); `.or_throw()` su un `Result` del Core o di `io` (`OrThrow`); `\ValueError` e `\TypeError` di PHP (`value_error`, `type_error`): nessun altro modulo costruisce un `PhpException` | `exception.rs` |
+| Eccezioni: interfaccia, classi, file/riga/trace, classi SPL al MINIT (`spl`); un errore del Core nell'eccezione lanciata (`throw`, `previous` dell'avvelenato), un `io::Error` del Binding in `IoFailure` (`io`), un uso scorretto visto dal Binding in `InvalidUsage` (`usage`), un valore che il Binding non dà al Core in `InvalidValue` (`invalid_value`), un indice oltre quelli dell'API in `LimitExceeded` (`limit_exceeded`); un conteggio senza segno in `int` PHP saturato (`int`); `.or_throw()` su un `Result` del Core o di `io` (`OrThrow`); `\ValueError` e `\TypeError` di PHP (`value_error`, `type_error`): nessun altro modulo costruisce un `PhpException` | `exception.rs` |
 | Enum di §7 (`Format`, `SheetVisibility`, `StyleFidelity`, `Underline`, `BorderStyle`, `HAlign`, `VAlign`), con `From` dagli enum del Core (`from_core!` per quelli dello Style) | `enums.rs` |
 | Oggetti valore `Cell` (con `Cell::read` per una Formula letta senza testo), `ErrorValue`, `DocumentProperties`, `CsvOptions`; un `\DateTimeInterface` dell'utente tenuto come lo stesso oggetto (`Date`); l'oggetto di uno `Zval` se è di una classe o interfaccia PHP per nome (`instance_of`); un oggetto di una classe dell'estensione tenuto come lo stesso oggetto (`Object<T>`); una stringa PHP tenuta come byte, anche non UTF-8 (`Bytes`); le Document Properties del Core con le date `DateTimeImmutable` in UTC (`DocumentProperties::read`); un Error Value del Core in `ErrorValue` (`From`); Date e DateTime in `DateTimeImmutable` nel fuso di default con l'ora da parete (`wall_time`); una Duration in `DateInterval` (`interval`); all'inverso un `ErrorValue` in Error Value del Core (`From`), un `\DateTimeInterface` in DateTime con l'ora da parete (`date_time_of`) e una `DateInterval` in Duration (`duration_of`); `CsvOptions` → `cellstream::CsvOptions` con il `\ValueError` di §9.4 (`read_options`, `write_options`) | `values.rs` |
 | `Reader`: `open` con le opzioni, `$path` su `open_path`, stream o `spool`, il Reader del Core su `File` o `Stream` (`Source`, `each!`), `close`; la scelta di uno Sheet (`choose`, contata in `opened`, controllata da `check`), `sheets()` (`Sheets`), la riga successiva come lista PHP (`next_row`), che dà alle `Cell` il loro Style dalla cache per Reader (`style_of`, Q9) | `reader.rs` |
@@ -54,8 +55,8 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | `Sheet`, `rows()` e `cells()` (lo stesso `Rows`, con le righe mancanti, e la conversione della riga in `RowOf`); una riga del Core in lista PHP (`values` per `rows()`, `cells` per `cells()`) e un Value in valore PHP (`value`, §7.1) | `sheet.rs` |
 | Oggetti valore dello Style (`Style`, `Font`, `Borders`, `Border`) con `with()`; uno Style del Core in oggetto PHP, `null` per il default (`Style::read`) | `style.rs` |
 | Contatore globale della memoria nativa | `memory.rs` |
-| INI `cellstream.*`: registrazione al MINIT (l'unica `startup_function`), lettura e validazione, con l'argomento con nome di `open` e `create` che vince (`memory_budget`, `temp_dir`) | `ini.rs` |
-| `$path`: percorso o URL (`target`), `open_basedir` (`allowed_path`), i byte di una stringa PHP come percorso (`os_path`), lo stream di PHP come `Read`/`Write`/`Seek` (`Stream`, `seekable`); l'unico modulo che chiama le funzioni degli stream | `stream.rs` |
+| INI `cellstream.*`: registrazione al MINIT (l'unica `startup_function`), lettura e validazione, i nomi una volta sola, il default del budget dal Core, con l'argomento con nome di `open` e `create` che vince (`memory_budget`, `temp_dir`) | `ini.rs` |
+| `$path`: percorso o URL (`target`), `open_basedir` (`allowed_path`), i byte di una stringa PHP come percorso (`os_path`), lo stream di PHP come `Read`/`Write`/`Seek` (`Stream`, `seekable`), con i whence (`SEEK_SET`, `SEEK_CUR`, `SEEK_END`); l'unico modulo che chiama le funzioni degli stream | `stream.rs` |
 | Hook dei test (feature `test-hooks`) | `internal.rs` |
 | Test PHP: un PHP a parte con l'estensione (`RunsPhp::php`), le fixture e un ods costruito nel test (`Workbooks::fixture`, `Workbooks::ods`) | `tests/RunsPhp.php`, `tests/Workbooks.php` |
 

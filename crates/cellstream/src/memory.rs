@@ -8,6 +8,12 @@
 
 use crate::{Error, ErrorKind, Result};
 
+/// The default Memory Budget: 64 MiB, `64M` in the notation of `memory_limit`.
+pub const DEFAULT_MEMORY_BUDGET: usize = 64 * 1024 * 1024;
+
+/// The smallest Memory Budget accepted: 1 MiB.
+pub const MIN_MEMORY_BUDGET: usize = 1024 * 1024;
+
 /// The Memory Budget of one Reader or Writer, with what is in use.
 #[derive(Debug)]
 pub(crate) struct MemoryBudget {
@@ -16,11 +22,11 @@ pub(crate) struct MemoryBudget {
 }
 
 impl MemoryBudget {
-    /// The default budget: 64 MiB, `64M` in the notation of `memory_limit`.
-    pub(crate) const DEFAULT: usize = 64 * 1024 * 1024;
+    /// [`DEFAULT_MEMORY_BUDGET`].
+    pub(crate) const DEFAULT: usize = DEFAULT_MEMORY_BUDGET;
 
-    /// The smallest budget accepted: 1 MiB.
-    pub(crate) const MIN: usize = 1024 * 1024;
+    /// [`MIN_MEMORY_BUDGET`].
+    pub(crate) const MIN: usize = MIN_MEMORY_BUDGET;
 
     /// A budget of `limit` bytes, nothing in use.
     ///

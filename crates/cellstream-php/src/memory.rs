@@ -6,6 +6,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ext_php_rs::prelude::*;
 
+use crate::exception;
+
 static USAGE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
 
@@ -78,12 +80,12 @@ static ALLOCATOR: Counting = Counting;
 #[php_function]
 #[php(name = "CellStream\\memory_usage")]
 pub fn memory_usage() -> i64 {
-    i64::try_from(USAGE.load(Ordering::Relaxed)).unwrap_or(i64::MAX)
+    exception::int(USAGE.load(Ordering::Relaxed))
 }
 
 /// The most bytes of native memory cellstream has held since it loaded.
 #[php_function]
 #[php(name = "CellStream\\memory_peak_usage")]
 pub fn memory_peak_usage() -> i64 {
-    i64::try_from(PEAK.load(Ordering::Relaxed)).unwrap_or(i64::MAX)
+    exception::int(PEAK.load(Ordering::Relaxed))
 }
