@@ -36,6 +36,7 @@ use crate::serial::{date_serial, date_time_serial, duration_serial};
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::temp_file;
+use crate::value::MAX_STRING_UNITS;
 use crate::xml::check_xml_text;
 use crate::zip_archive::ZipArchive;
 use crate::{
@@ -73,8 +74,6 @@ pub(crate) fn read_formula(raw: &str, shift: Shift) -> Option<String> {
     crate::formula::from_xlsx(&text, shift)
 }
 
-/// The most UTF-16 code units in a String (spec §9.1).
-const MAX_STRING_UNITS: usize = 32_767;
 /// Bytes kept for a Sheet until `finish` besides its name.
 const SHEET_ESTIMATE: usize = 64;
 

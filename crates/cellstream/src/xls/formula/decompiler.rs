@@ -2,6 +2,7 @@
 //! `CellParsedFormula` ([MS-XLS] 2.5.198.3), Ptg tokens in reverse Polish
 //! order, to a Formula in Canonical Formula Syntax.
 
+use super::compiler::COLUMNS;
 use super::ptg;
 use super::{FormulaMasters, MasterKind, exp, ftab};
 use crate::ErrorValue;
@@ -741,9 +742,6 @@ fn first_operand(expr: &mut Expr) -> Option<&mut Operand> {
         Expr::Prefix { .. } => None,
     }
 }
-
-/// The columns of xls ([MS-XLS] 2.5.198.109: `col` MUST be at most 0xFF).
-const COLUMNS: u16 = 256;
 
 /// The cell of a row and of the `column` field of an [MS-XLS] 2.5.198.109
 /// `RgceLoc` (2.5.198.105 `RgceArea` holds the same fields), a 2.5.51

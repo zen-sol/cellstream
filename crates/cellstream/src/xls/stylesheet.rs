@@ -24,29 +24,27 @@ use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign
 /// [MS-XLS] 2.5.127 `FillPattern`: the solid fill.
 const SOLID: u32 = 1;
 
-/// The colours of a palette ([MS-XLS] 2.4.188 Palette).
-const PALETTE_SIZE: usize = 56;
-
 /// Bytes accounted for each record or Style besides its strings.
 const ENTRY_ESTIMATE: usize = 96;
 /// The fixed part of [MS-XLS] 2.4.122 Font, before `fontName`.
 const FONT_FIXED: usize = 14;
 /// The data of [MS-XLS] 2.4.353 XF.
 const XF_SIZE: usize = 20;
-/// XF 15, the Cell without format ([MS-XLS] 2.5.282).
-const DEFAULT_XF: usize = 15;
+/// XF 15, the Cell without format ([MS-XLS] 2.5.282), also the Style of an
+/// XF index past the XF records (spec §8.4).
+pub(super) const DEFAULT_XF: u16 = 15;
 /// [MS-XLS] 2.5.129 `FontIndex`: 4 names no Font record.
 const NO_FONT: u16 = 4;
 
 /// The `fItalic` and `fStrikeOut` bits of [MS-XLS] 2.4.122 Font.
-const ITALIC: u8 = 0x02;
-const STRIKE_OUT: u8 = 0x08;
+pub(super) const ITALIC: u8 = 0x02;
+pub(super) const STRIKE_OUT: u8 = 0x08;
 /// The first palette colour of [MS-XLS] 2.5.161 Icv, after the 8 built-in
-/// ones.
-const FIRST_PALETTE_ICV: u16 = 0x08;
+/// ones: the palette is 0x08 to 0x3F.
+pub(super) const FIRST_PALETTE_ICV: u16 = 0x08;
 
 /// [MS-XLS] 2.5.163 `IcvFont`: the automatic font colour.
-const ICV_FONT_AUTO: u16 = 0x7FFF;
+pub(super) const ICV_FONT_AUTO: u16 = 0x7FFF;
 
 /// What a Font record says.
 #[derive(Clone)]
@@ -84,7 +82,7 @@ pub(super) struct StyleRecords {
     /// two with the same identifier wins (spec §5.3.1).
     formats: BTreeMap<u16, String>,
     /// The colours of the icv values 0x08 to 0x3F.
-    palette: [Color; PALETTE_SIZE],
+    palette: [Color; DEFAULT_PALETTE.len()],
     xfs: Vec<[u8; XF_SIZE]>,
     /// The bytes of the records in the Memory Budget.
     charge: Charge,
@@ -210,7 +208,7 @@ impl StyleRecords {
             (ENTRY_ESTIMATE + std::mem::size_of::<Style>()).saturating_add(records.strings_len(xf))
         };
         let mut default_charge = Charge::default();
-        let default = match self.xfs.get(DEFAULT_XF) {
+        let default = match self.xfs.get(usize::from(DEFAULT_XF)) {
             Some(xf) => {
                 default_charge.add(budget, style_len(&self, xf))?;
                 self.full_style(xf).0

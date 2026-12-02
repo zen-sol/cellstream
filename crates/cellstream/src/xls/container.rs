@@ -3,6 +3,7 @@
 
 use std::io::{Read, Seek};
 
+use super::record::kind;
 use super::records::{Records, broken};
 use crate::{Error, ErrorKind, Result};
 
@@ -10,9 +11,8 @@ use crate::{Error, ErrorKind, Result};
 /// the Compound File compares names without case ([MS-CFB] 2.6.4).
 const STREAM_NAMES: [&str; 2] = ["/Workbook", "/Book"];
 
-/// [MS-XLS] 2.4.21 BOF: the record and the values of BIFF8.
-pub(super) const BOF: u16 = 0x0809;
-/// The BOF records of BIFF2, BIFF3 and BIFF4.
+/// [MS-XLS] 2.4.21 BOF: the BOF records of BIFF2, BIFF3 and BIFF4, and the
+/// values of BIFF8.
 const OLD_BOFS: [u16; 3] = [0x0009, 0x0209, 0x0409];
 const BIFF8: u16 = 0x0600;
 /// `dt` of the Globals Substream.
@@ -84,7 +84,7 @@ pub(super) fn read_bof<R: Read>(
     records: &mut Records<R>,
     record: Option<u16>,
 ) -> Result<Option<u16>> {
-    if record != Some(BOF) || records.left() < 4 {
+    if record != Some(kind::BOF) || records.left() < 4 {
         return Err(broken("a substream does not start with a BOF record"));
     }
     let mut bof = [0; 4];

@@ -104,7 +104,7 @@ const MAX_OPERANDS: usize = 40;
 /// The rows and columns of the xls grid ([MS-XLS] 2.5.198.84: a 16-bit row
 /// and an 8-bit column).
 const ROWS: u32 = 65_536;
-const COLUMNS: u16 = 256;
+pub(super) const COLUMNS: u16 = 256;
 
 /// A compiled Formula.
 #[derive(Debug, PartialEq, Eq)]

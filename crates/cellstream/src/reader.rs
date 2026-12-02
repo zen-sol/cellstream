@@ -898,7 +898,7 @@ mod tests {
     // unknown state is visible.
     #[test]
     fn xls_sheets_are_the_worksheets() {
-        const WS_BOOL: u16 = 0x0081;
+        use crate::xls::kind::WS_BOOL;
         let mut reader = Reader::open(
             xls_book(
                 &[(0x0022, &[1, 0])],

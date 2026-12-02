@@ -7,6 +7,10 @@ use std::hash::{Hash, Hasher};
 use crate::memory::MemoryBudget;
 use crate::{Error, ErrorKind, Result};
 
+/// The longest font name, in characters, of xls ([MS-XLS] 2.5.240, 2.4.122
+/// Font.fontName) and of xlsx ([MS-OI29500] 2.1.711, Part 1 §18.8.29): 31.
+pub(crate) const MAX_FONT_NAME: usize = 31;
+
 pub(crate) mod from_ods;
 pub(crate) mod ods;
 

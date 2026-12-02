@@ -10,7 +10,10 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 
 | Tema | Dove |
 |---|---|
-| Limiti della griglia di xlsx e ods (`MAX_ROW`, `MAX_COLUMN`) | `grid.rs`; quelli di xls in `xls/sheet.rs` |
+| Limiti della griglia di xlsx e ods (`MAX_ROW`, `MAX_COLUMN`) | `grid.rs`; quelli di xls in `xls/sheet.rs`, le colonne delle Formule di xls (`COLUMNS`) in `xls/formula/compiler.rs` |
+| Lunghezza massima di una String e di una Document Property (`MAX_STRING_UNITS`) | `value.rs` |
+| Tipi dei record di xls (`kind::BOF`, `kind::CONTINUE`…), anche per i test fuori da `xls/` | `xls/record.rs`, riesportato da `xls.rs` |
+| Costanti degli stili di xls (`DEFAULT_XF`, `FIRST_PALETTE_ICV`, `ICV_FONT_AUTO`, bit dei Font) | `xls/stylesheet.rs`; la dimensione della palette è `DEFAULT_PALETTE.len()` di `color.rs` |
 | Errori: costruttori comuni (`Error::no_sheet`), Reader o Writer avvelenato dopo un errore (`Poison`) | `error.rs` |
 | Codice di un Error Value accettato da un formato (`ErrorValue::written_code`) | `value.rs` |
 | Date ISO 8601 e W3CDTF dei lettori (`iso8601::date`, `time`, `instant`) | `iso8601.rs`; in scrittura `Timestamp::w3cdtf` in `properties.rs` |
@@ -20,12 +23,12 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Cifre esadecimali lette da un file | `hex.rs` (`from_str_radix` è vietato in `clippy.toml`) |
 | Colori: palette indicizzata, temi | `color.rs` |
 | Number Format: validazione, tokenizer (`Token`), colori `[Red]`… (`COLORS`) | `number_format.rs`; ↔ data style ods in `number_format/ods.rs` e `from_ods.rs` |
-| Style: modello e registro deduplicato dei Writer, un `Color` dal testo `#RRGGBB` o `#RGB` (`FromStr`) | `style.rs`; ↔ ods in `style/ods.rs` e `from_ods.rs` |
+| Style: modello e registro deduplicato dei Writer, un `Color` dal testo `#RRGGBB` o `#RGB` (`FromStr`), nome di un font di xls e xlsx (`MAX_FONT_NAME`) | `style.rs`; ↔ ods in `style/ods.rs` e `from_ods.rs` |
 | Larghezze delle colonne in caratteri | `columns.rs`; in ods `ods/columns.rs` |
 | Celle unite del foglio in scrittura | `merges.rs` |
 | Notazione A1: lettere di una colonna (`column_name`), un `CellRange` come `A1:C2` (`Display`, `FromStr`), un riferimento come `B5` anche del reader xlsx (`parse_cell`) | `error.rs`, `range.rs` |
 | Regola dei nomi degli Sheet | `sheet_name.rs` |
-| Document Properties: modello e validazione | `properties.rs`; parti XML (`core.xml`, `meta.xml`) con una tabella `Layout` per formato in `properties/xml.rs` |
+| Document Properties: modello e validazione | `properties.rs`; parti XML (`core.xml`, `meta.xml`) con una tabella `Layout` per formato e il namespace Dublin Core (`DC_NS`) in `properties/xml.rs` |
 | Formule: AST, visite (`walk`, `walk_mut`), parser canonico | `formula.rs`, `formula/ast.rs`, `formula/parser.rs` |
 | Formule: testo per formato (`Dialect`: canonico, xlsx, ods) | `formula/emit.rs`; OpenFormula → AST in `formula/open_formula.rs` |
 | XML in scrittura (escape, caratteri validi) | `xml.rs` |

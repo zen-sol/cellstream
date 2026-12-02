@@ -4,6 +4,10 @@ use std::fmt;
 
 use crate::{Date, DateTime, Duration, Error, ErrorKind, Result, StyleId};
 
+/// The most UTF-16 code units in a String of xls and xlsx (spec §9.1,
+/// §9.2) and in a Document Property (spec §5.6).
+pub(crate) const MAX_STRING_UNITS: usize = 32_767;
+
 /// The content of a Cell: exactly one of these.
 ///
 /// A Formula is not a Value: the Value of a Cell with a Formula is its Cached
