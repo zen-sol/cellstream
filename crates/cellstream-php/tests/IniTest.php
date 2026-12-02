@@ -106,4 +106,22 @@ final class IniTest extends TestCase
 
         self::assertSame('/does/not/exist', temp_dir());
     }
+
+    public function testATempDirThatIsNotUtf8KeepsItsBytes(): void
+    {
+        // Spec §7.2: as $tempDir, a path of bytes on Linux and macOS.
+        ini_set('cellstream.temp_dir', "/tmp/caf\xE9");
+
+        self::assertSame("/tmp/caf\xE9", temp_dir());
+    }
+
+    public function testATempDirWithANulByteIsAValueErrorNamingTheIni(): void
+    {
+        ini_set('cellstream.temp_dir', "/tmp/a\0b");
+
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('cellstream.temp_dir must not contain any null bytes');
+
+        temp_dir();
+    }
 }

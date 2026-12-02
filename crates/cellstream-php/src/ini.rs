@@ -2,11 +2,12 @@
 //! (§7.2, Q4): defaults for the named arguments of `Reader::open` and
 //! `Writer::create`, any string accepted, checked only when read.
 
-use std::ffi::{CStr, c_int, c_void};
+use std::ffi::{CStr, CString, c_int, c_void};
 use std::panic;
 use std::path::PathBuf;
 
 use cellstream::MIN_MEMORY_BUDGET;
+use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::ffi::{ZEND_RESULT_CODE_SUCCESS, zend_ini_entry, zend_string};
 use ext_php_rs::flags::IniEntryPermission;
 use ext_php_rs::prelude::*;
@@ -137,23 +138,35 @@ fn quantity(setting: &str) -> Option<usize> {
 }
 
 /// The `$tempDir` of `open` or `create`, or else `cellstream.temp_dir`, or
-/// `sys_get_temp_dir()` when that is empty. Taken as it is: a directory that
-/// does not exist is the Core's `Io` (§10.3).
+/// `sys_get_temp_dir()` when that is empty. Taken as a `$path` (§7.2): a
+/// directory that does not exist is the Core's `Io` (§10.3).
 ///
 /// # Errors
 ///
-/// `IoFailure` for a `$tempDir` that is not UTF-8 on Windows; when
-/// `sys_get_temp_dir()` cannot be called.
+/// `\ValueError` for a NUL byte, naming the argument or the setting;
+/// `IoFailure` outside `open_basedir`, or not UTF-8 on Windows; when
+/// `ini_get()` or `sys_get_temp_dir()` cannot be called.
 pub fn temp_dir(argument: Option<Bytes>) -> PhpResult<PathBuf> {
     if let Some(dir) = argument {
-        return stream::os_path(dir.0).or_throw();
+        return allowed_dir(dir.0, "$tempDir");
     }
-    // shortcut: ini_values() decodes a non-UTF-8 path lossily, so such a path
-    // names another directory; revisit if a user needs one.
-    let setting = value(TEMP_DIR);
+    let name = TEMP_DIR.to_string_lossy().into_owned();
+    // ini_get() keeps the bytes, where ini_values() decodes them lossily.
+    let setting = call("ini_get", vec![&name])?;
     if !setting.is_empty() {
-        return Ok(setting.into());
+        return allowed_dir(setting, &name);
     }
-    let dir = ZendCallable::try_from_name("sys_get_temp_dir")?.try_call(vec![])?;
-    Ok(dir.string().unwrap_or_default().into())
+    // PHP's own choice, outside the reach of open_basedir as for tmpfile().
+    stream::os_path(call("sys_get_temp_dir", vec![])?).or_throw()
+}
+
+fn allowed_dir(dir: Vec<u8>, name: &str) -> PhpResult<PathBuf> {
+    let dir = CString::new(dir)
+        .map_err(|_| value_error(format!("{name} must not contain any null bytes")))?;
+    stream::allowed_path(dir).or_throw()
+}
+
+fn call(function: &str, arguments: Vec<&dyn IntoZvalDyn>) -> PhpResult<Vec<u8>> {
+    let result = ZendCallable::try_from_name(function)?.try_call(arguments)?;
+    Ok(result.binary().unwrap_or_default())
 }

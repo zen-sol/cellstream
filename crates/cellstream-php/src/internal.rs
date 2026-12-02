@@ -136,8 +136,12 @@ pub fn memory_budget() -> PhpResult<usize> {
 /// The directory `Reader::open` would take from `cellstream.temp_dir`.
 #[php_function]
 #[php(name = "CellStream\\Internal\\temp_dir")]
-pub fn temp_dir() -> PhpResult<String> {
-    Ok(crate::ini::temp_dir(None)?.to_string_lossy().into_owned())
+pub fn temp_dir() -> PhpResult<Bytes> {
+    Ok(Bytes(
+        crate::ini::temp_dir(None)?
+            .into_os_string()
+            .into_encoded_bytes(),
+    ))
 }
 
 /// Panics, for the test that a panic reaches PHP as `\Error`.
