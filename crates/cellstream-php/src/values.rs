@@ -15,7 +15,7 @@ use ext_php_rs::convert::{FromZval, IntoZval, StubLiteral};
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendCallable, Zval};
+use ext_php_rs::types::{ZendCallable, ZendObject, Zval};
 use ext_php_rs::zend::ClassEntry;
 use ext_php_rs::zend::ce;
 use std::marker::PhantomData;
@@ -46,6 +46,14 @@ impl ErrorValue {
     #[php(getter)]
     fn get_code(&self) -> String {
         self.code.clone()
+    }
+}
+
+impl From<&cellstream::ErrorValue> for ErrorValue {
+    fn from(error: &cellstream::ErrorValue) -> Self {
+        Self {
+            code: error.code().to_owned(),
+        }
     }
 }
 
@@ -236,6 +244,59 @@ fn utc(timestamp: cellstream::Timestamp) -> PhpResult<Date> {
     let date = ZendCallable::try_from_name("date_create_immutable")?
         .try_call(vec![&format!("@{}", timestamp.unix_seconds())])?;
     Ok(Date(date.try_call_method("setTimezone", vec![&zone])?))
+}
+
+/// `date_time` as a `DateTimeImmutable` in the time zone of
+/// `date_default_timezone_get()`, with its wall time unchanged (§7.1).
+///
+/// # Errors
+///
+/// When PHP cannot create the date.
+pub fn wall_time(date_time: cellstream::DateTime) -> PhpResult<Date> {
+    let date = date_time.date();
+    let text = format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:06}",
+        date.year(),
+        date.month(),
+        date.day(),
+        date_time.hour(),
+        date_time.minute(),
+        date_time.second(),
+        date_time.microsecond()
+    );
+    let created = ZendCallable::try_from_name("date_create_immutable")?.try_call(vec![&text])?;
+    if created.object().is_none() {
+        return Err(format!("PHP cannot create the date {text}").into());
+    }
+    Ok(Date(created))
+}
+
+/// `duration` as a `DateInterval` in hours, minutes, seconds and `f`, without
+/// days, as `new DateInterval('PT36H30M')`, with `invert` when negative
+/// (§7.1).
+///
+/// # Errors
+///
+/// When PHP cannot create the interval.
+pub fn interval(duration: cellstream::Duration) -> PhpResult<Zval> {
+    let micros = duration.as_micros();
+    let span = std::time::Duration::from_micros(micros.unsigned_abs());
+    let seconds = span.as_secs();
+    let spec = format!(
+        "PT{}H{}M{}S",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
+    );
+    let class = ClassEntry::try_find("DateInterval").ok_or("DateInterval is missing")?;
+    let mut interval = ZendObject::new(class).into_zval(false)?;
+    interval.try_call_method("__construct", vec![&spec])?;
+    let object = interval
+        .object_mut()
+        .ok_or("the DateInterval is not an object")?;
+    object.set_property("f", f64::from(span.subsec_micros()) / 1e6)?;
+    object.set_property("invert", i64::from(micros < 0))?;
+    Ok(interval)
 }
 
 /// A PHP string kept as its bytes, so that a string that is not UTF-8 reaches
