@@ -10,7 +10,7 @@
 
 use crate::enums::{BorderStyle, HAlign, Underline, VAlign};
 use crate::exception;
-use crate::values::Object;
+use crate::values::{Bytes, Object, utf8};
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
@@ -30,7 +30,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 #[php(flags = ClassFlags::Final)]
 pub struct Style {
     font: Option<Object<Font>>,
-    fill: Option<String>,
+    fill: Option<Bytes>,
     borders: Option<Object<Borders>>,
     h_align: Option<HAlign>,
     v_align: Option<VAlign>,
@@ -40,7 +40,7 @@ pub struct Style {
     vertical_text: Option<bool>,
     locked: Option<bool>,
     hidden: Option<bool>,
-    number_format: Option<String>,
+    number_format: Option<Bytes>,
 }
 
 impl Style {
@@ -58,13 +58,13 @@ impl Style {
             None
         } else {
             Some(Object::new(Font {
-                name: font.name.clone(),
+                name: font.name.as_deref().map(Into::into),
                 size: font.size,
                 bold: font.bold,
                 italic: font.italic,
                 underline: font.underline.map(Into::into),
                 strikethrough: font.strikethrough,
-                color: font.color.map(|color| color.to_string()),
+                color: font.color.map(|color| color.to_string().as_str().into()),
             })?)
         };
         let borders = style.borders;
@@ -80,7 +80,7 @@ impl Style {
         };
         Ok(Some(Object::new(Self {
             font,
-            fill: style.fill.map(|color| color.to_string()),
+            fill: style.fill.map(|color| color.to_string().as_str().into()),
             borders,
             h_align: style.h_align.map(Into::into),
             v_align: style.v_align.map(Into::into),
@@ -90,7 +90,7 @@ impl Style {
             vertical_text: style.vertical_text,
             locked: style.locked,
             hidden: style.hidden,
-            number_format: style.number_format.clone(),
+            number_format: style.number_format.as_deref().map(Into::into),
         })?))
     }
 }
@@ -108,15 +108,15 @@ impl Style {
         if let Some(font) = &self.font {
             let font = font.get()?;
             let core = &mut style.font;
-            core.name.clone_from(&font.name);
+            core.name = text(font.name.as_ref(), "Font::$name")?.map(str::to_owned);
             core.size = font.size;
             core.bold = font.bold;
             core.italic = font.italic;
             core.underline = font.underline.map(Into::into);
             core.strikethrough = font.strikethrough;
-            core.color = color(font.color.as_deref(), "Font::$color")?;
+            core.color = color(font.color.as_ref(), "Font::$color")?;
         }
-        style.fill = color(self.fill.as_deref(), "Style::$fill")?;
+        style.fill = color(self.fill.as_ref(), "Style::$fill")?;
         if let Some(borders) = &self.borders {
             let borders = borders.get()?;
             let side = |border: &Option<Object<Border>>| -> PhpResult<_> {
@@ -124,7 +124,7 @@ impl Style {
                     .as_ref()
                     .map(|border| {
                         let border = border.get()?;
-                        let color = color(border.color.as_deref(), "Border::$color")?;
+                        let color = color(border.color.as_ref(), "Border::$color")?;
                         Ok(cellstream::Border::new(border.style.into(), color))
                     })
                     .transpose()
@@ -151,15 +151,21 @@ impl Style {
         style.vertical_text = self.vertical_text;
         style.locked = self.locked;
         style.hidden = self.hidden;
-        style.number_format.clone_from(&self.number_format);
+        style.number_format =
+            text(self.number_format.as_ref(), "Style::$numberFormat")?.map(str::to_owned);
         Ok(style)
     }
 }
 
-/// The colour of `text`: 3 or 6 hex digits, in any case, after an optional
-/// `#` (7.14c, user decision).
-fn color(text: Option<&str>, property: &str) -> PhpResult<Option<cellstream::Color>> {
-    let Some(text) = text else {
+/// The text of `property`, `InvalidValue` if it is not UTF-8 (§7.1).
+fn text<'a>(bytes: Option<&'a Bytes>, property: &str) -> PhpResult<Option<&'a str>> {
+    bytes.map(|bytes| utf8(&bytes.0, property)).transpose()
+}
+
+/// The colour of `property`: 3 or 6 hex digits, in any case, after an
+/// optional `#` (7.14c, user decision).
+fn color(bytes: Option<&Bytes>, property: &str) -> PhpResult<Option<cellstream::Color>> {
+    let Some(text) = text(bytes, property)? else {
         return Ok(None);
     };
     text.parse().map(Some).map_err(|_| {
@@ -177,7 +183,7 @@ impl Border {
         };
         Ok(Some(Object::new(Self {
             style: border.style.into(),
-            color: border.color.map(|color| color.to_string()),
+            color: border.color.map(|color| color.to_string().as_str().into()),
         })?))
     }
 }
@@ -187,7 +193,7 @@ impl Style {
     #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]
     fn __construct(
         font: Option<Object<Font>>,
-        fill: Option<String>,
+        fill: Option<Bytes>,
         borders: Option<Object<Borders>>,
         hAlign: Option<HAlign>,
         vAlign: Option<VAlign>,
@@ -197,7 +203,7 @@ impl Style {
         verticalText: Option<bool>,
         locked: Option<bool>,
         hidden: Option<bool>,
-        numberFormat: Option<String>,
+        numberFormat: Option<Bytes>,
     ) -> Self {
         Self {
             font,
@@ -220,7 +226,7 @@ impl Style {
     fn with(
         &self,
         font: Option<Object<Font>>,
-        fill: Option<String>,
+        fill: Option<Bytes>,
         borders: Option<Object<Borders>>,
         hAlign: Option<HAlign>,
         vAlign: Option<VAlign>,
@@ -230,7 +236,7 @@ impl Style {
         verticalText: Option<bool>,
         locked: Option<bool>,
         hidden: Option<bool>,
-        numberFormat: Option<String>,
+        numberFormat: Option<Bytes>,
     ) -> Self {
         Self {
             font: font.or_else(|| self.font.clone()),
@@ -255,7 +261,7 @@ impl Style {
 
     /// The solid fill, `#RRGGBB`.
     #[php(getter)]
-    fn get_fill(&self) -> Option<String> {
+    fn get_fill(&self) -> Option<Bytes> {
         self.fill.clone()
     }
 
@@ -307,7 +313,7 @@ impl Style {
 
     /// In the syntax of Excel.
     #[php(getter)]
-    fn get_number_format(&self) -> Option<String> {
+    fn get_number_format(&self) -> Option<Bytes> {
         self.number_format.clone()
     }
 }
@@ -317,25 +323,25 @@ impl Style {
 #[php(name = "CellStream\\Font")]
 #[php(flags = ClassFlags::Final)]
 pub struct Font {
-    name: Option<String>,
+    name: Option<Bytes>,
     size: Option<f64>,
     bold: Option<bool>,
     italic: Option<bool>,
     underline: Option<Underline>,
     strikethrough: Option<bool>,
-    color: Option<String>,
+    color: Option<Bytes>,
 }
 
 #[php_impl]
 impl Font {
     fn __construct(
-        name: Option<String>,
+        name: Option<Bytes>,
         size: Option<f64>,
         bold: Option<bool>,
         italic: Option<bool>,
         underline: Option<Underline>,
         strikethrough: Option<bool>,
-        color: Option<String>,
+        color: Option<Bytes>,
     ) -> Self {
         Self {
             name,
@@ -352,13 +358,13 @@ impl Font {
     #[expect(clippy::too_many_arguments, reason = "the with() of §7")]
     fn with(
         &self,
-        name: Option<String>,
+        name: Option<Bytes>,
         size: Option<f64>,
         bold: Option<bool>,
         italic: Option<bool>,
         underline: Option<Underline>,
         strikethrough: Option<bool>,
-        color: Option<String>,
+        color: Option<Bytes>,
     ) -> Self {
         Self {
             name: name.or_else(|| self.name.clone()),
@@ -372,7 +378,7 @@ impl Font {
     }
 
     #[php(getter)]
-    fn get_name(&self) -> Option<String> {
+    fn get_name(&self) -> Option<Bytes> {
         self.name.clone()
     }
 
@@ -404,7 +410,7 @@ impl Font {
 
     /// `#RRGGBB`.
     #[php(getter)]
-    fn get_color(&self) -> Option<String> {
+    fn get_color(&self) -> Option<Bytes> {
         self.color.clone()
     }
 }
@@ -441,7 +447,7 @@ impl Borders {
     /// # Errors
     ///
     /// When PHP cannot create the Border.
-    fn all(style: BorderStyle, color: Option<String>) -> PhpResult<Self> {
+    fn all(style: BorderStyle, color: Option<Bytes>) -> PhpResult<Self> {
         let border = Object::new(Border { style, color })?;
         Ok(Self {
             top: Some(border.clone()),
@@ -478,17 +484,17 @@ impl Borders {
 #[php(flags = ClassFlags::Final)]
 pub struct Border {
     style: BorderStyle,
-    color: Option<String>,
+    color: Option<Bytes>,
 }
 
 #[php_impl]
 impl Border {
-    fn __construct(style: BorderStyle, color: Option<String>) -> Self {
+    fn __construct(style: BorderStyle, color: Option<Bytes>) -> Self {
         Self { style, color }
     }
 
     /// A copy with the given properties changed; `null` keeps one.
-    fn with(&self, style: Option<BorderStyle>, color: Option<String>) -> Self {
+    fn with(&self, style: Option<BorderStyle>, color: Option<Bytes>) -> Self {
         Self {
             style: style.unwrap_or(self.style),
             color: color.or_else(|| self.color.clone()),
@@ -502,7 +508,7 @@ impl Border {
 
     /// `#RRGGBB`.
     #[php(getter)]
-    fn get_color(&self) -> Option<String> {
+    fn get_color(&self) -> Option<Bytes> {
         self.color.clone()
     }
 }

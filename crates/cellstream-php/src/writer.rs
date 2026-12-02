@@ -23,7 +23,7 @@ use crate::enums::{Format, StyleFidelity};
 use crate::exception::{OrThrow, Poison, type_error, value_error};
 use crate::stream::{self, Stream, Target};
 use crate::style::Style;
-use crate::values::{self, Bytes, Cell, CsvOptions, DocumentProperties, ErrorValue, Object};
+use crate::values::{self, Bytes, Cell, CsvOptions, DocumentProperties, ErrorValue, Object, utf8};
 use crate::{exception, ini};
 
 /// Adds the classes of this module.
@@ -385,7 +385,7 @@ fn input_of(value: &Zval) -> PhpResult<(CellInput<'_>, Option<&Object<Style>>)> 
     let (value, formula, style) = cell.written();
     let input = CellInput::new(value_of(value)?);
     let input = match formula {
-        Some(formula) => input.with_formula(formula),
+        Some(formula) => input.with_formula(utf8(&formula.0, "Cell::$formula")?),
         None => input,
     };
     Ok((input, style))
@@ -415,7 +415,7 @@ fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
     } else if let Some(flag) = value.bool() {
         Ok(Value::Bool(flag))
     } else if let Some(error) = <&ErrorValue>::from_zval(value) {
-        Ok(Value::Error(error.into()))
+        error.write().map(Value::Error)
     } else if let Some(date) = values::instance_of(value, "DateTimeInterface") {
         dates::date_time_of(date).map(Value::DateTime)
     } else if let Some(interval) = values::instance_of(value, "DateInterval") {
@@ -425,13 +425,6 @@ fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
             "a value of $values has a type §7.1 does not map",
         ))
     }
-}
-
-/// `bytes` as text, or the `InvalidValue` of `what` that is not UTF-8
-/// (§7.1, user decision).
-fn utf8<'a>(bytes: &'a [u8], what: &str) -> PhpResult<&'a str> {
-    std::str::from_utf8(bytes)
-        .map_err(|_| exception::invalid_value(&format!("{what} is not UTF-8")))
 }
 
 /// The File Format the extension of `path` names (§7.2).

@@ -65,6 +65,12 @@ final class ExceptionTest extends TestCase
         self::assertSame($previous, $exception->getPrevious());
     }
 
+    public function testOneConstructedByPhpKeepsAMessageThatIsNotUtf8(): void
+    {
+        // Spec §7.1 (7.16 R9, user decision): like \Exception.
+        self::assertSame("caf\xe9", (new InvalidValue("caf\xe9"))->getMessage());
+    }
+
     public function testOneConstructedByPhpHasNoLocation(): void
     {
         $exception = new InvalidValue('bad');

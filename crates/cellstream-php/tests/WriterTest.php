@@ -90,6 +90,31 @@ final class WriterTest extends TestCase
         self::assertSame('2026-12-02 09:30:00', $properties->created?->format('Y-m-d H:i:s'));
     }
 
+    /** @return iterable<string, array{string}> */
+    public static function propertyStrings(): iterable
+    {
+        foreach (['title', 'subject', 'author', 'keywords', 'description', 'lastModifiedBy'] as $name) {
+            yield $name => [$name];
+        }
+    }
+
+    #[DataProvider('propertyStrings')]
+    public function testAPropertyThatIsNotUtf8IsAnInvalidValueOfCreate(string $name): void
+    {
+        // Spec §7.1 (7.16 R9, user decision): the object keeps the bytes.
+        $properties = new DocumentProperties(...[$name => "caf\xe9"]);
+        self::assertSame("caf\xe9", $properties->{$name});
+        $path = self::temporary('xlsx');
+
+        try {
+            Writer::create($path, properties: $properties);
+            self::fail('no exception');
+        } catch (InvalidValue $e) {
+            self::assertSame("DocumentProperties::\${$name} is not UTF-8", $e->getMessage());
+        }
+        self::assertFileDoesNotExist($path);
+    }
+
     public function testAnExtensionThatNamesNoFormatNeedsItDeclared(): void
     {
         // Spec §7.2: from the extension of $path, otherwise declared.
@@ -146,6 +171,40 @@ final class WriterTest extends TestCase
         $this->expectException(InvalidValue::class);
         $this->expectExceptionMessage('a string is not UTF-8');
         $writer->addSheet('S')->addRow(["caf\xe9"]);
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function valueObjectsNotUtf8(): iterable
+    {
+        yield 'the code of an ErrorValue' => [new ErrorValue("#N/A\xff"), 'ErrorValue::$code is not UTF-8'];
+        yield 'the formula of a Cell' => [new Cell(1, "=A1&\"\xff\""), 'Cell::$formula is not UTF-8'];
+        yield 'the number format of a Style' => [new Cell(1, style: new Style(numberFormat: "0\xff")), 'Style::$numberFormat is not UTF-8'];
+        yield 'the fill of a Style' => [new Cell(1, style: new Style(fill: "#FF000\xff")), 'Style::$fill is not UTF-8'];
+        yield 'the name of a Font' => [new Cell(1, style: new Style(font: new Font(name: "Arial\xff"))), 'Font::$name is not UTF-8'];
+        yield 'the colour of a Font' => [new Cell(1, style: new Style(font: new Font(color: "\xff"))), 'Font::$color is not UTF-8'];
+        yield 'the colour of a Border' => [
+            new Cell(1, style: new Style(borders: Borders::all(BorderStyle::Thin, "\xff"))),
+            'Border::$color is not UTF-8',
+        ];
+    }
+
+    #[DataProvider('valueObjectsNotUtf8')]
+    public function testAValueObjectWithAStringThatIsNotUtf8IsAnInvalidValueWhenAddRowUsesIt(mixed $value, string $message): void
+    {
+        // Spec §7.1 (7.16 R9, user decision): the object keeps the bytes.
+        $path = self::temporary('xlsx');
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        try {
+            $sheet->addRow([$value]);
+            self::fail('no exception');
+        } catch (InvalidValue $e) {
+            self::assertSame($message, $e->getMessage());
+        }
+        $sheet->addRow(['next']);
+        $writer->close();
+
+        self::assertSame([1 => ['next']], iterator_to_array(Reader::open($path)->firstSheet()->rows()));
     }
 
     /** @return iterable<string, array{int|float, string}> */

@@ -19,7 +19,7 @@ use ext_php_rs::zend::ClassEntry;
 use std::marker::PhantomData;
 
 use crate::dates::Date;
-use crate::exception::value_error;
+use crate::exception::{self, value_error};
 use crate::style::Style;
 
 /// Adds the classes of this module.
@@ -37,7 +37,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 #[php(flags = ClassFlags::Final)]
 pub struct Cell {
     value: Zval,
-    formula: Option<String>,
+    formula: Option<Bytes>,
     /// `true` with `formula` `None` for a Formula that cannot be translated.
     has_formula: bool,
     style: Option<Object<Style>>,
@@ -48,7 +48,7 @@ impl Cell {
     pub fn read(value: Zval, formula: Option<String>, has_formula: bool) -> Self {
         Self {
             value,
-            formula,
+            formula: formula.map(|formula| Bytes(formula.into_bytes())),
             has_formula,
             style: None,
         }
@@ -56,8 +56,8 @@ impl Cell {
 
     /// The value, the Formula and the Style to write; a Formula without
     /// text, read and written back, leaves only the value.
-    pub fn written(&self) -> (&Zval, Option<&str>, Option<&Object<Style>>) {
-        (&self.value, self.formula.as_deref(), self.style.as_ref())
+    pub fn written(&self) -> (&Zval, Option<&Bytes>, Option<&Object<Style>>) {
+        (&self.value, self.formula.as_ref(), self.style.as_ref())
     }
 
     /// Gives a Cell read its Style.
@@ -71,7 +71,7 @@ impl Cell {
     #[php(optional = value)]
     fn __construct(
         value: Option<&Zval>,
-        formula: Option<String>,
+        formula: Option<Bytes>,
         style: Option<Object<Style>>,
     ) -> Self {
         Self {
@@ -89,7 +89,7 @@ impl Cell {
 
     /// In Canonical Formula Syntax, with its `=`.
     #[php(getter)]
-    fn get_formula(&self) -> Option<String> {
+    fn get_formula(&self) -> Option<Bytes> {
         self.formula.clone()
     }
 
@@ -109,18 +109,18 @@ impl Cell {
 #[php(name = "CellStream\\ErrorValue")]
 #[php(flags = ClassFlags::Final)]
 pub struct ErrorValue {
-    code: String,
+    code: Bytes,
 }
 
 #[php_impl]
 impl ErrorValue {
-    fn __construct(code: String) -> Self {
+    fn __construct(code: Bytes) -> Self {
         Self { code }
     }
 
     /// The code, such as `#N/A`.
     #[php(getter)]
-    fn get_code(&self) -> String {
+    fn get_code(&self) -> Bytes {
         self.code.clone()
     }
 }
@@ -128,15 +128,31 @@ impl ErrorValue {
 impl From<&cellstream::ErrorValue> for ErrorValue {
     fn from(error: &cellstream::ErrorValue) -> Self {
         Self {
-            code: error.code().to_owned(),
+            code: error.code().into(),
         }
     }
 }
 
-impl From<&ErrorValue> for cellstream::ErrorValue {
-    fn from(error: &ErrorValue) -> Self {
-        Self::from_code(&error.code)
+impl ErrorValue {
+    /// The Error Value for the Core.
+    ///
+    /// # Errors
+    ///
+    /// `InvalidValue` for a code that is not UTF-8 (§7.1).
+    pub fn write(&self) -> PhpResult<cellstream::ErrorValue> {
+        utf8(&self.code.0, "ErrorValue::$code").map(cellstream::ErrorValue::from_code)
     }
+}
+
+/// `bytes` as text, or the `InvalidValue` of `what` that is not UTF-8
+/// (§7.1, user decision).
+///
+/// # Errors
+///
+/// `InvalidValue` when `bytes` is not UTF-8.
+pub fn utf8<'a>(bytes: &'a [u8], what: &str) -> PhpResult<&'a str> {
+    std::str::from_utf8(bytes)
+        .map_err(|_| exception::invalid_value(&format!("{what} is not UTF-8")))
 }
 
 /// The object of `value` if it is a `class`, a class or interface of PHP.
@@ -214,8 +230,12 @@ impl<T: RegisteredClass> IntoZval for Object<T> {
 #[php(name = "CellStream\\DocumentProperties")]
 #[php(flags = ClassFlags::Final)]
 pub struct DocumentProperties {
-    /// The strings; its dates stay `None`, kept in `created` and `modified`.
-    core: cellstream::DocumentProperties,
+    title: Option<Bytes>,
+    subject: Option<Bytes>,
+    author: Option<Bytes>,
+    keywords: Option<Bytes>,
+    description: Option<Bytes>,
+    last_modified_by: Option<Bytes>,
     created: Option<Date>,
     modified: Option<Date>,
 }
@@ -224,58 +244,56 @@ pub struct DocumentProperties {
 impl DocumentProperties {
     #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]
     fn __construct(
-        title: Option<String>,
-        subject: Option<String>,
-        author: Option<String>,
-        keywords: Option<String>,
-        description: Option<String>,
-        lastModifiedBy: Option<String>,
+        title: Option<Bytes>,
+        subject: Option<Bytes>,
+        author: Option<Bytes>,
+        keywords: Option<Bytes>,
+        description: Option<Bytes>,
+        lastModifiedBy: Option<Bytes>,
         created: Option<Date>,
         modified: Option<Date>,
     ) -> Self {
-        let mut core = cellstream::DocumentProperties::default();
-        core.title = title;
-        core.subject = subject;
-        core.author = author;
-        core.keywords = keywords;
-        core.description = description;
-        core.last_modified_by = lastModifiedBy;
         Self {
-            core,
+            title,
+            subject,
+            author,
+            keywords,
+            description,
+            last_modified_by: lastModifiedBy,
             created,
             modified,
         }
     }
 
     #[php(getter)]
-    fn get_title(&self) -> Option<String> {
-        self.core.title.clone()
+    fn get_title(&self) -> Option<Bytes> {
+        self.title.clone()
     }
 
     #[php(getter)]
-    fn get_subject(&self) -> Option<String> {
-        self.core.subject.clone()
+    fn get_subject(&self) -> Option<Bytes> {
+        self.subject.clone()
     }
 
     #[php(getter)]
-    fn get_author(&self) -> Option<String> {
-        self.core.author.clone()
+    fn get_author(&self) -> Option<Bytes> {
+        self.author.clone()
     }
 
     #[php(getter)]
-    fn get_keywords(&self) -> Option<String> {
-        self.core.keywords.clone()
+    fn get_keywords(&self) -> Option<Bytes> {
+        self.keywords.clone()
     }
 
     #[php(getter)]
-    fn get_description(&self) -> Option<String> {
-        self.core.description.clone()
+    fn get_description(&self) -> Option<Bytes> {
+        self.description.clone()
     }
 
     /// The author of the last change.
     #[php(getter)]
-    fn get_last_modified_by(&self) -> Option<String> {
-        self.core.last_modified_by.clone()
+    fn get_last_modified_by(&self) -> Option<Bytes> {
+        self.last_modified_by.clone()
     }
 
     /// When the Workbook was created.
@@ -298,11 +316,17 @@ impl DocumentProperties {
     /// # Errors
     ///
     /// When PHP cannot create a date.
-    pub fn read(mut core: cellstream::DocumentProperties) -> PhpResult<Self> {
+    pub fn read(core: cellstream::DocumentProperties) -> PhpResult<Self> {
+        let bytes = |text: Option<String>| text.as_deref().map(Bytes::from);
         Ok(Self {
-            created: core.created.take().map(Date::utc).transpose()?,
-            modified: core.modified.take().map(Date::utc).transpose()?,
-            core,
+            title: bytes(core.title),
+            subject: bytes(core.subject),
+            author: bytes(core.author),
+            keywords: bytes(core.keywords),
+            description: bytes(core.description),
+            last_modified_by: bytes(core.last_modified_by),
+            created: core.created.map(Date::utc).transpose()?,
+            modified: core.modified.map(Date::utc).transpose()?,
         })
     }
 
@@ -311,9 +335,25 @@ impl DocumentProperties {
     ///
     /// # Errors
     ///
-    /// When `getTimestamp()` fails.
+    /// `InvalidValue` for a string that is not UTF-8 (§7.1); when
+    /// `getTimestamp()` fails.
     pub fn write(&self) -> PhpResult<cellstream::DocumentProperties> {
-        let mut properties = self.core.clone();
+        let text = |bytes: &Option<Bytes>, property: &str| -> PhpResult<Option<String>> {
+            bytes
+                .as_ref()
+                .map(|bytes| utf8(&bytes.0, property).map(str::to_owned))
+                .transpose()
+        };
+        let mut properties = cellstream::DocumentProperties::default();
+        properties.title = text(&self.title, "DocumentProperties::$title")?;
+        properties.subject = text(&self.subject, "DocumentProperties::$subject")?;
+        properties.author = text(&self.author, "DocumentProperties::$author")?;
+        properties.keywords = text(&self.keywords, "DocumentProperties::$keywords")?;
+        properties.description = text(&self.description, "DocumentProperties::$description")?;
+        properties.last_modified_by = text(
+            &self.last_modified_by,
+            "DocumentProperties::$lastModifiedBy",
+        )?;
         properties.created = self.created.as_ref().map(Date::timestamp).transpose()?;
         properties.modified = self.modified.as_ref().map(Date::timestamp).transpose()?;
         Ok(properties)
