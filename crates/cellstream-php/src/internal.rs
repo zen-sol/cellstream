@@ -2,7 +2,7 @@
 //! feature `test-hooks`, never in a released binary and absent from the stub
 //! (§7.3, Q12).
 
-use std::ffi::CString;
+use std::ffi::{CString, c_int};
 use std::io::{Read, Seek, SeekFrom, Write};
 
 use ext_php_rs::prelude::*;
@@ -68,9 +68,11 @@ impl Stream {
     /// Moves to `$offset` from `SEEK_SET`, `SEEK_CUR` or `SEEK_END`, and
     /// returns the new position.
     pub fn seek(&mut self, offset: i64, whence: i64) -> PhpResult<u64> {
-        let position = match whence {
-            0 => SeekFrom::Start(u64::try_from(offset).map_err(|error| error.to_string())?),
-            1 => SeekFrom::Current(offset),
+        let position = match c_int::try_from(whence) {
+            Ok(stream::SEEK_SET) => {
+                SeekFrom::Start(u64::try_from(offset).map_err(|error| error.to_string())?)
+            }
+            Ok(stream::SEEK_CUR) => SeekFrom::Current(offset),
             _ => SeekFrom::End(offset),
         };
         Ok(self.0.seek(position).map_err(|error| error.to_string())?)

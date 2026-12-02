@@ -42,6 +42,7 @@ mod zip_source;
 
 pub use date::{Date, DateTime, Duration};
 pub use error::{Error, ErrorKind, Location, Result};
+pub use memory::{DEFAULT_MEMORY_BUDGET, MIN_MEMORY_BUDGET};
 pub use options::{CsvOptions, LineEnding, ReadOptions, StyleFidelity, WriteOptions};
 pub use properties::{DocumentProperties, Timestamp};
 pub use range::CellRange;

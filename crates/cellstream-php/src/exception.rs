@@ -312,9 +312,9 @@ fn set(object: &mut ZendObject, name: &str, mut value: Zval) {
     }
 }
 
-/// A count the Core keeps as an unsigned number, as a PHP `int`.
-fn int(n: u64) -> i64 {
-    i64::try_from(n).unwrap_or(i64::MAX)
+/// A count kept as an unsigned number, as a PHP `int`: `PHP_INT_MAX` beyond.
+pub fn int(n: impl TryInto<i64>) -> i64 {
+    n.try_into().unwrap_or(i64::MAX)
 }
 
 /// Declares the exception class `$class`, named `$name` in PHP, under the SPL

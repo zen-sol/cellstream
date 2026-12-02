@@ -6,6 +6,7 @@ use std::ffi::{CStr, c_int, c_void};
 use std::panic;
 use std::path::PathBuf;
 
+use cellstream::MIN_MEMORY_BUDGET;
 use ext_php_rs::ffi::{ZEND_RESULT_CODE_SUCCESS, zend_ini_entry, zend_string};
 use ext_php_rs::flags::IniEntryPermission;
 use ext_php_rs::prelude::*;
@@ -16,17 +17,32 @@ use crate::exception::{OrThrow, value_error};
 use crate::stream;
 use crate::values::Bytes;
 
-const MEMORY_BUDGET: &str = "cellstream.memory_budget";
-const TEMP_DIR: &str = "cellstream.temp_dir";
+const MEMORY_BUDGET: &CStr = c"cellstream.memory_budget";
+const TEMP_DIR: &CStr = c"cellstream.temp_dir";
 
-/// The smallest budget the Core accepts (§10.1).
-pub const MIN_BUDGET: usize = 1024 * 1024;
+const MIB: usize = 1 << 20;
+
+/// The Core's default budget as a setting, `64M`: two digits and `M`.
+const DEFAULT_BUDGET: &CStr = {
+    const MEBIBYTES: usize = cellstream::DEFAULT_MEMORY_BUDGET / MIB;
+    const TEXT: [u8; 4] = [
+        b"0123456789"[MEBIBYTES / 10],
+        b"0123456789"[MEBIBYTES % 10],
+        b'M',
+        0,
+    ];
+    assert!(MEBIBYTES * MIB == cellstream::DEFAULT_MEMORY_BUDGET && MEBIBYTES >= 10);
+    match CStr::from_bytes_with_nul(&TEXT) {
+        Ok(text) => text,
+        Err(_) => panic!("TEXT ends with its only NUL"),
+    }
+};
 
 // PHP keeps the table for the life of the process.
 static ENTRIES: IniEntryDefs<3> = IniEntryDefs::new([
-    entry(c"cellstream.memory_budget", c"64M"),
+    entry(MEMORY_BUDGET, DEFAULT_BUDGET),
     // Empty: the directory of sys_get_temp_dir().
-    entry(c"cellstream.temp_dir", c""),
+    entry(TEMP_DIR, c""),
     IniEntryDef::end(),
 ]);
 
@@ -65,10 +81,10 @@ extern "C" fn startup(_type: i32, module_number: i32) -> i32 {
 }
 
 /// The current value of `name`, empty if it has none.
-fn value(name: &str) -> String {
+fn value(name: &CStr) -> String {
     ExecutorGlobals::get()
         .ini_values()
-        .remove(name)
+        .remove(name.to_string_lossy().as_ref())
         .flatten()
         .unwrap_or_default()
 }
@@ -84,19 +100,21 @@ pub fn memory_budget(argument: Option<i64>) -> PhpResult<usize> {
     if let Some(bytes) = argument {
         return usize::try_from(bytes)
             .ok()
-            .filter(|&bytes| bytes >= MIN_BUDGET)
+            .filter(|&bytes| bytes >= MIN_MEMORY_BUDGET)
             .ok_or_else(|| {
                 value_error(format!(
-                    "$memoryBudget must be at least {MIN_BUDGET} bytes, {bytes} given"
+                    "$memoryBudget must be at least {MIN_MEMORY_BUDGET} bytes, {bytes} given"
                 ))
             });
     }
     let setting = value(MEMORY_BUDGET);
     quantity(&setting)
-        .filter(|&bytes| bytes >= MIN_BUDGET)
+        .filter(|&bytes| bytes >= MIN_MEMORY_BUDGET)
         .ok_or_else(|| {
             value_error(format!(
-                "{MEMORY_BUDGET} must be a quantity of at least 1M, \"{setting}\" given"
+                "{} must be a quantity of at least {}M, \"{setting}\" given",
+                MEMORY_BUDGET.to_string_lossy(),
+                MIN_MEMORY_BUDGET / MIB
             ))
         })
 }
@@ -108,7 +126,7 @@ fn quantity(setting: &str) -> Option<usize> {
     let setting = setting.trim_ascii();
     let (digits, unit) = match setting.as_bytes().last()?.to_ascii_uppercase() {
         b'K' => (&setting[..setting.len() - 1], 1 << 10),
-        b'M' => (&setting[..setting.len() - 1], 1 << 20),
+        b'M' => (&setting[..setting.len() - 1], MIB),
         b'G' => (&setting[..setting.len() - 1], 1 << 30),
         _ => (setting, 1),
     };

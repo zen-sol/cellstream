@@ -398,7 +398,7 @@ fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
     } else if let Some(text) = value.zend_str() {
         utf8(text.as_bytes(), "a string").map(Value::String)
     } else if let Some(number) = value.long() {
-        if number.unsigned_abs() > 1 << 53 {
+        if number.unsigned_abs() > cellstream::csv::MAX_EXACT_INTEGER {
             return Err(exception::invalid_value(&format!(
                 "the int {number} is beyond ±2^53"
             )));

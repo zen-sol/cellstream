@@ -66,7 +66,7 @@ impl Sheet {
     /// The 0-based position among the Sheets of the Workbook.
     #[php(getter)]
     fn get_index(&self) -> i64 {
-        i64::try_from(self.index).unwrap_or(i64::MAX)
+        exception::int(self.index)
     }
 
     /// Whether the Sheet shows in the tabs.
@@ -258,8 +258,8 @@ fn values(row: &RowRef<'_>, _: &mut Vec<(usize, StyleId)>) -> PhpResult<Vec<Zval
     Ok(values)
 }
 
-/// 2^53, beyond which an `f64` skips whole numbers.
-const MAX_SAFE: f64 = 9_007_199_254_740_992.0;
+#[expect(clippy::cast_precision_loss, reason = "2^53 is an exact f64")]
+const MAX_SAFE: f64 = cellstream::csv::MAX_EXACT_INTEGER as f64;
 
 /// A Value as PHP value (§7.1).
 fn value(value: &Value<'_>) -> PhpResult<Zval> {

@@ -283,7 +283,7 @@ impl Sheets {
         self.current = None;
         if self.next < reader.sheet_count()? {
             let sheet = choose(reader, SheetSelector::Index(self.next))?;
-            let index = i64::try_from(self.next).unwrap_or(i64::MAX);
+            let index = exception::int(self.next);
             self.current = Some((index, sheet.into_zval(false)?));
         }
         self.next += 1;
