@@ -305,6 +305,24 @@ final class Sheet
      * @throws Exception an `InvalidUsage` on a second call
      */
     public function cells(bool $skipEmptyRows = true): Rows {}
+
+    /**
+     * The explicit column widths in characters, at any time: column A at 0,
+     * `null` for a column of default width, up to the last explicit one.
+     *
+     * @return list<?float>
+     * @throws Exception an `InvalidUsage` when another Sheet was chosen after this one
+     */
+    public function columnWidths(): array {}
+
+    /**
+     * The merged ranges, such as `A1:C1`, once the rows are read to the end.
+     *
+     * @return list<string>
+     * @throws Exception an `InvalidUsage` before the end of the rows or when
+     *     another Sheet was chosen after this one
+     */
+    public function mergedRanges(): array {}
 }
 
 /**

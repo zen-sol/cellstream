@@ -87,9 +87,27 @@ impl Sheet {
     fn cells(&mut self, skipEmptyRows: bool) -> PhpResult<Rows> {
         self.iterate(skipEmptyRows, cells)
     }
+
+    /// The widths in characters from column A, `null` for the default.
+    fn column_widths(&mut self) -> PhpResult<Vec<Option<f64>>> {
+        self.reader()?.column_widths()
+    }
+
+    /// The merged ranges in A1 notation, after the last row.
+    fn merged_ranges(&mut self) -> PhpResult<Vec<String>> {
+        self.reader()?.merged_ranges()
+    }
 }
 
 impl Sheet {
+    /// The Reader, while this is its last chosen Sheet.
+    fn reader(&mut self) -> PhpResult<&mut ZendClassObject<Reader>> {
+        let reader = <&mut ZendClassObject<Reader>>::from_zval_mut(&mut self.reader)
+            .ok_or("the Reader of the Sheet is gone")?;
+        reader.check(self.opening)?;
+        Ok(reader)
+    }
+
     /// The rows, each made by `row`, once.
     fn iterate(&mut self, skip_empty: bool, row: RowOf) -> PhpResult<Rows> {
         if self.iterated {

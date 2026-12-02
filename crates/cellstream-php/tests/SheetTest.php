@@ -267,6 +267,62 @@ final class SheetTest extends TestCase
         unlink($path);
     }
 
+    public function testColumnWidthsAreInCharactersFromColumnAWithNullForTheDefault(): void
+    {
+        // The table of excel/README.md: 0, 0.5, 1, 2, default, 10, 15.5
+        // (114 px, shown 15.57), 50, 100 and 255 characters in A to J.
+        $sheet = Reader::open(self::fixture('excel/column-widths-calibri11.xlsx'))->firstSheet();
+
+        $widths = $sheet->columnWidths();
+
+        self::assertSame([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], array_keys($widths));
+        self::assertNull($widths[4]);
+        self::assertEqualsWithDelta([0.0, 0.5, 1.0, 2.0, null, 10.0, 15.57, 50.0, 100.0, 255.0], $widths, 0.005);
+    }
+
+    public function testMergedRangesComeInA1NotationAfterTheLastRow(): void
+    {
+        // The facts of excel/README.md for 06-merged.
+        $sheet = Reader::open(self::fixture('excel/excel-06-merged.xlsx'))->sheet('Merged');
+        try {
+            $sheet->mergedRanges();
+            self::fail('no exception before the rows');
+        } catch (InvalidUsage) {
+        }
+        iterator_to_array($sheet->rows());
+
+        $ranges = $sheet->mergedRanges();
+
+        sort($ranges);
+        self::assertSame(['A10:Z2000', 'A1:D1', 'A3:A6', 'C3:E5'], $ranges);
+    }
+
+    public function testTheLayoutOfAStaleSheetThrowsAtOnce(): void
+    {
+        // Spec §7.2: the Core answers only for the last chosen Sheet.
+        $reader = Reader::open(self::fixture('excel/merged.xlsx'));
+        $stale = $reader->firstSheet();
+        $reader->firstSheet();
+        foreach (['columnWidths', 'mergedRanges'] as $method) {
+            try {
+                $stale->$method();
+                self::fail("no exception from $method");
+            } catch (InvalidUsage $e) {
+                self::assertSame('another Sheet was chosen after this one', $e->getMessage());
+            }
+        }
+        $sheet = $reader->firstSheet();
+        $reader->close();
+        foreach (['columnWidths', 'mergedRanges'] as $method) {
+            try {
+                $sheet->$method();
+                self::fail("no exception from $method");
+            } catch (InvalidUsage $e) {
+                self::assertSame('the Reader is closed', $e->getMessage());
+            }
+        }
+    }
+
     /**
      * Each Cell of `$rows` as its value, formula, hasFormula and style.
      *

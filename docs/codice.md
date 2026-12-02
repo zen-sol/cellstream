@@ -22,6 +22,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Style: modello e registro deduplicato dei Writer | `style.rs`; ↔ ods in `style/ods.rs` e `from_ods.rs` |
 | Larghezze delle colonne in caratteri | `columns.rs`; in ods `ods/columns.rs` |
 | Celle unite del foglio in scrittura | `merges.rs` |
+| Notazione A1: lettere di una colonna (`column_name`), un `CellRange` come `A1:C2` (`Display`) | `error.rs`, `range.rs` |
 | Regola dei nomi degli Sheet | `sheet_name.rs` |
 | Document Properties: modello e validazione | `properties.rs`; parti XML (`core.xml`, `meta.xml`) con una tabella `Layout` per formato in `properties/xml.rs` |
 | Formule: AST, visite (`walk`, `walk_mut`), parser canonico | `formula.rs`, `formula/ast.rs`, `formula/parser.rs` |
