@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\Border;
+use CellStream\BorderStyle;
 use CellStream\Cell;
 use CellStream\DocumentProperties;
 use CellStream\ErrorValue;
+use CellStream\Font;
 use CellStream\Style;
 use PHPUnit\Framework\TestCase;
 
@@ -30,6 +33,20 @@ final class ValueObjectTest extends TestCase
         // Spec §7.3: the Core checks the code when it writes it.
         self::assertSame('#DIV/0!', (new ErrorValue('#DIV/0!'))->code);
         self::assertSame('not an error', (new ErrorValue('not an error'))->code);
+    }
+
+    public function testTheStringsOfTheValueObjectsKeepTheirBytesEvenIfNotUtf8(): void
+    {
+        // Spec §7.1 (7.16 R9, user decision): the check is when an object is used.
+        $font = new Font(name: "\xe9", color: "\xe9");
+        $border = new Border(BorderStyle::Thin, "\xe9");
+        $style = new Style(font: $font, fill: "\xe9", numberFormat: "\xe9");
+
+        self::assertSame("\xe9", (new ErrorValue("\xe9"))->code);
+        self::assertSame("\xe9", (new Cell(1, "\xe9"))->formula);
+        self::assertSame(["\xe9", "\xe9", "\xe9", "\xe9", "\xe9"], [
+            $font->name, $font->color, $border->color, $style->fill, $style->numberFormat,
+        ]);
     }
 
     public function testWritingTheCodeOfAnErrorValueThrowsAndKeepsIt(): void

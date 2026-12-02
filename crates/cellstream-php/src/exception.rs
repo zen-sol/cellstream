@@ -12,6 +12,8 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendCallable, ZendHashTable, ZendObject, ZendStr, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecuteData, ExecutorGlobals, ce};
 
+use crate::values::Bytes;
+
 /// The marker interface: where the error happened, with the conventions of
 /// §7.2 (a name with `Index` is 0-based, one without is a 1-based number).
 #[php_interface]
@@ -73,7 +75,7 @@ impl<'a> FromZval<'a> for Throwable<'a> {
 /// `Exception::__construct` (message, code, previous) and
 /// `zend_default_exception_new` (file, line, trace) would: ext-php-rs creates
 /// the object without the latter (#203, §7.3).
-fn construct(message: &str, code: i64, previous: Option<&Zval>) -> PhpResult<()> {
+fn construct(message: &[u8], code: i64, previous: Option<&Zval>) -> PhpResult<()> {
     let frame = ExecutorGlobals::get().current_execute_data;
     // SAFETY: a constructor runs in its own frame, which outlives this call.
     let Some(object) = unsafe { frame.as_mut() }.and_then(ExecuteData::get_self) else {
@@ -241,7 +243,7 @@ fn new(
     }?;
     let object = zval.object_mut().ok_or("the exception is not an object")?;
     // Every frame stays: this method is the first, as for a native exception.
-    fill(object, message, 0, previous, 0)?;
+    fill(object, message.as_bytes(), 0, previous, 0)?;
     Ok(zval)
 }
 
@@ -250,7 +252,7 @@ fn new(
 /// first `skip` frames of the trace.
 fn fill(
     object: &mut ZendObject,
-    message: &str,
+    message: &[u8],
     code: i64,
     previous: Option<&Zval>,
     skip: usize,
@@ -278,7 +280,9 @@ fn fill(
         trace.push(frame.shallow_clone())?;
     }
 
-    set(object, "message", message.into_zval(false)?);
+    let mut zval = Zval::new();
+    zval.set_binary(message.to_vec());
+    set(object, "message", zval);
     set(object, "code", code.into_zval(false)?);
     if let Some(previous) = previous {
         set(object, "previous", previous.shallow_clone());
@@ -333,11 +337,11 @@ macro_rules! exception {
         impl $class {
             #[php(defaults(message = "\"\"", code = 0))]
             fn __construct(
-                message: String,
+                message: Bytes,
                 code: i64,
                 previous: Option<Throwable<'_>>,
             ) -> PhpResult<Self> {
-                construct(&message, code, previous.map(|Throwable(zval)| zval))?;
+                construct(&message.0, code, previous.map(|Throwable(zval)| zval))?;
                 Ok(Self {
                     location: Location::default(),
                 })

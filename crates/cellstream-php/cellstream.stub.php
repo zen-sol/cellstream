@@ -135,43 +135,43 @@ interface Exception extends \Throwable
 /** The operating system failed on the input, the output or the temporary directory. */
 final class IoFailure extends \RuntimeException implements Exception
 {
-    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
 /** The content is not recognised, or it is a File Format cellstream does not support (xlsb, fods, xlsx Strict, BIFF5 and earlier). */
 final class UnsupportedFormat extends \RuntimeException implements Exception
 {
-    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
 /** The Workbook is encrypted or protected by a password. */
 final class EncryptedWorkbook extends \RuntimeException implements Exception
 {
-    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
 /** The file breaks its specification in a way cellstream does not tolerate; the Reader is unusable afterwards. */
 final class CorruptWorkbook extends \RuntimeException implements Exception
 {
-    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
 /** A limit of the target File Format is exceeded; the message names it. The call has no effect. */
 final class LimitExceeded extends \DomainException implements Exception
 {
-    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
 /** The target File Format cannot represent a value. The call has no effect. */
 final class InvalidValue extends \DomainException implements Exception
 {
-    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
 /** A structure that cannot spill to disk outgrew the Memory Budget; the object is unusable afterwards. */
 final class MemoryBudgetExceeded extends \RuntimeException implements Exception
 {
-    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
 /**
@@ -180,7 +180,7 @@ final class MemoryBudgetExceeded extends \RuntimeException implements Exception
  */
 final class InvalidUsage extends \LogicException implements Exception
 {
-    public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null) {}
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
 /**
@@ -492,8 +492,8 @@ final class SheetWriter
 
 /**
  * A Cell with its value, its Formula in Canonical Formula Syntax and its
- * Style. The constructor checks nothing: the Writer checks the value when it
- * writes it. Read from a Workbook, `$hasFormula` is `true` with `$formula`
+ * Style. The constructor checks nothing, and keeps a Formula that is not
+ * UTF-8: the Writer checks the Cell when it writes it. Read from a Workbook, `$hasFormula` is `true` with `$formula`
  * `null` for a Formula that cannot be translated. Writing a property throws an
  * `\Exception` and leaves it as it is.
  */
@@ -511,7 +511,8 @@ final class Cell
 
 /**
  * An error value of a Cell, such as `#DIV/0!`. The constructor does not check
- * the code: writing an unknown one throws `InvalidValue`. Writing the property
+ * the code: writing an unknown one, or one that is not UTF-8, throws
+ * `InvalidValue`. Writing the property
  * throws an `\Exception` and leaves it as it is.
  */
 final class ErrorValue
@@ -521,8 +522,8 @@ final class ErrorValue
 
 /**
  * The Document Properties of a Workbook: `null` is not set, the empty string
- * is set and empty. The constructor checks nothing: the Writer does in
- * `create()`. A date stays the object passed in. Writing a property throws an
+ * is set and empty. The constructor checks nothing, and keeps a string that is
+ * not UTF-8: the Writer does in `create()`. A date stays the object passed in. Writing a property throws an
  * `\Exception` and leaves it as it is.
  */
 final class DocumentProperties
@@ -570,8 +571,9 @@ final class CsvOptions
 /**
  * The Style of a row or a Cell (spec §5.3): `null` is the default of the File
  * Format. The fill and the colors are `#RRGGBB`, the rotation in degrees, the
- * number format in the syntax of Excel. Nothing is checked here: the Writer
- * checks a Style at the first `addRow()` that uses it.
+ * number format in the syntax of Excel. Nothing is checked here, not even
+ * UTF-8, in the Style, its Font or its Borders: the Writer checks a Style at
+ * the first `addRow()` that uses it.
  */
 final class Style
 {
