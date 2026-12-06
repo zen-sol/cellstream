@@ -88,6 +88,39 @@ impl SharedStrings {
         Ok(index)
     }
 
+    /// Counts `text` among the `new` entries of a row unless it is in the
+    /// cache, even when repeated in the row (spec §9.2).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded) if the
+    /// table has no room for it.
+    pub(crate) fn check_room(&self, text: &str, new: &mut u32) -> Result<()> {
+        if !self.contains(text) {
+            *new += 1;
+        }
+        if *new > self.room() {
+            return Err(Error::new(
+                crate::ErrorKind::LimitExceeded,
+                "a string beyond the 8,388,479 of the xls shared strings table",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Whether `text` is in the deduplication cache: any other string is a
+    /// new entry of the table.
+    fn contains(&self, text: &str) -> bool {
+        self.cache.contains_key(text)
+    }
+
+    /// New entries the table still takes: `dsst`, `cstUnique / 128 + 1`,
+    /// is 16 bits ([MS-XLS] 2.4.107; spec §9.2).
+    pub(crate) fn room(&self) -> u32 {
+        const MAX_UNIQUE: u32 = 65_534 * 128 + 127;
+        MAX_UNIQUE - self.unique
+    }
+
     /// `dsst` of [MS-XLS] 2.4.107: strings per `ExtSST` bucket.
     fn bucket(&self) -> u32 {
         (self.unique / 128 + 1).max(8)
@@ -367,6 +400,27 @@ mod tests {
         assert_eq!(table.add("a", &mut budget).unwrap(), 0);
         let records = records(&write(table, 0));
         assert_eq!(read_strings(&records), (3, 2, vec!["a".into(), "b".into()]));
+    }
+
+    // Spec §9.2: `dsst` of `ExtSST` is 16 bits, so the table holds at most
+    // 8,388,479 strings, and a string outside the cache is a new one.
+    #[test]
+    fn room_ends_where_dsst_overflows() {
+        let mut budget = budget();
+        let mut table = table();
+        table.add("cached", &mut budget).unwrap();
+        table.unique = 8_388_478;
+        let mut new = 0;
+        table.check_room("cached", &mut new).unwrap();
+        table.check_room("other", &mut new).unwrap();
+        table.check_room("cached", &mut new).unwrap();
+        let error = table.check_room("other", &mut new).unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::LimitExceeded);
+        table.unique = 8_388_479;
+        assert_eq!(table.room(), 0);
+        assert_eq!(table.bucket(), 65_535);
+        table.unique += 1;
+        assert_eq!(table.bucket(), 65_536);
     }
 
     // Spec §10.2: when the cache is full new strings are appended as
