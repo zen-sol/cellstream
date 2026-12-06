@@ -39,7 +39,7 @@ final class Dataset
         }
         if (!$xls) {
             $catalog[] = new self('wide-1K', 1000, 16_384);
-            $catalog[] = new self('wide-100K', 100_000, 16_384);
+            $catalog[] = new self('wide-2K', 2000, 16_384);
         }
         foreach ($sizes as $size => $rows) {
             $catalog[] = new self("pool-$size", $rows, pool: true);
