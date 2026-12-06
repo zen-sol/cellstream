@@ -1,0 +1,37 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/Z_TEST.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1764025439 })
+property modified Some(Timestamp { seconds: 1764025667 })
+sheet 0 Sheet1 Visible
+width 0 4 85
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 2 String("x") None s0
+cell 0 0 3 String("sigma") None s0
+cell 0 1 0 Number(2.0) None s0
+cell 0 1 2 Number(2.0) None s0
+cell 0 1 3 Number(0.8) None s0
+cell 0 1 4 Number(0.6615388804893105) Some("=Z.TEST(A1:A10,C2,D2)") s0
+cell 0 2 0 Number(3.0) None s0
+cell 0 2 2 Number(1.7) None s0
+cell 0 2 3 Number(1.0) None s0
+cell 0 2 4 Number(0.285470335901444) Some("=Z.TEST($A$1:$A$10,C3,D3)") s0
+cell 0 3 0 Number(2.0) None s0
+cell 0 3 2 Number(2.3) None s0
+cell 0 3 4 Number(0.9785431996696947) Some("=Z.TEST($A$1:$A$10,C4)") s0
+cell 0 4 0 Number(2.2) None s0
+cell 0 4 2 Number(1.99) None s0
+cell 0 4 4 Number(0.6907332550934567) Some("=Z.TEST($A$1:$A$10,C5)") s0
+cell 0 5 0 Number(1.8) None s0
+cell 0 6 0 Number(2.0) None s0
+cell 0 7 0 Bool(true) None s0
+cell 0 8 0 Number(1.0) None s0
+cell 0 9 0 Number(2.0) None s0

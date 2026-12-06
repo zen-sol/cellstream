@@ -1,0 +1,75 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/FINANCIAL/ACCRINTM.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Alberto Diaz-Durana")
+property created Some(Timestamp { seconds: 1776295888 })
+property modified Some(Timestamp { seconds: 1778840183 })
+sheet 0 Sheet1 Visible
+width 0 0 181
+width 0 1 464
+width 0 2 384
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Case") None s0
+cell 0 0 1 String("Formula") None s0
+cell 0 0 2 String("Notes") None s0
+cell 0 1 0 String("Microsoft example") None s0
+cell 0 1 1 Number(20.54794520547945) Some("=ACCRINTM(39539, 39614, 0.1, 1000, 3)") s0
+cell 0 1 2 String("Canonical MS docs: serial 39539→39614, basis 3 (Actual/365), 75 days") None s0
+cell 0 2 0 String("Default par and basis") None s0
+cell 0 2 1 Number(20.5555555555556) None s0
+cell 0 2 2 String("3-arg form, par→1000, basis→0 (US 30/360)") None s0
+cell 0 3 0 String("All bases - basis 0") None s0
+cell 0 3 1 Number(16.666666666666664) Some("=ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 0)") s0
+cell 0 3 2 String("US 30/360, leap year 2024") None s0
+cell 0 4 0 String("All bases - basis 1") None s0
+cell 0 4 1 Number(16.39344262295082) Some("=ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 1)") s0
+cell 0 4 2 String("Actual/Actual, leap denominator 366") None s0
+cell 0 5 0 String("All bases - basis 2") None s0
+cell 0 5 1 Number(16.666666666666664) Some("=ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 2)") s0
+cell 0 5 2 String("Actual/360") None s0
+cell 0 6 0 String("All bases - basis 3") None s0
+cell 0 6 1 Number(16.43835616438356) Some("=ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 3)") s0
+cell 0 6 2 String("Actual/365") None s0
+cell 0 7 0 String("All bases - basis 4") None s0
+cell 0 7 1 Number(16.666666666666664) Some("=ACCRINTM(DATE(2024,1,15), DATE(2024,3,15), 0.1, 1000, 4)") s0
+cell 0 7 2 String("European 30/360") None s0
+cell 0 8 0 String("Basis 0 vs 4 - US 30/360 ") None s0
+cell 0 8 1 Number(21.11111111111111) Some("=ACCRINTM(DATE(2023,1,15), DATE(2023,3,31), 0.1, 1000, 0)") s0
+cell 0 8 2 String("Mar 31 stays under US convention, 76 days") None s0
+cell 0 9 0 String("Basis 0 Feb 28 non-leap") None s0
+cell 0 9 1 Number(29.166666666666668) Some("=ACCRINTM(DATE(2023,2,28), DATE(2023,6,15), 0.1, 1000, 0)") s0
+cell 0 9 2 String("Mar 31 stays under US convention, 76 days") None s0
+cell 0 10 0 String("Leap Feb 28 to Mar 1") None s0
+cell 0 10 1 Number(0.546448087431694) Some("=ACCRINTM(DATE(2024,2,28), DATE(2024,3,1), 0.1, 1000, 1)") s0
+cell 0 10 2 String("2 actual days Feb 28→29→Mar 1, /366") None s0
+cell 0 11 0 String("Non-leap Feb 28 to Mar 1") None s0
+cell 0 11 1 Number(0.273972602739726) Some("=ACCRINTM(DATE(2023,2,28), DATE(2023,3,1), 0.1, 1000, 1)") s0
+cell 0 11 2 String("1 actual day Feb 28→Mar 1, /365") None s0
+cell 0 12 0 String("Basis 0 vs 4 - EU 30/360") None s0
+cell 0 12 1 Number(20.833333333333336) Some("=ACCRINTM(DATE(2023,1,15), DATE(2023,3,31), 0.1, 1000, 4)") s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 2 String("Mar 31→30 under EU convention, 75 days") None s1
+cell 0 13 0 String("Basis 0 Feb 28 leap") None s0
+cell 0 13 1 Number(29.72222222222222) Some("=ACCRINTM(DATE(2024,2,28), DATE(2024,6,15), 0.1, 1000, 0)") s0
+cell 0 13 2 String("Feb 28 NOT last day in leap year, no D1 adjustment, 107/360") None s1
+cell 0 14 0 String("Cross-year spanning Feb 29") None s0
+cell 0 14 1 Number(33.060109289617486) Some("=ACCRINTM(DATE(2023,11,15), DATE(2024,3,15), 0.1, 1000, 1)") s0
+cell 0 14 2 String("Basis 1, Feb 29 2024 in range → /366") None s1
+cell 0 15 0 String("Error: issue after settlement") None s0
+cell 0 15 1 Error(Num) Some("=ACCRINTM(39614, 39539, 0.1, 1000, 3)") s0
+cell 0 15 2 String("issue > settlement → #NUM!") None s1
+cell 0 16 0 String("Error: zero rate") None s0
+cell 0 16 1 Error(Num) Some("=ACCRINTM(39539, 39614, 0, 1000, 3)") s0
+cell 0 16 2 String("rate <= 0 → #NUM!") None s1
+cell 0 17 0 String("Error: zero par") None s0
+cell 0 17 1 Error(Num) Some("=ACCRINTM(39539, 39614, 0.1, 0, 3)") s0
+cell 0 17 2 String("par <= 0 → #NUM!") None s1
+cell 0 18 0 String("Error: invalid basis") None s0
+cell 0 18 1 Error(Num) Some("=ACCRINTM(39539, 39614, 0.1, 1000, 5)") s0
+cell 0 18 2 String("basis outside 0-4 → #NUM!") None s1

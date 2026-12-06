@@ -1,0 +1,108 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOGICAL/IF_ARRAY.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1779735143 })
+property modified Some(Timestamp { seconds: 1782290808 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(-2.0) None s0
+cell 0 0 2 Number(0.5403023058681398) Some("=IF(A1:A4>2,SIN(A1:A4),COS(A1:A4))") s0
+cell 0 0 4 Number(0.8414709848078965) Some("=SIN(A1:A4)") s0
+cell 0 0 5 Number(0.5403023058681398) Some("=COS(A1:A4)") s0
+cell 0 0 7 Number(0.5403023058681398) Some("=IF(A1:A4>2,B1:B4,C1#)") s0
+cell 0 0 10 Number(0.8414709848078965) Some("=IF(A1:A4>2,H1:H2,E1:E2)") s0
+cell 0 1 0 Number(2.0) None s0
+cell 0 1 1 Number(-3.0) None s0
+cell 0 1 2 Number(-0.4161468365471424) None s0
+cell 0 1 4 Number(0.9092974268256817) None s0
+cell 0 1 5 Number(-0.4161468365471424) None s0
+cell 0 1 7 Number(-0.4161468365471424) None s0
+cell 0 1 10 Number(0.9092974268256817) None s0
+cell 0 2 0 Number(3.0) None s0
+cell 0 2 1 Number(-4.0) None s0
+cell 0 2 2 Number(0.1411200080598672) None s0
+cell 0 2 4 Number(0.1411200080598672) None s0
+cell 0 2 5 Number(-0.9899924966004454) None s0
+cell 0 2 7 Number(-4.0) None s0
+cell 0 2 10 Error(Na) None s0
+cell 0 3 0 Number(4.0) None s0
+cell 0 3 1 Number(-5.0) None s0
+cell 0 3 2 Number(-0.7568024953079283) None s0
+cell 0 3 4 Number(-0.7568024953079283) None s0
+cell 0 3 5 Number(-0.6536436208636119) None s0
+cell 0 3 7 Number(-5.0) None s0
+cell 0 3 10 Error(Na) None s0
+cell 0 7 0 Number(1.0) Some("=IF(TRUE, A1:A4,B1:B4)") s0
+cell 0 7 1 Number(-2.0) Some("=IF(FALSE,A1:A4,B1:C4)") s0
+cell 0 7 2 Number(0.5403023058681398) None s0
+cell 0 7 4 Number(1.0) Some("=IF({TRUE,FALSE}, {1,2,3,4}, {10,11,12,13})") s0
+cell 0 7 5 Number(11.0) None s0
+cell 0 7 6 Error(Na) None s0
+cell 0 7 7 Error(Na) None s0
+cell 0 8 0 Number(2.0) None s0
+cell 0 8 1 Number(-3.0) None s0
+cell 0 8 2 Number(-0.4161468365471424) None s0
+cell 0 9 0 Number(3.0) None s0
+cell 0 9 1 Number(-4.0) None s0
+cell 0 9 2 Number(0.1411200080598672) None s0
+cell 0 9 4 Number(1.0) Some("=IF({TRUE,FALSE}, {1,2,3}, {10,11,12})") s0
+cell 0 9 5 Number(11.0) None s0
+cell 0 9 6 Error(Na) None s0
+cell 0 10 0 Number(4.0) None s0
+cell 0 10 1 Number(-5.0) None s0
+cell 0 10 2 Number(-0.7568024953079283) None s0
+cell 0 11 4 Number(1.0) Some("=IF({TRUE,FALSE}, {1,2,3}, {1,2,3,4})") s0
+cell 0 11 5 Number(2.0) None s0
+cell 0 11 6 Error(Na) None s0
+cell 0 11 7 Error(Na) None s0
+cell 0 14 4 Number(1.0) Some("=IF({TRUE,TRUE,FALSE}, 1,2)") s0
+cell 0 14 5 Number(1.0) None s0
+cell 0 14 6 Number(2.0) None s0
+cell 0 19 3 Number(1.0) Some("=IF({TRUE,FALSE,TRUE}, {1,2,3})") s0
+cell 0 19 4 Bool(false) None s0
+cell 0 19 5 Number(3.0) None s0
+cell 0 21 3 Number(1.0) Some("=IF({TRUE,#N/A,FALSE},1,0)") s0
+cell 0 21 4 Error(Na) None s0
+cell 0 21 5 Number(0.0) None s0
+cell 0 25 0 Number(1.0) Some("=IF({TRUE,FALSE,TRUE}, {1,2,3}, {\"A\"})") s0
+cell 0 25 1 String("A") None s0
+cell 0 25 2 Number(3.0) None s0
+cell 0 27 0 Number(1.0) Some("=IF({TRUE;FALSE;TRUE}, {1,2}, {7,8})") s0
+cell 0 27 1 Number(2.0) None s0
+cell 0 28 0 Number(7.0) None s0
+cell 0 28 1 Number(8.0) None s0
+cell 0 29 0 Number(1.0) None s0
+cell 0 29 1 Number(2.0) None s0
+sheet 1 Sheet2 Visible
+cell 1 0 0 Number(2023.0) Some("=YEAR({45000,46000})") s0
+cell 1 0 1 Number(2025.0) None s0
+cell 1 0 5 Number(2023.0) Some("=YEAR({\"45000\";\"46000\"})") s0
+cell 1 0 7 Number(45000.0) None s0
+cell 1 0 8 Number(46000.0) None s0
+cell 1 0 10 Number(15.0) Some("=DAY(H1:I2)") s0
+cell 1 0 11 Number(9.0) None s0
+cell 1 1 0 Number(15.0) Some("=DAY({45000,46000})") s0
+cell 1 1 1 Number(9.0) None s0
+cell 1 1 5 Number(2025.0) None s0
+cell 1 1 7 String("45550") None s0
+cell 1 1 8 Number(47000.0) None s0
+cell 1 1 10 Number(15.0) None s0
+cell 1 1 11 Number(4.0) None s0
+cell 1 2 0 Number(3.0) Some("=MONTH({45000,4700})") s0
+cell 1 2 1 Number(11.0) None s0
+cell 1 4 7 Number(3.0) Some("=MONTH(H1:I2)") s0
+cell 1 4 8 Number(12.0) None s0
+cell 1 4 10 Number(2023.0) Some("=YEAR(H1:I2)") s0
+cell 1 4 11 Number(2025.0) None s0
+cell 1 5 7 Number(9.0) None s0
+cell 1 5 8 Number(9.0) None s0
+cell 1 5 10 Number(2024.0) None s0
+cell 1 5 11 Number(2028.0) None s0

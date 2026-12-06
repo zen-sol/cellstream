@@ -1,0 +1,109 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/INFORMATION/ISREF_ISFORMULA_ISODD_ISEVEN.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1679387145 })
+property modified Some(Timestamp { seconds: 1679391472 })
+sheet 0 ISREF_ISFORMULA Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("value") Some("=\"value\"") s0
+cell 0 0 1 String("ISREF") None s0
+cell 0 0 2 String("ISFORMULA") None s0
+cell 0 0 5 String("ISREF returns true if it is a reference or evaluates to a reference") None s0
+cell 0 1 1 Bool(true) Some("=ISREF(A2)") s0
+cell 0 1 2 Bool(false) Some("=ISFORMULA(A2)") s0
+cell 0 1 5 Bool(false) Some("=ISREF(12)") s0
+cell 0 2 0 Number(2.0) Some("=1+1") s0
+cell 0 2 1 Bool(true) Some("=ISREF(A2:A3)") s0
+cell 0 2 2 Bool(true) Some("=ISFORMULA(A3)") s0
+cell 0 2 5 Bool(false) Some("=ISREF(1+2)") s0
+cell 0 3 0 Error(Div0) Some("=1/0") s0
+cell 0 3 1 Bool(true) Some("=ISREF(A3:A4)") s0
+cell 0 3 2 Bool(true) Some("=ISFORMULA(A4)") s0
+cell 0 3 5 Bool(true) Some("=ISREF(INDIRECT(\"A1\"))") s0
+cell 0 4 2 Bool(false) Some("=ISFORMULA(A5)") s0
+cell 0 4 5 Bool(true) Some("=ISREF(OFFSET(A1,6,5))") s0
+cell 0 5 2 Bool(false) Some("=ISFORMULA(A6)") s0
+cell 0 6 2 Bool(false) Some("=ISFORMULA(A7)") s0
+cell 0 6 5 Bool(true) Some("=ISREF(OFFSET(A1,6,5))") s0
+cell 0 6 6 String("<= This is NOT a circular dependency") None s0
+cell 0 7 2 Bool(false) Some("=ISFORMULA(A8)") s0
+cell 0 7 5 Bool(true) Some("=ISREF(A1:OFFSET(A1,1,1))") s0
+cell 0 8 2 Bool(true) Some("=ISFORMULA(INDIRECT(\"C9\"))") s0
+cell 0 8 5 Bool(false) Some("=ISREF(INDEX(A1,1,2,2))") s0
+sheet 1 ISODD_ISEVEN Visible
+cell 1 0 0 String("value") None s0
+cell 1 0 1 String("ISODD") None s0
+cell 1 0 2 String("ISEVEN") None s0
+cell 1 1 0 Number(1.0) None s0
+cell 1 1 1 Bool(true) Some("=ISODD(A2)") s0
+cell 1 1 2 Bool(false) Some("=ISEVEN(A2)") s0
+cell 1 2 0 Number(2.0) None s0
+cell 1 2 1 Bool(false) Some("=ISODD(A3)") s0
+cell 1 2 2 Bool(true) Some("=ISEVEN(A3)") s0
+cell 1 3 0 Number(3.0) None s0
+cell 1 3 1 Bool(true) Some("=ISODD(A4)") s0
+cell 1 3 2 Bool(false) Some("=ISEVEN(A4)") s0
+cell 1 4 0 Number(4.0) None s0
+cell 1 4 1 Bool(false) Some("=ISODD(A5)") s0
+cell 1 4 2 Bool(true) Some("=ISEVEN(A5)") s0
+cell 1 5 0 Number(2.3) None s0
+cell 1 5 1 Bool(false) Some("=ISODD(A6)") s0
+cell 1 5 2 Bool(true) Some("=ISEVEN(A6)") s0
+cell 1 6 0 Number(3.4) None s0
+cell 1 6 1 Bool(true) Some("=ISODD(A7)") s0
+cell 1 6 2 Bool(false) Some("=ISEVEN(A7)") s0
+cell 1 7 0 Number(-3.0) None s0
+cell 1 7 1 Bool(true) Some("=ISODD(A8)") s0
+cell 1 7 2 Bool(false) Some("=ISEVEN(A8)") s0
+cell 1 8 0 Number(-4.5) None s0
+cell 1 8 1 Bool(false) Some("=ISODD(A9)") s0
+cell 1 8 2 Bool(true) Some("=ISEVEN(A9)") s0
+cell 1 9 0 Number(-5.5) None s0
+cell 1 9 1 Bool(true) Some("=ISODD(A10)") s0
+cell 1 9 2 Bool(false) Some("=ISEVEN(A10)") s0
+cell 1 10 0 String("12") None s0
+cell 1 10 1 Bool(false) Some("=ISODD(A11)") s0
+cell 1 10 2 Bool(true) Some("=ISEVEN(A11)") s0
+cell 1 11 0 String("11") None s0
+cell 1 11 1 Bool(true) Some("=ISODD(A12)") s0
+cell 1 11 2 Bool(false) Some("=ISEVEN(A12)") s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 1 12 0 Number(1.5) None s1
+cell 1 12 1 Bool(true) Some("=ISODD(A13)") s0
+cell 1 12 2 Bool(false) Some("=ISEVEN(A13)") s0
+cell 1 13 0 Number(1.51) None s1
+cell 1 13 1 Bool(true) Some("=ISODD(A14)") s0
+cell 1 13 2 Bool(false) Some("=ISEVEN(A14)") s0
+cell 1 14 0 Bool(true) None s0
+cell 1 14 1 Error(Value) Some("=ISODD(A15)") s0
+cell 1 14 2 Error(Value) Some("=ISEVEN(A15)") s0
+cell 1 15 0 Bool(false) None s0
+cell 1 15 1 Error(Value) Some("=ISODD(A16)") s0
+cell 1 15 2 Error(Value) Some("=ISEVEN(A16)") s0
+cell 1 16 0 Error(Na) Some("=NA()") s0
+cell 1 16 1 Error(Na) Some("=ISODD(A17)") s0
+cell 1 16 2 Error(Na) Some("=ISEVEN(A17)") s0
+cell 1 17 1 Bool(false) Some("=ISODD(A18)") s0
+cell 1 17 2 Bool(true) Some("=ISEVEN(A18)") s0
+cell 1 18 0 Number(0.0) None s0
+cell 1 18 1 Bool(false) Some("=ISODD(A19)") s0
+cell 1 18 2 Bool(true) Some("=ISEVEN(A19)") s0
+cell 1 19 0 Number(-1.0) None s0
+cell 1 19 1 Bool(true) Some("=ISODD(A20)") s0
+cell 1 19 2 Bool(false) Some("=ISEVEN(A20)") s0
+cell 1 20 0 Number(0.001) None s0
+cell 1 20 1 Bool(false) Some("=ISODD(A21)") s0
+cell 1 20 2 Bool(true) Some("=ISEVEN(A21)") s0
+cell 1 21 0 Number(0.002) None s0
+cell 1 21 1 Bool(false) Some("=ISODD(A22)") s0
+cell 1 21 2 Bool(true) Some("=ISEVEN(A22)") s0
+cell 1 22 0 String("Hey") None s0
+cell 1 22 1 Error(Value) Some("=ISODD(A23)") s0
+cell 1 22 2 Error(Value) Some("=ISEVEN(A23)") s0

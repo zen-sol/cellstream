@@ -1,0 +1,226 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/ENGINEERING/COMPLEXs.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1678316762 })
+property modified Some(Timestamp { seconds: 1678574938 })
+sheet 0 Sheet1 Visible
+width 0 3 174
+width 0 7 183
+width 0 8 149
+width 0 9 111
+width 0 13 90
+width 0 19 90
+width 0 23 78
+width 0 24 85
+width 0 27 78
+width 0 28 85
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("x") None s0
+cell 0 0 1 String("y") None s0
+cell 0 0 2 String("suffix") None s0
+cell 0 0 3 String("COMPLEX") None s0
+cell 0 0 4 String("IMAGINARY") None s0
+cell 0 0 5 String("REAL") None s0
+cell 0 0 6 String("IMABS") None s0
+cell 0 0 7 String("IMARGUMENT") None s0
+cell 0 0 8 String("IMCONJUGATE") None s0
+cell 0 0 9 String("IMCOS REAL") None s0
+cell 0 0 11 String("IMSIN") None s0
+cell 0 0 13 String("IMTAN") None s0
+cell 0 0 15 String("IMSINH") None s0
+cell 0 0 17 String("IMCOSH") None s0
+cell 0 0 19 String("IMCOT") None s0
+cell 0 0 21 String("IMCSC") None s0
+cell 0 0 23 String("IMCSCH") None s0
+cell 0 0 25 String("IMSEC") None s0
+cell 0 0 27 String("IMSECH") None s0
+cell 0 0 29 String("IMLN") None s0
+cell 0 0 31 String("IMLOG10") None s0
+cell 0 0 33 String("IMLOG2") None s0
+cell 0 0 35 String("IMEXP") None s0
+cell 0 0 37 String("IMSQRT") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(12.0) None s1
+cell 0 1 1 Number(6.0) None s1
+cell 0 1 2 String("i") None s1
+cell 0 1 3 String("12+6i") Some("=COMPLEX(A2,B2,C2)") s1
+cell 0 1 4 Number(6.0) Some("=IMAGINARY(D2)") s1
+cell 0 1 5 Number(12.0) Some("=IMREAL(D2)") s1
+cell 0 1 6 Number(13.416407864998739) Some("=IMABS(D2)") s1
+cell 0 1 7 Number(0.46364760900080615) Some("=IMARGUMENT(D2)") s1
+cell 0 1 8 String("12-6i") Some("=IMCONJUGATE(D2)") s1
+cell 0 1 9 Number(170.218538080177) Some("=IMREAL(IMCOS(D2))") s1
+cell 0 1 10 Number(108.233817449252) Some("=IMAGINARY(IMCOS(D2))") s1
+cell 0 1 11 Number(-108.23514748054) Some("=IMREAL(IMSIN(D2))") s1
+cell 0 1 12 Number(170.21644637534) Some("=IMAGINARY(IMSIN(D2))") s1
+cell 0 1 13 Number(-1.11280735120837e-5) Some("=IMREAL(IMTAN(D2))") s1
+cell 0 1 14 Number(0.999994787459874) Some("=IMAGINARY(IMTAN(D2))") s1
+cell 0 1 15 Number(78136.157362303) Some("=IMREAL(IMSINH(D2))") s1
+cell 0 1 16 Number(-22738.10556516) Some("=IMAGINARY(IMSINH(D2))") s1
+cell 0 1 17 Number(78136.1573682025) Some("=IMREAL(IMCOSH(D2))") s1
+cell 0 1 18 Number(-22738.1055634432) Some("=IMAGINARY(IMCOSH(D2))") s1
+cell 0 1 19 Number(-1.11281895226721e-5) Some("=IMREAL(IMCOT(D2))") s1
+cell 0 1 20 Number(-1.00000521244346) Some("=IMAGINARY(IMCOT(D2))") s1
+cell 0 1 21 Number(-0.00266009278646834) Some("=IMREAL(IMCSC(D2))") s1
+cell 0 1 22 Number(-0.00418340577604633) Some("=IMAGINARY(IMCSC(D2))") s1
+cell 0 1 23 Number(1.17989802733781e-5) Some("=IMREAL(IMCSCH(D2))") s1
+cell 0 1 24 Number(3.43357631183878e-6) Some("=IMAGINARY(IMCSCH(D2))") s1
+cell 0 1 25 Number(0.00418341357158393) Some("=IMREAL(IMSEC(D2))") s1
+cell 0 1 26 Number(-0.00266003236738094) Some("=IMAGINARY(IMSEC(D2))") s1
+cell 0 1 27 Number(1.17989802727654e-5) Some("=IMREAL(IMSECH(D2))") s1
+cell 0 1 28 Number(3.43357631114201e-6) Some("=IMAGINARY(IMSECH(D2))") s1
+cell 0 1 29 Number(2.59647842544511) Some("=IMREAL(IMLN(D2))") s1
+cell 0 1 30 Number(0.463647609000806) Some("=IMAGINARY(IMLN(D2))") s1
+cell 0 1 31 Number(1.12763625255165) Some("=IMREAL(IMLOG10(D2))") s1
+cell 0 1 32 Number(0.201359598136687) Some("=IMAGINARY(IMLOG10(D2))") s1
+cell 0 1 33 Number(3.74592654816484) Some("=IMREAL(IMLOG2(D2))") s1
+cell 0 1 34 Number(0.668902106225488) Some("=IMAGINARY(IMLOG2(D2))") s1
+cell 0 1 35 Number(156272.314730506) Some("=IMREAL(IMEXP(D2))") s1
+cell 0 1 36 Number(-45476.2111286032) Some("=IMAGINARY(IMEXP(D2))") s1
+cell 0 1 37 Number(3.56485678990045) Some("=IMREAL(IMSQRT(D2))") s1
+cell 0 1 38 Number(0.841548532468193) Some("=IMAGINARY(IMSQRT(D2))") s1
+cell 0 2 0 Number(1.0) None s1
+cell 0 2 1 Number(-2.0) None s1
+cell 0 2 2 String("j") None s1
+cell 0 2 3 String("1-2j") Some("=COMPLEX(A3,B3,C3)") s1
+cell 0 2 4 Number(-2.0) Some("=IMAGINARY(D3)") s1
+cell 0 2 5 Number(1.0) Some("=IMREAL(D3)") s1
+cell 0 2 6 Number(2.23606797749979) Some("=IMABS(D3)") s1
+cell 0 2 7 Number(-1.1071487177940906) Some("=IMARGUMENT(D3)") s1
+cell 0 2 8 String("1+2j") Some("=IMCONJUGATE(D3)") s1
+cell 0 2 9 Number(2.03272300701967) Some("=IMREAL(IMCOS(D3))") s1
+cell 0 2 10 Number(3.0518977991518) Some("=IMAGINARY(IMCOS(D3))") s1
+cell 0 2 11 Number(3.16577851321617) Some("=IMREAL(IMSIN(D3))") s1
+cell 0 2 12 Number(-1.95960104142161) Some("=IMAGINARY(IMSIN(D3))") s1
+cell 0 2 13 Number(0.0338128260798967) Some("=IMREAL(IMTAN(D3))") s1
+cell 0 2 14 Number(-1.01479361614663) Some("=IMAGINARY(IMTAN(D3))") s1
+cell 0 2 15 Number(-0.489056259041294) Some("=IMREAL(IMSINH(D3))") s1
+cell 0 2 16 Number(-1.40311925062204) Some("=IMAGINARY(IMSINH(D3))") s1
+cell 0 2 17 Number(-0.64214812471552) Some("=IMREAL(IMCOSH(D3))") s1
+cell 0 2 18 Number(-1.06860742138278) Some("=IMAGINARY(IMCOSH(D3))") s1
+cell 0 2 19 Number(0.0327977555337526) Some("=IMREAL(IMCOT(D3))") s1
+cell 0 2 20 Number(0.984329226458191) Some("=IMAGINARY(IMCOT(D3))") s1
+cell 0 2 21 Number(0.228375065599687) Some("=IMREAL(IMCSC(D3))") s1
+cell 0 2 22 Number(0.141363021612408) Some("=IMAGINARY(IMCSC(D3))") s1
+cell 0 2 23 Number(-0.221500930850509) Some("=IMREAL(IMCSCH(D3))") s1
+cell 0 2 24 Number(0.6354937992539) Some("=IMAGINARY(IMCSCH(D3))") s1
+cell 0 2 25 Number(0.151176298265577) Some("=IMREAL(IMSEC(D3))") s1
+cell 0 2 26 Number(-0.226973675393722) Some("=IMAGINARY(IMSEC(D3))") s1
+cell 0 2 27 Number(-0.41314934426694) Some("=IMREAL(IMSECH(D3))") s1
+cell 0 2 28 Number(0.687527438655479) Some("=IMAGINARY(IMSECH(D3))") s1
+cell 0 2 29 Number(0.80471895621705) Some("=IMREAL(IMLN(D3))") s1
+cell 0 2 30 Number(-1.10714871779409) Some("=IMAGINARY(IMLN(D3))") s1
+cell 0 2 31 Number(0.349485002168009) Some("=IMREAL(IMLOG10(D3))") s1
+cell 0 2 32 Number(-0.480828578784234) Some("=IMAGINARY(IMLOG10(D3))") s1
+cell 0 2 33 Number(1.16096404744368) Some("=IMREAL(IMLOG2(D3))") s1
+cell 0 2 34 Number(-1.59727796468811) Some("=IMAGINARY(IMLOG2(D3))") s1
+cell 0 2 35 Number(-1.13120438375681) Some("=IMREAL(IMEXP(D3))") s1
+cell 0 2 36 Number(-2.47172667200482) Some("=IMAGINARY(IMEXP(D3))") s1
+cell 0 2 37 Number(1.27201964951407) Some("=IMREAL(IMSQRT(D3))") s1
+cell 0 2 38 Number(-0.786151377757423) Some("=IMAGINARY(IMSQRT(D3))") s1
+cell 0 3 0 Number(1.0) None s1
+cell 0 3 1 Number(1.0) None s1
+cell 0 3 2 String("i") None s1
+cell 0 3 3 String("1+i") Some("=COMPLEX(A4,B4,C4)") s1
+cell 0 3 4 Number(1.0) Some("=IMAGINARY(D4)") s1
+cell 0 3 5 Number(1.0) Some("=IMREAL(D4)") s1
+cell 0 3 6 Number(1.4142135623730951) Some("=IMABS(D4)") s1
+cell 0 3 7 Number(0.7853981633974483) Some("=IMARGUMENT(D4)") s1
+cell 0 3 8 String("1-i") Some("=IMCONJUGATE(D4)") s1
+cell 0 3 9 Number(0.833730025131149) Some("=IMREAL(IMCOS(D4))") s1
+cell 0 3 10 Number(-0.988897705762865) Some("=IMAGINARY(IMCOS(D4))") s1
+cell 0 3 11 Number(1.29845758141598) Some("=IMREAL(IMSIN(D4))") s1
+cell 0 3 12 Number(0.634963914784736) Some("=IMAGINARY(IMSIN(D4))") s1
+cell 0 3 13 Number(0.271752585319512) Some("=IMREAL(IMTAN(D4))") s1
+cell 0 3 14 Number(1.08392332733869) Some("=IMAGINARY(IMTAN(D4))") s1
+cell 0 3 15 Number(0.634963914784736) Some("=IMREAL(IMSINH(D4))") s1
+cell 0 3 16 Number(1.29845758141598) Some("=IMAGINARY(IMSINH(D4))") s1
+cell 0 3 17 Number(0.833730025131149) Some("=IMREAL(IMCOSH(D4))") s1
+cell 0 3 18 Number(0.988897705762865) Some("=IMAGINARY(IMCOSH(D4))") s1
+cell 0 3 19 Number(0.217621561854403) Some("=IMREAL(IMCOT(D4))") s1
+cell 0 3 20 Number(-0.868014142895925) Some("=IMAGINARY(IMCOT(D4))") s1
+cell 0 3 21 Number(0.621518017170428) Some("=IMREAL(IMCSC(D4))") s1
+cell 0 3 22 Number(-0.303931001628427) Some("=IMAGINARY(IMCSC(D4))") s1
+cell 0 3 23 Number(0.303931001628426) Some("=IMREAL(IMCSCH(D4))") s1
+cell 0 3 24 Number(-0.621518017170429) Some("=IMAGINARY(IMCSCH(D4))") s1
+cell 0 3 25 Number(0.498337030555187) Some("=IMREAL(IMSEC(D4))") s1
+cell 0 3 26 Number(0.591083841721045) Some("=IMAGINARY(IMSEC(D4))") s1
+cell 0 3 27 Number(0.498337030555187) Some("=IMREAL(IMSECH(D4))") s1
+cell 0 3 28 Number(-0.591083841721045) Some("=IMAGINARY(IMSECH(D4))") s1
+cell 0 3 29 Number(0.346573590279973) Some("=IMREAL(IMLN(D4))") s1
+cell 0 3 30 Number(0.785398163397448) Some("=IMAGINARY(IMLN(D4))") s1
+cell 0 3 31 Number(0.150514997831991) Some("=IMREAL(IMLOG10(D4))") s1
+cell 0 3 32 Number(0.34109408846046) Some("=IMAGINARY(IMLOG10(D4))") s1
+cell 0 3 33 Number(0.5) Some("=IMREAL(IMLOG2(D4))") s1
+cell 0 3 34 Number(1.1330900354568) Some("=IMAGINARY(IMLOG2(D4))") s1
+cell 0 3 35 Number(1.46869393991589) Some("=IMREAL(IMEXP(D4))") s1
+cell 0 3 36 Number(2.28735528717884) Some("=IMAGINARY(IMEXP(D4))") s1
+cell 0 3 37 Number(1.09868411346781) Some("=IMREAL(IMSQRT(D4))") s1
+cell 0 3 38 Number(0.455089860562227) Some("=IMAGINARY(IMSQRT(D4))") s1
+cell 0 4 0 Number(0.0) None s1
+cell 0 4 1 Number(5.0) None s1
+cell 0 4 2 String("i") None s1
+cell 0 4 3 String("5i") Some("=COMPLEX(A5,B5,C5)") s1
+cell 0 4 4 Number(5.0) Some("=IMAGINARY(D5)") s1
+cell 0 4 5 Number(0.0) Some("=IMREAL(D5)") s1
+cell 0 4 6 Number(5.0) Some("=IMABS(D5)") s1
+cell 0 4 7 Number(1.5707963267948966) Some("=IMARGUMENT(D5)") s1
+cell 0 4 8 String("-5i") Some("=IMCONJUGATE(D5)") s1
+cell 0 4 9 Number(74.2099485247878) Some("=IMREAL(IMCOS(D5))") s1
+cell 0 4 10 Number(0.0) Some("=IMAGINARY(IMCOS(D5))") s1
+cell 0 4 11 Number(0.0) Some("=IMREAL(IMSIN(D5))") s1
+cell 0 4 12 Number(74.2032105777888) Some("=IMAGINARY(IMSIN(D5))") s1
+cell 0 4 13 Number(0.0) Some("=IMREAL(IMTAN(D5))") s1
+cell 0 4 14 Number(0.999909204262595) Some("=IMAGINARY(IMTAN(D5))") s1
+cell 0 4 15 Number(0.0) Some("=IMREAL(IMSINH(D5))") s1
+cell 0 4 16 Number(-0.958924274663138) Some("=IMAGINARY(IMSINH(D5))") s1
+cell 0 4 17 Number(0.283662185463226) Some("=IMREAL(IMCOSH(D5))") s1
+cell 0 4 18 Number(0.0) Some("=IMAGINARY(IMCOSH(D5))") s1
+cell 0 4 19 Number(0.0) Some("=IMREAL(IMCOT(D5))") s1
+cell 0 4 20 Number(-1.00009080398202) Some("=IMAGINARY(IMCOT(D5))") s1
+cell 0 4 21 Number(0.0) Some("=IMREAL(IMCSC(D5))") s1
+cell 0 4 22 Number(-0.0134765058305891) Some("=IMAGINARY(IMCSC(D5))") s1
+cell 0 4 23 Number(0.0) Some("=IMREAL(IMCSCH(D5))") s1
+cell 0 4 24 Number(1.04283521277141) Some("=IMAGINARY(IMCSCH(D5))") s1
+cell 0 4 25 Number(0.0134752822213046) Some("=IMREAL(IMSEC(D5))") s1
+cell 0 4 26 Number(0.0) Some("=IMAGINARY(IMSEC(D5))") s1
+cell 0 4 27 Number(3.52532008581609) Some("=IMREAL(IMSECH(D5))") s1
+cell 0 4 28 Number(0.0) Some("=IMAGINARY(IMSECH(D5))") s1
+cell 0 4 29 Number(1.6094379124341) Some("=IMREAL(IMLN(D5))") s1
+cell 0 4 30 Number(1.5707963267949) Some("=IMAGINARY(IMLN(D5))") s1
+cell 0 4 31 Number(0.698970004336019) Some("=IMREAL(IMLOG10(D5))") s1
+cell 0 4 32 Number(0.682188176920921) Some("=IMAGINARY(IMLOG10(D5))") s1
+cell 0 4 33 Number(2.32192809488736) Some("=IMREAL(IMLOG2(D5))") s1
+cell 0 4 34 Number(2.2661800709136) Some("=IMAGINARY(IMLOG2(D5))") s1
+cell 0 4 35 Number(0.283662185463226) Some("=IMREAL(IMEXP(D5))") s1
+cell 0 4 36 Number(-0.958924274663138) Some("=IMAGINARY(IMEXP(D5))") s1
+cell 0 4 37 Number(1.58113883008419) Some("=IMREAL(IMSQRT(D5))") s1
+cell 0 4 38 Number(1.58113883008419) Some("=IMAGINARY(IMSQRT(D5))") s1
+cell 0 5 0 Number(5.0) None s1
+cell 0 5 1 Number(0.0) None s1
+cell 0 5 2 String("i") None s1
+cell 0 5 3 String("5") Some("=COMPLEX(A6,B6,C6)") s1
+cell 0 5 4 Number(0.0) Some("=IMAGINARY(D6)") s1
+cell 0 5 5 Number(5.0) Some("=IMREAL(D6)") s1
+cell 0 5 6 Number(5.0) Some("=IMABS(D6)") s1
+cell 0 5 7 Number(0.0) Some("=IMARGUMENT(D6)") s1
+cell 0 5 8 String("5") Some("=IMCONJUGATE(D6)") s1
+cell 0 5 9 Number(0.283662185463226) Some("=IMREAL(IMCOS(D6))") s1
+cell 0 5 10 Number(0.0) Some("=IMAGINARY(IMCOS(D6))") s1
+cell 0 5 11 Number(-0.958924274663138) Some("=IMREAL(IMSIN(D6))") s1
+cell 0 5 12 Number(0.0) Some("=IMAGINARY(IMSIN(D6))") s1
+cell 0 5 13 Number(-3.38051500624658) Some("=IMREAL(IMTAN(D6))") s1
+cell 0 5 14 Number(0.0) Some("=IMAGINARY(IMTAN(D6))") s1
+cell 0 5 15 Number(74.2032105777888) Some("=IMREAL(IMSINH(D6))") s1
+cell 0 5 16 Number(0.0) Some("=IMAGINARY(IMSINH(D6))") s1
+cell 0 5 17 Number(74.2099485247878) Some("=IMREAL(IMCOSH(D6))") s1
+cell 0 5 18 Number(0.0) Some("=IMAGINARY(IMCOSH(D6))") s1
+cell 0 5 19 Number(-0.295812915532746) Some("=IMREAL(IMCOT(D6))") s1
+… 864 more lines, 861 Cells, sha256 054c21bdc095b968d592cae1be8ff90a37149d949094cb622ec8d4e34b13bb58

@@ -1,0 +1,84 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SEQUENCE.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1776976186 })
+property modified Some(Timestamp { seconds: 1777019703 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) Some("=SEQUENCE(10)") s0
+cell 0 0 2 Number(1.0) Some("=SEQUENCE(2)") s0
+cell 0 1 0 Number(2.0) None s0
+cell 0 1 2 Number(2.0) None s0
+cell 0 1 7 Error(Div0) Some("=1/0") s0
+cell 0 1 8 Error(Div0) Some("=SEQUENCE(H2)") s0
+cell 0 2 0 Number(3.0) None s0
+cell 0 2 7 Error(Na) Some("=NA()") s0
+cell 0 2 8 Error(Na) Some("=SEQUENCE(H3)") s0
+cell 0 3 0 Number(4.0) None s0
+cell 0 4 0 Number(5.0) None s0
+cell 0 5 0 Number(6.0) None s0
+cell 0 5 2 Number(1.0) Some("=SEQUENCE(3,4)") s0
+cell 0 5 3 Number(2.0) None s0
+cell 0 5 4 Number(3.0) None s0
+cell 0 5 5 Number(4.0) None s0
+cell 0 6 0 Number(7.0) None s0
+cell 0 6 2 Number(5.0) None s0
+cell 0 6 3 Number(6.0) None s0
+cell 0 6 4 Number(7.0) None s0
+cell 0 6 5 Number(8.0) None s0
+cell 0 6 8 Number(10.0) Some("=SEQUENCE(5,1,10,2.2)") s0
+cell 0 7 0 Number(8.0) None s0
+cell 0 7 2 Number(9.0) None s0
+cell 0 7 3 Number(10.0) None s0
+cell 0 7 4 Number(11.0) None s0
+cell 0 7 5 Number(12.0) None s0
+cell 0 7 8 Number(12.2) None s0
+cell 0 8 0 Number(9.0) None s0
+cell 0 8 8 Number(14.399999999999999) None s0
+cell 0 9 0 Number(10.0) None s0
+cell 0 9 8 Number(16.599999999999998) None s0
+cell 0 10 2 Number(7.0) Some("=SEQUENCE(2.3,4,7)") s0
+cell 0 10 3 Number(8.0) None s0
+cell 0 10 4 Number(9.0) None s0
+cell 0 10 5 Number(10.0) None s0
+cell 0 10 8 Number(18.799999999999997) None s0
+cell 0 11 2 Number(11.0) None s0
+cell 0 11 3 Number(12.0) None s0
+cell 0 11 4 Number(13.0) None s0
+cell 0 11 5 Number(14.0) None s0
+cell 0 13 8 Number(12.7) Some("=SEQUENCE(1,5.3,12.7,0.1)") s0
+cell 0 13 9 Number(12.799999999999999) None s0
+cell 0 13 10 Number(12.899999999999999) None s0
+cell 0 13 11 Number(12.999999999999998) None s0
+cell 0 13 12 Number(13.099999999999998) None s0
+cell 0 15 2 Error(Calc) Some("=SEQUENCE(0,0)") s0
+cell 0 15 4 Number(1.0) Some("=SEQUENCE(1)") s0
+cell 0 15 6 Number(1.0) Some("=SEQUENCE(\"5\")") s0
+cell 0 16 6 Number(2.0) None s0
+cell 0 17 2 Error(Value) Some("=SEQUENCE(-1)") s0
+cell 0 17 4 Error(Calc) Some("=SEQUENCE(0.3)") s0
+cell 0 17 6 Number(3.0) None s0
+cell 0 18 6 Number(4.0) None s0
+cell 0 19 6 Number(5.0) None s0
+cell 0 22 0 Number(10.0) Some("=SEQUENCE(3,,10)") s0
+cell 0 22 2 Number(1.0) Some("=SEQUENCE(,12,,2.5)") s0
+cell 0 22 3 Number(3.5) None s0
+cell 0 22 4 Number(6.0) None s0
+cell 0 22 5 Number(8.5) None s0
+cell 0 22 6 Number(11.0) None s0
+cell 0 22 7 Number(13.5) None s0
+cell 0 22 8 Number(16.0) None s0
+cell 0 22 9 Number(18.5) None s0
+cell 0 22 10 Number(21.0) None s0
+cell 0 22 11 Number(23.5) None s0
+cell 0 22 12 Number(26.0) None s0
+cell 0 22 13 Number(28.5) None s0
+cell 0 23 0 Number(11.0) None s0
+cell 0 24 0 Number(12.0) None s0

@@ -1,0 +1,42 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MULTINOMIAL.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1779435789 })
+property modified Some(Timestamp { seconds: 1779436699 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(59.99999999999993) Some("=MULTINOMIAL(1,2,3)") s0
+cell 0 2 0 Number(1.0) None s0
+cell 0 2 1 Number(12599.999999999995) Some("=MULTINOMIAL(A3:A5,3)") s0
+cell 0 3 0 Number(2.0) None s0
+cell 0 4 0 Number(4.0) None s0
+cell 0 7 0 Number(9.999999999999998) Some("=MULTINOMIAL(0,2,3)") s0
+cell 0 9 0 Error(Num) Some("=MULTINOMIAL(-1,2,3)") s0
+cell 0 11 0 Number(1.0) None s0
+cell 0 11 1 Error(Num) Some("=MULTINOMIAL(A12:A14)") s0
+cell 0 11 3 Number(72071.99999999993) Some("=MULTINOMIAL({2,5,7})") s0
+cell 0 12 0 Number(2.0) None s0
+cell 0 13 0 Number(-3.0) None s0
+cell 0 13 3 Number(4.0) Some("=MULTINOMIAL({1,0,3})") s0
+cell 0 15 0 Number(1.0) None s0
+cell 0 15 1 Number(5.99999999999999) Some("=MULTINOMIAL(A16:A18)") s0
+cell 0 17 0 Number(5.0) None s0
+cell 0 18 5 Bool(true) None s0
+cell 0 19 5 Error(Value) Some("=MULTINOMIAL(F19,2)") s0
+cell 0 19 7 Error(Value) Some("=MULTINOMIAL({TRUE,1,2})") s0
+cell 0 21 0 Number(1.7) None s0
+cell 0 21 1 Number(419.9999999999996) Some("=MULTINOMIAL(A22:A25)") s0
+cell 0 21 7 Error(Value) Some("=MULTINOMIAL(TRUE,1,2)") s0
+cell 0 22 0 Number(1.2) None s0
+cell 0 23 0 Number(3.4) None s0
+cell 0 24 0 Number(2.3) None s0
+cell 0 26 0 Bool(true) None s0
+cell 0 26 1 Error(Value) Some("=MULTINOMIAL(A27:A28)") s0
+cell 0 27 0 Number(2.0) None s0

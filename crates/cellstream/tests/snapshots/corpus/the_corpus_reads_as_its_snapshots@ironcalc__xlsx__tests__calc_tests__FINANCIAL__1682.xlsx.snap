@@ -1,0 +1,87 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/FINANCIAL/1682.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1793879427 })
+property modified Some(Timestamp { seconds: 1793879896 })
+sheet 0 COUPON_MONTH_END Visible
+width 0 0 350
+width 0 1 128
+width 0 2 152
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("label") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("formula") None s1
+cell 0 0 2 String("NOTES") None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("COUPPCD semi 30/360, mat 8/30 (Feb pair)") None s2
+style 3 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Number(45168.0) Some("=COUPPCD(DATE(2024,1,15),DATE(2026,8,30),2,0)") s3
+style 4 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 2 String("45168") None s4
+cell 0 2 0 String("COUPNCD quarterly 30/360, mat 5/30") None s2
+cell 0 2 1 Number(45351.0) Some("=COUPNCD(DATE(2024,1,10),DATE(2026,5,30),4,0)") s3
+cell 0 2 2 String("45351") None s4
+cell 0 3 0 String("COUPPCD semi 30/360, settle 8/29 day before mat-day") None s2
+cell 0 3 1 Number(45351.0) Some("=COUPPCD(DATE(2024,8,29),DATE(2026,8,30),2,0)") s3
+cell 0 3 2 String("45351") None s4
+cell 0 4 0 String("COUPNCD semi Act/Act, mat 8/29") None s2
+cell 0 4 1 Number(45533.0) Some("=COUPNCD(DATE(2024,3,15),DATE(2026,8,29),2,1)") s3
+cell 0 4 2 String("45533") None s4
+cell 0 5 0 String("COUPPCD semi 30/360, mat 8/31 (EOM)") None s2
+cell 0 5 1 Number(45351.0) Some("=COUPPCD(DATE(2024,3,15),DATE(2026,8,31),2,0)") s3
+cell 0 5 2 String("45351") None s4
+cell 0 6 0 String("COUPPCD semi 30/360, mat 2/28 (EOM non-leap)") None s2
+cell 0 6 1 Number(45351.0) Some("=COUPPCD(DATE(2024,3,15),DATE(2026,2,28),2,0)") s3
+cell 0 6 2 String("45351") None s4
+cell 0 7 0 String("COUPNCD semi 30/360, mat 2/29/2028 (leap EOM)") None s2
+cell 0 7 1 Number(45351.0) Some("=COUPNCD(DATE(2023,9,1),DATE(2028,2,29),2,0)") s3
+cell 0 7 2 String("45351") None s4
+cell 0 8 0 String("COUPDAYS semi Act/Act, mat 8/31 (EOM)") None s2
+cell 0 8 1 Number(182.0) Some("=COUPDAYS(DATE(2024,4,1),DATE(2026,8,31),2,1)") s3
+cell 0 8 2 String("182") None s4
+cell 0 9 0 String("COUPDAYS semi Act/Act, mat 8/30") None s2
+cell 0 9 1 Number(184.0) Some("=COUPDAYS(DATE(2024,1,15),DATE(2026,8,30),2,1)") s3
+cell 0 9 2 String("184") None s4
+cell 0 10 0 String("COUPDAYS semi 30/360, mat 8/30") None s2
+cell 0 10 1 Number(180.0) Some("=COUPDAYS(DATE(2024,1,15),DATE(2026,8,30),2,0)") s3
+cell 0 10 2 String("180") None s4
+cell 0 11 0 String("COUPDAYS semi Act/365, mat 8/30") None s2
+cell 0 11 1 Number(182.5) Some("=COUPDAYS(DATE(2024,1,15),DATE(2026,8,30),2,3)") s3
+cell 0 11 2 String("182.5") None s4
+cell 0 12 0 String("COUPDAYBS semi 30/360, mat 8/30") None s2
+cell 0 12 1 Number(135.0) Some("=COUPDAYBS(DATE(2024,1,15),DATE(2026,8,30),2,0)") s3
+cell 0 12 2 String("135") None s4
+cell 0 13 0 String("COUPDAYSNC semi Act/Act, mat 8/30") None s2
+cell 0 13 1 Number(45.0) Some("=COUPDAYSNC(DATE(2024,1,15),DATE(2026,8,30),2,1)") s3
+cell 0 13 2 String("45") None s4
+cell 0 14 0 String("COUPNUM semi 30/360, settle 8/29, mat 8/30") None s2
+cell 0 14 1 Number(5.0) Some("=COUPNUM(DATE(2024,8,29),DATE(2026,8,30),2,0)") s3
+cell 0 14 2 String("5") None s4
+cell 0 15 0 String("PRICE semi 30/360, mat 8/30") None s2
+cell 0 15 1 Number(97.5973528255953) Some("=PRICE(DATE(2024,1,15),DATE(2026,8,30),0.05,0.06,100,2,0)") s3
+cell 0 15 2 String("97.5973528255953") None s4
+cell 0 16 0 String("YIELD semi 30/360, mat 8/30, pr 97") None s2
+cell 0 16 1 Number(0.06253937810734618) Some("=YIELD(DATE(2024,1,15),DATE(2026,8,30),0.05,97,100,2,0)") s3
+cell 0 16 2 String("0.0625393781073462") None s4
+cell 0 17 0 String("DURATION semi 30/360, mat 8/30") None s2
+cell 0 17 1 Number(2.445002592587616) Some("=DURATION(DATE(2024,1,15),DATE(2026,8,30),0.05,0.06,2,0)") s3
+cell 0 17 2 String("2.44500259258762") None s4
+cell 0 18 0 String("MDURATION semi Act/Act, mat 8/30") None s2
+cell 0 18 1 Number(2.371799429378395) Some("=MDURATION(DATE(2024,1,15),DATE(2026,8,30),0.05,0.06,2,1)") s3
+cell 0 18 2 String("2.37179942937839") None s4
+cell 0 19 0 String("PRICE semi Act/Act, mat 8/31 (EOM)") None s2
+cell 0 19 1 Number(97.59856272392635) Some("=PRICE(DATE(2024,1,15),DATE(2026,8,31),0.05,0.06,100,2,1)") s3
+cell 0 19 2 String("97.5985627239263") None s4
+cell 0 20 0 String("ODDFPRICE 30/360, first coupon 2/29/2024") None s2
+cell 0 20 1 Number(97.60899947639362) Some("=ODDFPRICE(DATE(2024,1,15),DATE(2026,8,30),DATE(2023,12,1),DATE(2024,2,29),0.05,0.06,100,2,0)") s3
+cell 0 20 2 String("97.6089994763936") None s4
+cell 0 21 0 String("ODDLPRICE 30/360, last interest 2/29/2024, mat 8/30") None s2
+cell 0 21 1 Number(99.56214263670627) Some("=ODDLPRICE(DATE(2024,3,15),DATE(2024,8,30),DATE(2024,2,29),0.05,0.06,100,2,0)") s3
+cell 0 21 2 String("99.5621426367063") None s4

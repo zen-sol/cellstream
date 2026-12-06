@@ -1,0 +1,123 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/defined_names.xlsx
+---
+property title None
+property subject None
+property author Some("Kamil Sienkiewicz")
+property keywords None
+property description None
+property last_modified_by Some("Kamil Sienkiewicz")
+property created Some(Timestamp { seconds: 1672832675 })
+property modified Some(Timestamp { seconds: 1673359603 })
+sheet 0 NamedCells Visible
+width 0 0 134
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Tests for named cells") None s0
+cell 0 3 0 String("Named cells") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 0 String("NC_1") None s1
+cell 0 4 1 Number(1.0) None s1
+cell 0 5 0 String("NC_2") None s1
+cell 0 5 1 Number(2.0) None s1
+cell 0 6 0 String("NC_3") None s1
+cell 0 6 1 Number(3.0) None s1
+cell 0 7 0 String("NC.4") None s1
+cell 0 7 1 Number(4.0) None s1
+cell 0 10 0 String("Calculations") None s0
+cell 0 11 0 String("Assignments") None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 1 Number(1.0) Some("=NC_1") s2
+cell 0 12 1 Number(2.0) Some("=NC_2") s2
+cell 0 13 1 Number(3.0) Some("=NC_3") s2
+cell 0 14 1 Number(4.0) Some("=NC.4") s2
+cell 0 15 0 String("Addition") None s1
+cell 0 15 1 Number(3.0) Some("=NC_1+NC_2") s2
+cell 0 16 0 String("Multiplication") None s1
+cell 0 16 1 Number(6.0) Some("=NC_2*NC_3") s2
+cell 0 17 0 String("MAX function") None s1
+cell 0 17 1 Number(4.0) Some("=MAX(NC_1,NC_2,NC_3,NC.4)") s2
+cell 0 18 0 String("Comparisons") None s1
+cell 0 18 1 Bool(false) Some("=NC_1=NC_2") s2
+cell 0 19 1 Bool(true) Some("=NC_1<NC_2") s2
+cell 0 20 1 Bool(false) Some("=NC_1>NC_2") s2
+sheet 1 Local shadowing Visible
+width 1 0 91
+width 1 1 128
+cell 1 0 0 String("Unshadowed") None s1
+cell 1 0 1 Number(1.0) Some("=NC_1") s1
+cell 1 1 0 String("Shadow NC_2:") None s1
+cell 1 1 1 Number(777.0) None s1
+cell 1 2 0 String("Use shadowed:") None s1
+cell 1 2 1 Number(777.0) Some("=NC_2") s1
+sheet 2 NamedRanges Visible
+width 2 0 134
+cell 2 0 0 String("Test for named ranges") None s0
+cell 2 3 0 String("Named ranges") None s0
+cell 2 4 0 String("RANGE_1") None s1
+cell 2 4 1 Number(1.0) None s1
+cell 2 4 2 Number(2.0) None s1
+cell 2 5 0 String("RANGE_2") None s1
+cell 2 5 1 Number(1.0) None s1
+cell 2 6 1 Number(2.0) None s1
+cell 2 7 0 String("RANGE_3") None s1
+cell 2 7 1 Number(1.0) None s1
+cell 2 7 2 Number(2.0) None s1
+cell 2 8 1 Number(3.0) None s1
+cell 2 8 2 Number(4.0) None s1
+cell 2 9 0 String("RANGE_4") None s1
+cell 2 9 1 Number(1.0) None s1
+cell 2 9 2 Number(2.0) None s1
+cell 2 9 3 Number(3.0) None s1
+cell 2 10 1 Number(4.0) None s1
+cell 2 10 2 Number(5.0) None s1
+cell 2 10 3 Number(6.0) None s1
+cell 2 13 0 String("Calculation") None s0
+cell 2 14 0 String("Count") None s1
+cell 2 14 1 Number(2.0) Some("=COUNT(RANGE_1)") s2
+cell 2 15 1 Number(2.0) Some("=COUNT(RANGE_2)") s2
+cell 2 16 1 Number(4.0) Some("=COUNT(RANGE_3)") s2
+cell 2 17 1 Number(6.0) Some("=COUNT(RANGE_4)") s2
+cell 2 18 0 String("Sum over range") None s1
+cell 2 18 1 Number(3.0) Some("=SUM(RANGE_1)") s2
+cell 2 19 1 Number(3.0) Some("=SUM(RANGE_2)") s2
+cell 2 20 1 Number(10.0) Some("=SUM(RANGE_3)") s2
+cell 2 21 1 Number(21.0) Some("=SUM(RANGE_4)") s2
+sheet 3 Local (part 1) Visible
+width 3 0 86
+width 3 2 213
+cell 3 0 0 String("Defined local:") None s1
+cell 3 0 1 Number(5.0) None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 204 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 178, g: 178, b: 178 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 178, g: 178, b: 178 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 178, g: 178, b: 178 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 178, g: 178, b: 178 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 3 0 2 String("Note it's different from local part 2") None s3
+cell 3 1 0 String("Local usage:") None s1
+cell 3 1 1 Number(5.0) Some("=local") s2
+sheet 4 Local (part 2) Visible
+width 4 0 86
+width 4 2 213
+cell 4 0 0 String("Defined local:") None s1
+cell 4 0 1 Number(65.0) None s1
+cell 4 0 2 String("Note it's different from local part 1") None s3
+cell 4 1 0 String("Local usage:") None s1
+cell 4 1 1 Number(65.0) Some("=local") s2
+sheet 5 Local (part 3) Visible
+width 5 0 198
+width 5 2 460
+cell 5 0 0 String("Checks that locals aren't leaking:") None s1
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 156, g: 0, b: 6 }) }, fill: Some(Color { r: 255, g: 199, b: 206 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 5 0 1 String("`=local") None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 156, g: 87, b: 0 }) }, fill: Some(Color { r: 255, g: 235, b: 156 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 5 0 2 String("This is impossible to check at the moment, because array formula is created.") None s5
+sheet 6 Errors Visible
+width 6 0 157
+width 6 1 175
+width 6 2 537
+cell 6 0 0 String("Tests for error cases") None s0
+cell 6 3 0 String("Invalid name") None s1
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 156, g: 0, b: 6 }) }, fill: Some(Color { r: 255, g: 199, b: 206 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 6 3 1 String("`=DOESNOTEXIST") None s6
+cell 6 3 2 String("TODO: Reference to unexisting defined name creates array formula (probably fallback)") None s3
+cell 6 4 0 String("Invalid name in COUNT") None s1
+cell 6 4 1 Number(0.0) Some("=COUNT(DOESNOTEXIST)") s2
+cell 6 5 0 String("Invalid name in SUM") None s1
+cell 6 5 1 Error(Name) Some("=SUM(DOESNOTEXIST)") s2

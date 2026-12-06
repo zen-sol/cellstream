@@ -1,0 +1,229 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATEVALUE.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1433528240 })
+property modified Some(Timestamp { seconds: 1794495396 })
+sheet 0 DATEVALUE Visible
+width 0 0 147
+width 0 1 110
+width 0 2 268
+width 0 4 78
+width 0 6 94
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("DATE TEXT") None s0
+cell 0 0 1 String("DATEVALUE") None s0
+cell 0 0 2 String("NOTES") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 0 String("2026-12-01") None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 1 Number(46357.0) Some("=DATEVALUE(A2)") s2
+cell 0 1 2 String("Date as string") None s1
+cell 0 2 0 String("2026-13-01") None s1
+cell 0 2 1 Error(Value) Some("=DATEVALUE(A3)") s2
+cell 0 2 2 String("Month out of bounds") None s1
+cell 0 3 0 String("9999-12-31") None s1
+cell 0 3 1 Number(2958465.0) Some("=DATEVALUE(A4)") s2
+cell 0 3 2 String("Date high bound") None s1
+cell 0 4 0 String("10000-01-01") None s1
+cell 0 4 1 Error(Value) Some("=DATEVALUE(A5)") s2
+cell 0 4 2 String("Above date high bound") None s1
+cell 0 5 0 String("1789-05-05") None s1
+cell 0 5 1 Error(Value) Some("=DATEVALUE(A6)") s2
+cell 0 5 2 String("Below date low bound") None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 0 String("2024-02-29") None s3
+cell 0 6 1 Number(45351.0) Some("=DATEVALUE(A7)") s2
+cell 0 6 2 String("Valid leap day") None s3
+cell 0 7 0 String("2025-02-29") None s1
+cell 0 7 1 Error(Value) Some("=DATEVALUE(A8)") s2
+cell 0 7 2 String("Invalid leap day") None s3
+cell 0 8 0 String("\"2026-01-12\"") None s1
+cell 0 8 1 Error(Value) Some("=DATEVALUE(A9)") s2
+cell 0 8 2 String("Quotation marks") None s1
+cell 0 9 0 String("2026-07-16 4:35 PM") None s1
+cell 0 9 1 Number(46219.0) Some("=DATEVALUE(A10)") s2
+cell 0 9 2 String("Date with time (string), ISO with 12-hour clock") None s1
+cell 0 10 0 String("abc") None s3
+cell 0 10 1 Error(Value) Some("=DATEVALUE(A11)") s2
+cell 0 10 2 String("String") None s3
+cell 0 11 0 Number(72.0) None s3
+cell 0 11 1 Error(Value) Some("=DATEVALUE(A12)") s2
+cell 0 11 2 String("Number") None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 12 0 Date(Date { year: 2025, month: 7, day: 16 }) None s4
+cell 0 12 1 Error(Value) Some("=DATEVALUE(A13)") s2
+cell 0 12 2 String("Date in date format") None s3
+cell 0 13 0 Date(Date { year: 2024, month: 1, day: 10 }) Some("=DATE(2024,1,10)") s4
+cell 0 13 1 Error(Value) Some("=DATEVALUE(A14)") s2
+cell 0 13 2 String("Date from date formula") None s3
+cell 0 14 0 String("2024-01-10") Some("=\"2024-01-10\"") s3
+cell 0 14 1 Number(45301.0) Some("=DATEVALUE(A15)") s2
+cell 0 14 2 String("Date string in quotes") None s3
+cell 0 15 0 String(" 2024-01-10 ") Some("=\" 2024-01-10 \"") s3
+cell 0 15 1 Number(45301.0) Some("=DATEVALUE(A16)") s2
+cell 0 15 2 String("Date string in quotes, leading & trailing space") None s3
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm AM/PM") }
+cell 0 16 0 Duration(Duration { micros: 52200000000 }) Some("=TIME(14,30,0)") s5
+cell 0 16 1 Error(Value) Some("=DATEVALUE(A17)") s2
+cell 0 16 2 String("Time") None s3
+cell 0 17 0 Empty None s5
+cell 0 17 1 Error(Value) Some("=DATEVALUE(A18)") s2
+cell 0 17 2 String("Blank") None s3
+cell 0 18 0 String("") Some("=\"\"") s4
+cell 0 18 1 Error(Value) Some("=DATEVALUE(A19)") s2
+cell 0 18 2 String("Blank with quotes") None s3
+cell 0 19 0 Bool(true) None s3
+cell 0 19 1 Error(Value) Some("=DATEVALUE(A20)") s2
+cell 0 19 2 String("Boolean") None s3
+cell 0 19 4 String("2024-12-01") None s1
+cell 0 20 0 Bool(false) None s3
+cell 0 20 1 Error(Value) Some("=DATEVALUE(A21)") s2
+cell 0 20 2 String("Boolean") None s3
+cell 0 20 4 String("2025-12-01") None s1
+cell 0 21 0 String("2026-12-01") Some("=E20:E22") s3
+cell 0 21 1 Number(46357.0) Some("=DATEVALUE(E20:E22)") s2
+cell 0 21 2 String("Implicit intersection") None s3
+cell 0 21 4 String("2026-12-01") None s1
+cell 0 22 0 String("8") Some("=\"8\"") s3
+cell 0 22 1 Error(Value) Some("=DATEVALUE(A23)") s2
+cell 0 22 2 String("Numeric string in quotes") None s3
+cell 0 22 4 String("2027-12-01") None s1
+cell 0 23 0 String(" 10 ") Some("=\" 10 \"") s3
+cell 0 23 1 Error(Value) Some("=DATEVALUE(A24)") s2
+cell 0 23 2 String("Numeric string in quotes, leading & trailing space") None s3
+cell 0 24 0 String("0") Some("=\"0\"") s3
+cell 0 24 1 Error(Value) Some("=DATEVALUE(A25)") s2
+cell 0 24 2 String("Numeric string zero") None s3
+cell 0 25 0 String("10.0") Some("=\"10.0\"") s3
+cell 0 25 1 Error(Value) Some("=DATEVALUE(A26)") s2
+cell 0 25 2 String("Numeric string float") None s3
+cell 0 26 0 String("008") Some("=\"008\"") s3
+cell 0 26 1 Error(Value) Some("=DATEVALUE(A27)") s2
+cell 0 26 2 String("Numeric string with zero prefix") None s3
+cell 0 27 0 String("eight") None s3
+cell 0 27 1 Error(Value) Some("=DATEVALUE(A28)") s2
+cell 0 27 2 String("Number-like string") None s3
+cell 0 28 0 String("abc") None s3
+cell 0 28 1 Error(Value) Some("=DATEVALUE(A29)") s2
+cell 0 28 2 String("Non-numeric string") None s3
+cell 0 29 0 String("@") Some("=\"@\"") s3
+cell 0 29 1 Error(Value) Some("=DATEVALUE(A30)") s2
+cell 0 29 2 String("Symbol fails coercion") None s3
+cell 0 30 0 Error(Div0) Some("=1/0") s4
+cell 0 30 1 Error(Div0) Some("=DATEVALUE(A31)") s2
+cell 0 30 2 String("Correct Error propagation") None s3
+cell 0 31 0 Error(Na) Some("=NA()") s3
+cell 0 31 1 Error(Na) Some("=DATEVALUE(A32)") s2
+cell 0 31 2 String("Correct Error propagation") None s3
+cell 0 32 0 Error(Name) Some("=HELLO") s3
+cell 0 32 1 Error(Name) Some("=DATEVALUE(A33)") s2
+cell 0 32 2 String("Correct Error propagation") None s3
+cell 0 33 0 Error(Num) Some("=SQRT(-1)") s3
+cell 0 33 1 Error(Num) Some("=DATEVALUE(A34)") s2
+cell 0 33 2 String("Correct Error propagation") None s3
+cell 0 34 0 Error(Value) Some("=\"x\"+1") s3
+cell 0 34 1 Error(Value) Some("=DATEVALUE(A35)") s2
+cell 0 34 2 String("Correct Error propagation") None s3
+cell 0 36 0 String("1900-02-29") None s3
+cell 0 36 1 Number(60.0) Some("=DATEVALUE(A37)") s2
+cell 0 36 2 String("Phantom 29-Feb-1900") None s3
+cell 0 37 0 String("1900-03-01") None s3
+cell 0 37 1 Number(61.0) Some("=DATEVALUE(A38)") s2
+cell 0 37 2 String("Day after the phantom 1900 date") None s3
+cell 0 38 0 String("9999-12-30") None s3
+cell 0 38 1 Number(2958464.0) Some("=DATEVALUE(A39)") s2
+cell 0 38 2 String("One day below the maximum date") None s3
+cell 0 39 0 String("9999-13-01") None s3
+cell 0 39 1 Error(Value) Some("=DATEVALUE(A40)") s2
+cell 0 39 2 String("Month out of bounds at the maximum year") None s3
+cell 0 40 0 String("2100-02-29") None s3
+cell 0 40 1 Error(Value) Some("=DATEVALUE(A41)") s2
+cell 0 40 2 String("Century non-leap year rejects 29 Feb") None s3
+cell 0 41 0 String("2000-02-29") None s3
+cell 0 41 1 Number(36585.0) Some("=DATEVALUE(A42)") s2
+cell 0 41 2 String("Year 2000 is a leap year") None s3
+cell 0 42 0 String("2026-00-01") None s3
+cell 0 42 1 Error(Value) Some("=DATEVALUE(A43)") s2
+cell 0 42 2 String("Month zero") None s3
+cell 0 43 0 String("2026-01-00") None s3
+cell 0 43 1 Error(Value) Some("=DATEVALUE(A44)") s2
+cell 0 43 2 String("Day zero") None s3
+cell 0 44 0 String("2026-01-32") None s3
+cell 0 44 1 Error(Value) Some("=DATEVALUE(A45)") s2
+cell 0 44 2 String("Day beyond month length") None s3
+cell 0 45 0 String("2026-04-31") None s3
+cell 0 45 1 Error(Value) Some("=DATEVALUE(A46)") s2
+cell 0 45 2 String("Day 31 in a 30-day month") None s3
+cell 0 46 0 String("2026-1-1") None s3
+cell 0 46 1 Number(46023.0) Some("=DATEVALUE(A47)") s2
+cell 0 46 2 String("Unpadded month and day") None s3
+cell 0 47 0 String("26-01-01") None s3
+cell 0 47 1 Number(36917.0) Some("=DATEVALUE(A48)") s2
+cell 0 47 2 String("Two-digit year") None s3
+cell 0 48 0 String("2026-01-01 00:00:00") None s3
+cell 0 48 1 Number(46023.0) Some("=DATEVALUE(A49)") s2
+cell 0 48 2 String("ISO with midnight time") None s3
+cell 0 49 0 String("2026-01-01 23:59:59") None s3
+cell 0 49 1 Number(46023.0) Some("=DATEVALUE(A50)") s2
+cell 0 49 2 String("ISO with end-of-day time") None s3
+cell 0 50 0 String("2026/01/01") None s3
+cell 0 50 1 Number(46023.0) Some("=DATEVALUE(A51)") s2
+cell 0 50 2 String("Slash separators in ISO order") None s3
+cell 0 51 0 String("2026.01.01") None s3
+cell 0 51 1 Error(Value) Some("=DATEVALUE(A52)") s2
+cell 0 51 2 String("Dot separators in ISO order") None s3
+cell 0 52 0 String("2026-01-01 ") None s3
+cell 0 52 1 Number(46023.0) Some("=DATEVALUE(A53)") s2
+cell 0 52 2 String("Trailing space") None s3
+cell 0 53 0 String(" 2026-01-01") None s3
+cell 0 53 1 Number(46023.0) Some("=DATEVALUE(A54)") s2
+cell 0 53 2 String("Leading space") None s3
+cell 0 54 0 String("2026-01-01x") None s3
+cell 0 54 1 Error(Value) Some("=DATEVALUE(A55)") s2
+cell 0 54 2 String("Trailing junk character") None s3
+cell 0 55 0 String("-2026-01-01") None s3
+cell 0 55 1 Error(Value) Some("=DATEVALUE(A56)") s2
+cell 0 55 2 String("Negative year prefix") None s3
+cell 0 57 0 String("2023-1-2") None s1
+cell 0 57 1 Number(44928.0) Some("=DATEVALUE(A58)") s2
+cell 0 57 2 String("ambiguous ddmm") None s3
+cell 0 58 0 String("2021-6-15") None s1
+cell 0 58 1 Number(44362.0) Some("=DATEVALUE(A59)") s2
+cell 0 58 2 String("mmdd with day gt 12") None s3
+sheet 1 issue_1379 Visible
+width 1 0 147
+width 1 1 110
+width 1 2 268
+cell 1 0 0 String("DATE TEXT") None s0
+cell 1 0 1 String("DATEVALUE") None s0
+cell 1 0 2 String("NOTES") None s0
+cell 1 1 0 String("2026-01-01 24:00:00") None s1
+style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 255, g: 242, b: 202 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 1 1 1 Number(46024.0) Some("=DATEVALUE(A2)") s6
+cell 1 1 2 String("ISO with 24:00 time") None s1
+cell 1 2 0 String("2026-01-01 25:00:00") None s1
+cell 1 2 1 Number(46024.0) Some("=DATEVALUE(A3)") s6
+cell 1 2 2 String("ISO with out-of-range hour") None s1
+cell 1 3 0 String("2026-01-01 00:00:00") None s3
+cell 1 3 1 Number(46023.0) Some("=DATEVALUE(A4)") s2
+cell 1 3 2 String("ISO with midnight time") None s3
+cell 1 4 0 String("2026-01-01 23:59:59") None s3
+cell 1 4 1 Number(46023.0) Some("=DATEVALUE(A5)") s2
+cell 1 4 2 String("ISO with end-of-day time") None s3
+sheet 2 issue_1380 Visible
+width 2 0 147
+width 2 1 110
+width 2 2 268
+cell 2 0 0 String("DATE TEXT") None s0
+cell 2 0 1 String("DATEVALUE") None s0
+cell 2 0 2 String("NOTES") None s0
+cell 2 1 0 String("2026 - 01 - 01") None s1
+cell 2 1 1 Number(46023.0) Some("=DATEVALUE(A2)") s6
+cell 2 1 2 String("Spaces around separators") None s1

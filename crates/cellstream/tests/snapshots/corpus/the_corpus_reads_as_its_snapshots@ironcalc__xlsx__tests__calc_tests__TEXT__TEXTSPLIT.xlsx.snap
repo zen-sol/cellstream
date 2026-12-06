@@ -1,0 +1,102 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/TEXT/TEXTSPLIT.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1776980684 })
+property modified Some(Timestamp { seconds: 1777020628 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Orange,Banana,Pear,Apple") None s0
+cell 0 0 1 String("Orange") Some("=TEXTSPLIT(A1,\",\")") s0
+cell 0 0 2 String("Banana") None s0
+cell 0 0 3 String("Pear") None s0
+cell 0 0 4 String("Apple") None s0
+cell 0 1 0 String("Hello") None s0
+cell 0 1 1 Error(Value) Some("=TEXTSPLIT(A2, \"\")") s0
+cell 0 2 0 String("1 2 3 4") None s0
+cell 0 2 1 String("1") Some("=TEXTSPLIT(A3,\" \")") s0
+cell 0 2 2 String("2") None s0
+cell 0 2 3 String("3") None s0
+cell 0 2 4 String("4") None s0
+cell 0 3 0 String("1,2,3;4,5,6") None s0
+cell 0 3 1 String("1") Some("=TEXTSPLIT(A4,\",\",\";\")") s0
+cell 0 3 2 String("2") None s0
+cell 0 3 3 String("3") None s0
+cell 0 4 1 String("4") None s0
+cell 0 4 2 String("5") None s0
+cell 0 4 3 String("6") None s0
+cell 0 6 0 String("1,,2,3,,4") None s0
+cell 0 6 1 String("1") Some("=TEXTSPLIT(A7,\",\",,TRUE)") s0
+cell 0 6 2 String("2") None s0
+cell 0 6 3 String("3") None s0
+cell 0 6 4 String("4") None s0
+cell 0 7 0 String("1,,2,3,,4") None s0
+cell 0 7 1 String("1") Some("=TEXTSPLIT(A8,\",\",,FALSE)") s0
+cell 0 7 2 String("") None s0
+cell 0 7 3 String("2") None s0
+cell 0 7 4 String("3") None s0
+cell 0 7 5 String("") None s0
+cell 0 7 6 String("4") None s0
+cell 0 8 0 String("1,,2,3,,4") None s0
+cell 0 8 1 String("1") Some("=TEXTSPLIT(A9,\",\")") s0
+cell 0 8 2 String("") None s0
+cell 0 8 3 String("2") None s0
+cell 0 8 4 String("3") None s0
+cell 0 8 5 String("") None s0
+cell 0 8 6 String("4") None s0
+cell 0 9 0 String("1,2.3-4") None s0
+cell 0 9 1 String("1") Some("=TEXTSPLIT(A10,{\",\",\".\",\"-\"})") s0
+cell 0 9 2 String("2") None s0
+cell 0 9 3 String("3") None s0
+cell 0 9 4 String("4") None s0
+cell 0 10 0 String("1,2.3-4") None s0
+cell 0 10 1 String(",") None s0
+cell 0 10 2 String(".") None s0
+cell 0 10 3 String("-") None s0
+cell 0 10 4 String("1") Some("=TEXTSPLIT(A11,B11:D11)") s0
+cell 0 10 5 String("2") None s0
+cell 0 10 6 String("3") None s0
+cell 0 10 7 String("4") None s0
+cell 0 11 0 String("1,2.3-4") None s0
+cell 0 11 1 String("1") Some("=TEXTSPLIT(A12,,{\",\",\".\"})") s0
+cell 0 12 1 String("2") None s0
+cell 0 13 1 String("3-4") None s0
+cell 0 15 0 String("1,2,3;2,3;4,5,6,7") None s0
+cell 0 15 1 String("1") Some("=TEXTSPLIT(A16,\",\",\";\")") s0
+cell 0 15 2 String("2") None s0
+cell 0 15 3 String("3") None s0
+cell 0 15 4 Error(Na) None s0
+cell 0 16 1 String("2") None s0
+cell 0 16 2 String("3") None s0
+cell 0 16 3 Error(Na) None s0
+cell 0 16 4 Error(Na) None s0
+cell 0 17 1 String("4") None s0
+cell 0 17 2 String("5") None s0
+cell 0 17 3 String("6") None s0
+cell 0 17 4 String("7") None s0
+cell 0 19 0 String("1,2,3;2,3;4,5,6,7") None s0
+cell 0 19 1 String("1") Some("=TEXTSPLIT(A20,\",\",\";\",TRUE,0,\"-\")") s0
+cell 0 19 2 String("2") None s0
+cell 0 19 3 String("3") None s0
+cell 0 19 4 String("-") None s0
+cell 0 20 1 String("2") None s0
+cell 0 20 2 String("3") None s0
+cell 0 20 3 String("-") None s0
+cell 0 20 4 String("-") None s0
+cell 0 21 1 String("4") None s0
+cell 0 21 2 String("5") None s0
+cell 0 21 3 String("6") None s0
+cell 0 21 4 String("7") None s0
+cell 0 25 0 String("Hola sin split") None s0
+cell 0 25 1 Error(Value) Some("=TEXTSPLIT(A26,)") s0
+cell 0 25 3 Error(Value) Some("=TEXTSPLIT(A26,C26)") s0
+cell 0 25 5 Error(Value) Some("=TEXTSPLIT(A26,,C26)") s0
+cell 0 25 7 Error(Value) Some("=TEXTSPLIT(A26,\"\")") s0
+cell 0 25 9 Error(Value) Some("=TEXTSPLIT(A26,,\"\")") s0
+cell 0 25 11 Error(Value) Some("=TEXTSPLIT(A26,,)") s0

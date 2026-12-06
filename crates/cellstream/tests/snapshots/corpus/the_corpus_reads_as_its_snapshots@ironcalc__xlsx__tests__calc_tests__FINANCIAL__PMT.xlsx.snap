@@ -1,0 +1,219 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/FINANCIAL/PMT.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1676297021 })
+property modified Some(Timestamp { seconds: 1676469679 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("rate") None s0
+cell 0 0 1 String("nper") None s0
+cell 0 0 2 String("pv") None s0
+cell 0 0 3 String("fv") None s0
+cell 0 0 4 String("type") None s0
+cell 0 0 5 String("PMT") None s0
+cell 0 0 6 String("PMT") None s0
+cell 0 0 7 String("NPER") None s0
+cell 0 0 8 String("NPER") None s0
+cell 0 0 9 String("PV") None s0
+cell 0 0 10 String("PV") None s0
+cell 0 0 11 String("FV") None s0
+cell 0 0 12 String("FV") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(1.0) None s1
+cell 0 1 1 Number(3.0) None s1
+cell 0 1 2 Number(100.0) None s1
+cell 0 1 3 Number(300.0) None s1
+cell 0 1 4 Number(1.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00\\ \"€\";[Red]\\-#,##0.00\\ \"€\"") }
+cell 0 1 5 Number(-78.57142857142858) Some("=PMT(A2,B2,C2,D2,E2)") s2
+cell 0 1 6 Number(-114.28571428571429) Some("=PMT(A2,B2,C2)") s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 7 Number(3.0) Some("=NPER(A2,F2,C2,D2,E2)") s3
+cell 0 1 8 Number(3.0) Some("=NPER(A2,G2,C2)") s3
+cell 0 1 9 Number(100.00000000000003) Some("=PV(A2,B2,F2,D2,E2)") s2
+cell 0 1 10 Number(100.0) Some("=PV(A2,B2,G2)") s2
+cell 0 1 11 Number(300.0000000000002) Some("=FV(A2,I2,F2,C2,E2)") s2
+cell 0 1 12 Number(100.0) Some("=PV(A2,B2,G2)") s2
+cell 0 2 0 Number(1.0) None s1
+cell 0 2 1 Number(3.0) None s1
+cell 0 2 2 Number(100.0) None s1
+cell 0 2 3 Number(0.0) None s1
+cell 0 2 4 Number(1.0) None s1
+cell 0 2 5 Number(-57.142857142857146) Some("=PMT(A3,B3,C3,D3,E3)") s2
+cell 0 2 6 Number(-114.28571428571429) Some("=PMT(A3,B3,C3)") s2
+cell 0 2 7 Number(3.0) Some("=NPER(A3,F3,C3,D3,E3)") s3
+cell 0 2 8 Number(3.0) Some("=NPER(A3,G3,C3)") s3
+cell 0 2 9 Number(100.0) Some("=PV(A3,B3,F3,D3,E3)") s2
+cell 0 2 10 Number(100.0) Some("=PV(A3,B3,G3)") s2
+cell 0 2 11 Number(0.0) Some("=FV(A3,I3,F3,C3,E3)") s2
+cell 0 2 12 Number(100.0) Some("=PV(A3,B3,G3)") s2
+cell 0 3 0 Number(1.0) None s1
+cell 0 3 1 Number(3.0) None s1
+cell 0 3 2 Number(100.0) None s1
+cell 0 3 3 Number(300.0) None s1
+cell 0 3 4 Number(0.0) None s1
+cell 0 3 5 Number(-157.14285714285717) Some("=PMT(A4,B4,C4,D4,E4)") s2
+cell 0 3 6 Number(-114.28571428571429) Some("=PMT(A4,B4,C4)") s2
+cell 0 3 7 Number(3.0) Some("=NPER(A4,F4,C4,D4,E4)") s3
+cell 0 3 8 Number(3.0) Some("=NPER(A4,G4,C4)") s3
+cell 0 3 9 Number(100.00000000000003) Some("=PV(A4,B4,F4,D4,E4)") s2
+cell 0 3 10 Number(100.0) Some("=PV(A4,B4,G4)") s2
+cell 0 3 11 Number(300.0000000000002) Some("=FV(A4,I4,F4,C4,E4)") s2
+cell 0 3 12 Number(100.0) Some("=PV(A4,B4,G4)") s2
+cell 0 4 0 Number(1.0) None s1
+cell 0 4 1 Number(3.0) None s1
+cell 0 4 2 Number(100.0) None s1
+cell 0 4 3 Number(0.0) None s1
+cell 0 4 4 Number(0.0) None s1
+cell 0 4 5 Number(-114.28571428571429) Some("=PMT(A5,B5,C5,D5,E5)") s2
+cell 0 4 6 Number(-114.28571428571429) Some("=PMT(A5,B5,C5)") s2
+cell 0 4 7 Number(3.0) Some("=NPER(A5,F5,C5,D5,E5)") s3
+cell 0 4 8 Number(3.0) Some("=NPER(A5,G5,C5)") s3
+cell 0 4 9 Number(100.0) Some("=PV(A5,B5,F5,D5,E5)") s2
+cell 0 4 10 Number(100.0) Some("=PV(A5,B5,G5)") s2
+cell 0 4 11 Number(0.0) Some("=FV(A5,I5,F5,C5,E5)") s2
+cell 0 4 12 Number(100.0) Some("=PV(A5,B5,G5)") s2
+cell 0 5 0 Number(5.0) None s1
+cell 0 5 1 Number(10.0) None s1
+cell 0 5 2 Number(100.0) None s1
+cell 0 5 3 Number(0.0) None s1
+cell 0 5 4 Number(1.0) None s1
+cell 0 5 5 Number(-83.33333471151433) Some("=PMT(A6,B6,C6,D6,E6)") s2
+cell 0 5 6 Number(-500.000008269086) Some("=PMT(A6,B6,C6)") s2
+cell 0 5 7 Bool(true) Some("=ABS(NPER(A6,F6,C6,D6,E6)-10)<0.001") s3
+cell 0 5 8 Bool(true) Some("=ABS(NPER(A6,G6,C6)-10)<0.0001") s3
+cell 0 5 9 Number(100.0) Some("=PV(A6,B6,F6,D6,E6)") s2
+cell 0 5 10 Number(100.0) Some("=PV(A6,B6,G6)") s2
+cell 0 5 11 Number(-99.99999173091408) Some("=FV(A6,I6,F6,C6,E6)") s2
+cell 0 5 12 Number(100.0) Some("=PV(A6,B6,G6)") s2
+cell 0 6 0 Number(0.5) None s1
+cell 0 6 1 Number(12.0) None s1
+cell 0 6 2 Number(100.0) None s1
+cell 0 6 3 Number(0.0) None s1
+cell 0 6 4 Number(1.0) None s1
+cell 0 6 5 Number(-33.59224037394874) Some("=PMT(A7,B7,C7,D7,E7)") s2
+cell 0 6 6 Number(-50.38836056092312) Some("=PMT(A7,B7,C7)") s2
+cell 0 6 7 Number(12.000000000000025) Some("=NPER(A7,F7,C7,D7,E7)") s3
+cell 0 6 8 Number(11.999999999999979) Some("=NPER(A7,G7,C7)") s3
+cell 0 6 9 Number(99.99999999999999) Some("=PV(A7,B7,F7,D7,E7)") s2
+cell 0 6 10 Number(100.0) Some("=PV(A7,B7,G7)") s2
+cell 0 6 11 Bool(true) Some("=ABS(FV(A7,I7,F7,C7,E7)) < 1E-10") s2
+cell 0 6 12 Number(100.0) Some("=PV(A7,B7,G7)") s2
+cell 0 7 0 Number(-3.0) None s1
+cell 0 7 1 Number(5.0) None s1
+cell 0 7 2 Number(100.0) None s1
+cell 0 7 3 Number(300.0) None s1
+cell 0 7 4 Number(1.0) None s1
+cell 0 7 5 Error(Num) Some("=PMT(A8,B8,C8,D8,E8)") s2
+cell 0 7 6 Error(Num) Some("=PMT(A8,B8,C8)") s2
+cell 0 7 7 Error(Num) Some("=NPER(A8,F8,C8,D8,E8)") s3
+cell 0 7 8 Error(Num) Some("=NPER(A8,G8,C8)") s3
+cell 0 7 9 Error(Num) Some("=PV(A8,B8,F8,D8,E8)") s2
+cell 0 7 10 Error(Num) Some("=PV(A8,B8,G8)") s2
+cell 0 7 11 Error(Num) Some("=FV(A8,I8,F8,C8,E8)") s2
+cell 0 7 12 Error(Num) Some("=PV(A8,B8,G8)") s2
+cell 0 8 0 Number(0.0) None s1
+cell 0 8 1 Number(3.0) None s1
+cell 0 8 2 Number(100.0) None s1
+cell 0 8 3 Number(300.0) None s1
+cell 0 8 4 Number(1.0) None s1
+cell 0 8 5 Number(-133.33333333333334) Some("=PMT(A9,B9,C9,D9,E9)") s2
+cell 0 8 6 Number(-33.333333333333336) Some("=PMT(A9,B9,C9)") s2
+cell 0 8 7 Number(3.0) Some("=NPER(A9,F9,C9,D9,E9)") s3
+cell 0 8 8 Number(3.0) Some("=NPER(A9,G9,C9)") s3
+cell 0 8 9 Number(100.0) Some("=PV(A9,B9,F9,D9,E9)") s2
+cell 0 8 10 Number(100.0) Some("=PV(A9,B9,G9)") s2
+cell 0 8 11 Number(300.0) Some("=FV(A9,I9,F9,C9,E9)") s2
+cell 0 8 12 Number(100.0) Some("=PV(A9,B9,G9)") s2
+cell 0 9 0 Number(-0.9) None s1
+cell 0 9 1 Number(3.0) None s1
+cell 0 9 2 Number(120.0) None s1
+cell 0 9 3 Number(300.0) None s1
+cell 0 9 4 Number(1.0) None s1
+cell 0 9 5 Number(-2703.783783783783) Some("=PMT(A10,B10,C10,D10,E10)") s2
+cell 0 9 6 Number(-0.10810810810810803) Some("=PMT(A10,B10,C10)") s2
+cell 0 9 7 Number(3.0000000000001865) Some("=NPER(A10,F10,C10,D10,E10)") s3
+cell 0 9 8 Number(3.0) Some("=NPER(A10,G10,C10)") s3
+cell 0 9 9 Number(119.99999999977724) Some("=PV(A10,B10,F10,D10,E10)") s2
+cell 0 9 10 Number(119.99999999999997) Some("=PV(A10,B10,G10)") s2
+cell 0 9 11 Number(299.9999999999998) Some("=FV(A10,I10,F10,C10,E10)") s2
+cell 0 9 12 Number(119.99999999999997) Some("=PV(A10,B10,G10)") s2
+cell 0 10 0 Number(-0.9) None s1
+cell 0 10 1 Number(3.0) None s1
+cell 0 10 2 Number(100.0) None s1
+cell 0 10 3 Number(300.0) None s1
+cell 0 10 4 Bool(true) None s1
+cell 0 10 5 Number(-2703.603603603602) Some("=PMT(A11,B11,C11,D11,E11)") s2
+cell 0 10 6 Number(-0.09009009009009003) Some("=PMT(A11,B11,C11)") s2
+cell 0 10 7 Number(3.000000000000222) Some("=NPER(A11,F11,C11,D11,E11)") s3
+cell 0 10 8 Number(3.0) Some("=NPER(A11,G11,C11)") s3
+cell 0 10 9 Number(99.99999999973858) Some("=PV(A11,B11,F11,D11,E11)") s2
+cell 0 10 10 Number(99.99999999999999) Some("=PV(A11,B11,G11)") s2
+cell 0 10 11 Number(299.9999999999997) Some("=FV(A11,I11,F11,C11,E11)") s2
+cell 0 10 12 Number(99.99999999999999) Some("=PV(A11,B11,G11)") s2
+cell 0 11 0 Number(0.4) None s1
+cell 0 11 1 Number(10.0) None s1
+cell 0 11 2 Number(100.0) None s1
+cell 0 11 3 Number(0.0) None s1
+cell 0 11 4 Bool(false) None s1
+cell 0 11 5 Number(-41.43238435912332) Some("=PMT(A12,B12,C12,D12,E12)") s2
+cell 0 11 6 Number(-41.43238435912332) Some("=PMT(A12,B12,C12)") s2
+cell 0 11 7 Number(9.999999999999993) Some("=NPER(A12,F12,C12,D12,E12)") s3
+cell 0 11 8 Number(9.999999999999993) Some("=NPER(A12,G12,C12)") s3
+cell 0 11 9 Number(99.99999999999999) Some("=PV(A12,B12,F12,D12,E12)") s2
+cell 0 11 10 Number(99.99999999999999) Some("=PV(A12,B12,G12)") s2
+cell 0 11 11 Bool(true) Some("=ABS(FV(A12,I12,F12,C12,E12)) < 1E-10") s2
+cell 0 11 12 Number(99.99999999999999) Some("=PV(A12,B12,G12)") s2
+cell 0 12 0 Number(0.5) None s1
+cell 0 12 1 Number(12.5) None s1
+cell 0 12 2 Number(100.0) None s1
+cell 0 12 4 Number(1.0) None s1
+cell 0 12 5 Number(-33.54442916980625) Some("=PMT(A13,B13,C13,D13,E13)") s2
+cell 0 12 6 Number(-50.316643754709375) Some("=PMT(A13,B13,C13)") s2
+cell 0 12 7 Number(12.499999999999993) Some("=NPER(A13,F13,C13,D13,E13)") s3
+cell 0 12 8 Number(12.499999999999993) Some("=NPER(A13,G13,C13)") s3
+cell 0 12 9 Number(100.0) Some("=PV(A13,B13,F13,D13,E13)") s2
+cell 0 12 10 Number(100.0) Some("=PV(A13,B13,G13)") s2
+cell 0 12 11 Bool(true) Some("=ABS(FV(A13,I13,F13,C13,E13))< 1E-10") s2
+cell 0 12 12 Number(100.0) Some("=PV(A13,B13,G13)") s2
+cell 0 13 0 Number(-0.4) None s1
+cell 0 13 1 Number(12.8) None s1
+cell 0 13 2 Number(100.0) None s1
+cell 0 13 5 Number(-0.05794616296156474) Some("=PMT(A14,B14,C14,D14,E14)") s2
+cell 0 13 6 Number(-0.05794616296156474) Some("=PMT(A14,B14,C14)") s2
+cell 0 13 7 Number(12.8) Some("=NPER(A14,F14,C14,D14,E14)") s3
+cell 0 13 8 Number(12.8) Some("=NPER(A14,G14,C14)") s3
+cell 0 13 9 Number(99.99999999999997) Some("=PV(A14,B14,F14,D14,E14)") s2
+cell 0 13 10 Number(99.99999999999997) Some("=PV(A14,B14,G14)") s2
+cell 0 13 11 Bool(true) Some("=ABS(FV(A14,I14,F14,C14,E14))< 1E-10") s2
+cell 0 13 12 Number(99.99999999999997) Some("=PV(A14,B14,G14)") s2
+cell 0 14 0 Number(0.7) None s1
+cell 0 14 1 Number(-4.0) None s1
+cell 0 14 2 Number(12.0) None s1
+cell 0 14 3 Number(1.0) None s1
+cell 0 14 4 Number(1.0) None s1
+cell 0 14 5 Number(1.139847998611041) Some("=PMT(A15,B15,C15,D15,E15)") s2
+cell 0 14 6 Number(1.1425307055127105) Some("=PMT(A15,B15,C15)") s2
+cell 0 14 7 Number(-4.0) Some("=NPER(A15,F15,C15,D15,E15)") s3
+cell 0 14 8 Number(-4.0) Some("=NPER(A15,G15,C15)") s3
+cell 0 14 9 Number(11.999999999999996) Some("=PV(A15,B15,F15,D15,E15)") s2
+cell 0 14 10 Number(11.999999999999996) Some("=PV(A15,B15,G15)") s2
+cell 0 14 11 Number(0.9999999999999996) Some("=FV(A15,I15,F15,C15,E15)") s2
+cell 0 14 12 Number(11.999999999999996) Some("=PV(A15,B15,G15)") s2
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 15 0 Number(0.03) None s4
+cell 0 15 1 Number(12.2) None s1
+cell 0 15 2 Number(100.0) None s1
+cell 0 15 3 Number(12.0) None s1
+cell 0 15 4 Number(1.0) None s1
+cell 0 15 5 Number(-10.425348632818055) Some("=PMT(A16,B16,C16,D16,E16)") s2
+cell 0 15 6 Number(-9.909025974823747) Some("=PMT(A16,B16,C16)") s2
+cell 0 15 7 Number(12.199999999999989) Some("=NPER(A16,F16,C16,D16,E16)") s3
+… 303 more lines, 303 Cells, sha256 e8978e3bd1b3a4347a15a9b157183647468036b35b57fc645e0b312b94e86af8

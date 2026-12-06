@@ -1,0 +1,159 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/DEGREES_RADIANS.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1433528240 })
+property modified Some(Timestamp { seconds: 1762124138 })
+sheet 0 DEGREES_RADIANS Visible
+width 0 0..=1 110
+width 0 2 268
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Angle") None s0
+cell 0 0 1 String("DEGREES") None s0
+cell 0 0 2 String("NOTES") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(2.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Number(114.59155902616465) Some("=DEGREES(A2)") s2
+cell 0 1 2 String("Number") None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 2 0 Number(12345678900.0) None s3
+cell 0 2 1 Number(707355296193.7126) Some("=DEGREES(A3)") s2
+cell 0 2 2 String("Large number") None s1
+cell 0 3 0 Number(4.567e-9) None s3
+cell 0 3 1 Number(2.6166982503624696e-7) Some("=DEGREES(A4)") s2
+cell 0 3 2 String("Small number") None s1
+cell 0 4 0 Number(-2.0) None s1
+cell 0 4 1 Number(-114.59155902616465) Some("=DEGREES(A5)") s2
+cell 0 4 2 String("Negative number") None s1
+cell 0 5 0 Number(3.1415) None s1
+cell 0 5 1 Number(179.99469134034814) Some("=DEGREES(A6)") s2
+cell 0 5 2 String("Close to PI") None s1
+cell 0 5 4 Number(1.745) None s1
+cell 0 6 0 Number(3.141592653589793) Some("=PI()") s1
+cell 0 6 1 Number(180.0) Some("=DEGREES(A7)") s2
+cell 0 6 2 String("PI") None s1
+cell 0 7 0 Number(1.5707963267948966) Some("=PI()/2") s1
+cell 0 7 1 Number(90.0) Some("=DEGREES(A8)") s2
+cell 0 7 2 String("Fraction of PI") None s1
+cell 0 8 0 Number(0.0) None s1
+cell 0 8 1 Number(0.0) Some("=DEGREES(A9)") s2
+cell 0 8 2 String("Zero value") None s1
+cell 0 9 1 Number(0.0) Some("=DEGREES(A10)") s2
+cell 0 9 2 String("Empty cells are treated as zero") None s1
+cell 0 10 0 Error(Div0) Some("=1/0") s1
+cell 0 10 1 Error(Div0) Some("=DEGREES(A11)") s2
+cell 0 10 2 String("Correct Error propagation") None s1
+cell 0 11 0 Error(Na) Some("=NA()") s1
+cell 0 11 1 Error(Na) Some("=DEGREES(A12)") s2
+cell 0 11 2 String("Correct Error propagation") None s1
+cell 0 12 0 String("3.1415") None s1
+cell 0 12 1 Number(179.99469134034814) Some("=DEGREES(A13)") s2
+cell 0 12 2 String("Numeric string") None s1
+cell 0 13 0 String("abc") None s1
+cell 0 13 1 Error(Value) Some("=DEGREES(A14)") s2
+cell 0 13 2 String("Non-numeric string") None s1
+cell 0 14 0 String("Pi") None s1
+cell 0 14 1 Error(Value) Some("=DEGREES(A15)") s2
+cell 0 14 2 String("Non-numeric string") None s1
+cell 0 14 4 Number(1.0) None s1
+cell 0 15 0 Bool(true) None s1
+cell 0 15 1 Number(57.29577951308232) Some("=DEGREES(A16)") s2
+cell 0 15 2 String("Number is boolean") None s1
+cell 0 15 4 Number(2.0) None s1
+cell 0 16 0 Bool(false) None s1
+cell 0 16 1 Number(0.0) Some("=DEGREES(A17)") s2
+cell 0 16 2 String("Number is boolean") None s1
+cell 0 16 4 Number(3.0) None s1
+cell 0 17 0 Number(4.0) Some("=E15:E19") s1
+cell 0 17 1 Number(229.1831180523293) Some("=DEGREES(A18)") s2
+cell 0 17 2 String("Implicit intersection") None s1
+cell 0 17 4 Number(4.0) None s1
+cell 0 18 0 Number(0.006249999999999999) Some("=1.05*(0.0284+0.0046)-0.0284") s1
+cell 0 18 1 Number(0.35809862195676445) Some("=DEGREES(A19)") s2
+cell 0 18 2 String("Result from a formula") None s1
+cell 0 18 4 Number(5.0) None s1
+cell 0 19 0 Number(1.745) Some("=E6") s1
+cell 0 19 1 Number(99.98113525032866) Some("=DEGREES(A20)") s2
+cell 0 19 2 String("Referenced cell") None s1
+cell 0 20 0 Number(2.5) None s1
+cell 0 20 1 Number(2.5) Some("=DEGREES(RADIANS(A21))") s2
+cell 0 20 2 String("Degrees to degrees using RADIANS") None s1
+cell 0 23 0 String("Angle") None s0
+cell 0 23 1 String("RADIANS") None s0
+cell 0 23 2 String("NOTES") None s0
+cell 0 24 0 Number(2.0) None s1
+cell 0 24 1 Number(0.03490658503988659) Some("=RADIANS(A25)") s2
+cell 0 24 2 String("Number") None s1
+cell 0 25 0 Number(180.0) None s1
+cell 0 25 1 Number(3.141592653589793) Some("=RADIANS(A26)") s2
+cell 0 25 2 String("Number") None s1
+cell 0 26 0 Number(360.0) None s1
+cell 0 26 1 Number(6.283185307179586) Some("=RADIANS(A27)") s2
+cell 0 26 2 String("Number") None s1
+cell 0 27 0 Number(18000.0) None s3
+cell 0 27 1 Number(314.1592653589793) Some("=RADIANS(A28)") s2
+cell 0 27 2 String("Large number") None s1
+cell 0 28 0 Number(0.00018) None s3
+cell 0 28 1 Number(3.1415926535897933e-6) Some("=RADIANS(A29)") s2
+cell 0 28 2 String("Small number") None s1
+cell 0 29 0 Number(-2.0) None s1
+cell 0 29 1 Number(-0.03490658503988659) Some("=RADIANS(A30)") s2
+cell 0 29 2 String("Negative number") None s1
+cell 0 30 0 Number(90.5) None s1
+cell 0 30 1 Number(1.5795229730548683) Some("=RADIANS(A31)") s2
+cell 0 30 2 String("Decimal number") None s1
+cell 0 31 0 Number(0.0) None s1
+cell 0 31 1 Number(0.0) Some("=RADIANS(A32)") s2
+cell 0 31 2 String("Zero value") None s1
+cell 0 32 1 Number(0.0) Some("=RADIANS(A33)") s2
+cell 0 32 2 String("Empty cells are treated as zero") None s1
+cell 0 33 0 Error(Div0) Some("=1/0") s1
+cell 0 33 1 Error(Div0) Some("=RADIANS(A34)") s2
+cell 0 33 2 String("Correct Error propagation") None s1
+cell 0 34 0 Error(Na) Some("=NA()") s1
+cell 0 34 1 Error(Na) Some("=RADIANS(A35)") s2
+cell 0 34 2 String("Correct Error propagation") None s1
+cell 0 35 0 String("3.1415") None s1
+cell 0 35 1 Number(0.05482951845140187) Some("=RADIANS(A36)") s2
+cell 0 35 2 String("Numeric string") None s1
+cell 0 36 0 String("abc") None s1
+cell 0 36 1 Error(Value) Some("=RADIANS(A37)") s2
+cell 0 36 2 String("Non-numeric string") None s1
+cell 0 37 0 String("Pi") None s1
+cell 0 37 1 Error(Value) Some("=RADIANS(A38)") s2
+cell 0 37 2 String("Non-numeric string") None s1
+cell 0 38 0 Number(1.0) None s1
+cell 0 38 1 Number(0.017453292519943295) Some("=RADIANS(A39)") s2
+cell 0 38 4 Number(1.0) None s1
+cell 0 39 0 Bool(true) None s1
+cell 0 39 1 Number(0.017453292519943295) Some("=RADIANS(A40)") s2
+cell 0 39 2 String("Number is boolean") None s1
+cell 0 39 4 Number(2.0) None s1
+cell 0 40 0 Bool(false) None s1
+cell 0 40 1 Number(0.0) Some("=RADIANS(A41)") s2
+cell 0 40 2 String("Number is boolean") None s1
+cell 0 40 4 Number(3.0) None s1
+cell 0 41 0 Number(4.0) Some("=E39:E43") s1
+cell 0 41 1 Number(0.06981317007977318) Some("=RADIANS(A42)") s2
+cell 0 41 2 String("Implicit intersection") None s1
+cell 0 41 4 Number(4.0) None s1
+cell 0 42 0 Number(0.006249999999999999) Some("=1.05*(0.0284+0.0046)-0.0284") s1
+cell 0 42 1 Number(0.00010908307824964557) Some("=RADIANS(A43)") s2
+cell 0 42 2 String("Result from a formula") None s1
+cell 0 42 4 Number(5.0) None s1
+cell 0 43 0 Number(1.745) Some("=E6") s1
+cell 0 43 1 Number(0.030455995447301053) Some("=RADIANS(A44)") s2
+cell 0 43 2 String("Referenced cell") None s1
+cell 0 44 0 Number(60.0) None s1
+cell 0 44 1 Number(60.0) Some("=RADIANS(DEGREES(A45))") s2
+cell 0 44 2 String("Radians to radians using DEGREES") None s1
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000000000000") }
+cell 0 46 1 Number(0.0) Some("=RADIANS(DEGREES(PI())) - PI()") s4
+cell 0 46 2 String("Check precision") None s1

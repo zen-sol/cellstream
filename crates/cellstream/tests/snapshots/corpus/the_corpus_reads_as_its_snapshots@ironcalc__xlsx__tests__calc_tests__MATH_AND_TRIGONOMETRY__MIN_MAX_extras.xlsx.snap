@@ -1,0 +1,61 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MIN_MAX_extras.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1791024258 })
+property modified Some(Timestamp { seconds: 1791024826 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(0.0) Some("=MAX(TextCell)") s0
+cell 0 0 1 String("max text name") None s0
+cell 0 0 10 String("text") None s0
+cell 0 0 11 Number(10.0) None s0
+cell 0 1 0 Number(0.0) Some("=MIN(TextCell)") s0
+cell 0 1 1 String("min text name") None s0
+cell 0 1 10 Number(7.0) None s0
+cell 0 1 11 Number(20.0) None s0
+cell 0 2 0 Number(-3.0) Some("=MAX(TextCell, -3)") s0
+cell 0 2 1 String("max text name with number") None s0
+cell 0 3 0 Number(7.0) Some("=MAX(NumCell)") s0
+cell 0 3 1 String("max number name") None s0
+cell 0 4 0 Number(20.0) Some("=MAX(NumCells)") s0
+cell 0 4 1 String("max range name") None s0
+cell 0 5 0 Number(0.0) Some("=MAX(K1)") s0
+cell 0 5 1 String("max plain reference") None s0
+cell 0 6 0 Error(Value) Some("=MAX(\"text\")") s0
+cell 0 6 1 String("max direct text") None s0
+cell 0 7 0 String("text!") Some("=TextCell&\"!\"") s0
+cell 0 7 1 String("name in concatenation") None s0
+cell 0 8 0 Number(4.0) Some("=LEN(TextCell)") s0
+cell 0 8 1 String("name in LEN") None s0
+cell 0 9 0 Number(1.0) Some("=ROW(TextCell)") s0
+cell 0 9 1 String("name in ROW") None s0
+cell 0 10 0 Number(7.0) Some("=OFFSET(TextCell, 1, 0)") s0
+cell 0 10 1 String("name in OFFSET") None s0
+cell 0 11 0 Bool(true) Some("=ISREF(TextCell)") s0
+cell 0 11 1 String("isref text name") None s0
+cell 0 12 0 Bool(true) Some("=ISREF(NumCells)") s0
+cell 0 12 1 String("isref range name") None s0
+cell 0 13 0 Bool(true) None s0
+cell 0 13 1 String("isref bound variable") None s0
+cell 0 14 0 Bool(true) None s0
+cell 0 14 1 String("isref bound range") None s0
+cell 0 15 0 Bool(true) Some("=LET(x, K1, ISREF(x))") s0
+cell 0 15 1 String("isref let variable") None s0
+cell 0 16 0 Number(0.0) Some("=MAX(LocalText)") s0
+cell 0 16 1 String("max local name") None s0
+cell 0 17 0 Number(3.0) Some("=MIN(LocalText, 3)") s0
+cell 0 17 1 String("min local name with number") None s0
+sheet 1 Sheet2 Visible
+cell 1 0 0 Number(0.0) Some("=MAX(TextCell)") s0
+cell 1 0 1 String("max text name from other sheet") None s0
+cell 1 1 0 Number(20.0) Some("=MAX(NumCells)") s0
+cell 1 1 1 String("max range name from other sheet") None s0
+cell 1 2 0 Number(7.0) Some("=OFFSET(TextCell, 1, 0)") s0
+cell 1 2 1 String("name in OFFSET from other sheet") None s0

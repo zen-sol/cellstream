@@ -1,0 +1,222 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/ROW_COLUM.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1433528240 })
+property modified Some(Timestamp { seconds: 1790934122 })
+sheet 0 ROW_COLUMN Visible
+width 0 9 66
+width 0 10 128
+width 0 11 159
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("ROW") None s0
+cell 0 0 1 Number(1.0) Some("=ROW()") s0
+cell 0 0 4 String("REFERENCES") None s0
+cell 0 0 5 String("ROW") None s0
+cell 0 0 6 String("COLUMN") None s0
+cell 0 0 10 String("ROW_INDIRECT") None s0
+cell 0 0 11 String("COLUMN_INDIRECT") None s0
+cell 0 1 0 Number(2.0) Some("=ROW()") s0
+cell 0 1 4 String("A1") None s0
+cell 0 1 5 Number(2.0) Some("=ROW(E2)") s0
+cell 0 1 6 Number(5.0) Some("=COLUMN(E2)") s0
+cell 0 1 10 Error(Ref) Some("=ROW(INDIRECT(J2))") s0
+cell 0 1 11 Error(Ref) Some("=COLUMN(INDIRECT(J2))") s0
+cell 0 2 0 Number(3.0) Some("=ROW()") s0
+cell 0 2 5 Number(10.0) Some("=ROW(A10)") s0
+cell 0 2 6 Number(28.0) Some("=COLUMN(AB10)") s0
+cell 0 2 9 String("A4") None s0
+cell 0 2 10 Number(4.0) Some("=ROW(INDIRECT(J3))") s0
+cell 0 2 11 Number(1.0) Some("=COLUMN(INDIRECT(J3))") s0
+cell 0 3 0 Number(4.0) Some("=ROW()") s0
+cell 0 3 2 Bool(true) Some("=ISNUMBER(A4)") s0
+cell 0 3 5 Number(3.0) Some("=ROW(L3:Q8)") s0
+cell 0 3 6 Number(13.0) Some("=COLUMN(M4:P9)") s0
+cell 0 3 9 String("D5:E7") None s0
+cell 0 3 10 Number(5.0) Some("=ROW(INDIRECT(J4))") s0
+cell 0 3 11 Number(4.0) Some("=COLUMN(INDIRECT(J4))") s0
+cell 0 4 0 Number(5.0) Some("=ROW()") s0
+cell 0 4 4 Error(Div0) Some("=1/0") s0
+cell 0 4 5 Number(1.0) Some("=ROW(INDIRECT(E2))") s0
+cell 0 4 9 String("$F$9") None s0
+cell 0 4 10 Number(9.0) Some("=ROW(INDIRECT(J5))") s0
+cell 0 4 11 Number(6.0) Some("=COLUMN(INDIRECT(J5))") s0
+cell 0 5 0 Number(6.0) Some("=ROW()") s0
+cell 0 5 5 Number(5.0) Some("=ROW($E$5)") s0
+cell 0 5 6 Number(20.0) Some("=COLUMN($T$7)") s0
+cell 0 5 9 String("OTHER!D5") None s0
+cell 0 5 10 Number(5.0) Some("=ROW(INDIRECT(J6))") s0
+cell 0 5 11 Number(4.0) Some("=COLUMN(INDIRECT(J6))") s0
+cell 0 6 0 Number(7.0) Some("=ROW()") s0
+cell 0 6 9 String("NonExist!W3") None s0
+cell 0 6 10 Error(Ref) Some("=ROW(INDIRECT(J7))") s0
+cell 0 6 11 Error(Ref) Some("=COLUMN(INDIRECT(J7))") s0
+cell 0 7 0 Number(8.0) Some("=ROW()") s0
+cell 0 7 9 String("h") None s0
+cell 0 7 10 Error(Ref) Some("=ROW(INDIRECT(J8))") s0
+cell 0 7 11 Error(Ref) Some("=COLUMN(INDIRECT(J8))") s0
+cell 0 8 0 Number(9.0) Some("=ROW()") s0
+cell 0 8 9 Number(5.0) None s0
+cell 0 8 10 Error(Ref) Some("=ROW(INDIRECT(J9))") s0
+cell 0 8 11 Error(Ref) Some("=COLUMN(INDIRECT(J9))") s0
+cell 0 9 9 String("$RS34") None s0
+cell 0 9 10 Number(34.0) Some("=ROW(INDIRECT(J10))") s0
+cell 0 9 11 Number(487.0) Some("=COLUMN(INDIRECT(J10))") s0
+cell 0 10 9 String("WW$56") None s0
+cell 0 10 10 Number(56.0) Some("=ROW(INDIRECT(J11))") s0
+cell 0 10 11 Number(621.0) Some("=COLUMN(INDIRECT(J11))") s0
+cell 0 11 0 String("COLUM") None s0
+cell 0 11 1 Number(2.0) Some("=COLUMN()") s0
+cell 0 11 2 Number(3.0) Some("=COLUMN()") s0
+cell 0 11 3 Number(4.0) Some("=COLUMN()") s0
+cell 0 11 4 Number(5.0) Some("=COLUMN()") s0
+cell 0 11 5 Number(6.0) Some("=COLUMN()") s0
+cell 0 11 10 Error(Ref) Some("=ROW(INDIRECT(J12))") s0
+cell 0 11 11 Error(Ref) Some("=COLUMN(INDIRECT(J12))") s0
+cell 0 11 25 Number(26.0) Some("=COLUMN()") s0
+cell 0 11 26 Number(27.0) Some("=COLUMN()") s0
+cell 0 11 16383 Number(16384.0) Some("=COLUMN()") s0
+cell 0 13 0 Number(1.0) Some("=COLUMN()") s0
+cell 0 13 4 Bool(true) Some("=ISNUMBER(E12)") s0
+cell 0 13 9 String("D:D") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 13 10 Number(1.0) Some("=ROW(INDIRECT(J14))") s1
+cell 0 13 11 Number(4.0) Some("=COLUMN(INDIRECT(J14))") s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm") }
+cell 0 14 9 String("5:5") Some("=\"5:5\"") s2
+cell 0 14 10 Number(5.0) Some("=ROW(INDIRECT(J15))") s1
+cell 0 14 11 Number(1.0) Some("=COLUMN(INDIRECT(J15))") s1
+cell 0 15 9 String("$FF:FG") None s0
+cell 0 15 10 Number(1.0) Some("=ROW(INDIRECT(J16))") s1
+cell 0 15 11 Number(162.0) Some("=COLUMN(INDIRECT(J16))") s1
+cell 0 16 9 String("$7:8") None s0
+cell 0 16 10 Number(7.0) Some("=ROW(INDIRECT(J17))") s1
+cell 0 16 11 Number(1.0) Some("=COLUMN(INDIRECT(J17))") s1
+cell 0 17 9 String("$AB:$BC") None s0
+cell 0 17 10 Number(1.0) Some("=ROW(INDIRECT(J18))") s1
+cell 0 17 11 Number(28.0) Some("=COLUMN(INDIRECT(J18))") s1
+cell 0 18 9 String("$12:$23") None s0
+cell 0 18 10 Number(12.0) Some("=ROW(INDIRECT(J19))") s1
+cell 0 18 11 Number(1.0) Some("=COLUMN(INDIRECT(J19))") s1
+cell 0 19 9 String("XFD:XFD") None s0
+cell 0 19 10 Number(1.0) Some("=ROW(INDIRECT(J20))") s1
+cell 0 19 11 Number(16384.0) Some("=COLUMN(INDIRECT(J20))") s1
+cell 0 20 9 String("XFE:XFE") None s0
+cell 0 20 10 Error(Ref) Some("=ROW(INDIRECT(J21))") s1
+cell 0 20 11 Error(Ref) Some("=COLUMN(INDIRECT(J21))") s1
+cell 0 21 9 String("05:05") None s0
+cell 0 21 10 Number(5.0) Some("=ROW(INDIRECT(J22))") s1
+cell 0 21 11 Number(1.0) Some("=COLUMN(INDIRECT(J22))") s1
+cell 0 21 12 String("<= Rows can start with 0") None s0
+cell 0 22 9 String("SS077:SW090") None s0
+cell 0 22 10 Number(77.0) Some("=ROW(INDIRECT(J23))") s1
+cell 0 22 11 Number(513.0) Some("=COLUMN(INDIRECT(J23))") s1
+cell 0 23 9 String("s:s") None s0
+cell 0 23 10 Number(1.0) Some("=ROW(INDIRECT(J24))") s1
+cell 0 23 11 Number(19.0) Some("=COLUMN(INDIRECT(J24))") s1
+cell 0 23 12 String("<= lowercase is valid") None s0
+sheet 1 OFFSET Visible
+cell 1 0 0 Number(5.0) None s0
+cell 1 0 1 Number(88.0) Some("=OFFSET(A1,3,3)") s0
+cell 1 0 2 String("<=Points to D4") None s0
+cell 1 0 6 Number(1.0) None s0
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 97, b: 0 }) }, fill: Some(Color { r: 198, g: 239, b: 206 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 7 Number(1.0) None s3
+cell 1 0 8 Empty None s3
+cell 1 0 9 Number(5.7) None s3
+cell 1 0 10 Empty None s3
+cell 1 0 11 Number(12.5) None s3
+cell 1 0 12 Number(5.0) None s3
+cell 1 0 13 Empty None s3
+cell 1 0 14 Number(1.0) None s3
+cell 1 0 15 Number(1.0) None s0
+cell 1 1 15 Empty None s3
+cell 1 2 0 Number(7.0) None s0
+cell 1 2 1 Number(1.0) None s0
+cell 1 2 2 Number(77.0) None s0
+cell 1 2 7 Number(9.0) Some("=SUM(OFFSET(C3:C10,-1,-2))") s0
+cell 1 2 15 Number(6.0) None s3
+cell 1 3 0 Number(5.0) None s0
+cell 1 3 3 Number(88.0) None s0
+cell 1 3 15 Number(7.0) None s3
+cell 1 4 0 Number(-3.0) None s0
+cell 1 4 1 Number(2.0) None s0
+cell 1 4 9 Number(-23.7) Some("=P2:P16") s0
+cell 1 4 15 Number(-23.7) None s3
+cell 1 4 20 Error(Value) Some("=N2:P16") s0
+cell 1 5 15 Empty None s3
+cell 1 6 15 Empty None s3
+cell 1 7 15 Number(13.0) None s3
+cell 1 7 19 Number(13.0) Some("=P1:P16") s0
+cell 1 8 9 Number(5.7) Some("=H1:O1") s0
+cell 1 8 12 Number(5.0) Some("=H1:O1") s0
+cell 1 8 15 Empty None s3
+cell 1 9 1 Number(0.0) Some("=D1:D1") s0
+cell 1 9 2 String("<=This is not implicit intersection") None s0
+cell 1 9 12 Number(25.2) Some("=SUM(H1:O1)") s0
+cell 1 9 15 Empty None s3
+cell 1 10 12 Number(25.2) Some("=SUM(OFFSET(A1,0,7,1,8))") s0
+cell 1 10 15 Empty None s3
+cell 1 11 7 String("II can't have an area =>") None s0
+cell 1 11 8 Error(Value) Some("=H1:O3") s0
+cell 1 11 12 Error(Value) Some("=OFFSET(A1,0,7,1,3)") s0
+cell 1 11 15 Empty None s3
+cell 1 12 15 Empty None s3
+cell 1 13 15 Empty None s3
+cell 1 14 15 Empty None s3
+cell 1 15 15 Number(1.0) None s3
+cell 1 18 9 Error(Value) Some("=P2:P16") s0
+cell 1 18 10 String("<= II cannot have an area") None s0
+cell 1 20 0 String("Simple Example") None s0
+cell 1 21 1 String("Date ") None s0
+cell 1 21 2 String("Ammount") None s0
+cell 1 22 1 String("Monday") None s0
+cell 1 22 2 Number(45.0) None s0
+cell 1 22 4 String("SUM every 5 days") None s0
+cell 1 23 1 String("Tuesday") None s0
+cell 1 23 2 Number(33.0) None s0
+cell 1 23 4 Number(225.0) Some("=SUM(OFFSET($C$23, (ROW()-24)*5,0,5,1))") s0
+cell 1 23 5 Number(225.0) Some("=SUM(C23:C27)") s0
+cell 1 23 6 String("Week 1") None s0
+cell 1 24 1 String("Wednesday") None s0
+cell 1 24 2 Number(123.0) None s0
+cell 1 24 4 Number(107.0) Some("=SUM(OFFSET($C$23, (ROW()-24)*5,0,5,1))") s0
+cell 1 24 5 Number(107.0) Some("=SUM(C28:C32)") s0
+cell 1 24 6 String("Week 2") None s0
+cell 1 25 1 String("Thursday") None s0
+cell 1 25 2 Number(91.0) None s0
+cell 1 25 4 Number(-14.200000000000003) Some("=SUM(OFFSET($C$23, (ROW()-24)*5,0,5,1))") s0
+cell 1 25 5 Number(-14.200000000000003) Some("=SUM(C33:C37)") s0
+cell 1 25 6 String("Week 3") None s0
+cell 1 26 1 String("Friday") None s0
+cell 1 26 2 Number(-67.0) None s0
+cell 1 27 1 String("Monday") None s0
+cell 1 27 2 Number(82.0) None s0
+cell 1 28 1 String("Tuesday") None s0
+cell 1 28 2 Number(43.0) None s0
+cell 1 29 1 String("Wednesday") None s0
+cell 1 29 2 Number(57.0) None s0
+cell 1 30 1 String("Thursday") None s0
+cell 1 30 2 Number(12.0) None s0
+cell 1 30 8 Number(42.0) None s0
+cell 1 31 1 String("Friday") None s0
+cell 1 31 2 Number(-87.0) None s0
+cell 1 32 1 String("Monday") None s0
+cell 1 32 2 Number(-123.0) None s0
+cell 1 32 10 Number(1.0) None s0
+cell 1 33 1 String("Tuesday") None s0
+cell 1 33 2 Number(45.8) None s0
+cell 1 34 1 String("Wednesday") None s0
+cell 1 34 2 Number(7.0) None s0
+cell 1 35 1 String("Thursday") None s0
+cell 1 35 2 Number(12.0) None s0
+cell 1 35 10 Number(42.0) Some("=OFFSET(K33,-2,-2)") s0
+cell 1 35 11 String("<=Refers to I31") None s0
+cell 1 36 1 String("Friday") None s0
+… 178 more lines, 172 Cells, sha256 48f9216e7b4672bf8ff954190a902774a8ce14db2f7a3b57df24bcfff9041909

@@ -1,0 +1,100 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/libreoffice_888_example.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords None
+property description Some("")
+property last_modified_by Some("")
+property created None
+property modified None
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("INCOME SUMMARY 1991: Sloane Camera and Video") None s0
+style 1 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("Q1") None s1
+cell 0 2 2 String("Q2") None s1
+cell 0 2 3 String("Q3") None s1
+cell 0 2 4 String("Q4") None s1
+cell 0 2 5 String("YTD") None s1
+style 2 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 String("-") None s2
+cell 0 3 1 String("-") None s2
+cell 0 3 2 String("-") None s2
+cell 0 3 3 String("-") None s2
+cell 0 3 4 String("-") None s2
+cell 0 3 5 String("-") None s2
+cell 0 4 0 String("Net Sales") None s0
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$$-409]0.00") }
+cell 0 4 1 Number(10000.0) None s3
+cell 0 4 2 Number(13000.0) None s3
+cell 0 4 3 Number(16000.0) None s3
+cell 0 4 4 Number(19000.0) None s3
+cell 0 4 5 Number(58000.0) Some("=SUM(B5:E5)") s3
+cell 0 5 0 String("-") None s2
+cell 0 5 1 String("-") None s2
+cell 0 5 2 String("-") None s2
+cell 0 5 3 String("-") None s2
+cell 0 5 4 String("-") None s2
+cell 0 5 5 String("-") None s2
+cell 0 7 0 String("Costs and Expenses:") None s0
+cell 0 8 0 String("  Salary") None s0
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 8 1 Number(1500.0) None s4
+cell 0 8 2 Number(1500.0) None s4
+cell 0 8 3 Number(1500.0) None s4
+cell 0 8 4 Number(1500.0) None s4
+cell 0 8 5 Number(6000.0) Some("=SUM(B9:E9)") s4
+cell 0 9 0 String("  Int") None s0
+cell 0 9 1 Number(1000.0) None s4
+cell 0 9 2 Number(1200.0) None s4
+cell 0 9 3 Number(1400.0) None s4
+cell 0 9 4 Number(1400.0) None s4
+cell 0 9 5 Number(5000.0) Some("=SUM(B10:E10)") s4
+cell 0 10 0 String("  Rent") None s0
+cell 0 10 1 Number(350.0) None s4
+cell 0 10 2 Number(350.0) None s4
+cell 0 10 3 Number(350.0) None s4
+cell 0 10 4 Number(350.0) None s4
+cell 0 10 5 Number(1400.0) Some("=SUM(B11:E11)") s4
+cell 0 11 0 String("  Ads") None s0
+cell 0 11 1 Number(500.0) None s4
+cell 0 11 2 Number(1000.0) None s4
+cell 0 11 3 Number(2000.0) None s4
+cell 0 11 4 Number(3000.0) None s4
+cell 0 11 5 Number(6500.0) Some("=SUM(B12:E12)") s4
+cell 0 12 0 String("  COG") None s0
+cell 0 12 1 Number(3000.0) None s4
+cell 0 12 2 Number(4000.0) None s4
+cell 0 12 3 Number(5000.0) None s4
+cell 0 12 4 Number(7000.0) None s4
+cell 0 12 5 Number(19000.0) Some("=SUM(B13:E13)") s4
+cell 0 13 0 String("-") None s2
+style 5 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 13 1 String("-") None s5
+cell 0 13 2 String("-") None s5
+cell 0 13 3 String("-") None s2
+cell 0 13 4 String("-") None s2
+cell 0 13 5 String("-") None s5
+cell 0 14 0 String("  Op Exp") None s0
+cell 0 14 1 Number(6350.0) Some("=B9+B10+B11+B12+B13") s4
+cell 0 14 2 Number(8050.0) Some("=SUM(C9:C13)") s4
+cell 0 14 3 Number(10250.0) Some("=SUM(D9:D13)") s4
+cell 0 14 4 Number(13250.0) Some("=SUM(E9:E13)") s4
+cell 0 14 5 Number(37900.0) Some("=SUM(F9:F13)") s4
+cell 0 15 0 String("-") None s2
+cell 0 15 1 String("-") None s2
+cell 0 15 2 String("-") None s2
+cell 0 15 3 String("-") None s2
+cell 0 15 4 String("-") None s2
+cell 0 15 5 String("-") None s2
+cell 0 16 0 String("Op Income") None s0
+cell 0 16 1 Number(3650.0) Some("=B5-B15") s3
+cell 0 16 2 Number(4950.0) Some("=C5-C15") s3
+cell 0 16 3 Number(5750.0) Some("=D5-D15") s3
+cell 0 16 4 Number(5750.0) Some("=E5-E15") s3
+cell 0 16 5 Number(20100.0) Some("=F5-F15") s3
+sheet 1 Charts Visible
+width 1 0..=19 91

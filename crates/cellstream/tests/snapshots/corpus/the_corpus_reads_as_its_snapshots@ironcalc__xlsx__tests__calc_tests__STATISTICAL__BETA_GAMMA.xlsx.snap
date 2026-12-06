@@ -1,0 +1,113 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/BETA_GAMMA.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1763667385 })
+property modified Some(Timestamp { seconds: 1763677759 })
+sheet 0 BETA_DIST Visible
+width 0 3 77
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("X ") None s0
+cell 0 0 1 String("alpha") None s0
+cell 0 0 2 String("beta") None s0
+cell 0 0 3 String("culmutative") None s0
+cell 0 0 4 String("A ") None s0
+cell 0 0 5 String("B") None s0
+cell 0 0 6 String("BETA.DIST") None s0
+cell 0 0 9 String("BETA.INV") None s0
+cell 0 0 11 String("GAMMA.DIST") None s0
+cell 0 1 0 Number(1.0) None s0
+cell 0 1 1 Number(1.0) None s0
+cell 0 1 2 Number(1.0) None s0
+cell 0 1 3 Bool(true) None s0
+cell 0 1 6 Number(1.0) Some("=BETA.DIST(A2,B2,C2,D2)") s0
+cell 0 1 9 Error(Num) Some("=BETA.INV(G2,B2,C2,E2,F2)") s0
+cell 0 1 11 Number(0.6321205588285577) Some("=GAMMA.DIST(A2,B2,C2,D2)") s0
+cell 0 2 0 Number(2.0) None s0
+cell 0 2 1 Number(8.0) None s0
+cell 0 2 2 Number(10.0) None s0
+cell 0 2 3 Bool(true) None s0
+cell 0 2 4 Number(1.0) None s0
+cell 0 2 5 Number(3.0) None s0
+cell 0 2 6 Number(0.6854705810546873) Some("=BETA.DIST(A3,B3,C3,D3,E3,F3)") s0
+cell 0 2 9 Number(1.9999999999999998) Some("=BETA.INV(G3,B3,C3,E3,F3)") s0
+cell 0 2 11 Number(5.316161131057619e-11) Some("=GAMMA.DIST(A3,B3,C3,D3)") s0
+cell 0 3 0 Number(2.0) None s0
+cell 0 3 1 Number(8.0) None s0
+cell 0 3 2 Number(10.0) None s0
+cell 0 3 3 Bool(false) None s0
+cell 0 3 4 Number(1.0) None s0
+cell 0 3 5 Number(3.0) None s0
+cell 0 3 6 Number(1.4837646484375) Some("=BETA.DIST(A4,B4,C4,D4,E4,F4)") s0
+cell 0 3 11 Number(2.079316198293284e-10) Some("=GAMMA.DIST(A4,B4,C4,D4)") s0
+cell 0 4 0 Number(10.0) None s0
+cell 0 4 1 Number(9.0) None s0
+cell 0 4 2 Number(2.0) None s0
+cell 0 4 3 Bool(true) None s0
+cell 0 4 6 Error(Num) Some("=BETA.DIST(A5,B5,C5,D5)") s0
+cell 0 4 11 Number(0.06809363472184855) Some("=GAMMA.DIST(A5,B5,C5,D5)") s0
+cell 0 5 0 Number(10.0) None s0
+cell 0 5 1 Number(9.0) None s0
+cell 0 5 2 Number(2.0) None s0
+cell 0 5 3 Bool(false) None s0
+cell 0 5 6 Error(Num) Some("=BETA.DIST(A6,B6,C6,D6)") s0
+cell 0 5 11 Number(0.032639019674079374) Some("=GAMMA.DIST(A6,B6,C6,D6)") s0
+sheet 1 Sheet1 Visible
+cell 1 0 0 String("x") None s0
+cell 1 0 1 String("GAMMA") None s0
+cell 1 0 2 String("GAMMALN") None s0
+cell 1 0 3 String("GAMMALN.PRECISE") None s0
+cell 1 1 0 Number(-3.0) None s0
+cell 1 1 1 Error(Num) Some("=GAMMA(A2)") s0
+cell 1 1 2 Error(Num) Some("=GAMMALN(A2)") s0
+cell 1 1 3 Error(Num) Some("=GAMMALN.PRECISE(A2)") s0
+cell 1 2 0 Number(-2.0) None s0
+cell 1 2 1 Error(Num) Some("=GAMMA(A3)") s0
+cell 1 2 2 Error(Num) Some("=GAMMALN(A3)") s0
+cell 1 2 3 Error(Num) Some("=GAMMALN.PRECISE(A3)") s0
+cell 1 3 0 Number(-3.2) None s0
+cell 1 3 1 Number(0.6890564120059791) Some("=GAMMA(A4)") s0
+cell 1 3 2 Error(Num) Some("=GAMMALN(A4)") s0
+cell 1 3 3 Error(Num) Some("=GAMMALN.PRECISE(A4)") s0
+cell 1 4 0 Number(2.0) None s0
+cell 1 4 1 Number(1.0) Some("=GAMMA(A5)") s0
+cell 1 4 2 Number(0.0) Some("=GAMMALN(A5)") s0
+cell 1 4 3 Number(0.0) Some("=GAMMALN.PRECISE(A5)") s0
+cell 1 5 0 Number(5.0) None s0
+cell 1 5 1 Number(24.0) Some("=GAMMA(A6)") s0
+cell 1 5 2 Number(3.1780538303479458) Some("=GAMMALN(A6)") s0
+cell 1 5 3 Number(3.1780538303479458) Some("=GAMMALN.PRECISE(A6)") s0
+cell 1 6 0 Number(6.0) None s0
+cell 1 6 1 Number(120.0) Some("=GAMMA(A7)") s0
+cell 1 6 2 Number(4.787491742782046) Some("=GAMMALN(A7)") s0
+cell 1 6 3 Number(4.787491742782046) Some("=GAMMALN.PRECISE(A7)") s0
+cell 1 7 0 Number(1.0) None s0
+cell 1 7 1 Number(1.0) Some("=GAMMA(A8)") s0
+cell 1 7 2 Number(0.0) Some("=GAMMALN(A8)") s0
+cell 1 7 3 Number(0.0) Some("=GAMMALN.PRECISE(A8)") s0
+cell 1 8 0 Number(0.0) None s0
+cell 1 8 1 Error(Num) Some("=GAMMA(A9)") s0
+cell 1 8 2 Error(Num) Some("=GAMMALN(A9)") s0
+cell 1 8 3 Error(Num) Some("=GAMMALN.PRECISE(A9)") s0
+cell 1 9 0 Number(100.0) None s0
+cell 1 9 1 Number(9.332621544394421e155) Some("=GAMMA(A10)") s0
+cell 1 9 2 Number(359.1342053695754) Some("=GAMMALN(A10)") s0
+cell 1 9 3 Number(359.1342053695754) Some("=GAMMALN.PRECISE(A10)") s0
+cell 1 10 0 Number(23.4) None s0
+cell 1 10 1 Number(3.91912153053999e21) Some("=GAMMA(A11)") s0
+cell 1 10 2 Number(49.720154482211285) Some("=GAMMALN(A11)") s0
+cell 1 10 3 Number(49.720154482211285) Some("=GAMMALN.PRECISE(A11)") s0
+cell 1 11 0 Number(2.22) None s0
+cell 1 11 1 Number(1.113989255962702) Some("=GAMMA(A12)") s0
+cell 1 11 2 Number(0.10794749690086498) Some("=GAMMALN(A12)") s0
+cell 1 11 3 Number(0.10794749690086498) Some("=GAMMALN.PRECISE(A12)") s0
+cell 1 12 0 Number(-18.1111) None s0
+cell 1 12 1 Number(-1.0372074185215364e-15) Some("=GAMMA(A13)") s0
+cell 1 12 2 Error(Num) Some("=GAMMALN(A13)") s0
+cell 1 12 3 Error(Num) Some("=GAMMALN.PRECISE(A13)") s0

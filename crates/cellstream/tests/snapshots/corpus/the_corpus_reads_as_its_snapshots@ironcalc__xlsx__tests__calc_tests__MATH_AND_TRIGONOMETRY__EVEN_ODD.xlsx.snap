@@ -1,0 +1,182 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/EVEN_ODD.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1433528240 })
+property modified Some(Timestamp { seconds: 1762471079 })
+sheet 0 EVEN_ODD Visible
+width 0 0 116
+width 0 1..=2 110
+width 0 3 326
+width 0 7 94
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Number") None s0
+cell 0 0 1 String("EVEN") None s0
+cell 0 0 2 String("ODD") None s0
+cell 0 0 3 String("NOTES") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(1.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 1 Number(2.0) Some("=EVEN(A2)") s2
+cell 0 1 2 Number(1.0) Some("=ODD(A2)") s2
+cell 0 1 5 Number(1.75) None s1
+cell 0 2 0 Number(2.0) None s1
+cell 0 2 1 Number(2.0) Some("=EVEN(A3)") s2
+cell 0 2 2 Number(3.0) Some("=ODD(A3)") s2
+cell 0 3 0 Number(3.0) None s1
+cell 0 3 1 Number(4.0) Some("=EVEN(A4)") s2
+cell 0 3 2 Number(3.0) Some("=ODD(A4)") s2
+cell 0 4 0 Number(3.4) None s1
+cell 0 4 1 Number(4.0) Some("=EVEN(A5)") s2
+cell 0 4 2 Number(5.0) Some("=ODD(A5)") s2
+cell 0 5 0 Number(3.5) None s1
+cell 0 5 1 Number(4.0) Some("=EVEN(A6)") s2
+cell 0 5 2 Number(5.0) Some("=ODD(A6)") s2
+cell 0 6 0 Number(-3.0) None s1
+cell 0 6 1 Number(-4.0) Some("=EVEN(A7)") s2
+cell 0 6 2 Number(-3.0) Some("=ODD(A7)") s2
+cell 0 7 0 Number(-2.1) None s1
+cell 0 7 1 Number(-4.0) Some("=EVEN(A8)") s2
+cell 0 7 2 Number(-3.0) Some("=ODD(A8)") s2
+cell 0 8 0 Number(5.0) None s1
+cell 0 8 1 Number(6.0) Some("=EVEN(A9)") s2
+cell 0 8 2 Number(5.0) Some("=ODD(A9)") s2
+cell 0 9 1 Number(0.0) Some("=EVEN(A10)") s2
+cell 0 9 2 Number(1.0) Some("=ODD(A10)") s2
+cell 0 10 0 Number(-0.3) None s1
+cell 0 10 1 Number(-2.0) Some("=EVEN(A11)") s2
+cell 0 10 2 Number(-1.0) Some("=ODD(A11)") s2
+cell 0 11 0 Number(-0.7) None s1
+cell 0 11 1 Number(-2.0) Some("=EVEN(A12)") s2
+cell 0 11 2 Number(-1.0) Some("=ODD(A12)") s2
+cell 0 12 0 Number(-1.2) None s1
+cell 0 12 1 Number(-2.0) Some("=EVEN(A13)") s2
+cell 0 12 2 Number(-3.0) Some("=ODD(A13)") s2
+cell 0 13 0 Number(-1.7) None s1
+cell 0 13 1 Number(-2.0) Some("=EVEN(A14)") s2
+cell 0 13 2 Number(-3.0) Some("=ODD(A14)") s2
+cell 0 14 0 Number(5.6) None s1
+cell 0 14 1 Number(6.0) Some("=EVEN(A15)") s2
+cell 0 14 2 Number(7.0) Some("=ODD(A15)") s2
+cell 0 15 0 Number(5.5) None s1
+cell 0 15 1 Number(6.0) Some("=EVEN(A16)") s2
+cell 0 15 2 Number(7.0) Some("=ODD(A16)") s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 15 3 Empty None s3
+cell 0 16 0 Number(6.4) None s1
+cell 0 16 1 Number(8.0) Some("=EVEN(A17)") s2
+cell 0 16 2 Number(7.0) Some("=ODD(A17)") s2
+cell 0 16 3 Empty None s3
+cell 0 17 0 Number(6.5) None s1
+cell 0 17 1 Number(8.0) Some("=EVEN(A18)") s2
+cell 0 17 2 Number(7.0) Some("=ODD(A18)") s2
+cell 0 17 3 Empty None s3
+cell 0 18 0 Number(6.6) None s1
+cell 0 18 1 Number(8.0) Some("=EVEN(A19)") s2
+cell 0 18 2 Number(7.0) Some("=ODD(A19)") s2
+cell 0 18 3 Empty None s3
+cell 0 19 0 Number(-2.0) None s1
+cell 0 19 1 Number(-2.0) Some("=EVEN(A20)") s2
+cell 0 19 2 Number(-3.0) Some("=ODD(A20)") s2
+cell 0 19 3 Empty None s3
+cell 0 20 0 Number(2.9) None s1
+cell 0 20 1 Number(4.0) Some("=EVEN(A21)") s2
+cell 0 20 2 Number(3.0) Some("=ODD(A21)") s2
+cell 0 21 0 Number(-1.0) None s1
+cell 0 21 1 Number(-2.0) Some("=EVEN(A22)") s2
+cell 0 21 2 Number(-1.0) Some("=ODD(A22)") s2
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000000000") }
+cell 0 22 0 Number(10.0000000001) None s4
+cell 0 22 1 Number(12.0) Some("=EVEN(A23)") s2
+cell 0 22 2 Number(11.0) Some("=ODD(A23)") s2
+cell 0 22 3 String("Precision check") None s1
+cell 0 23 0 Number(-10.0000000001) None s4
+cell 0 23 1 Number(-12.0) Some("=EVEN(A24)") s2
+cell 0 23 2 Number(-11.0) Some("=ODD(A24)") s2
+cell 0 23 3 String("Precision check") None s1
+style 5 Style { font: Font { name: Some("Aptos Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0E+00") }
+cell 0 24 0 Number(10000000000.0) None s5
+cell 0 24 1 Number(10000000000.0) Some("=EVEN(A25)") s2
+cell 0 24 2 Number(10000000001.0) Some("=ODD(A25)") s2
+cell 0 24 3 String("Very large number") None s1
+cell 0 25 0 Number(-10000000000.0) None s5
+cell 0 25 1 Number(-10000000000.0) Some("=EVEN(A26)") s2
+cell 0 25 2 Number(-10000000001.0) Some("=ODD(A26)") s2
+cell 0 25 3 String("Very large negative number") None s1
+style 6 Style { font: Font { name: Some("Aptos Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 26 0 Number(1e-10) None s6
+cell 0 26 1 Number(2.0) Some("=EVEN(A27)") s2
+cell 0 26 2 Number(1.0) Some("=ODD(A27)") s2
+cell 0 26 3 String("Very small number") None s1
+style 7 Style { font: Font { name: Some("Aptos Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 27 0 Number(1e307) None s7
+style 8 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 27 1 Number(1e307) Some("=EVEN(A28)") s8
+cell 0 27 2 Number(1e307) Some("=ODD(A28)") s8
+cell 0 27 3 String("VERY large number") None s1
+cell 0 28 0 Number(3.141592653589793) Some("=PI()") s6
+cell 0 28 1 Number(4.0) Some("=EVEN(A29)") s2
+cell 0 28 2 Number(5.0) Some("=ODD(A29)") s2
+cell 0 28 3 String("Number is periodic (from formula)") None s1
+cell 0 29 0 Number(0.0) None s6
+cell 0 29 1 Number(0.0) Some("=EVEN(A30)") s2
+cell 0 29 2 Number(1.0) Some("=ODD(A30)") s2
+cell 0 29 3 String("Number is 0") None s1
+cell 0 30 0 String("eight") None s1
+cell 0 30 1 Error(Value) Some("=EVEN(A31)") s2
+cell 0 30 2 Error(Value) Some("=ODD(A31)") s2
+cell 0 30 3 String("Non-numeric string") None s1
+cell 0 31 0 String("16") None s1
+cell 0 31 1 Number(16.0) Some("=EVEN(A32)") s2
+cell 0 31 2 Number(17.0) Some("=ODD(A32)") s2
+cell 0 31 3 String("Numeric string") None s1
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 32 0 Date(Date { year: 2025, month: 7, day: 16 }) None s9
+cell 0 32 1 Number(45854.0) Some("=EVEN(A33)") s2
+cell 0 32 2 Number(45855.0) Some("=ODD(A33)") s2
+cell 0 32 3 String("Date") None s1
+cell 0 33 0 Empty None s9
+cell 0 33 1 Number(0.0) Some("=EVEN(A34)") s2
+cell 0 33 2 Number(1.0) Some("=ODD(A34)") s2
+cell 0 33 3 String("Empty state") None s1
+cell 0 34 0 Error(Div0) Some("=1/0") s9
+cell 0 34 1 Error(Div0) Some("=EVEN(A35)") s2
+cell 0 34 2 Error(Div0) Some("=ODD(A35)") s2
+cell 0 34 3 String("Correct Error propagation") None s1
+cell 0 35 0 Error(Na) Some("=NA()") s1
+cell 0 35 1 Error(Na) Some("=EVEN(A36)") s2
+cell 0 35 2 Error(Na) Some("=ODD(A36)") s2
+cell 0 35 3 String("Correct Error propagation") None s1
+cell 0 36 0 Bool(true) None s1
+cell 0 36 1 Number(2.0) Some("=EVEN(A37)") s2
+cell 0 36 2 Number(1.0) Some("=ODD(A37)") s2
+cell 0 36 3 String("Boolean") None s1
+cell 0 36 5 Number(2.0) None s1
+cell 0 37 0 Bool(false) None s1
+cell 0 37 1 Number(0.0) Some("=EVEN(A38)") s2
+cell 0 37 2 Number(1.0) Some("=ODD(A38)") s2
+cell 0 37 3 String("Boolean") None s1
+cell 0 37 5 Number(3.0) None s1
+cell 0 38 0 Number(4.0) Some("=F37:F41") s1
+cell 0 38 1 Number(4.0) Some("=EVEN(A39)") s2
+cell 0 38 2 Number(5.0) Some("=ODD(A39)") s2
+cell 0 38 3 String("Implicit intersection") None s1
+cell 0 38 5 Number(4.0) None s1
+cell 0 39 0 Number(0.006249999999999999) Some("=1.05*(0.0284+0.0046)-0.0284") s1
+cell 0 39 1 Number(2.0) Some("=EVEN(A40)") s2
+cell 0 39 2 Number(1.0) Some("=ODD(A40)") s2
+cell 0 39 3 String("Result from a formula") None s1
+cell 0 39 5 Number(5.0) None s1
+cell 0 40 0 Number(1.75) Some("=F2") s1
+cell 0 40 1 Number(2.0) Some("=EVEN(A41)") s2
+cell 0 40 2 Number(3.0) Some("=ODD(A41)") s2
+cell 0 40 3 String("Referenced cell") None s1
+cell 0 41 0 Number(3.0) None s1
+cell 0 41 1 Number(4.0) Some("=EVEN(ODD(A42))") s2
+cell 0 41 3 String("Nested EVEN/ODD formula") None s1

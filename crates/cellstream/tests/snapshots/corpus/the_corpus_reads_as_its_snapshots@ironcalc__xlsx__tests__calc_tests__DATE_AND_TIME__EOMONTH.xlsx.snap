@@ -1,0 +1,225 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EOMONTH.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1680868767 })
+property modified Some(Timestamp { seconds: 1794495332 })
+sheet 0 EOMONTH Visible
+width 0 0 80
+width 0 3 275
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("date") None s0
+cell 0 0 1 String("months") None s0
+cell 0 0 2 String("EOMONTH") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 1 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Number(7.0) None s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 1 2 Date(Date { year: 2023, month: 10, day: 31 }) Some("=EOMONTH(A2,B2)") s3
+cell 0 2 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 2 1 Number(3.0) None s2
+cell 0 2 2 Date(Date { year: 2023, month: 6, day: 30 }) Some("=EOMONTH(A3,B3)") s3
+cell 0 3 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 3 1 Number(-7.0) None s2
+cell 0 3 2 Date(Date { year: 2022, month: 8, day: 31 }) Some("=EOMONTH(A4,B4)") s3
+cell 0 4 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 4 1 Number(-123.0) None s2
+cell 0 4 2 Date(Date { year: 2012, month: 12, day: 31 }) Some("=EOMONTH(A5,B5)") s3
+cell 0 5 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 5 1 Number(123.0) None s2
+cell 0 5 2 Date(Date { year: 2033, month: 6, day: 30 }) Some("=EOMONTH(A6,B6)") s3
+cell 0 6 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 6 1 Number(4.5) None s2
+cell 0 6 2 Date(Date { year: 2023, month: 7, day: 31 }) Some("=EOMONTH(A7,B7)") s3
+cell 0 7 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 7 1 Number(-4.7) None s2
+cell 0 7 2 Date(Date { year: 2022, month: 11, day: 30 }) Some("=EOMONTH(A8,B8)") s3
+cell 0 8 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 8 1 Number(-4.2) None s2
+cell 0 8 2 Date(Date { year: 2022, month: 11, day: 30 }) Some("=EOMONTH(A9,B9)") s3
+cell 0 9 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 9 1 Number(77.8) None s2
+cell 0 9 2 Date(Date { year: 2029, month: 8, day: 31 }) Some("=EOMONTH(A10,B10)") s3
+cell 0 10 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 10 1 Bool(true) None s2
+cell 0 10 2 Error(Value) Some("=EOMONTH(A11,B11)") s3
+cell 0 11 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 11 1 Bool(false) None s2
+cell 0 11 2 Error(Value) Some("=EOMONTH(A12,B12)") s3
+cell 0 12 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 12 1 Number(0.0) None s2
+cell 0 12 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A13,B13)") s3
+cell 0 13 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 13 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A14,B14)") s3
+cell 0 14 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 14 1 String("2") None s2
+cell 0 14 2 Date(Date { year: 2023, month: 5, day: 31 }) Some("=EOMONTH(A15,B15)") s3
+cell 0 15 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 15 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A16,B16)") s3
+cell 0 16 0 Date(Date { year: 1957, month: 3, day: 2 }) Some("=DATE(1957,3,2)") s1
+cell 0 16 1 Number(1230.0) None s2
+cell 0 16 2 Date(Date { year: 2059, month: 9, day: 30 }) Some("=EOMONTH(A17,B17)") s3
+cell 0 17 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 17 1 Number(-1240.333) None s2
+cell 0 17 2 Date(Date { year: 1919, month: 11, day: 30 }) Some("=EOMONTH(A18,B18)") s3
+cell 0 18 0 Date(Date { year: 2023, month: 11, day: 1 }) Some("=DATE(2023,11,1)") s1
+cell 0 18 1 Number(1.0) None s2
+cell 0 18 2 Date(Date { year: 2023, month: 12, day: 31 }) Some("=EOMONTH(A19,B19)") s3
+cell 0 19 0 Date(Date { year: 2023, month: 11, day: 30 }) Some("=DATE(2023,11,30)") s1
+cell 0 19 1 Number(1.0) None s2
+cell 0 19 2 Date(Date { year: 2023, month: 12, day: 31 }) Some("=EOMONTH(A20,B20)") s3
+cell 0 20 0 Date(Date { year: 2023, month: 11, day: 1 }) Some("=DATE(2023,11,1)") s1
+cell 0 20 1 Number(2.0) None s2
+cell 0 20 2 Date(Date { year: 2024, month: 1, day: 31 }) Some("=EOMONTH(A21,B21)") s3
+cell 0 22 0 Date(Date { year: 2025, month: 1, day: 31 }) Some("=DATE(2025,1,31)") s1
+cell 0 22 1 Number(0.0) None s2
+cell 0 22 2 Date(Date { year: 2025, month: 1, day: 31 }) Some("=EOMONTH(A23,B23)") s3
+cell 0 22 3 String("Start on last day of a 31-day month") None s1
+cell 0 23 0 Date(Date { year: 2025, month: 1, day: 1 }) Some("=DATE(2025,1,1)") s1
+cell 0 23 1 Number(0.0) None s2
+cell 0 23 2 Date(Date { year: 2025, month: 1, day: 31 }) Some("=EOMONTH(A24,B24)") s3
+cell 0 23 3 String("Start on first day of the month") None s1
+cell 0 24 0 Date(Date { year: 2025, month: 1, day: 15 }) Some("=DATE(2025,1,15)") s1
+cell 0 24 1 Number(0.0) None s2
+cell 0 24 2 Date(Date { year: 2025, month: 1, day: 31 }) Some("=EOMONTH(A25,B25)") s3
+cell 0 24 3 String("Start mid-month") None s1
+cell 0 25 0 Date(Date { year: 2024, month: 2, day: 29 }) Some("=DATE(2024,2,29)") s1
+cell 0 25 1 Number(0.0) None s2
+cell 0 25 2 Date(Date { year: 2024, month: 2, day: 29 }) Some("=EOMONTH(A26,B26)") s3
+cell 0 25 3 String("Start on a leap day") None s1
+cell 0 26 0 Date(Date { year: 2024, month: 2, day: 29 }) Some("=DATE(2024,2,29)") s1
+cell 0 26 1 Number(12.0) None s2
+cell 0 26 2 Date(Date { year: 2025, month: 2, day: 28 }) Some("=EOMONTH(A27,B27)") s3
+cell 0 26 3 String("Leap day plus twelve months") None s1
+cell 0 27 0 Date(Date { year: 2024, month: 1, day: 31 }) Some("=DATE(2024,1,31)") s1
+cell 0 27 1 Number(1.0) None s2
+cell 0 27 2 Date(Date { year: 2024, month: 2, day: 29 }) Some("=EOMONTH(A28,B28)") s3
+cell 0 27 3 String("31-day month into February, leap year") None s1
+cell 0 28 0 Date(Date { year: 2025, month: 1, day: 31 }) Some("=DATE(2025,1,31)") s1
+cell 0 28 1 Number(1.0) None s2
+cell 0 28 2 Date(Date { year: 2025, month: 2, day: 28 }) Some("=EOMONTH(A29,B29)") s3
+cell 0 28 3 String("31-day month into February, non-leap year") None s1
+cell 0 29 0 Date(Date { year: 2025, month: 3, day: 31 }) Some("=DATE(2025,3,31)") s1
+cell 0 29 1 Number(-1.0) None s2
+cell 0 29 2 Date(Date { year: 2025, month: 2, day: 28 }) Some("=EOMONTH(A30,B30)") s3
+cell 0 29 3 String("31-day month back into February") None s1
+cell 0 30 0 Date(Date { year: 2025, month: 12, day: 31 }) Some("=DATE(2025,12,31)") s1
+cell 0 30 1 Number(1.0) None s2
+cell 0 30 2 Date(Date { year: 2026, month: 1, day: 31 }) Some("=EOMONTH(A31,B31)") s3
+cell 0 30 3 String("Crossing the year boundary forward") None s1
+cell 0 31 0 Date(Date { year: 2025, month: 1, day: 1 }) Some("=DATE(2025,1,1)") s1
+cell 0 31 1 Number(-1.0) None s2
+cell 0 31 2 Date(Date { year: 2024, month: 12, day: 31 }) Some("=EOMONTH(A32,B32)") s3
+cell 0 31 3 String("Crossing the year boundary backward") None s1
+cell 0 32 0 Date(Date { year: 9999, month: 12, day: 31 }) Some("=DATE(9999,12,31)") s1
+cell 0 32 1 Number(0.0) None s2
+cell 0 32 2 Date(Date { year: 9999, month: 12, day: 31 }) Some("=EOMONTH(A33,B33)") s3
+cell 0 32 3 String("Maximum date, zero offset") None s1
+cell 0 33 0 Date(Date { year: 9999, month: 12, day: 31 }) Some("=DATE(9999,12,31)") s1
+cell 0 33 1 Number(-1.0) None s2
+cell 0 33 2 Date(Date { year: 9999, month: 11, day: 30 }) Some("=EOMONTH(A34,B34)") s3
+cell 0 33 3 String("Maximum date stepped back one month") None s1
+cell 0 34 0 Date(Date { year: 9999, month: 12, day: 31 }) Some("=DATE(9999,12,31)") s1
+cell 0 34 1 Number(0.0) None s2
+cell 0 34 2 Date(Date { year: 9999, month: 12, day: 31 }) Some("=EOMONTH(A35,B35)") s3
+cell 0 34 3 String("Maximum serial as a raw number") None s1
+cell 0 35 0 Number(2958466.0) None s2
+cell 0 35 1 Number(0.0) None s2
+cell 0 35 2 Error(Num) Some("=EOMONTH(A36,B36)") s3
+cell 0 35 3 String("Serial beyond the maximum date") None s1
+cell 0 36 0 Number(-1.0) None s2
+cell 0 36 1 Number(0.0) None s2
+cell 0 36 2 Error(Num) Some("=EOMONTH(A37,B37)") s3
+cell 0 36 3 String("Negative date serial") None s1
+cell 0 37 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 37 1 Number(0.9999999) None s2
+cell 0 37 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A38,B38)") s3
+cell 0 37 3 String("Months fraction just under one") None s1
+cell 0 38 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 38 1 Number(-0.9999999) None s2
+cell 0 38 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A39,B39)") s3
+cell 0 38 3 String("Months fraction just above minus one") None s1
+cell 0 39 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 39 1 Number(1e-7) None s2
+cell 0 39 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A40,B40)") s3
+cell 0 39 3 String("Months extremely small positive") None s1
+cell 0 40 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 40 1 Number(-1e-7) None s2
+cell 0 40 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A41,B41)") s3
+cell 0 40 3 String("Months extremely small negative") None s1
+cell 0 41 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 41 1 Number(0.5) None s2
+cell 0 41 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A42,B42)") s3
+cell 0 41 3 String("Months at the half-month midpoint") None s1
+cell 0 42 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 42 1 Number(-0.5) None s2
+cell 0 42 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A43,B43)") s3
+cell 0 42 3 String("Negative months at the midpoint") None s1
+cell 0 43 0 Number(44987.0) Some("=DATE(2023,3,2)") s2
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 43 1 String("abc") None s4
+cell 0 43 2 Error(Value) Some("=EOMONTH(A44,B44)") s3
+cell 0 43 3 String("Months as non-numeric text") None s1
+cell 0 44 0 Number(44987.0) Some("=DATE(2023,3,2)") s2
+cell 0 44 1 String("-3") None s4
+cell 0 44 2 Date(Date { year: 2022, month: 12, day: 31 }) Some("=EOMONTH(A45,B45)") s3
+cell 0 44 3 String("Months as negative numeric text") None s1
+cell 0 45 0 Number(44987.0) Some("=DATE(2023,3,2)") s2
+cell 0 45 1 String("3.7") None s4
+cell 0 45 2 Date(Date { year: 2023, month: 6, day: 30 }) Some("=EOMONTH(A46,B46)") s3
+cell 0 45 3 String("Months as fractional numeric text") None s1
+cell 0 46 0 String("abc") None s4
+cell 0 46 1 Number(1.0) None s4
+cell 0 46 2 Error(Value) Some("=EOMONTH(A47,B47)") s3
+cell 0 46 3 String("Date as non-numeric text") None s1
+cell 0 47 0 String("2025-06-15") None s4
+cell 0 47 1 Number(1.0) None s4
+cell 0 47 2 Date(Date { year: 2025, month: 7, day: 31 }) Some("=EOMONTH(A48,B48)") s3
+cell 0 47 3 String("Date as an ISO text string") None s1
+cell 0 48 0 String("44987") None s4
+cell 0 48 1 Number(1.0) None s4
+cell 0 48 2 Date(Date { year: 2023, month: 4, day: 30 }) Some("=EOMONTH(A49,B49)") s3
+cell 0 48 3 String("Date as numeric text") None s1
+cell 0 49 0 Bool(true) None s1
+cell 0 49 1 Number(1.0) None s2
+cell 0 49 2 Error(Value) Some("=EOMONTH(A50,B50)") s3
+cell 0 49 3 String("Date as boolean TRUE") None s1
+cell 0 50 0 DateTime(DateTime { date: Date { year: 2023, month: 3, day: 2 }, hour: 23, minute: 59, second: 59, microsecond: 991360 }) Some("=DATE(2023,3,2)+0.9999999") s1
+cell 0 50 1 Number(1.0) None s2
+cell 0 50 2 Date(Date { year: 2023, month: 4, day: 30 }) Some("=EOMONTH(A51,B51)") s3
+cell 0 50 3 String("Date with a near-full-day time fraction") None s1
+cell 0 51 0 DateTime(DateTime { date: Date { year: 2023, month: 3, day: 2 }, hour: 12, minute: 0, second: 0, microsecond: 0 }) Some("=DATE(2023,3,2)+0.5") s1
+cell 0 51 1 Number(0.0) None s2
+cell 0 51 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A52,B52)") s3
+cell 0 51 3 String("Date with a half-day time fraction") None s1
+cell 0 52 0 Error(Div0) Some("=1/0") s1
+cell 0 52 1 Number(1.0) None s2
+cell 0 52 2 Error(Div0) Some("=EOMONTH(A53,B53)") s3
+cell 0 52 3 String("Error propagation in date") None s1
+cell 0 53 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 53 1 Error(Div0) Some("=1/0") s2
+cell 0 53 2 Error(Div0) Some("=EOMONTH(A54,B54)") s3
+cell 0 53 3 String("Error propagation in months") None s1
+cell 0 54 0 Error(Na) Some("=NA()") s1
+cell 0 54 1 Number(1.0) None s2
+cell 0 54 2 Error(Na) Some("=EOMONTH(A55,B55)") s3
+cell 0 54 3 String("Error propagation, #N/A in date") None s1
+cell 0 55 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 55 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A56,B56)") s3
+cell 0 55 3 String("Blank month") None s1
+cell 0 56 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
+cell 0 56 2 Date(Date { year: 2023, month: 3, day: 31 }) Some("=EOMONTH(A57,B57)") s3
+cell 0 56 3 String("Omitted month") None s1
+sheet 1 issue_1388 Visible
+width 1 0 80
+width 1 1..=2 75
+width 1 3 275
+cell 1 0 0 String("date") None s0
+… 24 more lines, 23 Cells, sha256 b1d27390472650cc324bb986640271c6063da050ae211d26953da5f692ae8d13

@@ -1,0 +1,93 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/DROP_TAKE.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1777966723 })
+property modified Some(Timestamp { seconds: 1777972712 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Weekdays") None s0
+cell 0 1 0 String("Monday") None s0
+cell 0 1 1 String("Wednesday") Some("=DROP(A2:A8,2)") s0
+cell 0 1 2 Error(Calc) Some("=DROP(A2:A8,-7)") s0
+cell 0 1 3 String("Thursday") Some("=DROP(A2:A8,3.4)") s0
+cell 0 1 4 Error(Calc) Some("=DROP(A2:A8,1200)") s0
+cell 0 1 5 Error(Calc) Some("=DROP(A2:A8,7)") s0
+cell 0 1 6 String("Sunday") Some("=DROP(A2:A8,6.2)") s0
+cell 0 1 8 Error(Calc) Some("=DROP(A2:A8,1,1)") s0
+cell 0 1 10 String("Monday") Some("=TAKE($A$2:$A$8, 2)") s0
+cell 0 1 11 Error(Calc) Some("=TAKE($A$2:$A$8, 0)") s0
+cell 0 1 12 String("Monday") Some("=TAKE($A$2:$A$8, 1)") s0
+cell 0 1 14 String("Monday") Some("=DROP(A2:A8,-2)") s0
+cell 0 1 15 String("Friday") Some("=TAKE(A2:A8,-3)") s0
+cell 0 2 0 String("Tuesday") None s0
+cell 0 2 1 String("Thursday") None s0
+cell 0 2 3 String("Friday") None s0
+cell 0 2 10 String("Tuesday") None s0
+cell 0 2 14 String("Tuesday") None s0
+cell 0 2 15 String("Saturday") None s0
+cell 0 3 0 String("Wednesday") None s0
+cell 0 3 1 String("Friday") None s0
+cell 0 3 3 String("Saturday") None s0
+cell 0 3 14 String("Wednesday") None s0
+cell 0 3 15 String("Sunday") None s0
+cell 0 4 0 String("Thursday") None s0
+cell 0 4 1 String("Saturday") None s0
+cell 0 4 3 String("Sunday") None s0
+cell 0 4 14 String("Thursday") None s0
+cell 0 5 0 String("Friday") None s0
+cell 0 5 1 String("Sunday") None s0
+cell 0 5 14 String("Friday") None s0
+cell 0 6 0 String("Saturday") None s0
+cell 0 7 0 String("Sunday") None s0
+cell 0 12 0 String("January") None s0
+cell 0 12 1 String("February") None s0
+cell 0 12 2 String("March") None s0
+cell 0 12 3 String("April") None s0
+cell 0 12 4 String("May") None s0
+cell 0 12 5 String("June") None s0
+cell 0 12 6 String("July") None s0
+cell 0 12 7 String("August") None s0
+cell 0 12 8 String("September") None s0
+cell 0 12 12 String("January") Some("=TAKE(A13:I16,3,2)") s0
+cell 0 12 13 String("February") None s0
+cell 0 13 0 String("January") None s0
+cell 0 13 1 String("February") None s0
+cell 0 13 2 String("March") None s0
+cell 0 13 3 String("April") None s0
+cell 0 13 4 String("May") None s0
+cell 0 13 5 String("June") None s0
+cell 0 13 6 String("July") None s0
+cell 0 13 7 String("August") None s0
+cell 0 13 8 String("September") None s0
+cell 0 13 12 String("January") None s0
+cell 0 13 13 String("February") None s0
+cell 0 14 0 String("January") None s0
+cell 0 14 1 String("February") None s0
+cell 0 14 2 String("March") None s0
+cell 0 14 3 String("April") None s0
+cell 0 14 4 String("May") None s0
+cell 0 14 5 String("June") None s0
+cell 0 14 6 String("July") None s0
+cell 0 14 7 String("August") None s0
+cell 0 14 8 String("September") None s0
+cell 0 14 12 String("January") None s0
+cell 0 14 13 String("February") None s0
+cell 0 15 0 String("January") None s0
+cell 0 15 1 String("February") None s0
+cell 0 15 2 String("March") None s0
+cell 0 15 3 String("April") None s0
+cell 0 15 4 String("May") None s0
+cell 0 15 5 String("June") None s0
+cell 0 15 6 String("July") None s0
+cell 0 15 7 String("August") None s0
+cell 0 15 8 String("September") None s0
+cell 0 18 12 String("July") Some("=DROP(A13:I16, 3,6)") s0
+cell 0 18 13 String("August") None s0
+cell 0 18 14 String("September") None s0

@@ -1,0 +1,92 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/link_test.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1785502280 })
+property modified Some(Timestamp { seconds: 1785920270 })
+sheet 0 Sheet1 Visible
+width 0 0 247
+width 0 1 211
+width 0 2 553
+width 0 3 453
+width 0 4 77
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 217, g: 225, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Link Type") None s0
+cell 0 0 1 String("Link") None s0
+cell 0 0 2 String("Notes") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("1. Web URL (http)") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 70, g: 120, b: 134 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("http://www.ironcalc.com") None s2
+cell 0 1 2 String("Standard web hyperlink, display = address") None s1
+cell 0 2 0 String("2. Web URL (https, with display text)") None s1
+cell 0 2 1 String("Microsoft (display text)") None s2
+cell 0 2 2 String("Web hyperlink with friendly display text") None s1
+cell 0 3 0 String("3. Web URL with ScreenTip") None s1
+cell 0 3 1 String("Hover me for a ScreenTip") None s2
+cell 0 3 2 String("Hyperlink carrying a ScreenTip (hover tooltip)") None s1
+cell 0 4 0 String("4. FTP URL") None s1
+cell 0 4 1 String("ftp://ftp.gnu.org/") None s2
+cell 0 4 2 String("FTP protocol hyperlink") None s1
+cell 0 5 0 String("5. Email (mailto)") None s1
+cell 0 5 1 String("someone@example.com") None s2
+cell 0 5 2 String("Email hyperlink") None s1
+cell 0 6 0 String("6. Email with subject + body") None s1
+cell 0 6 1 String("Email with subject + body") None s2
+cell 0 6 2 String("mailto with ?subject= and &body=") None s1
+cell 0 7 0 String("7. Local file path") None s1
+cell 0 7 1 String("C:\\Temp\\test.xlsx (local file)") None s2
+cell 0 7 2 String("Link to a file on disk") None s1
+cell 0 8 0 String("8. UNC network path") None s1
+cell 0 8 1 String("\\\\server\\share\\report.xlsx (UNC)") None s2
+cell 0 8 2 String("Link to a file on a network share") None s1
+cell 0 9 0 String("9. Place in this document (same sheet)") None s1
+cell 0 9 1 String("Jump to A30 (this sheet)") None s2
+cell 0 9 2 String("Internal link -> A30 on this sheet") None s1
+cell 0 10 0 String("10. Place in this document (other sheet)") None s1
+cell 0 10 1 String("Jump to Target!A1") None s2
+cell 0 10 2 String("Internal link -> another worksheet") None s1
+cell 0 11 0 String("11. Place in this document (defined name)") None s1
+cell 0 11 1 String("Jump to defined name NamedTarget") None s2
+cell 0 11 2 String("Internal link -> defined name") None s1
+cell 0 12 0 String("12. HYPERLINK() - web") None s1
+cell 0 12 2 String("HYPERLINK() cannot be written by this add-in - copy text from column D and add a leading = sign") None s1
+cell 0 12 3 String("Example via HYPERLINK") Some("=HYPERLINK(\"https://www.example.com\",\"Example via HYPERLINK\")") s2
+cell 0 13 0 String("13. HYPERLINK() - internal anchor") None s1
+cell 0 13 3 String("Go to Target!A1") Some("=HYPERLINK(\"#Target!A1\",\"Go to Target!A1\")") s2
+cell 0 14 0 String("14. HYPERLINK() - mailto") None s1
+cell 0 14 3 String("Mail via HYPERLINK") Some("=HYPERLINK(\"mailto:test@example.com?subject=Test\",\"Mail via HYPERLINK\")") s2
+cell 0 15 0 String("15. HYPERLINK() - file") None s1
+cell 0 15 3 String("Open local file") Some("=HYPERLINK(\"C:\\Temp\\test.xlsx\",\"Open local file\")") s2
+cell 0 16 0 String("16. HYPERLINK() built from cell value") None s1
+cell 0 16 2 String("Domain lives in E21") None s1
+cell 0 16 3 Number(0.0) Some("=HYPERLINK(\"https://\"&E21,E21)") s2
+cell 0 16 4 String("example.org") None s1
+cell 0 17 0 String("17. Formula link - same sheet") None s1
+cell 0 17 1 Error(Ref) Some("=#REF!") s1
+cell 0 17 2 String("Reference to A1 on this sheet") None s1
+cell 0 18 0 String("18. Formula link - cross sheet") None s1
+cell 0 18 1 Number(12345.0) Some("=Target!B5") s1
+cell 0 18 2 String("Reference to Target!B5") None s1
+cell 0 19 0 String("19. Formula link - defined name") None s1
+cell 0 19 1 Number(12345.0) Some("=NamedTarget") s1
+cell 0 19 2 String("Defined name NamedTarget -> Target!B5") None s1
+cell 0 20 0 String("20. Formula link - external workbook") None s1
+cell 0 20 1 Error(Ref) None s1
+cell 0 20 2 String("External workbook ref (file absent -> #REF!)") None s1
+cell 0 21 0 String("21. Image with hyperlink (shape)") None s1
+cell 0 21 2 String("Shape/picture hyperlinks are not settable through the add-in API - add via right-click > Link") None s1
+cell 0 25 0 String("<-- internal link target (B14 points here)") None s1
+cell 0 28 1 String("hhh") None s2
+cell 0 29 1 String("ppppp") None s1
+cell 0 32 1 String("Vamos!!!") None s2
+sheet 1 Target Visible
+cell 1 0 0 String("Target sheet for internal link tests") None s1
+cell 1 4 0 String("Named range target (NamedTarget)") None s1
+cell 1 4 1 Number(12345.0) None s1

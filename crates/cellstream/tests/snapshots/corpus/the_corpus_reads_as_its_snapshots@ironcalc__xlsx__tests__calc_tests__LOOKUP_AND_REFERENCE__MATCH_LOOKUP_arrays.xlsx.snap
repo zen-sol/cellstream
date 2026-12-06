@@ -1,0 +1,228 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/MATCH_LOOKUP_arrays.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1782318095 })
+property modified Some(Timestamp { seconds: 1782318508 })
+sheet 0 MATCH Visible
+width 0 0 44
+width 0 1 175
+width 0 2 420
+width 0 3 70
+width 0 4 373
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 31, g: 78, b: 120 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("MATCH — array lookup ranges") None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 68, g: 68, b: 68 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("=MATCH(lookup_value, lookup_array, match_type) — lookup_array can be an array constant or a dynamic-array function result, not just a cell range.") None s1
+cell 0 1 1 Empty None s1
+cell 0 1 2 Empty None s1
+cell 0 1 3 Empty None s1
+cell 0 1 4 Empty None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 46, g: 117, b: 182 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 String("Case") None s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 46, g: 117, b: 182 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("Array source") None s3
+cell 0 2 2 String("Formula") None s3
+cell 0 2 3 String("Result") None s2
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 46, g: 117, b: 182 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 4 String("Notes") None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 Number(1.0) None s5
+cell 0 3 1 String("Array constant") None s5
+style 6 Style { font: Font { name: Some("Consolas"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 2 String("=MATCH(5,{1,3,5,7,9},0)") None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 3 Number(3.0) Some("=MATCH(5,{1,3,5,7,9},0)") s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 191, g: 191, b: 191 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 4 String("Exact match; 5 is the 3rd element.") None s8
+cell 0 4 0 Number(2.0) None s5
+cell 0 4 1 String("SEQUENCE") None s5
+cell 0 4 2 String("=MATCH(7,SEQUENCE(10),0)") None s6
+cell 0 4 3 Number(7.0) Some("=MATCH(7,SEQUENCE(10),0)") s7
+cell 0 4 4 String("SEQUENCE(10) builds {1;2;…;10} in memory.") None s8
+cell 0 5 0 Number(3.0) None s5
+cell 0 5 1 String("SORT") None s5
+cell 0 5 2 String("=MATCH(20,SORT({30;10;20}),1)") None s6
+cell 0 5 3 Number(2.0) Some("=MATCH(20,SORT({30;10;20}),1)") s7
+cell 0 5 4 String("SORT gives {10;20;30}; approx match needs ascending data.") None s8
+cell 0 6 0 Number(4.0) None s5
+cell 0 6 1 String("UNIQUE") None s5
+cell 0 6 2 String("=MATCH(\"banana\",UNIQUE({\"apple\";\"banana\";\"apple\";\"cherry\"}),0)") None s6
+cell 0 6 3 Number(2.0) Some("=MATCH(\"banana\",UNIQUE({\"apple\";\"banana\";\"apple\";\"cherry\"}),0)") s7
+cell 0 6 4 String("UNIQUE collapses to {apple;banana;cherry}.") None s8
+cell 0 7 0 Number(5.0) None s5
+cell 0 7 1 String("SEQUENCE (custom step)") None s5
+cell 0 7 2 String("=MATCH(15,SEQUENCE(5,1,5,5),0)") None s6
+cell 0 7 3 Number(3.0) Some("=MATCH(15,SEQUENCE(5,1,5,5),0)") s7
+cell 0 7 4 String("Array {5;10;15;20;25}; 15 is 3rd.") None s8
+cell 0 8 0 Number(6.0) None s5
+cell 0 8 1 String("FILTER") None s5
+cell 0 8 2 String("=MATCH(40,FILTER({10;20;30;40},{10;20;30;40}>25),0)") None s6
+cell 0 8 3 Number(2.0) Some("=MATCH(40,FILTER({10;20;30;40},{10;20;30;40}>25),0)") s7
+cell 0 8 4 String("FILTER yields {30;40}; 40 is 2nd.") None s8
+merge 0 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 4 }
+merge 0 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 4 }
+sheet 1 LOOKUP Visible
+width 1 0 44
+width 1 1 175
+width 1 2 420
+width 1 3 70
+width 1 4 373
+cell 1 0 0 String("LOOKUP — array lookup ranges") None s0
+cell 1 0 1 Empty None s0
+cell 1 0 2 Empty None s0
+cell 1 0 3 Empty None s0
+cell 1 0 4 Empty None s0
+cell 1 1 0 String("=LOOKUP(lookup_value, vector, [result_vector]) — vectors can be array constants or function results. Vector form needs ascending data.") None s1
+cell 1 1 1 Empty None s1
+cell 1 1 2 Empty None s1
+cell 1 1 3 Empty None s1
+cell 1 1 4 Empty None s1
+cell 1 2 0 String("Case") None s2
+cell 1 2 1 String("Array source") None s3
+cell 1 2 2 String("Formula") None s3
+cell 1 2 3 String("Result") None s2
+cell 1 2 4 String("Notes") None s4
+cell 1 3 0 Number(1.0) None s5
+cell 1 3 1 String("Array constant (vector)") None s5
+cell 1 3 2 String("=LOOKUP(3,{1,2,3,4,5})") None s6
+cell 1 3 3 Number(3.0) Some("=LOOKUP(3,{1,2,3,4,5})") s7
+cell 1 3 4 String("Finds largest value ≤ 3.") None s8
+cell 1 4 0 Number(2.0) None s5
+cell 1 4 1 String("Array constants + result vector") None s5
+cell 1 4 2 String("=LOOKUP(3,{1,2,3,4,5},{10,20,30,40,50})") None s6
+cell 1 4 3 Number(30.0) Some("=LOOKUP(3,{1,2,3,4,5},{10,20,30,40,50})") s7
+cell 1 4 4 String("Returns matching element of result array.") None s8
+cell 1 5 0 Number(3.0) None s5
+cell 1 5 1 String("SEQUENCE") None s5
+cell 1 5 2 String("=LOOKUP(7,SEQUENCE(10))") None s6
+cell 1 5 3 Number(7.0) Some("=LOOKUP(7,SEQUENCE(10))") s7
+cell 1 5 4 String("Vector generated by SEQUENCE.") None s8
+cell 1 6 0 Number(4.0) None s5
+cell 1 6 1 String("SEQUENCE (approx)") None s5
+cell 1 6 2 String("=LOOKUP(7.5,SEQUENCE(10))") None s6
+cell 1 6 3 Number(7.0) Some("=LOOKUP(7.5,SEQUENCE(10))") s7
+cell 1 6 4 String("No exact 7.5; returns largest ≤ 7.5 = 7.") None s8
+cell 1 7 0 Number(5.0) None s5
+cell 1 7 1 String("UNIQUE") None s5
+cell 1 7 2 String("=LOOKUP(2,UNIQUE({1;2;2;3}))") None s6
+cell 1 7 3 Number(2.0) Some("=LOOKUP(2,UNIQUE({1;2;2;3}))") s7
+cell 1 7 4 String("UNIQUE collapses dupes to {1;2;3}.") None s8
+cell 1 8 0 Number(6.0) None s5
+cell 1 8 1 String("SORT + result via SORT") None s5
+cell 1 8 2 String("=LOOKUP(\"c\",SORT({\"b\";\"a\";\"c\"}),SORT({\"b\";\"a\";\"c\"}))") None s6
+cell 1 8 3 String("c") Some("=LOOKUP(\"c\",SORT({\"b\";\"a\";\"c\"}),SORT({\"b\";\"a\";\"c\"}))") s7
+cell 1 8 4 String("Both vectors sorted so they stay aligned.") None s8
+cell 1 9 0 Number(7.0) None s5
+cell 1 9 1 String("2-D array (array form)") None s5
+cell 1 9 2 String("=LOOKUP(\"b\",{\"a\",\"b\",\"c\";1,2,3})") None s6
+cell 1 9 3 Number(2.0) Some("=LOOKUP(\"b\",{\"a\",\"b\",\"c\";1,2,3})") s7
+cell 1 9 4 String("Wider than tall → searches 1st row, returns last row.") None s8
+merge 1 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 4 }
+merge 1 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 4 }
+sheet 2 VLOOKUP Visible
+width 2 0 44
+width 2 1 175
+width 2 2 420
+width 2 3 70
+width 2 4 373
+cell 2 0 0 String("VLOOKUP — array table ranges") None s0
+cell 2 0 1 Empty None s0
+cell 2 0 2 Empty None s0
+cell 2 0 3 Empty None s0
+cell 2 0 4 Empty None s0
+cell 2 1 0 String("=VLOOKUP(lookup_value, table_array, col_index, range_lookup) — table_array can be an array constant or a 2-D array built by HSTACK/VSTACK/SEQUENCE/SORT.") None s1
+cell 2 1 1 Empty None s1
+cell 2 1 2 Empty None s1
+cell 2 1 3 Empty None s1
+cell 2 1 4 Empty None s1
+cell 2 2 0 String("Case") None s2
+cell 2 2 1 String("Array source") None s3
+cell 2 2 2 String("Formula") None s3
+cell 2 2 3 String("Result") None s2
+cell 2 2 4 String("Notes") None s4
+cell 2 3 0 Number(1.0) None s5
+cell 2 3 1 String("Array constant") None s5
+cell 2 3 2 String("=VLOOKUP(2,{1,\"a\";2,\"b\";3,\"c\"},2,FALSE)") None s6
+cell 2 3 3 String("b") Some("=VLOOKUP(2,{1,\"a\";2,\"b\";3,\"c\"},2,FALSE)") s7
+cell 2 3 4 String("Semicolons split rows in the array constant.") None s8
+cell 2 4 0 Number(2.0) None s5
+cell 2 4 1 String("HSTACK") None s5
+cell 2 4 2 String("=VLOOKUP(\"b\",HSTACK({\"a\";\"b\";\"c\"},{10;20;30}),2,FALSE)") None s6
+cell 2 4 3 Number(20.0) Some("=VLOOKUP(\"b\",HSTACK({\"a\";\"b\";\"c\"},{10;20;30}),2,FALSE)") s7
+cell 2 4 4 String("HSTACK glues two columns into a table.") None s8
+cell 2 5 0 Number(3.0) None s5
+cell 2 5 1 String("SEQUENCE (approx)") None s5
+cell 2 5 2 String("=VLOOKUP(3,SEQUENCE(3,2),2)") None s6
+cell 2 5 3 Number(4.0) Some("=VLOOKUP(3,SEQUENCE(3,2),2)") s7
+cell 2 5 4 String("SEQUENCE(3,2)={1,2;3,4;5,6}; col1 {1;3;5} ascending.") None s8
+cell 2 6 0 Number(4.0) None s5
+cell 2 6 1 String("VSTACK") None s5
+cell 2 6 2 String("=VLOOKUP(2,VSTACK({1,\"a\"},{2,\"b\"},{3,\"c\"}),2,FALSE)") None s6
+cell 2 6 3 String("b") Some("=VLOOKUP(2,VSTACK({1,\"a\"},{2,\"b\"},{3,\"c\"}),2,FALSE)") s7
+cell 2 6 4 String("VSTACK stacks rows into a table.") None s8
+cell 2 7 0 Number(5.0) None s5
+cell 2 7 1 String("SORT") None s5
+cell 2 7 2 String("=VLOOKUP(\"banana\",SORT({\"cherry\",3;\"apple\",1;\"banana\",2}),2,FALSE)") None s6
+cell 2 7 3 Number(2.0) Some("=VLOOKUP(\"banana\",SORT({\"cherry\",3;\"apple\",1;\"banana\",2}),2,FALSE)") s7
+cell 2 7 4 String("SORT reorders rows alphabetically before the lookup.") None s8
+merge 2 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 4 }
+merge 2 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 4 }
+sheet 3 HLOOKUP Visible
+width 3 0 44
+width 3 1 175
+width 3 2 420
+width 3 3 70
+width 3 4 373
+cell 3 0 0 String("HLOOKUP — array table ranges") None s0
+cell 3 0 1 Empty None s0
+cell 3 0 2 Empty None s0
+cell 3 0 3 Empty None s0
+cell 3 0 4 Empty None s0
+cell 3 1 0 String("=HLOOKUP(lookup_value, table_array, row_index, range_lookup) — table_array can be an array constant or a 2-D array built by VSTACK/HSTACK/SEQUENCE/SORT.") None s1
+cell 3 1 1 Empty None s1
+cell 3 1 2 Empty None s1
+cell 3 1 3 Empty None s1
+cell 3 1 4 Empty None s1
+cell 3 2 0 String("Case") None s2
+cell 3 2 1 String("Array source") None s3
+cell 3 2 2 String("Formula") None s3
+cell 3 2 3 String("Result") None s2
+cell 3 2 4 String("Notes") None s4
+cell 3 3 0 Number(1.0) None s5
+cell 3 3 1 String("Array constant") None s5
+cell 3 3 2 String("=HLOOKUP(2,{1,2,3;\"a\",\"b\",\"c\"},2,FALSE)") None s6
+cell 3 3 3 String("b") Some("=HLOOKUP(2,{1,2,3;\"a\",\"b\",\"c\"},2,FALSE)") s7
+cell 3 3 4 String("Searches top row, returns 2nd row.") None s8
+cell 3 4 0 Number(2.0) None s5
+cell 3 4 1 String("VSTACK") None s5
+cell 3 4 2 String("=HLOOKUP(\"b\",VSTACK({\"a\",\"b\",\"c\"},{10,20,30}),2,FALSE)") None s6
+cell 3 4 3 Number(20.0) Some("=HLOOKUP(\"b\",VSTACK({\"a\",\"b\",\"c\"},{10,20,30}),2,FALSE)") s7
+cell 3 4 4 String("VSTACK stacks two rows into a table.") None s8
+cell 3 5 0 Number(3.0) None s5
+cell 3 5 1 String("SEQUENCE (approx)") None s5
+cell 3 5 2 String("=HLOOKUP(3,SEQUENCE(2,3),2)") None s6
+cell 3 5 3 Number(6.0) Some("=HLOOKUP(3,SEQUENCE(2,3),2)") s7
+cell 3 5 4 String("SEQUENCE(2,3)={1,2,3;4,5,6}; top row ascending.") None s8
+cell 3 6 0 Number(4.0) None s5
+cell 3 6 1 String("HSTACK") None s5
+cell 3 6 2 String("=HLOOKUP(\"c\",HSTACK({\"a\";1},{\"b\";2},{\"c\";3}),2,FALSE)") None s6
+cell 3 6 3 Number(3.0) Some("=HLOOKUP(\"c\",HSTACK({\"a\";1},{\"b\";2},{\"c\";3}),2,FALSE)") s7
+cell 3 6 4 String("Each HSTACK arg is a 2-row column.") None s8
+cell 3 7 0 Number(5.0) None s5
+cell 3 7 1 String("SORT (by column)") None s5
+cell 3 7 2 String("=HLOOKUP(20,SORT({30,10,20;3,1,2},1,1,TRUE),2,FALSE)") None s6
+cell 3 7 3 Number(2.0) Some("=HLOOKUP(20,SORT({30,10,20;3,1,2},1,1,TRUE),2,FALSE)") s7
+cell 3 7 4 String("SORT by_col=TRUE reorders columns to 10,20,30.") None s8
+merge 3 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 4 }
+merge 3 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 4 }

@@ -1,0 +1,221 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/FINANCIAL/TBILLs.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1678107326 })
+property modified Some(Timestamp { seconds: 1678128399 })
+sheet 0 Sheet1 Visible
+width 0 6 129
+width 0 7 103
+width 0 12 125
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("settlement") None s0
+cell 0 0 1 String("maturity") None s0
+cell 0 0 2 String("discount") None s0
+cell 0 0 3 String("TBILLEQ") None s0
+cell 0 0 4 String("Formula") None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 String("Settlement Date") None s0
+cell 0 0 7 String("maturity Date") None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 String("days") None s0
+cell 0 0 11 String("days") None s0
+cell 0 0 12 Empty None s0
+cell 0 0 13 String("TBILLPRICE") None s0
+cell 0 0 14 String("Formula") None s0
+cell 0 0 15 Empty None s0
+cell 0 0 16 String("pr") None s0
+cell 0 0 17 String("TBILLYIELD") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(20000.0) None s1
+cell 0 1 1 Number(20182.0) None s1
+cell 0 1 2 Number(0.5) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 3 Number(0.6784386617100372) Some("=TBILLEQ(A2,B2,C2)") s2
+cell 0 1 4 Number(0.6784386617100372) Some("=365*C2/(360-C2*(B2-A2))") s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\\-mm\\-dd;@") }
+cell 0 1 6 Date(Date { year: 1954, month: 10, day: 3 }) Some("=A2") s3
+cell 0 1 7 Date(Date { year: 1955, month: 4, day: 3 }) Some("=B2") s3
+cell 0 1 9 Number(182.0) Some("=B2-A2") s2
+cell 0 1 11 Number(182.0) Some("=(360-365*C2/D2)/C2") s1
+cell 0 1 13 Number(74.72222222222223) Some("=TBILLPRICE(A2,B2,C2)") s2
+cell 0 1 14 Number(74.72222222222223) Some("=100*(1-C2*J2/360)") s2
+cell 0 1 16 Number(200.0) None s1
+cell 0 1 17 Number(-0.989010989010989) Some("=TBILLYIELD(A2,B2,Q2)") s2
+cell 0 2 0 Number(100.0) None s1
+cell 0 2 1 Number(200.0) None s1
+cell 0 2 2 Number(1.0) None s1
+cell 0 2 3 Number(1.4038461538461537) Some("=TBILLEQ(A3,B3,C3)") s2
+cell 0 2 4 Number(1.4038461538461537) Some("=365*C3/(360-C3*(B3-A3))") s2
+cell 0 2 6 Date(Date { year: 1900, month: 4, day: 9 }) Some("=A3") s3
+cell 0 2 7 Date(Date { year: 1900, month: 7, day: 18 }) Some("=B3") s3
+cell 0 2 9 Number(100.0) Some("=B3-A3") s2
+cell 0 2 11 Number(100.0) Some("=(360-365*C3/D3)/C3") s1
+cell 0 2 13 Number(72.22222222222221) Some("=TBILLPRICE(A3,B3,C3)") s2
+cell 0 2 14 Number(72.22222222222221) Some("=100*(1-C3*J3/360)") s2
+cell 0 2 16 Number(100.0) None s1
+cell 0 2 17 Number(0.0) Some("=TBILLYIELD(A3,B3,Q3)") s2
+cell 0 3 0 Number(2040.0) None s1
+cell 0 3 1 Number(2400.0) None s1
+cell 0 3 2 Number(0.8) None s1
+cell 0 3 3 Number(2.5066048253748145) Some("=TBILLEQ(A4,B4,C4)") s2
+cell 0 3 4 Number(4.055555555555555) Some("=365*C4/(360-C4*(B4-A4))") s2
+cell 0 3 6 Date(Date { year: 1905, month: 8, day: 1 }) Some("=A4") s3
+cell 0 3 7 Date(Date { year: 1906, month: 7, day: 27 }) Some("=B4") s3
+cell 0 3 9 Number(360.0) Some("=B4-A4") s2
+cell 0 3 11 Number(304.38470543699634) Some("=(360-365*C4/D4)/C4") s1
+cell 0 3 13 Number(19.999999999999996) Some("=TBILLPRICE(A4,B4,C4)") s2
+cell 0 3 14 Number(19.999999999999996) Some("=100*(1-C4*J4/360)") s2
+cell 0 3 16 Number(-2.0) None s1
+cell 0 3 17 Error(Num) Some("=TBILLYIELD(A4,B4,Q4)") s2
+cell 0 4 0 Number(14640.0) None s1
+cell 0 4 1 Number(15005.0) Some("=A5+365") s1
+cell 0 4 2 Number(0.5) None s1
+cell 0 4 3 Number(0.8482759796652481) Some("=TBILLEQ(A5,B5,C5)") s2
+cell 0 4 4 Number(1.028169014084507) Some("=365*C5/(360-C5*(B5-A5))") s2
+cell 0 4 6 Date(Date { year: 1940, month: 1, day: 30 }) Some("=A5") s3
+cell 0 4 7 Date(Date { year: 1941, month: 1, day: 29 }) Some("=B5") s3
+cell 0 4 9 Number(365.0) Some("=B5-A5") s2
+cell 0 4 11 Number(289.7155068047093) Some("=(360-365*C5/D5)/C5") s1
+cell 0 4 13 Number(49.30555555555556) Some("=TBILLPRICE(A5,B5,C5)") s2
+cell 0 4 14 Number(49.30555555555556) Some("=100*(1-C5*J5/360)") s2
+cell 0 4 16 Number(0.0) None s1
+cell 0 4 17 Error(Num) Some("=TBILLYIELD(A5,B5,Q5)") s2
+cell 0 5 0 Number(14640.0) Some("=A5") s1
+cell 0 5 1 Number(15006.0) Some("=A6+366") s1
+cell 0 5 2 Number(0.5) None s1
+cell 0 5 3 Number(0.8522961312491701) Some("=TBILLEQ(A6,B6,C6)") s2
+cell 0 5 4 Number(1.0310734463276836) Some("=365*C6/(360-C6*(B6-A6))") s2
+cell 0 5 6 Date(Date { year: 1940, month: 1, day: 30 }) Some("=A6") s3
+cell 0 5 7 Date(Date { year: 1941, month: 1, day: 30 }) Some("=B6") s3
+cell 0 5 9 Number(366.0) Some("=B6-A6") s2
+cell 0 5 11 Number(291.74509349815213) Some("=(360-365*C6/D6)/C6") s1
+cell 0 5 13 Number(49.16666666666667) Some("=TBILLPRICE(A6,B6,C6)") s2
+cell 0 5 14 Number(49.16666666666667) Some("=100*(1-C6*J6/360)") s2
+cell 0 5 16 Number(3000.0) None s1
+cell 0 5 17 Number(-0.9508196721311475) Some("=TBILLYIELD(A6,B6,Q6)") s2
+cell 0 6 0 Number(1000.0) None s1
+cell 0 6 1 Number(1365.0) None s1
+cell 0 6 2 Number(0.5) None s1
+cell 0 6 3 Number(0.8482759796652481) Some("=TBILLEQ(A7,B7,C7)") s2
+cell 0 6 4 Number(1.028169014084507) Some("=365*C7/(360-C7*(B7-A7))") s2
+cell 0 6 6 Date(Date { year: 1902, month: 9, day: 26 }) Some("=A7") s3
+cell 0 6 7 Date(Date { year: 1903, month: 9, day: 26 }) Some("=B7") s3
+cell 0 6 9 Number(365.0) Some("=B7-A7") s2
+cell 0 6 11 Number(289.7155068047093) Some("=(360-365*C7/D7)/C7") s1
+cell 0 6 13 Number(49.30555555555556) Some("=TBILLPRICE(A7,B7,C7)") s2
+cell 0 6 14 Number(49.30555555555556) Some("=100*(1-C7*J7/360)") s2
+cell 0 6 16 Number(45.0) None s1
+cell 0 6 17 Number(1.2054794520547945) Some("=TBILLYIELD(A7,B7,Q7)") s2
+cell 0 7 0 Number(1000.0) None s1
+cell 0 7 1 Number(1366.0) None s1
+cell 0 7 2 Number(0.5) None s1
+cell 0 7 3 Error(Num) Some("=TBILLEQ(A8,B8,C8)") s2
+cell 0 7 4 Number(1.0310734463276836) Some("=365*C8/(360-C8*(B8-A8))") s2
+cell 0 7 6 Date(Date { year: 1902, month: 9, day: 26 }) Some("=A8") s3
+cell 0 7 7 Date(Date { year: 1903, month: 9, day: 27 }) Some("=B8") s3
+cell 0 7 9 Number(366.0) Some("=B8-A8") s2
+cell 0 7 11 Error(Num) Some("=(360-365*C8/D8)/C8") s1
+cell 0 7 13 Error(Num) Some("=TBILLPRICE(A8,B8,C8)") s2
+cell 0 7 14 Number(49.16666666666667) Some("=100*(1-C8*J8/360)") s2
+cell 0 7 16 Number(120.0) None s1
+cell 0 7 17 Error(Num) Some("=TBILLYIELD(A8,B8,Q8)") s2
+cell 0 8 0 Number(45332.0) None s1
+cell 0 8 1 Number(45650.0) None s1
+cell 0 8 2 Number(0.5) None s1
+cell 0 8 3 Number(0.7787541318484793) Some("=TBILLEQ(A9,B9,C9)") s2
+cell 0 8 4 Number(0.9079601990049752) Some("=365*C9/(360-C9*(B9-A9))") s2
+cell 0 8 6 Date(Date { year: 2024, month: 2, day: 10 }) Some("=A9") s3
+cell 0 8 7 Date(Date { year: 2024, month: 12, day: 24 }) Some("=B9") s3
+cell 0 8 9 Number(318.0) Some("=B9-A9") s2
+cell 0 8 11 Number(251.30264730201475) Some("=(360-365*C9/D9)/C9") s1
+cell 0 8 13 Number(55.833333333333336) Some("=TBILLPRICE(A9,B9,C9)") s2
+cell 0 8 14 Number(55.833333333333336) Some("=100*(1-C9*J9/360)") s2
+cell 0 8 16 Number(2000.0) None s1
+cell 0 8 17 Number(-1.0754716981132075) Some("=TBILLYIELD(A9,B9,Q9)") s2
+cell 0 9 0 Number(45366.0) None s1
+cell 0 9 1 Number(45731.0) None s1
+cell 0 9 2 Number(0.5) None s1
+cell 0 9 3 Number(0.8482759796652481) Some("=TBILLEQ(A10,B10,C10)") s2
+cell 0 9 4 Number(1.028169014084507) Some("=365*C10/(360-C10*(B10-A10))") s2
+cell 0 9 6 Date(Date { year: 2024, month: 3, day: 15 }) Some("=A10") s3
+cell 0 9 7 Date(Date { year: 2025, month: 3, day: 15 }) Some("=B10") s3
+cell 0 9 9 Number(365.0) Some("=B10-A10") s2
+cell 0 9 11 Number(289.7155068047093) Some("=(360-365*C10/D10)/C10") s1
+cell 0 9 13 Number(49.30555555555556) Some("=TBILLPRICE(A10,B10,C10)") s2
+cell 0 9 14 Number(49.30555555555556) Some("=100*(1-C10*J10/360)") s2
+cell 0 9 16 Number(2000.0) None s1
+cell 0 9 17 Number(-0.9369863013698629) Some("=TBILLYIELD(A10,B10,Q10)") s2
+cell 0 10 0 Number(45366.0) None s1
+cell 0 10 1 Number(45732.0) None s1
+cell 0 10 2 Number(0.5) None s1
+cell 0 10 3 Error(Num) Some("=TBILLEQ(A11,B11,C11)") s2
+cell 0 10 4 Number(1.0310734463276836) Some("=365*C11/(360-C11*(B11-A11))") s2
+cell 0 10 6 Date(Date { year: 2024, month: 3, day: 15 }) Some("=A11") s3
+cell 0 10 7 Date(Date { year: 2025, month: 3, day: 16 }) Some("=B11") s3
+cell 0 10 9 Number(366.0) Some("=B11-A11") s2
+cell 0 10 11 Error(Num) Some("=(360-365*C11/D11)/C11") s1
+cell 0 10 13 Error(Num) Some("=TBILLPRICE(A11,B11,C11)") s2
+cell 0 10 14 Number(49.16666666666667) Some("=100*(1-C11*J11/360)") s2
+cell 0 10 16 Number(2000.0) None s1
+cell 0 10 17 Error(Num) Some("=TBILLYIELD(A11,B11,Q11)") s2
+cell 0 11 0 Bool(true) None s1
+cell 0 11 1 Number(45731.0) None s1
+cell 0 11 2 Number(0.5) None s1
+cell 0 11 3 Error(Value) Some("=TBILLEQ(A12,B12,C12)") s2
+cell 0 11 4 Number(-0.008109309042435014) Some("=365*C12/(360-C12*(B12-A12))") s2
+cell 0 11 6 Bool(true) Some("=A12") s3
+cell 0 11 7 Date(Date { year: 2025, month: 3, day: 15 }) Some("=B12") s3
+cell 0 11 9 Number(45730.0) Some("=B12-A12") s2
+cell 0 11 11 Error(Value) Some("=(360-365*C12/D12)/C12") s1
+cell 0 11 13 Error(Value) Some("=TBILLPRICE(A12,B12,C12)") s2
+cell 0 11 14 Number(-6251.388888888889) Some("=100*(1-C12*J12/360)") s2
+cell 0 11 16 Number(2000.0) None s1
+cell 0 11 17 Error(Value) Some("=TBILLYIELD(A12,B12,Q12)") s2
+cell 0 12 0 Number(10000.0) None s1
+cell 0 12 1 Number(20000.0) None s1
+cell 0 12 2 Number(0.5) None s1
+cell 0 12 3 Error(Num) Some("=TBILLEQ(A13,B13,C13)") s2
+cell 0 12 4 Number(-0.03933189655172414) Some("=365*C13/(360-C13*(B13-A13))") s2
+cell 0 12 6 Date(Date { year: 1927, month: 5, day: 18 }) Some("=A13") s3
+cell 0 12 7 Date(Date { year: 1954, month: 10, day: 3 }) Some("=B13") s3
+cell 0 12 9 Number(10000.0) Some("=B13-A13") s2
+cell 0 12 11 Error(Num) Some("=(360-365*C13/D13)/C13") s1
+cell 0 12 13 Error(Num) Some("=TBILLPRICE(A13,B13,C13)") s2
+cell 0 12 14 Number(-1288.888888888889) Some("=100*(1-C13*J13/360)") s2
+cell 0 12 16 Number(2000.0) None s1
+cell 0 12 17 Error(Num) Some("=TBILLYIELD(A13,B13,Q13)") s2
+cell 0 13 0 String("Hello") None s1
+cell 0 13 1 Number(45731.0) None s1
+cell 0 13 2 Number(0.5) None s1
+cell 0 13 3 Error(Value) Some("=TBILLEQ(A14,B14,C14)") s2
+cell 0 13 4 Error(Value) Some("=365*C14/(360-C14*(B14-A14))") s2
+cell 0 13 6 String("Hello") Some("=A14") s3
+cell 0 13 7 Date(Date { year: 2025, month: 3, day: 15 }) Some("=B14") s3
+cell 0 13 9 Error(Value) Some("=B14-A14") s2
+cell 0 13 11 Error(Value) Some("=(360-365*C14/D14)/C14") s1
+cell 0 13 13 Error(Value) Some("=TBILLPRICE(A14,B14,C14)") s2
+cell 0 13 14 Error(Value) Some("=100*(1-C14*J14/360)") s2
+cell 0 13 16 Number(2000.0) None s1
+cell 0 13 17 Error(Value) Some("=TBILLYIELD(A14,B14,Q14)") s2
+cell 0 14 0 Number(10.0) None s1
+cell 0 14 1 String("Hello") None s1
+cell 0 14 2 Number(0.5) None s1
+cell 0 14 3 Error(Value) Some("=TBILLEQ(A15,B15,C15)") s2
+cell 0 14 4 Error(Value) Some("=365*C15/(360-C15*(B15-A15))") s2
+cell 0 14 6 Date(Date { year: 1900, month: 1, day: 10 }) Some("=A15") s3
+cell 0 14 7 String("Hello") Some("=B15") s3
+cell 0 14 9 Error(Value) Some("=B15-A15") s2
+cell 0 14 11 Error(Value) Some("=(360-365*C15/D15)/C15") s1
+cell 0 14 13 Error(Value) Some("=TBILLPRICE(A15,B15,C15)") s2
+cell 0 14 14 Error(Value) Some("=100*(1-C15*J15/360)") s2
+cell 0 14 16 Number(2000.0) None s1
+cell 0 14 17 Error(Value) Some("=TBILLYIELD(A15,B15,Q15)") s2
+cell 0 15 0 String("45366") None s1
+… 198 more lines, 198 Cells, sha256 2fbe9182c06ee40476b01e1b7663feb7dfd5f67ccf5a2190af525a436431df28

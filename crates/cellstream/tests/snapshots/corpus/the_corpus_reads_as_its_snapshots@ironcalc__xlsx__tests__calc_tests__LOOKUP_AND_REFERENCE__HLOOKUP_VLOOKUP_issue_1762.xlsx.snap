@@ -1,0 +1,34 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/HLOOKUP_VLOOKUP_issue_1762.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft@theuniverse.today")
+property created Some(Timestamp { seconds: 1794840624 })
+property modified Some(Timestamp { seconds: 1794841151 })
+sheet 0 HLOOKUP Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 String("one") None s0
+cell 0 0 2 Number(10.0) None s0
+cell 0 0 4 Error(Value) Some("=HLOOKUP(1,$A$1:$C$2,0, FALSE)") s0
+cell 0 0 5 Number(1.0) Some("=HLOOKUP(1,$A$1:$C$2,1.9, FALSE)") s0
+cell 0 0 7 Error(Value) Some("=VLOOKUP(2,$A$1:$C$2,0,FALSE)") s0
+cell 0 1 0 Number(2.0) None s0
+cell 0 1 1 String("two") None s0
+cell 0 1 2 Number(20.0) None s0
+cell 0 1 4 Error(Value) Some("=HLOOKUP(1,$A$1:$C$2,-1, FALSE)") s0
+cell 0 1 5 String("two") Some("=HLOOKUP(\"one\",$A$1:$C$2,2.5, FALSE)") s0
+cell 0 1 7 Error(Value) Some("=VLOOKUP(2,$A$1:$C$2,-1,FALSE)") s0
+cell 0 2 4 Error(Value) Some("=HLOOKUP(1,$A$1:$C$2,0.5, FALSE)") s0
+cell 0 2 5 Number(10.0) Some("=HLOOKUP(10,$A$1:$C$2,TRUE, FALSE)") s0
+cell 0 2 7 Error(Value) Some("=VLOOKUP(2,$A$1:$C$2,0.5,FALSE)") s0
+cell 0 3 4 Error(Ref) Some("=HLOOKUP(1,$A$1:$C$2,3, FALSE)") s0
+cell 0 3 7 Error(Ref) Some("=VLOOKUP(2,$A$1:$C$2,4,FALSE)") s0
+cell 0 4 7 Number(2.0) Some("=VLOOKUP(2,$A$1:$C$2,1.9,FALSE)") s0
+cell 0 5 7 String("two") Some("=VLOOKUP(2,$A$1:$C$2,2.5,FALSE)") s0
+cell 0 6 7 Number(2.0) Some("=VLOOKUP(2,$A$1:$C$2,TRUE,FALSE)") s0

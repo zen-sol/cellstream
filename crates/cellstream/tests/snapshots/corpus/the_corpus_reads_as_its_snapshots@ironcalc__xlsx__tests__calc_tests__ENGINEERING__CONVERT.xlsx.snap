@@ -1,0 +1,226 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/ENGINEERING/CONVERT.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created None
+property modified Some(Timestamp { seconds: 1678268912 })
+sheet 0 Prefixes Visible
+style 0 Style { font: Font { name: Some("\"Segoe UI\""), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 57, g: 57, b: 57 }) }, fill: Some(Color { r: 218, g: 218, b: 218 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Prefix") None s0
+cell 0 0 1 String("Multiplier") None s0
+cell 0 0 2 String("Abbreviation") None s0
+style 1 Style { font: Font { name: Some("\"Segoe UI\""), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 30, g: 30, b: 30 }) }, fill: Some(Color { r: 244, g: 244, b: 244 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("yotta") None s1
+style 2 Style { font: Font { name: Some("\"Segoe UI\""), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 30, g: 30, b: 30 }) }, fill: Some(Color { r: 244, g: 244, b: 244 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 1 1 Number(1e24) None s2
+cell 0 1 2 String("\"Y\"") None s1
+cell 0 2 0 String("zetta") None s1
+cell 0 2 1 Number(1e21) None s2
+cell 0 2 2 String("\"Z\"") None s1
+cell 0 3 0 String("exa") None s1
+cell 0 3 1 Number(1e18) None s2
+cell 0 3 2 String("\"E\"") None s1
+cell 0 4 0 String("peta") None s1
+cell 0 4 1 Number(1000000000000000.0) None s2
+cell 0 4 2 String("\"P\"") None s1
+cell 0 5 0 String("tera") None s1
+cell 0 5 1 Number(1000000000000.0) None s2
+cell 0 5 2 String("\"T\"") None s1
+cell 0 6 0 String("giga") None s1
+cell 0 6 1 Number(1000000000.0) None s2
+cell 0 6 2 String("\"G\"") None s1
+cell 0 7 0 String("mega") None s1
+cell 0 7 1 Number(1000000.0) None s2
+cell 0 7 2 String("\"M\"") None s1
+cell 0 8 0 String("kilo") None s1
+cell 0 8 1 Number(1000.0) None s2
+cell 0 8 2 String("\"k\"") None s1
+cell 0 9 0 String("hecto") None s1
+cell 0 9 1 Number(100.0) None s2
+cell 0 9 2 String("\"h\"") None s1
+cell 0 10 0 String("dekao") None s1
+cell 0 10 1 Number(10.0) None s2
+cell 0 10 2 String("\"da\" or \"e\"") None s1
+cell 0 11 0 String("deci") None s1
+cell 0 11 1 Number(0.1) None s2
+cell 0 11 2 String("\"d\"") None s1
+cell 0 12 0 String("centi") None s1
+cell 0 12 1 Number(0.01) None s2
+cell 0 12 2 String("\"c\"") None s1
+cell 0 13 0 String("milli") None s1
+cell 0 13 1 Number(0.001) None s2
+cell 0 13 2 String("\"m\"") None s1
+cell 0 14 0 String("micro") None s1
+cell 0 14 1 Number(1e-6) None s2
+cell 0 14 2 String("\"u\"") None s1
+cell 0 15 0 String("nano") None s1
+cell 0 15 1 Number(1e-9) None s2
+cell 0 15 2 String("\"n\"") None s1
+cell 0 16 0 String("pico") None s1
+cell 0 16 1 Number(1e-12) None s2
+cell 0 16 2 String("\"p\"") None s1
+cell 0 17 0 String("femto") None s1
+cell 0 17 1 Number(1e-15) None s2
+cell 0 17 2 String("\"f\"") None s1
+cell 0 18 0 String("atto") None s1
+cell 0 18 1 Number(1e-18) None s2
+cell 0 18 2 String("\"a\"") None s1
+cell 0 19 0 String("zepto") None s1
+cell 0 19 1 Number(1e-21) None s2
+cell 0 19 2 String("\"z\"") None s1
+cell 0 20 0 String("yocto") None s1
+cell 0 20 1 Number(1e-24) None s2
+cell 0 20 2 String("\"y\"") None s1
+cell 0 21 0 String("yobi") None s1
+cell 0 21 1 String("2^80 = 1 208 925 819 614 629 174 706 176") None s1
+cell 0 21 2 String("\"Yi\"") None s1
+cell 0 22 0 String("zebi") None s1
+cell 0 22 1 String("2^70 = 1 180 591 620 717 411 303 424") None s1
+cell 0 22 2 String("\"Zi\"") None s1
+cell 0 23 0 String("exbi") None s1
+cell 0 23 1 String("2^60 = 1 152 921 504 606 846 976") None s1
+cell 0 23 2 String("\"Ei\"") None s1
+cell 0 24 0 String("pebi") None s1
+cell 0 24 1 String("2^50 = 1 125 899 906 842 624") None s1
+cell 0 24 2 String("\"Pi\"") None s1
+cell 0 25 0 String("tebi") None s1
+cell 0 25 1 String("2^40 = 1 099 511 627 776") None s1
+cell 0 25 2 String("\"Ti\"") None s1
+cell 0 26 0 String("gibi") None s1
+cell 0 26 1 String("2^30 = 1 073 741 824") None s1
+cell 0 26 2 String("\"Gi\"") None s1
+cell 0 27 0 String("mebi") None s1
+cell 0 27 1 String("2^20 = 1 048 576") None s1
+cell 0 27 2 String("\"Mi\"") None s1
+cell 0 28 0 String("kibi") None s1
+cell 0 28 1 String("2^10 = 1024") None s1
+cell 0 28 2 String("\"ki\"") None s1
+sheet 1 Weight Visible
+width 1 0 136
+width 1 1 178
+width 1 2 167
+width 1 3 180
+cell 1 0 0 String("Weight and mass") None s0
+cell 1 0 1 String("From_unit or to_unit") None s0
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00000000000E+00") }
+cell 1 0 2 Empty None s3
+cell 1 1 0 String("Gram") None s1
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 30, g: 30, b: 30 }) }, fill: Some(Color { r: 244, g: 244, b: 244 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 1 String("g") None s4
+cell 1 1 2 Number(1.0) Some("=CONVERT(1,B2,$B$2)") s3
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 5 String("Mg") Some("=\"M\"&B2") s5
+cell 1 1 6 Number(50000.0) Some("=CONVERT(0.05,F2,$B$2)") s5
+cell 1 2 0 String("Slug") None s1
+cell 1 2 1 String("sg") None s4
+cell 1 2 2 Number(14593.902937206363) Some("=CONVERT(1,B3,$B$2)") s3
+cell 1 2 5 String("Msg") Some("=\"M\"&B3") s5
+cell 1 2 6 Error(Na) Some("=CONVERT(0.05,F3,$B$2)") s5
+cell 1 3 0 String("Pound mass (avoirdupois)") None s1
+cell 1 3 1 String("lbm") None s4
+cell 1 3 2 Number(453.59237) Some("=CONVERT(1,B4,$B$2)") s3
+cell 1 3 5 String("Mlbm") Some("=\"M\"&B4") s5
+cell 1 3 6 Error(Na) Some("=CONVERT(0.05,F4,$B$2)") s5
+cell 1 4 0 String("U (atomic mass unit)") None s1
+cell 1 4 1 String("u") None s4
+cell 1 4 2 Number(1.660538782e-24) Some("=CONVERT(1,B5,$B$2)") s3
+cell 1 4 5 String("Mu") Some("=\"M\"&B5") s5
+cell 1 4 6 Number(8.30269391e-20) Some("=CONVERT(0.05,F5,$B$2)") s5
+cell 1 5 0 String("Ounce mass (avoirdupois)") None s1
+cell 1 5 1 String("ozm") None s4
+cell 1 5 2 Number(28.349523125) Some("=CONVERT(1,B6,$B$2)") s3
+cell 1 5 5 String("Mozm") Some("=\"M\"&B6") s5
+cell 1 5 6 Error(Na) Some("=CONVERT(0.05,F6,$B$2)") s5
+cell 1 6 0 String("Grain") None s1
+cell 1 6 1 String("grain") None s4
+cell 1 6 2 Number(0.06479891) Some("=CONVERT(1,B7,$B$2)") s3
+cell 1 6 5 String("Mgrain") Some("=\"M\"&B7") s5
+cell 1 6 6 Error(Na) Some("=CONVERT(0.05,F7,$B$2)") s5
+cell 1 7 0 String("U.S. (short) hundredweight") None s1
+cell 1 7 1 String("cwt") None s4
+cell 1 7 2 Number(45359.237) Some("=CONVERT(1,B8,$B$2)") s3
+cell 1 7 5 String("Mcwt") Some("=\"M\"&B8") s5
+cell 1 7 6 Error(Na) Some("=CONVERT(0.05,F8,$B$2)") s5
+cell 1 8 0 Empty None s1
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 30, g: 30, b: 30 }) }, fill: Some(Color { r: 244, g: 244, b: 244 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 8 1 String("shweight") None s6
+cell 1 8 2 Number(45359.237) Some("=CONVERT(1,B9,$B$2)") s3
+cell 1 8 5 String("Mshweight") Some("=\"M\"&B9") s5
+cell 1 8 6 Error(Na) Some("=CONVERT(0.05,F9,$B$2)") s5
+cell 1 9 0 String("Imperial hundredweight") None s1
+cell 1 9 1 String("uk_cwt") None s4
+cell 1 9 2 Number(50802.34544) Some("=CONVERT(1,B10,$B$2)") s3
+cell 1 9 5 String("Muk_cwt") Some("=\"M\"&B10") s5
+cell 1 9 6 Error(Na) Some("=CONVERT(0.05,F10,$B$2)") s5
+cell 1 10 0 Empty None s1
+cell 1 10 1 String("lcwt") None s6
+cell 1 10 2 Number(50802.34544) Some("=CONVERT(1,B11,$B$2)") s3
+cell 1 10 5 String("Mlcwt") Some("=\"M\"&B11") s5
+cell 1 10 6 Error(Na) Some("=CONVERT(0.05,F11,$B$2)") s5
+cell 1 11 0 String("Stone") None s1
+cell 1 11 1 String("stone") None s4
+cell 1 11 2 Number(6350.29318) Some("=CONVERT(1,B12,$B$2)") s3
+cell 1 11 5 String("Mstone") Some("=\"M\"&B12") s5
+cell 1 11 6 Error(Na) Some("=CONVERT(0.05,F12,$B$2)") s5
+cell 1 12 0 String("Ton") None s1
+cell 1 12 1 String("ton") None s4
+cell 1 12 2 Number(907184.74) Some("=CONVERT(1,B13,$B$2)") s3
+cell 1 12 5 String("Mton") Some("=\"M\"&B13") s5
+cell 1 12 6 Error(Na) Some("=CONVERT(0.05,F13,$B$2)") s5
+cell 1 13 0 String("Imperial ton") None s1
+cell 1 13 1 String("brton") None s4
+cell 1 13 2 Number(1016046.9088) Some("=CONVERT(1,B14,$B$2)") s3
+cell 1 13 5 String("Mbrton") Some("=\"M\"&B14") s5
+cell 1 13 6 Error(Na) Some("=CONVERT(0.05,F14,$B$2)") s5
+cell 1 14 1 String("LTON") None s6
+cell 1 14 2 Number(1016046.9088) Some("=CONVERT(1,B15,$B$2)") s3
+cell 1 14 5 String("MLTON") Some("=\"M\"&B15") s5
+cell 1 14 6 Error(Na) Some("=CONVERT(0.05,F15,$B$2)") s5
+cell 1 15 1 String("uk_ton") None s5
+cell 1 15 2 Number(1016046.9088) Some("=CONVERT(1,B16,$B$2)") s3
+cell 1 15 5 String("Muk_ton") Some("=\"M\"&B16") s5
+cell 1 15 6 Error(Na) Some("=CONVERT(0.05,F16,$B$2)") s5
+cell 1 16 2 Empty None s3
+cell 1 17 2 Empty None s3
+cell 1 18 2 Empty None s3
+cell 1 19 2 Empty None s3
+cell 1 20 2 Empty None s3
+cell 1 21 2 Empty None s3
+cell 1 22 2 Empty None s3
+cell 1 23 2 Empty None s3
+cell 1 24 2 Empty None s3
+cell 1 25 2 Empty None s3
+cell 1 26 2 Empty None s3
+cell 1 27 2 Empty None s3
+cell 1 28 2 Empty None s3
+cell 1 29 2 Empty None s3
+cell 1 30 2 Empty None s3
+cell 1 31 2 Empty None s3
+cell 1 32 2 Empty None s3
+cell 1 33 2 Empty None s3
+cell 1 34 2 Empty None s3
+cell 1 35 2 Empty None s3
+cell 1 36 2 Empty None s3
+cell 1 37 2 Empty None s3
+cell 1 38 2 Empty None s3
+cell 1 39 2 Empty None s3
+cell 1 40 2 Empty None s3
+cell 1 41 2 Empty None s3
+cell 1 42 2 Empty None s3
+cell 1 43 2 Empty None s3
+cell 1 44 2 Empty None s3
+cell 1 45 2 Empty None s3
+cell 1 46 2 Empty None s3
+cell 1 47 2 Empty None s3
+cell 1 48 2 Empty None s3
+cell 1 49 2 Empty None s3
+cell 1 50 2 Empty None s3
+cell 1 51 2 Empty None s3
+cell 1 52 2 Empty None s3
+… 1726 more lines, 1712 Cells, sha256 8f090838d8ae019b5de2a77a3e3763ece025f245ca7a59f7c72c6a8d071cb761

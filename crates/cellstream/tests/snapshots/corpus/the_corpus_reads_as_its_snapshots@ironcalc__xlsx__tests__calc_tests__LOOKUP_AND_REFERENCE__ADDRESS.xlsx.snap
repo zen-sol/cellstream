@@ -1,0 +1,87 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/ADDRESS.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1779178514 })
+property modified Some(Timestamp { seconds: 1779190304 })
+sheet 0 Sheet1 Visible
+width 0 4 204
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Hola") None s0
+cell 0 1 4 String("Sheet2!$C$2") Some("=ADDRESS(2,3,1,1,\"Sheet2\")") s0
+cell 0 4 2 String("$A$1") Some("=ADDRESS(1,1)") s0
+cell 0 6 3 String("Hola") Some("=INDIRECT(C5)") s0
+cell 0 10 0 String("E3") Some("=ADDRESS(3,5,4)") s0
+cell 0 13 0 String("row") None s0
+cell 0 13 1 String("colum") None s0
+cell 0 13 2 String("absolute") None s0
+cell 0 13 3 String("relative") None s0
+cell 0 14 0 Number(3.0) None s0
+cell 0 14 1 Number(7.0) None s0
+cell 0 14 2 Number(1.0) None s0
+cell 0 14 4 String("$G$3") Some("=ADDRESS(A15,B15,C15)") s0
+cell 0 14 6 String("R3C7") Some("=ADDRESS(A15,B15,C15,0)") s0
+cell 0 15 0 Number(-1.0) None s0
+cell 0 15 1 Number(3.0) None s0
+cell 0 15 2 Number(1.0) None s0
+cell 0 15 4 Error(Value) Some("=ADDRESS(A16,B16,C16)") s0
+cell 0 15 6 Error(Value) Some("=ADDRESS(A16,B16,C16,0)") s0
+cell 0 16 0 Number(45.0) None s0
+cell 0 16 1 Number(56.0) None s0
+cell 0 16 2 Number(1.0) None s0
+cell 0 16 4 String("$BD$45") Some("=ADDRESS(A17,B17,C17)") s0
+cell 0 16 6 String("R45C56") Some("=ADDRESS(A17,B17,C17,0)") s0
+cell 0 17 0 Number(23.0) None s0
+cell 0 17 1 Number(45.0) None s0
+cell 0 17 2 Number(1.0) None s0
+cell 0 17 4 String("$AS$23") Some("=ADDRESS(A18,B18,C18)") s0
+cell 0 17 6 String("R23C45") Some("=ADDRESS(A18,B18,C18,0)") s0
+cell 0 18 0 Number(23.0) None s0
+cell 0 18 1 Number(45.0) None s0
+cell 0 18 2 Number(2.0) None s0
+cell 0 18 4 String("AS$23") Some("=ADDRESS(A19,B19,C19)") s0
+cell 0 18 6 String("R23C[45]") Some("=ADDRESS(A19,B19,C19,0)") s0
+cell 0 19 0 Number(23.0) None s0
+cell 0 19 1 Number(45.0) None s0
+cell 0 19 2 Number(3.0) None s0
+cell 0 19 4 String("$AS23") Some("=ADDRESS(A20,B20,C20)") s0
+cell 0 19 6 String("R[23]C45") Some("=ADDRESS(A20,B20,C20,0)") s0
+cell 0 20 0 Number(23.0) None s0
+cell 0 20 1 Number(45.0) None s0
+cell 0 20 2 Number(4.0) None s0
+cell 0 20 4 String("AS23") Some("=ADDRESS(A21,B21,C21)") s0
+cell 0 20 6 String("R[23]C[45]") Some("=ADDRESS(A21,B21,C21,0)") s0
+cell 0 21 0 Number(23.0) None s0
+cell 0 21 1 Number(45.0) None s0
+cell 0 21 2 Number(5.0) None s0
+cell 0 21 4 Error(Value) Some("=ADDRESS(A22,B22,C22)") s0
+cell 0 21 6 Error(Value) Some("=ADDRESS(A22,B22,C22,0)") s0
+cell 0 22 0 Number(0.0) None s0
+cell 0 22 1 Number(3.0) None s0
+cell 0 22 2 Number(1.0) None s0
+cell 0 22 4 Error(Value) Some("=ADDRESS(A23,B23,C23)") s0
+cell 0 22 6 Error(Value) Some("=ADDRESS(A23,B23,C23,0)") s0
+cell 0 23 0 Number(23.4) None s0
+cell 0 23 1 Number(34.7) None s0
+cell 0 23 2 Number(2.0) None s0
+cell 0 23 4 String("AH$23") Some("=ADDRESS(A24,B24,C24)") s0
+cell 0 23 6 String("R23C[34]") Some("=ADDRESS(A24,B24,C24,0)") s0
+cell 0 24 4 Error(Value) Some("=ADDRESS(A25,B25,C25)") s0
+cell 0 24 6 Error(Value) Some("=ADDRESS(A25,B25,C25,0)") s0
+cell 0 25 4 Error(Value) Some("=ADDRESS(A26,B26,C26)") s0
+cell 0 25 6 Error(Value) Some("=ADDRESS(A26,B26,C26,0)") s0
+cell 0 26 4 Error(Value) Some("=ADDRESS(A27,B27,C27)") s0
+cell 0 26 6 Error(Value) Some("=ADDRESS(A27,B27,C27,0)") s0
+cell 0 32 1 String("'A Wird One$'!$A$1") Some("=ADDRESS(1,1,1,1,\"A Wird One$\")") s0
+cell 0 34 1 Number(23.0) Some("=INDIRECT(B33)") s0
+cell 0 37 1 String("'Me lo invente'!$C$2") Some("=ADDRESS(2,3,1,1,\"Me lo invente\")") s0
+cell 0 39 1 Error(Value) Some("=ADDRESS(2,3,5)") s0
+sheet 1 A Wird One$ Visible
+cell 1 0 0 Number(23.0) None s0
+sheet 2 Sheet2 Visible

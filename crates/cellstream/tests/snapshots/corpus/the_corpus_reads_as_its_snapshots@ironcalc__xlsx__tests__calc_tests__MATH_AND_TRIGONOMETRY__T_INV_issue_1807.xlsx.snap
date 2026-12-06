@@ -1,0 +1,112 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/T_INV_issue_1807.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1795703507 })
+property modified Some(Timestamp { seconds: 1795703549 })
+sheet 0 T_INV Visible
+width 0 0 152
+width 0 1 105
+width 0 2 128
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("label") None s0
+cell 0 0 1 String("formula") None s0
+cell 0 0 2 String("NOTES") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 0 String("=T.INV(0,1)") None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Error(Div0) Some("=T.INV(0,1)") s2
+cell 0 1 2 String("#DIV/0!") None s1
+cell 0 2 0 String("=T.INV(0,1.9)") None s1
+cell 0 2 1 Error(Div0) Some("=T.INV(0,1.9)") s2
+cell 0 2 2 String("#DIV/0!") None s1
+cell 0 3 0 String("=T.INV(0,2)") None s1
+cell 0 3 1 Error(Num) Some("=T.INV(0,2)") s2
+cell 0 3 2 String("#NUM!") None s1
+cell 0 4 0 String("=T.INV(0,TRUE)") None s1
+cell 0 4 1 Error(Div0) Some("=T.INV(0,TRUE)") s2
+cell 0 4 2 String("#DIV/0!") None s1
+cell 0 5 0 String("=T.INV(0,\"1\")") None s1
+cell 0 5 1 Error(Div0) Some("=T.INV(0,\"1\")") s2
+cell 0 5 2 String("#DIV/0!") None s1
+cell 0 6 0 String("=T.INV(1,1)") None s1
+cell 0 6 1 Error(Num) Some("=T.INV(1,1)") s2
+cell 0 6 2 String("#NUM!") None s1
+cell 0 7 0 String("=T.INV(1,2)") None s1
+cell 0 7 1 Error(Num) Some("=T.INV(1,2)") s2
+cell 0 7 2 String("#NUM!") None s1
+cell 0 8 0 String("=T.INV(-0.1,1)") None s1
+cell 0 8 1 Error(Num) Some("=T.INV(-0.1,1)") s2
+cell 0 8 2 String("#NUM!") None s1
+cell 0 9 0 String("=T.INV(1.1,1)") None s1
+cell 0 9 1 Error(Num) Some("=T.INV(1.1,1)") s2
+cell 0 9 2 String("#NUM!") None s1
+cell 0 10 0 String("=T.INV(0.5,1)") None s1
+cell 0 10 1 Number(0.0) Some("=T.INV(0.5,1)") s2
+cell 0 10 2 String("0") None s1
+cell 0 11 0 String("=T.INV(0.975,1)") None s1
+cell 0 11 1 Number(12.706204736174692) Some("=T.INV(0.975,1)") s2
+cell 0 11 2 String("12.70620474") None s1
+cell 0 12 0 String("=T.INV(0.025,1)") None s1
+cell 0 12 1 Number(-12.706204736174703) Some("=T.INV(0.025,1)") s2
+cell 0 12 2 String("-12.70620474") None s1
+cell 0 13 0 String("=T.INV(0.975,1.9)") None s1
+cell 0 13 1 Number(12.706204736174692) Some("=T.INV(0.975,1.9)") s2
+cell 0 13 2 String("12.70620474") None s1
+cell 0 14 0 String("=T.INV(0.975,10)") None s1
+cell 0 14 1 Number(2.2281388519862744) Some("=T.INV(0.975,10)") s2
+cell 0 14 2 String("2.228138852") None s1
+cell 0 15 0 String("=T.INV(1E-300,1)") None s1
+cell 0 15 1 Number(-3.183098861837907e299) Some("=T.INV(1E-300,1)") s2
+cell 0 15 2 String("-3.1831E+299") None s1
+cell 0 16 0 String("=T.INV(0.5,0.9)") None s1
+cell 0 16 1 Error(Num) Some("=T.INV(0.5,0.9)") s2
+cell 0 16 2 String("#NUM!") None s1
+cell 0 17 0 String("=T.INV(0.5,0)") None s1
+cell 0 17 1 Error(Num) Some("=T.INV(0.5,0)") s2
+cell 0 17 2 String("#NUM!") None s1
+cell 0 18 0 String("=T.INV(0.5,1E+10)") None s1
+cell 0 18 1 Number(0.0) Some("=T.INV(0.5,10000000000)") s2
+cell 0 18 2 String("0") None s1
+cell 0 19 0 String("=T.INV.2T(0,1)") None s1
+cell 0 19 1 Error(Div0) Some("=T.INV.2T(0,1)") s2
+cell 0 19 2 String("#DIV/0!") None s1
+cell 0 20 0 String("=T.INV.2T(0,2)") None s1
+cell 0 20 1 Error(Num) Some("=T.INV.2T(0,2)") s2
+cell 0 20 2 String("#NUM!") None s1
+cell 0 21 0 String("=T.INV.2T(1,1)") None s1
+cell 0 21 1 Number(0.0) Some("=T.INV.2T(1,1)") s2
+cell 0 21 2 String("0") None s1
+cell 0 22 0 String("=T.INV.2T(1,2)") None s1
+cell 0 22 1 Number(0.0) Some("=T.INV.2T(1,2)") s2
+cell 0 22 2 String("0") None s1
+cell 0 23 0 String("=T.INV.2T(0.05,1)") None s1
+cell 0 23 1 Number(12.706204736174703) Some("=T.INV.2T(0.05,1)") s2
+cell 0 23 2 String("12.70620474") None s1
+cell 0 24 0 String("=T.INV.2T(0.05,1.9)") None s1
+cell 0 24 1 Number(12.706204736174703) Some("=T.INV.2T(0.05,1.9)") s2
+cell 0 24 2 String("12.70620474") None s1
+cell 0 25 0 String("=T.INV.2T(0.05,0.9)") None s1
+cell 0 25 1 Error(Num) Some("=T.INV.2T(0.05,0.9)") s2
+cell 0 25 2 String("#NUM!") None s1
+cell 0 26 0 String("=T.INV.2T(1.1,1)") None s1
+cell 0 26 1 Number(-0.15838444032453658) Some("=T.INV.2T(1.1,1)") s2
+cell 0 26 2 String("-0.15838444") None s1
+cell 0 27 0 String("=TINV(0,1)") None s1
+cell 0 27 1 Error(Div0) Some("=TINV(0,1)") s2
+cell 0 27 2 String("#DIV/0!") None s1
+cell 0 28 0 String("=TINV(1,1)") None s1
+cell 0 28 1 Number(0.0) Some("=TINV(1,1)") s2
+cell 0 28 2 String("0") None s1
+cell 0 29 0 String("=TINV(0.05,1)") None s1
+cell 0 29 1 Number(12.706204736174703) Some("=TINV(0.05,1)") s2
+cell 0 29 2 String("12.70620474") None s1
+cell 0 30 0 String("=TINV(0.05,1.9)") None s1
+cell 0 30 1 Number(12.706204736174703) Some("=TINV(0.05,1.9)") s2
+cell 0 30 2 String("12.70620474") None s1

@@ -1,0 +1,225 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/templates/yearly_calendar.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1784561783 })
+property modified Some(Timestamp { seconds: 1791989316 })
+sheet 0 Yearly calendar Visible
+width 0 0..=32 23
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 253, g: 250, b: 246 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Empty None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 Empty None s0
+cell 0 0 6 Empty None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 253, g: 250, b: 246 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 9 Empty None s1
+cell 0 0 10 Empty None s0
+cell 0 0 11 Empty None s1
+cell 0 0 12 Empty None s0
+cell 0 0 13 Empty None s1
+cell 0 0 14 Empty None s0
+cell 0 0 15 Empty None s1
+cell 0 0 16 Empty None s0
+cell 0 0 17 Empty None s1
+cell 0 0 18 Empty None s0
+cell 0 0 19 Empty None s1
+cell 0 0 20 Empty None s0
+cell 0 0 21 Empty None s1
+cell 0 0 22 Empty None s0
+cell 0 0 23 Empty None s1
+cell 0 0 24 Empty None s0
+cell 0 0 25 Empty None s1
+cell 0 0 26 Empty None s0
+cell 0 0 27 Empty None s1
+cell 0 0 28 Empty None s0
+cell 0 0 29 Empty None s1
+cell 0 0 30 Empty None s0
+cell 0 0 31 Empty None s1
+cell 0 0 32 Empty None s1
+cell 0 1 0 Empty None s0
+style 2 Style { font: Font { name: None, size: Some(28.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 193, g: 68, b: 14 }) }, fill: Some(Color { r: 253, g: 250, b: 246 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Number(2026.0) Some("=YEAR(TODAY())") s2
+style 3 Style { font: Font { name: None, size: Some(28.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 193, g: 68, b: 14 }) }, fill: Some(Color { r: 253, g: 250, b: 246 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 Empty None s3
+cell 0 1 3 Empty None s3
+cell 0 1 4 Empty None s0
+cell 0 1 5 Empty None s0
+cell 0 1 6 Empty None s0
+cell 0 1 7 Empty None s0
+cell 0 1 8 Empty None s0
+cell 0 1 9 Empty None s1
+cell 0 1 10 Empty None s0
+cell 0 1 11 Empty None s1
+cell 0 1 12 Empty None s0
+cell 0 1 13 Empty None s1
+cell 0 1 14 Empty None s0
+cell 0 1 15 Empty None s1
+cell 0 1 16 Empty None s0
+cell 0 1 17 Empty None s1
+cell 0 1 18 Empty None s0
+cell 0 1 19 Empty None s1
+cell 0 1 20 Empty None s0
+cell 0 1 21 Empty None s1
+cell 0 1 22 Empty None s0
+cell 0 1 23 Empty None s1
+cell 0 1 24 Empty None s0
+cell 0 1 25 Empty None s1
+cell 0 1 26 Empty None s0
+cell 0 1 27 Empty None s1
+cell 0 1 28 Empty None s0
+cell 0 1 29 Empty None s1
+cell 0 1 30 Empty None s0
+cell 0 1 31 Empty None s1
+cell 0 1 32 Empty None s1
+cell 0 2 0 Empty None s0
+cell 0 2 1 Empty None s0
+cell 0 2 2 Empty None s0
+cell 0 2 3 Empty None s0
+cell 0 2 4 Empty None s0
+cell 0 2 5 Empty None s0
+cell 0 2 6 Empty None s0
+cell 0 2 7 Empty None s0
+cell 0 2 8 Empty None s0
+cell 0 2 9 Empty None s1
+cell 0 2 10 Empty None s0
+cell 0 2 11 Empty None s1
+cell 0 2 12 Empty None s0
+cell 0 2 13 Empty None s1
+cell 0 2 14 Empty None s0
+cell 0 2 15 Empty None s1
+cell 0 2 16 Empty None s0
+cell 0 2 17 Empty None s1
+cell 0 2 18 Empty None s0
+cell 0 2 19 Empty None s1
+cell 0 2 20 Empty None s0
+cell 0 2 21 Empty None s1
+cell 0 2 22 Empty None s0
+cell 0 2 23 Empty None s1
+cell 0 2 24 Empty None s0
+cell 0 2 25 Empty None s1
+cell 0 2 26 Empty None s0
+cell 0 2 27 Empty None s1
+cell 0 2 28 Empty None s0
+cell 0 2 29 Empty None s1
+cell 0 2 30 Empty None s0
+cell 0 2 31 Empty None s1
+cell 0 2 32 Empty None s1
+cell 0 3 0 Empty None s0
+style 4 Style { font: Font { name: None, size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 193, g: 68, b: 14 }) }, fill: Some(Color { r: 253, g: 250, b: 246 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 String("January") Some("=TEXT(DATE($B$2,1,1),\"mmmm\")") s4
+cell 0 3 2 Empty None s0
+cell 0 3 3 Empty None s0
+cell 0 3 4 Empty None s0
+cell 0 3 5 Empty None s0
+cell 0 3 6 Empty None s0
+cell 0 3 7 Empty None s0
+cell 0 3 8 Empty None s0
+cell 0 3 9 String("February") Some("=TEXT(DATE($B$2,2,1),\"mmmm\")") s4
+cell 0 3 10 Empty None s0
+cell 0 3 11 Empty None s0
+cell 0 3 12 Empty None s0
+cell 0 3 13 Empty None s0
+cell 0 3 14 Empty None s0
+cell 0 3 15 Empty None s0
+cell 0 3 16 Empty None s0
+cell 0 3 17 String("March") Some("=TEXT(DATE($B$2,3,1),\"mmmm\")") s4
+cell 0 3 18 Empty None s0
+cell 0 3 19 Empty None s0
+cell 0 3 20 Empty None s0
+cell 0 3 21 Empty None s0
+cell 0 3 22 Empty None s0
+cell 0 3 23 Empty None s0
+cell 0 3 24 Empty None s0
+cell 0 3 25 String("April") Some("=TEXT(DATE($B$2,4,1),\"mmmm\")") s4
+cell 0 3 26 Empty None s0
+cell 0 3 27 Empty None s0
+cell 0 3 28 Empty None s0
+cell 0 3 29 Empty None s0
+cell 0 3 30 Empty None s0
+cell 0 3 31 Empty None s0
+cell 0 3 32 Empty None s1
+cell 0 4 0 Empty None s0
+style 5 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 193, g: 68, b: 14 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 1 String("M") Some("=week()") s5
+cell 0 4 2 String("T") None s5
+cell 0 4 3 String("W") None s5
+cell 0 4 4 String("T") None s5
+cell 0 4 5 String("F") None s5
+style 6 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 142, g: 50, b: 11 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 6 String("S") None s6
+cell 0 4 7 String("S") None s6
+style 7 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 253, g: 250, b: 246 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 8 Empty None s7
+cell 0 4 9 String("M") Some("=week()") s5
+cell 0 4 10 String("T") None s5
+cell 0 4 11 String("W") None s5
+cell 0 4 12 String("T") None s5
+cell 0 4 13 String("F") None s5
+cell 0 4 14 String("S") None s6
+cell 0 4 15 String("S") None s6
+cell 0 4 16 Empty None s7
+cell 0 4 17 String("M") Some("=week()") s5
+cell 0 4 18 String("T") None s5
+cell 0 4 19 String("W") None s5
+cell 0 4 20 String("T") None s5
+cell 0 4 21 String("F") None s5
+cell 0 4 22 String("S") None s6
+cell 0 4 23 String("S") None s6
+cell 0 4 24 Empty None s7
+cell 0 4 25 String("M") Some("=week()") s5
+cell 0 4 26 String("T") None s5
+cell 0 4 27 String("W") None s5
+cell 0 4 28 String("T") None s5
+cell 0 4 29 String("F") None s5
+cell 0 4 30 String("S") None s6
+cell 0 4 31 String("S") None s6
+cell 0 4 32 Empty None s1
+cell 0 5 0 Empty None s0
+style 8 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 String("") Some("=cal_month(1)") s8
+cell 0 5 2 String("") None s8
+cell 0 5 3 String("") None s8
+cell 0 5 4 Number(1.0) None s8
+cell 0 5 5 Number(2.0) None s8
+style 9 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 243, g: 227, b: 205 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 231, g: 193, b: 143 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 6 Number(3.0) None s9
+cell 0 5 7 Number(4.0) None s9
+cell 0 5 8 Empty None s7
+cell 0 5 9 String("") Some("=cal_month(2)") s8
+cell 0 5 10 String("") None s8
+cell 0 5 11 String("") None s8
+cell 0 5 12 String("") None s8
+cell 0 5 13 String("") None s8
+cell 0 5 14 String("") None s9
+cell 0 5 15 Number(1.0) None s9
+cell 0 5 16 Empty None s7
+cell 0 5 17 String("") Some("=cal_month(3)") s8
+cell 0 5 18 String("") None s8
+cell 0 5 19 String("") None s8
+cell 0 5 20 String("") None s8
+cell 0 5 21 String("") None s8
+cell 0 5 22 String("") None s9
+cell 0 5 23 Number(1.0) None s9
+cell 0 5 24 Empty None s7
+cell 0 5 25 String("") Some("=cal_month(4)") s8
+cell 0 5 26 String("") None s8
+cell 0 5 27 Number(1.0) None s8
+cell 0 5 28 Number(2.0) None s8
+cell 0 5 29 Number(3.0) None s8
+cell 0 5 30 Number(4.0) None s9
+cell 0 5 31 Number(5.0) None s9
+cell 0 5 32 Empty None s1
+cell 0 6 0 Empty None s0
+cell 0 6 1 Number(5.0) None s8
+… 798 more lines, 792 Cells, sha256 951343172ebcb59625eb022a1e4874d301a1457ef8db9b4f773d63700408988c

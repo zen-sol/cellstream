@@ -1,0 +1,70 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/TREND_GROWTH.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1779615834 })
+property modified Some(Timestamp { seconds: 1779619517 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("known y's") None s0
+cell 0 0 1 String("known x") None s0
+cell 0 0 2 String("new x") None s0
+cell 0 1 0 Number(0.2) None s0
+cell 0 1 1 Number(1.1) None s0
+cell 0 1 2 Number(8.0) None s0
+cell 0 1 3 Number(0.7668816454592993) Some("=TREND(A2:A6,B2:B6,C2:C4)") s0
+cell 0 1 4 Number(0.8491506728435914) Some("=TREND(A2:A6,B2:B6,C2:C4,FALSE)") s0
+cell 0 1 5 Number(0.18400000000000014) Some("=TREND(A2:A6)") s0
+cell 0 1 6 Number(0.21922346173958526) Some("=TREND(A2:A6,B2:B6)") s0
+cell 0 1 8 Number(0.8925767627890601) Some("=GROWTH(A2:A6,B2:B6,C2:C4)") s0
+cell 0 1 9 Number(0.31819185285303236) Some("=GROWTH(A2:A6,B2:B6,C2:C4,FALSE)") s0
+cell 0 1 10 Number(0.21308607271409954) Some("=GROWTH(A2:A6)") s0
+cell 0 1 11 Number(0.23642555356801476) Some("=GROWTH(A2:A6,B2:B6)") s0
+cell 0 2 0 Number(0.31) None s0
+cell 0 2 1 Number(2.1) None s0
+cell 0 2 2 Number(9.0) None s0
+cell 0 2 3 Number(0.846252396723026) None s0
+cell 0 2 4 Number(0.9552945069490403) None s0
+cell 0 2 5 Number(0.3040000000000001) None s0
+cell 0 2 6 Number(0.2985942130033119) None s0
+cell 0 2 8 Number(1.0820857720306072) None s0
+cell 0 2 9 Number(0.2757561376231651) None s0
+cell 0 2 10 Number(0.28773289959884885) None s0
+cell 0 2 11 Number(0.28662266185487634) None s0
+cell 0 3 0 Number(0.4) None s0
+cell 0 3 1 Number(3.0) None s0
+cell 0 3 2 Number(11.0) None s0
+cell 0 3 3 Number(1.0049938992504792) None s0
+cell 0 3 4 Number(1.167582175159938) None s0
+cell 0 3 5 Number(0.42400000000000004) None s0
+cell 0 3 6 Number(0.3700278891406659) None s0
+cell 0 3 8 Number(1.5903543733006367) None s0
+cell 0 3 9 Number(0.20710827496905473) None s0
+cell 0 3 10 Number(0.3885294822747143) None s0
+cell 0 3 11 Number(0.3408513546178274) None s0
+cell 0 4 0 Number(0.51) None s0
+cell 0 4 1 Number(5.2) None s0
+cell 0 4 5 Number(0.544) None s0
+cell 0 4 6 Number(0.5446435419208646) None s0
+cell 0 4 10 Number(0.5246364208163754) None s0
+cell 0 4 11 Number(0.5206195436906514) None s0
+cell 0 5 0 Number(0.7) None s0
+cell 0 5 1 Number(7.0) None s0
+cell 0 5 5 Number(0.664) None s0
+cell 0 5 6 Number(0.6875108941955725) None s0
+cell 0 5 10 Number(0.7084233928286627) None s0
+cell 0 5 11 Number(0.7362570491763784) None s0
+cell 0 6 0 Bool(true) None s0
+cell 0 6 1 Bool(false) None s0
+cell 0 7 0 String("Hola") None s0
+cell 0 7 1 String("Adios") None s0
+cell 0 9 3 Error(Value) Some("=GROWTH(A2:A8)") s0
+cell 0 9 4 Error(Value) Some("=GROWTH(A2:A7,B2:B7)") s0
+cell 0 9 6 Error(Ref) Some("=GROWTH(A2:A6,B2:B5)") s0
+cell 0 9 8 Error(Ref) Some("=TREND(A2:A6,B2:B5)") s0

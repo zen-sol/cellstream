@@ -1,0 +1,227 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIME_HOUR_MINUTE_SECOND.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("microsoft-image@theuniverse.today")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1758961668 })
+property modified Some(Timestamp { seconds: 1794495187 })
+sheet 0 Sheet1 Visible
+width 0 0 85
+width 0 1..=3 77
+width 0 4 108
+width 0 5..=7 77
+width 0 8 259
+width 0 9..=16383 77
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("HOUR") None s0
+cell 0 0 1 String("MINUTE") None s0
+cell 0 0 2 String("SECOND") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm:ss;@") }
+cell 0 0 3 String("TIME") None s1
+cell 0 0 4 String("TIME (NUMBER)") None s0
+cell 0 0 5 String("HOUR") None s0
+cell 0 0 6 String("MINUTE") None s0
+cell 0 0 7 String("SECOND") None s0
+style 2 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(3.0) None s2
+cell 0 1 1 Number(2.0) None s2
+cell 0 1 2 Number(1.0) None s2
+style 3 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm:ss;@") }
+cell 0 1 3 Duration(Duration { micros: 10921000000 }) Some("=TIME(A2,B2,C2)") s3
+style 4 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000000000") }
+cell 0 1 4 Number(0.12640046296296295) Some("=D2") s4
+style 5 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 5 Number(3.0) Some("=HOUR(D2)") s5
+cell 0 1 6 Number(2.0) Some("=MINUTE(D2)") s5
+cell 0 1 7 Number(1.0) Some("=SECOND(D2)") s5
+cell 0 2 0 Number(24.0) None s2
+cell 0 2 1 Number(2.0) None s2
+cell 0 2 2 Number(3.0) None s2
+cell 0 2 3 Duration(Duration { micros: 123000000 }) Some("=TIME(A3,B3,C3)") s3
+cell 0 2 4 Number(0.0014236111111110006) Some("=D3") s4
+cell 0 2 5 Number(0.0) Some("=HOUR(D3)") s5
+cell 0 2 6 Number(2.0) Some("=MINUTE(D3)") s5
+cell 0 2 7 Number(3.0) Some("=SECOND(D3)") s5
+cell 0 2 8 String("Hour 24 = 0") None s2
+cell 0 3 0 Number(16.0) None s2
+cell 0 3 1 Number(60.0) None s2
+cell 0 3 2 Number(24.0) None s2
+cell 0 3 3 Duration(Duration { micros: 61224000000 }) Some("=TIME(A4,B4,C4)") s3
+cell 0 3 4 Number(0.7086111111111111) Some("=D4") s4
+cell 0 3 5 Number(17.0) Some("=HOUR(D4)") s5
+cell 0 3 6 Number(0.0) Some("=MINUTE(D4)") s5
+cell 0 3 7 Number(24.0) Some("=SECOND(D4)") s5
+style 6 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 8 String("Excess minutes carry over to hours") None s6
+cell 0 4 0 Number(3.1) None s2
+cell 0 4 1 Number(20.7) None s2
+cell 0 4 2 Number(0.9) None s2
+cell 0 4 3 Duration(Duration { micros: 12000000000 }) Some("=TIME(A5,B5,C5)") s3
+cell 0 4 4 Number(0.1388888888888889) Some("=D5") s4
+cell 0 4 5 Number(3.0) Some("=HOUR(D5)") s5
+cell 0 4 6 Number(20.0) Some("=MINUTE(D5)") s5
+cell 0 4 7 Number(0.0) Some("=SECOND(D5)") s5
+cell 0 4 8 String("Decimal inputs") None s6
+cell 0 5 0 Number(23.0) None s2
+cell 0 5 1 Number(59.0) None s2
+cell 0 5 2 Number(59.999999) None s2
+cell 0 5 3 Duration(Duration { micros: 86399000000 }) Some("=TIME(A6,B6,C6)") s3
+cell 0 5 4 Number(0.999988425925926) Some("=D6") s4
+cell 0 5 5 Number(23.0) Some("=HOUR(D6)") s5
+cell 0 5 6 Number(59.0) Some("=MINUTE(D6)") s5
+cell 0 5 7 Number(59.0) Some("=SECOND(D6)") s5
+cell 0 5 8 String("Decimal inputs") None s6
+cell 0 6 3 Duration(Duration { micros: 0 }) Some("=TIME(A7,B7,C7)") s3
+cell 0 6 4 Number(0.0) Some("=D7") s4
+cell 0 6 5 Number(0.0) Some("=HOUR(D7)") s5
+cell 0 6 6 Number(0.0) Some("=MINUTE(D7)") s5
+cell 0 6 7 Number(0.0) Some("=SECOND(D7)") s5
+cell 0 6 8 String("Empty states") None s2
+cell 0 7 0 Number(23.0) None s2
+cell 0 7 3 Duration(Duration { micros: 82800000000 }) Some("=TIME(A8,B8,C8)") s3
+cell 0 7 4 Number(0.9583333333333334) Some("=D8") s4
+cell 0 7 5 Number(23.0) Some("=HOUR(D8)") s5
+cell 0 7 6 Number(0.0) Some("=MINUTE(D8)") s5
+cell 0 7 7 Number(0.0) Some("=SECOND(D8)") s5
+cell 0 7 8 String("Empty states") None s2
+cell 0 8 1 Number(23.0) None s2
+cell 0 8 3 Duration(Duration { micros: 1380000000 }) Some("=TIME(A9,B9,C9)") s3
+cell 0 8 4 Number(0.01597222222222222) Some("=D9") s4
+cell 0 8 5 Number(0.0) Some("=HOUR(D9)") s5
+cell 0 8 6 Number(23.0) Some("=MINUTE(D9)") s5
+cell 0 8 7 Number(0.0) Some("=SECOND(D9)") s5
+cell 0 8 8 String("Empty states") None s2
+cell 0 9 2 Number(23.0) None s2
+cell 0 9 3 Duration(Duration { micros: 23000000 }) Some("=TIME(A10,B10,C10)") s3
+cell 0 9 4 Number(0.0002662037037037037) Some("=D10") s4
+cell 0 9 5 Number(0.0) Some("=HOUR(D10)") s5
+cell 0 9 6 Number(0.0) Some("=MINUTE(D10)") s5
+cell 0 9 7 Number(23.0) Some("=SECOND(D10)") s5
+cell 0 9 8 String("Empty states") None s2
+cell 0 10 0 Number(-1.0) None s2
+cell 0 10 1 Number(1.0) None s2
+cell 0 10 2 Number(1.0) None s2
+cell 0 10 3 Error(Num) Some("=TIME(A11,B11,C11)") s3
+cell 0 10 4 Error(Num) Some("=D11") s4
+cell 0 10 5 Error(Num) Some("=HOUR(D11)") s5
+cell 0 10 6 Error(Num) Some("=MINUTE(D11)") s5
+cell 0 10 7 Error(Num) Some("=SECOND(D11)") s5
+cell 0 10 8 String("Hours < 0") None s2
+cell 0 11 0 Number(12.0) None s2
+cell 0 11 1 Number(-2.0) None s2
+cell 0 11 2 Number(10.0) None s2
+cell 0 11 3 Duration(Duration { micros: 43090000000 }) Some("=TIME(A12,B12,C12)") s3
+cell 0 11 4 Number(0.49872685185185184) Some("=D12") s4
+cell 0 11 5 Number(11.0) Some("=HOUR(D12)") s5
+cell 0 11 6 Number(58.0) Some("=MINUTE(D12)") s5
+cell 0 11 7 Number(10.0) Some("=SECOND(D12)") s5
+cell 0 11 8 String("Minutes < 0") None s2
+cell 0 12 0 Number(13.0) None s2
+cell 0 12 1 Number(-20.0) None s2
+cell 0 12 2 Number(-30.0) None s2
+cell 0 12 3 Duration(Duration { micros: 45570000000 }) Some("=TIME(A13,B13,C13)") s3
+cell 0 12 4 Number(0.5274305555555555) Some("=D13") s4
+cell 0 12 5 Number(12.0) Some("=HOUR(D13)") s5
+cell 0 12 6 Number(39.0) Some("=MINUTE(D13)") s5
+cell 0 12 7 Number(30.0) Some("=SECOND(D13)") s5
+cell 0 12 8 String("Minutes and seconds < 0") None s2
+cell 0 13 0 Number(34.0) None s2
+cell 0 13 1 Number(1.0) None s2
+cell 0 13 2 Number(2.0) None s2
+cell 0 13 3 Duration(Duration { micros: 36062000000 }) Some("=TIME(A14,B14,C14)") s3
+cell 0 13 4 Number(0.41738425925925915) Some("=D14") s4
+cell 0 13 5 Number(10.0) Some("=HOUR(D14)") s5
+cell 0 13 6 Number(1.0) Some("=MINUTE(D14)") s5
+cell 0 13 7 Number(2.0) Some("=SECOND(D14)") s5
+cell 0 13 8 String("Hours > 24 ") None s2
+cell 0 14 0 Number(10.0) None s2
+cell 0 14 1 Number(61.0) None s2
+cell 0 14 2 Number(2.0) None s2
+cell 0 14 3 Duration(Duration { micros: 39662000000 }) Some("=TIME(A15,B15,C15)") s3
+cell 0 14 4 Number(0.45905092592592595) Some("=D15") s4
+cell 0 14 5 Number(11.0) Some("=HOUR(D15)") s5
+cell 0 14 6 Number(1.0) Some("=MINUTE(D15)") s5
+cell 0 14 7 Number(2.0) Some("=SECOND(D15)") s5
+cell 0 14 8 String("Minutes > 60") None s2
+cell 0 15 0 Number(10.0) None s2
+cell 0 15 1 Number(1.0) None s2
+cell 0 15 2 Number(62.0) None s2
+cell 0 15 3 Duration(Duration { micros: 36122000000 }) Some("=TIME(A16,B16,C16)") s3
+cell 0 15 4 Number(0.4180787037037037) Some("=D16") s4
+cell 0 15 5 Number(10.0) Some("=HOUR(D16)") s5
+cell 0 15 6 Number(2.0) Some("=MINUTE(D16)") s5
+cell 0 15 7 Number(2.0) Some("=SECOND(D16)") s5
+cell 0 15 8 String("Seconds > 60") None s2
+cell 0 16 0 Number(32767.0) None s2
+cell 0 16 1 Number(32767.0) None s2
+cell 0 16 2 Number(32767.0) None s2
+cell 0 16 3 Duration(Duration { micros: 36787000000 }) Some("=TIME(A17,B17,C17)") s3
+cell 0 16 4 Number(0.4257754629629744) Some("=D17") s4
+cell 0 16 5 Number(10.0) Some("=HOUR(D17)") s5
+cell 0 16 6 Number(13.0) Some("=MINUTE(D17)") s5
+cell 0 16 7 Number(7.0) Some("=SECOND(D17)") s5
+cell 0 16 8 String("High bound") None s2
+cell 0 17 0 Error(Div0) Some("=1/0") s2
+cell 0 17 1 Number(2.0) None s2
+cell 0 17 2 Number(3.0) None s2
+cell 0 17 3 Error(Div0) Some("=TIME(A18,B18,C18)") s3
+cell 0 17 4 Error(Div0) Some("=D18") s4
+cell 0 17 5 Error(Div0) Some("=HOUR(D18)") s5
+cell 0 17 6 Error(Div0) Some("=MINUTE(D18)") s5
+cell 0 17 7 Error(Div0) Some("=SECOND(D18)") s5
+cell 0 17 8 String("Error propagation") None s2
+cell 0 18 0 Number(1.0) None s2
+cell 0 18 1 Error(Div0) Some("=1/0") s2
+cell 0 18 2 Number(3.0) None s2
+cell 0 18 3 Error(Div0) Some("=TIME(A19,B19,C19)") s3
+cell 0 18 4 Error(Div0) Some("=D19") s4
+cell 0 18 5 Error(Div0) Some("=HOUR(D19)") s5
+cell 0 18 6 Error(Div0) Some("=MINUTE(D19)") s5
+cell 0 18 7 Error(Div0) Some("=SECOND(D19)") s5
+cell 0 18 8 String("Error propagation") None s2
+cell 0 19 0 Number(1.0) None s2
+cell 0 19 1 Number(2.0) None s2
+cell 0 19 2 Error(Div0) Some("=1/0") s2
+cell 0 19 3 Error(Div0) Some("=TIME(A20,B20,C20)") s3
+cell 0 19 4 Error(Div0) Some("=D20") s4
+cell 0 19 5 Error(Div0) Some("=HOUR(D20)") s5
+cell 0 19 6 Error(Div0) Some("=MINUTE(D20)") s5
+cell 0 19 7 Error(Div0) Some("=SECOND(D20)") s5
+cell 0 19 8 String("Error propagation") None s2
+cell 0 20 0 Error(Na) Some("=NA()") s2
+cell 0 20 1 Error(Div0) Some("=1/0") s2
+cell 0 20 2 Error(Name) Some("=hello()") s2
+cell 0 20 3 Error(Na) Some("=TIME(A21,B21,C21)") s3
+cell 0 20 4 Error(Na) Some("=D21") s4
+cell 0 20 5 Error(Na) Some("=HOUR(D21)") s5
+cell 0 20 6 Error(Na) Some("=MINUTE(D21)") s5
+cell 0 20 7 Error(Na) Some("=SECOND(D21)") s5
+cell 0 20 8 String("Error propagation mixed") None s2
+cell 0 21 0 String("\"2\"") None s2
+cell 0 21 1 String("\"3\"") None s2
+cell 0 21 2 String("\"4\"") None s2
+cell 0 21 3 Error(Value) Some("=TIME(A22,B22,C22)") s3
+cell 0 21 4 Error(Value) Some("=D22") s4
+cell 0 21 5 Error(Value) Some("=HOUR(D22)") s5
+cell 0 21 6 Error(Value) Some("=MINUTE(D22)") s5
+cell 0 21 7 Error(Value) Some("=SECOND(D22)") s5
+cell 0 21 8 String("String as input") None s2
+cell 0 22 0 String("a") None s2
+cell 0 22 1 String("b") None s2
+cell 0 22 2 String("c") None s2
+cell 0 22 3 Error(Value) Some("=TIME(A23,B23,C23)") s3
+cell 0 22 4 Error(Value) Some("=D23") s4
+cell 0 22 5 Error(Value) Some("=HOUR(D23)") s5
+cell 0 22 6 Error(Value) Some("=MINUTE(D23)") s5
+cell 0 22 7 Error(Value) Some("=SECOND(D23)") s5
+cell 0 22 8 String("String as input") None s2
+cell 0 23 0 Bool(true) None s2
+cell 0 23 1 Bool(false) None s2
+cell 0 23 2 Bool(true) None s2
+cell 0 23 3 Duration(Duration { micros: 3601000000 }) Some("=TIME(A24,B24,C24)") s3
+… 285 more lines, 277 Cells, sha256 35a1f44d00cdb53c381bab40aad76817fa1313534c1437e2abd26087aadf14c9

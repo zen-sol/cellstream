@@ -1,0 +1,26 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/TEXT/REGEX.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1779143391 })
+property modified Some(Timestamp { seconds: 1779143977 })
+sheet 0 REGEXEXTRACT Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("LonelyPlanet") None s0
+cell 0 1 0 String("Lonely") Some("=_xlfn.REGEXEXTRACT(A1, \"[A-Z][a-z]+\")") s0
+cell 0 3 0 String("Lonely") Some("=_xlfn.REGEXEXTRACT(A1, \"[A-Z][a-z]+\", 1)") s0
+cell 0 3 1 String("Planet") None s0
+sheet 1 REGEXREPLACE Visible
+cell 1 2 0 String("JamesBond") None s0
+cell 1 2 1 String("Bond, James Bond") Some("=_xlfn.REGEXREPLACE(A3,\"([A-Z][a-z]+)([A-Z][a-z]+)\",\"$2, $1 $2\")") s0
+sheet 2 REGEXTEST Visible
+cell 2 0 0 String("Mr. Sherlock Holmes") None s0
+cell 2 1 0 Bool(true) Some("=_xlfn.REGEXTEST(A1, \"[A-Z]\")") s0
+cell 2 2 0 Bool(true) Some("=_xlfn.REGEXTEST(A1, \"[A-Z]her\")") s0
+cell 2 3 0 Bool(false) Some("=_xlfn.REGEXTEST(A1, \"[0-9]+\")") s0

@@ -1,0 +1,36 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/F_TEST.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1764106015 })
+property modified Some(Timestamp { seconds: 1764106162 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(5.0) None s0
+cell 0 0 3 Number(0.3266664555668095) Some("=F.TEST(A1:A5,B1:B5)") s0
+cell 0 0 5 Number(0.5023992107800741) Some("=F.TEST({1,2,3,4},B1:B4)") s0
+cell 0 0 7 Number(1.0) None s0
+cell 0 0 8 Number(7.0) None s0
+cell 0 0 10 Number(0.4086186453754707) Some("=F.TEST(H1:H4,I1:I4)") s0
+cell 0 1 0 Number(2.0) None s0
+cell 0 1 1 Number(6.0) None s0
+cell 0 1 7 Number(2.0) None s0
+cell 0 1 8 Number(4.0) None s0
+cell 0 2 0 Number(3.3) None s0
+cell 0 2 1 Number(7.0) None s0
+cell 0 2 5 Number(0.3193277310924369) Some("=F.TEST(A1:A3,{2;3;7})") s0
+cell 0 2 7 Bool(true) None s0
+cell 0 2 8 Number(3.0) None s0
+cell 0 3 0 Number(4.5) None s0
+cell 0 3 1 Number(2.4) None s0
+cell 0 3 7 String("13") None s0
+cell 0 3 8 Number(1.0) None s0
+cell 0 4 0 Number(-1.0) None s0
+cell 0 4 1 Number(-2.0) None s0

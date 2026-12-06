@@ -1,0 +1,50 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/FINANCIAL/INTRATE.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1779892493 })
+property modified Some(Timestamp { seconds: 1779892674 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("settlement") None s0
+cell 0 0 1 String("maturity") None s0
+cell 0 0 2 String("investment") None s0
+cell 0 0 3 String("redemption song") None s0
+cell 0 0 4 String("basis") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 1 0 Date(Date { year: 2027, month: 2, day: 15 }) None s1
+cell 0 1 1 Date(Date { year: 2027, month: 5, day: 15 }) None s1
+cell 0 1 2 Number(2000000.0) None s0
+cell 0 1 3 Number(2040000.0) Some("=C2*1.02") s0
+cell 0 1 4 Number(0.0) None s0
+cell 0 1 5 Number(0.08) Some("=INTRATE(A2,B2,C2,D2,E2)") s0
+cell 0 2 0 Date(Date { year: 2027, month: 2, day: 15 }) None s1
+cell 0 2 1 Date(Date { year: 2027, month: 5, day: 15 }) None s1
+cell 0 2 2 Number(2000001.0) None s0
+cell 0 2 3 Number(2040001.02) Some("=C3*1.02") s0
+cell 0 2 4 Number(1.0) None s0
+cell 0 2 5 Number(0.0820224719101124) Some("=INTRATE(A3,B3,C3,D3,E3)") s0
+cell 0 3 0 Date(Date { year: 2027, month: 2, day: 15 }) None s1
+cell 0 3 1 Date(Date { year: 2027, month: 5, day: 15 }) None s1
+cell 0 3 2 Number(2000002.0) None s0
+cell 0 3 3 Number(2040002.04) Some("=C4*1.02") s0
+cell 0 3 4 Number(2.0) None s0
+cell 0 3 5 Number(0.08089887640449446) Some("=INTRATE(A4,B4,C4,D4,E4)") s0
+cell 0 4 0 Date(Date { year: 2027, month: 2, day: 15 }) None s1
+cell 0 4 1 Date(Date { year: 2027, month: 5, day: 15 }) None s1
+cell 0 4 2 Number(2000003.0) None s0
+cell 0 4 3 Number(2040003.06) Some("=C5*1.02") s0
+cell 0 4 4 Number(3.0) None s0
+cell 0 4 5 Number(0.08202247191011247) Some("=INTRATE(A5,B5,C5,D5,E5)") s0
+cell 0 5 0 Date(Date { year: 2027, month: 2, day: 15 }) None s1
+cell 0 5 1 Date(Date { year: 2027, month: 5, day: 15 }) None s1
+cell 0 5 2 Number(2000004.0) None s0
+cell 0 5 3 Number(2040004.08) Some("=C6*1.02") s0
+cell 0 5 4 Number(4.0) None s0
+cell 0 5 5 Number(0.08000000000000015) Some("=INTRATE(A6,B6,C6,D6,E6)") s0

@@ -1,0 +1,36 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/XMATCH.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1779198677 })
+property modified Some(Timestamp { seconds: 1779203103 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Country") None s0
+cell 0 0 2 String("Country") None s0
+cell 0 0 3 String("Index") None s0
+cell 0 1 0 String("Albania") None s0
+cell 0 1 2 String("Spain") None s0
+cell 0 1 3 Number(5.0) Some("=_xlfn.XMATCH(C2,A2:A7)") s0
+cell 0 1 5 Number(2.0) Some("=_xlfn.XMATCH(\"Ind*\",A2:A7,2)") s0
+cell 0 1 6 Number(3.0) Some("=_xlfn.XMATCH(\"Ind*\",A2:A7,2,-1)") s0
+cell 0 2 0 String("Indonesia") None s0
+cell 0 3 0 String("India") None s0
+cell 0 4 0 String("Germany") None s0
+cell 0 5 0 String("Spain") None s0
+cell 0 5 3 Number(4.0) Some("=_xlfn.XMATCH(\"[A-Z][a-z]+y\",A2:A9,3,1)") s0
+cell 0 5 4 String("Germany") Some("=INDEX(A2:A9,D6)") s0
+cell 0 6 0 String("Venezuela") None s0
+cell 0 6 3 Number(8.0) Some("=_xlfn.XMATCH(\"[A-Z][a-z]+y\",A2:A9,3,-1)") s0
+cell 0 6 4 String("Francialy") Some("=INDEX(A2:A9,D7)") s0
+cell 0 7 0 String("Italy") None s0
+cell 0 8 0 String("Francialy") None s0
+cell 0 13 0 String("apple") None s0
+cell 0 13 1 Error(Na) Some("=_xlfn.XMATCH(42,A14:A15,3)") s0
+cell 0 14 0 String("bannana") None s0

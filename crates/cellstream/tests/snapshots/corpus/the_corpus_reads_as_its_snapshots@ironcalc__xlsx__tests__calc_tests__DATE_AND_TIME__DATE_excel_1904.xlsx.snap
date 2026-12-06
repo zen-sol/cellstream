@@ -1,0 +1,67 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_excel_1904.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft@theuniverse.today")
+property created Some(Timestamp { seconds: 1794655105 })
+property modified Some(Timestamp { seconds: 1794655330 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("DATE") None s0
+cell 0 0 1 String("YEAR") None s0
+cell 0 0 2 String("DAY") None s0
+cell 0 0 3 String("MONTH") None s0
+cell 0 1 0 Number(1.0) None s0
+cell 0 1 1 Number(1904.0) Some("=YEAR(A2)") s0
+cell 0 1 2 Number(2.0) Some("=DAY(A2)") s0
+cell 0 1 3 Number(1.0) Some("=MONTH(A2)") s0
+cell 0 1 4 String("02/01/04") Some("=TEXT(A2,\"dd/mm/yy\")") s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 1 5 Date(Date { year: 1904, month: 1, day: 2 }) Some("=DATE(B2,D2,C2)") s1
+cell 0 2 0 Number(2.0) None s0
+cell 0 2 1 Number(1904.0) Some("=YEAR(A3)") s0
+cell 0 2 2 Number(3.0) Some("=DAY(A3)") s0
+cell 0 2 3 Number(1.0) Some("=MONTH(A3)") s0
+cell 0 2 4 String("03/01/04") Some("=TEXT(A3,\"dd/mm/yy\")") s0
+cell 0 2 5 Date(Date { year: 1904, month: 1, day: 3 }) Some("=DATE(B3,D3,C3)") s1
+cell 0 3 0 Number(3.0) None s0
+cell 0 3 1 Number(1904.0) Some("=YEAR(A4)") s0
+cell 0 3 2 Number(4.0) Some("=DAY(A4)") s0
+cell 0 3 3 Number(1.0) Some("=MONTH(A4)") s0
+cell 0 3 4 String("04/01/04") Some("=TEXT(A4,\"dd/mm/yy\")") s0
+cell 0 3 5 Date(Date { year: 1904, month: 1, day: 4 }) Some("=DATE(B4,D4,C4)") s1
+cell 0 4 0 Number(0.0) None s0
+cell 0 4 1 Number(1904.0) Some("=YEAR(A5)") s0
+cell 0 4 2 Number(1.0) Some("=DAY(A5)") s0
+cell 0 4 3 Number(1.0) Some("=MONTH(A5)") s0
+cell 0 4 4 String("01/01/04") Some("=TEXT(A5,\"dd/mm/yy\")") s0
+cell 0 4 5 Date(Date { year: 1904, month: 1, day: 1 }) Some("=DATE(B5,D5,C5)") s1
+cell 0 5 0 Number(-2.0) None s0
+cell 0 5 1 Error(Num) Some("=YEAR(A6)") s0
+cell 0 5 2 Error(Num) Some("=DAY(A6)") s0
+cell 0 5 3 Error(Num) Some("=MONTH(A6)") s0
+cell 0 5 4 String("-03/01/04") Some("=TEXT(A6,\"dd/mm/yy\")") s0
+cell 0 5 5 Error(Num) Some("=DATE(B6,D6,C6)") s1
+cell 0 6 0 Number(144.0) None s0
+cell 0 6 1 Number(1904.0) Some("=YEAR(A7)") s0
+cell 0 6 2 Number(24.0) Some("=DAY(A7)") s0
+cell 0 6 3 Number(5.0) Some("=MONTH(A7)") s0
+cell 0 6 4 String("24/05/04") Some("=TEXT(A7,\"dd/mm/yy\")") s0
+cell 0 6 5 Date(Date { year: 1904, month: 5, day: 24 }) Some("=DATE(B7,D7,C7)") s1
+cell 0 7 0 Number(1234.0) None s0
+cell 0 7 1 Number(1907.0) Some("=YEAR(A8)") s0
+cell 0 7 2 Number(19.0) Some("=DAY(A8)") s0
+cell 0 7 3 Number(5.0) Some("=MONTH(A8)") s0
+cell 0 7 4 String("19/05/07") Some("=TEXT(A8,\"dd/mm/yy\")") s0
+cell 0 7 5 Date(Date { year: 1907, month: 5, day: 19 }) Some("=DATE(B8,D8,C8)") s1
+cell 0 8 0 Number(-1.0) None s0
+cell 0 8 1 Error(Num) Some("=YEAR(A9)") s0
+cell 0 8 2 Error(Num) Some("=DAY(A9)") s0
+cell 0 8 3 Error(Num) Some("=MONTH(A9)") s0
+cell 0 8 4 String("-02/01/04") Some("=TEXT(A9,\"dd/mm/yy\")") s0
+cell 0 8 5 Error(Num) Some("=DATE(B9,D9,C9)") s1

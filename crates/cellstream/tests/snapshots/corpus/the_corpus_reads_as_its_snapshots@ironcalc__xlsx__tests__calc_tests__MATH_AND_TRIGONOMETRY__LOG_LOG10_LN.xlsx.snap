@@ -1,0 +1,223 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/LOG_LOG10_LN.xlsx
+---
+property title None
+property subject None
+property author Some("openpyxl")
+property keywords None
+property description None
+property last_modified_by Some("Elsa Minsut")
+property created Some(Timestamp { seconds: 1779196115 })
+property modified Some(Timestamp { seconds: 1791923187 })
+sheet 0 LOG_LOG10_LN Visible
+width 0 0..=2 92
+width 0 3..=4 109
+width 0 5 268
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("number") None s0
+cell 0 0 1 String("base") None s0
+cell 0 0 2 String("LOG") None s0
+cell 0 0 3 String("LOG10") None s0
+cell 0 0 4 String("LN") None s0
+cell 0 0 5 String("NOTES") None s0
+cell 0 0 6 String("helper") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(10.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 Number(1.0) Some("=LOG(A2)") s2
+cell 0 1 3 Number(1.0) Some("=LOG10(A2)") s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 4 Number(2.302585092994046) Some("=LN(A2)") s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 5 String("Doc example: base omitted") None s4
+cell 0 2 0 Number(8.0) None s1
+cell 0 2 1 Number(2.0) None s1
+cell 0 2 2 Number(3.0) Some("=LOG(A3,B3)") s2
+cell 0 2 3 Number(0.9030899869919435) Some("=LOG10(A3)") s2
+cell 0 2 4 Number(2.0794415416798357) Some("=LN(A3)") s3
+cell 0 2 5 String("Doc example: integer number and base") None s4
+cell 0 3 0 Number(86.0) None s1
+cell 0 3 1 Number(2.718281828459045) Some("=EXP(1)") s1
+cell 0 3 2 Number(4.454347296253507) Some("=LOG(A4,B4)") s2
+cell 0 3 3 Number(1.9344984512435677) Some("=LOG10(A4)") s2
+cell 0 3 4 Number(4.454347296253507) Some("=LN(A4)") s3
+cell 0 3 5 String("Doc example: base e") None s4
+cell 0 4 0 Number(86.0) None s1
+cell 0 4 2 Number(1.9344984512435677) Some("=LOG(A5)") s2
+cell 0 4 3 Number(1.9344984512435677) Some("=LOG10(A5)") s2
+cell 0 4 4 Number(4.454347296253507) Some("=LN(A5)") s3
+cell 0 4 5 String("Doc example: base omitted") None s4
+cell 0 5 0 Number(2.718281828459045) Some("=EXP(1)") s1
+cell 0 5 2 Number(0.4342944819032518) Some("=LOG(A6)") s2
+cell 0 5 3 Number(0.4342944819032518) Some("=LOG10(A6)") s2
+cell 0 5 4 Number(1.0) Some("=LN(A6)") s3
+cell 0 5 5 String("Number = e") None s4
+cell 0 6 0 Number(20.085536923187668) Some("=EXP(3)") s1
+cell 0 6 2 Number(1.3028834457097556) Some("=LOG(A7)") s2
+cell 0 6 3 Number(1.3028834457097556) Some("=LOG10(A7)") s2
+cell 0 6 4 Number(3.0) Some("=LN(A7)") s3
+cell 0 6 5 String("Number = e^3") None s4
+cell 0 7 0 Number(1.0) None s1
+cell 0 7 1 Number(10.0) None s1
+cell 0 7 2 Number(0.0) Some("=LOG(A8,B8)") s2
+cell 0 7 3 Number(0.0) Some("=LOG10(A8)") s2
+cell 0 7 4 Number(0.0) Some("=LN(A8)") s3
+cell 0 7 5 String("Number = 1") None s4
+cell 0 8 0 Number(1000.0) None s1
+cell 0 8 1 Number(10.0) None s1
+cell 0 8 2 Number(2.9999999999999996) Some("=LOG(A9,B9)") s2
+cell 0 8 3 Number(3.0) Some("=LOG10(A9)") s2
+cell 0 8 4 Number(6.907755278982137) Some("=LN(A9)") s3
+cell 0 8 5 String("Exact power of the base (floating-point precision)") None s4
+cell 0 9 0 Number(1000.0) None s1
+cell 0 9 2 Number(3.0) Some("=LOG(A10)") s2
+cell 0 9 3 Number(3.0) Some("=LOG10(A10)") s2
+cell 0 9 4 Number(6.907755278982137) Some("=LN(A10)") s3
+cell 0 9 5 String("Exact power of 10, base omitted") None s4
+cell 0 10 0 Number(100000.0) None s1
+cell 0 10 1 Number(10.0) None s1
+cell 0 10 2 Number(5.0) Some("=LOG(A11,B11)") s2
+cell 0 10 3 Number(5.0) Some("=LOG10(A11)") s2
+cell 0 10 4 Number(11.512925464970229) Some("=LN(A11)") s3
+cell 0 10 5 String("Exact power of 10") None s4
+cell 0 11 0 Number(0.5) None s1
+cell 0 11 1 Number(2.0) None s1
+cell 0 11 2 Number(-1.0) Some("=LOG(A12,B12)") s2
+cell 0 11 3 Number(-0.3010299956639812) Some("=LOG10(A12)") s2
+cell 0 11 4 Number(-0.6931471805599453) Some("=LN(A12)") s3
+cell 0 11 5 String("Decimal number < 1") None s4
+cell 0 12 0 Number(0.25) None s1
+cell 0 12 1 Number(0.5) None s1
+cell 0 12 2 Number(2.0) Some("=LOG(A13,B13)") s2
+cell 0 12 3 Number(-0.6020599913279624) Some("=LOG10(A13)") s2
+cell 0 12 4 Number(-1.3862943611198906) Some("=LN(A13)") s3
+cell 0 12 5 String("Base between 0 and 1, number < 1") None s4
+cell 0 13 0 Number(2.0) None s1
+cell 0 13 1 Number(0.5) None s1
+cell 0 13 2 Number(-1.0) Some("=LOG(A14,B14)") s2
+cell 0 13 3 Number(0.3010299956639812) Some("=LOG10(A14)") s2
+cell 0 13 4 Number(0.6931471805599453) Some("=LN(A14)") s3
+cell 0 13 5 String("Base between 0 and 1, number > 1") None s4
+cell 0 14 0 Number(15.625) None s1
+cell 0 14 1 Number(2.5) None s1
+cell 0 14 2 Number(3.0) Some("=LOG(A15,B15)") s2
+cell 0 14 3 Number(1.193820026016113) Some("=LOG10(A15)") s2
+cell 0 14 4 Number(2.7488721956224653) Some("=LN(A15)") s3
+cell 0 14 5 String("Decimal base") None s4
+cell 0 15 0 Number(0.3333333333333333) Some("=1/3") s1
+cell 0 15 1 Number(3.0) None s1
+cell 0 15 2 Number(-1.0) Some("=LOG(A16,B16)") s2
+cell 0 15 3 Number(-0.47712125471966244) Some("=LOG10(A16)") s2
+cell 0 15 4 Number(-1.0986122886681098) Some("=LN(A16)") s3
+cell 0 15 5 String("Fraction as number") None s4
+cell 0 16 0 Number(3.7) None s1
+cell 0 16 1 Number(1.5) None s1
+cell 0 16 2 Number(3.2267457630439558) Some("=LOG(A17,B17)") s2
+cell 0 16 3 Number(0.568201724066995) Some("=LOG10(A17)") s2
+cell 0 16 4 Number(1.308332819650179) Some("=LN(A17)") s3
+cell 0 16 5 String("Decimal number and base") None s4
+cell 0 17 0 Number(1000.0) None s1
+cell 0 17 1 Number(1000.0) None s1
+cell 0 17 2 Number(1.0) Some("=LOG(A18,B18)") s2
+cell 0 17 3 Number(3.0) Some("=LOG10(A18)") s2
+cell 0 17 4 Number(6.907755278982137) Some("=LN(A18)") s3
+cell 0 17 5 String("Number = base") None s4
+cell 0 18 0 Number(64.0) None s1
+cell 0 18 1 Number(4.0) None s1
+cell 0 18 2 Number(3.0) Some("=LOG(A19,B19)") s2
+cell 0 18 3 Number(1.806179973983887) Some("=LOG10(A19)") s2
+cell 0 18 4 Number(4.1588830833596715) Some("=LN(A19)") s3
+cell 0 18 5 String("Integer power of a non-10 base") None s4
+cell 0 19 0 Number(0.001) None s1
+cell 0 19 1 Number(10.0) None s1
+cell 0 19 2 Number(-2.9999999999999996) Some("=LOG(A20,B20)") s2
+cell 0 19 3 Number(-3.0) Some("=LOG10(A20)") s2
+cell 0 19 4 Number(-6.907755278982137) Some("=LN(A20)") s3
+cell 0 19 5 String("Decimal power of 10") None s4
+cell 0 20 0 Number(0.004) None s1
+cell 0 20 1 Number(10.0) None s1
+cell 0 20 2 Number(-2.397940008672037) Some("=LOG(A21,B21)") s2
+cell 0 20 3 Number(-2.3979400086720375) Some("=LOG10(A21)") s2
+cell 0 20 4 Number(-5.521460917862246) Some("=LN(A21)") s3
+cell 0 20 5 Empty None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 21 0 Number(1e-5) None s5
+cell 0 21 2 Number(-5.0) Some("=LOG(A22)") s2
+cell 0 21 3 Number(-5.0) Some("=LOG10(A22)") s2
+cell 0 21 4 Number(-11.512925464970229) Some("=LN(A22)") s3
+cell 0 21 5 String("Very small number, base omitted") None s4
+cell 0 22 0 Number(1e-10) None s5
+cell 0 22 1 Number(10.0) None s1
+cell 0 22 2 Number(-10.0) Some("=LOG(A23,B23)") s2
+cell 0 22 3 Number(-10.0) Some("=LOG10(A23)") s2
+cell 0 22 4 Number(-23.025850929940457) Some("=LN(A23)") s3
+cell 0 22 5 String("Extremely small number") None s4
+cell 0 23 0 Number(1e-300) None s5
+cell 0 23 1 Number(10.0) None s1
+cell 0 23 2 Number(-299.99999999999994) Some("=LOG(A24,B24)") s2
+cell 0 23 3 Number(-300.0) Some("=LOG10(A24)") s2
+cell 0 23 4 Number(-690.7755278982137) Some("=LN(A24)") s3
+cell 0 23 5 String("Extremely small number (1E-300)") None s4
+cell 0 24 0 Number(1.0000001) None s1
+cell 0 24 1 Number(10.0) None s1
+cell 0 24 2 Number(4.342944604420994e-8) Some("=LOG(A25,B25)") s2
+cell 0 24 3 Number(4.3429446044209946e-8) Some("=LOG10(A25)") s2
+cell 0 24 4 Number(9.999999505838704e-8) Some("=LN(A25)") s3
+cell 0 24 5 String("Number just above 1") None s4
+cell 0 25 0 Number(0.9999999) None s1
+cell 0 25 1 Number(10.0) None s1
+cell 0 25 2 Number(-4.3429450338938383e-8) Some("=LOG(A26,B26)") s2
+cell 0 25 3 Number(-4.342945033893839e-8) Some("=LOG10(A26)") s2
+cell 0 25 4 Number(-1.0000000494736474e-7) Some("=LN(A26)") s3
+cell 0 25 5 String("Number just below 1") None s4
+cell 0 26 0 Number(1000000.0) None s5
+cell 0 26 2 Number(6.0) Some("=LOG(A27)") s2
+cell 0 26 3 Number(6.0) Some("=LOG10(A27)") s2
+cell 0 26 4 Number(13.815510557964274) Some("=LN(A27)") s3
+cell 0 26 5 String("Very large number, base omitted") None s4
+cell 0 27 0 Number(1e100) None s5
+cell 0 27 1 Number(10.0) None s1
+cell 0 27 2 Number(100.0) Some("=LOG(A28,B28)") s2
+cell 0 27 3 Number(100.0) Some("=LOG10(A28)") s2
+cell 0 27 4 Number(230.25850929940458) Some("=LN(A28)") s3
+cell 0 27 5 String("Extremely large number (1E+100)") None s4
+cell 0 28 0 Number(1e300) None s5
+cell 0 28 1 Number(10.0) None s1
+cell 0 28 2 Number(299.99999999999994) Some("=LOG(A29,B29)") s2
+cell 0 28 3 Number(300.0) Some("=LOG10(A29)") s2
+cell 0 28 4 Number(690.7755278982137) Some("=LN(A29)") s3
+cell 0 28 5 String("Extremely large number (1E+300)") None s4
+cell 0 29 0 Number(9.99999999999999e307) None s5
+cell 0 29 1 Number(10.0) None s1
+cell 0 29 2 Number(308.0) Some("=LOG(A30,B30)") s2
+cell 0 29 3 Number(308.0) Some("=LOG10(A30)") s2
+cell 0 29 4 Number(709.1962086421661) Some("=LN(A30)") s3
+cell 0 29 5 String("Max Excel number") None s4
+cell 0 30 0 Number(8.218407461554972e307) Some("=EXP(709)") s5
+cell 0 30 2 Number(307.91478766940554) Some("=LOG(A31)") s2
+cell 0 30 3 Number(307.91478766940554) Some("=LOG10(A31)") s2
+cell 0 30 4 Number(709.0) Some("=LN(A31)") s3
+cell 0 30 5 String("Near overflow: EXP(709) as number") None s4
+cell 0 31 0 Number(100.0) None s1
+cell 0 31 1 Number(1e-10) None s5
+cell 0 31 2 Number(-0.2) Some("=LOG(A32,B32)") s2
+cell 0 31 3 Number(2.0) Some("=LOG10(A32)") s2
+cell 0 31 4 Number(4.605170185988092) Some("=LN(A32)") s3
+cell 0 31 5 String("Very small base") None s4
+cell 0 32 0 Number(100.0) None s1
+cell 0 32 1 Number(1e300) None s5
+cell 0 32 2 Number(0.006666666666666667) Some("=LOG(A33,B33)") s2
+cell 0 32 3 Number(2.0) Some("=LOG10(A33)") s2
+cell 0 32 4 Number(4.605170185988092) Some("=LN(A33)") s3
+cell 0 32 5 String("Very large base") None s4
+cell 0 33 0 Number(100.0) None s1
+cell 0 33 1 Number(1.0000001) None s1
+cell 0 33 2 Number(46051704.135577895) Some("=LOG(A34,B34)") s2
+cell 0 33 3 Number(2.0) Some("=LOG10(A34)") s2
+cell 0 33 4 Number(4.605170185988092) Some("=LN(A34)") s3
+cell 0 33 5 String("Base just above 1") None s4
+cell 0 34 0 Number(100.0) None s1
+cell 0 34 1 Number(0.9999999) None s1
+cell 0 34 2 Number(-46051699.58153537) Some("=LOG(A35,B35)") s2
+… 236 more lines, 233 Cells, sha256 e840f41c86271e4b4cc25397c893dd4a09e6cd61c67f41f4a249533598cda226

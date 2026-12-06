@@ -1,0 +1,123 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMIF_array.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1782291195 })
+property modified Some(Timestamp { seconds: 1782291418 })
+sheet 0 Sheet1 Visible
+width 0 0 87
+width 0 4 385
+width 0 5 338
+width 0 6..=7 111
+style 0 Style { font: Font { name: None, size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("SUMIF Function Test Grid") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 102, g: 102, b: 102 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Syntax: =SUMIF(range, criteria, [sum_range])  —  when criteria is an array/range, SUMIF spills one sum per criterion") None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 31, g: 78, b: 120 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 String("SOURCE DATA") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 31, g: 78, b: 120 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 1 Empty None s3
+cell 0 3 2 Empty None s3
+cell 0 3 4 String("SECTION 1 — SINGLE CRITERIA (scalar result)") None s2
+cell 0 3 5 Empty None s3
+cell 0 3 6 Empty None s3
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 217, g: 225, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 0 String("Category") None s4
+cell 0 4 1 String("Region") None s4
+cell 0 4 2 String("Amount") None s4
+cell 0 4 4 String("Description") None s4
+cell 0 4 5 String("Formula (text)") None s4
+cell 0 4 6 String("Result") None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 0 String("Apples") None s5
+cell 0 5 1 String("East") None s5
+cell 0 5 2 Number(10.0) None s5
+cell 0 5 4 String("Sum where Category = Apples") None s5
+cell 0 5 5 String("=SUMIF(A6:A15,\"Apples\",C6:C15)") None s5
+cell 0 5 6 Number(190.0) Some("=SUMIF(A6:A15,\"Apples\",C6:C15)") s5
+cell 0 6 0 String("Bananas") None s5
+cell 0 6 1 String("West") None s5
+cell 0 6 2 Number(20.0) None s5
+cell 0 6 4 String("Sum where Amount > 50 (no sum_range)") None s5
+cell 0 6 5 String("=SUMIF(C6:C15,\">50\")") None s5
+cell 0 6 6 Number(400.0) Some("=SUMIF(C6:C15,\">50\")") s5
+cell 0 7 0 String("Apples") None s5
+cell 0 7 1 String("East") None s5
+cell 0 7 2 Number(30.0) None s5
+cell 0 7 4 String("Sum where Category = cell ref (A6)") None s5
+cell 0 7 5 String("=SUMIF(A6:A15,A6,C6:C15)") None s5
+cell 0 7 6 Number(190.0) Some("=SUMIF(A6:A15,A6,C6:C15)") s5
+cell 0 8 0 String("Cherries") None s5
+cell 0 8 1 String("West") None s5
+cell 0 8 2 Number(40.0) None s5
+cell 0 8 4 String("Sum where Amount >= 40 AND text criteria") None s5
+cell 0 8 5 String("=SUMIF(C6:C15,\">=40\")") None s5
+cell 0 8 6 Number(490.0) Some("=SUMIF(C6:C15,\">=40\")") s5
+cell 0 9 0 String("Bananas") None s5
+cell 0 9 1 String("East") None s5
+cell 0 9 2 Number(50.0) None s5
+cell 0 10 0 String("Apples") None s5
+cell 0 10 1 String("West") None s5
+cell 0 10 2 Number(60.0) None s5
+style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 192, g: 0, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 4 String("SECTION 2 — ARRAY / RANGE CRITERIA (spills one sum per criterion)") None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 0, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 5 Empty None s7
+cell 0 10 6 Empty None s7
+cell 0 10 7 Empty None s7
+cell 0 11 0 String("Cherries") None s5
+cell 0 11 1 String("East") None s5
+cell 0 11 2 Number(70.0) None s5
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 4 String("Criteria list (a range you can point SUMIF at):") None s8
+cell 0 12 0 String("Bananas") None s5
+cell 0 12 1 String("West") None s5
+cell 0 12 2 Number(80.0) None s5
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 252, g: 228, b: 214 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 4 String("Apples") None s9
+cell 0 13 0 String("Apples") None s5
+cell 0 13 1 String("East") None s5
+cell 0 13 2 Number(90.0) None s5
+cell 0 13 4 String("Bananas") None s9
+cell 0 14 0 String("Cherries") None s5
+cell 0 14 1 String("West") None s5
+cell 0 14 2 Number(100.0) None s5
+cell 0 14 4 String("Cherries") None s9
+cell 0 16 4 String("Description") None s4
+cell 0 16 5 String("Formula (text)") None s4
+cell 0 16 6 String("Result → spills down") None s4
+cell 0 17 4 String("Criteria = RANGE ref E13:E15 (Apples/Bananas/Cherries)") None s9
+cell 0 17 5 String("=SUMIF(A6:A15,E13:E15,C6:C15)") None s5
+cell 0 17 6 Number(190.0) Some("=SUMIF(A6:A15,E13:E15,C6:C15)") s5
+cell 0 18 6 Number(150.0) None s5
+cell 0 19 6 Number(210.0) None s5
+cell 0 21 4 String("Criteria = vertical ARRAY constant {\"Apples\";\"Bananas\";\"Cherries\"}") None s5
+cell 0 21 5 String("=SUMIF(A6:A15,{\"Apples\";\"Bananas\";\"Cherries\"},C6:C15)") None s5
+cell 0 21 6 Number(190.0) Some("=SUMIF(A6:A15,{\"Apples\";\"Bananas\";\"Cherries\"},C6:C15)") s5
+cell 0 22 6 Number(150.0) None s5
+cell 0 23 6 Number(210.0) None s5
+cell 0 25 4 String("Grand total of those 3 categories: SUM(SUMIF(...range...))") None s5
+cell 0 25 5 String("=SUM(SUMIF(A6:A15,E13:E15,C6:C15))") None s5
+style 10 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 25 6 Number(550.0) Some("=SUM(SUMIF(A6:A15,E13:E15,C6:C15))") s10
+cell 0 27 4 String("Criteria = array of operators {\">20\";\">50\";\">80\"} on Amount") None s5
+cell 0 27 5 String("=SUMIF(C6:C15,{\">20\";\">50\";\">80\"})") None s5
+cell 0 27 6 Number(520.0) Some("=SUMIF(C6:C15,{\">20\";\">50\";\">80\"})") s5
+cell 0 28 6 Number(400.0) None s5
+cell 0 29 6 Number(190.0) None s5
+cell 0 30 4 String("Criteria = horizontal ARRAY {\"East\",\"West\"} → spills ACROSS") None s5
+cell 0 30 5 String("=SUMIF(B6:B15,{\"East\",\"West\"},C6:C15)") None s5
+cell 0 30 6 Number(250.0) Some("=SUMIF(B6:B15,{\"East\",\"West\"},C6:C15)") s5
+cell 0 30 7 Number(300.0) None s5
+cell 0 33 4 String("KEY POINTS") None s2
+cell 0 33 5 Empty None s3
+cell 0 34 4 String("• Pass an array/range as the 2nd arg and SUMIF returns one sum per criterion (it spills).") None s8
+cell 0 35 4 String("• A vertical array/range {a;b;c} spills down; a horizontal array {a,b} spills across.") None s8
+cell 0 36 4 String("• Wrap in SUM() to collapse the spilled results into one grand total.") None s8
+cell 0 37 4 String("• Edit the criteria cells E13:E15 and the spilled results update automatically.") None s8

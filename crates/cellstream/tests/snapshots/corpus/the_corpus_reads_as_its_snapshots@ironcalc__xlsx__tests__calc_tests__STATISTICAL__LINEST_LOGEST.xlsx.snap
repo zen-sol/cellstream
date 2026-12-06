@@ -1,0 +1,58 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/LINEST_LOGEST.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1779614604 })
+property modified Some(Timestamp { seconds: 1779615040 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("known y's") None s0
+cell 0 0 1 String("known x's") None s0
+cell 0 1 0 Number(0.2) None s0
+cell 0 1 1 Number(1.1) None s0
+cell 0 1 3 Number(0.21928887993553592) Some("=LINEST(A2:A6,B2:B6)") s0
+cell 0 1 4 Number(-0.03844530620467368) None s0
+cell 0 1 6 Number(1.502261308701874) Some("=LOGEST(A2:A6,B2:B6)") s0
+cell 0 1 7 Number(0.15653044951525133) None s0
+cell 0 2 0 Number(0.41) None s0
+cell 0 2 1 Number(1.9) None s0
+cell 0 2 3 Number(0.21900000000000006) Some("=LINEST(A2:A6)") s0
+cell 0 2 4 Number(-0.031000000000000028) None s0
+cell 0 2 6 Number(1.5034990254289031) Some("=LOGEST(A2:A6)") s0
+cell 0 2 7 Number(0.1580622610071315) None s0
+cell 0 3 0 Number(0.62) None s0
+cell 0 3 1 Number(3.1) None s0
+cell 0 3 3 Number(0.20885684860968076) Some("=LINEST(A2:A6,B2:B6,FALSE)") s0
+cell 0 3 4 Number(0.0) None s0
+cell 0 3 6 Number(0.9082429233796212) Some("=LOGEST(A2:A6,B2:B6,FALSE)") s0
+cell 0 3 7 Number(1.0) None s0
+cell 0 4 0 Number(0.8) None s0
+cell 0 4 1 Number(4.05) None s0
+cell 0 4 3 Number(0.21928887993553592) Some("=LINEST(A2:A6,B2:B6,,TRUE)") s0
+cell 0 4 4 Number(-0.03844530620467368) None s0
+cell 0 4 6 Number(1.502261308701874) Some("=LOGEST(A2:A6,B2:B6,,TRUE)") s0
+cell 0 4 7 Number(0.15653044951525133) None s0
+cell 0 5 0 Number(1.1) None s0
+cell 0 5 1 Number(5.0) None s0
+cell 0 5 3 Number(0.013841437712295469) None s0
+cell 0 5 4 Number(0.04625298202423793) None s0
+cell 0 5 6 Number(0.05728193385123587) None s0
+cell 0 5 7 Number(0.19141510526621522) None s0
+cell 0 6 3 Number(0.9881888982191901) None s0
+cell 0 6 4 Number(0.04361261091452368) None s0
+cell 0 6 6 Number(0.9439010116368718) None s0
+cell 0 6 7 Number(0.18048809274099084) None s0
+cell 0 7 3 Number(250.99831918087844) None s0
+cell 0 7 4 Number(3.0) None s0
+cell 0 7 6 Number(50.47690016406407) None s0
+cell 0 7 7 Number(3.0) None s0
+cell 0 8 3 Number(0.47741382050765524) None s0
+cell 0 8 4 Number(0.00570617949234489) None s0
+cell 0 8 6 Number(1.6443330577367574) None s0
+cell 0 8 7 Number(0.09772785486384153) None s0

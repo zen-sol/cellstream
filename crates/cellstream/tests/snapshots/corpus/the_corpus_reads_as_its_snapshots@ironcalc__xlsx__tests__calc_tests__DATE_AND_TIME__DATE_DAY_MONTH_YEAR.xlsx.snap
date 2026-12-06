@@ -1,0 +1,177 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_DAY_MONTH_YEAR.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("Nicolas")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1632745851 })
+property modified Some(Timestamp { seconds: 1794495031 })
+sheet 0 Sheet1 Visible
+width 0 0 94
+width 0 4 80
+width 0 5 106
+width 0 6 132
+width 0 7 147
+width 0 8 119
+width 0 9 181
+width 0 10 146
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("serial number") None s0
+cell 0 0 1 String("DAY") None s0
+cell 0 0 2 String("YEAR") None s0
+cell 0 0 3 String("MONTH") None s0
+cell 0 0 4 String("DATE") None s0
+cell 0 0 5 String("MONTHS 1") None s0
+cell 0 0 6 String("MONTHS 2") None s0
+cell 0 0 7 String("EDATE 1") None s0
+cell 0 0 8 String("EDATE 2") None s0
+cell 0 0 10 String("EDATE with error") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(32111.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Number(30.0) Some("=DAY(A2)") s2
+cell 0 1 2 Number(1987.0) Some("=YEAR(A2)") s2
+cell 0 1 3 Number(11.0) Some("=MONTH(A2)") s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 1 4 Date(Date { year: 1987, month: 11, day: 30 }) Some("=DATE(C2,D2,B2)") s3
+cell 0 1 5 Number(5.0) None s1
+cell 0 1 6 Number(-5.0) None s1
+cell 0 1 7 Date(Date { year: 1988, month: 4, day: 30 }) Some("=EDATE(E2,F2)") s3
+cell 0 1 8 Date(Date { year: 1987, month: 6, day: 30 }) Some("=EDATE(E2,G2)") s3
+cell 0 1 9 Error(Div0) Some("=1/0") s1
+cell 0 1 10 Error(Div0) Some("=EDATE(E2,J2)") s3
+cell 0 2 0 Number(32112.0) None s1
+cell 0 2 1 Number(1.0) Some("=DAY(A3)") s2
+cell 0 2 2 Number(1987.0) Some("=YEAR(A3)") s2
+cell 0 2 3 Number(12.0) Some("=MONTH(A3)") s2
+cell 0 2 4 Date(Date { year: 1987, month: 12, day: 1 }) Some("=DATE(C3,D3,B3)") s3
+cell 0 2 5 Number(10.0) None s1
+cell 0 2 6 Number(-235.5) None s1
+cell 0 2 7 Date(Date { year: 1988, month: 10, day: 1 }) Some("=EDATE(E3,F3)") s3
+cell 0 2 8 Date(Date { year: 1968, month: 5, day: 1 }) Some("=EDATE(E3,G3)") s3
+cell 0 2 10 Date(Date { year: 1987, month: 12, day: 1 }) Some("=EDATE(E3,J3)") s3
+cell 0 3 0 Number(32113.0) None s1
+cell 0 3 1 Number(2.0) Some("=DAY(A4)") s2
+cell 0 3 2 Number(1987.0) Some("=YEAR(A4)") s2
+cell 0 3 3 Number(12.0) Some("=MONTH(A4)") s2
+cell 0 3 4 Date(Date { year: 1987, month: 12, day: 2 }) Some("=DATE(C4,D4,B4)") s3
+cell 0 3 5 Number(112.0) None s1
+cell 0 3 6 Number(-11.2) None s1
+cell 0 3 7 Date(Date { year: 1997, month: 4, day: 2 }) Some("=EDATE(E4,F4)") s3
+cell 0 3 8 Date(Date { year: 1987, month: 1, day: 2 }) Some("=EDATE(E4,G4)") s3
+cell 0 4 0 Number(12344.0) None s1
+cell 0 4 1 Number(17.0) Some("=DAY(A5)") s2
+cell 0 4 2 Number(1933.0) Some("=YEAR(A5)") s2
+cell 0 4 3 Number(10.0) Some("=MONTH(A5)") s2
+cell 0 4 4 Date(Date { year: 1933, month: 10, day: 17 }) Some("=DATE(C5,D5,B5)") s3
+cell 0 4 5 Number(0.0) None s1
+cell 0 4 6 Number(-2.7) None s1
+cell 0 4 7 Date(Date { year: 1933, month: 10, day: 17 }) Some("=EDATE(E5,F5)") s3
+cell 0 4 8 Date(Date { year: 1933, month: 8, day: 17 }) Some("=EDATE(E5,G5)") s3
+cell 0 5 0 Number(-1.0) None s1
+cell 0 5 1 Error(Num) Some("=DAY(A6)") s2
+cell 0 5 2 Error(Num) Some("=YEAR(A6)") s2
+cell 0 5 3 Error(Num) Some("=MONTH(A6)") s2
+cell 0 5 4 Error(Num) Some("=DATE(C6,D6,B6)") s3
+cell 0 6 0 Error(Div0) Some("=1/0") s1
+cell 0 6 1 Error(Div0) Some("=DAY(A7)") s2
+cell 0 6 2 Error(Div0) Some("=YEAR(A7)") s2
+cell 0 6 3 Error(Div0) Some("=MONTH(A7)") s2
+cell 0 6 4 Error(Div0) Some("=DATE(C7,D7,B7)") s3
+cell 0 7 0 Number(32112.5) None s1
+cell 0 7 1 Number(1.0) Some("=DAY(A8)") s2
+cell 0 7 2 Number(1987.0) Some("=YEAR(A8)") s2
+cell 0 7 3 Number(12.0) Some("=MONTH(A8)") s2
+cell 0 7 4 Date(Date { year: 1987, month: 12, day: 1 }) Some("=DATE(C8,D8,B8)") s3
+cell 0 7 5 Number(82.33) None s1
+cell 0 7 6 Number(82.9) None s1
+cell 0 7 7 Date(Date { year: 1994, month: 10, day: 1 }) Some("=EDATE(E8,F8)") s3
+cell 0 7 8 Date(Date { year: 1994, month: 10, day: 1 }) Some("=EDATE(E8,G8)") s3
+cell 0 8 0 Number(40000.0) None s1
+cell 0 8 1 Number(6.0) Some("=DAY(A9)") s2
+cell 0 8 2 Number(2009.0) Some("=YEAR(A9)") s2
+cell 0 8 3 Number(7.0) Some("=MONTH(A9)") s2
+cell 0 8 4 Date(Date { year: 2009, month: 7, day: 6 }) Some("=DATE(C9,D9,B9)") s3
+cell 0 9 0 String("qwerty") None s1
+cell 0 9 1 Error(Value) Some("=DAY(A10)") s2
+cell 0 9 2 Error(Value) Some("=YEAR(A10)") s2
+cell 0 9 3 Error(Value) Some("=MONTH(A10)") s2
+cell 0 9 4 Error(Value) Some("=DATE(C10,D10,B10)") s3
+cell 0 10 0 Number(40040.0) None s1
+cell 0 10 1 Number(15.0) Some("=DAY(A11)") s2
+cell 0 10 2 Number(2009.0) Some("=YEAR(A11)") s2
+cell 0 10 3 Number(8.0) Some("=MONTH(A11)") s2
+cell 0 10 4 Date(Date { year: 2009, month: 8, day: 15 }) Some("=DATE(C11,D11,B11)") s3
+cell 0 11 0 Number(40041.0) None s1
+cell 0 11 1 Number(16.0) Some("=DAY(A12)") s2
+cell 0 11 2 Number(2009.0) Some("=YEAR(A12)") s2
+cell 0 11 3 Number(8.0) Some("=MONTH(A12)") s2
+cell 0 11 4 Date(Date { year: 2009, month: 8, day: 16 }) Some("=DATE(C12,D12,B12)") s3
+cell 0 12 0 Number(123452.0) None s1
+cell 0 12 1 Number(30.0) Some("=DAY(A13)") s2
+cell 0 12 2 Number(2237.0) Some("=YEAR(A13)") s2
+cell 0 12 3 Number(12.0) Some("=MONTH(A13)") s2
+cell 0 12 4 Date(Date { year: 2237, month: 12, day: 30 }) Some("=DATE(C13,D13,B13)") s3
+cell 0 13 0 String("We agree with Excel on serial numbers > 60. That is 1st of March year 1900") None s1
+cell 0 14 0 Number(61.0) None s1
+cell 0 14 1 Number(1.0) Some("=DAY(A15)") s2
+cell 0 14 2 Number(1900.0) Some("=YEAR(A15)") s2
+cell 0 14 3 Number(3.0) Some("=MONTH(A15)") s2
+cell 0 14 4 Date(Date { year: 1900, month: 3, day: 1 }) Some("=DATE(C15,D15,B15)") s3
+cell 0 14 5 Number(5.0) None s1
+cell 0 14 6 Number(-7.0) None s1
+cell 0 14 7 Date(Date { year: 1900, month: 8, day: 1 }) Some("=EDATE(E15,F15)") s3
+cell 0 14 8 Error(Num) Some("=EDATE(E15,G15)") s3
+sheet 1 issue_1370 Visible
+width 1 0 89
+width 1 1 77
+width 1 2 85
+width 1 3 77
+width 1 4 245
+style 4 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm:ss;@") }
+cell 1 0 0 String("YEAR") None s4
+cell 1 0 1 String("MONTH") None s4
+cell 1 0 2 String("DAY") None s4
+style 5 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 3 String("DATE") None s5
+cell 1 0 4 String("NOTES") None s5
+cell 1 1 0 Number(32767.0) None s1
+cell 1 1 1 Number(1.0) None s1
+cell 1 1 2 Number(1.0) None s1
+cell 1 1 3 Error(Num) Some("=DATE(A2,B2,C2)") s3
+cell 1 1 4 String("Year at the 32767 signed-integer bound") None s1
+cell 1 2 0 Number(32768.0) None s1
+cell 1 2 1 Number(1.0) None s1
+cell 1 2 2 Number(1.0) None s1
+cell 1 2 3 Error(Num) Some("=DATE(A3,B3,C3)") s3
+cell 1 2 4 String("Year beyond the 32767 bound") None s1
+cell 1 3 0 Number(2025.0) None s1
+cell 1 3 1 Number(32767.0) None s1
+cell 1 3 2 Number(1.0) None s1
+style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 251, g: 227, b: 213 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 1 3 3 Error(Num) Some("=DATE(A4,B4,C4)") s6
+cell 1 3 4 String("Month at the 32767 bound") None s1
+cell 1 4 0 Number(2025.0) None s1
+cell 1 4 1 Number(1.0) None s1
+cell 1 4 2 Number(32767.0) None s1
+cell 1 4 3 Date(Date { year: 2114, month: 9, day: 18 }) Some("=DATE(A5,B5,C5)") s3
+cell 1 4 4 String("Day at the 32767 bound") None s1
+cell 1 5 0 Number(1000000000000000.0) None s1
+cell 1 5 1 Number(1.0) None s1
+cell 1 5 2 Number(1.0) None s1
+cell 1 5 3 Error(Num) Some("=DATE(A6,B6,C6)") s3
+cell 1 5 4 String("Year as a very large value") None s1
+cell 1 6 0 Number(2025.0) None s1
+cell 1 6 1 Number(1000000000000000.0) None s1
+cell 1 6 2 Number(1.0) None s1
+cell 1 6 3 Error(Num) Some("=DATE(A7,B7,C7)") s3
+cell 1 6 4 String("Month as a very large value") None s1
+cell 1 7 0 Number(2025.0) None s1
+cell 1 7 1 Number(1.0) None s1
+cell 1 7 2 Number(1000000000000000.0) None s1
+cell 1 7 3 Date(Date { year: 2114, month: 9, day: 18 }) Some("=DATE(A8,B8,C8)") s6
+cell 1 7 4 String("Day as a very large value") None s1

@@ -1,0 +1,40 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOGICAL/IFNA.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas")
+property created Some(Timestamp { seconds: 1615562099 })
+property modified Some(Timestamp { seconds: 1615562408 })
+sheet 0 Sheet1 Visible
+width 0 1 95
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("VALUE") None s0
+cell 0 0 1 String("VALUE_IFNA") None s0
+cell 0 0 2 String("IFNA") None s0
+cell 0 1 0 Number(0.0) None s0
+cell 0 1 1 Number(1.0) None s0
+cell 0 1 2 Number(0.0) Some("=IFNA(A2,B2)") s0
+cell 0 2 0 Error(Na) Some("=NA()") s0
+cell 0 2 1 Number(1.0) None s0
+cell 0 2 2 Number(1.0) Some("=IFNA(A3,B3)") s0
+cell 0 3 0 Error(Div0) Some("=1/0") s0
+cell 0 3 1 Number(1.0) None s0
+cell 0 3 2 Error(Div0) Some("=IFNA(A4,B4)") s0
+cell 0 4 0 Bool(true) None s0
+cell 0 4 1 Number(1.0) None s0
+cell 0 4 2 Bool(true) Some("=IFNA(A5,B5)") s0
+cell 0 5 0 Bool(false) None s0
+cell 0 5 1 Number(1.0) None s0
+cell 0 5 2 Bool(false) Some("=IFNA(A6,B6)") s0
+cell 0 6 0 String("Hello") None s0
+cell 0 6 1 Number(1.0) None s0
+cell 0 6 2 String("Hello") Some("=IFNA(A7,B7)") s0
+cell 0 7 1 String("empty") None s0
+cell 0 7 2 Number(0.0) Some("=IFNA(A8,B8)") s0
+cell 0 8 0 Error(Na) Some("=NA()") s0
+cell 0 8 2 Number(0.0) Some("=IFNA(A9,B9)") s0

@@ -1,0 +1,67 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SQRT_SQRTPI.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1676563451 })
+property modified Some(Timestamp { seconds: 1676652078 })
+sheet 0 Sheet1 Visible
+width 0 2 96
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("x") None s0
+cell 0 0 1 String("SQRT") None s0
+cell 0 0 2 String("SQRTPI") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(-1.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Error(Num) Some("=SQRT(A2)") s2
+cell 0 1 2 Error(Num) Some("=SQRTPI(A2)") s2
+cell 0 2 0 Number(-100.0) None s1
+cell 0 2 1 Error(Num) Some("=SQRT(A3)") s2
+cell 0 2 2 Error(Num) Some("=SQRTPI(A3)") s2
+cell 0 3 0 Number(25.0) None s1
+cell 0 3 1 Number(5.0) Some("=SQRT(A4)") s2
+cell 0 3 2 Number(8.86226925452758) Some("=SQRTPI(A4)") s2
+cell 0 4 0 Number(5.0) None s1
+cell 0 4 1 Number(2.23606797749979) Some("=SQRT(A5)") s2
+cell 0 4 2 Number(3.963327297606011) Some("=SQRTPI(A5)") s2
+cell 0 5 0 Number(12.45) None s1
+cell 0 5 1 Number(3.52845575287547) Some("=SQRT(A6)") s2
+cell 0 5 2 Number(6.254024986933849) Some("=SQRTPI(A6)") s2
+cell 0 6 1 Number(0.0) Some("=SQRT(A7)") s2
+cell 0 6 2 Number(0.0) Some("=SQRTPI(A7)") s2
+cell 0 7 0 Number(0.0) None s1
+cell 0 7 1 Number(0.0) Some("=SQRT(A8)") s2
+cell 0 7 2 Number(0.0) Some("=SQRTPI(A8)") s2
+cell 0 8 0 String("Hola") None s1
+cell 0 8 1 Error(Value) Some("=SQRT(A9)") s2
+cell 0 8 2 Error(Value) Some("=SQRTPI(A9)") s2
+cell 0 9 0 Error(Div0) Some("=1/0") s2
+cell 0 9 1 Error(Div0) Some("=SQRT(A10)") s2
+cell 0 9 2 Error(Div0) Some("=SQRTPI(A10)") s2
+cell 0 10 0 Error(Na) Some("=NA()") s2
+cell 0 10 1 Error(Na) Some("=SQRT(A11)") s2
+cell 0 10 2 Error(Na) Some("=SQRTPI(A11)") s2
+cell 0 11 0 Number(99999999.0) None s1
+cell 0 11 1 Number(9999.99995) Some("=SQRT(A12)") s2
+cell 0 11 2 Number(17724.538420432466) Some("=SQRTPI(A12)") s2
+cell 0 12 0 Bool(true) Some("=TRUE") s2
+cell 0 12 1 Number(1.0) Some("=SQRT(A13)") s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 12 2 String("=SQRTPI(A13)") None s3
+cell 0 12 3 String("<= Excel evaluates those to #VALUE!") None s1
+cell 0 13 0 Bool(false) None s2
+cell 0 13 1 Number(0.0) Some("=SQRT(A14)") s2
+cell 0 13 2 String("=SQRTPI(A14)") None s3
+cell 0 14 0 String("25") Some("=\"25\"") s1
+cell 0 14 1 Number(5.0) Some("=SQRT(A15)") s2
+cell 0 14 2 Number(8.86226925452758) Some("=SQRTPI(A15)") s2
+cell 0 15 0 String("25€") Some("=\"25€\"") s1
+cell 0 15 1 String("=SQRT(A16)") None s3
+cell 0 15 2 String("=SQRTPI(A16)") None s3
+cell 0 15 3 String("<= IF the locale currency is € Excel treat this as a number") None s1

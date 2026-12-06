@@ -1,0 +1,223 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/logical.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas")
+property created Some(Timestamp { seconds: 1616146802 })
+property modified Some(Timestamp { seconds: 1617717044 })
+sheet 0 Sheet1 Visible
+width 0 0 103
+width 0 2 127
+width 0 3 190
+width 0 7 81
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("VALUE") None s0
+cell 0 0 1 String("SWITCH") None s0
+cell 0 0 2 String("SWITCH with default") None s0
+cell 0 0 3 String("IFS") None s0
+cell 0 0 7 String("STRINGS") None s0
+cell 0 0 11 String("Errors") None s0
+cell 0 1 0 Number(1.0) None s0
+cell 0 1 1 String("Uno") Some("=SWITCH(A2,1,\"Uno\", 2, \"Dos\", 3, \"Tres\")") s0
+cell 0 1 2 String("Uno") Some("=SWITCH(A2,1,\"Uno\", 2, \"Dos\", 3, \"Tres\", \"-\")") s0
+cell 0 1 3 String("UNO") Some("=IFS(A2=1,\"UNO\", A2=2, \"DOS\")") s0
+cell 0 1 7 String("Monday") None s0
+cell 0 1 8 Number(1.0) Some("=SWITCH(H2, \"Monday\", 1, \"Tuesday\",2,\"WEDNESDAY\",3)") s0
+cell 0 1 11 Error(Div0) Some("=1/0") s0
+cell 0 1 12 Error(Div0) Some("=SWITCH(L2,1/0,\"INF\", \"FIN\")") s0
+cell 0 2 0 Number(2.0) None s0
+cell 0 2 1 String("Dos") Some("=SWITCH(A3,1,\"Uno\", 2, \"Dos\", 3, \"Tres\")") s0
+cell 0 2 2 String("Dos") Some("=SWITCH(A3,1,\"Uno\", 2, \"Dos\", 3, \"Tres\", \"-\")") s0
+cell 0 2 3 String("DOS") Some("=IFS(A3=1,\"UNO\", A3=2, \"DOS\")") s0
+cell 0 2 7 String("Tuesday") None s0
+cell 0 2 8 Number(2.0) Some("=SWITCH(H3, \"Monday\", 1, \"Tuesday\",2,\"WEDNESDAY\",3)") s0
+cell 0 3 0 Number(3.0) None s0
+cell 0 3 1 String("Tres") Some("=SWITCH(A4,1,\"Uno\", 2, \"Dos\", 3, \"Tres\")") s0
+cell 0 3 2 String("Tres") Some("=SWITCH(A4,1,\"Uno\", 2, \"Dos\", 3, \"Tres\", \"-\")") s0
+cell 0 3 3 Error(Na) Some("=IFS(A4=1,\"UNO\", A4=2, \"DOS\")") s0
+cell 0 3 7 String("Wednesday") None s0
+cell 0 3 8 Number(3.0) Some("=SWITCH(H4, \"Monday\", 1, \"Tuesday\",2,\"WEDNESDAY\",3)") s0
+cell 0 4 0 Number(4.0) None s0
+cell 0 4 1 Error(Na) Some("=SWITCH(A5,1,\"Uno\", 2, \"Dos\", 3, \"Tres\")") s0
+cell 0 4 2 String("-") Some("=SWITCH(A5,1,\"Uno\", 2, \"Dos\", 3, \"Tres\", \"-\")") s0
+cell 0 4 3 Error(Na) Some("=IFS(A5=1,\"UNO\", A5=2, \"DOS\")") s0
+cell 0 4 7 String("Thursday") None s0
+cell 0 4 8 Error(Na) Some("=SWITCH(H5, \"Monday\", 1, \"Tuesday\",2,\"WEDNESDAY\",3)") s0
+cell 0 5 0 Number(5.0) None s0
+cell 0 5 1 Error(Na) Some("=SWITCH(A6,1,\"Uno\", 2, \"Dos\", 3, \"Tres\")") s0
+cell 0 5 2 String("-") Some("=SWITCH(A6,1,\"Uno\", 2, \"Dos\", 3, \"Tres\", \"-\")") s0
+cell 0 5 3 Error(Na) Some("=IFS(A6=1,\"UNO\", A6=2, \"DOS\")") s0
+cell 0 5 7 String("Friday") None s0
+cell 0 5 8 Error(Na) Some("=SWITCH(H6, \"Monday\", 1, \"Tuesday\",2,\"WEDNESDAY\",3)") s0
+cell 0 6 0 Error(Div0) Some("=1/0") s0
+cell 0 6 1 Error(Div0) Some("=SWITCH(A7,1,\"Uno\", 2, \"Dos\", 3, \"Tres\")") s0
+cell 0 6 2 Error(Div0) Some("=SWITCH(A7,1,\"Uno\", 2, \"Dos\", 3, \"Tres\", \"-\")") s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 156, g: 0, b: 6 }) }, fill: Some(Color { r: 255, g: 199, b: 206 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 6 3 Error(Div0) Some("=IFS(A7=1,\"UNO\", A7=2, \"DOS\")") s1
+cell 0 6 7 String("Saturday") None s0
+cell 0 6 8 Error(Na) Some("=SWITCH(H7, \"Monday\", 1, \"Tuesday\",2,\"WEDNESDAY\",3)") s0
+cell 0 7 1 Error(Na) Some("=SWITCH(A8,1,\"Uno\", 2, \"Dos\", 3, \"Tres\")") s0
+cell 0 7 2 String("-") Some("=SWITCH(A8,1,\"Uno\", 2, \"Dos\", 3, \"Tres\", \"-\")") s0
+cell 0 7 3 Error(Na) Some("=IFS(A8=1,\"UNO\", A8=2, \"DOS\")") s0
+cell 0 7 7 String("Sunday") None s0
+cell 0 7 8 Error(Na) Some("=SWITCH(H8, \"Monday\", 1, \"Tuesday\",2,\"WEDNESDAY\",3)") s0
+cell 0 8 8 Error(Na) Some("=SWITCH(H9, \"Monday\", 1, \"Tuesday\",2,\"WEDNESDAY\",3)") s0
+cell 0 12 0 String("TRUE AND FALSE") None s0
+cell 0 13 0 Bool(true) Some("=TRUE()") s0
+cell 0 14 0 Bool(false) Some("=FALSE()") s0
+sheet 1 Compare Visible
+style 2 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("Left") None s2
+cell 1 0 1 String("Right") None s2
+cell 1 0 2 String("=") None s2
+cell 1 0 3 String("<") None s2
+cell 1 0 4 String(">") None s2
+cell 1 0 5 String("<=") None s2
+cell 1 0 6 String(">=") None s2
+cell 1 0 7 String("<>") None s2
+cell 1 1 0 Number(1.0) None s0
+cell 1 1 1 Number(1.0) None s0
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 2 Bool(true) Some("=$A2=$B2") s3
+cell 1 1 3 Bool(false) Some("=$A2<$B2") s3
+cell 1 1 4 Bool(false) Some("=$A2>$B2") s3
+cell 1 1 5 Bool(true) Some("=$A2<=$B2") s3
+cell 1 1 6 Bool(true) Some("=$A2>=$B2") s3
+cell 1 1 7 Bool(false) Some("=$A2<>$B2") s3
+cell 1 2 0 Number(1.0) None s0
+cell 1 2 1 Number(2.0) None s0
+cell 1 2 2 Bool(false) Some("=$A3=$B3") s3
+cell 1 2 3 Bool(true) Some("=$A3<$B3") s3
+cell 1 2 4 Bool(false) Some("=$A3>$B3") s3
+cell 1 2 5 Bool(true) Some("=$A3<=$B3") s3
+cell 1 2 6 Bool(false) Some("=$A3>=$B3") s3
+cell 1 2 7 Bool(true) Some("=$A3<>$B3") s3
+cell 1 3 0 Number(2.0) None s0
+cell 1 3 1 Number(1.0) None s0
+cell 1 3 2 Bool(false) Some("=$A4=$B4") s3
+cell 1 3 3 Bool(false) Some("=$A4<$B4") s3
+cell 1 3 4 Bool(true) Some("=$A4>$B4") s3
+cell 1 3 5 Bool(false) Some("=$A4<=$B4") s3
+cell 1 3 6 Bool(true) Some("=$A4>=$B4") s3
+cell 1 3 7 Bool(true) Some("=$A4<>$B4") s3
+cell 1 4 0 Number(-3.0) None s0
+cell 1 4 1 Number(5.0) None s0
+cell 1 4 2 Bool(false) Some("=$A5=$B5") s3
+cell 1 4 3 Bool(true) Some("=$A5<$B5") s3
+cell 1 4 4 Bool(false) Some("=$A5>$B5") s3
+cell 1 4 5 Bool(true) Some("=$A5<=$B5") s3
+cell 1 4 6 Bool(false) Some("=$A5>=$B5") s3
+cell 1 4 7 Bool(true) Some("=$A5<>$B5") s3
+cell 1 5 0 Number(-2.5) None s0
+cell 1 5 1 Number(-0.27) None s0
+cell 1 5 2 Bool(false) Some("=$A6=$B6") s3
+cell 1 5 3 Bool(true) Some("=$A6<$B6") s3
+cell 1 5 4 Bool(false) Some("=$A6>$B6") s3
+cell 1 5 5 Bool(true) Some("=$A6<=$B6") s3
+cell 1 5 6 Bool(false) Some("=$A6>=$B6") s3
+cell 1 5 7 Bool(true) Some("=$A6<>$B6") s3
+cell 1 6 1 Number(1.0) None s0
+cell 1 6 2 Bool(false) Some("=$A7=$B7") s3
+cell 1 6 3 Bool(true) Some("=$A7<$B7") s3
+cell 1 6 4 Bool(false) Some("=$A7>$B7") s3
+cell 1 6 5 Bool(true) Some("=$A7<=$B7") s3
+cell 1 6 6 Bool(false) Some("=$A7>=$B7") s3
+cell 1 6 7 Bool(true) Some("=$A7<>$B7") s3
+cell 1 7 1 Number(0.0) None s0
+cell 1 7 2 Bool(true) Some("=$A8=$B8") s3
+cell 1 7 3 Bool(false) Some("=$A8<$B8") s3
+cell 1 7 4 Bool(false) Some("=$A8>$B8") s3
+cell 1 7 5 Bool(true) Some("=$A8<=$B8") s3
+cell 1 7 6 Bool(true) Some("=$A8>=$B8") s3
+cell 1 7 7 Bool(false) Some("=$A8<>$B8") s3
+cell 1 8 0 String("Anna") None s0
+cell 1 8 1 String("An") None s0
+cell 1 8 2 Bool(false) Some("=$A9=$B9") s3
+cell 1 8 3 Bool(false) Some("=$A9<$B9") s3
+cell 1 8 4 Bool(true) Some("=$A9>$B9") s3
+cell 1 8 5 Bool(false) Some("=$A9<=$B9") s3
+cell 1 8 6 Bool(true) Some("=$A9>=$B9") s3
+cell 1 8 7 Bool(true) Some("=$A9<>$B9") s3
+cell 1 9 0 String("P") None s0
+cell 1 9 1 String("p") None s0
+cell 1 9 2 Bool(true) Some("=$A10=$B10") s3
+cell 1 9 3 Bool(false) Some("=$A10<$B10") s3
+cell 1 9 4 Bool(false) Some("=$A10>$B10") s3
+cell 1 9 5 Bool(true) Some("=$A10<=$B10") s3
+cell 1 9 6 Bool(true) Some("=$A10>=$B10") s3
+cell 1 9 7 Bool(false) Some("=$A10<>$B10") s3
+cell 1 10 0 Error(Na) Some("=NA()") s0
+cell 1 10 1 Error(Na) Some("=NA()") s0
+cell 1 10 2 Error(Na) Some("=$A11=$B11") s3
+cell 1 10 3 Error(Na) Some("=$A11<$B11") s3
+cell 1 10 4 Error(Na) Some("=$A11>$B11") s3
+cell 1 10 5 Error(Na) Some("=$A11<=$B11") s3
+cell 1 10 6 Error(Na) Some("=$A11>=$B11") s3
+cell 1 10 7 Error(Na) Some("=$A11<>$B11") s3
+cell 1 11 0 Error(Div0) Some("=1/0") s0
+cell 1 11 1 Number(3.0) None s0
+cell 1 11 2 Error(Div0) Some("=$A12=$B12") s3
+cell 1 11 3 Error(Div0) Some("=$A12<$B12") s3
+cell 1 11 4 Error(Div0) Some("=$A12>$B12") s3
+cell 1 11 5 Error(Div0) Some("=$A12<=$B12") s3
+cell 1 11 6 Error(Div0) Some("=$A12>=$B12") s3
+cell 1 11 7 Error(Div0) Some("=$A12<>$B12") s3
+cell 1 12 2 Bool(true) Some("=$A13=$B13") s3
+cell 1 12 3 Bool(false) Some("=$A13<$B13") s3
+cell 1 12 4 Bool(false) Some("=$A13>$B13") s3
+cell 1 12 5 Bool(true) Some("=$A13<=$B13") s3
+cell 1 12 6 Bool(true) Some("=$A13>=$B13") s3
+cell 1 12 7 Bool(false) Some("=$A13<>$B13") s3
+cell 1 13 0 Number(0.0) None s0
+cell 1 13 2 Bool(true) Some("=$A14=$B14") s3
+cell 1 13 3 Bool(false) Some("=$A14<$B14") s3
+cell 1 13 4 Bool(false) Some("=$A14>$B14") s3
+cell 1 13 5 Bool(true) Some("=$A14<=$B14") s3
+cell 1 13 6 Bool(true) Some("=$A14>=$B14") s3
+cell 1 13 7 Bool(false) Some("=$A14<>$B14") s3
+cell 1 14 2 Bool(true) Some("=$A15=$B15") s3
+cell 1 14 3 Bool(false) Some("=$A15<$B15") s3
+cell 1 14 4 Bool(false) Some("=$A15>$B15") s3
+cell 1 14 5 Bool(true) Some("=$A15<=$B15") s3
+cell 1 14 6 Bool(true) Some("=$A15>=$B15") s3
+cell 1 14 7 Bool(false) Some("=$A15<>$B15") s3
+cell 1 15 0 String("1") None s0
+cell 1 15 1 Number(1.0) None s0
+cell 1 15 2 Bool(false) Some("=$A16=$B16") s3
+cell 1 15 3 Bool(false) Some("=$A16<$B16") s3
+cell 1 15 4 Bool(true) Some("=$A16>$B16") s3
+cell 1 15 5 Bool(false) Some("=$A16<=$B16") s3
+cell 1 15 6 Bool(true) Some("=$A16>=$B16") s3
+cell 1 15 7 Bool(true) Some("=$A16<>$B16") s3
+cell 1 16 0 String("abc") None s0
+cell 1 16 1 String("bc") None s0
+cell 1 16 2 Bool(false) Some("=$A17=$B17") s3
+cell 1 16 3 Bool(true) Some("=$A17<$B17") s3
+cell 1 16 4 Bool(false) Some("=$A17>$B17") s3
+cell 1 16 5 Bool(true) Some("=$A17<=$B17") s3
+cell 1 16 6 Bool(false) Some("=$A17>=$B17") s3
+cell 1 16 7 Bool(true) Some("=$A17<>$B17") s3
+cell 1 17 0 Bool(true) None s0
+cell 1 17 1 Bool(false) None s0
+cell 1 17 2 Bool(false) Some("=$A18=$B18") s3
+cell 1 17 3 Bool(false) Some("=$A18<$B18") s3
+cell 1 17 4 Bool(true) Some("=$A18>$B18") s3
+cell 1 17 5 Bool(false) Some("=$A18<=$B18") s3
+cell 1 17 6 Bool(true) Some("=$A18>=$B18") s3
+cell 1 17 7 Bool(true) Some("=$A18<>$B18") s3
+cell 1 18 0 Bool(true) None s0
+cell 1 18 1 Number(1.0) None s0
+cell 1 18 2 Bool(false) Some("=$A19=$B19") s3
+cell 1 18 3 Bool(false) Some("=$A19<$B19") s3
+cell 1 18 4 Bool(true) Some("=$A19>$B19") s3
+cell 1 18 5 Bool(false) Some("=$A19<=$B19") s3
+cell 1 18 6 Bool(true) Some("=$A19>=$B19") s3
+cell 1 18 7 Bool(true) Some("=$A19<>$B19") s3
+cell 1 19 0 Number(0.0) None s0
+cell 1 19 1 Bool(false) None s0
+… 64 more lines, 63 Cells, sha256 547119555f4c777726343d73b698939f1ab39ae082317634b74a4175f734d1b0

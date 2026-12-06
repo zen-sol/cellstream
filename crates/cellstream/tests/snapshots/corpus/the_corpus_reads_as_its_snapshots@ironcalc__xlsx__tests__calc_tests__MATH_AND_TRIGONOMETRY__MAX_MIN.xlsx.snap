@@ -1,0 +1,136 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MAX_MIN.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1791021153 })
+property modified Some(Timestamp { seconds: 1791022571 })
+sheet 0 Sheet1 Visible
+width 0 6 187
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(-2.0) None s0
+cell 0 0 1 Number(5.0) None s0
+cell 0 0 2 Error(Div0) Some("=1/0") s0
+cell 0 0 3 String("h") None s0
+cell 0 0 4 Number(10.0) None s0
+cell 0 0 6 String("ref max") None s0
+cell 0 0 7 Number(-2.0) Some("=MAX(@A1:A6)") s0
+cell 0 1 0 String("text") None s0
+cell 0 1 1 Number(30.0) None s0
+cell 0 1 3 String("e") None s0
+cell 0 1 4 Number(4.0) None s0
+cell 0 1 6 String("ref max range") None s0
+cell 0 1 7 Number(-2.0) Some("=MAX(A1:A6)") s0
+cell 0 2 0 Bool(true) None s0
+cell 0 2 1 Number(20.0) None s0
+cell 0 2 6 String("ref min range") None s0
+cell 0 2 7 Number(-10.0) Some("=MIN(A1:A6)") s0
+cell 0 3 0 Number(-10.0) None s0
+cell 0 3 6 String("ref text cell") None s0
+cell 0 3 7 Number(0.0) Some("=MAX(A2)") s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 4 0 String("100") None s1
+cell 0 4 6 String("ref text cell with number") None s0
+cell 0 4 7 Number(-3.0) Some("=MAX(A2, -3)") s0
+cell 0 5 0 String("") Some("=\"\"") s0
+cell 0 5 6 String("ref boolean cell") None s0
+cell 0 5 7 Number(3.0) Some("=MIN(A3, 3)") s0
+cell 0 6 6 String("ref numeric text cell") None s0
+cell 0 6 7 Number(3.0) Some("=MAX(A5, 3)") s0
+cell 0 7 6 String("ref empty text cell") None s0
+cell 0 7 7 Number(-3.0) Some("=MAX(A6, -3)") s0
+cell 0 8 6 String("ref empty cell") None s0
+cell 0 8 7 Number(-3.0) Some("=MAX(A7, -3)") s0
+cell 0 9 6 String("ref empty range") None s0
+cell 0 9 7 Number(0.0) Some("=MAX(G1:G5)") s0
+cell 0 10 6 String("ref whole column") None s0
+cell 0 10 7 Number(30.0) Some("=MAX(B:B)") s0
+cell 0 12 6 String("direct empty text") None s0
+cell 0 12 7 Error(Value) Some("=MAX(\"\")") s0
+cell 0 13 6 String("direct text") None s0
+cell 0 13 7 Error(Value) Some("=MAX(\"abc\", 1)") s0
+cell 0 14 6 String("direct text min") None s0
+cell 0 14 7 Error(Value) Some("=MIN(1, \"abc\")") s0
+cell 0 15 6 String("direct numeric text") None s0
+cell 0 15 7 Number(3.0) Some("=MAX(\"3\", 2)") s0
+cell 0 16 6 String("direct negative numeric text") None s0
+cell 0 16 7 Number(-3.0) Some("=MIN(\"-3\", 2)") s0
+cell 0 17 6 String("direct scientific text") None s0
+cell 0 17 7 Number(1000.0) Some("=MAX(\"1e3\", 2)") s0
+cell 0 18 6 String("direct percent text") None s0
+cell 0 18 7 Number(0.5) Some("=MAX(\"50%\", 0.4)") s0
+cell 0 19 6 String("direct time text") None s0
+cell 0 19 7 Number(0.5) Some("=MAX(\"12:00\", 0.4)") s0
+cell 0 20 6 String("direct inf text") None s0
+cell 0 20 7 Error(Value) Some("=MAX(\"inf\", 1)") s0
+cell 0 21 6 String("direct true") None s0
+cell 0 21 7 Number(1.0) Some("=MAX(TRUE, 0.5)") s0
+cell 0 22 6 String("direct false min") None s0
+cell 0 22 7 Number(0.0) Some("=MIN(FALSE, 3)") s0
+cell 0 23 6 String("direct false max") None s0
+cell 0 23 7 Number(0.0) Some("=MAX(-1, FALSE)") s0
+cell 0 24 6 String("text from function") None s0
+cell 0 24 7 Error(Value) Some("=MAX(LEFT(\"abc\", 1))") s0
+cell 0 25 6 String("empty text from function") None s0
+cell 0 25 7 Error(Value) Some("=MIN(IF(TRUE, \"\", 1))") s0
+cell 0 26 6 String("numeric text from function") None s0
+cell 0 26 7 Number(3.0) Some("=MAX(LEFT(\"34\", 1), 2)") s0
+cell 0 27 6 String("numeric text from cell") None s0
+cell 0 27 7 Number(100.0) Some("=MAX(A5&\"\", 0)") s0
+cell 0 28 6 String("negative numeric text from cell") None s0
+cell 0 28 7 Number(0.0) Some("=MAX(A1&\"\", 0)") s0
+cell 0 30 6 String("array with text and boolean") None s0
+cell 0 30 7 Number(-1.0) Some("=MAX({-1,\"a\",TRUE,-7})") s0
+cell 0 31 6 String("array min with text and boolean") None s0
+cell 0 31 7 Number(3.0) Some("=MIN({3,\"a\",FALSE,7})") s0
+cell 0 32 6 String("array with numeric text") None s0
+cell 0 32 7 Number(1.0) Some("=MAX({\"100\",1})") s0
+cell 0 33 6 String("computed array") None s0
+cell 0 33 7 Number(60.0) Some("=MAX(B1:B3*2)") s0
+cell 0 34 6 String("boolean array") None s0
+cell 0 34 7 Number(0.0) Some("=MAX(B1:B3>10)") s0
+cell 0 35 6 String("masked array") None s0
+cell 0 35 7 Number(30.0) Some("=MAX((B1:B3>10)*B1:B3)") s0
+cell 0 37 6 String("filter found") None s0
+cell 0 37 7 Number(30.0) Some("=MAX(FILTER(B1:B3, B1:B3>15, \"\"))") s0
+cell 0 38 6 String("filter not found, empty text") None s0
+cell 0 38 7 Error(Value) Some("=MAX(FILTER(B1:B3, B1:B3>100, \"\"))") s0
+cell 0 39 6 String("filter not found, iferror") None s0
+cell 0 39 7 String("none") Some("=IFERROR(MAX(FILTER(B1:B3, B1:B3>100, \"\")), \"none\")") s0
+cell 0 40 6 String("filter not found, zero") None s0
+cell 0 40 7 Number(0.0) Some("=MAX(FILTER(B1:B3, B1:B3>100, 0))") s0
+cell 0 41 6 String("filter not found, no if_empty") None s0
+cell 0 41 7 Error(Calc) Some("=MAX(FILTER(B1:B3, B1:B3>100))") s0
+cell 0 42 6 String("pair score") None s0
+cell 0 42 7 String("") Some("=IFERROR(MAX(FILTER(E1:E2, (\"h\"=D1:D2)*(\"e\"=D1:D2), \"\")), \"\")") s0
+cell 0 44 6 String("error cell") None s0
+cell 0 44 7 Error(Div0) Some("=MAX(C1)") s0
+cell 0 45 6 String("error in range") None s0
+cell 0 45 7 Error(Div0) Some("=MAX(B1:C1)") s0
+cell 0 46 6 String("error in array") None s0
+cell 0 46 7 Error(Na) Some("=MIN({1,#N/A})") s0
+cell 0 47 6 String("error then text") None s0
+cell 0 47 7 Error(Na) Some("=MAX(NA(), \"abc\")") s0
+cell 0 48 6 String("text then error") None s0
+cell 0 48 7 Error(Value) Some("=MAX(\"abc\", NA())") s0
+cell 0 50 6 String("empty first argument") None s0
+cell 0 50 7 Number(0.0) Some("=MAX(,-1)") s0
+cell 0 51 6 String("empty last argument") None s0
+cell 0 51 7 Number(0.0) Some("=MIN(5,)") s0
+cell 0 52 6 String("lambda range") None s0
+cell 0 52 7 Number(-2.0) None s0
+cell 0 53 6 String("lambda single cell") None s0
+cell 0 53 7 Number(0.0) None s0
+cell 0 54 6 String("lambda text") None s0
+cell 0 54 7 Error(Value) None s0
+cell 0 55 6 String("lambda array") None s0
+cell 0 55 7 Number(30.0) None s0
+cell 0 57 6 String("maxa range") None s0
+cell 0 57 7 Number(1.0) Some("=MAXA(A1:A6)") s0
+cell 0 58 6 String("mina range") None s0
+cell 0 58 7 Number(-10.0) Some("=MINA(A1:A6)") s0

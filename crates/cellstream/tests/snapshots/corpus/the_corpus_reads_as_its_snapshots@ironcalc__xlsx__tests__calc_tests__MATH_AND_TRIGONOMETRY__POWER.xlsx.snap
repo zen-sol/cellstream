@@ -1,0 +1,110 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/POWER.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1790943965 })
+property modified Some(Timestamp { seconds: 1790947461 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(8.0) Some("=POWER(2, 3)") s0
+cell 0 0 3 Error(Num) Some("=POWER(0, 0)") s0
+cell 0 0 5 String("base ") None s0
+cell 0 0 6 String("exponent") None s0
+cell 0 1 0 Number(2.0) Some("=POWER(4, 0.5)") s0
+cell 0 1 3 Error(Div0) Some("=POWER(0, -1)") s0
+cell 0 1 5 Number(-8.0) None s0
+cell 0 1 6 Number(-0.3333333333333333) Some("=-1/3") s0
+cell 0 2 0 Number(1.0) Some("=POWER(5, 0)") s0
+cell 0 2 3 Number(-1.9999999999999998) Some("=POWER(-8, 1/3)") s0
+cell 0 2 5 Number(-32.0) None s0
+cell 0 2 6 Number(-2.0) None s0
+cell 0 3 0 Number(0.5) Some("=POWER(2, -1)") s0
+cell 0 3 3 Error(Value) Some("=POWER(\"a\", 2)") s0
+cell 0 3 5 Number(-2.0) None s0
+cell 0 3 6 Number(0.02040816326530612) Some("=1/49") s0
+cell 0 4 0 Number(-8.0) Some("=POWER(-2, 3)") s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 4 3 Empty None s1
+cell 0 4 5 Number(-8.0) None s0
+cell 0 4 6 Number(0.333333333333333) None s0
+cell 0 5 0 Number(3.0) Some("=POWER(\"3\", TRUE)") s0
+cell 0 5 3 Empty None s1
+cell 0 5 5 Number(-8.0) None s0
+cell 0 5 6 Number(0.33333) None s0
+cell 0 6 0 Number(0.0) Some("=POWER(B7, 2)") s0
+cell 0 6 3 Error(Div0) Some("=POWER(1/0, 2)") s0
+cell 0 6 5 Number(-8.0) None s0
+cell 0 6 6 Number(1.6666666666666667) Some("=5/3") s0
+cell 0 7 5 Number(-8.0) None s0
+cell 0 7 6 Number(0.5) Some("=1/2") s0
+cell 0 8 5 Number(-1.9999999999999998) Some("=(-8)^(1/3)") s0
+sheet 1 range_as_number Visible
+cell 1 0 0 Number(1.0) None s0
+cell 1 0 1 Number(2.0) None s0
+cell 1 0 2 Number(3.0) None s0
+cell 1 2 0 Number(1.0) Some("=POWER(A1:C1, 3)") s0
+cell 1 2 1 Number(8.0) None s0
+cell 1 2 2 Number(27.0) None s0
+sheet 2 range_as_power Visible
+cell 2 0 0 Number(1.0) None s0
+cell 2 0 2 Number(2.0) Some("=POWER(2, A1:A3)") s0
+cell 2 1 0 Number(2.0) None s0
+cell 2 1 2 Number(4.0) None s0
+cell 2 2 0 Number(3.0) None s0
+cell 2 2 2 Number(8.0) None s0
+sheet 3 both_arguments_are_ranges Visible
+cell 3 0 0 Number(1.0) None s0
+cell 3 0 1 Number(2.0) None s0
+cell 3 0 2 Number(3.0) None s0
+cell 3 0 4 Number(1.0) Some("=POWER(A1:C1, A1:C1)") s0
+cell 3 0 5 Number(4.0) None s0
+cell 3 0 6 Number(27.0) None s0
+cell 3 1 0 Number(2.0) None s0
+cell 3 2 0 Number(3.0) None s0
+cell 3 2 4 Number(1.0) Some("=POWER(A1:C1, A2:A3)") s0
+cell 3 2 5 Number(4.0) None s0
+cell 3 2 6 Number(9.0) None s0
+cell 3 3 4 Number(1.0) None s0
+cell 3 3 5 Number(8.0) None s0
+cell 3 3 6 Number(27.0) None s0
+sheet 4 errors_are_per_element Visible
+cell 4 0 0 Number(0.0) None s0
+cell 4 0 1 Number(2.0) None s0
+cell 4 0 2 String("text") None s0
+cell 4 0 3 Error(Div0) Some("=1/0") s0
+cell 4 2 0 Error(Num) Some("=POWER(A1:D1, 0)") s0
+cell 4 2 1 Number(1.0) None s0
+cell 4 2 2 Error(Value) None s0
+cell 4 2 3 Error(Div0) None s0
+cell 4 3 0 Error(Div0) Some("=POWER(A1:D1, -1)") s0
+cell 4 3 1 Number(0.5) None s0
+cell 4 3 2 Error(Value) None s0
+cell 4 3 3 Error(Div0) None s0
+sheet 5 array_inside_other_functions Visible
+cell 5 0 0 Number(1.0) None s0
+cell 5 0 1 Number(2.0) None s0
+cell 5 0 2 Number(3.0) None s0
+cell 5 2 0 Number(14.0) Some("=SUM(POWER(A1:C1, 2))") s0
+cell 5 3 0 Number(91.0) Some("=SUM(POWER({1,2,3;4,5,6}, 2))") s0
+cell 5 4 0 Number(30.0) Some("=SUM(POWER(SEQUENCE(4), 2))") s0
+sheet 6 implicit_intersection Visible
+cell 6 0 0 Number(1.0) None s0
+cell 6 1 0 Number(2.0) None s0
+cell 6 1 2 Number(8.0) Some("=POWER(@A1:A3, 3)") s0
+cell 6 2 0 Number(3.0) None s0
+sheet 7 inside_a_lambda Visible
+cell 7 0 0 Number(1.0) None s0
+cell 7 0 1 Number(-1.0) None s0
+cell 7 0 2 Number(0.5) None s0
+cell 7 2 0 Number(0.8411919906082768) Some("=gelu(A1:C1)") s0
+cell 7 2 1 Number(-0.15880800939172324) None s0
+cell 7 2 2 Number(0.3457140098251439) None s0
+cell 7 3 0 Number(0.8411919906082768) Some("=gelu(OFFSET(A1,0,0,1,3))") s0
+cell 7 3 1 Number(-0.15880800939172324) None s0
+cell 7 3 2 Number(0.3457140098251439) None s0

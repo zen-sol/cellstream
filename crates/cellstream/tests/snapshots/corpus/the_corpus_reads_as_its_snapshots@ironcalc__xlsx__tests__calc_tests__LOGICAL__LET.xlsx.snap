@@ -1,0 +1,25 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOGICAL/LET.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1777023018 })
+property modified Some(Timestamp { seconds: 1777036776 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(4.0) Some("=LET(x,1,SUM(x,3))") s0
+cell 0 0 5 Number(34.0) None s0
+cell 0 2 1 Number(38.0) Some("=LET(x,A1,y,34, x+y)") s0
+cell 0 3 3 Number(9.0) Some("=1+LET(x,1,x*8)") s0
+cell 0 4 3 Error(Name) Some("=x+LET(x,1,x)") s0
+cell 0 5 3 Number(34.0) Some("=2+LET(x,8,LET(x,2, x+x)*x)") s0
+cell 0 9 3 Number(1.0) None s0
+cell 0 9 5 Number(8.0) Some("=LET(a,D10+7, SUM(a))") s0
+cell 0 10 3 Number(2.0) None s0
+cell 0 11 3 Number(3.0) None s0
+cell 0 12 3 Number(4.0) None s0

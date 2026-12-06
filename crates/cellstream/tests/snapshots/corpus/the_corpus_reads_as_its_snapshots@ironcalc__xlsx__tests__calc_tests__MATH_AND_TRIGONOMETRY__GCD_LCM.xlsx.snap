@@ -1,0 +1,224 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/GCD_LCM.xlsx
+---
+property title None
+property subject None
+property author Some("Elsa Minsut")
+property keywords None
+property description None
+property last_modified_by Some("Elsa Minsut")
+property created Some(Timestamp { seconds: 1770761606 })
+property modified Some(Timestamp { seconds: 1770770152 })
+sheet 0 Sheet1 Visible
+width 0 0..=4 111
+width 0 5 208
+width 0 6..=11 112
+width 0 12..=16383 63
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Number1") None s0
+cell 0 0 1 String("Number2") None s0
+cell 0 0 2 String("Number3") None s0
+cell 0 0 3 String("LCM") None s0
+cell 0 0 4 String("GCD") None s0
+cell 0 0 5 String("NOTES") None s0
+style 1 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 6 String("Number1") None s1
+cell 0 0 7 String("Number2") None s1
+cell 0 0 8 String("LCM") None s1
+cell 0 0 9 String("GCD") None s1
+cell 0 0 10 String("Arrays LCM") None s1
+cell 0 0 11 String("Arrays GCD") None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(1.0) None s2
+cell 0 1 1 Number(1.0) None s2
+cell 0 1 2 Number(1.0) None s2
+style 3 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 3 Number(1.0) Some("=LCM(A2,B2,C2)") s3
+cell 0 1 4 Number(1.0) Some("=GCD(A2,B2,C2)") s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 6 Number(1.0) Some("=A2") s4
+cell 0 1 7 Number(1.0) Some("=B2") s4
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 8 Number(1.0) Some("=LCM(G2:H2)") s5
+cell 0 1 9 Number(1.0) Some("=GCD(G2:H2)") s5
+cell 0 1 10 Number(24.0) Some("=LCM({4,8,12})") s5
+cell 0 1 11 Number(4.0) Some("=GCD({4,8,12})") s5
+cell 0 2 0 Number(10.0) None s2
+cell 0 2 1 Number(3.0) None s2
+cell 0 2 3 Number(30.0) Some("=LCM(A3,B3,C3)") s3
+cell 0 2 4 Number(1.0) Some("=GCD(A3,B3,C3)") s3
+cell 0 2 6 Number(10.0) Some("=A3") s4
+cell 0 2 7 Number(3.0) Some("=B3") s4
+cell 0 2 8 Number(30.0) Some("=LCM(G3:H3)") s5
+cell 0 2 9 Number(1.0) Some("=GCD(G3:H3)") s5
+cell 0 2 10 Number(24.0) Some("=LCM({4,8,12;1,2,3})") s5
+cell 0 2 11 Number(1.0) Some("=GCD({4,8,12;1,2,3})") s5
+cell 0 3 0 Number(10.0) None s2
+cell 0 3 1 Number(3.0) None s2
+cell 0 3 2 Number(6.0) None s2
+cell 0 3 3 Number(30.0) Some("=LCM(A4,B4,C4)") s3
+cell 0 3 4 Number(1.0) Some("=GCD(A4,B4,C4)") s3
+cell 0 3 6 Number(10.0) Some("=A4") s4
+cell 0 3 7 Number(3.0) Some("=B4") s4
+cell 0 3 8 Number(30.0) Some("=LCM(G4:H4)") s5
+cell 0 3 9 Number(1.0) Some("=GCD(G4:H4)") s5
+cell 0 4 0 Number(7.5) None s2
+cell 0 4 1 Number(4.5) None s2
+cell 0 4 2 Number(7.7) None s2
+cell 0 4 3 Number(28.0) Some("=LCM(A5,B5,C5)") s3
+cell 0 4 4 Number(1.0) Some("=GCD(A5,B5,C5)") s3
+cell 0 4 5 String("Decimals") None s2
+cell 0 4 6 Number(7.5) Some("=A5") s4
+cell 0 4 7 Number(4.5) Some("=B5") s4
+cell 0 4 8 Number(28.0) Some("=LCM(G5:H5)") s5
+cell 0 4 9 Number(1.0) Some("=GCD(G5:H5)") s5
+cell 0 4 10 Number(24.0) Some("=LCM({4.8,8.4,12})") s5
+cell 0 4 11 Number(4.0) Some("=GCD({4.8,8.4,12})") s5
+cell 0 5 0 Number(7.9) None s2
+cell 0 5 1 Number(4.9) None s2
+cell 0 5 3 Number(28.0) Some("=LCM(A6,B6,C6)") s3
+cell 0 5 4 Number(1.0) Some("=GCD(A6,B6,C6)") s3
+cell 0 5 6 Number(7.9) Some("=A6") s4
+cell 0 5 7 Number(4.9) Some("=B6") s4
+cell 0 5 8 Number(28.0) Some("=LCM(G6:H6)") s5
+cell 0 5 9 Number(1.0) Some("=GCD(G6:H6)") s5
+cell 0 6 0 Number(7.1) None s2
+cell 0 6 1 Number(4.1) None s2
+cell 0 6 3 Number(28.0) Some("=LCM(A7,B7,C7)") s3
+cell 0 6 4 Number(1.0) Some("=GCD(A7,B7,C7)") s3
+cell 0 6 6 Number(7.1) Some("=A7") s4
+cell 0 6 7 Number(4.1) Some("=B7") s4
+cell 0 6 8 Number(28.0) Some("=LCM(G7:H7)") s5
+cell 0 6 9 Number(1.0) Some("=GCD(G7:H7)") s5
+cell 0 7 0 Number(-7.5) None s2
+cell 0 7 1 Number(5.0) None s2
+cell 0 7 3 Error(Num) Some("=LCM(A8,B8,C8)") s3
+cell 0 7 4 Error(Num) Some("=GCD(A8,B8,C8)") s3
+cell 0 7 5 String("One negative at least") None s2
+cell 0 7 6 Number(-7.5) Some("=A8") s4
+cell 0 7 7 Number(5.0) Some("=B8") s4
+cell 0 7 8 Error(Num) Some("=LCM(G8:H8)") s5
+cell 0 7 9 Error(Num) Some("=GCD(G8:H8)") s5
+cell 0 7 10 Error(Num) Some("=LCM({4,-8,12})") s5
+cell 0 7 11 Error(Num) Some("=GCD({4,-8,12})") s5
+cell 0 8 0 Number(-7.5) None s2
+cell 0 8 1 Number(-5.0) None s2
+cell 0 8 3 Error(Num) Some("=LCM(A9,B9,C9)") s3
+cell 0 8 4 Error(Num) Some("=GCD(A9,B9,C9)") s3
+cell 0 8 5 String("All negative") None s2
+cell 0 8 6 Number(-7.5) Some("=A9") s4
+cell 0 8 7 Number(-5.0) Some("=B9") s4
+cell 0 8 8 Error(Num) Some("=LCM(G9:H9)") s5
+cell 0 8 9 Error(Num) Some("=GCD(G9:H9)") s5
+cell 0 8 10 Error(Num) Some("=LCM({-4,-8,-12})") s5
+cell 0 8 11 Error(Num) Some("=GCD({-4,-8,-12})") s5
+cell 0 9 0 Number(7.0) None s2
+cell 0 9 1 Number(-5.0) None s2
+cell 0 9 3 Error(Num) Some("=LCM(A10,B10,C10)") s3
+cell 0 9 4 Error(Num) Some("=GCD(A10,B10,C10)") s3
+cell 0 9 6 Number(7.0) Some("=A10") s4
+cell 0 9 7 Number(-5.0) Some("=B10") s4
+cell 0 9 8 Error(Num) Some("=LCM(G10:H10)") s5
+cell 0 9 9 Error(Num) Some("=GCD(G10:H10)") s5
+cell 0 10 0 Number(0.0) None s2
+cell 0 10 1 Number(5.0) None s2
+cell 0 10 3 Number(0.0) Some("=LCM(A11,B11,C11)") s3
+cell 0 10 4 Number(5.0) Some("=GCD(A11,B11,C11)") s3
+cell 0 10 5 String("One zero") None s2
+cell 0 10 6 Number(0.0) Some("=A11") s4
+cell 0 10 7 Number(5.0) Some("=B11") s4
+cell 0 10 8 Number(0.0) Some("=LCM(G11:H11)") s5
+cell 0 10 9 Number(5.0) Some("=GCD(G11:H11)") s5
+cell 0 10 10 Number(0.0) Some("=LCM({4,0,12})") s5
+cell 0 10 11 Number(4.0) Some("=GCD({4,0,12})") s5
+cell 0 11 0 Number(0.0) None s2
+cell 0 11 1 Number(0.0) None s2
+cell 0 11 3 Number(0.0) Some("=LCM(A12,B12,C12)") s3
+cell 0 11 4 Number(0.0) Some("=GCD(A12,B12,C12)") s3
+cell 0 11 5 String("All zero") None s2
+cell 0 11 6 Number(0.0) Some("=A12") s4
+cell 0 11 7 Number(0.0) Some("=B12") s4
+cell 0 11 8 Number(0.0) Some("=LCM(G12:H12)") s5
+cell 0 11 9 Number(0.0) Some("=GCD(G12:H12)") s5
+cell 0 11 10 Number(0.0) Some("=LCM({0,0,0})") s5
+cell 0 11 11 Number(0.0) Some("=GCD({0,0,0})") s5
+cell 0 12 3 Error(Value) Some("=LCM(A13,B13,C13)") s3
+cell 0 12 4 Error(Value) Some("=GCD(A13,B13,C13)") s3
+cell 0 12 5 String("All empty") None s2
+cell 0 12 8 Number(0.0) Some("=LCM(G13:H13)") s5
+cell 0 12 9 Number(0.0) Some("=GCD(G13:H13)") s5
+cell 0 13 0 Number(1.0) None s2
+cell 0 13 1 Number(3.0) None s2
+cell 0 13 3 Number(3.0) Some("=LCM(A14,B14,C14)") s3
+cell 0 13 4 Number(1.0) Some("=GCD(A14,B14,C14)") s3
+cell 0 13 5 String("Any") None s2
+cell 0 13 6 Number(1.0) Some("=A14") s4
+cell 0 13 7 Number(3.0) Some("=B14") s4
+cell 0 13 8 Number(3.0) Some("=LCM(G14:H14)") s5
+cell 0 13 9 Number(1.0) Some("=GCD(G14:H14)") s5
+cell 0 14 0 Number(1048576.0) Some("=2^20") s2
+cell 0 14 1 Number(32768.0) Some("=2^15") s2
+cell 0 14 3 Number(1048576.0) Some("=LCM(A15,B15,C15)") s3
+cell 0 14 4 Number(32768.0) Some("=GCD(A15,B15,C15)") s3
+cell 0 14 5 String("Large powers of 2") None s2
+cell 0 14 6 Number(1048576.0) Some("=A15") s4
+cell 0 14 7 Number(32768.0) Some("=B15") s4
+cell 0 14 8 Number(1048576.0) Some("=LCM(G15:H15)") s5
+cell 0 14 9 Number(32768.0) Some("=GCD(G15:H15)") s5
+cell 0 15 0 Number(10.0) None s2
+cell 0 15 1 Number(3.0) None s2
+cell 0 15 2 Number(6.0) None s2
+cell 0 15 3 Number(30.0) Some("=LCM(A16:C16)") s3
+cell 0 15 4 Number(1.0) Some("=GCD(A16:C16)") s3
+cell 0 15 5 String("Range") None s2
+cell 0 15 6 Number(10.0) Some("=A16") s4
+cell 0 15 7 Number(3.0) Some("=B16") s4
+cell 0 15 8 Number(30.0) Some("=LCM(G16:H16)") s5
+cell 0 15 9 Number(1.0) Some("=GCD(G16:H16)") s5
+cell 0 16 0 Number(10.0) None s2
+cell 0 16 1 String("") Some("=\"\"") s2
+cell 0 16 3 Error(Value) Some("=LCM(A17,B17,C17)") s3
+cell 0 16 4 Error(Value) Some("=GCD(A17,B17,C17)") s3
+cell 0 16 5 String("Blank with quotes") None s2
+cell 0 16 6 Number(10.0) Some("=A17") s4
+cell 0 16 7 String("") Some("=B17") s4
+cell 0 16 8 Error(Value) Some("=LCM(G17:H17)") s5
+cell 0 16 9 Error(Value) Some("=GCD(G17:H17)") s5
+cell 0 17 0 Number(2.675) None s2
+cell 0 17 1 Number(0.01) None s2
+cell 0 17 3 Number(0.0) Some("=LCM(A18,B18,C18)") s3
+cell 0 17 4 Number(2.0) Some("=GCD(A18,B18,C18)") s3
+cell 0 17 6 Number(2.675) Some("=A18") s4
+cell 0 17 7 Number(0.01) Some("=B18") s4
+cell 0 17 8 Number(0.0) Some("=LCM(G18:H18)") s5
+cell 0 17 9 Number(2.0) Some("=GCD(G18:H18)") s5
+cell 0 18 0 Number(1.23456789) None s2
+cell 0 18 1 Number(0.0001) None s2
+cell 0 18 3 Number(0.0) Some("=LCM(A19,B19,C19)") s3
+cell 0 18 4 Number(1.0) Some("=GCD(A19,B19,C19)") s3
+cell 0 18 5 String("Small numbers") None s2
+cell 0 18 6 Number(1.23456789) Some("=A19") s4
+cell 0 18 7 Number(0.0001) Some("=B19") s4
+cell 0 18 8 Number(0.0) Some("=LCM(G19:H19)") s5
+cell 0 18 9 Number(1.0) Some("=GCD(G19:H19)") s5
+cell 0 19 0 Number(123456789.0) None s2
+cell 0 19 1 Number(1000.0) None s2
+cell 0 19 3 Number(123456789000.0) Some("=LCM(A20,B20,C20)") s3
+cell 0 19 4 Number(1.0) Some("=GCD(A20,B20,C20)") s3
+cell 0 19 6 Number(123456789.0) Some("=A20") s4
+cell 0 19 7 Number(1000.0) Some("=B20") s4
+cell 0 19 8 Number(123456789000.0) Some("=LCM(G20:H20)") s5
+cell 0 19 9 Number(1.0) Some("=GCD(G20:H20)") s5
+cell 0 20 0 Number(9999999999999.0) None s2
+cell 0 20 1 Number(10.0) None s2
+cell 0 20 3 Number(99999999999990.0) Some("=LCM(A21,B21,C21)") s3
+cell 0 20 4 Number(1.0) Some("=GCD(A21,B21,C21)") s3
+cell 0 20 5 String("Large numbers") None s2
+cell 0 20 6 Number(9999999999999.0) Some("=A21") s4
+cell 0 20 7 Number(10.0) Some("=B21") s4
+cell 0 20 8 Number(99999999999990.0) Some("=LCM(G21:H21)") s5
+cell 0 20 9 Number(1.0) Some("=GCD(G21:H21)") s5
+cell 0 21 0 Number(0.00037) None s2
+cell 0 21 1 Number(0.0001) None s2
+… 307 more lines, 302 Cells, sha256 184253a1985ba35d79ae9b3208a77806b887b013b90e0d3d6e7d847a1c8e316e
