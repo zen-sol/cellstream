@@ -363,7 +363,7 @@ impl<W: Write> Writer<W> {
             this.close_sheet()?;
             let mut xml = String::from("<table:table table:name=\"");
             push_attribute(&mut xml, name);
-            xml.push_str("\">");
+            xml.push_str("\" table:style-name=\"ta1\">");
             this.push_columns(&mut xml, &runs);
             this.write_body(xml.as_bytes())?;
             this.sheets.push(name.to_owned());
@@ -928,7 +928,8 @@ struct CellStyle {
 /// `fonts`, then the data styles and the automatic cell style `cen` of each
 /// Style but the default, then the automatic column style `con` of each
 /// width in pixels of `columns` (ODF 1.4 Part 3 §3.14, §3.15.3, §16.2,
-/// §17.16; spec §9.3), only those that exist.
+/// §17.16; spec §9.3), only those that exist, and last the table style
+/// `ta1` of every table, shown (§17.15, §20.416).
 fn automatic_styles(
     fonts: &[String],
     data_styles: &str,
@@ -943,9 +944,6 @@ fn automatic_styles(
             xml.push_str(&crate::style::ods::font_face(name));
         }
         xml.push_str("</office:font-face-decls>");
-    }
-    if cell_styles.len() == 1 && defaults.is_empty() && columns.is_empty() {
-        return xml;
     }
     xml.push_str("<office:automatic-styles>");
     xml.push_str(data_styles);
@@ -990,7 +988,12 @@ fn automatic_styles(
             centimetres(px)
         );
     }
-    xml.push_str("</office:automatic-styles>");
+    // OpenSpout 4.33 does not read a table without a style (spec §9.3).
+    xml.push_str(
+        "<style:style style:name=\"ta1\" style:family=\"table\">\
+         <style:table-properties table:display=\"true\"/></style:style>\
+         </office:automatic-styles>",
+    );
     xml
 }
 

@@ -613,7 +613,7 @@ fn skipped_rows_and_cells_are_repetitions() {
     assert_eq!(
         tables(&writer.finish().unwrap()),
         [
-            r#"<table:table table:name="Data">"#,
+            r#"<table:table table:name="Data" table:style-name="ta1">"#,
             r#"<table:table-column table:number-columns-repeated="16384"/>"#,
             "<table:table-row><table:table-cell/></table:table-row>",
             "<table:table-row><table:table-cell/>",
@@ -692,7 +692,7 @@ fn a_sheet_without_rows_has_one_empty_row() {
     assert_eq!(
         tables(&writer.finish().unwrap()),
         [
-            r#"<table:table table:name="Empty">"#,
+            r#"<table:table table:name="Empty" table:style-name="ta1">"#,
             r#"<table:table-column table:number-columns-repeated="16384"/>"#,
             "<table:table-row><table:table-cell/></table:table-row></table:table>",
         ]
@@ -709,6 +709,29 @@ fn automatic_styles(file: &[u8]) -> String {
     let start = content.find("<office:automatic-styles").unwrap();
     let end = content.find("</office:automatic-styles>").unwrap() + 26;
     content[start..end].to_owned()
+}
+
+// Spec §9.3: every table has the automatic table style `ta1`, shown, as
+// LibreOffice writes it; OpenSpout 4.33 does not read a table without one.
+#[test]
+fn every_table_has_a_shown_table_style() {
+    let mut writer = writer();
+    writer.start_sheet("First", &[]).unwrap();
+    writer.start_sheet("Second", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        automatic_styles(&file),
+        [
+            "<office:automatic-styles>",
+            r#"<style:style style:name="ta1" style:family="table">"#,
+            r#"<style:table-properties table:display="true"/></style:style>"#,
+            "</office:automatic-styles>",
+        ]
+        .concat()
+    );
+    let tables = tables(&file);
+    assert!(tables.starts_with(r#"<table:table table:name="First" table:style-name="ta1">"#));
+    assert!(tables.contains(r#"<table:table table:name="Second" table:style-name="ta1">"#));
 }
 
 // Spec §5.4, §9.3 (Q29): the widths of the fixture `column-widths-calibri11`
@@ -752,6 +775,7 @@ fn widths_become_column_styles_as_excel_writes_them() {
             column("co7", "9.39270833333333cm"),
             column("co8", "18.653125cm"),
             column("co9", "47.3604166666667cm"),
+            r#"<style:style style:name="ta1" style:family="table"><style:table-properties table:display="true"/></style:style>"#.to_owned(),
             "</office:automatic-styles>".to_owned(),
         ]
         .concat()
@@ -759,7 +783,7 @@ fn widths_become_column_styles_as_excel_writes_them() {
     assert_eq!(
         tables(&file),
         [
-            r#"<table:table table:name="Widths">"#,
+            r#"<table:table table:name="Widths" table:style-name="ta1">"#,
             r#"<table:table-column table:style-name="co1" table:visibility="collapse"/>"#,
             r#"<table:table-column table:style-name="co2"/>"#,
             r#"<table:table-column table:style-name="co3"/>"#,
@@ -772,7 +796,7 @@ fn widths_become_column_styles_as_excel_writes_them() {
             r#"<table:table-column table:style-name="co9" table:number-columns-repeated="2"/>"#,
             r#"<table:table-column table:number-columns-repeated="16373"/>"#,
             "<table:table-row><table:table-cell/></table:table-row></table:table>",
-            r#"<table:table table:name="Again">"#,
+            r#"<table:table table:name="Again" table:style-name="ta1">"#,
             r#"<table:table-column table:number-columns-repeated="2"/>"#,
             r#"<table:table-column table:style-name="co6"/>"#,
             r#"<table:table-column table:number-columns-repeated="2"/>"#,
@@ -1180,7 +1204,7 @@ fn automatic_styles_precede_the_body() {
     let head = &content[..content.find("<office:body>").unwrap()];
     assert!(
         head.ends_with(
-            r#"<office:font-face-decls><style:font-face style:name="Arial" svg:font-family="Arial"/></office:font-face-decls><office:automatic-styles><style:style style:name="ce1" style:family="table-cell"><style:text-properties style:font-name="Arial" fo:font-weight="bold"/></style:style></office:automatic-styles>"#
+            r#"<office:font-face-decls><style:font-face style:name="Arial" svg:font-family="Arial"/></office:font-face-decls><office:automatic-styles><style:style style:name="ce1" style:family="table-cell"><style:text-properties style:font-name="Arial" fo:font-weight="bold"/></style:style><style:style style:name="ta1" style:family="table"><style:table-properties table:display="true"/></style:style></office:automatic-styles>"#
         ),
         "{head}"
     );
@@ -1227,7 +1251,7 @@ fn merged_ranges_are_inline_as_excel_writes_them() {
     assert_eq!(
         tables(&file),
         [
-            r#"<table:table table:name="Merged">"#,
+            r#"<table:table table:name="Merged" table:style-name="ta1">"#,
             r#"<table:table-column table:number-columns-repeated="16384"/>"#,
             r#"<table:table-row><table:table-cell table:number-columns-spanned="3" table:number-rows-spanned="1" office:value-type="string"><text:p>A1:C1</text:p></table:table-cell>"#,
             r#"<table:covered-table-cell table:number-columns-repeated="2"/></table:table-row>"#,
@@ -1301,7 +1325,7 @@ fn rows_not_written_hold_their_covered_cells() {
     assert_eq!(
         tables(&file),
         [
-            r#"<table:table table:name="Merged">"#,
+            r#"<table:table table:name="Merged" table:style-name="ta1">"#,
             r#"<table:table-column table:number-columns-repeated="16384"/>"#,
             r#"<table:table-row><table:table-cell table:number-columns-spanned="3" table:number-rows-spanned="1" office:value-type="string"><text:p>A1:C1</text:p></table:table-cell>"#,
             r#"<table:covered-table-cell table:number-columns-repeated="2"/></table:table-row>"#,
@@ -1349,7 +1373,7 @@ fn a_merged_range_without_rows_is_written() {
     assert_eq!(
         tables(&file),
         [
-            r#"<table:table table:name="Merged">"#,
+            r#"<table:table table:name="Merged" table:style-name="ta1">"#,
             r#"<table:table-column table:number-columns-repeated="16384"/>"#,
             "<table:table-row><table:table-cell/></table:table-row>",
             r#"<table:table-row><table:table-cell/><table:table-cell table:number-columns-spanned="2" table:number-rows-spanned="2"/><table:covered-table-cell/></table:table-row>"#,
