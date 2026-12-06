@@ -1,0 +1,205 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DAY_MONTH_YEAR.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("Nicolas")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Elsa Minsut")
+property created Some(Timestamp { seconds: 1632745851 })
+property modified Some(Timestamp { seconds: 1786355561 })
+sheet 0 Sheet1 Visible
+width 0 0 136
+width 0 1..=3 75
+width 0 4 182
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Serial number") None s0
+cell 0 0 1 String("DAY") None s0
+cell 0 0 2 String("YEAR") None s0
+cell 0 0 3 String("MONTH") None s0
+cell 0 0 4 String("NOTES") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(32111.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Number(30.0) Some("=DAY(A2)") s2
+cell 0 1 2 Number(1987.0) Some("=YEAR(A2)") s2
+cell 0 1 3 Number(11.0) Some("=MONTH(A2)") s2
+cell 0 1 4 String("Valid serial number") None s1
+cell 0 2 0 Number(32112.0) None s1
+cell 0 2 1 Number(1.0) Some("=DAY(A3)") s2
+cell 0 2 2 Number(1987.0) Some("=YEAR(A3)") s2
+cell 0 2 3 Number(12.0) Some("=MONTH(A3)") s2
+cell 0 2 4 String("Next day, crosses into a new month") None s1
+cell 0 3 0 Number(32113.0) None s1
+cell 0 3 1 Number(2.0) Some("=DAY(A4)") s2
+cell 0 3 2 Number(1987.0) Some("=YEAR(A4)") s2
+cell 0 3 3 Number(12.0) Some("=MONTH(A4)") s2
+cell 0 3 4 String("Next day within the month") None s1
+cell 0 4 0 Number(12344.0) None s1
+cell 0 4 1 Number(17.0) Some("=DAY(A5)") s2
+cell 0 4 2 Number(1933.0) Some("=YEAR(A5)") s2
+cell 0 4 3 Number(10.0) Some("=MONTH(A5)") s2
+cell 0 4 4 String("Earlier valid serial number") None s1
+cell 0 5 0 Number(-1.0) None s1
+cell 0 5 1 Error(Num) Some("=DAY(A6)") s2
+cell 0 5 2 Error(Num) Some("=YEAR(A6)") s2
+cell 0 5 3 Error(Num) Some("=MONTH(A6)") s2
+cell 0 5 4 String("Negative value") None s1
+cell 0 6 0 Error(Div0) Some("=1/0") s1
+cell 0 6 1 Error(Div0) Some("=DAY(A7)") s2
+cell 0 6 2 Error(Div0) Some("=YEAR(A7)") s2
+cell 0 6 3 Error(Div0) Some("=MONTH(A7)") s2
+cell 0 6 4 String("Error propagation") None s1
+cell 0 7 0 Number(32112.5) None s1
+cell 0 7 1 Number(1.0) Some("=DAY(A8)") s2
+cell 0 7 2 Number(1987.0) Some("=YEAR(A8)") s2
+cell 0 7 3 Number(12.0) Some("=MONTH(A8)") s2
+cell 0 7 4 String("Fractional serial number, time portion truncated") None s1
+cell 0 8 0 Number(40000.0) None s1
+cell 0 8 1 Number(6.0) Some("=DAY(A9)") s2
+cell 0 8 2 Number(2009.0) Some("=YEAR(A9)") s2
+cell 0 8 3 Number(7.0) Some("=MONTH(A9)") s2
+cell 0 8 4 String("Valid serial number") None s1
+cell 0 9 0 String("qwerty") None s1
+cell 0 9 1 Error(Value) Some("=DAY(A10)") s2
+cell 0 9 2 Error(Value) Some("=YEAR(A10)") s2
+cell 0 9 3 Error(Value) Some("=MONTH(A10)") s2
+cell 0 9 4 String("Non-numeric string") None s1
+cell 0 10 0 Number(40040.0) None s1
+cell 0 10 1 Number(15.0) Some("=DAY(A11)") s2
+cell 0 10 2 Number(2009.0) Some("=YEAR(A11)") s2
+cell 0 10 3 Number(8.0) Some("=MONTH(A11)") s2
+cell 0 10 4 String("Valid serial number") None s1
+cell 0 11 0 Number(40041.0) None s1
+cell 0 11 1 Number(16.0) Some("=DAY(A12)") s2
+cell 0 11 2 Number(2009.0) Some("=YEAR(A12)") s2
+cell 0 11 3 Number(8.0) Some("=MONTH(A12)") s2
+cell 0 11 4 String("Next day within the month") None s1
+cell 0 12 0 Number(123452.0) None s1
+cell 0 12 1 Number(30.0) Some("=DAY(A13)") s2
+cell 0 12 2 Number(2237.0) Some("=YEAR(A13)") s2
+cell 0 12 3 Number(12.0) Some("=MONTH(A13)") s2
+cell 0 12 4 String("Large serial number, far future year") None s1
+cell 0 13 0 Number(61.0) None s1
+cell 0 13 1 Number(1.0) Some("=DAY(A14)") s2
+cell 0 13 2 Number(1900.0) Some("=YEAR(A14)") s2
+cell 0 13 3 Number(3.0) Some("=MONTH(A14)") s2
+cell 0 13 4 String("Serial 61, first date after the 1900 leap-year bug") None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 15 0 Number(40000.5) None s3
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 15 1 Number(6.0) Some("=DAY(A16)") s4
+cell 0 15 2 Number(2009.0) Some("=YEAR(A16)") s2
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 15 3 Number(7.0) Some("=MONTH(A16)") s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 15 4 String("Fractional value below valid serial") None s6
+cell 0 16 0 Number(-40000.5) None s3
+cell 0 16 1 Error(Num) Some("=DAY(A17)") s4
+cell 0 16 2 Error(Num) Some("=YEAR(A17)") s2
+cell 0 16 3 Error(Num) Some("=MONTH(A17)") s5
+cell 0 16 4 String("Negative fractional value") None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000000000") }
+cell 0 17 0 Number(-40000.000000001) None s7
+cell 0 17 1 Error(Num) Some("=DAY(A18)") s4
+cell 0 17 2 Error(Num) Some("=YEAR(A18)") s2
+cell 0 17 3 Error(Num) Some("=MONTH(A18)") s5
+cell 0 17 4 String("Negative value just below valid serial") None s6
+cell 0 18 0 Number(40000.000000001) None s7
+cell 0 18 1 Number(6.0) Some("=DAY(A19)") s4
+cell 0 18 2 Number(2009.0) Some("=YEAR(A19)") s2
+cell 0 18 3 Number(7.0) Some("=MONTH(A19)") s5
+cell 0 18 4 String("Positive value just above valid serial") None s6
+cell 0 19 0 Number(2958465.0) Some("=DATE(9999,12,31)") s3
+cell 0 19 1 Number(31.0) Some("=DAY(A20)") s4
+cell 0 19 2 Number(9999.0) Some("=YEAR(A20)") s2
+cell 0 19 3 Number(12.0) Some("=MONTH(A20)") s5
+cell 0 19 4 String("Maximum valid date") None s6
+cell 0 20 0 Number(2958466.0) None s3
+cell 0 20 1 Error(Num) Some("=DAY(A21)") s4
+cell 0 20 2 Error(Num) Some("=YEAR(A21)") s2
+cell 0 20 3 Error(Num) Some("=MONTH(A21)") s5
+cell 0 20 4 String("Beyond maximum date bound") None s6
+cell 0 21 0 Number(1000000000000000.0) None s3
+cell 0 21 1 Error(Num) Some("=DAY(A22)") s4
+cell 0 21 2 Error(Num) Some("=YEAR(A22)") s2
+cell 0 21 3 Error(Num) Some("=MONTH(A22)") s5
+cell 0 21 4 String("Very large value, far beyond date bound") None s6
+cell 0 22 0 Number(45351.0) Some("=DATE(2024,2,29)") s3
+cell 0 22 1 Number(29.0) Some("=DAY(A23)") s4
+cell 0 22 2 Number(2024.0) Some("=YEAR(A23)") s2
+cell 0 22 3 Number(2.0) Some("=MONTH(A23)") s5
+cell 0 22 4 String("Real leap day") None s6
+cell 0 23 0 Number(45716.0) Some("=DATE(2025,2,28)") s3
+cell 0 23 1 Number(28.0) Some("=DAY(A24)") s4
+cell 0 23 2 Number(2025.0) Some("=YEAR(A24)") s2
+cell 0 23 3 Number(2.0) Some("=MONTH(A24)") s5
+cell 0 23 4 String("Last day of February in a non-leap year") None s6
+cell 0 24 0 Number(46022.0) Some("=DATE(2025,12,31)") s3
+cell 0 24 1 Number(31.0) Some("=DAY(A25)") s4
+cell 0 24 2 Number(2025.0) Some("=YEAR(A25)") s2
+cell 0 24 3 Number(12.0) Some("=MONTH(A25)") s5
+cell 0 24 4 String("Last day of the year") None s6
+cell 0 25 0 Number(46023.0) Some("=DATE(2026,1,1)") s3
+cell 0 25 1 Number(1.0) Some("=DAY(A26)") s4
+cell 0 25 2 Number(2026.0) Some("=YEAR(A26)") s2
+cell 0 25 3 Number(1.0) Some("=MONTH(A26)") s5
+cell 0 25 4 String("First day of the year") None s6
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 26 0 String("45658") None s8
+cell 0 26 1 Number(1.0) Some("=DAY(A27)") s4
+cell 0 26 2 Number(2025.0) Some("=YEAR(A27)") s2
+cell 0 26 3 Number(1.0) Some("=MONTH(A27)") s5
+cell 0 26 4 String("Numeric text serial") None s6
+cell 0 27 0 String("\"45658\"") None s8
+cell 0 27 1 Error(Value) Some("=DAY(A28)") s4
+cell 0 27 2 Error(Value) Some("=YEAR(A28)") s2
+cell 0 27 3 Error(Value) Some("=MONTH(A28)") s5
+cell 0 27 4 String("Numeric text serial in quotes") None s6
+cell 0 28 0 String("\" 45658\"") None s8
+cell 0 28 1 Error(Value) Some("=DAY(A29)") s4
+cell 0 28 2 Error(Value) Some("=YEAR(A29)") s2
+cell 0 28 3 Error(Value) Some("=MONTH(A29)") s5
+cell 0 28 4 String("Numeric text serial in quotes with leading space") None s6
+cell 0 29 0 String("2025-06-15") None s8
+cell 0 29 1 Number(15.0) Some("=DAY(A30)") s4
+cell 0 29 2 Number(2025.0) Some("=YEAR(A30)") s2
+cell 0 29 3 Number(6.0) Some("=MONTH(A30)") s5
+cell 0 29 4 String("Date as ISO format string") None s6
+cell 0 30 0 String("2025-15-13") None s8
+cell 0 30 1 Error(Value) Some("=DAY(A31)") s4
+cell 0 30 2 Error(Value) Some("=YEAR(A31)") s2
+cell 0 30 3 Error(Value) Some("=MONTH(A31)") s5
+cell 0 30 4 String("Beyond valid month bound in a date string") None s6
+cell 0 31 0 String("2025-02-30") None s8
+cell 0 31 1 Error(Value) Some("=DAY(A32)") s4
+cell 0 31 2 Error(Value) Some("=YEAR(A32)") s2
+cell 0 31 3 Error(Value) Some("=MONTH(A32)") s5
+cell 0 31 4 String("Beyond valid day bound in a date string") None s6
+cell 0 32 0 Number(45688.5) Some("=DATE(2025,1,31)+0.5") s3
+cell 0 32 1 Number(31.0) Some("=DAY(A33)") s4
+cell 0 32 2 Number(2025.0) Some("=YEAR(A33)") s2
+cell 0 32 3 Number(1.0) Some("=MONTH(A33)") s5
+cell 0 32 4 String("Mid-day fractional value at end of month") None s6
+cell 0 33 0 Number(2958465.5) Some("=DATE(9999,12,31)+0.5") s3
+cell 0 33 1 Number(31.0) Some("=DAY(A34)") s4
+cell 0 33 2 Number(9999.0) Some("=YEAR(A34)") s2
+cell 0 33 3 Number(12.0) Some("=MONTH(A34)") s5
+cell 0 33 4 String("Fractional value past the maximum date") None s6
+cell 0 34 0 Error(Na) Some("=NA()") s3
+cell 0 34 1 Error(Na) Some("=DAY(A35)") s4
+cell 0 34 2 Error(Na) Some("=YEAR(A35)") s2
+cell 0 34 3 Error(Na) Some("=MONTH(A35)") s5
+cell 0 34 4 String("Error propagation, #N/A") None s6
+cell 0 35 0 String("45823") Some("=DATE(2025,6,15)&\"\"") s8
+cell 0 35 1 Number(15.0) Some("=DAY(A36)") s4
+cell 0 35 2 Number(2025.0) Some("=YEAR(A36)") s2
+cell 0 35 3 Number(6.0) Some("=MONTH(A36)") s5
+cell 0 35 4 String("Date coerced to text by concatenation") None s6
+cell 0 36 0 Number(61.99) None s3
+cell 0 36 1 Number(1.0) Some("=DAY(A37)") s4
+cell 0 36 2 Number(1900.0) Some("=YEAR(A37)") s2
+cell 0 36 3 Number(3.0) Some("=MONTH(A37)") s5
+cell 0 36 4 String("Fractional value on the first date after the 1900 bug") None s6

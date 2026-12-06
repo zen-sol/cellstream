@@ -1,0 +1,233 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MMULT.xlsx
+---
+property title None
+property subject None
+property author Some("Elsa Minsut")
+property keywords None
+property description None
+property last_modified_by Some("Elsa Minsut")
+property created Some(Timestamp { seconds: 1779182737 })
+property modified Some(Timestamp { seconds: 1779197987 })
+sheet 0 Sheet1 Visible
+width 0 0..=3 84
+width 0 4..=5 104
+width 0 6 273
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("REFERENCE") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Empty None s1
+cell 0 0 2 Empty None s1
+cell 0 0 4 String("MMULT") None s0
+cell 0 0 6 Empty None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(1.0) None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Number(2.0) None s3
+cell 0 1 2 Number(5.0) None s2
+cell 0 1 3 Number(6.0) None s3
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 4 Number(19.0) Some("=MMULT(A2:B3,C2:D3)") s4
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 5 Number(22.0) None s5
+cell 0 1 6 String("2x2 by 2x2") None s1
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 Number(3.0) None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 Number(4.0) None s7
+cell 0 2 2 Number(7.0) None s6
+cell 0 2 3 Number(8.0) None s7
+cell 0 2 4 Number(43.0) None s4
+cell 0 2 5 Number(50.0) None s5
+cell 0 2 6 Empty None s1
+cell 0 3 0 Number(1.0) None s2
+cell 0 3 1 Number(0.0) None s3
+cell 0 3 2 Number(1.0) None s2
+cell 0 3 3 Number(0.0) None s3
+cell 0 3 4 Number(1.0) Some("=MMULT(A4:B5,C4:D5)") s5
+cell 0 3 5 Number(0.0) None s5
+cell 0 3 6 String("Identity matrix") None s1
+cell 0 4 0 Number(0.0) None s6
+cell 0 4 1 Number(1.0) None s7
+cell 0 4 2 Number(0.0) None s6
+cell 0 4 3 Number(1.0) None s7
+cell 0 4 4 Number(0.0) None s5
+cell 0 4 5 Number(1.0) None s5
+cell 0 5 0 Number(1.0) None s2
+cell 0 5 1 Number(2.0) None s3
+cell 0 5 2 Number(1.0) None s2
+cell 0 5 3 Number(0.0) None s3
+cell 0 5 4 Number(1.0) Some("=MMULT(A6:B7,C6:D7)") s5
+cell 0 5 5 Number(2.0) None s5
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 6 String("Matrix by identity") None s8
+cell 0 6 0 Number(3.0) None s6
+cell 0 6 1 Number(4.0) None s7
+cell 0 6 2 Number(0.0) None s6
+cell 0 6 3 Number(1.0) None s7
+cell 0 6 4 Number(3.0) None s5
+cell 0 6 5 Number(4.0) None s5
+cell 0 7 0 Number(1.0) None s2
+cell 0 7 1 Number(2.0) None s3
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 2 Number(0.0) None s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 7 3 Number(0.0) None s10
+cell 0 7 4 Number(0.0) Some("=MMULT(A8:B9,C8:D9)") s5
+cell 0 7 5 Number(0.0) None s5
+cell 0 7 6 String("Matrix by zero") None s8
+cell 0 8 0 Number(3.0) None s6
+cell 0 8 1 Number(4.0) None s7
+cell 0 8 2 Number(0.0) None s9
+cell 0 8 3 Number(0.0) None s10
+cell 0 8 4 Number(0.0) None s5
+cell 0 8 5 Number(0.0) None s5
+cell 0 9 0 Number(1.0) None s2
+cell 0 9 1 Number(0.0) None s3
+cell 0 9 2 Number(5.0) None s2
+cell 0 9 3 Number(6.0) None s3
+cell 0 9 4 Number(5.0) Some("=MMULT(A10:B11,C10:D11)") s5
+cell 0 9 5 Number(6.0) None s5
+cell 0 9 6 String("Some zeroes") None s8
+cell 0 10 0 Number(3.0) None s6
+cell 0 10 1 Number(0.0) None s7
+cell 0 10 2 Number(0.0) None s6
+cell 0 10 3 Number(8.0) None s7
+cell 0 10 4 Number(15.0) None s5
+cell 0 10 5 Number(18.0) None s5
+cell 0 11 0 Number(0.0) None s2
+cell 0 11 1 Number(0.0) None s3
+cell 0 11 2 Number(0.0) None s2
+cell 0 11 3 Number(0.0) None s3
+cell 0 11 4 Number(0.0) Some("=MMULT(A12:B13,C12:D13)") s5
+cell 0 11 5 Number(0.0) None s5
+cell 0 11 6 String("Both all zero") None s1
+cell 0 12 0 Number(0.0) None s6
+cell 0 12 1 Number(0.0) None s7
+cell 0 12 2 Number(0.0) None s6
+cell 0 12 3 Number(0.0) None s7
+cell 0 12 4 Number(0.0) None s5
+cell 0 12 5 Number(0.0) None s5
+cell 0 13 0 Number(-1.0) None s2
+cell 0 13 1 Number(2.0) None s3
+cell 0 13 2 Number(5.0) None s2
+cell 0 13 3 Number(-6.0) None s3
+cell 0 13 4 Number(-19.0) Some("=MMULT(A14:B15,C14:D15)") s5
+cell 0 13 5 Number(22.0) None s5
+cell 0 13 6 String("Some negatives") None s1
+cell 0 14 0 Number(3.0) None s6
+cell 0 14 1 Number(4.0) None s7
+cell 0 14 2 Number(-7.0) None s6
+cell 0 14 3 Number(8.0) None s7
+cell 0 14 4 Number(-13.0) None s5
+cell 0 14 5 Number(14.0) None s5
+cell 0 15 0 Number(-1.0) None s2
+cell 0 15 1 Number(-2.0) None s3
+cell 0 15 2 Number(-5.0) None s2
+cell 0 15 3 Number(-6.0) None s3
+cell 0 15 4 Number(19.0) Some("=MMULT(A16:B17,C16:D17)") s5
+cell 0 15 5 Number(22.0) None s5
+cell 0 15 6 String("All negatives") None s1
+cell 0 16 0 Number(-3.0) None s6
+cell 0 16 1 Number(-4.0) None s7
+cell 0 16 2 Number(-7.0) None s6
+cell 0 16 3 Number(-8.0) None s7
+cell 0 16 4 Number(43.0) None s5
+cell 0 16 5 Number(50.0) None s5
+cell 0 17 0 Number(1.23) None s2
+cell 0 17 1 Number(2.434) None s3
+cell 0 17 2 Number(5.342) None s2
+cell 0 17 3 Number(6.45) None s3
+cell 0 17 4 Number(24.65528) Some("=MMULT(A18:B19,C18:D19)") s5
+cell 0 17 5 Number(28.245230000000006) None s5
+cell 0 17 6 String("Fractional") None s1
+cell 0 18 0 Number(3.33) None s6
+cell 0 18 1 Number(4.23) None s7
+cell 0 18 2 Number(7.43) None s6
+cell 0 18 3 Number(8.345) None s7
+cell 0 18 4 Number(49.21776) None s5
+cell 0 18 5 Number(56.77785) None s5
+cell 0 19 0 Number(0.0001) None s2
+cell 0 19 1 Number(0.00532) None s3
+cell 0 19 2 Number(0.0007834) None s2
+cell 0 19 3 Number(2.3e-5) None s3
+cell 0 19 4 Number(3.5523000000000003e-6) Some("=MMULT(A20:B21,C20:D21)") s5
+cell 0 19 5 Number(1.2465999999999998e-7) None s5
+cell 0 19 6 String("Small numbers") None s1
+cell 0 20 0 Number(0.00023) None s6
+cell 0 20 1 Number(0.000232) None s7
+cell 0 20 2 Number(0.000653) None s6
+cell 0 20 3 Number(2.3e-5) None s7
+cell 0 20 4 Number(3.31678e-7) None s5
+cell 0 20 5 Number(1.0626e-8) None s5
+cell 0 20 6 Empty None s1
+cell 0 21 0 Number(-0.0001) Some("=-0.0001") s2
+cell 0 21 1 Number(0.00532) None s3
+cell 0 21 2 Number(-0.0007834) None s2
+cell 0 21 3 Number(-2.3e-5) None s3
+cell 0 21 4 Number(3.5523000000000003e-6) Some("=MMULT(A22:B23,C22:D23)") s5
+cell 0 21 5 Number(1.2465999999999998e-7) None s5
+cell 0 21 6 String("Small numbers negative sign") None s1
+cell 0 22 0 Number(-0.00023) None s6
+cell 0 22 1 Number(-0.000232) None s7
+cell 0 22 2 Number(0.000653) None s6
+cell 0 22 3 Number(2.3e-5) None s7
+cell 0 22 4 Number(2.868599999999997e-8) None s5
+cell 0 22 5 Number(-4.599999999999922e-11) None s5
+cell 0 22 6 Empty None s1
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 23 0 Number(1e-13) None s11
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 23 1 Number(3.24e-14) None s12
+cell 0 23 2 Number(3.654e-15) None s11
+cell 0 23 3 Number(3.552e-14) None s12
+cell 0 23 4 Number(7.967412e-27) Some("=MMULT(A24:B25,C24:D25)") s5
+cell 0 23 5 Number(1.53618e-26) None s5
+cell 0 23 6 String("Very small numbers") None s1
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 24 0 Number(1.234e-13) None s13
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 24 1 Number(5.23e-13) None s14
+cell 0 24 2 Number(2.3463e-13) None s13
+cell 0 24 3 Number(3.645e-13) None s14
+cell 0 24 4 Number(1.231623936e-25) None s5
+cell 0 24 5 Number(1.9501666800000002e-25) None s5
+cell 0 24 6 Empty None s1
+cell 0 25 0 Number(-1e-13) None s11
+cell 0 25 1 Number(3.24e-14) None s12
+cell 0 25 2 Number(-3.654e-15) None s11
+cell 0 25 3 Number(-3.552e-14) None s12
+cell 0 25 4 Number(7.967412e-27) Some("=MMULT(A26:B27,C26:D27)") s5
+cell 0 25 5 Number(1.53618e-26) None s5
+cell 0 25 6 String("Very small numbers negative sign") None s1
+cell 0 26 0 Number(-1.234e-13) None s13
+cell 0 26 1 Number(-5.23e-13) None s14
+cell 0 26 2 Number(2.3463e-13) None s13
+cell 0 26 3 Number(3.645e-13) None s14
+cell 0 26 4 Number(-1.222605864e-25) None s5
+cell 0 26 5 Number(-1.86250332e-25) None s5
+cell 0 26 6 Empty None s1
+cell 0 27 0 Number(10000000000000.0) None s2
+cell 0 27 1 Number(324000000000000.0) None s3
+cell 0 27 2 Number(3654000000000000.0) None s2
+cell 0 27 3 Number(355200000000000.0) None s3
+cell 0 27 4 Number(4.4142012e28) Some("=MMULT(A28:B29,C28:D29)") s5
+cell 0 27 5 Number(1.5361799999999999e28) None s5
+cell 0 27 6 String("Large numbers") None s1
+cell 0 28 0 Number(12340000000000.0) None s6
+cell 0 28 1 Number(52300000000000.0) None s7
+cell 0 28 2 Number(23463000000000.0) None s6
+cell 0 28 3 Number(36450000000000.0) None s7
+cell 0 28 4 Number(4.63174749e28) None s5
+cell 0 28 5 Number(6.289503000000001e27) None s5
+cell 0 28 6 Empty None s1
+cell 0 29 0 Number(1e200) None s11
+cell 0 29 1 Number(3.24e200) None s12
+cell 0 29 2 Number(3.654e200) None s11
+cell 0 29 3 Number(3.552e200) None s12
+style 15 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 251, g: 226, b: 213 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 29 4 Error(Num) Some("=MMULT(A30:B31,C30:D31)") s15
+cell 0 29 5 Empty None s15
+cell 0 29 6 String("Extremely large values") None s1
+… 538 more lines, 521 Cells, sha256 050f35514d6e02f392eab9ead30a37d09e1b37d42f16989b3a2be857226604f6

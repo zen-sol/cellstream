@@ -1,0 +1,229 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/templates/weekly_timesheet.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1784715495 })
+property modified Some(Timestamp { seconds: 1791991994 })
+sheet 0 Timesheet Visible
+width 0 0..=1 58
+width 0 2 117
+width 0 3 187
+width 0 4 58
+width 0 5 117
+style 0 Style { font: Font { name: None, size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 52, g: 88, b: 183 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Weekly Timesheet") None s0
+cell 0 0 1 Empty None s0
+cell 0 0 2 Empty None s0
+cell 0 0 3 Empty None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 52, g: 88, b: 183 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 4 String("Start date") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 52, g: 88, b: 183 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 0 5 Date(Date { year: 2026, month: 10, day: 14 }) Some("=TODAY()") s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 125, g: 151, b: 219 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Date") None s3
+cell 0 1 1 String("Day") None s3
+cell 0 1 2 String("Project") None s3
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 125, g: 151, b: 219 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 3 String("Task / Description") None s4
+cell 0 1 4 String("Hours") None s3
+cell 0 1 5 String("Notes") None s3
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 2 0 Date(Date { year: 2026, month: 10, day: 14 }) Some("=F1+SEQUENCE(DAY(EOMONTH(F1,0)))-1") s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 String("Wed") Some("=TEXT(A3#,\"ddd\")") s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 Empty None s7
+cell 0 2 3 Empty None s7
+cell 0 2 4 Empty None s7
+cell 0 2 5 Empty None s7
+cell 0 3 0 Date(Date { year: 2026, month: 10, day: 15 }) None s5
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 211, g: 220, b: 243 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 3 1 String("Thu") None s8
+cell 0 3 2 Empty None s7
+cell 0 3 3 Empty None s7
+cell 0 3 4 Empty None s7
+cell 0 3 5 Empty None s7
+cell 0 4 0 Date(Date { year: 2026, month: 10, day: 16 }) None s5
+cell 0 4 1 String("Fri") None s8
+cell 0 4 2 Empty None s7
+cell 0 4 3 Empty None s7
+cell 0 4 4 Empty None s7
+cell 0 4 5 Empty None s7
+cell 0 5 0 Date(Date { year: 2026, month: 10, day: 17 }) None s5
+cell 0 5 1 String("Sat") None s8
+cell 0 5 2 Empty None s7
+cell 0 5 3 Empty None s7
+cell 0 5 4 Empty None s7
+cell 0 5 5 Empty None s7
+cell 0 6 0 Date(Date { year: 2026, month: 10, day: 18 }) None s5
+cell 0 6 1 String("Sun") None s8
+cell 0 6 2 Empty None s7
+cell 0 6 3 Empty None s7
+cell 0 6 4 Empty None s7
+cell 0 6 5 Empty None s7
+cell 0 7 0 Date(Date { year: 2026, month: 10, day: 19 }) None s5
+cell 0 7 1 String("Mon") None s8
+cell 0 7 2 Empty None s7
+cell 0 7 3 Empty None s7
+cell 0 7 4 Empty None s7
+cell 0 7 5 Empty None s7
+cell 0 8 0 Date(Date { year: 2026, month: 10, day: 20 }) None s5
+cell 0 8 1 String("Tue") None s8
+cell 0 8 2 Empty None s7
+cell 0 8 3 Empty None s7
+cell 0 8 4 Empty None s7
+cell 0 8 5 Empty None s7
+cell 0 9 0 Date(Date { year: 2026, month: 10, day: 21 }) None s5
+cell 0 9 1 String("Wed") None s8
+cell 0 9 2 Empty None s7
+cell 0 9 3 Empty None s7
+cell 0 9 4 Empty None s7
+cell 0 9 5 Empty None s7
+cell 0 10 0 Date(Date { year: 2026, month: 10, day: 22 }) None s5
+cell 0 10 1 String("Thu") None s8
+cell 0 10 2 Empty None s7
+cell 0 10 3 Empty None s7
+cell 0 10 4 Empty None s7
+cell 0 10 5 Empty None s7
+cell 0 11 0 Date(Date { year: 2026, month: 10, day: 23 }) None s5
+cell 0 11 1 String("Fri") None s8
+cell 0 11 2 Empty None s7
+cell 0 11 3 Empty None s7
+cell 0 11 4 Empty None s7
+cell 0 11 5 Empty None s7
+cell 0 12 0 Date(Date { year: 2026, month: 10, day: 24 }) None s5
+cell 0 12 1 String("Sat") None s8
+cell 0 12 2 Empty None s7
+cell 0 12 3 Empty None s7
+cell 0 12 4 Empty None s7
+cell 0 12 5 Empty None s7
+cell 0 13 0 Date(Date { year: 2026, month: 10, day: 25 }) None s5
+cell 0 13 1 String("Sun") None s8
+cell 0 13 2 Empty None s7
+cell 0 13 3 Empty None s7
+cell 0 13 4 Empty None s7
+cell 0 13 5 Empty None s7
+cell 0 14 0 Date(Date { year: 2026, month: 10, day: 26 }) None s5
+cell 0 14 1 String("Mon") None s8
+cell 0 14 2 Empty None s7
+cell 0 14 3 Empty None s7
+cell 0 14 4 Empty None s7
+cell 0 14 5 Empty None s7
+cell 0 15 0 Date(Date { year: 2026, month: 10, day: 27 }) None s5
+cell 0 15 1 String("Tue") None s8
+cell 0 15 2 Empty None s7
+cell 0 15 3 Empty None s7
+cell 0 15 4 Empty None s7
+cell 0 15 5 Empty None s7
+cell 0 16 0 Date(Date { year: 2026, month: 10, day: 28 }) None s5
+cell 0 16 1 String("Wed") None s8
+cell 0 16 2 Empty None s7
+cell 0 16 3 Empty None s7
+cell 0 16 4 Empty None s7
+cell 0 16 5 Empty None s7
+cell 0 17 0 Date(Date { year: 2026, month: 10, day: 29 }) None s5
+cell 0 17 1 String("Thu") None s8
+cell 0 17 2 Empty None s7
+cell 0 17 3 Empty None s7
+cell 0 17 4 Empty None s7
+cell 0 17 5 Empty None s7
+cell 0 18 0 Date(Date { year: 2026, month: 10, day: 30 }) None s5
+cell 0 18 1 String("Fri") None s8
+cell 0 18 2 Empty None s7
+cell 0 18 3 Empty None s7
+cell 0 18 4 Empty None s7
+cell 0 18 5 Empty None s7
+cell 0 19 0 Date(Date { year: 2026, month: 10, day: 31 }) None s5
+cell 0 19 1 String("Sat") None s8
+cell 0 19 2 Empty None s7
+cell 0 19 3 Empty None s7
+cell 0 19 4 Empty None s7
+cell 0 19 5 Empty None s7
+cell 0 20 0 Date(Date { year: 2026, month: 11, day: 1 }) None s5
+cell 0 20 1 String("Sun") None s8
+cell 0 20 2 Empty None s7
+cell 0 20 3 Empty None s7
+cell 0 20 4 Empty None s7
+cell 0 20 5 Empty None s7
+cell 0 21 0 Date(Date { year: 2026, month: 11, day: 2 }) None s5
+cell 0 21 1 String("Mon") None s8
+cell 0 21 2 Empty None s7
+cell 0 21 3 Empty None s7
+cell 0 21 4 Empty None s7
+cell 0 21 5 Empty None s7
+cell 0 22 0 Date(Date { year: 2026, month: 11, day: 3 }) None s5
+cell 0 22 1 String("Tue") None s8
+cell 0 22 2 Empty None s7
+cell 0 22 3 Empty None s7
+cell 0 22 4 Empty None s7
+cell 0 22 5 Empty None s7
+cell 0 23 0 Date(Date { year: 2026, month: 11, day: 4 }) None s5
+cell 0 23 1 String("Wed") None s8
+cell 0 23 2 Empty None s7
+cell 0 23 3 Empty None s7
+cell 0 23 4 Empty None s7
+cell 0 23 5 Empty None s7
+cell 0 24 0 Date(Date { year: 2026, month: 11, day: 5 }) None s5
+cell 0 24 1 String("Thu") None s8
+cell 0 24 2 Empty None s7
+cell 0 24 3 Empty None s7
+cell 0 24 4 Empty None s7
+cell 0 24 5 Empty None s7
+cell 0 25 0 Date(Date { year: 2026, month: 11, day: 6 }) None s5
+cell 0 25 1 String("Fri") None s8
+cell 0 25 2 Empty None s7
+cell 0 25 3 Empty None s7
+cell 0 25 4 Empty None s7
+cell 0 25 5 Empty None s7
+cell 0 26 0 Date(Date { year: 2026, month: 11, day: 7 }) None s5
+cell 0 26 1 String("Sat") None s8
+cell 0 26 2 Empty None s7
+cell 0 26 3 Empty None s7
+cell 0 26 4 Empty None s7
+cell 0 26 5 Empty None s7
+cell 0 27 0 Date(Date { year: 2026, month: 11, day: 8 }) None s5
+cell 0 27 1 String("Sun") None s8
+cell 0 27 2 Empty None s7
+cell 0 27 3 Empty None s7
+cell 0 27 4 Empty None s7
+cell 0 27 5 Empty None s7
+cell 0 28 0 Date(Date { year: 2026, month: 11, day: 9 }) None s5
+cell 0 28 1 String("Mon") None s8
+cell 0 28 2 Empty None s7
+cell 0 28 3 Empty None s7
+cell 0 28 4 Empty None s7
+cell 0 28 5 Empty None s7
+cell 0 29 0 Date(Date { year: 2026, month: 11, day: 10 }) None s5
+cell 0 29 1 String("Tue") None s8
+cell 0 29 2 Empty None s7
+cell 0 29 3 Empty None s7
+cell 0 29 4 Empty None s7
+cell 0 29 5 Empty None s7
+cell 0 30 0 Date(Date { year: 2026, month: 11, day: 11 }) None s5
+cell 0 30 1 String("Wed") None s8
+cell 0 30 2 Empty None s7
+cell 0 30 3 Empty None s7
+cell 0 30 4 Empty None s7
+cell 0 30 5 Empty None s7
+cell 0 31 0 Date(Date { year: 2026, month: 11, day: 12 }) None s5
+cell 0 31 1 String("Thu") None s8
+cell 0 31 2 Empty None s7
+cell 0 31 3 Empty None s7
+cell 0 31 4 Empty None s7
+cell 0 31 5 Empty None s7
+cell 0 32 0 Date(Date { year: 2026, month: 11, day: 13 }) None s5
+cell 0 32 1 String("Fri") None s8
+cell 0 32 2 Empty None s7
+cell 0 32 3 Empty None s7
+cell 0 32 4 Empty None s7
+cell 0 32 5 Empty None s7
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 33 0 Empty None s9
+cell 0 33 1 Empty None s9
+… 220 more lines, 201 Cells, sha256 33b8c7520c892c93b59dd7e759c410d00f0ee7db161db41020e1660dc252e37e

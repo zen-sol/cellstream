@@ -1,0 +1,152 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/rounding.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft@theuniverse.today")
+property created Some(Timestamp { seconds: 1794861203 })
+property modified Some(Timestamp { seconds: 1794863455 })
+sheet 0 pr1755_excel_check Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Value") None s0
+cell 0 0 1 String("Format") None s0
+cell 0 0 2 String("Excel TEXT()") None s0
+cell 0 1 0 Number(0.7902777777777777) Some("=18/24+58/1440") s0
+cell 0 1 1 String("h:mm") Some("=\"h:mm\"") s0
+cell 0 1 2 String("18:58") Some("=TEXT(A2,B2)") s0
+cell 0 2 0 Number(0.7902777777777777) Some("=18/24+58/1440") s0
+cell 0 2 1 String("h:mm AM/PM") Some("=\"h:mm AM/PM\"") s0
+cell 0 2 2 String("6:58 PM") Some("=TEXT(A3,B3)") s0
+cell 0 3 0 Number(0.7902777777777777) Some("=18/24+58/1440") s0
+cell 0 3 1 String("h:mm:ss") Some("=\"h:mm:ss\"") s0
+cell 0 3 2 String("18:58:00") Some("=TEXT(A4,B4)") s0
+cell 0 4 0 Number(0.7902777777777777) Some("=18/24+58/1440") s0
+cell 0 4 1 String("[h]:mm") Some("=\"[h]:mm\"") s0
+cell 0 4 2 String("18:58") Some("=TEXT(A5,B5)") s0
+cell 0 5 0 Number(0.7902776620370371) Some("=68279.99/86400") s0
+cell 0 5 1 String("h:mm") Some("=\"h:mm\"") s0
+cell 0 5 2 String("18:58") Some("=TEXT(A6,B6)") s0
+cell 0 6 0 Number(0.7902776620370371) Some("=68279.99/86400") s0
+cell 0 6 1 String("hh:mm:ss AM/PM") Some("=\"hh:mm:ss AM/PM\"") s0
+cell 0 6 2 String("06:58:00 PM") Some("=TEXT(A7,B7)") s0
+cell 0 7 0 Number(0.5004166666666666) Some("=43236/86400") s0
+cell 0 7 1 String("h:mm") Some("=\"h:mm\"") s0
+cell 0 7 2 String("12:00") Some("=TEXT(A8,B8)") s0
+cell 0 8 0 Number(0.5006898148148148) Some("=43259.6/86400") s0
+cell 0 8 1 String("h:mm") Some("=\"h:mm\"") s0
+cell 0 8 2 String("12:01") Some("=TEXT(A9,B9)") s0
+cell 0 9 0 Number(0.5006898148148148) Some("=43259.6/86400") s0
+cell 0 9 1 String("h:mm:ss") Some("=\"h:mm:ss\"") s0
+cell 0 9 2 String("12:01:00") Some("=TEXT(A10,B10)") s0
+cell 0 10 0 Number(0.5006898148148148) Some("=43259.6/86400") s0
+cell 0 10 1 String("mm:ss") Some("=\"mm:ss\"") s0
+cell 0 10 2 String("01:00") Some("=TEXT(A11,B11)") s0
+cell 0 11 0 Number(0.5006898148148148) Some("=43259.6/86400") s0
+cell 0 11 1 String("ss") Some("=\"ss\"") s0
+cell 0 11 2 String("00") Some("=TEXT(A12,B12)") s0
+cell 0 12 0 Number(0.5006898148148148) Some("=43259.6/86400") s0
+cell 0 12 1 String("h") Some("=\"h\"") s0
+cell 0 12 2 String("12") Some("=TEXT(A13,B13)") s0
+cell 0 13 0 Number(0.5006875000000001) Some("=43259.4/86400") s0
+cell 0 13 1 String("h:mm") Some("=\"h:mm\"") s0
+cell 0 13 2 String("12:00") Some("=TEXT(A14,B14)") s0
+cell 0 14 0 Number(0.5006875000000001) Some("=43259.4/86400") s0
+cell 0 14 1 String("h:mm:ss") Some("=\"h:mm:ss\"") s0
+cell 0 14 2 String("12:00:59") Some("=TEXT(A15,B15)") s0
+cell 0 15 0 Number(5.787037037037037e-6) Some("=0.5/86400") s0
+cell 0 15 1 String("ss") Some("=\"ss\"") s0
+cell 0 15 2 String("01") Some("=TEXT(A16,B16)") s0
+cell 0 16 0 Number(1.736111111111111e-5) Some("=1.5/86400") s0
+cell 0 16 1 String("ss") Some("=\"ss\"") s0
+cell 0 16 2 String("02") Some("=TEXT(A17,B17)") s0
+cell 0 17 0 Number(0.04166203703703704) Some("=3599.6/86400") s0
+cell 0 17 1 String("h:mm") Some("=\"h:mm\"") s0
+cell 0 17 2 String("1:00") Some("=TEXT(A18,B18)") s0
+cell 0 18 0 Number(0.04166203703703704) Some("=3599.6/86400") s0
+cell 0 18 1 String("mm:ss") Some("=\"mm:ss\"") s0
+cell 0 18 2 String("00:00") Some("=TEXT(A19,B19)") s0
+cell 0 19 0 Number(0.49999537037037034) Some("=43199.6/86400") s0
+cell 0 19 1 String("h AM/PM") Some("=\"h AM/PM\"") s0
+cell 0 19 2 String("12 PM") Some("=TEXT(A20,B20)") s0
+cell 0 20 0 Number(0.49999537037037034) Some("=43199.6/86400") s0
+cell 0 20 1 String("h:mm:ss AM/PM") Some("=\"h:mm:ss AM/PM\"") s0
+cell 0 20 2 String("12:00:00 PM") Some("=TEXT(A21,B21)") s0
+cell 0 21 0 Number(0.9999930555555555) Some("=86399.4/86400") s0
+cell 0 21 1 String("hh:mm:ss") Some("=\"hh:mm:ss\"") s0
+cell 0 21 2 String("23:59:59") Some("=TEXT(A22,B22)") s0
+cell 0 22 0 Number(0.9999953703703705) Some("=86399.6/86400") s0
+cell 0 22 1 String("hh:mm:ss") Some("=\"hh:mm:ss\"") s0
+cell 0 22 2 String("00:00:00") Some("=TEXT(A23,B23)") s0
+cell 0 23 0 Number(0.9999953703703705) Some("=86399.6/86400") s0
+cell 0 23 1 String("h:mm AM/PM") Some("=\"h:mm AM/PM\"") s0
+cell 0 23 2 String("12:00 AM") Some("=TEXT(A24,B24)") s0
+cell 0 24 0 Number(1.0833287037037038) Some("=93599.6/86400") s0
+cell 0 24 1 String("[h]:mm") Some("=\"[h]:mm\"") s0
+cell 0 24 2 String("26:00") Some("=TEXT(A25,B25)") s0
+cell 0 25 0 Number(1.0833287037037038) Some("=93599.6/86400") s0
+cell 0 25 1 String("[h]:mm:ss") Some("=\"[h]:mm:ss\"") s0
+cell 0 25 2 String("26:00:00") Some("=TEXT(A26,B26)") s0
+cell 0 26 0 Number(0.0006898148148148149) Some("=59.6/86400") s0
+cell 0 26 1 String("[mm]:ss") Some("=\"[mm]:ss\"") s0
+cell 0 26 2 String("01:00") Some("=TEXT(A27,B27)") s0
+cell 0 27 0 Number(0.0006898148148148149) Some("=59.6/86400") s0
+cell 0 27 1 String("[ss]") Some("=\"[ss]\"") s0
+cell 0 27 2 String("60") Some("=TEXT(A28,B28)") s0
+cell 0 28 0 Number(0.0006898148148148149) Some("=59.6/86400") s0
+cell 0 28 1 String("[m]") Some("=\"[m]\"") s0
+cell 0 28 2 String("1") Some("=TEXT(A29,B29)") s0
+cell 0 29 0 Number(0.0006875) Some("=59.4/86400") s0
+cell 0 29 1 String("[ss]") Some("=\"[ss]\"") s0
+cell 0 29 2 String("59") Some("=TEXT(A30,B30)") s0
+cell 0 30 0 Number(1.9999953703703706) Some("=1+86399.6/86400") s0
+cell 0 30 1 String("[h]:mm:ss") Some("=\"[h]:mm:ss\"") s0
+cell 0 30 2 String("48:00:00") Some("=TEXT(A31,B31)") s0
+cell 0 31 0 Number(45292.999995370374) Some("=45292+86399.6/86400") s0
+cell 0 31 1 String("yyyy-mm-dd hh:mm:ss") Some("=\"yyyy-mm-dd hh:mm:ss\"") s0
+cell 0 31 2 String("2024-01-02 00:00:00") Some("=TEXT(A32,B32)") s0
+cell 0 32 0 Number(45292.999995370374) Some("=45292+86399.6/86400") s0
+cell 0 32 1 String("m/d/yyyy h:mm") Some("=\"m/d/yyyy h:mm\"") s0
+cell 0 32 2 String("1/2/2024 0:00") Some("=TEXT(A33,B33)") s0
+cell 0 33 0 Number(45292.999995370374) Some("=45292+86399.6/86400") s0
+cell 0 33 1 String("h:mm") Some("=\"h:mm\"") s0
+cell 0 33 2 String("0:00") Some("=TEXT(A34,B34)") s0
+cell 0 34 0 Number(45292.999995370374) Some("=45292+86399.6/86400") s0
+cell 0 34 1 String("d") Some("=\"d\"") s0
+cell 0 34 2 String("2") Some("=TEXT(A35,B35)") s0
+cell 0 35 0 Number(45292.999995370374) Some("=45292+86399.6/86400") s0
+cell 0 35 1 String("dddd") Some("=\"dddd\"") s0
+cell 0 35 2 String("Tuesday") Some("=TEXT(A36,B36)") s0
+cell 0 36 0 Number(45292.999995370374) Some("=45292+86399.6/86400") s0
+cell 0 36 1 String("[h]:mm") Some("=\"[h]:mm\"") s0
+cell 0 36 2 String("1087032:00") Some("=TEXT(A37,B37)") s0
+cell 0 37 0 Number(45292.99999305556) Some("=45292+86399.4/86400") s0
+cell 0 37 1 String("yyyy-mm-dd hh:mm:ss") Some("=\"yyyy-mm-dd hh:mm:ss\"") s0
+cell 0 37 2 String("2024-01-01 23:59:59") Some("=TEXT(A38,B38)") s0
+cell 0 38 0 Number(45657.999995370374) Some("=45657+86399.6/86400") s0
+cell 0 38 1 String("yyyy-mm-dd hh:mm:ss") Some("=\"yyyy-mm-dd hh:mm:ss\"") s0
+cell 0 38 2 String("2025-01-01 00:00:00") Some("=TEXT(A39,B39)") s0
+cell 0 39 0 Number(59.99999537037037) Some("=59+86399.6/86400") s0
+cell 0 39 1 String("yyyy-mm-dd hh:mm:ss") Some("=\"yyyy-mm-dd hh:mm:ss\"") s0
+cell 0 39 2 String("1900-02-29 00:00:00") Some("=TEXT(A40,B40)") s0
+cell 0 40 0 Number(60.99999537037037) Some("=60+86399.6/86400") s0
+cell 0 40 1 String("yyyy-mm-dd hh:mm:ss") Some("=\"yyyy-mm-dd hh:mm:ss\"") s0
+cell 0 40 2 String("1900-03-01 00:00:00") Some("=TEXT(A41,B41)") s0
+cell 0 41 0 Number(2958465.9999930556) Some("=2958465+86399.4/86400") s0
+cell 0 41 1 String("yyyy-mm-dd hh:mm:ss") Some("=\"yyyy-mm-dd hh:mm:ss\"") s0
+cell 0 41 2 String("9999-12-31 23:59:59") Some("=TEXT(A42,B42)") s0
+cell 0 42 0 Number(2958465.9999953704) Some("=2958465+86399.6/86400") s0
+cell 0 42 1 String("yyyy-mm-dd hh:mm:ss") Some("=\"yyyy-mm-dd hh:mm:ss\"") s0
+cell 0 42 2 Error(Value) Some("=TEXT(A43,B43)") s0
+cell 0 43 0 Number(2958465.9999953704) Some("=2958465+86399.6/86400") s0
+cell 0 43 1 String("h:mm:ss") Some("=\"h:mm:ss\"") s0
+cell 0 43 2 Error(Value) Some("=TEXT(A44,B44)") s0
+cell 0 44 0 Number(0.5006898148148148) Some("=43259.6/86400") s0
+cell 0 44 1 String("h:mm:ss.0") Some("=\"h:mm:ss.0\"") s0
+cell 0 44 2 String("12:00:59.6") Some("=TEXT(A45,B45)") s0
+cell 0 45 0 Number(0.5006939814814815) Some("=43259.96/86400") s0
+cell 0 45 1 String("h:mm:ss.00") Some("=\"h:mm:ss.00\"") s0
+cell 0 45 2 String("12:00:59.96") Some("=TEXT(A46,B46)") s0

@@ -1,0 +1,39 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/CHISQ.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1764021968 })
+property modified Some(Timestamp { seconds: 1764022250 })
+sheet 0 Sheet1 Visible
+width 0 6 93
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("x") None s0
+cell 0 0 1 String("deg") None s0
+cell 0 0 2 String("CUMULATIVE") None s0
+cell 0 0 4 String("CHISQ.DIST") None s0
+cell 0 0 6 String("CHISQ.DIST.RT") None s0
+cell 0 0 8 String("CHISQ.INV") None s0
+cell 0 0 9 String("CHISQ.INV.RT") None s0
+cell 0 1 0 Number(12.3) None s0
+cell 0 1 1 Number(4.0) None s0
+cell 0 1 2 Bool(true) None s0
+cell 0 1 4 Number(0.9847456053442304) Some("=CHISQ.DIST(A2,B2,C2)") s0
+cell 0 1 6 Number(0.015254394655769613) Some("=CHISQ.DIST.RT(A2,B2)") s0
+cell 0 1 8 Number(12.299999999999997) Some("=CHISQ.INV(E2,B2)") s0
+cell 0 1 9 Number(12.3) Some("=CHISQ.INV.RT(G2,B2)") s0
+cell 0 2 0 Number(8.0) None s0
+cell 0 2 1 Number(3.34) None s0
+cell 0 2 2 Bool(true) None s0
+cell 0 2 4 Number(0.9539882943107687) Some("=CHISQ.DIST(A3,B3,C3)") s0
+cell 0 2 6 Number(0.04601170568923137) Some("=CHISQ.DIST.RT(A3,B3)") s0
+cell 0 3 0 Number(12.3) None s0
+cell 0 3 1 Number(7.2) None s0
+cell 0 3 2 Bool(false) None s0
+cell 0 3 4 Number(0.030107210682426052) Some("=CHISQ.DIST(A4,B4,C4)") s0
+cell 0 3 6 Number(0.09111488600031305) Some("=CHISQ.DIST.RT(A4,B4)") s0

@@ -1,0 +1,202 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/WRAPCOLS_ROWS.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1779184531 })
+property modified Some(Timestamp { seconds: 1794930520 })
+sheet 0 WRAPCOLS_ROWS Visible
+width 0 0..=8 82
+style 0 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("London") None s0
+cell 0 0 1 String("Paris") None s0
+cell 0 0 2 String("Madrid") None s0
+cell 0 0 3 String("Berlin") None s0
+cell 0 0 4 String("Rome") None s0
+cell 0 0 5 Number(12.0) None s0
+cell 0 0 6 Error(Div0) Some("=1/0") s0
+cell 0 0 7 String("Warsaw") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 8 Empty None s1
+cell 0 1 0 Empty None s1
+cell 0 1 1 Empty None s1
+cell 0 1 2 Empty None s1
+cell 0 1 3 Empty None s1
+cell 0 1 4 Empty None s1
+cell 0 1 5 Empty None s1
+cell 0 1 6 Empty None s1
+cell 0 1 7 Empty None s1
+cell 0 1 8 Empty None s1
+cell 0 2 0 Empty None s1
+cell 0 2 1 Empty None s1
+cell 0 2 2 Empty None s1
+cell 0 2 3 Empty None s1
+cell 0 2 4 Empty None s1
+cell 0 2 5 Empty None s1
+cell 0 2 6 Empty None s1
+cell 0 2 7 Empty None s1
+cell 0 2 8 Empty None s1
+cell 0 3 0 Empty None s1
+cell 0 3 1 Empty None s1
+cell 0 3 2 Empty None s1
+cell 0 3 3 Empty None s1
+cell 0 3 4 Empty None s1
+cell 0 3 5 Empty None s1
+cell 0 3 6 Empty None s1
+cell 0 3 7 Empty None s1
+cell 0 3 8 Empty None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 0 String("London") Some("=WRAPCOLS(A1:H1,3)") s2
+cell 0 4 1 String("Berlin") None s2
+cell 0 4 2 Error(Div0) None s2
+cell 0 4 3 Empty None s1
+cell 0 4 4 Empty None s1
+cell 0 4 5 String("London") Some("=WRAPCOLS(A1:H1,3,\"xxx\")") s2
+cell 0 4 6 String("Berlin") None s2
+cell 0 4 7 Error(Div0) None s2
+cell 0 4 8 Empty None s1
+cell 0 5 0 String("Paris") None s2
+cell 0 5 1 String("Rome") None s2
+cell 0 5 2 String("Warsaw") None s2
+cell 0 5 3 Empty None s1
+cell 0 5 4 Empty None s1
+cell 0 5 5 String("Paris") None s2
+cell 0 5 6 String("Rome") None s2
+cell 0 5 7 String("Warsaw") None s2
+cell 0 5 8 Empty None s1
+cell 0 6 0 String("Madrid") None s2
+cell 0 6 1 Number(12.0) None s2
+cell 0 6 2 Error(Na) None s2
+cell 0 6 3 Empty None s1
+cell 0 6 4 Empty None s1
+cell 0 6 5 String("Madrid") None s2
+cell 0 6 6 Number(12.0) None s2
+cell 0 6 7 String("xxx") None s2
+cell 0 6 8 Empty None s1
+cell 0 7 0 Empty None s1
+cell 0 7 1 Empty None s1
+cell 0 7 2 Empty None s1
+cell 0 7 3 Empty None s1
+cell 0 7 4 Empty None s1
+cell 0 7 5 Empty None s1
+cell 0 7 6 Empty None s1
+cell 0 7 7 Empty None s1
+cell 0 7 8 Empty None s1
+cell 0 8 0 Empty None s1
+cell 0 8 1 Empty None s1
+cell 0 8 2 Empty None s1
+cell 0 8 3 Empty None s1
+cell 0 8 4 Empty None s1
+cell 0 8 5 Empty None s1
+cell 0 8 6 Empty None s1
+cell 0 8 7 Empty None s1
+cell 0 8 8 Empty None s1
+cell 0 9 0 String("London") Some("=WRAPROWS(A1:H1,2)") s2
+cell 0 9 1 String("Paris") None s2
+cell 0 9 2 Empty None s1
+cell 0 9 3 Empty None s1
+cell 0 9 4 String("London") Some("=WRAPROWS(A1:H1,5, NA())") s2
+cell 0 9 5 String("Paris") None s2
+cell 0 9 6 String("Madrid") None s2
+cell 0 9 7 String("Berlin") None s2
+cell 0 9 8 String("Rome") None s2
+cell 0 10 0 String("Madrid") None s2
+cell 0 10 1 String("Berlin") None s2
+cell 0 10 2 Empty None s1
+cell 0 10 3 Empty None s1
+cell 0 10 4 Number(12.0) None s2
+cell 0 10 5 Error(Div0) None s2
+cell 0 10 6 String("Warsaw") None s2
+cell 0 10 7 Error(Na) None s2
+cell 0 10 8 Error(Na) None s2
+cell 0 11 0 String("Rome") None s2
+cell 0 11 1 Number(12.0) None s2
+cell 0 11 2 Empty None s1
+cell 0 11 3 Empty None s1
+cell 0 11 4 Empty None s1
+cell 0 11 5 Empty None s1
+cell 0 11 6 Empty None s1
+cell 0 11 7 Empty None s1
+cell 0 11 8 Empty None s1
+cell 0 12 0 Error(Div0) None s2
+cell 0 12 1 String("Warsaw") None s2
+cell 0 12 2 Empty None s1
+cell 0 12 3 Empty None s1
+cell 0 12 4 Empty None s1
+cell 0 12 5 Empty None s1
+cell 0 12 6 Empty None s1
+cell 0 12 7 Empty None s1
+cell 0 12 8 Empty None s1
+cell 0 13 0 Empty None s1
+cell 0 13 1 Empty None s1
+cell 0 13 2 Empty None s1
+cell 0 13 3 Empty None s1
+cell 0 13 4 Empty None s1
+cell 0 13 5 Empty None s1
+cell 0 13 6 Empty None s1
+cell 0 13 7 Empty None s1
+cell 0 13 8 Empty None s1
+cell 0 14 0 Empty None s1
+cell 0 14 1 Empty None s1
+cell 0 14 2 Empty None s1
+cell 0 14 3 Empty None s1
+cell 0 14 4 Empty None s1
+cell 0 14 5 Empty None s1
+cell 0 14 6 Empty None s1
+cell 0 14 7 Empty None s1
+cell 0 14 8 Empty None s1
+cell 0 15 0 Empty None s1
+cell 0 15 1 Empty None s1
+cell 0 15 2 Empty None s1
+cell 0 15 3 Empty None s1
+cell 0 15 4 Empty None s1
+cell 0 15 5 Empty None s1
+cell 0 15 6 Empty None s1
+cell 0 15 7 Empty None s1
+cell 0 15 8 Empty None s1
+cell 0 16 0 Bool(false) Some("=WRAPCOLS(IF(1=0, {1,2,3}),2)") s2
+cell 0 16 1 Empty None s1
+cell 0 16 2 Empty None s1
+cell 0 16 3 Empty None s1
+cell 0 16 4 Empty None s1
+cell 0 16 5 Empty None s1
+cell 0 16 6 Empty None s1
+cell 0 16 7 Empty None s1
+cell 0 16 8 Empty None s1
+sheet 1 issue_1729 Visible
+width 1 0 222
+width 1 1 105
+width 1 2 303
+style 3 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("label") None s3
+style 4 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 1 String("formula") None s4
+cell 1 0 2 String("NOTES") None s4
+style 5 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 0 String("WRAPCOLS zero") None s5
+style 6 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 1 Error(Num) Some("=WRAPCOLS({1,2,3},0)") s6
+cell 1 1 2 String("#NUM! — wrap_count 0 is below 1") None s1
+cell 1 2 0 String("WRAPROWS zero") None s5
+cell 1 2 1 Error(Num) Some("=WRAPROWS({1,2,3},0)") s6
+cell 1 2 2 String("#NUM! — wrap_count 0 is below 1") None s1
+cell 1 3 0 String("WRAPCOLS negative") None s5
+cell 1 3 1 Error(Num) Some("=WRAPCOLS({1,2,3},-1)") s6
+cell 1 3 2 String("#NUM! — negative wrap_count") None s1
+cell 1 4 0 String("WRAPROWS fraction") None s5
+cell 1 4 1 Error(Num) Some("=WRAPROWS({1,2,3},0.5)") s6
+cell 1 4 2 String("#NUM! — 0.5 is truncated to 0, which is below 1") None s1
+cell 1 5 0 String("WRAPCOLS 2D vector and zero") None s5
+cell 1 5 1 Error(Value) Some("=WRAPCOLS({1,2;3,4},0)") s6
+cell 1 5 2 String("#VALUE! — 2D vector is checked before wrap_count") None s1
+cell 1 6 0 String("WRAPROWS text count") None s5
+cell 1 6 1 Error(Value) Some("=WRAPROWS({1,2,3},\"a\")") s6
+cell 1 6 2 String("#VALUE! — non-numeric text count") None s1
+cell 1 7 0 String("WRAPCOLS count 1 (sum)") None s5
+cell 1 7 1 Number(6.0) Some("=SUM(WRAPCOLS({1,2,3},1))") s6
+cell 1 7 2 String("6 — count 1 is valid; sum of 1+2+3") None s1

@@ -1,0 +1,226 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_test_no_export/tables.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1679050891 })
+property modified Some(Timestamp { seconds: 1679410182 })
+sheet 0 WithHeaders Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Jan") None s0
+cell 0 0 1 String("Feb") None s0
+cell 0 0 2 String("Mar") None s0
+cell 0 0 3 String("Apr") None s0
+cell 0 0 4 String("Dec") None s0
+cell 0 0 5 String("Year") None s0
+cell 0 1 0 Number(1.0) None s0
+cell 0 1 1 Number(2.0) None s0
+cell 0 1 2 Number(3.0) None s0
+cell 0 1 3 Number(4.0) None s0
+cell 0 1 4 Number(5.0) None s0
+cell 0 1 5 Number(15.0) Some("=SUM(Table1[[#This Row],[Jan]:[Dec]])") s0
+cell 0 2 0 Number(6.0) None s0
+cell 0 2 1 Number(7.0) None s0
+cell 0 2 2 Number(8.0) None s0
+cell 0 2 3 Number(9.0) None s0
+cell 0 2 4 Number(10.0) None s0
+cell 0 2 5 Number(40.0) Some("=SUM(Table1[[#This Row],[Jan]:[Dec]])") s0
+cell 0 2 8 Number(80.0) Some("=SUM(Table1[#This Row])") s0
+cell 0 2 9 Number(538.0) Some("=SUM(Table1[#All])") s0
+cell 0 2 11 Number(109.0) Some("=SUM(Table1[[#Data],[Jan]:[Mar]])") s0
+cell 0 3 0 Number(5.0) None s0
+cell 0 3 1 Number(77.0) None s0
+cell 0 3 5 Number(82.0) Some("=SUM(Table1[[#This Row],[Jan]:[Dec]])") s0
+cell 0 3 8 Number(164.0) Some("=SUM(Table1[#This Row])") s0
+cell 0 4 1 Number(86.0) Some("=SUBTOTAL(109,Table1[Feb])") s0
+cell 0 4 2 Number(13.0) Some("=SUBTOTAL(109,Table1[Apr])") s0
+cell 0 4 3 Number(13.0) Some("=SUBTOTAL(109,Table1[Apr])") s0
+cell 0 4 4 Number(15.0) Some("=SUBTOTAL(109,Table1[Dec])") s0
+cell 0 4 5 Number(137.0) Some("=SUBTOTAL(109,Table1[Year])") s0
+cell 0 8 0 Number(137.0) Some("=SUM(Table1[[#Totals], [Year]])") s0
+cell 0 8 2 Number(86.0) Some("=SUM(Table1[Feb])") s0
+cell 0 13 5 Number(264.0) Some("=SUM(Table1[#Totals])") s0
+cell 0 14 5 Number(0.0) Some("=SUM(Table1[#Headers])") s0
+cell 0 15 5 String("JanFebMarAprDecYear") Some("=CONCAT(Table1[#Headers])") s0
+cell 0 16 5 Number(274.0) Some("=SUM(Table1[#Data])") s0
+cell 0 17 5 Number(538.0) Some("=SUM(Table1[#All])") s0
+cell 0 22 0 Number(1.0) Some("=SHEET()") s0
+sheet 1 Sheet2 Visible
+cell 1 0 0 String("Column1") None s0
+cell 1 0 1 String("Column2") None s0
+cell 1 0 2 String("Column3") None s0
+cell 1 0 3 String("Column4") None s0
+cell 1 1 0 Number(1.0) None s0
+cell 1 1 1 Number(2.0) None s0
+cell 1 1 2 Number(3.0) None s0
+cell 1 1 3 Number(4.0) None s0
+cell 1 1 7 Number(10.0) Some("=SUM(Table2[[#This Row],[Column1]:[Column4]])") s0
+cell 1 2 0 Number(5.0) None s0
+cell 1 2 1 Number(6.0) None s0
+cell 1 2 2 Number(7.0) None s0
+cell 1 2 3 Number(8.0) None s0
+cell 1 3 0 Number(9.0) None s0
+cell 1 3 1 Number(10.0) None s0
+cell 1 3 2 Number(11.0) None s0
+cell 1 3 3 Number(12.0) None s0
+cell 1 3 5 Error(Ref) Some("=SUM(Table2[#Totals])") s0
+cell 1 10 1 String("Hi I'm a defined name") None s0
+sheet 2 Hidden Visible
+cell 2 0 0 String("The one") None s0
+cell 2 0 1 String("the two ") None s0
+cell 2 0 2 String("three") None s0
+cell 2 0 3 String("last") None s0
+cell 2 0 4 String("Column1") None s0
+cell 2 1 0 Number(12.0) None s0
+cell 2 1 1 Number(2.0) None s0
+cell 2 1 2 Number(3.0) None s0
+cell 2 1 3 Number(4.0) None s0
+cell 2 2 0 Number(3.0) None s0
+cell 2 2 1 Number(4.0) None s0
+cell 2 2 2 Number(5.0) None s0
+cell 2 2 3 Number(7.0) None s0
+cell 2 3 0 Number(1.0) None s0
+cell 2 3 1 Number(2.0) None s0
+cell 2 3 2 Number(3.0) None s0
+cell 2 3 3 Number(5.0) None s0
+cell 2 4 0 Number(12.0) None s0
+cell 2 4 1 Number(34.0) None s0
+cell 2 4 2 Number(7.0) None s0
+cell 2 4 3 Number(5.0) None s0
+cell 2 4 7 Number(38.0) Some("=SUM(Table3[[#Totals],[the two ]])") s0
+cell 2 4 8 Number(65.0) Some("=SUM(Table3[[#Totals],[the two ]:[last]])") s0
+cell 2 5 0 String("Total") None s0
+cell 2 5 1 Number(38.0) Some("=SUBTOTAL(109,Table3[[the two ]])") s0
+cell 2 5 2 Number(13.0) Some("=SUBTOTAL(109,Table3[three])") s0
+cell 2 5 3 Number(14.0) Some("=SUBTOTAL(109,Table3[last])") s0
+cell 2 5 4 String("<=SUBTOTALS 109 IGNORE HIDDEN") None s0
+cell 2 6 1 Number(38.0) Some("=SUBTOTAL(109,B2:B6)") s0
+cell 2 6 4 String("<=SUBTOTALS IGNORE SUBTOTALS") None s0
+cell 2 7 1 Number(42.0) Some("=SUM(Table3[[the two ]])") s0
+cell 2 8 1 Number(42.0) Some("=SUBTOTAL(9,Table3[[the two ]])") s0
+cell 2 8 4 String("<= SUBTOTALs 9 DON NOT IGNORE HIDDEN") None s0
+cell 2 9 1 Number(42.0) Some("=SUBTOTAL(9,B2:B5)") s0
+cell 2 10 1 Number(76.0) Some("=Table3[[#Totals],[the two ]]+B7") s0
+cell 2 12 3 Number(76.0) Some("=SUBTOTAL(109,B11)") s0
+cell 2 14 1 Number(0.0) Some("=SUBTOTAL(109,B6:B7)") s0
+cell 2 14 2 String("<= I inist subtotals ignore subtotals") None s0
+sheet 3 filters Visible
+cell 3 0 0 String("Dogs") None s0
+cell 3 0 1 String("Cats") None s0
+cell 3 0 2 String("Elephants") None s0
+cell 3 0 3 String("Tigers") None s0
+cell 3 0 11 String("B2") None s0
+cell 3 0 12 String("B7") None s0
+cell 3 1 0 Number(1.0) None s0
+cell 3 1 1 Number(1.0) None s0
+cell 3 1 2 Number(2.0) None s0
+cell 3 1 3 Number(34.0) None s0
+cell 3 2 0 Number(23.0) None s0
+cell 3 2 1 Number(4.0) None s0
+cell 3 2 2 Number(5.0) None s0
+cell 3 2 3 Number(1.0) None s0
+cell 3 3 0 Number(7.0) None s0
+cell 3 3 1 Number(4.0) None s0
+cell 3 3 2 Number(8.0) None s0
+cell 3 3 3 Number(1.0) None s0
+cell 3 4 0 Number(1.0) None s0
+cell 3 4 1 Number(2.0) None s0
+cell 3 4 2 Number(3.0) None s0
+cell 3 4 3 Number(4.0) None s0
+cell 3 5 0 Number(45.0) None s0
+cell 3 5 1 Number(6.0) None s0
+cell 3 5 2 Number(7.0) None s0
+cell 3 5 3 Number(7.0) None s0
+cell 3 6 0 Number(23.0) Some("=SUBTOTAL(109,Table4[Dogs])") s0
+cell 3 6 1 Number(4.0) Some("=SUBTOTAL(109,Table4[Cats])") s0
+cell 3 6 2 Number(5.0) Some("=SUBTOTAL(109,Table4[Elephants])") s0
+cell 3 6 3 Number(1.0) Some("=SUBTOTAL(109,Table4[Tigers])") s0
+cell 3 6 4 String("<= SUBTOTALs both 9 and 109 ignore filtered out") None s0
+cell 3 7 1 Number(4.0) Some("=SUBTOTAL(9,B3:B6)") s0
+cell 3 8 1 Number(16.0) Some("=SUM(B3:B6)") s0
+cell 3 9 1 Number(4.0) Some("=SUBTOTAL(9, Table4[Cats])") s0
+cell 3 10 1 Number(4.0) Some("=SUBTOTAL(109, OFFSET(A1,1,1):OFFSET(A1,6,1))") s0
+cell 3 10 2 Number(17.0) Some("=SUM(OFFSET(A1,1,1):OFFSET(A1,5,1))") s0
+cell 3 11 1 Number(17.0) Some("=SUM(INDIRECT(\"B2\"):INDIRECT(\"B6\"))") s0
+cell 3 11 2 Number(4.0) Some("=SUBTOTAL(109, INDIRECT(\"B2\"):INDIRECT(\"B6\"))") s0
+sheet 4 Functions Filters Visible
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 4 0 0 String("Region") None s1
+cell 4 0 1 String("Rep") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 4 0 2 String("Item") None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 4 0 3 String("Units") None s3
+cell 4 0 4 String("Unit Cost") None s2
+cell 4 0 5 String("Total") None s2
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 4 1 0 String("UK") None s4
+cell 4 1 1 String("Lowel") None s4
+cell 4 1 2 String("TV") None s2
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+cell 4 1 3 Number(95.0) None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0.00_-;\\-* #,##0.00_-;_-* \"-\"??_-;_-@_-") }
+cell 4 1 4 Number(1.99) None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0.00_-;\\-* #,##0.00_-;_-* \"-\"??_-;_-@_-") }
+cell 4 1 5 Number(189.05) Some("=Table16[[#This Row],[Units]]*Table16[[#This Row],[Unit Cost]]") s7
+cell 4 2 0 String("Germany") None s4
+cell 4 2 1 String("Andres") None s4
+cell 4 2 2 String("Computer") None s2
+cell 4 2 3 Number(50.0) None s5
+cell 4 2 4 Number(19.99) None s6
+cell 4 2 5 Number(999.4999999999999) Some("=Table16[[#This Row],[Units]]*Table16[[#This Row],[Unit Cost]]") s7
+cell 4 3 0 String("Germany") None s4
+cell 4 3 1 String("Ivan") None s4
+cell 4 3 2 String("TV") None s2
+cell 4 3 3 Number(36.0) None s5
+cell 4 3 4 Number(4.99) None s6
+cell 4 3 5 Number(179.64000000000001) Some("=Table16[[#This Row],[Units]]*Table16[[#This Row],[Unit Cost]]") s7
+cell 4 3 11 String("Hello") None s0
+cell 4 4 0 String("Germany") None s4
+cell 4 4 1 String("Diarmuid") None s4
+cell 4 4 2 String("Bird") None s2
+cell 4 4 3 Number(27.0) None s5
+cell 4 4 4 Number(19.99) None s6
+cell 4 4 5 Number(539.7299999999999) Some("=Table16[[#This Row],[Units]]*Table16[[#This Row],[Unit Cost]]") s7
+cell 4 5 0 String("Spain") None s4
+cell 4 5 1 String("Mira") None s4
+cell 4 5 2 String("TV") None s2
+cell 4 5 3 Number(56.0) None s5
+cell 4 5 4 Number(2.99) None s6
+cell 4 5 5 Number(167.44) Some("=Table16[[#This Row],[Units]]*Table16[[#This Row],[Unit Cost]]") s7
+cell 4 6 0 String("UK") None s4
+cell 4 6 1 String("Lowel") None s4
+cell 4 6 2 String("Computer") None s2
+cell 4 6 3 Number(45.0) None s5
+cell 4 6 4 Number(4.99) None s6
+cell 4 6 5 Number(224.55) Some("=Table16[[#This Row],[Units]]*Table16[[#This Row],[Unit Cost]]") s7
+cell 4 7 0 String("Germany") None s4
+cell 4 7 1 String("Andrews") None s4
+cell 4 7 2 String("TV") None s2
+cell 4 7 3 Number(23.0) None s5
+cell 4 7 4 Number(1.99) None s6
+cell 4 7 5 Number(45.77) Some("=Table16[[#This Row],[Units]]*Table16[[#This Row],[Unit Cost]]") s7
+cell 4 8 0 String("Germany") None s4
+cell 4 8 1 String("Ivan") None s4
+cell 4 8 2 String("TV") None s2
+cell 4 8 3 Number(90.0) None s5
+cell 4 8 4 Number(4.99) None s6
+cell 4 8 5 Number(449.1) Some("=Table16[[#This Row],[Units]]*Table16[[#This Row],[Unit Cost]]") s7
+cell 4 8 7 String("Note that UK has a #NA") None s0
+cell 4 9 0 String("Spain") None s4
+cell 4 9 1 String("Ken") None s4
+cell 4 9 2 String("TV") None s2
+cell 4 9 3 String("32") None s5
+cell 4 9 4 Number(1.99) None s6
+cell 4 9 5 Number(63.68) Some("=Table16[[#This Row],[Units]]*Table16[[#This Row],[Unit Cost]]") s7
+cell 4 10 0 String("UK") None s4
+cell 4 10 1 String("Lowel") None s4
+cell 4 10 2 String("Computer") None s2
+cell 4 10 3 Number(60.0) None s5
+cell 4 10 4 Number(8.99) None s6
+… 657 more lines, 633 Cells, sha256 6c6e35e1dbca6093ec2e64ee034c152f050dbee01ac89f069433a11923d0a69b

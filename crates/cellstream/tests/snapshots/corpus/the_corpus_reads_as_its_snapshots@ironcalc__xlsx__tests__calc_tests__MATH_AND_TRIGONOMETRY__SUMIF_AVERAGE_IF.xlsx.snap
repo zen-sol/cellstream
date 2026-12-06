@@ -1,0 +1,105 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMIF_AVERAGE_IF.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas")
+property created Some(Timestamp { seconds: 1616099508 })
+property modified Some(Timestamp { seconds: 1616542710 })
+sheet 0 Sheet1 Visible
+width 0 3 93
+width 0 4..=6 78
+width 0 8 94
+width 0 9 76
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 3 String("Condition") None s0
+cell 0 0 4 String("AVERAGEIF") None s0
+cell 0 0 5 String("SUMIF") None s0
+cell 0 0 6 String("COUNTIF") None s0
+cell 0 0 8 String("Condition") None s0
+cell 0 0 9 String("AVERAGEIF") None s0
+cell 0 0 10 String("SUMIF") None s0
+cell 0 1 0 String("1213") None s0
+cell 0 1 1 Number(3.0) None s0
+cell 0 1 3 Number(5.0) None s0
+cell 0 1 4 Number(5.0) Some("=AVERAGEIF($B$2:$B$10,D2)") s0
+cell 0 1 5 Number(5.0) Some("=SUMIF($B$2:$B$10,D2)") s0
+cell 0 1 6 Number(1.0) Some("=COUNTIF($B$2:$B$10,D2)") s0
+cell 0 1 8 String("xyz") None s0
+cell 0 1 9 Number(-3.0) Some("=AVERAGEIF($A$2:$A$9,I2,$B$2:$B$9)") s0
+cell 0 1 10 Number(-3.0) Some("=SUMIF($A$2:$A$9,I2,$B$2:$B$9)") s0
+cell 0 1 12 Error(Na) Some("=NA()") s0
+cell 0 1 13 Number(3.0) Some("=SUMIF(M2:M5, 3)") s0
+cell 0 1 14 Number(3.0) Some("=SUMIF(M2:M5, 3)") s0
+cell 0 1 16 Number(1.0) None s0
+cell 0 1 17 Number(3.0) None s0
+cell 0 1 18 Number(1.0) None s0
+cell 0 1 19 Error(Div0) Some("=SUMIF(Q2:Q4,\">2\",S2:S4)") s0
+cell 0 2 0 String("Alemania") None s0
+cell 0 2 1 Number(4.0) None s0
+cell 0 2 3 Number(-10.0) None s0
+cell 0 2 4 Error(Div0) Some("=AVERAGEIF($B$2:$B$10,D3)") s0
+cell 0 2 5 Number(0.0) Some("=SUMIF($B$2:$B$10,D3)") s0
+cell 0 2 6 Number(0.0) Some("=COUNTIF($B$2:$B$10,D3)") s0
+cell 0 2 8 String("*a*") None s0
+cell 0 2 9 Number(5.0) Some("=AVERAGEIF($A$2:$A$9,I3,$B$2:$B$9)") s0
+cell 0 2 10 Number(15.0) Some("=SUMIF($A$2:$A$9,I3,$B$2:$B$9)") s0
+cell 0 2 12 Number(3.0) None s0
+cell 0 2 16 Number(2.0) None s0
+cell 0 2 18 Number(2.0) None s0
+cell 0 2 19 Number(1.0) Some("=SUMIF(Q2:Q4,\"<2\",S2:S4)") s0
+cell 0 3 0 String("Argentina") None s0
+cell 0 3 1 Number(5.0) None s0
+cell 0 3 3 String(">0") None s0
+cell 0 3 4 Number(6.0) Some("=AVERAGEIF($B$2:$B$10,D4)") s0
+cell 0 3 5 Number(30.0) Some("=SUMIF($B$2:$B$10,D4)") s0
+cell 0 3 6 Number(5.0) Some("=COUNTIF($B$2:$B$10,D4)") s0
+cell 0 3 8 String("*a") None s0
+cell 0 3 9 Number(4.5) Some("=AVERAGEIF($A$2:$A$9,I4,$B$2:$B$9)") s0
+cell 0 3 10 Number(9.0) Some("=SUMIF($A$2:$A$9,I4,$B$2:$B$9)") s0
+cell 0 3 12 Error(Div0) Some("=1/0") s0
+cell 0 3 16 Number(3.0) None s0
+cell 0 3 18 Error(Div0) Some("=1/0") s0
+cell 0 4 0 String("Paraguay") None s0
+cell 0 4 1 Number(6.0) None s0
+cell 0 4 3 String("<5") None s0
+cell 0 4 4 Number(1.3333333333333333) Some("=AVERAGEIF($B$2:$B$10,D5)") s0
+cell 0 4 5 Number(4.0) Some("=SUMIF($B$2:$B$10,D5)") s0
+cell 0 4 6 Number(3.0) Some("=COUNTIF($B$2:$B$10,D5)") s0
+cell 0 4 8 String("*Y*") None s0
+cell 0 4 9 Number(5.0) Some("=AVERAGEIF($A$2:$A$9,I5,$B$2:$B$9)") s0
+cell 0 4 10 Number(15.0) Some("=SUMIF($A$2:$A$9,I5,$B$2:$B$9)") s0
+cell 0 5 0 String("XYZ") None s0
+cell 0 5 1 Number(-3.0) None s0
+cell 0 5 3 Error(Na) Some("=NA()") s0
+cell 0 5 4 Error(Na) Some("=AVERAGEIF($B$2:$B$10,D6)") s0
+cell 0 5 5 Error(Na) Some("=SUMIF($B$2:$B$10,D6)") s0
+cell 0 5 6 Number(1.0) Some("=COUNTIF($B$2:$B$10,D6)") s0
+cell 0 5 8 String("12*") None s0
+cell 0 5 9 Number(3.0) Some("=AVERAGEIF($A$2:$A$9,I6,$B$2:$B$9)") s0
+cell 0 5 10 Number(3.0) Some("=SUMIF($A$2:$A$9,I6,$B$2:$B$9)") s0
+cell 0 6 0 String("QWERTY") None s0
+cell 0 6 1 Number(12.0) None s0
+cell 0 6 4 Error(Div0) Some("=AVERAGEIF($B$2:$B$10,D7)") s0
+cell 0 6 5 Number(0.0) Some("=SUMIF($B$2:$B$10,D7)") s0
+cell 0 6 6 Number(0.0) Some("=COUNTIF($B$2:$B$10,D7)") s0
+cell 0 6 9 Error(Div0) Some("=AVERAGEIF($A$2:$A$9,I7,$B$2:$B$9)") s0
+cell 0 6 10 Number(0.0) Some("=SUMIF($A$2:$A$9,I7,$B$2:$B$9)") s0
+cell 0 7 0 Number(1213.0) None s0
+cell 0 7 1 Error(Div0) Some("=1/0") s0
+cell 0 7 4 Error(Div0) Some("=AVERAGEIF($B$2:$B$10,D8)") s0
+cell 0 7 5 Number(0.0) Some("=SUMIF($B$2:$B$10,D8)") s0
+cell 0 7 6 Number(0.0) Some("=COUNTIF($B$2:$B$10,D8)") s0
+cell 0 7 9 Error(Div0) Some("=AVERAGEIF($A$2:$A$9,I8,$B$2:$B$9)") s0
+cell 0 7 10 Number(0.0) Some("=SUMIF($A$2:$A$9,I8,$B$2:$B$9)") s0
+cell 0 8 0 String("tron") None s0
+cell 0 8 1 Error(Na) Some("=NA()") s0
+cell 0 8 4 Error(Div0) Some("=AVERAGEIF($B$2:$B$10,D9)") s0
+cell 0 8 5 Number(0.0) Some("=SUMIF($B$2:$B$10,D9)") s0
+cell 0 8 6 Number(0.0) Some("=COUNTIF($B$2:$B$10,D9)") s0
+cell 0 8 9 Error(Div0) Some("=AVERAGEIF($A$2:$A$9,I9,$B$2:$B$9)") s0
+cell 0 8 10 Number(0.0) Some("=SUMIF($A$2:$A$9,I9,$B$2:$B$9)") s0

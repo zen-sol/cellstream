@@ -1,0 +1,222 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/FINANCIAL/MIRR.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1677877186 })
+property modified Some(Timestamp { seconds: 1677926346 })
+sheet 0 Two Parameters Visible
+width 0 2 90
+width 0 3 99
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("V0") None s0
+cell 0 0 1 String("V1") None s0
+cell 0 0 2 String("finance rate") None s0
+cell 0 0 3 String("reinvest rate") None s0
+cell 0 0 4 String("MIRR") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(-5.0) None s1
+cell 0 1 1 Number(4.0) None s1
+cell 0 1 2 Number(0.1) None s1
+cell 0 1 3 Number(0.2) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 1 4 Number(0.19999999999999996) Some("=-MIRR(A2:B2,C2,D2)") s2
+cell 0 2 0 Number(-5.0) None s1
+cell 0 2 1 Number(4.0) None s1
+cell 0 2 2 Number(0.2) None s1
+cell 0 2 3 Number(0.2) None s1
+cell 0 2 4 Number(0.19999999999999996) Some("=-MIRR(A3:B3,C3,D3)") s2
+cell 0 3 0 Number(-5.0) None s1
+cell 0 3 1 Number(4.0) None s1
+cell 0 3 2 Number(0.8) None s1
+cell 0 3 3 Number(3.0) None s1
+cell 0 3 4 Number(0.19999999999999996) Some("=-MIRR(A4:B4,C4,D4)") s2
+cell 0 4 0 Number(-5.0) None s1
+cell 0 4 1 Number(4.0) None s1
+cell 0 4 2 Number(-1.0) None s1
+cell 0 4 3 Number(0.2) None s1
+cell 0 4 4 Number(0.19999999999999996) Some("=-MIRR(A5:B5,C5,D5)") s2
+cell 0 5 0 Number(-5.0) None s1
+cell 0 5 1 Number(4.0) None s1
+cell 0 5 2 Number(0.1) None s1
+cell 0 5 3 Number(0.2) None s1
+cell 0 5 4 Number(0.19999999999999996) Some("=-MIRR(A6:B6,C6,D6)") s2
+cell 0 6 0 Number(-5.0) None s1
+cell 0 6 1 Number(-3.0) None s1
+cell 0 6 2 Number(0.1) None s1
+cell 0 6 3 Number(0.2) None s1
+cell 0 6 4 Number(1.0) Some("=-MIRR(A7:B7,C7,D7)") s2
+cell 0 7 0 Number(5.0) None s1
+cell 0 7 1 Number(6.0) None s1
+cell 0 7 2 Number(0.1) None s1
+cell 0 7 3 Number(0.2) None s1
+cell 0 7 4 Error(Div0) Some("=-MIRR(A8:B8,C8,D8)") s2
+cell 0 8 0 Number(3.0) None s1
+cell 0 8 1 Number(2.0) None s1
+cell 0 8 2 Number(0.1) None s1
+cell 0 8 3 Number(0.2) None s1
+cell 0 8 4 Error(Div0) Some("=-MIRR(A9:B9,C9,D9)") s2
+cell 0 9 0 Number(-6.0) None s1
+cell 0 9 1 Number(1.0) None s1
+cell 0 9 2 Number(0.1) None s1
+cell 0 9 3 Number(0.2) None s1
+cell 0 9 4 Number(0.8333333333333334) Some("=-MIRR(A10:B10,C10,D10)") s2
+cell 0 10 0 Number(-6.0) None s1
+cell 0 10 1 Number(2.0) None s1
+cell 0 10 2 Number(0.1) None s1
+cell 0 10 3 Number(0.2) None s1
+cell 0 10 4 Number(0.6666666666666667) Some("=-MIRR(A11:B11,C11,D11)") s2
+cell 0 11 0 Number(-6.0) None s1
+cell 0 11 1 Number(3.0) None s1
+cell 0 11 2 Number(0.1) None s1
+cell 0 11 3 Number(0.2) None s1
+cell 0 11 4 Number(0.5) Some("=-MIRR(A12:B12,C12,D12)") s2
+cell 0 12 0 Number(-6.0) None s1
+cell 0 12 1 Number(4.0) None s1
+cell 0 12 2 Number(0.1) None s1
+cell 0 12 3 Number(0.2) None s1
+cell 0 12 4 Number(0.33333333333333337) Some("=-MIRR(A13:B13,C13,D13)") s2
+cell 0 13 0 Number(-6.0) None s1
+cell 0 13 1 Number(5.0) None s1
+cell 0 13 2 Number(0.1) None s1
+cell 0 13 3 Number(0.2) None s1
+cell 0 13 4 Number(0.16666666666666663) Some("=-MIRR(A14:B14,C14,D14)") s2
+cell 0 14 0 Number(-6.0) None s1
+cell 0 14 1 Number(6.0) None s1
+cell 0 14 2 Number(0.1) None s1
+cell 0 14 3 Number(0.2) None s1
+cell 0 14 4 Number(0.0) Some("=-MIRR(A15:B15,C15,D15)") s2
+cell 0 15 0 Number(-6.0) None s1
+cell 0 15 1 Number(7.0) None s1
+cell 0 15 2 Number(0.1) None s1
+cell 0 15 3 Number(0.2) None s1
+cell 0 15 4 Number(-0.16666666666666674) Some("=-MIRR(A16:B16,C16,D16)") s2
+cell 0 16 0 Number(-6.0) None s1
+cell 0 16 1 Number(8.0) None s1
+cell 0 16 2 Number(0.1) None s1
+cell 0 16 3 Number(0.2) None s1
+cell 0 16 4 Number(-0.33333333333333326) Some("=-MIRR(A17:B17,C17,D17)") s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 17 4 Empty None s3
+cell 0 18 4 Empty None s3
+cell 0 19 4 Empty None s3
+sheet 1 Three parameters Visible
+width 1 0..=1 70
+cell 1 0 0 String("V0") None s0
+cell 1 0 1 String("v1") None s0
+cell 1 0 2 String("v2") None s0
+cell 1 0 3 String("finance rate") None s0
+cell 1 0 4 String("reinvest rate") None s0
+cell 1 0 5 String("MIRR") None s0
+cell 1 1 0 Number(-5.0) None s1
+cell 1 1 1 Number(1.0) None s1
+cell 1 1 2 Number(4.0) None s1
+cell 1 1 3 Number(0.1) None s1
+cell 1 1 4 Number(0.2) None s1
+cell 1 1 5 Number(0.01980390271855703) Some("=MIRR(A2:C2,D2,E2)") s2
+cell 1 2 0 Number(-5.0) None s1
+cell 1 2 1 Number(2.0) None s1
+cell 1 2 2 Number(4.0) None s1
+cell 1 2 3 Number(0.2) None s1
+cell 1 2 4 Number(0.2) None s1
+cell 1 2 5 Number(0.13137084989847603) Some("=MIRR(A3:C3,D3,E3)") s2
+cell 1 3 0 Number(-5.0) None s1
+cell 1 3 1 Number(3.0) None s1
+cell 1 3 2 Number(4.0) None s1
+cell 1 3 3 Number(0.8) None s1
+cell 1 3 4 Number(3.0) None s1
+cell 1 3 5 Number(0.7888543819998317) Some("=MIRR(A4:C4,D4,E4)") s2
+cell 1 4 0 Number(-5.0) None s1
+cell 1 4 1 Number(2.0) None s1
+cell 1 4 2 Number(4.0) None s1
+cell 1 4 3 Number(-1.0) None s1
+cell 1 4 4 Number(0.2) None s1
+cell 1 4 5 Number(0.13137084989847603) Some("=MIRR(A5:C5,D5,E5)") s2
+cell 1 5 0 Number(-5.0) None s1
+cell 1 5 1 Number(3.0) None s1
+cell 1 5 2 Number(4.0) None s1
+cell 1 5 3 Number(0.1) None s1
+cell 1 5 4 Number(0.2) None s1
+cell 1 5 5 Number(0.2328828005937953) Some("=MIRR(A6:C6,D6,E6)") s2
+cell 1 6 0 Number(-5.0) None s1
+cell 1 6 1 Number(5.0) None s1
+cell 1 6 2 Number(-3.0) None s1
+cell 1 6 3 Number(0.1) None s1
+cell 1 6 4 Number(0.2) None s1
+cell 1 6 5 Number(-0.10433826432554272) Some("=MIRR(A7:C7,D7,E7)") s2
+cell 1 7 0 Number(5.0) None s1
+cell 1 7 1 Number(6.0) None s1
+cell 1 7 2 Number(6.0) None s1
+cell 1 7 3 Number(0.1) None s1
+cell 1 7 4 Number(0.2) None s1
+cell 1 7 5 Error(Div0) Some("=MIRR(A8:C8,D8,E8)") s2
+cell 1 8 0 Number(3.0) None s1
+cell 1 8 1 Number(7.0) None s1
+cell 1 8 2 Number(2.0) None s1
+cell 1 8 3 Number(0.1) None s1
+cell 1 8 4 Number(0.2) None s1
+cell 1 8 5 Error(Div0) Some("=MIRR(A9:C9,D9,E9)") s2
+cell 1 9 0 Number(-6.0) None s1
+cell 1 9 1 Number(3.0) None s1
+cell 1 9 2 Number(1.0) None s1
+cell 1 9 3 Number(0.1) None s1
+cell 1 9 4 Number(0.2) None s1
+cell 1 9 5 Number(-0.12440496422908687) Some("=MIRR(A10:C10,D10,E10)") s2
+cell 1 10 0 Number(-6.0) None s1
+cell 1 10 1 Number(3.0) None s1
+cell 1 10 2 Number(2.0) None s1
+cell 1 10 3 Number(0.1) None s1
+cell 1 10 4 Number(0.2) None s1
+cell 1 10 5 Number(-0.033908216920704115) Some("=MIRR(A11:C11,D11,E11)") s2
+cell 1 11 0 Number(-6.0) None s1
+cell 1 11 1 Number(5.0) None s1
+cell 1 11 2 Number(3.0) None s1
+cell 1 11 3 Number(0.1) None s1
+cell 1 11 4 Number(0.2) None s1
+cell 1 11 5 Number(0.22474487139158916) Some("=MIRR(A12:C12,D12,E12)") s2
+cell 1 12 0 Number(-6.0) None s1
+cell 1 12 1 Number(7.0) None s1
+cell 1 12 2 Number(4.0) None s1
+cell 1 12 3 Number(0.1) None s1
+cell 1 12 4 Number(0.2) None s1
+cell 1 12 5 Number(0.4375905768565218) Some("=MIRR(A13:C13,D13,E13)") s2
+cell 1 13 0 Number(-6.0) None s1
+cell 1 13 1 Number(8.0) None s1
+cell 1 13 2 Number(5.0) None s1
+cell 1 13 3 Number(0.1) None s1
+cell 1 13 4 Number(0.2) None s1
+cell 1 13 5 Number(0.559914527573012) Some("=MIRR(A14:C14,D14,E14)") s2
+cell 1 14 0 Number(-6.0) None s1
+cell 1 14 1 Number(2.0) None s1
+cell 1 14 2 Number(6.0) None s1
+cell 1 14 3 Number(0.1) None s1
+cell 1 14 4 Number(0.2) None s1
+cell 1 14 5 Number(0.18321595661992318) Some("=MIRR(A15:C15,D15,E15)") s2
+cell 1 15 0 Number(-6.0) None s1
+cell 1 15 1 Number(1.0) None s1
+cell 1 15 2 Number(7.0) None s1
+cell 1 15 3 Number(0.1) None s1
+cell 1 15 4 Number(0.2) None s1
+cell 1 15 5 Number(0.1690451944500122) Some("=MIRR(A16:C16,D16,E16)") s2
+cell 1 16 0 Number(-6.0) None s1
+cell 1 16 1 Number(2.0) None s1
+cell 1 16 2 Number(8.0) None s1
+cell 1 16 3 Number(0.1) None s1
+cell 1 16 4 Number(0.2) None s1
+cell 1 16 5 Number(0.31656117720876664) Some("=MIRR(A17:C17,D17,E17)") s2
+cell 1 17 0 Number(-6.0) None s1
+cell 1 17 1 Number(-1.0) None s1
+cell 1 17 2 Number(-2.0) None s1
+cell 1 17 3 Number(0.1) None s1
+cell 1 17 4 Number(0.2) None s1
+cell 1 17 5 Number(-1.0) Some("=MIRR(A18:C18,D18,E18)") s2
+cell 1 18 0 Number(-100.0) None s1
+cell 1 18 1 Number(-20.0) None s1
+cell 1 18 2 Number(-80.0) None s1
+cell 1 18 3 Number(0.2) None s1
+… 869 more lines, 867 Cells, sha256 f25f53c5e5dc5b7e9c8e22151dac3f3c85124e247dae3d31649f9f072bc95e3d

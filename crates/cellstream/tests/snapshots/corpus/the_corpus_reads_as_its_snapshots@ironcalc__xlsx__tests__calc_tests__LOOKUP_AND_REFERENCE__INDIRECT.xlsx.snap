@@ -1,0 +1,222 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/INDIRECT.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1790925247 })
+property modified Some(Timestamp { seconds: 1790929353 })
+sheet 0 a1_notation Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 1 Number(2.0) None s0
+cell 0 0 2 Number(3.0) None s0
+cell 0 0 4 Number(5.0) Some("=INDIRECT(\"B2\")") s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 9 String("Cell") None s1
+cell 0 0 10 String("Expected") None s1
+cell 0 0 11 String("Actual") None s1
+cell 0 1 0 Number(4.0) None s0
+cell 0 1 1 Number(5.0) None s0
+cell 0 1 2 Number(6.0) None s0
+cell 0 1 4 Number(5.0) Some("=INDIRECT(\"B2\", TRUE)") s0
+cell 0 1 9 String("E1") None s0
+cell 0 1 10 String("5") None s0
+cell 0 1 11 Number(5.0) Some("=E1") s0
+cell 0 2 4 Number(5.0) Some("=INDIRECT(\"B2\", 1)") s0
+cell 0 2 9 String("E2") None s0
+cell 0 2 10 String("5") None s0
+cell 0 2 11 Number(5.0) Some("=E2") s0
+cell 0 3 4 Number(21.0) Some("=SUM(INDIRECT(\"A1:C2\", TRUE))") s0
+cell 0 3 9 String("E3") None s0
+cell 0 3 10 String("5") None s0
+cell 0 3 11 Number(5.0) Some("=E3") s0
+cell 0 4 4 Error(Ref) Some("=INDIRECT(\"R2C2\")") s0
+cell 0 4 9 String("E4") None s0
+cell 0 4 10 String("21") None s0
+cell 0 4 11 Number(21.0) Some("=E4") s0
+cell 0 5 4 Error(Ref) Some("=INDIRECT(\"R2C2\", TRUE)") s0
+cell 0 5 9 String("E5") None s0
+cell 0 5 10 String("#REF!") None s0
+cell 0 5 11 Error(Ref) Some("=E5") s0
+cell 0 6 9 String("E6") None s0
+cell 0 6 10 String("#REF!") None s0
+cell 0 6 11 Error(Ref) Some("=E6") s0
+sheet 1 r1c1_notation Visible
+cell 1 0 0 Number(1.0) None s0
+cell 1 0 1 Number(2.0) None s0
+cell 1 0 2 Number(3.0) None s0
+cell 1 0 4 Number(5.0) Some("=INDIRECT(\"R2C2\", FALSE)") s0
+cell 1 0 9 String("Cell") None s1
+cell 1 0 10 String("Expected") None s1
+cell 1 0 11 String("Actual") None s1
+cell 1 1 0 Number(4.0) None s0
+cell 1 1 1 Number(5.0) None s0
+cell 1 1 2 Number(6.0) None s0
+cell 1 1 4 Number(3.0) Some("=INDIRECT(\"R1C3\", 0)") s0
+cell 1 1 9 String("E1") None s0
+cell 1 1 10 String("5") None s0
+cell 1 1 11 Number(5.0) Some("=E1") s0
+cell 1 2 4 Number(4.0) Some("=INDIRECT(\"r2c1\", FALSE)") s0
+cell 1 2 9 String("E2") None s0
+cell 1 2 10 String("3") None s0
+cell 1 2 11 Number(3.0) Some("=E2") s0
+cell 1 3 4 Number(21.0) Some("=SUM(INDIRECT(\"R1C1:R2C3\", FALSE))") s0
+cell 1 3 9 String("E3") None s0
+cell 1 3 10 String("4") None s0
+cell 1 3 11 Number(4.0) Some("=E3") s0
+cell 1 4 4 Number(16.0) Some("=SUM(INDIRECT(\"R2C3:R1C2\", FALSE))") s0
+cell 1 4 9 String("E4") None s0
+cell 1 4 10 String("21") None s0
+cell 1 4 11 Number(21.0) Some("=E4") s0
+cell 1 5 4 Number(5.0) Some("=INDIRECT(\"R2C2\",)") s0
+cell 1 5 9 String("E5") None s0
+cell 1 5 10 String("16") None s0
+cell 1 5 11 Number(16.0) Some("=E5") s0
+cell 1 6 4 Error(Ref) Some("=INDIRECT(\"B2\", FALSE)") s0
+cell 1 6 9 String("E6") None s0
+cell 1 6 10 String("5") None s0
+cell 1 6 11 Number(5.0) Some("=E6") s0
+cell 1 7 9 String("E7") None s0
+cell 1 7 10 String("#REF!") None s0
+cell 1 7 11 Error(Ref) Some("=E7") s0
+sheet 2 r1c1_relative_to_the_cell Visible
+cell 2 0 0 Number(1.0) None s0
+cell 2 0 1 Number(2.0) None s0
+cell 2 0 2 Number(3.0) None s0
+cell 2 0 3 Number(6.0) Some("=INDIRECT(\"R2C\", FALSE)") s0
+cell 2 0 9 String("Cell") None s1
+cell 2 0 10 String("Expected") None s1
+cell 2 0 11 String("Actual") None s1
+cell 2 1 0 Number(4.0) None s0
+cell 2 1 1 Number(5.0) None s0
+cell 2 1 2 Number(6.0) None s0
+cell 2 1 3 Number(6.0) Some("=INDIRECT(\"RC[-1]\", FALSE)") s0
+cell 2 1 4 Number(4.0) Some("=INDIRECT(\"RC1\", FALSE)") s0
+cell 2 1 9 String("B3") None s0
+cell 2 1 10 String("5") None s0
+cell 2 1 11 Number(5.0) Some("=B3") s0
+cell 2 2 1 Number(5.0) Some("=INDIRECT(\"R[-1]C\", FALSE)") s0
+cell 2 2 2 Number(4.0) Some("=INDIRECT(\"R[-1]C[-2]\", FALSE)") s0
+cell 2 2 9 String("C3") None s0
+cell 2 2 10 String("4") None s0
+cell 2 2 11 Number(4.0) Some("=C3") s0
+cell 2 3 9 String("D2") None s0
+cell 2 3 10 String("6") None s0
+cell 2 3 11 Number(6.0) Some("=D2") s0
+cell 2 4 5 Number(21.0) Some("=SUM(INDIRECT(\"R[-4]C[-5]:R[-3]C[-3]\", FALSE))") s0
+cell 2 4 9 String("D1") None s0
+cell 2 4 10 String("6") None s0
+cell 2 4 11 Number(6.0) Some("=D1") s0
+cell 2 5 5 Number(0.0) Some("=INDIRECT(\"R[-6]C\", FALSE)") s0
+cell 2 5 9 String("E2") None s0
+cell 2 5 10 String("4") None s0
+cell 2 5 11 Number(4.0) Some("=E2") s0
+cell 2 6 9 String("F5") None s0
+cell 2 6 10 String("21") None s0
+cell 2 6 11 Number(21.0) Some("=F5") s0
+cell 2 7 9 String("F6") None s0
+cell 2 7 10 String("#REF!") None s0
+cell 2 7 11 Number(0.0) Some("=F6") s0
+sheet 3 WrapAroud Visible
+cell 3 0 1 Number(2.0) None s0
+cell 3 0 3 Number(1000.0) None s0
+cell 3 1 3 Number(2.0) None s0
+cell 3 1 4 Number(7.0) Some("=INDIRECT(\"RC[-5]\", FALSE)") s0
+cell 3 1 16383 Number(7.0) None s0
+cell 3 2 7 Number(41.0) Some("=SUM(INDIRECT(\"R[-4]\", FALSE))") s0
+cell 3 4 7 Number(4.0) Some("=SUM(INDIRECT(\"R[-5]C[-4]:R[-3]C[-4]\", FALSE))") s0
+cell 3 5 5 Number(42.0) Some("=INDIRECT(\"R[-6]C\", FALSE)") s0
+cell 3 5 6 Number(41.0) Some("=INDIRECT(\"R[-7]C[-1]\", FALSE)") s0
+cell 3 6 7 Error(Ref) Some("=INDIRECT(\"R[-1048576]C\", FALSE)") s0
+cell 3 7 7 Error(Ref) Some("=INDIRECT(\"RC[16384]\", FALSE)") s0
+cell 3 11 9 Error(Ref) Some("=INDIRECT(\"R[-2147483648]C\", FALSE)") s0
+cell 3 1048574 5 Number(41.0) None s0
+cell 3 1048575 0 Number(2.0) Some("=INDIRECT(\"R[1]C[1]\", FALSE)") s0
+cell 3 1048575 3 Number(2.0) None s0
+cell 3 1048575 5 Number(42.0) None s0
+sheet 4 r1c1_in_other_sheets Visible
+cell 4 0 0 Number(5.0) Some("=INDIRECT(\"Sheet2!R2C2\", FALSE)") s0
+cell 4 0 9 String("Cell") None s1
+cell 4 0 10 String("Expected") None s1
+cell 4 0 11 String("Actual") None s1
+cell 4 1 0 Number(21.0) Some("=SUM(INDIRECT(\"sheet2!R1C1:R2C3\", FALSE))") s0
+cell 4 1 9 String("A1") None s0
+cell 4 1 10 String("5") None s0
+cell 4 1 11 Number(5.0) Some("=A1") s0
+cell 4 2 0 Number(50.0) Some("=INDIRECT(\"'My sheet'!R2C2\", FALSE)") s0
+cell 4 2 9 String("A2") None s0
+cell 4 2 10 String("21") None s0
+cell 4 2 11 Number(21.0) Some("=A2") s0
+cell 4 3 0 Number(5.0) Some("=INDIRECT(\"Sheet2!R[-2]C[1]\", FALSE)") s0
+cell 4 3 9 String("A3") None s0
+cell 4 3 10 String("50") None s0
+cell 4 3 11 Number(50.0) Some("=A3") s0
+cell 4 4 0 Error(Ref) Some("=INDIRECT(\"Sheet7!R2C2\", FALSE)") s0
+cell 4 4 9 String("A4") None s0
+cell 4 4 10 String("5") None s0
+cell 4 4 11 Number(5.0) Some("=A4") s0
+cell 4 5 9 String("A5") None s0
+cell 4 5 10 String("#REF!") None s0
+cell 4 5 11 Error(Ref) Some("=A5") s0
+sheet 5 r1c1_range_spills Visible
+cell 5 0 0 Number(1.0) None s0
+cell 5 0 1 Number(2.0) None s0
+cell 5 0 2 Number(3.0) None s0
+cell 5 0 4 Number(1.0) Some("=INDIRECT(\"R1C1:R2C3\", FALSE)") s0
+cell 5 0 5 Number(2.0) None s0
+cell 5 0 6 Number(3.0) None s0
+cell 5 0 9 String("Cell") None s1
+cell 5 0 10 String("Expected") None s1
+cell 5 0 11 String("Actual") None s1
+cell 5 1 0 Number(4.0) None s0
+cell 5 1 1 Number(5.0) None s0
+cell 5 1 2 Number(6.0) None s0
+cell 5 1 4 Number(4.0) None s0
+cell 5 1 5 Number(5.0) None s0
+cell 5 1 6 Number(6.0) None s0
+cell 5 1 9 String("E1") None s0
+cell 5 1 10 String("1") None s0
+cell 5 1 11 Number(1.0) Some("=E1") s0
+cell 5 2 9 String("F1") None s0
+cell 5 2 10 String("2") None s0
+cell 5 2 11 Number(2.0) Some("=F1") s0
+cell 5 3 9 String("G1") None s0
+cell 5 3 10 String("3") None s0
+cell 5 3 11 Number(3.0) Some("=G1") s0
+cell 5 4 9 String("E2") None s0
+cell 5 4 10 String("4") None s0
+cell 5 4 11 Number(4.0) Some("=E2") s0
+cell 5 5 9 String("F2") None s0
+cell 5 5 10 String("5") None s0
+cell 5 5 11 Number(5.0) Some("=F2") s0
+cell 5 6 9 String("G2") None s0
+cell 5 6 10 String("6") None s0
+cell 5 6 11 Number(6.0) Some("=G2") s0
+cell 5 7 9 String("H1") None s0
+cell 5 7 10 String("(empty)") None s0
+cell 5 7 11 String("(empty)") Some("=IF(ISBLANK(H1),\"(empty)\",H1)") s0
+cell 5 8 9 String("E3") None s0
+cell 5 8 10 String("(empty)") None s0
+cell 5 8 11 String("(empty)") Some("=IF(ISBLANK(E3),\"(empty)\",E3)") s0
+sheet 6 r1c1_whole_rows_and_columns Visible
+cell 6 0 0 Number(7.0) Some("=SUM(INDIRECT(\"Sheet2!C2\", FALSE))") s0
+cell 6 0 9 String("Cell") None s1
+cell 6 0 10 String("Expected") None s1
+cell 6 0 11 String("Actual") None s1
+cell 6 1 0 Number(15.0) Some("=SUM(INDIRECT(\"Sheet2!R2\", FALSE))") s0
+cell 6 1 9 String("A1") None s0
+cell 6 1 10 String("7") None s0
+cell 6 1 11 Number(7.0) Some("=A1") s0
+cell 6 2 0 Number(16.0) Some("=SUM(INDIRECT(\"Sheet2!C2:C3\", FALSE))") s0
+cell 6 2 9 String("A2") None s0
+cell 6 2 10 String("15") None s0
+cell 6 2 11 Number(15.0) Some("=A2") s0
+cell 6 3 0 Number(21.0) Some("=SUM(INDIRECT(\"Sheet2!R1:R2\", FALSE))") s0
+cell 6 3 9 String("A3") None s0
+cell 6 3 10 String("16") None s0
+… 115 more lines, 109 Cells, sha256 cb8feaab0dc307a6048ef5aa4bd5e97b20bbeaccb41666772f79749cefb2c138

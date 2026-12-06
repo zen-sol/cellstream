@@ -1,0 +1,102 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/TOCOL.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1777973583 })
+property modified Some(Timestamp { seconds: 1777973881 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("a") None s0
+cell 0 0 1 Number(1.0) None s0
+cell 0 0 2 String("c") None s0
+cell 0 0 3 String("g") None s0
+cell 0 1 0 String("b") None s0
+cell 0 1 1 Number(2.0) None s0
+cell 0 1 2 String("d") None s0
+cell 0 2 0 String("c") None s0
+cell 0 2 2 Error(Na) Some("=NA()") s0
+cell 0 2 3 String("i") None s0
+cell 0 3 0 String("d") None s0
+cell 0 3 1 Number(4.0) None s0
+cell 0 3 2 String("f") None s0
+cell 0 3 3 String("j") None s0
+cell 0 6 0 String("a") Some("=TOCOL(A1:D4)") s0
+cell 0 6 2 String("a") Some("=TOCOL(A1:D4,0,TRUE)") s0
+cell 0 6 4 String("a") Some("=TOCOL(A1:D4,1)") s0
+cell 0 6 6 String("a") Some("=TOCOL(A1:D4,2)") s0
+cell 0 6 8 String("a") Some("=TOCOL(A1:D4,3)") s0
+cell 0 7 0 Number(1.0) None s0
+cell 0 7 2 String("b") None s0
+cell 0 7 4 Number(1.0) None s0
+cell 0 7 6 Number(1.0) None s0
+cell 0 7 8 Number(1.0) None s0
+cell 0 8 0 String("c") None s0
+cell 0 8 2 String("c") None s0
+cell 0 8 4 String("c") None s0
+cell 0 8 6 String("c") None s0
+cell 0 8 8 String("c") None s0
+cell 0 9 0 String("g") None s0
+cell 0 9 2 String("d") None s0
+cell 0 9 4 String("g") None s0
+cell 0 9 6 String("g") None s0
+cell 0 9 8 String("g") None s0
+cell 0 10 0 String("b") None s0
+cell 0 10 2 Number(1.0) None s0
+cell 0 10 4 String("b") None s0
+cell 0 10 6 String("b") None s0
+cell 0 10 8 String("b") None s0
+cell 0 11 0 Number(2.0) None s0
+cell 0 11 2 Number(2.0) None s0
+cell 0 11 4 Number(2.0) None s0
+cell 0 11 6 Number(2.0) None s0
+cell 0 11 8 Number(2.0) None s0
+cell 0 12 0 String("d") None s0
+cell 0 12 2 Number(0.0) None s0
+cell 0 12 4 String("d") None s0
+cell 0 12 6 String("d") None s0
+cell 0 12 8 String("d") None s0
+cell 0 13 0 Number(0.0) None s0
+cell 0 13 2 Number(4.0) None s0
+cell 0 13 4 String("c") None s0
+cell 0 13 6 Number(0.0) None s0
+cell 0 13 8 String("c") None s0
+cell 0 14 0 String("c") None s0
+cell 0 14 2 String("c") None s0
+cell 0 14 4 Error(Na) None s0
+cell 0 14 6 String("c") None s0
+cell 0 14 8 String("i") None s0
+cell 0 15 0 Number(0.0) None s0
+cell 0 15 2 String("d") None s0
+cell 0 15 4 String("i") None s0
+cell 0 15 6 Number(0.0) None s0
+cell 0 15 8 String("d") None s0
+cell 0 16 0 Error(Na) None s0
+cell 0 16 2 Error(Na) None s0
+cell 0 16 4 String("d") None s0
+cell 0 16 6 String("i") None s0
+cell 0 16 8 Number(4.0) None s0
+cell 0 17 0 String("i") None s0
+cell 0 17 2 String("f") None s0
+cell 0 17 4 Number(4.0) None s0
+cell 0 17 6 String("d") None s0
+cell 0 17 8 String("f") None s0
+cell 0 18 0 String("d") None s0
+cell 0 18 2 String("g") None s0
+cell 0 18 4 String("f") None s0
+cell 0 18 6 Number(4.0) None s0
+cell 0 18 8 String("j") None s0
+cell 0 19 0 Number(4.0) None s0
+cell 0 19 2 Number(0.0) None s0
+cell 0 19 4 String("j") None s0
+cell 0 19 6 String("f") None s0
+cell 0 20 0 String("f") None s0
+cell 0 20 2 String("i") None s0
+cell 0 20 6 String("j") None s0
+cell 0 21 0 String("j") None s0
+cell 0 21 2 String("j") None s0

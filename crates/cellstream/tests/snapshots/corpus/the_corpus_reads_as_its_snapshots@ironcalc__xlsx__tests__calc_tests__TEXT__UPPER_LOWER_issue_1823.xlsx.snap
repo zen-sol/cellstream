@@ -1,0 +1,110 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/TEXT/UPPER_LOWER_issue_1823.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1796031574 })
+property modified Some(Timestamp { seconds: 1796031637 })
+sheet 0 UPPER_LOWER Visible
+width 0 0 105
+width 0 1 292
+width 0 2 117
+width 0 3 443
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("text") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("label") None s1
+cell 0 0 2 String("formula") None s1
+cell 0 0 3 String("NOTES") None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 0 String("straße") None s2
+style 3 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("UPPER: straße (U+00DF)") None s3
+style 4 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("STRAßE") Some("=UPPER(A2)") s4
+cell 0 1 3 String("Shows STRAßE – ß (U+00DF) unchanged, not expanded to SS") None s3
+cell 0 2 0 String("ﬁx") None s2
+cell 0 2 1 String("UPPER: ﬁx (U+FB01 ligature)") None s3
+cell 0 2 2 String("ﬁX") Some("=UPPER(A3)") s4
+cell 0 2 3 String("Shows ﬁX – ligature U+FB01 unchanged, x uppercased") None s3
+cell 0 3 0 String("ŉ") None s2
+cell 0 3 1 String("UPPER: ŉ (U+0149)") None s3
+cell 0 3 2 String("ŉ") Some("=UPPER(A4)") s4
+cell 0 3 3 String("Shows ŉ – U+0149 unchanged (no ʼN expansion)") None s3
+cell 0 4 0 String("ǆ") None s2
+cell 0 4 1 String("UPPER: ǆ (U+01C6 digraph)") None s3
+cell 0 4 2 String("Ǆ") Some("=UPPER(A5)") s4
+cell 0 4 3 String("Shows Ǆ (U+01C4) – simple uppercase mapping") None s3
+cell 0 5 0 String("hello WORLD") None s2
+cell 0 5 1 String("UPPER: mixed-case ASCII") None s3
+cell 0 5 2 String("HELLO WORLD") Some("=UPPER(A6)") s4
+cell 0 5 3 String("Shows HELLO WORLD") None s3
+cell 0 6 0 String("ß") None s2
+cell 0 6 1 String("LEN(UPPER()): ß (U+00DF)") None s3
+cell 0 6 2 Number(1.0) Some("=LEN(UPPER(A7))") s4
+cell 0 6 3 String("Shows 1 – ß stays one character") None s3
+cell 0 7 0 String("ß") None s2
+cell 0 7 1 String("PROPER: ß (U+00DF)") None s3
+cell 0 7 2 String("ß") Some("=PROPER(A8)") s4
+cell 0 7 3 String("Shows ß (U+00DF) – unchanged") None s3
+cell 0 8 0 String("ﬁsh") None s2
+cell 0 8 1 String("PROPER: ﬁsh (U+FB01 ligature)") None s3
+cell 0 8 2 String("ﬁsh") Some("=PROPER(A9)") s4
+cell 0 8 3 String("Shows ﬁsh – ligature U+FB01 unchanged") None s3
+cell 0 9 0 String("aß ßa") None s2
+cell 0 9 1 String("PROPER: aß ßa (two words)") None s3
+cell 0 9 2 String("Aß ßa") Some("=PROPER(A10)") s4
+cell 0 9 3 String("Shows Aß ßa – second word's ß unchanged") None s3
+cell 0 10 0 String("straße") None s2
+cell 0 10 1 String("PROPER: straße") None s3
+cell 0 10 2 String("Straße") Some("=PROPER(A11)") s4
+cell 0 10 3 String("Shows Straße") None s3
+cell 0 11 0 String("xİ") None s2
+cell 0 11 1 String("PROPER: xİ (U+0130)") None s3
+cell 0 11 2 String("Xi") Some("=PROPER(A12)") s4
+cell 0 11 3 String("Shows Xi (U+0058 U+0069) – İ lowercased to plain i, no combining dot") None s3
+cell 0 12 0 String("ǆx") None s2
+cell 0 12 1 String("PROPER: ǆx (U+01C6 digraph)") None s3
+cell 0 12 2 String("Ǆx") Some("=PROPER(A13)") s4
+cell 0 12 3 String("Shows Ǆx (U+01C4) – uppercase, not titlecase ǅ (U+01C5)") None s3
+cell 0 13 0 String("it's a test") None s2
+cell 0 13 1 String("PROPER: apostrophe") None s3
+cell 0 13 2 String("It'S A Test") Some("=PROPER(A14)") s4
+cell 0 13 3 String("Shows It'S A Test – letter after apostrophe capitalised") None s3
+cell 0 14 0 String("AİB") None s2
+cell 0 14 1 String("LOWER: AİB (U+0130)") None s3
+cell 0 14 2 String("aib") Some("=LOWER(A15)") s4
+cell 0 14 3 String("Shows aib (U+0061 U+0069 U+0062) – İ becomes plain i") None s3
+cell 0 15 0 String("ΑΣ") None s2
+cell 0 15 1 String("LOWER: ΑΣ (U+0391 U+03A3, final sigma?)") None s3
+cell 0 15 2 String("ας") Some("=LOWER(A16)") s4
+cell 0 15 3 String("Shows ας (U+03B1 U+03C2) – final sigma used") None s3
+cell 0 16 0 String("hello WORLD") None s2
+cell 0 16 1 String("LOWER: mixed-case ASCII") None s3
+cell 0 16 2 String("hello world") Some("=LOWER(A17)") s4
+cell 0 16 3 String("Shows hello world") None s3
+cell 0 17 0 String("İ") None s2
+cell 0 17 1 String("LEN(LOWER()): İ (U+0130)") None s3
+cell 0 17 2 Number(1.0) Some("=LEN(LOWER(A18))") s4
+cell 0 17 3 String("Shows 1 – İ lowercases to a single character") None s3
+cell 0 18 0 String("") None s2
+cell 0 18 1 String("UPPER: empty string typed directly") None s3
+cell 0 18 2 String("") Some("=UPPER(\"\")") s4
+cell 0 18 3 String("Shows empty text (blank cell)") None s3
+cell 0 19 0 String("") None s2
+cell 0 19 1 String("LOWER: number typed directly") None s3
+cell 0 19 2 String("123") Some("=LOWER(123)") s4
+cell 0 19 3 String("Shows 123 (as text)") None s3
+cell 0 20 0 String("") None s2
+cell 0 20 1 String("PROPER: boolean typed directly") None s3
+cell 0 20 2 String("True") Some("=PROPER(TRUE)") s4
+cell 0 20 3 String("Shows True") None s3
+cell 0 21 0 String("") None s2
+cell 0 21 1 String("UPPER: error passed in") None s3
+cell 0 21 2 Error(Na) Some("=UPPER(NA())") s4
+cell 0 21 3 String("Shows #N/A – error propagates") None s3

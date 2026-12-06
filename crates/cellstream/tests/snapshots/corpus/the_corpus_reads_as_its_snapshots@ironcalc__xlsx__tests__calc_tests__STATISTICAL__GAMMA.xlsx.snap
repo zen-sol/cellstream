@@ -1,0 +1,227 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/GAMMA.xlsx
+---
+property title None
+property subject None
+property author Some("openpyxl")
+property keywords None
+property description None
+property last_modified_by Some("Elsa Minsut")
+property created Some(Timestamp { seconds: 1779195394 })
+property modified Some(Timestamp { seconds: 1779266565 })
+sheet 0 GAMMA Visible
+width 0 0 86
+width 0 1 89
+width 0 2 268
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("x") None s0
+cell 0 0 1 String("GAMMA") None s0
+cell 0 0 2 String("NOTES") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(2.5) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Number(1.329340388179137) Some("=GAMMA(A2)") s2
+cell 0 1 2 String("Documentation example: GAMMA(2.5) = 1.329") None s1
+cell 0 2 0 Number(-3.75) None s1
+cell 0 2 1 Number(0.26786612886141664) Some("=GAMMA(A3)") s2
+cell 0 2 2 String("Documentation example: GAMMA(-3.75) = 0.268") None s1
+cell 0 3 0 Number(1.0) None s1
+cell 0 3 1 Number(1.0) Some("=GAMMA(A4)") s2
+cell 0 3 2 String("GAMMA(1) = 1  (Γ(1) = 1)") None s1
+cell 0 4 0 Number(2.0) None s1
+cell 0 4 1 Number(1.0) Some("=GAMMA(A5)") s2
+cell 0 4 2 String("GAMMA(2) = 1  (Γ(2) = 1! = 1)") None s1
+cell 0 5 0 Number(3.0) None s1
+cell 0 5 1 Number(2.0) Some("=GAMMA(A6)") s2
+cell 0 5 2 String("GAMMA(3) = 2  (Γ(3) = 2! = 2)") None s1
+cell 0 6 0 Number(4.0) None s1
+cell 0 6 1 Number(6.0) Some("=GAMMA(A7)") s2
+cell 0 6 2 String("GAMMA(4) = 6  (Γ(4) = 3! = 6)") None s1
+cell 0 7 0 Number(5.0) None s1
+cell 0 7 1 Number(24.0) Some("=GAMMA(A8)") s2
+cell 0 7 2 String("GAMMA(5) = 24 (Γ(5) = 4! = 24)") None s1
+cell 0 8 0 Number(0.5) None s1
+cell 0 8 1 Number(1.772453850905516) Some("=GAMMA(A9)") s2
+cell 0 8 2 String("GAMMA(0.5) = √π ≈ 1.7724") None s1
+cell 0 9 0 Number(-0.5) None s1
+cell 0 9 1 Number(-3.5449077018110318) Some("=GAMMA(A10)") s2
+cell 0 9 2 String("Negative non-integer (valid): GAMMA(-0.5) ≈ -3.545") None s1
+cell 0 10 0 Number(-1.5) None s1
+cell 0 10 1 Number(2.3632718012073544) Some("=GAMMA(A11)") s2
+cell 0 10 2 String("Negative non-integer (valid): GAMMA(-1.5) ≈ 2.363") None s1
+cell 0 11 0 Number(0.0) None s1
+cell 0 11 1 Error(Num) Some("=GAMMA(A12)") s2
+cell 0 11 2 String("GAMMA(0) → #NUM! (non-positive integer)") None s1
+cell 0 12 0 Number(-1.0) None s1
+cell 0 12 1 Error(Num) Some("=GAMMA(A13)") s2
+cell 0 12 2 String("GAMMA(-1) → #NUM! (negative integer)") None s1
+cell 0 13 0 Number(-2.0) None s1
+cell 0 13 1 Error(Num) Some("=GAMMA(A14)") s2
+cell 0 13 2 String("GAMMA(-2) → #NUM! (negative integer)") None s1
+cell 0 14 0 Number(-3.0) None s1
+cell 0 14 1 Error(Num) Some("=GAMMA(A15)") s2
+cell 0 14 2 String("GAMMA(-3) → #NUM! (negative integer)") None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 15 0 Number(1e-10) None s3
+cell 0 15 1 Number(9999999999.422787) Some("=GAMMA(A16)") s2
+cell 0 15 2 String("Very small positive (near 0) → very large") None s1
+cell 0 16 0 Number(-1e-10) None s3
+cell 0 16 1 Number(-10000000000.577215) Some("=GAMMA(A17)") s2
+cell 0 16 2 String("Very small negative (near 0)") None s1
+cell 0 17 0 Number(10000000000.0) None s3
+cell 0 17 1 Error(Num) Some("=GAMMA(A18)") s2
+cell 0 17 2 String("Very large number") None s1
+cell 0 18 0 Number(172.0) None s1
+cell 0 18 1 Error(Num) Some("=GAMMA(A19)") s2
+cell 0 18 2 String("Overflow → #NUM!") None s1
+cell 0 19 0 Bool(true) None s1
+cell 0 19 1 Number(1.0) Some("=GAMMA(A20)") s2
+cell 0 19 2 String("Boolean TRUE → GAMMA(1) = 1") None s1
+cell 0 20 0 Bool(false) None s1
+cell 0 20 1 Error(Num) Some("=GAMMA(A21)") s2
+cell 0 20 2 String("Boolean FALSE → GAMMA(0) → #NUM!") None s1
+cell 0 21 0 String("2.5") None s1
+cell 0 21 1 Number(1.329340388179137) Some("=GAMMA(A22)") s2
+cell 0 21 2 String("Numeric text string → #VALUE!") None s1
+cell 0 22 0 String("\"2.5\"") None s1
+cell 0 22 1 Error(Value) Some("=GAMMA(A23)") s2
+cell 0 22 2 String("Quoted numeric string → #VALUE!") None s1
+cell 0 23 0 String("hello") None s1
+cell 0 23 1 Error(Value) Some("=GAMMA(A24)") s2
+cell 0 23 2 String("Non-numeric text → #VALUE!") None s1
+cell 0 24 0 Error(Div0) Some("=1/0") s1
+cell 0 24 1 Error(Div0) Some("=GAMMA(A25)") s2
+cell 0 24 2 String("Error propagation – DIV/0") None s1
+cell 0 24 3 Number(1.0) None s1
+cell 0 25 0 Error(Na) Some("=NA()") s1
+cell 0 25 1 Error(Na) Some("=GAMMA(A26)") s2
+cell 0 25 2 String("Error propagation – NA") None s1
+cell 0 25 3 Number(2.0) None s1
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 26 0 Date(Date { year: 2026, month: 1, day: 18 }) None s4
+cell 0 26 1 Error(Num) Some("=GAMMA(A27)") s2
+cell 0 26 2 String("Date as number (serial ≈ 45675)") None s1
+cell 0 26 3 Number(3.0) None s1
+cell 0 27 1 Number(6.0) Some("=GAMMA(D:D)") s2
+cell 0 27 2 String("Implicit intersection") None s1
+cell 0 27 3 Number(4.0) None s1
+cell 0 28 3 Number(5.0) None s1
+sheet 1 GAMMA.DIST GAMMA.INV Visible
+width 1 0..=3 86
+width 1 4..=5 89
+width 1 6 268
+cell 1 0 0 String("x") None s0
+cell 1 0 1 String("alpha") None s0
+cell 1 0 2 String("beta") None s0
+cell 1 0 3 String("cumulative") None s0
+cell 1 0 4 String("GAMMA.DIST") None s0
+cell 1 0 5 String("GAMMA.INV") None s0
+cell 1 0 6 String("NOTES") None s0
+cell 1 1 0 Number(10.0) None s1
+cell 1 1 1 Number(9.0) None s1
+cell 1 1 2 Number(2.0) None s1
+cell 1 1 3 Bool(true) None s1
+cell 1 1 4 Number(0.06809363472184855) Some("=GAMMA.DIST(A2,B2,C2,D2)") s2
+cell 1 1 5 Number(9.999999999999998) Some("=GAMMA.INV(E2,B2,C2)") s2
+cell 1 1 6 String("Documentation CDF example") None s1
+cell 1 2 0 Number(10.0) None s1
+cell 1 2 1 Number(9.0) None s1
+cell 1 2 2 Number(2.0) None s1
+cell 1 2 3 Bool(false) None s1
+cell 1 2 4 Number(0.032639019674079374) Some("=GAMMA.DIST(A3,B3,C3,D3)") s2
+cell 1 2 5 Number(8.647346439974024) Some("=GAMMA.INV(E3,B3,C3)") s2
+cell 1 2 6 String("Documentation PDF example") None s1
+cell 1 3 0 Number(1.0) None s1
+cell 1 3 1 Number(1.0) None s1
+cell 1 3 2 Number(1.0) None s1
+cell 1 3 3 Bool(true) None s1
+cell 1 3 4 Number(0.6321205588285577) Some("=GAMMA.DIST(A4,B4,C4,D4)") s2
+cell 1 3 5 Number(1.0) Some("=GAMMA.INV(E4,B4,C4)") s2
+cell 1 3 6 String("Exponential distribution (alpha=1, CDF)") None s1
+cell 1 4 0 Number(1.0) None s1
+cell 1 4 1 Number(1.0) None s1
+cell 1 4 2 Number(1.0) None s1
+cell 1 4 3 Bool(false) None s1
+cell 1 4 4 Number(0.36787944117144233) Some("=GAMMA.DIST(A5,B5,C5,D5)") s2
+cell 1 4 5 Number(0.45867514538708193) Some("=GAMMA.INV(E5,B5,C5)") s2
+cell 1 4 6 String("Exponential distribution (alpha=1, PDF)") None s1
+cell 1 5 0 Number(1.0) None s1
+cell 1 5 1 Number(1.0) None s1
+cell 1 5 2 Number(1.0) None s1
+cell 1 5 3 Bool(true) None s1
+cell 1 5 4 Number(0.6321205588285577) Some("=GAMMA.DIST(A6,B6,C6,D6)") s2
+cell 1 5 5 Number(1.0) Some("=GAMMA.INV(E6,B6,C6)") s2
+cell 1 5 6 String("Standard gamma (beta=1, CDF)") None s1
+cell 1 6 0 Number(2.0) None s1
+cell 1 6 1 Number(2.0) None s1
+cell 1 6 2 Number(2.0) None s1
+cell 1 6 3 Bool(true) None s1
+cell 1 6 4 Number(0.2642411176571152) Some("=GAMMA.DIST(A7,B7,C7,D7)") s2
+cell 1 6 5 Number(1.9999999999999996) Some("=GAMMA.INV(E7,B7,C7)") s2
+cell 1 6 6 String("Symmetric case x=alpha*beta (mean)") None s1
+cell 1 7 0 Number(18.0) None s1
+cell 1 7 1 Number(9.0) None s1
+cell 1 7 2 Number(2.0) None s1
+cell 1 7 3 Bool(true) None s1
+cell 1 7 4 Number(0.5443473956775812) Some("=GAMMA.DIST(A8,B8,C8,D8)") s2
+cell 1 7 5 Number(18.0) Some("=GAMMA.INV(E8,B8,C8)") s2
+cell 1 7 6 String("x = mean (alpha × beta = 18)") None s1
+cell 1 8 0 Number(5.0) None s1
+cell 1 8 1 Number(3.0) None s1
+cell 1 8 2 Number(1.0) None s1
+cell 1 8 3 Bool(true) None s1
+cell 1 8 4 Number(0.8753479805169189) Some("=GAMMA.DIST(A9,B9,C9,D9)") s2
+cell 1 8 5 Number(5.000000000000001) Some("=GAMMA.INV(E9,B9,C9)") s2
+cell 1 8 6 String("Integer alpha, beta=1") None s1
+cell 1 9 0 Number(3.5) None s1
+cell 1 9 1 Number(3.5) None s1
+cell 1 9 2 Number(1.0) None s1
+cell 1 9 3 Bool(true) None s1
+cell 1 9 4 Number(0.5711201424469452) Some("=GAMMA.DIST(A10,B10,C10,D10)") s2
+cell 1 9 5 Number(3.4999999999999987) Some("=GAMMA.INV(E10,B10,C10)") s2
+cell 1 9 6 String("Fractional alpha") None s1
+cell 1 10 0 Number(10.0) None s1
+cell 1 10 1 Number(9.0) None s1
+cell 1 10 2 Number(2.5) None s1
+cell 1 10 3 Bool(true) None s1
+cell 1 10 4 Number(0.021363434487984154) Some("=GAMMA.DIST(A11,B11,C11,D11)") s2
+cell 1 10 5 Number(10.0) Some("=GAMMA.INV(E11,B11,C11)") s2
+cell 1 10 6 String("Fractional beta") None s1
+cell 1 11 0 Number(0.0) None s1
+cell 1 11 1 Number(9.0) None s1
+cell 1 11 2 Number(2.0) None s1
+cell 1 11 3 Bool(true) None s1
+cell 1 11 4 Number(0.0) Some("=GAMMA.DIST(A12,B12,C12,D12)") s2
+cell 1 11 5 Number(0.0) Some("=GAMMA.INV(E12,B12,C12)") s2
+cell 1 11 6 String("x = 0 (CDF always 0)") None s1
+cell 1 12 0 Number(0.0) None s1
+cell 1 12 1 Number(9.0) None s1
+cell 1 12 2 Number(2.0) None s1
+cell 1 12 3 Bool(false) None s1
+cell 1 12 4 Number(0.0) Some("=GAMMA.DIST(A13,B13,C13,D13)") s2
+cell 1 12 5 Number(0.0) Some("=GAMMA.INV(E13,B13,C13)") s2
+cell 1 12 6 String("x = 0 and PDF (alpha > 1 → PDF = 0)") None s1
+cell 1 13 0 Number(0.0) None s1
+cell 1 13 1 Number(1.0) None s1
+cell 1 13 2 Number(1.0) None s1
+cell 1 13 3 Bool(false) None s1
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 253, g: 233, b: 217 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 13 4 String("=GAMMA.DIST(A14,B14,C14,D14)") None s5
+cell 1 13 5 Error(Value) Some("=GAMMA.INV(E14,B14,C14)") s2
+cell 1 13 6 String("x = 0 and PDF, alpha = 1 (PDF = 1/beta)") None s1
+cell 1 14 0 Number(0.0) None s1
+cell 1 14 1 Number(0.5) None s1
+cell 1 14 2 Number(1.0) None s1
+cell 1 14 3 Bool(false) None s1
+cell 1 14 4 Error(Num) Some("=GAMMA.DIST(A15,B15,C15,D15)") s2
+cell 1 14 5 Error(Num) Some("=GAMMA.INV(E15,B15,C15)") s2
+cell 1 14 6 String("x = 0 and PDF, alpha < 1 (PDF → +∞)") None s1
+cell 1 15 0 Number(1e-5) None s3
+cell 1 15 1 Number(9.0) None s1
+cell 1 15 2 Number(2.0) None s1
+cell 1 15 3 Bool(true) None s1
+cell 1 15 4 Number(5.38226469068969e-54) Some("=GAMMA.DIST(A16,B16,C16,D16)") s2
+cell 1 15 5 String("=GAMMA.INV(E16,B16,C16)") None s5
+cell 1 15 6 String("Very small x") None s1
+… 391 more lines, 389 Cells, sha256 32f6401decabd7d6affd7776785d022dfbec9a7825d429bc23e72ec0c02f29df

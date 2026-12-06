@@ -1,0 +1,92 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/TEXT/NUMBERVALUE.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1793802393 })
+property modified Some(Timestamp { seconds: 1793802485 })
+sheet 0 NUMBERVALUE Visible
+width 0 2 210
+width 0 3 100
+width 0 4 121
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("label") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 3 String("NUMBERVALUE") None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 4 String("NOTES") None s2
+style 3 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("Empty string") None s3
+style 4 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 3 Number(0.0) Some("=NUMBERVALUE(\"\")") s4
+style 5 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 4 String("Excel shows: 0") None s5
+cell 0 2 2 String("Empty cell A1") None s3
+style 6 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 3 Number(0.0) Some("=NUMBERVALUE(A1)") s6
+cell 0 2 4 String("Excel shows: 0") None s5
+cell 0 3 2 String("Leading/trailing/inner spaces") None s3
+cell 0 3 3 Number(3000.0) Some("=NUMBERVALUE(\" 3 000 \")") s6
+cell 0 3 4 String("Excel shows: 3000") None s5
+cell 0 4 2 String("Tab inside (CHAR 9)") None s3
+cell 0 4 3 Number(3000.0) Some("=NUMBERVALUE(\"3\"&CHAR(9)&\"000\")") s6
+cell 0 4 4 String("Excel shows: 3000") None s5
+cell 0 5 2 String("Line break inside (CHAR 10)") None s3
+cell 0 5 3 Number(3000.0) Some("=NUMBERVALUE(\"3\"&CHAR(10)&\"000\")") s6
+cell 0 5 4 String("Excel shows: 3000") None s5
+cell 0 6 2 String("Non-breaking space inside (CHAR 160)") None s3
+cell 0 6 3 Error(Value) Some("=NUMBERVALUE(\"3\"&CHAR(160)&\"000\")") s6
+cell 0 6 4 String("Excel shows: #VALUE!") None s5
+cell 0 7 2 String("Multi-char separators (first char used)") None s3
+cell 0 7 3 Number(1234.5) Some("=NUMBERVALUE(\"1.234,5\",\",;\",\".;\")") s6
+cell 0 7 4 String("Excel shows: 1234.5") None s5
+cell 0 8 2 String("European format, default separators") None s3
+cell 0 8 3 Error(Value) Some("=NUMBERVALUE(\"1.000,5\")") s6
+cell 0 8 4 String("Excel shows: #VALUE!") None s5
+cell 0 9 2 String("US format, default separators") None s3
+cell 0 9 3 Number(1000.5) Some("=NUMBERVALUE(\"1,000.5\")") s6
+cell 0 9 4 String("Excel shows: 1000.5") None s5
+cell 0 10 2 String("Irregular group separators") None s3
+cell 0 10 3 Number(100.5) Some("=NUMBERVALUE(\"1,0,0.5\")") s6
+cell 0 10 4 String("Excel shows: 100.5") None s5
+cell 0 11 2 String("Two decimal separators") None s3
+cell 0 11 3 Error(Value) Some("=NUMBERVALUE(\"1.5.5\")") s6
+cell 0 11 4 String("Excel shows: #VALUE!") None s5
+cell 0 12 2 String("Empty group separator") None s3
+cell 0 12 3 Error(Value) Some("=NUMBERVALUE(\"1 000\",\".\",\"\")") s6
+cell 0 12 4 String("Excel shows: #VALUE!") None s5
+cell 0 13 2 String("Same decimal and group separator") None s3
+cell 0 13 3 Error(Value) Some("=NUMBERVALUE(\"1,5\",\",\",\",\")") s6
+cell 0 13 4 String("Excel shows: #VALUE!") None s5
+cell 0 14 2 String("Both separators empty") None s3
+cell 0 14 3 Error(Value) Some("=NUMBERVALUE(\"1,5\",\"\",\"\")") s6
+cell 0 14 4 String("Excel shows: #VALUE!") None s5
+cell 0 15 2 String("Double percent") None s3
+cell 0 15 3 Number(0.0009) Some("=NUMBERVALUE(\"9%%\")") s6
+cell 0 15 4 String("Excel shows: 0.0009") None s5
+cell 0 16 2 String("Space before percent") None s3
+cell 0 16 3 Number(0.09) Some("=NUMBERVALUE(\"9 %\")") s6
+cell 0 16 4 String("Excel shows: 0.09") None s5
+cell 0 17 2 String("Percent only") None s3
+cell 0 17 3 Number(0.0) Some("=NUMBERVALUE(\"%\")") s6
+cell 0 17 4 String("Excel shows: 0") None s5
+cell 0 18 2 String("Single space") None s3
+cell 0 18 3 Number(0.0) Some("=NUMBERVALUE(\" \")") s6
+cell 0 18 4 String("Excel shows: 0") None s5
+cell 0 19 2 String("Leading decimal point") None s3
+cell 0 19 3 Number(0.5) Some("=NUMBERVALUE(\".5\")") s6
+cell 0 19 4 String("Excel shows: 0.5") None s5
+cell 0 20 2 String("Trailing decimal point") None s3
+cell 0 20 3 Number(5.0) Some("=NUMBERVALUE(\"5.\")") s6
+cell 0 20 4 String("Excel shows: 5") None s5
+cell 0 21 2 String("Negative with group separator") None s3
+cell 0 21 3 Number(-1000.5) Some("=NUMBERVALUE(\"-1,000.5\")") s6
+cell 0 21 4 String("Excel shows: -1000.5") None s5
+cell 0 22 2 String("Scientific notation text") None s3
+cell 0 22 3 Number(1000.0) Some("=NUMBERVALUE(\"1e3\")") s6
+cell 0 22 4 String("Excel shows: 1000") None s5

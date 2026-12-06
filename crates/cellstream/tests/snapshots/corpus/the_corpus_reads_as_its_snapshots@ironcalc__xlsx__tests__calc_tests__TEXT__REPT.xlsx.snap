@@ -1,0 +1,64 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/TEXT/REPT.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1677971812 })
+property modified Some(Timestamp { seconds: 1677972067 })
+sheet 0 Sheet1 Visible
+width 0 1 134
+width 0 2 160
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Text") None s0
+cell 0 0 1 String("number of times") None s0
+cell 0 0 2 String("REPT") None s0
+cell 0 1 0 String("Qwery") None s0
+cell 0 1 1 Number(3.0) None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("QweryQweryQwery") Some("=REPT(A2,B2)") s1
+cell 0 2 0 String("Qwery") None s0
+cell 0 2 1 Number(-1.0) None s0
+cell 0 2 2 Error(Value) Some("=REPT(A3,B3)") s1
+cell 0 3 0 String("Qwery") None s0
+cell 0 3 1 Number(0.0) None s0
+cell 0 3 2 String("") Some("=REPT(A4,B4)") s1
+cell 0 4 0 String("Qwery") None s0
+cell 0 4 1 Number(2.3) None s0
+cell 0 4 2 String("QweryQwery") Some("=REPT(A5,B5)") s1
+cell 0 5 0 String("Qwery") None s0
+cell 0 5 1 Number(0.2) None s0
+cell 0 5 2 String("") Some("=REPT(A6,B6)") s1
+cell 0 6 0 String("Qwery") None s0
+cell 0 6 1 Bool(true) None s0
+cell 0 6 2 String("Qwery") Some("=REPT(A7,B7)") s1
+cell 0 7 0 String("Qwery") None s0
+cell 0 7 1 Bool(false) None s0
+cell 0 7 2 String("") Some("=REPT(A8,B8)") s1
+cell 0 8 0 String("Qwery") None s0
+cell 0 8 1 Number(1.999) None s0
+cell 0 8 2 String("Qwery") Some("=REPT(A9,B9)") s1
+cell 0 9 1 Number(3.0) None s0
+cell 0 9 2 String("") Some("=REPT(A10,B10)") s1
+cell 0 10 0 String("Qwery") None s0
+cell 0 10 1 String("hello") None s0
+cell 0 10 2 Error(Value) Some("=REPT(A11,B11)") s1
+cell 0 11 0 Error(Na) Some("=NA()") s0
+cell 0 11 1 String("hello") None s0
+cell 0 11 2 Error(Na) Some("=REPT(A12,B12)") s1
+cell 0 12 0 String("Qwery") None s0
+cell 0 12 1 Error(Div0) Some("=1/0") s0
+cell 0 12 2 Error(Div0) Some("=REPT(A13,B13)") s1
+cell 0 13 0 Number(123.0) None s0
+cell 0 13 1 Number(2.0) None s0
+cell 0 13 2 String("123123") Some("=REPT(A14,B14)") s1
+cell 0 14 0 Bool(true) None s0
+cell 0 14 1 Number(2.0) None s0
+cell 0 14 2 String("TRUETRUE") Some("=REPT(A15,B15)") s1
+cell 0 15 0 String("Hwllo") None s0
+cell 0 15 1 Number(123456789.0) None s0
+cell 0 15 2 Error(Value) Some("=REPT(A16,B16)") s1

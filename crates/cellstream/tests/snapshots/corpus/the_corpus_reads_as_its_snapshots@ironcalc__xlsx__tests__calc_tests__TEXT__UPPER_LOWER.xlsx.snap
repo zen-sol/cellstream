@@ -1,0 +1,70 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/TEXT/UPPER_LOWER.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1781152488 })
+property modified Some(Timestamp { seconds: 1781152994 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Hi") Some("=TEXTSPLIT(\"Hi, that's, AWSEOME,come, With, mE\", \",\")") s0
+cell 0 0 1 String(" that's") None s0
+cell 0 0 2 String(" AWSEOME") None s0
+cell 0 0 3 String("come") None s0
+cell 0 0 4 String(" With") None s0
+cell 0 0 5 String(" mE") None s0
+cell 0 1 0 String("hi") Some("=LOWER(A1#)") s0
+cell 0 1 1 String(" that's") None s0
+cell 0 1 2 String(" awseome") None s0
+cell 0 1 3 String("come") None s0
+cell 0 1 4 String(" with") None s0
+cell 0 1 5 String(" me") None s0
+cell 0 2 0 String("HI") Some("=UPPER(A1#)") s0
+cell 0 2 1 String(" THAT'S") None s0
+cell 0 2 2 String(" AWSEOME") None s0
+cell 0 2 3 String("COME") None s0
+cell 0 2 4 String(" WITH") None s0
+cell 0 2 5 String(" ME") None s0
+cell 0 4 0 String("hi") Some("=LOWER({\"Hi\",\"MAN\";\"YOU\",\"Rock\"})") s0
+cell 0 4 1 String("man") None s0
+cell 0 4 3 String("SDFGS") Some("=UPPER({\"sdfgs\",\"gusfgsf\";\"jsdbfdsDSDS\",\"njsdfbs\"})") s0
+cell 0 4 4 String("GUSFGSF") None s0
+cell 0 5 0 String("you") None s0
+cell 0 5 1 String("rock") None s0
+cell 0 5 3 String("JSDBFDSDSDS") None s0
+cell 0 5 4 String("NJSDFBS") None s0
+cell 0 8 0 String("MON") Some("=UPPER(TEXT(DATE(1996, 1, SEQUENCE(10)), \"ddd\"))") s0
+cell 0 8 3 String("mon") Some("=LOWER(UPPER(TEXT(DATE(1996, 1, SEQUENCE(10)), \"ddd\")))") s0
+cell 0 8 5 String("Mon") Some("=TEXT(DATE(1996, 1, SEQUENCE(10)), \"ddd\")") s0
+cell 0 9 0 String("TUE") None s0
+cell 0 9 3 String("tue") None s0
+cell 0 9 5 String("Tue") None s0
+cell 0 10 0 String("WED") None s0
+cell 0 10 3 String("wed") None s0
+cell 0 10 5 String("Wed") None s0
+cell 0 11 0 String("THU") None s0
+cell 0 11 3 String("thu") None s0
+cell 0 11 5 String("Thu") None s0
+cell 0 12 0 String("FRI") None s0
+cell 0 12 3 String("fri") None s0
+cell 0 12 5 String("Fri") None s0
+cell 0 13 0 String("SAT") None s0
+cell 0 13 3 String("sat") None s0
+cell 0 13 5 String("Sat") None s0
+cell 0 14 0 String("SUN") None s0
+cell 0 14 3 String("sun") None s0
+cell 0 14 5 String("Sun") None s0
+cell 0 15 0 String("MON") None s0
+cell 0 15 3 String("mon") None s0
+cell 0 15 5 String("Mon") None s0
+cell 0 16 0 String("TUE") None s0
+cell 0 16 3 String("tue") None s0
+cell 0 16 5 String("Tue") None s0
+cell 0 17 0 String("WED") None s0
+cell 0 17 3 String("wed") None s0
+cell 0 17 5 String("Wed") None s0

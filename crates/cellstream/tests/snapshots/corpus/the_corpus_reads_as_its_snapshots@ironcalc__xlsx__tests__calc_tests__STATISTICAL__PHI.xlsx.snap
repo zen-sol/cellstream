@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/PHI.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1764024197 })
+property modified Some(Timestamp { seconds: 1764024257 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(1.0) None s0
+cell 0 1 1 Number(0.24197072451914337) Some("=PHI(A2)") s0
+cell 0 2 0 Number(2.0) None s0
+cell 0 2 1 Number(0.05399096651318806) Some("=PHI(A3)") s0
+cell 0 3 0 Number(-3.0) None s0
+cell 0 3 1 Number(0.0044318484119380075) Some("=PHI(A4)") s0
+cell 0 4 0 Number(2.3) None s0
+cell 0 4 1 Number(0.028327037741601186) Some("=PHI(A5)") s0
+cell 0 5 0 Number(4.0) None s0
+cell 0 5 1 Number(0.00013383022576488537) Some("=PHI(A6)") s0
+cell 0 6 0 Number(0.0) None s0
+cell 0 6 1 Number(0.3989422804014327) Some("=PHI(A7)") s0
+cell 0 7 0 Number(3.45) None s0
+cell 0 7 1 Number(0.0010382812956614103) Some("=PHI(A8)") s0

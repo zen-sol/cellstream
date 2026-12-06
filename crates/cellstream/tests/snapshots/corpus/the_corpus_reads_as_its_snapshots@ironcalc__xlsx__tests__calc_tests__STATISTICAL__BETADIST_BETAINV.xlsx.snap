@@ -1,0 +1,231 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/BETADIST_BETAINV.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1433528240 })
+property modified Some(Timestamp { seconds: 1766928011 })
+sheet 0 Sheet1 Visible
+width 0 0..=7 110
+width 0 8 268
+width 0 11 90
+width 0 12 79
+width 0 13 190
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("x") None s0
+cell 0 0 1 String("alpha") None s0
+cell 0 0 2 String("beta") None s0
+cell 0 0 3 String("CUMULATIVE") None s0
+cell 0 0 4 String("A") None s0
+cell 0 0 5 String("B") None s0
+cell 0 0 6 String("BETADIST") None s0
+cell 0 0 7 String("BETAINV") None s0
+cell 0 0 8 String("NOTES") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(3.0) None s1
+cell 0 1 1 Number(2.0) None s1
+cell 0 1 2 Number(3.0) None s1
+cell 0 1 3 Bool(true) None s1
+cell 0 1 4 Number(1.0) None s1
+cell 0 1 5 Number(10.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000") }
+cell 0 1 6 Number(0.21582075903063558) Some("=BETA.DIST(A2,B2,C2,D2,E2,F2)") s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 7 Number(3.0) Some("=BETA.INV(G2,B2,C2,E2,F2)") s3
+cell 0 1 8 String("Smoke test") None s1
+cell 0 2 0 Number(3.0) None s1
+cell 0 2 1 Number(2.0) None s1
+cell 0 2 2 Number(3.0) None s1
+cell 0 2 3 Bool(false) None s1
+cell 0 2 4 Number(1.0) None s1
+cell 0 2 5 Number(10.0) None s1
+cell 0 2 6 Number(0.17924096936442618) Some("=BETA.DIST(A3,B3,C3,D3,E3,F3)") s2
+cell 0 2 7 Number(2.79085340092616) Some("=BETA.INV(G3,B3,C3,E3,F3)") s3
+cell 0 2 8 String("Smoke test") None s1
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000") }
+cell 0 3 0 Number(0.234) None s4
+cell 0 3 1 Number(1.7) None s1
+cell 0 3 2 Number(2.5) None s1
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 3 3 Bool(true) None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 3 4 Number(0.15) None s6
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0") }
+cell 0 3 5 Number(1.2) None s7
+cell 0 3 6 Number(0.04773722139554878) Some("=BETA.DIST(A4,B4,C4,D4,E4,F4)") s2
+cell 0 3 7 Number(0.23400000000000004) Some("=BETA.INV(G4,B4,C4,E4,F4)") s3
+cell 0 3 8 String("Fractional values") None s1
+cell 0 4 0 Number(33587.0) None s5
+cell 0 4 1 Number(3.0) None s1
+cell 0 4 2 Number(600.0) None s1
+cell 0 4 3 Bool(true) None s5
+cell 0 4 4 Number(2000.0) None s5
+cell 0 4 5 Number(5489582.0) None s5
+cell 0 4 6 Number(0.6734553797493481) Some("=BETA.DIST(A5,B5,C5,D5,E5,F5)") s2
+cell 0 4 7 Number(33587.000000000226) Some("=BETA.INV(G5,B5,C5,E5,F5)") s3
+cell 0 4 8 String("Large interval") None s1
+cell 0 5 0 Number(0.2345) None s1
+cell 0 5 1 Number(2.0) None s1
+cell 0 5 2 Number(3.0) None s1
+cell 0 5 3 Bool(true) None s1
+cell 0 5 4 Number(0.234) None s1
+cell 0 5 5 Number(0.2346) None s1
+cell 0 5 6 Number(0.9837962962962877) Some("=BETA.DIST(A6,B6,C6,D6,E6,F6)") s2
+cell 0 5 7 Number(0.2345) Some("=BETA.INV(G6,B6,C6,E6,F6)") s3
+cell 0 5 8 String("Small interval") None s1
+cell 0 6 0 Number(0.234) None s4
+cell 0 6 1 Number(2.0) None s1
+cell 0 6 2 Number(2.5) None s1
+cell 0 6 3 Bool(true) None s5
+cell 0 6 4 Number(0.234) None s4
+cell 0 6 5 Number(1.2) None s7
+cell 0 6 6 Number(0.0) Some("=BETA.DIST(A7,B7,C7,D7,E7,F7)") s2
+cell 0 6 7 Error(Num) Some("=BETA.INV(G7,B7,C7,E7,F7)") s3
+cell 0 6 8 String("x at lower interval bound") None s1
+cell 0 7 0 Number(1.2) None s4
+cell 0 7 1 Number(2.0) None s1
+cell 0 7 2 Number(2.5) None s1
+cell 0 7 3 Bool(true) None s5
+cell 0 7 4 Number(0.234) None s4
+cell 0 7 5 Number(1.2) None s7
+cell 0 7 6 Number(1.0) Some("=BETA.DIST(A8,B8,C8,D8,E8,F8)") s2
+cell 0 7 7 Error(Num) Some("=BETA.INV(G8,B8,C8,E8,F8)") s3
+cell 0 7 8 String("x at upper interval bound") None s1
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000000") }
+cell 0 8 0 Number(0.234001) None s8
+cell 0 8 1 Number(2.0) None s1
+cell 0 8 2 Number(2.5) None s1
+cell 0 8 3 Bool(true) None s5
+cell 0 8 4 Number(0.234) None s4
+cell 0 8 5 Number(1.2) None s7
+cell 0 8 6 Number(4.688385940594357e-12) Some("=BETA.DIST(A9,B9,C9,D9,E9,F9)") s2
+cell 0 8 7 Number(0.234001) Some("=BETA.INV(G9,B9,C9,E9,F9)") s3
+cell 0 8 8 String("x very close to lower bound") None s1
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000000") }
+cell 0 9 0 Number(1.199999) None s9
+cell 0 9 1 Number(2.0) None s1
+cell 0 9 2 Number(2.5) None s1
+cell 0 9 3 Bool(true) None s5
+cell 0 9 4 Number(0.234) None s4
+cell 0 9 5 Number(1.2) None s7
+cell 0 9 6 Number(0.9999999999999962) Some("=BETA.DIST(A10,B10,C10,D10,E10,F10)") s2
+cell 0 9 7 Number(1.199999004352299) Some("=BETA.INV(G10,B10,C10,E10,F10)") s3
+cell 0 9 8 String("x very close to upper bound") None s1
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 10 0 Number(1e-12) None s10
+cell 0 10 1 Number(2.0) None s1
+cell 0 10 2 Number(2.5) None s1
+cell 0 10 3 Bool(true) None s5
+cell 0 10 4 Number(0.0) None s4
+cell 0 10 5 Number(1.2) None s7
+cell 0 10 6 Number(3.038194444441917e-24) Some("=BETA.DIST(A11,B11,C11,D11,E11,F11)") s2
+cell 0 10 7 Number(1.0000000000000012e-12) Some("=BETA.INV(G11,B11,C11,E11,F11)") s3
+cell 0 10 8 String("Very small x") None s1
+cell 0 11 0 Number(0.234) None s4
+cell 0 11 1 Number(2.0) None s1
+cell 0 11 2 Number(2.5) None s1
+cell 0 11 3 Bool(true) None s5
+cell 0 11 4 Number(0.234) None s1
+cell 0 11 5 Number(0.234) None s1
+cell 0 11 6 Error(Num) Some("=BETA.DIST(A12,B12,C12,D12,E12,F12)") s2
+cell 0 11 7 Error(Num) Some("=BETA.INV(G12,B12,C12,E12,F12)") s3
+cell 0 11 8 String("x = A = B") None s1
+cell 0 12 0 Number(0.0) None s4
+cell 0 12 1 Number(2.0) None s1
+cell 0 12 2 Number(3.0) None s1
+cell 0 12 3 Bool(true) None s5
+cell 0 12 4 Number(0.0) None s1
+cell 0 12 5 Number(0.0) None s1
+cell 0 12 6 Error(Num) Some("=BETA.DIST(A13,B13,C13,D13,E13,F13)") s2
+cell 0 12 7 Error(Num) Some("=BETA.INV(G13,B13,C13,E13,F13)") s3
+cell 0 12 8 String("x = A = B = 0") None s1
+cell 0 13 0 Number(0.7) None s4
+cell 0 13 1 Number(2.0) None s1
+cell 0 13 2 Number(2.5) None s1
+cell 0 13 3 Bool(true) None s5
+cell 0 13 4 Number(0.2) None s1
+cell 0 13 5 Number(1.2) None s7
+cell 0 13 6 Number(0.602252435582567) Some("=BETA.DIST(A14,B14,C14,D14,E14,F14)") s2
+cell 0 13 7 Number(0.7) Some("=BETA.INV(G14,B14,C14,E14,F14)") s3
+cell 0 13 8 String("x at interval midpoint") None s1
+cell 0 14 0 Number(0.7) None s4
+cell 0 14 1 Number(2.0) None s1
+cell 0 14 2 Number(2.0) None s1
+cell 0 14 3 Bool(true) None s5
+cell 0 14 4 Number(0.2) None s1
+cell 0 14 5 Number(1.2) None s7
+cell 0 14 6 Number(0.4999999999999999) Some("=BETA.DIST(A15,B15,C15,D15,E15,F15)") s2
+cell 0 14 7 Number(0.7) Some("=BETA.INV(G15,B15,C15,E15,F15)") s3
+cell 0 14 8 String("x at interval midpoint, alpha = beta") None s1
+cell 0 15 0 Number(0.0) None s4
+cell 0 15 1 Number(2.0) None s1
+cell 0 15 2 Number(2.5) None s1
+cell 0 15 3 Bool(true) None s5
+cell 0 15 4 Number(-1.0) None s1
+cell 0 15 5 Number(0.234) None s1
+cell 0 15 6 Number(0.9526182716825916) Some("=BETA.DIST(A16,B16,C16,D16,E16,F16)") s2
+cell 0 15 7 Number(-2.220446049250313e-16) Some("=BETA.INV(G16,B16,C16,E16,F16)") s3
+cell 0 15 8 String("x is zero") None s1
+cell 0 16 0 Number(0.23) None s4
+cell 0 16 1 Number(2.0) None s1
+cell 0 16 2 Number(2.5) None s1
+cell 0 16 3 Bool(true) None s5
+cell 0 16 4 Number(0.234) None s4
+cell 0 16 5 Number(1.2) None s7
+cell 0 16 6 Error(Num) Some("=BETA.DIST(A17,B17,C17,D17,E17,F17)") s2
+cell 0 16 7 Error(Num) Some("=BETA.INV(G17,B17,C17,E17,F17)") s3
+cell 0 16 8 String("x < lower bound") None s1
+cell 0 17 0 Number(1.23) None s4
+cell 0 17 1 Number(2.0) None s1
+cell 0 17 2 Number(2.5) None s1
+cell 0 17 3 Bool(true) None s5
+cell 0 17 4 Number(0.234) None s4
+cell 0 17 5 Number(1.2) None s7
+cell 0 17 6 Error(Num) Some("=BETA.DIST(A18,B18,C18,D18,E18,F18)") s2
+cell 0 17 7 Error(Num) Some("=BETA.INV(G18,B18,C18,E18,F18)") s3
+cell 0 17 8 String("x > upper bound") None s1
+cell 0 18 0 Number(0.234) None s4
+cell 0 18 1 Number(1.7) None s1
+cell 0 18 2 Number(2.5) None s1
+cell 0 18 3 Bool(true) None s5
+cell 0 18 4 Number(0.0) None s6
+cell 0 18 5 Number(1.0) None s7
+cell 0 18 6 Number(0.2522347290910915) Some("=BETA.DIST(A19,B19,C19,D19,E19,F19)") s2
+cell 0 18 7 Number(0.23400000000000007) Some("=BETA.INV(G19,B19,C19,E19,F19)") s3
+cell 0 18 8 String("Standard interval") None s1
+cell 0 19 0 Number(0.234) None s4
+cell 0 19 1 Number(2.0) None s1
+cell 0 19 2 Number(2.5) None s1
+cell 0 19 3 Bool(true) None s5
+cell 0 19 4 Number(1.2) None s1
+cell 0 19 5 Number(0.15) None s1
+cell 0 19 6 Error(Num) Some("=BETA.DIST(A20,B20,C20,D20,E20,F20)") s2
+cell 0 19 7 Error(Num) Some("=BETA.INV(G20,B20,C20,E20,F20)") s3
+cell 0 19 8 String("Reverse interval bound") None s1
+cell 0 20 0 Number(0.9) None s4
+cell 0 20 1 Number(0.1) None s1
+cell 0 20 2 Number(10.0) None s1
+cell 0 20 3 Bool(true) None s5
+cell 0 20 4 Number(0.0) None s1
+cell 0 20 5 Number(1.0) None s7
+cell 0 20 6 Number(0.9999999999985647) Some("=BETA.DIST(A21,B21,C21,D21,E21,F21)") s2
+style 11 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 255, g: 242, b: 202 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 7 String("=BETA.INV(G21,B21,C21,E21,F21)") None s11
+cell 0 20 8 String("Skewed distribution") None s1
+cell 0 21 0 Number(0.234) None s4
+cell 0 21 1 Number(1.0) None s1
+cell 0 21 2 Number(1.0) None s1
+cell 0 21 3 Bool(true) None s5
+cell 0 21 4 Number(0.15) None s6
+cell 0 21 5 Number(1.2) None s7
+cell 0 21 6 Number(0.08000000000000002) Some("=BETA.DIST(A22,B22,C22,D22,E22,F22)") s2
+cell 0 21 7 Number(0.234) Some("=BETA.INV(G22,B22,C22,E22,F22)") s3
+cell 0 21 8 String("Alpha and beta = 1") None s1
+cell 0 22 0 Number(-0.234) None s4
+cell 0 22 1 Number(2.0) None s1
+… 463 more lines, 459 Cells, sha256 5add4c6f30a99d231e586ab1c9774a955819b0e0fb38fec256d59e98f3b050d5

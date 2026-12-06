@@ -1,0 +1,221 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/FINANCIAL/IRR.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("Nicolas Hatcher")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1676802665 })
+property modified Some(Timestamp { seconds: 1731796269 })
+sheet 0 General Visible
+width 0 11 119
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("value 1") None s0
+cell 0 0 1 String("value 2") None s0
+cell 0 0 2 String("value 3") None s0
+cell 0 0 3 String("value 4") None s0
+cell 0 0 4 String("value 5") None s0
+cell 0 0 5 String("value 6") None s0
+cell 0 0 8 String("guess") None s0
+cell 0 0 11 String("IRR") None s0
+cell 0 0 12 String("NPV") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(-20.0) None s1
+cell 0 1 1 Number(5.0) None s1
+cell 0 1 2 Number(5.0) None s1
+cell 0 1 3 Number(5.0) None s1
+cell 0 1 4 Number(5.0) None s1
+cell 0 1 5 Number(5.0) None s1
+cell 0 1 8 Number(17.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 1 11 Number(0.07930826116039724) Some("=IRR(A2:F2)") s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00\\ \"€\";[Red]\\-#,##0.00\\ \"€\"") }
+cell 0 1 12 Number(6.4212018552224666e-12) Some("=NPV(L2,A2:F2)") s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 1 13 Number(0.07930826116414913) Some("=IRR(A2:F2,I2)") s4
+cell 0 1 16 Error(Num) Some("=IRR(A2)") s2
+cell 0 1 17 String("One single argument produces #NUM!") None s1
+cell 0 2 0 Number(-1000.0) None s1
+cell 0 2 1 Number(230.0) None s1
+cell 0 2 2 Number(200.0) None s1
+cell 0 2 3 Number(125.0) None s1
+cell 0 2 4 Number(200.0) None s1
+cell 0 2 5 Number(10.0) None s1
+cell 0 2 8 Number(-10.0) None s1
+cell 0 2 11 Number(-0.1015006760535847) Some("=IRR(A3:F3)") s2
+cell 0 2 12 Number(-2.8358465972398184e-11) Some("=NPV(L3,A3:F3)") s3
+cell 0 2 13 Error(Value) Some("=IRR(A3:F3,I3)") s4
+cell 0 2 16 Error(Num) Some("=IRR(B2)") s2
+cell 0 3 0 Number(-55.0) None s1
+cell 0 3 1 Number(10.0) None s1
+cell 0 3 2 Number(5.0) None s1
+cell 0 3 3 Number(5.0) None s1
+cell 0 3 4 Number(5.0) None s1
+cell 0 3 5 Number(5.0) None s1
+cell 0 3 8 Number(-0.9) None s1
+cell 0 3 11 Number(-0.1884564442514256) Some("=IRR(A4:F4)") s2
+cell 0 3 12 Number(6.080439711727234e-11) Some("=NPV(L4,A4:F4)") s3
+cell 0 3 13 Number(-0.18845644425120334) Some("=IRR(A4:F4,I4)") s4
+cell 0 3 16 Error(Num) Some("=IRR(A4, 0.1)") s2
+cell 0 4 0 Number(-20.0) None s1
+cell 0 4 1 Number(5.0) None s1
+cell 0 4 2 Number(5.0) None s1
+cell 0 4 4 Number(-10.0) None s1
+cell 0 4 5 Number(5.0) None s1
+cell 0 4 8 Number(-1.0) None s1
+cell 0 4 11 Number(-0.44892834955312866) Some("=IRR(A5:F5)") s2
+cell 0 4 12 Number(7.994178176540659e-13) Some("=NPV(L5,A5:F5)") s3
+cell 0 4 13 Error(Value) Some("=IRR(A5:F5,I5)") s4
+cell 0 5 0 Number(20.0) None s1
+cell 0 5 1 Number(-5.0) None s1
+cell 0 5 2 Number(-20.0) None s1
+cell 0 5 3 Number(-5.0) None s1
+cell 0 5 4 Number(-10.0) None s1
+cell 0 5 5 Number(5.0) None s1
+cell 0 5 8 String("Hello") None s1
+cell 0 5 11 Number(0.30348071959875655) Some("=IRR(A6:F6)") s2
+cell 0 5 12 Number(-9.709293092427021e-12) Some("=NPV(L6,A6:F6)") s3
+cell 0 5 13 Error(Value) Some("=IRR(A6:F6,I6)") s4
+cell 0 6 0 Number(20.0) None s1
+cell 0 6 1 Number(5.0) None s1
+cell 0 6 2 Number(5.0) None s1
+cell 0 6 3 Number(5.0) None s1
+cell 0 6 4 Number(5.0) None s1
+cell 0 6 5 Number(5.0) None s1
+cell 0 6 11 Error(Num) Some("=IRR(A7:F7)") s2
+cell 0 6 12 Error(Num) Some("=NPV(L7,A7:F7)") s3
+cell 0 6 13 Error(Num) Some("=IRR(A7:F7,I7)") s4
+cell 0 7 0 Number(-70.0) None s1
+cell 0 7 1 Number(12.0) None s1
+cell 0 7 2 Number(15.0) None s1
+cell 0 7 8 Bool(true) None s1
+cell 0 7 11 Number(-0.44350694133432755) Some("=IRR(A8:F8)") s2
+cell 0 7 12 Number(-1.579429159894141e-10) Some("=NPV(L8,A8:F8)") s3
+cell 0 7 13 Number(-0.4435069413349362) Some("=IRR(A8:F8,I8)") s4
+cell 0 8 0 Number(-20.0) None s1
+cell 0 8 1 Number(8.0) None s1
+cell 0 8 2 Number(5.0) None s1
+cell 0 8 3 Number(5.0) None s1
+cell 0 8 4 Number(6.0) None s1
+cell 0 8 5 Number(5.0) None s1
+cell 0 8 8 Bool(false) None s1
+cell 0 8 11 Number(0.1486657637956006) Some("=IRR(A9:F9)") s2
+cell 0 8 12 Number(-3.0929046470933984e-15) Some("=NPV(L9,A9:F9)") s3
+cell 0 8 13 Number(0.14866576379560037) Some("=IRR(A9:F9,I9)") s4
+cell 0 9 0 Number(-20.0) None s1
+cell 0 9 1 Number(1.0) None s1
+cell 0 9 2 Number(1.0) None s1
+cell 0 9 3 Number(1.0) None s1
+cell 0 9 4 Number(1.0) None s1
+cell 0 9 5 Number(1.0) None s1
+cell 0 9 11 Number(-0.3352800891362343) Some("=IRR(A10:F10)") s2
+cell 0 9 12 Number(2.4051049612501877e-14) Some("=NPV(L10,A10:F10)") s3
+cell 0 9 13 Empty None s4
+cell 0 10 0 Number(-20.0) None s1
+cell 0 10 1 Number(8.0) None s1
+cell 0 10 2 Number(8.0) None s1
+cell 0 10 3 Number(8.0) None s1
+cell 0 10 4 Number(8.0) None s1
+cell 0 10 5 Number(8.0) None s1
+cell 0 10 11 Number(0.28649290249767567) Some("=IRR(A11:F11)") s2
+cell 0 10 12 Number(4.1423240717881685e-15) Some("=NPV(L11,A11:F11)") s3
+cell 0 10 13 Empty None s4
+cell 0 11 0 Number(-20.0) None s1
+cell 0 11 1 Number(9.0) None s1
+cell 0 11 2 Number(9.0) None s1
+cell 0 11 3 Number(9.0) None s1
+cell 0 11 4 Number(9.0) None s1
+cell 0 11 5 Number(9.0) None s1
+cell 0 11 11 Number(0.34943285739920205) Some("=IRR(A12:F12)") s2
+cell 0 11 12 Number(6.13758863087586e-13) Some("=NPV(L12,A12:F12)") s3
+cell 0 11 13 Empty None s4
+cell 0 12 0 Number(-20.0) None s1
+cell 0 12 1 Number(100.0) None s1
+cell 0 12 2 Number(10.0) None s1
+cell 0 12 3 Number(5.0) None s1
+cell 0 12 4 Number(6.0) None s1
+cell 0 12 5 Number(5.0) None s1
+cell 0 12 11 Number(4.110035568323814) Some("=IRR(A13:F13)") s2
+cell 0 12 12 Number(5.481357041607009e-15) Some("=NPV(L13,A13:F13)") s3
+cell 0 12 13 Empty None s4
+cell 0 13 0 Number(20.0) None s1
+cell 0 13 1 Number(10.0) None s1
+cell 0 13 2 Number(30.0) None s1
+cell 0 13 3 Number(10.0) None s1
+cell 0 13 4 Number(20.0) None s1
+cell 0 13 5 Number(5.0) None s1
+cell 0 13 11 Error(Num) Some("=IRR(A14:F14)") s2
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00\\ \"€\";[Red]\\-#,##0.00\\ \"€\"") }
+cell 0 13 12 Error(Num) Some("=NPV(L14,A14:F14)") s5
+cell 0 13 13 Empty None s4
+cell 0 14 0 Number(-1.0) None s1
+cell 0 14 1 Number(-1.0) None s1
+cell 0 14 2 Number(-1.0) None s1
+cell 0 14 3 Number(-1.0) None s1
+cell 0 14 4 Number(-1.0) None s1
+cell 0 14 5 Number(-1.0) None s1
+cell 0 14 11 Error(Num) Some("=IRR(A15:F15)") s2
+cell 0 14 12 Error(Num) Some("=NPV(L15,A15:F15)") s5
+cell 0 14 13 Empty None s4
+cell 0 15 0 Number(40.0) None s1
+cell 0 15 1 Number(-5.0) None s1
+cell 0 15 2 Number(-5.0) None s1
+cell 0 15 3 Number(-5.0) None s1
+cell 0 15 4 Number(-5.0) None s1
+cell 0 15 5 Number(-5.0) None s1
+cell 0 15 11 Number(-0.1386683702156325) Some("=IRR(A16:F16)") s2
+cell 0 15 12 Number(-5.980779825246144e-14) Some("=NPV(L16,A16:F16)") s5
+cell 0 15 13 Empty None s4
+cell 0 16 0 Number(-400.0) None s1
+cell 0 16 1 Number(1.0) None s1
+cell 0 16 2 Number(1.0) None s1
+cell 0 16 3 Number(1.0) None s1
+cell 0 16 4 Number(1.0) None s1
+cell 0 16 5 Number(1.0) None s1
+cell 0 16 11 Number(-0.6737366751808405) Some("=IRR(A17:F17)") s2
+cell 0 16 12 Number(-3.066370308414974e-11) Some("=NPV(L17,A17:F17)") s5
+cell 0 16 13 Empty None s4
+cell 0 17 0 Number(-30.0) None s1
+cell 0 17 1 Number(-20.0) None s1
+cell 0 17 2 Number(-10.0) None s1
+cell 0 17 3 Number(5.0) None s1
+cell 0 17 4 Number(5.0) None s1
+cell 0 17 5 Number(5.0) None s1
+cell 0 17 11 Number(-0.33903735073070584) Some("=IRR(A18:F18)") s2
+cell 0 17 12 Number(-5.052556088856765e-13) Some("=NPV(L18,A18:F18)") s5
+cell 0 17 13 Empty None s4
+cell 0 18 0 Number(-20.0) None s1
+cell 0 18 1 Number(5.0) None s1
+cell 0 18 2 String("Hello") None s1
+cell 0 18 3 Bool(true) None s1
+cell 0 18 4 Bool(false) None s1
+cell 0 18 5 Number(5.0) None s1
+cell 0 18 11 Number(-0.3596117967977913) Some("=IRR(A19:F19)") s2
+cell 0 18 12 Number(-8.599012559264746e-14) Some("=NPV(L19,A19:F19)") s5
+cell 0 19 0 Number(-20.0) None s1
+cell 0 19 1 Number(5.0) None s1
+cell 0 19 2 Number(5.0) None s1
+cell 0 19 5 Number(7.0) None s1
+cell 0 19 6 String("<= empty spaces are not like 0's") None s1
+cell 0 19 11 Number(-0.0730084383401457) Some("=IRR(A20:F20)") s2
+cell 0 20 0 Number(-20.0) None s1
+cell 0 20 1 Number(5.0) None s1
+cell 0 20 2 Number(5.0) None s1
+cell 0 20 3 Number(0.0) None s1
+cell 0 20 4 Number(0.0) None s1
+cell 0 20 5 Number(7.0) None s1
+cell 0 20 11 Number(-0.05230275377659388) Some("=IRR(A21:F21)") s2
+cell 0 21 0 Number(-130.0) None s1
+cell 0 21 1 Number(30.0) None s1
+cell 0 21 2 Number(20.0) None s1
+cell 0 21 3 Number(30.0) None s1
+cell 0 21 4 Number(20.0) None s1
+cell 0 21 5 Number(30.0) None s1
+cell 0 21 6 String("<= trivial cero") None s1
+cell 0 21 11 Number(2.4507063045575705e-12) Some("=IRR(A22:F22)") s2
+cell 0 22 0 Number(-20.0) None s1
+cell 0 22 1 Number(5.0) None s1
+… 385 more lines, 375 Cells, sha256 cb2da07e302836f655e44ef38696bcd775a176e502263774f95fe9e3e129b14a

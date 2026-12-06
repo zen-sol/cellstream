@@ -1,0 +1,33 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/STANDARIZE.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1764024382 })
+property modified Some(Timestamp { seconds: 1764024493 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("x") None s0
+cell 0 0 1 String("mean") None s0
+cell 0 0 2 String("stdev") None s0
+cell 0 1 0 Number(0.8) None s0
+cell 0 1 1 Number(1.0) None s0
+cell 0 1 2 Number(0.2) None s0
+cell 0 1 3 Number(-0.9999999999999998) Some("=STANDARDIZE(A2,B2,C2)") s0
+cell 0 2 0 Number(23.0) None s0
+cell 0 2 1 Number(12.0) None s0
+cell 0 2 2 Number(0.1) None s0
+cell 0 2 3 Number(110.0) Some("=STANDARDIZE(A3,B3,C3)") s0
+cell 0 3 0 Number(12.3) None s0
+cell 0 3 1 Number(12.2) None s0
+cell 0 3 2 Number(1.0) None s0
+cell 0 3 3 Number(0.10000000000000142) Some("=STANDARDIZE(A4,B4,C4)") s0
+cell 0 4 0 Number(7.0) None s0
+cell 0 4 1 Number(-1.0) None s0
+cell 0 4 2 Number(4.0) None s0
+cell 0 4 3 Number(2.0) Some("=STANDARDIZE(A5,B5,C5)") s0

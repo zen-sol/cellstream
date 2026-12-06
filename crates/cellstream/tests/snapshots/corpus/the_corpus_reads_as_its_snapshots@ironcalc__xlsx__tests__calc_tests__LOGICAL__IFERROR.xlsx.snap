@@ -1,0 +1,227 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOGICAL/IFERROR.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("IronCalc User")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1782284333 })
+property modified Some(Timestamp { seconds: 1782289278 })
+sheet 0 Sheet1 Visible
+width 0 0 268
+width 0 1 350
+width 0 2 87
+width 0 3 443
+width 0 4 70
+width 0 5 82
+width 0 6..=7 64
+style 0 Style { font: Font { name: None, size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 31, g: 78, b: 120 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("IFERROR Function — Use Cases & Corner Cases") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 68, g: 68, b: 68 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("Syntax:  =IFERROR(value, value_if_error)   —   if 'value' evaluates to ANY error, return 'value_if_error'; otherwise return 'value'.") None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 31, g: 78, b: 120 }) }, fill: Some(Color { r: 221, g: 235, b: 247 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 5 String("Sample Data (referenced by formulas at left)") None s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 5 String("Item") None s3
+cell 0 2 6 String("Value") None s3
+cell 0 2 7 String("Divisor") None s3
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 31, g: 78, b: 120 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 String("Scenario") None s4
+cell 0 3 1 String("Formula (shown as text)") None s4
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 31, g: 78, b: 120 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 2 String("Live result") None s5
+cell 0 3 3 String("Notes") None s4
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 5 String("Apple") None s6
+cell 0 3 6 Number(100.0) None s6
+cell 0 3 7 Number(5.0) None s6
+cell 0 4 0 String("1. BASIC USE CASES") None s2
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 221, g: 235, b: 247 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 1 Empty None s7
+cell 0 4 2 Empty None s7
+cell 0 4 3 Empty None s7
+cell 0 4 5 String("Banana") None s6
+cell 0 4 6 Number(250.0) None s6
+cell 0 4 7 Number(0.0) None s6
+cell 0 5 0 String("Guard against divide-by-zero") None s6
+style 8 Style { font: Font { name: Some("Consolas"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 String("=IFERROR(G5/H5, \"N/A\")") None s8
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 2 String("N/A") Some("=IFERROR(G5/H5, \"N/A\")") s9
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 3 String("250/0 is #DIV/0!, so the fallback \"N/A\" is returned.") None s10
+cell 0 5 5 String("Cherry") None s6
+cell 0 5 6 Number(80.0) None s6
+cell 0 5 7 Number(8.0) None s6
+cell 0 6 0 String("Failed lookup → friendly message") None s6
+cell 0 6 1 String("=IFERROR(VLOOKUP(\"X9\",F12:G14,2,0), \"Not found\")") None s8
+cell 0 6 2 String("Not found") Some("=IFERROR(VLOOKUP(\"X9\",F12:G14,2,FALSE), \"Not found\")") s9
+cell 0 6 3 String("Code \"X9\" isn't in the table (#N/A) → returns the message instead of an ugly error.") None s10
+cell 0 6 5 String("Date") None s6
+cell 0 6 6 Number(60.0) None s6
+cell 0 6 7 Number(0.0) None s6
+cell 0 7 0 String("Successful case passes through untouched") None s6
+cell 0 7 1 String("=IFERROR(VLOOKUP(\"X2\",F12:G14,2,0), \"Not found\")") None s8
+cell 0 7 2 Number(20.0) Some("=IFERROR(VLOOKUP(\"X2\",F12:G14,2,FALSE), \"Not found\")") s9
+cell 0 7 3 String("No error, so IFERROR just returns the real value (20).") None s10
+cell 0 8 0 String("Blank instead of error") None s6
+cell 0 8 1 String("=IFERROR(G5/H5, \"\")") None s8
+cell 0 8 2 String("") Some("=IFERROR(G5/H5, \"\")") s9
+cell 0 8 3 String("Returns an empty string \"\" — looks blank but is text, not a true empty cell.") None s10
+cell 0 9 0 String("2. CORNER CASES") None s2
+cell 0 9 1 Empty None s7
+cell 0 9 2 Empty None s7
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 221, g: 235, b: 247 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 3 Empty None s11
+cell 0 9 5 String("Lookup Table") None s2
+cell 0 10 0 String("Zero is NOT an error") None s6
+cell 0 10 1 String("=IFERROR(0, \"err\")") None s8
+cell 0 10 2 Number(0.0) Some("=IFERROR(0, \"err\")") s9
+cell 0 10 3 String("Returns 0. IFERROR only reacts to errors — a legitimate 0 passes through.") None s10
+cell 0 10 5 String("Code") None s3
+cell 0 10 6 String("Price") None s3
+cell 0 11 0 String("Blank cell is NOT an error") None s6
+cell 0 11 1 String("=IFERROR(Z99, \"err\")") None s8
+cell 0 11 2 Number(0.0) Some("=IFERROR(Z99, \"err\")") s9
+cell 0 11 3 String("Empty cell evaluates to 0, not an error → returns 0, not the fallback.") None s10
+cell 0 11 5 String("X1") None s6
+cell 0 11 6 Number(10.0) None s6
+cell 0 12 0 String("DANGER: it hides ALL errors, even typos") None s6
+cell 0 12 1 String("=IFERROR(SUMM(G4:G7), \"\")") None s8
+cell 0 12 2 String("masked!") Some("=IFERROR(SUMM(G4:G7), \"masked!\")") s9
+cell 0 12 3 String("SUMM is a typo (#NAME?). IFERROR silently swallows it — a real bug gets hidden. Wrap only the risky part.") None s10
+cell 0 12 5 String("X2") None s6
+cell 0 12 6 Number(20.0) None s6
+cell 0 13 0 String("Use IFNA to catch ONLY #N/A") None s6
+cell 0 13 1 String("=IFNA(SUMM(G4:G7), \"\")") None s8
+cell 0 13 2 Error(Name) Some("=IFNA(SUMM(G4:G7), \"hidden\")") s9
+cell 0 13 3 String("IFNA ignores the typo and still shows #NAME? — safer than IFERROR when you only expect lookup misses.") None s10
+cell 0 13 5 String("X3") None s6
+cell 0 13 6 Number(30.0) None s6
+cell 0 14 0 String("Nested fallback chain (try, then try, then default)") None s6
+cell 0 14 1 String("=IFERROR(VLOOKUP(\"X9\",F12:G14,2,0), IFERROR(VLOOKUP(\"X2\",F12:G14,2,0), \"none\"))") None s8
+cell 0 14 2 Number(20.0) Some("=IFERROR(VLOOKUP(\"X9\",F12:G14,2,FALSE), IFERROR(VLOOKUP(\"X2\",F12:G14,2,FALSE), \"none\"))") s9
+cell 0 14 3 String("First lookup fails, so it falls to the second (finds X2 → 20). Add more nests for longer fallback chains.") None s10
+cell 0 15 0 String("The fallback can itself be an error") None s6
+cell 0 15 1 String("=IFERROR(G5/H5, G6/H7)") None s8
+cell 0 15 2 Error(Div0) Some("=IFERROR(G5/H5, G6/H7)") s9
+cell 0 15 3 String("Both 250/0 and 80/0 are #DIV/0!. IFERROR does NOT re-check the fallback — whatever it is, is returned as-is.") None s10
+cell 0 16 0 String("3. EVERY ERROR TYPE IFERROR CATCHES") None s2
+cell 0 16 1 Empty None s7
+cell 0 16 2 Empty None s7
+cell 0 16 3 Empty None s11
+style 12 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 192, g: 0, b: 0 }) }, fill: Some(Color { r: 221, g: 235, b: 247 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 16 4 String("(raw)") None s12
+cell 0 17 0 String("#DIV/0!  divide by zero") None s6
+cell 0 17 1 String("=IFERROR(1/0, \"caught\")") None s8
+cell 0 17 2 String("caught") Some("=IFERROR(1/0, \"caught\")") s9
+cell 0 17 3 String("Raw error shown next →") None s10
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 192, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 4 Error(Div0) Some("=1/0") s13
+cell 0 18 0 String("#N/A  value not available") None s6
+cell 0 18 1 String("=IFERROR(NA(), \"caught\")") None s8
+cell 0 18 2 String("caught") Some("=IFERROR(NA(), \"caught\")") s9
+cell 0 18 3 String("Raw error shown next →") None s10
+cell 0 18 4 Error(Na) Some("=NA()") s13
+cell 0 19 0 String("#NAME?  unrecognized name/typo") None s6
+cell 0 19 1 String("=IFERROR(XYZ(1), \"caught\")") None s8
+cell 0 19 2 String("caught") Some("=IFERROR(XYZ(1), \"caught\")") s9
+cell 0 19 3 String("Raw error shown next →") None s10
+cell 0 19 4 Error(Name) Some("=XYZ(1)") s13
+cell 0 20 0 String("#VALUE!  wrong argument type") None s6
+cell 0 20 1 String("=IFERROR(\"a\"+1, \"caught\")") None s8
+cell 0 20 2 String("caught") Some("=IFERROR(\"a\"+1, \"caught\")") s9
+cell 0 20 3 String("Raw error shown next →") None s10
+cell 0 20 4 Error(Value) Some("=\"a\"+1") s13
+cell 0 21 0 String("#REF!  invalid cell reference") None s6
+cell 0 21 1 String("=IFERROR(OFFSET(A1,-1,0), \"caught\")") None s8
+cell 0 21 2 String("caught") Some("=IFERROR(OFFSET(A1,-1,0), \"caught\")") s9
+cell 0 21 3 String("Raw error shown next →") None s10
+cell 0 21 4 Error(Ref) Some("=OFFSET(A1,-1,0)") s13
+cell 0 22 0 String("#NUM!  invalid number") None s6
+cell 0 22 1 String("=IFERROR(SQRT(-1), \"caught\")") None s8
+cell 0 22 2 String("caught") Some("=IFERROR(SQRT(-1), \"caught\")") s9
+cell 0 22 3 String("Raw error shown next →") None s10
+cell 0 22 4 Error(Num) Some("=SQRT(-1)") s13
+cell 0 23 1 Empty None s8
+cell 0 23 2 Empty None s9
+cell 0 23 3 Empty None s10
+cell 0 23 4 Empty None s13
+cell 0 24 0 String("4. ARRAYS & RANGES") None s2
+cell 0 24 1 Empty None s7
+cell 0 24 2 Empty None s7
+cell 0 24 3 Empty None s11
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 68, g: 68, b: 68 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 25 0 String("IFERROR works element-by-element: it tests each item in the array/range and replaces ONLY the ones that error. In modern Excel the result spills automatically; in legacy Excel you must press Ctrl+Shift+Enter.") None s14
+cell 0 25 3 Empty None s10
+cell 0 26 0 String("Element-wise over a range (spills down 4 rows ↓)") None s6
+cell 0 26 1 String("=IFERROR(G4:G7/H4:H7, \"n/a\")") None s8
+cell 0 26 2 Number(20.0) Some("=IFERROR(G4:G7/H4:H7, \"n/a\")") s9
+cell 0 26 3 String("100/5=20, 250/0→n/a, 80/8=10, 60/0→n/a. Each cell checked independently.") None s10
+cell 0 27 2 String("n/a") None s6
+cell 0 27 3 Empty None s10
+cell 0 28 2 Number(10.0) None s6
+cell 0 28 3 Empty None s10
+cell 0 29 2 String("n/a") None s6
+cell 0 29 3 Empty None s10
+cell 0 30 0 String("Aggregate while ignoring errors (the classic trick)") None s6
+cell 0 30 1 String("=SUM(IFERROR(G4:G7/H4:H7, 0))") None s8
+cell 0 30 2 Number(30.0) Some("=SUM(IFERROR(G4:G7/H4:H7, 0))") s9
+cell 0 30 3 String("Errors become 0, then SUM adds the rest: 20+0+10+0 = 30. Lets you total a column that contains errors.") None s10
+cell 0 31 0 String("Array constants also work element-wise (spills ↓)") None s6
+cell 0 31 1 String("=IFERROR({10;20;30}/{2;0;5}, \"x\")") None s8
+cell 0 31 2 Number(5.0) Some("=IFERROR({10;20;30}/{2;0;5}, \"x\")") s9
+cell 0 31 3 String("5, then 20/0→x, then 6. A single value_if_error is broadcast to every failing element.") None s10
+cell 0 32 2 String("x") None s6
+cell 0 33 2 Number(6.0) None s6
+cell 0 35 0 String("5. value_if_error AS AN ARRAY OR RANGE") None s2
+cell 0 35 1 Empty None s7
+cell 0 35 2 Empty None s7
+cell 0 35 3 Empty None s7
+style 15 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 36 0 String("Fallback is a range → the WHOLE range is returned when value errors") None s15
+style 16 Style { font: Font { name: Some("Consolas"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 36 1 String("=IFERROR(NA(), G12:G14)") None s16
+style 17 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 36 2 Number(10.0) Some("=IFERROR(NA(), G12:G14)") s17
+cell 0 36 3 String("value is a single #N/A, so the entire fallback range G12:G14 is returned and spills down 3 rows (10, 20, 30).") None s15
+cell 0 37 2 Number(20.0) None s6
+cell 0 38 2 Number(30.0) None s6
+cell 0 39 0 String("Fallback is a range, but value is OK → only the single good value is returned (no spill)") None s15
+cell 0 39 1 String("=IFERROR(7, G12:G14)") None s16
+cell 0 39 2 Number(7.0) Some("=IFERROR(7, G12:G14)") s17
+cell 0 39 3 String("No error, so IFERROR returns just 7. The fallback's 3×1 shape is ignored — unlike the error case above, nothing spills.") None s15
+cell 0 42 0 String("6. BOTH ARGUMENTS ARE ARRAYS (same size → paired)") None s2
+cell 0 42 1 Empty None s7
+cell 0 42 2 Empty None s7
+cell 0 42 3 Empty None s7
+cell 0 43 0 String("Both arrays the same size → matched element-by-element") None s15
+cell 0 43 1 String("=IFERROR(G4:G7/H4:H7, F4:F7)") None s16
+cell 0 43 2 Number(20.0) Some("=IFERROR(G4:G7/H4:H7, F4:F7)") s17
+cell 0 43 3 String("Each failing element pulls the SAME-position fallback: row 2 → \"Banana\", row 4 → \"Date\". Good values (20, 10) pass through unchanged.") None s15
+cell 0 44 2 String("Banana") None s6
+cell 0 45 2 Number(10.0) None s6
+cell 0 46 2 String("Date") None s6
+cell 0 47 0 String("7. DIFFERENT DIMENSIONS (broadcasting)") None s2
+cell 0 47 1 Empty None s7
+cell 0 47 2 Empty None s7
+cell 0 47 3 Empty None s7
+cell 0 48 0 String("Fallback SHORTER than value → leftover error positions become #N/A") None s15
+cell 0 48 1 String("=IFERROR(G4:G7/H4:H7, G12:G13)") None s16
+cell 0 48 2 Number(20.0) Some("=IFERROR(G4:G7/H4:H7, G12:G13)") s17
+cell 0 48 3 String("value is 4×1 but fallback only 2×1. Row 2 error → 20; row 4 error has no matching fallback element → #N/A. Sizes should match.") None s15
+cell 0 49 2 Number(20.0) None s6
+cell 0 50 2 Number(10.0) None s6
+cell 0 51 2 Error(Na) None s6
+cell 0 52 0 String("Column value × row fallback → broadcasts into a 2-D grid") None s15
+cell 0 52 1 String("=IFERROR({1;0;2}/{0;0;0}, {7,8})") None s16
+cell 0 52 2 Number(7.0) Some("=IFERROR({1;0;2}/{0;0;0}, {7,8})") s17
+cell 0 52 3 Number(8.0) None s6
+cell 0 52 5 String("value is 3×1 (all #DIV/0!), fallback is 1×2 → they broadcast to a 3×2 block (spills into C:D); every error is filled from the fallback row (7, 8).") None s15
+cell 0 53 2 Number(7.0) None s6
+cell 0 53 3 Number(8.0) None s6
+cell 0 54 2 Number(7.0) None s6
+cell 0 54 3 Number(8.0) None s6

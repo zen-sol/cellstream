@@ -1,0 +1,221 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/COVARIANCE.xlsx
+---
+property title None
+property subject None
+property author Some("openpyxl")
+property keywords None
+property description None
+property last_modified_by Some("Elsa Minsut")
+property created Some(Timestamp { seconds: 1779200157 })
+property modified Some(Timestamp { seconds: 1784576112 })
+sheet 0 COVARIANCE.P COVARIANCE.S Visible
+width 0 0..=1 132
+width 0 2..=3 102
+width 0 4 308
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("array1") None s0
+cell 0 0 1 String("array2") None s0
+cell 0 0 2 String("COVARIANCE.P") None s0
+cell 0 0 3 String("COVARIANCE.S") None s0
+cell 0 0 4 String("NOTES") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("Direct arguments") None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 Number(5.2) Some("=COVARIANCE.P({3,2,4,5,6},{9,7,12,15,17})") s2
+cell 0 2 3 Number(6.5) Some("=COVARIANCE.S({3,2,4,5,6},{9,7,12,15,17})") s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 4 String("Documentation example: COV.P=5.2, COV.S=6.5") None s3
+cell 0 3 2 Number(2.0) Some("=COVARIANCE.P({1,2,3,4,5},{1,2,3,4,5})") s2
+cell 0 3 3 Number(2.5) Some("=COVARIANCE.S({1,2,3,4,5},{1,2,3,4,5})") s2
+cell 0 3 4 String("Perfect positive: COV = VAR (positive)") None s3
+cell 0 4 2 Number(-2.0) Some("=COVARIANCE.P({1,2,3,4,5},{5,4,3,2,1})") s2
+cell 0 4 3 Number(-2.5) Some("=COVARIANCE.S({1,2,3,4,5},{5,4,3,2,1})") s2
+cell 0 4 4 String("Perfect negative: COV = −VAR (negative)") None s3
+cell 0 5 2 Number(0.0) Some("=COVARIANCE.P({-2,-1,0,1,2},{4,1,0,1,4})") s2
+cell 0 5 3 Number(0.0) Some("=COVARIANCE.S({-2,-1,0,1,2},{4,1,0,1,4})") s2
+cell 0 5 4 String("Orthogonal (quadratic): covariance = 0") None s3
+cell 0 6 2 Number(0.0) Some("=COVARIANCE.P({0,0,0,0,0},{1,2,3,4,5})") s2
+cell 0 6 3 Number(0.0) Some("=COVARIANCE.S({0,0,0,0,0},{1,2,3,4,5})") s2
+cell 0 6 4 String("array1 all zeros: covariance = 0") None s3
+cell 0 7 2 Number(0.0) Some("=COVARIANCE.P({1,2,3,4,5},{3,3,3,3,3})") s2
+cell 0 7 3 Number(0.0) Some("=COVARIANCE.S({1,2,3,4,5},{3,3,3,3,3})") s2
+cell 0 7 4 String("array2 constant: covariance = 0") None s3
+cell 0 8 2 Number(0.0) Some("=COVARIANCE.P({3,3,3,3,3},{3,3,3,3,3})") s2
+cell 0 8 3 Number(0.0) Some("=COVARIANCE.S({3,3,3,3,3},{3,3,3,3,3})") s2
+cell 0 8 4 String("Both constant: covariance = 0") None s3
+cell 0 9 2 Number(1.0) Some("=COVARIANCE.P({1,3},{2,4})") s2
+cell 0 9 3 Number(2.0) Some("=COVARIANCE.S({1,3},{2,4})") s2
+cell 0 9 4 String("n=2: COV.P=1.0, COV.S=2.0") None s3
+cell 0 10 2 Number(-8.0) Some("=COVARIANCE.P({-5,-3,-1,1,3},{5,3,1,-1,-3})") s2
+cell 0 10 3 Number(-10.0) Some("=COVARIANCE.S({-5,-3,-1,1,3},{5,3,1,-1,-3})") s2
+cell 0 10 4 String("Negative covariance, symmetric data") None s3
+cell 0 11 2 Number(16.5) Some("=COVARIANCE.P({1,2,3,4,5,6,7,8,9,10},{2,4,6,8,10,12,14,16,18,20})") s2
+cell 0 11 3 Number(18.333333333333332) Some("=COVARIANCE.S({1,2,3,4,5,6,7,8,9,10},{2,4,6,8,10,12,14,16,18,20})") s2
+cell 0 11 4 String("n=10, perfect linear: COV.P=16.5, COV.S=18.333") None s3
+cell 0 12 2 Number(0.006666666666666665) Some("=COVARIANCE.P({0.1,0.2,0.3},{0.4,0.5,0.6})") s2
+cell 0 12 3 Number(0.009999999999999998) Some("=COVARIANCE.S({0.1,0.2,0.3},{0.4,0.5,0.6})") s2
+cell 0 12 4 String("Decimal values") None s3
+cell 0 13 2 Number(666666666666.6666) Some("=COVARIANCE.P({1000000,2000000,3000000},{1000000,2000000,3000000})") s2
+cell 0 13 3 Number(1000000000000.0) Some("=COVARIANCE.S({1000000,2000000,3000000},{1000000,2000000,3000000})") s2
+cell 0 13 4 String("Very large values") None s3
+cell 0 14 2 Number(6.666666666666668e-13) Some("=COVARIANCE.P({0.000001,0.000002,0.000003},{0.000001,0.000002,0.000003})") s2
+cell 0 14 3 Number(1.0000000000000002e-12) Some("=COVARIANCE.S({0.000001,0.000002,0.000003},{0.000001,0.000002,0.000003})") s2
+cell 0 14 4 String("Very small values") None s3
+cell 0 15 2 Number(0.0) Some("=COVARIANCE.P({5},{10})") s2
+cell 0 15 3 Error(Div0) Some("=COVARIANCE.S({5},{10})") s2
+cell 0 15 4 String("n=1: COV.P=0, COV.S→#DIV/0!") None s3
+cell 0 16 2 Error(Na) Some("=COVARIANCE.P({1,2,3},{1,2})") s2
+cell 0 16 3 Error(Na) Some("=COVARIANCE.S({1,2,3},{1,2})") s2
+cell 0 16 4 String("Different lengths → #N/A for both") None s3
+cell 0 17 2 Error(Na) Some("=COVARIANCE.P({1,2},{1,2,3})") s2
+cell 0 17 3 Error(Na) Some("=COVARIANCE.S({1,2},{1,2,3})") s2
+cell 0 17 4 String("Different lengths reversed → #N/A") None s3
+cell 0 18 2 Error(Div0) Some("=COVARIANCE.P({\"a\",\"b\",\"c\"},{1,2,3})") s2
+cell 0 18 3 Error(Div0) Some("=COVARIANCE.S({\"a\",\"b\",\"c\"},{1,2,3})") s2
+cell 0 18 4 String("Text in inline array1 → #VALUE! both") None s3
+cell 0 19 2 Error(Div0) Some("=COVARIANCE.P({1,2,3},{\"x\",\"y\",\"z\"})") s2
+cell 0 19 3 Error(Div0) Some("=COVARIANCE.S({1,2,3},{\"x\",\"y\",\"z\"})") s2
+cell 0 19 4 String("Text in inline array2 → #VALUE! both") None s3
+cell 0 20 2 Number(0.0) Some("=COVARIANCE.P({1},{2})") s2
+cell 0 20 3 Error(Div0) Some("=COVARIANCE.S({1},{2})") s2
+cell 0 20 4 String("Single number arrays") None s3
+cell 0 21 2 String("Cell references") None s1
+cell 0 22 0 Number(1.0) None s3
+cell 0 22 1 Number(4.0) None s3
+cell 0 22 2 Number(-1.04) Some("=COVARIANCE.P(A23:A27,B23:B27)") s2
+cell 0 22 3 Number(-1.3) Some("=COVARIANCE.S(A23:A27,B23:B27)") s2
+cell 0 22 4 String("Old smoke test") None s3
+cell 0 23 0 Number(2.0) None s3
+cell 0 23 1 Number(3.0) None s3
+cell 0 23 2 Empty None s1
+cell 0 24 0 Number(3.0) None s3
+cell 0 24 1 Number(4.0) None s3
+cell 0 24 2 Empty None s1
+cell 0 25 0 Number(-2.0) None s3
+cell 0 25 1 Number(3.0) None s3
+cell 0 25 2 Empty None s1
+cell 0 26 0 Number(3.0) None s3
+cell 0 26 1 Number(-1.0) None s3
+cell 0 26 2 Empty None s1
+cell 0 27 0 Number(3.0) None s3
+cell 0 27 1 Number(9.0) None s3
+cell 0 27 2 Number(5.2) Some("=COVARIANCE.P(A28:A32,B28:B32)") s2
+cell 0 27 3 Number(6.5) Some("=COVARIANCE.S(A28:A32,B28:B32)") s2
+cell 0 27 4 String("Range: doc example → COV.P=5.2, COV.S=6.5") None s3
+cell 0 28 0 Number(2.0) None s3
+cell 0 28 1 Number(7.0) None s3
+cell 0 29 0 Number(4.0) None s3
+cell 0 29 1 Number(12.0) None s3
+cell 0 30 0 Number(5.0) None s3
+cell 0 30 1 Number(15.0) None s3
+cell 0 31 0 Number(6.0) None s3
+cell 0 31 1 Number(17.0) None s3
+cell 0 32 0 Number(1.0) None s3
+cell 0 32 1 Number(1.0) None s3
+cell 0 32 2 Number(2.0) Some("=COVARIANCE.P(A33:A37,B33:B37)") s2
+cell 0 32 3 Number(2.5) Some("=COVARIANCE.S(A33:A37,B33:B37)") s2
+cell 0 32 4 String("Range: identical arrays → positive covariance") None s3
+cell 0 33 0 Number(2.0) None s3
+cell 0 33 1 Number(2.0) None s3
+cell 0 34 0 Number(3.0) None s3
+cell 0 34 1 Number(3.0) None s3
+cell 0 35 0 Number(4.0) None s3
+cell 0 35 1 Number(4.0) None s3
+cell 0 36 0 Number(5.0) None s3
+cell 0 36 1 Number(5.0) None s3
+cell 0 37 0 Number(1.0) None s3
+cell 0 37 1 Number(5.0) None s3
+cell 0 37 2 Number(-2.0) Some("=COVARIANCE.P(A38:A42,B38:B42)") s2
+cell 0 37 3 Number(-2.5) Some("=COVARIANCE.S(A38:A42,B38:B42)") s2
+cell 0 37 4 String("Range: opposite order → negative covariance") None s3
+cell 0 38 0 Number(2.0) None s3
+cell 0 38 1 Number(4.0) None s3
+cell 0 39 0 Number(3.0) None s3
+cell 0 39 1 Number(3.0) None s3
+cell 0 40 0 Number(4.0) None s3
+cell 0 40 1 Number(2.0) None s3
+cell 0 41 0 Number(5.0) None s3
+cell 0 41 1 Number(1.0) None s3
+cell 0 42 0 Number(-2.0) None s3
+cell 0 42 1 Number(4.0) None s3
+cell 0 42 2 Number(0.0) Some("=COVARIANCE.P(A43:A47,B43:B47)") s2
+cell 0 42 3 Number(0.0) Some("=COVARIANCE.S(A43:A47,B43:B47)") s2
+cell 0 42 4 String("Range: orthogonal → covariance = 0") None s3
+cell 0 43 0 Number(-1.0) None s3
+cell 0 43 1 Number(1.0) None s3
+cell 0 44 0 Number(0.0) None s3
+cell 0 44 1 Number(0.0) None s3
+cell 0 45 0 Number(1.0) None s3
+cell 0 45 1 Number(1.0) None s3
+cell 0 46 0 Number(2.0) None s3
+cell 0 46 1 Number(4.0) None s3
+cell 0 47 0 Number(5.0) None s3
+cell 0 47 1 Number(10.0) None s3
+cell 0 47 2 Number(0.0) Some("=COVARIANCE.P(A48:A48,B48:B48)") s2
+cell 0 47 3 Error(Div0) Some("=COVARIANCE.S(A48:A48,B48:B48)") s2
+cell 0 47 4 String("Range: n=1 → COV.P=0, COV.S→#DIV/0!") None s3
+cell 0 48 0 String("a") None s3
+cell 0 48 1 Number(1.0) None s3
+cell 0 48 2 Error(Div0) Some("=COVARIANCE.P(A49:A51,B49:B51)") s2
+cell 0 48 3 Error(Div0) Some("=COVARIANCE.S(A49:A51,B49:B51)") s2
+cell 0 48 4 String("All text in array1: ignored → #DIV/0! both") None s3
+cell 0 49 0 String("b") None s3
+cell 0 49 1 Number(2.0) None s3
+cell 0 50 0 String("c") None s3
+cell 0 50 1 Number(3.0) None s3
+cell 0 51 0 Number(3.0) None s3
+cell 0 51 1 Number(9.0) None s3
+cell 0 51 2 Number(6.5) Some("=COVARIANCE.P(A52:A56,B52:B56)") s2
+cell 0 51 3 Number(8.666666666666666) Some("=COVARIANCE.S(A52:A56,B52:B56)") s2
+cell 0 51 4 String("Booleans in range: ignored by both") None s3
+cell 0 52 0 Number(2.0) None s3
+cell 0 52 1 Number(7.0) None s3
+cell 0 53 0 Bool(true) None s3
+cell 0 53 1 Bool(false) None s3
+cell 0 54 0 Number(5.0) None s3
+cell 0 54 1 Number(15.0) None s3
+cell 0 55 0 Number(6.0) None s3
+cell 0 55 1 Number(17.0) None s3
+cell 0 56 0 Bool(true) None s3
+cell 0 56 1 Number(1.0) None s3
+cell 0 56 2 Error(Div0) Some("=COVARIANCE.P(A57:A59,B57:B59)") s2
+cell 0 56 3 Error(Div0) Some("=COVARIANCE.S(A57:A59,B57:B59)") s2
+cell 0 56 4 String("All booleans in array1: ignored → #DIV/0! both") None s3
+cell 0 57 0 Bool(true) None s3
+cell 0 57 1 Number(2.0) None s3
+cell 0 58 0 Bool(true) None s3
+cell 0 58 1 Number(3.0) None s3
+cell 0 59 0 Number(3.0) None s3
+cell 0 59 1 Number(9.0) None s3
+cell 0 59 2 Number(3.375) Some("=COVARIANCE.P(A60:A64,B60:B64)") s2
+cell 0 59 3 Number(4.5) Some("=COVARIANCE.S(A60:A64,B60:B64)") s2
+cell 0 59 4 String("Empty cells (both): paired empties ignored by both") None s3
+cell 0 61 0 Number(4.0) None s3
+cell 0 61 1 Number(12.0) None s3
+cell 0 62 0 Number(5.0) None s3
+cell 0 62 1 Number(15.0) None s3
+cell 0 63 0 Number(6.0) None s3
+cell 0 63 1 Number(17.0) None s3
+cell 0 64 1 Number(1.0) None s3
+cell 0 64 2 Error(Div0) Some("=COVARIANCE.P(A65:A67,B65:B67)") s2
+cell 0 64 3 Error(Div0) Some("=COVARIANCE.S(A65:A67,B65:B67)") s2
+cell 0 64 4 String("All empty in array1 → #DIV/0! both") None s3
+cell 0 65 1 Number(2.0) None s3
+cell 0 66 1 Number(3.0) None s3
+cell 0 67 0 Number(3.0) None s3
+cell 0 67 1 Number(9.0) None s3
+cell 0 67 2 Error(Div0) Some("=COVARIANCE.P(A68:A72,B68:B72)") s2
+cell 0 67 3 Error(Div0) Some("=COVARIANCE.S(A68:A72,B68:B72)") s2
+cell 0 67 4 String("DIV/0 in array1 range → propagates both") None s3
+cell 0 68 0 Number(2.0) None s3
+cell 0 68 1 Number(7.0) None s3
+cell 0 69 0 Error(Div0) Some("=1/0") s3
+cell 0 69 1 Number(12.0) None s3
+cell 0 70 0 Number(5.0) None s3
+cell 0 70 1 Number(15.0) None s3
+cell 0 71 0 Number(6.0) None s3
+cell 0 71 1 Number(17.0) None s3
+cell 0 72 0 Number(3.0) None s3
+… 92 more lines, 91 Cells, sha256 41d4c829a108cd5223c70aeba9bee9d3b250908c77470f55a1cdfc948c371ae1

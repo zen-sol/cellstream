@@ -1,0 +1,73 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/EMPTY_OPTIONAL_ARGS.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1794388275 })
+property modified Some(Timestamp { seconds: 1794388555 })
+sheet 0 EMPTY_OPTIONAL_ARGS Visible
+width 0 0 303
+width 0 1..=2 82
+style 0 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(5.0) None s0
+cell 0 0 1 String("b") None s0
+cell 0 0 2 Empty None s0
+cell 0 1 0 Number(3.0) None s0
+cell 0 1 1 String("d") None s0
+cell 0 1 2 Empty None s0
+cell 0 2 0 Number(8.0) None s0
+cell 0 2 1 String("a") None s0
+cell 0 2 2 Empty None s0
+cell 0 3 0 Number(1.0) None s0
+cell 0 3 1 String("c") None s0
+cell 0 3 2 Empty None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 4 0 String("label") None s1
+cell 0 4 1 String("formula") None s1
+cell 0 4 2 String("NOTES") None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 5 0 String("Case 1: INDEX(SORT(A1:A4,,-1),1)") None s2
+style 3 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 1 Number(8.0) Some("=INDEX(SORT(A1:A4,,-1),1)") s3
+cell 0 5 2 String("8") None s2
+cell 0 6 0 String("Case 2: INDEX(SORT(A1:A4,,),1)") None s2
+cell 0 6 1 Number(1.0) Some("=INDEX(SORT(A1:A4,,),1)") s3
+cell 0 6 2 String("1") None s2
+cell 0 7 0 String("Case 3: INDEX(SORT(A1:A4,,,),1)") None s2
+cell 0 7 1 Number(1.0) Some("=INDEX(SORT(A1:A4,,,),1)") s3
+cell 0 7 2 String("1") None s2
+cell 0 8 0 String("Case 4: INDEX(SORT(A1:A4,1,1,),1)") None s2
+cell 0 8 1 Number(1.0) Some("=INDEX(SORT(A1:A4,1,1,),1)") s3
+cell 0 8 2 String("1") None s2
+cell 0 9 0 String("Case 5: INDEX(SORT(A1:B4,,-1),1,2)") None s2
+cell 0 9 1 String("a") Some("=INDEX(SORT(A1:B4,,-1),1,2)") s3
+cell 0 9 2 String("a") None s2
+cell 0 10 0 String("Case 6: INDEX(SORT(A1:A4,Z1,-1),1)") None s2
+cell 0 10 1 Error(Value) Some("=INDEX(SORT(A1:A4,Z1,-1),1)") s3
+cell 0 10 2 String("#VALUE!") None s2
+cell 0 11 0 String("Case 7: XMATCH(8,A1:A4,,)") None s2
+cell 0 11 1 Number(3.0) Some("=_xlfn.XMATCH(8,A1:A4,,)") s3
+cell 0 11 2 String("3") None s2
+cell 0 12 0 String("Case 8: XMATCH(8,A1:A4,)") None s2
+cell 0 12 1 Number(3.0) Some("=_xlfn.XMATCH(8,A1:A4,)") s3
+cell 0 12 2 String("3") None s2
+cell 0 13 0 String("Case 9: XMATCH(4,A1:A4,-1,)") None s2
+cell 0 13 1 Number(2.0) Some("=_xlfn.XMATCH(4,A1:A4,-1,)") s3
+cell 0 13 2 String("2") None s2
+cell 0 14 0 String("Case 10: INDEX(SORTBY(A1:A4,A1:A4,),1)") None s2
+cell 0 14 1 Number(1.0) Some("=INDEX(SORTBY(A1:A4,A1:A4,),1)") s3
+cell 0 14 2 String("1") None s2
+cell 0 15 0 String("Case 11: INDEX(SORTBY(A1:A4,A1:A4,,B1:B4,),1)") None s2
+cell 0 15 1 Number(1.0) Some("=INDEX(SORTBY(A1:A4,A1:A4,,B1:B4,),1)") s3
+cell 0 15 2 String("1") None s2
+cell 0 16 0 String("Case 12: INDEX(SORTBY(B1:B4,A1:A4,,B1:B4,-1),1)") None s2
+cell 0 16 1 String("c") Some("=INDEX(SORTBY(B1:B4,A1:A4,,B1:B4,-1),1)") s3
+cell 0 16 2 String("c") None s2
+cell 0 17 0 String("Case 13: ROWS(UNIQUE(A1:A4,,))") None s2
+cell 0 17 1 Number(4.0) Some("=ROWS(UNIQUE(A1:A4,,))") s3
+cell 0 17 2 String("4") None s2

@@ -1,0 +1,70 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/docs/TAN.xlsx
+---
+property title None
+property subject None
+property author Some("Steve Fanning")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1730934627 })
+property modified Some(Timestamp { seconds: 1792237015 })
+sheet 0 TAN Visible
+width 0 0..=1 112
+width 0 2 253
+width 0 3..=5 96
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 226, b: 213 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("angle") None s0
+cell 0 0 1 String("TAN") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 226, b: 213 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("Formula Text") None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-2]\\ #,##0.00;\\-[$€-2]\\ #,##0.00") }
+cell 0 0 5 Empty None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(-4.71238898038469) Some("=-3*PI()/2") s3
+cell 0 1 1 Number(-5441517425873024.0) Some("=TAN(A2)") s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("=TAN(A2)") Some("=FORMULATEXT($B2)") s4
+cell 0 1 5 Empty None s2
+cell 0 2 0 Number(-3.141592653589793) Some("=-PI()") s3
+cell 0 2 1 Number(1.22514845490862e-16) Some("=TAN(A3)") s3
+cell 0 2 2 String("=TAN(A3)") Some("=FORMULATEXT($B3)") s4
+cell 0 2 5 Empty None s2
+cell 0 3 0 Number(-1.5707963267948966) Some("=-PI()/2") s3
+cell 0 3 1 Number(-1.6324552277619072e16) Some("=TAN(A4)") s3
+cell 0 3 2 String("=TAN(A4)") Some("=FORMULATEXT($B4)") s4
+cell 0 4 0 Number(-0.5) None s3
+cell 0 4 1 Number(-0.5463024898437905) Some("=TAN(A5)") s3
+cell 0 4 2 String("=TAN(A5)") Some("=FORMULATEXT($B5)") s4
+cell 0 5 0 Number(0.0) None s3
+cell 0 5 1 Number(0.0) Some("=TAN(A6)") s3
+cell 0 5 2 String("=TAN(A6)") Some("=FORMULATEXT($B6)") s4
+cell 0 6 0 Number(0.5) None s3
+cell 0 6 1 Number(0.5463024898437905) Some("=TAN(A7)") s3
+cell 0 6 2 String("=TAN(A7)") Some("=FORMULATEXT($B7)") s4
+cell 0 7 0 Number(1.5707963267948966) Some("=PI()/2") s3
+cell 0 7 1 Number(1.6324552277619072e16) Some("=TAN(A8)") s3
+cell 0 7 2 String("=TAN(A8)") Some("=FORMULATEXT($B8)") s4
+cell 0 8 0 Number(3.141592653589793) Some("=PI()") s3
+cell 0 8 1 Number(-1.22514845490862e-16) Some("=TAN(A9)") s3
+cell 0 8 2 String("=TAN(A9)") Some("=FORMULATEXT($B9)") s4
+cell 0 9 0 Number(4.71238898038469) Some("=3*PI()/2") s3
+cell 0 9 1 Number(5441517425873024.0) Some("=TAN(A10)") s3
+cell 0 9 2 String("=TAN(A10)") Some("=FORMULATEXT($B10)") s4
+cell 0 10 1 Number(0.17632698070846498) Some("=TAN(10*PI()/180)") s3
+cell 0 10 2 String("=TAN(10*PI()/180)") Some("=FORMULATEXT($B11)") s4
+cell 0 11 2 Empty None s4
+cell 0 12 0 String("Formula") None s0
+cell 0 12 1 String("Formula Text") None s1
+cell 0 12 2 String("Comments") None s1
+cell 0 13 0 Error(Num) Some("=TAN(SQRT(-1))") s3
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"£\"#,##0.00;[Red]\\-\"£\"#,##0.00") }
+cell 0 13 1 String("=TAN(SQRT(-1))") Some("=FORMULATEXT($A14)") s5
+cell 0 13 2 String("Example of error propagation.") None s4
+cell 0 14 0 Error(Value) Some("=TAN(\"str\")") s3
+cell 0 14 1 String("=TAN(\"str\")") Some("=FORMULATEXT($A15)") s5
+cell 0 14 2 String("Unable to convert angle argument to a number.") None s4
+cell 0 15 0 Error(Div0) Some("=TAN(10/0)") s3
+cell 0 15 1 String("=TAN(10/0)") Some("=FORMULATEXT($A16)") s5
+cell 0 15 2 String("Input causes a #DIV/0! error.") None s4

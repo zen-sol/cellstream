@@ -1,0 +1,52 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/TEXT/TEXTBEFORE_TEXTAFTER_issue_1728.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1794567662 })
+property modified Some(Timestamp { seconds: 1794567933 })
+sheet 0 TEXTAFTER_TEXTBEFORE Visible
+width 0 0 233
+width 0 1..=2 105
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("label") None s0
+cell 0 0 1 String("formula") None s0
+cell 0 0 2 String("NOTES") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 String("TEXTAFTER default") None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 String("a-b-c") Some("=TEXTAFTER(\"a-b-c\",\"\")") s2
+style 3 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 2 String("a-b-c") None s3
+cell 0 2 0 String("TEXTAFTER instance 2") None s1
+cell 0 2 1 String("a-b-c") Some("=TEXTAFTER(\"a-b-c\",\"\",2)") s2
+cell 0 2 2 String("a-b-c") None s3
+cell 0 3 0 String("TEXTAFTER instance 100") None s1
+cell 0 3 1 String("a-b-c") Some("=TEXTAFTER(\"a-b-c\",\"\",100)") s2
+cell 0 3 2 String("a-b-c") None s3
+cell 0 4 0 String("TEXTAFTER instance -1 (length)") None s1
+cell 0 4 1 Number(0.0) Some("=LEN(TEXTAFTER(\"a-b-c\",\"\",-1))") s2
+cell 0 4 2 String("0") None s3
+cell 0 5 0 String("TEXTAFTER instance 0") None s1
+cell 0 5 1 Error(Value) Some("=TEXTAFTER(\"a-b-c\",\"\",0)") s2
+cell 0 5 2 String("#VALUE!") None s3
+cell 0 6 0 String("TEXTAFTER empty text (length)") None s1
+cell 0 6 1 Number(0.0) Some("=LEN(TEXTAFTER(\"\",\"\"))") s2
+cell 0 6 2 String("0") None s3
+cell 0 7 0 String("TEXTBEFORE default (length)") None s1
+cell 0 7 1 Number(0.0) Some("=LEN(TEXTBEFORE(\"a-b-c\",\"\"))") s2
+cell 0 7 2 String("0") None s3
+cell 0 8 0 String("TEXTBEFORE instance -1") None s1
+cell 0 8 1 String("a-b-c") Some("=TEXTBEFORE(\"a-b-c\",\"\",-1)") s2
+cell 0 8 2 String("a-b-c") None s3
+cell 0 9 0 String("TEXTBEFORE instance -100") None s1
+cell 0 9 1 String("a-b-c") Some("=TEXTBEFORE(\"a-b-c\",\"\",-100)") s2
+cell 0 9 2 String("a-b-c") None s3
+cell 0 10 0 String("TEXTBEFORE instance 0") None s1
+cell 0 10 1 Error(Value) Some("=TEXTBEFORE(\"a-b-c\",\"\",0)") s2
+cell 0 10 2 String("#VALUE!") None s3

@@ -1,0 +1,30 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/percentage.xlsx
+---
+property title None
+property subject None
+property author Some("Diarmuid Glynn")
+property keywords None
+property description None
+property last_modified_by None
+property created Some(Timestamp { seconds: 1678837268 })
+property modified None
+sheet 0 Sheet1 Visible
+width 0 0 101
+width 0 1 85
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(123.45) None s0
+cell 0 0 1 Number(124.45) Some("=A1+1") s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00_);[Red]\\(\"$\"#,##0.00\\)") }
+cell 0 1 0 Number(90.5) None s1
+cell 0 1 1 Number(181.0) Some("=A2*2") s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+cell 0 2 0 Number(0.06) None s2
+cell 0 2 1 Number(0.03) Some("=A3*50%") s2
+cell 0 3 0 String("abc") None s0
+cell 0 3 1 String("abcpqr") Some("=A4&\"pqr\"") s0
+cell 0 4 0 String("2020-Jan-30") None s0
+cell 0 4 1 String("2020-Jan-30") Some("=A5") s0
+cell 0 5 0 Bool(true) None s0
+cell 0 5 1 Bool(true) Some("=A6") s0

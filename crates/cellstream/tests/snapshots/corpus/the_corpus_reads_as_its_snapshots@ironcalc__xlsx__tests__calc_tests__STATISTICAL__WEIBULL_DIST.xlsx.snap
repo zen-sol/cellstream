@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/WEIBULL_DIST.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1764025341 })
+property modified Some(Timestamp { seconds: 1764025426 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("x") None s0
+cell 0 0 1 String("alpha") None s0
+cell 0 0 2 String("beta") None s0
+cell 0 0 3 String("cumulative") None s0
+cell 0 1 0 Number(0.8) None s0
+cell 0 1 1 Number(1.0) None s0
+cell 0 1 2 Number(9.0) None s0
+cell 0 1 3 Bool(true) None s0
+cell 0 1 4 Number(0.08505277126996899) Some("=WEIBULL.DIST(A2,B2,C2,D2)") s0
+cell 0 2 0 Number(0.4) None s0
+cell 0 2 1 Number(1.0) None s0
+cell 0 2 2 Number(9.0) None s0
+cell 0 2 3 Bool(false) None s0
+cell 0 2 4 Number(0.10628097101144768) Some("=WEIBULL.DIST(A3,B3,C3,D3)") s0

@@ -1,0 +1,106 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/FINANCIAL/NPV_issue_1838.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1796116905 })
+property modified Some(Timestamp { seconds: 1796116986 })
+sheet 0 NPV Visible
+width 0 0 152
+width 0 1 54
+width 0 2 49
+style 0 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("value 1") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 Number(1.0) None s1
+cell 0 0 2 Empty None s0
+cell 0 1 0 String("value 2") None s0
+cell 0 1 1 Number(2.0) None s1
+cell 0 1 2 Empty None s0
+cell 0 2 0 String("value 3") None s0
+cell 0 2 1 Number(3.0) None s1
+cell 0 2 2 Empty None s0
+cell 0 3 0 String("text") None s0
+cell 0 3 1 String("text") None s1
+cell 0 3 2 Empty None s0
+cell 0 4 0 String("empty") None s0
+cell 0 4 1 Empty None s1
+cell 0 4 2 Empty None s0
+cell 0 5 0 String("error #N/A") None s0
+cell 0 5 1 Error(Na) Some("=NA()") s1
+cell 0 5 2 Empty None s0
+cell 0 6 0 String("rate -1") None s0
+cell 0 6 1 Number(-1.0) None s1
+cell 0 6 2 Empty None s0
+cell 0 7 0 Empty None s0
+cell 0 7 1 Empty None s0
+cell 0 7 2 Empty None s0
+style 2 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 8 0 String("label") None s2
+cell 0 8 1 String("formula") None s2
+cell 0 8 2 String("NOTES") None s2
+cell 0 9 0 String("rate -1, single value") None s0
+style 3 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00_);[Red]\\(\"$\"#,##0.00\\)") }
+cell 0 9 1 Error(Div0) Some("=NPV(-1,1)") s3
+style 4 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 9 2 String("#DIV/0!") None s4
+cell 0 10 0 String("rate -1, zero value") None s0
+cell 0 10 1 Error(Div0) Some("=NPV(-1,0)") s3
+cell 0 10 2 String("#DIV/0!") None s4
+cell 0 11 0 String("rate -1, two values") None s0
+cell 0 11 1 Error(Div0) Some("=NPV(-1,1,2)") s3
+cell 0 11 2 String("#DIV/0!") None s4
+cell 0 12 0 String("rate -1, range B1:B3") None s0
+cell 0 12 1 Error(Div0) Some("=NPV(-1,B1:B3)") s3
+cell 0 12 2 String("#DIV/0!") None s4
+cell 0 13 0 String("rate from cell B7 (-1), range") None s0
+cell 0 13 1 Error(Div0) Some("=NPV(B7,B1:B3)") s3
+cell 0 13 2 String("#DIV/0!") None s4
+cell 0 14 0 String("rate -1, text cell") None s0
+cell 0 14 1 Error(Div0) Some("=NPV(-1,B4)") s3
+cell 0 14 2 String("#DIV/0!") None s4
+cell 0 15 0 String("rate -1, empty cell") None s0
+cell 0 15 1 Error(Div0) Some("=NPV(-1,B5)") s3
+cell 0 15 2 String("#DIV/0!") None s4
+cell 0 16 0 String("rate -1, text + empty range") None s0
+cell 0 16 1 Error(Div0) Some("=NPV(-1,B4:B5)") s3
+cell 0 16 2 String("#DIV/0!") None s4
+cell 0 17 0 String("ISERROR wrapper") None s0
+style 5 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 17 1 Bool(true) Some("=ISERROR(NPV(-1,1))") s5
+cell 0 17 2 String("TRUE") None s4
+cell 0 18 0 String("ERROR.TYPE wrapper") None s0
+cell 0 18 1 Number(2.0) Some("=ERROR.TYPE(NPV(-1,1))") s5
+cell 0 18 2 String("2") None s4
+cell 0 19 0 String("IFERROR wrapper") None s0
+cell 0 19 1 String("x") Some("=IFERROR(NPV(-1,1),\"x\")") s5
+cell 0 19 2 String("x") None s4
+cell 0 20 0 String("rate -1, #N/A cell") None s0
+cell 0 20 1 Error(Na) Some("=NPV(-1,B6)") s3
+cell 0 20 2 String("#N/A") None s4
+cell 0 21 0 String("rate -1, range + NA()") None s0
+cell 0 21 1 Error(Na) Some("=NPV(-1,B1:B3,NA())") s3
+cell 0 21 2 String("#N/A") None s4
+cell 0 22 0 String("rate -1, 1/0 value") None s0
+cell 0 22 1 Error(Div0) Some("=NPV(-1,1/0)") s3
+cell 0 22 2 String("#DIV/0!") None s4
+cell 0 23 0 String("rate NA()") None s0
+cell 0 23 1 Error(Na) Some("=NPV(NA(),1)") s3
+cell 0 23 2 String("#N/A") None s4
+cell 0 24 0 String("rate -2, two values") None s0
+cell 0 24 1 Number(1.0) Some("=NPV(-2,1,2)") s3
+cell 0 24 2 String("$1.00") None s4
+cell 0 25 0 String("rate -1.5, two values") None s0
+cell 0 25 1 Number(6.0) Some("=NPV(-1.5,1,2)") s3
+cell 0 25 2 String("$6.00") None s4
+cell 0 26 0 String("rate 0, two values") None s0
+cell 0 26 1 Number(3.0) Some("=NPV(0,1,2)") s3
+cell 0 26 2 String("$3.00") None s4
+cell 0 27 0 String("rate 0.1, range B1:B3") None s0
+cell 0 27 1 Number(4.815927873779113) Some("=NPV(0.1,B1:B3)") s3
+cell 0 27 2 String("$4.82") None s4

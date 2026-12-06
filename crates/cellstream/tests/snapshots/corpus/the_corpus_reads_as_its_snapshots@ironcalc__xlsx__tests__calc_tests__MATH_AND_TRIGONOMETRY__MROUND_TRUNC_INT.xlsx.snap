@@ -1,0 +1,228 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MROUND_TRUNC_INT.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1433528240 })
+property modified Some(Timestamp { seconds: 1764615109 })
+sheet 0 MROUND Visible
+width 0 2 116
+width 0 3 237
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Number") None s0
+cell 0 0 1 String("Multiple") None s0
+cell 0 0 2 String("MROUND") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 3 String("NOTES") None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(10.0) None s2
+cell 0 1 1 Number(3.0) None s2
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 1 2 Number(9.0) Some("=MROUND(A2,B2)") s3
+cell 0 2 0 Number(11.0) None s2
+cell 0 2 1 Number(3.0) None s2
+cell 0 2 2 Number(12.0) Some("=MROUND(A3,B3)") s3
+cell 0 3 0 Number(13.0) None s2
+cell 0 3 1 Number(3.0) None s2
+cell 0 3 2 Number(12.0) Some("=MROUND(A4,B4)") s3
+cell 0 4 0 Number(10.0) None s2
+cell 0 4 1 Number(5.0) None s2
+cell 0 4 2 Number(10.0) Some("=MROUND(A5,B5)") s3
+cell 0 5 0 Number(7.5) None s2
+cell 0 5 1 Number(5.0) None s2
+cell 0 5 2 Number(10.0) Some("=MROUND(A6,B6)") s3
+cell 0 6 0 Number(-7.5) None s2
+cell 0 6 1 Number(5.0) None s2
+cell 0 6 2 Error(Num) Some("=MROUND(A7,B7)") s3
+cell 0 6 3 String("Dividend/divisor different signs") None s2
+cell 0 7 0 Number(-7.5) None s2
+cell 0 7 1 Number(-5.0) None s2
+cell 0 7 2 Number(-10.0) Some("=MROUND(A8,B8)") s3
+cell 0 8 0 Number(7.5) None s2
+cell 0 8 1 Number(-5.0) None s2
+cell 0 8 2 Error(Num) Some("=MROUND(A9,B9)") s3
+cell 0 8 3 String("Dividend/divisor different signs") None s2
+cell 0 9 0 Number(0.0) None s2
+cell 0 9 1 Number(0.0) None s2
+cell 0 9 2 Number(0.0) Some("=MROUND(A10,B10)") s3
+cell 0 9 3 String("Both zero") None s2
+cell 0 10 0 Number(0.0) None s2
+cell 0 10 1 Number(5.0) None s2
+cell 0 10 2 Number(0.0) Some("=MROUND(A11,B11)") s3
+cell 0 11 0 Number(5.0) None s2
+cell 0 11 1 Number(0.0) None s2
+cell 0 11 2 Number(0.0) Some("=MROUND(A12,B12)") s3
+cell 0 12 0 Number(10.2) None s2
+cell 0 12 1 Number(0.5) None s2
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0") }
+cell 0 12 2 Number(10.0) Some("=MROUND(A13,B13)") s4
+cell 0 13 0 Number(10.3) None s2
+cell 0 13 1 Number(0.5) None s2
+cell 0 13 2 Number(10.5) Some("=MROUND(A14,B14)") s3
+cell 0 14 0 Number(2.675) None s2
+cell 0 14 1 Number(0.01) None s2
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 14 2 Number(2.68) Some("=MROUND(A15,B15)") s5
+cell 0 15 0 Number(1.23456789) None s2
+cell 0 15 1 Number(0.0001) None s2
+style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000") }
+cell 0 15 2 Number(1.2346000000000001) Some("=MROUND(A16,B16)") s6
+cell 0 16 0 Number(123456789.0) None s2
+cell 0 16 1 Number(1000.0) None s2
+cell 0 16 2 Number(123457000.0) Some("=MROUND(A17,B17)") s3
+cell 0 17 0 Number(9999999999999.0) None s2
+cell 0 17 1 Number(10.0) None s2
+cell 0 17 2 Number(10000000000000.0) Some("=MROUND(A18,B18)") s3
+cell 0 18 0 Number(0.00037) None s2
+cell 0 18 1 Number(0.0001) None s2
+cell 0 18 2 Number(0.0004) Some("=MROUND(A19,B19)") s6
+cell 0 19 0 Number(-0.00037) None s2
+cell 0 19 1 Number(0.0001) None s2
+cell 0 19 2 Error(Num) Some("=MROUND(A20,B20)") s3
+cell 0 19 3 String("Dividend/divisor different signs") None s2
+cell 0 20 0 String("8") Some("=\"8\"") s2
+cell 0 20 1 Number(2.0) None s2
+cell 0 20 2 Number(8.0) Some("=MROUND(A21,B21)") s3
+cell 0 20 3 String("Coerced text numbers to numeric") None s2
+cell 0 21 0 Number(2.0) None s2
+cell 0 21 1 String("8") Some("=\"8\"") s2
+cell 0 21 2 Number(0.0) Some("=MROUND(A22,B22)") s3
+cell 0 21 3 String("Coerced text numbers to numeric") None s2
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 242, b: 202 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 22 0 String(" 10 ") Some("=\" 10 \"") s7
+cell 0 22 1 Number(3.0) None s7
+style 8 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 255, g: 242, b: 202 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 0 22 2 Number(9.0) Some("=MROUND(A23,B23)") s8
+cell 0 22 3 String("Coerced text numbers to numeric") None s7
+cell 0 23 0 String("\"eight\"") None s2
+cell 0 23 1 Number(2.0) None s2
+cell 0 23 2 Error(Value) Some("=MROUND(A24,B24)") s3
+cell 0 23 3 String("Non-numeric string") None s2
+cell 0 24 0 String("") Some("=\"\"") s2
+cell 0 24 1 Number(3.0) None s2
+cell 0 24 2 Error(Value) Some("=MROUND(A25,B25)") s3
+cell 0 24 3 String("Empty string not a number") None s2
+cell 0 25 0 String("0") Some("=\"0\"") s2
+cell 0 25 1 String("5") Some("=\"5\"") s2
+cell 0 25 2 Number(0.0) Some("=MROUND(A26,B26)") s3
+cell 0 25 3 String("Both coercible text numbers") None s2
+cell 0 26 0 String("@") Some("=\"@\"") s2
+cell 0 26 1 Number(5.0) None s2
+cell 0 26 2 Error(Value) Some("=MROUND(A27,B27)") s3
+cell 0 26 3 String("Symbol fails coercion") None s2
+cell 0 27 0 String("#REF!") Some("=\"#REF!\"") s2
+cell 0 27 1 Number(5.0) None s2
+cell 0 27 2 Error(Value) Some("=MROUND(A28,B28)") s3
+cell 0 27 3 String("Error literal stays error") None s2
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 0 28 0 Date(Date { year: 2024, month: 1, day: 10 }) Some("=DATE(2024,1,10)") s9
+cell 0 28 1 Number(1.0) None s2
+cell 0 28 2 Number(45301.0) Some("=MROUND(A29,B29)") s3
+cell 0 28 3 String("Rounds to nearest day serial") None s2
+cell 0 29 0 Date(Date { year: 2024, month: 1, day: 10 }) Some("=DATE(2024,1,10)") s9
+cell 0 29 1 Number(7.0) None s2
+cell 0 29 2 Number(45304.0) Some("=MROUND(A30,B30)") s3
+cell 0 30 0 String("2024-01-10") Some("=\"2024-01-10\"") s7
+cell 0 30 1 Number(7.0) None s7
+cell 0 30 2 Number(45304.0) Some("=MROUND(A31,B31)") s8
+cell 0 30 3 String("Coerced text date") None s7
+cell 0 31 0 String(" 2024-01-10 ") Some("=\" 2024-01-10 \"") s2
+cell 0 31 1 Number(7.0) None s2
+cell 0 31 2 Error(Value) Some("=MROUND(A32,B32)") s3
+cell 0 31 3 String("Coerced text date") None s2
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm AM/PM") }
+cell 0 32 0 Duration(Duration { micros: 9000000000 }) Some("=TIME(2,30,0)") s10
+cell 0 32 1 Number(0.25) None s2
+cell 0 32 2 Number(0.0) Some("=MROUND(A33,B33)") s5
+cell 0 33 0 Empty None s7
+cell 0 33 1 Number(5.0) None s7
+cell 0 33 2 Error(Na) Some("=MROUND(,B34)") s8
+cell 0 33 3 String("Blank argument") None s7
+cell 0 34 1 Number(5.0) None s2
+cell 0 34 2 Number(0.0) Some("=MROUND(A35,B35)") s3
+cell 0 34 3 String("Empty cell") None s2
+cell 0 35 0 Empty None s7
+cell 0 35 1 Empty None s7
+cell 0 35 2 Error(Na) Some("=MROUND(A36, )") s8
+cell 0 35 3 String("Empty cells") None s7
+cell 0 36 0 String("") Some("=\"\"") s2
+cell 0 36 1 String("") Some("=\"\"") s2
+cell 0 36 2 Error(Value) Some("=MROUND(A37,B37)") s3
+cell 0 36 3 String("Both blank") None s2
+cell 0 37 0 Number(0.0) None s2
+cell 0 37 1 String("") Some("=\"\"") s2
+cell 0 37 2 Error(Value) Some("=MROUND(A38,B38)") s3
+cell 0 37 3 String("Invalid multiple") None s2
+cell 0 38 0 Error(Div0) Some("=1/0") s9
+cell 0 38 1 Number(5.0) None s2
+cell 0 38 2 Error(Div0) Some("=MROUND(A39,B39)") s3
+cell 0 38 3 String("Correct Error propagation") None s2
+cell 0 39 0 Number(5.0) None s2
+cell 0 39 1 Error(Div0) Some("=1/0") s9
+cell 0 39 2 Error(Div0) Some("=MROUND(A40,B40)") s3
+cell 0 39 3 String("Correct Error propagation") None s2
+cell 0 40 0 Error(Na) Some("=NA()") s2
+cell 0 40 1 Number(5.0) None s2
+cell 0 40 2 Error(Na) Some("=MROUND(A41,B41)") s3
+cell 0 40 3 String("Correct Error propagation") None s2
+cell 0 41 0 Number(5.0) None s2
+cell 0 41 1 Error(Na) Some("=NA()") s2
+cell 0 41 2 Error(Na) Some("=MROUND(A42,B42)") s3
+cell 0 41 3 String("Correct Error propagation") None s2
+cell 0 42 0 Error(Num) Some("=SQRT(-1)") s2
+cell 0 42 1 Number(5.0) None s2
+cell 0 42 2 Error(Num) Some("=MROUND(A43,B43)") s3
+cell 0 42 3 String("Correct Error propagation") None s2
+cell 0 43 0 Number(5.0) None s2
+cell 0 43 1 Error(Num) Some("=SQRT(-1)") s2
+cell 0 43 2 Error(Num) Some("=MROUND(A44,B44)") s3
+cell 0 43 3 String("Correct Error propagation") None s2
+cell 0 44 0 Error(Value) Some("=\"x\"+1") s2
+cell 0 44 1 Number(5.0) None s2
+cell 0 44 2 Error(Value) Some("=MROUND(A45,B45)") s3
+cell 0 44 3 String("Correct Error propagation") None s2
+cell 0 45 0 Number(5.0) None s2
+cell 0 45 1 Error(Value) Some("=\"x\"+1") s2
+cell 0 45 2 Error(Value) Some("=MROUND(A46,B46)") s3
+cell 0 45 3 String("Correct Error propagation") None s2
+cell 0 46 0 Number(10.0) None s2
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 46 1 Number(1e-100) None s11
+cell 0 46 2 Number(10.0) Some("=MROUND(A47,B47)") s3
+cell 0 46 3 String("Extreme small multiple") None s2
+cell 0 47 0 Number(1e100) None s11
+cell 0 47 1 Number(1e50) None s11
+cell 0 47 2 Number(1e100) Some("=MROUND(A48,B48)") s3
+cell 0 47 3 String("Extremely large values") None s2
+cell 0 48 0 Number(1.0) Some("=H:H") s2
+cell 0 48 1 Number(2.0) None s2
+cell 0 48 2 Number(2.0) Some("=MROUND(A49,B49)") s3
+cell 0 48 3 String("Implicit intersection") None s2
+cell 0 48 7 Number(1.0) None s2
+cell 0 49 0 Number(2.0) None s2
+cell 0 49 1 Number(2.0) Some("=H:H") s2
+cell 0 49 2 Number(2.0) Some("=MROUND(A50,B50)") s3
+cell 0 49 3 String("Implicit intersection") None s2
+cell 0 49 7 Number(2.0) None s2
+cell 0 50 0 Bool(true) None s7
+cell 0 50 1 Number(2.0) None s7
+cell 0 50 2 Error(Value) Some("=MROUND(A51,B51)") s8
+cell 0 50 3 Empty None s7
+cell 0 50 7 Number(3.0) None s2
+cell 0 51 0 Number(2.0) None s7
+cell 0 51 1 Bool(true) None s7
+cell 0 51 2 Error(Value) Some("=MROUND(A52,B52)") s8
+cell 0 51 3 Empty None s7
+cell 0 51 7 Number(4.0) None s2
+cell 0 52 0 Bool(false) None s7
+cell 0 52 1 Number(2.0) None s7
+cell 0 52 2 Error(Value) Some("=MROUND(A53,B53)") s8
+cell 0 52 3 Empty None s7
+cell 0 52 7 Number(5.0) None s2
+cell 0 53 0 Number(2.0) None s7
+… 397 more lines, 387 Cells, sha256 08918e2903633889706d7cb5af2053854976a1501e684c983f8b41783ef95d55

@@ -1,0 +1,34 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/INDEX.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1781253606 })
+property modified Some(Timestamp { seconds: 1781254059 })
+sheet 0 INDEX Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 Number(2.0) Some("=INDEX({1,2,3},2)") s0
+cell 0 3 0 Number(1.0) Some("=INDEX({1,2,3,4},,)") s0
+cell 0 3 1 Number(2.0) None s0
+cell 0 3 2 Number(3.0) None s0
+cell 0 3 3 Number(4.0) None s0
+cell 0 5 0 Number(1.0) Some("=INDEX({1,2;3,4},,1)") s0
+cell 0 6 0 Number(3.0) None s0
+cell 0 8 0 Number(1.0) Some("=INDEX({1,2,3;4,5,6},0,1)") s0
+cell 0 8 2 Error(Value) Some("=INDEX({1,2,3;4,5,6},-1,1)") s0
+cell 0 8 4 Number(1.0) Some("=INDEX({1,2,3;4,5,6},1)") s0
+cell 0 8 5 Number(2.0) None s0
+cell 0 8 6 Number(3.0) None s0
+cell 0 9 0 Number(4.0) None s0
+cell 0 13 4 String("3") Some("=INDEX(TEXTSPLIT(\"1,2,3,4,5,6\",\",\"),3)") s0
+cell 0 13 6 String("2") Some("=INDEX(TEXTSPLIT(\"1,2,3;4,5,6\", \",\", \";\"),1,2)") s0
+cell 0 14 1 String("b") Some("=INDEX({1,2,3,4,5;\"a\",\"b\",\"c\",\"d\",\"e\";121,122,123,124,125},2,2)") s0
+cell 0 17 4 Number(1.0) Some("=INDEX({1,2,3},1,0,1)") s0
+cell 0 17 5 Number(2.0) None s0
+cell 0 17 6 Number(3.0) None s0
+cell 0 19 4 Error(Ref) Some("=INDEX({1,2,3},1,0,2)") s0

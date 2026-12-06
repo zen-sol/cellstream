@@ -1,0 +1,119 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOGICAL/IFS.xlsx
+---
+property title None
+property subject None
+property author Some("")
+property keywords None
+property description None
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1433528240 })
+property modified Some(Timestamp { seconds: 1617712690 })
+sheet 0 Sheet1 Visible
+width 0 1 102
+width 0 2 97
+width 0 6 88
+width 0 13 111
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("logical") None s0
+cell 0 0 1 String("value if true") None s0
+cell 0 0 2 String("=IFS(A:A,B:B)") None s0
+cell 0 0 3 Empty None s0
+cell 0 0 4 Empty None s0
+cell 0 0 5 String("logical2") None s0
+cell 0 0 6 String("value2 if true") None s0
+cell 0 0 7 Empty None s0
+cell 0 0 8 Empty None s0
+cell 0 0 9 Empty None s0
+cell 0 0 10 Empty None s0
+cell 0 0 11 Empty None s0
+cell 0 0 12 Empty None s0
+cell 0 0 13 String("With a default") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Bool(true) None s1
+cell 0 1 1 Number(1.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 Number(1.0) Some("=IFS(A2,B2)") s2
+cell 0 1 5 Bool(true) None s1
+cell 0 1 6 Number(2.0) None s1
+cell 0 1 7 Number(1.0) Some("=IFS(A2,B2,F2,G2)") s2
+cell 0 1 13 Number(1.0) Some("=IFS(A2,B2,F2,G2,TRUE,\"-\")") s2
+cell 0 2 0 Number(1.0) None s1
+cell 0 2 1 Number(3.0) None s1
+cell 0 2 2 Number(3.0) Some("=IFS(A3,B3)") s2
+cell 0 2 5 Bool(false) None s1
+cell 0 2 6 Number(5.0) None s1
+cell 0 2 7 Number(3.0) Some("=IFS(A3,B3,F3,G3)") s2
+cell 0 2 13 Number(3.0) Some("=IFS(A3,B3,F3,G3,TRUE,\"-\")") s2
+cell 0 3 0 Bool(false) None s1
+cell 0 3 1 Number(1.0) None s1
+cell 0 3 2 Error(Na) Some("=IFS(A4,B4)") s2
+cell 0 3 5 Bool(true) None s1
+cell 0 3 6 Number(7.0) None s1
+cell 0 3 7 Number(7.0) Some("=IFS(A4,B4,F4,G4)") s2
+cell 0 3 13 Number(7.0) Some("=IFS(A4,B4,F4,G4,TRUE,\"-\")") s2
+cell 0 4 0 Number(0.0) None s1
+cell 0 4 1 Number(12.0) None s1
+cell 0 4 2 Error(Na) Some("=IFS(A5,B5)") s2
+cell 0 4 5 Number(1.0) None s1
+cell 0 4 6 Number(-13.0) None s1
+cell 0 4 7 Number(-13.0) Some("=IFS(A5,B5,F5,G5)") s2
+cell 0 4 13 Number(-13.0) Some("=IFS(A5,B5,F5,G5,TRUE,\"-\")") s2
+cell 0 5 0 String("1") None s1
+cell 0 5 1 Number(34.0) None s1
+cell 0 5 2 Error(Value) Some("=IFS(A6,B6)") s2
+cell 0 5 5 Bool(true) None s1
+cell 0 5 6 Number(12.0) None s1
+cell 0 5 7 Error(Value) Some("=IFS(A6,B6,F6,G6)") s2
+cell 0 5 13 Error(Value) Some("=IFS(A6,B6,F6,G6,TRUE,\"-\")") s2
+cell 0 6 0 String("world") None s1
+cell 0 6 1 Number(1.0) None s1
+cell 0 6 2 Error(Value) Some("=IFS(A7,B7)") s2
+cell 0 6 5 Bool(true) None s1
+cell 0 6 6 Number(5.0) None s1
+cell 0 6 7 Error(Value) Some("=IFS(A7,B7,F7,G7)") s2
+cell 0 6 13 Error(Value) Some("=IFS(A7,B7,F7,G7,TRUE,\"-\")") s2
+cell 0 7 0 Error(Na) Some("=NA()") s1
+cell 0 7 2 Error(Na) Some("=IFS(A8,B8)") s2
+cell 0 7 5 Error(Div0) Some("=1/0") s1
+cell 0 7 6 Number(5.0) None s1
+cell 0 7 7 Error(Na) Some("=IFS(A8,B8,F8,G8)") s2
+cell 0 7 13 Error(Na) Some("=IFS(A8,B8,F8,G8,TRUE,\"-\")") s2
+cell 0 8 1 Number(3.0) None s1
+cell 0 8 2 Error(Na) Some("=IFS(A9,B9)") s2
+cell 0 8 7 Error(Na) Some("=IFS(A9,B9,F9,G9)") s2
+cell 0 8 13 String("-") Some("=IFS(A9,B9,F9,G9,TRUE,\"-\")") s2
+cell 0 9 0 Bool(true) None s1
+cell 0 9 1 Number(1.0) None s1
+cell 0 9 2 Number(1.0) Some("=IFS(A10,B10)") s2
+cell 0 9 5 Error(Div0) Some("=1/0") s1
+cell 0 9 6 Number(3.0) None s1
+cell 0 9 7 Number(1.0) Some("=IFS(A10,B10,F10,G10)") s2
+cell 0 9 8 String("<= lazy evaluation. Second argument is an error") None s1
+cell 0 9 13 Number(1.0) Some("=IFS(A10,B10,F10,G10,TRUE,\"-\")") s2
+cell 0 10 0 Bool(true) None s1
+cell 0 10 1 Number(1.0) None s1
+cell 0 10 2 Number(1.0) Some("=IFS(A11,B11)") s2
+cell 0 10 7 Number(1.0) Some("=IFS(A11,B11,F11,G11)") s2
+cell 0 10 13 Number(1.0) Some("=IFS(A11,B11,F11,G11,TRUE,\"-\")") s2
+cell 0 11 0 Bool(false) None s1
+cell 0 11 1 String("whatever") None s1
+cell 0 11 2 Error(Na) Some("=IFS(A12,B12)") s2
+cell 0 11 5 String("1") None s1
+cell 0 11 6 Number(7.0) None s1
+cell 0 11 7 Error(Value) Some("=IFS(A12,B12,F12,G12)") s2
+cell 0 11 13 Error(Value) Some("=IFS(A12,B12,F12,G12,TRUE,\"-\")") s2
+cell 0 12 0 Bool(false) None s1
+cell 0 12 2 Error(Na) Some("=IFS(A13,B13)") s2
+cell 0 12 5 Number(0.0) None s1
+cell 0 12 6 Number(7.0) None s1
+cell 0 12 7 Error(Na) Some("=IFS(A13,B13,F13,G13)") s2
+cell 0 12 13 String("-") Some("=IFS(A13,B13,F13,G13,TRUE,\"-\")") s2
+cell 0 13 2 Error(Na) Some("=IFS(A14,B14)") s2
+cell 0 13 5 Bool(false) None s1
+cell 0 13 7 Error(Na) Some("=IFS(A14,B14,F14,G14)") s2
+cell 0 13 13 String("-") Some("=IFS(A14,B14,F14,G14,TRUE,\"-\")") s2
+cell 0 14 2 Error(Na) Some("=IFS(A15,B15)") s2
+cell 0 14 7 Error(Na) Some("=IFS(A15,B15,F15,G15)") s2
+cell 0 14 13 String("-") Some("=IFS(A15,B15,F15,G15,TRUE,\"-\")") s2

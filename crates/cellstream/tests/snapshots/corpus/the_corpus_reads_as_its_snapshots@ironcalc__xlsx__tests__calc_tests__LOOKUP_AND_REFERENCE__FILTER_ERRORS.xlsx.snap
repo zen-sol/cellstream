@@ -1,0 +1,43 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/FILTER_ERRORS.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1779553075 })
+property modified Some(Timestamp { seconds: 1779913793 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1.0) None s0
+cell 0 0 2 Number(4.0) Some("=FILTER(A1:A4,  A1:A4>3)") s0
+cell 0 0 4 Error(Calc) Some("=FILTER(A1:A4,A1:A4>10)") s0
+cell 0 0 6 Number(3.0) None s0
+cell 0 0 7 String("yes") None s0
+cell 0 0 9 Error(Value) Some("=FILTER(G1:G3,H1:H3)") s0
+cell 0 1 0 Number(2.0) None s0
+cell 0 1 6 Number(5.0) None s0
+cell 0 1 7 Number(1.0) None s0
+cell 0 2 0 Number(3.0) None s0
+cell 0 2 6 Number(7.0) None s0
+cell 0 2 7 Number(1.0) None s0
+cell 0 3 0 Number(4.0) None s0
+cell 0 8 0 String("a") None s0
+cell 0 8 1 String("Finance") None s0
+cell 0 8 2 String("HR") None s0
+cell 0 8 4 String("a") Some("=FILTER(A9:A12,(B9:B12=\"Finance\")+(C9:C12=\"HR\"))") s0
+cell 0 8 5 String("a") Some("=FILTER(A9:A12,(B9:B12=\"Finance\")*(C9:C12=\"HR\"))") s0
+cell 0 9 0 String("b") None s0
+cell 0 9 1 String("Calc") None s0
+cell 0 9 2 String("HR") None s0
+cell 0 9 4 String("b") None s0
+cell 0 10 0 String("c") None s0
+cell 0 10 1 String("Finance") None s0
+cell 0 10 2 String("Calc") None s0
+cell 0 10 4 String("c") None s0
+cell 0 11 0 String("d") None s0
+cell 0 11 1 String("Calc") None s0
+cell 0 11 2 String("Calc") None s0

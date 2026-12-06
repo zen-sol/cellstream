@@ -1,0 +1,142 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/docs/ERFC-PRECISE.xlsx
+---
+property title None
+property subject None
+property author Some("Steve Fanning")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1736244161 })
+property modified Some(Timestamp { seconds: 1792237141 })
+sheet 0 ERFC.PRECISE Visible
+width 0 0 155
+width 0 1 166
+width 0 2 135
+width 0 3 164
+width 0 4 49
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 226, b: 213 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("X") None s0
+cell 0 0 1 String("ERFC.PRECISE(X)") None s0
+cell 0 0 2 String("Formula Text") None s0
+cell 0 0 3 String("WolframAlpha Value") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(-5.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000000000000000") }
+cell 0 1 1 Number(1.9999999999984626) Some("=ERFC.PRECISE($A2)") s2
+cell 0 1 2 String("=ERFC.PRECISE($A2)") Some("=FORMULATEXT($B2)") s1
+cell 0 1 3 Number(1.99999999999846) None s2
+cell 0 2 0 Number(-4.5) Some("=A2+0.5") s1
+cell 0 2 1 Number(1.999999999803384) Some("=ERFC.PRECISE($A3)") s2
+cell 0 2 2 String("=ERFC.PRECISE($A3)") Some("=FORMULATEXT($B3)") s1
+cell 0 2 3 Number(1.99999999980338) None s2
+cell 0 3 0 Number(-4.0) Some("=A3+0.5") s1
+cell 0 3 1 Number(1.999999984582742) Some("=ERFC.PRECISE($A4)") s2
+cell 0 3 2 String("=ERFC.PRECISE($A4)") Some("=FORMULATEXT($B4)") s1
+cell 0 3 3 Number(1.99999998458274) None s2
+cell 0 4 0 Number(-3.5) Some("=A4+0.5") s1
+cell 0 4 1 Number(1.9999992569016276) Some("=ERFC.PRECISE($A5)") s2
+cell 0 4 2 String("=ERFC.PRECISE($A5)") Some("=FORMULATEXT($B5)") s1
+cell 0 4 3 Number(1.99999925690162) None s2
+cell 0 5 0 Number(-3.0) Some("=A5+0.5") s1
+cell 0 5 1 Number(1.9999779095030015) Some("=ERFC.PRECISE($A6)") s2
+cell 0 5 2 String("=ERFC.PRECISE($A6)") Some("=FORMULATEXT($B6)") s1
+cell 0 5 3 Number(1.999977909503) None s2
+cell 0 6 0 Number(-2.5) Some("=A6+0.5") s1
+cell 0 6 1 Number(1.999593047982555) Some("=ERFC.PRECISE($A7)") s2
+cell 0 6 2 String("=ERFC.PRECISE($A7)") Some("=FORMULATEXT($B7)") s1
+cell 0 6 3 Number(1.99959304798255) None s2
+cell 0 7 0 Number(-2.0) Some("=A7+0.5") s1
+cell 0 7 1 Number(1.9953222650189528) Some("=ERFC.PRECISE($A8)") s2
+cell 0 7 2 String("=ERFC.PRECISE($A8)") Some("=FORMULATEXT($B8)") s1
+cell 0 7 3 Number(1.995322265019) None s2
+cell 0 8 0 Number(-1.5) Some("=A8+0.5") s1
+cell 0 8 1 Number(1.9661051464753108) Some("=ERFC.PRECISE($A9)") s2
+cell 0 8 2 String("=ERFC.PRECISE($A9)") Some("=FORMULATEXT($B9)") s1
+cell 0 8 3 Number(1.96610514647531) None s2
+cell 0 9 0 Number(-1.0) Some("=A9+0.5") s1
+cell 0 9 1 Number(1.8427007929497148) Some("=ERFC.PRECISE($A10)") s2
+cell 0 9 2 String("=ERFC.PRECISE($A10)") Some("=FORMULATEXT($B10)") s1
+cell 0 9 3 Number(1.84270079294971) None s2
+cell 0 10 0 Number(-0.5) Some("=A10+0.5") s1
+cell 0 10 1 Number(1.5204998778130465) Some("=ERFC.PRECISE($A11)") s2
+cell 0 10 2 String("=ERFC.PRECISE($A11)") Some("=FORMULATEXT($B11)") s1
+cell 0 10 3 Number(1.520499877813) None s2
+cell 0 11 0 Number(0.0) Some("=A11+0.5") s1
+cell 0 11 1 Number(1.0) Some("=ERFC.PRECISE($A12)") s2
+cell 0 11 2 String("=ERFC.PRECISE($A12)") Some("=FORMULATEXT($B12)") s1
+cell 0 11 3 Number(1.0) None s2
+cell 0 12 0 Number(0.5) Some("=A12+0.5") s1
+cell 0 12 1 Number(0.4795001221869535) Some("=ERFC.PRECISE($A13)") s2
+cell 0 12 2 String("=ERFC.PRECISE($A13)") Some("=FORMULATEXT($B13)") s1
+cell 0 12 3 Number(0.479500122186953) None s2
+cell 0 13 0 Number(1.0) Some("=A13+0.5") s1
+cell 0 13 1 Number(0.15729920705028513) Some("=ERFC.PRECISE($A14)") s2
+cell 0 13 2 String("=ERFC.PRECISE($A14)") Some("=FORMULATEXT($B14)") s1
+cell 0 13 3 Number(0.157299207050285) None s2
+cell 0 14 0 Number(1.5) Some("=A14+0.5") s1
+cell 0 14 1 Number(0.03389485352468927) Some("=ERFC.PRECISE($A15)") s2
+cell 0 14 2 String("=ERFC.PRECISE($A15)") Some("=FORMULATEXT($B15)") s1
+cell 0 14 3 Number(0.0338948535246892) None s2
+cell 0 15 0 Number(2.0) Some("=A15+0.5") s1
+cell 0 15 1 Number(0.0046777349810472645) Some("=ERFC.PRECISE($A16)") s2
+cell 0 15 2 String("=ERFC.PRECISE($A16)") Some("=FORMULATEXT($B16)") s1
+cell 0 15 3 Number(0.00467773498104726) None s2
+cell 0 16 0 Number(2.5) Some("=A16+0.5") s1
+cell 0 16 1 Number(0.00040695201744495886) Some("=ERFC.PRECISE($A17)") s2
+cell 0 16 2 String("=ERFC.PRECISE($A17)") Some("=FORMULATEXT($B17)") s1
+cell 0 16 3 Number(0.000406952017444959) None s2
+cell 0 17 0 Number(3.0) Some("=A17+0.5") s1
+cell 0 17 1 Number(2.209049699858544e-5) Some("=ERFC.PRECISE($A18)") s2
+cell 0 17 2 String("=ERFC.PRECISE($A18)") Some("=FORMULATEXT($B18)") s1
+cell 0 17 3 Number(2.20904969985854e-5) None s2
+cell 0 18 0 Number(3.5) Some("=A18+0.5") s1
+cell 0 18 1 Number(7.430983723414129e-7) Some("=ERFC.PRECISE($A19)") s2
+cell 0 18 2 String("=ERFC.PRECISE($A19)") Some("=FORMULATEXT($B19)") s1
+cell 0 18 3 Number(7.43098372341412e-7) None s2
+cell 0 19 0 Number(4.0) Some("=A19+0.5") s1
+cell 0 19 1 Number(1.5417257900280017e-8) Some("=ERFC.PRECISE($A20)") s2
+cell 0 19 2 String("=ERFC.PRECISE($A20)") Some("=FORMULATEXT($B20)") s1
+cell 0 19 3 Number(1.541725790028e-8) None s2
+cell 0 20 0 Number(4.5) Some("=A20+0.5") s1
+cell 0 20 1 Number(1.9661604415428865e-10) Some("=ERFC.PRECISE($A21)") s2
+cell 0 20 2 String("=ERFC.PRECISE($A21)") Some("=FORMULATEXT($B21)") s1
+cell 0 20 3 Number(1.96616044154288e-10) None s2
+cell 0 21 0 Number(5.0) Some("=A21+0.5") s1
+cell 0 21 1 Number(1.537459794428034e-12) Some("=ERFC.PRECISE($A22)") s2
+cell 0 21 2 String("=ERFC.PRECISE($A22)") Some("=FORMULATEXT($B22)") s1
+cell 0 21 3 Number(1.537459794428e-12) None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000000000000000") }
+cell 0 23 2 Empty None s3
+cell 0 24 0 String("X") None s0
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 226, b: 213 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 24 1 String("Formula Text") None s4
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 226, b: 213 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000000000000000") }
+cell 0 24 2 Empty None s5
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 251, g: 226, b: 213 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 24 3 Empty None s6
+cell 0 25 0 Number(0.887537083981715) Some("=ERFC.PRECISE(0.1)") s2
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 25 1 String("=ERFC.PRECISE(0.1)") Some("=FORMULATEXT(A26)") s7
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000000000000000") }
+cell 0 25 2 Empty None s8
+cell 0 26 0 Number(1.112462916018285) Some("=ERFC.PRECISE(-0.1)") s2
+cell 0 26 1 String("=ERFC.PRECISE(-0.1)") Some("=FORMULATEXT(A27)") s7
+cell 0 26 2 Empty None s8
+cell 0 27 1 Empty None s7
+cell 0 27 2 Empty None s7
+cell 0 28 0 String("Formula") None s0
+cell 0 28 1 String("Formula Text") None s4
+cell 0 28 2 String("Comments") None s4
+cell 0 28 3 Empty None s6
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 29 0 Error(Num) Some("=ERFC.PRECISE(SQRT(-1))") s9
+cell 0 29 1 String("=ERFC.PRECISE(SQRT(-1))") Some("=FORMULATEXT(A30)") s7
+cell 0 29 2 String("Example of error propagation.") None s7
+cell 0 30 0 Error(Value) Some("=ERFC.PRECISE(\"str\")") s9
+cell 0 30 1 String("=ERFC.PRECISE(\"str\")") Some("=FORMULATEXT(A31)") s7
+cell 0 30 2 String("Unable to convert argument to a number.") None s7
+cell 0 31 0 Error(Div0) Some("=ERFC.PRECISE(10/0)") s9
+cell 0 31 1 String("=ERFC.PRECISE(10/0)") Some("=FORMULATEXT(A32)") s7
+cell 0 31 2 String("Input causes a #DIV/0! error.") None s7

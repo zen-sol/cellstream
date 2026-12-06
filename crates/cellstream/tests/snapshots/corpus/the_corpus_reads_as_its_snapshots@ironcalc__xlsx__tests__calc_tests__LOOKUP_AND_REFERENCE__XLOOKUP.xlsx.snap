@@ -1,0 +1,225 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/XLOOKUP.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1615382269 })
+property modified Some(Timestamp { seconds: 1632566264 })
+sheet 0 Errors Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Country") None s0
+cell 0 0 1 String("Prefix") None s0
+cell 0 0 11 String("a") None s0
+cell 0 0 12 Number(1.0) None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 237, g: 125, b: 49 }) }, fill: Some(Color { r: 237, g: 237, b: 237 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 13 Number(6.0) Some("=XLOOKUP(,L:L,M:M,,1,2)") s1
+cell 0 0 14 String("Target is the empty argument") None s0
+cell 0 1 0 String("China") None s0
+cell 0 1 1 String("+84") None s0
+cell 0 1 4 String("India") None s0
+cell 0 1 5 String("+99") Some("=XLOOKUP(E2,A:A,B:B)") s1
+cell 0 1 11 String("b") None s0
+cell 0 1 12 Number(2.0) None s0
+cell 0 2 0 String("India") None s0
+cell 0 2 1 String("+99") None s0
+cell 0 2 7 Error(Value) Some("=XLOOKUP(E2,A:A,TRUE)") s1
+cell 0 2 8 Error(Value) Some("=XLOOKUP(E2,A:A,3)") s1
+cell 0 2 11 String("c") None s0
+cell 0 2 12 Number(3.0) None s0
+cell 0 3 0 String("Spain") None s0
+cell 0 3 1 String("+34") None s0
+cell 0 3 7 Empty None s1
+cell 0 3 8 Empty None s1
+cell 0 3 11 String("d") None s0
+cell 0 3 12 Number(4.0) None s0
+cell 0 4 7 Error(Value) Some("=XLOOKUP(E2,A:A,B:B,,12)") s1
+cell 0 4 8 Error(Value) Some("=XLOOKUP(E2,A:A,B:B,,-2)") s1
+cell 0 4 11 String("e") None s0
+cell 0 4 12 Number(5.0) None s0
+cell 0 5 7 Error(Value) Some("=XLOOKUP(E2,A:A,B:B,,12)") s1
+cell 0 5 8 String("+99") Some("=XLOOKUP(E2,A:A,B:B,,,TRUE)") s1
+cell 0 5 12 Number(6.0) None s0
+cell 0 6 0 String("Lookup array and return array of diferent sizes") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 0 7 3 Empty None s2
+cell 0 8 0 Number(1.0) None s0
+cell 0 8 1 String("a") None s0
+cell 0 8 2 String("x") None s0
+cell 0 8 3 Error(Value) Some("=XLOOKUP(1,A9:A12,B9:B11)") s1
+cell 0 9 0 Number(2.0) None s0
+cell 0 9 1 String("b") None s0
+cell 0 9 2 String("y") None s0
+cell 0 10 0 Number(3.0) None s0
+cell 0 10 1 String("c") None s0
+cell 0 10 3 Error(Value) Some("=XLOOKUP(1,A9:B9,A10:C10)") s1
+cell 0 11 0 Number(4.0) None s0
+cell 0 11 1 String("d") None s0
+cell 0 13 0 Number(1.0) None s0
+cell 0 13 1 Number(2.0) None s0
+cell 0 13 3 String("a") None s0
+cell 0 13 4 String("b") None s0
+cell 0 14 0 Number(3.0) None s0
+cell 0 14 1 Number(4.0) None s0
+cell 0 14 3 String("c") None s0
+cell 0 14 4 String("d") None s0
+sheet 1 ExactMatch Visible
+width 1 0 112
+width 1 1 88
+width 1 4 97
+width 1 5 100
+width 1 20 80
+width 1 21 85
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("Linear search") None s3
+cell 1 0 15 String("Open ranges") None s0
+cell 1 0 17 Number(2.0) None s0
+cell 1 0 18 String("a") None s0
+cell 1 0 19 Number(45.0) None s0
+cell 1 0 20 String("qq") Some("=XLOOKUP(T1,R:R,S:S,\"Not found :/\")") s1
+cell 1 0 21 String("qq") Some("=XLOOKUP(T1,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 0 22 Number(1.0) None s0
+cell 1 0 23 String("a") None s0
+cell 1 0 24 String("a") Some("=XLOOKUP(W1,W:W,X:X,,,2)") s1
+cell 1 1 17 Number(3.0) None s0
+cell 1 1 18 String("b") None s0
+cell 1 1 19 Number(19.0) None s0
+cell 1 1 20 String("sff") Some("=XLOOKUP(T2,R:R,S:S,\"Not found :/\")") s1
+cell 1 1 21 String("sff") Some("=XLOOKUP(T2,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 1 22 Number(2.0) None s0
+cell 1 1 23 String("b") None s0
+cell 1 1 24 String("b") Some("=XLOOKUP(W2,W:W,X:X,,,2)") s1
+cell 1 2 0 String("lookup array") None s3
+cell 1 2 1 String("return array") None s3
+cell 1 2 2 Empty None s3
+cell 1 2 3 String("value") None s3
+cell 1 2 4 String("start at the first") None s3
+cell 1 2 5 String("start at the last") None s3
+cell 1 2 6 String("if not found") None s3
+cell 1 2 8 String("SUM") None s3
+cell 1 2 17 Number(4.0) None s0
+cell 1 2 18 String("c") None s0
+cell 1 2 19 Number(3.0) None s0
+cell 1 2 20 String("b") Some("=XLOOKUP(T3,R:R,S:S,\"Not found :/\")") s1
+cell 1 2 21 String("b") Some("=XLOOKUP(T3,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 2 22 Number(3.0) None s0
+cell 1 2 23 String("c") None s0
+cell 1 2 24 String("c") Some("=XLOOKUP(W3,W:W,X:X,,,2)") s1
+cell 1 3 0 Number(2.0) None s0
+cell 1 3 1 String("a") None s0
+cell 1 3 3 Number(2.0) None s0
+cell 1 3 4 String("a") Some("=XLOOKUP(D4,$A$4:$A$8,$B$4:$B$8)") s1
+cell 1 3 5 String("a") Some("=XLOOKUP(D4,$A$4:$A$8,$B$4:$B$8,,,-1)") s1
+cell 1 3 6 String("a") Some("=XLOOKUP(D4,$A$4:$A$8,$B$4:$B$8, \"Not found\")") s1
+cell 1 3 8 String("=SUM(XLOOKUP(E4;B4:B8;A4:A8):XLOOKUP(F7;B4:B8;A4:A8))") None s0
+cell 1 3 17 Number(5.0) None s0
+cell 1 3 18 String("d") None s0
+cell 1 3 19 Number(45.0) None s0
+cell 1 3 20 String("qq") Some("=XLOOKUP(T4,R:R,S:S,\"Not found :/\")") s1
+cell 1 3 21 String("qq") Some("=XLOOKUP(T4,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 3 22 Number(4.0) None s0
+cell 1 3 23 String("d") None s0
+cell 1 3 24 String("d") Some("=XLOOKUP(W4,W:W,X:X,,,2)") s1
+cell 1 4 0 Number(5.0) None s0
+cell 1 4 1 String("b") None s0
+cell 1 4 3 Number(3.0) None s0
+cell 1 4 4 String("e") Some("=XLOOKUP(D5,$A$4:$A$8,$B$4:$B$8)") s1
+cell 1 4 5 String("e") Some("=XLOOKUP(D5,$A$4:$A$8,$B$4:$B$8,,,-1)") s1
+cell 1 4 6 String("e") Some("=XLOOKUP(D5,$A$4:$A$8,$B$4:$B$8, \"Not found\")") s1
+cell 1 4 17 Number(6.0) None s0
+cell 1 4 18 String("f") None s0
+cell 1 4 19 Number(23.0) None s0
+cell 1 4 20 String("dddd") Some("=XLOOKUP(T5,R:R,S:S,\"Not found :/\")") s1
+cell 1 4 21 String("dddd") Some("=XLOOKUP(T5,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 4 22 Number(5.0) None s0
+cell 1 4 23 String("e") None s0
+cell 1 4 24 String("e") Some("=XLOOKUP(W5,W:W,X:X,,,2)") s1
+cell 1 5 0 Number(4.0) None s0
+cell 1 5 1 String("c") None s0
+cell 1 5 3 Number(4.0) None s0
+cell 1 5 4 String("c") Some("=XLOOKUP(D6,$A$4:$A$8,$B$4:$B$8)") s1
+cell 1 5 5 String("c") Some("=XLOOKUP(D6,$A$4:$A$8,$B$4:$B$8,,,-1)") s1
+cell 1 5 6 String("c") Some("=XLOOKUP(D6,$A$4:$A$8,$B$4:$B$8, \"Not found\")") s1
+cell 1 5 17 Number(7.0) None s0
+cell 1 5 18 String("gh") None s0
+cell 1 5 19 Number(5.0) None s0
+cell 1 5 20 String("d") Some("=XLOOKUP(T6,R:R,S:S,\"Not found :/\")") s1
+cell 1 5 21 String("Town") Some("=XLOOKUP(T6,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 5 22 Number(6.0) None s0
+cell 1 5 23 String("f") None s0
+cell 1 5 24 String("f") Some("=XLOOKUP(W6,W:W,X:X,,,2)") s1
+cell 1 6 0 Number(5.0) None s0
+cell 1 6 1 String("d") None s0
+cell 1 6 3 Number(5.0) None s0
+cell 1 6 4 String("b") Some("=XLOOKUP(D7,$A$4:$A$8,$B$4:$B$8)") s1
+cell 1 6 5 String("d") Some("=XLOOKUP(D7,$A$4:$A$8,$B$4:$B$8,,,-1)") s1
+cell 1 6 6 String("b") Some("=XLOOKUP(D7,$A$4:$A$8,$B$4:$B$8, \"Not found\")") s1
+cell 1 6 19 Number(23.0) None s0
+cell 1 6 20 String("dddd") Some("=XLOOKUP(T7,R:R,S:S,\"Not found :/\")") s1
+cell 1 6 21 String("dddd") Some("=XLOOKUP(T7,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 6 22 Number(8.0) None s0
+cell 1 6 23 Number(3.0) None s0
+cell 1 6 24 Number(3.0) Some("=XLOOKUP(W7,W:W,X:X,,,2)") s1
+cell 1 7 0 Number(3.0) None s0
+cell 1 7 1 String("e") None s0
+cell 1 7 3 Number(10.0) None s0
+cell 1 7 4 Error(Na) Some("=XLOOKUP(D8,$A$4:$A$8,$B$4:$B$8)") s1
+cell 1 7 5 Error(Na) Some("=XLOOKUP(D8,$A$4:$A$8,$B$4:$B$8,,,-1)") s1
+cell 1 7 6 String("Not found") Some("=XLOOKUP(D8,$A$4:$A$8,$B$4:$B$8, \"Not found\")") s1
+cell 1 7 18 String("q") None s0
+cell 1 7 19 Number(-23.0) None s0
+cell 1 7 20 String("hola") Some("=XLOOKUP(T8,R:R,S:S,\"Not found :/\")") s1
+cell 1 7 21 String("hola") Some("=XLOOKUP(T8,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 8 3 Number(1.0) None s0
+cell 1 8 4 Error(Na) Some("=XLOOKUP(D9,$A$4:$A$8,$B$4:$B$8)") s1
+cell 1 8 5 Error(Na) Some("=XLOOKUP(D9,$A$4:$A$8,$B$4:$B$8,,,-1)") s1
+cell 1 8 6 String("Not found") Some("=XLOOKUP(D9,$A$4:$A$8,$B$4:$B$8, \"Not found\")") s1
+cell 1 8 18 String("we") None s0
+cell 1 8 19 Number(12344.0) None s0
+cell 1 8 20 String("Not found :/") Some("=XLOOKUP(T9,R:R,S:S,\"Not found :/\")") s1
+cell 1 8 21 String("Not fount :)") Some("=XLOOKUP(T9,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 9 3 Number(2.4) None s0
+cell 1 9 4 Error(Na) Some("=XLOOKUP(D10,$A$4:$A$8,$B$4:$B$8)") s1
+cell 1 9 5 Error(Na) Some("=XLOOKUP(D10,$A$4:$A$8,$B$4:$B$8,,,-1)") s1
+cell 1 9 6 String("Not found") Some("=XLOOKUP(D10,$A$4:$A$8,$B$4:$B$8, \"Not found\")") s1
+cell 1 9 17 Number(45.0) None s0
+cell 1 9 18 String("qq") None s0
+cell 1 9 19 Number(3.0) None s0
+cell 1 9 20 String("b") Some("=XLOOKUP(T10,R:R,S:S,\"Not found :/\")") s1
+cell 1 9 21 String("b") Some("=XLOOKUP(T10,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 10 3 String("qwerty") None s0
+cell 1 10 4 Error(Na) Some("=XLOOKUP(D11,$A$4:$A$8,$B$4:$B$8)") s1
+cell 1 10 5 Error(Na) Some("=XLOOKUP(D11,$A$4:$A$8,$B$4:$B$8,,,-1)") s1
+cell 1 10 6 String("Not found") Some("=XLOOKUP(D11,$A$4:$A$8,$B$4:$B$8, \"Not found\")") s1
+cell 1 10 19 Number(5.0) None s0
+cell 1 10 20 String("d") Some("=XLOOKUP(T11,R:R,S:S,\"Not found :/\")") s1
+cell 1 10 21 String("Town") Some("=XLOOKUP(T11,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 11 20 Number(0.0) Some("=XLOOKUP(T12,R:R,S:S,\"Not found :/\")") s1
+cell 1 11 21 Number(0.0) Some("=XLOOKUP(T12,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 12 17 Number(19.0) None s0
+cell 1 12 18 String("sff") None s0
+cell 1 12 20 Number(0.0) Some("=XLOOKUP(T13,R:R,S:S,\"Not found :/\")") s1
+cell 1 12 21 Number(0.0) Some("=XLOOKUP(T13,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 13 0 String("Binary search") None s3
+cell 1 13 17 Number(23.0) None s0
+cell 1 13 18 String("dddd") None s0
+cell 1 13 20 Number(0.0) Some("=XLOOKUP(T14,R:R,S:S,\"Not found :/\")") s1
+cell 1 13 21 Number(0.0) Some("=XLOOKUP(T14,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 14 20 Number(0.0) Some("=XLOOKUP(T15,R:R,S:S,\"Not found :/\")") s1
+cell 1 14 21 Number(0.0) Some("=XLOOKUP(T15,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 15 20 Number(0.0) Some("=XLOOKUP(T16,R:R,S:S,\"Not found :/\")") s1
+cell 1 15 21 Number(0.0) Some("=XLOOKUP(T16,R:R,S:S,\"Not fount :)\",,-1)") s1
+cell 1 16 0 Number(2.0) None s0
+cell 1 16 1 String("a") None s0
+cell 1 16 3 Number(2.0) None s0
+cell 1 16 4 String("a") Some("=XLOOKUP(D17,$A$17:$A$21,$B$17:$B$21,,,2)") s1
+cell 1 16 5 String("a") Some("=XLOOKUP(D17,$A$17:$A$21,$B$17:$B$21,,,2)") s1
+cell 1 16 8 String("=SUM(XLOOKUP(E17;B17:B21;A17:A21):XLOOKUP(F20;B17:B21;A17:A21))") None s0
+cell 1 16 17 Number(5.0) None s0
+cell 1 16 18 String("Town") None s0
+cell 1 16 20 Number(0.0) Some("=XLOOKUP(T17,R:R,S:S,\"Not found :/\")") s1
+… 952 more lines, 921 Cells, sha256 07c675a207b58e29432c7c43bd4e0a09bd89c9a5d66aeb89bc3f2b6719fd187f

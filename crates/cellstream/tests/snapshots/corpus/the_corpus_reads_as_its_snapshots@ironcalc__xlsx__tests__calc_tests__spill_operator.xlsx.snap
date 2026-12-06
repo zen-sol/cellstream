@@ -1,0 +1,45 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/spill_operator.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("IronCalc User")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1776510995 })
+property modified Some(Timestamp { seconds: 1776857017 })
+sheet 0 Sheet1 Visible
+width 0 4 162
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Array") None s0
+cell 0 0 1 String("Dynamic array") None s0
+cell 0 0 2 String("Array Formula") None s0
+cell 0 0 4 String("Error, because A2 is a number") None s0
+cell 0 0 8 String("This is B2# :)") None s0
+cell 0 1 0 Number(12.0) None s0
+cell 0 1 1 Number(12.0) Some("=A2:A5") s0
+cell 0 1 2 Number(123.0) Some("=123") s0
+cell 0 1 4 Error(Ref) Some("=SUM(A2#)") s0
+cell 0 1 5 Number(1315.0) Some("=SUM(B2#)") s0
+cell 0 1 6 Number(492.0) Some("=SUM(C2#)") s0
+cell 0 1 8 Number(1315.0) Some("=SUM(_xlfn.ANCHORARRAY(OFFSET(A1,1,1)))") s0
+cell 0 1 10 String("Hola") None s0
+cell 0 1 11 String("Hola") Some("=K2:K3") s0
+cell 0 1 12 String("HolaMundo") Some("=CONCAT(L2#)") s0
+cell 0 2 0 Number(24.0) None s0
+cell 0 2 1 Number(24.0) None s0
+cell 0 2 2 Number(123.0) None s0
+cell 0 2 4 String("Error, because C3 is a spill") None s0
+cell 0 2 10 String("Mundo") None s0
+cell 0 2 11 String("Mundo") None s0
+cell 0 3 0 Number(34.0) None s0
+cell 0 3 1 Number(34.0) None s0
+cell 0 3 2 Number(123.0) None s0
+cell 0 3 4 Error(Ref) Some("=SUM(B3#)") s0
+cell 0 4 0 Number(1245.0) None s0
+cell 0 4 1 Number(1245.0) None s0
+cell 0 4 2 Number(123.0) None s0
+cell 0 4 4 String("Error, because there is nothing in there") None s0
+cell 0 5 4 Error(Ref) Some("=SUM(B10#)") s0

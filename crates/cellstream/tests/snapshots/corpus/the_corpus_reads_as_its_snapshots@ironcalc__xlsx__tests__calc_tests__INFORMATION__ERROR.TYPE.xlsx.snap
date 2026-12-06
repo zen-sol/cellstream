@@ -1,0 +1,41 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/INFORMATION/ERROR.TYPE.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1679392574 })
+property modified Some(Timestamp { seconds: 1679396352 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("value") None s0
+cell 0 0 1 String("ERROT.TYPE") None s0
+cell 0 1 0 Error(Div0) Some("=1/0") s0
+cell 0 1 1 Number(2.0) Some("=ERROR.TYPE(A2)") s0
+cell 0 2 0 Error(Value) None s0
+cell 0 2 1 Number(3.0) Some("=ERROR.TYPE(A3)") s0
+cell 0 3 0 Error(Ref) None s0
+cell 0 3 1 Number(4.0) Some("=ERROR.TYPE(A4)") s0
+cell 0 4 0 Error(Name) Some("=nonexistent") s0
+cell 0 4 1 Number(5.0) Some("=ERROR.TYPE(A5)") s0
+cell 0 5 0 Error(Num) None s0
+cell 0 5 1 Number(6.0) Some("=ERROR.TYPE(A6)") s0
+cell 0 6 0 Error(Na) Some("=NA()") s0
+cell 0 6 1 Number(7.0) Some("=ERROR.TYPE(A7)") s0
+cell 0 7 0 Error(Calc) None s0
+cell 0 7 1 Number(14.0) Some("=ERROR.TYPE(A8)") s0
+cell 0 8 0 String("not an error") None s0
+cell 0 8 1 Error(Na) Some("=ERROR.TYPE(A9)") s0
+cell 0 9 0 Number(1.0) None s0
+cell 0 9 1 Error(Na) Some("=ERROR.TYPE(A10)") s0
+cell 0 10 1 Error(Na) Some("=ERROR.TYPE(A11)") s0
+cell 0 11 0 Bool(true) None s0
+cell 0 11 1 Error(Na) Some("=ERROR.TYPE(A12)") s0
+cell 0 12 0 Error(Null) None s0
+cell 0 12 1 Number(1.0) Some("=ERROR.TYPE(A13)") s0
+cell 0 13 0 Error(Spill) None s0
+cell 0 13 1 Number(9.0) Some("=ERROR.TYPE(A14)") s0

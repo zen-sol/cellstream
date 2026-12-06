@@ -1,0 +1,140 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOGICAL/NOT_implicit_array.xlsx
+---
+property title None
+property subject None
+property author Some("Daniel González-Albo Campillo")
+property keywords None
+property description None
+property last_modified_by Some("Daniel González-Albo Campillo")
+property created Some(Timestamp { seconds: 1793027773 })
+property modified Some(Timestamp { seconds: 1793028356 })
+sheet 0 NOT_implicit_array Visible
+style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("logical") None s0
+style 1 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("NOT") None s1
+style 2 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("NOTES") None s2
+cell 0 0 3 String("helper") None s2
+style 3 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Empty None s3
+style 4 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 1 Bool(true) Some("=NOT({0,1})") s4
+style 5 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 2 String("Issue case: @ on horizontal array constant (1x2)") None s5
+cell 0 1 3 Empty None s5
+cell 0 2 0 Empty None s3
+style 6 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 1 Bool(false) Some("=NOT({1,0})") s6
+cell 0 2 2 String("@ on horizontal array constant, first element non-zero") None s5
+cell 0 2 3 Empty None s5
+cell 0 3 0 Empty None s3
+cell 0 3 1 Bool(true) Some("=NOT({0;1})") s6
+cell 0 3 2 String("@ on vertical array constant (2x1)") None s5
+cell 0 3 3 Empty None s5
+cell 0 4 0 Empty None s3
+cell 0 4 1 Bool(true) Some("=NOT({0,1;1,1})") s6
+cell 0 4 2 String("@ on 2-D array constant (2x2)") None s5
+cell 0 4 3 Empty None s5
+cell 0 5 0 Empty None s3
+cell 0 5 1 Bool(false) Some("=NOT({5})") s6
+cell 0 5 2 String("@ on 1x1 array constant") None s5
+cell 0 5 3 Empty None s5
+cell 0 6 0 Empty None s3
+cell 0 6 1 Bool(false) Some("=NOT({TRUE,FALSE})") s6
+cell 0 6 2 String("@ on boolean array constant") None s5
+cell 0 6 3 Empty None s5
+cell 0 7 0 Empty None s3
+cell 0 7 1 Bool(false) Some("=NOT({\"TRUE\",\"x\"})") s6
+cell 0 7 2 String("@ on text array constant, first element \"TRUE\"") None s5
+cell 0 7 3 Empty None s5
+cell 0 8 0 Empty None s3
+cell 0 8 1 Error(Value) Some("=NOT({\"x\",0})") s6
+cell 0 8 2 String("@ on text array constant, first element non-numeric text") None s5
+cell 0 8 3 Empty None s5
+cell 0 9 0 Empty None s3
+cell 0 9 1 Error(Na) Some("=NOT({#N/A,0})") s6
+cell 0 9 2 String("@ on array constant, first element is an error") None s5
+cell 0 9 3 Empty None s5
+cell 0 10 0 Empty None s3
+cell 0 10 1 Bool(true) Some("=NOT({0,#N/A})") s6
+cell 0 10 2 String("@ on array constant, error in second element (ignored)") None s5
+cell 0 10 3 Empty None s5
+cell 0 11 0 Empty None s3
+cell 0 11 1 Bool(true) Some("=@NOT({0,1})") s6
+cell 0 11 2 String("@ applied to the NOT result instead of the argument") None s5
+cell 0 11 3 Empty None s5
+cell 0 12 0 Empty None s3
+cell 0 12 1 Bool(true) Some("=NOT(SEQUENCE(3,1,0))") s6
+cell 0 12 2 String("@ on SEQUENCE result (vertical)") None s5
+cell 0 12 3 Empty None s5
+cell 0 13 0 Empty None s3
+cell 0 13 1 Bool(false) Some("=NOT(SEQUENCE(1,3,1))") s6
+cell 0 13 2 String("@ on SEQUENCE result (horizontal)") None s5
+cell 0 13 3 Empty None s5
+cell 0 14 0 Empty None s3
+cell 0 14 1 Bool(true) Some("=NOT(FILTER({0,1,2},{1,1,1}))") s6
+cell 0 14 2 String("@ on FILTER result") None s5
+cell 0 14 3 Empty None s5
+cell 0 15 0 Empty None s3
+cell 0 15 1 Bool(true) Some("=NOT(TRANSPOSE({0,1}))") s6
+cell 0 15 2 String("@ on TRANSPOSE result") None s5
+cell 0 15 3 Empty None s5
+cell 0 16 0 Empty None s3
+cell 0 16 1 Bool(true) Some("=NOT(IF({1,0},0,1))") s6
+cell 0 16 2 String("@ on IF array result") None s5
+cell 0 16 3 Empty None s5
+cell 0 17 0 Empty None s3
+cell 0 17 1 Bool(true) Some("=NOT(CHOOSE({1,2},0,1))") s6
+cell 0 17 2 String("@ on CHOOSE array result") None s5
+cell 0 17 3 Empty None s5
+cell 0 18 0 Empty None s3
+cell 0 18 1 Bool(true) Some("=NOT(MAP({0,1},LAMBDA(x,x)))") s6
+cell 0 18 2 String("@ on MAP/LAMBDA array result") None s5
+cell 0 18 3 Empty None s5
+cell 0 19 0 Empty None s3
+cell 0 19 1 Bool(true) Some("=NOT(@({0,1}*1))") s6
+cell 0 19 2 String("@ on array arithmetic result") None s5
+cell 0 19 3 Empty None s5
+cell 0 20 0 Empty None s3
+cell 0 20 1 Bool(true) Some("=NOT(@({1,2}>{2,1}))") s6
+cell 0 20 2 String("@ on array comparison result") None s5
+cell 0 20 3 Empty None s5
+cell 0 21 0 Empty None s3
+cell 0 21 1 Bool(true) Some("=IF(TRUE,NOT(@{0,1}))") s6
+cell 0 21 2 String("@ array constant nested inside another function") None s5
+cell 0 21 3 Empty None s5
+cell 0 22 0 Empty None s3
+cell 0 22 1 Bool(true) Some("=NOT({0,1})=TRUE") s6
+cell 0 22 2 String("@ array constant result used in a comparison") None s5
+cell 0 22 3 Empty None s5
+cell 0 23 0 Empty None s3
+cell 0 23 1 Bool(false) Some("=INDEX(NOT({0,1}),1,2)") s6
+cell 0 23 2 String("Control: NOT array reduced with INDEX (no @)") None s5
+cell 0 23 3 Empty None s5
+cell 0 24 0 Empty None s3
+cell 0 24 1 Bool(true) Some("=NOT(INDEX({0,1},1,1))") s6
+cell 0 24 2 String("Control: INDEX to take the first element (no @)") None s5
+cell 0 24 3 Empty None s5
+cell 0 25 0 Number(0.0) None s3
+cell 0 25 1 Bool(true) Some("=NOT(A26:A27)") s6
+cell 0 25 2 String("Control: @ on a cell range (reference path)") None s5
+cell 0 25 3 Empty None s5
+cell 0 26 0 Number(1.0) None s3
+cell 0 26 1 Bool(true) Some("=NOT(D:D)") s6
+cell 0 26 2 String("Control: @D:D whole column, helper = 0") None s5
+cell 0 26 3 Number(0.0) None s5
+cell 0 27 0 Empty None s3
+cell 0 27 1 Bool(true) Some("=NOT(D28#)") s6
+cell 0 27 2 String("Control: @ on spill reference, row intersects 1st spill cell (0)") None s5
+cell 0 27 3 Number(0.0) Some("=SEQUENCE(3,1,0)") s5
+cell 0 28 0 Empty None s3
+cell 0 28 1 Bool(false) Some("=NOT(D28#)") s6
+cell 0 28 2 String("Control: @ on spill reference, row intersects 2nd spill cell (1)") None s5
+cell 0 28 3 Number(1.0) None s5
+cell 0 29 0 Empty None s3
+cell 0 29 1 Bool(false) Some("=NOT(D28#)") s6
+cell 0 29 2 String("Control: @ on spill reference, row intersects 3rd spill cell (2)") None s5
+cell 0 29 3 Number(2.0) None s5

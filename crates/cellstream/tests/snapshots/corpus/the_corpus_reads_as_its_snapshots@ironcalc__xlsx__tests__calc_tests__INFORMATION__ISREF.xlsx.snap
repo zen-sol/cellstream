@@ -1,0 +1,106 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/INFORMATION/ISREF.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1791087722 })
+property modified Some(Timestamp { seconds: 1791088212 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Bool(true) Some("=ISREF(K1)") s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 0 1 String("cell") None s1
+cell 0 0 3 String("") Some("=FILTER(L1:L2, M1:M2, \"\")") s0
+cell 0 0 4 String("empty text fallback") None s1
+cell 0 0 10 String("text") None s0
+cell 0 0 11 Number(10.0) None s0
+cell 0 0 12 Bool(false) None s0
+cell 0 1 0 Bool(true) Some("=ISREF(K1:K2)") s0
+cell 0 1 1 String("range") None s1
+cell 0 1 3 Error(Value) Some("=MAX(FILTER(L1:L2, M1:M2, \"\"))") s0
+cell 0 1 4 String("max of empty text fallback") None s1
+cell 0 1 10 Number(7.0) None s0
+cell 0 1 11 Number(20.0) None s0
+cell 0 1 12 Bool(false) None s0
+cell 0 2 0 Bool(true) Some("=ISREF(K:K)") s0
+cell 0 2 1 String("whole column") None s1
+cell 0 2 3 Number(7.0) Some("=FILTER(L1:L2, M1:M2, 7)") s0
+cell 0 2 4 String("number fallback") None s1
+cell 0 3 0 Bool(true) Some("=ISREF(OFFSET(K1, 1, 0))") s0
+cell 0 3 1 String("offset") None s1
+cell 0 3 3 Number(8.0) Some("=FILTER(L1:L2, M1:M2, 7)+1") s0
+cell 0 3 4 String("number fallback plus one") None s1
+cell 0 4 0 Bool(true) Some("=ISREF(INDIRECT(\"K1\"))") s0
+cell 0 4 1 String("indirect") None s1
+cell 0 4 3 Number(0.0) Some("=MAX(FILTER(L1:L2, M1:M2, 0))") s0
+cell 0 4 4 String("zero fallback") None s1
+cell 0 5 0 Bool(true) Some("=ISREF(INDEX(K1:K2, 1))") s0
+cell 0 5 1 String("index") None s1
+cell 0 5 3 Error(Div0) Some("=FILTER(L1:L2, M1:M2, 1/0)") s0
+cell 0 5 4 String("error fallback") None s1
+cell 0 6 0 Bool(false) Some("=ISREF(5)") s0
+cell 0 6 1 String("number") None s1
+cell 0 6 3 Error(Calc) Some("=FILTER(L1:L2, M1:M2)") s0
+cell 0 6 4 String("no fallback") None s1
+cell 0 7 0 Bool(false) Some("=ISREF(\"K1\")") s0
+cell 0 7 1 String("text that looks like a reference") None s1
+cell 0 8 0 Bool(false) Some("=ISREF(TRUE)") s0
+cell 0 8 1 String("boolean") None s1
+cell 0 8 3 Error(Spill) Some("=FILTER(L1:L2, M1:M2, {1,2,3})") s0
+cell 0 8 4 String("array fallback") None s1
+cell 0 9 0 Bool(false) Some("=ISREF(K1+1)") s0
+cell 0 9 1 String("arithmetic on a cell") None s1
+cell 0 10 0 Bool(false) Some("=ISREF({1,2})") s0
+cell 0 10 1 String("array constant") None s1
+cell 0 10 3 Number(10.0) Some("=FILTER(L1:L2, M1:M2, L1:L2)") s0
+cell 0 10 4 String("range fallback") None s1
+cell 0 11 0 Bool(false) Some("=ISREF(NA())") s0
+cell 0 11 1 String("error") None s1
+cell 0 11 3 Number(20.0) None s0
+cell 0 12 0 Bool(false) Some("=ISREF(SUM(K1:K2))") s0
+cell 0 12 1 String("sum of a range") None s1
+cell 0 13 0 Bool(true) Some("=ISREF(TextCell)") s0
+cell 0 13 1 String("name for a cell") None s1
+cell 0 13 3 Number(30.0) Some("=SUM(FILTER(L1:L2, M1:M2, L1:L2))") s0
+cell 0 13 4 String("sum of range fallback") None s1
+cell 0 14 0 Bool(true) Some("=ISREF(Cells)") s0
+cell 0 14 1 String("name for a range") None s1
+cell 0 14 4 String("offset over range fallback") None s1
+cell 0 15 0 Bool(false) Some("=ISREF(Twice)") s0
+cell 0 15 1 String("name for a lambda") None s1
+cell 0 15 4 String("row of range fallback") None s1
+cell 0 16 0 Bool(false) Some("=ISREF(Seven)") s0
+cell 0 16 1 String("name for a constant") None s1
+cell 0 16 3 Bool(false) Some("=ISREF(FILTER(L1:L2, M1:M2, L1:L2))") s0
+cell 0 16 4 String("isref of range fallback") None s1
+cell 0 16 9 Number(1.0) Some("=FILTER(L1:L2, M1:M2, {1,2,3})") s0
+cell 0 16 10 Number(2.0) None s0
+cell 0 16 11 Number(3.0) None s0
+cell 0 17 0 Bool(false) Some("=ISREF(NoSuchName)") s0
+cell 0 17 1 String("unknown name") None s1
+cell 0 17 3 Number(11.0) Some("=FILTER(L1:L2, M1:M2, L1)+1") s0
+cell 0 17 4 String("single cell fallback plus one") None s1
+cell 0 18 0 Bool(true) None s0
+cell 0 18 1 String("lambda parameter, cell") None s1
+cell 0 18 4 String("offset over a successful filter") None s1
+cell 0 19 0 Bool(true) None s0
+cell 0 19 1 String("lambda parameter, range") None s1
+cell 0 19 3 Bool(false) Some("=ISREF(FILTER(L1:L2, L1:L2>0))") s0
+cell 0 19 4 String("isref of a successful filter") None s1
+cell 0 20 0 Bool(false) None s0
+cell 0 20 1 String("lambda parameter, number") None s1
+cell 0 21 0 Bool(false) None s0
+cell 0 21 1 String("lambda parameter, expression") None s1
+cell 0 22 0 Bool(true) Some("=LET(x, K1, ISREF(x))") s0
+cell 0 22 1 String("let variable, cell") None s1
+cell 0 23 0 Bool(true) Some("=LET(x, K1:K2, ISREF(x))") s0
+cell 0 23 1 String("let variable, range") None s1
+cell 0 24 0 Bool(false) Some("=LET(x, \"K1\", ISREF(x))") s0
+cell 0 24 1 String("let variable, text") None s1
+cell 0 25 0 Bool(true) Some("=LET(x, TextCell, ISREF(x))") s0
+cell 0 25 1 String("let variable, name") None s1

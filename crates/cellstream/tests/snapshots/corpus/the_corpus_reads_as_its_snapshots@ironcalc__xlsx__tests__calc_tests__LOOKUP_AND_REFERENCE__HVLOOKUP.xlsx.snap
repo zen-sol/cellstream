@@ -1,0 +1,226 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/HVLOOKUP.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas")
+property created Some(Timestamp { seconds: 1615385643 })
+property modified Some(Timestamp { seconds: 1616540962 })
+sheet 0 HLOOKUP Visible
+width 0 13 89
+width 0 14 106
+width 0 15 187
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 2 String("Albacete") None s0
+cell 0 0 3 String("Aranda") None s0
+cell 0 0 4 String("Berlin") None s0
+cell 0 0 5 String("Madrid") None s0
+cell 0 0 6 String("Zimbawe") None s0
+cell 0 0 12 String("value") None s0
+cell 0 0 13 String("HLOOKUP") None s0
+cell 0 0 14 String("HLOOKUP index 3") None s0
+cell 0 0 15 String("Out of index") None s0
+cell 0 1 2 Number(1.0) None s0
+cell 0 1 3 Number(2.0) None s0
+cell 0 1 4 Number(3.0) None s0
+cell 0 1 5 Number(4.0) None s0
+cell 0 1 6 Number(5.0) None s0
+cell 0 1 12 String("Albacete") Some("=C1") s0
+cell 0 1 13 String("Albacete") Some("=HLOOKUP(M2,$C$1:$G$6, 1)") s0
+cell 0 1 14 String("banana") Some("=HLOOKUP(M2,$C$1:$G$6, 3)") s0
+cell 0 1 15 Error(Ref) Some("=HLOOKUP(M2,$C$1:$G$6, 10)") s0
+cell 0 1 16 String("Albacete") Some("=HLOOKUP(M2,$C$1:$G$6, 1, TRUE)") s0
+cell 0 1 17 Error(Div0) Some("=HLOOKUP(M2,$C$1:$G$6, 1, 1/0)") s0
+cell 0 2 2 String("banana") None s0
+cell 0 2 3 String("alca") None s0
+cell 0 2 4 String("apple") None s0
+cell 0 2 5 String("orange") None s0
+cell 0 2 6 String("done") None s0
+cell 0 2 12 String("Aranda") Some("=D1") s0
+cell 0 2 13 String("Aranda") Some("=HLOOKUP(M3,$C$1:$G$6, 1)") s0
+cell 0 2 14 String("alca") Some("=HLOOKUP(M3,$C$1:$G$6, 3)") s0
+cell 0 2 16 String("Aranda") Some("=HLOOKUP(M3,$C$1:$G$6, 1, TRUE)") s0
+cell 0 3 12 String("Berlin") Some("=E1") s0
+cell 0 3 13 String("Berlin") Some("=HLOOKUP(M4,$C$1:$G$6, 1)") s0
+cell 0 3 14 String("apple") Some("=HLOOKUP(M4,$C$1:$G$6, 3)") s0
+cell 0 3 16 String("Berlin") Some("=HLOOKUP(M4,$C$1:$G$6, 1, TRUE)") s0
+cell 0 4 12 String("Cuenca") None s0
+cell 0 4 13 String("Berlin") Some("=HLOOKUP(M5,$C$1:$G$6, 1)") s0
+cell 0 4 14 String("apple") Some("=HLOOKUP(M5,$C$1:$G$6, 3)") s0
+cell 0 4 16 String("Berlin") Some("=HLOOKUP(M5,$C$1:$G$6, 1, TRUE)") s0
+cell 0 5 12 Number(23.0) None s0
+cell 0 5 13 Error(Na) Some("=HLOOKUP(M6,$C$1:$G$6, 1)") s0
+cell 0 5 14 Error(Na) Some("=HLOOKUP(M6,$C$1:$G$6, 3)") s0
+cell 0 5 16 Error(Na) Some("=HLOOKUP(M6,$C$1:$G$6, 1, TRUE)") s0
+cell 0 6 16 Error(Na) Some("=HLOOKUP(M7,$C$1:$G$6, 1, TRUE)") s0
+cell 0 7 12 Error(Div0) Some("=1/0") s0
+cell 0 7 13 Error(Div0) Some("=HLOOKUP(M8,$C$1:$G$6, 1)") s0
+cell 0 7 14 Error(Div0) Some("=HLOOKUP(M8,$C$1:$G$6, 3)") s0
+cell 0 7 16 Error(Div0) Some("=HLOOKUP(M8,$C$1:$G$6, 1, TRUE)") s0
+cell 0 8 13 Error(Na) Some("=HLOOKUP(M9,$C$1:$G$6, 1)") s0
+cell 0 8 14 Error(Na) Some("=HLOOKUP(M9,$C$1:$G$6, 3)") s0
+cell 0 8 16 Error(Na) Some("=HLOOKUP(M9,$C$1:$G$6, 1, TRUE)") s0
+cell 0 9 13 Error(Div0) Some("=HLOOKUP(M10,$C$1:$G$6, 1/0)") s0
+cell 0 9 16 Error(Na) Some("=HLOOKUP(M10,$C$1:$G$6, 1, TRUE)") s0
+cell 0 10 16 Error(Na) Some("=HLOOKUP(M11,$C$1:$G$6, 1, TRUE)") s0
+cell 0 11 12 String("Aranda") None s0
+cell 0 11 13 Error(Na) Some("=HLOOKUP(M12,3, 1)") s0
+cell 0 11 16 String("Aranda") Some("=HLOOKUP(M12,$C$1:$G$6, 1, TRUE)") s0
+cell 0 12 12 String("Aranda") None s0
+cell 0 12 13 Error(Value) Some("=HLOOKUP(M13,\"Nothing\", 1)") s0
+cell 0 12 16 String("Aranda") Some("=HLOOKUP(M13,$C$1:$G$6, 1, TRUE)") s0
+cell 0 13 12 String("Aranda") None s0
+cell 0 13 13 Error(Na) Some("=HLOOKUP(M14,TRUE, 1)") s0
+cell 0 13 16 String("Aranda") Some("=HLOOKUP(M14,$C$1:$G$6, 1, TRUE)") s0
+sheet 1 HLinear Visible
+width 1 1 139
+width 1 6 87
+width 1 7 62
+cell 1 0 2 String("English") None s0
+cell 1 0 3 String("Apple") None s0
+cell 1 0 4 String("Orange") None s0
+cell 1 0 5 String("Pear") None s0
+cell 1 0 6 String("Strawberry") None s0
+cell 1 0 7 String("Potato") None s0
+cell 1 1 2 String("Spanish") None s0
+cell 1 1 3 String("Manzana") None s0
+cell 1 1 4 String("Naranja") None s0
+cell 1 1 5 String("Pera") None s0
+cell 1 1 6 String("Fresa") None s0
+cell 1 1 7 String("Patata") None s0
+cell 1 2 2 String("German") None s0
+cell 1 2 3 String("Apfel") None s0
+cell 1 2 4 String("Orange") None s0
+cell 1 2 5 String("Birne") None s0
+cell 1 2 6 String("Erdbeere") None s0
+cell 1 2 7 String("Kartoffel") None s0
+cell 1 5 1 String("Enter Name in English") None s0
+cell 1 5 2 String("Apple") Some("=D1") s0
+cell 1 5 3 String("Orange") Some("=E1") s0
+cell 1 5 4 String("Pear") Some("=F1") s0
+cell 1 5 5 String("Strawberry") Some("=G1") s0
+cell 1 5 6 String("Potato") Some("=H1") s0
+cell 1 5 7 String("Otro") None s0
+cell 1 5 8 String("apple") None s0
+cell 1 6 1 String("In Spanish we say") None s0
+cell 1 6 2 String("Manzana") Some("=HLOOKUP(C6,$C$1:$N$5, 2,FALSE)") s0
+cell 1 6 3 String("Naranja") Some("=HLOOKUP(D6,$C$1:$N$5, 2,FALSE)") s0
+cell 1 6 4 String("Pera") Some("=HLOOKUP(E6,$C$1:$N$5, 2,FALSE)") s0
+cell 1 6 5 String("Fresa") Some("=HLOOKUP(F6,$C$1:$N$5, 2,FALSE)") s0
+cell 1 6 6 String("Patata") Some("=HLOOKUP(G6,$C$1:$N$5, 2,FALSE)") s0
+cell 1 6 7 Error(Na) Some("=HLOOKUP(H6,$C$1:$N$5, 2,FALSE)") s0
+cell 1 6 8 String("Manzana") Some("=HLOOKUP(I6,$C$1:$N$5, 2,FALSE)") s0
+cell 1 7 1 String("Germans say") None s0
+cell 1 7 2 String("Apfel") Some("=HLOOKUP(C6,$C$1:$N$5, 3,FALSE)") s0
+cell 1 7 3 String("Orange") Some("=HLOOKUP(D6,$C$1:$N$5, 3,FALSE)") s0
+cell 1 7 4 String("Birne") Some("=HLOOKUP(E6,$C$1:$N$5, 3,FALSE)") s0
+cell 1 7 5 String("Erdbeere") Some("=HLOOKUP(F6,$C$1:$N$5, 3,FALSE)") s0
+cell 1 7 6 String("Kartoffel") Some("=HLOOKUP(G6,$C$1:$N$5, 3,FALSE)") s0
+cell 1 7 7 Error(Na) Some("=HLOOKUP(H6,$C$1:$N$5, 3,FALSE)") s0
+cell 1 7 8 String("Apfel") Some("=HLOOKUP(I6,$C$1:$N$5, 3,FALSE)") s0
+cell 1 8 2 Error(Ref) Some("=HLOOKUP(C6,$C$1:$N$5, 30,FALSE)") s0
+cell 1 11 1 String("Pattern") None s0
+cell 1 11 2 String("*an*") None s0
+cell 1 11 3 String("*t?*") None s0
+cell 1 11 4 String("*t") None s0
+cell 1 11 5 String("*t?t?") None s0
+cell 1 12 2 String("Naranja") Some("=HLOOKUP(C12,$C$1:$H$3, 2, FALSE)") s0
+cell 1 12 3 String("Fresa") Some("=HLOOKUP(D12,$C$1:$H$3, 2, FALSE)") s0
+cell 1 12 4 Error(Na) Some("=HLOOKUP(E12,$C$1:$H$3, 2, FALSE)") s0
+cell 1 12 5 String("Patata") Some("=HLOOKUP(F12,$C$1:$H$3, 2, FALSE)") s0
+sheet 2 VLOOKUP Visible
+cell 2 0 2 String("Albacete") None s0
+cell 2 0 3 Number(1.0) None s0
+cell 2 0 4 String("banana") None s0
+cell 2 0 12 String("value") None s0
+cell 2 0 13 String("VLOOKUP") None s0
+cell 2 0 14 String("VLOOKUP index 3") None s0
+cell 2 0 15 String("Out of index") None s0
+cell 2 1 2 String("Aranda") None s0
+cell 2 1 3 Number(2.0) None s0
+cell 2 1 4 String("alca") None s0
+cell 2 1 12 String("Albacete") Some("=C1") s0
+cell 2 1 13 String("Albacete") Some("=VLOOKUP(M2,$C$1:$G$5, 1)") s0
+cell 2 1 14 String("banana") Some("=VLOOKUP(M2,$C$1:$G$5, 3)") s0
+cell 2 1 15 Error(Ref) Some("=VLOOKUP(M2,$C$1:$G$5, 10)") s0
+cell 2 2 2 String("Berlin") None s0
+cell 2 2 3 Number(3.0) None s0
+cell 2 2 4 String("apple") None s0
+cell 2 2 12 String("Aranda") Some("=C2") s0
+cell 2 2 13 String("Aranda") Some("=VLOOKUP(M3,$C$1:$G$5, 1)") s0
+cell 2 2 14 String("alca") Some("=VLOOKUP(M3,$C$1:$G$5, 3)") s0
+cell 2 3 2 String("Madrid") None s0
+cell 2 3 3 Number(4.0) None s0
+cell 2 3 4 String("orange") None s0
+cell 2 3 12 String("Berlin") Some("=C3") s0
+cell 2 3 13 String("Berlin") Some("=VLOOKUP(M4,$C$1:$G$5, 1)") s0
+cell 2 3 14 String("apple") Some("=VLOOKUP(M4,$C$1:$G$5, 3)") s0
+cell 2 4 2 String("Zimbawe") None s0
+cell 2 4 3 Number(5.0) None s0
+cell 2 4 4 String("done") None s0
+cell 2 4 12 String("Cuenca") None s0
+cell 2 4 13 String("Berlin") Some("=VLOOKUP(M5,$C$1:$G$5, 1)") s0
+cell 2 4 14 String("apple") Some("=VLOOKUP(M5,$C$1:$G$5, 3)") s0
+cell 2 5 12 Number(23.0) None s0
+cell 2 5 13 Error(Na) Some("=VLOOKUP(M6,$C$1:$G$5, 1)") s0
+cell 2 5 14 Error(Na) Some("=VLOOKUP(M6,$C$1:$G$5, 3)") s0
+cell 2 7 12 Error(Div0) Some("=1/0") s0
+cell 2 7 13 Error(Div0) Some("=VLOOKUP(M8,$C$1:$G$6, 1)") s0
+cell 2 7 14 Error(Div0) Some("=VLOOKUP(M8,$C$1:$G$6, 3)") s0
+cell 2 8 13 Error(Na) Some("=HLOOKUP(M9,$C$1:$G$6, 1)") s0
+cell 2 8 14 Error(Na) Some("=VLOOKUP(M9,$C$1:$G$6, 3)") s0
+cell 2 9 13 Error(Div0) Some("=VLOOKUP(M10,$C$1:$G$6, 1/0)") s0
+cell 2 11 12 String("Aranda") None s0
+cell 2 11 13 Error(Na) Some("=VLOOKUP(M12,3, 1)") s0
+cell 2 12 12 String("Aranda") None s0
+cell 2 12 13 Error(Value) Some("=VLOOKUP(M13,\"Nothing\", 1)") s0
+cell 2 13 12 String("Aranda") None s0
+cell 2 13 13 Error(Na) Some("=VLOOKUP(M14,TRUE, 1)") s0
+sheet 3 VLinear Visible
+width 3 1 130
+width 3 6 88
+cell 3 0 2 String("English") None s0
+cell 3 0 3 String("Spanish") None s0
+cell 3 0 4 String("German") None s0
+cell 3 1 2 String("Apple") None s0
+cell 3 1 3 String("Manzana") None s0
+cell 3 1 4 String("Apfel") None s0
+cell 3 2 2 String("Orange") None s0
+cell 3 2 3 String("Naranja") None s0
+cell 3 2 4 String("Orange") None s0
+cell 3 3 2 String("Pear") None s0
+cell 3 3 3 String("Pera") None s0
+cell 3 3 4 String("Birne") None s0
+cell 3 4 2 String("Strawberry") None s0
+cell 3 4 3 String("Fresa") None s0
+cell 3 4 4 String("Erdbeere") None s0
+cell 3 5 2 String("Potato") None s0
+cell 3 5 3 String("Patata") None s0
+cell 3 5 4 String("Kartoffel") None s0
+cell 3 8 1 String("Enter Name in English") None s0
+cell 3 8 2 String("Apple") None s0
+cell 3 8 3 String("Orange") None s0
+cell 3 8 4 String("Pear") None s0
+cell 3 8 5 String("Potato") None s0
+cell 3 8 6 String("Strawberry") None s0
+cell 3 8 7 String("Otro") None s0
+cell 3 8 8 String("apple") None s0
+cell 3 9 1 String("In Spanish we say") None s0
+cell 3 9 2 String("Manzana") Some("=VLOOKUP(C9,$C$1:$E$6, 2,FALSE)") s0
+cell 3 9 3 String("Naranja") Some("=VLOOKUP(D9,$C$1:$E$6, 2,FALSE)") s0
+cell 3 9 4 String("Pera") Some("=VLOOKUP(E9,$C$1:$E$6, 2,FALSE)") s0
+cell 3 9 5 String("Patata") Some("=VLOOKUP(F9,$C$1:$E$6, 2,FALSE)") s0
+cell 3 9 6 String("Fresa") Some("=VLOOKUP(G9,$C$1:$E$6, 2,FALSE)") s0
+cell 3 9 7 Error(Na) Some("=VLOOKUP(H9,$C$1:$E$6, 2,FALSE)") s0
+cell 3 9 8 String("Manzana") Some("=VLOOKUP(I9,$C$1:$E$6, 2,FALSE)") s0
+cell 3 10 1 String("Germans say") None s0
+cell 3 10 2 String("Apfel") Some("=VLOOKUP(C9,$C$1:$E$6, 3,FALSE)") s0
+cell 3 10 3 String("Orange") Some("=VLOOKUP(D9,$C$1:$E$6, 3,FALSE)") s0
+cell 3 10 4 String("Birne") Some("=VLOOKUP(E9,$C$1:$E$6, 3,FALSE)") s0
+cell 3 10 5 String("Kartoffel") Some("=VLOOKUP(F9,$C$1:$E$6, 3,FALSE)") s0
+cell 3 10 6 String("Erdbeere") Some("=VLOOKUP(G9,$C$1:$E$6, 3,FALSE)") s0
+… 12 more lines, 12 Cells, sha256 de8df01d9903a8ffe574ad07f5b62cb000efae835730009e53efa6ac8b1c2eb6

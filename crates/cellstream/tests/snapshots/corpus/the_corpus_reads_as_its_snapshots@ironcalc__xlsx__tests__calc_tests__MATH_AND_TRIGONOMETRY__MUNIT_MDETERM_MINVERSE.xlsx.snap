@@ -1,0 +1,87 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MUNIT_MDETERM_MINVERSE.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1779434597 })
+property modified Some(Timestamp { seconds: 1779435432 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(1.0) Some("=MUNIT(2)") s0
+cell 0 1 1 Number(0.0) None s0
+cell 0 2 0 Number(0.0) None s0
+cell 0 2 1 Number(1.0) None s0
+cell 0 5 0 Number(3.0) Some("=MUNIT(5)*3") s0
+cell 0 5 1 Number(0.0) None s0
+cell 0 5 2 Number(0.0) None s0
+cell 0 5 3 Number(0.0) None s0
+cell 0 5 4 Number(0.0) None s0
+cell 0 6 0 Number(0.0) None s0
+cell 0 6 1 Number(3.0) None s0
+cell 0 6 2 Number(0.0) None s0
+cell 0 6 3 Number(0.0) None s0
+cell 0 6 4 Number(0.0) None s0
+cell 0 7 0 Number(0.0) None s0
+cell 0 7 1 Number(0.0) None s0
+cell 0 7 2 Number(3.0) None s0
+cell 0 7 3 Number(0.0) None s0
+cell 0 7 4 Number(0.0) None s0
+cell 0 8 0 Number(0.0) None s0
+cell 0 8 1 Number(0.0) None s0
+cell 0 8 2 Number(0.0) None s0
+cell 0 8 3 Number(3.0) None s0
+cell 0 8 4 Number(0.0) None s0
+cell 0 9 0 Number(0.0) None s0
+cell 0 9 1 Number(0.0) None s0
+cell 0 9 2 Number(0.0) None s0
+cell 0 9 3 Number(0.0) None s0
+cell 0 9 4 Number(3.0) None s0
+cell 0 11 7 Number(1.0) None s0
+cell 0 11 8 Number(1.0) Some("=MINVERSE(H12)") s0
+cell 0 12 0 Number(64.0) Some("=MDETERM(MUNIT(3)*4)") s0
+cell 0 12 7 Number(-1.0) None s0
+cell 0 12 8 Number(-1.0) Some("=MINVERSE(H13)") s0
+cell 0 13 7 Number(0.0) None s0
+cell 0 13 8 Error(Num) Some("=MINVERSE(H14)") s0
+cell 0 15 0 Number(1.0) None s0
+cell 0 15 1 Number(2.0) None s0
+cell 0 15 2 Number(3.0) None s0
+cell 0 16 0 Number(3.0) None s0
+cell 0 16 1 Number(4.0) None s0
+cell 0 16 2 Number(-2.0) None s0
+cell 0 17 0 Number(2.0) None s0
+cell 0 17 1 Number(3.5) None s0
+cell 0 17 2 Number(6.0) None s0
+cell 0 17 5 Number(-5.5) Some("=MDETERM(A16:C18)") s0
+cell 0 19 8 Number(1.0) None s0
+cell 0 19 9 Number(2.0) None s0
+cell 0 19 11 Error(Value) Some("=MINVERSE(I20:J20)") s0
+cell 0 20 0 Number(3.0) Some("=A16:C18*3") s0
+cell 0 20 1 Number(6.0) None s0
+cell 0 20 2 Number(9.0) None s0
+cell 0 21 0 Number(9.0) None s0
+cell 0 21 1 Number(12.0) None s0
+cell 0 21 2 Number(-6.0) None s0
+cell 0 22 0 Number(6.0) None s0
+cell 0 22 1 Number(10.5) None s0
+cell 0 22 2 Number(18.0) None s0
+cell 0 25 0 Number(-1.878787878787879) Some("=MINVERSE(A21#)") s0
+cell 0 25 1 Number(0.09090909090909097) None s0
+cell 0 25 2 Number(0.9696969696969693) None s0
+cell 0 25 6 Error(Value) Some("=MUNIT(-1)") s0
+cell 0 26 0 Number(1.3333333333333333) None s0
+cell 0 26 1 Number(-4.4408920985006264e-17) None s0
+cell 0 26 2 Number(-0.6666666666666664) None s0
+cell 0 26 6 Error(Value) Some("=MUNIT(0.2)") s0
+cell 0 27 0 Number(-0.1515151515151515) None s0
+cell 0 27 1 Number(-0.030303030303030297) None s0
+cell 0 27 2 Number(0.12121212121212119) None s0
+cell 0 28 6 Number(1.0) Some("=MUNIT(1.7)") s0
+cell 0 28 9 Error(Div0) Some("=MUNIT(1/0)") s0
+cell 0 30 9 Number(1.0) Some("=MUNIT(TRUE)") s0
+cell 0 32 9 Error(Value) Some("=MUNIT(\"hola\")") s0

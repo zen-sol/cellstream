@@ -1,0 +1,73 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/DATABASE/DAVERAGE.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1762899379 })
+property modified Some(Timestamp { seconds: 1762901528 })
+sheet 0 Sheet1 Visible
+width 0 1 94
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Tree") None s0
+cell 0 0 1 String("Height") None s0
+cell 0 0 2 String("Age") None s0
+cell 0 0 3 String("Yield") None s0
+cell 0 0 4 String("Profit") None s0
+cell 0 0 5 String("Height") None s0
+cell 0 0 7 String("Tree") None s0
+cell 0 1 0 String("=Apple") None s0
+cell 0 1 1 String(">10") None s0
+cell 0 1 5 String("<16") None s0
+cell 0 1 7 String("*pp*") None s0
+cell 0 2 0 String("=Pear") None s0
+cell 0 3 0 String("Tree") None s0
+cell 0 3 1 String("Height") None s0
+cell 0 3 2 String("Age") None s0
+cell 0 3 3 String("Yield") None s0
+cell 0 3 4 String("Profit") None s0
+cell 0 4 0 String("Apple") None s0
+cell 0 4 1 Number(18.0) None s0
+cell 0 4 2 Number(20.0) None s0
+cell 0 4 3 Number(14.0) None s0
+cell 0 4 4 Number(105.0) None s0
+cell 0 5 0 String("Pear") None s0
+cell 0 5 1 Number(12.0) None s0
+cell 0 5 2 Number(12.0) None s0
+cell 0 5 3 Number(10.0) None s0
+cell 0 5 4 Number(96.0) None s0
+cell 0 6 0 String("Cherry") None s0
+cell 0 6 1 Number(13.0) None s0
+cell 0 6 2 Number(14.0) None s0
+cell 0 6 3 Number(9.0) None s0
+cell 0 6 4 Number(105.0) None s0
+cell 0 7 0 String("Apple") None s0
+cell 0 7 1 Number(14.0) None s0
+cell 0 7 2 Number(15.0) None s0
+cell 0 7 3 Number(10.0) None s0
+cell 0 7 4 Number(75.0) None s0
+cell 0 8 0 String("Pear") None s0
+cell 0 8 1 Number(9.0) None s0
+cell 0 8 2 Number(8.0) None s0
+cell 0 8 3 Number(8.0) None s0
+cell 0 8 4 Number(76.8) None s0
+cell 0 9 0 String("Apple") None s0
+cell 0 9 1 Number(8.0) None s0
+cell 0 9 2 Number(9.0) None s0
+cell 0 9 3 Number(6.0) None s0
+cell 0 9 4 Number(45.0) None s0
+cell 0 10 0 String("Formula") None s0
+cell 0 10 1 String("Description") None s0
+cell 0 10 2 String("Result") None s0
+cell 0 11 0 Number(12.0) Some("=DAVERAGE(A4:E10, \"Yield\", A1:B2)") s0
+cell 0 11 1 String("The average yield of apple trees over 10 feet in height.") None s0
+cell 0 11 2 Number(12.0) None s0
+cell 0 12 0 Number(13.0) Some("=DAVERAGE(A4:E10, 3, A4:E10)") s0
+cell 0 12 1 String("The average age of all trees in the database.") None s0
+cell 0 12 2 Number(13.0) None s0
+cell 0 15 0 Number(8.6) Some("=DAVERAGE(A4:E10,\"Yield\", F1:F2)") s0
+cell 0 16 0 Number(10.0) Some("=DAVERAGE(A4:E10,D4,H1:H2)") s0

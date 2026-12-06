@@ -1,0 +1,96 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/CHOOSE.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1672746382 })
+property modified Some(Timestamp { seconds: 1678832520 })
+sheet 0 CHOOSE Visible
+width 0 0 283
+width 0 1 241
+width 0 2 218
+width 0 3 257
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("CHOOSE") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 5, g: 99, b: 193 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 1 String("https://support.microsoft.com/en-us/office/choose-function-fc5c184f-cb62-4ec7-a46e-38653b98f5bc") None s1
+cell 0 0 5 String("Util vlaues") None s0
+cell 0 1 0 Empty None s0
+cell 0 1 5 String("Error value") None s0
+style 2 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 6 Error(Div0) Some("=1/0") s2
+cell 0 2 0 String("Basics") None s0
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 3 0 String("1st") None s3
+cell 0 3 1 String("Nails") None s3
+cell 0 3 2 String("=CHOOSE(2, A4, A5, A6, A7)") None s3
+cell 0 3 3 String("2nd") Some("=CHOOSE(2, A4, A5, A6, A7)") s2
+cell 0 4 0 String("2nd") None s3
+cell 0 4 1 String("Screws") None s3
+cell 0 4 2 String("=CHOOSE(4, B4, B5, B6, B7)") None s3
+cell 0 4 3 String("Bolts") Some("=CHOOSE(4, B4, B5, B6, B7)") s2
+cell 0 5 0 String("3rd") None s3
+cell 0 5 1 String("Nuts") None s3
+cell 0 5 2 String("=CHOOSE(3,\"Wide\",115,\"world\",8)") None s3
+cell 0 5 3 String("world") Some("=CHOOSE(3,\"Wide\",115,\"world\",8)") s2
+cell 0 6 0 String("Finished") None s3
+cell 0 6 1 String("Bolts") None s3
+cell 0 8 0 String("Ranges") None s0
+cell 0 9 0 Number(23.0) None s3
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 1 Number(68.0) Some("=SUM(A9:CHOOSE(2,A10,A11,A12))") s4
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 9 2 Empty None s5
+cell 0 10 0 Number(45.0) None s3
+cell 0 10 1 Number(68.0) Some("=SUM(CHOOSE(2,A9:A10,A9:A11,A9:A12))") s3
+cell 0 10 2 Number(80.0) Some("=SUM(CHOOSE(2,A10:A11,A10:A12,A10:A13))") s2
+cell 0 11 0 Number(12.0) None s3
+cell 0 12 0 Number(10.0) None s3
+cell 0 14 0 String("index_num") None s0
+cell 0 15 0 String("=CHOOSE(-1, A4)") None s3
+cell 0 15 1 Error(Value) Some("=CHOOSE(-1, A4)") s2
+cell 0 16 0 String("=CHOOSE(0, A4)") None s3
+cell 0 16 1 Error(Value) Some("=CHOOSE(0, A4)") s2
+cell 0 17 0 String("=CHOOSE(1, A4)") None s3
+cell 0 17 1 String("1st") Some("=CHOOSE(1, A4)") s2
+cell 0 18 0 String("=CHOOSE(2, A4)") None s3
+cell 0 18 1 Error(Value) Some("=CHOOSE(2, A4)") s2
+cell 0 19 0 String("=CHOOSE(\"test\", A4)") None s3
+cell 0 19 1 Error(Value) Some("=CHOOSE(\"test\", A4)") s2
+cell 0 20 0 String("=CHOOSE(FALSE, A4)") None s3
+cell 0 20 1 Error(Value) Some("=CHOOSE(FALSE, A4)") s2
+cell 0 21 0 String("=CHOOSE(TRUE, A4)") None s3
+cell 0 21 1 String("1st") Some("=CHOOSE(TRUE, A4)") s2
+cell 0 22 0 String("=CHOOSE(A24:A26,A4,A5,A6)") None s3
+cell 0 22 1 Error(Value) Some("=CHOOSE(A25:A27,A4,A5,A6)") s2
+cell 0 23 0 String("=CHOOSE(G2, A4)") None s3
+cell 0 23 1 Error(Div0) Some("=CHOOSE(G2, A4)") s2
+cell 0 25 0 String("index_num evaluated") None s0
+cell 0 26 0 Number(1.0) None s3
+cell 0 26 1 String("=CHOOSE(A24, A4, A5, A6)") None s3
+cell 0 26 2 String("1st") Some("=CHOOSE(A27, A4, A5, A6)") s2
+cell 0 27 0 Number(2.0) None s3
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 68, g: 68, b: 68 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 27 1 String("=CHOOSE(A25, A4, A5, A6)") None s6
+cell 0 27 2 String("2nd") Some("=CHOOSE(A28, A4, A5, A6)") s2
+cell 0 28 0 Number(3.0) None s3
+cell 0 28 1 String("=CHOOSE(A26, A4, A5, A6)") None s6
+cell 0 28 2 String("3rd") Some("=CHOOSE(A29, A4, A5, A6)") s2
+cell 0 30 0 String("Fractions") None s0
+cell 0 31 0 String("=CHOOSE(1.1,A4,A5)") None s3
+cell 0 31 1 String("1st") Some("=CHOOSE(1.1,A4,A5)") s2
+cell 0 32 0 String("=CHOOSE(1.9,A4,A5)") None s3
+cell 0 32 1 String("1st") Some("=CHOOSE(1.9,A4,A5)") s2
+cell 0 34 0 String("Errors as arguments") None s0
+cell 0 35 0 String("=CHOOSE(1, 0, G2)") None s3
+cell 0 35 1 Number(0.0) Some("=CHOOSE(1, 0, G2)") s2
+cell 0 36 0 String("=CHOOSE(2, 0, G2)") None s3
+cell 0 36 1 Error(Div0) Some("=CHOOSE(2, 0, G2)") s2
+cell 0 38 0 String("Do not evaluat all arguments") None s0
+cell 0 39 0 String("=CHOOSE(2, B40, \"Not a cycle\")") None s3
+cell 0 39 1 String("Not a cycle") Some("=CHOOSE(2, B40, \"Not a cycle\")") s2

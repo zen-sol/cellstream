@@ -1,0 +1,35 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/LOGICAL/SCAN.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1777992679 })
+property modified Some(Timestamp { seconds: 1777992864 })
+sheet 0 Sheet1 Visible
+width 0 4 118
+width 0 5 196
+width 0 6 295
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(3.0) None s0
+cell 0 0 1 Number(4.0) None s0
+cell 0 0 2 Number(7.0) None s0
+cell 0 0 4 Number(25.0) Some("=SCAN(1,A1:C2, LAMBDA(x,y,x+8*y))") s0
+cell 0 0 5 Number(57.0) None s0
+cell 0 0 6 Number(113.0) None s0
+cell 0 1 0 Number(4.0) None s0
+cell 0 1 1 Number(5.0) None s0
+cell 0 1 2 Number(8.0) None s0
+cell 0 1 4 Number(145.0) None s0
+cell 0 1 5 Number(185.0) None s0
+cell 0 1 6 Number(249.0) None s0
+cell 0 5 0 String("Monday") None s0
+cell 0 5 1 String("Tuesday") None s0
+cell 0 5 2 String("Wednesday") None s0
+cell 0 6 4 String("Days:  AND Monday") Some("=SCAN(\"Days: \", A6:C6, LAMBDA(x,y, CONCAT(x, \" AND \", y)))") s0
+cell 0 6 5 String("Days:  AND Monday AND Tuesday") None s0
+cell 0 6 6 String("Days:  AND Monday AND Tuesday AND Wednesday") None s0

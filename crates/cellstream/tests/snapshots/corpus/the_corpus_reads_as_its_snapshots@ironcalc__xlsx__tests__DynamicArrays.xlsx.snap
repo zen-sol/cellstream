@@ -1,0 +1,68 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/DynamicArrays.xlsx
+---
+property title None
+property subject None
+property author Some("microsoft-image@theuniverse.today")
+property keywords None
+property description None
+property last_modified_by Some("microsoft-image@theuniverse.today")
+property created Some(Timestamp { seconds: 1779789149 })
+property modified Some(Timestamp { seconds: 1779790193 })
+sheet 0 DynamicArrays Visible
+style 0 Style { font: Font { name: None, size: Some(48.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Dynamic Arrays SPILL to other cells") None s0
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 0 Number(5.0) Some("=SEQUENCE(10,2,5,2)") s1
+cell 0 2 1 Number(7.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 2 2 String("<= This is the SEQUENCE function") None s2
+cell 0 2 5 Number(5.0) Some("=TAKE(A3#,3,1)") s1
+cell 0 2 6 String("<= Takes 3 rows 1 column of the spill") None s2
+cell 0 2 10 Number(21.0) Some("=FILTER(A3:A12,  B3:B12>20)") s1
+cell 0 2 11 String("<= FILTER A for those in B > 20") None s2
+cell 0 3 0 Number(9.0) None s1
+cell 0 3 1 Number(11.0) None s1
+cell 0 3 5 Number(9.0) None s1
+cell 0 3 10 Number(25.0) None s1
+cell 0 4 0 Number(13.0) None s1
+cell 0 4 1 Number(15.0) None s1
+cell 0 4 5 Number(13.0) None s1
+cell 0 4 10 Number(29.0) None s1
+cell 0 5 0 Number(17.0) None s1
+cell 0 5 1 Number(19.0) None s1
+cell 0 5 10 Number(33.0) None s1
+cell 0 6 0 Number(21.0) None s1
+cell 0 6 1 Number(23.0) None s1
+cell 0 6 10 Number(37.0) None s1
+cell 0 7 0 Number(25.0) None s1
+cell 0 7 1 Number(27.0) None s1
+cell 0 7 10 Number(41.0) None s1
+cell 0 8 0 Number(29.0) None s1
+cell 0 8 1 Number(31.0) None s1
+cell 0 9 0 Number(33.0) None s1
+cell 0 9 1 Number(35.0) None s1
+cell 0 10 0 Number(37.0) None s1
+cell 0 10 1 Number(39.0) None s1
+cell 0 11 0 Number(41.0) None s1
+cell 0 11 1 Number(43.0) None s1
+cell 0 13 0 Number(480.0) Some("=SUM(A3#)") s2
+cell 0 13 1 String("<= Sums everything in the SPILL") None s2
+cell 0 18 0 Number(52.0) Some("=RANDARRAY(3,3, 0, 100,TRUE)") s1
+cell 0 18 1 Number(20.0) None s1
+cell 0 18 2 Number(41.0) None s1
+cell 0 18 4 String("<= A random array of ints") None s2
+cell 0 19 0 Number(85.0) None s1
+cell 0 19 1 Number(9.0) None s1
+cell 0 19 2 Number(20.0) None s1
+cell 0 20 0 Number(1.0) None s1
+cell 0 20 1 Number(86.0) None s1
+cell 0 20 2 Number(25.0) None s1
+sheet 1 ArrayFormulas Visible
+style 3 Style { font: Font { name: None, size: Some(28.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("Array Formulas (CSE formulas) are legacy formulas (not supported in Excel for web)") None s3
+cell 1 2 0 Number(0.8414709848078965) Some("=SIN({1,2,3,4,5,6,7,8,9})") s1
+cell 1 2 1 Number(0.9092974268256817) None s1
+cell 1 2 2 Number(0.1411200080598672) None s1
+cell 1 2 3 Number(-0.7568024953079283) None s1

@@ -1,0 +1,97 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/INFORMATION/N.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1433528240 })
+property modified Some(Timestamp { seconds: 1763334551 })
+sheet 0 hidden Hidden
+sheet 1 N Visible
+width 1 0 116
+width 1 1 110
+width 1 2 372
+width 1 3..=5 64
+width 1 6 94
+width 1 7 64
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 0 0 String("REFERENCE") None s0
+cell 1 0 1 String("N") None s0
+cell 1 0 2 String("NOTES") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 1 0 Number(12.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 1 1 1 Number(12.0) Some("=N(A2)") s2
+cell 1 1 2 String("Number") None s1
+cell 1 2 0 Number(0.0) None s1
+cell 1 2 1 Number(0.0) Some("=N(A3)") s2
+cell 1 2 2 String("Zero") None s1
+cell 1 3 0 Number(-12.0) None s1
+cell 1 3 1 Number(-12.0) Some("=N(A4)") s2
+cell 1 3 2 String("Negative number") None s1
+cell 1 4 0 Number(1.234) None s1
+cell 1 4 1 Empty None s2
+cell 1 4 2 String("Decimal number") None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 1 5 0 Number(10000000000.0) None s3
+cell 1 5 1 Number(10000000000.0) Some("=N(A6)") s2
+cell 1 5 2 String("Very large number") None s1
+cell 1 6 0 Number(-10000000000.0) None s3
+cell 1 6 1 Number(-10000000000.0) Some("=N(A7)") s2
+cell 1 6 2 String("Very small number") None s1
+cell 1 7 0 Number(3.141592653589793) Some("=PI()") s1
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 1 7 1 Number(3.141592653589793) Some("=N(A8)") s4
+cell 1 7 2 String("Periodic number from formula") None s1
+cell 1 8 1 Number(0.0) Some("=N(A9)") s2
+cell 1 8 2 String("Empty") None s1
+cell 1 9 0 String("abc") None s1
+cell 1 9 1 Number(0.0) Some("=N(A10)") s2
+cell 1 9 2 String("String") None s1
+cell 1 10 0 String("one") None s1
+cell 1 10 1 Number(0.0) Some("=N(A11)") s2
+cell 1 10 2 String("Non-numerical string") None s1
+cell 1 11 0 String("10") None s1
+cell 1 11 1 Number(0.0) Some("=N(A12)") s2
+cell 1 11 2 String("Numerical string") None s1
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+cell 1 12 0 Date(Date { year: 2020, month: 12, day: 21 }) None s5
+cell 1 12 1 Number(44186.0) Some("=N(A13)") s2
+cell 1 12 2 String("Date") None s1
+cell 1 13 0 Bool(true) None s1
+cell 1 13 1 Number(1.0) Some("=N(A14)") s2
+cell 1 13 2 String("Boolean") None s1
+cell 1 14 0 Bool(false) None s1
+cell 1 14 1 Number(0.0) Some("=N(A15)") s2
+cell 1 14 2 String("Boolean") None s1
+cell 1 15 1 Number(1.0) Some("=N(TRUE)") s2
+cell 1 15 2 String("Boolean") None s1
+cell 1 16 1 Number(2.0) Some("=N(TRUE+TRUE)") s2
+cell 1 16 2 String("Operation with booleans") None s1
+cell 1 17 0 Error(Div0) Some("=1/0") s1
+cell 1 17 1 Error(Div0) Some("=N(A18)") s2
+cell 1 17 2 String("Error propagation") None s1
+cell 1 17 3 Number(1.0) None s1
+cell 1 18 0 Error(Na) Some("=NA()") s1
+cell 1 18 1 Error(Na) Some("=N(A19)") s2
+cell 1 18 2 String("Error propagation") None s1
+cell 1 18 3 Number(2.0) None s1
+cell 1 19 1 Number(3.0) Some("=N(@D18:D22)") s2
+cell 1 19 2 String("Implicit intersection") None s1
+cell 1 19 3 Number(3.0) None s1
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 242, b: 202 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 1 20 0 Empty None s6
+style 7 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 255, g: 242, b: 202 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0") }
+cell 1 20 1 String("=N(A2:A8)") None s7
+cell 1 20 2 String("Range") None s6
+cell 1 20 3 Number(4.0) None s1
+cell 1 21 3 Number(5.0) None s1
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000000000") }
+cell 1 52 0 Empty None s8
+cell 1 53 0 Empty None s8
+style 9 Style { font: Font { name: Some("Aptos Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0E+00") }
+cell 1 54 0 Empty None s9

@@ -1,0 +1,105 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/TEXT/UNICODE.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Bruno Carvalhal")
+property created Some(Timestamp { seconds: 1677967579 })
+property modified Some(Timestamp { seconds: 1731354912 })
+sheet 0 DS_INTERNAL_SETTINGS_STORAGE VeryHidden
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(1731246358608.0) None s0
+cell 0 0 1 String("AG2ZEG4Z0JYXGWSRN3TBPZEEXN0F6XTEJ13YWAHX8J442RFT5JMG") None s0
+cell 0 0 2 String("Bruno Carvalhal") None s0
+cell 0 0 3 Number(5.0) None s0
+cell 0 1 0 Number(1731246358624.0) None s0
+cell 0 1 1 String("Create") None s0
+cell 0 1 2 String("bb73794c-59a1-4e9e-a9d1-abee8972c408") None s0
+cell 0 1 3 String("{\"id\":\"bb73794c-59a1-4e9e-a9d1-abee8972c408\",\"type\":1,\"name\":\"workbookId\",\"value\":\"e47b1834-c5fb-469c-8892-eaecc3cde212\"}") None s0
+cell 0 2 0 Number(1731246358624.0) None s0
+cell 0 2 1 String("Create") None s0
+cell 0 2 2 String("19b5271b-831e-4e97-8522-7214f3fd0c74") None s0
+cell 0 2 3 String("{\"id\":\"19b5271b-831e-4e97-8522-7214f3fd0c74\",\"type\":0,\"name\":\"dataSnipperSheetDeleted\",\"value\":\"false\"}") None s0
+cell 0 3 0 Number(1731246358624.0) None s0
+cell 0 3 1 String("Create") None s0
+cell 0 3 2 String("7d2497c5-24e9-4bbd-a7b4-a8a94c41a656") None s0
+cell 0 3 3 String("{\"id\":\"7d2497c5-24e9-4bbd-a7b4-a8a94c41a656\",\"type\":0,\"name\":\"embed-documents\",\"value\":\"true\"}") None s0
+cell 0 4 0 Number(1731246358624.0) None s0
+cell 0 4 1 String("Create") None s0
+cell 0 4 2 String("fd496462-3ad8-4731-bce6-396a3ad84c73") None s0
+cell 0 4 3 String("{\"id\":\"fd496462-3ad8-4731-bce6-396a3ad84c73\",\"type\":0,\"name\":\"table-snip-suggestions\",\"value\":\"true\"}") None s0
+cell 0 5 0 Number(1731246358624.0) None s0
+cell 0 5 1 String("Create") None s0
+cell 0 5 2 String("5374f914-6ca1-43b4-963c-9dd279ecc5c3") None s0
+cell 0 5 3 String("{\"id\":\"5374f914-6ca1-43b4-963c-9dd279ecc5c3\",\"type\":1,\"name\":\"migratedFssProjectId\",\"value\":\"\"}") None s0
+sheet 1 DS_INTERNAL_DOCGROUP_STORAGE VeryHidden
+cell 1 0 0 Number(1731246358624.0) None s0
+cell 1 0 1 String("AG2ZEG4Z0JYXGWSRN3TBPZEEXN0F6XTEJ13YWAHX8J442RFT5JMG") None s0
+cell 1 0 2 String("Bruno Carvalhal") None s0
+cell 1 0 3 Number(0.0) None s0
+sheet 2 DS_INTERNAL_DOCUMENT_STORAGE VeryHidden
+cell 2 0 0 Number(1731246358639.0) None s0
+cell 2 0 1 String("AG2ZEG4Z0JYXGWSRN3TBPZEEXN0F6XTEJ13YWAHX8J442RFT5JMG") None s0
+cell 2 0 2 String("Bruno Carvalhal") None s0
+cell 2 0 3 Number(0.0) None s0
+sheet 3 DS_INTERNAL_SNIP_STORAGE VeryHidden
+cell 3 0 0 Number(1731246358655.0) None s0
+cell 3 0 1 String("AG2ZEG4Z0JYXGWSRN3TBPZEEXN0F6XTEJ13YWAHX8J442RFT5JMG") None s0
+cell 3 0 2 String("Bruno Carvalhal") None s0
+cell 3 0 3 Number(0.0) None s0
+sheet 4 Sheet1 Visible
+width 4 0 142
+width 4 4 173
+width 4 5 93
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 4 0 0 String("TEXT") None s1
+cell 4 0 1 String("UNICODE") None s1
+cell 4 0 2 Empty None s1
+cell 4 0 3 Empty None s1
+cell 4 0 4 Empty None s1
+cell 4 0 5 Empty None s1
+cell 4 1 0 String(" ") None s0
+style 2 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 4 1 1 Number(32.0) Some("=UNICODE(A2)") s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+cell 4 2 0 Number(1.0) None s3
+cell 4 2 1 Number(49.0) Some("=UNICODE(A3)") s2
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 4 3 0 Number(1.0) None s4
+cell 4 3 1 Number(49.0) Some("=UNICODE(A4)") s2
+cell 4 4 0 String("T") None s0
+cell 4 4 1 Number(84.0) Some("=UNICODE(A5)") s2
+cell 4 5 0 String("F") None s0
+cell 4 5 1 Number(70.0) Some("=UNICODE(A6)") s2
+cell 4 6 0 Bool(true) Some("=(1=1)") s2
+cell 4 6 1 Number(84.0) Some("=UNICODE(A7)") s2
+cell 4 7 0 Bool(false) Some("=(1=2)") s2
+cell 4 7 1 Number(70.0) Some("=UNICODE(A8)") s2
+style 5 Style { font: Font { name: Some("Consolas"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 206, g: 145, b: 120 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 4 8 0 String("の") None s5
+cell 4 8 1 Number(12398.0) Some("=UNICODE(A9)") s2
+cell 4 9 0 String("ꬄ") None s0
+cell 4 9 1 Number(43780.0) Some("=UNICODE(A10)") s2
+cell 4 10 0 String("^") None s0
+cell 4 10 1 Number(94.0) Some("=UNICODE(A11)") s2
+style 6 Style { font: Font { name: None, size: Some(15.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 4 11 0 String("ش") None s6
+cell 4 11 1 Number(1588.0) Some("=UNICODE(A12)") s2
+cell 4 12 0 String("صش ") None s6
+cell 4 12 1 Number(1589.0) Some("=UNICODE(A13)") s2
+cell 4 13 0 String("شغ") None s6
+cell 4 13 1 Number(1588.0) Some("=UNICODE(A14)") s2
+cell 4 14 0 Number(160.0) Some("=40+120") s2
+cell 4 14 1 Number(49.0) Some("=UNICODE(A15)") s2
+cell 4 16 0 String("Error cases") None s1
+cell 4 17 1 Error(Value) Some("=UNICODE(A18)") s2
+cell 4 18 0 Error(Value) Some("=B18") s2
+cell 4 18 1 Error(Value) Some("=UNICODE(A19)") s2
+cell 4 19 0 String("") Some("=\"\"") s2
+cell 4 19 1 Error(Value) Some("=UNICODE(A20)") s2
+cell 4 20 0 Error(Div0) Some("=1/0") s2
+cell 4 20 1 Error(Div0) Some("=UNICODE(A21)") s2

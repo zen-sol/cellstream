@@ -1,0 +1,221 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/LOGNORM.xlsx
+---
+property title None
+property subject None
+property author Some("openpyxl")
+property keywords None
+property description None
+property last_modified_by Some("Elsa Minsut")
+property created Some(Timestamp { seconds: 1779196115 })
+property modified Some(Timestamp { seconds: 1785403644 })
+sheet 0 LOGNORM.DIST LOGNORM.INV Visible
+width 0 0..=3 92
+width 0 4..=5 109
+width 0 6 268
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("x") None s0
+cell 0 0 1 String("mean") None s0
+cell 0 0 2 String("standard_dev") None s0
+cell 0 0 3 String("cumulative") None s0
+cell 0 0 4 String("LOGNORM.DIST") None s0
+cell 0 0 5 String("LOGNORM.INV") None s0
+cell 0 0 6 String("NOTES") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 0 Number(4.0) None s1
+cell 0 1 1 Number(3.5) None s1
+cell 0 1 2 Number(1.2) None s1
+cell 0 1 3 Bool(true) None s1
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 1 4 Number(0.03908355570680048) Some("=LOGNORM.DIST(A2,B2,C2,D2)") s2
+cell 0 1 5 Number(4.000000000000003) Some("=LOGNORM.INV(E2,B2,C2)") s2
+cell 0 1 6 String("Documentation CDF example → 0.0390836") None s1
+cell 0 2 0 Number(4.0) None s1
+cell 0 2 1 Number(3.5) None s1
+cell 0 2 2 Number(1.2) None s1
+cell 0 2 3 Bool(false) None s1
+cell 0 2 4 Number(0.01761759668181922) Some("=LOGNORM.DIST(A3,B3,C3,D3)") s2
+cell 0 2 5 Number(2.6464679427558417) Some("=LOGNORM.INV(E3,B3,C3)") s2
+cell 0 2 6 String("Documentation PDF example → 0.0176176") None s1
+cell 0 3 0 Number(1.2) None s1
+cell 0 3 1 Number(2.2) None s1
+cell 0 3 2 Number(9.0) None s1
+cell 0 3 3 Bool(true) None s1
+cell 0 3 4 Number(0.41130609624829534) Some("=LOGNORM.DIST(A4,B4,C4,D4)") s2
+cell 0 3 5 Number(1.1999999999999997) Some("=LOGNORM.INV(E4,B4,C4)") s2
+cell 0 3 6 String("Smoke test") None s1
+cell 0 4 0 Number(8.0) None s1
+cell 0 4 1 Number(8.3) None s1
+cell 0 4 2 Number(10.0) None s1
+cell 0 4 3 Bool(false) None s1
+cell 0 4 4 Number(0.00410954934236523) Some("=LOGNORM.DIST(A5,B5,C5,D5)") s2
+cell 0 4 5 Number(1.3382167473740608e-8) Some("=LOGNORM.INV(E5,B5,C5)") s2
+cell 0 4 6 String("Smoke test") None s1
+cell 0 5 0 Number(1.0) None s1
+cell 0 5 1 Number(0.0) None s1
+cell 0 5 2 Number(1.0) None s1
+cell 0 5 3 Bool(true) None s1
+cell 0 5 4 Number(0.5) Some("=LOGNORM.DIST(A6,B6,C6,D6)") s2
+cell 0 5 5 Number(1.0) Some("=LOGNORM.INV(E6,B6,C6)") s2
+cell 0 5 6 String("Standard lognormal (mean=0, sd=1) CDF at x=1 → 0.5") None s1
+cell 0 6 0 Number(1.0) None s1
+cell 0 6 1 Number(0.0) None s1
+cell 0 6 2 Number(1.0) None s1
+cell 0 6 3 Bool(false) None s1
+cell 0 6 4 Number(0.39894228040143265) Some("=LOGNORM.DIST(A7,B7,C7,D7)") s2
+cell 0 6 5 Number(0.774075524559523) Some("=LOGNORM.INV(E7,B7,C7)") s2
+cell 0 6 6 String("Standard lognormal PDF at x=1") None s1
+cell 0 7 0 Number(2.0) None s1
+cell 0 7 1 Number(0.0) None s1
+cell 0 7 2 Number(1.0) None s1
+cell 0 7 3 Bool(true) None s1
+cell 0 7 4 Number(0.7558914042144174) Some("=LOGNORM.DIST(A8,B8,C8,D8)") s2
+cell 0 7 5 Number(2.0000000000000004) Some("=LOGNORM.INV(E8,B8,C8)") s2
+cell 0 7 6 String("Standard lognormal CDF at x=2") None s1
+cell 0 8 0 Number(0.5) None s1
+cell 0 8 1 Number(0.0) None s1
+cell 0 8 2 Number(1.0) None s1
+cell 0 8 3 Bool(true) None s1
+cell 0 8 4 Number(0.2441085957855827) Some("=LOGNORM.DIST(A9,B9,C9,D9)") s2
+cell 0 8 5 Number(0.4999999999999998) Some("=LOGNORM.INV(E9,B9,C9)") s2
+cell 0 8 6 String("Standard lognormal CDF at x=0.5") None s1
+cell 0 9 0 Number(10.0) None s1
+cell 0 9 1 Number(2.0) None s1
+cell 0 9 2 Number(0.5) None s1
+cell 0 9 3 Bool(true) None s1
+cell 0 9 4 Number(0.7274670383157376) Some("=LOGNORM.DIST(A10,B10,C10,D10)") s2
+cell 0 9 5 Number(10.000000000000002) Some("=LOGNORM.INV(E10,B10,C10)") s2
+cell 0 9 6 String("Positive mean, small sd CDF") None s1
+cell 0 10 0 Number(10.0) None s1
+cell 0 10 1 Number(2.0) None s1
+cell 0 10 2 Number(0.5) None s1
+cell 0 10 3 Bool(false) None s1
+cell 0 10 4 Number(0.06643761295957619) Some("=LOGNORM.DIST(A11,B11,C11,D11)") s2
+cell 0 10 5 Number(3.485355848804051) Some("=LOGNORM.INV(E11,B11,C11)") s2
+cell 0 10 6 String("Positive mean, small sd PDF") None s1
+cell 0 11 0 Number(5.0) None s1
+cell 0 11 1 Number(-1.0) None s1
+cell 0 11 2 Number(1.0) None s1
+cell 0 11 3 Bool(true) None s1
+cell 0 11 4 Number(0.9954654449091785) Some("=LOGNORM.DIST(A12,B12,C12,D12)") s2
+cell 0 11 5 Number(4.999999999999979) Some("=LOGNORM.INV(E12,B12,C12)") s2
+cell 0 11 6 String("Negative mean CDF") None s1
+cell 0 12 0 Number(5.0) None s1
+cell 0 12 1 Number(-1.0) None s1
+cell 0 12 2 Number(1.0) None s1
+cell 0 12 3 Bool(false) None s1
+cell 0 12 4 Number(0.002650625696246194) Some("=LOGNORM.DIST(A13,B13,C13,D13)") s2
+cell 0 12 5 Number(0.02263779115188135) Some("=LOGNORM.INV(E13,B13,C13)") s2
+cell 0 12 6 String("Negative mean PDF") None s1
+cell 0 13 0 Number(1.0) None s1
+cell 0 13 1 Number(0.0) None s1
+cell 0 13 2 Number(0.5) None s1
+cell 0 13 3 Bool(true) None s1
+cell 0 13 4 Number(0.5) Some("=LOGNORM.DIST(A14,B14,C14,D14)") s2
+cell 0 13 5 Number(1.0) Some("=LOGNORM.INV(E14,B14,C14)") s2
+cell 0 13 6 String("Small standard deviation CDF") None s1
+cell 0 14 0 Number(1.0) None s1
+cell 0 14 1 Number(0.0) None s1
+cell 0 14 2 Number(2.0) None s1
+cell 0 14 3 Bool(true) None s1
+cell 0 14 4 Number(0.5) Some("=LOGNORM.DIST(A15,B15,C15,D15)") s2
+cell 0 14 5 Number(1.0) Some("=LOGNORM.INV(E15,B15,C15)") s2
+cell 0 14 6 String("Large standard deviation CDF") None s1
+cell 0 15 0 Number(33.115) None s1
+cell 0 15 1 Number(3.5) None s1
+cell 0 15 2 Number(1.2) None s1
+cell 0 15 3 Bool(true) None s1
+cell 0 15 4 Number(0.4999954626755009) Some("=LOGNORM.DIST(A16,B16,C16,D16)") s2
+cell 0 15 5 Number(33.11500000000001) Some("=LOGNORM.INV(E16,B16,C16)") s2
+cell 0 15 6 String("x near median e^mean ≈ 33.115 → CDF ≈ 0.5") None s1
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00") }
+cell 0 16 0 Number(1e-5) None s3
+cell 0 16 1 Number(0.0) None s1
+cell 0 16 2 Number(1.0) None s1
+cell 0 16 3 Bool(true) None s1
+cell 0 16 4 Number(5.677979296840894e-31) Some("=LOGNORM.DIST(A17,B17,C17,D17)") s2
+cell 0 16 5 Number(9.99999999999998e-6) Some("=LOGNORM.INV(E17,B17,C17)") s2
+cell 0 16 6 String("Very small x (near 0)") None s1
+cell 0 17 0 Number(1e-10) None s3
+cell 0 17 1 Number(0.0) None s1
+cell 0 17 2 Number(1.0) None s1
+cell 0 17 3 Bool(true) None s1
+cell 0 17 4 Number(1.284175630643432e-117) Some("=LOGNORM.DIST(A18,B18,C18,D18)") s2
+cell 0 17 5 Number(9.999999999999889e-11) Some("=LOGNORM.INV(E18,B18,C18)") s2
+cell 0 17 6 String("Extremely small x") None s1
+cell 0 18 0 Number(-1e-10) None s3
+cell 0 18 1 Number(0.0) None s1
+cell 0 18 2 Number(1.0) None s1
+cell 0 18 3 Bool(true) None s1
+cell 0 18 4 Error(Num) Some("=LOGNORM.DIST(A19,B19,C19,D19)") s2
+cell 0 18 5 Error(Num) Some("=LOGNORM.INV(E19,B19,C19)") s2
+cell 0 18 6 String("Extremely small x - negative") None s1
+cell 0 19 0 Number(1000000.0) None s3
+cell 0 19 1 Number(0.0) None s1
+cell 0 19 2 Number(1.0) None s1
+cell 0 19 3 Bool(true) None s1
+cell 0 19 4 Number(1.0) Some("=LOGNORM.DIST(A20,B20,C20,D20)") s2
+cell 0 19 5 Error(Num) Some("=LOGNORM.INV(E20,B20,C20)") s2
+cell 0 19 6 String("Very large x") None s1
+cell 0 20 0 Number(1000000000000.0) None s3
+cell 0 20 1 Number(0.0) None s1
+cell 0 20 2 Number(1.0) None s1
+cell 0 20 3 Bool(true) None s1
+cell 0 20 4 Number(1.0) Some("=LOGNORM.DIST(A21,B21,C21,D21)") s2
+cell 0 20 5 Error(Num) Some("=LOGNORM.INV(E21,B21,C21)") s2
+cell 0 20 6 String("Extremely large x (CDF → 1)") None s1
+cell 0 21 0 Number(4.0) None s1
+cell 0 21 1 Number(3.5) None s1
+cell 0 21 2 Number(0.0001) None s1
+cell 0 21 3 Bool(true) None s1
+cell 0 21 4 Number(0.0) Some("=LOGNORM.DIST(A22,B22,C22,D22)") s2
+cell 0 21 5 Error(Num) Some("=LOGNORM.INV(E22,B22,C22)") s2
+cell 0 21 6 String("Very small sd (near 0, valid)") None s1
+cell 0 22 0 Number(4.0) None s1
+cell 0 22 1 Number(3.5) None s1
+cell 0 22 2 Number(1e-10) None s3
+cell 0 22 3 Bool(true) None s1
+cell 0 22 4 Number(0.0) Some("=LOGNORM.DIST(A23,B23,C23,D23)") s2
+cell 0 22 5 Error(Num) Some("=LOGNORM.INV(E23,B23,C23)") s2
+cell 0 22 6 String("Extremely small sd") None s1
+cell 0 23 0 Number(4.0) None s1
+cell 0 23 1 Number(3.5) None s1
+cell 0 23 2 Number(-1e-10) None s3
+cell 0 23 3 Bool(true) None s1
+cell 0 23 4 Error(Num) Some("=LOGNORM.DIST(A24,B24,C24,D24)") s2
+cell 0 23 5 Error(Num) Some("=LOGNORM.INV(E24,B24,C24)") s2
+cell 0 23 6 String("Extremely small sd - negative") None s1
+cell 0 24 0 Number(4.0) None s1
+cell 0 24 1 Number(3.5) None s1
+cell 0 24 2 Number(1000000.0) None s3
+cell 0 24 3 Bool(true) None s1
+cell 0 24 4 Number(0.4999991567534523) Some("=LOGNORM.DIST(A25,B25,C25,D25)") s2
+cell 0 24 5 Number(3.999999999722019) Some("=LOGNORM.INV(E25,B25,C25)") s2
+cell 0 24 6 String("Very large sd") None s1
+cell 0 25 0 Number(4.0) None s1
+cell 0 25 1 Number(3.5) None s1
+cell 0 25 2 Number(1000000000000.0) None s3
+cell 0 25 3 Bool(true) None s1
+cell 0 25 4 Number(0.49999999999915673) Some("=LOGNORM.DIST(A26,B26,C26,D26)") s2
+cell 0 25 5 Number(3.999765880934408) Some("=LOGNORM.INV(E26,B26,C26)") s2
+cell 0 25 6 String("Very large sd") None s1
+cell 0 26 0 Number(0.0) None s1
+cell 0 26 1 Number(3.5) None s1
+cell 0 26 2 Number(1.2) None s1
+cell 0 26 3 Bool(true) None s1
+cell 0 26 4 Error(Num) Some("=LOGNORM.DIST(A27,B27,C27,D27)") s2
+cell 0 26 5 Error(Num) Some("=LOGNORM.INV(E27,B27,C27)") s2
+cell 0 26 6 String("x = 0 → #NUM!") None s1
+cell 0 27 0 Number(-1.0) None s1
+cell 0 27 1 Number(3.5) None s1
+cell 0 27 2 Number(1.2) None s1
+cell 0 27 3 Bool(true) None s1
+cell 0 27 4 Error(Num) Some("=LOGNORM.DIST(A28,B28,C28,D28)") s2
+cell 0 27 5 Error(Num) Some("=LOGNORM.INV(E28,B28,C28)") s2
+cell 0 27 6 String("x < 0 → #NUM!") None s1
+cell 0 28 0 Number(4.0) None s1
+cell 0 28 1 Number(3.5) None s1
+cell 0 28 2 Number(0.0) None s1
+cell 0 28 3 Bool(true) None s1
+… 331 more lines, 329 Cells, sha256 415806672f820b2276a2d084139ee18e676fad26ce71335cad99cbe5f36c16a3

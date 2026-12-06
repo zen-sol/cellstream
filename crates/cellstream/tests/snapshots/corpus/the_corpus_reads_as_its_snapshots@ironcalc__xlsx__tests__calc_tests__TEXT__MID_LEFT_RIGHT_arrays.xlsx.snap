@@ -1,0 +1,216 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/TEXT/MID_LEFT_RIGHT_arrays.xlsx
+---
+property title None
+property subject None
+property author Some("Nicolas Hatcher")
+property keywords None
+property description None
+property last_modified_by Some("Nicolas Hatcher")
+property created Some(Timestamp { seconds: 1790953399 })
+property modified Some(Timestamp { seconds: 1790959267 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Hola") None s0
+cell 0 0 2 Number(4.0) Some("=LEN(A1:A3)") s0
+cell 0 0 3 String("Hola") Some("=TRIM(A1:A5)") s0
+cell 0 0 5 String("Hola") Some("=CLEAN(A1:A10)") s0
+cell 0 0 6 String("Hola") Some("=PROPER(A1:A13)") s0
+cell 0 0 8 String("Hol") Some("=LEFT(A1:A11, 3)") s0
+cell 0 0 9 String("ola") Some("=MID(A1:A13,2,5)") s0
+cell 0 0 10 String("ola") Some("=RIGHT(A1:A12, 3)") s0
+cell 0 1 0 String("Adios") None s0
+cell 0 1 2 Number(5.0) None s0
+cell 0 1 3 String("Adios") None s0
+cell 0 1 5 String("Adios") None s0
+cell 0 1 6 String("Adios") None s0
+cell 0 1 8 String("Adi") None s0
+cell 0 1 9 String("dios") None s0
+cell 0 1 10 String("ios") None s0
+cell 0 2 0 String("Vamos") None s0
+cell 0 2 2 Number(5.0) None s0
+cell 0 2 3 String("Vamos") None s0
+cell 0 2 5 String("Vamos") None s0
+cell 0 2 6 String("Vamos") None s0
+cell 0 2 8 String("Vam") None s0
+cell 0 2 9 String("amos") None s0
+cell 0 2 10 String("mos") None s0
+cell 0 3 0 String("  A log text. ") None s0
+cell 0 3 3 String("A log text.") None s0
+cell 0 3 5 String("  A log text. ") None s0
+cell 0 3 6 String("  A Log Text. ") None s0
+cell 0 3 8 String("  A") None s0
+cell 0 3 9 String(" A lo") None s0
+cell 0 3 10 String("t. ") None s0
+cell 0 4 3 String("") None s0
+cell 0 4 5 String("") None s0
+cell 0 4 6 String("") None s0
+cell 0 4 8 String("") None s0
+cell 0 4 9 String("") None s0
+cell 0 4 10 String("") None s0
+cell 0 5 0 Error(Div0) Some("=1/0") s0
+cell 0 5 2 Error(Div0) Some("=LEN(A6:A7)") s0
+cell 0 5 3 Error(Div0) Some("=TRIM(A6:A7)") s0
+cell 0 5 5 Error(Div0) None s0
+cell 0 5 6 Error(Div0) None s0
+cell 0 5 8 Error(Div0) None s0
+cell 0 5 9 Error(Div0) None s0
+cell 0 5 10 Error(Div0) None s0
+cell 0 6 0 Error(Na) Some("=NA()") s0
+cell 0 6 2 Error(Na) None s0
+cell 0 6 3 Error(Na) None s0
+cell 0 6 5 Error(Na) None s0
+cell 0 6 6 Error(Na) None s0
+cell 0 6 8 Error(Na) None s0
+cell 0 6 9 Error(Na) None s0
+cell 0 6 10 Error(Na) None s0
+cell 0 7 0 Error(Name) Some("=name") s0
+cell 0 7 5 Error(Name) None s0
+cell 0 7 6 Error(Name) None s0
+cell 0 7 8 Error(Name) None s0
+cell 0 7 9 Error(Name) None s0
+cell 0 7 10 Error(Name) None s0
+cell 0 8 0 String("ironcalc") None s0
+cell 0 8 2 Number(4.0) Some("=LEN({\"Hola\",\"Adios\"})") s0
+cell 0 8 3 Number(5.0) None s0
+cell 0 8 5 String("ironcalc") None s0
+cell 0 8 6 String("Ironcalc") None s0
+cell 0 8 8 String("iro") None s0
+cell 0 8 9 String("ronca") None s0
+cell 0 8 10 String("alc") None s0
+cell 0 9 2 String(". Hola") Some("=TRIM({\". Hola\",\"Adios. \"})") s0
+cell 0 9 3 String("Adios.") None s0
+cell 0 9 5 String("") None s0
+cell 0 9 6 String("") None s0
+cell 0 9 8 String("") None s0
+cell 0 9 9 String("") None s0
+cell 0 9 10 String("") None s0
+cell 0 10 6 String("") None s0
+cell 0 10 8 String("") None s0
+cell 0 10 9 String("") None s0
+cell 0 10 10 String("") None s0
+cell 0 11 6 String("") None s0
+cell 0 11 9 String("") None s0
+cell 0 11 10 String("") None s0
+cell 0 12 6 String("") None s0
+cell 0 12 9 String("") None s0
+cell 0 16 0 Number(1.0) None s0
+cell 0 16 1 String("h") Some("=LEFT(\"hola\",A17:A20)") s0
+cell 0 16 2 String("H") Some("=MID(\"Hola\", A17:A20, 1)") s0
+cell 0 16 3 Number(1.0) None s0
+cell 0 16 4 String("H") Some("=MID(\"Hola\", A17:A20,D17:D19)") s0
+cell 0 16 6 String("d") Some("=RIGHT(\"My beautiful husband\", A17:A23)") s0
+cell 0 17 0 Number(2.0) None s0
+cell 0 17 1 String("ho") None s0
+cell 0 17 2 String("o") None s0
+cell 0 17 3 Number(2.0) None s0
+cell 0 17 4 String("ol") None s0
+cell 0 17 6 String("nd") None s0
+cell 0 18 0 Number(3.0) None s0
+cell 0 18 1 String("hol") None s0
+cell 0 18 2 String("l") None s0
+cell 0 18 3 Number(3.0) None s0
+cell 0 18 4 String("la") None s0
+cell 0 18 6 String("and") None s0
+cell 0 19 0 Number(4.0) None s0
+cell 0 19 1 String("hola") None s0
+cell 0 19 2 String("a") None s0
+cell 0 19 3 Number(4.0) None s0
+cell 0 19 4 Error(Na) None s0
+cell 0 19 6 String("band") None s0
+cell 0 20 6 String("") None s0
+cell 0 21 0 Number(13.0) None s0
+cell 0 21 6 String("tiful husband") None s0
+cell 0 22 6 String("") None s0
+cell 0 26 1 String("h") Some("=LEFT({\"hola\",\"Adios\"}, A17:A20)") s0
+cell 0 26 2 String("A") None s0
+cell 0 26 6 String("H") Some("=LEFT(A1:A9,SEQUENCE(5))") s0
+cell 0 27 1 String("ho") None s0
+cell 0 27 2 String("Ad") None s0
+cell 0 27 6 String("Ad") None s0
+cell 0 28 1 String("hol") None s0
+cell 0 28 2 String("Adi") None s0
+cell 0 28 6 String("Vam") None s0
+cell 0 29 1 String("hola") None s0
+cell 0 29 2 String("Adio") None s0
+cell 0 29 6 String("  A ") None s0
+cell 0 30 6 String("") None s0
+cell 0 31 6 Error(Div0) None s0
+cell 0 32 6 Error(Na) None s0
+cell 0 33 6 Error(Name) None s0
+cell 0 34 6 Error(Na) None s0
+cell 0 39 0 Error(Value) Some("=REPLACE(\"abc\", \"NaN\", 1, \"x\")") s0
+cell 0 40 0 Error(Value) Some("=REPLACE(\"abc\", {\"NaN\",2}, 1, \"x\")") s0
+cell 0 40 1 String("axc") None s0
+cell 0 41 0 Error(Value) Some("=SUBSTITUTE(\"a-b-c\", \"-\", \"+\", \"NaN\")") s0
+sheet 1 Sheet2 Visible
+cell 1 0 0 String("Banana") None s0
+cell 1 0 1 String("Ala") None s0
+cell 1 0 2 String("Bsinglenana") Some("=REPLACE(A1:A7,2,1,\"single\")") s0
+cell 1 0 4 String("BAlanana") Some("=REPLACE(A1:A8,2,1,B1:B8)") s0
+cell 1 0 6 String(" * nana") Some("=REPLACE(A1:A7,{1,2,3},2,\" * \")") s0
+cell 1 0 7 String("B * ana") None s0
+cell 1 0 8 String("Ba * na") None s0
+cell 1 1 0 String("Pienaple") None s0
+cell 1 1 1 String("colibri") None s0
+cell 1 1 2 String("Psingleenaple") None s0
+cell 1 1 4 String("Pcolibrienaple") None s0
+cell 1 1 6 String(" * enaple") None s0
+cell 1 1 7 String("P * naple") None s0
+cell 1 1 8 String("Pi * aple") None s0
+cell 1 2 0 String("Pear") None s0
+cell 1 2 1 String("   ") None s0
+cell 1 2 2 String("Psinglear") None s0
+cell 1 2 4 String("P   ar") None s0
+cell 1 2 6 String(" * ar") None s0
+cell 1 2 7 String("P * r") None s0
+cell 1 2 8 String("Pe * ") None s0
+cell 1 3 1 Number(23.0) None s0
+cell 1 3 2 String("single") None s0
+cell 1 3 4 String("23") None s0
+cell 1 3 6 String(" * ") None s0
+cell 1 3 7 String(" * ") None s0
+cell 1 3 8 String(" * ") None s0
+cell 1 4 2 String("single") None s0
+cell 1 4 4 String("") None s0
+cell 1 4 6 String(" * ") None s0
+cell 1 4 7 String(" * ") None s0
+cell 1 4 8 String(" * ") None s0
+cell 1 5 1 Error(Div0) Some("=1/0") s0
+cell 1 5 2 String("single") None s0
+cell 1 5 4 Error(Div0) None s0
+cell 1 5 6 String(" * ") None s0
+cell 1 5 7 String(" * ") None s0
+cell 1 5 8 String(" * ") None s0
+cell 1 6 2 String("single") None s0
+cell 1 6 4 String("") None s0
+cell 1 6 6 String(" * ") None s0
+cell 1 6 7 String(" * ") None s0
+cell 1 6 8 String(" * ") None s0
+cell 1 7 4 String("") None s0
+cell 1 11 0 String("BananaBananaBanana") Some("=REPT(A1:A8, 3)") s0
+cell 1 11 3 String("**") Some("=REPT(\"*\", SEQUENCE(3,5,2))") s0
+cell 1 11 4 String("***") None s0
+cell 1 11 5 String("****") None s0
+cell 1 11 6 String("*****") None s0
+cell 1 11 7 String("******") None s0
+cell 1 12 0 String("PienaplePienaplePienaple") None s0
+cell 1 12 3 String("*******") None s0
+cell 1 12 4 String("********") None s0
+cell 1 12 5 String("*********") None s0
+cell 1 12 6 String("**********") None s0
+cell 1 12 7 String("***********") None s0
+cell 1 13 0 String("PearPearPear") None s0
+cell 1 13 3 String("************") None s0
+cell 1 13 4 String("*************") None s0
+cell 1 13 5 String("**************") None s0
+cell 1 13 6 String("***************") None s0
+cell 1 13 7 String("****************") None s0
+cell 1 14 0 String("") None s0
+cell 1 15 0 String("") None s0
+cell 1 16 0 String("") None s0
+cell 1 16 2 Number(2.0) Some("=SEARCH(\"a\",A1:A9,1)") s0
+cell 1 16 4 Number(2.0) Some("=SEARCH({\"a\",\"n\"}, A1:A7)") s0
+cell 1 16 5 Number(3.0) None s0
+… 22 more lines, 22 Cells, sha256 df826bf7f12b6770e5619ec27ee88d739c798cc159f16bb7e60b310724d223e2

@@ -1,0 +1,42 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/calc_tests/STATISTICAL/MINA_MAXA.xlsx
+---
+property title Some("")
+property subject Some("")
+property author Some("")
+property keywords Some("")
+property description Some("")
+property last_modified_by Some("")
+property created Some(Timestamp { seconds: 1764274178 })
+property modified Some(Timestamp { seconds: 1764275750 })
+sheet 0 Sheet1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 Number(-3.0) None s0
+cell 0 0 2 Number(-3.0) Some("=MINA(A1:A15)") s0
+cell 0 0 3 Number(5.0) Some("=MAXA(A1:A15)") s0
+cell 0 0 6 Number(1.0) None s0
+cell 0 0 8 Number(0.0) Some("=MINA(G1:G4)") s0
+cell 0 0 9 Number(1.0) Some("=MIN(G1:G3, \"13\")") s0
+cell 0 0 10 Number(-1.0) Some("=MINA(G1:G3,\"-1\")") s0
+cell 0 0 12 Number(1.0) Some("=MIN(G1:G4)") s0
+cell 0 0 14 Number(3.0) None s0
+cell 0 0 16 Number(1.0) Some("=MINA(O1:O4)") s0
+cell 0 1 0 Number(2.0) None s0
+cell 0 1 6 Number(2.0) None s0
+cell 0 1 14 Number(4.0) None s0
+cell 0 2 0 Number(3.0) None s0
+cell 0 2 6 Number(3.0) None s0
+cell 0 2 14 Number(5.0) None s0
+cell 0 3 0 Number(4.0) None s0
+cell 0 3 6 String("13") None s0
+cell 0 3 14 Bool(true) None s0
+cell 0 4 0 Number(5.0) None s0
+cell 0 6 3 String("hola") None s0
+cell 0 6 4 Number(0.0) Some("=MINA(D7:D8)") s0
+cell 0 7 3 String("adios") None s0
+cell 0 9 6 Number(1.0) None s0
+cell 0 9 7 Number(0.0) Some("=MINA(G10:G11)") s0
+cell 0 10 6 String("-1") Some("=\"-1\"") s0
+cell 0 11 4 Number(-1.0) Some("=MINA(4, \"-1\", TRUE)") s0
+cell 0 12 6 Error(Value) Some("=MINA(1, \"Hola\")") s0

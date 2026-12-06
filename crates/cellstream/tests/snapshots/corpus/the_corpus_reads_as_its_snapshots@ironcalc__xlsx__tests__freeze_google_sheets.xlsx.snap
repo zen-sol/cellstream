@@ -1,0 +1,29 @@
+---
+source: crates/cellstream/tests/corpus.rs
+input_file: corpus/files/ironcalc/xlsx/tests/freeze_google_sheets.xlsx
+---
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by None
+property created None
+property modified None
+sheet 0 Tabellenblatt1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 0 0 String("Region") None s0
+cell 0 0 1 String("Q1") None s0
+cell 0 0 2 String("Q2") None s0
+cell 0 1 0 String("North") None s0
+cell 0 1 1 Number(10.0) None s0
+cell 0 1 2 Number(12.0) None s0
+cell 0 2 0 String("South") None s0
+cell 0 2 1 Number(7.0) None s0
+cell 0 2 2 Number(9.0) None s0
+cell 0 3 0 String("East") None s0
+cell 0 3 1 Number(5.0) None s0
+cell 0 3 2 Number(11.0) None s0
+cell 0 4 0 String("West") None s0
+cell 0 4 1 Number(8.0) None s0
+cell 0 4 2 Number(6.0) None s0
