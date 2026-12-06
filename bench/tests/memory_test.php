@@ -118,7 +118,7 @@ function expected(Dataset $dataset, string $format, int $bits = 7): \Generator
     }
 }
 
-$passed[] = check('libraries', ['cellstream' => ['csv', 'xls', 'xlsx', 'ods'], 'openspout' => ['xlsx', 'ods'], 'fgetcsv' => ['csv']], array_map(fn(Library $l) => $l->formats(), Libraries::all()));
+$passed[] = check('libraries', ['cellstream' => ['csv', 'xls', 'xlsx', 'ods'], 'openspout' => ['xlsx', 'ods'], 'fgetcsv' => ['csv'], 'phpspreadsheet' => ['xls']], array_map(fn(Library $l) => $l->formats(), Libraries::all()));
 $path = tempnam(sys_get_temp_dir(), 'bench');
 // OpenSpout has no number formats in ods (§11).
 foreach (Libraries::all() as $name => $library) {
