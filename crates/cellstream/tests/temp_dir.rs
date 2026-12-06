@@ -2,7 +2,8 @@
 //! temporary directory that does not exist or cannot be written (here a
 //! file in its place) is a clean `Io` error there, with no temporary file
 //! left and, writing to a path, no final file, not even a partial one.
-//! A full disk cannot be simulated portably (user decision, #296).
+//! A full disk cannot be simulated portably here (user decision, #296): the
+//! unit tests of `temp.rs` simulate it (#304).
 #![expect(
     clippy::unwrap_used,
     reason = "the helpers of a test crate: a failure is a failing test"

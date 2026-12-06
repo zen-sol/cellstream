@@ -37,7 +37,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Lunghezze ODF (`Length`) e catena dei parent degli stili (`Parents`) | `ods/length.rs`, `ods/parents.rs` |
 | ZIP in scrittura e in lettura | `zip_archive.rs`, `zip_source.rs` |
 | Memory Budget, con il default e il minimo pubblici (`DEFAULT_MEMORY_BUDGET`, `MIN_MEMORY_BUDGET`) | `memory.rs` |
-| File temporanei; output su path con file nascosto | `temp.rs`, `output.rs` |
+| File temporanei (`TempFile`, il disco pieno dei test unitari `with_full_disk`); output su path con file nascosto | `temp.rs`, `output.rs` |
 | Stringhe dei lettori, con spill su disco | `string_store.rs` |
 | Chiavi in ordine d'inserimento | `insertion_order.rs` |
 

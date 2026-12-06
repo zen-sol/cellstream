@@ -10,11 +10,11 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
 use super::package::{DECLARATION, MAIN_NS};
 use crate::memory::MemoryBudget;
+use crate::temp::TempFile;
 use crate::xml::is_xml_char;
 use crate::zip_archive::{MAX_ENTRY_LEN, ZipArchive};
 use crate::{Error, Result};
@@ -29,7 +29,7 @@ const TAIL: &str = "</sst>";
 
 /// The strings of a Workbook being written.
 pub(super) struct SharedStrings {
-    file: BufWriter<File>,
+    file: BufWriter<TempFile>,
     /// Bytes of the `<si>` elements in `file`.
     len: u64,
     /// Number of strings in the table: `uniqueCount`.
@@ -43,7 +43,7 @@ pub(super) struct SharedStrings {
 }
 
 impl SharedStrings {
-    pub(super) fn new(file: File) -> Self {
+    pub(super) fn new(file: TempFile) -> Self {
         Self {
             file: BufWriter::new(file),
             len: 0,
@@ -329,7 +329,7 @@ mod tests {
     #[test]
     fn repeated_strings_share_an_index_until_the_cache_freezes() {
         let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
-        let mut sst = SharedStrings::new(tempfile::tempfile().unwrap());
+        let mut sst = SharedStrings::new(crate::temp::temp_file(&std::env::temp_dir()).unwrap());
         assert_eq!(sst.add("a", &mut budget).unwrap(), 0);
         assert_eq!(sst.add("b", &mut budget).unwrap(), 1);
         assert_eq!(sst.add("a", &mut budget).unwrap(), 0);
@@ -343,7 +343,7 @@ mod tests {
 
     #[test]
     fn room_stops_before_4_gib() {
-        let mut sst = SharedStrings::new(tempfile::tempfile().unwrap());
+        let mut sst = SharedStrings::new(crate::temp::temp_file(&std::env::temp_dir()).unwrap());
         let limit = MAX_ENTRY_LEN - HEAD_MAX - TAIL.len() as u64;
         assert!(sst.has_room(limit));
         assert!(!sst.has_room(limit + 1));

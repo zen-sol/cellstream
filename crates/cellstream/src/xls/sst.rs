@@ -10,12 +10,12 @@
 //! appended even if repeated (spec §10.2).
 
 use std::collections::HashMap;
-use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
 use super::record::{Chars, MAX_DATA, kind};
 use crate::error::fit;
 use crate::memory::MemoryBudget;
+use crate::temp::TempFile;
 use crate::{Error, Result};
 
 /// Estimated bytes of one cache entry besides the string: the map slot and
@@ -24,7 +24,7 @@ const CACHE_ENTRY_OVERHEAD: usize = 48;
 
 /// The strings of a Workbook being written.
 pub(crate) struct SharedStrings {
-    file: BufWriter<File>,
+    file: BufWriter<TempFile>,
     /// Number of strings in the table: `cstUnique`.
     unique: u32,
     /// Number of references from cells: `cstTotal`.
@@ -35,7 +35,7 @@ pub(crate) struct SharedStrings {
 }
 
 impl SharedStrings {
-    pub(crate) fn new(file: File) -> Self {
+    pub(crate) fn new(file: TempFile) -> Self {
         Self {
             file: BufWriter::new(file),
             unique: 0,
@@ -275,7 +275,7 @@ mod tests {
     }
 
     fn table() -> SharedStrings {
-        SharedStrings::new(tempfile::tempfile().unwrap())
+        SharedStrings::new(crate::temp::temp_file(&std::env::temp_dir()).unwrap())
     }
 
     /// The records of `bytes`: (type, data).
