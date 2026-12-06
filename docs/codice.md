@@ -81,7 +81,8 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Tema | Dove |
 |---|---|
 | xorshift128+ di §11 su interi PHP con segno | `src/Rng.php` |
-| Righe dei dataset di §11 (tipi per colonna, stringhe ripetute, indici di Style) | `src/Rows.php`; gli SHA-256 attesi, che il port in Rust di 8.10 deve riprodurre, in `tests/generator_test.php` |
+| Righe dei dataset di §11 (tipi per colonna, stringhe ripetute, indici di Style) | `src/Rows.php`; gli SHA-256 attesi in `tests/generator_test.php` |
+| Le stesse righe in Rust, per i bench `criterion` del Core | `crates/cellstream/benches/common/rows.rs`; il test `crates/cellstream/tests/bench_generator.rs` controlla gli stessi SHA-256 |
 | Catalogo dei dataset per File Format (taglie, varianti, troncamento di xls) | `src/Dataset.php` |
 | Una libreria misurata (scrittura, lettura, i suoi 8 Style) e il registro per nome | `src/Library.php`, un adattatore per libreria (`src/CellStreamLibrary.php`), `src/Libraries.php` |
 | Runner della memoria: un processo per misura, baseline, JSONL | `memory.php` (il padre), `measure.php` (il figlio); si lancia con `scripts/bench memory` |
