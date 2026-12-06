@@ -75,3 +75,10 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Round trip e matrice dei formati (`pair`, `check_cross`, `normalize_for`) | `round_trip.rs`; il generatore in `round_trip/generate.rs`, i seriali in `round_trip/serial.rs`, ciò che è di un solo File Format in `round_trip/{xlsx,xls,ods,csv}.rs` |
 | Checklist riscritta da cellstream (`report_adding`) | `checklist.rs` |
 | LibreOffice come oracolo nei test (`Soffice`) | `soffice.rs`; per le conversioni di `cargo xtask`, `xtask/src/soffice.rs` |
+
+## Benchmark (`bench/`)
+
+| Tema | Dove |
+|---|---|
+| xorshift128+ di §11 su interi PHP con segno | `src/Rng.php` |
+| Righe dei dataset di §11 (tipi per colonna, stringhe ripetute, indici di Style) | `src/Rows.php`; gli SHA-256 attesi, che il port in Rust di 8.10 deve riprodurre, in `tests/generator_test.php` |

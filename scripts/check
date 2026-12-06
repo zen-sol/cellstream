@@ -2,8 +2,8 @@
 # The CI checks of .github/workflows/ci.yml, run locally, plus the docs,
 # the hook's cases, the generated files (scripts/generate.py), the
 # constants copied in several files (scripts/duplicate_consts.py), the ods
-# written against the ODF schema (scripts/validate_ods.py) and the
-# PHP Binding (scripts/php, in WSL).
+# written against the ODF schema (scripts/validate_ods.py), the
+# PHP Binding (scripts/php, in WSL) and bench/ (scripts/bench, in WSL).
 #
 #   scripts/check                  every check, in the order of the CI
 #   scripts/check test [ARGS...]   clippy as in the CI, then only
@@ -94,6 +94,7 @@ step clippy cargo clippy -q "${rust[@]}" --all-targets --locked -- -D warnings
 step test cargo test -q "${rust[@]}" --locked
 step doc env RUSTDOCFLAGS="-D warnings" cargo doc -q "${rust[@]}" --no-deps
 step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
+step hooks-bench bash .claude/hooks/bench-vendor.test.sh
 py=$(command -v python || command -v python3)
 step generated "$py" -I scripts/generate.py --check
 step consts "$py" -I scripts/duplicate_consts.py
@@ -114,6 +115,13 @@ if [ -n "$(git diff --name-only "$base" -- "${php_paths[@]}")" ] ||
   step php scripts/php
 else
   echo "skip php (no change to the Core or the Binding)"
+fi
+bench_paths=(bench/ scripts/bench)
+if [ -n "$(git diff --name-only "$base" -- "${bench_paths[@]}")" ] ||
+  [ -n "$(git ls-files --others --exclude-standard -- "${bench_paths[@]}")" ]; then
+  step bench scripts/bench
+else
+  echo "skip bench (no change to bench/)"
 fi
 
 # The tree that passed, through a copy of the index so that the real one
