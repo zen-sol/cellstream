@@ -447,22 +447,29 @@ fn operand_as_read(operand: &mut ast::Operand) {
             if name.scope == Scope::Book(0) {
                 name.scope = Scope::Workbook;
             }
-            if let Some(bare) = PARAMETER_PREFIXES.iter().find_map(|prefix| {
-                name.text
-                    .get(..prefix.len())
-                    .filter(|head| head.eq_ignore_ascii_case(prefix))
-                    .and_then(|_| name.text.get(prefix.len()..))
-            }) {
+            if let Some(bare) = without_parameter_prefix(&name.text) {
                 name.text = bare.to_owned();
             }
         }
         OperandKind::Call(call) => {
+            if let Some(bare) = without_parameter_prefix(&call.name) {
+                call.name = bare.to_owned();
+            }
             if let Some(kind) = spill_or_single(call) {
                 operand.kind = kind;
             }
         }
         _ => {}
     }
+}
+
+/// `text` without the parameter prefix it starts with, in any case.
+fn without_parameter_prefix(text: &str) -> Option<&str> {
+    PARAMETER_PREFIXES.iter().find_map(|prefix| {
+        text.get(..prefix.len())
+            .filter(|head| head.eq_ignore_ascii_case(prefix))
+            .and_then(|_| text.get(prefix.len()..))
+    })
 }
 
 /// The call Excel writes for `A1#`, the spilled range (spec §5.2).

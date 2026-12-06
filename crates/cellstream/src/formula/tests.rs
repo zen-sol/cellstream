@@ -563,6 +563,18 @@ fn xlsx_prefixes_let_and_lambda_parameters() {
     );
     // A Sheet-scoped name is never a parameter.
     assert_eq!(xlsx("=LET(x,1,Sheet1!x)"), "_xlfn.LET(xlpm.x,1,Sheet1!x)");
+    // The scope takes the name of a call, but a known function stays the
+    // function (#523 8.4b, #529).
+    assert_eq!(
+        xlsx("=LET(area,LAMBDA(x,y,x*y),AREA(D1,E1))"),
+        "_xlfn.LET(xlpm.area,_xlfn.LAMBDA(xlpm.x,xlpm.y,xlpm.x*xlpm.y),xlpm.AREA(D1,E1))"
+    );
+    assert_eq!(xlsx("=LAMBDA(f,f(1))"), "_xlfn.LAMBDA(xlpm.f,xlpm.f(1))");
+    assert_eq!(xlsx("=LET(f,1,f)+f(1)"), "_xlfn.LET(xlpm.f,1,xlpm.f)+f(1)");
+    assert_eq!(
+        xlsx("=LET(sum,1,concat,2,SUM(A1)&CONCAT(sum))"),
+        "_xlfn.LET(xlpm.sum,1,xlpm.concat,2,SUM(A1)&_xlfn.CONCAT(xlpm.sum))"
+    );
     // The canonical text has no prefix.
     assert_eq!(round("=LET(x,1,x+1)"), "=LET(x,1,x+1)");
 }
@@ -666,6 +678,10 @@ fn ods_function_names() {
     assert_eq!(
         ods("=LAMBDA(a,a+b)"),
         "of:=COM.MICROSOFT.LAMBDA(_xlpm.a;_xlpm.a+b)"
+    );
+    assert_eq!(
+        ods("=LAMBDA(f,f(1))"),
+        "of:=COM.MICROSOFT.LAMBDA(_xlpm.f;_xlpm.f(1))"
     );
 }
 
@@ -1058,6 +1074,10 @@ fn from_ods_function_names() {
     assert_eq!(
         from_ods("=COM.MICROSOFT.LET(_xlpm.x;1;_xlpm.x+1)"),
         "=LET(x,1,x+1)"
+    );
+    assert_eq!(
+        from_ods("=COM.MICROSOFT.LAMBDA(_xlpm.f;_xlpm.f(1))"),
+        "=LAMBDA(f,f(1))"
     );
     assert_eq!(from_ods("=COM.MICROSOFT.NOPE(1)"), "=COM.MICROSOFT.NOPE(1)");
     assert_eq!(

@@ -2208,6 +2208,13 @@ mod tests {
                 "_xlfn.LAMBDA(xlpm.a,_XLPM.b,xlpm.a*_XLPM.b)",
                 "=LAMBDA(a,b,a*b)",
             ),
+            // The corpus IronCalc, `LOGICAL/LAMBDA.xlsx`: a parameter
+            // called as a function.
+            (
+                "_xlfn.LET(_xlpm.area, _xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x*_xlpm.y), _xlpm.area(D1,E1))",
+                "=LET(area, LAMBDA(x,y,x*y), area(D1,E1))",
+            ),
+            ("xlpm.f(1)", "=f(1)"),
         ] {
             assert_eq!(formula_of(f), (true, Some(canonical.to_owned())), "{f}");
         }
