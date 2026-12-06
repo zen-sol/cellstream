@@ -11,6 +11,8 @@ require __DIR__ . '/../vendor/autoload.php';
 require __DIR__ . '/helpers.php';
 
 use CellStream\Bench\Dataset;
+use CellStream\Bench\Libraries;
+use CellStream\Bench\Library;
 
 use function CellStream\Bench\Tests\check;
 use function CellStream\Bench\Tests\digest;
@@ -63,13 +65,14 @@ $passed[] = check('catalog xls', [
 /**
  * The rows of every Sheet of a Workbook as the generator gives them, read
  * by the extension and not by the adapter: a number as a float, a Style as
- * its index from bold, the fill and the format.
+ * its index from bold, the fill and the format, the types of a csv inferred.
  *
  * @return \Generator<int, array{list<int|float|string|bool|DateTimeImmutable>, list<int>}>
  */
-function reread(string $path, bool $styled): \Generator
+function reread(string $path, string $format, bool $styled): \Generator
 {
-    foreach (CellStream\Reader::open($path)->sheets() as $sheet) {
+    $csv = new CellStream\CsvOptions(inferTypes: true);
+    foreach (CellStream\Reader::open($path, CellStream\Format::from($format), csv: $csv)->sheets() as $sheet) {
         foreach ($sheet->cells() as $cells) {
             $values = [];
             $styles = [];
@@ -94,10 +97,11 @@ function reread(string $path, bool $styled): \Generator
  * The rows the generator gives for every Sheet of a dataset, a number as a
  * float. In xls and xlsx a date with the format 0.00 is its serial number
  * (§5.1: the date format is the default only without a Number Format).
+ * $bits are the bits of the Style indexes the library can write.
  *
  * @return \Generator<int, array{list<int|float|string|bool|DateTimeImmutable>, list<int>}>
  */
-function expected(Dataset $dataset, string $format): \Generator
+function expected(Dataset $dataset, string $format, int $bits = 7): \Generator
 {
     $serial = in_array($format, ['xls', 'xlsx'], true);
     for ($sheet = 0; $sheet < $dataset->sheets; $sheet++) {
@@ -109,25 +113,26 @@ function expected(Dataset $dataset, string $format): \Generator
                     $values[$i] = $value->getTimestamp() / 86_400 + 25_569.0;
                 }
             }
-            yield [$values, $styles];
+            yield [$values, array_map(fn(int $style) => $style & $bits, $styles)];
         }
     }
 }
 
-$library = new CellStream\Bench\CellStreamLibrary();
+$passed[] = check('libraries', ['cellstream' => ['csv', 'xls', 'xlsx', 'ods'], 'openspout' => ['xlsx', 'ods'], 'fgetcsv' => ['csv']], array_map(fn(Library $l) => $l->formats(), Libraries::all()));
 $path = tempnam(sys_get_temp_dir(), 'bench');
-foreach ($library->formats() as $format) {
-    $styled = $format !== 'csv';
-    $small = [
-        new Dataset('plain', 40, 7, $styled ? 2 : 1, styled: $styled),
-        new Dataset('pool', 40, 7, pool: true),
-        ...($styled ? [new Dataset('empty', 30, 7, emptyRows: 5)] : []),
-    ];
-    foreach ($small as $dataset) {
-        $library->write($dataset, $format, $path);
-        $passed[] = check("cellstream read $format $dataset->name", $dataset->rows * $dataset->columns * $dataset->sheets, $library->read($format, $path));
-        if ($styled) {
-            $passed[] = check("cellstream write $format $dataset->name", digest(expected($dataset, $format)), digest(reread($path, $dataset->styled)));
+// OpenSpout has no number formats in ods (§11).
+foreach (Libraries::all() as $name => $library) {
+    foreach ($library->formats() as $format) {
+        $styled = $format !== 'csv';
+        $small = [
+            new Dataset('plain', 40, 7, $styled ? 2 : 1, styled: $styled),
+            new Dataset('pool', 40, 7, pool: true),
+            ...($styled ? [new Dataset('empty', 30, 7, emptyRows: 5)] : []),
+        ];
+        foreach ($small as $dataset) {
+            $library->write($dataset, $format, $path);
+            $passed[] = check("$name read $format $dataset->name", $dataset->rows * $dataset->columns * $dataset->sheets, $library->read($format, $path));
+            $passed[] = check("$name write $format $dataset->name", digest(expected($dataset, $format, $name === 'openspout' && $format === 'ods' ? 3 : 7)), digest(reread($path, $format, $dataset->styled)));
         }
     }
 }
