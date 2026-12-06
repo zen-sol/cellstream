@@ -54,7 +54,7 @@ final class Dataset
         $catalog[] = new self('sheets', min(100_000, $grid), sheets: 10);
         if ($xls) {
             $catalog[] = new self('full', $grid, 256);
-            $catalog[] = new self('full-3', $grid, 256, 3);
+            $catalog[] = new self('full-3', $grid, 256, 3, pool: true);
         }
         return $catalog;
     }

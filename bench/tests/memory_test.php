@@ -59,7 +59,7 @@ $passed[] = check('catalog xls', [
     ...$sizes('styled', 1000, null, 65_536, ' styled'),
     'empty-styled 30x20x1 +65506 empty',
     'sheets 65536x20x10',
-    'full 65536x256x1', 'full-3 65536x256x3',
+    'full 65536x256x1', 'full-3 65536x256x3 pool',
 ], catalog('xls'));
 
 /**

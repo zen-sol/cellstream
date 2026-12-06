@@ -245,8 +245,9 @@ impl<W: Write> Writer<W> {
     /// one, columns not increasing or a [`StyleId`] beyond the Styles of
     /// this Writer (one of another Writer is not detected otherwise);
     /// [`ErrorKind::LimitExceeded`] beyond 65,536 rows or 256 columns, for a
-    /// String over 32,767 characters or when a date needs a cell format
-    /// beyond the 4,034 of xls, or for a Formula beyond the limits of xls
+    /// String over 32,767 characters or beyond the 8,388,479 strings of the
+    /// shared strings table, when a date needs a cell format beyond the
+    /// 4,034 of xls, or for a Formula beyond the limits of xls
     /// (spec §9.2); [`ErrorKind::InvalidValue`] for a Formula outside the
     /// Canonical Formula Syntax or that xls cannot hold, a Number that is
     /// not finite or is subnormal, a date before 1900 or an Error Value xls
@@ -305,6 +306,7 @@ impl<W: Write> Writer<W> {
         let mut prepared: Vec<PreparedCell<'a>> = Vec::new();
         let mut pending: Vec<NewDateXf> = Vec::new();
         let mut previous: Option<u16> = None;
+        let mut new_strings = 0;
         for (column, input) in cells {
             let at = location.clone().with_column(column);
             if previous.is_some_and(|p| column <= p) {
@@ -324,6 +326,11 @@ impl<W: Write> Writer<W> {
             let (cell, date_format) = self
                 .prepare(&input)
                 .map_err(|e| e.with_location(at.clone()))?;
+            if let Prepared::String(text) = cell {
+                self.strings
+                    .check_room(text, &mut new_strings)
+                    .map_err(|e| e.with_location(at.clone()))?;
+            }
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
             if matches!(cell, Prepared::Empty) && style == StyleId::DEFAULT {
                 continue;
