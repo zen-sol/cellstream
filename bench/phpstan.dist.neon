@@ -3,3 +3,9 @@ parameters:
     paths:
         - src
         - tests
+        - memory.php
+        - measure.php
+    # scanFiles, not stubFiles: PHPStan finds the functions of a stub only
+    # when it scans the file.
+    scanFiles:
+        - ../crates/cellstream-php/cellstream.stub.php
