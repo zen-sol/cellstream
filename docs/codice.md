@@ -87,4 +87,5 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Runner della memoria: un processo per misura, baseline, JSONL | `memory.php` (il padre), `measure.php` (il figlio); si lancia con `scripts/bench memory` |
 | Runner del tempo: riscaldamento + 5 ripetizioni, verifica, spazio temporaneo da `/proc/PID/fd` | `time.php` (il padre), `measure.php ... time` (il figlio); si lancia con `scripts/bench time` |
 | Ciò che i due runner condividono: opzioni, misure del catalogo filtrate da `--only`, file delle letture in `data/`, righe JSONL | `runner.php` |
+| Rapporto: i JSONL contro le soglie di §11, PASS/FAIL/MISSING, exit 1 se una non passa | `report.php`; si lancia con `scripts/bench report [FILE...]` |
 | `check` e `digest` dei test | `tests/helpers.php` |

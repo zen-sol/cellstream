@@ -1,0 +1,105 @@
+<?php
+
+// The report of §11: report.php on JSONL lines written by hand prints a line
+// per threshold, PASS, FAIL or MISSING, and exits 1 unless every threshold
+// passes. Run by scripts/bench; exits 1 on a failure.
+
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+require __DIR__ . '/helpers.php';
+
+use CellStream\Bench\Dataset;
+use CellStream\Bench\Libraries;
+
+use function CellStream\Bench\Tests\check;
+
+const MIB = 1_048_576;
+
+/**
+ * The printed lines and the exit status of report.php on $lines, and on the
+ * lines of each further file in order.
+ *
+ * @param list<array<string, mixed>> $lines
+ * @param list<array<string, mixed>> ...$more
+ * @return array{list<string>, int}
+ */
+function report(array $lines, array ...$more): array
+{
+    $files = [];
+    foreach ([$lines, ...$more] as $fileLines) {
+        $files[] = $file = tempnam(sys_get_temp_dir(), 'report');
+        file_put_contents($file, implode('', array_map(fn($l) => json_encode($l, JSON_THROW_ON_ERROR) . "\n", $fileLines)));
+    }
+    $process = proc_open([PHP_BINARY, __DIR__ . '/../report.php', ...$files], [1 => ['pipe', 'w']], $pipes) ?: throw new RuntimeException('cannot start the report');
+    $output = (string) stream_get_contents($pipes[1]);
+    $status = proc_close($process);
+    array_map('unlink', $files);
+    return [explode("\n", rtrim($output, "\n")), $status];
+}
+
+/** @return array<string, mixed> */
+function memory(string $library, string $format, string $dataset, string $operation, int $mib, int $bytes = 0): array
+{
+    return ['library' => $library, 'version' => '1', 'format' => $format, 'dataset' => $dataset, 'operation' => $operation, 'rss_net' => $mib * MIB + $bytes, 'temp' => null, 'machine' => 'test'];
+}
+
+/** @return array<string, mixed> */
+function time_line(string $library, string $format, string $dataset, string $operation, float $median): array
+{
+    return ['library' => $library, 'version' => '1', 'format' => $format, 'dataset' => $dataset, 'operation' => $operation, 'rss_net' => null, 'median' => $median, 'repetitions' => array_fill(0, 5, $median), 'temp' => 0, 'machine' => 'test'];
+}
+
+$passed = [];
+
+// L exactly 8 MiB above S passes.
+[$output] = report([memory('cellstream', 'csv', 'S', 'read', 1), memory('cellstream', 'csv', 'L', 'read', 9)]);
+$passed[] = check('flatness at the limit', true, in_array('PASS csv read (a) L ≤ S + 8 MiB: 9.00 MiB, 1.00 MiB', $output, true));
+
+// A byte more fails; a threshold without its measures is missing.
+[$output, $status] = report([memory('cellstream', 'xlsx', 'wide-1K', 'write', 2), memory('cellstream', 'xlsx', 'wide-100K', 'write', 10, 1)]);
+$passed[] = check('flatness over the limit', true, in_array('FAIL xlsx write (a) wide-100K ≤ wide-1K + 8 MiB: 10.00 MiB, 2.00 MiB', $output, true));
+$passed[] = check('flatness missing', true, in_array('MISSING xls read (a) full-3 ≤ S + 8 MiB', $output, true));
+$passed[] = check('exit on a failure', 1, $status);
+
+// (b): the default budget of 64 MiB + 32 MiB, on every dataset but the wide ones.
+[$output] = report([memory('cellstream', 'ods', 'sheets', 'read', 96), memory('cellstream', 'ods', 'styled-M', 'read', 96, 1), memory('cellstream', 'ods', 'wide-100K', 'read', 200)]);
+$passed[] = check('ceiling at the limit', true, in_array('PASS ods read (b) sheets ≤ 96 MiB: 96.00 MiB', $output, true));
+$passed[] = check('ceiling over the limit', true, in_array('FAIL ods read (b) styled-M ≤ 96 MiB: 96.00 MiB', $output, true));
+$passed[] = check('ceiling missing', true, in_array('MISSING xls write (b) empty-styled ≤ 96 MiB', $output, true));
+$passed[] = check('no ceiling on wide Sheets', [], preg_grep('{\(b\) wide}', $output));
+
+// Time: the median on M no slower than OpenSpout and fgetcsv, on L of xls
+// faster than PhpSpreadsheet. The memory line of the same measure does not count.
+[$output] = report([
+    time_line('cellstream', 'xlsx', 'M', 'read', 1.5),
+    time_line('openspout', 'xlsx', 'M', 'read', 1.5),
+    memory('cellstream', 'xlsx', 'M', 'read', 50),
+    time_line('cellstream', 'xls', 'L', 'write', 2),
+    time_line('phpspreadsheet', 'xls', 'L', 'write', 2),
+]);
+$passed[] = check('time at the limit', true, in_array('PASS xlsx read time M cellstream ≤ openspout: 1.500 s, 1.500 s', $output, true));
+$passed[] = check('xls time not faster', true, in_array('FAIL xls write time L cellstream < phpspreadsheet: 2.000 s, 2.000 s', $output, true));
+$passed[] = check('time missing', true, in_array('MISSING csv write time M cellstream ≤ fgetcsv', $output, true));
+
+// Every measure of the catalog, each 1 MiB and cellstream twice as fast, in
+// a later file than a failing line of the same measure: every threshold
+// passes and the report exits 0.
+$all = [];
+foreach (Libraries::all() as $name => $library) {
+    foreach ($library->formats() as $format) {
+        foreach (Dataset::catalog($format) as $dataset) {
+            foreach (['write', 'read'] as $operation) {
+                $all[] = memory($name, $format, $dataset->name, $operation, 1);
+                $all[] = time_line($name, $format, $dataset->name, $operation, $name === 'cellstream' ? 1.25 : 2.5);
+            }
+        }
+    }
+}
+[$output, $status] = report([memory('cellstream', 'csv', 'S', 'read', 200)], $all);
+$passed[] = check('all passed', [], array_values(preg_grep('{^PASS }', $output, PREG_GREP_INVERT) ?: []));
+$passed[] = check('exit when all passed', 0, $status);
+// Per operation: csv 3 (a) + 6 (b) + time, xlsx and ods 5 + 11 + 1 each, xls 6 + 10 + 1.
+$passed[] = check('lines when all passed', 2 * (10 + 17 + 17 + 17), count($output));
+
+exit(in_array(false, $passed, true) ? 1 : 0);

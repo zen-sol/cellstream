@@ -11,6 +11,11 @@
 #   scripts/bench time [--only=REGEX]
 #                                 the time runner, bench/time.php, into the
 #                                 same file
+#   scripts/bench report [FILE...]
+#                                 bench/report.php: the JSONL files (by
+#                                 default every bench/results/*.jsonl)
+#                                 against the thresholds of §11; exits 1
+#                                 unless every threshold passes
 #
 # From Git Bash on Windows it copies the working tree with rsync (what
 # .gitignore ignores left out, so bench/vendor and bench/data stay) to
@@ -42,6 +47,13 @@ if [ "$(uname -s)" != Linux ]; then
     --exec bash -lc "$linux" _ "$(pwd -W)" "$(git rev-parse --short HEAD)" "$@"
 fi
 
+if [ "${1:-}" = report ]; then
+  shift
+  # The report needs no extension; FILEs stay relative to the root.
+  (cd bench && php8.3 "$(command -v composer)" install -q --no-interaction --no-progress)
+  exec php8.3 bench/report.php "$@"
+fi
+
 # Read by the build script of ext-php-rs, which wants full paths.
 PHP=$(command -v php8.3)
 PHP_CONFIG=$(command -v php-config8.3)
@@ -66,6 +78,8 @@ php8.3 -d extension="$extension" tests/memory_test.php "$extension"
 echo "ok   bench memory"
 php8.3 -d extension="$extension" tests/time_test.php "$extension"
 echo "ok   bench time"
+php8.3 tests/report_test.php
+echo "ok   bench report"
 php8.3 vendor/bin/phpstan analyse --no-progress -q
 echo "ok   bench phpstan"
 php8.3 vendor/bin/php-cs-fixer check -q
