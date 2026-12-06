@@ -23,7 +23,6 @@ mod stylesheet;
 mod summary_information;
 
 use std::cell::Cell;
-use std::fs::File;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
@@ -46,7 +45,7 @@ use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::serial::{date_serial, date_time_serial, duration_serial};
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
-use crate::temp::temp_file;
+use crate::temp::{TempFile, temp_file};
 use crate::value::MAX_STRING_UNITS;
 use crate::{
     CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, HAlign, Location, Result,
@@ -90,7 +89,7 @@ pub struct Writer<W: Write> {
     /// §5.2).
     cited: CitedSheets,
     /// The Sheets, one after the other.
-    body: BufWriter<File>,
+    body: BufWriter<TempFile>,
     sheets: Vec<SheetSummary>,
     current: Option<Sheet>,
     properties: DocumentProperties,

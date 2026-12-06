@@ -8,7 +8,6 @@
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
-use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 
@@ -24,7 +23,7 @@ use crate::number_text::number_text;
 use crate::serial::DateKind;
 use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
-use crate::temp::temp_file;
+use crate::temp::{TempFile, temp_file};
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::{MAX_ENTRY_LEN, ZipArchive};
 use crate::{
@@ -109,7 +108,7 @@ pub struct Writer<W: Write> {
     rename: Option<Rename<W>>,
     budget: MemoryBudget,
     /// The body of `content.xml`: the `table:table` of the Sheets.
-    body: BufWriter<File>,
+    body: BufWriter<TempFile>,
     /// The bytes written to `body`.
     body_len: u64,
     /// The names of the Sheets, the current one last.

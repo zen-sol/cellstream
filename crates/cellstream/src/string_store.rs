@@ -7,12 +7,11 @@
 //! read costs a seek.
 
 use std::borrow::Cow;
-use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use crate::memory::{Charge, MemoryBudget, grown};
-use crate::temp::temp_file;
+use crate::temp::{TempFile, temp_file};
 use crate::{Error, ErrorKind, Result};
 
 /// The memory of one string in RAM besides its bytes: its end offset.
@@ -44,9 +43,9 @@ pub(crate) struct StringStore {
 #[derive(Debug)]
 struct Spill {
     /// The bytes of the strings, one after the other.
-    text: BufWriter<File>,
+    text: BufWriter<TempFile>,
     /// The end of each string in `text`, as `u64` little-endian.
-    ends: BufWriter<File>,
+    ends: BufWriter<TempFile>,
     /// The bytes written to `text`.
     len: u64,
     /// The strings written.
