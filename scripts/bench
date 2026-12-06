@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
 # The checks of bench/ (§11), with PHP 8.3: the test of the dataset
-# generator, PHPStan and PER-CS, with the tools and the competitors of
+# generator, the test of the memory runner against a release build of the
+# extension, PHPStan and PER-CS, with the tools and the competitors of
 # bench/composer.lock.
 #
-# From Git Bash on Windows it copies bench/ and this script with rsync (what
-# .gitignore ignores left out, so bench/vendor stays) to ~/cellstream-bench in
-# Ubuntu 24.04 under WSL2 and runs there, like scripts/php.
+#   scripts/bench                 the checks
+#   scripts/bench memory [--only=REGEX]
+#                                 the memory runner, bench/memory.php, into
+#                                 bench/results/<date>-<commit>.jsonl
+#
+# From Git Bash on Windows it copies the working tree with rsync (what
+# .gitignore ignores left out, so bench/vendor and bench/data stay) to
+# ~/cellstream-bench in Ubuntu 24.04 under WSL2 and runs there, like
+# scripts/php; the results of the runner come back into bench/results/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,22 +21,45 @@ if [ "$(uname -s)" != Linux ]; then
   linux='
     set -eu
     src=$(wslpath "$1")
+    export BENCH_COMMIT=$2
+    shift 2
     mkdir -p cellstream-bench
-    rsync -a --delete-after --filter=":- .gitignore" \
-      --include=/.gitignore --include=/bench/*** \
-      --include=/scripts/ --include=/scripts/bench \
-      --exclude="*" "$src/" cellstream-bench/
+    rsync -a --delete-after --exclude=/.git --exclude=/corpus \
+      --filter=":- .gitignore" "$src/" cellstream-bench/
     cd cellstream-bench
-    exec scripts/bench
+    status=0
+    scripts/bench "$@" || status=$?
+    if [ -d bench/results ]; then
+      rsync -a bench/results/ "$src/bench/results/"
+    fi
+    # Not `exit`: in a login shell it runs ~/.bash_logout, whose status wins.
+    (exit $status)
   '
   MSYS_NO_PATHCONV=1 exec wsl.exe -d Ubuntu-24.04 --cd '~' \
-    --exec bash -lc "$linux" _ "$(pwd -W)"
+    --exec bash -lc "$linux" _ "$(pwd -W)" "$(git rev-parse --short HEAD)" "$@"
 fi
+
+# Read by the build script of ext-php-rs, which wants full paths.
+PHP=$(command -v php8.3)
+PHP_CONFIG=$(command -v php-config8.3)
+export PHP PHP_CONFIG
+export CARGO_TARGET_DIR=target/php8.3
+cargo build -q --release -p cellstream-php --locked
+extension=$PWD/$CARGO_TARGET_DIR/release/libcellstream_php.so
 
 cd bench
 php8.3 "$(command -v composer)" install -q --no-interaction --no-progress
+if [ "${1:-}" = memory ]; then
+  shift
+  # The commit from Windows, where the copy has no .git.
+  out=results/$(date -u +%F)-${BENCH_COMMIT:-$(git rev-parse --short HEAD)}.jsonl
+  mkdir -p results
+  exec php8.3 memory.php --extension="$extension" --out="$out" "$@"
+fi
 php8.3 tests/generator_test.php
 echo "ok   bench generator"
+php8.3 -d extension="$extension" tests/memory_test.php "$extension"
+echo "ok   bench memory"
 php8.3 vendor/bin/phpstan analyse --no-progress -q
 echo "ok   bench phpstan"
 php8.3 vendor/bin/php-cs-fixer check -q

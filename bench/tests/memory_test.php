@@ -1,0 +1,152 @@
+<?php
+
+// The memory runner of §11: the catalog of the datasets for each File
+// Format, the files each library writes and what its read touches, and the
+// JSONL lines of a run. Run by scripts/bench with the extension loaded and
+// its path as the argument; exits 1 on a failure.
+
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+require __DIR__ . '/helpers.php';
+
+use CellStream\Bench\Dataset;
+
+use function CellStream\Bench\Tests\check;
+use function CellStream\Bench\Tests\digest;
+
+$passed = [];
+
+/**
+ * The catalog of a File Format, a line per dataset: name, rows, columns and
+ * Sheets, then the variants.
+ *
+ * @return list<string>
+ */
+function catalog(string $format): array
+{
+    return array_map(
+        fn(Dataset $d) => sprintf('%s %dx%dx%d', $d->name, $d->rows, $d->columns, $d->sheets)
+            . ($d->pool ? ' pool' : '') . ($d->styled ? ' styled' : '')
+            . ($d->emptyRows > 0 ? " +{$d->emptyRows} empty" : ''),
+        Dataset::catalog($format),
+    );
+}
+
+$sizes = fn(string $name, int $s, ?int $m, int $l, string $variant = '') => array_values(array_filter([
+    "$name-S {$s}x20x1$variant",
+    $m === null ? null : "$name-M {$m}x20x1$variant",
+    "$name-L {$l}x20x1$variant",
+]));
+$big = [
+    'S 1000x20x1', 'M 100000x20x1', 'L 1048576x20x1',
+    'wide-1K 1000x16384x1', 'wide-100K 100000x16384x1',
+    ...$sizes('pool', 1000, 100_000, 1_048_576, ' pool'),
+];
+$passed[] = check('catalog xlsx', [
+    ...$big,
+    ...$sizes('styled', 1000, 100_000, 1_048_576, ' styled'),
+    'empty-styled 30x20x1 +1048546 empty',
+    'sheets 100000x20x10',
+], catalog('xlsx'));
+$passed[] = check('catalog ods', catalog('xlsx'), catalog('ods'));
+$passed[] = check('catalog csv', $big, catalog('csv'));
+$passed[] = check('catalog xls', [
+    'S 1000x20x1', 'L 65536x20x1',
+    ...$sizes('pool', 1000, null, 65_536, ' pool'),
+    ...$sizes('styled', 1000, null, 65_536, ' styled'),
+    'empty-styled 30x20x1 +65506 empty',
+    'sheets 65536x20x10',
+    'full 65536x256x1', 'full-3 65536x256x3',
+], catalog('xls'));
+
+/**
+ * The rows of every Sheet of a Workbook as the generator gives them, read
+ * by the extension and not by the adapter: a number as a float, a Style as
+ * its index from bold, the fill and the format.
+ *
+ * @return \Generator<int, array{list<int|float|string|bool|DateTimeImmutable>, list<int>}>
+ */
+function reread(string $path, bool $styled): \Generator
+{
+    foreach (CellStream\Reader::open($path)->sheets() as $sheet) {
+        foreach ($sheet->cells() as $cells) {
+            $values = [];
+            $styles = [];
+            foreach ($cells as $cell) {
+                assert($cell instanceof CellStream\Cell);
+                $value = $cell->value;
+                assert(is_int($value) || is_float($value) || is_string($value) || is_bool($value) || $value instanceof DateTimeImmutable);
+                $values[] = is_int($value) ? (float) $value : $value;
+                $style = $cell->style;
+                if ($styled) {
+                    $styles[] = ($style?->font?->bold ? 1 : 0) + ($style?->fill !== null ? 2 : 0) + ($style?->numberFormat === '0.00' ? 4 : 0);
+                }
+            }
+            if ($values !== []) {
+                yield [$values, $styles];
+            }
+        }
+    }
+}
+
+/**
+ * The rows the generator gives for every Sheet of a dataset, a number as a
+ * float. In xls and xlsx a date with the format 0.00 is its serial number
+ * (§5.1: the date format is the default only without a Number Format).
+ *
+ * @return \Generator<int, array{list<int|float|string|bool|DateTimeImmutable>, list<int>}>
+ */
+function expected(Dataset $dataset, string $format): \Generator
+{
+    $serial = in_array($format, ['xls', 'xlsx'], true);
+    for ($sheet = 0; $sheet < $dataset->sheets; $sheet++) {
+        foreach ($dataset->generate() as [$values, $styles]) {
+            foreach ($values as $i => $value) {
+                if (is_int($value)) {
+                    $values[$i] = (float) $value;
+                } elseif ($value instanceof DateTimeImmutable && $serial && (($styles[$i] ?? 0) & 4)) {
+                    $values[$i] = $value->getTimestamp() / 86_400 + 25_569.0;
+                }
+            }
+            yield [$values, $styles];
+        }
+    }
+}
+
+$library = new CellStream\Bench\CellStreamLibrary();
+$path = tempnam(sys_get_temp_dir(), 'bench');
+foreach ($library->formats() as $format) {
+    $styled = $format !== 'csv';
+    $small = [
+        new Dataset('plain', 40, 7, $styled ? 2 : 1, styled: $styled),
+        new Dataset('pool', 40, 7, pool: true),
+        ...($styled ? [new Dataset('empty', 30, 7, emptyRows: 5)] : []),
+    ];
+    foreach ($small as $dataset) {
+        $library->write($dataset, $format, $path);
+        $passed[] = check("cellstream read $format $dataset->name", $dataset->rows * $dataset->columns * $dataset->sheets, $library->read($format, $path));
+        if ($styled) {
+            $passed[] = check("cellstream write $format $dataset->name", digest(expected($dataset, $format)), digest(reread($path, $dataset->styled)));
+        }
+    }
+}
+unlink($path);
+
+// A run of the runner: a line per measure, the RSS net of the baseline.
+$out = tempnam(sys_get_temp_dir(), 'bench');
+unlink($out);
+$command = [PHP_BINARY, __DIR__ . '/../memory.php', "--extension=$argv[1]", '--only=^cellstream csv S ', "--out=$out"];
+$passed[] = check('runner exit', 0, proc_close(proc_open($command, [], $pipes) ?: throw new RuntimeException('cannot start the runner')));
+$lines = array_map(fn($line) => json_decode($line, true, flags: JSON_THROW_ON_ERROR), file($out, FILE_IGNORE_NEW_LINES) ?: []);
+unlink($out);
+$passed[] = check('runner lines', ['write', 'read'], array_column($lines, 'operation'));
+foreach ($lines as $line) {
+    assert(is_array($line));
+    $passed[] = check('runner rss', true, is_int($line['rss_net']) && $line['rss_net'] > 0);
+    $passed[] = check('runner machine', true, is_string($line['machine']) && $line['machine'] !== '');
+    unset($line['rss_net'], $line['machine'], $line['operation']);
+    $passed[] = check('runner line', ['library' => 'cellstream', 'version' => phpversion('cellstream'), 'format' => 'csv', 'dataset' => 'S', 'temp' => null], $line);
+}
+
+exit(in_array(false, $passed, true) ? 1 : 0);
