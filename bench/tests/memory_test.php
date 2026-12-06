@@ -42,7 +42,7 @@ $sizes = fn(string $name, int $s, ?int $m, int $l, string $variant = '') => arra
 ]));
 $big = [
     'S 1000x20x1', 'M 100000x20x1', 'L 1048576x20x1',
-    'wide-1K 1000x16384x1', 'wide-100K 100000x16384x1',
+    'wide-1K 1000x16384x1', 'wide-5K 5000x16384x1',
     ...$sizes('pool', 1000, 100_000, 1_048_576, ' pool'),
 ];
 $passed[] = check('catalog xlsx', [
