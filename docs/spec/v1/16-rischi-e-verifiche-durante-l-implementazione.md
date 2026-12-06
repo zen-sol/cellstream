@@ -16,6 +16,6 @@ Non sono decisioni aperte: sono controlli che si fanno con il codice in mano.
 | Allocatore contatore con `cargo php stubs` (ext-php-rs #523: mimalloc lo rompeva) | build dello stub (fase 7). **Fatto**: con l'allocatore su `System` il controllo dello stub di `scripts/php` passa | contatore attivo solo fuori dalla generazione dello stub |
 | Costo di `run_handler` in ext-php-rs 0.16.5 | benchmark del Binding | API già a grana di riga; si rimisura |
 | `ru_maxrss` su Windows e macOS (unità, disponibilità) | runner di `bench/`, nella fase pubblica: la Fase 8 misura solo su Linux ([#522](https://github.com/zen-sol/cellstream/issues/522)) | metrica di ripiego per piattaforma |
-| `miniz_oxide` contro `zlib-rs` | `criterion` | si cambia una feature di `zip` |
+| `miniz_oxide` contro `zlib-rs` | `criterion` | la feature `zlib-rs` del crate `cellstream` accende `flate2/zlib-rs`, che `flate2` preferisce a `miniz_oxide` (§11) |
 | Bailout di PHP su Windows | CI della fase pubblica | lo stato resta negli oggetti PHP comunque |
 | `rust-version` minimo imposto dalle dipendenze | primo `Cargo.toml` | si allinea la stable fissata |
