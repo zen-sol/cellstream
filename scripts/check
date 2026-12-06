@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The CI checks of .github/workflows/ci.yml, run locally, plus the docs,
 # the hook's cases, the generated files (scripts/generate.py), the
-# constants copied in several files (scripts/duplicate_consts.py) and the
+# constants copied in several files (scripts/duplicate_consts.py), the ods
+# written against the ODF schema (scripts/validate_ods.py) and the
 # PHP Binding (scripts/php, in WSL).
 #
 #   scripts/check                  every check, in the order of the CI
@@ -97,6 +98,12 @@ py=$(command -v python || command -v python3)
 step generated "$py" -I scripts/generate.py --check
 step consts "$py" -I scripts/duplicate_consts.py
 step tick "$py" -I scripts/tick_test.py
+# Without -I: lxml can be in the user's site-packages.
+if "$py" -P -c "import lxml" 2>/dev/null; then
+  step ods-schema "$py" -P scripts/validate_ods.py
+else
+  echo "skip ods-schema (no lxml: pip install lxml)"
+fi
 
 # Skipped when the branch, working tree included, changes neither the Core
 # nor the Binding nor their build (§7.3).
