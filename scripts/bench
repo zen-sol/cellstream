@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # The checks of bench/ (§11), with PHP 8.3: the test of the dataset
-# generator, the test of the memory runner against a release build of the
-# extension, PHPStan and PER-CS, with the tools and the competitors of
+# generator, the tests of the memory and time runners against a release
+# build of the extension, PHPStan and PER-CS, with the tools and the competitors of
 # bench/composer.lock.
 #
 #   scripts/bench                 the checks
 #   scripts/bench memory [--only=REGEX]
 #                                 the memory runner, bench/memory.php, into
 #                                 bench/results/<date>-<commit>.jsonl
+#   scripts/bench time [--only=REGEX]
+#                                 the time runner, bench/time.php, into the
+#                                 same file
 #
 # From Git Bash on Windows it copies the working tree with rsync (what
 # .gitignore ignores left out, so bench/vendor and bench/data stay) to
@@ -49,17 +52,20 @@ extension=$PWD/$CARGO_TARGET_DIR/release/libcellstream_php.so
 
 cd bench
 php8.3 "$(command -v composer)" install -q --no-interaction --no-progress
-if [ "${1:-}" = memory ]; then
+if [ "${1:-}" = memory ] || [ "${1:-}" = time ]; then
+  runner=$1.php
   shift
   # The commit from Windows, where the copy has no .git.
   out=results/$(date -u +%F)-${BENCH_COMMIT:-$(git rev-parse --short HEAD)}.jsonl
   mkdir -p results
-  exec php8.3 memory.php --extension="$extension" --out="$out" "$@"
+  exec php8.3 "$runner" --extension="$extension" --out="$out" "$@"
 fi
 php8.3 tests/generator_test.php
 echo "ok   bench generator"
 php8.3 -d extension="$extension" tests/memory_test.php "$extension"
 echo "ok   bench memory"
+php8.3 -d extension="$extension" tests/time_test.php "$extension"
+echo "ok   bench time"
 php8.3 vendor/bin/phpstan analyse --no-progress -q
 echo "ok   bench phpstan"
 php8.3 vendor/bin/php-cs-fixer check -q

@@ -5,6 +5,8 @@ parameters:
         - tests
         - memory.php
         - measure.php
+        - runner.php
+        - time.php
     # scanFiles, not stubFiles: PHPStan finds the functions of a stub only
     # when it scans the file.
     scanFiles:
