@@ -1668,6 +1668,7 @@ mod tests {
                 call(&[&name(5), &x, &one, &x, &one, &[0x03]], 4),
                 "=LET(x,1,x+1)",
             ),
+            (call(&[&x, &one], 2), "=x(1)"),
         ] {
             assert_eq!(
                 decompile_names(&rgce, &names).as_deref(),

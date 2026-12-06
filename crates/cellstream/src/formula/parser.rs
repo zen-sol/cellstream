@@ -984,7 +984,7 @@ pub(super) fn function_name(word: &str) -> Option<String> {
 }
 
 /// Whether `word` is in the function or command list, in any case.
-fn is_function_word(word: &str) -> bool {
+pub(super) fn is_function_word(word: &str) -> bool {
     let upper = word.to_ascii_uppercase();
     let bare = upper.strip_suffix('?').unwrap_or(&upper);
     contains(functions::FUNCTIONS, &upper) || contains(functions::COMMANDS, bare)

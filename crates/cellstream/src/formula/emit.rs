@@ -9,6 +9,7 @@ use super::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, OperandKind,
     PrefixOp, Reference, Row, Scope, Sheets,
 };
+use super::parser::is_function_word;
 use super::{Prefix, future_function, ods_function_name};
 use crate::number_text::number_text;
 
@@ -252,7 +253,19 @@ impl Emitter {
     }
 
     fn call(&mut self, call: &Call) {
-        self.dialect.function(&mut self.out, &call.name);
+        // Spec §9.1: a parameter in scope called as a function, unless a
+        // known function has its name (#529).
+        match self.dialect.parameter_prefix() {
+            Some(prefix)
+                if !is_function_word(&call.name)
+                    && future_function(&call.name).is_none()
+                    && self.parameters.contains(&call.name.to_uppercase()) =>
+            {
+                self.out.push_str(prefix);
+                self.out.push_str(&call.name);
+            }
+            _ => self.dialect.function(&mut self.out, &call.name),
+        }
         self.out.push('(');
         if call.args.is_empty() {
             self.space(&call.space);

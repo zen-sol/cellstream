@@ -22,7 +22,7 @@ cell 0 1 1 String("<=more complex lambda") None s0
 cell 0 1 5 Number(9.0) Some("=CountWords(F1)") s0
 cell 0 3 0 String("Temps") None s0
 cell 0 3 1 String("Fahrenheit") None s0
-cell 0 3 5 Number(42.0) Some("=LET(area, LAMBDA(x,y,x*y), _xlpm.area(D1,E1))") s0
+cell 0 3 5 Number(42.0) Some("=LET(area, LAMBDA(x,y,x*y), area(D1,E1))") s0
 cell 0 3 6 String("<= this was the question all along!") None s0
 cell 0 4 0 Number(0.0) None s0
 cell 0 4 1 Number(-17.77777777777778) Some("=Temperature(A5)") s0
