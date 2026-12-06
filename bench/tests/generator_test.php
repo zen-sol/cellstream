@@ -2,8 +2,8 @@
 
 // The generator of the datasets of §11 gives the same numbers and rows on
 // every machine and version: the expected values come from a separate
-// implementation with unbounded integers, and the Rust port of 8.10 must
-// give the same hashes. Run by scripts/bench; exits 1 on a failure.
+// implementation with unbounded integers, and the Rust port must give the
+// same hashes (crates/cellstream/tests/bench_generator.rs). Run by scripts/bench; exits 1 on a failure.
 
 declare(strict_types=1);
 
