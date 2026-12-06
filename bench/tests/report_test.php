@@ -57,13 +57,13 @@ $passed = [];
 $passed[] = check('flatness at the limit', true, in_array('PASS csv read (a) L ≤ S + 8 MiB: 9.00 MiB, 1.00 MiB', $output, true));
 
 // A byte more fails; a threshold without its measures is missing.
-[$output, $status] = report([memory('cellstream', 'xlsx', 'wide-1K', 'write', 2), memory('cellstream', 'xlsx', 'wide-5K', 'write', 10, 1)]);
-$passed[] = check('flatness over the limit', true, in_array('FAIL xlsx write (a) wide-5K ≤ wide-1K + 8 MiB: 10.00 MiB, 2.00 MiB', $output, true));
+[$output, $status] = report([memory('cellstream', 'xlsx', 'wide-1K', 'write', 2), memory('cellstream', 'xlsx', 'wide-2K', 'write', 10, 1)]);
+$passed[] = check('flatness over the limit', true, in_array('FAIL xlsx write (a) wide-2K ≤ wide-1K + 8 MiB: 10.00 MiB, 2.00 MiB', $output, true));
 $passed[] = check('flatness missing', true, in_array('MISSING xls read (a) full-3 ≤ S + 8 MiB', $output, true));
 $passed[] = check('exit on a failure', 1, $status);
 
 // (b): the default budget of 64 MiB + 32 MiB, on every dataset but the wide ones.
-[$output] = report([memory('cellstream', 'ods', 'sheets', 'read', 96), memory('cellstream', 'ods', 'styled-M', 'read', 96, 1), memory('cellstream', 'ods', 'wide-5K', 'read', 200)]);
+[$output] = report([memory('cellstream', 'ods', 'sheets', 'read', 96), memory('cellstream', 'ods', 'styled-M', 'read', 96, 1), memory('cellstream', 'ods', 'wide-2K', 'read', 200)]);
 $passed[] = check('ceiling at the limit', true, in_array('PASS ods read (b) sheets ≤ 96 MiB: 96.00 MiB', $output, true));
 $passed[] = check('ceiling over the limit', true, in_array('FAIL ods read (b) styled-M ≤ 96 MiB: 96.00 MiB', $output, true));
 $passed[] = check('ceiling missing', true, in_array('MISSING xls write (b) empty-styled ≤ 96 MiB', $output, true));
