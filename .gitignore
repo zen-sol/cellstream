@@ -10,3 +10,5 @@ __pycache__/
 /crates/cellstream-php/vendor/
 /crates/cellstream-php/.phpunit.cache/
 /crates/cellstream-php/.php-cs-fixer.cache
+/bench/vendor/
+/bench/.php-cs-fixer.cache

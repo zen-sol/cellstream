@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# The checks of bench/ (§11), with PHP 8.3: the test of the dataset
+# generator, PHPStan and PER-CS, with the tools and the competitors of
+# bench/composer.lock.
+#
+# From Git Bash on Windows it copies bench/ and this script with rsync (what
+# .gitignore ignores left out, so bench/vendor stays) to ~/cellstream-bench in
+# Ubuntu 24.04 under WSL2 and runs there, like scripts/php.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ "$(uname -s)" != Linux ]; then
+  # shellcheck disable=SC2016 # expanded by the bash inside WSL
+  linux='
+    set -eu
+    src=$(wslpath "$1")
+    mkdir -p cellstream-bench
+    rsync -a --delete-after --filter=":- .gitignore" \
+      --include=/.gitignore --include=/bench/*** \
+      --include=/scripts/ --include=/scripts/bench \
+      --exclude="*" "$src/" cellstream-bench/
+    cd cellstream-bench
+    exec scripts/bench
+  '
+  MSYS_NO_PATHCONV=1 exec wsl.exe -d Ubuntu-24.04 --cd '~' \
+    --exec bash -lc "$linux" _ "$(pwd -W)"
+fi
+
+cd bench
+php8.3 "$(command -v composer)" install -q --no-interaction --no-progress
+php8.3 tests/generator_test.php
+echo "ok   bench generator"
+php8.3 vendor/bin/phpstan analyse --no-progress -q
+echo "ok   bench phpstan"
+php8.3 vendor/bin/php-cs-fixer check -q
+echo "ok   bench per-cs"

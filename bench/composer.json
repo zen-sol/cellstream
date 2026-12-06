@@ -1,0 +1,26 @@
+{
+    "name": "cellstream/bench",
+    "description": "The benchmarks of §11: the dataset generator and the runners, with the competitors as black boxes (OpenSpout, PhpSpreadsheet)",
+    "license": ["MIT", "Apache-2.0"],
+    "type": "project",
+    "require": {
+        "php": ">=8.3",
+        "openspout/openspout": "^4.28",
+        "phpoffice/phpspreadsheet": "^5.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "phpstan/phpstan": "^2.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "CellStream\\Bench\\": "src/"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.3"
+        }
+    }
+}
