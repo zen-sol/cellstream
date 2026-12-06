@@ -9,6 +9,12 @@ repository.workspace = true
 # The fixtures and the tools stay in git, out of the published package.
 exclude = ["tests/", "examples/"]
 
+[features]
+# Only for the measures of §11 (miniz_oxide against zlib-rs), outside
+# SemVer: it can change or go away in any release. flate2 prefers zlib-rs
+# to miniz_oxide when both are on.
+zlib-rs = ["flate2/zlib-rs"]
+
 [dependencies]
 cfb = "0.16"
 encoding_rs = "0.8"
