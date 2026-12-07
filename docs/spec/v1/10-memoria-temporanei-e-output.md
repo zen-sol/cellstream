@@ -28,13 +28,13 @@
 - **Solo file anonimi** con `tempfile::tempfile_in(temp_dir)`: il sistema operativo li cancella anche dopo un bailout, un `kill -9` o un crash. Il `Drop` chiude solo gli handle.
 - Cartella: opzione `temp_dir`; default `std::env::temp_dir()` nel Core, INI `cellstream.temp_dir` poi `sys_get_temp_dir()` nel Binding. Il Core non crea la cartella: se manca o non è scrivibile dà `Io`.
 - Un Writer xlsx, xls o ods crea i temporanei già in `create`. Il riversamento della SST in lettura resta lazy (un `Io` lì avvelena il Reader).
-- **Nessuna compressione** nella v1.
+- **Nessuna compressione** nella v1, tranne il corpo di `content.xml` di ods, che va nel temporaneo già nella forma deflate della entry (§9.3).
 
 | Operazione | Su disco | Caso peggiore |
 |---|---|---|
 | Scrittura xlsx | Shared Strings Table | ≈ byte delle stringhe |
 | Scrittura xls | Sheet e SST fino all'assemblaggio | ≈ BIFF non compresso (circa 250 MB per Sheet pieno) |
-| Scrittura ods | corpo di `content.xml` | ≈ XML non compresso (circa 1 GB per 21M di Cell) |
+| Scrittura ods | corpo di `content.xml`, compresso | ≈ dimensione del file |
 | Lettura da sorgente senza seek | copia dell'input (`spool`) | = dimensione del file |
 | Lettura xlsx/xls | riversamento della SST | ≈ byte delle stringhe distinte + 8 byte per stringa |
 | csv | niente | 0 |

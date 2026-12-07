@@ -152,7 +152,8 @@ pub(crate) mod tests {
     }
 
     /// Writes `name` in `dir`, with its temporary files there too: a Sheet
-    /// of 2000 unique strings, 134 KB in the temporary files.
+    /// of 2000 unique strings, 134 KB in the temporary files of xlsx and
+    /// xls, a few KB deflated in that of ods.
     fn write_unique_strings(dir: &Path, name: &str) -> Result<()> {
         let options = crate::WriteOptions::default().temp_dir(dir);
         let mut writer = crate::create_path(dir.join(name), options)?;
@@ -170,7 +171,7 @@ pub(crate) mod tests {
     #[test]
     fn a_full_disk_fails_the_writers_and_leaves_no_file() {
         for name in ["out.xlsx", "out.xls", "out.ods"] {
-            for room in [0, 1, 50_000] {
+            for room in [0, 1, 2_000] {
                 let dir = tempfile::tempdir().unwrap();
                 let written = with_full_disk(room, || write_unique_strings(dir.path(), name));
                 assert_full_disk(&written.unwrap_err(), &format!("{name}, {room}"));

@@ -9,7 +9,7 @@
 //! none reaches 4 GiB uncompressed (spec §9.1). Only an archive past 4 GiB
 //! ends with the Zip64 records (APPNOTE 4.4.1.4).
 
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 
 use crc32fast::Hasher;
 use flate2::Compression;
@@ -170,6 +170,75 @@ impl<W: Write> ZipArchive<W> {
         Ok(())
     }
 
+    /// Closes the open entry, if any, and adds the entry `name` holding
+    /// `head` and then the `rest_len` bytes that `rest` holds compressed, a
+    /// [`Deflated`] stream already finished with CRC `rest_crc`.
+    ///
+    /// `head` ends with a sync flush, an empty stored block that is not the
+    /// last (RFC 1951 3.2.3, 3.2.4), so the stream of `rest` follows on a
+    /// byte boundary; it starts from an empty window, so it never refers
+    /// back to `head`. Nothing is compressed twice (#42).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::LimitExceeded`] if the entry would reach 4 GiB
+    /// uncompressed, with nothing written; [`ErrorKind::Io`] as
+    /// [`start_entry`](Self::start_entry), or if reading `rest` fails.
+    pub(crate) fn add_deflated_entry(
+        &mut self,
+        name: &str,
+        head: &[u8],
+        mut rest: impl Read,
+        rest_crc: &Hasher,
+        rest_len: u64,
+    ) -> Result<()> {
+        let len = (head.len() as u64)
+            .checked_add(rest_len)
+            .filter(|&len| len <= MAX_ENTRY_LEN)
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorKind::LimitExceeded,
+                    "the part would reach 4 GiB uncompressed, the most without Zip64",
+                )
+                .with_location(part(name))
+            })?;
+        let mut crc = Hasher::new();
+        crc.update(head);
+        crc.combine(rest_crc);
+        let mut deflated_head = DeflateEncoder::new(Vec::new(), Compression::default());
+        // `flush` is a sync flush in `flate2`.
+        deflated_head
+            .write_all(head)
+            .and_then(|()| deflated_head.flush())
+            .map_err(|e| write_error(name, e))?;
+        let deflated_head = std::mem::take(deflated_head.get_mut());
+        let offset = self.start(name)?;
+        let header = local_header(name, DEFLATED, DATA_DESCRIPTOR, 0, 0);
+        let out = self.plain(name)?;
+        let data_start = out.len + header.len() as u64;
+        let copied = out
+            .write_all(&header)
+            .and_then(|()| out.write_all(&deflated_head))
+            .and_then(|()| io::copy(&mut rest, out));
+        if let Err(source) = copied {
+            self.sink = Sink::Broken;
+            return Err(write_error(name, source));
+        }
+        let entry = Record {
+            name: name.to_owned(),
+            method: DEFLATED,
+            flags: DATA_DESCRIPTOR,
+            crc: crc.finalize(),
+            compressed: fit_32(out.len - data_start).ok_or_else(|| too_big(name))?,
+            len: fit_32(len).ok_or_else(|| too_big(name))?,
+            offset,
+        };
+        out.write_all(&data_descriptor(&entry))
+            .map_err(|e| write_error(name, e))?;
+        self.entries.push(entry);
+        Ok(())
+    }
+
     /// Checks that `len` more bytes fit in the open entry.
     ///
     /// # Errors
@@ -309,17 +378,52 @@ impl<W: Write> ZipArchive<W> {
         entry.compressed = fit_32(out.len - self.data_start).ok_or_else(|| too_big(name))?;
         entry.len = fit_32(self.entry_len).ok_or_else(|| too_big(name))?;
         entry.crc = self.crc.clone().finalize();
-        let mut descriptor = Vec::with_capacity(16);
-        descriptor.extend(0x0807_4b50_u32.to_le_bytes());
-        descriptor.extend(entry.crc.to_le_bytes());
-        descriptor.extend(entry.compressed.to_le_bytes());
-        descriptor.extend(entry.len.to_le_bytes());
-        out.write_all(&descriptor)
+        out.write_all(&data_descriptor(&entry))
             .map_err(|e| write_error(name, e))?;
         self.sink = Sink::Plain(out);
         self.entries.push(entry);
         Ok(())
     }
+}
+
+/// A raw deflate stream (RFC 1951) at the default level, with the CRC-32 of
+/// what it holds: an entry compressed ahead of
+/// [`ZipArchive::add_deflated_entry`], the body of the ods `content.xml`.
+pub(crate) struct Deflated<W: Write> {
+    encoder: DeflateEncoder<W>,
+    crc: Hasher,
+}
+
+impl<W: Write> Deflated<W> {
+    /// An empty stream that writes to `sink`.
+    pub(crate) fn new(sink: W) -> Self {
+        Self {
+            encoder: DeflateEncoder::new(sink, Compression::default()),
+            crc: Hasher::new(),
+        }
+    }
+
+    /// Compresses `bytes` into the stream.
+    pub(crate) fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.encoder.write_all(bytes)?;
+        self.crc.update(bytes);
+        Ok(())
+    }
+
+    /// Ends the stream with its last block and returns the sink and the CRC.
+    pub(crate) fn finish(self) -> io::Result<(W, Hasher)> {
+        Ok((self.encoder.finish()?, self.crc))
+    }
+}
+
+/// APPNOTE 4.3.9 Data descriptor, with its signature (4.3.9.4).
+fn data_descriptor(entry: &Record) -> Vec<u8> {
+    let mut descriptor = Vec::with_capacity(16);
+    descriptor.extend(0x0807_4b50_u32.to_le_bytes());
+    descriptor.extend(entry.crc.to_le_bytes());
+    descriptor.extend(entry.compressed.to_le_bytes());
+    descriptor.extend(entry.len.to_le_bytes());
+    descriptor
 }
 
 /// APPNOTE 4.3.7 Local file header, without extra field.
@@ -496,6 +600,40 @@ mod tests {
         let entries = read_back(bytes);
         assert_eq!(entries[0], ("mimetype".to_owned(), b"abc".to_vec()));
         assert_eq!(entries[1], ("a.xml".to_owned(), b"<a/>".to_vec()));
+    }
+
+    #[test]
+    fn deflated_entry_is_its_head_then_the_rest() {
+        let text: Vec<u8> = (0..200_000_u32).flat_map(u32::to_le_bytes).collect();
+        let mut rest = Deflated::new(Vec::new());
+        rest.write(&text).unwrap();
+        rest.write(b"</a>").unwrap();
+        let (deflated, crc) = rest.finish().unwrap();
+        let mut zip = ZipArchive::new(Vec::new());
+        zip.add_stored_entry("mimetype", b"m").unwrap();
+        zip.add_deflated_entry("a.xml", b"<a>", &deflated[..], &crc, text.len() as u64 + 4)
+            .unwrap();
+        zip.start_entry("b.xml").unwrap();
+        zip.write(b"<b/>").unwrap();
+        let entries = read_back(zip.finish().unwrap());
+        let mut whole = b"<a>".to_vec();
+        whole.extend(&text);
+        whole.extend(b"</a>");
+        assert_eq!(entries[1], ("a.xml".to_owned(), whole));
+        assert_eq!(entries[2], ("b.xml".to_owned(), b"<b/>".to_vec()));
+    }
+
+    #[test]
+    fn deflated_entry_stops_one_byte_before_4_gib() {
+        let (deflated, crc) = Deflated::new(Vec::new()).finish().unwrap();
+        let mut zip = ZipArchive::new(Vec::new());
+        let error = zip
+            .add_deflated_entry("content.xml", b"<", &deflated[..], &crc, MAX_ENTRY_LEN)
+            .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        assert_eq!(error.location().part(), Some("content.xml"));
+        zip.add_deflated_entry("content.xml", b"", &deflated[..], &crc, MAX_ENTRY_LEN)
+            .unwrap();
     }
 
     #[test]
