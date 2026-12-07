@@ -5,7 +5,9 @@
 use std::io::{self, Cursor};
 
 use crate::cfb::{CompoundFile, StreamReader};
+use crate::formula::{emit, from_ods, from_xlsx, parse};
 use crate::memory::MemoryBudget;
+use crate::row::Shift;
 use crate::{Error, Result};
 
 /// The streams the Readers look for: the Workbook stream of xls under its
@@ -37,4 +39,57 @@ pub fn compound_file(data: &[u8], budget: usize) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Parses `text` as a Formula in Canonical Formula Syntax, translates it as
+/// the text of an xlsx `<f>` and of an ods `table:formula`, and compiles it
+/// for xls with a Memory Budget of `budget` bytes.
+///
+/// # Errors
+///
+/// Only for a `budget` below the minimum (spec §10.1).
+///
+/// # Panics
+///
+/// If a Formula that parses does not parse back to itself from its
+/// canonical text or from its xlsx text: `parse(emit(ast)) == ast` (spec
+/// §12).
+pub fn formula(text: &str, budget: usize) -> Result<()> {
+    if let Ok(formula) = parse(text) {
+        let canonical = emit::canonical(&formula);
+        assert_eq!(
+            parse(&canonical).ok().as_ref(),
+            Some(&formula),
+            "{text:?} -> {canonical:?}"
+        );
+        let xlsx = format!("={}", emit::xlsx(&formula));
+        assert_eq!(
+            parse(&xlsx).ok().as_ref(),
+            Some(&formula),
+            "{text:?} -> {xlsx:?}"
+        );
+    }
+    // A shift moves the references too, the path of a shared Formula.
+    let _ = from_xlsx(
+        text,
+        Shift {
+            rows: 1,
+            columns: 1,
+        },
+    );
+    let _ = from_ods(text);
+    crate::xls::fuzz_compile(text, &mut MemoryBudget::new(budget)?);
+    Ok(())
+}
+
+/// Decodes `data`, an [MS-XLS] 2.5.198.4 `CellParsedFormula` (`cce`, then
+/// `rgce` and its `RgbExtra`), as the Formula of a Cell and as a shared
+/// Formula read for another Cell; a `cce` past the end takes all the rest.
+pub fn rgce(data: &[u8]) {
+    let Some((cce, rest)) = data.split_first_chunk::<2>() else {
+        return;
+    };
+    let cce = usize::from(u16::from_le_bytes(*cce)).min(rest.len());
+    let (rgce, rgb_extra) = rest.split_at(cce);
+    crate::xls::fuzz_decompile(rgce, rgb_extra);
 }

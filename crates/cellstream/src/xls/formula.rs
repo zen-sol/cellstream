@@ -18,6 +18,30 @@ use std::collections::HashMap;
 use crate::memory::{Charge, MemoryBudget};
 use crate::{Error, ErrorKind, Result};
 
+/// Compiles `text` for xls with no Sheets known yet, for `crate::fuzz`
+/// (spec §12).
+#[cfg(fuzzing)]
+pub(crate) fn fuzz_compile(text: &str, budget: &mut MemoryBudget) {
+    let _ = compile(text, &mut crate::xls::links::Links::default(), budget);
+}
+
+/// Decodes `rgce` and its `rgb_extra` as the Formula of a Cell and as a
+/// shared Formula read for another Cell, in a Workbook of two Sheets, for
+/// `crate::fuzz` (spec §12).
+#[cfg(fuzzing)]
+pub(crate) fn fuzz_decompile(rgce: &[u8], rgb_extra: &[u8]) {
+    // shortcut: no SupBook nor ExternSheet, so a Ptg with an XTI gives
+    // None; build the links from records if the campaign asks for those paths.
+    let links = crate::xls::link_table::LinkTable::default();
+    let sheets = ["Sheet1".to_owned(), "Sheet2".to_owned()];
+    let workbook = decompiler::Workbook {
+        sheets: &sheets,
+        links: &links,
+    };
+    let _ = decompiler::decompile(rgce, rgb_extra, &workbook, None);
+    let _ = decompiler::decompile(rgce, rgb_extra, &workbook, Some((7, 3)));
+}
+
 /// Bytes accounted for a Formula master besides its Ptg tokens.
 const MASTER_ESTIMATE: usize = 64;
 

@@ -41,6 +41,9 @@ def workbook_stream(data):
         out = bytearray()
         n = start
         while n != END:
+            # A chain longer than the FAT has a cycle (a damaged file).
+            if len(out) > len(fat) * size:
+                sys.exit("a cycle in the FAT")
             out += sector(n)
             n = fat[n]
         return bytes(out)

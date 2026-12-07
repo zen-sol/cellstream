@@ -73,6 +73,8 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Allocatore contatore (blocchi di glibc, come `tests/budget_ceiling.rs`), budget minimo più 4 MiB, lettura di tutto il Workbook toccando ogni Value (`check`) | `src/lib.rs` |
 | Un target per lettore; quello csv sceglie le CsvOptions dal primo byte, xlsx, ods e xls aprono con `Reader::open` e differiscono solo nei semi | `fuzz_targets/csv.rs`, `xlsx.rs`, `ods.rs`, `xls.rs` |
 | Il target del solo Compound File, semi xls, e il suo punto d'ingresso nel Core, solo con `cfg(fuzzing)` | `fuzz_targets/cfb.rs`, `crates/cellstream/src/fuzz.rs` |
+| I target del parser delle Formule: `formula` (testo, con `parse(emit(ast)) == ast`) e `rgce` (token di xls); i loro punti d'ingresso in `fuzz.rs` arrivano a xls con `fuzz_compile` e `fuzz_decompile` di `xls/formula.rs` | `fuzz_targets/formula.rs`, `rgce.rs`, `crates/cellstream/src/fuzz.rs` |
+| I semi di `formula` e `rgce`, estratti dalle fixture e da `corpus/files/` | `scripts/formula_seeds.py` |
 | La memoria viva massima entro budget più tolleranza, per ogni target | `fuzz/src/lib.rs`: `within_budget`, e `check` per un Reader |
 | Build e corse in WSL (`~/cellstream-fuzz`), semi dalle fixture e da `corpus/files/` per estensione | `scripts/fuzz build`, `scripts/fuzz run TARGET [ARG...]` |
 
