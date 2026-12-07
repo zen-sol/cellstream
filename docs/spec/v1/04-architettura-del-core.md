@@ -4,7 +4,7 @@
 
 ([Organizzazione del repo e delle crate](https://github.com/zen-sol/cellstream/issues/25))
 
-- **`cellstream`**: l'unica crate pubblicata. Un modulo per File Format (`csv`, `xlsx`, `xls`, `ods`), più i moduli condivisi (modello, errori, Formule, Memory Budget, file temporanei, writer CFB privato). Nessuna feature Cargo per File Format nella v1.
+- **`cellstream`**: l'unica crate pubblicata. Un modulo per File Format (`csv`, `xlsx`, `xls`, `ods`), più i moduli condivisi (modello, errori, Formule, Memory Budget, file temporanei, lettore e writer CFB privati). Nessuna feature Cargo per File Format nella v1.
 - **`cellstream-php`**: il Binding, `cdylib`, `publish = false`.
 - **`xtask`**: script di servizio in Rust (fetch del corpus, controllo degli stub, differenziale con LibreOffice, fixture di LibreOffice), `publish = false`.
 
@@ -51,7 +51,7 @@ Vedi §10.
 | ZIP | `zip` | `default-features = false` con la feature `deflate-flate2` (senza `time`), major fissata, isolata in un modulo; `ZipWriter::new_stream` in scrittura; mai `large_file` né Zip64 (§9.1); timestamp `DateTime::DEFAULT`; una entry alla volta |
 | Deflate | `flate2` con `default-features = false` e la feature `rust_backend` (`miniz_oxide`), dipendenza diretta: la sola feature `deflate-flate2` di `zip` non sceglie un backend e non compila | Rust puro; `zlib-rs` è un'alternativa da misurare |
 | XML | `quick-xml` | pull parser e writer; i limiti di dimensione li impone il Core (§10.1); feature `encoding` per leggere le parti UTF-16, che porta `encoding_rs` |
-| CFB in lettura | `cfb` | solo lettura e oracolo nei test; mai in scrittura |
+| Oracolo CFB nei test | `cfb` | dev-dependency: lettura e scrittura del Core sono nostre (§9.2) ([#523](https://github.com/zen-sol/cellstream/issues/523) 8.11 R5, decisioni dell'utente, [#303](https://github.com/zen-sol/cellstream/issues/303)) |
 | File temporanei | `tempfile` | major fissata; file anonimi per i temporanei (§10.3); file con nome solo per il fratello dell'output (§10.4) |
 | Encoding csv e code page di xls | `encoding_rs` | etichette WHATWG; UTF-32 lo implementiamo noi. Dipendenza diretta dalla [Fase 4, 4.30](https://github.com/zen-sol/cellstream/issues/178): le code page legacy di `SummaryInformation` (§5.6), decodificate senza sostituzioni, così un byte non valido dà un campo illeggibile |
 | Binding | `ext-php-rs` 0.16.x | **versione bloccata**, esclusa da Dependabot |
