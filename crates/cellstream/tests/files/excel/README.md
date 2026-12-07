@@ -272,6 +272,23 @@ Generate il 23 novembre 2026 con `-Only array-formulas` ([Fase 4, 4.34](https://
 - **Matrici.** Ogni Cell ha solo `PtgExp` verso quella in alto a sinistra, che lo ha verso sé stessa; dopo il suo record `Formula` viene l'`Array` e poi, per un risultato String, il record `String`. `SUM` di un argomento è `PtgAttrSum`, le aree hanno la classe array (0x65). La matrice dinamica `=SEQUENCE(2,2)` è un `Array` su K13:L14 con `_xlfn.SEQUENCE` tramite `Lbl`. In xlsx sono tutte `t="array"`, anche la dinamica.
 - **Tabelle dati.** La Formula che la tabella calcola (G2, F10, F13) è una Formula normale. Ogni Cell dei risultati ha solo `PtgTbl` con la riga e la colonna della prima; la prima è seguita dal record `Table`, il cui `ref` copre i soli risultati (G3:G6, G10:J10, G14:I16). In xlsx sono `t="dataTable"` senza testo, con `r1`, `r2`, `dt2D` e `dtr`.
 
+### Zip64 (Excel 16.0.20625, LibreOffice 26.8.3.1)
+
+Provato il 2026-12-07 per la [Fase 8, 8.11 R9](https://github.com/zen-sol/cellstream/issues/523) ([#76](https://github.com/zen-sol/cellstream/issues/76)). Nessun file committato: le prove pesano centinaia di MB. Le entry di `excel-02-values.xlsx` e `.ods` sono state riscritte a mano in un nuovo ZIP (APPNOTE 6.3.10), con data descriptor e la entry principale (`sheet1.xml`, `content.xml`) in sei forme, piccola e riempita oltre 4 GiB non compressi; Excel via COM (`Workbooks.Open`, rifiuto o rapporti `error*.xml`), LibreOffice con `--convert-to csv`.
+
+| Forma della entry | Excel xlsx | Excel ods | LibreOffice |
+|---|---|---|---|
+| Senza Zip64, fino a 4 GiB − 1 MiB | apre | apre | apre |
+| **`local0`**: intestazione locale versione 45 con dimensioni 0 ed extra Zip64 (4.5.3) a zero, data descriptor con dimensioni a 8 byte (4.3.9.2), dimensioni nell'extra della central directory | apre, piccola e oltre 4 GiB | piccola sì, oltre 4 GiB no | apre |
+| Come `local0`, ma con `0xFFFFFFFF` come dimensioni locali (quello che fa la crate `zip` con `large_file`) | **rifiuta**, anche piccola | rifiuta | apre |
+| Come la precedente, con l'extra Zip64 anche nella central directory di una entry piccola | rifiuta | rifiuta | apre |
+| Dimensioni vere nell'extra locale, senza data descriptor | apre | rifiuta | apre |
+| Zip64 solo nella central directory, data descriptor a 4 byte | rifiuta | rifiuta | rifiuta |
+
+- **Excel non apre nessun ods con una parte oltre 4 GiB**, in nessuna forma; LibreOffice sì.
+- **Il riempimento conta.** Excel rifiuta una parte con un rapporto di compressione da zip bomb: 16 MiB di spazi si aprono, 64 MiB no. LibreOffice non legge un commento XML unico di centinaia di MB, né un archivio di circa 3,2 GB compressi anche senza Zip64 (1,6 GB sì). Le prove valide usano commenti da 1 KiB con 200 caratteri casuali, 700 MB compressi per 4,25 GiB.
+- Decisione dell'utente: Zip64 solo dove serve e dove non cambia nulla per i file di oggi, cioè il `content.xml` dell'ods oltre 4 GiB, in forma `local0` (spec §9.3); in xlsx resta il limite di §9.1.
+
 ## Checklist di apertura dell'output di cellstream
 
 Si esegue in Excel desktop **durante l'implementazione**, appena un writer produce il formato. Prima di aprire i file: schermo al 100%, poi disconnettersi e rientrare (Excel misura le larghezze ai DPI della sessione). Nell'ordine di implementazione, le parti rischiose vengono prima: il writer CFB con `SummaryInformation` in CodePage 65001, poi le larghezze in xlsx e xls.
