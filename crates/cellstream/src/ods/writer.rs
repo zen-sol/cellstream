@@ -1,14 +1,14 @@
 //! Streaming Write of an ods (ODF 1.4 Parts 2 and 3; spec §9.3).
 //!
-//! The body of `content.xml` goes to an uncompressed temporary file while
-//! the rows come; [`finish`](Writer::finish) writes the package: `mimetype`,
-//! the manifest, `styles.xml` and `content.xml`, with the body compressed
-//! after the automatic styles (spec §9.3, Q13).
+//! The body of `content.xml` goes deflated to a temporary file while the
+//! rows come; [`finish`](Writer::finish) writes the package: `mimetype`,
+//! the manifest, `styles.xml` and `content.xml`, with the automatic styles
+//! deflated before the body, which is copied as it is (spec §9.3, Q13, #42).
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
-use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
+use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 use std::mem::take;
 
@@ -26,7 +26,7 @@ use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::{TempFile, temp_file};
 use crate::xml::{check_xml_text, push_attribute, push_text};
-use crate::zip_archive::{MAX_ENTRY_LEN, ZipArchive};
+use crate::zip_archive::{Deflated, MAX_ENTRY_LEN, ZipArchive};
 use crate::{
     CellInput, CellRange, Date, DocumentProperties, Duration, Error, ErrorKind, ErrorValue, Format,
     Location, Result, Style, StyleFidelity, StyleId, Value, WriteOptions,
@@ -87,7 +87,7 @@ type Rename<W> = Box<dyn FnOnce(&W) -> Result<()> + Send>;
 
 /// Streaming Write of an ods Workbook.
 ///
-/// The rows go to an uncompressed temporary file in
+/// The rows go deflated to a temporary file in
 /// [`WriteOptions::temp_dir`]; [`finish`](Self::finish), which is
 /// mandatory, writes the whole package to the sink. Every limit is checked
 /// in the method that would break it, before anything is written: the
@@ -108,8 +108,8 @@ pub struct Writer<W: Write> {
     sink: W,
     rename: Option<Rename<W>>,
     budget: MemoryBudget,
-    /// The body of `content.xml`: the `table:table` of the Sheets.
-    body: BufWriter<TempFile>,
+    /// The body of `content.xml`, the `table:table` of the Sheets, deflated.
+    body: Deflated<BufWriter<TempFile>>,
     /// The bytes written to `body`.
     body_len: u64,
     /// The names of the Sheets, the current one last.
@@ -215,7 +215,7 @@ impl<W: Write> Writer<W> {
             sink,
             rename: None,
             budget,
-            body: BufWriter::new(temp_file(&dir)?),
+            body: Deflated::new(BufWriter::new(temp_file(&dir)?)),
             body_len: 0,
             sheets: Vec::new(),
             current: None,
@@ -729,7 +729,7 @@ impl<W: Write> Writer<W> {
                 )
                 .with_location(self.location().with_part(super::CONTENT))
             })?;
-        self.body.write_all(bytes).map_err(|source| {
+        self.body.write(bytes).map_err(|source| {
             Error::io("cannot write the temporary file of content.xml", source)
         })?;
         self.body_len = total;
@@ -755,12 +755,11 @@ impl<W: Write> Writer<W> {
         }
         self.close_sheet()?;
         self.cited.check(&self.sheets)?;
-        let mut body = self.body.into_inner().map_err(|e| {
-            Error::io(
-                "cannot write the temporary file of content.xml",
-                e.into_error(),
-            )
-        })?;
+        self.write_body(b"</office:spreadsheet></office:body></office:document-content>")?;
+        let write_error =
+            |source| Error::io("cannot write the temporary file of content.xml", source);
+        let (body, body_crc) = self.body.finish().map_err(write_error)?;
+        let mut body = body.into_inner().map_err(|e| write_error(e.into_error()))?;
         body.seek(SeekFrom::Start(0))
             .map_err(|source| Error::io("cannot read the temporary file of content.xml", source))?;
         let mut zip = ZipArchive::new(BufWriter::new(self.sink));
@@ -775,31 +774,25 @@ impl<W: Write> Writer<W> {
         zip.write(MANIFEST_END.as_bytes())?;
         zip.start_entry("styles.xml")?;
         zip.write(styles().as_bytes())?;
-        zip.start_entry(super::CONTENT)?;
-        zip.write(DECLARATION.as_bytes())?;
-        zip.write(
-            format!("<office:document-content{NAMESPACES} office:version=\"1.4\">").as_bytes(),
-        )?;
-        let head = automatic_styles(
-            &self.fonts,
-            &self.data_styles,
-            &self.cell_styles,
-            &self.default_order,
-            &self.column_styles,
+        let head = format!(
+            "{DECLARATION}<office:document-content{NAMESPACES} office:version=\"1.4\">{}\
+             <office:body><office:spreadsheet>",
+            automatic_styles(
+                &self.fonts,
+                &self.data_styles,
+                &self.cell_styles,
+                &self.default_order,
+                &self.column_styles,
+            )
         );
-        zip.write(head.as_bytes())?;
-        zip.write(b"<office:body><office:spreadsheet>")?;
-        let mut chunk = vec![0; 64 * 1024];
-        loop {
-            let read = body.read(&mut chunk).map_err(|source| {
-                Error::io("cannot read the temporary file of content.xml", source)
-            })?;
-            if read == 0 {
-                break;
-            }
-            zip.write(&chunk[..read])?;
-        }
-        zip.write(b"</office:spreadsheet></office:body></office:document-content>")?;
+        // The body is already deflated: only the head is compressed here.
+        zip.add_deflated_entry(
+            super::CONTENT,
+            head.as_bytes(),
+            body,
+            &body_crc,
+            self.body_len,
+        )?;
         // Spec §5.6, §9.3: `meta.xml` only with properties.
         if meta {
             zip.start_entry(super::meta::META)?;
