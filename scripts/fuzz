@@ -12,7 +12,8 @@
 # the fuzzer (fuzz/corpus/TARGET) and its crashes (fuzz/artifacts/TARGET)
 # stay there, out of git. A run seeds with the fixtures and the files of
 # corpus/files/ whose extension is TARGET (xls for cfb), in fuzz/seeds/TARGET;
-# formula and rgce with the Formulas in them (scripts/formula_seeds.py).
+# formula and rgce with the Formulas in them (scripts/formula_seeds.py),
+# and with the minimal files of the crashes in fuzz/regressions/TARGET.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -59,6 +60,8 @@ run)
       -exec cp --backup=numbered -t "seeds/$target" {} +
     ;;
   esac
+  # The minimal files of the crashes found, replayed by every run.
+  [ ! -d "regressions/$target" ] || cp -t "seeds/$target" "regressions/$target"/*
   cargo fuzz run "$target" "corpus/$target" "seeds/$target" -- -timeout=10 "$@"
   ;;
 *)
