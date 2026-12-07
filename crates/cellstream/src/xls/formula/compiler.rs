@@ -324,7 +324,7 @@ impl Compiler<'_> {
                 Ok(())
             }
             OperandKind::Call(call) => self.call(call, class),
-            // Spec §5.2: only reading makes them; rewriting them is refused.
+            // Spec §5.2 (#575 Q2): xlsx only.
             OperandKind::Spill(_) | OperandKind::Single(_) => Err(Error::new(
                 ErrorKind::InvalidValue,
                 "a formula cannot hold `#` or `@`",
@@ -1612,6 +1612,12 @@ pub(super) mod tests {
         let error = rejects("=Total");
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
         assert!(error.to_string().contains("name Total"), "{error}");
+        // Spec §5.2 (#575 Q2): `#` and `@`, also as `_xlfn.SINGLE`.
+        for text in ["=A1#", "=@A1:A2", "=_xlfn.SINGLE(A1)"] {
+            let error = rejects(text);
+            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text}");
+            assert!(error.to_string().contains("`#` or `@`"), "{error}");
+        }
         // The common checks of spec §5.2.
         assert_eq!(
             rejects(&format!("=\"{}\"", "x".repeat(256))).kind(),

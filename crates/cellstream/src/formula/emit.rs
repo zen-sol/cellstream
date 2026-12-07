@@ -10,7 +10,7 @@ use super::ast::{
     PrefixOp, Reference, Row, Scope, Sheets,
 };
 use super::scope::{Arguments, Parameters};
-use super::{Prefix, future_function, ods_function_name};
+use super::{ANCHOR_ARRAY, Prefix, SINGLE, future_function, ods_function_name};
 use crate::number_text::number_text;
 
 /// The prefix of a `LET` or `LAMBDA` parameter in xlsx, as [MS-XLSX] 2.2.2
@@ -239,6 +239,20 @@ impl Emitter {
                 self.out.push(')');
             }
             OperandKind::Call(call) => self.call(call),
+            // Spec §9.1: calls in xlsx, as Excel writes them; ods refuses
+            // them before emitting (spec §5.2).
+            OperandKind::Spill(inner) if dialect == Dialect::Xlsx => {
+                self.out.push_str(ANCHOR_ARRAY);
+                self.out.push('(');
+                self.kind(inner);
+                self.out.push(')');
+            }
+            OperandKind::Single(inner) if dialect == Dialect::Xlsx => {
+                self.out.push_str(SINGLE);
+                self.out.push('(');
+                self.expr(inner);
+                self.out.push(')');
+            }
             OperandKind::Spill(inner) => {
                 self.kind(inner);
                 self.out.push('#');

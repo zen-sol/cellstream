@@ -121,7 +121,7 @@ pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
 ///
 /// As [`parse`]; [`ErrorKind::InvalidValue`] for the constant
 /// `#GETTING_DATA`, which OpenFormula does not have (ODF 1.4 Part 4 §5.12;
-/// spec §9.3, user decision 6.18).
+/// spec §9.3, user decision 6.18), and for `#` and `@` (spec §5.2).
 pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
     let getting_data = |constant: &Constant| {
@@ -137,6 +137,11 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
     walk(&formula.expr, &mut |kind| match kind {
         OperandKind::Constant(constant) => getting_data(constant),
         OperandKind::Array(rows) => rows.iter().flatten().try_for_each(getting_data),
+        // Spec §5.2 (#575 Q2).
+        OperandKind::Spill(_) | OperandKind::Single(_) => Err(Error::new(
+            ErrorKind::InvalidValue,
+            "`#` and `@` cannot be written to ods",
+        )),
         _ => Ok(()),
     })?;
     Ok(WrittenFormula {
@@ -165,6 +170,12 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
         ));
     }
     let mut formula = parser::parse(text)?;
+    // User decision (#575 575.4): `_xlfn.SINGLE` and `_xlfn.ANCHORARRAY` as
+    // reading gives them, so they read back as parsed.
+    walk_mut(&mut formula.expr, &mut |operand| {
+        to_spill_or_single(operand);
+        Some(())
+    });
     check_common(&formula)?;
     // #575 X2, X3: what would not read back as written (spec §5.2).
     walk_names(
@@ -230,11 +241,26 @@ fn is_external(kind: &OperandKind) -> bool {
 /// relative references move by `shift`; one moved off the grid gives
 /// `None`.
 pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
-    let mut formula = parser::parse(&format!("={text}")).ok()?;
+    let mut formula = parse_file_text(&format!("={text}"))?;
     if shift != Shift::default() {
         move_references(&mut formula.expr, shift)?;
     }
     finish_reading(formula)
+}
+
+/// The Formula of `text`, the text of a file with `=`; `None` outside the
+/// grammar of the file, which has `_xlfn.ANCHORARRAY` and `_xlfn.SINGLE`
+/// where the Canonical Formula Syntax has `#` and `@` (spec §5.2).
+fn parse_file_text(text: &str) -> Option<Formula> {
+    let formula = parser::parse(text).ok()?;
+    walk(&formula.expr, &mut |kind| match kind {
+        OperandKind::Spill(_) | OperandKind::Single(_) => {
+            Err(Error::new(ErrorKind::InvalidValue, "`#` or `@`"))
+        }
+        _ => Ok(()),
+    })
+    .ok()?;
+    Some(formula)
 }
 
 /// The text of `formula`, parsed from a file, in Canonical Formula Syntax,
@@ -274,7 +300,7 @@ pub(crate) fn from_ods(text: &str) -> Option<String> {
         text.push(c);
         after_cr = c == '\r';
     }
-    let mut formula = parser::parse(&text).ok()?;
+    let mut formula = parse_file_text(&text)?;
     walk_mut(&mut formula.expr, &mut |operand| {
         // User decision 6.6: Excel reads BETADIST(x;α;β;A;B;cumulative) as
         // BETA.DIST(x,α,β,cumulative,A,B).
@@ -572,11 +598,7 @@ fn operand_as_read(operand: &mut ast::Operand) {
                 name.scope = Scope::Workbook;
             }
         }
-        OperandKind::Call(call) => {
-            if let Some(kind) = spill_or_single(call) {
-                operand.kind = kind;
-            }
-        }
+        OperandKind::Call(_) => to_spill_or_single(operand),
         _ => {}
     }
 }
@@ -626,6 +648,23 @@ fn spill_or_single(call: &Call) -> Option<OperandKind> {
             after: String::new(),
         })
     })))
+}
+
+/// Rewrites `operand`, if a call [`spill_or_single`] converts, as `#` or
+/// `@`, with the whitespace after it where the parser puts it: inside `@`.
+fn to_spill_or_single(operand: &mut ast::Operand) {
+    let OperandKind::Call(call) = &operand.kind else {
+        return;
+    };
+    let Some(mut kind) = spill_or_single(call) else {
+        return;
+    };
+    if let OperandKind::Single(inner) = &mut kind {
+        inner
+            .trailing_space()
+            .push_str(&std::mem::take(&mut operand.after));
+    }
+    operand.kind = kind;
 }
 
 /// A Formula ready for `<f>` of xlsx or `table:formula` of ods.

@@ -408,6 +408,7 @@ fn cited_sheets_are_checked_at_finish() {
 // Spec §5.2, §9.3 (user decision 6.18): a Formula outside the grammar, or
 // with the constant `#GETTING_DATA`, which ODF 1.4 Part 4 §5.12 does not
 // have, is `InvalidValue`; so is a Cached Result that is not a Value of ods.
+// So are `#` and `@` (#575 Q2), also as `_xlfn.SINGLE`.
 #[test]
 fn formula_errors() {
     let mut writer = writer();
@@ -417,6 +418,9 @@ fn formula_errors() {
         ("SUM(1)", Value::Empty),
         ("=IF(A1,#GETTING_DATA)", Value::Empty),
         ("={1,#GETTING_DATA}", Value::Empty),
+        ("=SUM(F2#)", Value::Empty),
+        ("=@A1:A2", Value::Empty),
+        ("=_xlfn.SINGLE(H)", Value::Empty),
         ("=A1", Value::Error(ErrorValue::Spill)),
         ("=A1", Value::Number(f64::NAN)),
     ] {

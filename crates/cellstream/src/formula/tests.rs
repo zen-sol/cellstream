@@ -254,11 +254,36 @@ fn error_messages_give_the_position() {
     );
 }
 
-// Spec §5.2 (#100): `A1#` and `@x`, which reading gives, are refused when
-// written.
+// Spec §5.2 (#575 Q2): `#` after a Cell or a name, `@` before an operand
+// or a range, anything else between parentheses: the forms reading gives.
 #[test]
-fn spill_and_implicit_intersection_are_refused() {
-    for text in ["=A1#", "=SUM(F2#)", "=@A1:A3", "=D2:D4+@F2:F4", "=@(A1+1)"] {
+fn spill_and_implicit_intersection() {
+    for text in [
+        "=A1#",
+        "=SUM(F2#)",
+        "='My Sheet'!$A$1#",
+        "=Sheet1!Data#",
+        "=data#",
+        "=A1#:B2",
+        "=@A1:A3",
+        "=D2:D4+@F2:F4",
+        "=@(A1+1)",
+        "=@INDEX(A1:A2,1)",
+        "=SEQUENCE(@D2:D4)",
+        "=- @ A1 ",
+    ] {
+        assert_eq!(round(text), text);
+    }
+    for text in [
+        "=A1:B2#",
+        "=1#",
+        "=SUM(A1)#",
+        "=(A1)#",
+        "=A1 #",
+        "=@-A1",
+        "=@1+",
+        "=@",
+    ] {
         rejects(text);
     }
 }
@@ -623,6 +648,74 @@ fn parameter_prefixes_are_refused_where_they_would_not_read_back() {
     ] {
         let formula = super::parse(text).unwrap_or_else(|error| panic!("{text:?}: {error}"));
         assert_eq!(canonical(&formula), text);
+    }
+}
+
+// Spec §5.2, §9.1 (#575 Q2): `#` and `@` are `_xlfn.ANCHORARRAY` and
+// `_xlfn.SINGLE` in xlsx, as Excel writes them (`rich-errors.xlsx`), and
+// read back as written. A `_xlfn.ANCHORARRAY` or `_xlfn.SINGLE` the user
+// writes becomes `#` or `@` where reading would make it one (user decision,
+// fuzz/regressions/formula/r6-single).
+#[test]
+fn xlsx_spill_and_implicit_intersection() {
+    for (text, xlsx, read) in [
+        ("=SUM(F2#)", "SUM(_xlfn.ANCHORARRAY(F2))", "=SUM(F2#)"),
+        (
+            "='My Sheet'!$A$1#",
+            "_xlfn.ANCHORARRAY('My Sheet'!$A$1)",
+            "='My Sheet'!$A$1#",
+        ),
+        (
+            "=D2:D4+@F2:F4",
+            "D2:D4+_xlfn.SINGLE(F2:F4)",
+            "=D2:D4+@F2:F4",
+        ),
+        ("=@(A1+1)", "_xlfn.SINGLE((A1+1))", "=@(A1+1)"),
+        ("= @ A1 ", " _xlfn.SINGLE( A1 )", "= @ A1 "),
+        (
+            "=LET(x,A1,x#)",
+            "_xlfn.LET(xlpm.x,A1,_xlfn.ANCHORARRAY(xlpm.x))",
+            "=LET(x,A1,x#)",
+        ),
+        ("=_xlfn.SINGLE(H)", "_xlfn.SINGLE(H)", "=@H"),
+        ("=_xlfn.single(A1+1) ", "_xlfn.SINGLE((A1+1) )", "=@(A1+1) "),
+        ("=_xlfn.ANCHORARRAY(A1)", "_xlfn.ANCHORARRAY(A1)", "=A1#"),
+        (
+            "=_xlfn.SINGLE(1,2)",
+            "_xlfn.SINGLE(1,2)",
+            "=_xlfn.SINGLE(1,2)",
+        ),
+        (
+            "=_xlfn.ANCHORARRAY(A1:B2)",
+            "_xlfn.ANCHORARRAY(A1:B2)",
+            "=_xlfn.ANCHORARRAY(A1:B2)",
+        ),
+    ] {
+        let written = super::xlsx_text(text).unwrap_or_else(|error| panic!("{text:?}: {error}"));
+        assert_eq!(written.text, xlsx, "{text:?}");
+        let canonical = super::from_xlsx(&written.text, crate::row::Shift::default());
+        assert_eq!(canonical.as_deref(), Some(read), "{text:?}");
+        assert_eq!(
+            super::xlsx_text(read)
+                .map(|again| again.text)
+                .ok()
+                .as_deref(),
+            Some(xlsx)
+        );
+    }
+    // `#` and `@` are calls in the file, so a level of nesting each.
+    let nested = |depth: u32, inner: &str| {
+        let depth = depth as usize;
+        format!("={}{inner}{}", "(".repeat(depth), ")".repeat(depth))
+    };
+    for inner in ["A1#", "@A1"] {
+        assert!(super::xlsx_text(&nested(MAX_NESTING - 1, inner)).is_ok());
+        assert_eq!(
+            super::xlsx_text(&nested(MAX_NESTING, inner))
+                .map(|_| ())
+                .map_err(|e| e.kind()),
+            Err(ErrorKind::LimitExceeded)
+        );
     }
 }
 
@@ -1079,6 +1172,27 @@ fn another_workbook_inside_single_or_spill() {
         super::from_xlsx("_xlfn.ANCHORARRAY([1]Sheet1!A1)", shift),
         None
     );
+}
+
+// Spec §5.2: `#` and `@` are not in the grammar of the files, which have
+// `_xlfn.ANCHORARRAY` and `_xlfn.SINGLE` instead; a shared Formula moves
+// the references inside them.
+#[test]
+fn files_have_calls_for_spill_and_single() {
+    let shift = crate::row::Shift {
+        rows: 1,
+        columns: 1,
+    };
+    assert_eq!(
+        super::from_xlsx("_xlfn.ANCHORARRAY(A1)+_xlfn.SINGLE(A1:B2)", shift).as_deref(),
+        Some("=B2#+@B2:C3")
+    );
+    for text in ["=[.A1]#", "=data#"] {
+        assert_eq!(super::from_ods(text), None, "{text}");
+    }
+    for text in ["A1#", "@A1:B2", "SUM(F2#)"] {
+        assert_eq!(super::from_xlsx(text, shift), None, "{text}");
+    }
 }
 
 /// The canonical text of `text`, an xlsx `<f>`; `None` if it does not
