@@ -9,10 +9,6 @@
 //! the DIFAT (in the Memory Budget) and one FAT sector at a time; the
 //! directory is read one entry at a time. A stream is read along its chain,
 //! its contiguous sectors with one read.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the reader is used from #523 8.11 R5e")
-)]
 
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::DerefMut;
@@ -1116,6 +1112,11 @@ impl<R: Read + Seek, F: DerefMut<Target = CompoundFile<R>>> StreamReader<F> {
             chain: Chain::new(entry.start),
             mini_stream,
         }
+    }
+
+    /// The Compound File, to read another of its streams.
+    pub(crate) fn file_mut(&mut self) -> &mut CompoundFile<R> {
+        &mut self.file
     }
 }
 

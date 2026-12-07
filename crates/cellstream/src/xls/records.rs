@@ -46,6 +46,11 @@ impl<R: Read> Records<R> {
         }
     }
 
+    /// The source of the records.
+    pub(crate) fn source_mut(&mut self) -> &mut R {
+        &mut self.source
+    }
+
     /// The stream position of the current record, for `lbPlyPos` and the
     /// Shared Strings Table.
     pub(crate) fn record_start(&self) -> u64 {
@@ -167,7 +172,7 @@ impl<R: Read> Records<R> {
             }
             let take = self.left.min(left);
             let skipped = io::copy(&mut (&mut self.source).take(take as u64), &mut io::sink())
-                .map_err(|error| Error::io("cannot read the Workbook stream", error))?;
+                .map_err(failed)?;
             self.position += skipped;
             if skipped < take as u64 {
                 return Err(broken("the stream ends inside a record"));
@@ -181,8 +186,8 @@ impl<R: Read> Records<R> {
     /// Skips what is left of the current fragment.
     fn skip_fragment(&mut self) -> Result<()> {
         let wanted = self.left as u64;
-        let skipped = io::copy(&mut (&mut self.source).take(wanted), &mut io::sink())
-            .map_err(|error| Error::io("cannot read the Workbook stream", error))?;
+        let skipped =
+            io::copy(&mut (&mut self.source).take(wanted), &mut io::sink()).map_err(failed)?;
         self.left = 0;
         self.position += skipped;
         if skipped < wanted {
@@ -206,7 +211,7 @@ impl<R: Read> Records<R> {
                     }
                     Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                     Err(error) => {
-                        return Err(Error::io("cannot read the Workbook stream", error));
+                        return Err(failed(error));
                     }
                 }
             }
@@ -227,22 +232,15 @@ impl<R: Read> Records<R> {
 
 impl<R: Read + Seek> Records<R> {
     /// Moves to the byte `position` of the stream, before the record that
-    /// starts there.
+    /// starts there; past the stream, the stream has no more records.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Corrupt`] for a position past the stream, which the
-    /// Compound File refuses; [`ErrorKind::Io`] if seeking fails.
+    /// [`ErrorKind::Io`] if seeking fails.
     pub(crate) fn seek(&mut self, position: u64) -> Result<()> {
         self.source
             .seek(SeekFrom::Start(position))
-            .map_err(|error| {
-                if error.kind() == io::ErrorKind::InvalidInput {
-                    broken(&format!("the position {position} is past the stream"))
-                } else {
-                    Error::io("cannot read the Workbook stream", error)
-                }
-            })?;
+            .map_err(failed)?;
         self.ahead = None;
         self.left = 0;
         self.at_end = false;
@@ -282,8 +280,14 @@ fn cut(error: io::Error) -> Error {
     if error.kind() == io::ErrorKind::UnexpectedEof {
         broken("the stream ends inside a record")
     } else {
-        Error::io("cannot read the Workbook stream", error)
+        failed(error)
     }
+}
+
+/// The error of a failed read: the one of the Compound File if it carries
+/// one ([`Error::carried_by`]), otherwise [`ErrorKind::Io`].
+fn failed(error: io::Error) -> Error {
+    Error::carried_by(&error).unwrap_or_else(|| Error::io("cannot read the Workbook stream", error))
 }
 
 #[cfg(test)]
