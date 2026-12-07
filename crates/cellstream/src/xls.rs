@@ -8,6 +8,8 @@
 mod cell;
 mod container;
 mod formula;
+#[cfg(fuzzing)]
+pub(crate) use formula::{fuzz_compile, fuzz_decompile};
 mod link_table;
 mod links;
 mod reader;

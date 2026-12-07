@@ -2,7 +2,7 @@
 //! Formula Syntax and its emitter (spec §4.4, §5.2).
 
 pub(crate) mod ast;
-mod emit;
+pub(crate) mod emit;
 #[rustfmt::skip]
 mod functions;
 #[rustfmt::skip]

@@ -11,7 +11,8 @@
 # ~/cellstream-fuzz in Ubuntu 24.04 under WSL2 and runs there; the corpus of
 # the fuzzer (fuzz/corpus/TARGET) and its crashes (fuzz/artifacts/TARGET)
 # stay there, out of git. A run seeds with the fixtures and the files of
-# corpus/files/ whose extension is TARGET (xls for cfb), in fuzz/seeds/TARGET.
+# corpus/files/ whose extension is TARGET (xls for cfb), in fuzz/seeds/TARGET;
+# formula and rgce with the Formulas in them (scripts/formula_seeds.py).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -44,12 +45,20 @@ run)
   shift 2
   rm -rf "seeds/$target"
   mkdir -p "seeds/$target" "corpus/$target"
-  # The Compound Files are the xls files.
-  extension=$target
-  [ "$target" != cfb ] || extension=xls
-  # Files of the same name in two folders are both kept.
-  find ../crates/cellstream/tests/files ../corpus/files -type f -iname "*.$extension" \
-    -exec cp --backup=numbered -t "seeds/$target" {} +
+  case $target in
+  formula | rgce)
+    python3 -I ../scripts/formula_seeds.py "$target" "seeds/$target" \
+      ../crates/cellstream/tests/files ../corpus/files
+    ;;
+  *)
+    # The Compound Files are the xls files.
+    extension=$target
+    [ "$target" != cfb ] || extension=xls
+    # Files of the same name in two folders are both kept.
+    find ../crates/cellstream/tests/files ../corpus/files -type f -iname "*.$extension" \
+      -exec cp --backup=numbered -t "seeds/$target" {} +
+    ;;
+  esac
   cargo fuzz run "$target" "corpus/$target" "seeds/$target" -- -timeout=10 "$@"
   ;;
 *)
