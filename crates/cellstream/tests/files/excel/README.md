@@ -61,6 +61,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `excel-rgdb-overflow.xls` | xls | Tre righe; nella prima `=REPT("€",32767)` con il Cached Result, 65.613 byte di Cell: scritto da cellstream (con `rgdb` saturato a 0xFFFF, che Excel apre senza riparazione) e risalvato da Excel 16.0.20527 (informazioni personali rimosse) | `rgdb` del `DBCell` oltre 65.535 ([#165](https://github.com/zen-sol/cellstream/issues/165)): Excel scrive 0 |
 | `excel-11-…` a `excel-16-…` | xlsx | I file della checklist della Fase 3 (Formule) scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse, salvati da `C:\cellstream-fixtures\`), comprese le copie da 65 livelli e con la costante da 256 caratteri, che Excel apre; esclusi 8.193 caratteri, 256 argomenti e `_xlpm.`, che Excel ripara | Rilettura delle Formule dal lettore xlsx della Fase 4: `_xlpm.`, `_xlfn._LONGTEXT`, `calcChain.xml` |
 | `excel-01-…` a `excel-11-…` | ods | I sei file della checklist della Fase 6 (`01`, `02`, `03`, `05`, `06`, `11`) scritti da cellstream, aperti e risalvati da Excel 16.0.20625 con `make-fixtures.ps1 -Only ods-checklist` (utente `cellstream`, informazioni personali rimosse tranne in `01`, salvati da `C:\cellstream-fixtures\checklist-ods`); log in `generation-log-ods-checklist.json` | Rilettura dal lettore ods: confronto con quanto scritto (6.24d) |
+| `xlpm-probes-…` | xlsx | Le prove di [#575](https://github.com/zen-sol/cellstream/issues/575) 575.1, con `make-fixtures.ps1 -Only xlpm-probes` (Excel 16.0.20625): `xlpm-names` costruito in Excel; `dynamic-forms` scritto dallo script con le parti che scrive cellstream e `excel-dynamic-forms` la copia risalvata da Excel; log in `generation-log-xlpm-probes.json` | Nomi `xlpm.`, `@`, `#` e `_LONGTEXT` nel testo canonico (vedi sotto) |
 
 ## Fatti ricavati dalle fixture
 
@@ -288,6 +289,34 @@ Provato il 2026-12-07 per la [Fase 8, 8.11 R9](https://github.com/zen-sol/cellst
 - **Excel non apre nessun ods con una parte oltre 4 GiB**, in nessuna forma; LibreOffice sì.
 - **Il riempimento conta.** Excel rifiuta una parte con un rapporto di compressione da zip bomb: 16 MiB di spazi si aprono, 64 MiB no. LibreOffice non legge un commento XML unico di centinaia di MB, né un archivio di circa 3,2 GB compressi anche senza Zip64 (1,6 GB sì). Le prove valide usano commenti da 1 KiB con 200 caratteri casuali, 700 MB compressi per 4,25 GiB.
 - Decisione dell'utente: Zip64 solo dove serve e dove non cambia nulla per i file di oggi, cioè il `content.xml` dell'ods oltre 4 GiB, in forma `local0` (spec §9.3); in xlsx resta il limite di §9.1.
+
+### `xlpm.`, `@`, `#` e `_LONGTEXT` (`xlpm-probes`, Excel 16.0.20625)
+
+Provato il 2026-12-07 per [#575](https://github.com/zen-sol/cellstream/issues/575) 575.1, prima di cambiare il testo canonico.
+
+**(a) Nomi col prefisso, digitati in Excel** (`xlpm-probes-xlpm-names.xlsx`):
+
+- `Names.Add` **accetta** `xlpm.x`, `xlpm.` e `plain.x`, e rifiuta `_xlpm.x` ("La sintassi di questo nome non è corretta"). Nel file sono `<definedName name="xlpm.x">1</definedName>` e così via.
+- `=xlpm.x` si salva com'è (`<f>xlpm.x</f>`) e vale 1: per Excel è un nome definito normale, non un parametro.
+- `=_xlpm.x` si accetta, dà `#NAME?` e si salva `_xlpm.x` come Formula matrice dinamica (`cm="1"`); `=xlpm.x(1)` dà `#VALUE!` e si salva `xlpm.x(1)`.
+- Excel **rifiuta** di scrivere `=LET(xlpm.x,1,xlpm.x+1)` e `=LAMBDA(xlpm.y,xlpm.y+1)(2)`: un parametro non può cominciare con `xlpm.`. `=LET(x,1,x+1)` si salva `_xlfn.LET(_xlpm.x,1,_xlpm.x+1)`.
+- Quindi un nome che comincia con `xlpm.` è valido fuori da `LET`/`LAMBDA`: le decisioni Q1-bis e Q5 del grilling di #575 (rifiutarlo nel parser, toglierlo da ogni nome in lettura) lo romperebbero. Si torna al grilling (Q7-bis).
+
+**(b) Un xlsx con le parti che scrive cellstream** (`xlpm-probes-dynamic-forms.xlsx`: niente `calcFeatures`, niente `cm`, niente `metadata.xml`, nessun risultato in cache), D1:D3 = 1, 2, 3 ed E1 = 5. Excel lo apre **senza riparazioni**, e mostra:
+
+| Nel file | `Formula2` in Excel | Valore | Risalvato da Excel |
+|---|---|---|---|
+| `_xlfn.SINGLE(D1:D3)` | `=@D1:D3` | 1 | `D1:D3` |
+| `SUM(_xlfn.SINGLE(D1:D3))` | `=SUM(@D1:D3)` | 2 | uguale |
+| `_xlfn.SINGLE(D1:D3)+1` | `=@D1:D3+1` | 4 | `D1:D3+1` |
+| `_xlfn.ANCHORARRAY(E1)` | `=@E1#` | `#REF!` (E1 non si espande) | uguale |
+| `SUM(_xlfn.ANCHORARRAY(E1))` | `=SUM(E1#)` | `#REF!` | uguale |
+| `_xlfn._LONGTEXT("a"×255,"b")` | `="a…ab"` | `LEN` 256 | uguale, `t="str"` |
+| `_xlfn._LONGTEXT("a"×255,"a"×255,"c")` | `="a…ac"` | `LEN` 511 | uguale, `t="str"` |
+
+- Lo stesso dopo `CalculateFull`. Nella copia risalvata Excel aggiunge `<xcalcf:calcFeatures>` (con `microsoft.com:Single`) e nessun `metadata.xml`.
+- `@` al primo livello di una Formula che non si espande torna la forma di prima delle matrici dinamiche, come in `rich-errors` ([Fase 4](#fase-4-rich-errors-e-theme-colors-excel-16020625)).
+- `#` al primo livello si mostra `=@E1#`: Excel aggiunge l'`@` dell'intersezione implicita, che nel file non c'è.
 
 ## Checklist di apertura dell'output di cellstream
 

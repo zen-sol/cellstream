@@ -1607,6 +1607,131 @@ function Build-OdsChecklist {
     $log['odsChecklist'] = $results
 }
 
+# --- xlpm-probes (#575, 575.1) ---------------------------------------------
+# Two questions before the canonical text loses `xlpm.` and gains `@`, `#`
+# and long constants. (a) Does Excel accept a defined name `xlpm.x`, and what
+# does it store for `=xlpm.x`? (b) Does an xlsx shaped like cellstream's
+# output (no calcFeatures, no `cm`, no metadata.xml) with `_xlfn.SINGLE`,
+# `_xlfn.ANCHORARRAY` and `_xlfn._LONGTEXT` open without repair, and as what?
+# Not part of a full run. Everything goes to `xlpmProbes` in the log.
+$ProbeDir = 'C:\cellstream-fixtures\xlpm-probes'
+
+function Get-ZipText([string] $path, [string] $entryName) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($path)
+    try {
+        $entry = $zip.GetEntry($entryName)
+        if ($null -eq $entry) { return $null }
+        $reader = New-Object IO.StreamReader($entry.Open())
+        try { $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally { $zip.Dispose() }
+}
+
+# The parts cellstream writes for a one-sheet workbook (16-let-xlpm.xlsx of
+# the xlsx checklist), with $sheetData as the cells and inline-string labels.
+function Write-CellstreamLikeXlsx([string] $path, [string] $sheetData) {
+    $decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    $parts = [ordered]@{
+        '[Content_Types].xml' = $decl + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'
+        '_rels/.rels' = $decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'
+        'xl/workbook.xml' = $decl + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Probes" sheetId="1" r:id="rId1"/></sheets></workbook>'
+        'xl/_rels/workbook.xml.rels' = $decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
+        'xl/styles.xml' = $decl + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
+        'xl/worksheets/sheet1.xml' = $decl + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + $sheetData + '</sheetData></worksheet>'
+    }
+    Add-Type -AssemblyName System.IO.Compression
+    $utf8 = New-Object Text.UTF8Encoding($false)
+    $zip = [IO.Compression.ZipFile]::Open($path, 'Create')
+    try {
+        foreach ($name in $parts.Keys) {
+            $w = New-Object IO.StreamWriter($zip.CreateEntry($name).Open(), $utf8)
+            try { $w.Write($parts[$name]) } finally { $w.Dispose() }
+        }
+    } finally { $zip.Dispose() }
+}
+
+# Formula, Formula2 and Text of each cell in $addresses.
+function Get-CellReport($ws, [string[]] $addresses) {
+    $report = [ordered]@{}
+    foreach ($a in $addresses) {
+        $c = $ws.Range($a)
+        $report[$a] = "HasFormula $($c.HasFormula), Formula '$($c.Formula)', Formula2 '$($c.Formula2)', Text '$($c.Text)'"
+    }
+    $report
+}
+
+function Build-XlpmProbes {
+    if (Test-Path $ProbeDir) { Remove-Item $ProbeDir -Recurse -Force }
+    New-Item -ItemType Directory $ProbeDir | Out-Null
+    $result = [ordered]@{}
+
+    # (a) Names typed into Excel.
+    $a = [ordered]@{ names = [ordered]@{}; formulas = [ordered]@{} }
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1)
+    foreach ($n in 'xlpm.x', '_xlpm.x', 'xlpm.', 'plain.x') {
+        try { [void]$wb.Names.Add($n, '=1'); $a.names[$n] = 'accepted' } catch { $a.names[$n] = "refused: $($_.Exception.Message)" }
+    }
+    $a['namesInWorkbook'] = @($wb.Names | ForEach-Object { "$($_.Name) $($_.RefersTo)" })
+    $typed = [ordered]@{
+        A1 = '=xlpm.x'; A2 = '=_xlpm.x'; A3 = '=xlpm.x(1)'; A4 = '=LET(xlpm.x,1,xlpm.x+1)'
+        A5 = '=LET(x,1,x+1)'; A6 = '=LAMBDA(xlpm.y,xlpm.y+1)(2)'; A7 = '=plain.x'
+    }
+    foreach ($addr in $typed.Keys) {
+        try { $ws.Range($addr).Formula2 = $typed[$addr]; $a.formulas[$addr] = "typed '$($typed[$addr])'" } catch { $a.formulas[$addr] = "refused '$($typed[$addr])': $($_.Exception.Message)" }
+    }
+    $xl.CalculateFull()
+    $a['cells'] = Get-CellReport $ws @($typed.Keys)
+    $wb.RemovePersonalInformation = $true
+    $path = Join-Path $ProbeDir 'xlpm-names.xlsx'
+    $wb.SaveAs($path, $xlOpenXMLWorkbook)
+    $wb.Close($false)
+    $a['workbookXml'] = Get-ZipText $path 'xl/workbook.xml'
+    $a['sheetXml'] = Get-ZipText $path 'xl/worksheets/sheet1.xml'
+    $result['a'] = $a
+
+    # (b) An xlsx as cellstream would write it, opened by Excel.
+    $long = 'a' * 255
+    $cells = [ordered]@{
+        B1 = '_xlfn.SINGLE(D1:D3)'; B2 = 'SUM(_xlfn.SINGLE(D1:D3))'; B3 = '_xlfn.SINGLE(D1:D3)+1'
+        B4 = '_xlfn.ANCHORARRAY(E1)'; B5 = 'SUM(_xlfn.ANCHORARRAY(E1))'
+        B6 = "_xlfn._LONGTEXT(`"$long`",`"b`")"; B7 = 'LEN(B6)'; B8 = "_xlfn._LONGTEXT(`"$long`",`"$long`",`"c`")"; B9 = 'LEN(B8)'
+    }
+    $rows = ''
+    for ($r = 1; $r -le 9; $r++) {
+        $row = "<c r=`"B$r`"><f>$($cells["B$r"])</f></c>"
+        if ($r -le 3) { $row += "<c r=`"D$r`"><v>$r</v></c>" }
+        if ($r -eq 1) { $row += '<c r="E1"><v>5</v></c>' }
+        $rows += "<row r=`"$r`">$row</row>"
+    }
+    $source = Join-Path $ProbeDir 'dynamic-forms.xlsx'
+    Write-CellstreamLikeXlsx $source $rows
+    $b = [ordered]@{ written = $cells; opened = $false; repairLogs = @() }
+    $before = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | ForEach-Object Name)
+    try { $wb = $xl.Workbooks.Open($source) } catch { $b['refused'] = $_.Exception.Message; $result['b'] = $b; $log['xlpmProbes'] = $result; return }
+    $b.opened = $true
+    foreach ($report in Get-ChildItem $env:TEMP -Filter 'error*.xml' | Where-Object { $before -notcontains $_.Name }) {
+        $b.repairLogs += [ordered]@{ file = $report.Name; text = (Get-Content $report.FullName -Raw) }
+    }
+    $b['caption'] = $wb.Windows.Item(1).Caption
+    $ws = $wb.Worksheets.Item(1)
+    $b['atOpen'] = Get-CellReport $ws @($cells.Keys)
+    $xl.CalculateFull()
+    $b['afterRecalc'] = Get-CellReport $ws @($cells.Keys)
+    $wb.RemovePersonalInformation = $true
+    $copy = Join-Path $ProbeDir 'excel-dynamic-forms.xlsx'
+    $wb.SaveAs($copy, $xlOpenXMLWorkbook)
+    $wb.Close($false)
+    $b['savedWorkbookXml'] = Get-ZipText $copy 'xl/workbook.xml'
+    $b['savedSheetXml'] = Get-ZipText $copy 'xl/worksheets/sheet1.xml'
+    $b['savedMetadata'] = Get-ZipText $copy 'xl/metadata.xml'
+    $result['b'] = $b
+    $log['xlpmProbes'] = $result
+    foreach ($f in 'xlpm-names.xlsx', 'dynamic-forms.xlsx', 'excel-dynamic-forms.xlsx') {
+        Copy-Item (Join-Path $ProbeDir $f) (Join-Path $Out "xlpm-probes-$f") -Force
+    }
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -1622,6 +1747,7 @@ $builders = [ordered]@{
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).
 if ($Only -contains 'ods-checklist') { $builders['ods-checklist'] = ${function:Build-OdsChecklist} }
+if ($Only -contains 'xlpm-probes') { $builders['xlpm-probes'] = ${function:Build-XlpmProbes} }
 # A fixture that fails does not stop the others: its error and line go to
 # the log and to the screen, its open workbooks are closed, and the script
 # ends with exit code 1, so that one run shows every problem (#311).
