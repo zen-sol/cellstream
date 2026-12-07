@@ -36,3 +36,17 @@ path = "fuzz_targets/ods.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "xls"
+path = "fuzz_targets/xls.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cfb"
+path = "fuzz_targets/cfb.rs"
+test = false
+doc = false
+bench = false

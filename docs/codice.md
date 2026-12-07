@@ -71,7 +71,9 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Tema | Dove |
 |---|---|
 | Allocatore contatore (blocchi di glibc, come `tests/budget_ceiling.rs`), budget minimo più 4 MiB, lettura di tutto il Workbook toccando ogni Value (`check`) | `src/lib.rs` |
-| Un target per lettore; quello csv sceglie le CsvOptions dal primo byte, xlsx e ods aprono con `Reader::open` e differiscono solo nei semi | `fuzz_targets/csv.rs`, `xlsx.rs`, `ods.rs` |
+| Un target per lettore; quello csv sceglie le CsvOptions dal primo byte, xlsx, ods e xls aprono con `Reader::open` e differiscono solo nei semi | `fuzz_targets/csv.rs`, `xlsx.rs`, `ods.rs`, `xls.rs` |
+| Il target del solo Compound File, semi xls, e il suo punto d'ingresso nel Core, solo con `cfg(fuzzing)` | `fuzz_targets/cfb.rs`, `crates/cellstream/src/fuzz.rs` |
+| La memoria viva massima entro budget più tolleranza, per ogni target | `fuzz/src/lib.rs`: `within_budget`, e `check` per un Reader |
 | Build e corse in WSL (`~/cellstream-fuzz`), semi dalle fixture e da `corpus/files/` per estensione | `scripts/fuzz build`, `scripts/fuzz run TARGET [ARG...]` |
 
 ## Test (`crates/cellstream/tests/common`)
