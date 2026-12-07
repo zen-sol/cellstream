@@ -52,8 +52,8 @@ pub fn compound_file(data: &[u8], budget: usize) -> Result<()> {
 /// # Panics
 ///
 /// If a Formula that parses does not parse back to itself from its
-/// canonical text or from its xlsx text: `parse(emit(ast)) == ast` (spec
-/// §12).
+/// canonical text or from its xlsx text read back by [`from_xlsx`]:
+/// `parse(emit(ast)) == ast` (spec §12).
 pub fn formula(text: &str, budget: usize) -> Result<()> {
     if let Ok(formula) = parse(text) {
         let canonical = emit::canonical(&formula);
@@ -62,11 +62,13 @@ pub fn formula(text: &str, budget: usize) -> Result<()> {
             Some(&formula),
             "{text:?} -> {canonical:?}"
         );
-        let xlsx = format!("={}", emit::xlsx(&formula));
+        // Read as a Reader reads `<f>` (spec §5.2), prefixes taken off.
+        let xlsx = emit::xlsx(&formula);
+        let read = from_xlsx(&xlsx, Shift::default());
         assert_eq!(
-            parse(&xlsx).ok().as_ref(),
+            read.as_deref().map(parse).and_then(Result::ok).as_ref(),
             Some(&formula),
-            "{text:?} -> {xlsx:?}"
+            "{text:?} -> {xlsx:?} -> {read:?}"
         );
     }
     // A shift moves the references too, the path of a shared Formula.
