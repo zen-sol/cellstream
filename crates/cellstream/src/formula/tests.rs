@@ -593,6 +593,39 @@ fn let_and_lambda_need_names() {
     assert_eq!(round("=LET(x,,x)"), "=LET(x,,x)");
 }
 
+// Spec §5.2 (#575 X2, X3): a parameter cannot start with `xlpm.` or
+// `_xlpm.`, in any case, as Excel refuses it; nor can a name or a call in
+// the scope of P be `xlpm.P`, which would read back as P. Anywhere else the
+// prefix is part of the name.
+#[test]
+fn parameter_prefixes_are_refused_where_they_would_not_read_back() {
+    let refuses = |text: &str| match super::parse(text) {
+        Ok(formula) => panic!("{text:?} should not parse, got {formula:?}"),
+        Err(error) => assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text:?}: {error}"),
+    };
+    refuses("=LAMBDA(xlpm.x,1)");
+    refuses("=LET(_XLPM.x,1,2)");
+    refuses("=LET(x,1,xlpm.x)");
+    refuses("=LET(x,1,_xlpm.X+1)");
+    refuses("=LAMBDA(f,xlpm.f(1))");
+    refuses("=LET(x,1,y,2,LAMBDA(z,_xlpm.y))");
+    for text in [
+        "=xlpm.x",
+        "=_xlpm.x",
+        "=_xlpm.",
+        "=xlpm.f(1)",
+        // Out of scope: before its value, after the call, Sheet-scoped.
+        "=LET(x,xlpm.x,x)",
+        "=LET(x,1,x)+xlpm.x",
+        "=LET(x,1,Sheet1!xlpm.x)",
+        // A known function stays the function (#529).
+        "=LET(sum,1,xlpm.sum(1))",
+    ] {
+        let formula = super::parse(text).unwrap_or_else(|error| panic!("{text:?}: {error}"));
+        assert_eq!(canonical(&formula), text);
+    }
+}
+
 // ---- the ods text (spec §9.3) ----
 
 fn ods(text: &str) -> String {
@@ -1046,6 +1079,78 @@ fn another_workbook_inside_single_or_spill() {
         super::from_xlsx("_xlfn.ANCHORARRAY([1]Sheet1!A1)", shift),
         None
     );
+}
+
+/// The canonical text of `text`, an xlsx `<f>`; `None` if it does not
+/// translate.
+fn from_xlsx(text: &str) -> Option<String> {
+    super::from_xlsx(text, crate::row::Shift::default())
+}
+
+// Spec §5.2 (#575 X1): `xlpm.` and `_xlpm.` come off a parameter of LET or
+// LAMBDA in its scope only, the scope of the emitter (§9.1); anywhere else
+// the prefix is part of the name.
+#[test]
+fn parameter_prefixes_come_off_in_scope_only() {
+    for (f, canonical) in [
+        ("xlpm.x", "=xlpm.x"),
+        ("xlpm.f(1)", "=xlpm.f(1)"),
+        ("_xlpm.", "=_xlpm."),
+        ("_xlpm.8", "=_xlpm.8"),
+        ("_xlfn.LET(_xlpm.x,1,_xlpm.x+1)", "=LET(x,1,x+1)"),
+        (
+            "_xlfn.LAMBDA(xlpm.a,_XLPM.b,xlpm.a*_XLPM.B)",
+            "=LAMBDA(a,b,a*B)",
+        ),
+        // A value sees only the parameters before it; the scope ends with
+        // the call.
+        ("_xlfn.LET(_xlpm.x,_xlpm.x,_xlpm.x)", "=LET(x,_xlpm.x,x)"),
+        (
+            "_xlfn.LET(_xlpm.x,1,_xlpm.x)+_xlpm.x",
+            "=LET(x,1,x)+_xlpm.x",
+        ),
+        // A Sheet-scoped name is never a parameter.
+        (
+            "_xlfn.LET(_xlpm.x,1,Sheet1!_xlpm.x)",
+            "=LET(x,1,Sheet1!_xlpm.x)",
+        ),
+        // The scope takes the name of a call, but a known function stays
+        // the function (#529).
+        (
+            "_xlfn.LET(_xlpm.area,_xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x*_xlpm.y),_xlpm.area(D1,E1))",
+            "=LET(area,LAMBDA(x,y,x*y),area(D1,E1))",
+        ),
+        (
+            "_xlfn.LET(_xlpm.sum,1,_xlpm.sum(1))",
+            "=LET(sum,1,_xlpm.sum(1))",
+        ),
+        (
+            "_xlfn.LET(_xlpm.f,1,1)+_xlpm.f(1)",
+            "=LET(f,1,1)+_xlpm.f(1)",
+        ),
+        // X5, a declared loss: a parameter with the prefix, used without.
+        ("_xlfn.LET(_xlpm.x,1,x)", "=LET(x,1,x)"),
+        // Inside `#`, which reading makes of `_xlfn.ANCHORARRAY`.
+        (
+            "_xlfn.LET(_xlpm.x,A1,_xlfn.ANCHORARRAY(_xlpm.x))",
+            "=LET(x,A1,x#)",
+        ),
+    ] {
+        assert_eq!(from_xlsx(f).as_deref(), Some(canonical), "{f}");
+    }
+}
+
+// Spec §5.2 (#575 X4): a parameter that is not a name once its prefix is
+// off: the Cell has no Formula.
+#[test]
+fn a_parameter_must_stay_a_name() {
+    for f in [
+        "_xlfn.LET(_xlpm.8,1,_xlpm.8)",
+        "_xlfn.LAMBDA(_xlpm.,1)",
+        "_xlfn.LAMBDA(xlpm.TRUE,1)",
+    ] {
+        assert_eq!(from_xlsx(f), None, "{f}");
+    }
 }
 
 #[test]

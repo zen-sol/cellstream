@@ -31,6 +31,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Regola dei nomi degli Sheet | `sheet_name.rs` |
 | Document Properties: modello e validazione | `properties.rs`; parti XML (`core.xml`, `meta.xml`) con una tabella `Layout` per formato e il namespace Dublin Core (`DC_NS`) in `properties/xml.rs` |
 | Formule: AST, visite (`walk`, `walk_mut`), parser canonico | `formula.rs`, `formula/ast.rs`, `formula/parser.rs` |
+| Formule: ambito dei parametri di `LET` e `LAMBDA` (`Parameters`, `Arguments`, prefisso `xlpm.`), uno per emettitore, lettura e controlli; la visita dei nomi con l'ambito (`walk_names`) | `formula/scope.rs`, `formula.rs` |
 | Formule: testo per formato (`Dialect`: canonico, xlsx, ods) | `formula/emit.rs`; OpenFormula → AST in `formula/open_formula.rs` |
 | XML in scrittura (escape, caratteri validi) | `xml.rs` |
 | XML in lettura (pull parser, prefisso risolto per URI con `Element::prefix_is`) | `xml_reader.rs` |

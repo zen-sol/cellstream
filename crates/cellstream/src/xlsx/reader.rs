@@ -2196,7 +2196,7 @@ mod tests {
 
     // Spec §5.2: `_xlfn.` and `_xlfn._xlws.` come off the functions of the
     // table only, as the exact inverse of the emitter; `_xlpm.` and `xlpm.`
-    // always come off.
+    // from a parameter in its scope (#575 X1).
     #[test]
     fn prefixes_come_off_as_the_emitter_puts_them() {
         for (f, canonical) in [
@@ -2214,7 +2214,8 @@ mod tests {
                 "_xlfn.LET(_xlpm.area, _xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x*_xlpm.y), _xlpm.area(D1,E1))",
                 "=LET(area, LAMBDA(x,y,x*y), area(D1,E1))",
             ),
-            ("xlpm.f(1)", "=f(1)"),
+            // Out of the scope of a parameter the prefix stays (#575 X1).
+            ("xlpm.f(1)", "=xlpm.f(1)"),
         ] {
             assert_eq!(formula_of(f), (true, Some(canonical.to_owned())), "{f}");
         }

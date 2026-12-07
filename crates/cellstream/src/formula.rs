@@ -9,6 +9,7 @@ mod functions;
 mod ods_functions;
 mod open_formula;
 mod parser;
+mod scope;
 #[cfg(test)]
 mod tests;
 
@@ -17,6 +18,7 @@ pub(crate) use parser::MAX_NESTING;
 use self::ast::{
     Area, Argument, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
 };
+use self::scope::{Arguments, Parameters};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::row::Shift;
 use crate::{Error, ErrorKind, ErrorValue, Result};
@@ -162,8 +164,30 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
             "formula longer than the 8,192 characters of Excel",
         ));
     }
-    let formula = parser::parse(text)?;
+    let mut formula = parser::parse(text)?;
     check_common(&formula)?;
+    // #575 X2, X3: what would not read back as written (spec §5.2).
+    walk_names(
+        &mut formula.expr,
+        &mut Parameters::default(),
+        &mut |text, role, parameters| {
+            let Some(bare) = scope::without_prefix(text) else {
+                return Ok(());
+            };
+            let message = match role {
+                Role::Declares => "a parameter of LET or LAMBDA cannot start with xlpm.",
+                Role::Name if !parameters.has_name(bare) => return Ok(()),
+                Role::Call if !parameters.has_call(bare) => return Ok(()),
+                Role::Name | Role::Call => {
+                    "xlpm. before a parameter in its scope would read back as the parameter"
+                }
+            };
+            Err(Error::new(
+                ErrorKind::InvalidValue,
+                format!("{text}: {message}"),
+            ))
+        },
+    )?;
     walk(&formula.expr, &mut |kind| match kind {
         kind if is_external(kind) => Err(Error::new(
             ErrorKind::InvalidValue,
@@ -215,9 +239,9 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
 
 /// The text of `formula`, parsed from a file, in Canonical Formula Syntax,
 /// after the rewrites of reading (spec §5.2); `None` if it refers to another
-/// Workbook.
+/// Workbook or has a parameter that is not a name.
 fn finish_reading(mut formula: Formula) -> Option<String> {
-    as_read(&mut formula.expr);
+    as_read(&mut formula.expr)?;
     walk(&formula.expr, &mut |kind| {
         if is_external(kind) {
             Err(Error::new(ErrorKind::InvalidValue, "another Workbook"))
@@ -269,10 +293,11 @@ pub(crate) fn from_ods(text: &str) -> Option<String> {
 
 /// The text of a Formula read from a binary file, with its `=`, as Excel
 /// shows it (spec §5.2): the rewrites of reading from xlsx (`_xlpm.`,
-/// `_xlfn._LONGTEXT`, `_xlfn.ANCHORARRAY`, `_xlfn.SINGLE`) apply.
-pub(crate) fn canonical_read(mut formula: Formula) -> String {
-    as_read(&mut formula.expr);
-    emit::canonical(&formula)
+/// `_xlfn._LONGTEXT`, `_xlfn.ANCHORARRAY`, `_xlfn.SINGLE`) apply. `None` if
+/// a parameter is not a name.
+pub(crate) fn canonical_read(mut formula: Formula) -> Option<String> {
+    as_read(&mut formula.expr)?;
+    Some(emit::canonical(&formula))
 }
 
 /// Whether the parser reads `word` as a defined name ([MS-XLSX] 2.2.2
@@ -393,21 +418,120 @@ fn move_references(expr: &mut Expr, shift: Shift) -> Option<()> {
     })
 }
 
-/// The parameter prefixes of `LET` and `LAMBDA`, which reading always
-/// removes (spec §5.2).
-const PARAMETER_PREFIXES: [&str; 2] = ["_xlpm.", "xlpm."];
-
 /// The call Excel writes for a text constant of more than 255 characters
 /// (spec §5.2).
 const LONG_TEXT: &str = "_xlfn._LONGTEXT";
 
-/// Rewrites what a file holds as Excel shows it (spec §5.2): names without
-/// `_xlpm.` or `xlpm.`, `_xlfn._LONGTEXT("…")` as its constant.
-fn as_read(expr: &mut Expr) {
+/// Rewrites what a file holds as Excel shows it (spec §5.2):
+/// `_xlfn._LONGTEXT("…")` as its constant, `#` and `@`, the parameters of
+/// `LET` and `LAMBDA` without `xlpm.` or `_xlpm.` in their scope (#575 X1).
+/// `None` if a parameter is not a name once its prefix is off (X4).
+fn as_read(expr: &mut Expr) -> Option<()> {
     walk_mut(expr, &mut |operand| {
         operand_as_read(operand);
         Some(())
     });
+    walk_names(
+        expr,
+        &mut Parameters::default(),
+        &mut |text, role, parameters| {
+            let Some(bare) = scope::without_prefix(text) else {
+                return Ok(());
+            };
+            let off = match role {
+                Role::Declares if !is_name(bare) => {
+                    return Err(Error::new(ErrorKind::InvalidValue, "not a name"));
+                }
+                Role::Declares => true,
+                Role::Name => parameters.has_name(bare),
+                Role::Call => parameters.has_call(bare),
+            };
+            if off {
+                *text = bare.to_owned();
+            }
+            Ok(())
+        },
+    )
+    .ok()
+}
+
+/// What a name of the Workbook or a called name is to the scope of the
+/// parameters.
+#[derive(Clone, Copy)]
+enum Role {
+    /// A parameter where `LET` or `LAMBDA` declares it.
+    Declares,
+    /// A name.
+    Name,
+    /// The name of a call.
+    Call,
+}
+
+/// Calls `visit` on the text of every name of the Workbook and of every
+/// called name of `expr`, with its role and the parameters in scope there
+/// (spec §9.1); a declared parameter enters the scope as `visit` leaves it,
+/// without prefix.
+fn walk_names(
+    expr: &mut Expr,
+    parameters: &mut Parameters,
+    visit: &mut impl FnMut(&mut String, Role, &Parameters) -> Result<()>,
+) -> Result<()> {
+    match expr {
+        Expr::Operand(operand) => walk_names_kind(&mut operand.kind, parameters, visit),
+        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => {
+            walk_names(expr, parameters, visit)
+        }
+        Expr::Infix { first, rest } => {
+            walk_names(first, parameters, visit)?;
+            rest.iter_mut()
+                .try_for_each(|(_, operand)| walk_names(operand, parameters, visit))
+        }
+    }
+}
+
+/// [`walk_names`] from an operand.
+fn walk_names_kind(
+    kind: &mut OperandKind,
+    parameters: &mut Parameters,
+    visit: &mut impl FnMut(&mut String, Role, &Parameters) -> Result<()>,
+) -> Result<()> {
+    match kind {
+        OperandKind::Name(name) if name.scope == Scope::Workbook => {
+            visit(&mut name.text, Role::Name, parameters)
+        }
+        OperandKind::Paren(inner) | OperandKind::Single(inner) => {
+            walk_names(inner, parameters, visit)
+        }
+        OperandKind::Spill(inner) => walk_names_kind(inner, parameters, visit),
+        OperandKind::Call(call) => {
+            visit(&mut call.name, Role::Call, parameters)?;
+            let mut scope = Arguments::new(&call.name, call.args.len(), parameters);
+            for (i, argument) in call.args.iter_mut().enumerate() {
+                let mut declared = None;
+                if let Argument::Expr(inner) = argument {
+                    match inner {
+                        Expr::Operand(ast::Operand {
+                            kind: OperandKind::Name(name),
+                            ..
+                        }) if scope.declares(i) => {
+                            visit(&mut name.text, Role::Declares, parameters)?;
+                            let bare = scope::without_prefix(&name.text).unwrap_or(&name.text);
+                            declared = Some(bare.to_owned());
+                        }
+                        _ => walk_names(inner, parameters, visit)?,
+                    }
+                }
+                scope.after(i, declared.as_deref(), parameters);
+            }
+            scope.end(parameters);
+            Ok(())
+        }
+        OperandKind::Name(_)
+        | OperandKind::Constant(_)
+        | OperandKind::Array(_)
+        | OperandKind::Reference(_)
+        | OperandKind::StructuredReference(_) => Ok(()),
+    }
 }
 
 /// [`as_read`] of one operand, whose inner operands are already rewritten.
@@ -447,29 +571,14 @@ fn operand_as_read(operand: &mut ast::Operand) {
             if name.scope == Scope::Book(0) {
                 name.scope = Scope::Workbook;
             }
-            if let Some(bare) = without_parameter_prefix(&name.text) {
-                name.text = bare.to_owned();
-            }
         }
         OperandKind::Call(call) => {
-            if let Some(bare) = without_parameter_prefix(&call.name) {
-                call.name = bare.to_owned();
-            }
             if let Some(kind) = spill_or_single(call) {
                 operand.kind = kind;
             }
         }
         _ => {}
     }
-}
-
-/// `text` without the parameter prefix it starts with, in any case.
-fn without_parameter_prefix(text: &str) -> Option<&str> {
-    PARAMETER_PREFIXES.iter().find_map(|prefix| {
-        text.get(..prefix.len())
-            .filter(|head| head.eq_ignore_ascii_case(prefix))
-            .and_then(|_| text.get(prefix.len()..))
-    })
 }
 
 /// The call Excel writes for `A1#`, the spilled range (spec §5.2).
