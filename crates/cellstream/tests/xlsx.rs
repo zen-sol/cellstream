@@ -947,6 +947,12 @@ fn formulas_become_f_elements_with_their_cached_result() {
         formula_cell("=xlookup(1,A:A,B:B)", Value::Empty),
         "<c r=\"A1\"><f>_xlfn.XLOOKUP(1,A:A,B:B)</f></c>"
     );
+    // `#` and `@` as Excel writes them, without dynamic array metadata
+    // (spec §5.2, #575 Q2).
+    assert_eq!(
+        formula_cell("=SUM(F2#)+@A1:A2", Value::Empty),
+        "<c r=\"A1\"><f>SUM(_xlfn.ANCHORARRAY(F2))+_xlfn.SINGLE(A1:A2)</f></c>"
+    );
     assert_eq!(
         formula_cell("= 1 +\r\n2", Value::Number(3.0)),
         "<c r=\"A1\"><f> 1 +&#13;\n2</f><v>3</v></c>"
@@ -1001,8 +1007,6 @@ fn formula_errors_are_recoverable() {
     let limit = ErrorKind::LimitExceeded;
     assert_eq!(kind("SUM(1)", Value::Empty), invalid);
     assert_eq!(kind("=SUM(1", Value::Empty), invalid);
-    assert_eq!(kind("=@A1:A3", Value::Empty), invalid);
-    assert_eq!(kind("=A1#", Value::Empty), invalid);
     assert_eq!(kind("=[1]Sheet1!A1", Value::Empty), invalid);
     assert_eq!(kind("=[1]!Tax", Value::Empty), invalid);
     assert_eq!(kind("=Table1[Col]", Value::Empty), invalid);

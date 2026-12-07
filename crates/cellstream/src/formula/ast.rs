@@ -62,11 +62,11 @@ pub(crate) enum OperandKind {
     StructuredReference(String),
     Paren(Box<Expr>),
     Call(Call),
-    /// `A1#`: the spilled range of a Cell or a name. Only reading makes it,
-    /// from `_xlfn.ANCHORARRAY` (spec §5.2): the parser does not accept it.
+    /// `A1#`: the spilled range of a Cell or a name; `_xlfn.ANCHORARRAY` in
+    /// xlsx (spec §5.2).
     Spill(Box<OperandKind>),
-    /// `@x`: the implicit intersection. Only reading makes it, from
-    /// `_xlfn.SINGLE` (spec §5.2).
+    /// `@x`: the implicit intersection of an operand or a range;
+    /// `_xlfn.SINGLE` in xlsx (spec §5.2).
     Single(Box<Expr>),
 }
 

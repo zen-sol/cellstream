@@ -7,7 +7,7 @@
 
 use super::ast::{
     Area, Argument, COMPARISON, Call, CellRef, Column, Constant, Expr, Formula, INTERSECTION,
-    InfixOp, Name, Operand, OperandKind, PrefixOp, Reference, Row, Scope, Sheets, Space,
+    InfixOp, Name, Operand, OperandKind, PrefixOp, RANGE, Reference, Row, Scope, Sheets, Space,
 };
 use super::{Prefix, functions};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
@@ -312,6 +312,15 @@ impl Parser<'_> {
                 Some(code) => Ok(OperandKind::Constant(Constant::Error(code))),
                 None => Err(self.expected("an error code")),
             },
+            // Spec §5.2: `@` before an operand or a range; `_xlfn.SINGLE` in
+            // the file, so one level of nesting.
+            Some('@') => {
+                self.pos += 1;
+                self.enter()?;
+                let inner = self.reference_climb(RANGE, false)?;
+                self.depth -= 1;
+                Ok(OperandKind::Single(Box::new(inner)))
+            }
             Some(c)
                 if c == '\''
                     || c == '['
@@ -320,7 +329,22 @@ impl Parser<'_> {
                     || c.is_ascii_digit()
                     || is_name_start(c) =>
             {
-                self.reference_or_name(start)
+                let kind = self.reference_or_name(start)?;
+                // Spec §5.2: `#` right after a Cell or a name;
+                // `_xlfn.ANCHORARRAY` in the file, so one level of nesting.
+                let spills = matches!(
+                    kind,
+                    OperandKind::Reference(Reference {
+                        area: Area::Cell(_),
+                        ..
+                    }) | OperandKind::Name(_)
+                );
+                if spills && self.eat('#') {
+                    self.enter()?;
+                    self.depth -= 1;
+                    return Ok(OperandKind::Spill(Box::new(kind)));
+                }
+                Ok(kind)
             }
             _ => Err(self.expected("an operand")),
         }
