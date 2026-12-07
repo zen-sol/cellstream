@@ -11,6 +11,9 @@ pub mod csv;
 mod date;
 mod error;
 mod formula;
+#[cfg(fuzzing)]
+#[doc(hidden)]
+pub mod fuzz;
 mod grid;
 mod hex;
 mod insertion_order;

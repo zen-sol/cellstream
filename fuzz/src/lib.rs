@@ -78,9 +78,17 @@ static GLOBAL: Blocks = Blocks;
 /// is a crash, and so is a peak of the live memory past the budget plus the
 /// tolerance.
 pub fn check<R: Read + Seek>(open: impl FnOnce() -> Result<Reader<R>>) {
+    within_budget(|| {
+        let _ = open().and_then(|mut reader| read_all(&mut reader));
+    });
+}
+
+/// Runs `run`: a peak of the live memory past the budget plus the tolerance
+/// is a crash.
+pub fn within_budget(run: impl FnOnce()) {
     let start = LIVE.load(Ordering::Relaxed);
     PEAK.store(start, Ordering::Relaxed);
-    let _ = open().and_then(|mut reader| read_all(&mut reader));
+    run();
     let peak = PEAK.load(Ordering::Relaxed) - start;
     assert!(
         peak <= BUDGET + TOLERANCE,
