@@ -1,12 +1,21 @@
-//! Sequential writer of version 3 Compound File Binary containers.
+//! Compound File Binary containers, [MS-CFB] rev. 13.0 (spec §9.2).
 //!
-//! [MS-CFB] rev. 13.0. The whole layout (header, FAT, DIFAT, directory, mini
-//! FAT, mini stream and streams) is computed from the declared lengths of the
-//! streams, then written in one forward pass to a plain [`Write`]: no seek,
-//! memory O(number of streams).
+//! The writer makes version 3 containers: the whole layout (header, FAT,
+//! DIFAT, directory, mini FAT, mini stream and streams) is computed from the
+//! declared lengths of the streams, then written in one forward pass to a
+//! plain [`Write`]: no seek, memory O(number of streams).
+//!
+//! The reader opens version 3 and 4 containers keeping in RAM the header,
+//! the DIFAT (in the Memory Budget) and one FAT sector at a time; the
+//! directory is read one entry at a time.
+#![cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the reader is used from #523 8.11 R5e")
+)]
 
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 
+use crate::memory::{Charge, MemoryBudget};
 use crate::{Error, ErrorKind, Result};
 
 /// A stream to put in the container: its name, its exact length and the
@@ -244,7 +253,7 @@ impl Layout {
     // [MS-CFB] 2.2 Compound File Header.
     fn write_header<W: Write>(&self, out: &mut Output<'_, W>) -> Result<()> {
         let mut header = [0_u8; 512];
-        header[..8].copy_from_slice(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
+        header[..8].copy_from_slice(&SIGNATURE);
         // Header CLSID: 16 zero bytes.
         put_u16(&mut header, 0x18, 0x003E); // minor version
         put_u16(&mut header, 0x1A, 0x0003); // major version
@@ -401,21 +410,23 @@ fn validate_names(streams: &[(&str, u64)]) -> Result<()> {
 /// [MS-CFB] 2.6.4: shorter names first, then the UTF-16 code units
 /// uppercased one at a time (surrogates unchanged).
 fn compare_names(a: &str, b: &str) -> std::cmp::Ordering {
-    fn upper(unit: u16) -> u16 {
-        char::from_u32(u32::from(unit))
-            .and_then(|c| {
-                let mut upper = c.to_uppercase();
-                match (upper.next(), upper.next()) {
-                    (Some(u), None) => u16::try_from(u32::from(u)).ok(),
-                    _ => None,
-                }
-            })
-            .unwrap_or(unit)
-    }
     let len = |s: &str| s.encode_utf16().count();
     len(a)
         .cmp(&len(b))
         .then_with(|| a.encode_utf16().map(upper).cmp(b.encode_utf16().map(upper)))
+}
+
+/// One UTF-16 code unit uppercased, if it stays one code unit.
+fn upper(unit: u16) -> u16 {
+    char::from_u32(u32::from(unit))
+        .and_then(|c| {
+            let mut upper = c.to_uppercase();
+            match (upper.next(), upper.next()) {
+                (Some(u), None) => u16::try_from(u32::from(u)).ok(),
+                _ => None,
+            }
+        })
+        .unwrap_or(unit)
 }
 
 /// The siblings under the root as a balanced binary search tree, every node
@@ -633,6 +644,351 @@ fn write_stream<W: Write>(out: &mut Output<'_, W>, stream: Stream<'_>, unit: u64
     out.pad(len, unit)
 }
 
+/// [MS-CFB] 2.2 Header Signature.
+const SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+/// Sector numbers in the largest sector, of version 4.
+const MAX_IDS_PER_SECTOR: usize = 1024;
+
+/// A stream found in the directory ([MS-CFB] 2.6.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct StreamEntry {
+    /// First sector, regular or mini by the size.
+    pub(crate) start: u32,
+    pub(crate) size: u64,
+}
+
+/// A version 3 or 4 Compound File open for reading (spec §9.2).
+pub(crate) struct CompoundFile<R> {
+    source: R,
+    /// Log2 of the sector size: 9 in version 3, 12 in version 4.
+    shift: u32,
+    /// Sectors after the header, a last partial one included.
+    sectors: u64,
+    /// The locations of the FAT sectors that cover the file.
+    difat: Vec<u32>,
+    /// The bytes of `difat` in the Memory Budget.
+    charge: Charge,
+    directory_start: u32,
+    /// Entries in the directory chain.
+    entries: u64,
+    /// Stream ID of the root of the tree of the children of the root.
+    root_child: u32,
+    /// The FAT sector held in `fat`, by its index in `difat`.
+    fat_index: Option<usize>,
+    fat: [u32; MAX_IDS_PER_SECTOR],
+}
+
+impl<R: Read + Seek> CompoundFile<R> {
+    /// Opens the Compound File in `source`, checking its header, its DIFAT,
+    /// its FAT beyond the end of the file and its directory chain.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for the defects of spec §9.2 found in `open`;
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the DIFAT does not fit;
+    /// [`ErrorKind::Io`] if reading fails.
+    pub(crate) fn open(mut source: R, budget: &mut MemoryBudget) -> Result<Self> {
+        let len = source.seek(SeekFrom::End(0)).map_err(read_failed)?;
+        let mut header = [0_u8; 512];
+        read_at(&mut source, 0, &mut header)?;
+        if header[..8] != SIGNATURE {
+            return Err(corrupt("the signature is wrong"));
+        }
+        // [MS-CFB] 2.2: Major Version with its Sector Shift.
+        let shift = match (u16_at(&header, 0x1A), u16_at(&header, 0x1E)) {
+            (3, 9) => 9,
+            (4, 12) => 12,
+            (3 | 4, shift) => return Err(corrupt(&format!("the sector shift {shift} is wrong"))),
+            (version, _) => {
+                return Err(corrupt(&format!("version {version} is not 3 or 4")));
+            }
+        };
+        if u16_at(&header, 0x20) != 6 {
+            return Err(corrupt("the mini sector shift is not 6"));
+        }
+        if u32_at(&header, 0x38) != 4096 {
+            return Err(corrupt("the mini stream cutoff is not 4096"));
+        }
+        let size = 1_u64 << shift;
+        let mut file = Self {
+            source,
+            shift,
+            sectors: len.saturating_sub(size).div_ceil(size),
+            difat: Vec::new(),
+            charge: Charge::default(),
+            directory_start: u32_at(&header, 0x30),
+            entries: 0,
+            root_child: NOSTREAM,
+            fat_index: None,
+            fat: [FREESECT; MAX_IDS_PER_SECTOR],
+        };
+        let checked = file
+            .read_difat(&header, budget)
+            .and_then(|()| file.check_directory());
+        if let Err(error) = checked {
+            file.charge.clear(budget);
+            return Err(error);
+        }
+        Ok(file)
+    }
+
+    /// The stream named `name`, compared without case ([MS-CFB] 2.6.4),
+    /// among the children of the root: the whole tree is visited, so its
+    /// order and balance do not matter; streams inside a storage are not seen.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for an ID outside the directory, a cycle or an
+    /// object type other than storage or stream;
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the stack of the visit does
+    /// not fit; [`ErrorKind::Io`] if reading fails.
+    pub(crate) fn find_stream(
+        &mut self,
+        name: &str,
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<StreamEntry>> {
+        let mut stack = Vec::new();
+        let mut charge = Charge::default();
+        let found = self.visit(name, &mut stack, &mut charge, budget);
+        charge.clear(budget);
+        found
+    }
+
+    fn visit(
+        &mut self,
+        name: &str,
+        stack: &mut Vec<u32>,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<StreamEntry>> {
+        charge.push(stack, self.root_child, budget)?;
+        let mut steps = 0_u64;
+        while let Some(id) = stack.pop() {
+            if id == NOSTREAM {
+                continue;
+            }
+            steps += 1;
+            if steps > self.entries {
+                return Err(corrupt("the directory tree has a cycle"));
+            }
+            let entry = self.entry(id)?;
+            match entry[0x42] {
+                2 if same_name(&entry, name) => {
+                    // [MS-CFB] 2.6.3: version 3 ignores the high DWORD.
+                    let size = if self.shift == 9 {
+                        u64::from(u32_at(&entry, 0x78))
+                    } else {
+                        u64_at(&entry, 0x78)
+                    };
+                    return Ok(Some(StreamEntry {
+                        start: u32_at(&entry, 0x74),
+                        size,
+                    }));
+                }
+                // A storage, or a stream with another name.
+                1 | 2 => {}
+                other => {
+                    return Err(corrupt(&format!(
+                        "directory entry {id} has object type {other}"
+                    )));
+                }
+            }
+            charge.push(stack, u32_at(&entry, 0x44), budget)?;
+            charge.push(stack, u32_at(&entry, 0x48), budget)?;
+        }
+        Ok(None)
+    }
+
+    /// Sector numbers in one sector.
+    fn ids_per_sector(&self) -> usize {
+        1 << (self.shift - 2)
+    }
+
+    /// [MS-CFB] 2.5: reads the locations of the FAT sectors, from the header
+    /// and the DIFAT chain. Only those that cover the file stay; the others
+    /// and the tail of the last one must be free (#274).
+    fn read_difat(&mut self, header: &[u8; 512], budget: &mut MemoryBudget) -> Result<()> {
+        let declared = u64::from(u32_at(header, 0x2C));
+        if declared > self.sectors {
+            return Err(corrupt("the FAT has more sectors than the file"));
+        }
+        let ids = self.ids_per_sector();
+        let covering = self.sectors.div_ceil(ids as u64);
+        let mut slots = [FREESECT; MAX_IDS_PER_SECTOR];
+        for (slot, bytes) in slots.iter_mut().zip(header[0x4C..].as_chunks::<4>().0) {
+            *slot = u32::from_le_bytes(*bytes);
+        }
+        let (mut available, mut used) = (header[0x4C..].len() / 4, 0);
+        // The loop is bounded by `declared`: a DIFAT chain that loops only
+        // repeats FAT sector locations, each checked like the others.
+        let mut next = u32_at(header, 0x44);
+        for index in 0..declared {
+            if used == available {
+                if u64::from(next) >= self.sectors {
+                    return Err(corrupt("the DIFAT chain leaves the file"));
+                }
+                self.read_ids(next, &mut slots[..ids])?;
+                (available, used, next) = (ids - 1, 0, slots[ids - 1]);
+            }
+            let location = slots[used];
+            used += 1;
+            if u64::from(location) >= self.sectors {
+                return Err(corrupt("a FAT sector is outside the file"));
+            }
+            if (index + 1) * ids as u64 > self.sectors {
+                self.check_free_beyond_file(index, location)?;
+            }
+            if index < covering {
+                self.charge.push(&mut self.difat, location, budget)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// #274 (spec §9.2): the entries of FAT sector `index` for sectors
+    /// beyond the end of the file must be free.
+    fn check_free_beyond_file(&mut self, index: u64, location: u32) -> Result<()> {
+        let ids = self.ids_per_sector();
+        let mut fat = [FREESECT; MAX_IDS_PER_SECTOR];
+        self.read_ids(location, &mut fat[..ids])?;
+        let first = index * ids as u64;
+        let beyond = usize::try_from(self.sectors.saturating_sub(first)).unwrap_or(ids);
+        if fat[beyond.min(ids)..ids].iter().any(|&id| id != FREESECT) {
+            return Err(corrupt("the FAT uses sectors beyond the end of the file"));
+        }
+        Ok(())
+    }
+
+    /// Follows the directory chain to count its entries and reads the root.
+    fn check_directory(&mut self) -> Result<()> {
+        let mut sector = self.directory_start;
+        let mut count = 0_u64;
+        while sector != ENDOFCHAIN {
+            if u64::from(sector) >= self.sectors || count >= self.sectors {
+                return Err(corrupt("the directory chain leaves the file or loops"));
+            }
+            count += 1;
+            sector = self.next_sector(sector)?;
+        }
+        self.entries = count * (self.ids_per_sector() as u64 / 32);
+        if self.entries == 0 {
+            return Err(corrupt("the directory is empty"));
+        }
+        let root = self.entry(0)?;
+        if root[0x42] != 5 {
+            return Err(corrupt("the first directory entry is not the root"));
+        }
+        self.root_child = u32_at(&root, 0x4C);
+        Ok(())
+    }
+
+    /// The sector after `sector` in its chain, from the FAT.
+    fn next_sector(&mut self, sector: u32) -> Result<u32> {
+        let ids = self.ids_per_sector();
+        let index = usize::try_from(sector).unwrap_or(usize::MAX) / ids;
+        let Some(&location) = self.difat.get(index) else {
+            return Err(corrupt(&format!("sector {sector} is outside the FAT")));
+        };
+        if self.fat_index != Some(index) {
+            self.fat_index = None;
+            let mut fat = [FREESECT; MAX_IDS_PER_SECTOR];
+            self.read_ids(location, &mut fat[..ids])?;
+            self.fat = fat;
+            self.fat_index = Some(index);
+        }
+        Ok(self.fat[usize::try_from(sector).unwrap_or(0) % ids])
+    }
+
+    /// Directory entry `id`, found along the directory chain.
+    fn entry(&mut self, id: u32) -> Result<[u8; 128]> {
+        if u64::from(id) >= self.entries {
+            return Err(corrupt(&format!("stream ID {id} is outside the directory")));
+        }
+        let per_sector = self.ids_per_sector() as u64 / 32;
+        let mut sector = self.directory_start;
+        for _ in 0..u64::from(id) / per_sector {
+            sector = self.next_sector(sector)?;
+        }
+        let mut entry = [0; 128];
+        let offset = (u64::from(sector) + 1) << self.shift;
+        read_at(
+            &mut self.source,
+            offset + u64::from(id) % per_sector * 128,
+            &mut entry,
+        )?;
+        Ok(entry)
+    }
+
+    /// Reads sector `sector` as sector numbers into `ids`.
+    fn read_ids(&mut self, sector: u32, ids: &mut [u32]) -> Result<()> {
+        let mut bytes = [0_u8; 4 * MAX_IDS_PER_SECTOR];
+        let bytes = &mut bytes[..4 * ids.len()];
+        read_at(
+            &mut self.source,
+            (u64::from(sector) + 1) << self.shift,
+            bytes,
+        )?;
+        for (id, chunk) in ids.iter_mut().zip(bytes.as_chunks::<4>().0) {
+            *id = u32::from_le_bytes(*chunk);
+        }
+        Ok(())
+    }
+}
+
+/// [MS-CFB] 2.6.1: whether the name of a directory entry is `name`, by the
+/// comparison of 2.6.4. A name length out of 2..=64 bytes matches nothing.
+fn same_name(entry: &[u8; 128], name: &str) -> bool {
+    let len = usize::from(u16_at(entry, 0x40));
+    if !(2..=64).contains(&len) || len % 2 != 0 {
+        return false;
+    }
+    let units = entry[..len - 2]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&pair| upper(u16::from_le_bytes(pair)));
+    units.eq(name.encode_utf16().map(upper))
+}
+
+/// Reads `buf.len()` bytes at `offset`; a file that ends first is broken.
+fn read_at<R: Read + Seek>(source: &mut R, offset: u64, buf: &mut [u8]) -> Result<()> {
+    source.seek(SeekFrom::Start(offset)).map_err(read_failed)?;
+    source.read_exact(buf).map_err(|error| {
+        if error.kind() == io::ErrorKind::UnexpectedEof {
+            corrupt("a structure is cut short by the end of the file")
+        } else {
+            read_failed(error)
+        }
+    })
+}
+
+fn read_failed(error: io::Error) -> Error {
+    Error::io("cannot read the Compound File of the input", error)
+}
+
+fn corrupt(why: &str) -> Error {
+    Error::new(
+        ErrorKind::Corrupt,
+        format!("the Compound File is broken: {why}"),
+    )
+}
+
+fn u16_at(buf: &[u8], offset: usize) -> u16 {
+    u16::from_le_bytes([buf[offset], buf[offset + 1]])
+}
+
+fn u32_at(buf: &[u8], offset: usize) -> u32 {
+    let mut bytes = [0; 4];
+    bytes.copy_from_slice(&buf[offset..offset + 4]);
+    u32::from_le_bytes(bytes)
+}
+
+fn u64_at(buf: &[u8], offset: usize) -> u64 {
+    let mut bytes = [0; 8];
+    bytes.copy_from_slice(&buf[offset..offset + 8]);
+    u64::from_le_bytes(bytes)
+}
+
 fn put_u16(buf: &mut [u8], offset: usize, value: u16) {
     buf[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
 }
@@ -697,10 +1053,6 @@ mod tests {
         }
     }
 
-    fn u32_at(bytes: &[u8], offset: usize) -> u32 {
-        u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
-    }
-
     /// Number of FAT sectors, from the header ([MS-CFB] 2.2).
     fn fat_sectors(bytes: &[u8]) -> u32 {
         u32_at(bytes, 0x2C)
@@ -713,7 +1065,7 @@ mod tests {
 
     /// The length of the single stream whose container needs exactly `fat`
     /// FAT sectors and has its last FAT sector as full as possible.
-    fn len_for_fat_sectors(fat: u64) -> u64 {
+    pub(super) fn len_for_fat_sectors(fat: u64) -> u64 {
         let mut best = 0;
         let mut len = 4096;
         let mut step = 1 << 40;
@@ -975,5 +1327,398 @@ mod tests {
         let mut sink = Counting(0);
         write_container(&mut sink, vec![pattern_stream("Workbook", len, 0)]).unwrap();
         assert_eq!(sink.0, 0x7FFF_FE00);
+    }
+}
+
+#[cfg(test)]
+mod reader_tests {
+    use std::io::Cursor;
+
+    use super::*;
+    use crate::memory::MemoryBudget;
+
+    fn budget() -> MemoryBudget {
+        MemoryBudget::new(MemoryBudget::MIN).unwrap()
+    }
+
+    fn written(streams: &[(&str, u64)]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        let streams = streams
+            .iter()
+            .map(|&(name, len)| {
+                Stream::new(name, len, move |out| {
+                    out.write_all(&vec![7; usize::try_from(len).unwrap()])
+                        .map_err(|e| Error::io("w", e))
+                })
+            })
+            .collect();
+        write_container(&mut bytes, streams).unwrap();
+        bytes
+    }
+
+    fn find(bytes: &[u8], name: &str) -> Result<Option<StreamEntry>> {
+        let mut budget = budget();
+        CompoundFile::open(Cursor::new(bytes), &mut budget)?.find_stream(name, &mut budget)
+    }
+
+    // [MS-CFB] 2.6.3: the starting sector and the size of a stream.
+    #[test]
+    fn finds_a_stream_of_the_writer() {
+        let bytes = written(&[("Workbook", 5000)]);
+        let entry = find(&bytes, "Workbook").unwrap().unwrap();
+        assert_eq!(entry.size, 5000);
+        assert_eq!(
+            u64::from(entry.start + 1) * 512 + 5000 + 120,
+            bytes.len() as u64
+        );
+    }
+
+    /// A container of the `cfb` crate with `paths` as streams of `len` bytes,
+    /// their storages created first.
+    fn oracle(version: ::cfb::Version, paths: &[(&str, usize)]) -> Vec<u8> {
+        let mut file =
+            ::cfb::CompoundFile::create_with_version(version, Cursor::new(Vec::new())).unwrap();
+        for &(path, len) in paths {
+            if let Some((storage, _)) = path.rsplit_once('/').filter(|(s, _)| !s.is_empty())
+                && !file.exists(storage)
+            {
+                file.create_storage(storage).unwrap();
+            }
+            file.create_stream(path)
+                .unwrap()
+                .write_all(&vec![1; len])
+                .unwrap();
+        }
+        file.into_inner().into_inner()
+    }
+
+    // [MS-CFB] 2.6.4: names compare without case.
+    #[test]
+    fn names_compare_without_case() {
+        let bytes = written(&[("Workbook", 5000)]);
+        assert_eq!(find(&bytes, "WORKBOOK").unwrap().unwrap().size, 5000);
+        assert_eq!(find(&bytes, "workbook").unwrap().unwrap().size, 5000);
+        assert_eq!(find(&bytes, "Book").unwrap(), None);
+    }
+
+    // Spec §9.2: the whole tree of the children of the root is visited.
+    #[test]
+    fn every_stream_of_a_larger_directory_is_found() {
+        let names: Vec<String> = (0..40)
+            .map(|i| format!("S{}", "x".repeat(i % 7) + &i.to_string()))
+            .collect();
+        let specs: Vec<(&str, u64)> = names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| (name.as_str(), 100 + i as u64))
+            .collect();
+        let bytes = written(&specs);
+        for &(name, len) in &specs {
+            assert_eq!(find(&bytes, name).unwrap().unwrap().size, len, "{name}");
+        }
+        assert_eq!(find(&bytes, "Missing").unwrap(), None);
+    }
+
+    // Spec §9.2: streams inside a storage are not seen.
+    #[test]
+    fn a_stream_inside_a_storage_is_not_seen() {
+        let bytes = oracle(
+            ::cfb::Version::V3,
+            &[("/Dir/Workbook", 5000), ("/Other", 10)],
+        );
+        assert_eq!(find(&bytes, "Workbook").unwrap(), None);
+        assert_eq!(find(&bytes, "Other").unwrap().unwrap().size, 10);
+        assert_eq!(find(&bytes, "Dir").unwrap(), None);
+    }
+
+    // [MS-CFB] 2.2: version 4 has sectors of 4096 bytes.
+    #[test]
+    fn reads_version_4() {
+        let paths: Vec<String> = (0..60).map(|i| format!("/Stream{i}")).collect();
+        let specs: Vec<(&str, usize)> = paths
+            .iter()
+            .enumerate()
+            .map(|(i, path)| (path.as_str(), 300 * i))
+            .collect();
+        let bytes = oracle(::cfb::Version::V4, &specs);
+        assert_eq!(u16_at(&bytes, 0x1A), 4);
+        for &(path, len) in &specs {
+            let entry = find(&bytes, &path[1..]).unwrap().unwrap();
+            assert_eq!(entry.size, len as u64, "{path}");
+        }
+    }
+
+    // [MS-CFB] 2.5: the FAT sector locations past the header are in a chain
+    // of DIFAT sectors, before which the directory is unreachable.
+    #[test]
+    fn reads_the_difat_chain() {
+        let len = super::tests::len_for_fat_sectors(109 + 127 + 1);
+        let bytes = written(&[("Workbook", len), ("Small", 10)]);
+        assert_eq!(u32_at(&bytes, 0x48), 2, "DIFAT sectors");
+        assert_eq!(find(&bytes, "Workbook").unwrap().unwrap().size, len);
+        assert_eq!(find(&bytes, "Small").unwrap().unwrap().size, 10);
+    }
+
+    /// A container with one stream `Workbook` of 5000 bytes: header, FAT in
+    /// sector 0, directory in sector 1 (root, then Workbook), Workbook in
+    /// sectors 2 to 11.
+    fn simple() -> Vec<u8> {
+        written(&[("Workbook", 5000)])
+    }
+
+    /// Offset of directory entry `id` of [`simple`], plus `field`.
+    fn entry_at(id: usize, field: usize) -> usize {
+        2 * 512 + 128 * id + field
+    }
+
+    /// A broken container: what is broken and how.
+    type Case = (&'static str, fn(&mut Vec<u8>));
+
+    fn assert_corrupt(bytes: &[u8], why: &str) {
+        let error = find(bytes, "Workbook").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{why}: {error}");
+    }
+
+    // Spec §9.2: the header defects that give Corrupt in `open`.
+    #[test]
+    fn header_defects_are_corrupt() {
+        let cases: [Case; 8] = [
+            ("signature", |b| b[0] = 0),
+            ("version 5", |b| put_u16(b, 0x1A, 5)),
+            ("version 4 with sector shift 9", |b| put_u16(b, 0x1A, 4)),
+            ("version 3 with sector shift 12", |b| put_u16(b, 0x1E, 12)),
+            ("mini sector shift", |b| put_u16(b, 0x20, 7)),
+            ("mini stream cutoff", |b| put_u32(b, 0x38, 0)),
+            ("shorter than the header", |b| b.truncate(100)),
+            ("more FAT sectors than the file", |b| put_u32(b, 0x2C, 1000)),
+        ];
+        for (why, mutate) in cases {
+            let mut bytes = simple();
+            mutate(&mut bytes);
+            assert_corrupt(&bytes, why);
+        }
+    }
+
+    // Spec §9.2: Byte Order is ignored (pr.4687.excel.badendian.xls).
+    #[test]
+    fn byte_order_is_ignored() {
+        let mut bytes = simple();
+        put_u16(&mut bytes, 0x1C, 0xFEFF);
+        assert_eq!(find(&bytes, "Workbook").unwrap().unwrap().size, 5000);
+    }
+
+    // Spec §9.2, #274: a FAT entry beyond the end of the file must be free.
+    #[test]
+    fn fat_entry_beyond_the_file_is_corrupt() {
+        let mut bytes = simple();
+        // Sector 12 would be the first beyond the file.
+        put_u32(&mut bytes, 512 + 4 * 12, ENDOFCHAIN);
+        assert_corrupt(&bytes, "entry 12");
+        let mut bytes = simple();
+        put_u32(&mut bytes, 512 + 4 * 127, 5);
+        assert_corrupt(&bytes, "entry 127");
+    }
+
+    // Spec §9.2, #274: a last partial sector counts as a sector.
+    #[test]
+    fn a_last_partial_sector_is_in_the_file() {
+        let mut bytes = simple();
+        bytes.truncate(bytes.len() - 100);
+        assert_eq!(find(&bytes, "Workbook").unwrap().unwrap().size, 5000);
+    }
+
+    /// [`simple`] with a second FAT sector, sector 12, covering sectors 128
+    /// to 255 that the file does not have: as written by the encrypted xlsx
+    /// of the corpus with 3 FAT sectors for 30 sectors.
+    fn with_extra_fat_sector(fill: u32) -> Vec<u8> {
+        let mut bytes = simple();
+        put_u32(&mut bytes, 512 + 4 * 12, FATSECT);
+        put_u32(&mut bytes, 0x2C, 2);
+        put_u32(&mut bytes, 0x4C + 4, 12);
+        for _ in 0..128 {
+            bytes.extend_from_slice(&fill.to_le_bytes());
+        }
+        bytes
+    }
+
+    // Spec §9.2, #274: FAT sectors beyond the file are allowed when free.
+    #[test]
+    fn free_fat_sectors_beyond_the_file_are_allowed() {
+        let bytes = with_extra_fat_sector(FREESECT);
+        assert_eq!(find(&bytes, "Workbook").unwrap().unwrap().size, 5000);
+        assert_corrupt(&with_extra_fat_sector(ENDOFCHAIN), "used");
+    }
+
+    // Spec §9.2: defects of the DIFAT give Corrupt in `open`.
+    #[test]
+    fn difat_defects_are_corrupt() {
+        let mut bytes = simple();
+        put_u32(&mut bytes, 0x4C, 500);
+        assert_corrupt(&bytes, "FAT sector outside the file");
+        let mut bytes = simple();
+        put_u32(&mut bytes, 0x4C, FREESECT);
+        assert_corrupt(&bytes, "FAT sector free");
+        let len = super::tests::len_for_fat_sectors(110);
+        let mut bytes = written(&[("Workbook", len)]);
+        put_u32(&mut bytes, 0x44, ENDOFCHAIN);
+        assert_corrupt(&bytes, "DIFAT chain too short");
+    }
+
+    // Spec §9.2: defects of the directory chain give Corrupt in `open`.
+    #[test]
+    fn directory_chain_defects_are_corrupt() {
+        let cases: [Case; 4] = [
+            ("outside the file", |b| put_u32(b, 0x30, 500)),
+            ("empty", |b| put_u32(b, 0x30, ENDOFCHAIN)),
+            ("loop", |b| put_u32(b, 512 + 4, 1)),
+            ("free sector", |b| put_u32(b, 512 + 4, FREESECT)),
+        ];
+        for (why, mutate) in cases {
+            let mut bytes = simple();
+            mutate(&mut bytes);
+            let error = CompoundFile::open(Cursor::new(&bytes), &mut budget()).err();
+            assert_eq!(error.map(|e| e.kind()), Some(ErrorKind::Corrupt), "{why}");
+        }
+    }
+
+    // Spec §9.2, [MS-CFB] 2.6.1: defects met by the visit give Corrupt.
+    #[test]
+    fn tree_defects_are_corrupt() {
+        let cases: [Case; 5] = [
+            ("root type", |b| b[entry_at(0, 0x42)] = 1),
+            ("child outside", |b| put_u32(b, entry_at(0, 0x4C), 50)),
+            ("sibling outside", |b| put_u32(b, entry_at(1, 0x48), 4)),
+            ("object type", |b| b[entry_at(1, 0x42)] = 18),
+            ("unallocated", |b| b[entry_at(1, 0x42)] = 0),
+        ];
+        // The visit stops at the stream it looks for, so it looks for one
+        // that is not there to meet every entry.
+        let mut cycle = simple();
+        put_u32(&mut cycle, entry_at(1, 0x44), 1);
+        let cases = cases.map(|(why, mutate)| {
+            let mut bytes = simple();
+            mutate(&mut bytes);
+            (why, bytes)
+        });
+        for (why, bytes) in cases.into_iter().chain([("cycle", cycle)]) {
+            let error = find(&bytes, "Missing").unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{why}: {error}");
+        }
+    }
+
+    // [MS-CFB] 2.6.3: version 3 ignores the high DWORD of the size.
+    #[test]
+    fn version_3_ignores_the_high_size_dword() {
+        let mut bytes = simple();
+        put_u32(&mut bytes, entry_at(1, 0x7C), 7);
+        assert_eq!(find(&bytes, "Workbook").unwrap().unwrap().size, 5000);
+    }
+
+    // Spec §10.1: the DIFAT and the stack of the visit are in the Memory
+    // Budget, given back on an error and after the visit.
+    #[test]
+    fn difat_and_stack_are_in_the_budget() {
+        let len = super::tests::len_for_fat_sectors(300);
+        let bytes = written(&[("Workbook", len)]);
+        let mut roomy = budget();
+        let mut file = CompoundFile::open(Cursor::new(&bytes), &mut roomy).unwrap();
+        let difat = roomy.used();
+        assert!(difat >= 4 * 300, "{difat}");
+        file.find_stream("Missing", &mut roomy).unwrap();
+        assert_eq!(roomy.used(), difat);
+        let mut tight = budget();
+        tight.reserve(tight.limit() - 1000).unwrap();
+        let error = CompoundFile::open(Cursor::new(&bytes), &mut tight)
+            .err()
+            .unwrap();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(tight.used(), tight.limit() - 1000);
+    }
+
+    /// The Compound Files under `dir`, by their path.
+    fn compound_files(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                compound_files(&path, found);
+            } else if std::fs::read(&path).unwrap().starts_with(&SIGNATURE) {
+                found.push(path);
+            }
+        }
+    }
+
+    /// Corpus files that the `cfb` crate rejects and the reader opens, by
+    /// user decision (spec §9.2).
+    const OPENED_ONLY_BY_US: [&str; 2] = [
+        // Byte Order 0xFEFF is ignored.
+        "pr.4687.excel.badendian.xls",
+        // The names of the tree are out of order, but the visit is complete.
+        "agile-encrypted-excel.xlsx",
+    ];
+
+    // Spec §9.2: on the corpus, every Compound File that the `cfb` crate
+    // opens is opened with the same streams of interest, and the others
+    // stay Corrupt, #274 included. Runs only when `cargo xtask corpus
+    // fetch` has filled `corpus/files/`.
+    #[test]
+    fn the_corpus_opens_as_with_the_cfb_crate() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/files");
+        if !root.is_dir() {
+            return;
+        }
+        let mut paths = Vec::new();
+        compound_files(&root, &mut paths);
+        assert!(paths.len() > 500, "{}", paths.len());
+        let mut differences = Vec::new();
+        for path in &paths {
+            let bytes = std::fs::read(path).unwrap();
+            let name = path.file_name().unwrap().to_str().unwrap();
+            let mut budget = budget();
+            let ours = CompoundFile::open(Cursor::new(&bytes), &mut budget);
+            let oracle = ::cfb::CompoundFile::open(Cursor::new(&bytes));
+            match (ours, oracle) {
+                (Ok(mut ours), Ok(oracle)) => {
+                    for stream in ["Workbook", "Book", "EncryptionInfo"] {
+                        let expected = oracle
+                            .entry(format!("/{stream}"))
+                            .ok()
+                            .filter(::cfb::Entry::is_stream)
+                            .map(|entry| entry.len());
+                        let found = ours
+                            .find_stream(stream, &mut budget)
+                            .map(|entry| entry.map(|entry| entry.size));
+                        if found.as_ref().ok() != Some(&expected) {
+                            differences.push(format!("{name} {stream}: {found:?} vs {expected:?}"));
+                        }
+                    }
+                }
+                // A defect of the directory outside the path of `open` comes
+                // out when the visit meets it, still before reading.
+                (Ok(mut ours), Err(error)) if !OPENED_ONLY_BY_US.contains(&name) => {
+                    let corrupt = ["EncryptionInfo", "Workbook", "Book"].iter().any(|stream| {
+                        ours.find_stream(stream, &mut budget)
+                            .is_err_and(|e| e.kind() == ErrorKind::Corrupt)
+                    });
+                    if !corrupt {
+                        differences.push(format!("{name}: opened, cfb says {error}"));
+                    }
+                }
+                (Err(error), Ok(_)) => differences.push(format!("{name}: {error}")),
+                (Err(error), _) if error.kind() != ErrorKind::Corrupt => {
+                    differences.push(format!("{name}: {error}"));
+                }
+                (Err(_), Err(_)) if OPENED_ONLY_BY_US.contains(&name) => {
+                    differences.push(format!("{name}: not opened"));
+                }
+                _ => {}
+            }
+        }
+        assert!(differences.is_empty(), "{differences:#?}");
+        let sha512 = paths
+            .iter()
+            .find(|path| path.ends_with("encryptSHA512.xlsx"))
+            .unwrap();
+        let error = find(&std::fs::read(sha512).unwrap(), "EncryptionInfo").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "#274: {error}");
     }
 }
