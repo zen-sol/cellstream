@@ -14,6 +14,7 @@ use super::string_table::StringTable;
 use super::strings::short_xl_unicode_string;
 use super::stylesheet::StyleRecords;
 use super::summary_information;
+use crate::cfb::{CompoundFile, StreamReader};
 use crate::error::Poison;
 use crate::memory::MemoryBudget;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
@@ -151,7 +152,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.memory_budget)?;
         Format::Xls.check_declared(options.format)?;
-        let mut stream = open_workbook_stream(source)?;
+        let mut stream = open_workbook_stream(source, &mut budget)?;
         let Globals {
             sheets: bound,
             date1904,
@@ -325,7 +326,8 @@ impl<R: Read + Seek> Reader<R> {
         if let Some(properties) = &self.properties {
             return Ok(properties.clone());
         }
-        match read_properties(&mut self.stream.compound_file, &mut self.budget) {
+        let compound_file = self.stream.records.source_mut().file_mut();
+        match read_properties(compound_file, &mut self.budget) {
             Ok(properties) => {
                 self.properties = Some(properties.clone());
                 Ok(properties)
@@ -411,21 +413,21 @@ impl<R: Read + Seek> Reader<R> {
 /// [`ErrorKind::MemoryBudgetExceeded`] if it does not fit;
 /// [`ErrorKind::Io`] if reading fails.
 fn read_properties<R: Read + Seek>(
-    compound_file: &mut ::cfb::CompoundFile<R>,
+    compound_file: &mut CompoundFile<R>,
     budget: &mut MemoryBudget,
 ) -> Result<DocumentProperties> {
-    let name = format!("/{}", summary_information::STREAM_NAME);
-    if !compound_file.is_stream(&name) {
+    let Some(entry) = compound_file.find_stream(summary_information::STREAM_NAME, budget)? else {
         return Ok(DocumentProperties::default());
-    }
-    let io = |error| Error::io("cannot read the SummaryInformation stream", error);
-    let mut stream = compound_file.open_stream(&name).map_err(io)?;
-    let len = usize::try_from(stream.len()).unwrap_or(usize::MAX);
+    };
+    let len = usize::try_from(entry.size).unwrap_or(usize::MAX);
     budget.reserve(len)?;
     let mut bytes = Vec::new();
-    let read = stream
+    let read = StreamReader::new(compound_file, entry)
         .read_to_end(&mut bytes)
-        .map_err(io)
+        .map_err(|error| {
+            Error::carried_by(&error)
+                .unwrap_or_else(|| Error::io("cannot read the SummaryInformation stream", error))
+        })
         .and_then(|_| summary_information::decode(&bytes));
     budget.release(len);
     read
@@ -654,6 +656,26 @@ mod tests {
         let error = Reader::open(workbook(&chart(2500)), options()).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert!(Reader::open(workbook(&chart(2500)), ReadOptions::default()).is_ok());
+    }
+
+    // Spec §9.2: the Workbook stream reads through our Compound File
+    // reader, whose chain defects come out as Corrupt.
+    #[test]
+    fn a_broken_chain_of_the_workbook_stream_is_corrupt() {
+        let mut bytes = workbook(&[]).into_inner();
+        let name: Vec<u8> = "Workbook"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        let entry = bytes.windows(name.len()).position(|w| w == name).unwrap();
+        // [MS-CFB] 2.6.3: Starting Sector Location, here ENDOFCHAIN.
+        bytes[entry + 0x74..entry + 0x78].copy_from_slice(&0xFFFF_FFFE_u32.to_le_bytes());
+        let error = Reader::open(Cursor::new(bytes), ReadOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert!(
+            error.to_string().contains("a stream chain is shorter"),
+            "{error}"
+        );
     }
 
     // Spec §9.1, §9.2: a Workbook without a Shared Strings Table has no

@@ -5,6 +5,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+use crate::cfb::CompoundFile;
 use crate::columns::characters;
 use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
@@ -67,11 +68,11 @@ impl<R: Read + Seek> Reader<R> {
     ///   read;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn open(mut source: R, options: ReadOptions) -> Result<Self> {
-        MemoryBudget::new(options.memory_budget)?;
+        let mut budget = MemoryBudget::new(options.memory_budget)?;
         if options.format == Some(Format::Csv) {
             return Self::open_csv(source, options);
         }
-        let format = detect_format(&mut source)?;
+        let format = detect_format(&mut source, &mut budget)?;
         if let Some(declared) = options.format
             && declared != format
         {
@@ -393,7 +394,7 @@ const CFB_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 /// [`ErrorKind::Encrypted`] for an encrypted xlsx,
 /// [`ErrorKind::Corrupt`] for a ZIP or a Compound File that cannot be read,
 /// [`ErrorKind::Io`] if reading fails.
-fn detect_format<R: Read + Seek>(source: &mut R) -> Result<Format> {
+fn detect_format<R: Read + Seek>(source: &mut R, budget: &mut MemoryBudget) -> Result<Format> {
     let failed = |source| Error::io("cannot read the input", source);
     let mut start = Vec::with_capacity(CFB_SIGNATURE.len());
     source
@@ -403,7 +404,7 @@ fn detect_format<R: Read + Seek>(source: &mut R) -> Result<Format> {
         .map_err(failed)?;
     source.seek(SeekFrom::Start(0)).map_err(failed)?;
     let format = if start == CFB_SIGNATURE {
-        compound_file_format(source)?
+        compound_file_format(source, budget)?
     } else if start.starts_with(b"PK\x03\x04") || start.starts_with(b"PK\x05\x06") {
         zip_format(source)?
     } else {
@@ -424,21 +425,19 @@ fn detect_format<R: Read + Seek>(source: &mut R) -> Result<Format> {
 ///
 /// [`ErrorKind::Encrypted`] for an encrypted xlsx,
 /// [`ErrorKind::Corrupt`] for a Compound File that cannot be read,
+/// [`ErrorKind::MemoryBudgetExceeded`] if its DIFAT does not fit,
 /// [`ErrorKind::Io`] if reading fails.
-fn compound_file_format<R: Read + Seek>(source: &mut R) -> Result<Option<Format>> {
-    let compound_file = ::cfb::CompoundFile::open(source).map_err(|error| {
-        if error.kind() == std::io::ErrorKind::InvalidData {
-            Error::new(
-                ErrorKind::Corrupt,
-                format!("the Compound File cannot be read: {error}"),
-            )
-        } else {
-            Error::io("cannot read the Compound File of the input", error)
-        }
-    })?;
+fn compound_file_format<R: Read + Seek>(
+    source: &mut R,
+    budget: &mut MemoryBudget,
+) -> Result<Option<Format>> {
+    let mut compound_file = CompoundFile::open(source, budget)?;
     // [MS-OFFCRYPTO] 2.3.4: an encrypted ECMA-376 document is a Compound
     // File with the stream `\EncryptionInfo` (2.3.4.5, 2.3.4.10).
-    if compound_file.is_stream("/EncryptionInfo") {
+    if compound_file
+        .find_stream("EncryptionInfo", budget)?
+        .is_some()
+    {
         return Err(Error::new(
             ErrorKind::Encrypted,
             "the xlsx is encrypted: reading it needs the password",
@@ -655,6 +654,10 @@ mod tests {
         file
     }
 
+    fn detect<R: Read + Seek>(source: &mut R) -> Result<Format> {
+        detect_format(source, &mut MemoryBudget::new(MemoryBudget::MIN).unwrap())
+    }
+
     fn fixture(name: &str) -> std::fs::File {
         let path = format!("{}/tests/files/excel/{name}", env!("CARGO_MANIFEST_DIR"));
         std::fs::File::open(path).unwrap()
@@ -665,35 +668,29 @@ mod tests {
     #[test]
     fn the_format_comes_from_the_content() {
         assert_eq!(
-            detect_format(&mut fixture("excel-01-properties.xls")).unwrap(),
+            detect(&mut fixture("excel-01-properties.xls")).unwrap(),
             Format::Xls
         );
         assert_eq!(
-            detect_format(&mut fixture("excel-01-properties.xlsx")).unwrap(),
+            detect(&mut fixture("excel-01-properties.xlsx")).unwrap(),
+            Format::Xlsx
+        );
+        assert_eq!(detect(&mut fixture("styles.ods")).unwrap(), Format::Ods);
+        assert_eq!(
+            detect(&mut zip_with(&["_rels/.rels", "[Content_Types].xml"])).unwrap(),
             Format::Xlsx
         );
         assert_eq!(
-            detect_format(&mut fixture("styles.ods")).unwrap(),
-            Format::Ods
-        );
-        assert_eq!(
-            detect_format(&mut zip_with(&["_rels/.rels", "[Content_Types].xml"])).unwrap(),
-            Format::Xlsx
-        );
-        assert_eq!(
-            detect_format(&mut zip_with(&["mimetype", "content.xml"])).unwrap(),
+            detect(&mut zip_with(&["mimetype", "content.xml"])).unwrap(),
             Format::Ods
         );
         // Spec §9.1: the part names of the ZIP match with their tolerances,
         // as when the parts are read.
         assert_eq!(
-            detect_format(&mut zip_with(&["/[content_types].XML"])).unwrap(),
+            detect(&mut zip_with(&["/[content_types].XML"])).unwrap(),
             Format::Xlsx
         );
-        assert_eq!(
-            detect_format(&mut cfb_with(&["Workbook"])).unwrap(),
-            Format::Xls
-        );
+        assert_eq!(detect(&mut cfb_with(&["Workbook"])).unwrap(), Format::Xls);
     }
 
     fn cfb_with(streams: &[&str]) -> Cursor<Vec<u8>> {
@@ -722,7 +719,7 @@ mod tests {
             let error = Reader::open(source, options).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::Encrypted);
         }
-        let error = detect_format(&mut cfb_with(&["EncryptionInfo"])).unwrap_err();
+        let error = detect(&mut cfb_with(&["EncryptionInfo"])).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Encrypted);
     }
 
@@ -1008,12 +1005,12 @@ mod tests {
             b"\xD0\xCF\x11\xE0",
             b"%PDF-1.7",
         ] {
-            let error = detect_format(&mut Cursor::new(content.to_vec())).unwrap_err();
+            let error = detect(&mut Cursor::new(content.to_vec())).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{content:?}");
         }
-        let error = detect_format(&mut zip_with(&["readme.txt"])).unwrap_err();
+        let error = detect(&mut zip_with(&["readme.txt"])).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-        let error = detect_format(&mut zip_with(&[])).unwrap_err();
+        let error = detect(&mut zip_with(&[])).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
     }
 
@@ -1022,7 +1019,7 @@ mod tests {
     fn a_broken_zip_is_corrupt() {
         let mut broken = b"PK\x03\x04".to_vec();
         broken.extend([0; 40]);
-        let error = detect_format(&mut Cursor::new(broken)).unwrap_err();
+        let error = detect(&mut Cursor::new(broken)).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt);
     }
 
@@ -1030,13 +1027,13 @@ mod tests {
     #[test]
     fn detecting_rewinds_the_source() {
         for mut source in [zip_with(&["[Content_Types].xml"]), zip_with(&["mimetype"])] {
-            detect_format(&mut source).unwrap();
+            detect(&mut source).unwrap();
             let mut start = [0; 4];
             source.read_exact(&mut start).unwrap();
             assert_eq!(&start, b"PK\x03\x04");
         }
         let mut file = fixture("excel-01-properties.xls");
-        detect_format(&mut file).unwrap();
+        detect(&mut file).unwrap();
         let mut start = [0; 8];
         file.read_exact(&mut start).unwrap();
         assert_eq!(start, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);

@@ -5,11 +5,13 @@ use std::io::{Read, Seek};
 
 use super::record::kind;
 use super::records::{Records, broken};
+use crate::cfb::{CompoundFile, StreamReader};
+use crate::memory::MemoryBudget;
 use crate::{Error, ErrorKind, Result};
 
 /// The names of the Workbook stream ([MS-XLS] 2.1.7.20), `Book` for BIFF5;
 /// the Compound File compares names without case ([MS-CFB] 2.6.4).
-const STREAM_NAMES: [&str; 2] = ["/Workbook", "/Book"];
+const STREAM_NAMES: [&str; 2] = ["Workbook", "Book"];
 
 /// [MS-XLS] 2.4.21 BOF: the BOF records of BIFF2, BIFF3 and BIFF4, and the
 /// values of BIFF8.
@@ -20,16 +22,15 @@ const GLOBALS: u16 = 0x0005;
 /// `dt` of a worksheet or dialog sheet substream.
 pub(super) const WORKSHEET: u16 = 0x0010;
 
-/// The Workbook stream of a Compound File.
+/// The Workbook stream of a Compound File. Its reader owns the Compound
+/// File, where the Document Properties are in another stream.
 pub(super) struct WorkbookStream<R> {
-    /// The Compound File: the Workbook stream reads through it, and the
-    /// Document Properties are in another of its streams.
-    pub(super) compound_file: ::cfb::CompoundFile<R>,
-    pub(super) records: Records<::cfb::Stream<R>>,
+    pub(super) records: Records<StreamReader<Box<CompoundFile<R>>>>,
 }
 
 /// The Workbook stream of the Compound File in `source`, after the BOF of
-/// its BIFF8 Globals Substream.
+/// its BIFF8 Globals Substream. The DIFAT of the Compound File counts in
+/// `budget` as long as the stream lives.
 ///
 /// # Errors
 ///
@@ -37,37 +38,33 @@ pub(super) struct WorkbookStream<R> {
 ///   BIFF5 or earlier;
 /// - [`ErrorKind::Corrupt`] for a Compound File that cannot be read or a
 ///   stream that does not start with the BOF of the Globals Substream;
+/// - [`ErrorKind::MemoryBudgetExceeded`] if the DIFAT does not fit;
 /// - [`ErrorKind::Io`] if reading fails.
-pub(super) fn open_workbook_stream<R: Read + Seek>(source: R) -> Result<WorkbookStream<R>> {
-    let mut compound_file = ::cfb::CompoundFile::open(source).map_err(|error| {
-        if error.kind() == std::io::ErrorKind::InvalidData {
-            broken(&format!("the Compound File cannot be read: {error}"))
-        } else {
-            Error::io("cannot read the Compound File of the input", error)
+pub(super) fn open_workbook_stream<R: Read + Seek>(
+    source: R,
+    budget: &mut MemoryBudget,
+) -> Result<WorkbookStream<R>> {
+    let mut compound_file = Box::new(CompoundFile::open(source, budget)?);
+    let mut entry = None;
+    for name in STREAM_NAMES {
+        entry = compound_file.find_stream(name, budget)?;
+        if entry.is_some() {
+            break;
         }
-    })?;
-    let Some(name) = STREAM_NAMES
-        .into_iter()
-        .find(|name| compound_file.is_stream(name))
-    else {
+    }
+    let Some(entry) = entry else {
         return Err(Error::new(
             ErrorKind::UnsupportedFormat,
             "the Compound File has no Workbook stream: it is not an xls",
         ));
     };
-    let stream = compound_file
-        .open_stream(name)
-        .map_err(|error| Error::io("cannot open the Workbook stream", error))?;
-    let mut records = Records::new(stream);
+    let mut records = Records::new(StreamReader::new(compound_file, entry));
     let first = records.next()?;
     if first.is_some_and(|record| OLD_BOFS.contains(&record)) {
         return Err(old_biff());
     }
     match read_bof(&mut records, first)? {
-        Some(GLOBALS) => Ok(WorkbookStream {
-            compound_file,
-            records,
-        }),
+        Some(GLOBALS) => Ok(WorkbookStream { records }),
         Some(_) => Err(broken("the first substream is not the Globals Substream")),
         None => Err(old_biff()),
     }

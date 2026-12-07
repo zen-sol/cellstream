@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/calamine/tests/cfb_huge_sector_counts.xls
 ---
-error Corrupt: the Compound File cannot be read: Incorrect mini stream cutoff (expected 4096, found 4294967295)
+error Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
