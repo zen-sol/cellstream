@@ -9,18 +9,14 @@
 //! Budget up to half of it; then the cache freezes and new strings are
 //! appended even if repeated (spec §10.2).
 
-use std::collections::HashMap;
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
 use super::record::{Chars, MAX_DATA, kind};
 use crate::error::fit;
 use crate::memory::MemoryBudget;
+use crate::string_cache::StringCache;
 use crate::temp::TempFile;
 use crate::{Error, Result};
-
-/// Estimated bytes of one cache entry besides the string: the map slot and
-/// the allocator header.
-const CACHE_ENTRY_OVERHEAD: usize = 48;
 
 /// The strings of a Workbook being written.
 pub(crate) struct SharedStrings {
@@ -29,8 +25,7 @@ pub(crate) struct SharedStrings {
     unique: u32,
     /// Number of references from cells: `cstTotal`.
     total: u32,
-    cache: HashMap<Box<str>, u32>,
-    frozen: bool,
+    cache: StringCache,
     packer: Packer,
 }
 
@@ -40,8 +35,7 @@ impl SharedStrings {
             file: BufWriter::new(file),
             unique: 0,
             total: 0,
-            cache: HashMap::new(),
-            frozen: false,
+            cache: StringCache::default(),
             packer: Packer::new(),
         }
     }
@@ -54,7 +48,7 @@ impl SharedStrings {
     /// [`ErrorKind::Io`](crate::ErrorKind::Io) if the temporary file fails.
     pub(crate) fn add(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
         self.total = self.total.saturating_add(1);
-        if let Some(&index) = self.cache.get(text) {
+        if let Some(index) = self.cache.get(text) {
             return Ok(index);
         }
         let index = self.unique;
@@ -73,18 +67,7 @@ impl SharedStrings {
         self.file.write_all(&chars.bytes).map_err(failed)?;
         self.packer.string(&chars, &mut None).map_err(failed)?;
         self.unique += 1;
-        if !self.frozen {
-            // The cache stops at half of the budget, so that freezing it
-            // never starves the structures that cannot freeze.
-            let bytes = text.len() + CACHE_ENTRY_OVERHEAD;
-            if budget.used().saturating_add(bytes) <= budget.limit() / 2
-                && budget.try_reserve(bytes)
-            {
-                self.cache.insert(text.into(), index);
-            } else {
-                self.frozen = true;
-            }
-        }
+        self.cache.insert(text, index, budget);
         Ok(index)
     }
 
@@ -111,7 +94,7 @@ impl SharedStrings {
     /// Whether `text` is in the deduplication cache: any other string is a
     /// new entry of the table.
     fn contains(&self, text: &str) -> bool {
-        self.cache.contains_key(text)
+        self.cache.get(text).is_some()
     }
 
     /// New entries the table still takes: `dsst`, `cstUnique / 128 + 1`,
@@ -450,7 +433,7 @@ mod tests {
                 .add(&format!("{i:06}{}", "x".repeat(50)), &mut budget)
                 .unwrap();
         }
-        assert!(table.frozen);
+        assert!(table.cache.is_frozen());
         assert!(budget.used() <= budget.limit() / 2, "{}", budget.used());
     }
 

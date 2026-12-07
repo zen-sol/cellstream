@@ -28,6 +28,7 @@ mod reader;
 mod row;
 mod serial;
 mod sheet_name;
+mod string_cache;
 mod string_store;
 mod style;
 mod temp;
