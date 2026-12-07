@@ -9,7 +9,7 @@ use super::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, OperandKind,
     PrefixOp, Reference, Row, Scope, Sheets,
 };
-use super::parser::is_function_word;
+use super::scope::{Arguments, Parameters};
 use super::{Prefix, future_function, ods_function_name};
 use crate::number_text::number_text;
 
@@ -44,7 +44,7 @@ fn emit(formula: &Formula, start: &str, dialect: Dialect) -> String {
     let mut emitter = Emitter {
         out: String::from(start),
         dialect,
-        parameters: Vec::new(),
+        parameters: Parameters::default(),
     };
     emitter.expr(&formula.expr);
     emitter.out
@@ -159,9 +159,8 @@ impl Dialect {
 struct Emitter {
     out: String,
     dialect: Dialect,
-    /// The `LET` and `LAMBDA` parameters in scope, uppercase: names ignore
-    /// case.
-    parameters: Vec<String>,
+    /// The `LET` and `LAMBDA` parameters in scope.
+    parameters: Parameters,
 }
 
 impl Emitter {
@@ -226,8 +225,7 @@ impl Emitter {
             OperandKind::Reference(reference_) => dialect.reference(&mut self.out, reference_),
             OperandKind::Name(name_) => match dialect.parameter_prefix() {
                 Some(prefix)
-                    if name_.scope == Scope::Workbook
-                        && self.parameters.contains(&name_.text.to_uppercase()) =>
+                    if name_.scope == Scope::Workbook && self.parameters.has_name(&name_.text) =>
                 {
                     self.out.push_str(prefix);
                     self.out.push_str(&name_.text);
@@ -256,11 +254,7 @@ impl Emitter {
         // Spec §9.1: a parameter in scope called as a function, unless a
         // known function has its name (#529).
         match self.dialect.parameter_prefix() {
-            Some(prefix)
-                if !is_function_word(&call.name)
-                    && future_function(&call.name).is_none()
-                    && self.parameters.contains(&call.name.to_uppercase()) =>
-            {
+            Some(prefix) if self.parameters.has_call(&call.name) => {
                 self.out.push_str(prefix);
                 self.out.push_str(&call.name);
             }
@@ -270,42 +264,30 @@ impl Emitter {
         if call.args.is_empty() {
             self.space(&call.space);
         }
-        // The parser checked that the parameters are names (spec §5.2). A
-        // `LET` parameter is in scope after its value, a `LAMBDA` parameter
-        // in the body.
-        let scoped = self.parameters.len();
-        let last = call.args.len().saturating_sub(1);
-        let mut pending = None;
+        // The parser checked that the parameters are names (spec §5.2).
+        let mut scope = Arguments::new(&call.name, call.args.len(), &self.parameters);
         for (i, argument) in call.args.iter().enumerate() {
             if i > 0 {
                 self.out.push(self.dialect.list_separator());
             }
-            let is_parameter = match call.name.as_str() {
-                "LET" => i % 2 == 0 && i < last,
-                "LAMBDA" => i < last,
-                _ => false,
-            };
-            match argument {
-                Argument::Empty(space) => self.space(space),
-                Argument::Expr(inner) => match parameter_name(inner).filter(|_| is_parameter) {
-                    Some(text) => {
+            let declared = match argument {
+                Argument::Empty(space) => {
+                    self.space(space);
+                    None
+                }
+                Argument::Expr(inner) => {
+                    let declared = parameter_name(inner).filter(|_| scope.declares(i));
+                    if declared.is_some() {
                         self.parameter(inner);
-                        if call.name == "LET" {
-                            pending = Some(text);
-                        } else {
-                            self.parameters.push(text);
-                        }
+                    } else {
+                        self.expr(inner);
                     }
-                    None => self.expr(inner),
-                },
-            }
-            if i % 2 == 1
-                && let Some(text) = pending.take()
-            {
-                self.parameters.push(text);
-            }
+                    declared
+                }
+            };
+            scope.after(i, declared, &mut self.parameters);
         }
-        self.parameters.truncate(scoped);
+        scope.end(&mut self.parameters);
         self.out.push(')');
     }
 }
@@ -327,13 +309,11 @@ impl Emitter {
     }
 }
 
-/// The uppercase name of a parameter: a plain name.
-fn parameter_name(expr: &Expr) -> Option<String> {
+/// The name of a parameter: a plain name.
+fn parameter_name(expr: &Expr) -> Option<&str> {
     match expr {
         Expr::Operand(operand) => match &operand.kind {
-            OperandKind::Name(name) if name.scope == Scope::Workbook => {
-                Some(name.text.to_uppercase())
-            }
+            OperandKind::Name(name) if name.scope == Scope::Workbook => Some(&name.text),
             _ => None,
         },
         _ => None,

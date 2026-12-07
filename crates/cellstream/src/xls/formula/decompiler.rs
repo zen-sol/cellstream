@@ -195,7 +195,7 @@ pub(in crate::xls) fn decompile(
         _ => Ok(()),
     })
     .ok()?;
-    Some(canonical_read(Formula { expr }))
+    canonical_read(Formula { expr })
 }
 
 /// The token `ptg` with a class ([MS-XLS] 2.5.198.44 `PtgDataType`), its
@@ -1633,7 +1633,8 @@ mod tests {
     // (formula-names.xls, against spec §5.2, which said PtgNameX). Spec
     // §5.2 (user decision 4.31f): `_xlfn.` goes from a known function, as
     // Excel gives it to every function newer than BIFF8 (IFERROR); an
-    // unknown one keeps it. `_xlfn.SINGLE` is `@` and `_xlpm.` goes.
+    // unknown one keeps it. `_xlfn.SINGLE` is `@` and `_xlpm.` goes from a
+    // parameter in its scope.
     #[test]
     fn functions_called_by_name() {
         let names = [
@@ -1668,7 +1669,8 @@ mod tests {
                 call(&[&name(5), &x, &one, &x, &one, &[0x03]], 4),
                 "=LET(x,1,x+1)",
             ),
-            (call(&[&x, &one], 2), "=x(1)"),
+            // Out of the scope of a parameter the prefix stays (#575 X1).
+            (call(&[&x, &one], 2), "=_xlpm.x(1)"),
         ] {
             assert_eq!(
                 decompile_names(&rgce, &names).as_deref(),
