@@ -8,20 +8,17 @@
 //! even if repeated.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
 use super::package::{DECLARATION, MAIN_NS};
 use crate::memory::MemoryBudget;
+use crate::string_cache::StringCache;
 use crate::temp::TempFile;
 use crate::xml::is_xml_char;
 use crate::zip_archive::{MAX_ENTRY_LEN, ZipArchive};
 use crate::{Error, Result};
 
-/// Estimated bytes of one cache entry besides the string: the map slot and
-/// the allocator header.
-const CACHE_ENTRY_OVERHEAD: usize = 48;
 /// The most bytes of the start of the part, with both counts at 10 digits.
 const HEAD_MAX: u64 = 200;
 /// The end of the part.
@@ -36,8 +33,7 @@ pub(super) struct SharedStrings {
     unique: u32,
     /// Number of references from Cells: `count`.
     total: u32,
-    cache: HashMap<Box<str>, u32>,
-    frozen: bool,
+    cache: StringCache,
     /// The `<si>` being added, reused.
     si: String,
 }
@@ -49,15 +45,14 @@ impl SharedStrings {
             len: 0,
             unique: 0,
             total: 0,
-            cache: HashMap::new(),
-            frozen: false,
+            cache: StringCache::default(),
             si: String::new(),
         }
     }
 
     /// The index `text` already has, if the cache holds it.
     pub(super) fn find(&self, text: &str) -> Option<u32> {
-        self.cache.get(text).copied()
+        self.cache.get(text)
     }
 
     /// `true` if `extra` more bytes of `<si>` elements keep the part below
@@ -91,18 +86,7 @@ impl SharedStrings {
         })?;
         self.len += self.si.len() as u64;
         self.unique += 1;
-        if !self.frozen {
-            // The cache stops at half of the budget, so that freezing it
-            // never starves the structures that cannot freeze.
-            let bytes = text.len() + CACHE_ENTRY_OVERHEAD;
-            if budget.used().saturating_add(bytes) <= budget.limit() / 2
-                && budget.try_reserve(bytes)
-            {
-                self.cache.insert(text.into(), index);
-            } else {
-                self.frozen = true;
-            }
-        }
+        self.cache.insert(text, index, budget);
         Ok(index)
     }
 

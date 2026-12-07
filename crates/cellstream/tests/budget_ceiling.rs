@@ -1,0 +1,114 @@
+//! Spec §10.1 and §10.2: what the Memory Budget accounts is what the Writer
+//! holds. The allocator of this binary keeps the peak of the live memory at
+//! every allocation, each block at its cost in glibc malloc: the bytes asked
+//! plus an 8-byte header, rounded up to 16, at least 32.
+//!
+//! The allocator counts every thread of the test binary: this file has one
+//! test only, so that no other test allocates while it measures.
+#![expect(
+    clippy::unwrap_used,
+    reason = "the helpers of a test crate: a failure is a failing test"
+)]
+
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use cellstream::{CellInput, Format, Value, WriteOptions, Writer};
+
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+static PEAK: AtomicUsize = AtomicUsize::new(0);
+
+/// The size of the block glibc malloc gives for `size` bytes.
+fn block(size: usize) -> usize {
+    (size + 8).next_multiple_of(16).max(32)
+}
+
+/// `System`, with the blocks it holds counted.
+struct Blocks;
+
+impl Blocks {
+    fn grow(size: usize) {
+        let live = LIVE.fetch_add(block(size), Ordering::Relaxed) + block(size);
+        PEAK.fetch_max(live, Ordering::Relaxed);
+    }
+
+    fn shrink(size: usize) {
+        LIVE.fetch_sub(block(size), Ordering::Relaxed);
+    }
+}
+
+// SAFETY: every call goes to `System` unchanged; the counters only observe.
+unsafe impl GlobalAlloc for Blocks {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        // SAFETY: the caller's contract, passed on.
+        let ptr = unsafe { System.alloc(layout) };
+        if !ptr.is_null() {
+            Self::grow(layout.size());
+        }
+        ptr
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: the caller's contract, passed on.
+        unsafe { System.dealloc(ptr, layout) };
+        Self::shrink(layout.size());
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        // SAFETY: the caller's contract, passed on.
+        let new = unsafe { System.realloc(ptr, layout, new_size) };
+        if !new.is_null() {
+            Self::grow(new_size);
+            Self::shrink(layout.size());
+        }
+        new
+    }
+}
+
+#[global_allocator]
+static GLOBAL: Blocks = Blocks;
+
+const MIB: usize = 1024 * 1024;
+
+/// What a Writer holds outside the budget, of fixed size (spec §10.1): the
+/// deflate compressor, the buffers of the sink and of the temporary files.
+const FIXED: usize = MIB;
+
+/// The peak of the live memory while `write` runs, above where it started.
+fn peak(write: impl FnOnce()) -> usize {
+    let start = LIVE.load(Ordering::Relaxed);
+    PEAK.store(start, Ordering::Relaxed);
+    write();
+    PEAK.load(Ordering::Relaxed) - start
+}
+
+/// Writes `rows` rows of 20 distinct Strings with a budget of `budget`.
+fn distinct_strings(format: Format, budget: usize, rows: u32) {
+    let file = tempfile::tempfile().unwrap();
+    let options = WriteOptions::default().memory_budget(budget);
+    let mut writer = Writer::create(file, format, options).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    for row in 0..rows {
+        let texts: Vec<String> = (0..20).map(|column| format!("{row}:{column}")).collect();
+        let cells = (0..)
+            .zip(&texts)
+            .map(|(column, text)| (column, CellInput::new(Value::String(text))));
+        writer.add_row(row, cells, None).unwrap();
+    }
+    writer.finish().unwrap();
+}
+
+#[test]
+fn the_writer_holds_what_the_budget_accounts() {
+    // Spec §10.2: the deduplication cache never goes past half of the
+    // budget, here the only structure that grows.
+    let budget = 16 * MIB;
+    for format in [Format::Xlsx, Format::Xls] {
+        let peak = peak(|| distinct_strings(format, budget, 20_000));
+        assert!(
+            peak <= budget / 2 + FIXED,
+            "{format:?}: {peak} bytes with a cache of at most {}",
+            budget / 2
+        );
+    }
+}
