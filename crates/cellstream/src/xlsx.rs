@@ -19,6 +19,7 @@ use std::cell::Cell;
 use std::fmt::Write as _;
 use std::io::{BufWriter, Write};
 use std::marker::PhantomData;
+use std::mem::take;
 
 pub use self::reader::Reader;
 use self::sst::{SharedStrings, decode_xstring, push_xstring, si_len};
@@ -27,7 +28,7 @@ use crate::cited_sheets::CitedSheets;
 use crate::columns::{check_widths, runs};
 use crate::error::{Poison, column_name};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::merges::{Grid, MergedRanges};
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::number_text::number_text;
@@ -121,6 +122,10 @@ pub struct Writer<W: Write> {
     row: String,
     /// Bytes of `row` reserved in the Memory Budget.
     row_reserved: usize,
+    /// The checked Cells of the row being written, reused across rows.
+    prepared: Vec<(u16, u32, Prepared<'static>)>,
+    /// The capacity of `prepared` in the Memory Budget.
+    prepared_charge: Charge,
     /// The Sheets that Formulas cite (spec §5.2).
     cited: CitedSheets,
     properties: DocumentProperties,
@@ -193,6 +198,8 @@ impl<W: Write> Writer<W> {
             strings: SharedStrings::new(temp_file(&dir)?),
             row: String::new(),
             row_reserved: 0,
+            prepared: Vec::new(),
+            prepared_charge: Charge::default(),
             cited: CitedSheets::default(),
             properties: options.properties,
             poisoned: Poison::default(),
@@ -382,7 +389,7 @@ impl<W: Write> Writer<W> {
         }
         // First pass: check every Cell, change nothing. The date cell formats
         // to add get the indices they will have, in order.
-        let mut prepared: Vec<(u16, u32, Prepared<'a>)> = Vec::new();
+        let mut prepared: Vec<(u16, u32, Prepared<'a>)> = recycled(take(&mut self.prepared));
         let mut new_xfs: Vec<Xf> = Vec::new();
         let mut new_dates: Vec<(StyleId, u16, Xf)> = Vec::new();
         let mut previous: Option<u16> = None;
@@ -432,7 +439,9 @@ impl<W: Write> Writer<W> {
             if matches!(cell, Prepared::Empty) && xf == 0 {
                 continue;
             }
-            prepared.push((column, xf, cell));
+            self.prepared_charge
+                .push(&mut prepared, (column, xf, cell), &mut self.budget)
+                .map_err(|e| e.with_location(at))?;
         }
         if !self.styles.has_room_for(new_xfs.len()) {
             return Err(Error::new(
@@ -444,6 +453,7 @@ impl<W: Write> Writer<W> {
         if !prepared.is_empty() {
             self.commit_row(row, &prepared, &new_dates, location)?;
         }
+        self.prepared = recycled(prepared);
         if let Some(sheet) = self.current.as_mut() {
             sheet.last_row = Some(row);
         }
@@ -790,6 +800,9 @@ mod tests {
         let before = writer.budget.used();
         writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
         assert!(writer.budget.used() > before);
-        assert_eq!(writer.budget.used() - before, writer.row_reserved);
+        assert_eq!(
+            writer.budget.used() - before,
+            writer.row_reserved + writer.prepared_charge.bytes()
+        );
     }
 }

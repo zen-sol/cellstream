@@ -25,6 +25,7 @@ mod summary_information;
 use std::cell::Cell;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
+use std::mem::take;
 
 use self::cell::{CachedResult, FormulaCell, formula_records};
 use self::formula::compile;
@@ -40,7 +41,7 @@ use crate::cfb::{Stream, write_container};
 use crate::cited_sheets::CitedSheets;
 use crate::columns::check_widths;
 use crate::error::{Poison, fit};
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::serial::{date_serial, date_time_serial, duration_serial};
 use crate::sheet_name::check_sheet_name;
@@ -88,6 +89,10 @@ pub struct Writer<W: Write> {
     /// The names of the Sheets cited by formulas, checked at `finish` (spec
     /// §5.2).
     cited: CitedSheets,
+    /// The checked Cells of the row being written, reused across rows.
+    prepared: Vec<PreparedCell<'static>>,
+    /// The capacity of `prepared` in the Memory Budget.
+    prepared_charge: Charge,
     /// The Sheets, one after the other.
     body: BufWriter<TempFile>,
     sheets: Vec<SheetSummary>,
@@ -137,6 +142,8 @@ impl<W: Write> Writer<W> {
             strings: SharedStrings::new(temp_file(&dir)?),
             links: Links::default(),
             cited: CitedSheets::default(),
+            prepared: Vec::new(),
+            prepared_charge: Charge::default(),
             body: BufWriter::new(temp_file(&dir)?),
             sheets: Vec::new(),
             current: None,
@@ -281,6 +288,10 @@ impl<W: Write> Writer<W> {
 
     /// First pass of [`add_row`](Self::add_row): checks every Cell and
     /// compiles the Formulas, changing nothing but the `XTI` they cite.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one loop over the Cells of the row reads best whole"
+    )]
     fn check_row<'a>(
         &mut self,
         row: u32,
@@ -303,7 +314,7 @@ impl<W: Write> Writer<W> {
             );
         }
         // First pass: check every Cell, change nothing.
-        let mut prepared: Vec<PreparedCell<'a>> = Vec::new();
+        let mut prepared: Vec<PreparedCell<'a>> = recycled(take(&mut self.prepared));
         let mut pending: Vec<NewDateXf> = Vec::new();
         let mut previous: Option<u16> = None;
         let mut new_strings = 0;
@@ -358,12 +369,14 @@ impl<W: Write> Writer<W> {
                     .with_location(at));
                 }
             }
-            prepared.push(PreparedCell {
+            let cell = PreparedCell {
                 column,
                 style,
                 date_format,
                 cell,
-            });
+            };
+            self.prepared_charge
+                .push(&mut prepared, cell, &mut self.budget)?;
         }
         // Two Styles can share an XF: count the distinct new XFs.
         let mut new_xfs: Vec<[u8; 20]> = pending.iter().map(|p| p.data).collect();
@@ -419,7 +432,7 @@ impl<W: Write> Writer<W> {
     }
 
     /// Second pass of [`add_row`](Self::add_row): writes a checked row.
-    fn commit_row(&mut self, row: u32, checked: CheckedRow<'_>) -> Result<()> {
+    fn commit_row(&mut self, row: u32, mut checked: CheckedRow<'_>) -> Result<()> {
         for new in checked.new_date_xfs {
             self.styles
                 .add_date_xf(new.style, new.format, new.data, &mut self.budget)?;
@@ -431,7 +444,7 @@ impl<W: Write> Writer<W> {
             style,
             date_format,
             cell,
-        } in checked.cells
+        } in checked.cells.drain(..)
         {
             let XfLookup::Found(xf) = self.styles.xf(style, date_format) else {
                 return Err(Error::new(
@@ -486,6 +499,7 @@ impl<W: Write> Writer<W> {
                 records: vec![record],
             });
         }
+        self.prepared = recycled(checked.cells);
         let sheet = self.current.as_mut().ok_or_else(Error::no_sheet)?;
         sheet.add_row(row, &records, &mut self.body, &mut self.budget)
     }
@@ -830,7 +844,8 @@ mod tests {
         ];
         let error = writer.add_row(0, cells, None).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
-        assert_eq!(writer.budget.used(), used);
+        // The row buffer stays, for the next row.
+        assert_eq!(writer.budget.used(), used + writer.prepared_charge.bytes());
         let records = workbook_records(&writer.finish().unwrap());
         assert!(
             !records
