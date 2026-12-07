@@ -7,13 +7,15 @@
 //!
 //! The reader opens version 3 and 4 containers keeping in RAM the header,
 //! the DIFAT (in the Memory Budget) and one FAT sector at a time; the
-//! directory is read one entry at a time.
+//! directory is read one entry at a time. A stream is read along its chain,
+//! its contiguous sectors with one read.
 #![cfg_attr(
     not(test),
     expect(dead_code, reason = "the reader is used from #523 8.11 R5e")
 )]
 
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::ops::DerefMut;
 
 use crate::memory::{Charge, MemoryBudget};
 use crate::{Error, ErrorKind, Result};
@@ -919,6 +921,46 @@ impl<R: Read + Seek> CompoundFile<R> {
         Ok(entry)
     }
 
+    /// The sector after `sector`, step `step` of a stream chain that must go
+    /// on (spec §9.2).
+    fn next_in_chain(&mut self, sector: u32, step: u64) -> Result<u32> {
+        if step + 1 >= self.sectors {
+            return Err(corrupt("a stream chain has a cycle"));
+        }
+        let next = self.next_sector(sector)?;
+        self.check_in_chain(next)?;
+        Ok(next)
+    }
+
+    /// Spec §9.2: `sector` must be a sector of the file.
+    fn check_in_chain(&self, sector: u32) -> Result<()> {
+        match sector {
+            ENDOFCHAIN => Err(corrupt("a stream chain is shorter than the stream")),
+            0xFFFF_FFFB.. => Err(corrupt(&format!(
+                "a stream chain has the special value {sector:#X}"
+            ))),
+            _ if u64::from(sector) >= self.sectors => Err(corrupt(&format!(
+                "a stream chain has sector {sector}, outside the file"
+            ))),
+            _ => Ok(()),
+        }
+    }
+
+    /// Reads into `buf` from `within` bytes into sector `first`, with one
+    /// read: short, or 0, where the file ends inside a last partial sector.
+    fn read_sectors(&mut self, first: u32, within: u64, buf: &mut [u8]) -> Result<usize> {
+        let offset = ((u64::from(first) + 1) << self.shift) + within;
+        self.source
+            .seek(SeekFrom::Start(offset))
+            .map_err(read_failed)?;
+        loop {
+            match self.source.read(buf) {
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                read => return read.map_err(read_failed),
+            }
+        }
+    }
+
     /// Reads sector `sector` as sector numbers into `ids`.
     fn read_ids(&mut self, sector: u32, ids: &mut [u32]) -> Result<()> {
         let mut bytes = [0_u8; 4 * MAX_IDS_PER_SECTOR];
@@ -932,6 +974,96 @@ impl<R: Read + Seek> CompoundFile<R> {
             *id = u32::from_le_bytes(*chunk);
         }
         Ok(())
+    }
+}
+
+/// A stream in regular sectors, read along its chain in the FAT (spec §9.2).
+/// `F` is the Compound File, borrowed or owned; its errors come out of
+/// [`Read`] carried by [`Error::into_io`].
+pub(crate) struct StreamReader<F> {
+    file: F,
+    entry: StreamEntry,
+    pos: u64,
+    /// `sector` is step `step` of the chain, the sector of `pos` or before.
+    step: u64,
+    sector: u32,
+}
+
+impl<F> StreamReader<F> {
+    pub(crate) fn new(file: F, entry: StreamEntry) -> Self {
+        Self {
+            file,
+            entry,
+            pos: 0,
+            step: 0,
+            sector: entry.start,
+        }
+    }
+}
+
+impl<R: Read + Seek, F: DerefMut<Target = CompoundFile<R>>> StreamReader<F> {
+    fn read_chain(&mut self, buf: &mut [u8]) -> Result<usize> {
+        let left = self.entry.size.saturating_sub(self.pos);
+        let want = usize::try_from(left).map_or(buf.len(), |left| left.min(buf.len()));
+        if want == 0 {
+            return Ok(0);
+        }
+        let file = &mut *self.file;
+        let size = 1_u64 << file.shift;
+        if self.pos >> file.shift < self.step {
+            // Spec §9.2: backwards, the chain is followed again from its start.
+            (self.step, self.sector) = (0, self.entry.start);
+        }
+        if self.step == 0 {
+            file.check_in_chain(self.sector)?;
+        }
+        while self.step < self.pos >> file.shift {
+            self.sector = file.next_in_chain(self.sector, self.step)?;
+            self.step += 1;
+        }
+        // Contiguous sectors are read with one read.
+        let within = self.pos & (size - 1);
+        let (mut last, mut run) = (self.sector, 1);
+        while run * size - within < want as u64 {
+            let next = file.next_in_chain(last, self.step + run - 1)?;
+            if next != last + 1 {
+                break;
+            }
+            (last, run) = (next, run + 1);
+        }
+        let len = usize::try_from(run * size - within).map_or(want, |len| len.min(want));
+        let read = file.read_sectors(self.sector, within, &mut buf[..len])?;
+        if read == 0 {
+            return Err(corrupt("a stream is cut short by the end of the file"));
+        }
+        self.pos += read as u64;
+        let step = (self.pos >> file.shift).min(self.step + run - 1);
+        self.sector += u32::try_from(step - self.step).unwrap_or(0);
+        self.step = step;
+        Ok(read)
+    }
+}
+
+impl<R: Read + Seek, F: DerefMut<Target = CompoundFile<R>>> Read for StreamReader<F> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.read_chain(buf).map_err(Error::into_io)
+    }
+}
+
+impl<F> Seek for StreamReader<F> {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        let pos = match to {
+            SeekFrom::Start(pos) => Some(pos),
+            SeekFrom::End(delta) => self.entry.size.checked_add_signed(delta),
+            SeekFrom::Current(delta) => self.pos.checked_add_signed(delta),
+        };
+        self.pos = pos.ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "seek before the start of the stream",
+            )
+        })?;
+        Ok(self.pos)
     }
 }
 
@@ -1008,11 +1140,11 @@ mod tests {
     use super::*;
 
     /// The byte at `offset` of the test pattern of a stream.
-    fn pattern(seed: u8, offset: u64) -> u8 {
+    pub(super) fn pattern(seed: u8, offset: u64) -> u8 {
         u8::try_from((offset * 31 + u64::from(seed)) % 251).unwrap()
     }
 
-    fn pattern_stream(name: &str, len: u64, seed: u8) -> Stream<'_> {
+    pub(super) fn pattern_stream(name: &str, len: u64, seed: u8) -> Stream<'_> {
         Stream::new(name, len, move |out| {
             let mut buf = vec![0; 64 * 1024];
             let mut offset = 0;
@@ -1046,7 +1178,7 @@ mod tests {
         data
     }
 
-    fn assert_pattern(data: &[u8], len: u64, seed: u8) {
+    pub(super) fn assert_pattern(data: &[u8], len: u64, seed: u8) {
         assert_eq!(data.len() as u64, len);
         for (i, byte) in data.iter().enumerate() {
             assert_eq!(*byte, pattern(seed, i as u64), "byte {i}");
@@ -1635,6 +1767,186 @@ mod reader_tests {
         assert_eq!(tight.used(), tight.limit() - 1000);
     }
 
+    /// The bytes of stream `name` in `bytes`, read to the end.
+    fn read_all(bytes: &[u8], name: &str) -> Result<Vec<u8>> {
+        let mut budget = budget();
+        let mut file = CompoundFile::open(Cursor::new(bytes), &mut budget)?;
+        let entry = file.find_stream(name, &mut budget)?.unwrap();
+        let mut data = Vec::new();
+        StreamReader::new(&mut file, entry)
+            .read_to_end(&mut data)
+            .map_err(|error| Error::carried_by(&error).unwrap())?;
+        Ok(data)
+    }
+
+    // Spec §9.2: a stream is read along its chain in the FAT.
+    #[test]
+    fn reads_a_regular_stream() {
+        use super::tests::{assert_pattern, pattern_stream};
+        for len in [4096, 5000, 100_000] {
+            let mut bytes = Vec::new();
+            write_container(&mut bytes, vec![pattern_stream("Workbook", len, 3)]).unwrap();
+            assert_pattern(&read_all(&bytes, "Workbook").unwrap(), len, 3);
+        }
+    }
+
+    /// A container of the `cfb` crate with streams `A` and `B` of `len`
+    /// pattern bytes (seeds 1 and 2), written alternately in pieces of
+    /// `piece` bytes so that their chains interleave.
+    fn interleaved(version: ::cfb::Version, len: u64, piece: u64) -> Vec<u8> {
+        use super::tests::pattern;
+        let mut file =
+            ::cfb::CompoundFile::create_with_version(version, Cursor::new(Vec::new())).unwrap();
+        file.create_stream("/A").unwrap();
+        file.create_stream("/B").unwrap();
+        for start in (0..len).step_by(usize::try_from(piece).unwrap()) {
+            for (name, seed) in [("/A", 1), ("/B", 2)] {
+                let bytes: Vec<u8> = (start..(start + piece).min(len))
+                    .map(|offset| pattern(seed, offset))
+                    .collect();
+                let mut stream = file.open_stream(name).unwrap();
+                stream.seek(SeekFrom::End(0)).unwrap();
+                stream.write_all(&bytes).unwrap();
+            }
+        }
+        file.into_inner().into_inner()
+    }
+
+    // Spec §9.2: chains that jump, in versions 3 and 4.
+    #[test]
+    fn reads_interleaved_chains() {
+        use super::tests::assert_pattern;
+        for (version, piece) in [(::cfb::Version::V3, 1000), (::cfb::Version::V4, 5000)] {
+            let bytes = interleaved(version, 50_000, piece);
+            assert_pattern(&read_all(&bytes, "A").unwrap(), 50_000, 1);
+            assert_pattern(&read_all(&bytes, "B").unwrap(), 50_000, 2);
+        }
+    }
+
+    // Spec §9.2: seeks forwards and backwards, past the end and not before
+    // the start.
+    #[test]
+    fn seeks_in_a_stream() {
+        use super::tests::pattern;
+        let bytes = interleaved(::cfb::Version::V3, 50_000, 1000);
+        let mut budget = budget();
+        let mut file = CompoundFile::open(Cursor::new(&bytes), &mut budget).unwrap();
+        let entry = file.find_stream("B", &mut budget).unwrap().unwrap();
+        let mut stream = StreamReader::new(&mut file, entry);
+        let mut byte = [0];
+        for (to, at) in [
+            (SeekFrom::Start(30_000), 30_000),
+            (SeekFrom::Current(-20_001), 10_000),
+            (SeekFrom::End(-1), 49_999),
+            (SeekFrom::Start(511), 511),
+            (SeekFrom::Current(-1), 511),
+        ] {
+            assert_eq!(stream.seek(to).unwrap(), at);
+            stream.read_exact(&mut byte).unwrap();
+            assert_eq!(byte[0], pattern(2, at), "{to:?}");
+        }
+        assert_eq!(stream.seek(SeekFrom::End(10)).unwrap(), 50_010);
+        assert_eq!(stream.read(&mut byte).unwrap(), 0);
+        let error = stream.seek(SeekFrom::Current(-50_011)).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    }
+
+    // Spec §9.2: defects of a chain met while reading give Corrupt. In
+    // `simple`, Workbook is in sectors 2 to 11 and the FAT is sector 0.
+    #[test]
+    fn chain_defects_are_corrupt() {
+        let cases: [Case; 9] = [
+            ("start outside", |b| put_u32(b, entry_at(1, 0x74), 500)),
+            ("start free", |b| put_u32(b, entry_at(1, 0x74), FREESECT)),
+            ("start end of chain", |b| {
+                put_u32(b, entry_at(1, 0x74), ENDOFCHAIN);
+            }),
+            ("next outside", |b| put_u32(b, 512 + 4 * 5, 500)),
+            ("next free", |b| put_u32(b, 512 + 4 * 5, FREESECT)),
+            ("next FAT sector", |b| put_u32(b, 512 + 4 * 5, FATSECT)),
+            ("shorter than the size", |b| {
+                put_u32(b, 512 + 4 * 5, ENDOFCHAIN);
+            }),
+            ("size beyond the chain", |b| {
+                put_u32(b, entry_at(1, 0x78), 100_000);
+            }),
+            ("cycle", |b| {
+                put_u32(b, 512 + 4 * 5, 2);
+                put_u32(b, entry_at(1, 0x78), 100_000);
+            }),
+        ];
+        for (why, mutate) in cases {
+            let mut bytes = simple();
+            mutate(&mut bytes);
+            let error = read_all(&bytes, "Workbook").unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{why}: {error}");
+        }
+    }
+
+    // Spec §9.2: the data of a stream in the last partial sector of the
+    // file are read as far as they go; a stream cut by the end of the file
+    // is Corrupt after the bytes that are there.
+    #[test]
+    fn a_last_partial_sector_is_read_as_far_as_it_goes() {
+        use super::tests::{assert_pattern, pattern_stream};
+        let mut bytes = Vec::new();
+        write_container(&mut bytes, vec![pattern_stream("Workbook", 5000, 4)]).unwrap();
+        // The 120 bytes of padding go.
+        bytes.truncate(bytes.len() - 120);
+        assert_pattern(&read_all(&bytes, "Workbook").unwrap(), 5000, 4);
+        // And 200 bytes of the stream.
+        bytes.truncate(bytes.len() - 200);
+        let mut budget = budget();
+        let mut file = CompoundFile::open(Cursor::new(&bytes), &mut budget).unwrap();
+        let entry = file.find_stream("Workbook", &mut budget).unwrap().unwrap();
+        let mut stream = StreamReader::new(&mut file, entry);
+        let mut data = vec![0; 4800];
+        stream.read_exact(&mut data).unwrap();
+        assert_pattern(&data, 4800, 4);
+        let error = stream.read(&mut [0]).unwrap_err();
+        let error = Error::carried_by(&error).unwrap();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+    }
+
+    /// A source that counts its reads.
+    struct Counted<'a> {
+        bytes: Cursor<&'a [u8]>,
+        reads: usize,
+    }
+
+    impl Read for Counted<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            self.reads += 1;
+            self.bytes.read(buf)
+        }
+    }
+
+    impl Seek for Counted<'_> {
+        fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+            self.bytes.seek(to)
+        }
+    }
+
+    // Spec §9.2: the 10 contiguous sectors of `simple` are one read, plus
+    // at most one for the FAT sector.
+    #[test]
+    fn contiguous_sectors_are_one_read() {
+        let bytes = simple();
+        let mut budget = budget();
+        let source = Counted {
+            bytes: Cursor::new(&bytes),
+            reads: 0,
+        };
+        let mut file = CompoundFile::open(source, &mut budget).unwrap();
+        let entry = file.find_stream("Workbook", &mut budget).unwrap().unwrap();
+        let before = file.source.reads;
+        let mut data = vec![0; 5000];
+        StreamReader::new(&mut file, entry)
+            .read_exact(&mut data)
+            .unwrap();
+        assert!(file.source.reads - before <= 2, "{}", file.source.reads);
+    }
+
     /// The Compound Files under `dir`, by their path.
     fn compound_files(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
         for entry in std::fs::read_dir(dir).unwrap() {
@@ -1644,6 +1956,33 @@ mod reader_tests {
             } else if std::fs::read(&path).unwrap().starts_with(&SIGNATURE) {
                 found.push(path);
             }
+        }
+    }
+
+    /// How stream `name` read by us differs from the `cfb` crate: the same
+    /// bytes, or Corrupt where the crate fails.
+    fn compare_stream<R: Read + Seek, S: Read + Seek>(
+        ours: &mut CompoundFile<R>,
+        entry: StreamEntry,
+        oracle: &mut ::cfb::CompoundFile<S>,
+        name: &str,
+    ) -> Option<String> {
+        let mut data = Vec::new();
+        let read = StreamReader::new(ours, entry)
+            .read_to_end(&mut data)
+            .map_err(|error| Error::carried_by(&error).unwrap());
+        let mut expected = Vec::new();
+        let oracle = oracle
+            .open_stream(format!("/{name}"))
+            .and_then(|mut stream| stream.read_to_end(&mut expected));
+        match (read, oracle) {
+            (Ok(_), Ok(_)) if data == expected => None,
+            (Err(error), Err(_)) if error.kind() == ErrorKind::Corrupt => None,
+            (read, oracle) => Some(format!(
+                "{read:?} {} bytes vs {oracle:?} {} bytes",
+                data.len(),
+                expected.len()
+            )),
         }
     }
 
@@ -1670,6 +2009,7 @@ mod reader_tests {
         compound_files(&root, &mut paths);
         assert!(paths.len() > 500, "{}", paths.len());
         let mut differences = Vec::new();
+        let mut read = 0;
         for path in &paths {
             let bytes = std::fs::read(path).unwrap();
             let name = path.file_name().unwrap().to_str().unwrap();
@@ -1677,7 +2017,7 @@ mod reader_tests {
             let ours = CompoundFile::open(Cursor::new(&bytes), &mut budget);
             let oracle = ::cfb::CompoundFile::open(Cursor::new(&bytes));
             match (ours, oracle) {
-                (Ok(mut ours), Ok(oracle)) => {
+                (Ok(mut ours), Ok(mut oracle)) => {
                     for stream in ["Workbook", "Book", "EncryptionInfo"] {
                         let expected = oracle
                             .entry(format!("/{stream}"))
@@ -1689,6 +2029,17 @@ mod reader_tests {
                             .map(|entry| entry.map(|entry| entry.size));
                         if found.as_ref().ok() != Some(&expected) {
                             differences.push(format!("{name} {stream}: {found:?} vs {expected:?}"));
+                        }
+                        // The mini stream is R5d.
+                        if let Ok(Some(entry)) = ours.find_stream(stream, &mut budget)
+                            && entry.size >= MINI_CUTOFF
+                        {
+                            read += 1;
+                            if let Some(difference) =
+                                compare_stream(&mut ours, entry, &mut oracle, stream)
+                            {
+                                differences.push(format!("{name} {stream}: {difference}"));
+                            }
                         }
                     }
                 }
@@ -1714,6 +2065,7 @@ mod reader_tests {
             }
         }
         assert!(differences.is_empty(), "{differences:#?}");
+        assert!(read > 400, "{read} regular streams read");
         let sha512 = paths
             .iter()
             .find(|path| path.ends_with("encryptSHA512.xlsx"))
