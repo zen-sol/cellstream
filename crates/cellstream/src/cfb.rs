@@ -675,6 +675,10 @@ pub(crate) struct CompoundFile<R> {
     entries: u64,
     /// Stream ID of the root of the tree of the children of the root.
     root_child: u32,
+    /// [MS-CFB] 2.2: the first sector of the mini FAT.
+    mini_fat_start: u32,
+    /// [MS-CFB] 2.6.2: the mini stream, the stream of the root.
+    mini_stream: StreamEntry,
     /// The FAT sector held in `fat`, by its index in `difat`.
     fat_index: Option<usize>,
     fat: [u32; MAX_IDS_PER_SECTOR],
@@ -721,6 +725,8 @@ impl<R: Read + Seek> CompoundFile<R> {
             directory_start: u32_at(&header, 0x30),
             entries: 0,
             root_child: NOSTREAM,
+            mini_fat_start: u32_at(&header, 0x3C),
+            mini_stream: StreamEntry { start: 0, size: 0 },
             fat_index: None,
             fat: [FREESECT; MAX_IDS_PER_SECTOR],
         };
@@ -775,18 +781,7 @@ impl<R: Read + Seek> CompoundFile<R> {
             }
             let entry = self.entry(id)?;
             match entry[0x42] {
-                2 if same_name(&entry, name) => {
-                    // [MS-CFB] 2.6.3: version 3 ignores the high DWORD.
-                    let size = if self.shift == 9 {
-                        u64::from(u32_at(&entry, 0x78))
-                    } else {
-                        u64_at(&entry, 0x78)
-                    };
-                    return Ok(Some(StreamEntry {
-                        start: u32_at(&entry, 0x74),
-                        size,
-                    }));
-                }
+                2 if same_name(&entry, name) => return Ok(Some(self.stream_entry(&entry))),
                 // A storage, or a stream with another name.
                 1 | 2 => {}
                 other => {
@@ -881,7 +876,22 @@ impl<R: Read + Seek> CompoundFile<R> {
             return Err(corrupt("the first directory entry is not the root"));
         }
         self.root_child = u32_at(&root, 0x4C);
+        self.mini_stream = self.stream_entry(&root);
         Ok(())
+    }
+
+    /// The starting sector and the size of a directory entry.
+    fn stream_entry(&self, entry: &[u8; 128]) -> StreamEntry {
+        // [MS-CFB] 2.6.3: version 3 ignores the high DWORD.
+        let size = if self.shift == 9 {
+            u64::from(u32_at(entry, 0x78))
+        } else {
+            u64_at(entry, 0x78)
+        };
+        StreamEntry {
+            start: u32_at(entry, 0x74),
+            size,
+        }
     }
 
     /// The sector after `sector` in its chain, from the FAT.
@@ -921,29 +931,118 @@ impl<R: Read + Seek> CompoundFile<R> {
         Ok(entry)
     }
 
+    /// The sectors a chain can use: of the file, or of the mini stream.
+    fn limit(&self, mini: bool) -> u64 {
+        if mini {
+            self.mini_stream.size.div_ceil(MINI_SECTOR)
+        } else {
+            self.sectors
+        }
+    }
+
     /// The sector after `sector`, step `step` of a stream chain that must go
-    /// on (spec §9.2).
-    fn next_in_chain(&mut self, sector: u32, step: u64) -> Result<u32> {
-        if step + 1 >= self.sectors {
+    /// on (spec §9.2), in the mini FAT if `mini`.
+    fn next_in_chain(&mut self, sector: u32, step: u64, mini: bool) -> Result<u32> {
+        if step + 1 >= self.limit(mini) {
             return Err(corrupt("a stream chain has a cycle"));
         }
-        let next = self.next_sector(sector)?;
-        self.check_in_chain(next)?;
+        let next = if mini {
+            self.next_mini_sector(sector)?
+        } else {
+            self.next_sector(sector)?
+        };
+        self.check_in_chain(next, mini)?;
         Ok(next)
     }
 
-    /// Spec §9.2: `sector` must be a sector of the file.
-    fn check_in_chain(&self, sector: u32) -> Result<()> {
+    /// Spec §9.2: `sector` must be a sector of the file, or of the mini
+    /// stream if `mini`.
+    fn check_in_chain(&self, sector: u32, mini: bool) -> Result<()> {
         match sector {
             ENDOFCHAIN => Err(corrupt("a stream chain is shorter than the stream")),
             0xFFFF_FFFB.. => Err(corrupt(&format!(
                 "a stream chain has the special value {sector:#X}"
             ))),
-            _ if u64::from(sector) >= self.sectors => Err(corrupt(&format!(
-                "a stream chain has sector {sector}, outside the file"
+            _ if u64::from(sector) >= self.limit(mini) => Err(corrupt(&format!(
+                "a stream chain has sector {sector}, outside the {}",
+                if mini { "mini stream" } else { "file" }
             ))),
             _ => Ok(()),
         }
+    }
+
+    /// The mini sector after `sector`, from the mini FAT: its entry is read
+    /// on its own along the chain of the mini FAT, so that only one FAT
+    /// sector stays in memory (spec §9.2).
+    fn next_mini_sector(&mut self, sector: u32) -> Result<u32> {
+        let ids = self.ids_per_sector() as u64;
+        let mut location = self.mini_fat_start;
+        self.check_in_chain(location, false)?;
+        for step in 0..u64::from(sector) / ids {
+            location = self.next_in_chain(location, step, false)?;
+        }
+        let mut id = [0; 4];
+        let offset = ((u64::from(location) + 1) << self.shift) + u64::from(sector) % ids * 4;
+        read_at(&mut self.source, offset, &mut id)?;
+        Ok(u32::from_le_bytes(id))
+    }
+
+    /// Reads into `buf` at `pos` of stream `entry`, whose chain is at
+    /// `chain`: in regular sectors, or in mini sectors inside the mini
+    /// stream whose chain is at `mini_stream`. One read of the source per
+    /// call: short, or 0 where the file ends inside a last partial sector.
+    fn read_chain(
+        &mut self,
+        entry: StreamEntry,
+        chain: &mut Chain,
+        mini_stream: Option<&mut Chain>,
+        pos: u64,
+        buf: &mut [u8],
+    ) -> Result<usize> {
+        let left = entry.size.saturating_sub(pos);
+        let want = usize::try_from(left).map_or(buf.len(), |left| left.min(buf.len()));
+        if want == 0 {
+            return Ok(0);
+        }
+        let mini = mini_stream.is_some();
+        let shift = if mini { 6 } else { self.shift };
+        let size = 1_u64 << shift;
+        if pos >> shift < chain.step {
+            // Spec §9.2: backwards, the chain is followed again from its start.
+            *chain = Chain::new(entry.start);
+        }
+        if chain.step == 0 {
+            self.check_in_chain(chain.sector, mini)?;
+        }
+        while chain.step < pos >> shift {
+            chain.sector = self.next_in_chain(chain.sector, chain.step, mini)?;
+            chain.step += 1;
+        }
+        // Contiguous sectors are read with one read.
+        let within = pos & (size - 1);
+        let (mut last, mut run) = (chain.sector, 1);
+        while run * size - within < want as u64 {
+            let next = self.next_in_chain(last, chain.step + run - 1, mini)?;
+            if next != last + 1 {
+                break;
+            }
+            (last, run) = (next, run + 1);
+        }
+        let len = usize::try_from(run * size - within).map_or(want, |len| len.min(want));
+        let read = match mini_stream {
+            Some(at) => {
+                let offset = (u64::from(chain.sector) << shift) + within;
+                self.read_chain(self.mini_stream, at, None, offset, &mut buf[..len])?
+            }
+            None => self.read_sectors(chain.sector, within, &mut buf[..len])?,
+        };
+        if read == 0 {
+            return Err(corrupt("a stream is cut short by the end of its container"));
+        }
+        let step = ((pos + read as u64) >> shift).min(chain.step + run - 1);
+        chain.sector += u32::try_from(step - chain.step).unwrap_or(0);
+        chain.step = step;
+        Ok(read)
     }
 
     /// Reads into `buf` from `within` bytes into sector `first`, with one
@@ -977,76 +1076,63 @@ impl<R: Read + Seek> CompoundFile<R> {
     }
 }
 
-/// A stream in regular sectors, read along its chain in the FAT (spec §9.2).
-/// `F` is the Compound File, borrowed or owned; its errors come out of
-/// [`Read`] carried by [`Error::into_io`].
-pub(crate) struct StreamReader<F> {
-    file: F,
-    entry: StreamEntry,
-    pos: u64,
-    /// `sector` is step `step` of the chain, the sector of `pos` or before.
+/// Where a reader is along a chain: `sector` is step `step` of the chain,
+/// the sector of the position or before.
+#[derive(Debug, Clone, Copy)]
+struct Chain {
     step: u64,
     sector: u32,
 }
 
-impl<F> StreamReader<F> {
-    pub(crate) fn new(file: F, entry: StreamEntry) -> Self {
+impl Chain {
+    fn new(start: u32) -> Self {
         Self {
-            file,
-            entry,
-            pos: 0,
             step: 0,
-            sector: entry.start,
+            sector: start,
         }
     }
 }
 
+/// A stream read along its chain (spec §9.2): in the FAT, or under 4096
+/// bytes in the mini FAT inside the mini stream. `F` is the Compound File,
+/// borrowed or owned; its errors come out of [`Read`] carried by
+/// [`Error::into_io`].
+pub(crate) struct StreamReader<F> {
+    file: F,
+    entry: StreamEntry,
+    pos: u64,
+    chain: Chain,
+    /// The chain of the mini stream, for a stream under 4096 bytes.
+    mini_stream: Option<Chain>,
+}
+
 impl<R: Read + Seek, F: DerefMut<Target = CompoundFile<R>>> StreamReader<F> {
-    fn read_chain(&mut self, buf: &mut [u8]) -> Result<usize> {
-        let left = self.entry.size.saturating_sub(self.pos);
-        let want = usize::try_from(left).map_or(buf.len(), |left| left.min(buf.len()));
-        if want == 0 {
-            return Ok(0);
+    pub(crate) fn new(file: F, entry: StreamEntry) -> Self {
+        let mini_stream = (entry.size < MINI_CUTOFF).then(|| Chain::new(file.mini_stream.start));
+        Self {
+            file,
+            entry,
+            pos: 0,
+            chain: Chain::new(entry.start),
+            mini_stream,
         }
-        let file = &mut *self.file;
-        let size = 1_u64 << file.shift;
-        if self.pos >> file.shift < self.step {
-            // Spec §9.2: backwards, the chain is followed again from its start.
-            (self.step, self.sector) = (0, self.entry.start);
-        }
-        if self.step == 0 {
-            file.check_in_chain(self.sector)?;
-        }
-        while self.step < self.pos >> file.shift {
-            self.sector = file.next_in_chain(self.sector, self.step)?;
-            self.step += 1;
-        }
-        // Contiguous sectors are read with one read.
-        let within = self.pos & (size - 1);
-        let (mut last, mut run) = (self.sector, 1);
-        while run * size - within < want as u64 {
-            let next = file.next_in_chain(last, self.step + run - 1)?;
-            if next != last + 1 {
-                break;
-            }
-            (last, run) = (next, run + 1);
-        }
-        let len = usize::try_from(run * size - within).map_or(want, |len| len.min(want));
-        let read = file.read_sectors(self.sector, within, &mut buf[..len])?;
-        if read == 0 {
-            return Err(corrupt("a stream is cut short by the end of the file"));
-        }
-        self.pos += read as u64;
-        let step = (self.pos >> file.shift).min(self.step + run - 1);
-        self.sector += u32::try_from(step - self.step).unwrap_or(0);
-        self.step = step;
-        Ok(read)
     }
 }
 
 impl<R: Read + Seek, F: DerefMut<Target = CompoundFile<R>>> Read for StreamReader<F> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.read_chain(buf).map_err(Error::into_io)
+        let read = self
+            .file
+            .read_chain(
+                self.entry,
+                &mut self.chain,
+                self.mini_stream.as_mut(),
+                self.pos,
+                buf,
+            )
+            .map_err(Error::into_io)?;
+        self.pos += read as u64;
+        Ok(read)
     }
 }
 
@@ -1790,6 +1876,25 @@ mod reader_tests {
         }
     }
 
+    // Spec §9.2: a stream under 4096 bytes is read along its chain in the
+    // mini FAT, inside the mini stream of the root.
+    #[test]
+    fn reads_a_mini_stream() {
+        use super::tests::{assert_pattern, pattern_stream};
+        let lens = [1, 63, 64, 65, 1000, 4095];
+        let streams = lens
+            .iter()
+            .zip(["A", "B", "C", "D", "E", "F"])
+            .map(|(&len, name)| pattern_stream(name, len, u8::try_from(len % 200).unwrap()))
+            .collect();
+        let mut bytes = Vec::new();
+        write_container(&mut bytes, streams).unwrap();
+        for (len, name) in lens.into_iter().zip(["A", "B", "C", "D", "E", "F"]) {
+            let data = read_all(&bytes, name).unwrap();
+            assert_pattern(&data, len, u8::try_from(len % 200).unwrap());
+        }
+    }
+
     /// A container of the `cfb` crate with streams `A` and `B` of `len`
     /// pattern bytes (seeds 1 and 2), written alternately in pieces of
     /// `piece` bytes so that their chains interleave.
@@ -1816,10 +1921,39 @@ mod reader_tests {
     #[test]
     fn reads_interleaved_chains() {
         use super::tests::assert_pattern;
-        for (version, piece) in [(::cfb::Version::V3, 1000), (::cfb::Version::V4, 5000)] {
-            let bytes = interleaved(version, 50_000, piece);
-            assert_pattern(&read_all(&bytes, "A").unwrap(), 50_000, 1);
-            assert_pattern(&read_all(&bytes, "B").unwrap(), 50_000, 2);
+        for (version, len, piece) in [
+            (::cfb::Version::V3, 50_000, 1000),
+            (::cfb::Version::V4, 50_000, 5000),
+            // Mini chains.
+            (::cfb::Version::V3, 4000, 100),
+            (::cfb::Version::V4, 4000, 100),
+        ] {
+            let bytes = interleaved(version, len, piece);
+            assert_pattern(&read_all(&bytes, "A").unwrap(), len, 1);
+            assert_pattern(&read_all(&bytes, "B").unwrap(), len, 2);
+        }
+    }
+
+    // Spec §9.2: seeks in a mini stream, whose chain and that of the mini
+    // stream are followed again from their start when going back.
+    #[test]
+    fn seeks_in_a_mini_stream() {
+        use super::tests::pattern;
+        let bytes = interleaved(::cfb::Version::V3, 4000, 100);
+        let mut budget = budget();
+        let mut file = CompoundFile::open(Cursor::new(&bytes), &mut budget).unwrap();
+        let entry = file.find_stream("B", &mut budget).unwrap().unwrap();
+        let mut stream = StreamReader::new(&mut file, entry);
+        let mut byte = [0];
+        for (to, at) in [
+            (SeekFrom::Start(3000), 3000),
+            (SeekFrom::Current(-2001), 1000),
+            (SeekFrom::End(-1), 3999),
+            (SeekFrom::Start(63), 63),
+        ] {
+            assert_eq!(stream.seek(to).unwrap(), at);
+            stream.read_exact(&mut byte).unwrap();
+            assert_eq!(byte[0], pattern(2, at), "{to:?}");
         }
     }
 
@@ -1879,6 +2013,53 @@ mod reader_tests {
             let mut bytes = simple();
             mutate(&mut bytes);
             let error = read_all(&bytes, "Workbook").unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{why}: {error}");
+        }
+    }
+
+    /// Sets the mini FAT entry of mini sector `sector` to `next`, in a
+    /// container of the writer whose mini FAT fits one sector.
+    fn put_mini_fat(bytes: &mut [u8], sector: usize, next: u32) {
+        let offset = (u32_at(bytes, 0x3C) as usize + 1) * 512 + 4 * sector;
+        put_u32(bytes, offset, next);
+    }
+
+    // Spec §9.2: defects of a chain in the mini FAT, or of the mini stream,
+    // give Corrupt while reading, with the bounds of the mini stream. The
+    // stream `Small` of 1000 bytes is mini sectors 0 to 15, entry 1.
+    #[test]
+    fn mini_chain_defects_are_corrupt() {
+        let cases: [Case; 12] = [
+            ("start outside", |b| put_u32(b, entry_at(1, 0x74), 16)),
+            ("start free", |b| put_u32(b, entry_at(1, 0x74), FREESECT)),
+            ("next outside", |b| put_mini_fat(b, 5, 16)),
+            ("next free", |b| put_mini_fat(b, 5, FREESECT)),
+            ("shorter than the size", |b| {
+                put_mini_fat(b, 5, ENDOFCHAIN);
+            }),
+            ("size beyond the chain", |b| {
+                put_u32(b, entry_at(1, 0x78), 4000);
+            }),
+            ("cycle", |b| {
+                put_mini_fat(b, 5, 2);
+                put_u32(b, entry_at(1, 0x78), 4000);
+            }),
+            ("mini FAT outside", |b| put_u32(b, 0x3C, 500)),
+            ("mini FAT empty", |b| put_u32(b, 0x3C, ENDOFCHAIN)),
+            ("mini stream outside", |b| {
+                put_u32(b, entry_at(0, 0x74), 500);
+            }),
+            ("mini stream shorter", |b| put_u32(b, entry_at(0, 0x78), 64)),
+            ("mini stream chain shorter", |b| {
+                let start = u32_at(b, entry_at(0, 0x74)) as usize;
+                put_u32(b, 512 + 4 * start, ENDOFCHAIN);
+            }),
+        ];
+        for (why, mutate) in cases {
+            let mut bytes = written(&[("Small", 1000)]);
+            assert_eq!(read_all(&bytes, "Small").unwrap().len(), 1000);
+            mutate(&mut bytes);
+            let error = read_all(&bytes, "Small").unwrap_err();
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{why}: {error}");
         }
     }
@@ -2009,7 +2190,8 @@ mod reader_tests {
         compound_files(&root, &mut paths);
         assert!(paths.len() > 500, "{}", paths.len());
         let mut differences = Vec::new();
-        let mut read = 0;
+        // Streams read, regular and mini.
+        let mut read = [0, 0];
         for path in &paths {
             let bytes = std::fs::read(path).unwrap();
             let name = path.file_name().unwrap().to_str().unwrap();
@@ -2018,7 +2200,13 @@ mod reader_tests {
             let oracle = ::cfb::CompoundFile::open(Cursor::new(&bytes));
             match (ours, oracle) {
                 (Ok(mut ours), Ok(mut oracle)) => {
-                    for stream in ["Workbook", "Book", "EncryptionInfo"] {
+                    for stream in [
+                        "Workbook",
+                        "Book",
+                        "EncryptionInfo",
+                        "\u{5}SummaryInformation",
+                        "\u{5}DocumentSummaryInformation",
+                    ] {
                         let expected = oracle
                             .entry(format!("/{stream}"))
                             .ok()
@@ -2030,11 +2218,8 @@ mod reader_tests {
                         if found.as_ref().ok() != Some(&expected) {
                             differences.push(format!("{name} {stream}: {found:?} vs {expected:?}"));
                         }
-                        // The mini stream is R5d.
-                        if let Ok(Some(entry)) = ours.find_stream(stream, &mut budget)
-                            && entry.size >= MINI_CUTOFF
-                        {
-                            read += 1;
+                        if let Ok(Some(entry)) = ours.find_stream(stream, &mut budget) {
+                            read[usize::from(entry.size < MINI_CUTOFF)] += 1;
                             if let Some(difference) =
                                 compare_stream(&mut ours, entry, &mut oracle, stream)
                             {
@@ -2065,7 +2250,7 @@ mod reader_tests {
             }
         }
         assert!(differences.is_empty(), "{differences:#?}");
-        assert!(read > 400, "{read} regular streams read");
+        assert!(read[0] > 400 && read[1] > 400, "{read:?} streams read");
         let sha512 = paths
             .iter()
             .find(|path| path.ends_with("encryptSHA512.xlsx"))
