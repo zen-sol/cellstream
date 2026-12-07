@@ -39,7 +39,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Memory Budget, con il default e il minimo pubblici (`DEFAULT_MEMORY_BUDGET`, `MIN_MEMORY_BUDGET`) | `memory.rs` |
 | File temporanei (`TempFile`, il disco pieno dei test unitari `with_full_disk`); output su path con file nascosto | `temp.rs`, `output.rs` |
 | Stringhe dei lettori, con spill su disco | `string_store.rs` |
-| Cache di deduplicazione della SST dei Writer xlsx e xls, contata come la tiene malloc (blocchi, tabella che raddoppia) | `string_cache.rs` |
+| Cache di deduplicazione della SST dei Writer xlsx e xls, contata come la tiene malloc (blocchi, tabella che raddoppia); il tetto di 4 MiB di cache e deposito, `MemoryBudget::STRINGS_CAP` in `memory.rs` | `string_cache.rs` |
 | Chiavi in ordine d'inserimento | `insertion_order.rs` |
 
 I file generati (`formula/functions.rs`, `formula/ods_functions.rs`, `number_format/lcids.rs`, `xls/formula/functions.rs`, `ftab.rs`) non si modificano a mano: li scrive `python -I scripts/generate.py`, e `scripts/check` controlla che coincidano con i generatori.

@@ -2,7 +2,7 @@
 //! of xlsx and xls, read by index (spec §10.2).
 //!
 //! The first strings stay in RAM while the budget in use is within half of
-//! the Memory Budget; the next ones spill to two anonymous temporary files,
+//! the Memory Budget and the store within 4 MiB; the next ones spill to two anonymous temporary files,
 //! the bytes of the strings and their end offsets as fixed-width `u64`, so a
 //! read costs a seek.
 
@@ -25,9 +25,10 @@ const SPILLED_END: u64 = 8;
 /// In RAM, contiguous bytes and the end of each string; the capacity of both
 /// buffers is accounted in the Memory Budget, and they grow only while the
 /// budget in use stays within half of it, so the Styles, the shared Formula
-/// masters and the row buffer always find room (spec §10.2). Past that, the
-/// strings spill to temporary files created in `temp_dir` on the first spill
-/// (spec §10.3).
+/// masters and the row buffer always find room, and they stay within
+/// [`MemoryBudget::STRINGS_CAP`], so L costs as much as S (spec §10.2). Past
+/// that, the strings spill to temporary files created in `temp_dir` on the
+/// first spill (spec §10.3).
 #[derive(Debug)]
 pub(crate) struct StringStore {
     text: String,
@@ -97,7 +98,8 @@ impl StringStore {
 
     /// Makes room in RAM for one more string of `len` bytes, accounting the
     /// new capacity: doubled, or exact when doubling would pass half of the
-    /// budget. `false` if even the exact capacity does not fit.
+    /// budget or [`MemoryBudget::STRINGS_CAP`]. `false` if even the exact
+    /// capacity does not fit.
     fn reserve(&mut self, len: usize, budget: &mut MemoryBudget) -> bool {
         let text_need = self.text.len().saturating_add(len);
         let ends_need = self.ends.len().saturating_add(1);
@@ -107,7 +109,11 @@ impl StringStore {
             (text - text_capacity)
                 .saturating_add((ends - ends_capacity).saturating_mul(ENTRY_OVERHEAD))
         };
-        let fits = |bytes: usize| budget.used().saturating_add(bytes) <= budget.limit() / 2;
+        let own = text_capacity.saturating_add(ends_capacity.saturating_mul(ENTRY_OVERHEAD));
+        let fits = |bytes: usize| {
+            budget.used().saturating_add(bytes) <= budget.limit() / 2
+                && own.saturating_add(bytes) <= MemoryBudget::STRINGS_CAP
+        };
 
         let mut text = grown(text_capacity, text_need);
         let mut ends = grown(ends_capacity, ends_need);
@@ -331,6 +337,19 @@ mod tests {
             );
         }
         assert_eq!(store.get(449, &mut budget).unwrap(), text);
+    }
+
+    // Spec §10.2: with a large budget the strings in RAM still stop at
+    // 4 MiB, so reading L costs as much as reading S; the next ones spill.
+    #[test]
+    fn the_strings_in_ram_stop_at_four_mib() {
+        let mut budget = MemoryBudget::new(MemoryBudget::DEFAULT).unwrap();
+        let mut store = StringStore::new(&std::env::temp_dir());
+        for i in 0..5_000 {
+            store.push(&long(i), &mut budget).unwrap();
+            assert!(budget.used() <= 4 << 20, "used {}", budget.used());
+        }
+        assert_eq!(store.get(4_999, &mut budget).unwrap(), long(4_999));
     }
 
     /// A string of 1,000 bytes that names `i`.

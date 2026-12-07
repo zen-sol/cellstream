@@ -13,7 +13,10 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use cellstream::{CellInput, ErrorKind, Format, MIN_MEMORY_BUDGET, Value, WriteOptions, Writer};
+use cellstream::{
+    CellInput, DEFAULT_MEMORY_BUDGET, ErrorKind, Format, MIN_MEMORY_BUDGET, Value, WriteOptions,
+    Writer,
+};
 
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
@@ -137,15 +140,15 @@ fn the_writer_holds_what_the_budget_accounts() {
         );
         assert!(peak <= budget + FIXED, "{format:?}: {peak} bytes");
     }
-    // Spec §10.2: the deduplication cache never goes past half of the
-    // budget, here the only structure that grows.
-    let budget = 16 * MIB;
-    for format in [Format::Xlsx, Format::Xls] {
-        let peak = peak(|| distinct_strings(format, budget, 20_000));
-        assert!(
-            peak <= budget / 2 + FIXED,
-            "{format:?}: {peak} bytes with a cache of at most {}",
-            budget / 2
-        );
+    // Spec §10.2: the deduplication cache, here the only structure that
+    // grows, never goes past half of the budget nor past 4 MiB.
+    for (budget, cache) in [(4 * MIB, 2 * MIB), (DEFAULT_MEMORY_BUDGET, 4 * MIB)] {
+        for format in [Format::Xlsx, Format::Xls] {
+            let peak = peak(|| distinct_strings(format, budget, 20_000));
+            assert!(
+                peak <= cache + FIXED,
+                "{format:?}: {peak} bytes with a cache of at most {cache}"
+            );
+        }
     }
 }
