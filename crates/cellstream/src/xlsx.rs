@@ -356,7 +356,8 @@ impl<W: Write> Writer<W> {
     /// or is subnormal, a date before 1900 or an Error Value xlsx cannot
     /// store, also as a Cached Result; [`ErrorKind::LimitExceeded`] also for a
     /// Formula beyond the limits of Excel (8,192 characters, 64 levels of
-    /// nesting, 255 arguments, text constants of 255 characters).
+    /// nesting, 255 arguments, text constants of 255 characters in an array
+    /// constant).
     pub fn add_row<'a>(
         &mut self,
         row: u32,

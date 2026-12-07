@@ -127,7 +127,8 @@ pub(in crate::xls) struct Compiled {
 /// The errors of [`parse`] and [`Links::xti`];
 /// [`ErrorKind::InvalidValue`] for what xls cannot hold (spec §9.2): a
 /// defined name, an array constant, a subnormal Number;
-/// [`ErrorKind::LimitExceeded`] for a reference beyond 65,536 × 256.
+/// [`ErrorKind::LimitExceeded`] for a reference beyond 65,536 × 256 and a
+/// text constant of more than 255 characters.
 pub(in crate::xls) fn compile(
     text: &str,
     links: &mut Links,
@@ -620,7 +621,7 @@ impl Compiler<'_> {
             // per character when they all fit, as Excel writes it.
             Constant::Text(text) => {
                 let chars = Chars::new(text);
-                // `parse` keeps text constants within 255 units (spec §5.2).
+                // Spec §5.2 (#575 Q3): xls has no `_xlfn._LONGTEXT`.
                 let count = u8::try_from(chars.count).map_err(|_| {
                     Error::new(
                         ErrorKind::LimitExceeded,

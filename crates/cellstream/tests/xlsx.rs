@@ -1016,8 +1016,12 @@ fn formula_errors_are_recoverable() {
     assert_eq!(kind(&format!("{long}1"), Value::Empty), limit);
     let args = |n: usize| format!("=SUM({})", vec!["1"; n].join(","));
     assert_eq!(kind(&args(256), Value::Empty), limit);
+    // #575 Q3: `_xlfn._LONGTEXT` beyond 255, but not in an array constant.
     let text = |n: usize| format!("=\"{}\"", "x".repeat(n));
-    assert_eq!(kind(&text(256), Value::Empty), limit);
+    assert_eq!(
+        kind(&format!("={{{}}}", &text(256)[1..]), Value::Empty),
+        limit
+    );
     let nested = |n: usize| format!("={}1{}", "ABS(".repeat(n), ")".repeat(n));
     assert_eq!(kind(&nested(65), Value::Empty), limit);
     // At the limits the row goes through.
@@ -1025,6 +1029,7 @@ fn formula_errors_are_recoverable() {
         format!("{}1", &long[..long.len() - 2]),
         args(255),
         text(255),
+        text(256),
         nested(64),
     ]) {
         writer
