@@ -4,10 +4,13 @@
 //!
 //! Streaming to a plain [`Write`], one entry at a time (APPNOTE 6.3.10):
 //! every entry but the stored `mimetype` is deflated at the default level
-//! with a data descriptor, every timestamp is 1980-01-01 00:00, and no entry
-//! uses Zip64: the caller asks [`ZipArchive::check_room`] before writing, so
-//! none reaches 4 GiB uncompressed (spec §9.1). Only an archive past 4 GiB
-//! ends with the Zip64 records (APPNOTE 4.4.1.4).
+//! with a data descriptor, every timestamp is 1980-01-01 00:00. An entry
+//! written a piece at a time never uses Zip64: the caller asks
+//! [`ZipArchive::check_room`] before writing, so none reaches 4 GiB
+//! uncompressed (spec §9.1). An entry added whole with
+//! [`ZipArchive::add_deflated_entry`] uses Zip64 only when its sizes do not
+//! fit in 4 bytes (spec §9.3, #523 8.11 R9), and an archive past 4 GiB ends
+//! with the Zip64 records (APPNOTE 4.4.1.4).
 
 use std::io::{self, Read, Write};
 
@@ -17,8 +20,9 @@ use flate2::write::DeflateEncoder;
 
 use crate::{Error, ErrorKind, Location, Result};
 
-/// The most uncompressed bytes in one entry: 4 GiB less one byte, since
-/// `0xFFFF_FFFF` in a size field means Zip64 (APPNOTE 4.4.8, 4.5.3).
+/// The most uncompressed bytes in one entry written a piece at a time: 4 GiB
+/// less one byte, since `0xFFFF_FFFF` in a size field means Zip64 (APPNOTE
+/// 4.4.8, 4.5.3).
 pub(crate) const MAX_ENTRY_LEN: u64 = 0xFFFF_FFFE;
 
 /// A 4-byte field that does not fit: the value is in the Zip64 records
@@ -90,10 +94,12 @@ struct Record {
     method: u16,
     flags: u16,
     crc: u32,
-    compressed: u32,
-    len: u32,
+    compressed: u64,
+    len: u64,
     /// The offset of its local header.
     offset: u64,
+    /// Whether its sizes are in Zip64 extra fields (APPNOTE 4.5.3).
+    zip64: bool,
 }
 
 impl<W: Write> ZipArchive<W> {
@@ -119,7 +125,7 @@ impl<W: Write> ZipArchive<W> {
     /// [`ErrorKind::Io`] if writing fails or `name` is already in the archive.
     pub(crate) fn start_entry(&mut self, name: &str) -> Result<()> {
         let offset = self.start(name)?;
-        let header = local_header(name, DEFLATED, DATA_DESCRIPTOR, 0, 0);
+        let header = local_header(name, DEFLATED, DATA_DESCRIPTOR, 0, 0, false);
         let out = self.plain(name)?;
         out.write_all(&header).map_err(|e| write_error(name, e))?;
         self.data_start = out.len;
@@ -135,6 +141,7 @@ impl<W: Write> ZipArchive<W> {
             compressed: 0,
             len: 0,
             offset,
+            zip64: false,
         });
         self.entry_len = 0;
         self.crc = Hasher::new();
@@ -153,7 +160,7 @@ impl<W: Write> ZipArchive<W> {
         let offset = self.start(name)?;
         let len = u32::try_from(bytes.len()).map_err(|_| too_big(name))?;
         let crc = crc32fast::hash(bytes);
-        let header = local_header(name, STORED, 0, crc, len);
+        let header = local_header(name, STORED, 0, crc, len, false);
         let out = self.plain(name)?;
         out.write_all(&header)
             .and_then(|()| out.write_all(bytes))
@@ -163,27 +170,35 @@ impl<W: Write> ZipArchive<W> {
             method: STORED,
             flags: 0,
             crc,
-            compressed: len,
-            len,
+            compressed: len.into(),
+            len: len.into(),
             offset,
+            zip64: false,
         });
         Ok(())
     }
 
     /// Closes the open entry, if any, and adds the entry `name` holding
-    /// `head` and then the `rest_len` bytes that `rest` holds compressed, a
-    /// [`Deflated`] stream already finished with CRC `rest_crc`.
+    /// `head` and then the `rest_len` bytes that `rest` holds compressed in
+    /// `rest_deflated_len` bytes, a [`Deflated`] stream already finished
+    /// with CRC `rest_crc`.
     ///
     /// `head` ends with a sync flush, an empty stored block that is not the
     /// last (RFC 1951 3.2.3, 3.2.4), so the stream of `rest` follows on a
     /// byte boundary; it starts from an empty window, so it never refers
     /// back to `head`. Nothing is compressed twice (#42).
     ///
+    /// The entry uses Zip64 only when a size does not fit in 4 bytes, in the
+    /// one form that both Excel and LibreOffice read (#523 8.11 R9): sizes 0
+    /// in the local header, its Zip64 extra field with zeros, the sizes in
+    /// 8 bytes in the data descriptor (APPNOTE 4.3.9.2) and in the extra
+    /// field of the central directory. Excel refuses the same entry with
+    /// `0xFFFF_FFFF` as the local sizes.
+    ///
     /// # Errors
     ///
-    /// [`ErrorKind::LimitExceeded`] if the entry would reach 4 GiB
-    /// uncompressed, with nothing written; [`ErrorKind::Io`] as
-    /// [`start_entry`](Self::start_entry), or if reading `rest` fails.
+    /// [`ErrorKind::Io`] as [`start_entry`](Self::start_entry), if reading
+    /// `rest` fails, or if `rest` does not hold `rest_deflated_len` bytes.
     pub(crate) fn add_deflated_entry(
         &mut self,
         name: &str,
@@ -191,17 +206,9 @@ impl<W: Write> ZipArchive<W> {
         mut rest: impl Read,
         rest_crc: &Hasher,
         rest_len: u64,
+        rest_deflated_len: u64,
     ) -> Result<()> {
-        let len = (head.len() as u64)
-            .checked_add(rest_len)
-            .filter(|&len| len <= MAX_ENTRY_LEN)
-            .ok_or_else(|| {
-                Error::new(
-                    ErrorKind::LimitExceeded,
-                    "the part would reach 4 GiB uncompressed, the most without Zip64",
-                )
-                .with_location(part(name))
-            })?;
+        let len = head.len() as u64 + rest_len;
         let mut crc = Hasher::new();
         crc.update(head);
         crc.combine(rest_crc);
@@ -212,8 +219,10 @@ impl<W: Write> ZipArchive<W> {
             .and_then(|()| deflated_head.flush())
             .map_err(|e| write_error(name, e))?;
         let deflated_head = std::mem::take(deflated_head.get_mut());
+        let compressed = deflated_head.len() as u64 + rest_deflated_len;
+        let zip64 = fit_32(len).is_none() || fit_32(compressed).is_none();
         let offset = self.start(name)?;
-        let header = local_header(name, DEFLATED, DATA_DESCRIPTOR, 0, 0);
+        let header = local_header(name, DEFLATED, DATA_DESCRIPTOR, 0, 0, zip64);
         let out = self.plain(name)?;
         let data_start = out.len + header.len() as u64;
         let copied = out
@@ -224,14 +233,19 @@ impl<W: Write> ZipArchive<W> {
             self.sink = Sink::Broken;
             return Err(write_error(name, source));
         }
+        if out.len - data_start != compressed {
+            self.sink = Sink::Broken;
+            return Err(unusable(name, "the deflated part is not as long as said"));
+        }
         let entry = Record {
             name: name.to_owned(),
             method: DEFLATED,
             flags: DATA_DESCRIPTOR,
             crc: crc.finalize(),
-            compressed: fit_32(out.len - data_start).ok_or_else(|| too_big(name))?,
-            len: fit_32(len).ok_or_else(|| too_big(name))?,
+            compressed,
+            len,
             offset,
+            zip64,
         };
         out.write_all(&data_descriptor(&entry))
             .map_err(|e| write_error(name, e))?;
@@ -375,8 +389,11 @@ impl<W: Write> ZipArchive<W> {
             return Err(unusable(name, "an earlier write failed"));
         };
         let mut out = out.finish().map_err(|e| write_error(name, e))?;
-        entry.compressed = fit_32(out.len - self.data_start).ok_or_else(|| too_big(name))?;
-        entry.len = fit_32(self.entry_len).ok_or_else(|| too_big(name))?;
+        entry.compressed = out.len - self.data_start;
+        entry.len = self.entry_len;
+        if fit_32(entry.compressed).is_none() || fit_32(entry.len).is_none() {
+            return Err(too_big(name));
+        }
         entry.crc = self.crc.clone().finalize();
         out.write_all(&data_descriptor(&entry))
             .map_err(|e| write_error(name, e))?;
@@ -416,24 +433,32 @@ impl<W: Write> Deflated<W> {
     }
 }
 
-/// APPNOTE 4.3.9 Data descriptor, with its signature (4.3.9.4).
+/// APPNOTE 4.3.9 Data descriptor, with its signature (4.3.9.4), and its
+/// sizes in 8 bytes for a Zip64 entry (4.3.9.2).
 fn data_descriptor(entry: &Record) -> Vec<u8> {
-    let mut descriptor = Vec::with_capacity(16);
+    let mut descriptor = Vec::with_capacity(24);
     descriptor.extend(0x0807_4b50_u32.to_le_bytes());
     descriptor.extend(entry.crc.to_le_bytes());
-    descriptor.extend(entry.compressed.to_le_bytes());
-    descriptor.extend(entry.len.to_le_bytes());
+    if entry.zip64 {
+        descriptor.extend(entry.compressed.to_le_bytes());
+        descriptor.extend(entry.len.to_le_bytes());
+    } else {
+        descriptor.extend(field_32(entry.compressed).to_le_bytes());
+        descriptor.extend(field_32(entry.len).to_le_bytes());
+    }
     descriptor
 }
 
-/// APPNOTE 4.3.7 Local file header, without extra field.
-fn local_header(name: &str, method: u16, flags: u16, crc: u32, len: u32) -> Vec<u8> {
-    let version = if method == STORED {
-        VERSION_STORED
-    } else {
-        VERSION_DEFLATED
+/// APPNOTE 4.3.7 Local file header: without extra field, or for a Zip64
+/// entry with the Zip64 extra field (4.5.3) holding zeros, as the sizes.
+fn local_header(name: &str, method: u16, flags: u16, crc: u32, len: u32, zip64: bool) -> Vec<u8> {
+    let version = match method {
+        _ if zip64 => VERSION_ZIP64,
+        STORED => VERSION_STORED,
+        _ => VERSION_DEFLATED,
     };
-    let mut header = Vec::with_capacity(30 + name.len());
+    let extra = zip64_extra(if zip64 { &[0; 16] } else { &[] });
+    let mut header = Vec::with_capacity(30 + name.len() + extra.len());
     header.extend(0x0403_4b50_u32.to_le_bytes());
     header.extend(version.to_le_bytes());
     header.extend(flags.to_le_bytes());
@@ -444,22 +469,55 @@ fn local_header(name: &str, method: u16, flags: u16, crc: u32, len: u32) -> Vec<
     header.extend(len.to_le_bytes());
     header.extend(len.to_le_bytes());
     header.extend(name_len(name).to_le_bytes());
-    header.extend(0_u16.to_le_bytes());
+    header.extend(extra_len(&extra).to_le_bytes());
     header.extend(name.as_bytes());
+    header.extend(extra);
     header
 }
 
+/// The Zip64 extended information extra field (APPNOTE 4.5.3) holding
+/// `data`, or nothing for no data.
+fn zip64_extra(data: &[u8]) -> Vec<u8> {
+    if data.is_empty() {
+        return Vec::new();
+    }
+    let mut extra = Vec::with_capacity(4 + data.len());
+    extra.extend(1_u16.to_le_bytes());
+    extra.extend(extra_len(data).to_le_bytes());
+    extra.extend(data);
+    extra
+}
+
+/// The length of an extra field or its data, at most 28 bytes here.
+fn extra_len(extra: &[u8]) -> u16 {
+    u16::try_from(extra.len()).unwrap_or(u16::MAX)
+}
+
 /// APPNOTE 4.3.12 Central directory header, with the Zip64 extra field
-/// (4.5.3) holding only the offset when it does not fit in 4 bytes.
+/// (4.5.3) holding, in this order, the sizes of a Zip64 entry and the offset
+/// when it does not fit in 4 bytes.
 fn central_header(entry: &Record) -> Vec<u8> {
     let offset = fit_32(entry.offset);
-    let version = match (offset, entry.method) {
-        (None, _) => VERSION_ZIP64,
-        (Some(_), STORED) => VERSION_STORED,
-        (Some(_), _) => VERSION_DEFLATED,
+    let mut data = Vec::new();
+    if entry.zip64 {
+        data.extend(entry.len.to_le_bytes());
+        data.extend(entry.compressed.to_le_bytes());
+    }
+    if offset.is_none() {
+        data.extend(entry.offset.to_le_bytes());
+    }
+    let extra = zip64_extra(&data);
+    let (compressed, len) = if entry.zip64 {
+        (FULL_32, FULL_32)
+    } else {
+        (field_32(entry.compressed), field_32(entry.len))
     };
-    let extra_len: u16 = if offset.is_some() { 0 } else { 12 };
-    let mut header = Vec::with_capacity(46 + entry.name.len() + 12);
+    let version = match entry.method {
+        _ if !extra.is_empty() => VERSION_ZIP64,
+        STORED => VERSION_STORED,
+        _ => VERSION_DEFLATED,
+    };
+    let mut header = Vec::with_capacity(46 + entry.name.len() + extra.len());
     header.extend(0x0201_4b50_u32.to_le_bytes());
     header.extend(version.to_le_bytes());
     header.extend(version.to_le_bytes());
@@ -468,19 +526,15 @@ fn central_header(entry: &Record) -> Vec<u8> {
     header.extend(0_u16.to_le_bytes());
     header.extend(DOS_DATE.to_le_bytes());
     header.extend(entry.crc.to_le_bytes());
-    header.extend(entry.compressed.to_le_bytes());
-    header.extend(entry.len.to_le_bytes());
+    header.extend(compressed.to_le_bytes());
+    header.extend(len.to_le_bytes());
     header.extend(name_len(&entry.name).to_le_bytes());
-    header.extend(extra_len.to_le_bytes());
+    header.extend(extra_len(&extra).to_le_bytes());
     // Comment length, disk number start, internal and external attributes.
     header.extend([0; 2 + 2 + 2 + 4]);
     header.extend(offset.unwrap_or(FULL_32).to_le_bytes());
     header.extend(entry.name.as_bytes());
-    if offset.is_none() {
-        header.extend(1_u16.to_le_bytes());
-        header.extend(8_u16.to_le_bytes());
-        header.extend(entry.offset.to_le_bytes());
-    }
+    header.extend(extra);
     header
 }
 
@@ -492,6 +546,11 @@ fn name_len(name: &str) -> u16 {
 /// `n` as a 4-byte field, unless it needs Zip64 (APPNOTE 4.4.1.4).
 fn fit_32(n: u64) -> Option<u32> {
     u32::try_from(n).ok().filter(|&n| n != FULL_32)
+}
+
+/// `n` as a 4-byte field, `0xFFFF_FFFF` if it needs Zip64.
+fn field_32(n: u64) -> u32 {
+    fit_32(n).unwrap_or(FULL_32)
 }
 
 /// The [`Location`] of the part `name`, or none for an empty name.
@@ -611,8 +670,16 @@ mod tests {
         let (deflated, crc) = rest.finish().unwrap();
         let mut zip = ZipArchive::new(Vec::new());
         zip.add_stored_entry("mimetype", b"m").unwrap();
-        zip.add_deflated_entry("a.xml", b"<a>", &deflated[..], &crc, text.len() as u64 + 4)
-            .unwrap();
+        let deflated_len = deflated.len() as u64;
+        zip.add_deflated_entry(
+            "a.xml",
+            b"<a>",
+            &deflated[..],
+            &crc,
+            text.len() as u64 + 4,
+            deflated_len,
+        )
+        .unwrap();
         zip.start_entry("b.xml").unwrap();
         zip.write(b"<b/>").unwrap();
         let entries = read_back(zip.finish().unwrap());
@@ -623,17 +690,81 @@ mod tests {
         assert_eq!(entries[2], ("b.xml".to_owned(), b"<b/>".to_vec()));
     }
 
+    /// The bytes of an archive with only `content.xml`, as if `rest_len`
+    /// bytes were in an empty stream: the sizes are what is checked.
+    fn deflated_only(head: &[u8], rest_len: u64) -> Vec<u8> {
+        let (deflated, crc) = Deflated::new(Vec::new()).finish().unwrap();
+        let mut zip = ZipArchive::new(Vec::new());
+        let deflated_len = deflated.len() as u64;
+        zip.add_deflated_entry(
+            "content.xml",
+            head,
+            &deflated[..],
+            &crc,
+            rest_len,
+            deflated_len,
+        )
+        .unwrap();
+        zip.finish().unwrap()
+    }
+
     #[test]
-    fn deflated_entry_stops_one_byte_before_4_gib() {
+    fn deflated_entry_below_4_gib_has_no_zip64() {
+        let bytes = deflated_only(b"", MAX_ENTRY_LEN);
+        // APPNOTE 4.3.7: version 20, no extra field.
+        assert_eq!(&bytes[4..6], [20, 0]);
+        assert_eq!(&bytes[28..30], [0, 0]);
+        assert!(!bytes.windows(4).any(|w| w == [1, 0, 16, 0]));
+    }
+
+    // #523 8.11 R9: the form that Excel and LibreOffice both read.
+    #[test]
+    fn deflated_entry_of_4_gib_is_zip64() {
+        let len = MAX_ENTRY_LEN + 1;
+        let bytes = deflated_only(b"<", MAX_ENTRY_LEN);
+        let field = |at: usize, n: usize| {
+            let mut buf = [0; 8];
+            buf[..n].copy_from_slice(&bytes[at..at + n]);
+            u64::from_le_bytes(buf)
+        };
+        // APPNOTE 4.3.7: version 45, data descriptor, sizes 0, then the
+        // 11-byte name and the Zip64 extra field (4.5.3) with zeros.
+        assert_eq!(field(4, 2), 45);
+        assert_eq!(field(6, 2), 8);
+        assert_eq!(field(18, 8), 0);
+        assert_eq!(field(28, 2), 20);
+        assert_eq!(field(30 + 11, 4), 0x0010_0001);
+        assert_eq!((field(30 + 11 + 4, 8), field(30 + 11 + 12, 8)), (0, 0));
+        // 4.3.9.2: the data descriptor with 8-byte sizes.
+        let descriptor = bytes
+            .windows(4)
+            .position(|w| w == 0x0807_4b50_u32.to_le_bytes())
+            .unwrap();
+        let compressed = field(descriptor + 8, 8);
+        assert_eq!(compressed, (descriptor - (30 + 11 + 20)) as u64);
+        assert_eq!(field(descriptor + 16, 8), len);
+        // 4.3.12: sizes 0xFFFFFFFF, both in the extra field, uncompressed
+        // first; the offset fits.
+        let central = descriptor + 24;
+        assert_eq!(field(central, 4), 0x0201_4b50);
+        assert_eq!(field(central + 4, 4), 0x002d_002d);
+        assert_eq!(field(central + 20, 8), u64::MAX);
+        assert_eq!(field(central + 30, 2), 20);
+        assert_eq!(field(central + 42, 4), 0);
+        assert_eq!(field(central + 46 + 11, 4), 0x0010_0001);
+        assert_eq!(field(central + 46 + 11 + 4, 8), len);
+        assert_eq!(field(central + 46 + 11 + 12, 8), compressed);
+        assert_eq!(field(central + 46 + 11 + 20, 4), 0x0605_4b50);
+    }
+
+    #[test]
+    fn deflated_entry_shorter_than_said_is_io() {
         let (deflated, crc) = Deflated::new(Vec::new()).finish().unwrap();
         let mut zip = ZipArchive::new(Vec::new());
         let error = zip
-            .add_deflated_entry("content.xml", b"<", &deflated[..], &crc, MAX_ENTRY_LEN)
+            .add_deflated_entry("content.xml", b"", &deflated[..], &crc, 0, 100)
             .unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
-        assert_eq!(error.location().part(), Some("content.xml"));
-        zip.add_deflated_entry("content.xml", b"", &deflated[..], &crc, MAX_ENTRY_LEN)
-            .unwrap();
+        assert_eq!(error.kind(), ErrorKind::Io);
     }
 
     #[test]
