@@ -719,12 +719,83 @@ fn xlsx_spill_and_implicit_intersection() {
     }
 }
 
+// Spec §9.1 (#575 Q3): a text constant beyond 255 UTF-16 units is
+// `_xlfn._LONGTEXT` of chunks of 255, as Excel opens it (`xlpm-probes`),
+// and reads back as the constant.
+#[test]
+fn xlsx_long_text_constants() {
+    let a = "a".repeat(255);
+    let quotes = "\"\"".repeat(255);
+    let a254 = "a".repeat(254);
+    for (text, xlsx) in [
+        (format!("=\"{a}\""), format!("\"{a}\"")),
+        (
+            format!("=\"{a}b\""),
+            format!("_xlfn._LONGTEXT(\"{a}\",\"b\")"),
+        ),
+        (
+            format!("=LEN( \"{a}{a}c\" )"),
+            format!("LEN( _xlfn._LONGTEXT(\"{a}\",\"{a}\",\"c\") )"),
+        ),
+        // A `"` is one unit, written twice.
+        (
+            format!("=\"{quotes}b\""),
+            format!("_xlfn._LONGTEXT(\"{quotes}\",\"b\")"),
+        ),
+        // User decision (575.5): a surrogate pair on the boundary opens the
+        // next chunk, which keeps whole characters.
+        (
+            format!("=\"{a254}😀b\""),
+            format!("_xlfn._LONGTEXT(\"{a254}\",\"😀b\")"),
+        ),
+    ] {
+        let written = super::xlsx_text(&text).unwrap_or_else(|error| panic!("{text:?}: {error}"));
+        assert_eq!(written.text, xlsx, "{text:?}");
+        assert_eq!(from_xlsx(&written.text).as_deref(), Some(text.as_str()));
+    }
+    // A call in the file, so a level of nesting, as `#` and `@`.
+    let nested = |depth: u32, inner: &str| {
+        let depth = depth as usize;
+        format!("={}{inner}{}", "(".repeat(depth), ")".repeat(depth))
+    };
+    let long = format!("\"{a}b\"");
+    let written = super::xlsx_text(&nested(MAX_NESTING - 1, &long)).map(|written| written.text);
+    assert!(from_xlsx(&written.unwrap()).is_some());
+    assert_eq!(
+        super::xlsx_text(&nested(MAX_NESTING, &long))
+            .map(|_| ())
+            .map_err(|e| e.kind()),
+        Err(ErrorKind::LimitExceeded)
+    );
+    assert!(super::xlsx_text(&nested(MAX_NESTING, &format!("\"{a}\""))).is_ok());
+    // User decision (575.5): an array constant cannot hold a call.
+    assert_eq!(
+        super::xlsx_text(&format!("={{\"{a}b\"}}"))
+            .map(|_| ())
+            .map_err(|e| e.kind()),
+        Err(ErrorKind::LimitExceeded)
+    );
+}
+
 // ---- the ods text (spec §9.3) ----
 
 fn ods(text: &str) -> String {
     match super::ods_text(text) {
         Ok(formula) => formula.text,
         Err(error) => panic!("{text:?} should translate: {error}"),
+    }
+}
+
+// Spec §5.2 (#575 Q3): ods has no `_xlfn._LONGTEXT`.
+#[test]
+fn ods_refuses_long_text_constants() {
+    let a = "a".repeat(255);
+    assert_eq!(ods(&format!("=\"{a}\"")), format!("of:=\"{a}\""));
+    for text in [format!("=\"{a}b\""), format!("={{\"{a}b\"}}")] {
+        assert_eq!(
+            super::ods_text(&text).map(|_| ()).map_err(|e| e.kind()),
+            Err(ErrorKind::LimitExceeded)
+        );
     }
 }
 

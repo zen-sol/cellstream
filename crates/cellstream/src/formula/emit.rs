@@ -10,7 +10,10 @@ use super::ast::{
     PrefixOp, Reference, Row, Scope, Sheets,
 };
 use super::scope::{Arguments, Parameters};
-use super::{ANCHOR_ARRAY, Prefix, SINGLE, future_function, ods_function_name};
+use super::{
+    ANCHOR_ARRAY, LONG_TEXT, MAX_TEXT_CONSTANT_UNITS, Prefix, SINGLE, future_function,
+    ods_function_name,
+};
 use crate::number_text::number_text;
 
 /// The prefix of a `LET` or `LAMBDA` parameter in xlsx, as [MS-XLSX] 2.2.2
@@ -103,6 +106,31 @@ impl Dialect {
     fn constant(self, out: &mut String, value: &Constant) {
         match value {
             Constant::Number(number) => out.push_str(&number_text(*number)),
+            // Spec §9.1 (#575 Q3): beyond 255 units, chunks of 255.
+            Constant::Text(text)
+                if self == Self::Xlsx && text.encode_utf16().count() > MAX_TEXT_CONSTANT_UNITS =>
+            {
+                out.push_str(LONG_TEXT);
+                out.push('(');
+                let mut rest = text.as_str();
+                while !rest.is_empty() {
+                    if rest.len() < text.len() {
+                        out.push(',');
+                    }
+                    let mut units = 0;
+                    let end = rest
+                        .char_indices()
+                        .find(|(_, c)| {
+                            units += c.len_utf16();
+                            units > MAX_TEXT_CONSTANT_UNITS
+                        })
+                        .map_or(rest.len(), |(at, _)| at);
+                    let (chunk, after) = rest.split_at(end);
+                    self.constant(out, &Constant::Text(chunk.to_owned()));
+                    rest = after;
+                }
+                out.push(')');
+            }
             Constant::Text(text) => {
                 out.push('"');
                 out.push_str(&text.replace('"', "\"\""));

@@ -306,7 +306,16 @@ impl Parser<'_> {
                 self.depth -= 1;
                 Ok(OperandKind::Paren(Box::new(inner)))
             }
-            Some('"') => Ok(OperandKind::Constant(Constant::Text(self.string()?))),
+            Some('"') => {
+                let text = self.string()?;
+                // Spec §9.1 (#575 Q3): `_xlfn._LONGTEXT` in the file beyond
+                // 255 units, so one level of nesting.
+                if super::is_long_text(&text) {
+                    self.enter()?;
+                    self.depth -= 1;
+                }
+                Ok(OperandKind::Constant(Constant::Text(text)))
+            }
             Some('{') => self.array(),
             Some('#') => match self.error_code() {
                 Some(code) => Ok(OperandKind::Constant(Constant::Error(code))),

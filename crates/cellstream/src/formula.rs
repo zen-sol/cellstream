@@ -98,7 +98,7 @@ const MAX_ARGUMENTS: usize = 255;
 /// [`ErrorKind::InvalidValue`] for text outside the grammar, a reference to
 /// another Workbook or a structured reference; [`ErrorKind::LimitExceeded`]
 /// beyond the limits of Excel: 8,192 characters, 64 levels of nesting, 255
-/// arguments, text constants of 255 characters.
+/// arguments, text constants of 255 characters in an array constant.
 pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
     walk(&formula.expr, &mut |kind| match kind {
@@ -135,7 +135,10 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
         }
     };
     walk(&formula.expr, &mut |kind| match kind {
-        OperandKind::Constant(constant) => getting_data(constant),
+        // Spec §5.2 (#575 Q3): ods has no `_xlfn._LONGTEXT`.
+        OperandKind::Constant(constant) => {
+            getting_data(constant).and_then(|()| refuse_long_text(constant))
+        }
         OperandKind::Array(rows) => rows.iter().flatten().try_for_each(getting_data),
         // Spec §5.2 (#575 Q2).
         OperandKind::Spill(_) | OperandKind::Single(_) => Err(Error::new(
@@ -157,8 +160,9 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
 ///
 /// [`ErrorKind::InvalidValue`] for text outside the grammar, a reference to
 /// another Workbook or a structured reference; [`ErrorKind::LimitExceeded`]
-/// beyond 8,192 characters, 64 levels of nesting or for a text constant of
-/// more than 255 characters.
+/// beyond 8,192 characters, 64 levels of nesting (a text constant of more
+/// than 255 characters counts one) or for a text constant of more than 255
+/// characters in an array constant.
 pub(crate) fn parse(text: &str) -> Result<Formula> {
     // Spec §5.2: checked before parsing, so the tree never grows with a
     // longer text, whatever the File Format.
@@ -704,26 +708,29 @@ pub(crate) fn cited_sheets(formula: &Formula) -> Vec<String> {
 }
 
 /// The limits every File Format shares (spec §5.2): text constants of at
-/// most 255 characters.
+/// most 255 characters in an array constant, which cannot hold
+/// `_xlfn._LONGTEXT` (#575 575.5).
 fn check_common(formula: &Formula) -> Result<()> {
-    let long = |text: &str| text.encode_utf16().count() > MAX_TEXT_CONSTANT_UNITS;
-    walk(&formula.expr, &mut |kind| {
-        let too_long = match kind {
-            OperandKind::Constant(Constant::Text(text)) => long(text),
-            OperandKind::Array(rows) => rows
-                .iter()
-                .flatten()
-                .any(|value| matches!(value, Constant::Text(text) if long(text))),
-            _ => false,
-        };
-        if too_long {
-            return Err(Error::new(
-                ErrorKind::LimitExceeded,
-                "text constant longer than the 255 characters a formula allows",
-            ));
-        }
-        Ok(())
+    walk(&formula.expr, &mut |kind| match kind {
+        OperandKind::Array(rows) => rows.iter().flatten().try_for_each(refuse_long_text),
+        _ => Ok(()),
     })
+}
+
+/// [`ErrorKind::LimitExceeded`] for a text constant of more than 255
+/// characters where `_xlfn._LONGTEXT` cannot hold it (spec §5.2, #575 Q3).
+fn refuse_long_text(constant: &Constant) -> Result<()> {
+    match constant {
+        Constant::Text(text) if is_long_text(text) => Err(Error::new(
+            ErrorKind::LimitExceeded,
+            "text constant longer than the 255 characters a formula allows",
+        )),
+        _ => Ok(()),
+    }
+}
+
+fn is_long_text(text: &str) -> bool {
+    text.encode_utf16().count() > MAX_TEXT_CONSTANT_UNITS
 }
 
 /// Calls `visit` on every operand of `expr`, depth first, also inside `@`
