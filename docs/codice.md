@@ -66,6 +66,14 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Hook dei test (feature `test-hooks`) | `internal.rs` |
 | Test PHP: un PHP a parte con l'estensione (`RunsPhp::php`), le fixture e un ods costruito nel test (`Workbooks::fixture`, `Workbooks::ods`) | `tests/RunsPhp.php`, `tests/Workbooks.php` |
 
+## Fuzzing (`fuzz/`)
+
+| Tema | Dove |
+|---|---|
+| Allocatore contatore (blocchi di glibc, come `tests/budget_ceiling.rs`), budget minimo più 4 MiB, lettura di tutto il Workbook toccando ogni Value (`check`) | `src/lib.rs` |
+| Un target per lettore; quello csv sceglie le CsvOptions dal primo byte | `fuzz_targets/csv.rs` |
+| Build e corse in WSL (`~/cellstream-fuzz`), semi dalle fixture e da `corpus/files/` per estensione | `scripts/fuzz build`, `scripts/fuzz run TARGET [ARG...]` |
+
 ## Test (`crates/cellstream/tests/common`)
 
 | Tema | Dove |

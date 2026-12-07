@@ -1,0 +1,7 @@
+# The fuzzer's corpus, its crashes and the seeds stay out of git (spec §12):
+# only the minimal file of a crash is committed, with its regression test.
+/target/
+/corpus/
+/artifacts/
+/coverage/
+/seeds/
