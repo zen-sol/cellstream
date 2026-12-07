@@ -6,8 +6,8 @@
 //! Continue records is known at any time without a second pass: the same
 //! [`Packer`] that writes the records counts them while strings are added.
 //! Deduplication uses a cache of whole strings counted in the Memory
-//! Budget up to half of it; then the cache freezes and new strings are
-//! appended even if repeated (spec §10.2).
+//! Budget up to half of it and at most 4 MiB; then the cache freezes and
+//! new strings are appended even if repeated (spec §10.2).
 
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 

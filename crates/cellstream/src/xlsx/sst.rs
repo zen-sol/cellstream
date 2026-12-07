@@ -4,7 +4,7 @@
 //! Each new string is appended to an anonymous temporary file as a complete
 //! `<si>` element and copied into `xl/sharedStrings.xml` at `finish()`.
 //! Deduplication uses a cache of whole strings counted in the Memory Budget
-//! up to half of it; then the cache freezes and new strings are appended
+//! up to half of it and at most 4 MiB; then the cache freezes and new strings are appended
 //! even if repeated.
 
 use std::borrow::Cow;

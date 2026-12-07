@@ -28,6 +28,10 @@ impl MemoryBudget {
     /// [`MIN_MEMORY_BUDGET`].
     pub(crate) const MIN: usize = MIN_MEMORY_BUDGET;
 
+    /// The most the string store of a Reader or the deduplication cache of
+    /// a Writer holds on its own, whatever the budget (spec §10.2).
+    pub(crate) const STRINGS_CAP: usize = 4 * 1024 * 1024;
+
     /// A budget of `limit` bytes, nothing in use.
     ///
     /// # Errors
