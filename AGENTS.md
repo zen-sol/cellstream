@@ -14,7 +14,7 @@ Si implementa solo dalle specifiche pubbliche ([ADR 0001](docs/adr/0001-clean-ro
 - [docs/adr/](docs/adr/): le decisioni architetturali.
 - [crates/cellstream/tests/files/excel/](crates/cellstream/tests/files/excel/README.md): le fixture salvate da Excel desktop e i fatti ricavati; in [libreoffice/](crates/cellstream/tests/files/libreoffice/README.md) le stesse xlsx convertite in ods da LibreOffice.
 - [CONTRIBUTING.md](CONTRIBUTING.md): regole su codice, commit e SemVer. Da leggere prima di scrivere codice.
-- `.specs/` nel clone principale: il testo delle specifiche pubbliche citate (ECMA-376, ODF 1.4 con i suoi schemi RelaxNG, dove `ODF-1.4-3.txt` è la Parte 3, [MS-*]), con la revisione nella prima riga; una sezione si trova con `grep -n "^2\.4\.265 " .specs/MS-XLS.txt`. Per citare si cerca qui prima di scaricare; se manca un file, `python scripts/fetch_specs.py`.
+- `.specs/` nel clone principale: il testo delle specifiche pubbliche citate (ECMA-376, ODF 1.4 con i suoi schemi RelaxNG, dove `ODF-1.4-3.txt` è la Parte 3, [MS-*], APPNOTE dello ZIP, RFC 1951), con la revisione nella prima riga; una sezione si trova con `grep -n "^2\.4\.265 " .specs/MS-XLS.txt`. Per citare si cerca qui prima di scaricare; se manca un file, `python scripts/fetch_specs.py`.
 
 ## File `.rs`
 
