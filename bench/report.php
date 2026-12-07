@@ -68,7 +68,7 @@ foreach (['csv', 'xlsx', 'ods', 'xls'] as $format) {
                 'L', 'empty-styled', 'full', 'full-3' => 'S',
                 'pool-L' => 'pool-S',
                 'styled-L' => 'styled-S',
-                'wide-2K' => 'wide-1K',
+                'wide-5K' => 'wide-1K',
                 default => null,
             };
             if ($small !== null) {
