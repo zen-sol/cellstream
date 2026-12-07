@@ -150,6 +150,42 @@ impl Charge {
         buffer.push_str(piece);
         Ok(())
     }
+
+    /// Pushes `item` to `buffer`, whose capacity this charge holds: the
+    /// capacity grows by doubling, and is accounted before it grows. A
+    /// charge above the capacity (a buffer dropped by an error) is used
+    /// first.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the grown capacity does not
+    /// fit; `buffer` is left as it was.
+    pub(crate) fn push<T>(
+        &mut self,
+        buffer: &mut Vec<T>,
+        item: T,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        if buffer.len() == buffer.capacity() {
+            let capacity = grown(buffer.capacity(), buffer.len().saturating_add(1));
+            let bytes = capacity.saturating_mul(size_of::<T>());
+            if bytes > self.0 {
+                self.add(budget, bytes - self.0)?;
+            }
+            buffer.reserve_exact(capacity - buffer.len());
+        }
+        buffer.push(item);
+        Ok(())
+    }
+}
+
+/// `buffer` emptied, with its allocation kept for elements of the same size
+/// and another lifetime: the row buffer of a Writer, reused across rows
+/// whose Cells borrow from each call, so that wide rows do not allocate
+/// and free a large block per row, which fragments the heap of glibc.
+pub(crate) fn recycled<T, U>(buffer: Vec<T>) -> Vec<U> {
+    // In-place collection keeps the allocation of `buffer`.
+    buffer.into_iter().filter_map(|_| None).collect()
 }
 
 /// The capacity for `need` elements: `capacity` if it is enough, otherwise

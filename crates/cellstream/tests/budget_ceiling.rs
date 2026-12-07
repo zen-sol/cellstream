@@ -13,7 +13,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use cellstream::{CellInput, Format, Value, WriteOptions, Writer};
+use cellstream::{CellInput, ErrorKind, Format, MIN_MEMORY_BUDGET, Value, WriteOptions, Writer};
 
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
@@ -98,8 +98,45 @@ fn distinct_strings(format: Format, budget: usize, rows: u32) {
     writer.finish().unwrap();
 }
 
+/// Writes 4 rows of `columns` Numbers with a budget of `budget`; gives the
+/// kind of the error that stopped it, if any.
+fn wide_rows(format: Format, budget: usize, columns: u16) -> Option<ErrorKind> {
+    let file = tempfile::tempfile().unwrap();
+    let options = WriteOptions::default().memory_budget(budget);
+    let mut writer = Writer::create(file, format, options).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    for row in 0..4 {
+        let cells = (0..columns).map(|column| {
+            (
+                column,
+                CellInput::new(Value::Number(f64::from(column) + 0.5)),
+            )
+        });
+        if let Err(error) = writer.add_row(row, cells, None) {
+            return Some(error.kind());
+        }
+    }
+    writer.finish().err().map(|error| error.kind())
+}
+
 #[test]
 fn the_writer_holds_what_the_budget_accounts() {
+    // Spec §10.1: the row buffer is in the budget, so a row as wide as the
+    // grid either fits the smallest budget or stops the Writer.
+    let budget = MIN_MEMORY_BUDGET;
+    for (format, columns) in [
+        (Format::Xlsx, 16_384),
+        (Format::Ods, 16_384),
+        (Format::Xls, 256),
+    ] {
+        let mut error = None;
+        let peak = peak(|| error = wide_rows(format, budget, columns));
+        assert!(
+            matches!(error, None | Some(ErrorKind::MemoryBudgetExceeded)),
+            "{format:?}: {error:?}"
+        );
+        assert!(peak <= budget + FIXED, "{format:?}: {peak} bytes");
+    }
     // Spec §10.2: the deduplication cache never goes past half of the
     // budget, here the only structure that grows.
     let budget = 16 * MIB;

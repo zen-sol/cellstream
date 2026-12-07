@@ -10,13 +10,14 @@ use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
+use std::mem::take;
 
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{DEFAULT_PIXELS, check_widths, runs};
 use crate::error::Poison;
 use crate::formula::{self, WrittenFormula};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::merges::{Grid, MergedRanges};
 use crate::number_format::ods::{data_style, default_style};
 use crate::number_text::number_text;
@@ -118,6 +119,10 @@ pub struct Writer<W: Write> {
     row: String,
     /// Bytes of `row` reserved in the Memory Budget.
     row_reserved: usize,
+    /// The checked Cells of the row being written, reused across rows.
+    prepared: Vec<(u16, CellName, Ready)>,
+    /// The capacity of `prepared` in the Memory Budget.
+    prepared_charge: Charge,
     fidelity: StyleFidelity,
     /// The registered Styles: [`StyleId`] `n` is the automatic style `cen`.
     registry: StyleRegistry,
@@ -216,6 +221,8 @@ impl<W: Write> Writer<W> {
             current: None,
             row: String::new(),
             row_reserved: 0,
+            prepared: Vec::new(),
+            prepared_charge: Charge::default(),
             fidelity: options.style_fidelity,
             registry,
             cell_styles: vec![CellStyle::default()],
@@ -507,7 +514,7 @@ impl<W: Write> Writer<W> {
             )
             .any(|range| range.last_row() >= row);
         // First pass: check every Cell, change nothing.
-        let mut prepared: Vec<(u16, CellName, Ready)> = Vec::new();
+        let mut prepared = recycled(take(&mut self.prepared));
         let mut previous: Option<u16> = None;
         for (column, input) in cells {
             let at = location.clone().with_column(column);
@@ -546,7 +553,8 @@ impl<W: Write> Writer<W> {
                 || !matches!(cell.value, Prepared::Empty)
                 || style != StyleId::DEFAULT
             {
-                prepared.push((column, name, cell));
+                self.prepared_charge
+                    .push(&mut prepared, (column, name, cell), &mut self.budget)?;
             }
         }
         // Spec §5.2: the Sheets the Formulas cite, checked at `finish`.
@@ -577,6 +585,7 @@ impl<W: Write> Writer<W> {
                 }
             })?;
         }
+        self.prepared = recycled(prepared);
         if let Some(sheet) = self.current.as_mut() {
             sheet.last_row = Some(row);
             if write {
