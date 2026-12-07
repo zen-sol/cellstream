@@ -267,6 +267,39 @@ final class WriterTest extends TestCase
         self::assertSame("2024-03-10 14:30:15.25,2024-03-10 00:00:00\r\n", file_get_contents($path));
     }
 
+    public function testTheWallTimeIsTheStateOfTheDateNotItsFormat(): void
+    {
+        // Spec §7.1 (#523 8.11 R8, user decision): the wall time is read
+        // from the object, after modify, setTimestamp and setTimezone too,
+        // and a subclass that overrides format() does not change it.
+        $date = new \DateTime('2024-03-10 23:30:00.5', new \DateTimeZone('UTC'));
+        $date->modify('+1 hour');
+        $moved = (new \DateTimeImmutable('@1710000000'))->setTimezone(new \DateTimeZone('Asia/Tokyo'));
+        $stamped = (new \DateTime('now', new \DateTimeZone('Europe/Rome')))->setTimestamp(1700000000);
+        $lying = new class ('2024-03-10 14:30') extends \DateTimeImmutable {
+            public function format(string $format): string
+            {
+                return '1999-01-01 00:00:00.000000';
+            }
+        };
+        $path = self::temporary('csv');
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow([$date, $moved, $stamped, $lying]);
+        $writer->close();
+
+        self::assertSame(
+            "2024-03-11 00:30:00.5,2024-03-10 01:00:00,2023-11-14 23:13:20,2024-03-10 14:30:00\r\n",
+            file_get_contents($path),
+        );
+    }
+
+    public function testADateNotInitializedByItsConstructorIsTheErrorOfPhp(): void
+    {
+        $sheet = $this->sheet();
+        $this->expectException(\DateObjectError::class);
+        $sheet->addRow([(new \ReflectionClass(\DateTimeImmutable::class))->newInstanceWithoutConstructor()]);
+    }
+
     /** @return iterable<string, array{int, string}> */
     public static function yearsWithoutADateTime(): iterable
     {
