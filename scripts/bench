@@ -7,10 +7,11 @@
 #   scripts/bench                 the checks
 #   scripts/bench memory [--only=REGEX]
 #                                 the memory runner, bench/memory.php, into
-#                                 bench/results/<date>-<commit>.jsonl
+#                                 bench/results/<date>T<time>-<commit>.jsonl
+#                                 (UTC, so that the names sort as the runs)
 #   scripts/bench time [--only=REGEX]
-#                                 the time runner, bench/time.php, into the
-#                                 same file
+#                                 the time runner, bench/time.php, into a
+#                                 file named the same way
 #   scripts/bench report [FILE...]
 #                                 bench/report.php: the JSONL files (by
 #                                 default every bench/results/*.jsonl)
@@ -68,7 +69,7 @@ if [ "${1:-}" = memory ] || [ "${1:-}" = time ]; then
   runner=$1.php
   shift
   # The commit from Windows, where the copy has no .git.
-  out=results/$(date -u +%F)-${BENCH_COMMIT:-$(git rev-parse --short HEAD)}.jsonl
+  out=results/$(date -u +%FT%H%M%S)-${BENCH_COMMIT:-$(git rev-parse --short HEAD)}.jsonl
   mkdir -p results
   exec php8.3 "$runner" --extension="$extension" --out="$out" "$@"
 fi
