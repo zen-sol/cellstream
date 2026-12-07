@@ -16,6 +16,7 @@ exclude = ["tests/", "examples/"]
 zlib-rs = ["flate2/zlib-rs"]
 
 [dependencies]
+crc32fast = "1"
 encoding_rs = "0.8"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 quick-xml = { version = "0.42", default-features = false, features = ["encoding"] }

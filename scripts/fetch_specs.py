@@ -64,6 +64,12 @@ ODF_DOCS = {
     "ODF-1.4-schema": "schemas/OpenDocument-v1.4-schema.rng",
     "ODF-1.4-manifest-schema": "schemas/OpenDocument-v1.4-manifest-schema.rng",
 }
+# Plain-text specifications, kept with each line's leading blanks removed so
+# that `grep -n "^4\.3\.7 "` finds a section like the others.
+TEXT_DOCS = {
+    "APPNOTE": "https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT",
+    "RFC1951": "https://www.rfc-editor.org/rfc/rfc1951.txt",
+}
 
 
 def fetch(url):
@@ -187,7 +193,7 @@ def pdf_text(data):
 
 def main(args):
     refresh = "--refresh" in args
-    known = list(MS_DOCS) + list(ECMA_DOCS) + list(ODF_DOCS)
+    known = list(MS_DOCS) + list(ECMA_DOCS) + list(ODF_DOCS) + list(TEXT_DOCS)
     names = [a for a in args if not a.startswith("--")] or known
     unknown = [n for n in names if n not in known]
     if unknown:
@@ -205,6 +211,11 @@ def main(args):
                 revision, url = latest_ms_docx(name)
                 head = f"[{name}] revision {revision}, {url}"
                 text = docx_text(fetch(url))
+            elif name in TEXT_DOCS:
+                url = TEXT_DOCS[name]
+                head = f"[{name}] {url}"
+                lines = fetch(url).decode("utf8", "replace").splitlines()
+                text = "\n".join(line.lstrip() for line in lines) + "\n"
             elif name in ODF_DOCS:
                 url = f"{ODF_BASE}/{ODF_DOCS[name]}"
                 head = f"[{name}] OpenDocument v1.4 OASIS Standard, {url}"
