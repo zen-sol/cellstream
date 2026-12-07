@@ -1,0 +1,5 @@
+# cargo-fuzz needs a nightly: the one of the day 1.100.0 came out, moved
+# together with the stable of ../rust-toolchain.toml (spec §12).
+[toolchain]
+channel = "nightly-2026-11-12"
+profile = "minimal"

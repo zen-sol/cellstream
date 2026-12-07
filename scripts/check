@@ -3,7 +3,8 @@
 # the hook's cases, the generated files (scripts/generate.py), the
 # constants copied in several files (scripts/duplicate_consts.py), the ods
 # written against the ODF schema (scripts/validate_ods.py), the
-# PHP Binding (scripts/php, in WSL) and bench/ (scripts/bench, in WSL).
+# PHP Binding (scripts/php, in WSL), bench/ (scripts/bench, in WSL) and
+# the build of the fuzz targets (scripts/fuzz build, in WSL).
 #
 #   scripts/check                  every check, in the order of the CI
 #   scripts/check test [ARGS...]   clippy as in the CI, then only
@@ -117,6 +118,14 @@ if [ -n "$(git diff --name-only "$base" -- "${php_paths[@]}")" ] ||
   step php scripts/php
 else
   echo "skip php (no change to the Core or the Binding)"
+fi
+# The fuzz targets build against the Core (spec §12).
+fuzz_paths=(crates/cellstream/ Cargo.toml Cargo.lock fuzz/ scripts/fuzz)
+if [ -n "$(git diff --name-only "$base" -- "${fuzz_paths[@]}")" ] ||
+  [ -n "$(git ls-files --others --exclude-standard -- "${fuzz_paths[@]}")" ]; then
+  step fuzz scripts/fuzz build
+else
+  echo "skip fuzz (no change to the Core or to fuzz/)"
 fi
 bench_paths=(bench/ scripts/bench)
 if [ -n "$(git diff --name-only "$base" -- "${bench_paths[@]}")" ] ||

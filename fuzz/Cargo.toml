@@ -1,0 +1,24 @@
+[package]
+name = "cellstream-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+cellstream = { path = "../crates/cellstream" }
+libfuzzer-sys = "0.4"
+
+# Outside the workspace of the repository (spec §14): it builds only with the
+# nightly of rust-toolchain.toml.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "csv"
+path = "fuzz_targets/csv.rs"
+test = false
+doc = false
+bench = false

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# The fuzz targets of fuzz/ with cargo-fuzz and the nightly of
+# fuzz/rust-toolchain.toml (spec §12):
+#
+#   scripts/fuzz build                 cargo fuzz build of every target
+#   scripts/fuzz run TARGET [ARG...]   TARGET with -timeout=10 and the ARGs
+#                                      of libFuzzer, e.g. -max_total_time=3600
+#
+# From Git Bash on Windows it copies the working tree with rsync (untracked
+# files included, what .gitignore ignores left out) and corpus/files/ to
+# ~/cellstream-fuzz in Ubuntu 24.04 under WSL2 and runs there; the corpus of
+# the fuzzer (fuzz/corpus/TARGET) and its crashes (fuzz/artifacts/TARGET)
+# stay there, out of git. A run seeds with the fixtures and the files of
+# corpus/files/ whose extension is TARGET, in fuzz/seeds/TARGET.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ "$(uname -s)" != Linux ]; then
+  # shellcheck disable=SC2016 # expanded by the bash inside WSL
+  linux='
+    set -eu
+    src=$(wslpath "$1")
+    shift
+    mkdir -p cellstream-fuzz/corpus/files
+    rsync -a --delete --exclude=/.git --exclude=/corpus \
+      --filter=":- .gitignore" "$src/" cellstream-fuzz/
+    [ ! -d "$src/corpus/files" ] ||
+      rsync -a --delete "$src/corpus/files/" cellstream-fuzz/corpus/files/
+    cd cellstream-fuzz
+    exec scripts/fuzz "$@"
+  '
+  MSYS_NO_PATHCONV=1 exec wsl.exe -d Ubuntu-24.04 --cd '~' \
+    --exec bash -lc "$linux" _ "$(pwd -W)" "$@"
+fi
+
+# In fuzz/, so that rustup takes the nightly of its rust-toolchain.toml.
+cd fuzz
+case "${1:-}" in
+build)
+  cargo fuzz build
+  ;;
+run)
+  target=${2:?usage: scripts/fuzz run TARGET [ARG...]}
+  shift 2
+  rm -rf "seeds/$target"
+  mkdir -p "seeds/$target" "corpus/$target"
+  # Files of the same name in two folders are both kept.
+  find ../crates/cellstream/tests/files ../corpus/files -type f -iname "*.$target" \
+    -exec cp --backup=numbered -t "seeds/$target" {} +
+  cargo fuzz run "$target" "corpus/$target" "seeds/$target" -- -timeout=10 "$@"
+  ;;
+*)
+  echo "usage: scripts/fuzz build | scripts/fuzz run TARGET [ARG...]" >&2
+  exit 2
+  ;;
+esac
