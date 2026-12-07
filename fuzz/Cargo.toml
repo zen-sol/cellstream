@@ -22,3 +22,17 @@ path = "fuzz_targets/csv.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "xlsx"
+path = "fuzz_targets/xlsx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ods"
+path = "fuzz_targets/ods.rs"
+test = false
+doc = false
+bench = false
