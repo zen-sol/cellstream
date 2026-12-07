@@ -9,16 +9,11 @@ repository.workspace = true
 # The fixtures and the tools stay in git, out of the published package.
 exclude = ["tests/", "examples/"]
 
-[features]
-# Only for the measures of §11 (miniz_oxide against zlib-rs), outside
-# SemVer: it can change or go away in any release. flate2 prefers zlib-rs
-# to miniz_oxide when both are on.
-zlib-rs = ["flate2/zlib-rs"]
-
 [dependencies]
 crc32fast = "1"
 encoding_rs = "0.8"
-flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# zlib-rs writes xlsx and ods about 46% faster than miniz_oxide (§4.6, #135).
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 quick-xml = { version = "0.42", default-features = false, features = ["encoding"] }
 tempfile = "3"
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
