@@ -1,6 +1,9 @@
 //! Dates and intervals between PHP and the Core (§7.1): `\DateTimeInterface`
 //! for a Timestamp, a Date and a `DateTime`, `DateInterval` for a Duration.
 
+use std::cell::OnceCell;
+use std::{mem, ptr};
+
 use ext_php_rs::convert::{FromZval, IntoZval};
 use ext_php_rs::flags::DataType;
 use ext_php_rs::prelude::*;
@@ -89,14 +92,89 @@ pub fn wall_time(date_time: cellstream::DateTime) -> PhpResult<Date> {
     Ok(Date(created))
 }
 
+/// The start of `php_date_obj` in `ext/date/php_date.h`, which ext-php-rs
+/// does not bind: the `timelib_time` of the date, then its `zend_object`.
+#[repr(C)]
+struct DateObject {
+    time: *const TimelibTime,
+    std: ZendObject,
+}
+
+/// The first fields of `timelib_time` in `ext/date/lib/timelib.h`, whose
+/// `timelib_sll` is `int64_t`: the wall time `format()` prints.
+#[repr(C)]
+struct TimelibTime {
+    year: i64,
+    month: i64,
+    day: i64,
+    hour: i64,
+    minute: i64,
+    second: i64,
+    microsecond: i64,
+}
+
+/// `DateTime` and `DateTimeImmutable`, looked up once per thread: an
+/// internal class lives as long as the process.
+fn date_classes() -> Option<[&'static ClassEntry; 2]> {
+    thread_local! {
+        static CLASSES: OnceCell<Option<[&'static ClassEntry; 2]>> = const { OnceCell::new() };
+    }
+    CLASSES.with(|classes| {
+        *classes.get_or_init(|| {
+            Some([
+                ClassEntry::try_find("DateTime")?,
+                ClassEntry::try_find("DateTimeImmutable")?,
+            ])
+        })
+    })
+}
+
+/// The wall time of a `DateTime` or `DateTimeImmutable` read from its
+/// `timelib_time`, without calling `format()`, which costs a PHP call per
+/// date (#523 8.11 R8, user decision); `None` for any other object, one not
+/// initialized by its constructor, or a year outside 1..=9999.
+fn wall_time_of(date: &ZendObject) -> Option<cellstream::DateTime> {
+    let classes = date_classes()?;
+    if !classes.iter().any(|&class| date.instance_of(class)) {
+        return None;
+    }
+    let address = ptr::from_ref(date).expose_provenance() - mem::offset_of!(DateObject, std);
+    // SAFETY: ext/date creates every DateTime and DateTimeImmutable, its
+    // subclasses included, as a php_date_obj with its zend_object `std`
+    // after the pointer `time`; `time` is NULL until the constructor runs,
+    // and otherwise points to the timelib_time of the date, which lives as
+    // long as the object `date` borrows.
+    let time = unsafe {
+        let object = ptr::with_exposed_provenance::<DateObject>(address);
+        (*object).time.as_ref()?
+    };
+    let date = cellstream::Date::new(
+        time.year.try_into().ok()?,
+        time.month.try_into().ok()?,
+        time.day.try_into().ok()?,
+    )?;
+    cellstream::DateTime::new(
+        date,
+        time.hour.try_into().ok()?,
+        time.minute.try_into().ok()?,
+        time.second.try_into().ok()?,
+        time.microsecond.try_into().ok()?,
+    )
+}
+
 /// The wall time of the `\DateTimeInterface` `date`, its time zone ignored
-/// (§7.1).
+/// (§7.1): from its `timelib_time`, else from `format()`, which gives the
+/// error of PHP for a date not initialized and the text of a year outside
+/// 1..=9999.
 ///
 /// # Errors
 ///
 /// `InvalidValue` for a year outside 1..=9999, which a `DateTime` does not
 /// hold.
 pub fn date_time_of(date: &ZendObject) -> PhpResult<cellstream::DateTime> {
+    if let Some(date_time) = wall_time_of(date) {
+        return Ok(date_time);
+    }
     let text = date.try_call_method("format", vec![&"Y-m-d H:i:s.u"])?;
     let text = text.string().ok_or("format() gave no string")?;
     // A negative year starts with '-', so its first field is empty.
