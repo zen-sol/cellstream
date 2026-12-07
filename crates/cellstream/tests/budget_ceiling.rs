@@ -90,9 +90,9 @@ fn distinct_strings(format: Format, budget: usize, rows: u32) {
     writer.start_sheet("Data", &[]).unwrap();
     for row in 0..rows {
         let texts: Vec<String> = (0..20).map(|column| format!("{row}:{column}")).collect();
-        let cells = (0..).zip(&texts).map(|(column, text)| {
-            (column, CellInput::new(Value::String(text)))
-        });
+        let cells = (0..)
+            .zip(&texts)
+            .map(|(column, text)| (column, CellInput::new(Value::String(text))));
         writer.add_row(row, cells, None).unwrap();
     }
     writer.finish().unwrap();

@@ -67,10 +67,7 @@ fn buckets(capacity: usize) -> usize {
     match capacity {
         0 => 0,
         1..8 => capacity.saturating_add(1).next_power_of_two(),
-        _ => capacity
-            .saturating_mul(8)
-            .div_ceil(7)
-            .next_power_of_two(),
+        _ => capacity.saturating_mul(8).div_ceil(7).next_power_of_two(),
     }
 }
 
