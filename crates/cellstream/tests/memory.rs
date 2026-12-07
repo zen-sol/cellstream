@@ -1,8 +1,7 @@
 //! Spec §12: `stats_alloc` for the flatness of the memory (spec §10).
 //! Writing and reading a Worksheet four times as long needs no more live
-//! memory, but for what spec §10.1 declares: the tables of the CFB
-//! container that the xls Reader keeps from `open`, in proportion to the
-//! file.
+//! memory. The DIFAT of an xls file grows with it (spec §10.1: 4 bytes
+//! every 64 KiB), well within `SLACK`.
 //!
 //! The allocator counts every thread of the test binary: this file has one
 //! test only, so that no other test allocates while it measures.
@@ -114,11 +113,6 @@ fn read(file: File, rows: u32) -> i128 {
     peak.peak
 }
 
-/// The bytes of `file`.
-fn len(file: &File) -> i128 {
-    i128::from(file.metadata().unwrap().len())
-}
-
 #[test]
 fn the_live_memory_does_not_grow_with_the_rows() {
     for format in [Format::Xlsx, Format::Xls, Format::Ods] {
@@ -128,17 +122,10 @@ fn the_live_memory_does_not_grow_with_the_rows() {
             long_write <= short_write + SLACK,
             "{format:?}, writing: {short_write} bytes for {SHORT} rows, {long_write} for {LONG}"
         );
-        // Spec §10.1: the cfb crate keeps the FAT and the chains of the
-        // sectors in memory, about 2.6% of the file.
-        let container = if format == Format::Xls {
-            (len(&long) - len(&short)) / 32
-        } else {
-            0
-        };
         let short_read = read(short, SHORT);
         let long_read = read(long, LONG);
         assert!(
-            long_read <= short_read + container + SLACK,
+            long_read <= short_read + SLACK,
             "{format:?}, reading: {short_read} bytes for {SHORT} rows, {long_read} for {LONG}"
         );
     }
