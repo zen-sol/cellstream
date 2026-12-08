@@ -38,10 +38,10 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Formule: ambito dei parametri di `LET` e `LAMBDA` (`Parameters`, `Arguments`, prefisso `xlpm.`), uno per emettitore, lettura e controlli; la visita dei nomi con l'ambito (`walk_names`) | `formula/scope.rs`, `formula.rs` |
 | Formule: testo per formato (`Dialect`: canonico, xlsx, ods) | `formula/emit.rs`; OpenFormula → AST in `formula/open_formula.rs` |
 | XML in scrittura (escape, caratteri validi) | `xml.rs` |
-| XML in lettura (pull parser, prefisso risolto per URI con `Element::prefix_is`) | `xml_reader.rs` |
+| XML in lettura (pull parser, prefisso risolto per URI con `Element::prefix_is`; il tetto degli elementi aperti `MAX_DEPTH`; un elemento tenuto dopo il suo evento `OwnedElement`; nome e attributi di un elemento, dell'evento o tenuto, col trait `Attributes`) | `xml_reader.rs` |
 | Namespace ODF | `ods.rs` (`STYLE_NS`, `FO_NS`, `LOEXT_NS` condivisi); xlsx in `xlsx/package.rs` |
 | Lunghezze ODF (`Length`) e catena dei parent degli stili (`Parents`) | `ods/length.rs`, `ods/parents.rs` |
-| ZIP in scrittura e in lettura | `zip_archive.rs`, `zip_source.rs` |
+| ZIP in scrittura (il tetto di un'entry scritta a pezzi `MAX_ENTRY_LEN`, un deflate compresso prima dell'archivio `Deflated`) e in lettura (un'entry decompressa su richiesta `ZipEntry`; la chiave che confronta i nomi delle parti, `part_key`) | `zip_archive.rs`, `zip_source.rs` |
 | Memory Budget, con il default e il minimo pubblici (`DEFAULT_MEMORY_BUDGET`, `MIN_MEMORY_BUDGET`) | `memory.rs` |
 | File temporanei (`TempFile`, il disco pieno dei test unitari `with_full_disk`); output su path con file nascosto | `temp.rs`, `output.rs` |
 | Stringhe dei lettori, con spill su disco; nei test una stringa di 1.000 byte che nomina `i` (`long`), anche per `string_cache.rs` | `string_store.rs` |
