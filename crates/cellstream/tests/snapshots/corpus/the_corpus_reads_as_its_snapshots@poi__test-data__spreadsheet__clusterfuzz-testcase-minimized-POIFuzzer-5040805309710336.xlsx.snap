@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIFuzzer-5040805309710336.xlsx
 ---
-error Corrupt: the ZIP cannot be read: invalid Zip archive: Invalid local file header (part '_rels/.rels')
+error Corrupt: the ZIP entry is broken: its local header is missing (part '_rels/.rels')

@@ -159,7 +159,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.memory_budget)?;
         Format::Xlsx.check_declared(options.format)?;
-        let mut zip = ZipSource::new(source)?;
+        let mut zip = ZipSource::new(source, &mut budget)?;
         let package = Relationships::read(&mut zip, PACKAGE_RELATIONSHIPS, "", &mut budget)?;
         let workbook = package.office_document();
         // Spec §5.6: without the relationship, where Excel writes the part.

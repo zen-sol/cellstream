@@ -92,7 +92,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.memory_budget)?;
         Format::Ods.check_declared(options.format)?;
-        let mut zip = ZipSource::new(source)?;
+        let mut zip = ZipSource::new(source, &mut budget)?;
         check_mimetype(&mut zip)?;
         check_manifest(&mut zip, &mut budget)?;
         // ODF 1.4 Part 3 §2.2: a spreadsheet has its cells in `content.xml`.

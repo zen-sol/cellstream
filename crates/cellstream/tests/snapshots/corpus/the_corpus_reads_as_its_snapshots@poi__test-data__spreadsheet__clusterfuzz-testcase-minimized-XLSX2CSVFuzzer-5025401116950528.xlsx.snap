@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5025401116950528.xlsx
 ---
-error Corrupt: the ZIP cannot be read: invalid Zip archive: Invalid CDFH offset in EOCD
+error Corrupt: the ZIP central directory is broken: an entry has no signature
