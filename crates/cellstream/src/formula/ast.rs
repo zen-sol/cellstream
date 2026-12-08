@@ -264,7 +264,12 @@ impl Expr {
                 | OperandKind::Spill(_)
                 | OperandKind::Constant(Constant::Error(ErrorValue::Ref)) => true,
                 OperandKind::Paren(inner) => inner.is_reference(),
-                OperandKind::Call(call) => REFERENCE_FUNCTIONS.contains(&call.name.as_str()),
+                // `_xlfn.ANCHORARRAY` is `#`, which Excel writes as an
+                // operand of `:`, `,` and the intersection (spill-probes).
+                OperandKind::Call(call) => {
+                    REFERENCE_FUNCTIONS.contains(&call.name.as_str())
+                        || call.name.eq_ignore_ascii_case("_xlfn.ANCHORARRAY")
+                }
                 OperandKind::Constant(_) | OperandKind::Array(_) | OperandKind::Single(_) => false,
             },
             Self::Infix { rest, .. } => rest

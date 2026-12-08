@@ -1,0 +1,73 @@
+﻿{
+    "generatedAt":  "2026-12-08T08:08:10Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "spillProbes":  {
+                        "a":  {
+                                  "formulas":  {
+                                                   "B1":  "typed \u0027=SUM(E1#:F5)\u0027",
+                                                   "B2":  "typed \u0027=SUM(D1:E1#)\u0027",
+                                                   "B3":  "typed \u0027=SUM((E1#,D1))\u0027",
+                                                   "B4":  "typed \u0027=SUM(E1# E2:F2)\u0027",
+                                                   "B5":  "typed \u0027=SUM(E1#:E1#)\u0027",
+                                                   "B6":  "typed \u0027=SUM((E1#):F5)\u0027",
+                                                   "B7":  "typed \u0027=ROWS(E1#:F5)\u0027",
+                                                   "B8":  "typed \u0027=SUM(INDEX(E1#,1):F5)\u0027"
+                                               },
+                                  "cells":  {
+                                                "B1":  "HasFormula True, Formula \u0027=SUM(E1#:F5)\u0027, Formula2 \u0027=SUM(E1#:F5)\u0027, Text \u00276\u0027",
+                                                "B2":  "HasFormula True, Formula \u0027=SUM(D1:E1#)\u0027, Formula2 \u0027=SUM(D1:E1#)\u0027, Text \u0027#RIF!\u0027",
+                                                "B3":  "HasFormula True, Formula \u0027=SUM((E1#,D1))\u0027, Formula2 \u0027=SUM((E1#,D1))\u0027, Text \u002716\u0027",
+                                                "B4":  "HasFormula True, Formula \u0027=SUM(E1# E2:F2)\u0027, Formula2 \u0027=SUM(E1# E2:F2)\u0027, Text \u00272\u0027",
+                                                "B5":  "HasFormula True, Formula \u0027=SUM(E1#:E1#)\u0027, Formula2 \u0027=SUM(E1#:E1#)\u0027, Text \u00276\u0027",
+                                                "B6":  "HasFormula True, Formula \u0027=SUM((E1#):F5)\u0027, Formula2 \u0027=SUM((E1#):F5)\u0027, Text \u00276\u0027",
+                                                "B7":  "HasFormula True, Formula \u0027=ROWS(E1#:F5)\u0027, Formula2 \u0027=ROWS(E1#:F5)\u0027, Text \u00275\u0027",
+                                                "B8":  "HasFormula True, Formula \u0027=SUM(INDEX(E1#,1):F5)\u0027, Formula2 \u0027=SUM(INDEX(E1#,1):F5)\u0027, Text \u00276\u0027"
+                                            },
+                                  "sheetXml":  "\u003c?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?\u003e\r\n\u003cworksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x14ac xr xr2 xr3\" xmlns:x14ac=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\" xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\" xmlns:xr3=\"http://schemas.microsoft.com/office/spreadsheetml/2016/revision3\" xr:uid=\"{D640DC87-6398-4F9E-8304-051C27342DD9}\"\u003e\u003cdimension ref=\"B1:E8\"/\u003e\u003csheetViews\u003e\u003csheetView tabSelected=\"1\" workbookViewId=\"0\"/\u003e\u003c/sheetViews\u003e\u003csheetFormatPr defaultRowHeight=\"15\" x14ac:dyDescent=\"0.25\"/\u003e\u003csheetData\u003e\u003crow r=\"1\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B1\"\u003e\u003cf\u003eSUM(_xlfn.ANCHORARRAY(E1):F5)\u003c/f\u003e\u003cv\u003e6\u003c/v\u003e\u003c/c\u003e\u003cc r=\"D1\"\u003e\u003cv\u003e10\u003c/v\u003e\u003c/c\u003e\u003cc r=\"E1\" cm=\"1\"\u003e\u003cf t=\"array\" ref=\"E1:E3\"\u003e_xlfn.SEQUENCE(3)\u003c/f\u003e\u003cv\u003e1\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"2\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B2\" t=\"e\"\u003e\u003cf\u003eSUM(_xlfn.ANCHORARRAY(D1:E1))\u003c/f\u003e\u003cv\u003e#REF!\u003c/v\u003e\u003c/c\u003e\u003cc r=\"E2\"\u003e\u003cv\u003e2\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"3\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B3\"\u003e\u003cf\u003eSUM((_xlfn.ANCHORARRAY(E1),D1))\u003c/f\u003e\u003cv\u003e16\u003c/v\u003e\u003c/c\u003e\u003cc r=\"E3\"\u003e\u003cv\u003e3\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"4\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B4\"\u003e\u003cf\u003eSUM(_xlfn.ANCHORARRAY(E1) E2:F2)\u003c/f\u003e\u003cv\u003e2\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"5\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B5\"\u003e\u003cf\u003eSUM(_xlfn.ANCHORARRAY(E1):_xlfn.ANCHORARRAY(E1))\u003c/f\u003e\u003cv\u003e6\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"6\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B6\"\u003e\u003cf\u003eSUM((_xlfn.ANCHORARRAY(E1)):F5)\u003c/f\u003e\u003cv\u003e6\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"7\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B7\"\u003e\u003cf\u003eROWS(_xlfn.ANCHORARRAY(E1):F5)\u003c/f\u003e\u003cv\u003e5\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"8\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B8\"\u003e\u003cf\u003eSUM(INDEX(_xlfn.ANCHORARRAY(E1),1):F5)\u003c/f\u003e\u003cv\u003e6\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003c/sheetData\u003e\u003cpageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/\u003e\u003c/worksheet\u003e"
+                              },
+                        "b":  {
+                                  "written":  {
+                                                  "B1":  "SUM(_xlfn.ANCHORARRAY(E1):F5)",
+                                                  "B2":  "SUM(D1:_xlfn.ANCHORARRAY(E1))",
+                                                  "B3":  "SUM((D1,_xlfn.ANCHORARRAY(E1)))",
+                                                  "B4":  "SUM(_xlfn.ANCHORARRAY(E1) E2:F2)",
+                                                  "B5":  "SUM((_xlfn.ANCHORARRAY(E1)):F5)"
+                                              },
+                                  "opened":  true,
+                                  "repairLogs":  [
+
+                                                 ],
+                                  "caption":  "written.xlsx",
+                                  "atOpen":  {
+                                                 "B1":  "HasFormula True, Formula \u0027=SUM(E1#:F5)\u0027, Formula2 \u0027=SUM(E1#:F5)\u0027, Text \u0027#RIF!\u0027",
+                                                 "B2":  "HasFormula True, Formula \u0027=SUM(D1:E1#)\u0027, Formula2 \u0027=SUM(D1:E1#)\u0027, Text \u0027#RIF!\u0027",
+                                                 "B3":  "HasFormula True, Formula \u0027=SUM((D1,E1#))\u0027, Formula2 \u0027=SUM((D1,E1#))\u0027, Text \u0027#RIF!\u0027",
+                                                 "B4":  "HasFormula True, Formula \u0027=SUM(E1# E2:F2)\u0027, Formula2 \u0027=SUM(E1# E2:F2)\u0027, Text \u0027#RIF!\u0027",
+                                                 "B5":  "HasFormula True, Formula \u0027=SUM((E1#):F5)\u0027, Formula2 \u0027=SUM((E1#):F5)\u0027, Text \u0027#RIF!\u0027"
+                                             },
+                                  "afterRecalc":  {
+                                                      "B1":  "HasFormula True, Formula \u0027=SUM(E1#:F5)\u0027, Formula2 \u0027=SUM(E1#:F5)\u0027, Text \u0027#RIF!\u0027",
+                                                      "B2":  "HasFormula True, Formula \u0027=SUM(D1:E1#)\u0027, Formula2 \u0027=SUM(D1:E1#)\u0027, Text \u0027#RIF!\u0027",
+                                                      "B3":  "HasFormula True, Formula \u0027=SUM((D1,E1#))\u0027, Formula2 \u0027=SUM((D1,E1#))\u0027, Text \u0027#RIF!\u0027",
+                                                      "B4":  "HasFormula True, Formula \u0027=SUM(E1# E2:F2)\u0027, Formula2 \u0027=SUM(E1# E2:F2)\u0027, Text \u0027#RIF!\u0027",
+                                                      "B5":  "HasFormula True, Formula \u0027=SUM((E1#):F5)\u0027, Formula2 \u0027=SUM((E1#):F5)\u0027, Text \u0027#RIF!\u0027"
+                                                  },
+                                  "savedSheetXml":  "\u003c?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?\u003e\r\n\u003cworksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x14ac xr xr2 xr3\" xmlns:x14ac=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\" xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\" xmlns:xr3=\"http://schemas.microsoft.com/office/spreadsheetml/2016/revision3\" xr:uid=\"{00000000-0001-0000-0000-000000000000}\"\u003e\u003cdimension ref=\"B1:E5\"/\u003e\u003csheetViews\u003e\u003csheetView tabSelected=\"1\" workbookViewId=\"0\"/\u003e\u003c/sheetViews\u003e\u003csheetFormatPr defaultRowHeight=\"15\" x14ac:dyDescent=\"0.25\"/\u003e\u003csheetData\u003e\u003crow r=\"1\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B1\" t=\"e\"\u003e\u003cf\u003eSUM(_xlfn.ANCHORARRAY(E1):F5)\u003c/f\u003e\u003cv\u003e#REF!\u003c/v\u003e\u003c/c\u003e\u003cc r=\"D1\"\u003e\u003cv\u003e10\u003c/v\u003e\u003c/c\u003e\u003cc r=\"E1\"\u003e\u003cv\u003e1\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"2\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B2\" t=\"e\"\u003e\u003cf\u003eSUM(D1:_xlfn.ANCHORARRAY(E1))\u003c/f\u003e\u003cv\u003e#REF!\u003c/v\u003e\u003c/c\u003e\u003cc r=\"E2\"\u003e\u003cv\u003e2\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"3\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B3\" t=\"e\"\u003e\u003cf\u003eSUM((D1,_xlfn.ANCHORARRAY(E1)))\u003c/f\u003e\u003cv\u003e#REF!\u003c/v\u003e\u003c/c\u003e\u003cc r=\"E3\"\u003e\u003cv\u003e3\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"4\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B4\" t=\"e\"\u003e\u003cf\u003eSUM(_xlfn.ANCHORARRAY(E1) E2:F2)\u003c/f\u003e\u003cv\u003e#REF!\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003crow r=\"5\" spans=\"2:5\" x14ac:dyDescent=\"0.25\"\u003e\u003cc r=\"B5\" t=\"e\"\u003e\u003cf\u003eSUM((_xlfn.ANCHORARRAY(E1)):F5)\u003c/f\u003e\u003cv\u003e#REF!\u003c/v\u003e\u003c/c\u003e\u003c/row\u003e\u003c/sheetData\u003e\u003cpageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/\u003e\u003c/worksheet\u003e"
+                              }
+                    },
+    "failed":  [
+
+               ]
+}
