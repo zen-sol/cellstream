@@ -1177,6 +1177,20 @@ fn from_ods_range_operator() {
     assert_eq!(super::from_ods("=[.A1]:[S2.B2]"), None);
 }
 
+// A reference with more than one `:` has no counterpart (Part 4 §5.8); a
+// long run of them is refused on a 1 MiB stack (the main thread of Windows)
+// even in a debug build.
+#[test]
+fn from_ods_long_runs_of_colons_stay_shallow() {
+    assert_eq!(super::from_ods("=[.A1:.B2:.C3]"), None);
+    let long = format!("=[.A1{}]", ":".repeat(500_000));
+    let handle = std::thread::Builder::new()
+        .stack_size(1 << 20)
+        .spawn(move || super::from_ods(&long))
+        .unwrap();
+    assert_eq!(handle.join().unwrap(), None);
+}
+
 // Spec §9.3, Part 4 §5.11: a name with or without `$$`, between
 // apostrophes after `$$`, local to a Sheet after `'Sheet'.`.
 #[test]
