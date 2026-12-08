@@ -13,7 +13,7 @@ use quick_xml::NsReader;
 use quick_xml::encoding::DecodingReader;
 use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesRef, BytesStart, Event};
-use quick_xml::name::{NamespaceResolver, QName, ResolveResult};
+use quick_xml::name::{NamespaceResolver, PrefixDeclaration, QName, ResolveResult};
 
 use crate::memory::{Charge, MemoryBudget};
 use crate::{Error, ErrorKind, Location, Result};
@@ -31,9 +31,12 @@ pub(crate) struct XmlReader<R> {
     /// The capacity of `buf` in the Memory Budget.
     charge: Charge,
     /// The names of the open elements, which quick-xml keeps in a string
-    /// to match the end tags: twice their bytes, as the string grows by
+    /// to match the end tags, and their xmlns declarations, which it copies
+    /// to resolve the prefixes: twice their bytes, as the strings grow by
     /// doubling.
     names: Charge,
+    /// What each open element counts in `names`, given back at its end.
+    open: [usize; MAX_DEPTH],
     /// The name of the part, for the errors.
     part: String,
     /// The elements open now.
@@ -79,6 +82,7 @@ impl<R: BufRead> XmlReader<R> {
             buf: Vec::new(),
             charge: Charge::default(),
             names: Charge::default(),
+            open: [0; MAX_DEPTH],
             part: part.to_owned(),
             depth: 0,
             root_closed: false,
@@ -144,11 +148,11 @@ impl<R: BufRead> XmlReader<R> {
                 {
                     return Err(corrupt(&format!("the prefix {prefix:?} is not declared")));
                 }
-                self.names
-                    .add(budget, 2 * start.name().as_ref().len())
-                    .map_err(|error| {
-                        error.with_location(Location::default().with_part(&self.part))
-                    })?;
+                let bytes = 2 * (start.name().as_ref().len() + declarations(&start));
+                self.names.add(budget, bytes).map_err(|error| {
+                    error.with_location(Location::default().with_part(&self.part))
+                })?;
+                self.open[self.depth] = bytes;
                 self.depth += 1;
                 XmlEvent::Start(Element {
                     start,
@@ -156,10 +160,10 @@ impl<R: BufRead> XmlReader<R> {
                     part: &self.part,
                 })
             }
-            Event::End(end) => {
-                // check_end_names: the name of the element that opened.
-                self.names.give_back(budget, 2 * end.name().as_ref().len());
+            Event::End(_) => {
+                // check_end_names: the element that opened is the innermost.
                 self.depth = self.depth.saturating_sub(1);
+                self.names.give_back(budget, self.open[self.depth]);
                 self.root_closed = self.depth == 0;
                 XmlEvent::End
             }
@@ -204,12 +208,32 @@ impl<R: BufRead> XmlReader<R> {
 
 impl<R> XmlReader<R> {
     /// Gives back to `budget` the buffer of the events and frees it, and the
-    /// names of the elements still open: the part is not read further.
+    /// names and declarations of the elements still open: the part is not
+    /// read further.
     pub(crate) fn release(&mut self, budget: &mut MemoryBudget) {
         self.charge.clear(budget);
         self.names.clear(budget);
         self.buf = Vec::new();
     }
+}
+
+/// The bytes that quick-xml copies of the xmlns declarations of `start`:
+/// prefix and URI, plus 32 for the entry of each binding. The same walk as
+/// `NamespaceResolver::push`, which keeps repeated declarations too.
+fn declarations(start: &BytesStart<'_>) -> usize {
+    start
+        .attributes()
+        .with_checks(false)
+        .map_while(std::result::Result::ok)
+        .filter_map(|attribute| {
+            let prefix = attribute.key.as_namespace_binding()?;
+            let prefix = match prefix {
+                PrefixDeclaration::Default => 0,
+                PrefixDeclaration::Named(name) => name.len(),
+            };
+            Some(prefix + attribute.value.len() + 32)
+        })
+        .sum()
 }
 
 /// The input of the parser, which stops an event at the bytes left.
@@ -794,6 +818,38 @@ mod tests {
         };
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("content.xml"));
+    }
+
+    // Spec §10.1: the xmlns declarations of the open elements, which
+    // quick-xml copies to resolve the prefixes, count like their names
+    // (#523 8.17 R12).
+    #[test]
+    fn the_namespace_declarations_of_the_open_elements_count_in_the_memory_budget() {
+        let uri = "u".repeat(30_000);
+        let opening = |i: usize| format!("<a xmlns:p{i}=\"{uri}\" xmlns=\"{uri}\">");
+        let open: String = (0..40).map(opening).collect();
+        let xml = format!("{open}{}", "</a>".repeat(40));
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut reader = XmlReader::new(xml.as_bytes(), "content.xml");
+        let error = loop {
+            match reader.next(&mut budget) {
+                Ok(XmlEvent::Eof) => panic!("the declarations fit"),
+                Ok(_) => {}
+                Err(error) => break error,
+            }
+        };
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("content.xml"));
+        reader.release(&mut budget);
+        assert_eq!(budget.used(), 0);
+
+        // An element gives back at its end what it took at its start.
+        let siblings: String = (0..100).map(|i| opening(i) + "</a>").collect();
+        let xml = format!("<r>{siblings}</r>");
+        let mut reader = XmlReader::new(xml.as_bytes(), "content.xml");
+        while !matches!(reader.next(&mut budget).unwrap(), XmlEvent::Eof) {}
+        reader.release(&mut budget);
+        assert_eq!(budget.used(), 0);
     }
 
     /// A source that gives `<t>` and then fails with `error`.
