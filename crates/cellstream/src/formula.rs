@@ -95,19 +95,9 @@ const MAX_ARGUMENTS: usize = 255;
 ///
 /// # Errors
 ///
-/// [`ErrorKind::InvalidValue`] for text outside the grammar, a reference to
-/// another Workbook or a structured reference; [`ErrorKind::LimitExceeded`]
-/// beyond the limits of Excel: 8,192 characters, 64 levels of nesting, 255
-/// arguments, text constants of 255 characters in an array constant.
+/// As [`parse`].
 pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
-    walk(&formula.expr, &mut |kind| match kind {
-        OperandKind::Call(call) if call.args.len() > MAX_ARGUMENTS => Err(Error::new(
-            ErrorKind::LimitExceeded,
-            format!("{} has more than the 255 arguments of Excel", call.name),
-        )),
-        _ => Ok(()),
-    })?;
     Ok(WrittenFormula {
         text: emit::xlsx(&formula),
         sheets: cited_sheets(&formula),
@@ -161,8 +151,8 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
 /// [`ErrorKind::InvalidValue`] for text outside the grammar, a reference to
 /// another Workbook or a structured reference; [`ErrorKind::LimitExceeded`]
 /// beyond 8,192 characters, 64 levels of nesting (a text constant of more
-/// than 255 characters counts one) or for a text constant of more than 255
-/// characters in an array constant.
+/// than 255 characters counts one), for a call with more than 255 arguments
+/// or for a text constant of more than 255 characters in an array constant.
 pub(crate) fn parse(text: &str) -> Result<Formula> {
     // Spec §5.2: checked before parsing, so the tree never grows with a
     // longer text, whatever the File Format.
@@ -774,6 +764,12 @@ pub(crate) fn cited_sheets(formula: &Formula) -> Vec<String> {
 fn check_common(formula: &Formula) -> Result<()> {
     walk(&formula.expr, &mut |kind| match kind {
         OperandKind::Array(rows) => rows.iter().flatten().try_for_each(refuse_long_text),
+        // User decision (#523 8.17 R23): 255 as Excel's limits page, not the
+        // 254 of the [MS-XLSX] grammar.
+        OperandKind::Call(call) if call.args.len() > MAX_ARGUMENTS => Err(Error::new(
+            ErrorKind::LimitExceeded,
+            format!("{} has more than the 255 arguments of Excel", call.name),
+        )),
         _ => Ok(()),
     })
 }
