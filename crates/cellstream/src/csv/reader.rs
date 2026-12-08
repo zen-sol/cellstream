@@ -1,8 +1,10 @@
 //! The csv reader: the records of the tokenizer as the rows of one Sheet
 //! (spec §9.4).
 
+use std::cell::Cell;
 use std::fmt;
 use std::io::Read;
+use std::marker::PhantomData;
 
 use super::infer::infer;
 use super::tokenizer::Tokenizer;
@@ -49,6 +51,8 @@ pub struct Reader<R> {
     inference: Option<char>,
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Poison,
+    /// Send but not Sync (spec §4.3).
+    _not_sync: PhantomData<Cell<()>>,
 }
 
 impl<R: Read> LendRows for Reader<R> {
@@ -108,6 +112,7 @@ impl<R: Read> Reader<R> {
                 .infer_types
                 .then_some(options.csv.decimal_separator),
             poisoned: Poison::default(),
+            _not_sync: PhantomData,
         })
     }
 

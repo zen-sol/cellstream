@@ -1,10 +1,12 @@
 //! Streaming Read of ods: the package (ODF 1.4 Part 2 §3) and `content.xml`
 //! (ODF 1.4 Part 3; spec §9.3).
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read, Seek};
+use std::marker::PhantomData;
 
 use super::columns::{ColumnStyles, Written};
 use super::meta::{LAYOUT, META};
@@ -63,6 +65,8 @@ pub struct Reader<R> {
     columns: ColumnStyles,
     /// The Document Properties, once read.
     properties: Option<DocumentProperties>,
+    /// Send but not Sync (spec §4.3).
+    _not_sync: PhantomData<Cell<()>>,
 }
 
 impl<R> fmt::Debug for Reader<R> {
@@ -124,6 +128,7 @@ impl<R: Read + Seek> Reader<R> {
             styles,
             columns,
             properties: None,
+            _not_sync: PhantomData,
         })
     }
 
