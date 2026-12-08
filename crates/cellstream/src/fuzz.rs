@@ -8,16 +8,13 @@ use crate::cfb::{CompoundFile, StreamReader};
 use crate::formula::{emit, from_ods, from_xlsx, parse};
 use crate::memory::MemoryBudget;
 use crate::row::Shift;
+use crate::xls::container::STREAM_NAMES;
 use crate::{Error, Result};
 
-/// The streams the Readers look for: the Workbook stream of xls under its
-/// two names, the SummaryInformation and the one of an encrypted xlsx.
-const STREAMS: [&str; 4] = [
-    "Workbook",
-    "Book",
-    "\u{5}SummaryInformation",
-    "EncryptionInfo",
-];
+/// The streams the Readers look for besides the Workbook stream of xls
+/// ([`STREAM_NAMES`]): the SummaryInformation and the one of an encrypted
+/// xlsx.
+const OTHER_STREAMS: [&str; 2] = ["\u{5}SummaryInformation", "EncryptionInfo"];
 
 /// Opens the Compound File in `data` with a Memory Budget of `budget` bytes
 /// and reads to the end each of its streams that the Readers look for.
@@ -28,7 +25,7 @@ const STREAMS: [&str; 4] = [
 pub fn compound_file(data: &[u8], budget: usize) -> Result<()> {
     let mut budget = MemoryBudget::new(budget)?;
     let mut file = CompoundFile::open(Cursor::new(data), &mut budget)?;
-    for name in STREAMS {
+    for name in STREAM_NAMES.into_iter().chain(OTHER_STREAMS) {
         if let Some(entry) = file.find_stream(name, &mut budget)? {
             io::copy(&mut StreamReader::new(&mut file, entry), &mut io::sink()).map_err(
                 |error| {

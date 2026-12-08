@@ -11,7 +11,7 @@ use crate::{Error, ErrorKind, Result};
 
 /// The names of the Workbook stream ([MS-XLS] 2.1.7.20), `Book` for BIFF5;
 /// the Compound File compares names without case ([MS-CFB] 2.6.4).
-const STREAM_NAMES: [&str; 2] = ["Workbook", "Book"];
+pub(crate) const STREAM_NAMES: [&str; 2] = ["Workbook", "Book"];
 
 /// [MS-XLS] 2.4.21 BOF: the BOF records of BIFF2, BIFF3 and BIFF4, and the
 /// values of BIFF8.
