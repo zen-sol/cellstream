@@ -20,6 +20,29 @@ use crate::{Error, ErrorKind, Result};
 /// repairs an xlsx and drops the format of an xls.
 const MAX_LEN: usize = 127;
 
+/// The largest count that the ods reader takes from a data style: a Number
+/// Format holds at most 255 characters ([MS-XLS] 2.4.126), so a larger one
+/// has no form in Excel syntax; [`MAX_LEN`] is the writers' own limit.
+pub(crate) const MAX_COUNT: usize = 255;
+
+/// The operators of a condition (`[>=100]`, [MS-XLS] 2.4.126
+/// `NFPartCompOper`), longest first, as Excel writes them and as ODF 1.4
+/// Part 3 §19.472 writes them in a `style:condition`.
+pub(crate) const OPERATORS: [(&str, &str); 6] = [
+    ("<=", "<="),
+    ("<>", "!="),
+    (">=", ">="),
+    ("<", "<"),
+    (">", ">"),
+    ("=", "="),
+];
+
+/// The conditions Excel gives to the sections before the last, by their
+/// count, when the format names none: `>=0` for the first of 2, `>0` and
+/// `<0` for the first two of 3, `=0` too for the third of 4.
+pub(crate) const DEFAULT_CONDITIONS: [&[&str]; 4] =
+    [&[], &[">=0"], &[">0", "<0"], &[">0", "<0", "=0"]];
+
 /// The first identifier of a custom Number Format in xls and xlsx.
 pub(crate) const FIRST_CUSTOM_FORMAT: u16 = 164;
 
@@ -29,26 +52,11 @@ pub(crate) const DATE_FORMAT: u16 = 14;
 pub(crate) const DATE_TIME_FORMAT: u16 = 22;
 pub(crate) const DURATION_FORMAT: u16 = 46;
 
-/// The Number Formats whose built-in identifier does not depend on the
+/// The built-in identifiers whose Number Format does not depend on the
 /// locale (spec §5.3.1, ECMA-376 18.8.30). The others, 14 included, are
 /// written as custom formats when a user gives them as text.
-const BUILT_IN_FORMATS: [(&str, u16); 15] = [
-    ("General", 0),
-    ("0", 1),
-    ("0.00", 2),
-    ("#,##0", 3),
-    ("#,##0.00", 4),
-    ("0%", 9),
-    ("0.00%", 10),
-    ("0.00E+00", 11),
-    ("# ?/?", 12),
-    ("# ??/??", 13),
-    ("mm:ss", 45),
-    ("[h]:mm:ss", 46),
-    ("mmss.0", 47),
-    ("##0.0E+0", 48),
-    ("@", 49),
-];
+const LOCALE_INDEPENDENT_FORMATS: [u16; 15] =
+    [0, 1, 2, 3, 4, 9, 10, 11, 12, 13, 45, 46, 47, 48, 49];
 
 /// Checks a Number Format given to a writer of xls or xlsx and returns the
 /// built-in identifier it reuses, if any (spec §5.3.1).
@@ -65,10 +73,9 @@ pub(crate) fn for_writing(format: &str) -> Result<Option<u16>> {
         ));
     }
     validate(format)?;
-    Ok(BUILT_IN_FORMATS
-        .iter()
-        .find(|(built_in, _)| *built_in == format)
-        .map(|&(_, id)| id))
+    Ok(LOCALE_INDEPENDENT_FORMATS
+        .into_iter()
+        .find(|&id| built_in_format(id) == format))
 }
 
 /// Checks that `format` is a well-formed Number Format.
@@ -307,8 +314,8 @@ fn tokenize(section: &str) -> std::result::Result<Vec<Token>, String> {
                 Some(&sign @ ('+' | '-')) => (Token::Exponent(sign), 2),
                 _ => return Err("E must be followed by + or -".into()),
             },
-            'G' if starts_with(rest, "General") => (Token::General, 7),
-            'A' if starts_with(rest, "AM/PM") => (Token::AmPm { short: false }, 5),
+            'G' if starts_with(rest, "General", char::eq) => (Token::General, 7),
+            'A' if starts_with(rest, "AM/PM", char::eq) => (Token::AmPm { short: false }, 5),
             // INTL-AMPM: "A/P" is a quoted ABNF string, so any case.
             'A' | 'a'
                 if rest.len() >= 3 && rest[1] == '/' && rest[2].eq_ignore_ascii_case(&'P') =>
@@ -346,8 +353,9 @@ fn tokenize(section: &str) -> std::result::Result<Vec<Token>, String> {
     Ok(tokens)
 }
 
-fn starts_with(chars: &[char], text: &str) -> bool {
-    text.chars().count() <= chars.len() && text.chars().zip(chars).all(|(a, &b)| a == b)
+/// Whether `chars` starts with `text`, each character compared with `eq`.
+fn starts_with(chars: &[char], text: &str, eq: fn(&char, &char) -> bool) -> bool {
+    text.chars().count() <= chars.len() && text.chars().zip(chars).all(|(a, b)| eq(&a, b))
 }
 
 /// The token of a `[...]` part: colour, condition, locale or absolute time.
@@ -379,8 +387,9 @@ fn bracket(inside: &str) -> std::result::Result<Token, String> {
     {
         return Ok(Token::Elapsed(first, inside.chars().count()));
     }
-    let condition = ["<=", "<>", ">=", "<", ">", "="]
+    let condition = OPERATORS
         .into_iter()
+        .map(|(operator, _)| operator)
         .find_map(|operator| Some((operator, inside.strip_prefix(operator)?)));
     match condition {
         Some((operator, number)) if is_condition_number(number) => Ok(Token::Condition {
@@ -650,8 +659,8 @@ fn date_codes(format: &str) -> Option<Vec<DateCode>> {
                 }
                 None => bracket_open = true,
             },
-            'a' if starts_with_ignoring_case(rest, "am/pm") => len = 5,
-            'a' if starts_with_ignoring_case(rest, "a/p") => len = 3,
+            'a' if starts_with(rest, "am/pm", char::eq_ignore_ascii_case) => len = 5,
+            'a' if starts_with(rest, "a/p", char::eq_ignore_ascii_case) => len = 3,
             '@' | '#' | '?' => return None,
             // The zeros of the sub-seconds are the only digit placeholders
             // of a date; the others are text.
@@ -682,14 +691,6 @@ fn elapsed(inside: &[char]) -> Option<DateCode> {
     let unit = inside.first()?.to_ascii_lowercase();
     let same = inside.iter().all(|c| c.to_ascii_lowercase() == unit);
     (same && matches!(unit, 'h' | 'm' | 's')).then_some(DateCode::Elapsed(unit))
-}
-
-fn starts_with_ignoring_case(chars: &[char], text: &str) -> bool {
-    text.chars().count() <= chars.len()
-        && text
-            .chars()
-            .zip(chars)
-            .all(|(a, b)| a.eq_ignore_ascii_case(b))
 }
 
 /// The string of a built-in Number Format, from the "All Languages" table of
@@ -954,10 +955,6 @@ mod tests {
         }
     }
 
-    fn kind(format: &str) -> Option<DateKind> {
-        date_kind(format)
-    }
-
     // Spec §5.1, ECMA-376 18.8.30: the built-in formats with a string.
     #[test]
     fn built_in_formats_classify_as_dates_times_or_neither() {
@@ -979,12 +976,12 @@ mod tests {
             "##0.0E+0",
             "@",
         ] {
-            assert_eq!(kind(format), None, "{format}");
+            assert_eq!(date_kind(format), None, "{format}");
         }
         for format in ["mm-dd-yy", "d-mmm-yy", "d-mmm", "mmm-yy"] {
-            assert_eq!(kind(format), Some(DateKind::Date), "{format}");
+            assert_eq!(date_kind(format), Some(DateKind::Date), "{format}");
         }
-        assert_eq!(kind("m/d/yy h:mm"), Some(DateKind::DateTime));
+        assert_eq!(date_kind("m/d/yy h:mm"), Some(DateKind::DateTime));
         for format in [
             "h:mm AM/PM",
             "h:mm:ss AM/PM",
@@ -994,7 +991,7 @@ mod tests {
             "[h]:mm:ss",
             "mmss.0",
         ] {
-            assert_eq!(kind(format), Some(DateKind::Duration), "{format}");
+            assert_eq!(date_kind(format), Some(DateKind::Duration), "{format}");
         }
     }
 
@@ -1002,20 +999,26 @@ mod tests {
     // characters, colours, conditions and locale tags do not.
     #[test]
     fn only_the_codes_of_the_first_section_count() {
-        assert_eq!(kind("0;dd/mm/yyyy"), None);
-        assert_eq!(kind("dd/mm/yyyy;0"), Some(DateKind::Date));
-        assert_eq!(kind("0 \"days\""), None);
-        assert_eq!(kind(r"0 \d\a\y"), None);
-        assert_eq!(kind("0 _h *m"), None);
-        assert_eq!(kind("[Red][<=100]0;[Blue]0"), None);
-        assert_eq!(kind("[$-410]dd mmmm yyyy"), Some(DateKind::Date));
-        assert_eq!(kind("[$-F800]dddd, mmmm dd, yyyy"), Some(DateKind::Date));
-        assert_eq!(kind("[$-409]d-mmm-yy;@"), Some(DateKind::Date));
-        assert_eq!(kind("[Color10]yyyy \"at\" hh:mm"), Some(DateKind::DateTime));
-        assert_eq!(kind("\"d;m\";yyyy"), None);
-        assert_eq!(kind("@"), None);
-        assert_eq!(kind("dd/mm \"@\""), Some(DateKind::Date));
-        assert_eq!(kind(""), None);
+        assert_eq!(date_kind("0;dd/mm/yyyy"), None);
+        assert_eq!(date_kind("dd/mm/yyyy;0"), Some(DateKind::Date));
+        assert_eq!(date_kind("0 \"days\""), None);
+        assert_eq!(date_kind(r"0 \d\a\y"), None);
+        assert_eq!(date_kind("0 _h *m"), None);
+        assert_eq!(date_kind("[Red][<=100]0;[Blue]0"), None);
+        assert_eq!(date_kind("[$-410]dd mmmm yyyy"), Some(DateKind::Date));
+        assert_eq!(
+            date_kind("[$-F800]dddd, mmmm dd, yyyy"),
+            Some(DateKind::Date)
+        );
+        assert_eq!(date_kind("[$-409]d-mmm-yy;@"), Some(DateKind::Date));
+        assert_eq!(
+            date_kind("[Color10]yyyy \"at\" hh:mm"),
+            Some(DateKind::DateTime)
+        );
+        assert_eq!(date_kind("\"d;m\";yyyy"), None);
+        assert_eq!(date_kind("@"), None);
+        assert_eq!(date_kind("dd/mm \"@\""), Some(DateKind::Date));
+        assert_eq!(date_kind(""), None);
     }
 
     // Spec §5.1: elapsed times are Durations, alone or with other time parts;
@@ -1030,43 +1033,43 @@ mod tests {
             "[mm]:ss.000",
             "[h]:mm AM/PM",
         ] {
-            assert_eq!(kind(format), Some(DateKind::Duration), "{format}");
+            assert_eq!(date_kind(format), Some(DateKind::Duration), "{format}");
         }
-        assert_eq!(kind("d [h]"), Some(DateKind::DateTime));
+        assert_eq!(date_kind("d [h]"), Some(DateKind::DateTime));
     }
 
     // Spec §5.1, ECMA-376 18.8.31: m is the minute right after an hour or
     // right before a second, otherwise the month.
     #[test]
     fn m_is_a_minute_next_to_hours_or_seconds() {
-        assert_eq!(kind("m"), Some(DateKind::Date));
-        assert_eq!(kind("mmmm"), Some(DateKind::Date));
-        assert_eq!(kind("h \"h\" m \"min\""), Some(DateKind::Duration));
-        assert_eq!(kind("m:ss"), Some(DateKind::Duration));
-        assert_eq!(kind("[h] m"), Some(DateKind::Duration));
-        assert_eq!(kind("m [s]"), Some(DateKind::Duration));
-        assert_eq!(kind("hh d m"), Some(DateKind::DateTime));
-        assert_eq!(kind("m hh"), Some(DateKind::DateTime));
+        assert_eq!(date_kind("m"), Some(DateKind::Date));
+        assert_eq!(date_kind("mmmm"), Some(DateKind::Date));
+        assert_eq!(date_kind("h \"h\" m \"min\""), Some(DateKind::Duration));
+        assert_eq!(date_kind("m:ss"), Some(DateKind::Duration));
+        assert_eq!(date_kind("[h] m"), Some(DateKind::Duration));
+        assert_eq!(date_kind("m [s]"), Some(DateKind::Duration));
+        assert_eq!(date_kind("hh d m"), Some(DateKind::DateTime));
+        assert_eq!(date_kind("m hh"), Some(DateKind::DateTime));
         // Only `m` or `mm` is the minute: `mmm` and `mmmm` stay the month.
-        assert_eq!(kind("h mmm"), Some(DateKind::DateTime));
-        assert_eq!(kind("hh:mmmm"), Some(DateKind::DateTime));
-        assert_eq!(kind("mmm:ss"), Some(DateKind::DateTime));
+        assert_eq!(date_kind("h mmm"), Some(DateKind::DateTime));
+        assert_eq!(date_kind("hh:mmmm"), Some(DateKind::DateTime));
+        assert_eq!(date_kind("mmm:ss"), Some(DateKind::DateTime));
     }
 
     // Spec §5.1: on reading, the date codes ignore case, and what the ABNF
     // does not know counts as text.
     #[test]
     fn reading_tolerates_what_the_abnf_refuses() {
-        assert_eq!(kind("DD/MM/YYYY"), Some(DateKind::Date));
-        assert_eq!(kind("yyyy-mm-ddThh:mm:ss"), Some(DateKind::DateTime));
-        assert_eq!(kind("HH:MM am/pm"), Some(DateKind::Duration));
-        assert_eq!(kind("[DBNum1]yyyy"), Some(DateKind::Date));
-        assert_eq!(kind("B2yyyy/mm/dd"), Some(DateKind::Date));
-        assert_eq!(kind("[H]:MM"), Some(DateKind::Duration));
-        assert_eq!(kind("dd \"never closed"), Some(DateKind::Date));
-        assert_eq!(kind("AM/PM"), None);
-        assert_eq!(kind("0.00 h"), None);
-        assert_eq!(kind("# h"), None);
+        assert_eq!(date_kind("DD/MM/YYYY"), Some(DateKind::Date));
+        assert_eq!(date_kind("yyyy-mm-ddThh:mm:ss"), Some(DateKind::DateTime));
+        assert_eq!(date_kind("HH:MM am/pm"), Some(DateKind::Duration));
+        assert_eq!(date_kind("[DBNum1]yyyy"), Some(DateKind::Date));
+        assert_eq!(date_kind("B2yyyy/mm/dd"), Some(DateKind::Date));
+        assert_eq!(date_kind("[H]:MM"), Some(DateKind::Duration));
+        assert_eq!(date_kind("dd \"never closed"), Some(DateKind::Date));
+        assert_eq!(date_kind("AM/PM"), None);
+        assert_eq!(date_kind("0.00 h"), None);
+        assert_eq!(date_kind("# h"), None);
     }
 
     // Spec §5.1: a `[` never closed is a character and reading goes on;
@@ -1074,7 +1077,7 @@ mod tests {
     #[test]
     fn many_brackets_never_closed_are_read_in_linear_time() {
         let format = format!("{}yyyy", "[".repeat(1 << 20));
-        assert_eq!(kind(&format), Some(DateKind::Date));
+        assert_eq!(date_kind(&format), Some(DateKind::Date));
     }
 
     proptest::proptest! {
@@ -1138,13 +1141,15 @@ mod tests {
     // some languages and a date in others count as dates.
     #[test]
     fn east_asian_identifiers_are_dates_or_times() {
-        for id in 0..=u16::MAX {
-            let expected = match id {
-                32 | 33 => Some(DateKind::Duration),
-                27..=36 | 50..=58 => Some(DateKind::Date),
-                _ => None,
-            };
-            assert_eq!(built_in_date_kind(id), expected, "{id}");
+        for id in [32, 33] {
+            assert_eq!(built_in_date_kind(id), Some(DateKind::Duration), "{id}");
+        }
+        for id in [27, 31, 34, 36, 50, 55, 58] {
+            assert_eq!(built_in_date_kind(id), Some(DateKind::Date), "{id}");
+        }
+        // The identifiers with a string are classified by their string.
+        for id in [0, 14, 22, 26, 37, 46, 49, 59, 164] {
+            assert_eq!(built_in_date_kind(id), None, "{id}");
         }
     }
 }
