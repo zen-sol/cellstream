@@ -34,10 +34,13 @@ pub(crate) struct DataStyles {
 #[derive(Debug)]
 struct Style {
     section: Option<String>,
-    maps: Vec<(String, String)>,
+    maps: Vec<Map>,
     /// The part it was read from.
     part: u8,
 }
+
+/// A `style:map`: its condition and the name of the style it applies.
+type Map = (String, String);
 
 /// The element that opens a data style, with what the translator needs of
 /// its attributes.
@@ -108,63 +111,10 @@ impl DataStyles {
         xml: &mut XmlReader<B>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let mut depth = 0_usize;
-        let mut nodes = Vec::new();
-        let mut maps = Vec::new();
-        loop {
-            match xml.next(budget)? {
-                XmlEvent::Start(element) => {
-                    if depth == 0 && element.is(STYLE_NS, "map") {
-                        let condition = element.attribute(Some(STYLE_NS), "condition")?;
-                        let apply = element.attribute(Some(STYLE_NS), "apply-style-name")?;
-                        maps.push((
-                            condition.unwrap_or_default().into_owned(),
-                            apply.unwrap_or_default().into_owned(),
-                        ));
-                    } else if depth == 0 {
-                        nodes.push(Node::of(&element)?);
-                    } else if let (1, Some(Node::Number { embedded, .. })) =
-                        (depth, nodes.last_mut())
-                    {
-                        // §16.29.4: text at a position within the number.
-                        let position = element
-                            .attribute(Some(NUMBER_NS), "position")?
-                            .and_then(|position| position.parse().ok())
-                            .filter(|&position| position <= MAX_COUNT);
-                        match position {
-                            Some(position) if element.is(NUMBER_NS, "embedded-text") => {
-                                embedded.push((position, String::new()));
-                            }
-                            _ => {
-                                if let Some(last) = nodes.last_mut() {
-                                    *last = Node::Unknown;
-                                }
-                            }
-                        }
-                    }
-                    depth += 1;
-                }
-                XmlEvent::End if depth == 0 => break,
-                XmlEvent::End => depth -= 1,
-                XmlEvent::Text(text) => match (depth, nodes.last_mut()) {
-                    (
-                        1,
-                        Some(
-                            Node::Text(content) | Node::Fill(content) | Node::Currency(content, _),
-                        ),
-                    ) => {
-                        content.push_str(&text);
-                    }
-                    (2, Some(Node::Number { embedded, .. })) => {
-                        if let Some((_, content)) = embedded.last_mut() {
-                            content.push_str(&text);
-                        }
-                    }
-                    _ => {}
-                },
-                XmlEvent::Other | XmlEvent::Eof => {}
-            }
-        }
+        let mut held = Charge::default();
+        let children = children(xml, budget, &mut held);
+        held.clear(budget);
+        let (nodes, maps) = children?;
         // ODF 1.4 Part 3 §19.502.2: one name per family. Within a part the
         // first wins; a part read later wins over an earlier one (spec §9.3,
         // user decisions in 6.15 and 6.25).
@@ -256,6 +206,77 @@ impl DataStyles {
         self.styles.clear();
         self.charge.clear(budget);
     }
+}
+
+/// The children and the `style:map` of the data style whose start `xml`
+/// has just returned, up to its end, counted in `held` while they are read
+/// (spec §10.1): each item twice, as a buffer that grows by doubling holds
+/// it, and each text twice its bytes.
+fn children<B: BufRead>(
+    xml: &mut XmlReader<B>,
+    budget: &mut MemoryBudget,
+    held: &mut Charge,
+) -> Result<(Vec<Node>, Vec<Map>)> {
+    let mut depth = 0_usize;
+    let mut nodes = Vec::new();
+    let mut maps = Vec::new();
+    loop {
+        match xml.next(budget)? {
+            XmlEvent::Start(element) => {
+                if depth == 0 && element.is(STYLE_NS, "map") {
+                    let condition = element.attribute(Some(STYLE_NS), "condition")?;
+                    let apply = element.attribute(Some(STYLE_NS), "apply-style-name")?;
+                    let condition = condition.unwrap_or_default().into_owned();
+                    let apply = apply.unwrap_or_default().into_owned();
+                    held.add(budget, 2 * size_of::<Map>() + condition.len() + apply.len())?;
+                    maps.push((condition, apply));
+                } else if depth == 0 {
+                    held.add(budget, 2 * size_of::<Node>())?;
+                    nodes.push(Node::of(&element)?);
+                } else if let (1, Some(Node::Number { embedded, .. })) = (depth, nodes.last_mut()) {
+                    // §16.29.4: text at a position within the number.
+                    let position = element
+                        .attribute(Some(NUMBER_NS), "position")?
+                        .and_then(|position| position.parse().ok())
+                        .filter(|&position| position <= MAX_COUNT);
+                    match position {
+                        Some(position) if element.is(NUMBER_NS, "embedded-text") => {
+                            held.add(budget, 2 * size_of::<(usize, String)>())?;
+                            embedded.push((position, String::new()));
+                        }
+                        _ => {
+                            if let Some(last) = nodes.last_mut() {
+                                *last = Node::Unknown;
+                            }
+                        }
+                    }
+                }
+                depth += 1;
+            }
+            XmlEvent::End if depth == 0 => break,
+            XmlEvent::End => depth -= 1,
+            XmlEvent::Text(text) => {
+                let content = match (depth, nodes.last_mut()) {
+                    (
+                        1,
+                        Some(
+                            Node::Text(content) | Node::Fill(content) | Node::Currency(content, _),
+                        ),
+                    ) => Some(content),
+                    (2, Some(Node::Number { embedded, .. })) => {
+                        embedded.last_mut().map(|(_, content)| content)
+                    }
+                    _ => None,
+                };
+                if let Some(content) = content {
+                    held.add(budget, 2 * text.len())?;
+                    content.push_str(&text);
+                }
+            }
+            XmlEvent::Other | XmlEvent::Eof => {}
+        }
+    }
+    Ok((nodes, maps))
 }
 
 /// A child of a data style, with what the translator needs of it.
@@ -826,26 +847,43 @@ fn push_integer(out: &mut String, min: usize, grouping: bool, embedded: &[(usize
 mod tests {
     use super::*;
 
-    /// The Number Format of the style `N` among `styles`, the XML of data
-    /// styles as an ods holds them.
-    fn format_of(styles: &str) -> String {
+    /// The data styles among `styles`, the XML of data styles as an ods
+    /// holds them, read in a Memory Budget of 1 MiB.
+    fn read_styles(styles: &str) -> Result<DataStyles> {
         let part = format!(
             r#"<office:styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:number="{NUMBER_NS}" xmlns:style="{STYLE_NS}" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0">{styles}</office:styles>"#
         );
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET)?;
         let mut xml = XmlReader::new(part.as_bytes(), "styles.xml");
         let mut data_styles = DataStyles::default();
         loop {
-            let opening = match xml.next(&mut budget).unwrap() {
-                XmlEvent::Start(element) => DataStyles::opening(&element).unwrap(),
+            let opening = match xml.next(&mut budget)? {
+                XmlEvent::Start(element) => DataStyles::opening(&element)?,
                 XmlEvent::Eof => break,
                 _ => None,
             };
             if let Some(opening) = opening {
-                data_styles.read(opening, &mut xml, &mut budget).unwrap();
+                data_styles.read(opening, &mut xml, &mut budget)?;
             }
         }
-        data_styles.number_format("N")
+        Ok(data_styles)
+    }
+
+    /// The Number Format of the style `N` among `styles`.
+    fn format_of(styles: &str) -> String {
+        read_styles(styles).unwrap().number_format("N")
+    }
+
+    /// The children of a data style count in the Memory Budget while they
+    /// are read (spec §10.1): many `<number:text>` do not fit in 1 MiB.
+    #[test]
+    fn many_children_exceed_the_budget() {
+        let error = read_styles(&format!(
+            r#"<number:number-style style:name="N">{}</number:number-style>"#,
+            "<number:text>x</number:text>".repeat(100_000)
+        ))
+        .unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::MemoryBudgetExceeded);
     }
 
     /// The row `dec2` of `number-formats.ods` (ODF 1.4 Part 3 §16.29.3).
