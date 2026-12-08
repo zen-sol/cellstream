@@ -5,6 +5,7 @@ use std::cell::Cell;
 use std::fmt;
 use std::io::{Read, Seek};
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use super::container::{WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
 use super::formula::FormulaContext;
@@ -86,7 +87,7 @@ pub struct Reader<R> {
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Poison,
     /// What the Formulas point to (spec §9.2).
-    formulas: FormulaContext,
+    formulas: Arc<FormulaContext>,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
 }
@@ -207,7 +208,7 @@ impl<R: Read + Seek> Reader<R> {
             row: RowBuffer::default(),
             properties: None,
             poisoned: Poison::default(),
-            formulas: FormulaContext::new(names, links),
+            formulas: Arc::new(FormulaContext::new(names, links)),
             _not_sync: PhantomData,
         })
     }
@@ -269,7 +270,7 @@ impl<R: Read + Seek> Reader<R> {
             Err(error) => return Err(error.with_location(at)),
         }
         // Spec §5.4: the widths come first, read here.
-        let mut rows = SheetRows::new(name);
+        let mut rows = SheetRows::new(name, Arc::clone(&self.formulas));
         if let Err(error) = rows.read_widths(records, &mut self.budget) {
             rows.release(&mut self.budget);
             return Err(error);
@@ -311,7 +312,7 @@ impl<R: Read + Seek> Reader<R> {
             &mut self.row,
             &mut self.budget,
         ) {
-            Ok(true) => Ok(Some(self.row.as_xls_row(&self.formulas, rows.masters()))),
+            Ok(true) => Ok(Some(self.row.as_row_with(rows.masters()))),
             Ok(false) => Ok(None),
             Err(error) => self.poisoned.record(Err(error)),
         }

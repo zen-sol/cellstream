@@ -6,7 +6,7 @@
 mod compiler;
 pub(super) use compiler::{Compiled, compile};
 mod decompiler;
-pub(crate) use decompiler::FormulaContext;
+pub(super) use decompiler::FormulaContext;
 #[rustfmt::skip]
 mod ftab;
 mod ptg;
@@ -14,8 +14,10 @@ mod ptg;
 mod functions;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::memory::{Charge, MemoryBudget};
+use crate::row::Translate;
 use crate::{Error, ErrorKind, Result};
 
 /// Compiles `text` for xls with no Sheets known yet, for `crate::fuzz`
@@ -60,16 +62,34 @@ pub(super) enum MasterKind {
 
 /// The masters of the shared and array Formulas of the current Sheet, by
 /// the row and column of the Formula they follow, in RAM inside the Memory
-/// Budget (spec §5.2).
-#[derive(Debug, Default)]
+/// Budget (spec §5.2). With the Workbook they point to, they translate the
+/// Formulas of the rows of the Sheet.
+#[derive(Debug)]
 pub(crate) struct FormulaMasters {
     /// The kind of each master, and its `rgce` and `RgbExtra`, split at the
     /// index.
     masters: HashMap<(u16, u16), (MasterKind, Vec<u8>, usize)>,
     charge: Charge,
+    /// What the Formulas of the Workbook point to, shared with the Reader.
+    context: Arc<FormulaContext>,
+}
+
+impl Translate for FormulaMasters {
+    fn formula(&self, rgce: &[u8], rgb_extra: &[u8], row: u32, column: u16) -> Option<String> {
+        self.context.formula(rgce, rgb_extra, self, row, column)
+    }
 }
 
 impl FormulaMasters {
+    /// No masters yet, for the Formulas pointing to `context`.
+    pub(super) fn new(context: Arc<FormulaContext>) -> Self {
+        Self {
+            masters: HashMap::new(),
+            charge: Charge::default(),
+            context,
+        }
+    }
+
     /// Keeps `ptgs`, an `rgce` with its `RgbExtra` from `extra` on, as the
     /// master of kind `kind` of the Cell at `row`, `column`.
     ///

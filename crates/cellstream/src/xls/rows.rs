@@ -7,9 +7,10 @@
 
 use std::collections::VecDeque;
 use std::io::{Read, Seek};
+use std::sync::Arc;
 
 use super::cell::error_value;
-use super::formula::{FormulaMasters, MasterKind};
+use super::formula::{FormulaContext, FormulaMasters, MasterKind};
 use super::record::kind;
 use super::records::{Records, broken, u16_at};
 use super::sheet::MAX_COLUMN;
@@ -109,8 +110,9 @@ pub(super) struct SheetRows {
 }
 
 impl SheetRows {
-    /// The rows of the Sheet `sheet`, whose records come next.
-    pub(super) fn new(sheet: &str) -> Self {
+    /// The rows of the Sheet `sheet`, whose records come next, with
+    /// Formulas pointing to `formulas`.
+    pub(super) fn new(sheet: &str, formulas: Arc<FormulaContext>) -> Self {
         Self {
             sheet: sheet.to_owned(),
             queue: VecDeque::new(),
@@ -118,13 +120,14 @@ impl SheetRows {
             done: false,
             widths: Vec::new(),
             merges: Vec::new(),
-            masters: FormulaMasters::default(),
+            masters: FormulaMasters::new(formulas),
             last_formula: None,
             ranges_charge: Charge::default(),
         }
     }
 
-    /// The masters of the shared and array Formulas read so far.
+    /// The masters of the shared and array Formulas read so far, which
+    /// translate the Formulas of the rows.
     pub(super) fn masters(&self) -> &FormulaMasters {
         &self.masters
     }
@@ -203,7 +206,7 @@ impl SheetRows {
                 // Spec §5.2: an array Formula has no text but in its top
                 // left Cell.
                 (!self.masters.not_first(rgce, cell.row, column))
-                    .then_some(FormulaSource::Xls { rgce, rgb_extra })
+                    .then_some(FormulaSource::Bytes(rgce, rgb_extra))
             });
             row.push(column, value, style, formula, budget)
                 .map_err(|error| error.with_location(self.place(&cell)))?;

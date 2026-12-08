@@ -19,7 +19,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Formato dichiarato nelle opzioni contro quello di un Reader o Writer (`Format::check_declared`) | `lib.rs` |
 | Le opzioni comuni a `ReadOptions` e `WriteOptions` (Memory Budget, directory temporanea, formato, csv), in `options.common` (`CommonOptions`); un'opzione nuova di entrambi va qui, coi due builder pubblici | `options.rs` |
 | Lettori comuni: lo Sheet scelto per indice o nome (`find_sheet`), le righe possedute di ogni lettore (`LendRows` sotto `Rows`), le larghezze per intervalli di colonne (`ColumnWidths`, `WidthRange`) ordinate con il primo sovrapposto (`sort_widths`) | `reader.rs` |
-| Riga corrente dei lettori riusata da riga a riga (`RowBuffer`), la Formula come la tiene il file (`FormulaSource`), lo spostamento di una Formula condivisa (`Shift`) | `row.rs` |
+| Riga corrente dei lettori riusata da riga a riga (`RowBuffer`), la Formula come la tiene il file (`FormulaSource`), chi traduce quella tenuta in byte quando la si chiede (`Translate`, implementato da `xls::formula::FormulaMasters`), lo spostamento di una Formula condivisa (`Shift`) | `row.rs` |
 | Codice di un Error Value accettato da un formato (`ErrorValue::written_code`) | `value.rs` |
 | Date ISO 8601 e W3CDTF dei lettori (`iso8601::date`, `time`, `instant`) | `iso8601.rs`; in scrittura `Timestamp::w3cdtf` in `properties.rs` |
 | Serial del 1900 Date System; i secondi di un giorno (`SECONDS_PER_DAY`) | `serial.rs` |
