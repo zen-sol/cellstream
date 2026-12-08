@@ -133,6 +133,180 @@ fn same_part(a: &str, b: &str) -> bool {
     normal(a) == normal(b)
 }
 
+/// The most bytes an end of central directory record takes: 22, and a
+/// comment of at most 65,535 (APPNOTE 4.3.16).
+const MAX_END_LEN: u64 = 22 + 0xFFFF;
+
+/// An end of central directory record (APPNOTE 4.3.16), with the values of
+/// its Zip64 record (4.3.14) when it has one.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by ZipSource from #588 Z2")
+)]
+#[derive(Debug, PartialEq, Eq)]
+struct End {
+    /// The entries the central directory says it has.
+    entries: u64,
+    /// Where the central directory starts, as the record says.
+    start: u64,
+    /// The bytes of the central directory.
+    size: u64,
+    /// Where the central directory ends: where the Zip64 record or this
+    /// record starts.
+    limit: u64,
+}
+
+/// The positions of the end of central directory records in the last
+/// 65,557 bytes of `source`, in the order they are tried (spec §9.1): first
+/// the records whose comment ends at the end of the file, then the others,
+/// each group from the end backward.
+///
+/// # Errors
+///
+/// [`ErrorKind::Io`] if reading fails.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by ZipSource from #588 Z2")
+)]
+fn end_candidates<R: Read + Seek>(source: &mut R) -> Result<Vec<u64>> {
+    let len = source.seek(SeekFrom::End(0)).map_err(read_error)?;
+    let from = len.saturating_sub(MAX_END_LEN);
+    source.seek(SeekFrom::Start(from)).map_err(read_error)?;
+    // Fixed size: at most 64 KiB, outside the budget (spec §10.1).
+    let mut tail = Vec::new();
+    source
+        .take(MAX_END_LEN)
+        .read_to_end(&mut tail)
+        .map_err(read_error)?;
+    let mut candidates: Vec<(u64, bool)> = tail
+        .windows(22)
+        .enumerate()
+        .filter(|(_, record)| record.starts_with(b"PK\x05\x06"))
+        .map(|(offset, record)| {
+            let at = from + offset as u64;
+            let comment = u64::from(u16::from_le_bytes([record[20], record[21]]));
+            (at, at + 22 + comment == len)
+        })
+        .rev()
+        .collect();
+    // Stable: each group keeps its order from the end backward.
+    candidates.sort_by_key(|&(_, whole)| !whole);
+    Ok(candidates.into_iter().map(|(at, _)| at).collect())
+}
+
+/// The end of central directory record at `at` (APPNOTE 4.3.16), and its
+/// Zip64 record (4.3.14) if a locator (4.3.15) comes right before it.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for a record that cannot be read or an archive on
+/// several disks, [`ErrorKind::Io`] if reading fails.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by ZipSource from #588 Z2")
+)]
+fn read_end<R: Read + Seek>(source: &mut R, at: u64) -> Result<End> {
+    let record: [u8; 22] = read_array(source, at)?;
+    if u16_at(&record, 4) != 0 || u16_at(&record, 6) != 0 {
+        return Err(broken_end("the archive spans several disks"));
+    }
+    let end = End {
+        entries: u16_at(&record, 10).into(),
+        size: u32_at(&record, 12).into(),
+        start: u32_at(&record, 16).into(),
+        limit: at,
+    };
+    let Some(locator_at) = at.checked_sub(20) else {
+        return Ok(end);
+    };
+    let locator: [u8; 20] = read_array(source, locator_at)?;
+    if !locator.starts_with(b"PK\x06\x07") {
+        return Ok(end);
+    }
+    if u32_at(&locator, 4) != 0 || u32_at(&locator, 16) != 1 {
+        return Err(broken_end("the archive spans several disks"));
+    }
+    // Spec §9.1: with data before the archive the locator points too early;
+    // then the record of version 1, 56 bytes, right before the locator.
+    let mut found = None;
+    for record_at in [Some(u64_at(&locator, 8)), locator_at.checked_sub(56)]
+        .into_iter()
+        .flatten()
+    {
+        let record: [u8; 56] = match read_array(source, record_at) {
+            Ok(record) => record,
+            Err(error) if error.kind() == ErrorKind::Corrupt => continue,
+            Err(error) => return Err(error),
+        };
+        if record.starts_with(b"PK\x06\x06") {
+            found = Some((record_at, record));
+            break;
+        }
+    }
+    let Some((record_at, record)) = found else {
+        return Err(broken_end("the Zip64 end of central directory is missing"));
+    };
+    if u32_at(&record, 16) != 0 || u32_at(&record, 20) != 0 {
+        return Err(broken_end("the archive spans several disks"));
+    }
+    Ok(End {
+        entries: u64_at(&record, 32),
+        size: u64_at(&record, 40),
+        start: u64_at(&record, 48),
+        limit: record_at,
+    })
+}
+
+/// The `N` bytes at `at` of `source`.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] if the source ends before, [`ErrorKind::Io`] if
+/// reading fails.
+fn read_array<const N: usize, R: Read + Seek>(source: &mut R, at: u64) -> Result<[u8; N]> {
+    let mut bytes = [0; N];
+    source
+        .seek(SeekFrom::Start(at))
+        .and_then(|_| source.read_exact(&mut bytes))
+        .map_err(|error| {
+            if error.kind() == io::ErrorKind::UnexpectedEof {
+                broken_end("it ends past the end of the file")
+            } else {
+                read_error(error)
+            }
+        })?;
+    Ok(bytes)
+}
+
+/// The little-endian `u16` at `at` of `N` bytes; `at + 1` is within `N` at
+/// every call, with constant offsets.
+fn u16_at<const N: usize>(bytes: &[u8; N], at: usize) -> u16 {
+    u16::from_le_bytes([bytes[at], bytes[at + 1]])
+}
+
+/// The little-endian `u32` at `at` of `N` bytes, as [`u16_at`].
+fn u32_at<const N: usize>(bytes: &[u8; N], at: usize) -> u32 {
+    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+}
+
+/// The little-endian `u64` at `at` of `N` bytes, as [`u16_at`].
+fn u64_at<const N: usize>(bytes: &[u8; N], at: usize) -> u64 {
+    u64::from(u32_at(bytes, at)) | (u64::from(u32_at(bytes, at + 4)) << 32)
+}
+
+/// An error of the source while reading the central directory.
+fn read_error(error: io::Error) -> Error {
+    Error::io("cannot read the ZIP archive", error)
+}
+
+/// An [`ErrorKind::Corrupt`] error of the end of the central directory.
+fn broken_end(why: &str) -> Error {
+    Error::new(
+        ErrorKind::Corrupt,
+        format!("the end of the ZIP central directory is broken: {why}"),
+    )
+}
+
 /// An entry of a [`ZipSource`], read and decompressed on demand. Its errors
 /// carry an [`Error`] ([`Error::into_io`]): [`Error::carried_by`] takes it back.
 pub(crate) struct ZipEntry<R> {
@@ -501,5 +675,149 @@ mod tests {
         }
         assert_eq!(read_first, sheet);
         assert_eq!(read_second, strings);
+    }
+
+    /// An end of central directory record (APPNOTE 4.3.16) on one disk.
+    fn end_record(entries: u16, size: u32, start: u32, comment: &[u8]) -> Vec<u8> {
+        let mut record = b"PK\x05\x06\0\0\0\0".to_vec();
+        record.extend(entries.to_le_bytes());
+        record.extend(entries.to_le_bytes());
+        record.extend(size.to_le_bytes());
+        record.extend(start.to_le_bytes());
+        record.extend(u16::try_from(comment.len()).unwrap().to_le_bytes());
+        record.extend(comment);
+        record
+    }
+
+    /// A Zip64 end of central directory record (APPNOTE 4.3.14) on one disk.
+    fn zip64_record(entries: u64, size: u64, start: u64) -> Vec<u8> {
+        let mut record = b"PK\x06\x06".to_vec();
+        record.extend(44_u64.to_le_bytes());
+        record.extend([45, 0, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        record.extend(entries.to_le_bytes());
+        record.extend(entries.to_le_bytes());
+        record.extend(size.to_le_bytes());
+        record.extend(start.to_le_bytes());
+        record
+    }
+
+    /// A Zip64 end of central directory locator (APPNOTE 4.3.15) of the
+    /// record at `at`, on one disk.
+    fn zip64_locator(at: u64) -> Vec<u8> {
+        let mut locator = b"PK\x06\x07\0\0\0\0".to_vec();
+        locator.extend(at.to_le_bytes());
+        locator.extend(1_u32.to_le_bytes());
+        locator
+    }
+
+    fn candidates_of(bytes: Vec<u8>) -> Vec<u64> {
+        end_candidates(&mut Cursor::new(bytes)).unwrap()
+    }
+
+    fn end_of(bytes: Vec<u8>, at: u64) -> Result<End> {
+        read_end(&mut Cursor::new(bytes), at)
+    }
+
+    // APPNOTE 4.3.6, 4.3.16: the central directory comes right before the
+    // end record, which says where it starts and how long it is.
+    #[test]
+    fn the_end_of_a_written_archive_is_found() {
+        let mut zip = crate::zip_archive::ZipArchive::new(Vec::new());
+        zip.add_stored_entry("a.xml", b"<a/>").unwrap();
+        zip.add_stored_entry("b.xml", b"<b/>").unwrap();
+        let bytes = zip.finish().unwrap();
+        let at = bytes.len() as u64 - 22;
+        let start = find(&bytes, b"PK\x01\x02") as u64;
+        assert_eq!(candidates_of(bytes.clone()), [at]);
+        let end = end_of(bytes, at).unwrap();
+        assert_eq!(
+            end,
+            End {
+                entries: 2,
+                start,
+                size: at - start,
+                limit: at,
+            }
+        );
+    }
+
+    // Spec §9.1: first the records whose comment ends at the end of the
+    // file, then the others, each group from the end backward.
+    #[test]
+    fn whole_records_come_first_then_the_rest_backward() {
+        // A record inside the comment of another, after a stray one.
+        let inner = end_record(0, 0, 0, b"");
+        let mut bytes = end_record(0, 0, 0, b"");
+        bytes.extend(end_record(0, 0, 0, &inner));
+        let len = bytes.len() as u64;
+        assert_eq!(candidates_of(bytes), [len - 22, len - 44, len - 66]);
+        // A whole record farther from the end than a stray one.
+        let mut bytes = end_record(0, 0, 0, &[b'x'; 27]);
+        bytes.truncate(22);
+        bytes.extend(end_record(0, 0, 0, b""));
+        bytes.extend(b"junk!");
+        assert_eq!(candidates_of(bytes), [0, 22]);
+    }
+
+    // APPNOTE 4.3.16: a record and its comment take at most 22 + 65,535
+    // bytes, so a signature before them is not a record.
+    #[test]
+    fn only_the_last_65557_bytes_have_candidates() {
+        let bytes = end_record(0, 0, 0, &vec![b'x'; 0xFFFF]);
+        assert_eq!(candidates_of(bytes.clone()), [0]);
+        let mut bytes = bytes;
+        bytes.push(b'x');
+        assert_eq!(candidates_of(bytes), Vec::<u64>::new());
+        assert_eq!(candidates_of(b"PK\x05\x06".to_vec()), Vec::<u64>::new());
+    }
+
+    // APPNOTE 4.3.14, 4.3.15, 4.4.1.4: with a locator right before the end
+    // record, the values come from the Zip64 record, and the central
+    // directory ends where that record starts.
+    #[test]
+    fn a_zip64_end_takes_the_values_of_its_record() {
+        let mut bytes = vec![0; 10];
+        bytes.extend(zip64_record(70_000, 9, 1));
+        bytes.extend(zip64_locator(10));
+        bytes.extend(end_record(0xFFFF, 0xFFFF_FFFF, 0xFFFF_FFFF, b""));
+        let at = bytes.len() as u64 - 22;
+        let expected = End {
+            entries: 70_000,
+            start: 1,
+            size: 9,
+            limit: 10,
+        };
+        assert_eq!(end_of(bytes.clone(), at).unwrap(), expected);
+        // Spec §9.1: with data before the archive the locator points too
+        // early; the record right before it counts.
+        let mut moved = vec![0; 7];
+        moved.extend(bytes);
+        let expected = End {
+            limit: 17,
+            ..expected
+        };
+        assert_eq!(end_of(moved, at + 7).unwrap(), expected);
+    }
+
+    // Spec §9.1: an archive on several disks, or a locator without its
+    // record, cannot be read.
+    #[test]
+    fn broken_ends_are_corrupt() {
+        let mut several_disks = end_record(0, 0, 0, b"");
+        several_disks[4] = 1;
+        let mut zip64_several_disks = zip64_record(1, 0, 0);
+        zip64_several_disks[16] = 1;
+        zip64_several_disks.extend(zip64_locator(0));
+        zip64_several_disks.extend(end_record(0, 0, 0, b""));
+        let mut no_record = vec![0; 56];
+        no_record.extend(zip64_locator(0));
+        no_record.extend(end_record(0, 0, 0, b""));
+        for bytes in [several_disks, zip64_several_disks, no_record] {
+            let at = bytes.len() as u64 - 22;
+            assert_eq!(end_of(bytes, at).unwrap_err().kind(), ErrorKind::Corrupt);
+        }
+        // A record cut by the end of the file.
+        let error = end_of(b"PK\x05\x06\0\0".to_vec(), 0).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
     }
 }
