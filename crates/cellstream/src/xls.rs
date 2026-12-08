@@ -6,7 +6,7 @@
 //! complete only at the end (spec §9.2).
 
 mod cell;
-mod container;
+pub(crate) mod container;
 mod formula;
 #[cfg(fuzzing)]
 pub(crate) use formula::{fuzz_compile, fuzz_decompile};

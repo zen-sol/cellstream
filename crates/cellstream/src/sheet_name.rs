@@ -45,5 +45,11 @@ pub(crate) fn check_sheet_name<'a>(
 /// Whether two Sheet names are equal regardless of case: the comparison of
 /// the uniqueness of names and of the selection by name (spec §6).
 pub(crate) fn same_sheet_name(a: &str, b: &str) -> bool {
-    a.to_uppercase() == b.to_uppercase()
+    sheet_name_key(a) == sheet_name_key(b)
+}
+
+/// The key of a Sheet name under [`same_sheet_name`]: two names are the
+/// same exactly when their keys are equal.
+pub(crate) fn sheet_name_key(name: &str) -> String {
+    name.to_uppercase()
 }

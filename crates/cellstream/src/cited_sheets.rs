@@ -4,6 +4,7 @@
 
 use crate::insertion_order::InsertionOrder;
 use crate::memory::MemoryBudget;
+use crate::sheet_name::sheet_name_key;
 use crate::{Error, ErrorKind, Location, Result};
 
 /// Bytes counted for an entry besides its two names: the map node and the
@@ -74,7 +75,7 @@ impl CitedSheets {
     ) -> Result<()> {
         let mut new: Vec<(String, &str, CellAt)> = Vec::new();
         for (name, at) in cited {
-            let key = name.to_uppercase();
+            let key = sheet_name_key(name);
             if self.names.index(&key).is_none() && !new.iter().any(|(k, _, _)| *k == key) {
                 new.push((key, name, at));
             }
@@ -108,7 +109,7 @@ impl CitedSheets {
     /// [`ErrorKind::InvalidValue`] for the first name cited that no Sheet
     /// has, located at the first Cell that cites it.
     pub(crate) fn check(&self, sheets: &[String]) -> Result<()> {
-        let existing: Vec<String> = sheets.iter().map(|name| name.to_uppercase()).collect();
+        let existing: Vec<String> = sheets.iter().map(|name| sheet_name_key(name)).collect();
         for (key, cited) in self.names.iter() {
             if existing.contains(key) {
                 continue;
