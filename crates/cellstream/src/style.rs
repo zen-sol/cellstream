@@ -409,10 +409,6 @@ pub(crate) struct StyleRegistry {
 /// allocator headers of its strings.
 const ENTRY_OVERHEAD: usize = 64;
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the File Format writers from phase 1")
-)]
 impl StyleRegistry {
     /// A registry holding only the default Style, as [`StyleId`] 0.
     pub(crate) fn new(budget: &mut MemoryBudget) -> Result<Self> {
@@ -462,11 +458,6 @@ impl StyleRegistry {
     /// The Style of `id`, or `None` if `id` does not come from this registry.
     pub(crate) fn get(&self, id: StyleId) -> Option<&Style> {
         usize::try_from(id.0).ok().and_then(|i| self.styles.get(i))
-    }
-
-    /// The Styles in registration order: the position is the [`StyleId`].
-    pub(crate) fn styles(&self) -> &[Style] {
-        &self.styles
     }
 }
 
@@ -614,7 +605,7 @@ mod tests {
         assert_eq!(first, second);
         assert_eq!(first, StyleId(1));
         assert_eq!(budget.used(), used);
-        assert_eq!(registry.styles().len(), 2);
+        assert_eq!(registry.get(StyleId(2)), None);
     }
 
     #[test]
@@ -700,7 +691,7 @@ mod tests {
             let error = registry.add(style, &mut budget).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::InvalidValue);
         }
-        assert_eq!(registry.styles().len(), 1);
+        assert_eq!(registry.get(StyleId(1)), None);
     }
 
     #[test]

@@ -20,10 +20,6 @@ pub(crate) struct SiblingFile {
     destination: PathBuf,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by create_path from phase 1")
-)]
 impl SiblingFile {
     /// Creates the sibling of `destination`. The destination is not touched.
     ///
@@ -71,11 +67,6 @@ impl SiblingFile {
         })
     }
 
-    /// The sibling, to write to.
-    pub(crate) fn file_mut(&mut self) -> &mut File {
-        self.file.as_file_mut()
-    }
-
     /// The open sibling and its pending rename. Dropping the
     /// [`PendingRename`] deletes the sibling.
     pub(crate) fn split(self) -> (File, PendingRename) {
@@ -87,17 +78,6 @@ impl SiblingFile {
                 destination: self.destination,
             },
         )
-    }
-
-    /// Flushes the sibling to disk and renames it over the destination.
-    ///
-    /// # Errors
-    ///
-    /// [`ErrorKind::Io`] if flushing or renaming fails; the sibling is then
-    /// deleted and the destination left as it was.
-    pub(crate) fn persist(self) -> Result<()> {
-        let (file, pending) = self.split();
-        pending.persist(&file)
     }
 }
 
@@ -165,9 +145,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let destination = dir.path().join("out.csv");
         std::fs::write(&destination, b"old").unwrap();
-        let mut sibling = SiblingFile::create(&destination).unwrap();
-        sibling.file_mut().write_all(b"new").unwrap();
-        sibling.persist().unwrap();
+        let (mut file, pending) = SiblingFile::create(&destination).unwrap().split();
+        file.write_all(b"new").unwrap();
+        pending.persist(&file).unwrap();
         assert_eq!(std::fs::read(&destination).unwrap(), b"new");
         assert_eq!(entries(dir.path()), ["out.csv"]);
     }
@@ -177,9 +157,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let destination = dir.path().join("out.csv");
         std::fs::write(&destination, b"old").unwrap();
-        let mut sibling = SiblingFile::create(&destination).unwrap();
-        sibling.file_mut().write_all(b"partial").unwrap();
-        drop(sibling);
+        let (mut file, pending) = SiblingFile::create(&destination).unwrap().split();
+        file.write_all(b"partial").unwrap();
+        drop((file, pending));
         assert_eq!(std::fs::read(&destination).unwrap(), b"old");
         assert_eq!(entries(dir.path()), ["out.csv"]);
     }

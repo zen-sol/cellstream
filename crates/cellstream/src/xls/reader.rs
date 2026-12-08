@@ -30,8 +30,6 @@ use crate::{
 /// The Style of an id that names no XF (spec §8.4).
 static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
 
-/// [MS-XLS] 2.4.117 `FilePass`.
-const FILE_PASS: u16 = 0x002F;
 /// `dt` of [MS-XLS] 2.4.28 `BoundSheet8` for a worksheet or dialog sheet.
 const WORKSHEET_OR_DIALOG: u8 = 0x00;
 /// The `fDialog` bit of the first byte of [MS-XLS] 2.4.351 `WsBool`.
@@ -470,7 +468,7 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
             Some(kind::SST) => strings = Some(records.record_start()),
             // Spec §9.2 (user decision 4.25): `FilePass` anywhere in the
             // Globals Substream; the headers of the records stay in clear.
-            Some(FILE_PASS) => {
+            Some(kind::FILE_PASS) => {
                 return Err(Error::new(
                     ErrorKind::Encrypted,
                     "the xls is encrypted: reading it needs the password",
