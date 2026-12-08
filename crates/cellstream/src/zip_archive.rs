@@ -126,9 +126,8 @@ impl<W: Write> ZipArchive<W> {
     pub(crate) fn start_entry(&mut self, name: &str) -> Result<()> {
         let offset = self.start(name)?;
         let header = local_header(name, DEFLATED, DATA_DESCRIPTOR, 0, 0, false);
-        let out = self.plain(name)?;
-        out.write_all(&header).map_err(|e| write_error(name, e))?;
-        self.data_start = out.len;
+        self.write_plain(name, &[&header])?;
+        self.data_start = offset + header.len() as u64;
         let Sink::Plain(out) = std::mem::replace(&mut self.sink, Sink::Broken) else {
             unreachable!("`plain` proved the sink plain");
         };
@@ -161,10 +160,7 @@ impl<W: Write> ZipArchive<W> {
         let len = u32::try_from(bytes.len()).map_err(|_| too_big(name))?;
         let crc = crc32fast::hash(bytes);
         let header = local_header(name, STORED, 0, crc, len, false);
-        let out = self.plain(name)?;
-        out.write_all(&header)
-            .and_then(|()| out.write_all(bytes))
-            .map_err(|e| write_error(name, e))?;
+        self.write_plain(name, &[&header, bytes])?;
         self.entries.push(Record {
             name: name.to_owned(),
             method: STORED,
@@ -247,8 +243,7 @@ impl<W: Write> ZipArchive<W> {
             offset,
             zip64,
         };
-        out.write_all(&data_descriptor(&entry))
-            .map_err(|e| write_error(name, e))?;
+        self.write_plain(name, &[&data_descriptor(&entry)])?;
         self.entries.push(entry);
         Ok(())
     }
@@ -376,6 +371,17 @@ impl<W: Write> ZipArchive<W> {
             Sink::Deflating(_) => Err(unusable(name, "an entry is open")),
             Sink::Broken => Err(unusable(name, "an earlier write failed")),
         }
+    }
+
+    /// Writes `parts` to the sink between entries. After a failure the
+    /// archive is unusable: what follows would start in the middle of them.
+    fn write_plain(&mut self, name: &str, parts: &[&[u8]]) -> Result<()> {
+        let out = self.plain(name)?;
+        if let Err(source) = parts.iter().try_for_each(|part| out.write_all(part)) {
+            self.sink = Sink::Broken;
+            return Err(write_error(name, source));
+        }
+        Ok(())
     }
 
     /// Ends the deflate stream of the open entry, if any, and writes its
@@ -855,6 +861,40 @@ mod tests {
     fn write_without_entry_is_io() {
         let mut zip = ZipArchive::new(Vec::new());
         assert_eq!(zip.write(b"x").unwrap_err().kind(), ErrorKind::Io);
+    }
+
+    /// A sink whose first write fails, then takes everything.
+    struct FailsOnce(Vec<u8>, bool);
+
+    impl Write for FailsOnce {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            if std::mem::replace(&mut self.1, true) {
+                self.0.extend(buf);
+                Ok(buf.len())
+            } else {
+                Err(io::Error::other("disk full"))
+            }
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    // APPNOTE 4.3.6: an archive is its entries back to back; after a local
+    // header or a stored entry written half way, a next entry would start
+    // in the middle of it, so the archive refuses to go on.
+    #[test]
+    fn a_failed_write_between_entries_breaks_the_archive() {
+        let mut zip = ZipArchive::new(FailsOnce(Vec::new(), false));
+        assert_eq!(zip.start_entry("a.xml").unwrap_err().kind(), ErrorKind::Io);
+        assert_eq!(zip.start_entry("b.xml").unwrap_err().kind(), ErrorKind::Io);
+        let mut zip = ZipArchive::new(FailsOnce(Vec::new(), false));
+        let error = zip.add_stored_entry("mimetype", b"x").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Io);
+        let error = zip.add_stored_entry("b.xml", b"y").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Io);
+        assert_eq!(error.location().part(), Some("b.xml"));
     }
 
     // Spec §9.1: every part below 4 GiB; APPNOTE 4.4.1.4: 0xFFFFFFFF would

@@ -94,25 +94,27 @@ impl<R: Read + Seek> ZipSource<R> {
     }
 
     /// Whether the archive has an entry for the part `name`, matched as in
-    /// [`same_part`].
+    /// [`part_key`].
     pub(crate) fn has(&self, name: &str) -> bool {
+        let key = part_key(name);
         self.entries
             .iter()
-            .any(|entry| same_part(&entry.name, name))
+            .any(|entry| part_key(&entry.name) == key)
     }
 
     /// The entry of the part `name`, or none if the archive has no such
-    /// entry. Names match as in [`same_part`].
+    /// entry. Names match as in [`part_key`].
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Corrupt`] if two entries match or the entry cannot be
     /// read, [`ErrorKind::Io`] if reading fails.
     pub(crate) fn entry(&mut self, name: &str) -> Result<Option<ZipEntry<R>>> {
+        let key = part_key(name);
         let mut matching = self
             .entries
             .iter()
-            .filter(|entry| same_part(&entry.name, name));
+            .filter(|entry| part_key(&entry.name) == key);
         let Some(entry) = matching.next() else {
             return Ok(None);
         };
@@ -259,9 +261,9 @@ fn read_entries<R: Read + Seek>(
         charge.add(budget, name.len() + ENTRY_COST)?;
         extra.resize(usize::from(u16_at(&header, 30)), 0);
         read(&mut extra)?;
-        // The comment, skipped.
-        let mut comment = vec![0; usize::from(u16_at(&header, 32))];
-        read(&mut comment)?;
+        // The comment, skipped through the buffer of the name, decoded by now.
+        raw_name.resize(usize::from(u16_at(&header, 32)), 0);
+        read(&mut raw_name)?;
         let mut entry = CentralEntry {
             name,
             flags,
@@ -338,33 +340,30 @@ fn cp437(byte: u8) -> char {
     }
 }
 
-/// Whether the ZIP item name `a` and the part name `b` name the same part:
-/// a leading `/`, the difference between `\` and `/` and percent-encoding
-/// (ECMA-376 Part 2 §7.3.4–7.3.5) do not count (spec §9.1), nor does the
-/// case of ASCII letters (§6.2.2.3).
-fn same_part(a: &str, b: &str) -> bool {
-    fn normal(name: &str) -> Vec<u8> {
-        let name = name.strip_prefix(['/', '\\']).unwrap_or(name);
-        let bytes = name.as_bytes();
-        let mut out = Vec::with_capacity(bytes.len());
-        let mut at = 0;
-        while let Some(&byte) = bytes.get(at) {
-            let escaped = (byte == b'%')
-                .then(|| bytes.get(at + 1..at + 3))
-                .flatten()
-                .and_then(|hex| std::str::from_utf8(hex).ok())
-                .and_then(crate::hex::parse)
-                .and_then(|byte| u8::try_from(byte).ok());
-            let (byte, len) = escaped.map_or((byte, 1), |decoded| (decoded, 3));
-            out.push(match byte {
-                b'\\' => b'/',
-                other => other.to_ascii_lowercase(),
-            });
-            at += len;
-        }
-        out
+/// The ZIP item name or part name `name` as compared: two names with the
+/// same key name the same part. A leading `/`, the difference between `\`
+/// and `/` and percent-encoding (ECMA-376 Part 2 §7.3.4–7.3.5) do not count
+/// (spec §9.1), nor does the case of ASCII letters (§6.2.2.3).
+fn part_key(name: &str) -> Vec<u8> {
+    let name = name.strip_prefix(['/', '\\']).unwrap_or(name);
+    let bytes = name.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while let Some(&byte) = bytes.get(at) {
+        let escaped = (byte == b'%')
+            .then(|| bytes.get(at + 1..at + 3))
+            .flatten()
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(crate::hex::parse)
+            .and_then(|byte| u8::try_from(byte).ok());
+        let (byte, len) = escaped.map_or((byte, 1), |decoded| (decoded, 3));
+        out.push(match byte {
+            b'\\' => b'/',
+            other => other.to_ascii_lowercase(),
+        });
+        at += len;
     }
-    normal(a) == normal(b)
+    out
 }
 
 /// The most bytes an end of central directory record takes: 22, and a
@@ -569,7 +568,10 @@ impl<R: Read + Seek> Read for ZipEntry<R> {
         self.crc.update(bytes);
         self.len = self.len.saturating_add(read as u64);
         let at_end = read == 0 && !buf.is_empty();
-        if at_end && (self.len != self.expected_len || self.crc.sum() != self.expected_crc) {
+        // Past the size, at once: a deflate stream can expand without bound.
+        if self.len > self.expected_len
+            || (at_end && (self.len != self.expected_len || self.crc.sum() != self.expected_crc))
+        {
             return Err(corrupt(
                 &self.name,
                 "its bytes do not match the size and the CRC-32 of the central directory",
@@ -814,6 +816,31 @@ mod tests {
         let mut bytes = zip_of(&[("a.xml", CompressionMethod::Stored, &[0xFF; 100])]);
         patch_u16(&mut bytes, 8, 10, 8);
         assert_eq!(error_of(bytes).kind(), ErrorKind::Corrupt);
+    }
+
+    // Spec §8, APPNOTE 4.4.9: an entry that holds more than its uncompressed
+    // size is a broken file as soon as it passes that size, not at its end:
+    // a small deflate stream can expand without bound.
+    #[test]
+    fn an_entry_past_its_size_is_corrupt_at_once() {
+        let content = b"<row/>".repeat(20_000);
+        let mut bytes = zip_of(&[("a.xml", CompressionMethod::Deflated, &content)]);
+        // APPNOTE 4.3.12: the uncompressed size is at offset 24.
+        let size = find(&bytes, b"PK\x01\x02") + 24;
+        bytes[size..size + 4].copy_from_slice(&10_u32.to_le_bytes());
+        let mut zip = open(Cursor::new(bytes));
+        let mut entry = zip.entry("a.xml").unwrap().unwrap();
+        let mut read = 0;
+        let error = loop {
+            match entry.read(&mut [0; 16]) {
+                Ok(0) => panic!("the entry ended without an error"),
+                Ok(n) => read += n,
+                Err(error) => break entry_error(error),
+            }
+        };
+        assert!(read <= 10, "{read} bytes read past the size 10");
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert_eq!(error.location().part(), Some("a.xml"));
     }
 
     // Spec §9.1: only stored and deflated entries can be read (APPNOTE
