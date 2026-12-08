@@ -6,8 +6,8 @@
 //! plain [`Write`]: no seek, memory O(number of streams).
 //!
 //! The reader opens version 3 and 4 containers keeping in RAM the header,
-//! the DIFAT (in the Memory Budget) and one FAT sector at a time; the
-//! directory is read one entry at a time. A stream is read along its chain,
+//! the DIFAT and the sectors of the directory chain (in the Memory Budget)
+//! and one FAT sector at a time; the directory is read one entry at a time. A stream is read along its chain,
 //! its contiguous sectors with one read.
 
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -664,9 +664,10 @@ pub(crate) struct CompoundFile<R> {
     sectors: u64,
     /// The locations of the FAT sectors that cover the file.
     difat: Vec<u32>,
-    /// The bytes of `difat` in the Memory Budget.
+    /// The bytes of `difat` and `directory` in the Memory Budget.
     charge: Charge,
-    directory_start: u32,
+    /// The sectors of the directory chain, in order.
+    directory: Vec<u32>,
     /// Entries in the directory chain.
     entries: u64,
     /// Stream ID of the root of the tree of the children of the root.
@@ -687,7 +688,8 @@ impl<R: Read + Seek> CompoundFile<R> {
     /// # Errors
     ///
     /// [`ErrorKind::Corrupt`] for the defects of spec §9.2 found in `open`;
-    /// [`ErrorKind::MemoryBudgetExceeded`] if the DIFAT does not fit;
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the DIFAT or the directory
+    /// chain does not fit;
     /// [`ErrorKind::Io`] if reading fails.
     pub(crate) fn open(mut source: R, budget: &mut MemoryBudget) -> Result<Self> {
         let len = source.seek(SeekFrom::End(0)).map_err(read_failed)?;
@@ -718,7 +720,7 @@ impl<R: Read + Seek> CompoundFile<R> {
             sectors: len.saturating_sub(size).div_ceil(size),
             difat: Vec::new(),
             charge: Charge::default(),
-            directory_start: u32_at(&header, 0x30),
+            directory: Vec::new(),
             entries: 0,
             root_child: NOSTREAM,
             mini_fat_start: u32_at(&header, 0x3C),
@@ -728,7 +730,7 @@ impl<R: Read + Seek> CompoundFile<R> {
         };
         let checked = file
             .read_difat(&header, budget)
-            .and_then(|()| file.check_directory());
+            .and_then(|()| file.read_directory(u32_at(&header, 0x30), budget));
         if let Err(error) = checked {
             file.charge.clear(budget);
             return Err(error);
@@ -852,18 +854,18 @@ impl<R: Read + Seek> CompoundFile<R> {
         Ok(())
     }
 
-    /// Follows the directory chain to count its entries and reads the root.
-    fn check_directory(&mut self) -> Result<()> {
-        let mut sector = self.directory_start;
-        let mut count = 0_u64;
-        while sector != ENDOFCHAIN {
-            if u64::from(sector) >= self.sectors || count >= self.sectors {
-                return Err(corrupt("the directory chain leaves the file or loops"));
-            }
-            count += 1;
-            sector = self.next_sector(sector)?;
-        }
-        self.entries = count * (self.ids_per_sector() as u64 / 32);
+    /// Keeps the directory chain from `start` in `directory`, 4 bytes for
+    /// each sector in the Memory Budget, and reads the root.
+    fn read_directory(&mut self, start: u32, budget: &mut MemoryBudget) -> Result<()> {
+        // The chain is counted first, so that the charge is exact before
+        // the vector is allocated, then followed again to fill it.
+        let count = self.directory_chain(start, |_| {})?;
+        let count = usize::try_from(count).unwrap_or(usize::MAX);
+        self.charge.add(budget, count.saturating_mul(4))?;
+        let mut directory = Vec::with_capacity(count);
+        self.directory_chain(start, |sector| directory.push(sector))?;
+        self.directory = directory;
+        self.entries = self.directory.len() as u64 * (self.ids_per_sector() as u64 / 32);
         if self.entries == 0 {
             return Err(corrupt("the directory is empty"));
         }
@@ -874,6 +876,22 @@ impl<R: Read + Seek> CompoundFile<R> {
         self.root_child = u32_at(&root, 0x4C);
         self.mini_stream = self.stream_entry(&root);
         Ok(())
+    }
+
+    /// Follows the directory chain from `start`, giving each sector to
+    /// `each`, and returns its length.
+    fn directory_chain(&mut self, start: u32, mut each: impl FnMut(u32)) -> Result<u64> {
+        let mut sector = start;
+        let mut count = 0_u64;
+        while sector != ENDOFCHAIN {
+            if u64::from(sector) >= self.sectors || count >= self.sectors {
+                return Err(corrupt("the directory chain leaves the file or loops"));
+            }
+            each(sector);
+            count += 1;
+            sector = self.next_sector(sector)?;
+        }
+        Ok(count)
     }
 
     /// The starting sector and the size of a directory entry.
@@ -907,16 +925,14 @@ impl<R: Read + Seek> CompoundFile<R> {
         Ok(self.fat[usize::try_from(sector).unwrap_or(0) % ids])
     }
 
-    /// Directory entry `id`, found along the directory chain.
+    /// Directory entry `id`, in its sector of the directory chain.
     fn entry(&mut self, id: u32) -> Result<[u8; 128]> {
         if u64::from(id) >= self.entries {
             return Err(corrupt(&format!("stream ID {id} is outside the directory")));
         }
         let per_sector = self.ids_per_sector() as u64 / 32;
-        let mut sector = self.directory_start;
-        for _ in 0..u64::from(id) / per_sector {
-            sector = self.next_sector(sector)?;
-        }
+        // `id` is below `entries`: its sector is in `directory`.
+        let sector = self.directory[usize::try_from(u64::from(id) / per_sector).unwrap_or(0)];
         let mut entry = [0; 128];
         let offset = (u64::from(sector) + 1) << self.shift;
         read_at(
@@ -1852,6 +1868,38 @@ mod reader_tests {
             .unwrap();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(tight.used(), tight.limit() - 1000);
+    }
+
+    // Spec §9.2, §10.1: the sectors of the directory chain are in the
+    // Memory Budget, 4 bytes each, and an entry is read without following
+    // the chain again.
+    #[test]
+    fn the_directory_chain_is_in_the_budget() {
+        // The data of each stream comes before the next directory sector:
+        // the chain of 6 sectors goes on beyond the first FAT sector.
+        let paths: Vec<String> = (0..20).map(|i| format!("/S{i}")).collect();
+        let specs: Vec<(&str, usize)> = paths.iter().map(|path| (path.as_str(), 5000)).collect();
+        let bytes = oracle(::cfb::Version::V3, &specs);
+        // 2 FAT sectors in the DIFAT, 6 directory sectors.
+        let cost = 4 * 2 + 4 * 6;
+        let mut budget = budget();
+        let source = Counted {
+            bytes: Cursor::new(&bytes),
+            reads: 0,
+        };
+        let mut file = CompoundFile::open(source, &mut budget).unwrap();
+        assert_eq!(budget.used(), cost);
+        let before = file.source.reads;
+        file.find_stream("Missing", &mut budget).unwrap();
+        // One read for each of the 20 children of the root.
+        assert_eq!(file.source.reads - before, 20);
+        let mut tight = self::budget();
+        tight.reserve(tight.limit() - (cost - 1)).unwrap();
+        let error = CompoundFile::open(Cursor::new(&bytes), &mut tight)
+            .err()
+            .unwrap();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(tight.used(), tight.limit() - (cost - 1));
     }
 
     /// The bytes of stream `name` in `bytes`, read to the end.
