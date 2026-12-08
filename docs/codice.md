@@ -10,7 +10,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 
 | Tema | Dove |
 |---|---|
-| Limiti della griglia di xlsx e ods (`MAX_ROW`, `MAX_COLUMN`) | `grid.rs`; quelli di xls in `xls/sheet.rs`, le colonne delle Formule di xls (`COLUMNS`) in `xls/formula/compiler.rs` |
+| Limiti della griglia di xlsx e ods (`MAX_ROW`, `MAX_COLUMN`, `GRID`) e il tipo `Grid` di celle unite e larghezze | `grid.rs`; quelli di xls (`GRID`) in `xls/sheet.rs`, le colonne delle Formule di xls (`COLUMNS`) in `xls/formula/compiler.rs` |
 | Lunghezza massima di una String e di una Document Property (`MAX_STRING_UNITS`) | `value.rs` |
 | Tipi dei record di xls (`kind::BOF`, `kind::CONTINUE`…), anche per i test fuori da `xls/` | `xls/record.rs`, riesportato da `xls.rs` |
 | Container CFB: writer (`write_container`) e lettore (`CompoundFile`, `find_stream`, `StreamReader` con `Read` + `Seek` su uno stream), costanti di [MS-CFB] (`ENDOFCHAIN`, `CFB_SIGNATURE`…), confronto dei nomi senza maiuscole (`compare_names`, `upper`) | `cfb.rs` |

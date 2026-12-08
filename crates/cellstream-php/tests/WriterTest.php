@@ -542,7 +542,7 @@ final class WriterTest extends TestCase
         yield 'backwards' => ['C1:A1', \ValueError::class, 'the first Cell of "C1:A1" is after the last one'];
         yield 'past the API' => ['A1:CRXQ1', LimitExceeded::class, 'a column of "A1:CRXQ1" is past column 65,536, the last of the API'];
         yield 'one Cell' => ['B2', LimitExceeded::class, 'a merged range needs more than one cell'];
-        yield 'past the grid' => ['A1:XFE1', LimitExceeded::class, 'the merged range is outside the 1,048,576 rows and 16,384 columns of xlsx'];
+        yield 'past the grid' => ['A1:XFE1', LimitExceeded::class, 'the merged range is outside the grid of 1,048,576 rows by 16,384 columns'];
     }
 
     /** @param class-string<\Throwable> $class */
@@ -625,7 +625,7 @@ final class WriterTest extends TestCase
         yield 'a key past the grid' => [
             [16384 => 1.0],
             LimitExceeded::class,
-            'column beyond the 16,384 columns of xlsx (column XFE)',
+            'column beyond the grid of 1,048,576 rows by 16,384 columns (column XFE)',
         ];
         yield 'a string width' => [
             [1 => '8'],

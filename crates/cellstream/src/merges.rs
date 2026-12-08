@@ -1,8 +1,9 @@
 //! The merged ranges of the Sheet being written, shared by the writers of
-//! xls and xlsx (spec §5.5).
+//! xls, xlsx and ods (spec §5.5).
 
 use std::collections::BTreeMap;
 
+use crate::grid::Grid;
 use crate::memory::MemoryBudget;
 use crate::{CellRange, Error, ErrorKind, Result};
 
@@ -22,18 +23,6 @@ pub(crate) struct MergedRanges {
     /// last row. Ranges never overlap, so neither do the intervals of one
     /// column.
     rows: Vec<BTreeMap<u32, u32>>,
-}
-
-/// The grid of a File Format, for the merged ranges.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Grid {
-    /// The last 0-based row.
-    pub(crate) last_row: u32,
-    /// The last 0-based column.
-    pub(crate) last_column: u16,
-    /// How the error message names the grid, such as "the 65,536 rows and
-    /// 256 columns of xls".
-    pub(crate) name: &'static str,
 }
 
 impl MergedRanges {

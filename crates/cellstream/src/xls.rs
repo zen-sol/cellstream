@@ -35,7 +35,7 @@ use self::links::Links;
 pub use self::reader::Reader;
 pub(crate) use self::record::kind;
 use self::record::{Record, xl_unicode_string};
-use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
+use self::sheet::{CellRecord, GRID, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
 use self::sst::SharedStrings;
 use self::styles::{Styles, XfLookup};
 use crate::cfb::{Stream, write_container};
@@ -205,7 +205,7 @@ impl<W: Write> Writer<W> {
         self.guard(|this| {
             let others = this.sheets.iter().map(|s| s.name.as_str());
             check_sheet_name(name, others.chain(this.current.as_ref().map(Sheet::name)))?;
-            check_widths(column_widths, MAX_COLUMN, "the 256 columns of xls")?;
+            check_widths(column_widths, GRID)?;
             this.close_sheet()?;
             let first = this.sheets.is_empty();
             let sheet = Sheet::new(name.into(), first, column_widths)?;

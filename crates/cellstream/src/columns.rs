@@ -1,24 +1,25 @@
 //! Column widths in characters, shared by the writers (spec §5.4).
 
+use crate::grid::Grid;
 use crate::{Error, ErrorKind, Location, Result};
 
-/// Spec §5.4: widths from 0 to 255 characters, columns up to `last_column`
-/// and given once; `grid` names the columns of the File Format in the
-/// message, such as "the 256 columns of xls".
+/// Spec §5.4: widths from 0 to 255 characters, columns inside `grid` and
+/// given once.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::LimitExceeded`] for a column beyond the grid;
 /// [`ErrorKind::InvalidValue`] for a width that is not a number from 0 to
 /// 255; [`ErrorKind::Usage`] for a column given twice.
-pub(crate) fn check_widths(widths: &[(u16, f64)], last_column: u16, grid: &str) -> Result<()> {
+pub(crate) fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
     for (i, &(column, width)) in widths.iter().enumerate() {
         let at = Location::default().with_column(column);
-        if column > last_column {
-            return Err(
-                Error::new(ErrorKind::LimitExceeded, format!("column beyond {grid}"))
-                    .with_location(at),
-            );
+        if column > grid.last_column {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                format!("column beyond {}", grid.name),
+            )
+            .with_location(at));
         }
         if !(0.0..=255.0).contains(&width) {
             return Err(Error::new(
@@ -112,6 +113,7 @@ pub(crate) fn runs(widths: &[(u16, f64)]) -> Vec<(u16, u16, u16)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grid::{GRID, MAX_COLUMN};
 
     // Spec §5.4, [ECMA-376-1] §18.3.1.13: the widths Excel saved for the
     // fixture `column-widths-*.xlsx` (README of the fixtures) give back the
@@ -154,9 +156,9 @@ mod tests {
 
     #[test]
     fn widths_are_checked() {
-        check_widths(&[(255, 0.0), (0, 255.0)], 255, "the 256 columns of xls").unwrap();
-        let kind = |widths: &[(u16, f64)]| check_widths(widths, 255, "x").unwrap_err().kind();
-        assert_eq!(kind(&[(256, 1.0)]), ErrorKind::LimitExceeded);
+        check_widths(&[(MAX_COLUMN, 0.0), (0, 255.0)], GRID).unwrap();
+        let kind = |widths: &[(u16, f64)]| check_widths(widths, GRID).unwrap_err().kind();
+        assert_eq!(kind(&[(MAX_COLUMN + 1, 1.0)]), ErrorKind::LimitExceeded);
         assert_eq!(kind(&[(0, -1.0)]), ErrorKind::InvalidValue);
         assert_eq!(kind(&[(0, f64::NAN)]), ErrorKind::InvalidValue);
         assert_eq!(kind(&[(0, 1.0), (0, 2.0)]), ErrorKind::Usage);
