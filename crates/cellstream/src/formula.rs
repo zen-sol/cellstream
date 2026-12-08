@@ -26,7 +26,7 @@ use std::convert::Infallible;
 
 /// The prefix a file gives a future function ([MS-XLSX] 2.2.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Prefix {
+pub(crate) enum FunctionPrefix {
     /// No prefix: the function is in the file as named.
     None,
     /// `_xlfn.`
@@ -35,7 +35,7 @@ pub(crate) enum Prefix {
     XlfnXlws,
 }
 
-impl Prefix {
+impl FunctionPrefix {
     /// The text of the prefix, as Excel writes it.
     const fn text(self) -> &'static str {
         match self {
@@ -59,7 +59,7 @@ fn strip_prefix_ignore_case<'a>(word: &'a str, prefix: &str) -> Option<&'a str> 
 
 /// The entry of the future function table for `upper`, an uppercase name
 /// without prefix.
-fn future_function(upper: &str) -> Option<&'static (&'static str, Prefix)> {
+fn future_function(upper: &str) -> Option<&'static (&'static str, FunctionPrefix)> {
     functions::FUTURE
         .binary_search_by(|(name, _)| (*name).cmp(upper))
         .ok()
@@ -90,7 +90,7 @@ fn excel_function_name(word: &str) -> String {
         }
         return [ANCHOR_ARRAY, SINGLE]
             .into_iter()
-            .find(|prefixed| prefixed.strip_prefix(Prefix::Xlfn.text()) == Some(bare))
+            .find(|prefixed| prefixed.strip_prefix(FunctionPrefix::Xlfn.text()) == Some(bare))
             .unwrap_or(word)
             .to_owned();
     }
@@ -352,7 +352,7 @@ pub(crate) fn canonical_read(mut formula: Formula) -> Option<String> {
 /// if `word` cannot name a function.
 pub(crate) fn xls_function_name(word: &str) -> Option<String> {
     let upper = word.to_ascii_uppercase();
-    let known = [Prefix::XlfnXlws, Prefix::Xlfn]
+    let known = [FunctionPrefix::XlfnXlws, FunctionPrefix::Xlfn]
         .into_iter()
         .find_map(|prefix| strip_prefix_ignore_case(&upper, prefix.text()))
         .filter(|bare| {

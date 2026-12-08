@@ -64,16 +64,16 @@ impl Frame {
 /// The last token read.
 enum Previous {
     /// A reference, with its Sheets.
-    Reference(Sheets),
+    Reference(SheetNames),
     /// `:` after a reference, with the Sheets of that reference.
-    Range(Sheets),
+    Range(SheetNames),
     /// A name or a function name.
     Name,
     Other,
 }
 
 /// The Sheet of a reference, and the last Sheet of a 3D reference.
-type Sheets = Option<(String, Option<String>)>;
+type SheetNames = Option<(String, Option<String>)>;
 
 impl Translator<'_> {
     /// Translates the token that starts with `c`, and tells what it was.
@@ -368,9 +368,9 @@ fn number_end(text: &str) -> usize {
 
 /// The xlsx text of `inner`, a reference without its brackets (Part 4
 /// §5.8).
-fn reference(inner: &str) -> Option<Reference> {
+fn reference(inner: &str) -> Option<TranslatedReference> {
     if inner == REF_ERROR {
-        return Some(Reference {
+        return Some(TranslatedReference {
             sheets: None,
             area: REF_ERROR.to_owned(),
         });
@@ -400,15 +400,15 @@ fn reference(inner: &str) -> Option<Reference> {
         area.push(':');
         area.push_str(address);
     }
-    Some(Reference { sheets, area })
+    Some(TranslatedReference { sheets, area })
 }
 
 /// `#REF!`, a reference that no longer points anywhere (Part 4 §5.8).
 const REF_ERROR: &str = "#REF!";
 
-/// A reference read from OpenFormula.
-struct Reference {
-    sheets: Sheets,
+/// A reference read from OpenFormula, translated to xlsx.
+struct TranslatedReference {
+    sheets: SheetNames,
     /// The address in xlsx: `A1`, `A1:B2`, `A:B`, `#REF!`.
     area: String,
 }
