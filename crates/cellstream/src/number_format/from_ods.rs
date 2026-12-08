@@ -8,11 +8,9 @@ use super::lcids::LANGUAGE_TAGS;
 use super::{COLORS, is_minute};
 use crate::Result;
 use crate::memory::{Charge, MemoryBudget};
-use crate::ods::{FO_NS, LOEXT_NS, STYLE_NS};
+use crate::ods::{FO_NS, LOEXT_NS, NUMBER_NS, STYLE_NS};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 
-/// The namespace of the data styles (ODF 1.4 Part 3 §16.29).
-const NUMBER_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
 /// The largest count of a data style that the translator reads: a Number
 /// Format holds at most 255 characters ([MS-XLS] 2.4.126).
 const MAX_COUNT: usize = 255;
@@ -855,7 +853,7 @@ mod tests {
     /// holds them, read in a Memory Budget of 1 MiB.
     fn read_styles(styles: &str) -> Result<DataStyles> {
         let part = format!(
-            r#"<office:styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:number="{NUMBER_NS}" xmlns:style="{STYLE_NS}" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0">{styles}</office:styles>"#
+            r#"<office:styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:number="{NUMBER_NS}" xmlns:style="{STYLE_NS}" xmlns:fo="{FO_NS}" xmlns:loext="{LOEXT_NS}">{styles}</office:styles>"#
         );
         let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET)?;
         let mut xml = XmlReader::new(part.as_bytes(), "styles.xml");

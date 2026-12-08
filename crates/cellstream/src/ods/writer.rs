@@ -64,16 +64,15 @@ const META_ENTRY: &str =
 const MANIFEST_END: &str = "</manifest:manifest>";
 
 /// The namespaces of the document parts (ODF 1.4 Part 3 §3.1.3, Table 1).
-const NAMESPACES: &str = concat!(
-    " xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"",
-    " xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\"",
-    " xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"",
-    " xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"",
-    " xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\"",
-    " xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\"",
-    " xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\"",
-    " xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\"",
-);
+fn namespaces() -> String {
+    use super::{FO_NS, NUMBER_NS, OFFICE_NS, STYLE_NS, TABLE_NS, TEXT_NS};
+    format!(
+        " xmlns:office=\"{OFFICE_NS}\" xmlns:style=\"{STYLE_NS}\" xmlns:text=\"{TEXT_NS}\" \
+         xmlns:table=\"{TABLE_NS}\" xmlns:number=\"{NUMBER_NS}\" xmlns:fo=\"{FO_NS}\" \
+         xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" \
+         xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\""
+    )
+}
 
 /// The function that renames the output of
 /// [`create_path`](crate::create_path) at `finish`.
@@ -749,8 +748,9 @@ impl<W: Write> Writer<W> {
         zip.start_entry("styles.xml")?;
         zip.write(styles().as_bytes())?;
         let head = format!(
-            "{DECLARATION}<office:document-content{NAMESPACES} office:version=\"1.4\">{}\
+            "{DECLARATION}<office:document-content{} office:version=\"1.4\">{}\
              <office:body><office:spreadsheet>",
+            namespaces(),
             automatic_styles(
                 &self.fonts,
                 &self.data_styles,
@@ -789,7 +789,7 @@ impl<W: Write> Writer<W> {
 /// (spec §5.4), and of columns, 64 px wide (spec §9.3, Q13, Q29).
 fn styles() -> String {
     format!(
-        "{DECLARATION}<office:document-styles{NAMESPACES} office:version=\"1.4\">\
+        "{DECLARATION}<office:document-styles{namespaces} office:version=\"1.4\">\
          <office:font-face-decls>{}</office:font-face-decls>\
          <office:styles>\
          <style:default-style style:family=\"table-cell\">\
@@ -800,7 +800,8 @@ fn styles() -> String {
          </style:default-style>\
          </office:styles></office:document-styles>",
         crate::style::ods::font_face("Liberation Sans"),
-        centimetres(DEFAULT_PIXELS)
+        centimetres(DEFAULT_PIXELS),
+        namespaces = namespaces(),
     )
 }
 
