@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use crate::cfb::CompoundFile;
+use crate::cfb::{CFB_SIGNATURE, CompoundFile};
 use crate::columns::characters;
 use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
@@ -381,9 +381,6 @@ pub fn open_path(path: impl AsRef<Path>, options: ReadOptions) -> Result<Reader<
     }
 }
 
-/// [MS-CFB] 2.2: the signature of a Compound File, the container of xls.
-const CFB_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
-
 /// The File Format of `source` from its content (spec §7.2), leaving the
 /// source at its start: a Compound File is xls; a ZIP with
 /// `[Content_Types].xml` is xlsx, one with `mimetype` is ods.
@@ -650,6 +647,7 @@ mod tests {
 
     use super::*;
     use crate::ErrorKind;
+    use crate::xls::kind;
 
     fn zip_with(names: &[&str]) -> Cursor<Vec<u8>> {
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -698,18 +696,22 @@ mod tests {
             detect(&mut zip_with(&["/[content_types].XML"])).unwrap(),
             Format::Xlsx
         );
-        assert_eq!(detect(&mut cfb_with(&["Workbook"])).unwrap(), Format::Xls);
+        assert_eq!(
+            detect(&mut compound_file_with(&["Workbook"])).unwrap(),
+            Format::Xls
+        );
     }
 
-    fn cfb_with(streams: &[&str]) -> Cursor<Vec<u8>> {
-        let mut cfb = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
+    fn compound_file_with(streams: &[&str]) -> Cursor<Vec<u8>> {
+        let mut compound_file = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
         for name in streams {
-            cfb.create_stream(format!("/{name}"))
+            compound_file
+                .create_stream(format!("/{name}"))
                 .unwrap()
                 .write_all(b"x")
                 .unwrap();
         }
-        let mut file = cfb.into_inner();
+        let mut file = compound_file.into_inner();
         file.set_position(0);
         file
     }
@@ -723,11 +725,11 @@ mod tests {
             ReadOptions::default().format(Format::Xls),
             ReadOptions::default().format(Format::Xlsx),
         ] {
-            let source = cfb_with(&["EncryptionInfo", "EncryptedPackage"]);
+            let source = compound_file_with(&["EncryptionInfo", "EncryptedPackage"]);
             let error = Reader::open(source, options).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::Encrypted);
         }
-        let error = detect(&mut cfb_with(&["EncryptionInfo"])).unwrap_err();
+        let error = detect(&mut compound_file_with(&["EncryptionInfo"])).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Encrypted);
     }
 
@@ -749,12 +751,13 @@ mod tests {
             bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
             bytes.extend(*data);
         }
-        let mut cfb = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
-        cfb.create_stream(format!("/{name}"))
+        let mut compound_file = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
+        compound_file
+            .create_stream(format!("/{name}"))
             .unwrap()
             .write_all(&bytes)
             .unwrap();
-        let mut file = cfb.into_inner();
+        let mut file = compound_file.into_inner();
         file.set_position(0);
         file
     }
@@ -765,80 +768,83 @@ mod tests {
     // are not supported; `FilePass` anywhere in the Globals is encrypted.
     #[test]
     fn the_workbook_stream_is_biff8() {
-        const BOF8: &[u8] = &[0x00, 0x06, 0x05, 0x00, 0, 0, 0, 0];
+        // [MS-XLS] 2.4.21 BOF: BIFF8, a Globals Substream.
+        const GLOBALS_BOF: &[u8] = &[0x00, 0x06, 0x05, 0x00, 0, 0, 0, 0];
+        // [MS-XLS] 2.4.52 CodePage: 1252.
+        const CODE_PAGE: (u16, &[u8]) = (kind::CODE_PAGE, &[0xE4, 0x04]);
+        // [MS-XLS] 2.4.117 FilePass: RC4.
+        const FILE_PASS: (u16, &[u8]) = (kind::FILE_PASS, &[1, 0]);
         let kind_of = |name: &str, records: &[(u16, &[u8])]| {
             Reader::open(xls_with(name, records), ReadOptions::default())
                 .unwrap_err()
                 .kind()
         };
-        let globals = |middle: (u16, &'static [u8])| [(0x0809, BOF8), middle, (0x000A, &[][..])];
+        let globals =
+            |middle: (u16, &'static [u8])| [(kind::BOF, GLOBALS_BOF), middle, (kind::EOF, &[][..])];
         // Valid, by any name of the stream: a Workbook without Sheets.
         for name in ["Workbook", "WORKBOOK", "Book"] {
-            let records = globals((0x0042, &[0xE4, 0x04]));
+            let records = globals(CODE_PAGE);
             let mut reader =
                 Reader::open(xls_with(name, &records), ReadOptions::default()).unwrap();
             assert_eq!(reader.sheets().unwrap().len(), 0);
         }
-        for (name, records, kind) in [
+        for (name, records, expected) in [
             (
                 "Book",
-                &[(0x0809, &[0x00, 0x05, 0x05, 0x00][..]), (0x000A, &[])][..],
+                &[(kind::BOF, &[0x00, 0x05, 0x05, 0x00][..]), (kind::EOF, &[])][..],
                 ErrorKind::UnsupportedFormat,
             ),
             (
                 "Book",
+                // The BOF of BIFF4, which [MS-XLS] does not describe.
                 &[(0x0409, &[0x00, 0x00, 0x10, 0x00][..])],
                 ErrorKind::UnsupportedFormat,
             ),
             (
                 "WordDocument",
-                &globals((0x0042, &[0xE4, 0x04])),
+                &globals(CODE_PAGE),
                 ErrorKind::UnsupportedFormat,
             ),
             (
                 "Workbook",
-                &[(0x0042, &[0xE4, 0x04][..]), (0x000A, &[])],
+                &[CODE_PAGE, (kind::EOF, &[])],
                 ErrorKind::Corrupt,
             ),
             ("Workbook", &[], ErrorKind::Corrupt),
             (
                 "Workbook",
-                &[(0x0809, &[0x00, 0x06][..]), (0x000A, &[])],
+                &[(kind::BOF, &[0x00, 0x06][..]), (kind::EOF, &[])],
                 ErrorKind::Corrupt,
             ),
             (
                 "Workbook",
-                &[(0x0809, &[0x00, 0x06, 0x10, 0x00][..]), (0x000A, &[])],
+                &[(kind::BOF, &[0x00, 0x06, 0x10, 0x00][..]), (kind::EOF, &[])],
                 ErrorKind::Corrupt,
             ),
-            ("Workbook", &[(0x0809, BOF8)], ErrorKind::Corrupt),
+            ("Workbook", &[(kind::BOF, GLOBALS_BOF)], ErrorKind::Corrupt),
             (
                 "Workbook",
                 &[
-                    (0x0809, BOF8),
-                    (0x0086, &[]),
-                    (0x002F, &[1, 0]),
-                    (0x000A, &[]),
+                    (kind::BOF, GLOBALS_BOF),
+                    (kind::INTERFACE_END, &[]),
+                    FILE_PASS,
+                    (kind::EOF, &[]),
                 ],
                 ErrorKind::Encrypted,
             ),
-            (
-                "Workbook",
-                &globals((0x002F, &[1, 0])),
-                ErrorKind::Encrypted,
-            ),
+            ("Workbook", &globals(FILE_PASS), ErrorKind::Encrypted),
             (
                 "Workbook",
                 &[
-                    (0x0809, BOF8),
-                    (0x0042, &[0xE4, 0x04]),
-                    (0x002F, &[1, 0]),
-                    (0x000A, &[]),
+                    (kind::BOF, GLOBALS_BOF),
+                    CODE_PAGE,
+                    FILE_PASS,
+                    (kind::EOF, &[]),
                 ],
                 ErrorKind::Encrypted,
             ),
         ] {
-            assert_eq!(kind_of(name, records), kind, "{name} {records:?}");
+            assert_eq!(kind_of(name, records), expected, "{name} {records:?}");
         }
     }
 
@@ -849,10 +855,11 @@ mod tests {
     /// An xls whose Globals Substream has `extra` records and one
     /// `BoundSheet8` per Sheet, each Sheet a substream after it.
     fn xls_book(extra: &[(u16, &[u8])], sheets: &[BookSheet<'_>]) -> Cursor<Vec<u8>> {
-        const BOF8: [u8; 4] = [0x00, 0x06, 0x05, 0x00];
+        // [MS-XLS] 2.4.21 BOF: BIFF8, a Globals Substream.
+        const GLOBALS_BOF: [u8; 4] = [0x00, 0x06, 0x05, 0x00];
         let record_len = |data: usize| 4 + data;
         let bound_len = |name: &str| record_len(8 + name.len());
-        let mut globals_len = record_len(BOF8.len()) + record_len(0);
+        let mut globals_len = record_len(GLOBALS_BOF.len()) + record_len(0);
         globals_len += extra
             .iter()
             .map(|(_, data)| record_len(data.len()))
@@ -868,9 +875,9 @@ mod tests {
             match body {
                 Some(body) => {
                     positions.push(u32::try_from(at).unwrap());
-                    let mut records = vec![(0x0809, vec![0x00, 0x06, 0x10, 0x00])];
+                    let mut records = vec![(kind::BOF, vec![0x00, 0x06, 0x10, 0x00])];
                     records.extend(body.iter().map(|(kind, data)| (*kind, data.to_vec())));
-                    records.push((0x000A, Vec::new()));
+                    records.push((kind::EOF, Vec::new()));
                     at += records
                         .iter()
                         .map(|(_, data)| record_len(data.len()))
@@ -880,15 +887,15 @@ mod tests {
                 None => positions.push(0x00FF_FFFF),
             }
         }
-        let mut records: Vec<(u16, Vec<u8>)> = vec![(0x0809, BOF8.to_vec())];
+        let mut records: Vec<(u16, Vec<u8>)> = vec![(kind::BOF, GLOBALS_BOF.to_vec())];
         records.extend(extra.iter().map(|(kind, data)| (*kind, data.to_vec())));
         for ((name, state, kind, _), position) in sheets.iter().zip(&positions) {
             let mut data = position.to_le_bytes().to_vec();
             data.extend([*state, *kind, u8::try_from(name.len()).unwrap(), 0]);
             data.extend(name.bytes());
-            records.push((0x0085, data));
+            records.push((kind::BOUND_SHEET8, data));
         }
-        records.push((0x000A, Vec::new()));
+        records.push((kind::EOF, Vec::new()));
         records.extend(bodies.into_iter().flatten());
         let borrowed: Vec<(u16, &[u8])> = records
             .iter()
@@ -903,17 +910,16 @@ mod tests {
     // unknown state is visible.
     #[test]
     fn xls_sheets_are_the_worksheets() {
-        use crate::xls::kind::WS_BOOL;
         let mut reader = Reader::open(
             xls_book(
-                &[(0x0022, &[1, 0])],
+                &[(kind::DATE_1904, &[1, 0])],
                 &[
-                    ("plain", 0, 0, Some(&[(WS_BOOL, &[0x01, 0x04])])),
+                    ("plain", 0, 0, Some(&[(kind::WS_BOOL, &[0x01, 0x04])])),
                     ("chart", 0, 2, Some(&[])),
-                    ("dialog", 0, 0, Some(&[(WS_BOOL, &[0x11, 0x04])])),
+                    ("dialog", 0, 0, Some(&[(kind::WS_BOOL, &[0x11, 0x04])])),
                     ("macro", 0, 1, Some(&[])),
                     ("hidden", 1, 0, Some(&[])),
-                    ("odd state", 3, 0, Some(&[(WS_BOOL, &[0x00, 0x00])])),
+                    ("odd state", 3, 0, Some(&[(kind::WS_BOOL, &[0x00, 0x00])])),
                 ],
             ),
             ReadOptions::default(),
@@ -945,7 +951,7 @@ mod tests {
     // Corrupt and poisons the Reader.
     #[test]
     fn broken_xls_globals_and_sheets() {
-        for (extra, name) in [(&[(0x0022, &[2, 0][..])][..], "a"), (&[], "")] {
+        for (extra, name) in [(&[(kind::DATE_1904, &[2, 0][..])][..], "a"), (&[], "")] {
             let error = Reader::open(
                 xls_book(extra, &[(name, 0, 0, Some(&[]))]),
                 ReadOptions::default(),
@@ -997,7 +1003,7 @@ mod tests {
     // Spec §7.2: a Compound File that cannot be read is a broken file.
     #[test]
     fn a_broken_compound_file_is_corrupt() {
-        let mut broken = vec![0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+        let mut broken = CFB_SIGNATURE.to_vec();
         broken.extend([0; 600]);
         let error = Reader::open(Cursor::new(broken), ReadOptions::default()).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt);
@@ -1010,7 +1016,7 @@ mod tests {
             &b""[..],
             b"a,b\r\n1,2\r\n",
             b"PK",
-            b"\xD0\xCF\x11\xE0",
+            &CFB_SIGNATURE[..4],
             b"%PDF-1.7",
         ] {
             let error = detect(&mut Cursor::new(content.to_vec())).unwrap_err();
@@ -1044,7 +1050,7 @@ mod tests {
         detect(&mut file).unwrap();
         let mut start = [0; 8];
         file.read_exact(&mut start).unwrap();
-        assert_eq!(start, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
+        assert_eq!(start, CFB_SIGNATURE);
     }
 
     // Spec §5.4: a column without an explicit width has none; a range of

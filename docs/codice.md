@@ -13,7 +13,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Limiti della griglia di xlsx e ods (`MAX_ROW`, `MAX_COLUMN`) | `grid.rs`; quelli di xls in `xls/sheet.rs`, le colonne delle Formule di xls (`COLUMNS`) in `xls/formula/compiler.rs` |
 | Lunghezza massima di una String e di una Document Property (`MAX_STRING_UNITS`) | `value.rs` |
 | Tipi dei record di xls (`kind::BOF`, `kind::CONTINUE`…), anche per i test fuori da `xls/` | `xls/record.rs`, riesportato da `xls.rs` |
-| Container CFB: writer (`write_container`) e lettore (`CompoundFile`, `find_stream`, `StreamReader` con `Read` + `Seek` su uno stream), costanti di [MS-CFB] (`ENDOFCHAIN`, `SIGNATURE`…), confronto dei nomi senza maiuscole (`compare_names`, `upper`) | `cfb.rs` |
+| Container CFB: writer (`write_container`) e lettore (`CompoundFile`, `find_stream`, `StreamReader` con `Read` + `Seek` su uno stream), costanti di [MS-CFB] (`ENDOFCHAIN`, `CFB_SIGNATURE`…), confronto dei nomi senza maiuscole (`compare_names`, `upper`) | `cfb.rs` |
 | Costanti degli stili di xls (`DEFAULT_XF`, `FIRST_PALETTE_ICV`, `ICV_FONT_AUTO`, bit dei Font) | `xls/stylesheet.rs`; la dimensione della palette è `DEFAULT_PALETTE.len()` di `color.rs` |
 | Errori: costruttori comuni (`Error::no_sheet`), Reader o Writer avvelenato dopo un errore (`Poison`) | `error.rs` |
 | Codice di un Error Value accettato da un formato (`ErrorValue::written_code`) | `value.rs` |

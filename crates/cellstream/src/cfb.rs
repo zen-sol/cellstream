@@ -251,7 +251,7 @@ impl Layout {
     // [MS-CFB] 2.2 Compound File Header.
     fn write_header<W: Write>(&self, out: &mut Output<'_, W>) -> Result<()> {
         let mut header = [0_u8; 512];
-        header[..8].copy_from_slice(&SIGNATURE);
+        header[..8].copy_from_slice(&CFB_SIGNATURE);
         // Header CLSID: 16 zero bytes.
         put_u16(&mut header, 0x18, 0x003E); // minor version
         put_u16(&mut header, 0x1A, 0x0003); // major version
@@ -643,7 +643,7 @@ fn write_stream<W: Write>(out: &mut Output<'_, W>, stream: Stream<'_>, unit: u64
 }
 
 /// [MS-CFB] 2.2 Header Signature.
-const SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+pub(crate) const CFB_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 /// Sector numbers in the largest sector, of version 4.
 const MAX_IDS_PER_SECTOR: usize = 1024;
 
@@ -693,7 +693,7 @@ impl<R: Read + Seek> CompoundFile<R> {
         let len = source.seek(SeekFrom::End(0)).map_err(read_failed)?;
         let mut header = [0_u8; 512];
         read_at(&mut source, 0, &mut header)?;
-        if header[..8] != SIGNATURE {
+        if header[..8] != CFB_SIGNATURE {
             return Err(corrupt("the signature is wrong"));
         }
         // [MS-CFB] 2.2: Major Version with its Sector Shift.
@@ -2135,7 +2135,7 @@ mod reader_tests {
             let path = entry.unwrap().path();
             if path.is_dir() {
                 compound_files(&path, found);
-            } else if std::fs::read(&path).unwrap().starts_with(&SIGNATURE) {
+            } else if std::fs::read(&path).unwrap().starts_with(&CFB_SIGNATURE) {
                 found.push(path);
             }
         }

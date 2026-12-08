@@ -1166,7 +1166,8 @@ fn a_declared_format_that_does_not_match_is_a_usage_error() {
     assert!(cellstream::xls::Reader::open(xls_file(), xls).is_ok());
 }
 
-/// Reads all of the xls at `path`: the Document Properties, then each Sheet
+/// Reads all of the file at `path`, in any File Format: the Document
+/// Properties, then each Sheet
 /// with its column widths, every Cell with its Value and Formula, and its
 /// merged ranges. Gives the Cells whose Formula cannot be translated, as
 /// (Sheet, row, column).

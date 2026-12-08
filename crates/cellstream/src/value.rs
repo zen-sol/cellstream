@@ -164,8 +164,8 @@ impl ErrorValue {
             .map_or_else(|| Self::Other(code.to_owned()), |(value, _)| value.clone())
     }
 
-    /// The Error Value a writer stores (spec §5.1, Error Value in
-    /// scrittura): an [`Other`](Self::Other) holding a known code becomes
+    /// The Error Value a writer stores (spec §5.1, Error Value on
+    /// writing): an [`Other`](Self::Other) holding a known code becomes
     /// that code. Which codes a File Format can store is up to its writer.
     ///
     /// # Errors
@@ -292,7 +292,7 @@ impl<'a> From<Value<'a>> for CellInput<'a> {
 mod tests {
     use super::*;
 
-    // Spec §5.1, Error Value in scrittura: an Other holding a known code
+    // Spec §5.1, Error Value on writing: an Other holding a known code
     // counts as that code; the comparison is exact.
     #[test]
     fn for_writing_normalizes_a_known_code() {

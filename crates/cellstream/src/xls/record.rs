@@ -30,6 +30,7 @@ pub(crate) mod kind {
     pub const DATE_1904: u16 = 0x0022;
     pub const PRINT_ROW_COL: u16 = 0x002A;
     pub const PRINT_GRID: u16 = 0x002B;
+    pub const FILE_PASS: u16 = 0x002F;
     pub const FONT: u16 = 0x0031;
     pub const CONTINUE: u16 = 0x003C;
     pub const WINDOW1: u16 = 0x003D;
