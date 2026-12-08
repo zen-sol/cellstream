@@ -33,6 +33,10 @@ Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si div
   - il messaggio all'utente finisce col prossimo punto da sviluppare: cosa, poi due blocchi di codice separati, pronti da copiare. Il primo contiene solo la skill di mattpocock-skills, quando una calza (`/mattpocock-skills:tdd`). Il secondo contiene il prompt da incollare dopo la skill: l'issue e la sotto-parte (`#321 5.3`), più il contesto che l'issue non dà. Alla fine di una fase, i prompt della code review e della retrospettiva seguono i modelli di [docs/chiusura.md](docs/chiusura.md).
 - **Lacune della spec**: una lacuna trovata scrivendo il codice ferma la sotto-parte. Si chiede all'utente con AskUserQuestion, oppure si apre un'issue `futuro`; la risposta entra nella spec nella stessa PR. Si fa il commit solo quando ogni lacuna ha una risposta.
 
+## Ciclo automatico
+
+`python scripts/ralph.py` lancia una sessione dopo l'altra, ognuna col contesto vuoto, sul prompt che la precedente ha scritto in `.ralph/next.md`; si ferma su `STOP:`, dopo `--max` sessioni (5), e aspetta il reset quando l'uso del piano, di 5 ore o settimanale, arriva al 90% (`--limit`). Le regole per le sessioni del ciclo sono in [scripts/ralph-prompt.md](scripts/ralph-prompt.md); `--quota` stampa l'uso.
+
 ## Chiusura
 
 Alla fine di un grilling, e alla fine di una fase di [§15](docs/spec/v1/15-ordine-di-implementazione.md) prima di iniziare la successiva, si seguono i passi di [docs/chiusura.md](docs/chiusura.md).
