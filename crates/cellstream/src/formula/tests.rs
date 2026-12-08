@@ -552,6 +552,16 @@ fn xlsx_adds_the_prefixes_of_the_table() {
     );
 }
 
+// [MS-XLSX] 2.2.3: the table names functions with `_`, such as PYTHON_STR.
+#[test]
+fn future_functions_with_underscores_take_the_prefix() {
+    assert_eq!(xlsx("=python_str(A1)"), "_xlfn.PYTHON_STR(A1)");
+    assert_eq!(
+        from_xlsx("_xlfn.PYTHON_STR(A1)").as_deref(),
+        Some("=PYTHON_STR(A1)")
+    );
+}
+
 // The xlsx text keeps the whitespace and has no `=`.
 #[test]
 fn xlsx_keeps_whitespace() {
