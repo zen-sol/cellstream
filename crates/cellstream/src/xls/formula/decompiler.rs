@@ -1992,10 +1992,7 @@ mod tests {
         let sum = excel(3);
         let cells: [(u16, &[u8]); 3] = [(0, &sum), (1, &[0x1E, 1, 0]), (2, &[0xFF])];
         for (column, rgce) in cells {
-            let formula = FormulaSource::Xls {
-                rgce,
-                rgb_extra: &[],
-            };
+            let formula = FormulaSource::Bytes(rgce, &[]);
             row.push(
                 column,
                 Value::Number(6.0),
@@ -2007,8 +2004,8 @@ mod tests {
         }
         row.push(3, Value::Number(1.0), StyleId::DEFAULT, None, &mut budget)
             .unwrap();
-        let shared = FormulaMasters::default();
-        let view = row.as_xls_row(&context, &shared);
+        let shared = FormulaMasters::new(std::sync::Arc::new(context));
+        let view = row.as_row_with(&shared);
         let formulas: Vec<(bool, Option<String>)> = view
             .cells()
             .map(|(_, cell)| (cell.has_formula(), cell.formula().map(Into::into)))
@@ -2027,10 +2024,7 @@ mod tests {
         // Spec §10.1: the bytes of the Formulas count in the Memory Budget.
         let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
         let huge = vec![0x15; MemoryBudget::MIN];
-        let formula = FormulaSource::Xls {
-            rgce: &huge,
-            rgb_extra: &[],
-        };
+        let formula = FormulaSource::Bytes(&huge, &[]);
         let error = row
             .push(
                 9,

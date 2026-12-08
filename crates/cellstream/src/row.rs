@@ -5,7 +5,6 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use crate::memory::{MemoryBudget, grown};
-use crate::xls::{FormulaContext, FormulaMasters};
 use crate::{
     Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, StyleId, Value,
 };
@@ -40,9 +39,8 @@ enum Raw {
     /// The text of an xlsx `<f>` in the buffer's string, and how far its
     /// references move.
     Xlsx(Range<usize>, Shift),
-    /// The `rgce` and the `RgbExtra` of an xls Formula in the buffer's
-    /// bytes.
-    Xls(Range<usize>, Range<usize>),
+    /// The two parts of a Formula kept as bytes, in the buffer's bytes.
+    Bytes(Range<usize>, Range<usize>),
     /// The OpenFormula text of an ods `table:formula` in the buffer's
     /// string, without its namespace prefix.
     Ods(Range<usize>),
@@ -55,14 +53,24 @@ enum Raw {
 pub(crate) enum FormulaSource<'s> {
     /// The text of an xlsx `<f>` and how far its references move.
     Xlsx(&'s str, Shift),
-    /// The Ptg tokens of an xls Formula ([MS-XLS] 2.5.198.3).
-    Xls { rgce: &'s [u8], rgb_extra: &'s [u8] },
+    /// A Formula kept as bytes, in two parts, which the [`Translate`] the
+    /// row is lent with reads (the xls Ptg tokens).
+    Bytes(&'s [u8], &'s [u8]),
     /// The OpenFormula text of an ods `table:formula`, without its
     /// namespace prefix (ODF 1.4 Part 3 §19.646).
     Ods(&'s str),
     /// A Formula in a syntax the Reader does not translate: `has_formula`
     /// without a text (spec §5.2).
     Opaque,
+}
+
+/// What turns a [`FormulaSource::Bytes`] into text when asked: the reader
+/// that kept it lends the row with one (spec §5.2).
+pub(crate) trait Translate: std::fmt::Debug + Sync {
+    /// The Formula of the two parts `bytes` and `extra`, in the Cell at
+    /// `row` and `column` (0-based), in Canonical Formula Syntax, with its
+    /// `=`; `None` if it cannot be translated.
+    fn formula(&self, bytes: &[u8], extra: &[u8], row: u32, column: u16) -> Option<String>;
 }
 
 /// How far the Cell of a shared Formula is from its master, by which its
@@ -81,7 +89,7 @@ pub(crate) struct RowBuffer {
     index: u32,
     cells: Vec<Entry>,
     text: String,
-    /// The Ptg tokens of the xls Formulas.
+    /// The Formulas kept as bytes.
     bytes: Vec<u8>,
 }
 
@@ -132,9 +140,7 @@ impl RowBuffer {
             _ => 0,
         };
         let bytes_len = match formula {
-            Some(FormulaSource::Xls { rgce, rgb_extra }) => {
-                rgce.len().saturating_add(rgb_extra.len())
-            }
+            Some(FormulaSource::Bytes(bytes, extra)) => bytes.len().saturating_add(extra.len()),
             _ => 0,
         };
         self.reserve(text_len, bytes_len, budget)?;
@@ -151,8 +157,8 @@ impl RowBuffer {
         };
         let formula = formula.map(|formula| match formula {
             FormulaSource::Xlsx(text, shift) => Raw::Xlsx(self.append(text), shift),
-            FormulaSource::Xls { rgce, rgb_extra } => {
-                Raw::Xls(self.append_bytes(rgce), self.append_bytes(rgb_extra))
+            FormulaSource::Bytes(bytes, extra) => {
+                Raw::Bytes(self.append_bytes(bytes), self.append_bytes(extra))
             }
             FormulaSource::Ods(text) => Raw::Ods(self.append(text)),
             FormulaSource::Opaque => Raw::Opaque,
@@ -171,29 +177,25 @@ impl RowBuffer {
         self.cells.is_empty()
     }
 
-    /// The row as the xlsx reader lends it.
+    /// The row as a reader without [`FormulaSource::Bytes`] lends it.
     pub(crate) fn as_row(&self) -> RowRef<'_> {
         self.lent(None)
     }
 
-    /// The row as the xls reader lends it: its Formulas translate in
-    /// `context`, the shared ones from the masters of `shared`.
-    pub(crate) fn as_xls_row<'a>(
-        &'a self,
-        context: &'a FormulaContext,
-        shared: &'a FormulaMasters,
-    ) -> RowRef<'a> {
-        self.lent(Some((context, shared)))
+    /// The row as the xls reader lends it: its [`FormulaSource::Bytes`]
+    /// translate with `formulas`.
+    pub(crate) fn as_row_with<'a>(&'a self, formulas: &'a dyn Translate) -> RowRef<'a> {
+        self.lent(Some(formulas))
     }
 
-    fn lent<'a>(&'a self, xls: Option<(&'a FormulaContext, &'a FormulaMasters)>) -> RowRef<'a> {
+    fn lent<'a>(&'a self, formulas: Option<&'a dyn Translate>) -> RowRef<'a> {
         RowRef {
             cells: &self.cells,
             source: Source {
                 row: self.index,
                 text: &self.text,
                 bytes: &self.bytes,
-                xls,
+                formulas,
             },
         }
     }
@@ -265,14 +267,13 @@ pub struct RowRef<'a> {
 /// What the Cells of a lent row read their text and Formulas from.
 #[derive(Debug, Clone, Copy)]
 struct Source<'a> {
-    /// The 0-based index of the row, also where the shared Formulas of an
-    /// xls are read.
+    /// The 0-based index of the row, also where its Formulas kept as bytes
+    /// are translated.
     row: u32,
     text: &'a str,
     bytes: &'a [u8],
-    /// The Workbook the Formulas of an xls point to, and the masters of the
-    /// shared ones of the Sheet.
-    xls: Option<(&'a FormulaContext, &'a FormulaMasters)>,
+    /// What translates the Formulas kept as bytes.
+    formulas: Option<&'a dyn Translate>,
 }
 
 impl<'a> RowRef<'a> {
@@ -394,19 +395,12 @@ impl<'a> CellRef<'a> {
             row,
             text,
             bytes,
-            xls,
+            formulas,
         } = self.source;
         match self.entry.formula.clone()? {
             Raw::Xlsx(range, shift) => crate::xlsx::read_formula(text.get(range)?, shift),
-            Raw::Xls(rgce, rgb_extra) => {
-                let (context, shared) = xls?;
-                context.formula(
-                    bytes.get(rgce)?,
-                    bytes.get(rgb_extra)?,
-                    shared,
-                    row,
-                    self.entry.column,
-                )
+            Raw::Bytes(first, extra) => {
+                formulas?.formula(bytes.get(first)?, bytes.get(extra)?, row, self.entry.column)
             }
             Raw::Ods(range) => crate::formula::from_ods(text.get(range)?),
             Raw::Opaque => None,
