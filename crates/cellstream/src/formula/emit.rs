@@ -11,8 +11,7 @@ use super::ast::{
 };
 use super::scope::{Arguments, Parameters};
 use super::{
-    ANCHOR_ARRAY, LONG_TEXT, MAX_TEXT_CONSTANT_UNITS, Prefix, SINGLE, future_function,
-    ods_function_name,
+    ANCHOR_ARRAY, LONG_TEXT, MAX_TEXT_CONSTANT_UNITS, SINGLE, future_function, ods_function_name,
 };
 use crate::number_text::number_text;
 
@@ -146,20 +145,20 @@ impl Dialect {
         }
     }
 
-    fn reference(self, out: &mut String, reference_: &Reference) {
+    fn reference(self, out: &mut String, cited: &Reference) {
         if self == Self::Ods {
-            ods_reference(out, reference_);
+            ods_reference(out, cited);
         } else {
-            reference(out, reference_);
+            reference(out, cited);
         }
     }
 
     /// A name that is not a parameter in scope.
-    fn name(self, out: &mut String, name_: &Name) {
+    fn name(self, out: &mut String, defined: &Name) {
         if self == Self::Ods {
-            ods_name(out, name_);
+            ods_name(out, defined);
         } else {
-            name(out, name_);
+            name(out, defined);
         }
     }
 
@@ -171,11 +170,7 @@ impl Dialect {
             Self::Canonical => out.push_str(name),
             Self::Xlsx => {
                 if let Some(&(_, prefix)) = future_function(name) {
-                    out.push_str(match prefix {
-                        Prefix::None => "",
-                        Prefix::Xlfn => "_xlfn.",
-                        Prefix::XlfnXlws => "_xlfn._xlws.",
-                    });
+                    out.push_str(prefix.text());
                 }
                 out.push_str(name);
             }
@@ -250,15 +245,16 @@ impl Emitter {
                 }
                 out.push('}');
             }
-            OperandKind::Reference(reference_) => dialect.reference(&mut self.out, reference_),
-            OperandKind::Name(name_) => match dialect.parameter_prefix() {
+            OperandKind::Reference(cited) => dialect.reference(&mut self.out, cited),
+            OperandKind::Name(defined) => match dialect.parameter_prefix() {
                 Some(prefix)
-                    if name_.scope == Scope::Workbook && self.parameters.has_name(&name_.text) =>
+                    if defined.scope == Scope::Workbook
+                        && self.parameters.has_name(&defined.text) =>
                 {
                     self.out.push_str(prefix);
-                    self.out.push_str(&name_.text);
+                    self.out.push_str(&defined.text);
                 }
-                _ => dialect.name(&mut self.out, name_),
+                _ => dialect.name(&mut self.out, defined),
             },
             OperandKind::StructuredReference(text) => self.out.push_str(text),
             OperandKind::Paren(inner) => {

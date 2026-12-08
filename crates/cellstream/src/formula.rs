@@ -13,7 +13,7 @@ mod scope;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use parser::MAX_NESTING;
+pub(crate) use parser::{MAX_NESTING, is_name};
 
 use self::ast::{
     Area, Argument, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
@@ -22,6 +22,7 @@ use self::scope::{Arguments, Parameters};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::row::Shift;
 use crate::{Error, ErrorKind, ErrorValue, Result};
+use std::convert::Infallible;
 
 /// The prefix a file gives a future function ([MS-XLSX] 2.2.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +33,28 @@ pub(crate) enum Prefix {
     Xlfn,
     /// `_xlfn._xlws.`
     XlfnXlws,
+}
+
+impl Prefix {
+    /// The text of the prefix, as Excel writes it.
+    const fn text(self) -> &'static str {
+        match self {
+            Self::None => "",
+            Self::Xlfn => "_xlfn.",
+            Self::XlfnXlws => "_xlfn._xlws.",
+        }
+    }
+}
+
+/// The text of `_xlws.` alone, which the parser takes off a future function
+/// after or without `_xlfn.` (spec §5.2, #523 8.17 R21).
+const XLWS: &str = "_xlws.";
+
+/// `word` without `prefix`, in any case.
+fn strip_prefix_ignore_case<'a>(word: &'a str, prefix: &str) -> Option<&'a str> {
+    word.get(..prefix.len())
+        .filter(|head| head.eq_ignore_ascii_case(prefix))
+        .and_then(|_| word.get(prefix.len()..))
 }
 
 /// The entry of the future function table for `upper`, an uppercase name
@@ -67,7 +90,7 @@ fn excel_function_name(word: &str) -> String {
         }
         return [ANCHOR_ARRAY, SINGLE]
             .into_iter()
-            .find(|prefixed| prefixed.strip_prefix("_xlfn.") == Some(bare))
+            .find(|prefixed| prefixed.strip_prefix(Prefix::Xlfn.text()) == Some(bare))
             .unwrap_or(word)
             .to_owned();
     }
@@ -322,12 +345,6 @@ pub(crate) fn canonical_read(mut formula: Formula) -> Option<String> {
     Some(emit::canonical(&formula))
 }
 
-/// Whether the parser reads `word` as a defined name ([MS-XLSX] 2.2.2
-/// `name`).
-pub(crate) fn is_name(word: &str) -> bool {
-    parser::is_name(word)
-}
-
 /// The name a call of `word` read from xls keeps (spec §5.2, user decision
 /// 4.31f): Excel gives `_xlfn.` to every function newer than BIFF8, so the
 /// prefix goes from a function of the lists of §9.1, the future function
@@ -335,9 +352,9 @@ pub(crate) fn is_name(word: &str) -> bool {
 /// if `word` cannot name a function.
 pub(crate) fn xls_function_name(word: &str) -> Option<String> {
     let upper = word.to_ascii_uppercase();
-    let known = ["_XLFN._XLWS.", "_XLFN."]
-        .iter()
-        .find_map(|prefix| upper.strip_prefix(prefix))
+    let known = [Prefix::XlfnXlws, Prefix::Xlfn]
+        .into_iter()
+        .find_map(|prefix| strip_prefix_ignore_case(&upper, prefix.text()))
         .filter(|bare| {
             functions::FUNCTIONS.binary_search(bare).is_ok() || future_function(bare).is_some()
         });
@@ -741,7 +758,7 @@ pub(crate) fn cited_sheets(formula: &Formula) -> Vec<String> {
             sheets.extend(prefix.last.clone());
         }
     };
-    let _ = walk(&formula.expr, &mut |kind| {
+    let Ok(()) = walk(&formula.expr, &mut |kind| {
         match kind {
             OperandKind::Reference(Reference {
                 sheets: Some(prefix),
@@ -753,7 +770,7 @@ pub(crate) fn cited_sheets(formula: &Formula) -> Vec<String> {
             }) => add(prefix),
             _ => {}
         }
-        Ok(())
+        Ok::<_, Infallible>(())
     });
     sheets
 }
@@ -791,8 +808,12 @@ fn is_long_text(text: &str) -> bool {
 }
 
 /// Calls `visit` on every operand of `expr`, depth first, also inside `@`
-/// and `#`.
-pub(crate) fn walk(expr: &Expr, visit: &mut impl FnMut(&OperandKind) -> Result<()>) -> Result<()> {
+/// and `#`; stops at the first error. A visit that cannot fail returns
+/// `Ok::<_, Infallible>`.
+pub(crate) fn walk<E>(
+    expr: &Expr,
+    visit: &mut impl FnMut(&OperandKind) -> std::result::Result<(), E>,
+) -> std::result::Result<(), E> {
     match expr {
         Expr::Operand(operand) => walk_kind(&operand.kind, visit),
         Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => walk(expr, visit),
@@ -805,7 +826,10 @@ pub(crate) fn walk(expr: &Expr, visit: &mut impl FnMut(&OperandKind) -> Result<(
 }
 
 /// [`walk`] from an operand: `kind`, then the operands inside it.
-fn walk_kind(kind: &OperandKind, visit: &mut impl FnMut(&OperandKind) -> Result<()>) -> Result<()> {
+fn walk_kind<E>(
+    kind: &OperandKind,
+    visit: &mut impl FnMut(&OperandKind) -> std::result::Result<(), E>,
+) -> std::result::Result<(), E> {
     visit(kind)?;
     match kind {
         OperandKind::Paren(inner) | OperandKind::Single(inner) => walk(inner, visit),

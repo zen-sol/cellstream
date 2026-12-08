@@ -15,6 +15,7 @@ use crate::xls::cell::{error_code, number};
 use crate::xls::links::Links;
 use crate::xls::record::Chars;
 use crate::{Error, ErrorKind, ErrorValue, Result};
+use std::convert::Infallible;
 
 /// The class of a Ptg that has one ([MS-XLS] 2.5.198.44 `PtgDataType`).
 /// [MS-XLS] only constrains it (2.5.198.104 `VALUE_TYPE`); spec §9.2 follows
@@ -750,7 +751,7 @@ fn stacked(counts: impl IntoIterator<Item = usize>) -> usize {
 /// reference to other Sheets.
 fn contents(expr: &Expr) -> (bool, bool) {
     let (mut error, mut function) = (false, false);
-    let _ = walk(expr, &mut |kind| {
+    let Ok(()) = walk(expr, &mut |kind| {
         match kind {
             OperandKind::Constant(Constant::Error(ErrorValue::Ref))
             | OperandKind::Reference(Reference {
@@ -763,7 +764,7 @@ fn contents(expr: &Expr) -> (bool, bool) {
             }) => function = true,
             _ => {}
         }
-        Ok(())
+        Ok::<_, Infallible>(())
     });
     (error, function)
 }

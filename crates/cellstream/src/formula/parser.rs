@@ -10,7 +10,7 @@ use super::ast::{
     InfixOp, Name, Operand, OperandKind, PrefixOp, RANGE, Reference, Row, Scope, Sheets, Space,
 };
 use super::scope::{Arguments, Parameters};
-use super::{Prefix, functions};
+use super::{Prefix, XLWS, functions, strip_prefix_ignore_case};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::xml::is_xml_char;
 use crate::{Error, ErrorKind, ErrorValue, Result};
@@ -143,6 +143,14 @@ impl Parser<'_> {
             ));
         }
         Ok(())
+    }
+
+    /// `parse` one level of nesting deeper.
+    fn nested<T>(&mut self, parse: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        self.enter()?;
+        let parsed = parse(self)?;
+        self.depth -= 1;
+        Ok(parsed)
     }
 
     // ---- expressions ----
@@ -300,12 +308,13 @@ impl Parser<'_> {
         match self.peek() {
             Some('(') => {
                 self.pos += 1;
-                self.enter()?;
-                let inner = self.expression(true)?;
-                if !self.eat(')') {
-                    return Err(self.expected("')'"));
-                }
-                self.depth -= 1;
+                let inner = self.nested(|parser| {
+                    let inner = parser.expression(true)?;
+                    if !parser.eat(')') {
+                        return Err(parser.expected("')'"));
+                    }
+                    Ok(inner)
+                })?;
                 Ok(OperandKind::Paren(Box::new(inner)))
             }
             Some('"') => {
@@ -313,8 +322,7 @@ impl Parser<'_> {
                 // Spec §9.1 (#575 Q3): `_xlfn._LONGTEXT` in the file beyond
                 // 255 units, so one level of nesting.
                 if super::is_long_text(&text) {
-                    self.enter()?;
-                    self.depth -= 1;
+                    self.nested(|_| Ok(()))?;
                 }
                 Ok(OperandKind::Constant(Constant::Text(text)))
             }
@@ -327,9 +335,7 @@ impl Parser<'_> {
             // the file, so one level of nesting.
             Some('@') => {
                 self.pos += 1;
-                self.enter()?;
-                let inner = self.reference_climb(RANGE, false)?;
-                self.depth -= 1;
+                let inner = self.nested(|parser| parser.reference_climb(RANGE, false))?;
                 Ok(OperandKind::Single(Box::new(inner)))
             }
             Some(c)
@@ -347,8 +353,7 @@ impl Parser<'_> {
                     return Err(self.expected("a Cell on one Sheet or a name before '#'"));
                 }
                 if self.eat('#') {
-                    self.enter()?;
-                    self.depth -= 1;
+                    self.nested(|_| Ok(()))?;
                     return Ok(OperandKind::Spill(Box::new(kind)));
                 }
                 Ok(kind)
@@ -1009,14 +1014,13 @@ fn push(left: Expr, op: InfixOp, right: Expr) -> Expr {
 /// as written. `None` if `word` cannot name a function.
 pub(super) fn function_name(word: &str) -> Option<String> {
     let upper = word.to_ascii_uppercase();
-    let bare = upper.strip_suffix('?').unwrap_or(&upper);
-    if contains(functions::FUNCTIONS, &upper) || contains(functions::COMMANDS, bare) {
+    if is_function_word(&upper) {
         return Some(upper);
     }
     // Any of `_xlfn.`, `_xlws.`, `_xlfn._xlws.` comes off a function the table
     // gives a prefix, whichever it gives (spec §5.2, #523 8.17 R21).
-    let name = upper.strip_prefix("_XLFN.").unwrap_or(&upper);
-    let name = name.strip_prefix("_XLWS.").unwrap_or(name);
+    let name = strip_prefix_ignore_case(&upper, Prefix::Xlfn.text()).unwrap_or(&upper);
+    let name = strip_prefix_ignore_case(name, XLWS).unwrap_or(name);
     if let Some(&(_, table_prefix)) = super::future_function(name)
         && (name.len() == upper.len() || table_prefix != Prefix::None)
     {
@@ -1041,14 +1045,13 @@ fn contains(list: &[&str], upper: &str) -> bool {
 /// reference. A name in the function or command list is a name too, as
 /// Excel takes it (spec §5.2, user decision 4.31f0): the caller tells a
 /// call by the `(` after it.
-pub(super) fn is_name(word: &str) -> bool {
+pub(crate) fn is_name(word: &str) -> bool {
     let mut chars = word.chars();
     if !chars.next().is_some_and(is_name_start) || !chars.all(is_name_char) {
         return false;
     }
     let upper = word.to_ascii_uppercase();
-    let worksheet_only = upper
-        .strip_prefix("_XLFN._XLWS.")
+    let worksheet_only = strip_prefix_ignore_case(&upper, Prefix::XlfnXlws.text())
         .is_some_and(|name| contains(functions::WORKSHEET_ONLY, name));
     !(upper == "TRUE"
         || upper == "FALSE"
