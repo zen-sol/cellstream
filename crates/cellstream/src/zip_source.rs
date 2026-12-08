@@ -652,7 +652,7 @@ mod tests {
     fn open<R: Read + Seek>(source: R) -> ZipSource<R> {
         ZipSource::new(
             source,
-            &mut MemoryBudget::new(MemoryBudget::DEFAULT).unwrap(),
+            &mut MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap(),
         )
         .unwrap()
     }
@@ -917,7 +917,7 @@ mod tests {
     // name and 64 bytes in the Memory Budget, given back by `release`.
     #[test]
     fn the_central_directory_counts_in_the_budget() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         // 11,397 × (28 + 64) = 1,048,524 bytes, within 1 MiB.
         let zip = ZipSource::new(Cursor::new(entries_of(11_397)), &mut budget).unwrap();
         assert_eq!(budget.used(), 1_048_524);
@@ -942,7 +942,7 @@ mod tests {
         // APPNOTE 4.3.16: the counts are at offsets 8 and 10.
         let end = bytes.len() - 22;
         bytes[end + 8..end + 12].copy_from_slice(&[0xFF; 4]);
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let error = ZipSource::new(Cursor::new(bytes), &mut budget)
             .err()
             .unwrap();
@@ -980,7 +980,7 @@ mod tests {
         // With no good candidate, the error of the first.
         let error = ZipSource::new(
             Cursor::new(end_record(1, 0, 0, b"")),
-            &mut MemoryBudget::new(MemoryBudget::MIN).unwrap(),
+            &mut MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap(),
         )
         .err()
         .unwrap();
@@ -1040,7 +1040,7 @@ mod tests {
         );
         let error = ZipSource::new(
             Cursor::new(bytes),
-            &mut MemoryBudget::new(MemoryBudget::MIN).unwrap(),
+            &mut MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap(),
         )
         .err()
         .unwrap();

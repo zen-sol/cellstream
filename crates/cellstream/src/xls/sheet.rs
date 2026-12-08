@@ -426,7 +426,7 @@ mod tests {
     use crate::ErrorKind;
 
     fn budget() -> MemoryBudget {
-        MemoryBudget::new(MemoryBudget::MIN).unwrap()
+        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
     }
 
     // [MS-XLS] 2.4.21 BOF: verXLHigh and verLastXLSaved are 7 (Excel 2013).

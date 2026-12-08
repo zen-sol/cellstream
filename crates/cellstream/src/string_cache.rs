@@ -94,21 +94,21 @@ fn table_bytes(buckets: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A string of 1,000 bytes that names `i`.
-    fn long(i: u32) -> String {
-        format!("{i:06}{}", "z".repeat(994))
-    }
+    use crate::string_store::long;
 
     // Spec §10.2: with a large budget the cache still stops at 4 MiB, so
     // writing L costs as much as writing S; then it freezes.
     #[test]
     fn the_cache_freezes_at_four_mib() {
-        let mut budget = MemoryBudget::new(MemoryBudget::DEFAULT).unwrap();
+        let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
         let mut cache = StringCache::default();
         for i in 0..10_000 {
             cache.insert(&long(i), i, &mut budget);
-            assert!(budget.used() <= 4 << 20, "used {}", budget.used());
+            assert!(
+                budget.used() <= MemoryBudget::STRINGS_CAP,
+                "used {}",
+                budget.used()
+            );
         }
         assert!(cache.is_frozen());
         assert_eq!(cache.get(&long(0)), Some(0));

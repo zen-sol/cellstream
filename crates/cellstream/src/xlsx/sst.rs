@@ -312,14 +312,14 @@ mod tests {
 
     #[test]
     fn repeated_strings_share_an_index_until_the_cache_freezes() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let mut sst = SharedStrings::new(crate::temp::temp_file(&std::env::temp_dir()).unwrap());
         assert_eq!(sst.add("a", &mut budget).unwrap(), 0);
         assert_eq!(sst.add("b", &mut budget).unwrap(), 1);
         assert_eq!(sst.add("a", &mut budget).unwrap(), 0);
         assert_eq!((sst.unique, sst.total), (2, 3));
         // Fill the budget past half: the cache freezes.
-        budget.reserve(MemoryBudget::MIN / 2).unwrap();
+        budget.reserve(crate::MIN_MEMORY_BUDGET / 2).unwrap();
         assert_eq!(sst.add("c", &mut budget).unwrap(), 2);
         assert_eq!(sst.add("c", &mut budget).unwrap(), 3);
         assert_eq!(sst.add("a", &mut budget).unwrap(), 0);

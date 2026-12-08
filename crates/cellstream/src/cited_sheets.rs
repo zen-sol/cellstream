@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn names_are_checked_ignoring_case_in_order_of_citation() {
-        let mut budget = MemoryBudget::new(1 << 20).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let mut cited = CitedSheets::default();
         cited
             .add([("sheet2", at(0)), ("Later", at(0))], &mut budget)
@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn names_count_in_the_memory_budget() {
-        let mut budget = MemoryBudget::new(1 << 20).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let mut cited = CitedSheets::default();
         let before = budget.used();
         cited
@@ -186,7 +186,7 @@ mod tests {
 
     #[test]
     fn a_full_budget_changes_nothing() {
-        let mut budget = MemoryBudget::new(1 << 20).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let free = budget.limit() - budget.used();
         budget.reserve(free - ENTRY_OVERHEAD).unwrap();
         let mut cited = CitedSheets::default();

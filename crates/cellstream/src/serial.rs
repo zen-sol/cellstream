@@ -80,6 +80,22 @@ const LAST_SERIAL: f64 = 2_958_466.0;
 /// The seconds of one day.
 pub(crate) const SECONDS_PER_DAY: i64 = 86_400;
 
+/// The seconds of one hour.
+pub(crate) const SECONDS_PER_HOUR: u16 = 3600;
+
+/// The seconds of one minute.
+pub(crate) const SECONDS_PER_MINUTE: u16 = 60;
+
+/// The hours, minutes and seconds of a count of seconds that is not
+/// negative; the hours are not wrapped at 24.
+pub(crate) fn clock<T>(seconds: T) -> (T, T, T)
+where
+    T: Copy + From<u16> + std::ops::Div<Output = T> + std::ops::Rem<Output = T>,
+{
+    let (hour, minute) = (T::from(SECONDS_PER_HOUR), T::from(SECONDS_PER_MINUTE));
+    (seconds / hour, seconds % hour / minute, seconds % minute)
+}
+
 #[expect(
     clippy::cast_precision_loss,
     reason = "86,400,000,000, exact in an f64"
@@ -225,10 +241,11 @@ pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
 /// `date` at `micros` microseconds after midnight; `None` past one day.
 fn date_time(date: Date, micros: i64) -> Option<DateTime> {
     let (seconds, microsecond) = (micros / 1_000_000, micros % 1_000_000);
+    let (hour, minute, second) = clock(seconds);
     let parts = (
-        u8::try_from(seconds / 3600),
-        u8::try_from(seconds / 60 % 60),
-        u8::try_from(seconds % 60),
+        u8::try_from(hour),
+        u8::try_from(minute),
+        u8::try_from(second),
         u32::try_from(microsecond),
     );
     match parts {

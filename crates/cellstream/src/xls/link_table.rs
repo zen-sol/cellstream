@@ -523,17 +523,17 @@ pub(in crate::xls) mod tests {
     #[test]
     fn links_count_in_the_memory_budget() {
         let records = vec![(kind::SUP_BOOK, OWN); 70_000];
-        let error = links_of(&records, MemoryBudget::MIN).unwrap_err();
+        let error = links_of(&records, crate::MIN_MEMORY_BUDGET).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
-        assert!(links_of(&records[..1_000], MemoryBudget::MIN).is_ok());
+        assert!(links_of(&records[..1_000], crate::MIN_MEMORY_BUDGET).is_ok());
         let name = lbl(0, 0, &[0; 256], &[]);
         let records = vec![(kind::LBL, name.as_slice()); 20_000];
-        let error = links_of(&records, MemoryBudget::MIN).unwrap_err();
+        let error = links_of(&records, crate::MIN_MEMORY_BUDGET).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         let function = add_in_name(&"x".repeat(255));
         let mut records = vec![(kind::SUP_BOOK, [1, 0, 0x01, 0x3A].as_slice())];
         records.extend(vec![(kind::EXTERN_NAME, function.as_slice()); 20_000]);
-        let error = links_of(&records, MemoryBudget::MIN).unwrap_err();
+        let error = links_of(&records, crate::MIN_MEMORY_BUDGET).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 }

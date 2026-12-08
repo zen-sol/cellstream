@@ -576,7 +576,7 @@ mod tests {
     use super::*;
 
     fn budget() -> MemoryBudget {
-        MemoryBudget::new(MemoryBudget::MIN).unwrap()
+        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
     }
 
     fn bold() -> Style {
@@ -712,6 +712,6 @@ mod tests {
         };
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert!(added > 0);
-        assert!(budget.used() <= MemoryBudget::MIN);
+        assert!(budget.used() <= crate::MIN_MEMORY_BUDGET);
     }
 }

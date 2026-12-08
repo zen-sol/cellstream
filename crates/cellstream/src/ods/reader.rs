@@ -942,7 +942,7 @@ mod tests {
         for i in 0..2000 {
             let _ = write!(tables, r#"<table:table table:name="{name}{i}"/>"#);
         }
-        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         let error = Reader::open(with_content("", &tables), options).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("content.xml"));
@@ -1182,7 +1182,7 @@ mod tests {
                 "f".repeat(500)
             );
         }
-        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         let error = Reader::open(with_styles("", &styles), options).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("styles.xml"));
@@ -1193,7 +1193,7 @@ mod tests {
                 r#"<style:style style:name="ce{i}" style:family="table-cell"/>"#
             );
         }
-        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         let error = Reader::open(with_automatic("", "", &automatic), options).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("content.xml"));

@@ -1225,7 +1225,7 @@ mod tests {
             &[("rId1", "worksheet", "worksheets/sheet1.xml")],
             &[],
         );
-        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         let error = crate::Reader::open(source, options).err().unwrap();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("xl/workbook.xml"));
@@ -1570,7 +1570,7 @@ mod tests {
                     .replace("<cellXfs><xf/></cellXfs>", &styles),
             ),
         ]);
-        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         let error = Reader::open(source, options).err().unwrap();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("xl/styles.xml"));
@@ -1602,7 +1602,7 @@ mod tests {
                 format!("<styleSheet xmlns=\"{MAIN_NS}\">{formats}</styleSheet>"),
             ),
         ]);
-        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         let reader = Reader::open(source, options).unwrap();
         let last = format!("{:0>500}", 3999);
         assert_eq!(
@@ -2141,7 +2141,7 @@ mod tests {
         let mut reader = sheet_with(
             &format!("<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>{text}</t></is></c></row>"),
             "",
-            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+            ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
         );
         let error = all_rows(&mut reader).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
@@ -2528,7 +2528,7 @@ mod tests {
         let mut reader = sheet_with(
             &format!("<row r=\"1\"><c r=\"A1\"><f>{f}1</f></c></row>"),
             "",
-            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+            ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
         );
         let error = all_rows(&mut reader).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
@@ -2676,7 +2676,7 @@ mod tests {
         let mut reader = sheet_with(
             &masters(3_000, 400),
             "",
-            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+            ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
         );
         let error = all_rows(&mut reader).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
@@ -2689,7 +2689,7 @@ mod tests {
         let mut reader = sheet_with(
             &masters(1_400, 400),
             "",
-            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+            ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
         );
         for _ in 0..3 {
             assert_eq!(all_rows(&mut reader).unwrap().len(), 1_400);
@@ -2845,7 +2845,7 @@ mod tests {
             &data,
             "",
             Some(&strings),
-            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+            ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
         );
         let mut count = 0;
         while let Some(row) = reader.next_row().unwrap() {

@@ -358,7 +358,7 @@ mod tests {
                     text.record(fields, &mut out);
                 }
             }
-            let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+            let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
             let mut tokenizer = Tokenizer::new(out.as_bytes(), &options).unwrap();
             let mut read = Vec::new();
             while let Some(record) = tokenizer.next_record(&mut budget).unwrap() {

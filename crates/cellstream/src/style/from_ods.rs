@@ -479,7 +479,7 @@ mod tests {
 
     fn try_read(xml: &str, faces: &BTreeMap<String, String>) -> Result<Style> {
         let part = format!("<style:style{NAMESPACES}>{xml}</style:style>");
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let mut reader = XmlReader::new(part.as_bytes(), "content.xml");
         let mut properties = Properties::default();
         loop {
@@ -913,7 +913,7 @@ mod tests {
 
     fn face(xml: &str) -> Option<(String, String)> {
         let part = format!("<office:font-face-decls{NAMESPACES}>{xml}</office:font-face-decls>");
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let mut reader = XmlReader::new(part.as_bytes(), "styles.xml");
         let mut found = None;
         loop {

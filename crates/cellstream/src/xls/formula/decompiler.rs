@@ -2022,8 +2022,8 @@ mod tests {
         let owned = view.to_row();
         assert_eq!(owned.get(0).unwrap().formula(), Some("=SUM(data!A1:A3)"));
         // Spec §10.1: the bytes of the Formulas count in the Memory Budget.
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
-        let huge = vec![0x15; MemoryBudget::MIN];
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let huge = vec![0x15; crate::MIN_MEMORY_BUDGET];
         let formula = FormulaSource::Bytes(&huge, &[]);
         let error = row
             .push(

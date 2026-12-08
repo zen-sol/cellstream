@@ -602,7 +602,7 @@ mod tests {
                 format!("row {:05} {}", row + 1, piece.repeat(row % 40 * 100 + 1))
             })
             .collect();
-        for budget in [None, Some(MemoryBudget::MIN)] {
+        for budget in [None, Some(crate::MIN_MEMORY_BUDGET)] {
             let mut options = ReadOptions::default();
             if let Some(budget) = budget {
                 options = options.memory_budget(budget);
@@ -645,7 +645,7 @@ mod tests {
         let broken = [(0x01AE, vec![1]), (0x0017, vec![5, 0, 1])];
         assert!(Reader::open(workbook(&broken), ReadOptions::default()).is_ok());
         let many = vec![(0x01AE, vec![1, 0, 1, 4]); 70_000];
-        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         let error = Reader::open(workbook(&many), options).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
@@ -659,7 +659,7 @@ mod tests {
             data.extend([b'c'; 255]);
             vec![(kind::BOUND_SHEET8, data); count]
         };
-        let options = || ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let options = || ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         assert!(Reader::open(workbook(&chart(1)), options()).is_ok());
         let error = Reader::open(workbook(&chart(2500)), options()).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
@@ -1013,7 +1013,7 @@ mod tests {
     fn styles_count_in_the_memory_budget() {
         let mut globals = default_fonts();
         globals.extend(vec![(kind::XF, cell_xf(0, 0).to_vec()); 20_000]);
-        let options = ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         let error = Reader::open(workbook(&globals), options).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert!(Reader::open(workbook(&globals), ReadOptions::default()).is_ok());
@@ -1682,7 +1682,7 @@ mod tests {
     // memory back.
     #[test]
     fn the_masters_of_shared_formulas_count_in_the_memory_budget() {
-        let options = || ReadOptions::default().memory_budget(MemoryBudget::MIN);
+        let options = || ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         let mut reader = Reader::open(
             book(&globals_with_bold_xf(), &masters(3_000, 400)),
             options(),
@@ -2311,7 +2311,7 @@ mod tests {
             .collect();
         let mut reader = Reader::open(
             book(&globals_with_bold_xf(), &sheet),
-            ReadOptions::default().memory_budget(MemoryBudget::MIN),
+            ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
         )
         .unwrap();
         for _ in 0..3 {

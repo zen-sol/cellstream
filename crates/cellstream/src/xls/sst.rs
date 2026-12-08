@@ -287,7 +287,7 @@ mod tests {
     use super::*;
 
     fn budget() -> MemoryBudget {
-        MemoryBudget::new(MemoryBudget::MIN).unwrap()
+        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
     }
 
     fn table() -> SharedStrings {
@@ -411,7 +411,7 @@ mod tests {
     #[test]
     fn full_cache_freezes() {
         let mut budget = budget();
-        budget.reserve(MemoryBudget::MIN / 2 - 200).unwrap();
+        budget.reserve(crate::MIN_MEMORY_BUDGET / 2 - 200).unwrap();
         let mut table = table();
         assert_eq!(table.add("kept", &mut budget).unwrap(), 0);
         let long = "x".repeat(300);

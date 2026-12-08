@@ -4,7 +4,7 @@
 //! (spec §9.4) and of the `office:date-value` and the dates of `meta.xml`
 //! of ods (spec §9.3).
 
-use crate::serial::{SECONDS_PER_DAY, days_from_unix_epoch};
+use crate::serial::{SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, days_from_unix_epoch};
 use crate::{Date, Timestamp};
 
 /// The date of `YYYY-MM-DD`; with `partial`, also `YYYY` and `YYYY-MM`,
@@ -98,7 +98,9 @@ pub(super) fn instant(text: &str) -> Option<Timestamp> {
             None => (time, 0),
         };
         let (hour, minute, second, _) = self::time(clock)?;
-        let clock = i64::from(hour) * 3600 + i64::from(minute) * 60 + i64::from(second);
+        let clock = i64::from(hour) * i64::from(SECONDS_PER_HOUR)
+            + i64::from(minute) * i64::from(SECONDS_PER_MINUTE)
+            + i64::from(second);
         seconds = seconds.checked_add(clock - offset)?;
     }
     Some(Timestamp::from_unix_seconds(seconds))
@@ -115,7 +117,8 @@ fn zone_offset(zone: &str) -> Option<i64> {
     if hours > 23 || minutes > 59 {
         return None;
     }
-    let offset = i64::from(hours * 3600 + minutes * 60);
+    let offset = i64::from(hours) * i64::from(SECONDS_PER_HOUR)
+        + i64::from(minutes) * i64::from(SECONDS_PER_MINUTE);
     match sign {
         "+" => Some(offset),
         "-" => Some(-offset),

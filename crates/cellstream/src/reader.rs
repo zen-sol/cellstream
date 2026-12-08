@@ -653,7 +653,10 @@ mod tests {
     }
 
     fn detect<R: Read + Seek>(source: &mut R) -> Result<Format> {
-        detect_format(source, &mut MemoryBudget::new(MemoryBudget::MIN).unwrap())
+        detect_format(
+            source,
+            &mut MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap(),
+        )
     }
 
     fn fixture(name: &str) -> std::fs::File {
