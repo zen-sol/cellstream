@@ -569,8 +569,8 @@ fn check_number(content: &[Token]) -> std::result::Result<(), String> {
 /// A date or time code of a Number Format, for [`date_kind`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DateCode {
-    /// A run of `y`, `m`, `d`, `h` or `s`, in lowercase.
-    Part(char),
+    /// A run of `y`, `m`, `d`, `h` or `s`, in lowercase, and its length.
+    Part(char, usize),
     /// `[h]`, `[m]` or `[s]`, in lowercase: an elapsed time.
     Elapsed(char),
 }
@@ -582,23 +582,24 @@ enum DateCode {
 /// ignore case, and what the grammar does not know counts as text. Quoted
 /// text, escaped characters, colours, conditions and locale tags do not
 /// count; a digit placeholder (but the sub-seconds) or `@` means it is not a
-/// date. `m` is the minute right after an hour or right before a second
-/// ([ECMA-376] Part 1 18.8.31), otherwise the month.
+/// date. `m` is the minute or the month as [`is_minute`] says.
 pub(crate) fn date_kind(format: &str) -> Option<DateKind> {
     let codes = date_codes(format)?;
-    let is = |i: Option<usize>, unit: char| {
-        i.and_then(|i| codes.get(i)).is_some_and(
-            |code| matches!(code, DateCode::Part(c) | DateCode::Elapsed(c) if *c == unit),
-        )
+    let unit = |i: Option<usize>| {
+        i.and_then(|i| codes.get(i)).map(|code| match code {
+            DateCode::Part(c, _) | DateCode::Elapsed(c) => *c,
+        })
     };
     let (mut date, mut time) = (false, false);
     for (i, code) in codes.iter().enumerate() {
         match code {
-            DateCode::Part('m') if is(i.checked_sub(1), 'h') || is(i.checked_add(1), 's') => {
+            DateCode::Part('m', len)
+                if is_minute(*len, unit(i.checked_sub(1)), unit(i.checked_add(1))) =>
+            {
                 time = true;
             }
-            DateCode::Part('y' | 'm' | 'd') => date = true,
-            DateCode::Part(_) | DateCode::Elapsed(_) => time = true,
+            DateCode::Part('y' | 'm' | 'd', _) => date = true,
+            DateCode::Part(..) | DateCode::Elapsed(_) => time = true,
         }
     }
     match (date, time) {
@@ -607,6 +608,14 @@ pub(crate) fn date_kind(format: &str) -> Option<DateKind> {
         (false, true) => Some(DateKind::Duration),
         (false, false) => None,
     }
+}
+
+/// Whether a run of `len` `m` between the codes `before` and `after`
+/// (`'h'` for an hour, `'s'` for a second, elapsed or not) is the minute:
+/// only `m` or `mm` right after an hour or right before a second
+/// ([ECMA-376] Part 1 18.8.31), otherwise the month.
+pub(crate) fn is_minute(len: usize, before: Option<char>, after: Option<char>) -> bool {
+    len <= 2 && (before == Some('h') || after == Some('s'))
 }
 
 /// The date and time codes of the first section of `format`, or `None` if
@@ -652,7 +661,7 @@ fn date_codes(format: &str) -> Option<Vec<DateCode>> {
                     .iter()
                     .take_while(|c| c.to_ascii_lowercase() == unit)
                     .count();
-                code = Some(DateCode::Part(unit));
+                code = Some(DateCode::Part(unit, len));
             }
             _ => {}
         }
@@ -1036,6 +1045,10 @@ mod tests {
         assert_eq!(kind("m [s]"), Some(DateKind::Duration));
         assert_eq!(kind("hh d m"), Some(DateKind::DateTime));
         assert_eq!(kind("m hh"), Some(DateKind::DateTime));
+        // Only `m` or `mm` is the minute: `mmm` and `mmmm` stay the month.
+        assert_eq!(kind("h mmm"), Some(DateKind::DateTime));
+        assert_eq!(kind("hh:mmmm"), Some(DateKind::DateTime));
+        assert_eq!(kind("mmm:ss"), Some(DateKind::DateTime));
     }
 
     // Spec §5.1: on reading, the date codes ignore case, and what the ABNF

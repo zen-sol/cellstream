@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::BufRead;
 
-use super::COLORS;
 use super::lcids::LANGUAGE_TAGS;
+use super::{COLORS, is_minute};
 use crate::Result;
 use crate::memory::{Charge, MemoryBudget};
 use crate::ods::{FO_NS, LOEXT_NS, STYLE_NS};
@@ -655,9 +655,8 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
 
 /// The code of `node`, the part `code` of a date or time with `units`;
 /// the first of an `elapsed` time between brackets. Excel reads `m` as
-/// the minute right after an hour or right before a second, as the month
-/// elsewhere ([ECMA-376] Part 1 §18.8.31): `None` for a minute or a month
-/// that it would read as the other, and for an elapsed time with a date.
+/// the minute or the month as [`is_minute`] says: `None` for a minute or
+/// a month that it would read as the other, and for an elapsed time with a date.
 fn push_date(
     out: &mut String,
     node: &Node,
@@ -674,19 +673,6 @@ fn push_date(
     else {
         return None;
     };
-    let minute = code
-        .checked_sub(1)
-        .and_then(|before| units.get(before))
-        .is_some_and(|&before| before == Unit::Hours)
-        || units.get(code + 1) == Some(&Unit::Seconds);
-    let date = |unit: &Unit| matches!(unit, Unit::Year | Unit::Month | Unit::Day | Unit::DayOfWeek);
-    let bracket = elapsed && code == 0;
-    if (elapsed && units.iter().any(date))
-        || (*unit == Unit::Minutes && !minute && !bracket)
-        || (*unit == Unit::Month && minute)
-    {
-        return None;
-    }
     let codes = match (unit, long, textual) {
         (Unit::Year, false, _) => "yy",
         (Unit::Year, true, _) => "yyyy",
@@ -703,6 +689,24 @@ fn push_date(
         (Unit::Seconds, false, _) => "s",
         (Unit::Seconds, true, _) => "ss",
     };
+    let unit_at = |k: Option<usize>| match k.and_then(|k| units.get(k)) {
+        Some(Unit::Hours) => Some('h'),
+        Some(Unit::Seconds) => Some('s'),
+        _ => None,
+    };
+    let minute = is_minute(
+        codes.len(),
+        unit_at(code.checked_sub(1)),
+        unit_at(Some(code + 1)),
+    );
+    let date = |unit: &Unit| matches!(unit, Unit::Year | Unit::Month | Unit::Day | Unit::DayOfWeek);
+    let bracket = elapsed && code == 0;
+    if (elapsed && units.iter().any(date))
+        || (*unit == Unit::Minutes && !minute && !bracket)
+        || (*unit == Unit::Month && minute)
+    {
+        return None;
+    }
     if bracket {
         out.push('[');
         out.push_str(codes);
@@ -1442,6 +1446,31 @@ mod tests {
                     r#"<number:{style} style:name="N">{children}</number:{style}>"#
                 )),
                 "General",
+                "{children}"
+            );
+        }
+    }
+
+    /// Only `m` or `mm` right after an hour or right before a second is the
+    /// minute ([ECMA-376] Part 1 §18.8.31): a textual month there is still
+    /// the month.
+    #[test]
+    fn a_textual_month_next_to_an_hour_is_the_month() {
+        for (children, expected) in [
+            (
+                r#"<number:hours/><number:text> </number:text><number:month number:textual="true"/>"#,
+                "h mmm",
+            ),
+            (
+                r#"<number:month number:style="long" number:textual="true"/><number:text>:</number:text><number:seconds/>"#,
+                "mmmm:s",
+            ),
+        ] {
+            assert_eq!(
+                format_of(&format!(
+                    r#"<number:date-style style:name="N">{children}</number:date-style>"#
+                )),
+                expected,
                 "{children}"
             );
         }
