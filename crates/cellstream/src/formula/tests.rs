@@ -562,6 +562,25 @@ fn future_functions_with_underscores_take_the_prefix() {
     );
 }
 
+// Spec §5.2 (#523 8.17 R21, user decision): a user's `_xlfn.`, `_xlws.` or
+// `_xlfn._xlws.` before a future function comes off, and the emitter puts
+// back the prefix of the table; off the table, or in another order, it stays.
+#[test]
+fn any_prefix_on_a_future_function_gives_the_prefix_of_the_table() {
+    for text in ["=_xlws.PYTHON_STR(A1)", "=_xlfn._xlws.python_str(A1)"] {
+        assert_eq!(xlsx(text), "_xlfn.PYTHON_STR(A1)", "{text}");
+    }
+    for text in ["=_xlfn.FILTER(A:A,B:B)", "=_xlws.filter(A:A,B:B)"] {
+        assert_eq!(xlsx(text), "_xlfn._xlws.FILTER(A:A,B:B)", "{text}");
+    }
+    assert_eq!(
+        from_xlsx("_xlws.FILTER(A:A,B:B)").as_deref(),
+        Some("=FILTER(A:A,B:B)")
+    );
+    assert_eq!(xlsx("=_xlws.NEWFN(1)"), "_xlws.NEWFN(1)");
+    assert_eq!(xlsx("=_xlws._xlfn.FILTER(1)"), "_xlws._xlfn.FILTER(1)");
+}
+
 // The xlsx text keeps the whitespace and has no `=`.
 #[test]
 fn xlsx_keeps_whitespace() {
