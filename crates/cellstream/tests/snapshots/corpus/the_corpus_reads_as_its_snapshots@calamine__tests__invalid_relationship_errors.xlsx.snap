@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/calamine/tests/invalid_relationship_errors.xlsx
 ---
-error Corrupt: the xlsx is broken: the root is not Relationships (part 'xl/_rels/workbook.xml.rels')
+error Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/_rels/workbook.xml.rels')

@@ -89,13 +89,14 @@ const NOSTREAM: u32 = 0xFFFF_FFFF;
 /// Version 3 sector size ([MS-CFB] 2.2 Sector Shift 0x0009).
 const SECTOR: u64 = 512;
 /// [MS-CFB] 2.2 Mini Sector Shift 0x0006.
-const MINI_SECTOR: u64 = 64;
+const MINI_SECTOR_SHIFT: u16 = 6;
+const MINI_SECTOR: u64 = 1 << MINI_SECTOR_SHIFT;
 /// [MS-CFB] 2.2 Mini Stream Cutoff Size.
-const MINI_CUTOFF: u64 = 4096;
+const MINI_CUTOFF: u32 = 4096;
 /// Sector numbers in one FAT or mini FAT sector ([MS-CFB] 2.3, 2.4).
 const IDS_PER_SECTOR: u64 = SECTOR / 4;
 /// FAT sector locations in the header ([MS-CFB] 2.2 DIFAT).
-const DIFAT_IN_HEADER: u64 = 109;
+const DIFAT_IN_HEADER: u32 = 109;
 /// FAT sector locations in one DIFAT sector ([MS-CFB] 2.5).
 const DIFAT_PER_SECTOR: u64 = IDS_PER_SECTOR - 1;
 /// Directory entries in one sector ([MS-CFB] 2.6.1).
@@ -143,7 +144,7 @@ impl Layout {
         let mut regular: u64 = 0;
         let mut placements = Vec::with_capacity(streams.len());
         for &(_, len) in streams {
-            let mini = len < MINI_CUTOFF;
+            let mini = len < u64::from(MINI_CUTOFF);
             let unit = if mini { MINI_SECTOR } else { SECTOR };
             let sectors = len.div_ceil(unit);
             let offset = if mini { mini_sectors } else { regular };
@@ -180,7 +181,7 @@ impl Layout {
         let mut fat = data.div_ceil(IDS_PER_SECTOR).max(1);
         let difat = loop {
             let difat = fat
-                .saturating_sub(DIFAT_IN_HEADER)
+                .saturating_sub(u64::from(DIFAT_IN_HEADER))
                 .div_ceil(DIFAT_PER_SECTOR);
             if fat * IDS_PER_SECTOR >= fat + difat + data {
                 break difat;
@@ -257,12 +258,12 @@ impl Layout {
         put_u16(&mut header, 0x1A, 0x0003); // major version
         put_u16(&mut header, 0x1C, 0xFFFE); // byte order
         put_u16(&mut header, 0x1E, 0x0009); // sector shift
-        put_u16(&mut header, 0x20, 0x0006); // mini sector shift
+        put_u16(&mut header, 0x20, MINI_SECTOR_SHIFT);
         // Reserved (6 bytes) and number of directory sectors: zero in version 3.
         put_u32(&mut header, 0x2C, self.fat);
         put_u32(&mut header, 0x30, self.directory_start());
-        // Transaction signature number: zero, no transactions.
-        put_u32(&mut header, 0x38, 4096);
+        // 0x34, transaction signature number: zero, no transactions.
+        put_u32(&mut header, 0x38, MINI_CUTOFF);
         put_u32(
             &mut header,
             0x3C,
@@ -275,8 +276,8 @@ impl Layout {
             Self::chain_start(self.difat_start(), self.difat),
         );
         put_u32(&mut header, 0x48, self.difat);
-        let in_header = self.fat.min(109);
-        for i in 0..109 {
+        let in_header = self.fat.min(DIFAT_IN_HEADER);
+        for i in 0..DIFAT_IN_HEADER {
             // The FAT sectors come first: FAT sector i is sector i.
             let id = if i < in_header { i } else { FREESECT };
             put_u32(&mut header, 0x4C + 4 * i as usize, id);
@@ -304,7 +305,7 @@ impl Layout {
 
     // [MS-CFB] 2.5 Compound File DIFAT Sectors.
     fn write_difat<W: Write>(&self, out: &mut Output<'_, W>) -> Result<()> {
-        let mut next_fat = u64::from(self.fat.min(109));
+        let mut next_fat = u64::from(self.fat.min(DIFAT_IN_HEADER));
         for k in 0..self.difat {
             let mut sector = [0xFF_u8; 512];
             let slots = usize::try_from(DIFAT_PER_SECTOR).unwrap_or(0);
@@ -707,11 +708,15 @@ impl<R: Read + Seek> CompoundFile<R> {
                 return Err(corrupt(&format!("version {version} is not 3 or 4")));
             }
         };
-        if u16_at(&header, 0x20) != 6 {
-            return Err(corrupt("the mini sector shift is not 6"));
+        if u16_at(&header, 0x20) != MINI_SECTOR_SHIFT {
+            return Err(corrupt(&format!(
+                "the mini sector shift is not {MINI_SECTOR_SHIFT}"
+            )));
         }
-        if u32_at(&header, 0x38) != 4096 {
-            return Err(corrupt("the mini stream cutoff is not 4096"));
+        if u32_at(&header, 0x38) != MINI_CUTOFF {
+            return Err(corrupt(&format!(
+                "the mini stream cutoff is not {MINI_CUTOFF}"
+            )));
         }
         let size = 1_u64 << shift;
         let mut file = Self {
@@ -1017,7 +1022,11 @@ impl<R: Read + Seek> CompoundFile<R> {
             return Ok(0);
         }
         let mini = mini_stream.is_some();
-        let shift = if mini { 6 } else { self.shift };
+        let shift = if mini {
+            u32::from(MINI_SECTOR_SHIFT)
+        } else {
+            self.shift
+        };
         let size = 1_u64 << shift;
         if pos >> shift < chain.step {
             // Spec §9.2: backwards, the chain is followed again from its start.
@@ -1120,7 +1129,8 @@ pub(crate) struct StreamReader<F> {
 
 impl<R: Read + Seek, F: DerefMut<Target = CompoundFile<R>>> StreamReader<F> {
     pub(crate) fn new(file: F, entry: StreamEntry) -> Self {
-        let mini_stream = (entry.size < MINI_CUTOFF).then(|| Chain::new(file.mini_stream.start));
+        let mini_stream =
+            (entry.size < u64::from(MINI_CUTOFF)).then(|| Chain::new(file.mini_stream.start));
         Self {
             file,
             entry,
@@ -2280,7 +2290,7 @@ mod reader_tests {
                             differences.push(format!("{name} {stream}: {found:?} vs {expected:?}"));
                         }
                         if let Ok(Some(entry)) = ours.find_stream(stream, &mut budget) {
-                            read[usize::from(entry.size < MINI_CUTOFF)] += 1;
+                            read[usize::from(entry.size < u64::from(MINI_CUTOFF))] += 1;
                             if let Some(difference) =
                                 compare_stream(&mut ours, entry, &mut oracle, stream)
                             {
