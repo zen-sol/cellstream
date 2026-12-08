@@ -98,13 +98,10 @@ impl<R: BufRead> XmlReader<R> {
     /// in `budget`, [`ErrorKind::Io`] if reading fails.
     pub(crate) fn next(&mut self, budget: &mut MemoryBudget) -> Result<XmlEvent<'_>> {
         self.buf.clear();
-        // The buffer of the previous event stays accounted until `release`.
-        let capacity = self.buf.capacity();
-        if capacity > self.charge.bytes() {
-            self.charge
-                .add(budget, capacity - self.charge.bytes())
-                .map_err(|error| error.with_location(Location::default().with_part(&self.part)))?;
-        }
+        // The buffer stays accounted until `release`; the bound counted for
+        // the previous event becomes its exact capacity.
+        settle(&mut self.charge, budget, self.buf.capacity(), &self.part)?;
+        let start = self.xml.buffer_position();
         // The buffer can grow to twice the bytes it holds, so an event may
         // take half of the room: the buffer it already has plus what is free.
         let room = budget
@@ -119,6 +116,14 @@ impl<R: BufRead> XmlReader<R> {
             }
         };
         let position = self.xml.buffer_position();
+        // The event borrows the buffer, so its capacity cannot be read here:
+        // a Vec grown by doubling holds at most twice the bytes read, which
+        // fit by `room`.
+        let bound = usize::try_from(position - start)
+            .unwrap_or(usize::MAX)
+            .saturating_mul(2)
+            .max(self.charge.bytes());
+        settle(&mut self.charge, budget, bound, &self.part)?;
         let corrupt = |why: &str| {
             Error::new(
                 ErrorKind::Corrupt,
@@ -214,6 +219,18 @@ impl<R> XmlReader<R> {
         self.charge.clear(budget);
         self.names.clear(budget);
         self.buf = Vec::new();
+    }
+}
+
+/// Brings `charge`, the buffer of the events of `part`, to `bytes`.
+fn settle(charge: &mut Charge, budget: &mut MemoryBudget, bytes: usize, part: &str) -> Result<()> {
+    if bytes > charge.bytes() {
+        charge
+            .add(budget, bytes - charge.bytes())
+            .map_err(|error| error.with_location(Location::default().with_part(part)))
+    } else {
+        charge.give_back(budget, charge.bytes() - bytes);
+        Ok(())
     }
 }
 
@@ -885,5 +902,22 @@ mod tests {
             };
             assert_eq!(error.kind(), kind);
         }
+    }
+
+    // Spec §10.1: the buffer of an event counts as soon as the event is
+    // read, while its receiver may reserve memory of its own.
+    #[test]
+    fn the_buffer_of_an_event_counts_as_soon_as_it_is_read() {
+        let xml = format!("<t>{}</t>", "a".repeat(100_000));
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut reader = XmlReader::new(xml.as_bytes(), "xl/workbook.xml");
+        assert!(matches!(reader.next(&mut budget), Ok(XmlEvent::Start(_))));
+        match reader.next(&mut budget) {
+            Ok(XmlEvent::Text(text)) => assert_eq!(text.len(), 100_000),
+            _ => panic!("no text"),
+        }
+        assert!(budget.used() >= 100_000, "{} accounted", budget.used());
+        reader.release(&mut budget);
+        assert_eq!(budget.used(), 0);
     }
 }
