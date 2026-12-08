@@ -1361,12 +1361,15 @@ mod tests {
         assert_pattern(&read_stream(&bytes, "Workbook"), 4096, 3);
     }
 
+    // [MS-CFB] 2.6.3: a stream of size 0, with no sectors.
     #[test]
     fn empty_stream_is_readable() {
         let bytes = write(vec![pattern_stream("Workbook", 0, 4)]);
         assert_eq!(read_stream(&bytes, "Workbook"), Vec::<u8>::new());
     }
 
+    // [MS-CFB] 2.4: the small streams in the mini stream, the others in
+    // regular sectors, in one container (spec §9.2).
     #[test]
     fn mini_and_regular_streams_together() {
         let bytes = write(vec![
@@ -1432,6 +1435,7 @@ mod tests {
         assert_pattern(&read_stream(&bytes, "Workbook"), len, 10);
     }
 
+    // Spec §12: two writes, the same bytes.
     #[test]
     fn output_is_deterministic() {
         let make = || {
@@ -1443,6 +1447,8 @@ mod tests {
         assert_eq!(make(), make());
     }
 
+    // Spec §9.2: bytes different from the declared length are `Io`, naming
+    // both lengths.
     #[test]
     fn fewer_bytes_than_declared_is_io() {
         let mut bytes = Vec::new();
@@ -1454,7 +1460,8 @@ mod tests {
         assert!(error.to_string().contains("4999"), "{error}");
     }
 
-    // A stream that fails halfway reports its own error, not the length.
+    // Spec §9.2: a stream that fails halfway reports its own error, not the
+    // length.
     #[test]
     fn error_of_the_stream_wins_over_the_length() {
         let mut bytes = Vec::new();
@@ -1471,6 +1478,7 @@ mod tests {
         assert_eq!(source.to_string(), "disk full");
     }
 
+    // Spec §9.2: bytes different from the declared length are `Io`.
     #[test]
     fn more_bytes_than_declared_is_io() {
         let mut bytes = Vec::new();
@@ -1482,6 +1490,7 @@ mod tests {
         assert!(error.to_string().contains("100"), "{error}");
     }
 
+    // Spec §8: a failing sink is `Io`.
     #[test]
     fn failing_sink_is_io() {
         struct Failing;
@@ -1498,6 +1507,8 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::Io);
     }
 
+    // [MS-CFB] 2.6.1: at most 31 UTF-16 code units, none of `/ \ : !`;
+    // 2.6.4: names unique without case.
     #[test]
     fn invalid_or_duplicate_names_are_usage() {
         for names in [
@@ -1540,7 +1551,8 @@ mod tests {
         );
     }
 
-    /// Writes the largest container to a counting sink: slow, run with
+    /// [MS-CFB] 2.8, 2.9: the largest container ends at the range lock
+    /// sector. Writes it to a counting sink: slow, run with
     /// `cargo test -- --ignored`.
     #[test]
     #[ignore = "writes 2 GiB"]

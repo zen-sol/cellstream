@@ -614,6 +614,7 @@ mod tests {
             .collect()
     }
 
+    // APPNOTE 4.3.6: the entries in the order they are written (spec §9.1).
     #[test]
     fn entries_read_back_in_order() {
         let big = vec![b'a'; 100_000];
@@ -624,6 +625,7 @@ mod tests {
         assert_eq!(entries.len(), 2);
     }
 
+    // APPNOTE 4.4.5: method 8, deflate; 4.4.6: the DOS date 1980-01-01 00:00.
     #[test]
     fn entries_are_deflated_with_the_dos_epoch() {
         let bytes = archive(&[("a.xml", b"<a/>")]);
@@ -643,6 +645,7 @@ mod tests {
         );
     }
 
+    // ODF 1.4 Part 2 §3.3: `mimetype` first, not compressed, no extra field.
     #[test]
     fn stored_entry_has_its_sizes_in_the_local_header() {
         let mut zip = ZipArchive::new(Vec::new());
@@ -661,6 +664,8 @@ mod tests {
         assert_eq!(entries[1], ("a.xml".to_owned(), b"<a/>".to_vec()));
     }
 
+    // Spec §9.3: `content.xml` is its head, then the body already deflated in
+    // the temporary file.
     #[test]
     fn deflated_entry_is_its_head_then_the_rest() {
         let text: Vec<u8> = (0..200_000_u32).flat_map(u32::to_le_bytes).collect();
@@ -708,6 +713,7 @@ mod tests {
         zip.finish().unwrap()
     }
 
+    // APPNOTE 4.4.1.4: Zip64 only for a size that does not fit (spec §9.3).
     #[test]
     fn deflated_entry_below_4_gib_has_no_zip64() {
         let bytes = deflated_only(b"", MAX_ENTRY_LEN);
@@ -717,7 +723,8 @@ mod tests {
         assert!(!bytes.windows(4).any(|w| w == [1, 0, 16, 0]));
     }
 
-    // #523 8.11 R9: the form that Excel and LibreOffice both read.
+    // APPNOTE 4.4.1.4, 4.5.3 (spec §9.3); #523 8.11 R9: the form that Excel
+    // and LibreOffice both read.
     #[test]
     fn deflated_entry_of_4_gib_is_zip64() {
         let len = MAX_ENTRY_LEN + 1;
@@ -757,6 +764,8 @@ mod tests {
         assert_eq!(field(central + 46 + 11 + 20, 4), 0x0605_4b50);
     }
 
+    // APPNOTE 4.4.8: the compressed size is the bytes that follow the header;
+    // a stream shorter than that would make the archive unreadable.
     #[test]
     fn deflated_entry_shorter_than_said_is_io() {
         let (deflated, crc) = Deflated::new(Vec::new()).finish().unwrap();
@@ -767,6 +776,8 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::Io);
     }
 
+    // APPNOTE 4.4.1.4: past 4 GiB the archive ends with the Zip64 records
+    // (spec §9.1).
     #[test]
     fn archive_past_4_gib_ends_with_zip64() {
         const BASE: u64 = 5 << 30;
@@ -815,12 +826,14 @@ mod tests {
         assert_eq!(bytes.len(), end + 22);
     }
 
+    // Spec §12: two writes, the same bytes.
     #[test]
     fn same_input_same_bytes() {
         let entries: &[(&str, &[u8])] = &[("a.xml", b"<a/>"), ("b.xml", b"<b>text</b>")];
         assert_eq!(archive(entries), archive(entries));
     }
 
+    // APPNOTE 4.4.8, 4.4.9: an entry may have no data.
     #[test]
     fn empty_entry_reads_back_empty() {
         let mut zip = ZipArchive::new(Vec::new());
@@ -829,6 +842,7 @@ mod tests {
         assert_eq!(entries, [("empty.xml".to_owned(), Vec::new())]);
     }
 
+    // ECMA-376 Part 2 §6.2.2.1: a part name identifies one part.
     #[test]
     fn duplicate_name_is_io() {
         let mut zip = ZipArchive::new(Vec::new());
@@ -836,12 +850,15 @@ mod tests {
         assert_eq!(zip.start_entry("a.xml").unwrap_err().kind(), ErrorKind::Io);
     }
 
+    // APPNOTE 4.3.6: file data always follows a local file header.
     #[test]
     fn write_without_entry_is_io() {
         let mut zip = ZipArchive::new(Vec::new());
         assert_eq!(zip.write(b"x").unwrap_err().kind(), ErrorKind::Io);
     }
 
+    // Spec §9.1: every part below 4 GiB; APPNOTE 4.4.1.4: 0xFFFFFFFF would
+    // mean Zip64.
     #[test]
     fn entry_stops_one_byte_before_4_gib() {
         let mut zip = ZipArchive::new(Vec::new());
@@ -857,6 +874,7 @@ mod tests {
         );
     }
 
+    // Spec §9.1: the 4 GiB limit is per part, not per archive.
     #[test]
     fn a_new_entry_starts_from_zero() {
         let mut zip = ZipArchive::new(Vec::new());

@@ -103,4 +103,22 @@ mod tests {
         push_attribute(&mut out, "a&b<c>d\"e'f\tg\nh\ri");
         assert_eq!(out, "a&amp;b&lt;c&gt;d&quot;e'f&#9;g&#10;h&#13;i");
     }
+
+    // [XML 1.0] §2.4: `&`, `<` and `>` as entities in character data; §2.11:
+    // a carriage return as a reference, tab and line feed as they are.
+    #[test]
+    fn text_escapes_markup_and_carriage_returns() {
+        let mut out = String::from("<p>");
+        push_text(&mut out, "a&b<c>d\"e'f\tg\nh\ri");
+        assert_eq!(out, "<p>a&amp;b&lt;c&gt;d\"e'f\tg\nh&#13;i");
+    }
+
+    // Spec §9.0: the writers reject what XML 1.0 cannot hold with
+    // `check_xml_text` first; `push_text` only escapes.
+    #[test]
+    fn text_passes_characters_xml_cannot_hold_unchanged() {
+        let mut out = String::new();
+        push_text(&mut out, "a\u{1}b\u{FFFE}");
+        assert_eq!(out, "a\u{1}b\u{FFFE}");
+    }
 }
