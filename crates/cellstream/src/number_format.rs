@@ -901,6 +901,15 @@ mod tests {
         }
     }
 
+    // Spec §5.3.1, user decision (8.17e): tolerated beyond the ABNF of
+    // [MS-XLS] 2.4.126.
+    #[test]
+    fn tolerances_beyond_the_abnf_are_valid() {
+        for format in ["0;0;0;[Red]@", "#,##0 ?/?"] {
+            valid(format);
+        }
+    }
+
     // [MS-XLS] 2.4.126: INTL-AMPM ends with the quoted string "A/P", which
     // ignores case (RFC 5234 §2.3); the other letters are %x values and keep
     // theirs.
