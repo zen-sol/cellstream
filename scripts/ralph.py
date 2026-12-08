@@ -161,6 +161,9 @@ def main():
     parser.add_argument("--limit", type=float, default=0.9, help="usage that waits")
     parser.add_argument("--quota", action="store_true", help="print the usage and exit")
     args = parser.parse_args()
+    # -I ignores PYTHONUTF8: on Windows a "→" in a prompt would stop the loop in cp1252
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     os.makedirs(STATE, exist_ok=True)
     if args.quota:
         print(describe(usage()))
