@@ -934,7 +934,8 @@ mod tests {
     // #588: the end record of a small archive declares 65,535 entries, and
     // the central directory has 5. Allocating for the declared count would
     // take 4 MiB of the 1 MiB budget; reading stops at the end of the
-    // central directory instead.
+    // central directory instead. The fuzz crash itself is
+    // fuzz/regressions/xls/r1-zip-central-directory.
     #[test]
     fn a_central_directory_shorter_than_its_count_is_corrupt() {
         let mut bytes = entries_of(5);
