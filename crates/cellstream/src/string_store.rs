@@ -72,7 +72,7 @@ impl StringStore {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Corrupt`] past `u32::MAX` strings, which no index of
+    /// [`ErrorKind::Corrupt`] past 2^32 strings (indices 0 to `u32::MAX`), which no index of
     /// the file can name (user decision, #296); [`ErrorKind::Io`] if the
     /// temporary files cannot be created or written.
     pub(crate) fn push(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
@@ -80,7 +80,7 @@ impl StringStore {
         let index = u32::try_from(self.ends.len().saturating_add(spilled)).map_err(|_| {
             Error::new(
                 ErrorKind::Corrupt,
-                "the Shared Strings Table has more than 4,294,967,295 strings",
+                "the Shared Strings Table has more than 4,294,967,296 strings",
             )
         })?;
         if self.spill.is_none() && self.reserve(text.len(), budget) {

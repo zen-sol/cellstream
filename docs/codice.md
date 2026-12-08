@@ -22,17 +22,17 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Riga corrente dei lettori riusata da riga a riga (`RowBuffer`), la Formula come la tiene il file (`FormulaSource`), chi traduce quella tenuta in byte quando la si chiede (`Translate`, implementato da `xls::formula::FormulaMasters`), lo spostamento di una Formula condivisa (`Shift`) | `row.rs` |
 | Codice di un Error Value accettato da un formato (`ErrorValue::written_code`) | `value.rs` |
 | Date ISO 8601 e W3CDTF dei lettori (`iso8601::date`, `time`, `instant`) | `iso8601.rs`; in scrittura `Timestamp::w3cdtf` in `properties.rs` |
-| Serial del 1900 Date System; i secondi di un giorno (`SECONDS_PER_DAY`) | `serial.rs` |
+| Serial del 1900 Date System; i secondi di un giorno, di un'ora e di un minuto (`SECONDS_PER_DAY`, `SECONDS_PER_HOUR`, `SECONDS_PER_MINUTE`), secondi non negativi in ore, minuti e secondi (`clock`) | `serial.rs` |
 | Number come testo (`<v>`, ods, csv) | `number_text.rs` |
 | 2^53, oltre cui un intero non è un `f64` esatto (`MAX_EXACT_INTEGER`), anche per gli `int` del Binding | `csv.rs` |
 | Cifre esadecimali lette da un file | `hex.rs` (`from_str_radix` è vietato in `clippy.toml`) |
 | Colori: palette indicizzata, temi | `color.rs` |
 | Number Format: validazione, tokenizer (`Token`), colori `[Red]`… (`COLORS`) | `number_format.rs`; ↔ data style ods in `number_format/ods.rs` e `from_ods.rs` |
 | Style: modello e registro deduplicato dei Writer, un `Color` dal testo `#RRGGBB` o `#RGB` (`FromStr`), nome di un font di xls e xlsx (`MAX_FONT_NAME`) | `style.rs`; ↔ ods in `style/ods.rs` e `from_ods.rs` |
-| Larghezze delle colonne in caratteri | `columns.rs`; in ods `ods/columns.rs` |
-| Celle unite del foglio in scrittura | `merges.rs` |
+| Larghezze delle colonne in caratteri: controllo su un `Grid` (`check_widths`), caratteri ↔ pixel, i pixel di una larghezza com'è scritta in xlsx e xls (`stored_width_pixels`) | `columns.rs`; in ods `ods/columns.rs` |
+| Celle unite del foglio in scrittura di xls, xlsx e ods, contate nel Memory Budget con l'indice delle sovrapposizioni | `merges.rs` |
 | Notazione A1: lettere di una colonna (`column_name`), un `CellRange` come `A1:C2` (`Display`, `FromStr`), un riferimento come `B5` anche del reader xlsx (`parse_cell`) | `error.rs`, `range.rs` |
-| Regola dei nomi degli Sheet | `sheet_name.rs` |
+| Regola dei nomi degli Sheet; confronto senza maiuscole (`same_sheet_name`) e la sua chiave per insiemi e mappe (`sheet_name_key`) | `sheet_name.rs` |
 | Document Properties: modello e validazione; i campi in una sola lista (macro `document_properties!`, che genera la struct, `Field`, `Field::ALL` e gli accessori `of`/`slot`): una proprietà nuova è una riga lì, poi le tabelle dei formati (`Layout`, Summary Information di xls) | `properties.rs`; parti XML (`core.xml`, `meta.xml`) con una tabella `Layout` per formato e il namespace Dublin Core (`DC_NS`) in `properties/xml.rs` |
 | Formule: AST, visite (`walk`, `walk_mut`), parser canonico | `formula.rs`, `formula/ast.rs`, `formula/parser.rs` |
 | Formule: ambito dei parametri di `LET` e `LAMBDA` (`Parameters`, `Arguments`, prefisso `xlpm.`), uno per emettitore, lettura e controlli; la visita dei nomi con l'ambito (`walk_names`) | `formula/scope.rs`, `formula.rs` |
@@ -44,7 +44,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | ZIP in scrittura e in lettura | `zip_archive.rs`, `zip_source.rs` |
 | Memory Budget, con il default e il minimo pubblici (`DEFAULT_MEMORY_BUDGET`, `MIN_MEMORY_BUDGET`) | `memory.rs` |
 | File temporanei (`TempFile`, il disco pieno dei test unitari `with_full_disk`); output su path con file nascosto | `temp.rs`, `output.rs` |
-| Stringhe dei lettori, con spill su disco | `string_store.rs` |
+| Stringhe dei lettori, con spill su disco; nei test una stringa di 1.000 byte che nomina `i` (`long`), anche per `string_cache.rs` | `string_store.rs` |
 | Cache di deduplicazione della SST dei Writer xlsx e xls, contata come la tiene malloc (blocchi, tabella che raddoppia); il tetto di 4 MiB di cache e deposito, `MemoryBudget::STRINGS_CAP` in `memory.rs` | `string_cache.rs` |
 | Chiavi in ordine d'inserimento | `insertion_order.rs` |
 
