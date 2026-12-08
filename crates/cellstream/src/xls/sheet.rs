@@ -12,8 +12,9 @@ use std::io::Write;
 use super::record::{Record, kind};
 use crate::columns::runs;
 use crate::error::fit;
+use crate::grid::Grid;
 use crate::memory::MemoryBudget;
-use crate::merges::{Grid, MergedRanges};
+use crate::merges::MergedRanges;
 use crate::{CellRange, Error, Result};
 
 /// [MS-XLS] 2.2.1: the grid of BIFF8.
@@ -23,11 +24,11 @@ pub(crate) const MAX_COLUMN: u16 = 255;
 const BLOCK_ROWS: u32 = 32;
 /// [MS-XLS] 2.4.168: ranges per `MergeCells` record.
 const MERGES_PER_RECORD: usize = 1026;
-/// The grid of BIFF8 for the merged ranges.
-const GRID: Grid = Grid {
+/// The grid of BIFF8.
+pub(crate) const GRID: Grid = Grid {
     last_row: MAX_ROW,
     last_column: MAX_COLUMN,
-    name: "the 65,536 rows and 256 columns of xls",
+    name: "the grid of 65,536 rows by 256 columns",
 };
 /// Row height of an Arial 10 sheet, in twips.
 const ROW_HEIGHT: u16 = 255;

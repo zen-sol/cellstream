@@ -27,9 +27,9 @@ use self::styles::{Styles, Xf, XfLookup};
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{check_widths, runs};
 use crate::error::{Poison, column_name};
-use crate::grid::{MAX_COLUMN, MAX_ROW};
+use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget, recycled};
-use crate::merges::{Grid, MergedRanges};
+use crate::merges::MergedRanges;
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::number_text::number_text;
 use crate::row::Shift;
@@ -154,13 +154,6 @@ impl Sheet {
     }
 }
 
-/// The grid of xlsx for the merged ranges.
-const GRID: Grid = Grid {
-    last_row: MAX_ROW,
-    last_column: MAX_COLUMN,
-    name: "the 1,048,576 rows and 16,384 columns of xlsx",
-};
-
 impl<W: Write> std::fmt::Debug for Writer<W> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("xlsx::Writer")
@@ -264,7 +257,7 @@ impl<W: Write> Writer<W> {
         self.guard(|this| {
             check_xml_text("Sheet name", name)?;
             check_sheet_name(name, this.sheets.iter().map(String::as_str))?;
-            check_widths(column_widths, MAX_COLUMN, "the 16,384 columns of xlsx")?;
+            check_widths(column_widths, GRID)?;
             this.budget.reserve(name.len() + SHEET_ESTIMATE)?;
             this.close_sheet()?;
             this.zip

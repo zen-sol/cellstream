@@ -16,9 +16,9 @@ use crate::cited_sheets::CitedSheets;
 use crate::columns::{DEFAULT_PIXELS, check_widths, runs};
 use crate::error::Poison;
 use crate::formula::{self, WrittenFormula};
-use crate::grid::{MAX_COLUMN, MAX_ROW};
+use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget, recycled};
-use crate::merges::{Grid, MergedRanges};
+use crate::merges::MergedRanges;
 use crate::number_format::ods::{data_style, default_style};
 use crate::number_text::number_text;
 use crate::serial::DateKind;
@@ -43,12 +43,6 @@ const SHEET_ESTIMATE: usize = 64;
 /// Bytes of a merged range in the queue of the ranges no row has reached,
 /// besides those of [`MergedRanges`] (spec §5.5).
 const PENDING_ESTIMATE: usize = 48;
-/// The grid of ods for the merged ranges.
-const GRID: Grid = Grid {
-    last_row: MAX_ROW,
-    last_column: MAX_COLUMN,
-    name: "the 1,048,576 rows and 16,384 columns of ods",
-};
 /// Bytes kept for an automatic column style until `finish`.
 const COLUMN_STYLE_ESTIMATE: usize = 16;
 /// Bytes kept for a cell style with a default data style until `finish`.
@@ -359,7 +353,7 @@ impl<W: Write> Writer<W> {
         self.guard(|this| {
             check_xml_text("Sheet name", name)?;
             check_name(name, &this.sheets)?;
-            check_widths(column_widths, MAX_COLUMN, "the 16,384 columns of ods")?;
+            check_widths(column_widths, GRID)?;
             let runs = runs(column_widths);
             let new_styles = runs
                 .iter()
