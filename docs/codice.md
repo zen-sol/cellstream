@@ -32,7 +32,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Celle unite del foglio in scrittura | `merges.rs` |
 | Notazione A1: lettere di una colonna (`column_name`), un `CellRange` come `A1:C2` (`Display`, `FromStr`), un riferimento come `B5` anche del reader xlsx (`parse_cell`) | `error.rs`, `range.rs` |
 | Regola dei nomi degli Sheet | `sheet_name.rs` |
-| Document Properties: modello e validazione | `properties.rs`; parti XML (`core.xml`, `meta.xml`) con una tabella `Layout` per formato e il namespace Dublin Core (`DC_NS`) in `properties/xml.rs` |
+| Document Properties: modello e validazione; i campi in una sola lista (macro `document_properties!`, che genera la struct, `Field`, `Field::ALL` e gli accessori `of`/`slot`): una proprietà nuova è una riga lì, poi le tabelle dei formati (`Layout`, Summary Information di xls) | `properties.rs`; parti XML (`core.xml`, `meta.xml`) con una tabella `Layout` per formato e il namespace Dublin Core (`DC_NS`) in `properties/xml.rs` |
 | Formule: AST, visite (`walk`, `walk_mut`), parser canonico | `formula.rs`, `formula/ast.rs`, `formula/parser.rs` |
 | Formule: ambito dei parametri di `LET` e `LAMBDA` (`Parameters`, `Arguments`, prefisso `xlpm.`), uno per emettitore, lettura e controlli; la visita dei nomi con l'ambito (`walk_names`) | `formula/scope.rs`, `formula.rs` |
 | Formule: testo per formato (`Dialect`: canonico, xlsx, ods) | `formula/emit.rs`; OpenFormula → AST in `formula/open_formula.rs` |

@@ -5,45 +5,139 @@ pub(crate) mod xml;
 use crate::value::MAX_STRING_UNITS;
 use crate::{Error, ErrorKind, Result};
 
-/// The Document Properties of a Workbook. Every field is optional.
-///
-/// When writing, an empty `DocumentProperties` writes no properties at all:
-/// no application name and never an automatic date. An empty string counts
-/// as set. Creating a Writer fails with
-/// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded) for a string
-/// over 32,767 UTF-16 code units, and with
-/// [`ErrorKind::InvalidValue`](crate::ErrorKind::InvalidValue) for a date
-/// before 1601-01-01T00:00:00Z or after 9999-12-31T23:59:59Z.
-///
-/// # Examples
-///
-/// ```
-/// use cellstream::{DocumentProperties, Timestamp};
-///
-/// let mut properties = DocumentProperties::default();
-/// properties.title = Some("Quarterly report".into());
-/// properties.created = Some(Timestamp::from_unix_seconds(1_700_000_000));
-/// assert_eq!(properties.author, None);
-/// ```
-#[non_exhaustive]
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct DocumentProperties {
-    /// The title.
-    pub title: Option<String>,
-    /// The subject.
-    pub subject: Option<String>,
-    /// The author.
-    pub author: Option<String>,
-    /// The keywords, as one string.
-    pub keywords: Option<String>,
-    /// The description.
-    pub description: Option<String>,
-    /// The author of the last modification.
-    pub last_modified_by: Option<String>,
-    /// When the Workbook was created.
-    pub created: Option<Timestamp>,
-    /// When the Workbook was last modified.
-    pub modified: Option<Timestamp>,
+/// Declares [`DocumentProperties`] and its [`Field`]s from one list, so that
+/// a new property is one line of it: the [`Layout`](xml::Layout) of each XML
+/// part, and the xls Summary Information, then say where it goes.
+macro_rules! document_properties {
+    (
+        $(#[$attribute:meta])*
+        pub struct DocumentProperties {
+            $(
+                $(#[$field_attribute:meta])*
+                $field:ident: $type:ty => $variant:ident,
+            )*
+        }
+    ) => {
+        $(#[$attribute])*
+        pub struct DocumentProperties {
+            $(
+                $(#[$field_attribute])*
+                pub $field: $type,
+            )*
+        }
+
+        /// A field of [`DocumentProperties`].
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub(crate) enum Field {
+            $($variant,)*
+        }
+
+        impl Field {
+            /// Every field, in the order of [`DocumentProperties`]: the
+            /// place of a field here is `field as usize`.
+            pub(crate) const ALL: &'static [Self] = &[$(Self::$variant,)*];
+
+            /// The name of the field in [`DocumentProperties`].
+            pub(crate) fn name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => stringify!($field),)*
+                }
+            }
+
+            /// The value of the field in `properties`.
+            pub(crate) fn of(self, properties: &DocumentProperties) -> FieldValue<'_> {
+                match self {
+                    $(Self::$variant => FieldValue::from(&properties.$field),)*
+                }
+            }
+
+            /// The field in `properties`, to set.
+            pub(crate) fn slot(self, properties: &mut DocumentProperties) -> FieldSlot<'_> {
+                match self {
+                    $(Self::$variant => FieldSlot::from(&mut properties.$field),)*
+                }
+            }
+        }
+    };
+}
+
+document_properties! {
+    /// The Document Properties of a Workbook. Every field is optional.
+    ///
+    /// When writing, an empty `DocumentProperties` writes no properties at
+    /// all: no application name and never an automatic date. An empty string
+    /// counts as set. Creating a Writer fails with
+    /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded) for a
+    /// string over 32,767 UTF-16 code units, and with
+    /// [`ErrorKind::InvalidValue`](crate::ErrorKind::InvalidValue) for a date
+    /// before 1601-01-01T00:00:00Z or after 9999-12-31T23:59:59Z.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cellstream::{DocumentProperties, Timestamp};
+    ///
+    /// let mut properties = DocumentProperties::default();
+    /// properties.title = Some("Quarterly report".into());
+    /// properties.created = Some(Timestamp::from_unix_seconds(1_700_000_000));
+    /// assert_eq!(properties.author, None);
+    /// ```
+    #[non_exhaustive]
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    pub struct DocumentProperties {
+        /// The title.
+        title: Option<String> => Title,
+        /// The subject.
+        subject: Option<String> => Subject,
+        /// The author.
+        author: Option<String> => Author,
+        /// The keywords, as one string.
+        keywords: Option<String> => Keywords,
+        /// The description.
+        description: Option<String> => Description,
+        /// The author of the last modification.
+        last_modified_by: Option<String> => LastModifiedBy,
+        /// When the Workbook was created.
+        created: Option<Timestamp> => Created,
+        /// When the Workbook was last modified.
+        modified: Option<Timestamp> => Modified,
+    }
+}
+
+/// The value of a [`Field`].
+pub(crate) enum FieldValue<'a> {
+    Text(Option<&'a str>),
+    Date(Option<Timestamp>),
+}
+
+impl<'a> From<&'a Option<String>> for FieldValue<'a> {
+    fn from(value: &'a Option<String>) -> Self {
+        Self::Text(value.as_deref())
+    }
+}
+
+impl From<&Option<Timestamp>> for FieldValue<'_> {
+    fn from(value: &Option<Timestamp>) -> Self {
+        Self::Date(*value)
+    }
+}
+
+/// A [`Field`] to set.
+pub(crate) enum FieldSlot<'a> {
+    Text(&'a mut Option<String>),
+    Date(&'a mut Option<Timestamp>),
+}
+
+impl<'a> From<&'a mut Option<String>> for FieldSlot<'a> {
+    fn from(value: &'a mut Option<String>) -> Self {
+        Self::Text(value)
+    }
+}
+
+impl<'a> From<&'a mut Option<Timestamp>> for FieldSlot<'a> {
+    fn from(value: &'a mut Option<Timestamp>) -> Self {
+        Self::Date(value)
+    }
 }
 
 impl DocumentProperties {
@@ -63,37 +157,31 @@ impl DocumentProperties {
     /// 1601-01-01T00:00:00Z..=9999-12-31T23:59:59Z, the range that both
     /// FILETIME and W3CDTF represent.
     pub(crate) fn validate(&self) -> Result<()> {
-        let strings = [
-            ("title", &self.title),
-            ("subject", &self.subject),
-            ("author", &self.author),
-            ("keywords", &self.keywords),
-            ("description", &self.description),
-            ("last_modified_by", &self.last_modified_by),
-        ];
-        for (name, value) in strings {
-            if let Some(value) = value
-                && value.encode_utf16().count() > MAX_STRING_UNITS
-            {
-                return Err(Error::new(
-                    ErrorKind::LimitExceeded,
-                    format!(
-                        "document property {name} is longer than {MAX_STRING_UNITS} UTF-16 code units"
-                    ),
-                ));
-            }
-        }
-        for (name, value) in [("created", self.created), ("modified", self.modified)] {
-            if let Some(value) = value
-                && !(Timestamp::MIN_UNIX_SECONDS..=Timestamp::MAX_UNIX_SECONDS)
-                    .contains(&value.seconds)
-            {
-                return Err(Error::new(
-                    ErrorKind::InvalidValue,
-                    format!(
-                        "document property {name} is outside 1601-01-01T00:00:00Z..=9999-12-31T23:59:59Z"
-                    ),
-                ));
+        for &field in Field::ALL {
+            let name = field.name();
+            match field.of(self) {
+                FieldValue::Text(Some(value))
+                    if value.encode_utf16().count() > MAX_STRING_UNITS =>
+                {
+                    return Err(Error::new(
+                        ErrorKind::LimitExceeded,
+                        format!(
+                            "document property {name} is longer than {MAX_STRING_UNITS} UTF-16 code units"
+                        ),
+                    ));
+                }
+                FieldValue::Date(Some(value))
+                    if !(Timestamp::MIN_UNIX_SECONDS..=Timestamp::MAX_UNIX_SECONDS)
+                        .contains(&value.seconds) =>
+                {
+                    return Err(Error::new(
+                        ErrorKind::InvalidValue,
+                        format!(
+                            "document property {name} is outside 1601-01-01T00:00:00Z..=9999-12-31T23:59:59Z"
+                        ),
+                    ));
+                }
+                FieldValue::Text(_) | FieldValue::Date(_) => {}
             }
         }
         Ok(())

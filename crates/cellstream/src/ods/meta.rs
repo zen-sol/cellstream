@@ -2,7 +2,8 @@
 //! §4.3), for the Document Properties (spec §5.6, §9.3).
 
 use super::{OFFICE_NS, corrupt};
-use crate::properties::xml::{DC_NS, Field, Keywords, Layout};
+use crate::properties::Field;
+use crate::properties::xml::{DC_NS, Keywords, Layout};
 
 /// The part with the metadata (ODF 1.4 Part 3 §3.1.3.4).
 pub(super) const META: &str = "meta.xml";
