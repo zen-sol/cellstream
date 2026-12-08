@@ -5,15 +5,11 @@ use std::fmt::Write as _;
 use std::io::BufRead;
 
 use super::lcids::LANGUAGE_TAGS;
-use super::{COLORS, is_minute};
+use super::{COLORS, DEFAULT_CONDITIONS, MAX_COUNT, OPERATORS, is_minute};
 use crate::Result;
 use crate::memory::{Charge, MemoryBudget};
 use crate::ods::{FO_NS, LOEXT_NS, NUMBER_NS, STYLE_NS};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
-
-/// The largest count of a data style that the translator reads: a Number
-/// Format holds at most 255 characters ([MS-XLS] 2.4.126).
-const MAX_COUNT: usize = 255;
 
 /// The data styles of an ods by name, as the reader meets them in
 /// `styles.xml` and `content.xml`, each already in Excel syntax.
@@ -165,13 +161,10 @@ impl DataStyles {
     fn sections(&self, name: &str) -> Option<String> {
         let style = self.styles.get(name)?;
         let base = style.section.as_deref()?;
-        let defaults: &[&str] = match style.maps.len() {
-            0 => return Some(base.to_owned()),
-            1 => &[">=0"],
-            2 => &[">0", "<0"],
-            3 => &[">0", "<0", "=0"],
-            _ => return None,
-        };
+        if style.maps.is_empty() {
+            return Some(base.to_owned());
+        }
+        let defaults = DEFAULT_CONDITIONS.get(style.maps.len()).copied()?;
         let conditions = style
             .maps
             .iter()
@@ -231,7 +224,9 @@ fn children<B: BufRead>(
                 } else if depth == 0 {
                     held.add(budget, 2 * size_of::<Node>())?;
                     nodes.push(Node::of(&element)?);
-                } else if let (1, Some(Node::Number { embedded, .. })) = (depth, nodes.last_mut()) {
+                } else if let (1, Some(Node::Digits(Digits::Number { embedded, .. }))) =
+                    (depth, nodes.last_mut())
+                {
                     // §16.29.4: text at a position within the number.
                     let position = element
                         .attribute(Some(NUMBER_NS), "position")?
@@ -261,7 +256,7 @@ fn children<B: BufRead>(
                             Node::Text(content) | Node::Fill(content) | Node::Currency(content, _),
                         ),
                     ) => Some(content),
-                    (2, Some(Node::Number { embedded, .. })) => {
+                    (2, Some(Node::Digits(Digits::Number { embedded, .. }))) => {
                         embedded.last_mut().map(|(_, content)| content)
                     }
                     _ => None,
@@ -283,6 +278,31 @@ enum Node {
     /// `<number:number>` (ODF 1.4 Part 3 §16.29.3) without
     /// `number:decimal-places`, which shows as many decimals as it needs.
     General,
+    /// The digits of a number, a scientific number or a fraction.
+    Digits(Digits),
+    /// `<number:text>` (§16.29.27).
+    Text(String),
+    /// `<number:text-content>` (§16.29.28), the text of the Cell.
+    TextContent,
+    /// `<number:fill-character>` (§16.29.5).
+    Fill(String),
+    /// `<number:currency-symbol>` (§16.29.9), with the LCID of its own
+    /// language.
+    Currency(String, Option<u16>),
+    /// A part of a date or a time.
+    Date(DatePart),
+    /// `<number:am-pm>` (§16.29.23).
+    AmPm,
+    /// The name of the colour of `<style:text-properties>` (§16.29.29),
+    /// `None` for one that none of the 8 names of Excel has.
+    Color(Option<&'static str>),
+    /// An element the translator cannot read.
+    Unknown,
+}
+
+/// A child of a data style that shows digits.
+#[derive(Debug)]
+enum Digits {
     /// `<number:number>` (ODF 1.4 Part 3 §16.29.3).
     Number {
         decimal_places: usize,
@@ -312,58 +332,41 @@ enum Node {
         denominator_value: Option<u64>,
         min_denominator_digits: usize,
     },
-    /// `<number:text>` (§16.29.27).
-    Text(String),
-    /// `<number:text-content>` (§16.29.28), the text of the Cell.
-    TextContent,
-    /// `<number:fill-character>` (§16.29.5).
-    Fill(String),
-    /// `<number:currency-symbol>` (§16.29.9), with the LCID of its own
-    /// language.
-    Currency(String, Option<u16>),
-    /// A part of a date or a time (§16.29.12–§16.29.22): `number:style`
-    /// long, and `number:textual` for a month.
-    Date {
-        unit: Unit,
-        long: bool,
-        textual: bool,
-        /// The decimals of the seconds (§19.343.3).
-        decimals: usize,
-    },
-    /// `<number:am-pm>` (§16.29.23).
-    AmPm,
-    /// The name of the colour of `<style:text-properties>` (§16.29.29),
-    /// `None` for one that none of the 8 names of Excel has.
-    Color(Option<&'static str>),
-    /// An element the translator cannot read.
-    Unknown,
+}
+
+/// A part of a date or a time (ODF 1.4 Part 3 §16.29.12–§16.29.22):
+/// `number:style` long, and `number:textual` for a month.
+#[derive(Debug)]
+struct DatePart {
+    unit: Unit,
+    long: bool,
+    textual: bool,
+    /// The decimals of the seconds (§19.343.3).
+    decimals: usize,
 }
 
 impl Node {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one branch per child of a data style, all reading counts with the same check"
+    )]
     fn of(element: &Element<'_>) -> Result<Self> {
         // A count from the file beyond MAX_COUNT makes the node unreadable.
-        let too_big = std::cell::Cell::new(false);
-        let node = Self::read_element(element, &|local| {
+        let mut too_big = false;
+        let mut count = |local: &str| -> Result<Option<usize>> {
             let count = element
                 .attribute(Some(NUMBER_NS), local)?
                 .and_then(|value| value.parse::<usize>().ok());
-            too_big.set(too_big.get() || count.is_some_and(|count| count > MAX_COUNT));
+            too_big |= count.is_some_and(|count| count > MAX_COUNT);
             Ok(count)
-        })?;
-        Ok(if too_big.get() { Self::Unknown } else { node })
-    }
-
-    fn read_element(
-        element: &Element<'_>,
-        count: &dyn Fn(&str) -> Result<Option<usize>>,
-    ) -> Result<Self> {
+        };
         let flag = |local: &str| -> Result<bool> {
             Ok(element
                 .attribute(Some(NUMBER_NS), local)?
                 .is_some_and(|value| value == "true"))
         };
         let grouping = flag("grouping")?;
-        Ok(if element.is(NUMBER_NS, "number") {
+        let node = if element.is(NUMBER_NS, "number") {
             let Some(decimal_places) = count("decimal-places")? else {
                 return Ok(Self::General);
             };
@@ -381,7 +384,7 @@ impl Node {
                 .attribute(Some(LOEXT_NS), "max-blank-integer-digits")?
                 .and_then(|value| value.parse().ok())
                 .unwrap_or(0);
-            Self::Number {
+            Self::Digits(Digits::Number {
                 decimal_places,
                 min_decimal_places: count("min-decimal-places")?.unwrap_or(if replaced {
                     0
@@ -394,13 +397,13 @@ impl Node {
                 grouping,
                 scale,
                 embedded: Vec::new(),
-            }
+            })
         } else if element.is(NUMBER_NS, "scientific-number") {
             // Excel groups no scientific number.
             let Some(decimal_places) = count("decimal-places")?.filter(|_| !grouping) else {
                 return Ok(Self::Unknown);
             };
-            Self::Scientific {
+            Self::Digits(Digits::Scientific {
                 decimal_places,
                 min_decimal_places: count("min-decimal-places")?.unwrap_or(decimal_places),
                 min_integer_digits: count("min-integer-digits")?.unwrap_or(0),
@@ -409,7 +412,7 @@ impl Node {
                 forced_exponent_sign: element
                     .attribute(Some(NUMBER_NS), "forced-exponent-sign")?
                     .is_none_or(|value| value == "true"),
-            }
+            })
         } else if element.is(NUMBER_NS, "fraction") {
             let value = element.attribute(Some(NUMBER_NS), "denominator-value")?;
             // Excel groups no fraction.
@@ -419,12 +422,12 @@ impl Node {
                 Some(Ok(value)) if value > 0 => Some(value),
                 Some(_) => return Ok(Self::Unknown),
             };
-            Self::Fraction {
+            Self::Digits(Digits::Fraction {
                 min_integer_digits: count("min-integer-digits")?,
                 min_numerator_digits: count("min-numerator-digits")?.unwrap_or(1),
                 denominator_value,
                 min_denominator_digits: count("min-denominator-digits")?.unwrap_or(1),
-            }
+            })
         } else if element.is(NUMBER_NS, "text") {
             Self::Text(String::new())
         } else if element.is(NUMBER_NS, "text-content") {
@@ -443,12 +446,12 @@ impl Node {
             let long = element
                 .attribute(Some(NUMBER_NS), "style")?
                 .is_some_and(|style| style == "long");
-            Self::Date {
+            Self::Date(DatePart {
                 unit,
                 long,
                 textual: flag("textual")?,
                 decimals: count("decimal-places")?.unwrap_or(0),
-            }
+            })
         } else if element.is(NUMBER_NS, "am-pm") {
             Self::AmPm
         } else if element.is(STYLE_NS, "text-properties") {
@@ -461,7 +464,8 @@ impl Node {
             }))
         } else {
             Self::Unknown
-        })
+        };
+        Ok(if too_big { Self::Unknown } else { node })
     }
 }
 
@@ -509,13 +513,12 @@ fn lcid_of(element: &Element<'_>) -> Result<Option<u16>> {
 fn condition_of(condition: &str) -> Option<String> {
     let condition: String = condition.chars().filter(|c| !c.is_whitespace()).collect();
     let rest = condition.strip_prefix("value()")?;
-    let (operator, number) = ["<=", ">=", "!=", "<", ">", "="]
+    let (operator, number) = OPERATORS
         .iter()
-        .find_map(|operator| Some((*operator, rest.strip_prefix(operator)?)))?;
+        .find_map(|&(excel, odf)| Some((excel, rest.strip_prefix(odf)?)))?;
     if !super::is_condition_number(number) {
         return None;
     }
-    let operator = if operator == "!=" { "<>" } else { operator };
     Some(format!("{operator}{number}"))
 }
 
@@ -569,7 +572,7 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
     let units: Vec<Unit> = nodes
         .iter()
         .filter_map(|node| match node {
-            Node::Date { unit, .. } => Some(*unit),
+            Node::Date(part) => Some(part.unit),
             _ => None,
         })
         .collect();
@@ -593,13 +596,11 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
         }
     };
     for node in nodes {
-        if let Node::Text(content) = node {
-            text.push_str(content);
-            continue;
+        if !matches!(node, Node::Text(_)) {
+            flush(&mut out, &mut text);
         }
-        flush(&mut out, &mut text);
         match node {
-            Node::Text(_) => {}
+            Node::Text(content) => text.push_str(content),
             Node::Color(name) => color = *name,
             Node::Fill(content) => {
                 if let Some(c) = content.chars().next() {
@@ -623,15 +624,13 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
                 }
                 out.push(']');
             }
-            Node::Date { .. } => {
-                push_date(&mut out, node, &units, code, opening.elapsed)?;
+            Node::Date(part) => {
+                push_date(&mut out, part, &units, code, opening.elapsed)?;
                 code += 1;
             }
             Node::AmPm => out.push_str("AM/PM"),
             Node::General => out.push_str("General"),
-            Node::Number { .. } | Node::Scientific { .. } | Node::Fraction { .. } => {
-                push_digits(&mut out, node);
-            }
+            Node::Digits(digits) => push_digits(&mut out, digits),
             Node::Unknown => return None,
         }
     }
@@ -651,26 +650,23 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
     Some(out)
 }
 
-/// The code of `node`, the part `code` of a date or time with `units`;
+/// The code of `part`, the part `code` of a date or time with `units`;
 /// the first of an `elapsed` time between brackets. Excel reads `m` as
 /// the minute or the month as [`is_minute`] says: `None` for a minute or
 /// a month that it would read as the other, and for an elapsed time with a date.
 fn push_date(
     out: &mut String,
-    node: &Node,
+    part: &DatePart,
     units: &[Unit],
     code: usize,
     elapsed: bool,
 ) -> Option<()> {
-    let Node::Date {
+    let DatePart {
         unit,
         long,
         textual,
         decimals,
-    } = node
-    else {
-        return None;
-    };
+    } = part;
     let codes = match (unit, long, textual) {
         (Unit::Year, false, _) => "yy",
         (Unit::Year, true, _) => "yyyy",
@@ -720,9 +716,9 @@ fn push_date(
 }
 
 /// The placeholders of a number, a scientific number or a fraction.
-fn push_digits(out: &mut String, node: &Node) {
-    match node {
-        Node::Number {
+fn push_digits(out: &mut String, digits: &Digits) {
+    match digits {
+        Digits::Number {
             decimal_places,
             min_decimal_places,
             min_integer_digits,
@@ -745,7 +741,7 @@ fn push_digits(out: &mut String, node: &Node) {
             out.push_str(&",".repeat(*scale));
             push_quoted_literal(out, &mut last);
         }
-        Node::Scientific {
+        Digits::Scientific {
             decimal_places,
             min_decimal_places,
             min_integer_digits,
@@ -761,7 +757,7 @@ fn push_digits(out: &mut String, node: &Node) {
             out.push_str(if *forced_exponent_sign { "E+" } else { "E-" });
             out.push_str(&"0".repeat((*min_exponent_digits).max(1)));
         }
-        Node::Fraction {
+        Digits::Fraction {
             min_integer_digits,
             min_numerator_digits,
             denominator_value,
@@ -782,7 +778,6 @@ fn push_digits(out: &mut String, node: &Node) {
                 None => out.push_str(&"?".repeat((*min_denominator_digits).max(1))),
             }
         }
-        _ => {}
     }
 }
 

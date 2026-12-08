@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use super::lcids::LANGUAGE_TAGS;
-use super::{COLORS, Token, is_minute};
+use super::{COLORS, DEFAULT_CONDITIONS, OPERATORS, Token, is_minute};
 use crate::serial::DateKind;
 use crate::{Error, ErrorKind, Result};
 
@@ -28,31 +28,22 @@ pub(crate) fn data_style(format: &str, name: &str) -> Result<String> {
 /// §5.3.1, Q28): for a Date and a `DateTime`, the built-in formats 14 and 22
 /// with `number:automatic-order="true"` (ODF 1.4 Part 3 §19.340), so that
 /// the application shows them in the order of the user's language, as Excel
-/// does with the built-in identifiers; for a Duration, `[h]:mm:ss`; for a
-/// Bool (`None`), a `number:boolean-style`.
-pub(crate) fn default_style(kind: Option<DateKind>, name: &str) -> String {
-    let (format, automatic_order) = match kind {
-        None => {
-            return format!(
-                r#"<number:boolean-style style:name="{name}"><number:boolean/></number:boolean-style>"#
-            );
-        }
-        Some(DateKind::Date) => (super::built_in_format(super::DATE_FORMAT), true),
-        Some(DateKind::DateTime) => (super::built_in_format(super::DATE_TIME_FORMAT), true),
-        Some(DateKind::Duration) => (super::built_in_format(super::DURATION_FORMAT), false),
+/// does with the built-in identifiers; for a Duration, `[h]:mm:ss`.
+pub(crate) fn default_style(kind: DateKind, name: &str) -> String {
+    let (id, attributes) = match kind {
+        DateKind::Date => (super::DATE_FORMAT, r#" number:automatic-order="true""#),
+        DateKind::DateTime => (super::DATE_TIME_FORMAT, r#" number:automatic-order="true""#),
+        DateKind::Duration => (super::DURATION_FORMAT, ""),
     };
-    let style = super::tokenize(format)
-        .and_then(|tokens| section_style(&tokens, name, ""))
-        .unwrap_or_default();
-    if automatic_order {
-        style.replacen(
-            &format!(r#"style:name="{name}""#),
-            &format!(r#"style:name="{name}" number:automatic-order="true""#),
-            1,
-        )
-    } else {
-        style
-    }
+    super::tokenize(super::built_in_format(id))
+        .and_then(|tokens| date_style(&tokens, name, attributes, ""))
+        .unwrap_or_else(|reason| unreachable!("the built-in format {id} is a date style: {reason}"))
+}
+
+/// The data style `name` of a Bool written without a Number Format (spec
+/// §5.3.1, Q28).
+pub(crate) fn boolean_style(name: &str) -> String {
+    format!(r#"<number:boolean-style style:name="{name}"><number:boolean/></number:boolean-style>"#)
 }
 
 /// The data styles of the sections of `format`: one per section but the
@@ -78,20 +69,18 @@ fn sections_style(format: &str, name: &str) -> std::result::Result<String, Strin
             parts.iter().find_map(|p| match p {
                 // ODF 1.4 Part 3 §19.472 writes `<>` as `!=`.
                 Token::Condition { operator, number } => {
-                    let operator = if *operator == "<>" { "!=" } else { operator };
+                    let operator = OPERATORS
+                        .iter()
+                        .find(|(excel, _)| excel == operator)
+                        .map_or(*operator, |&(_, odf)| odf);
                     Some(format!("{operator}{number}"))
                 }
                 _ => None,
             })
         })
         .collect();
-    let defaults: &[&str] = match sections.len() {
-        1 => &[],
-        2 => &[">=0"],
-        3 => &[">0", "<0"],
-        _ => &[">0", "<0", "=0"],
-    };
     let mapped = sections.len() - 1;
+    let defaults = DEFAULT_CONDITIONS[mapped.min(3)];
     let explicit = conditions[..mapped].iter().all(Option::is_some) && mapped <= 2;
     if conditions[mapped].is_some() || !(explicit || conditions.iter().all(Option::is_none)) {
         return Err("its conditions have no form Excel shows in ods (#350)".into());
@@ -148,14 +137,15 @@ fn section_style(parts: &[Token], name: &str, maps: &str) -> std::result::Result
     {
         return date_style(parts, name, &language, maps);
     }
-    let element_name = if parts.contains(&Token::At) || !parts.iter().any(is_number) {
-        "number:text-style"
-    } else if parts.contains(&Token::Percent) {
-        "number:percentage-style"
-    } else if !symbol.is_empty() {
-        "number:currency-style"
-    } else {
-        "number:number-style"
+    let text_style = parts.contains(&Token::At) || !parts.iter().any(is_number);
+    let percentage = !text_style && parts.contains(&Token::Percent);
+    // A percentage or a text style has no symbol, only text.
+    let currency = !text_style && !percentage && !symbol.is_empty();
+    let element_name = match (text_style, percentage, currency) {
+        (true, ..) => "number:text-style",
+        (_, true, _) => "number:percentage-style",
+        (.., true) => "number:currency-style",
+        _ => "number:number-style",
     };
     if parts.iter().filter(|p| matches!(p, Token::Fill(_))).count() > 1 {
         return Err("ods has room for one fill character".into());
@@ -193,9 +183,8 @@ fn section_style(parts: &[Token], name: &str, maps: &str) -> std::result::Result
                 out.push_str("<number:text-content/>");
             }
             _ => match part {
-                // ODF 1.4 Part 3 §16.29.9; a percentage or a text style
-                // has no symbol, only text.
-                Token::Locale(_) if element_name == "number:currency-style" => {
+                // ODF 1.4 Part 3 §16.29.9.
+                Token::Locale(_) if currency => {
                     push_number_text(&mut out, &mut text);
                     let _ = write!(out, "<number:currency-symbol{language}>");
                     crate::xml::push_text(&mut out, symbol);
@@ -233,12 +222,13 @@ fn push_color(out: &mut String, parts: &[Token]) {
 /// The date or time style `name` of a section with date or time codes
 /// (ODF 1.4 Part 3 §16.29.11, §16.29.19): a date-style with a year, a
 /// month or a day, otherwise a time-style. `m` is the minute or the month
-/// as [`is_minute`] says, and always the minute between brackets; one code is short, two long, and `mmm`/`mmmm`,
-/// `ddd`/`dddd` are the names. It ends with `maps`.
+/// as [`is_minute`] says, and always the minute between brackets; one code
+/// is short, two long, and `mmm`/`mmmm`, `ddd`/`dddd` are the names. Its
+/// element has `attributes` after the name, and it ends with `maps`.
 fn date_style(
     parts: &[Token],
     name: &str,
-    language: &str,
+    attributes: &str,
     maps: &str,
 ) -> std::result::Result<String, String> {
     let codes: Vec<(usize, char, usize)> = parts
@@ -337,7 +327,7 @@ fn date_style(
     out.push_str(maps);
     Ok(element(
         element_name,
-        &format!(r#" style:name="{name}"{language}{truncate}"#),
+        &format!(r#" style:name="{name}"{attributes}{truncate}"#),
         &out,
     ))
 }
@@ -1387,19 +1377,19 @@ mod tests {
     #[test]
     fn default_data_styles() {
         assert_eq!(
-            default_style(Some(DateKind::Date), "N1"),
+            default_style(DateKind::Date, "N1"),
             r#"<number:date-style style:name="N1" number:automatic-order="true"><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/><number:text>-</number:text><number:year/></number:date-style>"#
         );
         assert_eq!(
-            default_style(Some(DateKind::DateTime), "N1"),
+            default_style(DateKind::DateTime, "N1"),
             r#"<number:date-style style:name="N1" number:automatic-order="true"><number:month/><number:text>/</number:text><number:day/><number:text>/</number:text><number:year/><number:text> </number:text><number:hours/><number:text>:</number:text><number:minutes number:style="long"/></number:date-style>"#
         );
         assert_eq!(
-            default_style(Some(DateKind::Duration), "N1"),
+            default_style(DateKind::Duration, "N1"),
             r#"<number:time-style style:name="N1" number:truncate-on-overflow="false"><number:hours/><number:text>:</number:text><number:minutes number:style="long"/><number:text>:</number:text><number:seconds number:style="long"/></number:time-style>"#
         );
         assert_eq!(
-            default_style(None, "N1"),
+            boolean_style("N1"),
             r#"<number:boolean-style style:name="N1"><number:boolean/></number:boolean-style>"#
         );
     }

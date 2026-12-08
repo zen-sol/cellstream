@@ -19,7 +19,7 @@ use crate::formula::{self, WrittenFormula};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::merges::MergedRanges;
-use crate::number_format::ods::{data_style, default_style};
+use crate::number_format::ods::{boolean_style, data_style, default_style};
 use crate::number_text::number_text;
 use crate::serial::DateKind;
 use crate::sheet_name::same_sheet_name;
@@ -865,13 +865,13 @@ impl DefaultKind {
 
     /// Its default data style `N-suffix`.
     fn data_style(self) -> String {
-        let kind = match self {
-            Self::Date => Some(DateKind::Date),
-            Self::DateTime => Some(DateKind::DateTime),
-            Self::Duration => Some(DateKind::Duration),
-            Self::Bool => None,
-        };
-        default_style(kind, &format!("N-{}", self.suffix()))
+        let name = format!("N-{}", self.suffix());
+        match self {
+            Self::Date => default_style(DateKind::Date, &name),
+            Self::DateTime => default_style(DateKind::DateTime, &name),
+            Self::Duration => default_style(DateKind::Duration, &name),
+            Self::Bool => boolean_style(&name),
+        }
     }
 }
 
