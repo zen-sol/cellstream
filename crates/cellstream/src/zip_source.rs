@@ -237,7 +237,8 @@ fn read_entries<R: Read + Seek>(
             }
         })
     };
-    // Of fixed size, at most 64 KiB: outside the budget.
+    // Of fixed size, at most 64 KiB each: outside the budget.
+    let mut raw_name = Vec::new();
     let mut extra = Vec::new();
     for _ in 0..end.entries {
         let mut header = [0; 46];
@@ -245,23 +246,24 @@ fn read_entries<R: Read + Seek>(
         if !header.starts_with(b"PK\x01\x02") {
             return Err(broken_directory("an entry has no signature"));
         }
-        let name_len = usize::from(u16_at(&header, 28));
-        charge.add(budget, name_len + ENTRY_COST)?;
-        let mut name = vec![0; name_len];
-        read(&mut name)?;
+        raw_name.resize(usize::from(u16_at(&header, 28)), 0);
+        read(&mut raw_name)?;
+        let flags = u16_at(&header, 8);
+        // APPNOTE 4.4.4, appendix D: bit 11 for UTF-8, else IBM 437.
+        let name: String = if flags & 0x0800 == 0 {
+            raw_name.iter().map(|&byte| cp437(byte)).collect()
+        } else {
+            String::from_utf8_lossy(&raw_name).into_owned()
+        };
+        // Up to 3 times the raw bytes: the decoded name is what is kept.
+        charge.add(budget, name.len() + ENTRY_COST)?;
         extra.resize(usize::from(u16_at(&header, 30)), 0);
         read(&mut extra)?;
         // The comment, skipped.
         let mut comment = vec![0; usize::from(u16_at(&header, 32))];
         read(&mut comment)?;
-        let flags = u16_at(&header, 8);
         let mut entry = CentralEntry {
-            // APPNOTE 4.4.4, appendix D: bit 11 for UTF-8, else IBM 437.
-            name: if flags & 0x0800 == 0 {
-                name.iter().map(|&byte| cp437(byte)).collect()
-            } else {
-                String::from_utf8_lossy(&name).into_owned()
-            },
+            name,
             flags,
             method: u16_at(&header, 10),
             crc: u32_at(&header, 16),
@@ -1069,6 +1071,21 @@ mod tests {
         );
         assert_eq!(cp437(b'a'), 'a');
         assert_eq!(cp437(0xFF), '\u{A0}');
+    }
+
+    // Spec §10.1 (#588 D3): an entry costs its decoded name, not its raw
+    // bytes, and 64 bytes.
+    #[test]
+    fn the_budget_counts_the_decoded_name() {
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        // 8 raw bytes; "████.xml" is 4 × 3 + 4 = 16 bytes of UTF-8.
+        let zip = ZipSource::new(
+            Cursor::new(one_entry(b"\xDB\xDB\xDB\xDB.xml", 0, b"", 5)),
+            &mut budget,
+        )
+        .unwrap();
+        assert!(zip.has("████.xml"));
+        assert_eq!(budget.used(), 16 + 64);
     }
 
     /// An end of central directory record (APPNOTE 4.3.16) on one disk.
