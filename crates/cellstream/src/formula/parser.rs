@@ -9,8 +9,10 @@ use super::ast::{
     Area, Argument, COMPARISON, Call, CellRef, Column, Constant, Expr, Formula, INTERSECTION,
     InfixOp, Name, Operand, OperandKind, PrefixOp, RANGE, Reference, Row, Scope, Sheets, Space,
 };
+use super::scope::{Arguments, Parameters};
 use super::{Prefix, functions};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
+use crate::xml::is_xml_char;
 use crate::{Error, ErrorKind, ErrorValue, Result};
 
 /// The deepest nesting of parentheses and function calls the parser accepts.
@@ -900,13 +902,13 @@ impl Parser<'_> {
     /// parameters and a body; every parameter is a plain name.
     fn check_parameters(&self, call: &Call, open: usize) -> Result<()> {
         let count = call.args.len();
-        let (shape, parameters) = match call.name.as_str() {
-            "LET" => (count % 2 == 1 && (3..=253).contains(&count), count / 2),
-            "LAMBDA" => ((1..=253).contains(&count), count.saturating_sub(1)),
+        let shape = match call.name.as_str() {
+            "LET" => count % 2 == 1 && (3..=253).contains(&count),
+            "LAMBDA" => (1..=253).contains(&count),
             _ => return Ok(()),
         };
-        let step = if call.name == "LET" { 2 } else { 1 };
-        let names = call.args.iter().step_by(step).take(parameters).all(|argument| {
+        let scope = Arguments::new(&call.name, count, &Parameters::default());
+        let names = call.args.iter().enumerate().filter(|(i, _)| scope.declares(*i)).all(|(_, argument)| {
             matches!(argument, Argument::Expr(Expr::Operand(operand))
                 if matches!(&operand.kind, OperandKind::Name(name) if name.scope == Scope::Workbook))
         });
@@ -930,8 +932,6 @@ enum PrefixKind {
     Book(u32),
 }
 
-/// `left op right`, appended to `left` when it is a chain of the same
-/// precedence level, which the climbing loops build left to right.
 /// Whether the last operand of `expr` is a name of the Workbook, as `My` in
 /// `My Sheet!A1`. The walk goes down the reference operators only, a few
 /// levels.
@@ -985,6 +985,8 @@ pub(super) fn can_spill(kind: &OperandKind) -> bool {
     }
 }
 
+/// `left op right`, appended to `left` when it is a chain of the same
+/// precedence level, which the climbing loops build left to right.
 fn push(left: Expr, op: InfixOp, right: Expr) -> Expr {
     match left {
         Expr::Infix { first, mut rest }
@@ -1103,9 +1105,4 @@ fn is_name_start(c: char) -> bool {
 /// `name-character`: a start character, a digit, `.` or `?`.
 fn is_name_char(c: char) -> bool {
     is_name_start(c) || c.is_ascii_digit() || c == '.' || c == '?'
-}
-
-/// The `Char` production of XML 1.0.
-fn is_xml_char(c: char) -> bool {
-    matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..)
 }

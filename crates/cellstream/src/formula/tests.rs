@@ -1398,10 +1398,6 @@ fn xlsx_spill_as_reference_operand() {
     }
 }
 
-// Spec §9.3, user decision 6.6 (fixture ods-reopened): the inverse of the
-// table, with the modern name where two Excel names share an OpenFormula
-// name; `COM.MICROSOFT.X` is `X` for a function of the lists of §9.1, and
-// `ANCHORARRAY` and `SINGLE` are `#` and `@`; the other names stay.
 // Spec §5.2: a Formula that refers to another Workbook does not translate,
 // even inside the `@` or the `#` that reading makes of `_xlfn.SINGLE` and
 // `_xlfn.ANCHORARRAY`.
@@ -1513,6 +1509,10 @@ fn a_parameter_must_stay_a_name() {
     }
 }
 
+// Spec §9.3, user decision 6.6 (fixture ods-reopened): the inverse of the
+// table, with the modern name where two Excel names share an OpenFormula
+// name; `COM.MICROSOFT.X` is `X` for a function of the lists of §9.1, and
+// `ANCHORARRAY` and `SINGLE` are `#` and `@`; the other names stay.
 #[test]
 fn from_ods_function_names() {
     assert_eq!(from_ods("=LEGACY.CHIDIST(1;1)"), "=CHISQ.DIST.RT(1,1)");
