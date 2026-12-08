@@ -10,6 +10,8 @@ use crate::{CellRange, Error, ErrorKind, Result};
 const MERGE_ESTIMATE: usize = 12;
 /// Spec §5.5: bytes per column of a merged range in the overlap index.
 const MERGE_INDEX_ESTIMATE: usize = 32;
+/// Spec §5.5: the slot of every column up to the last merged one.
+const SLOT: usize = std::mem::size_of::<BTreeMap<u32, u32>>();
 
 /// The merged ranges of one Sheet, with a per-column index that keeps the
 /// overlap check at O(columns × log n).
@@ -91,9 +93,10 @@ impl MergedRanges {
     /// [`ErrorKind::MemoryBudgetExceeded`] if it does not fit.
     pub(crate) fn add(&mut self, range: CellRange, budget: &mut MemoryBudget) -> Result<()> {
         let columns = usize::from(range.last_column() - range.first_column()) + 1;
-        budget.reserve(MERGE_ESTIMATE + columns * MERGE_INDEX_ESTIMATE)?;
         let last = usize::from(range.last_column());
-        if self.rows.len() <= last {
+        let slots = (last + 1).saturating_sub(self.rows.len());
+        budget.reserve(MERGE_ESTIMATE + columns * MERGE_INDEX_ESTIMATE + slots * SLOT)?;
+        if slots > 0 {
             self.rows.resize_with(last + 1, BTreeMap::new);
         }
         for rows in &mut self.rows[usize::from(range.first_column())..=last] {
@@ -111,6 +114,31 @@ impl MergedRanges {
     /// Gives the memory of the ranges back to `budget`.
     pub(crate) fn release(self, budget: &mut MemoryBudget) {
         let indexed: usize = self.rows.iter().map(BTreeMap::len).sum();
-        budget.release(self.ranges.len() * MERGE_ESTIMATE + indexed * MERGE_INDEX_ESTIMATE);
+        budget.release(
+            self.ranges.len() * MERGE_ESTIMATE
+                + indexed * MERGE_INDEX_ESTIMATE
+                + self.rows.len() * SLOT,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::mem::size_of;
+
+    use super::*;
+
+    #[test]
+    fn a_range_in_the_last_columns_counts_every_column_slot() {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut merges = MergedRanges::default();
+        merges
+            .add("XFC1:XFD1".parse().unwrap(), &mut budget)
+            .unwrap();
+        // 12 B for the range, 32 B per covered column, one slot per column up to XFD.
+        let slots = 16_384 * size_of::<BTreeMap<u32, u32>>();
+        assert_eq!(budget.used(), 12 + 2 * 32 + slots);
+        merges.release(&mut budget);
+        assert_eq!(budget.used(), 0);
     }
 }
