@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/spreadsheet/rde.imf.ru_sites_default_files_rde_documents_vodootvedenie_2020.xlsb.xls
 ---
-error Corrupt: the ZIP cannot be read: invalid Zip archive: Could not find EOCD
+error Corrupt: the end of the ZIP central directory is broken: it is missing

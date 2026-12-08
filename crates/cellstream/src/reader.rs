@@ -406,7 +406,7 @@ fn detect_format<R: Read + Seek>(source: &mut R, budget: &mut MemoryBudget) -> R
     let format = if start == CFB_SIGNATURE {
         compound_file_format(source, budget)?
     } else if start.starts_with(b"PK\x03\x04") || start.starts_with(b"PK\x05\x06") {
-        zip_format(source)?
+        zip_format(source, budget)?
     } else {
         None
     };
@@ -447,17 +447,25 @@ fn compound_file_format<R: Read + Seek>(
 }
 
 /// xlsx or ods from the names in the central directory of a ZIP, if either.
-fn zip_format<R: Read + Seek>(source: &mut R) -> Result<Option<Format>> {
-    // Spec §4.6: only `zip_source` knows the `zip` crate; spec §9.1: the
-    // part names match with the tolerances of reading.
-    let zip = ZipSource::new(source)?;
-    Ok(if zip.has("[Content_Types].xml") {
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for a ZIP that cannot be read,
+/// [`ErrorKind::MemoryBudgetExceeded`] if its central directory does not
+/// fit, [`ErrorKind::Io`] if reading fails.
+fn zip_format<R: Read + Seek>(source: &mut R, budget: &mut MemoryBudget) -> Result<Option<Format>> {
+    // Spec §9.1: the part names match with the tolerances of reading.
+    let zip = ZipSource::new(source, budget)?;
+    let format = if zip.has("[Content_Types].xml") {
         Some(Format::Xlsx)
     } else if zip.has("mimetype") {
         Some(Format::Ods)
     } else {
         None
-    })
+    };
+    // The Reader of the format reads the central directory again.
+    zip.release(budget);
+    Ok(format)
 }
 
 /// A Sheet of a Workbook open for reading: its name and visibility.

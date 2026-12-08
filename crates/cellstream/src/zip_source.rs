@@ -1,50 +1,104 @@
-//! The private ZIP reader of xlsx (and later ods): with
+//! The private ZIP reader of xlsx and ods (spec §9.1): with
 //! [`zip_archive`](crate::zip_archive) for writing, the only module that
-//! knows the `zip` crate (spec §4.6).
+//! knows the ZIP format.
 //!
-//! Only the central directory comes from the `zip` crate, and it stays in
-//! RAM (spec §9.1): each entry is our own reader over the shared source, so
-//! a Sheet and the Shared Strings Table can be read at the same time.
+//! The central directory stays in RAM, counted in the Memory Budget (spec
+//! §10.1): each entry is our own reader over the shared source, so a Sheet
+//! and the Shared Strings Table can be read at the same time.
 
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use flate2::Crc;
 use flate2::read::DeflateDecoder;
-use zip::CompressionMethod;
 
+use crate::memory::{Charge, MemoryBudget};
 use crate::zip_archive::part;
 use crate::{Error, ErrorKind, Result};
 
 /// A ZIP archive open for reading: the central directory in RAM, the entries
 /// read on demand (spec §9.1).
 pub(crate) struct ZipSource<R> {
-    archive: zip::ZipArchive<SharedSource<R>>,
+    entries: Vec<CentralEntry>,
+    /// What `entries` holds in the Memory Budget.
+    charge: Charge,
     source: SharedSource<R>,
 }
 
+/// An entry of the central directory (APPNOTE 4.3.12).
+struct CentralEntry {
+    name: String,
+    /// The general purpose bit flags (4.4.4).
+    flags: u16,
+    /// The compression method (4.4.5).
+    method: u16,
+    crc: u32,
+    compressed_size: u64,
+    size: u64,
+    /// Where the local header starts in the source, with the shift of the
+    /// data before the archive.
+    local_header: u64,
+}
+
+/// What each entry of the central directory costs in the Memory Budget
+/// besides its name (spec §10.1).
+const ENTRY_COST: usize = 64;
+
 impl<R: Read + Seek> ZipSource<R> {
-    /// Reads the central directory of the archive in `source`.
+    /// Reads the central directory of the archive in `source`, accounted in
+    /// `budget` until [`Self::release`].
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Corrupt`] for a ZIP that cannot be read,
-    /// [`ErrorKind::Io`] if reading fails.
-    pub(crate) fn new(source: R) -> Result<Self> {
-        let source = SharedSource {
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the central directory does not
+    /// fit, [`ErrorKind::Io`] if reading fails.
+    pub(crate) fn new(source: R, budget: &mut MemoryBudget) -> Result<Self> {
+        let mut source = SharedSource {
             inner: Arc::new(Mutex::new(source)),
             position: 0,
         };
-        let archive = zip::ZipArchive::new(source.clone()).map_err(read_zip_error)?;
-        Ok(Self { archive, source })
+        let mut first_error = None;
+        // At most one per candidate, of fixed size: outside the budget.
+        let mut tried = Vec::new();
+        for at in end_candidates(&mut source)? {
+            let read = read_end(&mut source, at).and_then(|end| {
+                let start = central_start(&mut source, &end)?;
+                if tried.contains(&(start, end.size)) {
+                    return Ok(None);
+                }
+                tried.push((start, end.size));
+                read_central(&mut source, start, &end, budget).map(Some)
+            });
+            match read {
+                Ok(Some((entries, charge))) => {
+                    return Ok(Self {
+                        entries,
+                        charge,
+                        source,
+                    });
+                }
+                Ok(None) => {}
+                Err(error) if error.kind() == ErrorKind::Corrupt => {
+                    first_error.get_or_insert(error);
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Err(first_error.unwrap_or_else(|| broken_end("it is missing")))
+    }
+
+    /// Gives back what the central directory holds in `budget`.
+    pub(crate) fn release(mut self, budget: &mut MemoryBudget) {
+        self.charge.clear(budget);
     }
 
     /// Whether the archive has an entry for the part `name`, matched as in
     /// [`same_part`].
     pub(crate) fn has(&self, name: &str) -> bool {
-        self.archive
-            .file_names()
-            .any(|found| found.is_ok_and(|found| same_part(&found, name)))
+        self.entries
+            .iter()
+            .any(|entry| same_part(&entry.name, name))
     }
 
     /// The entry of the part `name`, or none if the archive has no such
@@ -55,41 +109,51 @@ impl<R: Read + Seek> ZipSource<R> {
     /// [`ErrorKind::Corrupt`] if two entries match or the entry cannot be
     /// read, [`ErrorKind::Io`] if reading fails.
     pub(crate) fn entry(&mut self, name: &str) -> Result<Option<ZipEntry<R>>> {
-        let mut matching = (0..self.archive.len()).filter(|&index| {
-            self.archive
-                .name_for_index(index)
-                .is_some_and(|found| found.is_ok_and(|found| same_part(&found, name)))
-        });
-        let Some(index) = matching.next() else {
+        let mut matching = self
+            .entries
+            .iter()
+            .filter(|entry| same_part(&entry.name, name));
+        let Some(entry) = matching.next() else {
             return Ok(None);
         };
         if matching.next().is_some() {
             return Err(corrupt(name, "two entries have the name of the part"));
         }
-        let entry = self
-            .archive
-            .by_index_raw(index)
-            .map_err(|error| read_zip_error(error).with_location(part(name)))?;
         // APPNOTE 4.4.4: bit 0 of the general purpose flags.
-        if entry.encrypted() {
+        if entry.flags & 1 != 0 {
             return Err(
                 Error::new(ErrorKind::Encrypted, "the ZIP entry is encrypted")
                     .with_location(part(name)),
             );
         }
+        // APPNOTE 4.3.7: the data follow the local header, 30 bytes, its
+        // name and its extra field.
+        let header: [u8; 30] = read_array(&mut self.source.clone(), entry.local_header).map_err(
+            |error| match error.kind() {
+                ErrorKind::Corrupt => corrupt(name, "its local header is past the end"),
+                _ => error,
+            },
+        )?;
+        if !header.starts_with(b"PK\x03\x04") {
+            return Err(corrupt(name, "its local header is missing"));
+        }
+        let header_len = 30 + u64::from(u16_at(&header, 26)) + u64::from(u16_at(&header, 28));
         let mut window = self.source.clone();
         window.position = entry
-            .data_start()
+            .local_header
+            .checked_add(header_len)
             .ok_or_else(|| corrupt(name, "its data cannot be found"))?;
-        let window = window.take(entry.compressed_size());
+        let window = window.take(entry.compressed_size);
         // APPNOTE 4.4.5: 0 is stored, 8 is deflated.
-        let body = match entry.compression() {
-            CompressionMethod::Stored => Body::Stored(window),
-            CompressionMethod::Deflated => Body::Deflated(DeflateDecoder::new(window)),
+        let body = match entry.method {
+            0 => Body::Stored(window),
+            8 => Body::Deflated(DeflateDecoder::new(window)),
             other => {
                 return Err(corrupt(
                     name,
-                    &format!("the compression method {other} is neither stored nor deflate"),
+                    &format!(
+                        "the compression method {other} is neither stored (0) nor deflate (8)"
+                    ),
                 ));
             }
         };
@@ -98,9 +162,177 @@ impl<R: Read + Seek> ZipSource<R> {
             name: name.to_owned(),
             crc: Crc::new(),
             len: 0,
-            expected_crc: entry.crc32(),
-            expected_len: entry.size(),
+            expected_crc: entry.crc,
+            expected_len: entry.size,
         }))
+    }
+}
+
+/// Where the central directory of `end` starts in the source: where the
+/// record says, or, with data before the archive, that plus the shift
+/// between where it ends and where the record says (spec §9.1).
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] if it would start before the source,
+/// [`ErrorKind::Io`] if reading fails.
+fn central_start<R: Read + Seek>(source: &mut R, end: &End) -> Result<u64> {
+    match read_array::<4, _>(source, end.start) {
+        Ok(signature) if signature == *b"PK\x01\x02" => return Ok(end.start),
+        Err(error) if error.kind() != ErrorKind::Corrupt => return Err(error),
+        _ => {}
+    }
+    end.limit
+        .checked_sub(end.size)
+        .ok_or_else(|| broken_directory("it is longer than the archive before its end"))
+}
+
+/// The entries of the central directory of `end`, starting at `start`, and
+/// what they hold in `budget` (spec §10.1): never more than the entries
+/// actually read, whatever the count the record declares.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for a central directory that ends before its
+/// entries or a broken header, [`ErrorKind::MemoryBudgetExceeded`] if the
+/// entries do not fit, [`ErrorKind::Io`] if reading fails; nothing stays
+/// accounted.
+fn read_central<R: Read + Seek>(
+    source: &mut R,
+    start: u64,
+    end: &End,
+    budget: &mut MemoryBudget,
+) -> Result<(Vec<CentralEntry>, Charge)> {
+    let mut entries = Vec::new();
+    let mut charge = Charge::default();
+    let shift = start.wrapping_sub(end.start);
+    match read_entries(source, start, shift, end, &mut entries, &mut charge, budget) {
+        Ok(()) => Ok((entries, charge)),
+        Err(error) => {
+            charge.clear(budget);
+            Err(error)
+        }
+    }
+}
+
+/// Reads the entries of [`read_central`] into `entries`, accounted in
+/// `charge`; `shift` is added to every offset, modulo 2^64.
+fn read_entries<R: Read + Seek>(
+    source: &mut R,
+    start: u64,
+    shift: u64,
+    end: &End,
+    entries: &mut Vec<CentralEntry>,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    source.seek(SeekFrom::Start(start)).map_err(read_error)?;
+    let mut directory = BufReader::new(source.take(end.size));
+    let mut read = |bytes: &mut [u8]| {
+        directory.read_exact(bytes).map_err(|error| {
+            if error.kind() == io::ErrorKind::UnexpectedEof {
+                broken_directory("it ends before its entries")
+            } else {
+                read_error(error)
+            }
+        })
+    };
+    // Of fixed size, at most 64 KiB: outside the budget.
+    let mut extra = Vec::new();
+    for _ in 0..end.entries {
+        let mut header = [0; 46];
+        read(&mut header)?;
+        if !header.starts_with(b"PK\x01\x02") {
+            return Err(broken_directory("an entry has no signature"));
+        }
+        let name_len = usize::from(u16_at(&header, 28));
+        charge.add(budget, name_len + ENTRY_COST)?;
+        let mut name = vec![0; name_len];
+        read(&mut name)?;
+        extra.resize(usize::from(u16_at(&header, 30)), 0);
+        read(&mut extra)?;
+        // The comment, skipped.
+        let mut comment = vec![0; usize::from(u16_at(&header, 32))];
+        read(&mut comment)?;
+        let flags = u16_at(&header, 8);
+        let mut entry = CentralEntry {
+            // APPNOTE 4.4.4, appendix D: bit 11 for UTF-8, else IBM 437.
+            name: if flags & 0x0800 == 0 {
+                name.iter().map(|&byte| cp437(byte)).collect()
+            } else {
+                String::from_utf8_lossy(&name).into_owned()
+            },
+            flags,
+            method: u16_at(&header, 10),
+            crc: u32_at(&header, 16),
+            compressed_size: u32_at(&header, 20).into(),
+            size: u32_at(&header, 24).into(),
+            local_header: u32_at(&header, 42).into(),
+        };
+        zip64_extra(&extra, &mut entry)?;
+        entry.local_header = entry.local_header.wrapping_add(shift);
+        entries.push(entry);
+    }
+    Ok(())
+}
+
+/// Takes into `entry` the values of its Zip64 extended information extra
+/// field (APPNOTE 4.5.3), if `extra` has one: the 64-bit size, compressed
+/// size and local header offset, in this order, of those whose 32-bit
+/// value is 0xFFFFFFFF.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] if the field is shorter than its values.
+fn zip64_extra(extra: &[u8], entry: &mut CentralEntry) -> Result<()> {
+    let mut rest = extra;
+    // APPNOTE 4.5.1: each block is an id and a size, of 2 bytes each.
+    while let [a, b, c, d, tail @ ..] = rest {
+        let id = u16::from_le_bytes([*a, *b]);
+        let len = usize::from(u16::from_le_bytes([*c, *d]));
+        let Some((data, next)) = tail.split_at_checked(len) else {
+            return Ok(());
+        };
+        if id == 1 {
+            let mut values = data
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|value| u64::from_le_bytes(*value));
+            for field in [
+                &mut entry.size,
+                &mut entry.compressed_size,
+                &mut entry.local_header,
+            ] {
+                if *field == 0xFFFF_FFFF {
+                    *field = values
+                        .next()
+                        .ok_or_else(|| broken_directory("a Zip64 extra field is too short"))?;
+                }
+            }
+            return Ok(());
+        }
+        rest = next;
+    }
+    Ok(())
+}
+
+/// The character of `byte` in IBM code page 437 (APPNOTE appendix D), from
+/// the mapping of the Unicode Consortium (`VENDORS/MICSFT/PC/CP437.TXT`).
+fn cp437(byte: u8) -> char {
+    const HIGH: [char; 128] = [
+        'Ç', 'ü', 'é', 'â', 'ä', 'à', 'å', 'ç', 'ê', 'ë', 'è', 'ï', 'î', 'ì', 'Ä', 'Å', //
+        'É', 'æ', 'Æ', 'ô', 'ö', 'ò', 'û', 'ù', 'ÿ', 'Ö', 'Ü', '¢', '£', '¥', '₧', 'ƒ', //
+        'á', 'í', 'ó', 'ú', 'ñ', 'Ñ', 'ª', 'º', '¿', '⌐', '¬', '½', '¼', '¡', '«', '»', //
+        '░', '▒', '▓', '│', '┤', '╡', '╢', '╖', '╕', '╣', '║', '╗', '╝', '╜', '╛', '┐', //
+        '└', '┴', '┬', '├', '─', '┼', '╞', '╟', '╚', '╔', '╩', '╦', '╠', '═', '╬', '╧', //
+        '╨', '╤', '╥', '╙', '╘', '╒', '╓', '╫', '╪', '┘', '┌', '█', '▄', '▌', '▐', '▀', //
+        'α', 'ß', 'Γ', 'π', 'Σ', 'σ', 'µ', 'τ', 'Φ', 'Θ', 'Ω', 'δ', '∞', 'φ', 'ε', '∩', //
+        '≡', '±', '≥', '≤', '⌠', '⌡', '÷', '≈', '°', '∙', '·', '√', 'ⁿ', '²', '■', '\u{A0}',
+    ];
+    match byte.checked_sub(0x80) {
+        Some(high) => HIGH[usize::from(high)],
+        None => char::from(byte),
     }
 }
 
@@ -139,10 +371,6 @@ const MAX_END_LEN: u64 = 22 + 0xFFFF;
 
 /// An end of central directory record (APPNOTE 4.3.16), with the values of
 /// its Zip64 record (4.3.14) when it has one.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by ZipSource from #588 Z2")
-)]
 #[derive(Debug, PartialEq, Eq)]
 struct End {
     /// The entries the central directory says it has.
@@ -164,10 +392,6 @@ struct End {
 /// # Errors
 ///
 /// [`ErrorKind::Io`] if reading fails.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by ZipSource from #588 Z2")
-)]
 fn end_candidates<R: Read + Seek>(source: &mut R) -> Result<Vec<u64>> {
     let len = source.seek(SeekFrom::End(0)).map_err(read_error)?;
     let from = len.saturating_sub(MAX_END_LEN);
@@ -201,10 +425,6 @@ fn end_candidates<R: Read + Seek>(source: &mut R) -> Result<Vec<u64>> {
 ///
 /// [`ErrorKind::Corrupt`] for a record that cannot be read or an archive on
 /// several disks, [`ErrorKind::Io`] if reading fails.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by ZipSource from #588 Z2")
-)]
 fn read_end<R: Read + Seek>(source: &mut R, at: u64) -> Result<End> {
     let record: [u8; 22] = read_array(source, at)?;
     if u16_at(&record, 4) != 0 || u16_at(&record, 6) != 0 {
@@ -402,15 +622,12 @@ impl<R: Read + Seek> Seek for SharedSource<R> {
     }
 }
 
-/// An error of the `zip` crate while reading the archive.
-fn read_zip_error(error: zip::result::ZipError) -> Error {
-    match error {
-        zip::result::ZipError::Io(source) => Error::io("cannot read the ZIP archive", source),
-        other => Error::new(
-            ErrorKind::Corrupt,
-            format!("the ZIP cannot be read: {other}"),
-        ),
-    }
+/// An [`ErrorKind::Corrupt`] error of the central directory.
+fn broken_directory(why: &str) -> Error {
+    Error::new(
+        ErrorKind::Corrupt,
+        format!("the ZIP central directory is broken: {why}"),
+    )
 }
 
 /// An [`ErrorKind::Corrupt`] error on the part `name`.
@@ -426,10 +643,19 @@ fn corrupt(name: &str, why: &str) -> Error {
 mod tests {
     use std::io::{Cursor, Write};
 
-    use zip::ZipWriter;
     use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
 
     use super::*;
+
+    /// The archive in `source`, with the default Memory Budget.
+    fn open<R: Read + Seek>(source: R) -> ZipSource<R> {
+        ZipSource::new(
+            source,
+            &mut MemoryBudget::new(MemoryBudget::DEFAULT).unwrap(),
+        )
+        .unwrap()
+    }
 
     fn zip_of(entries: &[(&str, CompressionMethod, &[u8])]) -> Vec<u8> {
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -464,7 +690,7 @@ mod tests {
             ("a.xml", CompressionMethod::Stored, b"<a/>"),
             ("xl/b.xml", CompressionMethod::Deflated, &big),
         ]);
-        let mut zip = ZipSource::new(Cursor::new(bytes)).unwrap();
+        let mut zip = open(Cursor::new(bytes));
         assert_eq!(read_entry(&mut zip, "a.xml").unwrap().unwrap(), b"<a/>");
         assert_eq!(read_entry(&mut zip, "xl/b.xml").unwrap().unwrap(), big);
         assert_eq!(read_entry(&mut zip, "c.xml").unwrap(), None);
@@ -480,7 +706,7 @@ mod tests {
             ("/xl/workbook.xml", CompressionMethod::Stored, b"3"),
             ("xl/Ünicode.xml", CompressionMethod::Stored, b"4"),
         ]);
-        let mut zip = ZipSource::new(Cursor::new(bytes)).unwrap();
+        let mut zip = open(Cursor::new(bytes));
         for (wanted, content) in [
             ("xl/worksheets/sheet1.xml", b"1"),
             ("/xl/worksheets/SHEET1.XML", b"1"),
@@ -508,7 +734,7 @@ mod tests {
             ("xl/caffè.xml", CompressionMethod::Stored, b"2"),
             ("xl/100%.xml", CompressionMethod::Stored, b"3"),
         ]);
-        let mut zip = ZipSource::new(Cursor::new(bytes)).unwrap();
+        let mut zip = open(Cursor::new(bytes));
         for (wanted, content) in [
             ("xl/Fogli é.xml", b"1"),
             ("xl/fogli%20%c3%a9.xml", b"1"),
@@ -533,7 +759,7 @@ mod tests {
             ("xl/workbook.xml", CompressionMethod::Stored, b"1"),
             ("xl/Workbook.xml", CompressionMethod::Stored, b"2"),
         ]);
-        let mut zip = ZipSource::new(Cursor::new(bytes)).unwrap();
+        let mut zip = open(Cursor::new(bytes));
         let error = read_entry(&mut zip, "xl/workbook.xml").unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt);
         assert_eq!(error.location().part(), Some("xl/workbook.xml"));
@@ -557,7 +783,7 @@ mod tests {
     }
 
     fn error_of(bytes: Vec<u8>) -> Error {
-        let mut zip = ZipSource::new(Cursor::new(bytes)).unwrap();
+        let mut zip = open(Cursor::new(bytes));
         read_entry(&mut zip, "a.xml").unwrap_err()
     }
 
@@ -641,7 +867,7 @@ mod tests {
                 inner: Cursor::new(zip_of(&[("a.xml", method, b"hello")])),
                 fail: Arc::clone(&fail),
             };
-            let mut zip = ZipSource::new(source).unwrap();
+            let mut zip = open(source);
             let mut entry = zip.entry("a.xml").unwrap().unwrap();
             fail.store(true, std::sync::atomic::Ordering::Relaxed);
             let error = entry_error(entry.read_to_end(&mut Vec::new()).unwrap_err());
@@ -659,7 +885,7 @@ mod tests {
             ("sheet.xml", CompressionMethod::Deflated, &sheet),
             ("strings.xml", CompressionMethod::Stored, &strings),
         ]);
-        let mut zip = ZipSource::new(Cursor::new(bytes)).unwrap();
+        let mut zip = open(Cursor::new(bytes));
         let mut first = zip.entry("sheet.xml").unwrap().unwrap();
         let mut second = zip.entry("strings.xml").unwrap().unwrap();
         let (mut read_first, mut read_second) = (Vec::new(), Vec::new());
@@ -675,6 +901,173 @@ mod tests {
         }
         assert_eq!(read_first, sheet);
         assert_eq!(read_second, strings);
+    }
+
+    /// An archive of `count` empty entries, each with a name of 28 bytes.
+    fn entries_of(count: usize) -> Vec<u8> {
+        let mut zip = crate::zip_archive::ZipArchive::new(Vec::new());
+        for index in 0..count {
+            let name = format!("xl/worksheets/sheet{index:05}.xml");
+            zip.add_stored_entry(&name, b"").unwrap();
+        }
+        zip.finish().unwrap()
+    }
+
+    // Spec §10.1 (#588 D3): each entry of the central directory costs its
+    // name and 64 bytes in the Memory Budget, given back by `release`.
+    #[test]
+    fn the_central_directory_counts_in_the_budget() {
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        // 11,397 × (28 + 64) = 1,048,524 bytes, within 1 MiB.
+        let zip = ZipSource::new(Cursor::new(entries_of(11_397)), &mut budget).unwrap();
+        assert_eq!(budget.used(), 1_048_524);
+        zip.release(&mut budget);
+        assert_eq!(budget.used(), 0);
+        // One more entry is 1,048,616 bytes.
+        let error = ZipSource::new(Cursor::new(entries_of(11_398)), &mut budget)
+            .err()
+            .unwrap();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(budget.used(), 0);
+    }
+
+    // #588: the end record of a small archive declares 65,535 entries, and
+    // the central directory has 5. Allocating for the declared count would
+    // take 4 MiB of the 1 MiB budget; reading stops at the end of the
+    // central directory instead.
+    #[test]
+    fn a_central_directory_shorter_than_its_count_is_corrupt() {
+        let mut bytes = entries_of(5);
+        // APPNOTE 4.3.16: the counts are at offsets 8 and 10.
+        let end = bytes.len() - 22;
+        bytes[end + 8..end + 12].copy_from_slice(&[0xFF; 4]);
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let error = ZipSource::new(Cursor::new(bytes), &mut budget)
+            .err()
+            .unwrap();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+        assert_eq!(budget.used(), 0);
+    }
+
+    // Spec §9.1 (#588 D4): with data before the archive every offset moves
+    // by where the central directory really is.
+    #[test]
+    fn data_before_the_archive_are_skipped() {
+        let mut bytes = vec![b'x'; 100];
+        bytes.extend(zip_of(&[
+            ("a.xml", CompressionMethod::Stored, b"<a/>"),
+            ("b.xml", CompressionMethod::Deflated, b"<b/>"),
+        ]));
+        let mut zip = open(Cursor::new(bytes));
+        assert_eq!(read_entry(&mut zip, "a.xml").unwrap().unwrap(), b"<a/>");
+        assert_eq!(read_entry(&mut zip, "b.xml").unwrap().unwrap(), b"<b/>");
+    }
+
+    // Spec §9.1 (#588 D2): a candidate whose central directory is broken
+    // gives way to the next one.
+    #[test]
+    fn a_broken_candidate_gives_way_to_the_next() {
+        let mut bytes = zip_of(&[("a.xml", CompressionMethod::Stored, b"<a/>")]);
+        // A record in the comment, whose comment ends at the end of the
+        // file: tried first, it declares one entry in 0 bytes.
+        let stray = end_record(1, 0, 0, b"");
+        let len = bytes.len();
+        bytes[len - 2..].copy_from_slice(&22_u16.to_le_bytes());
+        bytes.extend(stray);
+        let mut zip = open(Cursor::new(bytes));
+        assert_eq!(read_entry(&mut zip, "a.xml").unwrap().unwrap(), b"<a/>");
+        // With no good candidate, the error of the first.
+        let error = ZipSource::new(
+            Cursor::new(end_record(1, 0, 0, b"")),
+            &mut MemoryBudget::new(MemoryBudget::MIN).unwrap(),
+        )
+        .err()
+        .unwrap();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert!(error.to_string().contains("central directory"), "{error}");
+    }
+
+    /// An archive of one stored entry `hello` (APPNOTE 4.3.7, 4.3.12):
+    /// `flags`, `extra` and the sizes and offset `field` in the central
+    /// directory header.
+    fn one_entry(name: &[u8], flags: u16, extra: &[u8], field: u32) -> Vec<u8> {
+        let crc = crc32fast::hash(b"hello");
+        let name_len = u16::try_from(name.len()).unwrap();
+        let mut bytes = b"PK\x03\x04\x14\0\0\0\0\0\0\0\0\0".to_vec();
+        bytes.extend(crc.to_le_bytes());
+        bytes.extend([5, 0, 0, 0, 5, 0, 0, 0]);
+        bytes.extend(name_len.to_le_bytes());
+        bytes.extend([0, 0]);
+        bytes.extend(name);
+        bytes.extend(b"hello");
+        let start = u32::try_from(bytes.len()).unwrap();
+        bytes.extend(b"PK\x01\x02\x2D\0\x2D\0");
+        bytes.extend(flags.to_le_bytes());
+        bytes.extend([0; 6]);
+        bytes.extend(crc.to_le_bytes());
+        bytes.extend(field.to_le_bytes());
+        bytes.extend(field.to_le_bytes());
+        bytes.extend(name_len.to_le_bytes());
+        bytes.extend(u16::try_from(extra.len()).unwrap().to_le_bytes());
+        bytes.extend([0; 10]);
+        bytes.extend((if field == 5 { 0 } else { field }).to_le_bytes());
+        bytes.extend(name);
+        bytes.extend(extra);
+        let size = u32::try_from(bytes.len()).unwrap() - start;
+        bytes.extend(end_record(1, size, start, b""));
+        bytes
+    }
+
+    // APPNOTE 4.5.3: sizes and offset of 0xFFFFFFFF are in the Zip64 extra
+    // field, after any other block (4.5.1).
+    #[test]
+    fn zip64_extra_fields_give_sizes_and_offset() {
+        let mut extra = vec![0x55, 0x54, 1, 0, 0];
+        extra.extend([1, 0, 24, 0]);
+        extra.extend(5_u64.to_le_bytes());
+        extra.extend(5_u64.to_le_bytes());
+        extra.extend(0_u64.to_le_bytes());
+        let bytes = one_entry(b"a.xml", 0, &extra, 0xFFFF_FFFF);
+        let mut zip = open(Cursor::new(bytes));
+        assert_eq!(read_entry(&mut zip, "a.xml").unwrap().unwrap(), b"hello");
+        // A field shorter than its values.
+        let bytes = one_entry(
+            b"a.xml",
+            0,
+            &[1, 0, 8, 0, 5, 0, 0, 0, 0, 0, 0, 0],
+            0xFFFF_FFFF,
+        );
+        let error = ZipSource::new(
+            Cursor::new(bytes),
+            &mut MemoryBudget::new(MemoryBudget::MIN).unwrap(),
+        )
+        .err()
+        .unwrap();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+    }
+
+    // APPNOTE 4.4.4, appendix D: a name is UTF-8 with bit 11, else IBM 437.
+    #[test]
+    fn names_without_the_utf8_flag_are_cp437() {
+        let mut zip = open(Cursor::new(one_entry(b"caff\x8A.xml", 0, b"", 5)));
+        assert!(zip.has("caffè.xml"));
+        let mut utf8 = open(Cursor::new(one_entry(
+            "caffè.xml".as_bytes(),
+            0x0800,
+            b"",
+            5,
+        )));
+        assert!(utf8.has("caffè.xml"));
+        assert_eq!(
+            read_entry(&mut zip, "caffè.xml").unwrap().unwrap(),
+            b"hello"
+        );
+        assert_eq!(
+            read_entry(&mut utf8, "caffè.xml").unwrap().unwrap(),
+            b"hello"
+        );
+        assert_eq!(cp437(b'a'), 'a');
+        assert_eq!(cp437(0xFF), '\u{A0}');
     }
 
     /// An end of central directory record (APPNOTE 4.3.16) on one disk.

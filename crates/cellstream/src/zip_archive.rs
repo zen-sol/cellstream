@@ -1,6 +1,6 @@
 //! The private ZIP writer of xlsx and ods, our own since the `zip` crate
 //! cannot take an entry already deflated (#42); reading goes through
-//! [`zip_source`](crate::zip_source) and the crate (spec §4.6).
+//! [`zip_source`](crate::zip_source), also ours (spec §4.6).
 //!
 //! Streaming to a plain [`Write`], one entry at a time (APPNOTE 6.3.10):
 //! every entry but the stored `mimetype` is deflated at the default level
