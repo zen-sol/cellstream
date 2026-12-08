@@ -76,7 +76,7 @@ final class ReaderTest extends TestCase
     {
         // Spec §7.2 (7.10, user decision): the Usage of the Core.
         $this->expectException(InvalidUsage::class);
-        $this->expectExceptionMessage('the format is declared as Xls but the content is Xlsx');
+        $this->expectExceptionMessage('the options declare Xls, not Xlsx');
 
         Reader::open(self::fixture('excel/sheets.xlsx'), format: Format::Xls);
     }

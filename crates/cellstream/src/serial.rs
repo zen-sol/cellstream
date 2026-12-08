@@ -77,7 +77,14 @@ pub(crate) fn date_time_serial(value: DateTime) -> Result<f64> {
 /// 10000-01-01, the first serial after the last date (spec §5.1).
 const LAST_SERIAL: f64 = 2_958_466.0;
 
-const MICROS_PER_DAY: f64 = 86_400_000_000.0;
+/// The seconds of one day.
+pub(crate) const SECONDS_PER_DAY: i64 = 86_400;
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "86,400,000,000, exact in an f64"
+)]
+const MICROS_PER_DAY: f64 = (SECONDS_PER_DAY * 1_000_000) as f64;
 
 /// A Duration in days, negative included (spec §5.1).
 pub(crate) fn duration_serial(value: Duration) -> f64 {
@@ -115,9 +122,6 @@ const UNIX_DAYS_OF_1899_12_31: i64 = -25_568;
 
 /// Days from 1970-01-01 to 1904-01-01, serial 0 of the 1904 Date System.
 const UNIX_DAYS_OF_1904_01_01: i64 = -24_107;
-
-/// The microseconds of one day, as an integer.
-const MICROS_PER_DAY_INT: i64 = 86_400_000_000;
 
 /// The Value of `serial` under a date Number Format of `kind` (spec §5.1).
 ///
@@ -172,7 +176,7 @@ fn date_time_from_serial(serial: f64, system: DateSystem) -> Option<(Date, i64)>
         reason = "below 3,000,000 days and 86,400,000,000 microseconds, checked above"
     )]
     let (mut days, mut micros) = (days as i64, (fraction * MICROS_PER_DAY).round() as i64);
-    if micros == MICROS_PER_DAY_INT {
+    if micros == SECONDS_PER_DAY * 1_000_000 {
         days += 1;
         micros = 0;
     }

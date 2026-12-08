@@ -170,6 +170,7 @@ impl Border {
 /// assert_eq!((orange.r(), orange.g(), orange.b()), (255, 165, 0));
 /// assert_eq!("#ffa500".parse::<Color>().ok(), Some(orange));
 /// assert_eq!("F00".parse::<Color>().ok(), Some(Color::rgb(0xFF, 0, 0)));
+/// assert_eq!("0a5".parse::<Color>().ok(), Some(Color::rgb(0, 0xAA, 0x55)));
 /// for text in ["", "#", "FFA50", "#FFA5000", "GGG", "##F00", " F00", "+F00", "F٠0"] {
 ///     let error = text.parse::<Color>().unwrap_err();
 ///     assert_eq!(error.kind(), cellstream::ErrorKind::InvalidValue, "{text}");
@@ -221,20 +222,20 @@ impl std::str::FromStr for Color {
 
     fn from_str(text: &str) -> Result<Self> {
         let digits = text.strip_prefix('#').unwrap_or(text);
-        let nibbles: Option<Vec<u8>> = digits
-            .chars()
-            .map(|c| c.to_digit(16).and_then(|d| u8::try_from(d).ok()))
-            .collect();
-        match nibbles.as_deref() {
-            Some(&[r, g, b]) => Ok(Self::rgb(r * 0x11, g * 0x11, b * 0x11)),
-            Some(&[r1, r2, g1, g2, b1, b2]) => {
-                Ok(Self::rgb(r1 << 4 | r2, g1 << 4 | g2, b1 << 4 | b2))
+        let [_, r, g, b] = match (digits.len(), crate::hex::parse(digits)) {
+            (6, Some(rgb)) => rgb.to_be_bytes(),
+            // 0xRGB spread to 0x0R0G0B, then each digit doubled.
+            (3, Some(rgb)) => {
+                (((rgb & 0xF00) << 8 | (rgb & 0xF0) << 4 | rgb & 0xF) * 0x11).to_be_bytes()
             }
-            _ => Err(Error::new(
-                ErrorKind::InvalidValue,
-                format!("the colour \"{text}\" is not 3 or 6 hex digits"),
-            )),
-        }
+            _ => {
+                return Err(Error::new(
+                    ErrorKind::InvalidValue,
+                    format!("the colour \"{text}\" is not 3 or 6 hex digits"),
+                ));
+            }
+        };
+        Ok(Self::rgb(r, g, b))
     }
 }
 

@@ -72,16 +72,8 @@ impl<R: Read + Seek> Reader<R> {
         if options.format == Some(Format::Csv) {
             return Self::open_csv(source, options);
         }
-        let format = detect_format(&mut source, &mut budget)?;
-        if let Some(declared) = options.format
-            && declared != format
-        {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("the format is declared as {declared:?} but the content is {format:?}"),
-            ));
-        }
-        match format {
+        // Each Reader checks the declared format against its own.
+        match detect_format(&mut source, &mut budget)? {
             Format::Xlsx => Ok(Self::Xlsx(xlsx::Reader::open(source, options)?)),
             Format::Xls => Ok(Self::Xls(xls::Reader::open(source, options)?)),
             Format::Ods => Ok(Self::Ods(ods::Reader::open(source, options)?)),

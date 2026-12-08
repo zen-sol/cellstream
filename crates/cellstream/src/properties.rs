@@ -136,8 +136,8 @@ impl Timestamp {
     /// `YYYY-MM-DDThh:mm:ssZ`, the W3CDTF form Excel writes, in UTC, in
     /// xlsx and in ods (spec §5.6).
     pub(crate) fn w3cdtf(self) -> String {
-        let days = self.seconds.div_euclid(86_400);
-        let of_day = self.seconds.rem_euclid(86_400);
+        let days = self.seconds.div_euclid(crate::serial::SECONDS_PER_DAY);
+        let of_day = self.seconds.rem_euclid(crate::serial::SECONDS_PER_DAY);
         let (year, month, day) = crate::serial::civil_from_days(days);
         format!(
             "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
