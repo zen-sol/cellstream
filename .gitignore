@@ -13,3 +13,4 @@ __pycache__/
 /bench/vendor/
 /bench/data/
 /bench/.php-cs-fixer.cache
+/.ralph/
