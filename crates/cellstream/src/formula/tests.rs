@@ -719,9 +719,22 @@ fn xlsx_spill_and_implicit_intersection() {
             "_xlfn.ANCHORARRAY(A1:B2)",
             "=_xlfn.ANCHORARRAY(A1:B2)",
         ),
+        // User decision (#523 8.17 R22): not after a 3D reference, so the
+        // call stays.
+        (
+            "=_xlfn.ANCHORARRAY(Sheet1:Sheet2!A1)",
+            "_xlfn.ANCHORARRAY(Sheet1:Sheet2!A1)",
+            "=_xlfn.ANCHORARRAY(Sheet1:Sheet2!A1)",
+        ),
     ] {
         assert_xlsx_round_trip(text, xlsx, read);
     }
+    assert_eq!(
+        super::xlsx_text("=Sheet1:Sheet2!A1#")
+            .map(|_| ())
+            .map_err(|e| e.kind()),
+        Err(ErrorKind::InvalidValue)
+    );
     // `#` and `@` are calls in the file, so a level of nesting each.
     let nested = |depth: u32, inner: &str| {
         let depth = depth as usize;
@@ -787,6 +800,29 @@ fn xlsx_long_text_constants() {
         Err(ErrorKind::LimitExceeded)
     );
     assert!(super::xlsx_text(&nested(MAX_NESTING, &format!("\"{a}\""))).is_ok());
+    // User decision (#523 8.17 R22): a `_xlfn._LONGTEXT` the user writes is
+    // its joined constant, as it reads back; with another argument it stays.
+    for (text, xlsx, read) in [
+        ("=_xlfn._LONGTEXT(\"a\",\"b\")", "\"ab\"", "=\"ab\""),
+        (
+            "=LEN(_xlfn._longtext( \"a\" ))",
+            "LEN( \"a\" )",
+            "=LEN( \"a\" )",
+        ),
+        (
+            "=_xlfn._LONGTEXT(\"a\",A1)",
+            "_xlfn._LONGTEXT(\"a\",A1)",
+            "=_xlfn._LONGTEXT(\"a\",A1)",
+        ),
+    ] {
+        assert_xlsx_round_trip(text, xlsx, read);
+    }
+    assert_eq!(
+        super::xlsx_text(&format!("=_xlfn._LONGTEXT(\"{a254}\",\"bc\")"))
+            .unwrap()
+            .text,
+        format!("_xlfn._LONGTEXT(\"{a254}b\",\"c\")")
+    );
     // User decision (575.5): an array constant cannot hold a call.
     assert_eq!(
         super::xlsx_text(&format!("={{\"{a}b\"}}"))
@@ -810,7 +846,13 @@ fn ods(text: &str) -> String {
 fn ods_refuses_long_text_constants() {
     let a = "a".repeat(255);
     assert_eq!(ods(&format!("=\"{a}\"")), format!("of:=\"{a}\""));
-    for text in [format!("=\"{a}b\""), format!("={{\"{a}b\"}}")] {
+    // #523 8.17 R22: a `_xlfn._LONGTEXT` the user writes is its constant.
+    assert_eq!(ods("=_xlfn._LONGTEXT(\"a\",\"b\")"), "of:=\"ab\"");
+    for text in [
+        format!("=\"{a}b\""),
+        format!("={{\"{a}b\"}}"),
+        format!("=_xlfn._LONGTEXT(\"{a}\",\"b\")"),
+    ] {
         assert_eq!(
             super::ods_text(&text).map(|_| ()).map_err(|e| e.kind()),
             Err(ErrorKind::LimitExceeded)

@@ -177,6 +177,11 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
     // User decision (#575 575.4): `_xlfn.SINGLE` and `_xlfn.ANCHORARRAY` as
     // reading gives them, so they read back as parsed.
     to_spills_and_singles(&mut formula.expr);
+    // User decision (#523 8.17 R22): as it reads back.
+    walk_mut(&mut formula.expr, &mut |operand| {
+        long_text_as_constant(operand);
+        Some(())
+    });
     check_common(&formula)?;
     // #575 X2, X3: what would not read back as written (spec §5.2).
     walk_names(
@@ -564,44 +569,51 @@ fn walk_names_kind(
 
 /// [`as_read`] of one operand, whose inner operands are already rewritten.
 fn operand_as_read(operand: &mut ast::Operand) {
-    match &mut operand.kind {
-        OperandKind::Call(call) if call.name.eq_ignore_ascii_case(LONG_TEXT) => {
-            // The chunks are text constants only, or the call stays.
-            let chunks: Option<Vec<&ast::Operand>> = call
-                .args
-                .iter()
-                .map(|argument| match argument {
-                    Argument::Expr(Expr::Operand(
-                        inner @ ast::Operand {
-                            kind: OperandKind::Constant(Constant::Text(_)),
-                            ..
-                        },
-                    )) => Some(inner),
-                    _ => None,
-                })
-                .collect();
-            if let Some(chunks) = chunks.filter(|chunks| !chunks.is_empty()) {
-                let mut text = String::new();
-                for chunk in &chunks {
-                    if let OperandKind::Constant(Constant::Text(part)) = &chunk.kind {
-                        text.push_str(part);
-                    }
-                }
-                let before = chunks.first().map_or("", |first| first.before.as_str());
-                let after = chunks.last().map_or("", |last| last.after.as_str());
-                operand.before = format!("{}{before}", operand.before);
-                operand.after = format!("{after}{}", operand.after);
-                operand.kind = OperandKind::Constant(Constant::Text(text));
-            }
-        }
-        OperandKind::Name(name) => {
-            // Spec §5.2 (user decision, #296): `[0]` is the Workbook itself.
-            if name.scope == Scope::Book(0) {
-                name.scope = Scope::Workbook;
-            }
-        }
-        _ => {}
+    long_text_as_constant(operand);
+    // Spec §5.2 (user decision, #296): `[0]` is the Workbook itself.
+    if let OperandKind::Name(name) = &mut operand.kind
+        && name.scope == Scope::Book(0)
+    {
+        name.scope = Scope::Workbook;
     }
+}
+
+/// `_xlfn._LONGTEXT("…")` as its joined constant, as Excel shows it (spec
+/// §5.2); with an argument that is not a text constant the call stays.
+fn long_text_as_constant(operand: &mut ast::Operand) {
+    let OperandKind::Call(call) = &operand.kind else {
+        return;
+    };
+    if !call.name.eq_ignore_ascii_case(LONG_TEXT) {
+        return;
+    }
+    let chunks: Option<Vec<&ast::Operand>> = call
+        .args
+        .iter()
+        .map(|argument| match argument {
+            Argument::Expr(Expr::Operand(
+                inner @ ast::Operand {
+                    kind: OperandKind::Constant(Constant::Text(_)),
+                    ..
+                },
+            )) => Some(inner),
+            _ => None,
+        })
+        .collect();
+    let Some(chunks) = chunks.filter(|chunks| !chunks.is_empty()) else {
+        return;
+    };
+    let mut text = String::new();
+    for chunk in &chunks {
+        if let OperandKind::Constant(Constant::Text(part)) = &chunk.kind {
+            text.push_str(part);
+        }
+    }
+    let before = chunks.first().map_or("", |first| first.before.as_str());
+    let after = chunks.last().map_or("", |last| last.after.as_str());
+    operand.before = format!("{}{before}", operand.before);
+    operand.after = format!("{after}{}", operand.after);
+    operand.kind = OperandKind::Constant(Constant::Text(text));
 }
 
 /// The call Excel writes for `A1#`, the spilled range (spec §5.2).
@@ -622,14 +634,8 @@ fn spill_or_single(call: &Call) -> Option<OperandKind> {
         let Expr::Operand(inner) = argument else {
             return None;
         };
-        return match &inner.kind {
-            OperandKind::Reference(Reference {
-                area: Area::Cell(_),
-                ..
-            })
-            | OperandKind::Name(_) => Some(OperandKind::Spill(Box::new(inner.kind.clone()))),
-            _ => None,
-        };
+        return parser::can_spill(&inner.kind)
+            .then(|| OperandKind::Spill(Box::new(inner.kind.clone())));
     }
     if !call.name.eq_ignore_ascii_case(SINGLE) {
         return None;

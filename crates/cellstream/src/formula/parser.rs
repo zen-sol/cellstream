@@ -341,14 +341,10 @@ impl Parser<'_> {
                 let kind = self.reference_or_name(start)?;
                 // Spec §5.2: `#` right after a Cell or a name;
                 // `_xlfn.ANCHORARRAY` in the file, so one level of nesting.
-                let spills = matches!(
-                    kind,
-                    OperandKind::Reference(Reference {
-                        area: Area::Cell(_),
-                        ..
-                    }) | OperandKind::Name(_)
-                );
-                if spills && self.eat('#') {
+                if self.peek() == Some('#') && !can_spill(&kind) {
+                    return Err(self.expected("a Cell on one Sheet or a name before '#'"));
+                }
+                if self.eat('#') {
                     self.enter()?;
                     self.depth -= 1;
                     return Ok(OperandKind::Spill(Box::new(kind)));
@@ -972,6 +968,20 @@ fn starts_unquoted(expr: &Expr) -> bool {
         },
         Expr::Infix { first, .. } => starts_unquoted(first),
         Expr::Prefix { .. } | Expr::Percent { .. } => false,
+    }
+}
+
+/// Whether `#` may follow `kind` (spec §5.2): a Cell, also on another
+/// Sheet but not on a range of Sheets (user decision, #523 8.17 R22), or a
+/// name.
+pub(super) fn can_spill(kind: &OperandKind) -> bool {
+    match kind {
+        OperandKind::Reference(Reference {
+            area: Area::Cell(_),
+            sheets,
+        }) => sheets.as_ref().is_none_or(|sheets| sheets.last.is_none()),
+        OperandKind::Name(_) => true,
+        _ => false,
     }
 }
 
