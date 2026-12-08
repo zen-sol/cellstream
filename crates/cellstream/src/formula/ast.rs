@@ -268,7 +268,7 @@ impl Expr {
                 // operand of `:`, `,` and the intersection (spill-probes).
                 OperandKind::Call(call) => {
                     REFERENCE_FUNCTIONS.contains(&call.name.as_str())
-                        || call.name.eq_ignore_ascii_case("_xlfn.ANCHORARRAY")
+                        || call.name.eq_ignore_ascii_case(super::ANCHOR_ARRAY)
                 }
                 OperandKind::Constant(_) | OperandKind::Array(_) | OperandKind::Single(_) => false,
             },

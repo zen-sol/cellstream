@@ -300,7 +300,10 @@ fn runs_of_unary_operators_stay_shallow() {
             let formula = parse(&long).map_err(|error| error.to_string())?;
             let text = canonical(&formula);
             let xlsx = super::xlsx_text(&long).map(|_| ()).map_err(|e| e.kind());
-            super::walk(&formula.expr, &mut |_| Ok(())).map_err(|error| error.to_string())?;
+            let Ok(()) = super::walk(
+                &formula.expr,
+                &mut |_| Ok::<_, std::convert::Infallible>(()),
+            );
             drop(formula);
             Ok::<_, String>((text == long, xlsx))
         })
