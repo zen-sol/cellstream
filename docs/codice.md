@@ -17,6 +17,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Costanti degli stili di xls (`DEFAULT_XF`, `FIRST_PALETTE_ICV`, `ICV_FONT_AUTO`, bit dei Font) | `xls/stylesheet.rs`; la dimensione della palette è `DEFAULT_PALETTE.len()` di `color.rs` |
 | Errori: costruttori comuni (`Error::no_sheet`), Reader o Writer avvelenato dopo un errore (`Poison`), un conteggio nell'intero di un campo del file o `LimitExceeded` che lo nomina (`fit`) | `error.rs` |
 | Formato dichiarato nelle opzioni contro quello di un Reader o Writer (`Format::check_declared`) | `lib.rs` |
+| Le opzioni comuni a `ReadOptions` e `WriteOptions` (Memory Budget, directory temporanea, formato, csv), in `options.common` (`CommonOptions`); un'opzione nuova di entrambi va qui, coi due builder pubblici | `options.rs` |
 | Lettori comuni: lo Sheet scelto per indice o nome (`find_sheet`), le righe possedute di ogni lettore (`LendRows` sotto `Rows`), le larghezze per intervalli di colonne (`ColumnWidths`, `WidthRange`) ordinate con il primo sovrapposto (`sort_widths`) | `reader.rs` |
 | Riga corrente dei lettori riusata da riga a riga (`RowBuffer`), la Formula come la tiene il file (`FormulaSource`), lo spostamento di una Formula condivisa (`Shift`) | `row.rs` |
 | Codice di un Error Value accettato da un formato (`ErrorValue::written_code`) | `value.rs` |

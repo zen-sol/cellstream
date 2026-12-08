@@ -57,7 +57,7 @@ impl<W: Write> Writer<W> {
     /// File Format, or for csv with invalid [`CsvOptions`](crate::CsvOptions);
     /// the errors of the Writer of `format`.
     pub fn create(sink: W, format: Format, options: WriteOptions) -> Result<Self> {
-        format.check_declared(options.format)?;
+        format.check_declared(options.common.format)?;
         match format {
             Format::Csv => csv::Writer::create(sink, options).map(Self::Csv),
             Format::Xls => xls::Writer::create(sink, options).map(Self::Xls),
@@ -181,7 +181,7 @@ impl<W: Write> Writer<W> {
 /// ```
 pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writer<File>> {
     let path = path.as_ref();
-    let format = match options.format {
+    let format = match options.common.format {
         Some(format) => format,
         None => Format::from_path(path).ok_or_else(|| {
             Error::new(
@@ -195,7 +195,7 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
     };
     // The csv options are checked before creating anything.
     let encoding = match format {
-        Format::Csv => Some(options.csv.write_encoding()?),
+        Format::Csv => Some(options.common.csv.write_encoding()?),
         _ => None,
     };
     let (file, pending) = SiblingFile::create(path)?.split();
