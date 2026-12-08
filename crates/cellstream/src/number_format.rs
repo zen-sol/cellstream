@@ -866,6 +866,7 @@ mod tests {
         }
     }
 
+    // Formats users write, all in the ABNF of [MS-XLS] 2.4.126.
     #[test]
     fn common_user_formats_are_valid() {
         for format in [
@@ -912,6 +913,7 @@ mod tests {
         }
     }
 
+    // Formats outside the ABNF of [MS-XLS] 2.4.126.
     #[test]
     fn malformed_formats_are_invalid() {
         for format in [

@@ -678,7 +678,8 @@ mod tests {
     }
 
     /// The data styles Excel writes in `number-formats.ods` for the rows
-    /// `int`, `dec2`, `thousands` and `thousands-dec2`.
+    /// `int`, `dec2`, `thousands` and `thousands-dec2` (ODF 1.4 Part 3
+    /// §16.29.3).
     #[test]
     fn digit_placeholders_give_a_number() {
         assert_eq!(
@@ -711,7 +712,8 @@ mod tests {
     /// The rows `general`, `hash`, `hash-dec`, `leading-zeros`,
     /// `scale-thousands`, `scale-millions`, `question-dec` and
     /// `question-int` of `number-formats.ods`: `?` outside a fraction is
-    /// `#` (Q26), `#.##` shows no separator for an integer.
+    /// `#` (Q26), `#.##` shows no separator for an integer (ODF 1.4 Part 3
+    /// §16.29.3).
     #[test]
     fn placeholders_scale_and_general() {
         let number = |attributes: &str| {
@@ -756,7 +758,7 @@ mod tests {
 
     /// The rows `sci`, `sci-engineering` and `sci-minus` of
     /// `number-formats.ods`: the integer placeholders are the interval of
-    /// the exponent, `E-` shows no `+`.
+    /// the exponent, `E-` shows no `+` (ODF 1.4 Part 3 §16.29.6).
     #[test]
     fn an_exponent_gives_a_scientific_number() {
         let scientific = |attributes: &str| {
@@ -784,7 +786,7 @@ mod tests {
 
     /// The rows `fraction-1`, `fraction-2`, `fraction-quarters`,
     /// `fraction-hundredths` and `fraction-improper` of
-    /// `number-formats.ods`.
+    /// `number-formats.ods` (ODF 1.4 Part 3 §16.29.7).
     #[test]
     fn a_slash_gives_a_fraction() {
         let fraction = |attributes: &str| {
@@ -822,7 +824,7 @@ mod tests {
     /// `condition-scale` (its first section), `sections-2-paren` and
     /// `pad-underscore` (their positive sections) of `number-formats.ods`:
     /// Excel puts the text after an integer without decimals inside the
-    /// number, at position 0.
+    /// number, at position 0 (ODF 1.4 Part 3 §16.29.4).
     #[test]
     fn literal_text_goes_around_or_inside_the_number() {
         let style = |body: &str| {
@@ -869,7 +871,7 @@ mod tests {
     }
 
     /// The rows `text`, `text-literal` and `text-suffix` of
-    /// `number-formats.ods`.
+    /// `number-formats.ods` (ODF 1.4 Part 3 §16.29.26, §16.29.28).
     #[test]
     fn an_at_sign_gives_a_text_style() {
         let style = |body: &str| {
@@ -915,7 +917,8 @@ mod tests {
     }
 
     /// The rows `color-only`, `colors-4` and `colors-other` of
-    /// `number-formats.ods`; `[ColorN]` is outside the subset (Q25).
+    /// `number-formats.ods`, a `fo:color` (ODF 1.4 Part 3 §16.29.29);
+    /// `[ColorN]` is outside the subset (Q25).
     #[test]
     fn a_named_colour_gives_text_properties() {
         for (colour, rgb) in [
@@ -942,7 +945,8 @@ mod tests {
     /// The rows `currency-euro-it`, `currency-dollar-us` and
     /// `currency-pound-gb` of `number-formats.ods`, and the euro after the
     /// number of `styles.ods`: the language goes on the style and on the
-    /// symbol. `[$€]` has no language: Excel writes its own, cellstream none.
+    /// symbol (ODF 1.4 Part 3 §16.29.8, §16.29.9). `[$€]` has no language:
+    /// Excel writes its own, cellstream none.
     #[test]
     fn a_currency_gives_a_currency_style() {
         let amount = r#"<number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/>"#;
@@ -989,7 +993,7 @@ mod tests {
 
     /// The row `lang-unknown` of `number-formats.ods` (`[$-1FFF]`, which
     /// Excel writes in its own language), `[$-F800]` of `out-sysdate`, and
-    /// a language on a number.
+    /// a language on a number (ODF 1.4 Part 3 §16.29.2).
     #[test]
     fn a_language_goes_on_the_style() {
         assert_eq!(
@@ -1015,7 +1019,7 @@ mod tests {
     /// The rows `date-dmy`, `date-dmy-short`, `date-iso`, `date-mmm`,
     /// `date-long`, `date-ddd`, `date-mmm-yy`, `date-mmmm`, `date-yy` and
     /// `date-default` of `number-formats.ods`, with the formats Excel
-    /// keeps in `number-formats.xlsx`.
+    /// keeps in `number-formats.xlsx` (ODF 1.4 Part 3 §16.29.11-§16.29.16).
     #[test]
     fn date_codes_give_a_date_style() {
         let style = |body: &str| {
@@ -1065,7 +1069,8 @@ mod tests {
     /// `time-hms`, `time-ampm`, `time-tenths`, `time-ms` and
     /// `time-ms-minutes` of `number-formats.ods`. `time-hm` is `h:mm`,
     /// which Excel writes with long hours, as it shows its built-in format
-    /// 20 in Italian; cellstream writes what the format says.
+    /// 20 in Italian; cellstream writes what the format says (ODF 1.4
+    /// Part 3 §16.29.19-§16.29.23).
     #[test]
     fn time_codes_give_hours_minutes_and_seconds() {
         let time = |body: &str| {
@@ -1149,7 +1154,8 @@ mod tests {
     }
 
     /// The rows `elapsed-h`, `elapsed-h-short`, `elapsed-m`, `elapsed-s` and
-    /// `elapsed-ms` of `number-formats.ods`, and `[m]` alone.
+    /// `elapsed-ms` of `number-formats.ods`, and `[m]` alone: a
+    /// `number:truncate-on-overflow` of false (ODF 1.4 Part 3 §16.29.19).
     #[test]
     fn an_elapsed_time_does_not_truncate() {
         let time = |body: &str| {
@@ -1185,7 +1191,8 @@ mod tests {
     }
 
     /// The rows `lang-it-date`, `lang-us-date` and `lang-ja-date` of
-    /// `number-formats.ods`, with the formats of `number-formats.xlsx`.
+    /// `number-formats.ods`, with the formats of `number-formats.xlsx`
+    /// (ODF 1.4 Part 3 §16.29.11).
     #[test]
     fn a_date_in_a_language() {
         let date = |language: &str, body: &str| {
@@ -1220,7 +1227,8 @@ mod tests {
 
     /// The rows `out-mmmmm` and `out-ap` of `number-formats.ods` (#350),
     /// an elapsed time in a date, which a time-style alone can hold, and
-    /// General in a date.
+    /// General in a date: ODF 1.4 Part 3 §16.29.13 and §16.29.23 have no
+    /// such codes.
     #[test]
     fn dates_outside_the_subset() {
         for format in ["mmmmm", r"h:mm\ A/P", "h:mm a/p", "d/m [h]", "d/m General"] {
