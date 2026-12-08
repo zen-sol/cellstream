@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use super::lcids::LANGUAGE_TAGS;
-use super::{COLORS, Token};
+use super::{COLORS, Token, is_minute};
 use crate::serial::DateKind;
 use crate::{Error, ErrorKind, Result};
 
@@ -232,9 +232,8 @@ fn push_color(out: &mut String, parts: &[Token]) {
 
 /// The date or time style `name` of a section with date or time codes
 /// (ODF 1.4 Part 3 §16.29.11, §16.29.19): a date-style with a year, a
-/// month or a day, otherwise a time-style. `m` is the minute right after
-/// an hour or right before a second ([ECMA-376] Part 1 18.8.31), the
-/// month elsewhere; one code is short, two long, and `mmm`/`mmmm`,
+/// month or a day, otherwise a time-style. `m` is the minute or the month
+/// as [`is_minute`] says, and always the minute between brackets; one code is short, two long, and `mmm`/`mmmm`,
 /// `ddd`/`dddd` are the names. It ends with `maps`.
 fn date_style(
     parts: &[Token],
@@ -242,21 +241,21 @@ fn date_style(
     language: &str,
     maps: &str,
 ) -> std::result::Result<String, String> {
-    let codes: Vec<(usize, char)> = parts
+    let codes: Vec<(usize, char, usize)> = parts
         .iter()
         .enumerate()
         .filter_map(|(i, p)| match p {
-            Token::DateTime(unit, _) | Token::Elapsed(unit, _) => Some((i, *unit)),
+            Token::DateTime(unit, len) | Token::Elapsed(unit, len) => Some((i, *unit, *len)),
             _ => None,
         })
         .collect();
-    let unit_at = |k: Option<usize>| k.and_then(|k| codes.get(k)).map(|&(_, unit)| unit);
+    let unit_at = |k: Option<usize>| k.and_then(|k| codes.get(k)).map(|&(_, unit, _)| unit);
     let elapsed = parts.iter().any(|p| matches!(p, Token::Elapsed(..)));
     let minute = |k: usize| {
-        codes[k].1 == 'm'
-            && (matches!(parts[codes[k].0], Token::Elapsed(..))
-                || unit_at(k.checked_sub(1)) == Some('h')
-                || unit_at(Some(k + 1)) == Some('s'))
+        let (i, unit, len) = codes[k];
+        unit == 'm'
+            && (matches!(parts[i], Token::Elapsed(..))
+                || is_minute(len, unit_at(k.checked_sub(1)), unit_at(Some(k + 1))))
     };
     let date = (0..codes.len()).any(|k| matches!(codes[k].1, 'y' | 'd' | 'm') && !minute(k));
     if date && elapsed {
@@ -1117,6 +1116,27 @@ mod tests {
         ] {
             assert_eq!(n1(format), expected, "{format}");
         }
+    }
+
+    /// Only `m` or `mm` right after an hour or right before a second is the
+    /// minute ([ECMA-376] Part 1 18.8.31): `mmm` and `mmmm` stay the month.
+    #[test]
+    fn a_month_name_next_to_an_hour_is_the_month() {
+        let date = |body: &str| {
+            format!(r#"<number:date-style style:name="N1">{body}</number:date-style>"#)
+        };
+        assert_eq!(
+            n1("h mmm"),
+            date(
+                r#"<number:hours/><number:text> </number:text><number:month number:textual="true"/>"#
+            )
+        );
+        assert_eq!(
+            n1("mmmm:ss"),
+            date(
+                r#"<number:month number:style="long" number:textual="true"/><number:text>:</number:text><number:seconds number:style="long"/>"#
+            )
+        );
     }
 
     /// The rows `elapsed-h`, `elapsed-h-short`, `elapsed-m`, `elapsed-s` and
