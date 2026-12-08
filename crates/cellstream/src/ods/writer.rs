@@ -205,12 +205,12 @@ impl<W: Write> Writer<W> {
     /// temporary file of the body cannot be created in
     /// [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
-        Format::Ods.check_declared(options.format)?;
-        let mut budget = MemoryBudget::new(options.memory_budget)?;
+        Format::Ods.check_declared(options.common.format)?;
+        let mut budget = MemoryBudget::new(options.common.memory_budget)?;
         options.properties.validate()?;
         super::meta::LAYOUT.check(&options.properties)?;
         let registry = StyleRegistry::new(&mut budget)?;
-        let dir = options.temp_dir.unwrap_or_else(std::env::temp_dir);
+        let dir = options.common.temp_dir.unwrap_or_else(std::env::temp_dir);
         Ok(Self {
             sink,
             rename: None,

@@ -21,21 +21,26 @@ use crate::{DocumentProperties, Error, ErrorKind, Format, Result};
 /// # let _ = options;
 /// ```
 #[non_exhaustive]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ReadOptions {
+    pub(crate) common: CommonOptions,
+    pub(crate) raw_dates: bool,
+}
+
+/// The options [`ReadOptions`] and [`WriteOptions`] share.
+#[derive(Debug, Clone)]
+pub(crate) struct CommonOptions {
     pub(crate) memory_budget: usize,
     pub(crate) temp_dir: Option<PathBuf>,
-    pub(crate) raw_dates: bool,
     pub(crate) format: Option<Format>,
     pub(crate) csv: CsvOptions,
 }
 
-impl Default for ReadOptions {
+impl Default for CommonOptions {
     fn default() -> Self {
         Self {
             memory_budget: MemoryBudget::DEFAULT,
             temp_dir: None,
-            raw_dates: false,
             format: None,
             csv: CsvOptions::default(),
         }
@@ -48,7 +53,7 @@ impl ReadOptions {
     /// opening).
     #[must_use]
     pub fn memory_budget(mut self, bytes: usize) -> Self {
-        self.memory_budget = bytes;
+        self.common.memory_budget = bytes;
         self
     }
 
@@ -56,7 +61,7 @@ impl ReadOptions {
     /// default. cellstream never creates it.
     #[must_use]
     pub fn temp_dir(mut self, dir: impl Into<PathBuf>) -> Self {
-        self.temp_dir = Some(dir.into());
+        self.common.temp_dir = Some(dir.into());
         self
     }
 
@@ -73,14 +78,14 @@ impl ReadOptions {
     /// content; csv must always be declared.
     #[must_use]
     pub fn format(mut self, format: Format) -> Self {
-        self.format = Some(format);
+        self.common.format = Some(format);
         self
     }
 
     /// The options of a csv input, ignored for the other File Formats.
     #[must_use]
     pub fn csv(mut self, csv: CsvOptions) -> Self {
-        self.csv = csv;
+        self.common.csv = csv;
         self
     }
 }
@@ -100,27 +105,11 @@ impl ReadOptions {
 /// # let _ = options;
 /// ```
 #[non_exhaustive]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct WriteOptions {
-    pub(crate) memory_budget: usize,
-    pub(crate) temp_dir: Option<PathBuf>,
+    pub(crate) common: CommonOptions,
     pub(crate) style_fidelity: StyleFidelity,
     pub(crate) properties: DocumentProperties,
-    pub(crate) format: Option<Format>,
-    pub(crate) csv: CsvOptions,
-}
-
-impl Default for WriteOptions {
-    fn default() -> Self {
-        Self {
-            memory_budget: MemoryBudget::DEFAULT,
-            temp_dir: None,
-            style_fidelity: StyleFidelity::default(),
-            properties: DocumentProperties::default(),
-            format: None,
-            csv: CsvOptions::default(),
-        }
-    }
 }
 
 impl WriteOptions {
@@ -129,7 +118,7 @@ impl WriteOptions {
     /// creating).
     #[must_use]
     pub fn memory_budget(mut self, bytes: usize) -> Self {
-        self.memory_budget = bytes;
+        self.common.memory_budget = bytes;
         self
     }
 
@@ -137,7 +126,7 @@ impl WriteOptions {
     /// default. cellstream never creates it.
     #[must_use]
     pub fn temp_dir(mut self, dir: impl Into<PathBuf>) -> Self {
-        self.temp_dir = Some(dir.into());
+        self.common.temp_dir = Some(dir.into());
         self
     }
 
@@ -163,14 +152,14 @@ impl WriteOptions {
     /// [`ErrorKind::Usage`](crate::ErrorKind::Usage).
     #[must_use]
     pub fn format(mut self, format: Format) -> Self {
-        self.format = Some(format);
+        self.common.format = Some(format);
         self
     }
 
     /// The options of a csv output, ignored for the other File Formats.
     #[must_use]
     pub fn csv(mut self, csv: CsvOptions) -> Self {
-        self.csv = csv;
+        self.common.csv = csv;
         self
     }
 }
@@ -493,13 +482,13 @@ mod tests {
     #[test]
     fn defaults() {
         let read = ReadOptions::default();
-        assert_eq!(read.memory_budget, MemoryBudget::DEFAULT);
-        assert_eq!(read.temp_dir, None);
+        assert_eq!(read.common.memory_budget, MemoryBudget::DEFAULT);
+        assert_eq!(read.common.temp_dir, None);
         assert!(!read.raw_dates);
-        assert_eq!(read.format, None);
+        assert_eq!(read.common.format, None);
         let write = WriteOptions::default();
-        assert_eq!(write.memory_budget, MemoryBudget::DEFAULT);
-        assert_eq!(write.temp_dir, None);
+        assert_eq!(write.common.memory_budget, MemoryBudget::DEFAULT);
+        assert_eq!(write.common.temp_dir, None);
         assert_eq!(write.style_fidelity, StyleFidelity::Approximate);
         assert_eq!(write.properties, DocumentProperties::default());
     }
@@ -511,9 +500,9 @@ mod tests {
             .temp_dir("tmp")
             .raw_dates(true)
             .format(Format::Ods);
-        assert_eq!(read.memory_budget, 2 << 20);
-        assert_eq!(read.temp_dir, Some(PathBuf::from("tmp")));
+        assert_eq!(read.common.memory_budget, 2 << 20);
+        assert_eq!(read.common.temp_dir, Some(PathBuf::from("tmp")));
         assert!(read.raw_dates);
-        assert_eq!(read.format, Some(Format::Ods));
+        assert_eq!(read.common.format, Some(Format::Ods));
     }
 }

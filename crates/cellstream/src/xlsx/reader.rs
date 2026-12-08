@@ -161,8 +161,8 @@ impl<R: Read + Seek> Reader<R> {
         reason = "the signature of spec §6, like xlsx::Writer::create"
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
-        let mut budget = MemoryBudget::new(options.memory_budget)?;
-        Format::Xlsx.check_declared(options.format)?;
+        let mut budget = MemoryBudget::new(options.common.memory_budget)?;
+        Format::Xlsx.check_declared(options.common.format)?;
         let mut zip = ZipSource::new(source, &mut budget)?;
         let package = Relationships::read(&mut zip, PACKAGE_RELATIONSHIPS, "", &mut budget)?;
         let workbook = package.office_document();
@@ -214,7 +214,11 @@ impl<R: Read + Seek> Reader<R> {
             properties: None,
             strings: SharedStrings::new(
                 strings_part,
-                options.temp_dir.clone().unwrap_or_else(std::env::temp_dir),
+                options
+                    .common
+                    .temp_dir
+                    .clone()
+                    .unwrap_or_else(std::env::temp_dir),
             ),
             rich: RichErrors::new(rich_parts),
             selected: None,

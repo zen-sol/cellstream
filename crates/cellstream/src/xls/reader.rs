@@ -152,8 +152,8 @@ impl<R: Read + Seek> Reader<R> {
         reason = "the signature of spec §6, like xlsx::Reader::open"
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
-        let mut budget = MemoryBudget::new(options.memory_budget)?;
-        Format::Xls.check_declared(options.format)?;
+        let mut budget = MemoryBudget::new(options.common.memory_budget)?;
+        Format::Xls.check_declared(options.common.format)?;
         let mut stream = open_workbook_stream(source, &mut budget)?;
         let Globals {
             sheets: bound,
@@ -190,7 +190,11 @@ impl<R: Read + Seek> Reader<R> {
             budget,
             strings: StringTable::new(
                 strings,
-                options.temp_dir.clone().unwrap_or_else(std::env::temp_dir),
+                options
+                    .common
+                    .temp_dir
+                    .clone()
+                    .unwrap_or_else(std::env::temp_dir),
             ),
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,

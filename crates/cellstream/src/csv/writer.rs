@@ -126,20 +126,20 @@ impl<W: Write> Writer<W> {
         reason = "the signature of spec §6, like xlsx::Writer::create"
     )]
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
-        let encoding = options.csv.write_encoding()?;
+        let encoding = options.common.csv.write_encoding()?;
         Self::create_in(sink, &options, encoding)
     }
 
     /// [`create`](Self::create) with the [`CsvOptions`](crate::CsvOptions)
     /// already checked, which gave `encoding`.
     pub(crate) fn create_in(sink: W, options: &WriteOptions, encoding: Encoding) -> Result<Self> {
-        let budget = MemoryBudget::new(options.memory_budget)?;
-        Format::Csv.check_declared(options.format)?;
+        let budget = MemoryBudget::new(options.common.memory_budget)?;
+        Format::Csv.check_declared(options.common.format)?;
         Ok(Self {
             sink: BufWriter::new(sink),
-            text: Text::new(&options.csv),
-            encoder: Encoder::new(encoding, options.csv.bom),
-            decimal_separator: options.csv.decimal_separator,
+            text: Text::new(&options.common.csv),
+            encoder: Encoder::new(encoding, options.common.csv.bom),
+            decimal_separator: options.common.csv.decimal_separator,
             row: String::new(),
             bytes: Vec::new(),
             values: String::new(),

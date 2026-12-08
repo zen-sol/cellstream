@@ -93,9 +93,9 @@ impl<R: Read> Reader<R> {
         reason = "the signature of spec §6, like xlsx::Reader::open"
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
-        let budget = MemoryBudget::new(options.memory_budget)?;
-        let tokenizer = Tokenizer::new(source, &options.csv)?;
-        Format::Csv.check_declared(options.format)?;
+        let budget = MemoryBudget::new(options.common.memory_budget)?;
+        let tokenizer = Tokenizer::new(source, &options.common.csv)?;
+        Format::Csv.check_declared(options.common.format)?;
         Ok(Self {
             tokenizer,
             budget,
@@ -108,9 +108,10 @@ impl<R: Read> Reader<R> {
             style: Style::default(),
             row: RowBuffer::default(),
             inference: options
+                .common
                 .csv
                 .infer_types
-                .then_some(options.csv.decimal_separator),
+                .then_some(options.common.csv.decimal_separator),
             poisoned: Poison::default(),
             _not_sync: PhantomData,
         })

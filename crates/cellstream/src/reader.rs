@@ -68,8 +68,8 @@ impl<R: Read + Seek> Reader<R> {
     ///   read;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn open(mut source: R, options: ReadOptions) -> Result<Self> {
-        let mut budget = MemoryBudget::new(options.memory_budget)?;
-        if options.format == Some(Format::Csv) {
+        let mut budget = MemoryBudget::new(options.common.memory_budget)?;
+        if options.common.format == Some(Format::Csv) {
             return Self::open_csv(source, options);
         }
         // Each Reader checks the declared format against its own.
@@ -366,7 +366,7 @@ pub fn open_path(path: impl AsRef<Path>, options: ReadOptions) -> Result<Reader<
     let path = path.as_ref();
     let file = File::open(path)
         .map_err(|source| Error::io(format!("cannot open '{}'", path.display()), source))?;
-    if options.format == Some(Format::Csv) {
+    if options.common.format == Some(Format::Csv) {
         Reader::open_csv(file, options)
     } else {
         Reader::open(file, options)
