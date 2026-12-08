@@ -67,7 +67,7 @@ def main():
     table = []
     for line in text[table_start:table_end].splitlines():
         entry = line.strip()
-        if re.fullmatch(r"(_xlfn\.(_xlws\.)?)?[A-Z][A-Z0-9.]*", entry):
+        if re.fullmatch(r"(_xlfn\.(_xlws\.)?)?[A-Z][A-Z0-9._]*", entry):
             table.append(entry)
 
     def rust_list(name, doc, items):
