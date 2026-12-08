@@ -12,7 +12,8 @@ the fixture `function-names`, one call per function of [MS-XLSX] saved by
 Excel in xlsx and in ods (spec §9.3, phase 6 grilling Q21): the names of the
 xlsx call and of the ods call at the same Cell are paired. Each OpenFormula
 name must be a function of ODF 1.4 Part 4 §6 or a `COM.MICROSOFT.` name
-(Part 4 §5.7), or the script stops.
+(Part 4 §5.7), and at most two Excel names share one, only one of them a
+future function, or the script stops.
 
 `--dump` prints, for every Formula of the fixtures `function-names` and
 `formulas`, the Sheet index, the Cell, the text of the xlsx `<f>` and the
@@ -117,12 +118,15 @@ def part4_functions(path):
 
 def table(part4):
     renames = {}
+    future = set()
     for _, xlsx, ods in pairs("function-names"):
         excel_calls = CALL.findall(xlsx)
         ods_calls = CALL.findall(ods.removeprefix("of:="))
         if len(excel_calls) != len(ods_calls):
             sys.exit(f"the calls of {xlsx!r} and {ods!r} differ")
         for excel, open_formula in zip(excel_calls, ods_calls):
+            if XLSX_PREFIX.match(excel):
+                future.add(XLSX_PREFIX.sub("", excel).upper())
             excel = XLSX_PREFIX.sub("", excel).upper()
             open_formula = OVERRIDES.get(excel, open_formula).upper()
             if excel == open_formula:
@@ -132,6 +136,11 @@ def table(part4):
     for open_formula in renames.values():
         if open_formula not in part4 and not open_formula.startswith("COM.MICROSOFT."):
             sys.exit(f"{open_formula} is neither in ODF 1.4 Part 4 §6 nor a COM.MICROSOFT. name")
+    # excel_function_name reads back such a name as its one future function.
+    for open_formula in set(renames.values()):
+        excel = sorted(name for name, to in renames.items() if to == open_formula)
+        if len(excel) > 2 or len(excel) == 2 and len(future.intersection(excel)) != 1:
+            sys.exit(f"{open_formula} is {excel}: at most two Excel names, one of them future")
     return renames
 
 

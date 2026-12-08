@@ -10,8 +10,9 @@ use super::ast::{
     InfixOp, Name, Operand, OperandKind, PrefixOp, RANGE, Reference, Row, Scope, Sheets, Space,
 };
 use super::scope::{Arguments, Parameters};
-use super::{Prefix, XLWS, functions, strip_prefix_ignore_case};
+use super::{FunctionPrefix, XLWS, functions, strip_prefix_ignore_case};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
+use crate::sheet_name::NOT_IN_SHEET_NAME;
 use crate::xml::is_xml_char;
 use crate::{Error, ErrorKind, ErrorValue, Result};
 
@@ -568,14 +569,14 @@ impl Parser<'_> {
 
     /// The Sheet or Workbook prefix up to its `!`, if the text starts with
     /// one; otherwise nothing is consumed.
-    fn prefix(&mut self) -> Result<Option<PrefixKind>> {
+    fn prefix(&mut self) -> Result<Option<SheetsOrWorkbook>> {
         let start = self.pos;
         if self.peek() == Some('\'') {
             return self.quoted_prefix().map(Some);
         }
         let workbook = self.workbook_index();
         if workbook.is_some() && self.eat('!') {
-            return Ok(Some(PrefixKind::Book(workbook.unwrap_or_default())));
+            return Ok(Some(SheetsOrWorkbook::Book(workbook.unwrap_or_default())));
         }
         let first = self.sheet_word();
         let last = if first.is_some() && self.eat(':') {
@@ -588,7 +589,7 @@ impl Parser<'_> {
             None
         };
         match first {
-            Some(first) if self.eat('!') => Ok(Some(PrefixKind::Sheets(Sheets {
+            Some(first) if self.eat('!') => Ok(Some(SheetsOrWorkbook::Sheets(Sheets {
                 workbook,
                 first,
                 last,
@@ -636,7 +637,7 @@ impl Parser<'_> {
     }
 
     /// `'[1]Sheet 1'!` or `'Sheet 1:Sheet 3'!`.
-    fn quoted_prefix(&mut self) -> Result<PrefixKind> {
+    fn quoted_prefix(&mut self) -> Result<SheetsOrWorkbook> {
         self.pos += 1;
         let workbook = self.workbook_index();
         let first = self.quoted_sheet_name()?;
@@ -651,7 +652,7 @@ impl Parser<'_> {
         if !self.eat('!') {
             return Err(self.expected("'!'"));
         }
-        Ok(PrefixKind::Sheets(Sheets {
+        Ok(SheetsOrWorkbook::Sheets(Sheets {
             workbook,
             first,
             last,
@@ -672,7 +673,7 @@ impl Parser<'_> {
                     self.pos += 2;
                     name.push('\'');
                 }
-                Some(c) if c != '\'' && !"*[]\\:/?\u{3}".contains(c) && is_xml_char(c) => {
+                Some(c) if c != '\'' && !NOT_IN_SHEET_NAME.contains(c) && is_xml_char(c) => {
                     self.pos += c.len_utf8();
                     name.push(c);
                 }
@@ -691,9 +692,9 @@ impl Parser<'_> {
         Ok(name)
     }
 
-    fn after_prefix(&mut self, prefix: PrefixKind, start: usize) -> Result<OperandKind> {
+    fn after_prefix(&mut self, prefix: SheetsOrWorkbook, start: usize) -> Result<OperandKind> {
         let sheets = match prefix {
-            PrefixKind::Book(workbook) => {
+            SheetsOrWorkbook::Book(workbook) => {
                 let text = self.word();
                 if !is_name(&text) {
                     return Err(self.expected("a name"));
@@ -706,7 +707,7 @@ impl Parser<'_> {
                     text,
                 }));
             }
-            PrefixKind::Sheets(sheets) => sheets,
+            SheetsOrWorkbook::Sheets(sheets) => sheets,
         };
         if sheets.last.is_none() && self.eat_word("#REF!") {
             return Ok(OperandKind::Reference(Reference {
@@ -931,7 +932,8 @@ impl Parser<'_> {
     }
 }
 
-enum PrefixKind {
+/// What a prefix up to `!` names: Sheets, or a Workbook alone.
+enum SheetsOrWorkbook {
     Sheets(Sheets),
     /// `book-prefix`: `[1]!`.
     Book(u32),
@@ -1019,10 +1021,10 @@ pub(super) fn function_name(word: &str) -> Option<String> {
     }
     // Any of `_xlfn.`, `_xlws.`, `_xlfn._xlws.` comes off a function the table
     // gives a prefix, whichever it gives (spec §5.2, #523 8.17 R21).
-    let name = strip_prefix_ignore_case(&upper, Prefix::Xlfn.text()).unwrap_or(&upper);
+    let name = strip_prefix_ignore_case(&upper, FunctionPrefix::Xlfn.text()).unwrap_or(&upper);
     let name = strip_prefix_ignore_case(name, XLWS).unwrap_or(name);
     if let Some(&(_, table_prefix)) = super::future_function(name)
-        && (name.len() == upper.len() || table_prefix != Prefix::None)
+        && (name.len() == upper.len() || table_prefix != FunctionPrefix::None)
     {
         return Some(name.to_owned());
     }
@@ -1051,7 +1053,7 @@ pub(crate) fn is_name(word: &str) -> bool {
         return false;
     }
     let upper = word.to_ascii_uppercase();
-    let worksheet_only = strip_prefix_ignore_case(&upper, Prefix::XlfnXlws.text())
+    let worksheet_only = strip_prefix_ignore_case(&upper, FunctionPrefix::XlfnXlws.text())
         .is_some_and(|name| contains(functions::WORKSHEET_ONLY, name));
     !(upper == "TRUE"
         || upper == "FALSE"
