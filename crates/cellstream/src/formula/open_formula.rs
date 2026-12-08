@@ -408,21 +408,23 @@ struct Reference {
 
 /// `inner` split at its `:`, outside apostrophes; `None` for more than one.
 fn split_range(inner: &str) -> Option<(&str, Option<&str>)> {
+    let mut colon = None;
     let mut i = 0;
     while let Some(c) = inner.get(i..)?.chars().next() {
         match c {
+            ':' if colon.is_some() => return None,
             ':' => {
-                let last = inner.get(i + 1..)?;
-                return split_range(last)?
-                    .1
-                    .is_none()
-                    .then(|| (inner.get(..i).unwrap_or_default(), Some(last)));
+                colon = Some(i);
+                i += 1;
             }
             '\'' => i += quoted_end(inner.get(i..)?, '\'')?,
             _ => i += c.len_utf8(),
         }
     }
-    Some((inner, None))
+    Some(match colon {
+        Some(i) => (inner.get(..i)?, Some(inner.get(i + 1..)?)),
+        None => (inner, None),
+    })
 }
 
 /// The Sheet and the address of one side of a reference: `.A1`, `$S.A1`,
