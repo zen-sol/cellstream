@@ -617,6 +617,7 @@ fn date_codes(format: &str) -> Option<Vec<DateCode>> {
     // `.` right after a code starts the sub-seconds, `.0` to `.000`.
     let mut after_code = false;
     let mut sub_seconds = false;
+    let mut bracket_open = false;
     let mut i = 0;
     while let Some(&c) = chars.get(i) {
         let rest = &chars[i..];
@@ -631,12 +632,15 @@ fn date_codes(format: &str) -> Option<Vec<DateCode>> {
                     .and_then(Piece::closed_len)
                     .unwrap_or(rest.len());
             }
-            '[' => {
-                if let Some(end) = hidden_piece(rest).and_then(Piece::closed_len) {
+            // After a bracket never closed no `]` follows: the search stops
+            // there, or a format of `[` takes quadratic time.
+            '[' if !bracket_open => match hidden_piece(rest).and_then(Piece::closed_len) {
+                Some(end) => {
                     len = end;
                     code = elapsed(&rest[1..end - 1]);
                 }
-            }
+                None => bracket_open = true,
+            },
             'a' if starts_with_ignoring_case(rest, "am/pm") => len = 5,
             'a' if starts_with_ignoring_case(rest, "a/p") => len = 3,
             '@' | '#' | '?' => return None,
@@ -1048,6 +1052,14 @@ mod tests {
         assert_eq!(kind("AM/PM"), None);
         assert_eq!(kind("0.00 h"), None);
         assert_eq!(kind("# h"), None);
+    }
+
+    // Spec §5.1: a `[` never closed is a character and reading goes on;
+    // spec §8: a format of the file of 1 MB is read in linear time.
+    #[test]
+    fn many_brackets_never_closed_are_read_in_linear_time() {
+        let format = format!("{}yyyy", "[".repeat(1 << 20));
+        assert_eq!(kind(&format), Some(DateKind::Date));
     }
 
     proptest::proptest! {

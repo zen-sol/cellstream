@@ -570,21 +570,24 @@ fn push_number(out: &mut String, parts: &[Token]) -> std::result::Result<(), Str
         return Err("text among the decimals has no place in ods".into());
     }
     // (position, text), from the left; texts at the same position merge.
+    // Counted down from the total, or each text would count again the
+    // placeholders after it: quadratic on the format of the user.
+    let mut position = integer_digits.len();
     let mut embedded: Vec<(usize, String)> = Vec::new();
-    for (i, part) in integer.iter().enumerate() {
-        if let Token::Literal(text) = part {
-            let position = placeholders(&integer[i..]).len();
-            match embedded.last_mut() {
+    for part in integer {
+        match part {
+            Token::Placeholder(_) => position -= 1,
+            Token::Literal(text) => match embedded.last_mut() {
                 Some((last, merged)) if *last == position => merged.push_str(text),
                 _ => embedded.push((position, text.clone())),
-            }
+            },
+            _ => {}
         }
     }
-    let groups = |i: usize| {
-        integer[i..]
-            .iter()
-            .any(|p| matches!(p, Token::Placeholder(_)))
-    };
+    let last_placeholder = integer
+        .iter()
+        .rposition(|p| matches!(p, Token::Placeholder(_)));
+    let groups = |i: usize| last_placeholder.is_some_and(|last| i < last);
     let grouping = (0..integer.len()).any(|i| integer[i] == Token::Comma && groups(i));
     let scale = (0..parts.len())
         .filter(|&i| parts[i] == Token::Comma && !(i < dot && groups(i)))
@@ -682,6 +685,19 @@ mod tests {
             n1("#,##0.00"),
             r#"<number:number-style style:name="N1"><number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/></number:number-style>"#
         );
+    }
+
+    /// Spec §8: the format of the user, which ods does not cap at 127
+    /// characters, is written in linear time. Each `-` is an
+    /// `number:embedded-text` at the placeholders after it (ODF 1.4 Part 3
+    /// §16.29.4), each `,` before a placeholder the grouping.
+    #[test]
+    fn a_long_format_is_written_in_linear_time() {
+        let n = 1 << 19;
+        let style = n1(&format!("{}0", "#,-".repeat(n)));
+        assert!(style.contains(r#" number:grouping="true""#));
+        assert!(style.contains(&format!(r#"number:position="{n}">-<"#)));
+        assert!(style.contains(r#"number:position="1">-<"#));
     }
 
     /// The rows `general`, `hash`, `hash-dec`, `leading-zeros`,
