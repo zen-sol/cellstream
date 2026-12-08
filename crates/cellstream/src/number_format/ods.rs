@@ -206,7 +206,7 @@ fn section_style(parts: &[Token], name: &str, maps: &str) -> std::result::Result
                     push_number_text(&mut out, &mut text);
                     push_fill(&mut out, *c);
                 }
-                _ => text.push_str(shown(part)),
+                _ => text.push_str(shown(part)?),
             },
         }
     }
@@ -296,7 +296,7 @@ fn date_style(
                 continue;
             }
             _ => {
-                text.push_str(shown(part));
+                text.push_str(shown(part)?);
                 continue;
             }
         };
@@ -361,13 +361,19 @@ fn push_number_text(out: &mut String, text: &mut String) {
 }
 
 /// Why the tokens of a section are outside the subset that ods holds, at
-/// the first token that is: `A/P`, `[ColorN]`, an LCID outside [MS-LCID]
-/// (Q25, Q27).
+/// the first token that is: `A/P`, `AM/PM` without a date or a time,
+/// `[ColorN]`, an LCID outside [MS-LCID] (Q25, Q27).
 fn in_subset(tokens: &[Token]) -> std::result::Result<(), String> {
+    let date = tokens
+        .iter()
+        .any(|t| matches!(t, Token::DateTime(..) | Token::Elapsed(..)));
     for token in tokens {
         match token {
             Token::AmPm { short: true } => {
                 return Err("A/P is outside the subset that ods holds".into());
+            }
+            Token::AmPm { short: false } if !date => {
+                return Err("AM/PM without a date or a time has no ods form".into());
             }
             Token::Color(color) if rgb(color).is_none() => {
                 return Err(format!("[{color}] is outside the subset that ods holds"));
@@ -407,13 +413,16 @@ fn language_of(locale: &str) -> std::result::Result<String, String> {
         .ok_or_else(|| format!("the LCID of [${locale}] is not in [MS-LCID]"))
 }
 
-/// What `token` shows as text, outside a number.
-fn shown(token: &Token) -> &str {
+/// What `token` shows as text, outside a number: nothing for a colour, a
+/// condition or a locale, which the style holds elsewhere; any other token
+/// has no place there in ods (`h.0`).
+fn shown(token: &Token) -> std::result::Result<&str, String> {
     match token {
-        Token::Percent => "%",
-        Token::Slash => "/",
-        Token::Literal(text) => text,
-        _ => "",
+        Token::Percent => Ok("%"),
+        Token::Slash => Ok("/"),
+        Token::Literal(text) => Ok(text),
+        Token::Color(_) | Token::Condition { .. } | Token::Locale(_) => Ok(""),
+        _ => Err(format!("{token:?} has no place there in ods")),
     }
 }
 
@@ -1215,6 +1224,18 @@ mod tests {
     #[test]
     fn dates_outside_the_subset() {
         for format in ["mmmmm", r"h:mm\ A/P", "h:mm a/p", "d/m [h]", "d/m General"] {
+            let error = data_style(format, "N1").unwrap_err();
+            assert_eq!(error.kind(), crate::ErrorKind::InvalidValue, "{format}");
+        }
+    }
+
+    /// Sub-seconds after a code that is not the second, and `AM/PM` without
+    /// a date or a time, have no ods form: they are not dropped (spec
+    /// §5.3.1).
+    #[test]
+    fn tokens_without_an_ods_place_are_refused() {
+        for format in ["h.0", "h:mm.00", "0 AM/PM", "# ?/? AM/PM"] {
+            assert!(super::super::validate(format).is_ok(), "{format}");
             let error = data_style(format, "N1").unwrap_err();
             assert_eq!(error.kind(), crate::ErrorKind::InvalidValue, "{format}");
         }
