@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek};
 
-use super::{DocumentProperties, Timestamp};
+use super::{DocumentProperties, Field, FieldSlot, FieldValue};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
 use crate::xml::{check_xml_text, push_text};
@@ -50,54 +50,6 @@ pub(crate) enum Keywords {
     Joined,
 }
 
-/// A field of [`DocumentProperties`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Field {
-    Title,
-    Subject,
-    Author,
-    Keywords,
-    Description,
-    LastModifiedBy,
-    Created,
-    Modified,
-}
-
-/// The value of a [`Field`].
-enum Value<'a> {
-    Text(Option<&'a str>),
-    Date(Option<Timestamp>),
-}
-
-impl Field {
-    fn of(self, properties: &DocumentProperties) -> Value<'_> {
-        match self {
-            Self::Title => Value::Text(properties.title.as_deref()),
-            Self::Subject => Value::Text(properties.subject.as_deref()),
-            Self::Author => Value::Text(properties.author.as_deref()),
-            Self::Keywords => Value::Text(properties.keywords.as_deref()),
-            Self::Description => Value::Text(properties.description.as_deref()),
-            Self::LastModifiedBy => Value::Text(properties.last_modified_by.as_deref()),
-            Self::Created => Value::Date(properties.created),
-            Self::Modified => Value::Date(properties.modified),
-        }
-    }
-
-    /// The place of the field in [`Texts::fields`].
-    fn index(self) -> usize {
-        match self {
-            Self::Title => 0,
-            Self::Subject => 1,
-            Self::Author => 2,
-            Self::Keywords => 3,
-            Self::Description => 4,
-            Self::LastModifiedBy => 5,
-            Self::Created => 6,
-            Self::Modified => 7,
-        }
-    }
-}
-
 impl Layout {
     /// Checks the rule of spec §9.0: every string property holds only
     /// characters of XML 1.0.
@@ -108,7 +60,7 @@ impl Layout {
     /// element and the character.
     pub(crate) fn check(&self, properties: &DocumentProperties) -> Result<()> {
         for &(field, name) in self.properties {
-            if let Value::Text(Some(value)) = field.of(properties) {
+            if let FieldValue::Text(Some(value)) = field.of(properties) {
                 check_xml_text(&format!("document property {name}"), value)?;
             }
         }
@@ -132,12 +84,12 @@ impl Layout {
         }
         for &(field, name) in self.properties {
             match field.of(properties) {
-                Value::Text(Some(value)) => {
+                FieldValue::Text(Some(value)) => {
                     let _ = write!(xml, "<{name}>");
                     push_text(&mut xml, value);
                     let _ = write!(xml, "</{name}>");
                 }
-                Value::Date(Some(value)) => {
+                FieldValue::Date(Some(value)) => {
                     let _ = write!(
                         xml,
                         "<{name}{}>{}</{name}>",
@@ -145,7 +97,7 @@ impl Layout {
                         value.w3cdtf()
                     );
                 }
-                Value::Text(None) | Value::Date(None) => {}
+                FieldValue::Text(None) | FieldValue::Date(None) => {}
             }
         }
         for element in self.path.iter().rev() {
@@ -196,8 +148,8 @@ impl Layout {
 /// The texts of the properties read so far, in the Memory Budget.
 #[derive(Default)]
 struct Texts {
-    /// The text of each [`Field`], at its [`Field::index`].
-    fields: [Option<String>; 8],
+    /// The text of each [`Field`], at its place in [`Field::ALL`].
+    fields: [Option<String>; Field::ALL.len()],
     /// The keywords joined so far, for [`Keywords::Joined`].
     keywords: Option<String>,
     /// The keyword being read, for [`Keywords::Joined`].
@@ -252,7 +204,7 @@ impl Texts {
                 XmlEvent::Text(piece) => {
                     let text = match open {
                         Some(Open::Field(field)) => {
-                            self.fields.get_mut(field.index()).and_then(Option::as_mut)
+                            self.fields.get_mut(field as usize).and_then(Option::as_mut)
                         }
                         Some(Open::Keyword) => Some(&mut self.keyword),
                         None => None,
@@ -292,7 +244,7 @@ impl Texts {
             self.keyword.clear();
             return Some(Open::Keyword);
         }
-        let text = self.fields.get_mut(field.index())?;
+        let text = self.fields.get_mut(field as usize)?;
         // Spec §5.6, §9.1: of a repeated property the first counts.
         if text.is_some() {
             return None;
@@ -320,34 +272,25 @@ impl Texts {
 
     /// The properties read; a date that cannot be read is none (spec §5.6).
     fn properties(self) -> DocumentProperties {
-        let [
-            title,
-            subject,
-            author,
-            keywords,
-            description,
-            last_modified_by,
-            created,
-            modified,
-        ] = self.fields;
-        DocumentProperties {
-            title,
-            subject,
-            author,
-            // Only one of the two is read, after `Layout::keywords`.
-            keywords: self.keywords.or(keywords),
-            description,
-            last_modified_by,
-            created: created.as_deref().and_then(iso8601::instant),
-            modified: modified.as_deref().and_then(iso8601::instant),
+        let mut properties = DocumentProperties::default();
+        for (&field, text) in Field::ALL.iter().zip(self.fields) {
+            match field.slot(&mut properties) {
+                FieldSlot::Text(slot) => *slot = text,
+                FieldSlot::Date(slot) => *slot = text.as_deref().and_then(iso8601::instant),
+            }
         }
+        // Only one of the two is read, after `Layout::keywords`.
+        if self.keywords.is_some() {
+            properties.keywords = self.keywords;
+        }
+        properties
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ErrorKind;
+    use crate::{ErrorKind, Timestamp};
 
     const LAYOUT: Layout = Layout {
         path: &["r:root", "r:inner"],
