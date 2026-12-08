@@ -691,17 +691,7 @@ fn xlsx_spill_and_implicit_intersection() {
             "=_xlfn.ANCHORARRAY(A1:B2)",
         ),
     ] {
-        let written = super::xlsx_text(text).unwrap_or_else(|error| panic!("{text:?}: {error}"));
-        assert_eq!(written.text, xlsx, "{text:?}");
-        let canonical = super::from_xlsx(&written.text, crate::row::Shift::default());
-        assert_eq!(canonical.as_deref(), Some(read), "{text:?}");
-        assert_eq!(
-            super::xlsx_text(read)
-                .map(|again| again.text)
-                .ok()
-                .as_deref(),
-            Some(xlsx)
-        );
+        assert_xlsx_round_trip(text, xlsx, read);
     }
     // `#` and `@` are calls in the file, so a level of nesting each.
     let nested = |depth: u32, inner: &str| {
@@ -1221,6 +1211,81 @@ fn from_ods_operators_and_constants() {
     );
     assert_eq!(from_ods("=-2^2%+.5e-1"), "=-2^2%+0.05");
     assert_eq!(from_ods("=[.A1]<>1"), "=A1<>1");
+}
+
+/// `text` is written to xlsx as `xlsx`, which reads back as `read`, which
+/// is written as `xlsx` again.
+fn assert_xlsx_round_trip(text: &str, xlsx: &str, read: &str) {
+    let written = super::xlsx_text(text).unwrap_or_else(|error| panic!("{text:?}: {error}"));
+    assert_eq!(written.text, xlsx, "{text:?}");
+    let canonical = super::from_xlsx(&written.text, crate::row::Shift::default());
+    assert_eq!(canonical.as_deref(), Some(read), "{text:?}");
+    assert_eq!(
+        super::xlsx_text(read)
+            .map(|again| again.text)
+            .ok()
+            .as_deref(),
+        Some(xlsx)
+    );
+}
+
+// Spec §5.2 (#523 8.16, spill-probes): `#` is an operand of `:`, `,` and
+// the intersection, as Excel writes it (fuzz/regressions/formula/r7 to
+// r11). After `:` the call stays where `#` would join the operand before
+// it (user decision).
+#[test]
+fn xlsx_spill_as_reference_operand() {
+    for (text, xlsx, read) in [
+        (
+            "=SUM(E1#:F5)",
+            "SUM(_xlfn.ANCHORARRAY(E1):F5)",
+            "=SUM(E1#:F5)",
+        ),
+        (
+            "=SUM((E1#,D1))",
+            "SUM((_xlfn.ANCHORARRAY(E1),D1))",
+            "=SUM((E1#,D1))",
+        ),
+        (
+            "=SUM(E1# E2:F2)",
+            "SUM(_xlfn.ANCHORARRAY(E1) E2:F2)",
+            "=SUM(E1# E2:F2)",
+        ),
+        ("=x,l#", "x,_xlfn.ANCHORARRAY(l)", "=x,l#"),
+        ("=DEG:REES#", "DEG:_xlfn.ANCHORARRAY(REES)", "=DEG:REES#"),
+        ("=D1:(E1#)", "D1:(_xlfn.ANCHORARRAY(E1))", "=D1:(E1#)"),
+        ("=x:E1#", "x:_xlfn.ANCHORARRAY(E1)", "=x:E1#"),
+        (
+            "=D1 :_xlfn.ANCHORARRAY(E1)",
+            "D1 :_xlfn.ANCHORARRAY(E1)",
+            "=D1 :E1#",
+        ),
+        // `D1:E1#` would be `(D1:E1)#`.
+        (
+            "=D1:_xlfn.ANCHORARRAY(E1)",
+            "D1:_xlfn.ANCHORARRAY(E1)",
+            "=D1:_xlfn.ANCHORARRAY(E1)",
+        ),
+        (
+            "=Sheet1!D1:_xlfn.ANCHORARRAY($E$1)",
+            "Sheet1!D1:_xlfn.ANCHORARRAY($E$1)",
+            "=Sheet1!D1:_xlfn.ANCHORARRAY($E$1)",
+        ),
+        // `D1:Sheet1!E1#` and `x:Sheet1!E1#` would be references across
+        // Sheets.
+        (
+            "=D1:_xlfn.ANCHORARRAY(Sheet1!E1)",
+            "D1:_xlfn.ANCHORARRAY(Sheet1!E1)",
+            "=D1:_xlfn.ANCHORARRAY(Sheet1!E1)",
+        ),
+        (
+            "=x:_xlfn.ANCHORARRAY(Sheet1!E1)",
+            "x:_xlfn.ANCHORARRAY(Sheet1!E1)",
+            "=x:_xlfn.ANCHORARRAY(Sheet1!E1)",
+        ),
+    ] {
+        assert_xlsx_round_trip(text, xlsx, read);
+    }
 }
 
 // Spec §9.3, user decision 6.6 (fixture ods-reopened): the inverse of the

@@ -176,10 +176,7 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
     let mut formula = parser::parse(text)?;
     // User decision (#575 575.4): `_xlfn.SINGLE` and `_xlfn.ANCHORARRAY` as
     // reading gives them, so they read back as parsed.
-    walk_mut(&mut formula.expr, &mut |operand| {
-        to_spill_or_single(operand);
-        Some(())
-    });
+    to_spills_and_singles(&mut formula.expr);
     check_common(&formula)?;
     // #575 X2, X3: what would not read back as written (spec §5.2).
     walk_names(
@@ -461,6 +458,7 @@ fn as_read(expr: &mut Expr) -> Option<()> {
         operand_as_read(operand);
         Some(())
     });
+    to_spills_and_singles(expr);
     walk_names(
         expr,
         &mut Parameters::default(),
@@ -602,7 +600,6 @@ fn operand_as_read(operand: &mut ast::Operand) {
                 name.scope = Scope::Workbook;
             }
         }
-        OperandKind::Call(_) => to_spill_or_single(operand),
         _ => {}
     }
 }
@@ -652,6 +649,64 @@ fn spill_or_single(call: &Call) -> Option<OperandKind> {
             after: String::new(),
         })
     })))
+}
+
+/// Rewrites as `#` and `@` every call of `expr` that [`spill_or_single`]
+/// converts, inner calls first, except a `_xlfn.ANCHORARRAY` after `:`
+/// whose `#` would join the operand before it: `A1:B1#` reads as
+/// `(A1:B1)#`, as Excel reads it when typed, and `A1:Sheet1!B1#` as a
+/// reference across Sheets (user decision, #523 8.16; spill-probes).
+fn to_spills_and_singles(expr: &mut Expr) {
+    match expr {
+        Expr::Operand(operand) => {
+            match &mut operand.kind {
+                OperandKind::Paren(inner) | OperandKind::Single(inner) => {
+                    to_spills_and_singles(inner);
+                }
+                OperandKind::Call(call) => {
+                    for argument in &mut call.args {
+                        if let Argument::Expr(inner) = argument {
+                            to_spills_and_singles(inner);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            to_spill_or_single(operand);
+        }
+        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => to_spills_and_singles(expr),
+        Expr::Infix { first, rest } => {
+            to_spills_and_singles(first);
+            let mut left: &Expr = first;
+            for (op, right) in rest.iter_mut() {
+                let mut spilled = right.clone();
+                to_spills_and_singles(&mut spilled);
+                if !(*op == ast::InfixOp::Range && joins(left, &spilled)) {
+                    *right = spilled;
+                }
+                left = right;
+            }
+        }
+    }
+}
+
+/// Whether `left:right` does not parse back as `left` and `right`, when
+/// `right` is a `#`: the parser joins the two, as in `A1:B1#`.
+fn joins(left: &Expr, right: &Expr) -> bool {
+    let Expr::Operand(ast::Operand {
+        kind: OperandKind::Spill(_),
+        ..
+    }) = right
+    else {
+        return false;
+    };
+    let pair = ast::Formula {
+        expr: Expr::Infix {
+            first: Box::new(left.clone()),
+            rest: vec![(ast::InfixOp::Range, right.clone())],
+        },
+    };
+    parser::parse(&emit::canonical(&pair)).ok() != Some(pair)
 }
 
 /// Rewrites `operand`, if a call [`spill_or_single`] converts, as `#` or

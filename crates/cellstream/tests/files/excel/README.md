@@ -62,6 +62,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `excel-11-…` a `excel-16-…` | xlsx | I file della checklist della Fase 3 (Formule) scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse, salvati da `C:\cellstream-fixtures\`), comprese le copie da 65 livelli e con la costante da 256 caratteri, che Excel apre; esclusi 8.193 caratteri, 256 argomenti e `_xlpm.`, che Excel ripara | Rilettura delle Formule dal lettore xlsx della Fase 4: `_xlpm.`, `_xlfn._LONGTEXT`, `calcChain.xml` |
 | `excel-01-…` a `excel-11-…` | ods | I sei file della checklist della Fase 6 (`01`, `02`, `03`, `05`, `06`, `11`) scritti da cellstream, aperti e risalvati da Excel 16.0.20625 con `make-fixtures.ps1 -Only ods-checklist` (utente `cellstream`, informazioni personali rimosse tranne in `01`, salvati da `C:\cellstream-fixtures\checklist-ods`); log in `generation-log-ods-checklist.json` | Rilettura dal lettore ods: confronto con quanto scritto (6.24d) |
 | `xlpm-probes-…` | xlsx | Le prove di [#575](https://github.com/zen-sol/cellstream/issues/575) 575.1, con `make-fixtures.ps1 -Only xlpm-probes` (Excel 16.0.20625): `xlpm-names` costruito in Excel; `dynamic-forms` scritto dallo script con le parti che scrive cellstream e `excel-dynamic-forms` la copia risalvata da Excel; log in `generation-log-xlpm-probes.json` | Nomi `xlpm.`, `@`, `#` e `_LONGTEXT` nel testo canonico (vedi sotto) |
+| `spill-probes-…` | xlsx | Le prove di [#523](https://github.com/zen-sol/cellstream/issues/523) 8.16, con `make-fixtures.ps1 -Only spill-probes` (Excel 16.0.20625): `typed` costruito in Excel; `written` scritto dallo script con le parti che scrive cellstream e `excel-written` la copia risalvata da Excel; log in `generation-log-spill-probes.json` | `#` come operando di `:`, `,` e dell'intersezione (vedi sotto) |
 
 ## Fatti ricavati dalle fixture
 
@@ -317,6 +318,30 @@ Provato il 2026-12-07 per [#575](https://github.com/zen-sol/cellstream/issues/57
 - Lo stesso dopo `CalculateFull`. Nella copia risalvata Excel aggiunge `<xcalcf:calcFeatures>` (con `microsoft.com:Single`) e nessun `metadata.xml`.
 - `@` al primo livello di una Formula che non si espande torna la forma di prima delle matrici dinamiche, come in `rich-errors` ([Fase 4](#fase-4-rich-errors-e-theme-colors-excel-16020625)).
 - `#` al primo livello si mostra `=@E1#`: Excel aggiunge l'`@` dell'intersezione implicita, che nel file non c'è.
+
+### `#` con `:`, `,` e l'intersezione (`spill-probes`, Excel 16.0.20625)
+
+Provato il 2026-12-08 per [#523](https://github.com/zen-sol/cellstream/issues/523) 8.16: la campagna di fuzzing trovava `#` accanto a un operatore di riferimento che non si rileggeva dal testo xlsx. Con `make-fixtures.ps1 -Only spill-probes`; log in `generation-log-spill-probes.json`.
+
+**(a) Digitate in Excel** (`spill-probes-typed.xlsx`, E1 = `=SEQUENCE(3)`, D1 = 10). Excel le accetta tutte:
+
+| Digitata | Nel file | Valore |
+|---|---|---|
+| `=SUM(E1#:F5)` | `SUM(_xlfn.ANCHORARRAY(E1):F5)` | 6 |
+| `=SUM(D1:E1#)` | `SUM(_xlfn.ANCHORARRAY(D1:E1))` | `#REF!` |
+| `=SUM((E1#,D1))` | `SUM((_xlfn.ANCHORARRAY(E1),D1))` | 16 |
+| `=SUM(E1# E2:F2)` | `SUM(_xlfn.ANCHORARRAY(E1) E2:F2)` | 2 |
+| `=SUM(E1#:E1#)` | `SUM(_xlfn.ANCHORARRAY(E1):_xlfn.ANCHORARRAY(E1))` | 6 |
+| `=SUM((E1#):F5)` | `SUM((_xlfn.ANCHORARRAY(E1)):F5)` | 6 |
+| `=ROWS(E1#:F5)` | `ROWS(_xlfn.ANCHORARRAY(E1):F5)` | 5 |
+| `=SUM(INDEX(E1#,1):F5)` | `SUM(INDEX(_xlfn.ANCHORARRAY(E1),1):F5)` | 6 |
+
+- Quindi `_xlfn.ANCHORARRAY` è un operando di `:`, `,` e dell'intersezione, anche se non è fra le funzioni di `ref-function-call` di [MS-XLSX] 2.2.2.
+- `D1:E1#` digitato è `(D1:E1)#`: il `#` va sull'intervallo intero.
+
+**(b) Un xlsx con le parti che scrive cellstream** (`spill-probes-written.xlsx`, E1:E3 = 1, 2, 3 come valori). Excel lo apre **senza riparazioni** e mostra `=SUM(E1#:F5)`, `=SUM(D1:E1#)` per `SUM(D1:_xlfn.ANCHORARRAY(E1))`, `=SUM((D1,E1#))`, `=SUM(E1# E2:F2)` e `=SUM((E1#):F5)`; i valori sono `#REF!` perché E1 non si espande, come in `xlpm-probes`. Risalvato (`spill-probes-excel-written.xlsx`) il testo nel file non cambia.
+
+- `D1:_xlfn.ANCHORARRAY(E1)` si mostra `D1:E1#`, lo stesso testo che digitato vuol dire `(D1:E1)#`: Excel mostra due Formule diverse con lo stesso testo. Decisione dell'utente: in lettura resta la chiamata (spec §5.2).
 
 ## Checklist di apertura dell'output di cellstream
 

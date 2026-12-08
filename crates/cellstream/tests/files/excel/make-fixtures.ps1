@@ -1732,6 +1732,80 @@ function Build-XlpmProbes {
     }
 }
 
+# --- spill-probes (#523 8.16) ----------------------------------------------
+# `#` as an operand of `:`, `,` and the intersection: the parser takes
+# `_xlfn.ANCHORARRAY` there only if it is a function that returns a
+# reference. (a) What does Excel store for these Formulas typed in? (b) Does
+# an xlsx shaped like cellstream's output with `_xlfn.ANCHORARRAY(E1):F5`
+# and the like open without repair, and as what? E1 spills SEQUENCE(3).
+# Not part of a full run. Everything goes to `spillProbes` in the log.
+$SpillDir = 'C:\cellstream-fixtures\spill-probes'
+
+function Build-SpillProbes {
+    if (Test-Path $SpillDir) { Remove-Item $SpillDir -Recurse -Force }
+    New-Item -ItemType Directory $SpillDir | Out-Null
+    $result = [ordered]@{}
+
+    # (a) Typed into Excel.
+    $typed = [ordered]@{
+        B1 = '=SUM(E1#:F5)'; B2 = '=SUM(D1:E1#)'; B3 = '=SUM((E1#,D1))'; B4 = '=SUM(E1# E2:F2)'
+        B5 = '=SUM(E1#:E1#)'; B6 = '=SUM((E1#):F5)'; B7 = '=ROWS(E1#:F5)'; B8 = '=SUM(INDEX(E1#,1):F5)'
+    }
+    $a = [ordered]@{ formulas = [ordered]@{} }
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1)
+    $ws.Range('E1').Formula2 = '=SEQUENCE(3)'
+    $ws.Range('D1').Value2 = 10
+    foreach ($addr in $typed.Keys) {
+        try { $ws.Range($addr).Formula2 = $typed[$addr]; $a.formulas[$addr] = "typed '$($typed[$addr])'" } catch { $a.formulas[$addr] = "refused '$($typed[$addr])': $($_.Exception.Message)" }
+    }
+    $xl.CalculateFull()
+    $a['cells'] = Get-CellReport $ws @($typed.Keys)
+    $wb.RemovePersonalInformation = $true
+    $path = Join-Path $SpillDir 'typed.xlsx'
+    $wb.SaveAs($path, $xlOpenXMLWorkbook)
+    $wb.Close($false)
+    $a['sheetXml'] = Get-ZipText $path 'xl/worksheets/sheet1.xml'
+    $result['a'] = $a
+
+    # (b) As cellstream writes them, with E1:E3 = 1, 2, 3 as plain values.
+    $cells = [ordered]@{
+        B1 = 'SUM(_xlfn.ANCHORARRAY(E1):F5)'; B2 = 'SUM(D1:_xlfn.ANCHORARRAY(E1))'; B3 = 'SUM((D1,_xlfn.ANCHORARRAY(E1)))'
+        B4 = 'SUM(_xlfn.ANCHORARRAY(E1) E2:F2)'; B5 = 'SUM((_xlfn.ANCHORARRAY(E1)):F5)'
+    }
+    $rows = ''
+    for ($r = 1; $r -le 5; $r++) {
+        $row = "<c r=`"B$r`"><f>$($cells["B$r"])</f></c>"
+        if ($r -eq 1) { $row += '<c r="D1"><v>10</v></c>' }
+        if ($r -le 3) { $row += "<c r=`"E$r`"><v>$r</v></c>" }
+        $rows += "<row r=`"$r`">$row</row>"
+    }
+    $source = Join-Path $SpillDir 'written.xlsx'
+    Write-CellstreamLikeXlsx $source $rows
+    $b = [ordered]@{ written = $cells; opened = $false; repairLogs = @() }
+    $before = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | ForEach-Object Name)
+    try { $wb = $xl.Workbooks.Open($source) } catch { $b['refused'] = $_.Exception.Message; $result['b'] = $b; $log['spillProbes'] = $result; return }
+    $b.opened = $true
+    foreach ($report in Get-ChildItem $env:TEMP -Filter 'error*.xml' | Where-Object { $before -notcontains $_.Name }) {
+        $b.repairLogs += [ordered]@{ file = $report.Name; text = (Get-Content $report.FullName -Raw) }
+    }
+    $b['caption'] = $wb.Windows.Item(1).Caption
+    $ws = $wb.Worksheets.Item(1)
+    $b['atOpen'] = Get-CellReport $ws @($cells.Keys)
+    $xl.CalculateFull()
+    $b['afterRecalc'] = Get-CellReport $ws @($cells.Keys)
+    $wb.RemovePersonalInformation = $true
+    $copy = Join-Path $SpillDir 'excel-written.xlsx'
+    $wb.SaveAs($copy, $xlOpenXMLWorkbook)
+    $wb.Close($false)
+    $b['savedSheetXml'] = Get-ZipText $copy 'xl/worksheets/sheet1.xml'
+    $result['b'] = $b
+    $log['spillProbes'] = $result
+    foreach ($f in 'typed.xlsx', 'written.xlsx', 'excel-written.xlsx') {
+        Copy-Item (Join-Path $SpillDir $f) (Join-Path $Out "spill-probes-$f") -Force
+    }
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -1748,6 +1822,7 @@ $builders = [ordered]@{
 # wrote (README of the fixtures, phase 6 checklist).
 if ($Only -contains 'ods-checklist') { $builders['ods-checklist'] = ${function:Build-OdsChecklist} }
 if ($Only -contains 'xlpm-probes') { $builders['xlpm-probes'] = ${function:Build-XlpmProbes} }
+if ($Only -contains 'spill-probes') { $builders['spill-probes'] = ${function:Build-SpillProbes} }
 # A fixture that fails does not stop the others: its error and line go to
 # the log and to the screen, its open workbooks are closed, and the script
 # ends with exit code 1, so that one run shows every problem (#311).
