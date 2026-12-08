@@ -206,7 +206,8 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
         }
         (Format::Xls, _) => Writer::Xls(xls::Writer::create(file, options)?.with_rename(rename)),
         (Format::Ods, _) => Writer::Ods(ods::Writer::create(file, options)?.with_rename(rename)),
-        _ => Writer::Xlsx(xlsx::Writer::create(file, options)?.with_rename(rename)),
+        (Format::Xlsx, _) => Writer::Xlsx(xlsx::Writer::create(file, options)?.with_rename(rename)),
+        (Format::Csv, None) => unreachable!("the encoding of a csv is read above"),
     })
 }
 

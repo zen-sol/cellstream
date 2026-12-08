@@ -4,7 +4,7 @@
 //! (spec §9.4) and of the `office:date-value` and the dates of `meta.xml`
 //! of ods (spec §9.3).
 
-use crate::serial::days_from_unix_epoch;
+use crate::serial::{SECONDS_PER_DAY, days_from_unix_epoch};
 use crate::{Date, Timestamp};
 
 /// The date of `YYYY-MM-DD`; with `partial`, also `YYYY` and `YYYY-MM`,
@@ -88,7 +88,7 @@ pub(super) fn instant(text: &str) -> Option<Timestamp> {
         None => (text, None),
     };
     let date = self::date(date, true)?;
-    let mut seconds = days_from_unix_epoch(date).checked_mul(86_400)?;
+    let mut seconds = days_from_unix_epoch(date).checked_mul(SECONDS_PER_DAY)?;
     if let Some(time) = time {
         let (clock, offset) = match time.find(['Z', '+', '-']) {
             Some(at) => {

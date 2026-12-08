@@ -21,7 +21,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Riga corrente dei lettori riusata da riga a riga (`RowBuffer`), la Formula come la tiene il file (`FormulaSource`), lo spostamento di una Formula condivisa (`Shift`) | `row.rs` |
 | Codice di un Error Value accettato da un formato (`ErrorValue::written_code`) | `value.rs` |
 | Date ISO 8601 e W3CDTF dei lettori (`iso8601::date`, `time`, `instant`) | `iso8601.rs`; in scrittura `Timestamp::w3cdtf` in `properties.rs` |
-| Serial del 1900 Date System | `serial.rs` |
+| Serial del 1900 Date System; i secondi di un giorno (`SECONDS_PER_DAY`) | `serial.rs` |
 | Number come testo (`<v>`, ods, csv) | `number_text.rs` |
 | 2^53, oltre cui un intero non è un `f64` esatto (`MAX_EXACT_INTEGER`), anche per gli `int` del Binding | `csv.rs` |
 | Cifre esadecimali lette da un file | `hex.rs` (`from_str_radix` è vietato in `clippy.toml`) |

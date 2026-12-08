@@ -958,7 +958,8 @@ fn duration_value(text: &str) -> Option<Duration> {
     let mut total = 0_i128;
     let mut parts = 0;
     if !days.is_empty() {
-        total += whole(days.strip_suffix('D')?)? * 86_400 * SECOND;
+        total +=
+            whole(days.strip_suffix('D')?)? * i128::from(crate::serial::SECONDS_PER_DAY) * SECOND;
         parts += 1;
     }
     if let Some(mut clock) = clock {

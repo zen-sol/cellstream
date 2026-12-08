@@ -188,7 +188,6 @@ impl RowBuffer {
 
     fn lent<'a>(&'a self, xls: Option<(&'a FormulaContext, &'a FormulaMasters)>) -> RowRef<'a> {
         RowRef {
-            index: self.index,
             cells: &self.cells,
             source: Source {
                 row: self.index,
@@ -259,7 +258,6 @@ impl RowBuffer {
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct RowRef<'a> {
-    index: u32,
     cells: &'a [Entry],
     source: Source<'a>,
 }
@@ -267,8 +265,8 @@ pub struct RowRef<'a> {
 /// What the Cells of a lent row read their text and Formulas from.
 #[derive(Debug, Clone, Copy)]
 struct Source<'a> {
-    /// The 0-based index of the row, where the shared Formulas of an xls
-    /// are read.
+    /// The 0-based index of the row, also where the shared Formulas of an
+    /// xls are read.
     row: u32,
     text: &'a str,
     bytes: &'a [u8],
@@ -280,7 +278,7 @@ struct Source<'a> {
 impl<'a> RowRef<'a> {
     /// The 0-based index of the row.
     pub fn index(&self) -> u32 {
-        self.index
+        self.source.row
     }
 
     /// The present Cells with their 0-based column, in increasing columns.
@@ -321,7 +319,7 @@ impl<'a> RowRef<'a> {
     /// An owned copy of the row, slower than the borrowed one.
     pub fn to_row(&self) -> Row {
         Row {
-            index: self.index,
+            index: self.source.row,
             cells: self
                 .cells()
                 .map(|(column, cell)| {
