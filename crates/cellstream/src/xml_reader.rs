@@ -30,6 +30,10 @@ pub(crate) struct XmlReader<R> {
     buf: Vec<u8>,
     /// The capacity of `buf` in the Memory Budget.
     charge: Charge,
+    /// The names of the open elements, which quick-xml keeps in a string
+    /// to match the end tags: twice their bytes, as the string grows by
+    /// doubling.
+    names: Charge,
     /// The name of the part, for the errors.
     part: String,
     /// The elements open now.
@@ -74,6 +78,7 @@ impl<R: BufRead> XmlReader<R> {
             xml,
             buf: Vec::new(),
             charge: Charge::default(),
+            names: Charge::default(),
             part: part.to_owned(),
             depth: 0,
             root_closed: false,
@@ -139,6 +144,11 @@ impl<R: BufRead> XmlReader<R> {
                 {
                     return Err(corrupt(&format!("the prefix {prefix:?} is not declared")));
                 }
+                self.names
+                    .add(budget, 2 * start.name().as_ref().len())
+                    .map_err(|error| {
+                        error.with_location(Location::default().with_part(&self.part))
+                    })?;
                 self.depth += 1;
                 XmlEvent::Start(Element {
                     start,
@@ -146,7 +156,9 @@ impl<R: BufRead> XmlReader<R> {
                     part: &self.part,
                 })
             }
-            Event::End(_) => {
+            Event::End(end) => {
+                // check_end_names: the name of the element that opened.
+                self.names.give_back(budget, 2 * end.name().as_ref().len());
                 self.depth = self.depth.saturating_sub(1);
                 self.root_closed = self.depth == 0;
                 XmlEvent::End
@@ -191,9 +203,11 @@ impl<R: BufRead> XmlReader<R> {
 }
 
 impl<R> XmlReader<R> {
-    /// Gives back to `budget` the buffer of the events and frees it.
+    /// Gives back to `budget` the buffer of the events and frees it, and the
+    /// names of the elements still open: the part is not read further.
     pub(crate) fn release(&mut self, budget: &mut MemoryBudget) {
         self.charge.clear(budget);
+        self.names.clear(budget);
         self.buf = Vec::new();
     }
 }
@@ -736,6 +750,50 @@ mod tests {
         let error = reader.next(&mut budget).err().unwrap();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("xl/sharedStrings.xml"));
+    }
+
+    // Spec §10.1: the names of the open elements, which quick-xml keeps to
+    // match the end tags, count in the Memory Budget until they close
+    // (fuzz ods, #523 8.16: 5.5 MB of nested names of 31 KB).
+    #[test]
+    fn the_names_of_the_open_elements_count_in_the_memory_budget() {
+        let name = "a".repeat(30_000);
+        let xml = format!("<{name}><{name}/></{name}>");
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut reader = XmlReader::new(xml.as_bytes(), "content.xml");
+        reader.next(&mut budget).unwrap();
+        reader.next(&mut budget).unwrap();
+        let open = budget.used();
+        reader.next(&mut budget).unwrap();
+        reader.next(&mut budget).unwrap();
+        assert!(
+            open - budget.used() >= 4 * name.len(),
+            "{open} {}",
+            budget.used()
+        );
+        // A part left with open elements gives their names back.
+        let mut reader = XmlReader::new(xml.as_bytes(), "content.xml");
+        let before = budget.used();
+        reader.next(&mut budget).unwrap();
+        reader.release(&mut budget);
+        assert_eq!(budget.used(), before);
+
+        let nested = format!(
+            "{}{}",
+            format!("<{name}>").repeat(40),
+            format!("</{name}>").repeat(40)
+        );
+        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut reader = XmlReader::new(nested.as_bytes(), "content.xml");
+        let error = loop {
+            match reader.next(&mut budget) {
+                Ok(XmlEvent::Eof) => panic!("the names fit"),
+                Ok(_) => {}
+                Err(error) => break error,
+            }
+        };
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("content.xml"));
     }
 
     /// A source that gives `<t>` and then fails with `error`.
