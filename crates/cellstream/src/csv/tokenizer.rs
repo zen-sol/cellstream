@@ -379,7 +379,7 @@ mod tests {
 
     /// The fields of every record of `input`, with `options`.
     fn records(input: &str, options: &CsvOptions) -> Result<Vec<Vec<String>>> {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN)?;
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET)?;
         let mut tokenizer = Tokenizer::new(input.as_bytes(), options)?;
         let mut records = Vec::new();
         while let Some(record) = tokenizer.next_record(&mut budget)? {
@@ -441,7 +441,7 @@ mod tests {
     // the end of the input without a line end.
     #[test]
     fn a_record_gives_the_physical_line_of_each_field() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let input = "sep=,\r\na\r\nb,\"1\r\n2\n3\r4\",\"\",c\r\n\"x\ny\",z";
         let mut tokenizer = Tokenizer::new(input.as_bytes(), &CsvOptions::default()).unwrap();
         let mut lines = Vec::new();
@@ -472,7 +472,7 @@ mod tests {
     // offset.
     #[test]
     fn an_enclosure_never_closed_is_corrupt_where_it_opened() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let input = "a\r\n\"x\ny\",b,\"c\r\nd\r\n";
         let mut tokenizer = Tokenizer::new(input.as_bytes(), &CsvOptions::default()).unwrap();
         assert!(tokenizer.next_record(&mut budget).unwrap().is_some());
@@ -564,7 +564,7 @@ mod tests {
     // physical lines still count it.
     #[test]
     fn a_sep_line_after_the_bom_still_counts_as_a_physical_line() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let input = "\u{FEFF}sep=;\r\na;\"b\r\n";
         let mut tokenizer = Tokenizer::new(input.as_bytes(), &CsvOptions::default()).unwrap();
         let Err(error) = tokenizer.next_record(&mut budget) else {
@@ -581,7 +581,7 @@ mod tests {
     // physical line where the decoder found it.
     #[test]
     fn an_invalid_byte_names_its_record_field_and_line() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let input = b"a\r\n\"b\nc\",d\xFF";
         let mut tokenizer = Tokenizer::new(&input[..], &CsvOptions::default()).unwrap();
         assert!(tokenizer.next_record(&mut budget).unwrap().is_some());
@@ -596,8 +596,8 @@ mod tests {
     // record, is limited by the Memory Budget.
     #[test]
     fn a_record_beyond_the_memory_budget_is_an_error() {
-        let huge_field = "a".repeat(MemoryBudget::MIN + 1);
-        let many_fields = ",".repeat(MemoryBudget::MIN / 4);
+        let huge_field = "a".repeat(crate::MIN_MEMORY_BUDGET + 1);
+        let many_fields = ",".repeat(crate::MIN_MEMORY_BUDGET / 4);
         for input in [format!("\"{huge_field}\""), huge_field, many_fields] {
             let error = records(&input, &CsvOptions::default()).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
@@ -608,7 +608,7 @@ mod tests {
     // does not grow with the records.
     #[test]
     fn the_budget_in_use_does_not_grow_with_the_records() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
         let input = "abcdefgh,ijklmnop\r\n".repeat(1000);
         let mut tokenizer = Tokenizer::new(input.as_bytes(), &CsvOptions::default()).unwrap();
         assert!(tokenizer.next_record(&mut budget).unwrap().is_some());

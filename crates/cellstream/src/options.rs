@@ -3,7 +3,6 @@
 use std::path::PathBuf;
 
 use crate::csv::Encoding;
-use crate::memory::MemoryBudget;
 use crate::{DocumentProperties, Error, ErrorKind, Format, Result};
 
 /// Options to open a Workbook for Streaming Read.
@@ -39,7 +38,7 @@ pub(crate) struct CommonOptions {
 impl Default for CommonOptions {
     fn default() -> Self {
         Self {
-            memory_budget: MemoryBudget::DEFAULT,
+            memory_budget: crate::DEFAULT_MEMORY_BUDGET,
             temp_dir: None,
             format: None,
             csv: CsvOptions::default(),
@@ -482,12 +481,12 @@ mod tests {
     #[test]
     fn defaults() {
         let read = ReadOptions::default();
-        assert_eq!(read.common.memory_budget, MemoryBudget::DEFAULT);
+        assert_eq!(read.common.memory_budget, crate::DEFAULT_MEMORY_BUDGET);
         assert_eq!(read.common.temp_dir, None);
         assert!(!read.raw_dates);
         assert_eq!(read.common.format, None);
         let write = WriteOptions::default();
-        assert_eq!(write.common.memory_budget, MemoryBudget::DEFAULT);
+        assert_eq!(write.common.memory_budget, crate::DEFAULT_MEMORY_BUDGET);
         assert_eq!(write.common.temp_dir, None);
         assert_eq!(write.style_fidelity, StyleFidelity::Approximate);
         assert_eq!(write.properties, DocumentProperties::default());

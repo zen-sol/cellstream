@@ -1313,13 +1313,8 @@ fn duration_text(duration: Duration) -> String {
     let magnitude = micros.unsigned_abs();
     let seconds = magnitude / 1_000_000;
     let mut text = String::from(if micros < 0 { "-PT" } else { "PT" });
-    let _ = write!(
-        text,
-        "{:02}H{:02}M{:02}",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
-    );
+    let (hour, minute, second) = crate::serial::clock(seconds);
+    let _ = write!(text, "{hour:02}H{minute:02}M{second:02}");
     // Below 1,000,000: it fits.
     push_fraction(&mut text, (magnitude % 1_000_000) as u32);
     text.push('S');

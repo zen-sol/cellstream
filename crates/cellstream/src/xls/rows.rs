@@ -17,7 +17,7 @@ use super::sheet::MAX_COLUMN;
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use super::stylesheet::DEFAULT_XF;
-use crate::columns::xlsx_pixels;
+use crate::columns::stored_width_pixels;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer};
@@ -294,7 +294,7 @@ impl SheetRows {
         let pixels = if u16_at(&data, 8) & HIDDEN != 0 {
             0
         } else {
-            xlsx_pixels(f64::from(coldx) / 256.0).unwrap_or(0)
+            stored_width_pixels(f64::from(coldx) / 256.0).unwrap_or(0)
         };
         self.ranges_charge
             .add(budget, WIDTH_ESTIMATE)

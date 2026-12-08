@@ -52,13 +52,8 @@ pub(super) fn value_text(
             }
             let micros = micros.unsigned_abs();
             let seconds = micros / 1_000_000;
-            let _ = write!(
-                out,
-                "{}:{:02}:{:02}",
-                seconds / 3600,
-                seconds / 60 % 60,
-                seconds % 60
-            );
+            let (hour, minute, second) = crate::serial::clock(seconds);
+            let _ = write!(out, "{hour}:{minute:02}:{second:02}");
             // Below a million, so it fits.
             fraction_into((micros % 1_000_000) as u32, out);
         }

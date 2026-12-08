@@ -532,7 +532,7 @@ mod tests {
     use crate::{Date, ErrorKind, ErrorValue, StyleId, Value};
 
     fn budget() -> MemoryBudget {
-        MemoryBudget::new(MemoryBudget::MIN).unwrap()
+        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
     }
 
     fn style(index: u32) -> StyleId {

@@ -693,7 +693,7 @@ mod tests {
 
     fn add(styles: &mut Styles, style: &Style) -> Result<u32> {
         styles.check(style)?;
-        let mut budget = MemoryBudget::new(MemoryBudget::DEFAULT).unwrap();
+        let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
         styles.add(style, &mut budget)?;
         Ok(styles.by_style.last().map_or(0, |s| s.xf))
     }
@@ -914,7 +914,7 @@ mod tests {
         let XfLookup::New(data) = styles.xf(StyleId::DEFAULT, Some(14)) else {
             panic!("expected a new cell format");
         };
-        let mut budget = MemoryBudget::new(MemoryBudget::DEFAULT).unwrap();
+        let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
         let used = budget.used();
         assert_eq!(
             styles

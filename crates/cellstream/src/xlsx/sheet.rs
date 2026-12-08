@@ -9,7 +9,7 @@ use super::package::MAIN_NS;
 use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
 use super::sst::decode_xstring;
-use crate::columns::xlsx_pixels;
+use crate::columns::stored_width_pixels;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
@@ -862,7 +862,7 @@ fn col_range(element: &Element<'_>, at: &Location) -> Result<Option<WidthRange>>
             text.trim()
                 .parse::<f64>()
                 .ok()
-                .and_then(xlsx_pixels)
+                .and_then(stored_width_pixels)
                 .ok_or_else(|| fail(&format!("the width {text:?} cannot be read")))?,
         ),
     };

@@ -261,13 +261,20 @@ impl Spill {
     }
 }
 
+/// A string of 1,000 bytes that names `i`, for the tests of the string
+/// store and cache.
+#[cfg(test)]
+pub(crate) fn long(i: impl std::fmt::Display) -> String {
+    format!("{i:06}{}", "z".repeat(994))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::memory::MemoryBudget;
 
     fn budget() -> MemoryBudget {
-        MemoryBudget::new(MemoryBudget::MIN).unwrap()
+        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
     }
 
     // Spec §10.2: one store for the strings of xlsx and xls, read by index.
@@ -309,13 +316,17 @@ mod tests {
         let mut budget = budget();
         let mut store = StringStore::new(&std::env::temp_dir());
         store.push(&"x".repeat(1000), &mut budget).unwrap();
-        assert!(budget.used() >= 1000 + 8, "used {}", budget.used());
+        assert!(
+            budget.used() >= 1000 + ENTRY_OVERHEAD,
+            "used {}",
+            budget.used()
+        );
         let after_one = budget.used();
         for _ in 0..100 {
             store.push("", &mut budget).unwrap();
         }
         assert!(
-            budget.used() >= after_one + 100 * 8,
+            budget.used() >= after_one + 100 * ENTRY_OVERHEAD,
             "used {}",
             budget.used()
         );
@@ -343,18 +354,17 @@ mod tests {
     // 4 MiB, so reading L costs as much as reading S; the next ones spill.
     #[test]
     fn the_strings_in_ram_stop_at_four_mib() {
-        let mut budget = MemoryBudget::new(MemoryBudget::DEFAULT).unwrap();
+        let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
         let mut store = StringStore::new(&std::env::temp_dir());
         for i in 0..5_000 {
             store.push(&long(i), &mut budget).unwrap();
-            assert!(budget.used() <= 4 << 20, "used {}", budget.used());
+            assert!(
+                budget.used() <= MemoryBudget::STRINGS_CAP,
+                "used {}",
+                budget.used()
+            );
         }
         assert_eq!(store.get(4_999, &mut budget).unwrap(), long(4_999));
-    }
-
-    /// A string of 1,000 bytes that names `i`.
-    fn long(i: usize) -> String {
-        format!("{i:06}{}", "z".repeat(994))
     }
 
     // Spec §10.2: past half of the budget the strings go to a temporary file

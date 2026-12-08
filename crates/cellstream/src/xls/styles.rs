@@ -663,7 +663,7 @@ mod tests {
     use crate::{Border, Borders};
 
     fn budget() -> MemoryBudget {
-        MemoryBudget::new(MemoryBudget::MIN).unwrap()
+        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
     }
 
     fn add(styles: &mut Styles, style: &Style) -> Result<u16> {

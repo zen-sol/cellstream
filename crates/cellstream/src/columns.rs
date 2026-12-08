@@ -12,6 +12,19 @@ use crate::{Error, ErrorKind, Location, Result};
 /// [`ErrorKind::InvalidValue`] for a width that is not a number from 0 to
 /// 255; [`ErrorKind::Usage`] for a column given twice.
 pub(crate) fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
+    // The first index that repeats an earlier column, by sorting (column,
+    // index) pairs: O(n log n) on the 16,384 columns of a grid.
+    let mut sorted: Vec<(u16, usize)> = widths
+        .iter()
+        .enumerate()
+        .map(|(i, &(column, _))| (column, i))
+        .collect();
+    sorted.sort_unstable();
+    let repeat = sorted
+        .windows(2)
+        .filter(|pair| pair[0].0 == pair[1].0)
+        .map(|pair| pair[1].1)
+        .min();
     for (i, &(column, width)) in widths.iter().enumerate() {
         let at = Location::default().with_column(column);
         if column > grid.last_column {
@@ -28,7 +41,7 @@ pub(crate) fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
             )
             .with_location(at));
         }
-        if widths[..i].iter().any(|&(other, _)| other == column) {
+        if repeat == Some(i) {
             return Err(Error::new(ErrorKind::Usage, "column width given twice").with_location(at));
         }
     }
@@ -38,14 +51,24 @@ pub(crate) fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
 /// The width of the columns no writer writes: 8.43 characters, 64 px.
 pub(crate) const DEFAULT_PIXELS: u16 = 64;
 
+/// The Maximum Digit Width of the default font, in pixels (spec §5.4).
+const DIGIT_PIXELS: f64 = 7.0;
+
+/// The padding of a column from 1 character up, in pixels (spec §5.4).
+const PADDING_PIXELS: f64 = 5.0;
+
+/// The pixels of a column 1 character wide, below which a width has no
+/// padding (spec §5.4).
+const ONE_CHARACTER_PIXELS: f64 = DIGIT_PIXELS + PADDING_PIXELS;
+
 /// Spec §5.4: pixels of a width in characters, with a Maximum Digit Width
 /// of 7 px: `round(chars × 7) + 5` from 1 character, `round(chars × 12)`
 /// below.
 pub(crate) fn pixels(chars: f64) -> u16 {
     let px = if chars >= 1.0 {
-        (chars * 7.0).round() + 5.0
+        (chars * DIGIT_PIXELS).round() + PADDING_PIXELS
     } else {
-        (chars * 12.0).round()
+        (chars * ONE_CHARACTER_PIXELS).round()
     };
     #[expect(
         clippy::cast_possible_truncation,
@@ -64,21 +87,23 @@ pub(crate) const MAX_PIXELS: u16 = 1790;
 /// [`pixels`]: `(px - 5) / 7` from 12 px, `px / 12` below.
 pub(crate) fn characters(pixels: u16) -> f64 {
     let pixels = f64::from(pixels);
-    if pixels >= 12.0 {
-        (pixels - 5.0) / 7.0
+    if pixels >= ONE_CHARACTER_PIXELS {
+        (pixels - PADDING_PIXELS) / DIGIT_PIXELS
     } else {
-        pixels / 12.0
+        pixels / ONE_CHARACTER_PIXELS
     }
 }
 
-/// The pixels of an xlsx `width` ([ECMA-376-1] §18.3.1.13, MDW 7 px):
+/// The pixels of a width as xlsx stores it, and xls in 1/256 of a
+/// character ([ECMA-376-1] §18.3.1.13, MDW 7 px):
 /// `trunc(((256 × width + trunc(128 / 7)) / 256) × 7)`, at most
 /// [`MAX_PIXELS`]; `None` for a width that is negative or not finite.
-pub(crate) fn xlsx_pixels(width: f64) -> Option<u16> {
+pub(crate) fn stored_width_pixels(width: f64) -> Option<u16> {
     if !width.is_finite() || width < 0.0 {
         return None;
     }
-    let pixels = ((256.0 * width + 18.0) / 256.0 * 7.0).trunc();
+    let half_digit = (128.0 / DIGIT_PIXELS).trunc();
+    let pixels = ((256.0 * width + half_digit) / 256.0 * DIGIT_PIXELS).trunc();
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -131,14 +156,14 @@ mod tests {
             (100.710_937_5, 705, 100.0),
             (255.710_937_5, 1790, 255.0),
         ] {
-            assert_eq!(xlsx_pixels(width), Some(pixels), "{width}");
+            assert_eq!(stored_width_pixels(width), Some(pixels), "{width}");
             let chars = characters(pixels);
             assert!((chars - shown).abs() < 0.005, "{width}: {chars}");
         }
         // Past 255 characters the width stops at 255 (spec §9.1).
-        assert_eq!(xlsx_pixels(300.0), Some(MAX_PIXELS));
-        assert_eq!(xlsx_pixels(-1.0), None);
-        assert_eq!(xlsx_pixels(f64::NAN), None);
+        assert_eq!(stored_width_pixels(300.0), Some(MAX_PIXELS));
+        assert_eq!(stored_width_pixels(-1.0), None);
+        assert_eq!(stored_width_pixels(f64::NAN), None);
     }
 
     #[test]
@@ -162,5 +187,23 @@ mod tests {
         assert_eq!(kind(&[(0, -1.0)]), ErrorKind::InvalidValue);
         assert_eq!(kind(&[(0, f64::NAN)]), ErrorKind::InvalidValue);
         assert_eq!(kind(&[(0, 1.0), (0, 2.0)]), ErrorKind::Usage);
+    }
+
+    // Spec §5.4: the widths are checked in the order given, so the first
+    // wrong one is the error, and a repeat is wrong where it comes again.
+    #[test]
+    fn the_first_wrong_width_in_order_is_the_error() {
+        let error = |widths: &[(u16, f64)]| {
+            let error = check_widths(widths, GRID).unwrap_err();
+            (error.kind(), error.location().column())
+        };
+        let widths: Vec<(u16, f64)> = (0..2_000).rev().map(|c| (c, 1.0)).collect();
+        check_widths(&widths, GRID).unwrap();
+        let repeated = [(9, 1.0), (4, 1.0), (7, 1.0), (4, 2.0), (9, -1.0)];
+        assert_eq!(error(&repeated), (ErrorKind::Usage, Some(4)));
+        let wrong_first = [(9, 1.0), (4, 1.0), (7, -1.0), (4, 2.0), (9, 2.0)];
+        assert_eq!(error(&wrong_first), (ErrorKind::InvalidValue, Some(7)));
+        let both = [(3, 1.0), (3, -1.0)];
+        assert_eq!(error(&both), (ErrorKind::InvalidValue, Some(3)));
     }
 }

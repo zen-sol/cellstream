@@ -22,12 +22,6 @@ pub(crate) struct MemoryBudget {
 }
 
 impl MemoryBudget {
-    /// [`DEFAULT_MEMORY_BUDGET`].
-    pub(crate) const DEFAULT: usize = DEFAULT_MEMORY_BUDGET;
-
-    /// [`MIN_MEMORY_BUDGET`].
-    pub(crate) const MIN: usize = MIN_MEMORY_BUDGET;
-
     /// The most the string store of a Reader or the deduplication cache of
     /// a Writer holds on its own, whatever the budget (spec §10.2).
     pub(crate) const STRINGS_CAP: usize = 4 * 1024 * 1024;
@@ -36,9 +30,9 @@ impl MemoryBudget {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`] if `limit` is below [`Self::MIN`].
+    /// [`ErrorKind::Usage`] if `limit` is below [`MIN_MEMORY_BUDGET`].
     pub(crate) fn new(limit: usize) -> Result<Self> {
-        if limit < Self::MIN {
+        if limit < MIN_MEMORY_BUDGET {
             return Err(Error::new(
                 ErrorKind::Usage,
                 format!("memory budget of {limit} bytes is below the minimum of 1 MiB"),
@@ -209,7 +203,7 @@ mod tests {
     // Spec §10.1: a charge holds what it added and gives it back.
     #[test]
     fn a_charge_gives_back_what_it_holds() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
         let mut charge = Charge::default();
         charge.add(&mut budget, 100).unwrap();
         charge.add(&mut budget, 50).unwrap();
@@ -218,7 +212,7 @@ mod tests {
         charge.give_back(&mut budget, 1000);
         assert_eq!((charge.bytes(), budget.used()), (0, 0));
         charge.add(&mut budget, 10).unwrap();
-        let error = charge.add(&mut budget, MemoryBudget::MIN).unwrap_err();
+        let error = charge.add(&mut budget, MIN_MEMORY_BUDGET).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(charge.bytes(), 10);
         charge.clear(&mut budget);
@@ -228,7 +222,7 @@ mod tests {
     // Spec §10.1: a buffer grows by doubling, as accounted.
     #[test]
     fn a_charged_buffer_doubles() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
         let mut charge = Charge::default();
         let mut buffer = String::new();
         charge.push_str(&mut buffer, "abc", &mut budget).unwrap();
@@ -244,20 +238,20 @@ mod tests {
 
     #[test]
     fn below_one_mib_is_a_usage_error() {
-        let error = MemoryBudget::new(MemoryBudget::MIN - 1).unwrap_err();
+        let error = MemoryBudget::new(MIN_MEMORY_BUDGET - 1).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Usage);
-        assert!(MemoryBudget::new(MemoryBudget::MIN).is_ok());
+        assert!(MemoryBudget::new(MIN_MEMORY_BUDGET).is_ok());
     }
 
     #[test]
     fn default_is_64_mib() {
-        assert_eq!(MemoryBudget::DEFAULT, 67_108_864);
+        assert_eq!(DEFAULT_MEMORY_BUDGET, 67_108_864);
     }
 
     #[test]
     fn reserve_up_to_the_limit() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
-        budget.reserve(MemoryBudget::MIN - 10).unwrap();
+        let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
+        budget.reserve(MIN_MEMORY_BUDGET - 10).unwrap();
         budget.reserve(10).unwrap();
         assert_eq!(budget.used(), budget.limit());
         let error = budget.reserve(1).unwrap_err();
@@ -267,7 +261,7 @@ mod tests {
 
     #[test]
     fn try_reserve_leaves_nothing_on_failure() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
+        let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
         assert!(budget.try_reserve(100));
         assert!(!budget.try_reserve(usize::MAX));
         assert_eq!(budget.used(), 100);
@@ -275,10 +269,10 @@ mod tests {
 
     #[test]
     fn release_frees_room() {
-        let mut budget = MemoryBudget::new(MemoryBudget::MIN).unwrap();
-        budget.reserve(MemoryBudget::MIN).unwrap();
-        budget.release(MemoryBudget::MIN / 2);
-        assert_eq!(budget.used(), MemoryBudget::MIN / 2);
-        budget.reserve(MemoryBudget::MIN / 2).unwrap();
+        let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
+        budget.reserve(MIN_MEMORY_BUDGET).unwrap();
+        budget.release(MIN_MEMORY_BUDGET / 2);
+        assert_eq!(budget.used(), MIN_MEMORY_BUDGET / 2);
+        budget.reserve(MIN_MEMORY_BUDGET / 2).unwrap();
     }
 }

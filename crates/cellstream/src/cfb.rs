@@ -1557,7 +1557,7 @@ mod reader_tests {
     use crate::memory::MemoryBudget;
 
     fn budget() -> MemoryBudget {
-        MemoryBudget::new(MemoryBudget::MIN).unwrap()
+        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
     }
 
     fn written(streams: &[(&str, u64)]) -> Vec<u8> {

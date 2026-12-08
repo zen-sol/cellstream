@@ -227,12 +227,8 @@ impl Timestamp {
         let days = self.seconds.div_euclid(crate::serial::SECONDS_PER_DAY);
         let of_day = self.seconds.rem_euclid(crate::serial::SECONDS_PER_DAY);
         let (year, month, day) = crate::serial::civil_from_days(days);
-        format!(
-            "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
-            of_day / 3600,
-            of_day / 60 % 60,
-            of_day % 60
-        )
+        let (hour, minute, second) = crate::serial::clock(of_day);
+        format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
     }
 }
 
