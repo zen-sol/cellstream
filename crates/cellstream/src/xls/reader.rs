@@ -1,8 +1,10 @@
 //! Streaming Read of xls: the Globals Substream and the choice of a Sheet
 //! ([MS-XLS] 2.1.7.20.3; spec §9.2).
 
+use std::cell::Cell;
 use std::fmt;
 use std::io::{Read, Seek};
+use std::marker::PhantomData;
 
 use super::container::{WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
 use super::formula::FormulaContext;
@@ -87,6 +89,8 @@ pub struct Reader<R> {
     poisoned: Poison,
     /// What the Formulas point to (spec §9.2).
     formulas: FormulaContext,
+    /// Send but not Sync (spec §4.3).
+    _not_sync: PhantomData<Cell<()>>,
 }
 
 impl<R> fmt::Debug for Reader<R> {
@@ -202,6 +206,7 @@ impl<R: Read + Seek> Reader<R> {
             properties: None,
             poisoned: Poison::default(),
             formulas: FormulaContext::new(names, links),
+            _not_sync: PhantomData,
         })
     }
 

@@ -1,8 +1,10 @@
 //! Streaming Read of xlsx: the OPC package, the Workbook part and its
 //! relationships ([ECMA-376-1] §12.3.23, [ECMA-376-2] §6.5; spec §9.1).
 
+use std::cell::Cell;
 use std::fmt;
 use std::io::{BufReader, Read, Seek};
+use std::marker::PhantomData;
 
 use super::core::CORE;
 use super::corrupt;
@@ -115,6 +117,8 @@ pub struct Reader<R> {
     row: RowBuffer,
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Poison,
+    /// Send but not Sync (spec §4.3).
+    _not_sync: PhantomData<Cell<()>>,
 }
 
 impl<R> fmt::Debug for Reader<R> {
@@ -217,6 +221,7 @@ impl<R: Read + Seek> Reader<R> {
             sheet: None,
             row: RowBuffer::default(),
             poisoned: Poison::default(),
+            _not_sync: PhantomData,
         })
     }
 

@@ -102,3 +102,40 @@ fn default_style_has_no_attribute() {
 fn timestamps_order_in_time() {
     assert!(Timestamp::from_unix_seconds(0) < Timestamp::from_unix_seconds(1));
 }
+
+/// Compiles only if `T` is not `Sync`: for a `Sync` type both impls apply
+/// and the call is ambiguous.
+trait AmbiguousIfSync<A> {
+    fn check() {}
+}
+impl<T: ?Sized> AmbiguousIfSync<()> for T {}
+impl<T: ?Sized + Sync> AmbiguousIfSync<u8> for T {}
+
+fn assert_send<T: Send>() {}
+
+macro_rules! send_not_sync {
+    ($($t:ty),*) => {$(
+        assert_send::<$t>();
+        <$t as AmbiguousIfSync<_>>::check();
+    )*};
+}
+
+// The source and the sink are Sync: not being Sync comes from the type.
+#[test]
+fn readers_and_writers_are_send_but_not_sync() {
+    use cellstream::{Reader, Writer, csv, ods, xls, xlsx};
+    type Source = std::io::Cursor<Vec<u8>>;
+    type Sink = Vec<u8>;
+    send_not_sync!(
+        Reader<Source>,
+        csv::Reader<Source>,
+        xlsx::Reader<Source>,
+        xls::Reader<Source>,
+        ods::Reader<Source>,
+        Writer<Sink>,
+        csv::Writer<Sink>,
+        xlsx::Writer<Sink>,
+        xls::Writer<Sink>,
+        ods::Writer<Sink>
+    );
+}
