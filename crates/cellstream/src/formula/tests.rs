@@ -1195,6 +1195,17 @@ fn from_ods_intro_and_line_feeds() {
     assert_eq!(from_ods("=1+\n2"), "=1+\r\n2");
 }
 
+// Spec §9.3, Part 4 §5.14: TAB and CR are whitespace too; between tokens a
+// TAB is a space and a lone CR is CR LF, inside a string they stay.
+#[test]
+fn from_ods_tabs_and_carriage_returns_between_tokens() {
+    assert_eq!(from_ods("=1+\t2"), "=1+ 2");
+    assert_eq!(from_ods("=1+\r2"), "=1+\r\n2");
+    assert_eq!(from_ods("=1+\r\n2"), "=1+\r\n2");
+    assert_eq!(from_ods("=SUM(\t[.A1]\r)"), "=SUM( A1\r\n)");
+    assert_eq!(from_ods("=\"a\tb\"&\t1"), "=\"a\tb\"& 1");
+}
+
 // Spec §9.3: the references between brackets lose them, `;` is `,`.
 #[test]
 fn from_ods_references_on_the_same_sheet() {

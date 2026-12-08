@@ -80,7 +80,14 @@ impl Translator<'_> {
     fn token(&mut self, c: char) -> Option<Previous> {
         match c {
             ' ' | '\t' | '\n' | '\r' => {
-                self.copy(1);
+                // Part 4 §5.14 whitespace in the only forms of an xlsx `<f>`,
+                // spaces and CR LF; `from_ods` adds the CR before a LF.
+                match c {
+                    '\t' => self.out.push(' '),
+                    '\r' if !self.rest[1..].starts_with('\n') => self.out.push_str("\r\n"),
+                    _ => self.out.push(c),
+                }
+                self.skip(1);
                 return Some(
                     match std::mem::replace(&mut self.previous, Previous::Other) {
                         // Part 4 §5.14: no whitespace between a function name
