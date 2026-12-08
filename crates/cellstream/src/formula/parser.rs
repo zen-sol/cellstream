@@ -993,7 +993,7 @@ fn push(left: Expr, op: InfixOp, right: Expr) -> Expr {
 }
 
 /// The name a call keeps (spec §5.2): a known function in uppercase, a future
-/// function without the prefix its table entry gives it; any other valid name
+/// function without its `_xlfn.`, `_xlws.` or both; any other valid name
 /// as written. `None` if `word` cannot name a function.
 pub(super) fn function_name(word: &str) -> Option<String> {
     let upper = word.to_ascii_uppercase();
@@ -1001,15 +1001,12 @@ pub(super) fn function_name(word: &str) -> Option<String> {
     if contains(functions::FUNCTIONS, &upper) || contains(functions::COMMANDS, bare) {
         return Some(upper);
     }
-    let (prefix, name) = if let Some(name) = upper.strip_prefix("_XLFN._XLWS.") {
-        (Prefix::XlfnXlws, name)
-    } else if let Some(name) = upper.strip_prefix("_XLFN.") {
-        (Prefix::Xlfn, name)
-    } else {
-        (Prefix::None, upper.as_str())
-    };
+    // Any of `_xlfn.`, `_xlws.`, `_xlfn._xlws.` comes off a function the table
+    // gives a prefix, whichever it gives (spec §5.2, #523 8.17 R21).
+    let name = upper.strip_prefix("_XLFN.").unwrap_or(&upper);
+    let name = name.strip_prefix("_XLWS.").unwrap_or(name);
     if let Some(&(_, table_prefix)) = super::future_function(name)
-        && (prefix == Prefix::None || prefix == table_prefix)
+        && (name.len() == upper.len() || table_prefix != Prefix::None)
     {
         return Some(name.to_owned());
     }
