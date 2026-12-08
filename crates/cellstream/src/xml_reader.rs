@@ -1,4 +1,4 @@
-//! The pull reader of the XML parts of xlsx (and later ods), over
+//! The pull reader of the XML parts of xlsx and ods, over
 //! `quick-xml` (spec §4.6, §9.1).
 //!
 //! Elements and attributes are matched by namespace URI and local name,
