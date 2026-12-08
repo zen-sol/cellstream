@@ -1361,6 +1361,14 @@ pub(super) mod tests {
         );
         assert_eq!(rejects("=ABS()").kind(), ErrorKind::InvalidValue);
         assert_eq!(rejects("=ABS(1,2)").kind(), ErrorKind::LimitExceeded);
+        // Spec §5.2 (#523 8.17 R23): the 255 arguments of every File Format
+        // come before the 40 pending operands of xls.
+        let udf = rejects(&format!("=MyFunction({})", vec!["1"; 256].join(",")));
+        assert_eq!(udf.kind(), ErrorKind::LimitExceeded);
+        assert!(
+            udf.to_string().contains("more than the 255 arguments"),
+            "{udf}"
+        );
     }
 
     // [MS-XLS] 2.5.198.104 `if-expression`: PtgAttrIf with the bytes of the

@@ -834,6 +834,20 @@ fn xlsx_long_text_constants() {
 
 // ---- the ods text (spec §9.3) ----
 
+// Spec §5.2 (#523 8.17 R23): the 255 arguments of Excel in every File
+// Format, not only in xlsx.
+#[test]
+fn ods_refuses_more_than_255_arguments() {
+    let call = |n: usize| format!("=SUM({})", vec!["1"; n].join(","));
+    assert!(super::ods_text(&call(255)).is_ok());
+    assert_eq!(
+        super::ods_text(&call(256))
+            .map(|_| ())
+            .map_err(|e| e.kind()),
+        Err(ErrorKind::LimitExceeded)
+    );
+}
+
 fn ods(text: &str) -> String {
     match super::ods_text(text) {
         Ok(formula) => formula.text,
