@@ -1624,6 +1624,10 @@ pub(super) mod tests {
             rejects(&format!("=\"{}\"", "x".repeat(256))).kind(),
             ErrorKind::LimitExceeded
         );
+        // #523 8.17 R22: a `_xlfn._LONGTEXT` the user writes is its constant.
+        assert_eq!(rgce("=_xlfn._LONGTEXT(\"a\",\"b\")"), rgce("=\"ab\""));
+        let long = format!("=_xlfn._LONGTEXT(\"{}\",\"x\")", "x".repeat(255));
+        assert_eq!(rejects(&long).kind(), ErrorKind::LimitExceeded);
         assert_eq!(rejects("=[1]Sheet1!A1").kind(), ErrorKind::InvalidValue);
         assert_eq!(rejects("=1 +").kind(), ErrorKind::InvalidValue);
     }
