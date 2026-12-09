@@ -610,10 +610,10 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
             }
             Node::TextContent => out.push('@'),
             // An empty symbol is the default of the language (user
-            // decision, 6.8); `[$...]` ends a symbol at `-` or `]`. Its
+            // decision, 6.8), one of spaces is a symbol (8.17e); `[$...]` ends a symbol at `-` or `]`. Its
             // language is its own, or else the style's.
             Node::Currency(text_of_symbol, language) => {
-                if text_of_symbol.trim().is_empty() || text_of_symbol.contains(['-', ']']) {
+                if text_of_symbol.is_empty() || text_of_symbol.contains(['-', ']']) {
                     return None;
                 }
                 symbol = true;
@@ -1241,7 +1241,8 @@ mod tests {
 
     /// A currency symbol is `[$symbol]` (ODF 1.4 Part 3 §16.29.9); an
     /// empty one, the default symbol of the language, gives `General`
-    /// (user decision, 6.8), as a symbol that `[$...]` cannot hold does.
+    /// (user decision, 6.8), as a symbol that `[$...]` cannot hold does;
+    /// one of spaces only is a symbol (user decision, 8.17e).
     #[test]
     fn currency_symbols() {
         let number = r#"<number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/>"#;
@@ -1253,7 +1254,11 @@ mod tests {
             ("<number:currency-symbol/>", "General"),
             (
                 "<number:currency-symbol> </number:currency-symbol>",
-                "General",
+                "[$ ]#,##0.00",
+            ),
+            (
+                r#"<number:currency-symbol number:language="it" number:country="IT">  </number:currency-symbol>"#,
+                "[$  -410]#,##0.00",
             ),
             (
                 "<number:currency-symbol>US-$</number:currency-symbol>",
