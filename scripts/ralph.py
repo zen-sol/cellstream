@@ -12,8 +12,9 @@ missing next prompt, on a failed session and after N sessions (default 5).
 Before each session it reads the usage of the plan from the
 `rate_limit_event` of a tiny probe session: when the 5-hour or the weekly
 window is at LIMIT or more, it waits until that window resets, then asks
-again. A session already running is never stopped: it finishes its
-sub-part. Each session's events go to .ralph/log/.
+again. A session already running is never stopped, but the plan can cut
+it off at 100%: then its prompt runs again in a new session after the
+reset. Each session's events go to .ralph/log/.
 """
 
 import argparse
@@ -104,7 +105,7 @@ def wait_for_quota(limit):
 
 
 def session(prompt, number):
-    """Runs one session on `prompt`; True when it ended without error."""
+    """Runs one session on `prompt`; (ended without error, hit the usage limit)."""
     os.makedirs(LOG, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     log = os.path.join(LOG, f"{stamp}-{number}.jsonl")
@@ -126,14 +127,17 @@ def session(prompt, number):
             cwd=ROOT,
         )
         ok = False
+        limited = False
         for line in process.stdout:
             file.write(line)
             file.flush()
             for event in events([line]):
                 ok = show(event, ok)
+                if event.get("type") == "rate_limit_event":
+                    limited |= event["rate_limit_info"].get("status") == "rejected"
         process.wait()
     print(f"ralph: log {log}", flush=True)
-    return ok and process.returncode == 0
+    return ok and process.returncode == 0, limited
 
 
 def show(event, ok):
@@ -178,7 +182,15 @@ def main():
         wait_for_quota(args.limit)
         os.remove(NEXT)
         print(f"ralph: session {number} of {args.max}: {prompt.splitlines()[0]}", flush=True)
-        if not session(prompt, number):
+        ok, limited = session(prompt, number)
+        if limited and not os.path.exists(NEXT):
+            # Cut off by the plan, not failed: the same prompt runs again after the
+            # reset, and its status.py shows a branch the session left half done.
+            with open(NEXT, "w", encoding="utf8") as file:
+                file.write(prompt + "\n")
+            print("ralph: the session hit the usage limit, its prompt runs again", flush=True)
+            continue
+        if not ok:
             # A STOP the session wrote says more than this one.
             if not os.path.exists(NEXT):
                 with open(NEXT, "w", encoding="utf8") as file:
