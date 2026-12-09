@@ -153,24 +153,29 @@ fn section_style(parts: &[Token], name: &str, maps: &str) -> std::result::Result
     let mut out = String::new();
     push_color(&mut out, parts);
     let mut text = String::new();
-    let number = parts.iter().position(is_number).map(|first| {
-        let mut end = parts.iter().rposition(is_number).unwrap_or(first) + 1;
-        // Excel puts the text after an integer without decimals inside the
-        // number, at position 0.
-        let integer = !parts[first..end].iter().any(|p| {
-            matches!(
-                p,
-                Token::Dot | Token::Slash | Token::General | Token::Exponent(_)
-            )
+    // A text style has no number, and its `/` is text.
+    let number = parts
+        .iter()
+        .position(is_number)
+        .filter(|_| !text_style)
+        .map(|first| {
+            let mut end = parts.iter().rposition(is_number).unwrap_or(first) + 1;
+            // Excel puts the text after an integer without decimals inside the
+            // number, at position 0.
+            let integer = !parts[first..end].iter().any(|p| {
+                matches!(
+                    p,
+                    Token::Dot | Token::Slash | Token::General | Token::Exponent(_)
+                )
+            });
+            if integer {
+                end += parts[end..]
+                    .iter()
+                    .take_while(|p| matches!(p, Token::Literal(_)))
+                    .count();
+            }
+            first..end
         });
-        if integer {
-            end += parts[end..]
-                .iter()
-                .take_while(|p| matches!(p, Token::Literal(_)))
-                .count();
-        }
-        first..end
-    });
     for (i, part) in parts.iter().enumerate() {
         match number.clone() {
             Some(number) if i == number.start => {
@@ -876,6 +881,11 @@ mod tests {
             (
                 r#"@" suffix""#,
                 "<number:text-content/><number:text> suffix</number:text>",
+            ),
+            // Outside a fraction `/` is text (user decision, 8.17e).
+            (
+                "@ / @",
+                "<number:text-content/><number:text> / </number:text><number:text-content/>",
             ),
         ] {
             assert_eq!(n1(format), style(body), "{format}");

@@ -452,7 +452,7 @@ fn classify(tokens: &[Token]) -> std::result::Result<Section, String> {
     let kind = if content.is_empty() {
         Kind::Empty
     } else if has(|t| *t == Token::At) {
-        if has(|t| !matches!(t, Token::At | Token::AmPm { .. })) {
+        if has(|t| !matches!(t, Token::At | Token::AmPm { .. } | Token::Slash)) {
             return Err("@ is mixed with number or date parts".into());
         }
         Kind::Text
@@ -906,6 +906,15 @@ mod tests {
     #[test]
     fn tolerances_beyond_the_abnf_are_valid() {
         for format in ["0;0;0;[Red]@", "#,##0 ?/?"] {
+            valid(format);
+        }
+    }
+
+    // ECMA-376 Part 1 §18.8.31 shows `/` unquoted, and outside a fraction
+    // it is text (user decision, 8.17e).
+    #[test]
+    fn a_slash_is_text_in_a_text_section() {
+        for format in ["@/", "0;0;0;@ / @"] {
             valid(format);
         }
     }
