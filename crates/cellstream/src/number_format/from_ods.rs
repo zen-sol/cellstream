@@ -585,14 +585,14 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
         if opening.percentage {
             let mut pieces = text.split('%').map(str::to_owned).peekable();
             while let Some(mut piece) = pieces.next() {
-                push_quoted_literal(out, &mut piece);
+                push_quoted_literal(out, &mut piece, false);
                 if pieces.peek().is_some() {
                     out.push('%');
                 }
             }
             text.clear();
         } else {
-            push_quoted_literal(out, text);
+            push_quoted_literal(out, text, !units.is_empty());
         }
     };
     for node in nodes {
@@ -735,11 +735,11 @@ fn push_digits(out: &mut String, digits: &Digits) {
                 .map(|(_, content)| content.as_str())
                 .collect::<String>();
             if *decimal_places > 0 {
-                push_quoted_literal(out, &mut last);
+                push_quoted_literal(out, &mut last, false);
             }
             push_decimals(out, *decimal_places, *min_decimal_places);
             out.push_str(&",".repeat(*scale));
-            push_quoted_literal(out, &mut last);
+            push_quoted_literal(out, &mut last, false);
         }
         Digits::Scientific {
             decimal_places,
@@ -799,9 +799,10 @@ const BARE: &str = "$-+/():!^&'~{}<>= ";
 /// Appends `text` in its canonical form and empties it (user decision,
 /// 6.8): bare if all its characters are [`BARE`], after `\` if it is one
 /// character, quoted otherwise; with a `"`, which quotes cannot hold,
-/// each character after `\`.
-fn push_quoted_literal(out: &mut String, text: &mut String) {
-    if text.chars().all(|c| BARE.contains(c)) {
+/// each character after `\`. Outside a `date` section `/` is not bare,
+/// since it would make a fraction (user decision, 8.17e).
+fn push_quoted_literal(out: &mut String, text: &mut String, date: bool) {
+    if text.chars().all(|c| BARE.contains(c) && (date || c != '/')) {
         out.push_str(text);
     } else if text.chars().count() == 1 || text.contains('"') {
         for c in text.chars() {
@@ -835,7 +836,7 @@ fn push_integer(out: &mut String, min: usize, grouping: bool, embedded: &[(usize
             .filter(|(position, _)| *position == len - i)
             .map(|(_, content)| content.as_str())
             .collect();
-        push_quoted_literal(out, &mut text);
+        push_quoted_literal(out, &mut text, false);
         out.push(if i < len - min { '#' } else { '0' });
     }
 }
@@ -971,6 +972,10 @@ mod tests {
             ("- (", "- (0.00"),
             ("0", r"\00.00"),
             ("a\"b", r#"\a\"\b0.00"#),
+            // Outside a fraction `/` is quoted, outside the dates too
+            // (user decision, 8.17e).
+            ("/", r"\/0.00"),
+            ("1/", r#""1/"0.00"#),
         ] {
             assert_eq!(
                 format_of(&format!(
@@ -1021,6 +1026,12 @@ mod tests {
                     r#"<number:number {integer}><number:embedded-text number:position="2">x</number:embedded-text></number:number>"#
                 ),
                 r"#\x#0",
+            ),
+            (
+                format!(
+                    r#"<number:number {integer}><number:embedded-text number:position="1">/</number:embedded-text></number:number>"#
+                ),
+                r"#\/0",
             ),
             (
                 r#"<number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1"><number:embedded-text number:position="0">x</number:embedded-text></number:number>"#.to_owned(),
@@ -1213,6 +1224,10 @@ mod tests {
                 r#"@" suffix""#,
             ),
             ("<number:text>zero</number:text>", r#""zero""#),
+            (
+                "<number:text-content/><number:text> / </number:text>",
+                r#"@" / ""#,
+            ),
         ] {
             assert_eq!(
                 format_of(&format!(
