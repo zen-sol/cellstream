@@ -8,7 +8,7 @@ use super::lcids::LANGUAGE_TAGS;
 use super::{COLORS, DEFAULT_CONDITIONS, MAX_COUNT, OPERATORS, is_minute};
 use crate::Result;
 use crate::memory::{Charge, MemoryBudget};
-use crate::ods::{FO_NS, LOEXT_NS, NUMBER_NS, STYLE_NS};
+use crate::ods::{FO_NS, LOEXT_NS, NUMBER_NS, STYLE_NS, open_formula};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 
 /// The data styles of an ods by name, as the reader meets them in
@@ -217,7 +217,11 @@ fn children<B: BufRead>(
                 if depth == 0 && element.is(STYLE_NS, "map") {
                     let condition = element.attribute(Some(STYLE_NS), "condition")?;
                     let apply = element.attribute(Some(STYLE_NS), "apply-style-name")?;
-                    let condition = condition.unwrap_or_default().into_owned();
+                    // In another syntax the condition is empty, which
+                    // `condition_of` refuses.
+                    let condition = condition
+                        .and_then(|condition| Some(open_formula(&element, &condition)?.to_owned()))
+                        .unwrap_or_default();
                     let apply = apply.unwrap_or_default().into_owned();
                     held.add(budget, 2 * size_of::<Map>() + condition.len() + apply.len())?;
                     maps.push((condition, apply));
@@ -509,7 +513,8 @@ fn lcid_of(element: &Element<'_>) -> Result<Option<u16>> {
 /// The condition of a Number Format (`>=0`) for `condition`, the
 /// `style:condition` of a `style:map` (ODF 1.4 Part 3 §19.472): `value()`,
 /// an operator and a number that [MS-XLS] 2.4.126 `NFPartCondNum` holds;
-/// `!=` is `<>`. `None` for any other condition.
+/// `!=` is `<>`. `None` for any other condition. A prefix bound to
+/// OpenFormula is already off (spec §5.3.1).
 fn condition_of(condition: &str) -> Option<String> {
     let condition: String = condition.chars().filter(|c| !c.is_whitespace()).collect();
     let rest = condition.strip_prefix("value()")?;
@@ -1537,6 +1542,31 @@ mod tests {
             ),
             r"[<>1.5]\x;\y"
         );
+        // A prefix counts if it is bound to OpenFormula, as in a Formula
+        // (spec §5.3.1, user decision in 8.17e).
+        let of = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
+        for (declaration, condition, format) in [
+            (
+                format!(r#"xmlns:of="{of}""#),
+                "of:value() != 1.5",
+                r"[<>1.5]\x;\y",
+            ),
+            (format!(r#"xmlns:o="{of}""#), "o:value()>=0", r"\x;\y"),
+            (String::new(), "of:value()>=0", "General"),
+            (
+                r#"xmlns:msoxl="urn:x""#.to_owned(),
+                "msoxl:value()>=0",
+                "General",
+            ),
+        ] {
+            assert_eq!(
+                format_of(&format!(
+                    r#"<number:text-style style:name="NP0"><number:text>x</number:text></number:text-style><number:number-style style:name="N" {declaration}><number:text>y</number:text><style:map style:condition="{condition}" style:apply-style-name="NP0"/></number:number-style>"#
+                )),
+                format,
+                "{condition}"
+            );
+        }
     }
 
     /// The rows `lang-it-date`, `lang-us-date`, `lang-de-day`,

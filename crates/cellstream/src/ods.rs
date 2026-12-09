@@ -11,6 +11,7 @@ mod styles;
 mod writer;
 
 pub use self::reader::Reader;
+pub(crate) use self::sheet::open_formula;
 pub use self::writer::Writer;
 use crate::{Error, ErrorKind, Location};
 
