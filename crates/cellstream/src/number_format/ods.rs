@@ -290,6 +290,11 @@ fn date_style(
                 push_fill(&mut out, *c);
                 continue;
             }
+            // A date-style has no currency symbol: it is text.
+            Token::Locale(locale) => {
+                text.push_str(symbol_of(locale));
+                continue;
+            }
             _ => {
                 text.push_str(shown(part)?);
                 continue;
@@ -1218,6 +1223,14 @@ mod tests {
                 date(
                     r#" number:language="ja" number:country="JP""#,
                     r#"<number:year number:style="long"/><number:text>年</number:text><number:month/><number:text>月</number:text><number:day/><number:text>日</number:text>"#,
+                ),
+            ),
+            // A currency symbol in a date is text (8.17e, 2).
+            (
+                "[$Kr-41D]yyyy",
+                date(
+                    r#" number:language="sv" number:country="SE""#,
+                    r#"<number:text>Kr</number:text><number:year number:style="long"/>"#,
                 ),
             ),
         ] {
