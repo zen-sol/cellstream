@@ -1209,8 +1209,9 @@ fn open_cell(
 /// prefix; `None` in another syntax (ODF 1.4 Part 3 §19.646: the namespace
 /// bound to the prefix says the syntax, OpenFormula without a prefix).
 /// Spec §9.3 (user decisions in 6.13): the prefix is resolved by URI, and
-/// one that is not declared is another syntax, as `msoxl:` is.
-fn open_formula<'t>(element: &Element<'_>, text: &'t str) -> Option<&'t str> {
+/// one that is not declared is another syntax, as `msoxl:` is. The same
+/// for the `style:condition` of a `style:map` (§5.3.1).
+pub(crate) fn open_formula<'t>(element: &Element<'_>, text: &'t str) -> Option<&'t str> {
     // A prefix is an NCName (Namespaces in XML §3) before a `:`.
     let name_char = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '.');
     let starts_name = text
