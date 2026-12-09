@@ -27,7 +27,8 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | 2^53, oltre cui un intero non è un `f64` esatto (`MAX_EXACT_INTEGER`), anche per gli `int` del Binding | `csv.rs` |
 | Cifre esadecimali lette da un file | `hex.rs` (`from_str_radix` è vietato in `clippy.toml`) |
 | Colori: palette indicizzata, temi | `color.rs` |
-| Number Format: validazione, tokenizer (`Token`), colori `[Red]`… (`COLORS`) | `number_format.rs`; ↔ data style ods in `number_format/ods.rs` e `from_ods.rs` |
+| Number Format: validazione, tokenizer (`Token`), colori `[Red]`… (`COLORS`), un numero di condizione (`is_condition_number`), gli operatori Excel/ODF (`OPERATORS`) e le condizioni di default delle sezioni (`DEFAULT_CONDITIONS`), i limiti (`MAX_LEN`, `MAX_COUNT` per i conteggi letti da ods) | `number_format.rs`; ↔ data style ods in `number_format/ods.rs` e `from_ods.rs` |
+| Number Format e date: cosa mostra un formato di un seriale, Date, DateTime o Duration (`date_kind`, `DateKind` di `serial.rs`), `m`/`mm` minuto o mese (`is_minute`); gli ID predefiniti (`built_in_format`, `built_in_date_kind`, `FIRST_CUSTOM_FORMAT`), quelli di default di Date, DateTime e Duration (`DATE_FORMAT`, `DATE_TIME_FORMAT`, `DURATION_FORMAT`) | `number_format.rs` |
 | Style: modello e registro deduplicato dei Writer, un `Color` dal testo `#RRGGBB` o `#RGB` (`FromStr`), nome di un font di xls e xlsx (`MAX_FONT_NAME`) | `style.rs`; ↔ ods in `style/ods.rs` e `from_ods.rs` |
 | Larghezze delle colonne in caratteri: controllo su un `Grid` (`check_widths`), caratteri ↔ pixel, i pixel di una larghezza com'è scritta in xlsx e xls (`stored_width_pixels`) | `columns.rs`; in ods `ods/columns.rs` |
 | Celle unite del foglio in scrittura di xls, xlsx e ods, contate nel Memory Budget con l'indice delle sovrapposizioni | `merges.rs` |
@@ -41,7 +42,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Formule: testo per formato (`Dialect`: canonico, xlsx, ods) | `formula/emit.rs`; OpenFormula → AST in `formula/open_formula.rs` |
 | XML in scrittura (escape, caratteri validi) | `xml.rs` |
 | XML in lettura (pull parser, prefisso risolto per URI con `Element::prefix_is`; il tetto degli elementi aperti `MAX_DEPTH`; un elemento tenuto dopo il suo evento `OwnedElement`; nome e attributi di un elemento, dell'evento o tenuto, col trait `Attributes`) | `xml_reader.rs` |
-| Namespace ODF | `ods.rs` (`STYLE_NS`, `FO_NS`, `LOEXT_NS` condivisi); xlsx in `xlsx/package.rs` |
+| Namespace ODF | `ods.rs` (`STYLE_NS`, `FO_NS`, `NUMBER_NS`, `LOEXT_NS` condivisi); xlsx in `xlsx/package.rs` |
 | Lunghezze ODF (`Length`) e catena dei parent degli stili (`Parents`) | `ods/length.rs`, `ods/parents.rs` |
 | ZIP in scrittura (il tetto di un'entry scritta a pezzi `MAX_ENTRY_LEN`, un deflate compresso prima dell'archivio `Deflated`) e in lettura (un'entry decompressa su richiesta `ZipEntry`; la chiave che confronta i nomi delle parti, `part_key`) | `zip_archive.rs`, `zip_source.rs` |
 | Memory Budget, con il default e il minimo pubblici (`DEFAULT_MEMORY_BUDGET`, `MIN_MEMORY_BUDGET`) | `memory.rs` |
