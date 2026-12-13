@@ -290,7 +290,9 @@ impl SheetRows {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let mut data = [0; 10];
-        records.read(&mut data)?;
+        records
+            .read(&mut data)
+            .map_err(|error| self.in_sheet(error))?;
         let (first, last, coldx) = (u16_at(&data, 0), u16_at(&data, 2), u16_at(&data, 4));
         // Spec §9.2 (user decision, #296), as `<col>`: backwards is ignored;
         // out of order is sorted when the widths end.
@@ -450,14 +452,17 @@ impl SheetRows {
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
     ) -> Result<bool> {
-        self.take_record(record, records, budget).map_err(|error| {
-            if error.kind() == ErrorKind::Corrupt && error.location().sheet().is_none() {
-                let location = self.location();
-                error.with_location(location)
-            } else {
-                error
-            }
-        })
+        self.take_record(record, records, budget)
+            .map_err(|error| self.in_sheet(error))
+    }
+
+    /// `error` in this Sheet if it is Corrupt and names no Sheet yet.
+    fn in_sheet(&self, error: Error) -> Error {
+        if error.kind() == ErrorKind::Corrupt && error.location().sheet().is_none() {
+            error.with_location(self.location())
+        } else {
+            error
+        }
     }
 
     /// Reads `buffer` from the record of the Cell at `row`, `column`: data
@@ -471,6 +476,21 @@ impl SheetRows {
         records
             .read(buffer)
             .map_err(|error| self.locate(error, (row, column)))
+    }
+
+    /// Reads `data` from the record of a Cell, which starts with an
+    /// [MS-XLS] 2.5.19 Cell, and returns its row, column and XF: data cut
+    /// short after the row and column is Corrupt in that Cell (spec §8.3).
+    fn read_cell<R: Read>(
+        &self,
+        records: &mut Records<R>,
+        data: &mut [u8],
+    ) -> Result<(u16, u16, u16)> {
+        let at = |data: &[u8], i: usize| u16::from_le_bytes([data[i], data[i + 1]]);
+        records.read(&mut data[..4])?;
+        let (row, column) = (at(data, 0), at(data, 2));
+        self.read_at(records, &mut data[4..], (row, column))?;
+        Ok((row, column, at(data, 4)))
     }
 
     /// `error` in the Cell at `row`, `column` if it is Corrupt.
@@ -534,9 +554,7 @@ impl SheetRows {
                     kind::BOOL_ERR => 8,
                     _ => 6,
                 };
-                records.read(&mut data[..6])?;
-                let (row, column, xf) = cell_header(&data);
-                self.read_at(records, &mut data[6..size], (row, column))?;
+                let (row, column, xf) = self.read_cell(records, &mut data[..size])?;
                 let mut cell = Pending {
                     row,
                     column,
@@ -562,9 +580,7 @@ impl SheetRows {
             // placed.
             Some(kind::LABEL_SST) => {
                 let mut data = [0; 10];
-                records.read(&mut data[..6])?;
-                let (row, column, xf) = cell_header(&data);
-                self.read_at(records, &mut data[6..], (row, column))?;
+                let (row, column, xf) = self.read_cell(records, &mut data)?;
                 let cell = Pending {
                     row,
                     column,
@@ -582,8 +598,7 @@ impl SheetRows {
             // `XLUnicodeString`; the format runs of RString are ignored.
             Some(kind::LABEL | kind::RSTRING) => {
                 let mut data = [0; 6];
-                records.read(&mut data)?;
-                let (row, column, xf) = cell_header(&data);
+                let (row, column, xf) = self.read_cell(records, &mut data)?;
                 let text = xl_unicode_string(records, budget)
                     .map_err(|error| self.locate(error, (row, column)))?;
                 let cell = Pending {
@@ -614,9 +629,7 @@ impl SheetRows {
         budget: &mut MemoryBudget,
     ) -> Result<Pending> {
         let mut head = [0; 22];
-        records.read(&mut head[..6])?;
-        let (row, column, xf) = cell_header(&head);
-        self.read_at(records, &mut head[6..], (row, column))?;
+        let (row, column, xf) = self.read_cell(records, &mut head)?;
         let mut rest = vec![0; records.left()];
         records.read(&mut rest)?;
         let cce = usize::from(u16::from_le_bytes([head[20], head[21]]));
@@ -862,11 +875,6 @@ impl SheetRows {
         Error::new(ErrorKind::Corrupt, format!("the xls is broken: {why}"))
             .with_location(self.place(cell))
     }
-}
-
-/// The row, column and XF of [MS-XLS] 2.5.19 Cell at the start of `data`.
-fn cell_header<const N: usize>(data: &[u8; N]) -> (u16, u16, u16) {
-    (u16_at(data, 0), u16_at(data, 2), u16_at(data, 4))
 }
 
 /// The number of an [MS-XLS] 2.5.217 `RkNumber`: with `fInt` a signed
