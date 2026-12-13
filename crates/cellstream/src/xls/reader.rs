@@ -1107,6 +1107,24 @@ mod tests {
         );
     }
 
+    // Spec §9.2 (user decision 8.17f, 3): a Palette without its `ccv` is
+    // ignored, the default palette stays.
+    #[test]
+    fn a_palette_without_its_count_keeps_the_default_palette() {
+        for palette in [vec![], vec![0x38]] {
+            let mut globals = default_fonts();
+            globals.push(font("Arial", 10, 400, 0, 0x0A, 0));
+            globals.extend(default_xfs());
+            globals.push((kind::XF, cell_xf(5, 0).to_vec()));
+            globals.push((kind::PALETTE, palette));
+            let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
+            assert_eq!(
+                style_of(&reader, 16).font.color,
+                Some(Color::rgb(0xFF, 0, 0))
+            );
+        }
+    }
+
     /// The Styles of the Excel fixture `name`.
     fn fixture_styles(name: &str) -> Vec<Style> {
         Reader::open(fixture(name), ReadOptions::default())
