@@ -2731,11 +2731,13 @@ mod tests {
         }
     }
 
-    // Spec §8.4; [MS-XLS] 2.5.129: `ifnt` 4 names no Font, and neither does
-    // one past the Font records: the font stays at the default.
+    // Spec §9.2; [MS-XLS] 2.5.129: `ifnt` 4 names no Font, and neither does
+    // one past the Font records: the font stays that of XF 15, here bold,
+    // italic and struck out (fItalic 0x02, fStrikeOut 0x08, 2.4.122).
     #[test]
-    fn a_font_index_without_font_gives_the_default_font() {
+    fn a_font_index_without_font_keeps_the_font_of_xf_15() {
         let mut globals = default_fonts();
+        globals[0] = font("Arial", 10, 700, 0x0A, 0x7FFF, 0);
         globals.push(font("Arial", 10, 700, 0, 0x7FFF, 0));
         globals.extend(default_xfs());
         globals.push((kind::XF, cell_xf(4, 0).to_vec()));
