@@ -16,9 +16,9 @@ pub(crate) const STREAM_NAMES: [&str; 2] = ["Workbook", "Book"];
 /// [MS-XLS] 2.4.21 BOF: the BOF records of BIFF2, BIFF3 and BIFF4, and the
 /// values of BIFF8.
 const OLD_BOFS: [u16; 3] = [0x0009, 0x0209, 0x0409];
-const BIFF8: u16 = 0x0600;
+pub(super) const BIFF8: u16 = 0x0600;
 /// `dt` of the Globals Substream.
-const GLOBALS: u16 = 0x0005;
+pub(super) const GLOBALS: u16 = 0x0005;
 /// `dt` of a worksheet or dialog sheet substream.
 pub(super) const WORKSHEET: u16 = 0x0010;
 

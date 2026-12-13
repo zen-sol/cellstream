@@ -1,9 +1,34 @@
 //! Values as BIFF8 cells: numbers, error codes and the records of a Cell
 //! with a Formula.
 
-use super::record::{MAX_DATA, Record, kind};
+use super::record::{Chars, MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::{Error, ErrorKind, ErrorValue, Result};
+
+/// [MS-XLS] 2.5.10 Bes: the `bBoolErr` of each Error Value of BIFF8.
+const ERROR_CODES: [(ErrorValue, u8); 8] = [
+    (ErrorValue::Null, 0x00),
+    (ErrorValue::Div0, 0x07),
+    (ErrorValue::Value, 0x0F),
+    (ErrorValue::Ref, 0x17),
+    (ErrorValue::Name, 0x1D),
+    (ErrorValue::Num, 0x24),
+    (ErrorValue::Na, 0x2A),
+    (ErrorValue::GettingData, 0x2B),
+];
+
+/// [MS-XLS] 2.4.127 Formula: `fAlwaysCalc`, `fFill`, `fClearErrors`.
+const ALWAYS_CALC: u16 = 0x0001;
+const FILL: u16 = 0x0004;
+const CLEAR_ERRORS: u16 = 0x0020;
+
+/// [MS-XLS] 2.5.133 `FormulaValue`: the `fExprO` of a value that is not a
+/// number, and the types in `byte1`.
+pub(super) const NOT_A_NUMBER: [u8; 2] = [0xFF, 0xFF];
+pub(super) const STRING_RESULT: u8 = 0x00;
+pub(super) const BOOL_RESULT: u8 = 0x01;
+pub(super) const ERROR_RESULT: u8 = 0x02;
+pub(super) const BLANK_RESULT: u8 = 0x03;
 
 /// A Number as an `Xnum` ([MS-XLS] 2.5.342): never infinite, NaN,
 /// subnormal or negative zero. Negative zero becomes zero, the same Number
@@ -36,38 +61,26 @@ pub(crate) fn number(value: f64) -> Result<f64> {
 /// [`ErrorKind::InvalidValue`] for a code that BIFF8 cannot store, such as
 /// `#SPILL!`, or an [`ErrorValue::Other`] not shaped like a code.
 pub(crate) fn error_code(value: &ErrorValue) -> Result<u8> {
-    Ok(match value.for_writing()? {
-        ErrorValue::Null => 0x00,
-        ErrorValue::Div0 => 0x07,
-        ErrorValue::Value => 0x0F,
-        ErrorValue::Ref => 0x17,
-        ErrorValue::Name => 0x1D,
-        ErrorValue::Num => 0x24,
-        ErrorValue::Na => 0x2A,
-        ErrorValue::GettingData => 0x2B,
-        other => {
-            return Err(Error::new(
+    let value = value.for_writing()?;
+    ERROR_CODES
+        .iter()
+        .find(|(known, _)| *known == value)
+        .map(|&(_, code)| code)
+        .ok_or_else(|| {
+            Error::new(
                 ErrorKind::InvalidValue,
-                format!("error value {} cannot be written to xls", other.code()),
-            ));
-        }
-    })
+                format!("error value {} cannot be written to xls", value.code()),
+            )
+        })
 }
 
 /// The Error Value of an [MS-XLS] 2.5.198.2 `BErr`, the inverse of
 /// [`error_code`].
 pub(crate) fn error_value(code: u8) -> Option<ErrorValue> {
-    Some(match code {
-        0x00 => ErrorValue::Null,
-        0x07 => ErrorValue::Div0,
-        0x0F => ErrorValue::Value,
-        0x17 => ErrorValue::Ref,
-        0x1D => ErrorValue::Name,
-        0x24 => ErrorValue::Num,
-        0x2A => ErrorValue::Na,
-        0x2B => ErrorValue::GettingData,
-        _ => return None,
-    })
+    ERROR_CODES
+        .iter()
+        .find(|&&(_, known)| known == code)
+        .map(|(value, _)| value.clone())
 }
 
 /// The Cached Result of a Formula, checked (spec §5.2, §9.2).
@@ -124,12 +137,12 @@ pub(crate) fn formula_records(cell: FormulaCell<'_>) -> Result<Vec<Record>> {
     // [MS-XLS] 2.4.127 Formula: cell, val, flags, chn, then the
     // CellParsedFormula (2.5.198.3). Spec §9.2: `fClearErrors` always and
     // `fAlwaysCalc` with a volatile function, as Excel writes them.
-    let mut flags: u16 = 0x0020;
+    let mut flags = CLEAR_ERRORS;
     if fill {
-        flags |= 0x0004;
+        flags |= FILL;
     }
     if always_calc {
-        flags |= 0x0001;
+        flags |= ALWAYS_CALC;
     }
     // Spec §9.2: Excel writes `=""` as a blank string, without `String`.
     let result = match result {
@@ -156,13 +169,14 @@ pub(crate) fn formula_records(cell: FormulaCell<'_>) -> Result<Vec<Record>> {
 /// [MS-XLS] 2.5.133 `FormulaValue`: an `Xnum`, or a type in `byte1`, the
 /// value in `byte3` and `fExprO` = 0xFFFF.
 fn formula_value(result: CachedResult<'_>) -> [u8; 8] {
-    let typed = |kind: u8, value: u8| [kind, 0, value, 0, 0, 0, 0xFF, 0xFF];
+    let [expr_o_low, expr_o_high] = NOT_A_NUMBER;
+    let typed = |kind: u8, value: u8| [kind, 0, value, 0, 0, 0, expr_o_low, expr_o_high];
     match result {
         CachedResult::Number(value) => value.to_le_bytes(),
-        CachedResult::String(_) => typed(0x00, 0),
-        CachedResult::Bool(value) => typed(0x01, u8::from(value)),
-        CachedResult::Error(code) => typed(0x02, code),
-        CachedResult::Empty => typed(0x03, 0),
+        CachedResult::String(_) => typed(STRING_RESULT, 0),
+        CachedResult::Bool(value) => typed(BOOL_RESULT, u8::from(value)),
+        CachedResult::Error(code) => typed(ERROR_RESULT, code),
+        CachedResult::Empty => typed(BLANK_RESULT, 0),
     }
 }
 
@@ -171,25 +185,18 @@ fn formula_value(result: CachedResult<'_>) -> [u8; 8] {
 /// (spec §9.2) and in `CrErr` (2.4.64), each `Continue` starts with the
 /// `fHighByte` of the string and splits only between characters.
 fn string_records(text: &str) -> Result<Vec<Record>> {
-    let units: Vec<u16> = text.encode_utf16().collect();
-    let high = units.iter().any(|&unit| unit > 0xFF);
-    let width = if high { 2 } else { 1 };
-    let cch: u16 = fit(units.len(), "cch")?;
+    let chars = Chars::new(text);
+    let width = chars.width();
+    let high_byte = u8::from(chars.high_byte);
+    let cch: u16 = fit(chars.count, "cch")?;
     let mut records = Vec::new();
-    let mut record = Record::new(kind::STRING).u16(cch).u8(u8::from(high));
-    let mut used = 3;
-    for unit in units {
-        if used + width > MAX_DATA {
+    let mut record = Record::new(kind::STRING).u16(cch).u8(high_byte);
+    for char in chars.bytes.chunks(width) {
+        if record.data.len() + width > MAX_DATA {
             records.push(record);
-            record = Record::new(kind::CONTINUE).u8(u8::from(high));
-            used = 1;
+            record = Record::new(kind::CONTINUE).u8(high_byte);
         }
-        record = if high {
-            record.u16(unit)
-        } else {
-            record.u8(u8::try_from(unit).unwrap_or(0))
-        };
-        used += width;
+        record = record.bytes(char);
     }
     records.push(record);
     Ok(records)

@@ -11,8 +11,8 @@ use std::collections::HashMap;
 
 use super::record::{Record, kind, short_xl_unicode_string, xl_unicode_string};
 use super::stylesheet::{
-    DEFAULT_XF, ENTRY_ESTIMATE, FIRST_PALETTE_ICV, ICV_FONT_AUTO, ITALIC, NO_FONT, STRIKE_OUT,
-    XF_SIZE,
+    DEFAULT_XF, ENTRY_ESTIMATE, FIRST_PALETTE_ICV, ICV_BACKGROUND, ICV_FONT_AUTO, ICV_FOREGROUND,
+    ITALIC, NO_FONT, STRIKE_OUT, XF_SIZE,
 };
 use crate::color::DEFAULT_PALETTE;
 use crate::error::fit;
@@ -36,10 +36,15 @@ const FONT_HEIGHT: std::ops::RangeInclusive<u16> = 20..=8191;
 /// The default font of the Normal style (spec §5.4: Arial 10).
 const DEFAULT_FONT: &str = "Arial";
 const DEFAULT_HEIGHT: u16 = 200;
+/// The four default Font records of [MS-XLS] 2.5.129, as (bold, italic).
+const DEFAULT_FONTS: [(bool, bool); 4] =
+    [(false, false), (true, false), (false, true), (true, true)];
 
-/// [MS-XLS] 2.5.164 `IcvXF`: default foreground and background.
-const ICV_FOREGROUND: u8 = 0x40;
-const ICV_BACKGROUND: u8 = 0x41;
+/// [MS-XLS] 2.4.269 Style: `fBuiltIn`, with `ixfe` 0.
+const BUILT_IN_STYLE: u16 = 0x8000;
+/// [MS-XLS] 2.5.20 `CellXF`: `fAtrNum` to `fAtrProt`, an XF that keeps its
+/// own values.
+const OWN_ATTRIBUTES: u8 = 0xFC;
 
 /// The 8 Format records the Globals Substream needs at least ([MS-XLS]
 /// 2.1.7.20.3), on the locale-dependent identifiers 5–8 and 41–44, written
@@ -152,10 +157,7 @@ impl Styles {
     /// The tables with only the default Style, as [`StyleId`] 0 on XF 15.
     pub(crate) fn new(fidelity: StyleFidelity) -> Self {
         let mut font_ids = HashMap::new();
-        for (index, (bold, italic)) in [(false, false), (true, false), (false, true), (true, true)]
-            .into_iter()
-            .enumerate()
-        {
+        for (index, (bold, italic)) in DEFAULT_FONTS.into_iter().enumerate() {
             font_ids.insert(
                 FontKey::default_font(bold, italic),
                 u16::try_from(index).unwrap_or(0),
@@ -221,7 +223,10 @@ impl Styles {
         if let Some(&xf) = self.xf_ids.get(&data) {
             return Ok(xf);
         }
-        fit(16 + self.xfs.len(), "the index of an XF")
+        fit(
+            usize::from(DEFAULT_XF) + 1 + self.xfs.len(),
+            "the index of an XF",
+        )
     }
 
     /// Adds the XF of `data` with the index [`xf_index`](Self::xf_index)
@@ -291,7 +296,7 @@ impl Styles {
         let (font, font_index) = self.plan_font(&style.font, &mut colors)?;
         let (format, format_id) = self.plan_format(style.number_format.as_deref())?;
         let fill = style.fill.map(|c| colors.icv(c)).transpose()?;
-        let mut sides = [(0_u8, 0_u8); 4];
+        let mut sides = [Side::default(); 4];
         let borders = [
             style.borders.top,
             style.borders.right,
@@ -304,7 +309,10 @@ impl Styles {
                     Some(color) => colors.icv(color)?,
                     None => ICV_FOREGROUND,
                 };
-                *side = (border_style(border.style), icv);
+                *side = Side {
+                    style: border_style(border.style),
+                    icv,
+                };
             }
         }
         let xf = cell_xf(style, font_index, format_id, fill, sides);
@@ -409,7 +417,7 @@ impl Styles {
     /// FORMATTING rule of [MS-XLS] 2.1.7.20.3.
     pub(crate) fn records(&self) -> Result<Vec<Record>> {
         let mut records = Vec::new();
-        for (bold, italic) in [(false, false), (true, false), (false, true), (true, true)] {
+        for (bold, italic) in DEFAULT_FONTS {
             records.push(FontKey::default_font(bold, italic).record()?);
         }
         for font in &self.fonts {
@@ -425,13 +433,13 @@ impl Styles {
             );
         }
         // [MS-XLS] 2.5.282 XFIndex: 15 cell style XFs, then the default cell XF.
-        for _ in 0..15 {
+        for _ in 0..DEFAULT_XF {
             records.push(Record::new(kind::XF).bytes(&style_xf()));
         }
         records.push(Record::new(kind::XF).bytes(&default_cell_xf()));
         records.extend(self.xfs.iter().map(|xf| Record::new(kind::XF).bytes(xf)));
         // [MS-XLS] 2.4.269: the built-in Normal style on XF 0.
-        records.push(Record::new(kind::STYLE).u16(0x8000).u8(0).u8(0xFF));
+        records.push(Record::new(kind::STYLE).u16(BUILT_IN_STYLE).u8(0).u8(0xFF));
         if !self.palette.is_empty() {
             let mut palette = Record::new(kind::PALETTE).u16(fit(DEFAULT_PALETTE.len(), "ccv")?);
             for (slot, default) in DEFAULT_PALETTE.iter().enumerate() {
@@ -470,7 +478,8 @@ impl Colors<'_> {
             StyleFidelity::Strict => Err(Error::new(
                 ErrorKind::InvalidValue,
                 format!(
-                    "colour {color} does not fit the 56 colours of the xls palette (StyleFidelity::Strict)"
+                    "colour {color} does not fit the {} colours of the xls palette (StyleFidelity::Strict)",
+                    DEFAULT_PALETTE.len()
                 ),
             )),
             _ => Ok(slot_icv(nearest(
@@ -497,15 +506,24 @@ fn twips(size: f64) -> Option<u16> {
     Some(twips)
 }
 
+/// A side of the border of an XF: its [MS-XLS] 2.5.15 `BorderStyle` and the
+/// icv of its colour.
+#[derive(Debug, Clone, Copy, Default)]
+struct Side {
+    style: u8,
+    icv: u8,
+}
+
+impl Side {
+    /// The icv the XF stores: 0 without a border.
+    fn stored_icv(self) -> u8 {
+        if self.style == 0 { 0 } else { self.icv }
+    }
+}
+
 /// The data of the cell XF of a Style ([MS-XLS] 2.4.353 XF, 2.5.20
-/// `CellXF`); each side is (border style, icv).
-fn cell_xf(
-    style: &Style,
-    font: u16,
-    format: u16,
-    fill: Option<u8>,
-    sides: [(u8, u8); 4],
-) -> XfData {
+/// `CellXF`); the sides are top, right, bottom, left.
+fn cell_xf(style: &Style, font: u16, format: u16, fill: Option<u8>, sides: [Side; 4]) -> XfData {
     let [top, right, bottom, left] = sides;
     let mut xf = default_cell_xf();
     xf[0..2].copy_from_slice(&font.to_le_bytes());
@@ -524,21 +542,20 @@ fn cell_xf(
     xf[6] = alc | (u8::from(style.wrap_text == Some(true)) << 3) | (alc_v << 4);
     xf[7] = trot(style);
     xf[8] = u8::from(style.shrink_to_fit == Some(true)) << 4;
-    let borders = u32::from(left.0)
-        | u32::from(right.0) << 4
-        | u32::from(top.0) << 8
-        | u32::from(bottom.0) << 12
-        | u32::from(icv_or_zero(left)) << 16
-        | u32::from(icv_or_zero(right)) << 23;
+    let borders = u32::from(left.style)
+        | u32::from(right.style) << 4
+        | u32::from(top.style) << 8
+        | u32::from(bottom.style) << 12
+        | u32::from(left.stored_icv()) << 16
+        | u32::from(right.stored_icv()) << 23;
     xf[10..14].copy_from_slice(&borders.to_le_bytes());
     let fls = u32::from(fill.is_some());
-    let colors = u32::from(icv_or_zero(top)) | u32::from(icv_or_zero(bottom)) << 7 | fls << 26;
+    let colors = u32::from(top.stored_icv()) | u32::from(bottom.stored_icv()) << 7 | fls << 26;
     xf[14..18].copy_from_slice(&colors.to_le_bytes());
     let pattern = u16::from(fill.unwrap_or(ICV_FOREGROUND)) | u16::from(ICV_BACKGROUND) << 7;
     xf[18..20].copy_from_slice(&pattern.to_le_bytes());
     if xf != default_cell_xf() {
-        // fAtrNum to fAtrProt: this XF keeps its own values.
-        xf[9] = 0xFC;
+        xf[9] = OWN_ATTRIBUTES;
     }
     xf
 }
@@ -566,10 +583,6 @@ fn nearest<'a>(palette: impl Iterator<Item = &'a Color>, color: Color) -> usize 
         .enumerate()
         .min_by_key(|(slot, c)| (distance(c), *slot))
         .map_or(0, |(slot, _)| slot)
-}
-
-fn icv_or_zero((style, icv): (u8, u8)) -> u8 {
-    if style == 0 { 0 } else { icv }
 }
 
 /// [MS-XLS] 2.5.15 `BorderStyle`.
@@ -651,7 +664,7 @@ fn style_xf() -> XfData {
 }
 
 fn with_format(mut xf: XfData, format: u16) -> XfData {
-    xf[9] = 0xFC;
+    xf[9] = OWN_ATTRIBUTES;
     xf[2..4].copy_from_slice(&format.to_le_bytes());
     xf
 }
@@ -797,11 +810,14 @@ mod tests {
         for i in 0..u8::try_from(DEFAULT_PALETTE.len()).unwrap() {
             add(&mut styles, &colored(Color::rgb(i * 4, 0, 0))).unwrap();
         }
-        assert_eq!(styles.palette.len(), DEFAULT_PALETTE.len());
-        assert_eq!(styles.by_style[56].data[18] & 0x7F, 8 + 55);
+        let full = DEFAULT_PALETTE.len();
+        assert_eq!(styles.palette.len(), full);
+        // The last Style takes the last slot.
+        let last_icv = usize::from(FIRST_PALETTE_ICV) + full - 1;
+        assert_eq!(usize::from(styles.by_style[full].data[18] & 0x7F), last_icv);
         add(&mut styles, &colored(Color::rgb(9, 0, 0))).unwrap();
         // Nearest is (8, 0, 0), slot 2, icv 10.
-        assert_eq!(styles.by_style[57].data[18] & 0x7F, 10);
+        assert_eq!(styles.by_style[full + 1].data[18] & 0x7F, 10);
         let strict = Styles {
             fidelity: StyleFidelity::Strict,
             ..styles

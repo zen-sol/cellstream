@@ -108,8 +108,11 @@ impl CitedSheets {
     ///
     /// [`ErrorKind::InvalidValue`] for the first name cited that no Sheet
     /// has, located at the first Cell that cites it.
-    pub(crate) fn check(&self, sheets: &[String]) -> Result<()> {
-        let existing: Vec<String> = sheets.iter().map(|name| sheet_name_key(name)).collect();
+    pub(crate) fn check(&self, sheets: &[impl AsRef<str>]) -> Result<()> {
+        let existing: Vec<String> = sheets
+            .iter()
+            .map(|name| sheet_name_key(name.as_ref()))
+            .collect();
         for (key, cited) in self.names.iter() {
             if existing.contains(key) {
                 continue;
@@ -118,7 +121,7 @@ impl CitedSheets {
                 .with_row(cited.row)
                 .with_column(cited.column);
             if let Some(sheet) = sheets.get(cited.sheet) {
-                location = location.with_sheet(sheet);
+                location = location.with_sheet(sheet.as_ref());
             }
             return Err(Error::new(
                 ErrorKind::InvalidValue,
@@ -192,6 +195,6 @@ mod tests {
         let mut cited = CitedSheets::default();
         let error = cited.add([("Sheet", at(0))], &mut budget).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
-        assert!(cited.check(&[]).is_ok());
+        assert!(cited.check(&[] as &[&str]).is_ok());
     }
 }

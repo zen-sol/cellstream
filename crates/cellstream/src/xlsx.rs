@@ -37,7 +37,7 @@ use crate::serial::{date_serial, date_time_serial, duration_serial};
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::temp_file;
-use crate::value::MAX_STRING_UNITS;
+use crate::value::check_string_units;
 use crate::xml::check_xml_text;
 use crate::zip_archive::ZipArchive;
 use crate::{
@@ -708,12 +708,7 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
         // Spec §9.1: an empty String is an empty Cell, as in xls.
         Value::Empty | Value::String("") => (Prepared::Empty, None),
         Value::String(text) => {
-            if text.encode_utf16().count() > MAX_STRING_UNITS {
-                return Err(Error::new(
-                    ErrorKind::LimitExceeded,
-                    "String longer than the 32,767 characters of xlsx",
-                ));
-            }
+            check_string_units(text, "xlsx")?;
             (Prepared::String(text), None)
         }
         Value::Number(n) => {

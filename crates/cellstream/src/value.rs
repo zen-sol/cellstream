@@ -8,6 +8,21 @@ use crate::{Date, DateTime, Duration, Error, ErrorKind, Result, StyleId};
 /// §9.2) and in a Document Property (spec §5.6).
 pub(crate) const MAX_STRING_UNITS: usize = 32_767;
 
+/// A String within the [`MAX_STRING_UNITS`] of `format`, xls or xlsx.
+///
+/// # Errors
+///
+/// [`ErrorKind::LimitExceeded`] for a longer String.
+pub(crate) fn check_string_units(text: &str, format: &str) -> Result<()> {
+    if text.encode_utf16().count() > MAX_STRING_UNITS {
+        return Err(Error::new(
+            ErrorKind::LimitExceeded,
+            format!("String longer than the 32,767 characters of {format}"),
+        ));
+    }
+    Ok(())
+}
+
 /// The content of a Cell: exactly one of these.
 ///
 /// A Formula is not a Value: the Value of a Cell with a Formula is its Cached

@@ -30,6 +30,7 @@ use std::marker::PhantomData;
 use std::mem::take;
 
 use self::cell::{CachedResult, FormulaCell, formula_records};
+use self::container::GLOBALS;
 use self::formula::compile;
 use self::links::Links;
 pub use self::reader::Reader;
@@ -38,6 +39,7 @@ use self::record::{Record, xl_unicode_string};
 use self::sheet::{CellRecord, GRID, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
 use self::sst::SharedStrings;
 use self::styles::{Styles, XfLookup};
+use self::summary_information::CP_WINUNICODE;
 use crate::cfb::{Stream, write_container};
 use crate::cited_sheets::CitedSheets;
 use crate::columns::check_widths;
@@ -48,15 +50,29 @@ use crate::serial::{date_serial, date_time_serial, duration_serial};
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::{TempFile, temp_file};
-use crate::value::MAX_STRING_UNITS;
+use crate::value::check_string_units;
 use crate::{
-    CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, HAlign, Location, Result,
-    Style, StyleId, Value, WriteOptions,
+    CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, HAlign, Result, Style,
+    StyleId, Value, WriteOptions,
 };
 
 /// The function that renames the output of
 /// [`create_path`](crate::create_path) at `finish`.
 type Rename<W> = Box<dyn FnOnce(&W) -> Result<()> + Send>;
+
+/// [MS-XLS] 2.4.349 `WriteAccess`: the data, padded to 112 bytes.
+const WRITE_ACCESS_LEN: usize = 112;
+/// [MS-XLS] 2.4.241 `RRTabId`: the most Sheets it lists.
+const MAX_RR_TAB_ID_SHEETS: u16 = 4112;
+/// [MS-XLS] 2.4.345 Window1: the size of the window in twips, the scroll
+/// bars and sheet tabs shown (`fDspHScroll`, `fDspVScroll`,
+/// `fBotAdornment`), the tabs 60% of the scroll bar.
+const WINDOW1_WIDTH: u16 = 16_384;
+const WINDOW1_HEIGHT: u16 = 8_192;
+const WINDOW1_FLAGS: u16 = 0x0038;
+const WINDOW1_TAB_RATIO: u16 = 600;
+/// [MS-XLS] 2.4.63 Country: the United States.
+const COUNTRY_USA: u16 = 1;
 
 /// Streaming Write of an xls Workbook: BIFF8 in a version 3 compound file.
 ///
@@ -289,10 +305,6 @@ impl<W: Write> Writer<W> {
 
     /// First pass of [`add_row`](Self::add_row): checks every Cell and
     /// compiles the Formulas, changing nothing but the `XTI` they cite.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one loop over the Cells of the row reads best whole"
-    )]
     fn check_row<'a>(
         &mut self,
         row: u32,
@@ -362,13 +374,7 @@ impl<W: Write> Writer<W> {
                         });
                     }
                 }
-                XfLookup::Unknown => {
-                    return Err(Error::new(
-                        ErrorKind::Usage,
-                        "the StyleId is not one of this Writer",
-                    )
-                    .with_location(at));
-                }
+                XfLookup::Unknown => return Err(unknown_style().with_location(at)),
             }
             let cell = PreparedCell {
                 column,
@@ -419,7 +425,7 @@ impl<W: Write> Writer<W> {
         let (result, format) = match &input.value {
             Value::Empty => (CachedResult::Empty, None),
             Value::String(text) => {
-                check_string(text)?;
+                check_string_units(text, "xls")?;
                 (CachedResult::String(text), None)
             }
             value => match prepare_value(value)? {
@@ -448,10 +454,7 @@ impl<W: Write> Writer<W> {
         } in checked.cells.drain(..)
         {
             let XfLookup::Found(xf) = self.styles.xf(style, date_format) else {
-                return Err(Error::new(
-                    ErrorKind::Usage,
-                    "the StyleId is not one of this Writer",
-                ));
+                return Err(unknown_style());
             };
             let record = match cell {
                 Prepared::Empty => Record::new(kind::BLANK).u16(row16).u16(column).u16(xf),
@@ -525,7 +528,7 @@ impl<W: Write> Writer<W> {
             ));
         }
         // Spec §5.2: every Sheet a Formula cites must exist.
-        let names: Vec<String> = self.sheets.iter().map(|s| s.name.clone()).collect();
+        let names: Vec<&str> = self.sheets.iter().map(|s| s.name.as_str()).collect();
         self.cited.check(&names)?;
         let mut body = self
             .body
@@ -540,9 +543,9 @@ impl<W: Write> Writer<W> {
             .iter()
             .map(|s| bound_sheet(0, &s.name).map(|record| record.len()))
             .sum::<Result<u64>>()?;
-        let country = Record::new(kind::COUNTRY).u16(1).u16(1);
+        // [MS-XLS] 2.4.63 Country: `iCountryDef` and `iCountryWinIni`.
+        let country = Record::new(kind::COUNTRY).u16(COUNTRY_USA).u16(COUNTRY_USA);
         // [MS-XLS] 2.1.7.20.3: `Country *SUPBOOK *LBL … [SHAREDSTRINGS]`.
-        let names: Vec<&str> = self.sheets.iter().map(|s| s.name.as_str()).collect();
         let links = self.links.records(&names)?;
         let sst_at = globals.iter().map(Record::len).sum::<u64>()
             + bound_sheets_len
@@ -617,12 +620,6 @@ impl<W: Write> Writer<W> {
     }
 }
 
-impl Sheet {
-    fn location(&self) -> Location {
-        Location::default().with_sheet(self.name())
-    }
-}
-
 /// A Cell checked and ready to become records.
 enum Prepared<'a> {
     Empty,
@@ -633,15 +630,9 @@ enum Prepared<'a> {
     Formula(formula::Compiled, CachedResult<'a>),
 }
 
-/// A String within the 32,767 characters of xls.
-fn check_string(text: &str) -> Result<()> {
-    if text.encode_utf16().count() > MAX_STRING_UNITS {
-        return Err(Error::new(
-            ErrorKind::LimitExceeded,
-            "String longer than the 32,767 characters of xls",
-        ));
-    }
-    Ok(())
+/// A [`StyleId`] beyond the Styles of this Writer.
+fn unknown_style() -> Error {
+    Error::new(ErrorKind::Usage, "the StyleId is not one of this Writer")
 }
 
 /// A Cell of a row that passed the checks of `add_row`.
@@ -673,7 +664,7 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
     Ok(match value {
         Value::Empty => (Prepared::Empty, None),
         Value::String(text) => {
-            check_string(text)?;
+            check_string_units(text, "xls")?;
             // Spec §9.2: Excel repairs a LabelSst that points at an empty
             // SST entry (checked in Excel desktop, #64), so an empty String
             // is an empty Cell: a Blank with a Style, nothing without.
@@ -698,22 +689,23 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
 /// The records of the Globals Substream before the `BoundSheet8` records
 /// ([MS-XLS] 2.1.7.20.3), with only the mandatory ones.
 fn globals(styles: &Styles, sheets: usize) -> Result<Vec<Record>> {
-    // [MS-XLS] 2.4.349 WriteAccess: no user name, padded to 112 bytes.
-    let mut write_access = Record::new(kind::WRITE_ACCESS).bytes(&xl_unicode_string("")?);
-    write_access = write_access.bytes(&[0x20; 109]);
+    // [MS-XLS] 2.4.349 WriteAccess: no user name, padded with spaces.
+    let mut user_name = xl_unicode_string("")?;
+    user_name.resize(WRITE_ACCESS_LEN, b' ');
     let mut records = vec![
-        sheet::bof(0x0005),
-        Record::new(kind::INTERFACE_HDR).u16(0x04B0),
+        sheet::bof(GLOBALS),
+        // [MS-XLS] 2.4.146 InterfaceHdr: `codePage`.
+        Record::new(kind::INTERFACE_HDR).u16(CP_WINUNICODE),
         Record::new(kind::MMS).u8(0).u8(0),
         Record::new(kind::INTERFACE_END),
-        write_access,
+        Record::new(kind::WRITE_ACCESS).bytes(&user_name),
         // Spec §9.2: CodePage 1200, Unicode.
-        Record::new(kind::CODE_PAGE).u16(1200),
+        Record::new(kind::CODE_PAGE).u16(CP_WINUNICODE),
         Record::new(kind::DSF).u16(0),
     ];
     // [MS-XLS] 2.4.241: absent beyond 4,112 Sheets.
     if let Ok(count) = u16::try_from(sheets)
-        && count <= 4112
+        && count <= MAX_RR_TAB_ID_SHEETS
     {
         let mut tabs = Record::new(kind::RR_TAB_ID);
         for id in 1..=count {
@@ -727,17 +719,17 @@ fn globals(styles: &Styles, sheets: usize) -> Result<Vec<Record>> {
         Record::new(kind::PASSWORD).u16(0),
         Record::new(kind::PROT4_REV).u16(0),
         Record::new(kind::PROT4_REV_PASS).u16(0),
-        // [MS-XLS] 2.4.345 Window1: scroll bars and sheet tabs shown.
+        // [MS-XLS] 2.4.345 Window1.
         Record::new(kind::WINDOW1)
-            .u16(0)
-            .u16(0)
-            .u16(16_384)
-            .u16(8_192)
-            .u16(0x0038)
-            .u16(0)
-            .u16(0)
-            .u16(1)
-            .u16(600),
+            .u16(0) // xWn
+            .u16(0) // yWn
+            .u16(WINDOW1_WIDTH) // dxWn
+            .u16(WINDOW1_HEIGHT) // dyWn
+            .u16(WINDOW1_FLAGS)
+            .u16(0) // itabCur
+            .u16(0) // itabFirst
+            .u16(1) // ctabSel
+            .u16(WINDOW1_TAB_RATIO), // wTabRatio
         Record::new(kind::BACKUP).u16(0),
         Record::new(kind::HIDE_OBJ).u16(0),
         // Spec §5.1: always the 1900 Date System.
