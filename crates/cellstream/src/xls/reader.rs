@@ -1905,6 +1905,44 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::Corrupt);
     }
 
+    // Spec §8.3 (#296): a Cell record cut short after its row and column,
+    // before its XF, is broken in its Cell; a ColInfo cut short in its
+    // Sheet.
+    #[test]
+    fn records_cut_short_name_what_is_known() {
+        let kinds = [
+            kind::NUMBER,
+            kind::RK,
+            kind::BOOL_ERR,
+            kind::BLANK,
+            kind::LABEL_SST,
+            kind::LABEL,
+            kind::RSTRING,
+            kind::FORMULA,
+        ];
+        for record in kinds {
+            for len in [4, 5] {
+                let mut data = cell(3, 2, 15);
+                data.truncate(len);
+                let error = rows_of(book(&globals_with_bold_xf(), &[(record, data)])).unwrap_err();
+                assert_eq!(error.kind(), ErrorKind::Corrupt, "{record:#x} {len}");
+                let at = error.location();
+                assert_eq!(
+                    (at.sheet(), at.row(), at.column()),
+                    (Some("Sheet1"), Some(3), Some(2)),
+                    "{record:#x} {len}: {error}"
+                );
+            }
+        }
+        let mut short = col_info(0, 1, 256, false);
+        short.1.truncate(6);
+        let globals = globals_with_bold_xf();
+        let mut reader = Reader::open(book(&globals, &[short]), ReadOptions::default()).unwrap();
+        let error = reader.select_sheet(0).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+        assert_eq!(error.location().sheet(), Some("Sheet1"), "{error}");
+    }
+
     // Spec §8.4, §9.2: an XF index past the XF records is XF 15, for the
     // Style and for what its Number Format makes of a serial.
     #[test]
