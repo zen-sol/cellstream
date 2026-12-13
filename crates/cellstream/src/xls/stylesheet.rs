@@ -201,9 +201,13 @@ impl StyleRecords {
             // [MS-XLS] 2.4.188 Palette: it comes after the XF records, so
             // the colours resolve in `build`. `ccv` does not count
             // (principle 3): the colours present, at most 56, replace the
-            // first slots.
+            // first slots; a record without `ccv` is ignored (user
+            // decision 8.17f, 3).
             kind::PALETTE => {
                 let mut ccv = [0; 2];
+                if records.left() < ccv.len() {
+                    return Ok(true);
+                }
                 records.read(&mut ccv)?;
                 for slot in &mut self.palette {
                     let mut rgb = [0; 4];
