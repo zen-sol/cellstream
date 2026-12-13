@@ -22,7 +22,7 @@ pub(super) const GLOBALS: u16 = 0x0005;
 /// `dt` of a worksheet or dialog sheet substream.
 pub(super) const WORKSHEET: u16 = 0x0010;
 /// The bytes of `vers` and `dt`, the start of a BOF.
-const BOF_HEAD: usize = 4;
+pub(super) const BOF_HEAD: usize = 4;
 
 /// The Workbook stream of a Compound File. Its reader owns the Compound
 /// File, where the Document Properties are in another stream.

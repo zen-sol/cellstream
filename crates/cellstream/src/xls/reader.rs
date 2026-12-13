@@ -9,7 +9,7 @@ use std::io::{Read, Seek};
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use super::container::{WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
+use super::container::{BOF_HEAD, WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
 use super::formula::FormulaContext;
 use super::link_table::LinkTable;
 use super::record::kind;
@@ -153,7 +153,8 @@ impl<R: Read + Seek> Reader<R> {
     ///   BIFF5 or earlier;
     /// - [`ErrorKind::Encrypted`] for an encrypted Workbook;
     /// - [`ErrorKind::Corrupt`] for a Compound File or a Globals Substream
-    ///   that cannot be read;
+    ///   that cannot be read, or a worksheet whose records before its
+    ///   `WsBool` cannot be read;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the Sheets do not fit;
     /// - [`ErrorKind::Io`] if reading the source fails.
     #[expect(
@@ -537,50 +538,55 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
 
 /// Whether the substream at `position` is a dialog sheet: its `WsBool` has
 /// `fDialog` ([MS-XLS] 2.4.28, 2.4.351). Without a `WsBool` before
-/// `Dimensions` or a Cell, it is not; a substream whose start cannot be read
-/// is not a dialog sheet either: choosing it gives the error.
+/// `Dimensions` or a Cell, it is not; a substream whose BOF cannot be read,
+/// or is of another kind, is not a dialog sheet either: choosing it gives
+/// the error.
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Io`] if reading fails.
+/// [`ErrorKind::Corrupt`] for a chain defect of the Compound File or a
+/// record after a worksheet BOF that cannot be read (spec §9.2, user
+/// decision 8.17f); [`ErrorKind::Io`] if reading fails.
 fn is_dialog<R: Read + Seek>(records: &mut Records<R>, position: u64) -> Result<bool> {
-    let read = (|| -> Result<bool> {
-        records.seek(position)?;
-        let record = records.next()?;
-        if read_bof(records, record)? != Some(WORKSHEET) {
-            return Ok(false);
-        }
-        loop {
-            match records.next()? {
-                Some(kind::WS_BOOL) => {
-                    let mut flags = [0; 2];
-                    records.read(&mut flags)?;
-                    return Ok(flags[0] & DIALOG != 0);
-                }
-                // Spec §9.2 (user decision 8.17f): [MS-XLS] 2.1.7.20.5 puts
-                // Dimensions and the Cells after WsBool.
-                Some(
-                    kind::EOF
-                    | kind::BOF
-                    | kind::DIMENSIONS
-                    | kind::FORMULA
-                    | kind::BLANK
-                    | kind::MUL_BLANK
-                    | kind::RK
-                    | kind::MUL_RK
-                    | kind::BOOL_ERR
-                    | kind::NUMBER
-                    | kind::LABEL_SST,
-                )
-                | None => return Ok(false),
-                Some(_) => {}
+    // A BOF that would cross the end of the stream is skipped before any
+    // read, so that every error below is the Workbook's, not the BOF's.
+    const BOF_END: u64 = 4 + BOF_HEAD as u64;
+    if position.saturating_add(BOF_END) > records.stream_len()? {
+        return Ok(false);
+    }
+    records.seek(position)?;
+    let record = records.next()?;
+    if record != Some(kind::BOF)
+        || records.left() < BOF_HEAD
+        || read_bof(records, record)? != Some(WORKSHEET)
+    {
+        return Ok(false);
+    }
+    loop {
+        match records.next()? {
+            Some(kind::WS_BOOL) => {
+                let mut flags = [0; 2];
+                records.read(&mut flags)?;
+                return Ok(flags[0] & DIALOG != 0);
             }
+            // Spec §9.2 (user decision 8.17f): [MS-XLS] 2.1.7.20.5 puts
+            // Dimensions and the Cells after WsBool.
+            Some(
+                kind::EOF
+                | kind::BOF
+                | kind::DIMENSIONS
+                | kind::FORMULA
+                | kind::BLANK
+                | kind::MUL_BLANK
+                | kind::RK
+                | kind::MUL_RK
+                | kind::BOOL_ERR
+                | kind::NUMBER
+                | kind::LABEL_SST,
+            )
+            | None => return Ok(false),
+            Some(_) => {}
         }
-    })();
-    match read {
-        Err(error) if error.kind() == ErrorKind::Io => Err(error),
-        Err(_) => Ok(false),
-        Ok(dialog) => Ok(dialog),
     }
 }
 
@@ -1276,6 +1282,35 @@ mod tests {
             Reader::open(Counted { inner, read: &read }, ReadOptions::default()).unwrap();
         assert_eq!(reader.sheets().unwrap().len(), COPIES + 1);
         assert!(read.get() < size / 2, "{} of {size} bytes read", read.get());
+    }
+
+    // Spec §9.2 (user decision 8.17f, #523 8.17 R47): looking for the
+    // `WsBool`, only a BOF that cannot be read or of another kind leaves the
+    // Sheet in the list; a chain defect of the Compound File is Corrupt in
+    // `open`, and so is a record after a worksheet BOF that cannot be read.
+    #[test]
+    fn open_is_corrupt_when_the_start_of_a_sheet_breaks() {
+        // `lbPlyPos` 1000 inside a Stream Size raised to 2000, past the
+        // chain of the stream.
+        let mut bound_sheet = 1000_u32.to_le_bytes().to_vec();
+        bound_sheet.extend([0, 0, 1, 0, b'S']);
+        let mut bytes = workbook(&[(kind::BOUND_SHEET8, bound_sheet)]).into_inner();
+        let name: Vec<u8> = "Workbook"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        let entry = bytes.windows(name.len()).position(|w| w == name).unwrap();
+        // [MS-CFB] 2.6.3: Stream Size.
+        bytes[entry + 0x78..entry + 0x80].copy_from_slice(&2000_u64.to_le_bytes());
+        let error = Reader::open(Cursor::new(bytes), ReadOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert!(
+            error.to_string().contains("the Compound File is broken"),
+            "{error}"
+        );
+        let short_ws_bool = book(&[], &[(kind::WS_BOOL, vec![0])]);
+        let error = Reader::open(short_ws_bool, ReadOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
     }
 
     /// The row `index` with `cells` as (column, Value), all in XF 15.

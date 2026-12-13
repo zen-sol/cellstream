@@ -249,6 +249,19 @@ impl<R: Read + Seek> Records<R> {
         Ok(())
     }
 
+    /// The length of the stream, in bytes; the reader stays where it is.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Io`] if seeking fails.
+    pub(crate) fn stream_len(&mut self) -> Result<u64> {
+        let len = self.source.seek(SeekFrom::End(0)).map_err(failed)?;
+        self.source
+            .seek(SeekFrom::Start(self.position))
+            .map_err(failed)?;
+        Ok(len)
+    }
+
     /// Comes back to `mark`.
     ///
     /// # Errors
