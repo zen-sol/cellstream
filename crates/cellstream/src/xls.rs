@@ -76,6 +76,8 @@ const WINDOW1_FLAGS: u16 = 0x0038;
 const WINDOW1_TAB_RATIO: u16 = 600;
 /// [MS-XLS] 2.4.63 Country: the United States.
 const COUNTRY_USA: u16 = 1;
+/// [MS-XLS] 2.5.344 XTI: `itabFirst` and `itabLast` are `i16`.
+const MAX_SHEETS: usize = 32_767;
 
 /// Streaming Write of an xls Workbook: BIFF8 in a version 3 compound file.
 ///
@@ -217,11 +219,19 @@ impl<W: Write> Writer<W> {
     ///
     /// [`ErrorKind::LimitExceeded`] for a name that xls does not accept (1 to
     /// 31 characters, none of `[ ] : * ? / \`, no `'` at either end, unique
-    /// regardless of case) or a column beyond 256; [`ErrorKind::InvalidValue`]
-    /// for a width that is not a number from 0 to 255; [`ErrorKind::Usage`]
-    /// for a column given twice.
+    /// regardless of case), beyond 32,767 Sheets or for a column beyond 256;
+    /// [`ErrorKind::InvalidValue`] for a width that is not a number from 0
+    /// to 255; [`ErrorKind::Usage`] for a column given twice.
     pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
         self.guard(|this| {
+            // `itabFirst` and `itabLast` of an `XTI` ([MS-XLS] 2.5.344) are
+            // `i16`: at most 32,767 Sheets.
+            if this.sheets.len() + usize::from(this.current.is_some()) >= MAX_SHEETS {
+                return Err(Error::new(
+                    ErrorKind::LimitExceeded,
+                    "a Workbook holds at most 32,767 Sheets in xls",
+                ));
+            }
             let others = this.sheets.iter().map(|s| s.name.as_str());
             check_sheet_name(name, others.chain(this.current.as_ref().map(Sheet::name)))?;
             check_widths(column_widths, GRID)?;
@@ -812,6 +822,24 @@ mod tests {
             let index = offsets.binary_search(&start).unwrap();
             assert_eq!(records[index].1, kind::BOF);
         }
+    }
+
+    // Spec §9.2: `itabFirst` and `itabLast` of an `XTI` ([MS-XLS] 2.5.344)
+    // are `i16`, so `start_sheet` refuses the 32,768th Sheet at once and the
+    // Writer stays usable. The Sheets before it skip the check of the names,
+    // which would compare every pair.
+    #[test]
+    fn start_sheet_refuses_more_than_32767_sheets() {
+        let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+        for i in 0..32_766 {
+            writer.current = Some(Sheet::new(format!("S{i}"), i == 0, &[]).unwrap());
+            writer.close_sheet().unwrap();
+        }
+        writer.start_sheet("Last", &[]).unwrap();
+        let error = writer.start_sheet("Over", &[]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        assert_eq!(writer.current.as_ref().map(Sheet::name), Some("Last"));
+        writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
     }
 
     // Spec §8.2: a refused row has no effect, so it leaves no `XTI`
