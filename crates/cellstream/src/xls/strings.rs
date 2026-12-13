@@ -7,6 +7,7 @@ use std::io::Read;
 
 use super::records::{Records, broken};
 use crate::Result;
+use crate::memory::MemoryBudget;
 
 /// The `fHighByte` bit of the flags: two bytes per character.
 const HIGH_BYTE: u8 = 0x01;
@@ -16,11 +17,21 @@ const HIGH_BYTE: u8 = 0x01;
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) if the data ends
-/// first, [`ErrorKind::Io`](crate::ErrorKind::Io) if reading fails.
-pub(crate) fn short_xl_unicode_string<R: Read>(records: &mut Records<R>) -> Result<String> {
+/// first, [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
+/// if its characters do not fit, [`ErrorKind::Io`](crate::ErrorKind::Io) if
+/// reading fails.
+pub(crate) fn short_xl_unicode_string<R: Read>(
+    records: &mut Records<R>,
+    budget: &mut MemoryBudget,
+) -> Result<String> {
     let mut head = [0; 2];
     records.read(&mut head)?;
-    characters(records, usize::from(head[0]), head[1] & HIGH_BYTE != 0)
+    characters(
+        records,
+        usize::from(head[0]),
+        head[1] & HIGH_BYTE != 0,
+        budget,
+    )
 }
 
 /// A [MS-XLS] 2.5.294 `XLUnicodeString` at the current position.
@@ -28,12 +39,17 @@ pub(crate) fn short_xl_unicode_string<R: Read>(records: &mut Records<R>) -> Resu
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) if the data ends
-/// first, [`ErrorKind::Io`](crate::ErrorKind::Io) if reading fails.
-pub(crate) fn xl_unicode_string<R: Read>(records: &mut Records<R>) -> Result<String> {
+/// first, [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
+/// if its characters do not fit, [`ErrorKind::Io`](crate::ErrorKind::Io) if
+/// reading fails.
+pub(crate) fn xl_unicode_string<R: Read>(
+    records: &mut Records<R>,
+    budget: &mut MemoryBudget,
+) -> Result<String> {
     let mut head = [0; 3];
     records.read(&mut head)?;
     let count = usize::from(u16::from_le_bytes([head[0], head[1]]));
-    characters(records, count, head[2] & HIGH_BYTE != 0)
+    characters(records, count, head[2] & HIGH_BYTE != 0, budget)
 }
 
 /// The `fExtSt` and `fRichSt` bits of the flags of [MS-XLS] 2.5.293.
@@ -50,8 +66,13 @@ const RICH: u8 = 0x08;
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) if the data ends
-/// first, [`ErrorKind::Io`](crate::ErrorKind::Io) if reading fails.
-pub(crate) fn xl_unicode_rich_extended_string<R: Read>(records: &mut Records<R>) -> Result<String> {
+/// first, [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
+/// if its characters do not fit, [`ErrorKind::Io`](crate::ErrorKind::Io) if
+/// reading fails.
+pub(crate) fn xl_unicode_rich_extended_string<R: Read>(
+    records: &mut Records<R>,
+    budget: &mut MemoryBudget,
+) -> Result<String> {
     if records.left() == 0 && !records.next_fragment()? {
         return Err(broken("a string is missing"));
     }
@@ -72,7 +93,7 @@ pub(crate) fn xl_unicode_rich_extended_string<R: Read>(records: &mut Records<R>)
         phonetic = usize::try_from(i32::from_le_bytes(value))
             .map_err(|_| broken("the phonetic data of a string has a negative size"))?;
     }
-    let text = characters(records, count, flags & HIGH_BYTE != 0)?;
+    let text = characters(records, count, flags & HIGH_BYTE != 0, budget)?;
     records.skip_across(runs.saturating_mul(4).saturating_add(phonetic))?;
     Ok(text)
 }
@@ -80,11 +101,31 @@ pub(crate) fn xl_unicode_rich_extended_string<R: Read>(records: &mut Records<R>)
 /// `count` characters, one byte each (high byte 0) or two (UTF-16) as
 /// `high` says, going on in the Continue records after the fragment, each
 /// of which restarts with the flags ([MS-XLS] 2.5.293). A lone surrogate
-/// becomes U+FFFD (spec §9.2, user decision 4.26).
-fn characters<R: Read>(records: &mut Records<R>, count: usize, high: bool) -> Result<String> {
-    let mut units: Vec<u16> = Vec::new();
+/// becomes U+FFFD (spec §9.2, user decision 4.26). The UTF-16 units count
+/// in `budget` while they are decoded (spec §10.1); the String returned is
+/// for the caller to count.
+fn characters<R: Read>(
+    records: &mut Records<R>,
+    count: usize,
+    high: bool,
+    budget: &mut MemoryBudget,
+) -> Result<String> {
+    let bytes = count.saturating_mul(size_of::<u16>());
+    budget.reserve(bytes)?;
+    let text = decode(records, count, high);
+    budget.release(bytes);
+    text
+}
+
+/// The bytes of characters read at a time.
+const CHUNK: usize = 512;
+
+/// The characters of [`characters`], in a buffer of exactly `count`
+/// units.
+fn decode<R: Read>(records: &mut Records<R>, count: usize, high: bool) -> Result<String> {
+    let mut units: Vec<u16> = Vec::with_capacity(count);
     let mut high = high;
-    let mut bytes = Vec::new();
+    let mut chunk = [0; CHUNK];
     while units.len() < count {
         if records.left() == 0 {
             if !records.next_fragment()? {
@@ -100,8 +141,8 @@ fn characters<R: Read>(records: &mut Records<R>, count: usize, high: bool) -> Re
         if take == 0 {
             return Err(broken("a character of a string is split between records"));
         }
-        bytes.resize(take * size, 0);
-        records.read(&mut bytes)?;
+        let bytes = &mut chunk[..take.min(CHUNK / size) * size];
+        records.read(bytes)?;
         if high {
             let (pairs, _) = bytes.as_chunks::<2>();
             units.extend(pairs.iter().map(|&pair| u16::from_le_bytes(pair)));
@@ -117,7 +158,7 @@ mod tests {
     use std::io::Cursor;
 
     use super::*;
-    use crate::ErrorKind;
+    use crate::{ErrorKind, MIN_MEMORY_BUDGET};
 
     /// The bytes of records given as (type, data).
     fn stream(records: &[(u16, &[u8])]) -> Vec<u8> {
@@ -130,15 +171,19 @@ mod tests {
         bytes
     }
 
+    /// One of the string readers of this module.
+    type ReadString = fn(&mut Records<Cursor<Vec<u8>>>, &mut MemoryBudget) -> Result<String>;
+
     /// The two strings read with `read` from a record holding `first` and
     /// the Continue records after it.
-    fn read_two(
-        records: &[(u16, &[u8])],
-        read: fn(&mut Records<Cursor<Vec<u8>>>) -> Result<String>,
-    ) -> Result<(String, String)> {
+    fn read_two(records: &[(u16, &[u8])], read: ReadString) -> Result<(String, String)> {
         let mut reader = Records::new(Cursor::new(stream(records)));
+        let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET)?;
         reader.next()?;
-        Ok((read(&mut reader)?, read(&mut reader)?))
+        Ok((
+            read(&mut reader, &mut budget)?,
+            read(&mut reader, &mut budget)?,
+        ))
     }
 
     // [MS-XLS] 2.5.240: one byte of count, the flag, then one byte per
@@ -183,8 +228,10 @@ mod tests {
             let bytes = stream(records);
             let mut reader = Records::new(Cursor::new(bytes));
             reader.next().unwrap();
-            let error = xl_unicode_string(&mut reader).unwrap_err();
+            let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
+            let error = xl_unicode_string(&mut reader, &mut budget).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{records:?}");
+            assert_eq!(budget.used(), 0);
         }
         let (lone, _) = read_two(
             &[(0x0207, &[2, 0, 1, 0x3D, 0xD8, b'x', 0, 0, 0, 0])],
@@ -192,6 +239,27 @@ mod tests {
         )
         .unwrap();
         assert_eq!(lone, "\u{FFFD}x");
+    }
+
+    // Spec §10.1 (#523 8.17 R40): the characters of a string count in the
+    // Memory Budget while they are decoded, two bytes each, and go back
+    // after.
+    #[test]
+    fn decoding_counts_in_the_memory_budget() {
+        let mut data = vec![0xE8, 0x03, 0];
+        data.extend([b'a'; 1000]);
+        let decode = |room: usize| {
+            let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
+            budget.reserve(MIN_MEMORY_BUDGET - room).unwrap();
+            let mut reader = Records::new(Cursor::new(stream(&[(0x0204, &data)])));
+            reader.next().unwrap();
+            let text = xl_unicode_string(&mut reader, &mut budget)?;
+            assert_eq!(budget.used(), MIN_MEMORY_BUDGET - room);
+            Ok::<_, crate::Error>(text.len())
+        };
+        assert_eq!(decode(2000).unwrap(), 1000);
+        let error = decode(1999).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 
     // [MS-XLS] 2.5.293, spec §9.2 (4.26c, `sst-rich-continue.xls`): the
@@ -216,8 +284,9 @@ mod tests {
         let bytes = stream(&records);
         let mut reader = Records::new(Cursor::new(bytes));
         reader.next().unwrap();
+        let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
         let read: Vec<String> = (0..4)
-            .map(|_| xl_unicode_rich_extended_string(&mut reader).unwrap())
+            .map(|_| xl_unicode_rich_extended_string(&mut reader, &mut budget).unwrap())
             .collect();
         assert_eq!(read, ["ab", "xyz", "é", "q"]);
     }

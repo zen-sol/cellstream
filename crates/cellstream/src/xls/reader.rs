@@ -441,7 +441,8 @@ fn read_properties<R: Read + Seek>(
     };
     let len = usize::try_from(entry.size).unwrap_or(usize::MAX);
     budget.reserve(len)?;
-    let mut bytes = Vec::new();
+    // Exactly what is reserved: `read_to_end` from empty doubles past it.
+    let mut bytes = Vec::with_capacity(len);
     let read = StreamReader::new(compound_file, entry)
         .read_to_end(&mut bytes)
         .map_err(|error| {
@@ -494,7 +495,7 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
             Some(kind::BOUND_SHEET8) => {
                 let mut head = [0; 6];
                 records.read(&mut head)?;
-                let name = short_xl_unicode_string(records)?;
+                let name = short_xl_unicode_string(records, budget)?;
                 if name.is_empty() {
                     return Err(broken("a Sheet has no name"));
                 }
@@ -1753,6 +1754,27 @@ mod tests {
                 ]
             })
             .collect()
+    }
+
+    // Spec §10.1 (#523 8.17 R40): the Cells of one record wait in a row
+    // buffer inside the Memory Budget; a MulBlank of 65,534 bytes, past the
+    // 8,224 of [MS-XLS] 2.1.4, holds 32,764 of them.
+    #[test]
+    fn the_cells_of_a_record_count_in_the_memory_budget() {
+        let mut mul_blank = [0_u16; 2].to_vec();
+        mul_blank.extend(vec![15_u16; 32_764]);
+        mul_blank.push(32_763);
+        let data: Vec<u8> = mul_blank.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let sheet = [(kind::MUL_BLANK, data)];
+        let read = |budget| {
+            let options = ReadOptions::default().memory_budget(budget);
+            let mut reader = Reader::open(book(&globals_with_bold_xf(), &sheet), options)?;
+            reader.select_sheet(0)?;
+            reader.next_row().map(|row| row.is_none())
+        };
+        assert!(read(crate::DEFAULT_MEMORY_BUDGET).unwrap());
+        let error = read(crate::MIN_MEMORY_BUDGET).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded, "{error}");
     }
 
     // Spec §5.2, §10.1: the masters of the shared Formulas of the Sheet

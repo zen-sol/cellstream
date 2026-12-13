@@ -83,7 +83,8 @@ fn load<R: Read + Seek>(
     let mut counts = [0; 8];
     records.read(&mut counts)?;
     while records.left() > 0 || records.next_fragment()? {
-        store.push(&xl_unicode_rich_extended_string(records)?, budget)?;
+        let text = xl_unicode_rich_extended_string(records, budget)?;
+        store.push(&text, budget)?;
     }
     Ok(())
 }

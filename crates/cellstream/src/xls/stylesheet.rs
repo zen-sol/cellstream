@@ -130,7 +130,7 @@ impl StyleRecords {
             kind::FONT => {
                 let mut fixed = [0; FONT_FIXED];
                 records.read(&mut fixed)?;
-                let name = short_xl_unicode_string(records)?;
+                let name = short_xl_unicode_string(records, budget)?;
                 self.reserve(budget, name.len())?;
                 let height = u16_at(&fixed, 0);
                 self.fonts.push(FontRecord {
@@ -154,7 +154,7 @@ impl StyleRecords {
             kind::FORMAT => {
                 let mut ifmt = [0; 2];
                 records.read(&mut ifmt)?;
-                let code = xl_unicode_string(records)?;
+                let code = xl_unicode_string(records, budget)?;
                 self.reserve(budget, code.len())?;
                 if let Some(old) = self.formats.insert(u16::from_le_bytes(ifmt), code) {
                     self.charge.give_back(budget, ENTRY_ESTIMATE + old.len());

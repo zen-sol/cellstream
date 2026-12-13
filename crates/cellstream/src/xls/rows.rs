@@ -107,6 +107,9 @@ pub(super) struct SheetRows {
     last_formula: Option<(u16, u16)>,
     /// What the widths and the merged ranges accounted in the budget.
     ranges_charge: Charge,
+    /// What the queue accounted in the budget: its capacity and the text
+    /// and Ptg tokens of its Cells (spec §10.1, a row buffer).
+    queue_charge: Charge,
 }
 
 impl SheetRows {
@@ -123,6 +126,7 @@ impl SheetRows {
             masters: FormulaMasters::new(formulas),
             last_formula: None,
             ranges_charge: Charge::default(),
+            queue_charge: Charge::default(),
         }
     }
 
@@ -137,6 +141,8 @@ impl SheetRows {
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.masters.release(budget);
         self.ranges_charge.clear(budget);
+        self.queue_charge.clear(budget);
+        self.queue = VecDeque::new();
         self.widths = Vec::new();
         self.merges = Vec::new();
     }
@@ -379,6 +385,50 @@ impl SheetRows {
         Ok(())
     }
 
+    /// Makes room in the queue, empty, for the `count` Cells of one record:
+    /// what the Cells of the record before held goes back, and so does a
+    /// capacity past `count`, left by a `MulRk` or a `MulBlank` (spec
+    /// §10.1).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the Cells do not fit.
+    fn make_room(&mut self, count: usize, budget: &mut MemoryBudget) -> Result<()> {
+        debug_assert!(
+            self.queue.is_empty(),
+            "a record read before its Cells are placed"
+        );
+        self.queue_charge.clear(budget);
+        if self.queue.capacity() > count {
+            self.queue = VecDeque::new();
+        }
+        self.queue_charge
+            .add(budget, count.saturating_mul(size_of::<Pending>()))?;
+        self.queue.reserve_exact(count);
+        Ok(())
+    }
+
+    /// Queues `cell`, the only Cell of its record, with its text and Ptg
+    /// tokens in the budget.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the Cell does not fit.
+    fn enqueue(&mut self, cell: Pending, budget: &mut MemoryBudget) -> Result<()> {
+        self.make_room(1, budget)?;
+        let text = match &cell.content {
+            Content::Text(text) => text.capacity(),
+            _ => 0,
+        };
+        let ptgs = cell
+            .formula
+            .as_ref()
+            .map_or(0, |ptgs| ptgs.bytes.capacity());
+        self.queue_charge.add(budget, text.saturating_add(ptgs))?;
+        self.queue.push_back(cell);
+        Ok(())
+    }
+
     /// Reads the next record into the queue; `false` at the EOF of the
     /// Sheet.
     fn read_record<R: Read>(
@@ -503,12 +553,11 @@ impl SheetRows {
                     kind::BOOL_ERR => self.bool_err(&cell, data[6], data[7])?,
                     _ => Content::Blank,
                 };
-                self.queue.push_back(cell);
-                Ok(true)
+                self.enqueue(cell, budget).map(|()| true)
             }
             // [MS-XLS] 2.4.175 MulRk, 2.4.174 MulBlank.
-            Some(kind::MUL_RK) => self.read_many(records, true),
-            Some(kind::MUL_BLANK) => self.read_many(records, false),
+            Some(kind::MUL_RK) => self.read_many(records, true, budget),
+            Some(kind::MUL_BLANK) => self.read_many(records, false, budget),
             // [MS-XLS] 2.4.149 LabelSst: the string is read when the Cell is
             // placed.
             Some(kind::LABEL_SST) => {
@@ -516,7 +565,7 @@ impl SheetRows {
                 records.read(&mut data[..6])?;
                 let (row, column, xf) = cell_header(&data);
                 self.read_at(records, &mut data[6..], (row, column))?;
-                self.queue.push_back(Pending {
+                let cell = Pending {
                     row,
                     column,
                     xf,
@@ -524,8 +573,8 @@ impl SheetRows {
                         data[6], data[7], data[8], data[9],
                     ])),
                     formula: None,
-                });
-                Ok(true)
+                };
+                self.enqueue(cell, budget).map(|()| true)
             }
             // Spec §9.2 (user decision 4.28): Label ([MS-XLS] 2.4.148) and
             // RString (documentation of OpenOffice.org), outside the ABNF of
@@ -535,21 +584,20 @@ impl SheetRows {
                 let mut data = [0; 6];
                 records.read(&mut data)?;
                 let (row, column, xf) = cell_header(&data);
-                let text = xl_unicode_string(records)
+                let text = xl_unicode_string(records, budget)
                     .map_err(|error| self.locate(error, (row, column)))?;
-                self.queue.push_back(Pending {
+                let cell = Pending {
                     row,
                     column,
                     xf,
                     content: Content::Text(text),
                     formula: None,
-                });
-                Ok(true)
+                };
+                self.enqueue(cell, budget).map(|()| true)
             }
             Some(kind::FORMULA) => {
                 let cell = self.formula(records, budget)?;
-                self.queue.push_back(cell);
-                Ok(true)
+                self.enqueue(cell, budget).map(|()| true)
             }
             Some(_) => Ok(true),
             None => Err(self.no_eof()),
@@ -693,7 +741,7 @@ impl SheetRows {
                 Some(SHR_FMLA) => self.master(MasterKind::Shared, at, records, budget)?,
                 Some(ARRAY) => self.master(MasterKind::Array, at, records, budget)?,
                 Some(kind::STRING) => {
-                    return xl_unicode_string(records).map_err(|error| {
+                    return xl_unicode_string(records, budget).map_err(|error| {
                         if error.kind() == ErrorKind::Corrupt {
                             self.fault(cell, &error.to_string())
                         } else {
@@ -709,13 +757,19 @@ impl SheetRows {
     /// The Cells of a `MulRk` (`numbers`) or a `MulBlank`: the entries
     /// present count, from `colFirst`, and the closing `colLast` is ignored
     /// (user decision 4.28).
-    fn read_many<R: Read>(&mut self, records: &mut Records<R>, numbers: bool) -> Result<bool> {
+    fn read_many<R: Read>(
+        &mut self,
+        records: &mut Records<R>,
+        numbers: bool,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
         let mut head = [0; 4];
         records.read(&mut head)?;
         let row = u16::from_le_bytes([head[0], head[1]]);
         let mut column = u16::from_le_bytes([head[2], head[3]]);
         // An `RkRec` or an XF index, then the two bytes of `colLast`.
         let size = if numbers { RK_REC } else { 2 };
+        self.make_room(records.left().saturating_sub(2) / size, budget)?;
         while records.left() >= size + 2 {
             let mut entry = [0; RK_REC];
             records.read(&mut entry[..size])?;
