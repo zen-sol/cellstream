@@ -40,16 +40,19 @@ impl Links {
     ) -> Result<u16> {
         let key = (first.to_uppercase(), last.to_uppercase());
         // A pair already cited keeps its index; a new one takes the next.
-        let known = self.pairs.index(&key);
-        let Ok(index) = u16::try_from(known.unwrap_or(self.pairs.len())) else {
+        if let Some(index) = self.pairs.index(&key) {
+            return fit(index, "XTI");
+        }
+        // `cXTI` ([MS-XLS] 2.4.106) counts at most 65,535 XTI.
+        let Some(index) = u16::try_from(self.pairs.len())
+            .ok()
+            .filter(|&i| i < u16::MAX)
+        else {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 "formulas cite more than the 65,535 Sheet ranges of xls",
             ));
         };
-        if known.is_some() {
-            return Ok(index);
-        }
         let bytes = entry_bytes(&key);
         budget.reserve(bytes)?;
         self.pairs.insert(key, ());
@@ -174,6 +177,23 @@ mod tests {
                 0, 0, 0xFF, 0xFF, 0xFF, 0xFF,
             ]
         );
+    }
+
+    // [MS-XLS] 2.4.106: `cXTI` holds 65,535 XTI; the next new pair is
+    // refused at once (spec §9.2, limits), a known one keeps its index.
+    #[test]
+    fn a_new_pair_beyond_65_535_is_refused_at_once() {
+        let mut budget = MemoryBudget::new(64 << 20).unwrap();
+        let mut links = Links::default();
+        for i in 0..65_535 {
+            links.xti(&format!("S{i}"), "S0", &mut budget).unwrap();
+        }
+        let used = budget.used();
+        let error = links.xti("New", "New", &mut budget).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+        assert_eq!((links.len(), budget.used()), (65_535, used));
+        assert_eq!(links.xti("S65534", "S0", &mut budget).unwrap(), 65_534);
+        assert!(links.records(&["S0"]).is_ok());
     }
 
     // [MS-XLS] 2.1.4: an ExternSheet beyond 8,224 bytes goes on in
