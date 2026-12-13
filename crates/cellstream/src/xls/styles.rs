@@ -11,8 +11,10 @@ use std::collections::HashMap;
 
 use super::record::{Record, kind, short_xl_unicode_string, xl_unicode_string};
 use super::stylesheet::{
-    DEFAULT_XF, ENTRY_ESTIMATE, FIRST_PALETTE_ICV, ICV_BACKGROUND, ICV_FONT_AUTO, ICV_FOREGROUND,
-    ITALIC, NO_FONT, STRIKE_OUT, XF_SIZE,
+    ALC_V, BOLD, BORDER_STYLES, DEFAULT_XF, DG_BOTTOM, DG_LEFT, DG_RIGHT, DG_TOP, ENTRY_ESTIMATE,
+    FIRST_PALETTE_ICV, FLS, H_ALIGNS, HIDDEN, ICV_BACK, ICV_BACKGROUND, ICV_BOTTOM, ICV_FONT_AUTO,
+    ICV_FORE, ICV_FOREGROUND, ICV_LEFT, ICV_RIGHT, ICV_TOP, ITALIC, LOCKED, NO_FONT, NORMAL_WEIGHT,
+    SHRINK_TO_FIT, STRIKE_OUT, ULS_DOUBLE, ULS_SINGLE, V_ALIGNS, WRAP, XF_SIZE, encode,
 };
 use crate::color::DEFAULT_PALETTE;
 use crate::error::fit;
@@ -20,8 +22,8 @@ use crate::memory::MemoryBudget;
 use crate::number_format::FIRST_CUSTOM_FORMAT;
 use crate::style::MAX_FONT_NAME;
 use crate::{
-    BorderStyle, Color, Error, ErrorKind, Font, HAlign, Result, Style, StyleFidelity, StyleId,
-    Underline, VAlign, number_format,
+    Color, Error, ErrorKind, Font, HAlign, Result, Style, StyleFidelity, StyleId, Underline,
+    VAlign, number_format,
 };
 
 /// [MS-XLS] 2.5.129: Font records, the four default ones included.
@@ -106,7 +108,7 @@ impl FontKey {
             .u16(self.height)
             .u16(flags)
             .u16(self.icv)
-            .u16(if self.bold { 700 } else { 400 })
+            .u16(if self.bold { BOLD } else { NORMAL_WEIGHT })
             .u16(0) // sss: normal script
             .u8(self.underline)
             .u8(if swiss { 2 } else { 0 }) // bFamily
@@ -310,7 +312,7 @@ impl Styles {
                     None => ICV_FOREGROUND,
                 };
                 *side = Side {
-                    style: border_style(border.style),
+                    style: encode(&BORDER_STYLES, 1, border.style),
                     icv,
                 };
             }
@@ -370,8 +372,8 @@ impl Styles {
             bold: font.bold == Some(true),
             italic: font.italic == Some(true),
             underline: match font.underline {
-                Some(Underline::Single) => 1,
-                Some(Underline::Double) => 2,
+                Some(Underline::Single) => ULS_SINGLE,
+                Some(Underline::Double) => ULS_DOUBLE,
                 None => 0,
             },
             strikethrough: font.strikethrough == Some(true),
@@ -531,28 +533,40 @@ fn cell_xf(style: &Style, font: u16, format: u16, fill: Option<u8>, sides: [Side
     // fLocked (default true), fHidden; fStyle 0 and ixfParent 0 (Normal).
     let mut protection = 0_u16;
     if style.locked != Some(false) {
-        protection |= 1;
+        protection |= u16::from(LOCKED);
     }
     if style.hidden == Some(true) {
-        protection |= 1 << 1;
+        protection |= u16::from(HIDDEN);
     }
     xf[4..6].copy_from_slice(&protection.to_le_bytes());
-    let alc = style.h_align.map_or(0, h_align);
-    let alc_v = style.v_align.map_or(2, v_align);
-    xf[6] = alc | (u8::from(style.wrap_text == Some(true)) << 3) | (alc_v << 4);
+    let alc = encode(&H_ALIGNS, 0, style.h_align.unwrap_or(HAlign::General));
+    let alc_v = encode(&V_ALIGNS, 0, style.v_align.unwrap_or(VAlign::Bottom));
+    let wrap = if style.wrap_text == Some(true) {
+        WRAP
+    } else {
+        0
+    };
+    xf[6] = alc | wrap | (alc_v << ALC_V);
     xf[7] = trot(style);
-    xf[8] = u8::from(style.shrink_to_fit == Some(true)) << 4;
-    let borders = u32::from(left.style)
-        | u32::from(right.style) << 4
-        | u32::from(top.style) << 8
-        | u32::from(bottom.style) << 12
-        | u32::from(left.stored_icv()) << 16
-        | u32::from(right.stored_icv()) << 23;
+    xf[8] = if style.shrink_to_fit == Some(true) {
+        SHRINK_TO_FIT
+    } else {
+        0
+    };
+    let borders = u32::from(left.style) << DG_LEFT
+        | u32::from(right.style) << DG_RIGHT
+        | u32::from(top.style) << DG_TOP
+        | u32::from(bottom.style) << DG_BOTTOM
+        | u32::from(left.stored_icv()) << ICV_LEFT
+        | u32::from(right.stored_icv()) << ICV_RIGHT;
     xf[10..14].copy_from_slice(&borders.to_le_bytes());
     let fls = u32::from(fill.is_some());
-    let colors = u32::from(top.stored_icv()) | u32::from(bottom.stored_icv()) << 7 | fls << 26;
+    let colors = u32::from(top.stored_icv()) << ICV_TOP
+        | u32::from(bottom.stored_icv()) << ICV_BOTTOM
+        | fls << FLS;
     xf[14..18].copy_from_slice(&colors.to_le_bytes());
-    let pattern = u16::from(fill.unwrap_or(ICV_FOREGROUND)) | u16::from(ICV_BACKGROUND) << 7;
+    let pattern = u16::from(fill.unwrap_or(ICV_FOREGROUND)) << ICV_FORE
+        | u16::from(ICV_BACKGROUND) << ICV_BACK;
     xf[18..20].copy_from_slice(&pattern.to_le_bytes());
     if xf != default_cell_xf() {
         xf[9] = OWN_ATTRIBUTES;
@@ -583,50 +597,6 @@ fn nearest<'a>(palette: impl Iterator<Item = &'a Color>, color: Color) -> usize 
         .enumerate()
         .min_by_key(|(slot, c)| (distance(c), *slot))
         .map_or(0, |(slot, _)| slot)
-}
-
-/// [MS-XLS] 2.5.15 `BorderStyle`.
-fn border_style(style: BorderStyle) -> u8 {
-    match style {
-        BorderStyle::Thin => 1,
-        BorderStyle::Medium => 2,
-        BorderStyle::Dashed => 3,
-        BorderStyle::Dotted => 4,
-        BorderStyle::Thick => 5,
-        BorderStyle::Double => 6,
-        BorderStyle::Hair => 7,
-        BorderStyle::MediumDashed => 8,
-        BorderStyle::DashDot => 9,
-        BorderStyle::MediumDashDot => 10,
-        BorderStyle::DashDotDot => 11,
-        BorderStyle::MediumDashDotDot => 12,
-        BorderStyle::SlantDashDot => 13,
-    }
-}
-
-/// [MS-XLS] 2.5.159 `HorizAlign`.
-fn h_align(align: HAlign) -> u8 {
-    match align {
-        HAlign::General => 0,
-        HAlign::Left => 1,
-        HAlign::Center => 2,
-        HAlign::Right => 3,
-        HAlign::Fill => 4,
-        HAlign::Justify => 5,
-        HAlign::CenterContinuous => 6,
-        HAlign::Distributed => 7,
-    }
-}
-
-/// [MS-XLS] 2.5.275 `VertAlign`.
-fn v_align(align: VAlign) -> u8 {
-    match align {
-        VAlign::Top => 0,
-        VAlign::Center => 1,
-        VAlign::Bottom => 2,
-        VAlign::Justify => 3,
-        VAlign::Distributed => 4,
-    }
 }
 
 /// [MS-XLS] 2.5.289 `XFPropTextRotation`: 0 to 90 counterclockwise, 91 to
@@ -672,12 +642,9 @@ fn with_format(mut xf: XfData, format: u16) -> XfData {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::memory::budget;
     use crate::number_format::DATE_FORMAT;
-    use crate::{Border, Borders};
-
-    fn budget() -> MemoryBudget {
-        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
-    }
+    use crate::{Border, BorderStyle, Borders};
 
     fn add(styles: &mut Styles, style: &Style) -> Result<u16> {
         styles.check(style)?;

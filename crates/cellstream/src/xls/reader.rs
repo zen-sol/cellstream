@@ -37,6 +37,11 @@ static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Styl
 const WORKSHEET_OR_DIALOG: u8 = 0x00;
 /// The `fDialog` bit of the first byte of [MS-XLS] 2.4.351 `WsBool`.
 const DIALOG: u8 = 0x10;
+/// The `hsState` bits of [MS-XLS] 2.4.28 `BoundSheet8` and its hidden and
+/// very hidden values.
+const HS_STATE: u8 = 0x03;
+const HS_HIDDEN: u8 = 1;
+const HS_VERY_HIDDEN: u8 = 2;
 /// Bytes accounted for a Sheet besides its name.
 const SHEET_ESTIMATE: usize = 64;
 /// Bytes accounted for the copy of a Sheet name besides its text.
@@ -501,9 +506,9 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
                 }
                 budget.reserve(name.len().saturating_add(SHEET_ESTIMATE))?;
                 // Spec §9.1, §9.2: an unknown state is visible.
-                let visibility = match head[4] & 0x03 {
-                    1 => SheetVisibility::Hidden,
-                    2 => SheetVisibility::VeryHidden,
+                let visibility = match head[4] & HS_STATE {
+                    HS_HIDDEN => SheetVisibility::Hidden,
+                    HS_VERY_HIDDEN => SheetVisibility::VeryHidden,
                     _ => SheetVisibility::Visible,
                 };
                 sheets.push(BoundSheet {
@@ -582,19 +587,13 @@ fn is_dialog<R: Read + Seek>(records: &mut Records<R>, position: u64) -> Result<
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
-    use std::fs::File;
     use std::io::{Cursor, Write};
 
     use super::*;
+    use crate::reader::fixture;
+    use crate::xls::records::tests::stream;
+    use crate::xls::stylesheet::{ICV_BACKGROUND, ICV_FOREGROUND};
     use crate::{Border, BorderStyle, Borders, Color, HAlign, Underline, VAlign, Value};
-
-    fn fixture(name: &str) -> File {
-        File::open(format!(
-            "{}/tests/files/excel/{name}",
-            env!("CARGO_MANIFEST_DIR")
-        ))
-        .unwrap()
-    }
 
     // Spec §9.2, §10.2 (4.26c): the Shared Strings Table loads at the first
     // string asked, after a Sheet is chosen, across its Continue records
@@ -648,18 +647,20 @@ mod tests {
     /// A Compound File whose `Workbook` stream is the Globals Substream with
     /// `globals` between its BOF and its EOF.
     fn workbook(globals: &[(u16, Vec<u8>)]) -> Cursor<Vec<u8>> {
-        let mut bytes = Vec::new();
-        let bof = (kind::BOF, vec![0x00, 0x06, 0x05, 0x00]);
-        let eof = (kind::EOF, Vec::new());
-        for (kind, data) in std::iter::once(&bof).chain(globals).chain([&eof]) {
-            bytes.extend(kind.to_le_bytes());
-            bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
-            bytes.extend(data);
-        }
+        let records: Vec<(u16, &[u8])> =
+            std::iter::once((kind::BOF, &[0x00, 0x06, 0x05, 0x00][..]))
+                .chain(globals.iter().map(|(kind, data)| (*kind, data.as_slice())))
+                .chain([(kind::EOF, &[][..])])
+                .collect();
+        compound_file(&stream(&records))
+    }
+
+    /// A Compound File whose `Workbook` stream is `bytes`.
+    fn compound_file(bytes: &[u8]) -> Cursor<Vec<u8>> {
         let mut cfb = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
         cfb.create_stream("/Workbook")
             .unwrap()
-            .write_all(&bytes)
+            .write_all(bytes)
             .unwrap();
         let mut file = cfb.into_inner();
         file.set_position(0);
@@ -752,7 +753,8 @@ mod tests {
         xf[2..4].copy_from_slice(&format.to_le_bytes());
         xf[4] = 1;
         xf[6] = 2 << 4;
-        xf[18..20].copy_from_slice(&(0x40_u16 | 0x41 << 7).to_le_bytes());
+        let pattern = u16::from(ICV_FOREGROUND) | u16::from(ICV_BACKGROUND) << 7;
+        xf[18..20].copy_from_slice(&pattern.to_le_bytes());
         xf
     }
 
@@ -1174,9 +1176,7 @@ mod tests {
     /// `BoundSheet8` named `Sheet1`) and the worksheet `sheet` after it.
     fn book(globals: &[(u16, Vec<u8>)], sheet: &[(u16, Vec<u8>)]) -> Cursor<Vec<u8>> {
         let record = |bytes: &mut Vec<u8>, kind: u16, data: &[u8]| {
-            bytes.extend(kind.to_le_bytes());
-            bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
-            bytes.extend(data);
+            bytes.extend(stream(&[(kind, data)]));
         };
         let bound_sheet = |position: u32| {
             let mut data = position.to_le_bytes().to_vec();
@@ -1199,14 +1199,7 @@ mod tests {
             record(&mut bytes, *kind, data);
         }
         record(&mut bytes, kind::EOF, &[]);
-        let mut cfb = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
-        cfb.create_stream("/Workbook")
-            .unwrap()
-            .write_all(&bytes)
-            .unwrap();
-        let mut file = cfb.into_inner();
-        file.set_position(0);
-        file
+        compound_file(&bytes)
     }
 
     /// The `Cell` structure ([MS-XLS] 2.5.19): row, column, XF.

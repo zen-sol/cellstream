@@ -10,7 +10,7 @@ use crate::Result;
 use crate::memory::MemoryBudget;
 
 /// The `fHighByte` bit of the flags: two bytes per character.
-const HIGH_BYTE: u8 = 0x01;
+pub(super) const HIGH_BYTE: u8 = 0x01;
 
 /// A [MS-XLS] 2.5.240 `ShortXLUnicodeString` at the current position.
 ///
@@ -143,14 +143,20 @@ fn decode<R: Read>(records: &mut Records<R>, count: usize, high: bool) -> Result
         }
         let bytes = &mut chunk[..take.min(CHUNK / size) * size];
         records.read(bytes)?;
-        if high {
-            let (pairs, _) = bytes.as_chunks::<2>();
-            units.extend(pairs.iter().map(|&pair| u16::from_le_bytes(pair)));
-        } else {
-            units.extend(bytes.iter().map(|&byte| u16::from(byte)));
-        }
+        extend_units(&mut units, bytes, high);
     }
     Ok(String::from_utf16_lossy(&units))
+}
+
+/// Appends to `units` the characters in `bytes`, one byte each (high byte
+/// 0) or two (UTF-16) as `high` says.
+pub(super) fn extend_units(units: &mut Vec<u16>, bytes: &[u8], high: bool) {
+    if high {
+        let (pairs, _) = bytes.as_chunks::<2>();
+        units.extend(pairs.iter().map(|&pair| u16::from_le_bytes(pair)));
+    } else {
+        units.extend(bytes.iter().map(|&byte| u16::from(byte)));
+    }
 }
 
 #[cfg(test)]
@@ -158,18 +164,8 @@ mod tests {
     use std::io::Cursor;
 
     use super::*;
+    use crate::xls::records::tests::stream;
     use crate::{ErrorKind, MIN_MEMORY_BUDGET};
-
-    /// The bytes of records given as (type, data).
-    fn stream(records: &[(u16, &[u8])]) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        for (kind, data) in records {
-            bytes.extend(kind.to_le_bytes());
-            bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
-            bytes.extend(*data);
-        }
-        bytes
-    }
 
     /// One of the string readers of this module.
     type ReadString = fn(&mut Records<Cursor<Vec<u8>>>, &mut MemoryBudget) -> Result<String>;

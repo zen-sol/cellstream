@@ -630,6 +630,13 @@ impl ColumnWidths {
     }
 }
 
+/// The Excel fixture `name` of `tests/files/excel`, for the unit tests.
+#[cfg(test)]
+pub(crate) fn fixture(name: &str) -> std::fs::File {
+    let path = format!("{}/tests/files/excel/{name}", env!("CARGO_MANIFEST_DIR"));
+    std::fs::File::open(path).unwrap()
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::{Cursor, Read, Write};
@@ -657,11 +664,6 @@ mod tests {
             source,
             &mut MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap(),
         )
-    }
-
-    fn fixture(name: &str) -> std::fs::File {
-        let path = format!("{}/tests/files/excel/{name}", env!("CARGO_MANIFEST_DIR"));
-        std::fs::File::open(path).unwrap()
     }
 
     // Spec §7.2: the format comes from the content: CFB is xls, a ZIP with

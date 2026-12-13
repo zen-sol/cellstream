@@ -7,6 +7,7 @@ use std::io::Read;
 
 use super::record::kind;
 use super::records::Records;
+use super::strings::{HIGH_BYTE, extend_units};
 use crate::Result;
 use crate::memory::MemoryBudget;
 
@@ -14,7 +15,10 @@ use crate::memory::MemoryBudget;
 const ENTRY_ESTIMATE: usize = 16;
 
 /// The `cch` of a `SupBook` that references the Workbook itself.
-const SELF_REFERENCING: u16 = 0x0401;
+pub(super) const SELF_REFERENCING: u16 = 0x0401;
+
+/// The `cch` of a `SupBook` that references add-ins.
+const ADD_IN: u16 = 0x3A01;
 
 /// The links read so far. A record that cannot be read never fails
 /// opening the Workbook: the Formulas that need what it holds cannot be
@@ -50,14 +54,11 @@ enum Link {
     Other,
 }
 
-/// The `cch` of a `SupBook` that references add-ins.
-const ADD_IN: u16 = 0x3A01;
-
 /// `count` characters of an [MS-XLS] 2.5.296 `XLUnicodeStringNoCch` or the
 /// rest of a 2.5.240 `ShortXLUnicodeString`, after the flags `flags`, as
 /// UTF-16; `None` if the record ends first.
 fn characters<R: Read>(records: &mut Records<R>, count: u8, flags: u8) -> Result<Option<Vec<u16>>> {
-    let high = flags & 1 == 1;
+    let high = flags & HIGH_BYTE != 0;
     // At most 255 characters of two bytes: no allocation from the count.
     let mut buffer = [0; 2 * 255];
     let size = usize::from(count) * if high { 2 } else { 1 };
@@ -65,12 +66,9 @@ fn characters<R: Read>(records: &mut Records<R>, count: u8, flags: u8) -> Result
     if !records.fill_across(bytes)? {
         return Ok(None);
     }
-    Ok(Some(if high {
-        let (pairs, _) = bytes.as_chunks::<2>();
-        pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect()
-    } else {
-        bytes.iter().map(|&byte| u16::from(byte)).collect()
-    }))
+    let mut units = Vec::new();
+    extend_units(&mut units, bytes, high);
+    Ok(Some(units))
 }
 
 /// A defined name of an [MS-XLS] 2.4.150 `Lbl`.
@@ -128,8 +126,8 @@ impl LinkTable {
     ) -> Result<bool> {
         match kind {
             // [MS-XLS] 2.4.271 SupBook: `ctab`, then `cch`, 0x0401 for the
-            // Workbook itself. A record too short for them links nothing.
-            // 0x3A01 for add-ins.
+            // Workbook itself, 0x3A01 for add-ins. A record too short for
+            // them links nothing.
             kind::SUP_BOOK => {
                 budget.reserve(ENTRY_ESTIMATE)?;
                 let mut head = [0; 4];
@@ -278,17 +276,7 @@ pub(in crate::xls) mod tests {
 
     use super::*;
     use crate::ErrorKind;
-
-    /// A stream of the records `(type, data)`.
-    fn stream(records: &[(u16, &[u8])]) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        for (kind, data) in records {
-            bytes.extend(kind.to_le_bytes());
-            bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
-            bytes.extend(*data);
-        }
-        bytes
-    }
+    use crate::xls::records::tests::stream;
 
     fn links_of(records: &[(u16, &[u8])], budget: usize) -> Result<LinkTable> {
         let bytes = stream(records);

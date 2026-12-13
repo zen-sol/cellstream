@@ -489,11 +489,8 @@ fn col_infos(widths: &[(u16, f64)]) -> Result<Vec<Record>> {
 mod tests {
     use super::*;
     use crate::ErrorKind;
+    use crate::memory::budget;
     use crate::xls::record::MAX_DATA;
-
-    fn budget() -> MemoryBudget {
-        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
-    }
 
     // [MS-XLS] 2.4.21 BOF: verXLHigh and verLastXLSaved are 7 (Excel 2013).
     // With 0 Excel desktop repairs a `=""` Formula (phase 3 checklist).

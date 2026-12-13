@@ -21,6 +21,8 @@ pub(super) const BIFF8: u16 = 0x0600;
 pub(super) const GLOBALS: u16 = 0x0005;
 /// `dt` of a worksheet or dialog sheet substream.
 pub(super) const WORKSHEET: u16 = 0x0010;
+/// The bytes of `vers` and `dt`, the start of a BOF.
+const BOF_HEAD: usize = 4;
 
 /// The Workbook stream of a Compound File. Its reader owns the Compound
 /// File, where the Document Properties are in another stream.
@@ -81,10 +83,10 @@ pub(super) fn read_bof<R: Read>(
     records: &mut Records<R>,
     record: Option<u16>,
 ) -> Result<Option<u16>> {
-    if record != Some(kind::BOF) || records.left() < 4 {
+    let mut bof = [0; BOF_HEAD];
+    if record != Some(kind::BOF) || records.left() < bof.len() {
         return Err(broken("a substream does not start with a BOF record"));
     }
-    let mut bof = [0; 4];
     records.read(&mut bof)?;
     Ok((u16::from_le_bytes([bof[0], bof[1]]) == BIFF8)
         .then(|| u16::from_le_bytes([bof[2], bof[3]])))

@@ -23,6 +23,9 @@ mod strings;
 mod styles;
 mod stylesheet;
 mod summary_information;
+#[cfg(test)]
+#[path = "../tests/common/xls_records.rs"]
+mod test_records;
 
 use std::cell::Cell;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
@@ -757,6 +760,7 @@ fn bound_sheet(start: u64, name: &str) -> Result<Record> {
 mod tests {
     use std::io::{Cursor, Read};
 
+    use super::test_records::split_records;
     use super::*;
 
     /// The records of the Workbook stream of `file`, with their offsets.
@@ -768,16 +772,7 @@ mod tests {
             .unwrap()
             .read_to_end(&mut stream)
             .unwrap();
-        let mut out = Vec::new();
-        let mut at = 0;
-        while at + 4 <= stream.len() {
-            let kind = u16::from_le_bytes([stream[at], stream[at + 1]]);
-            let len = usize::from(u16::from_le_bytes([stream[at + 2], stream[at + 3]]));
-            out.push((at, kind, stream[at + 4..at + 4 + len].to_vec()));
-            at += 4 + len;
-        }
-        assert_eq!(at, stream.len());
-        out
+        split_records(&stream)
     }
 
     // [MS-XLS] 2.1.7.20.3: `Country *SUPBOOK … [SHAREDSTRINGS]`, and the

@@ -38,6 +38,21 @@ const REF8: usize = 8;
 const GRID: &str = "a Cell is past the grid of 65,536 rows by 256 columns";
 /// The size of [MS-XLS] 2.5.218 `RkRec`: an XF index and an `RkNumber`.
 const RK_REC: usize = 6;
+/// The size of [MS-XLS] 2.5.19 `Cell`: row, column and XF index.
+const CELL: usize = 6;
+/// The size of an [MS-XLS] 2.4.127 `Formula` up to its `rgce`: the Cell,
+/// the `FormulaValue`, the flags, `chn` and `cce`.
+const FORMULA_HEAD: usize = 22;
+/// The offset of `cce` in an [MS-XLS] 2.4.260 `ShrFmla`: `ref`, a
+/// reserved byte and `cUse`.
+const SHR_FMLA_CCE: usize = 8;
+/// The offset of `cce` in an [MS-XLS] 2.4.4 `Array`: `ref`, the flags and
+/// four unused bytes.
+const ARRAY_CCE: usize = 12;
+/// The `fX100` bit of an [MS-XLS] 2.5.217 `RkNumber`: divided by 100.
+const RK_X100: u32 = 0x01;
+/// The `fInt` bit of an `RkNumber`: a signed 30-bit integer.
+const RK_INT: u32 = 0x02;
 
 /// What the rows need from the Globals Substream.
 pub(super) struct Context<'a> {
@@ -184,7 +199,8 @@ impl SheetRows {
                         error
                     }
                 })?;
-                (Value::String(&shared), style_of(&cell, context).0)
+                let (xf, _) = known_xf(&cell, context);
+                (Value::String(&shared), StyleId::from_index(u32::from(xf)))
             } else {
                 match present(&cell, context) {
                     Some(present) => present,
@@ -486,6 +502,28 @@ impl SheetRows {
         Ok((row, column, at(data, 4)))
     }
 
+    /// Queues the Cell of a record holding an [MS-XLS] 2.5.19 Cell and
+    /// `size` bytes of value, which `content` decodes.
+    fn single<R: Read>(
+        &mut self,
+        records: &mut Records<R>,
+        size: usize,
+        budget: &mut MemoryBudget,
+        content: impl FnOnce(&Self, &Pending, &[u8]) -> Result<Content>,
+    ) -> Result<bool> {
+        let mut data = [0; CELL + 8];
+        let (row, column, xf) = self.read_cell(records, &mut data[..CELL + size])?;
+        let mut cell = Pending {
+            row,
+            column,
+            xf,
+            content: Content::Blank,
+            formula: None,
+        };
+        cell.content = content(self, &cell, &data[CELL..CELL + size])?;
+        self.enqueue(cell, budget).map(|()| true)
+    }
+
     /// `error` in the Cell at `row`, `column` if it is Corrupt.
     fn locate(&self, error: Error, (row, column): (u16, u16)) -> Error {
         if error.kind() == ErrorKind::Corrupt {
@@ -532,65 +570,40 @@ impl SheetRows {
                 Ok(true)
             }
             // Spec §5.4: the widths come before the data.
-            Some(kind::COL_INFO) => Err(Error::new(
-                ErrorKind::Corrupt,
-                "the xls is broken: the column widths come after the data",
-            )
-            .with_location(self.location())),
+            Some(kind::COL_INFO) => {
+                Err(broken("the column widths come after the data").with_location(self.location()))
+            }
             // [MS-XLS] 2.4.180 Number, 2.4.220 RK, 2.4.24 BoolErr, 2.4.20
             // Blank: one Cell, then its value.
-            Some(record @ (kind::NUMBER | kind::RK | kind::BOOL_ERR | kind::BLANK)) => {
-                let mut data = [0; 14];
-                let size = match record {
-                    kind::NUMBER => 14,
-                    kind::RK => 10,
-                    kind::BOOL_ERR => 8,
-                    _ => 6,
-                };
-                let (row, column, xf) = self.read_cell(records, &mut data[..size])?;
-                let mut cell = Pending {
-                    row,
-                    column,
-                    xf,
-                    content: Content::Blank,
-                    formula: None,
-                };
-                cell.content = match record {
-                    kind::NUMBER => {
-                        let number = f64::from_le_bytes(data[6..14].try_into().unwrap_or_default());
-                        self.finite(&cell, number)?
-                    }
-                    kind::RK => self.finite(&cell, rk_number(&data[6..10]))?,
-                    kind::BOOL_ERR => self.bool_err(&cell, data[6], data[7])?,
-                    _ => Content::Blank,
-                };
-                self.enqueue(cell, budget).map(|()| true)
-            }
+            Some(kind::NUMBER) => self.single(records, 8, budget, |rows, cell, value| {
+                rows.finite(
+                    cell,
+                    f64::from_le_bytes(value.try_into().unwrap_or_default()),
+                )
+            }),
+            Some(kind::RK) => self.single(records, 4, budget, |rows, cell, value| {
+                rows.finite(cell, rk_number(value))
+            }),
+            Some(kind::BOOL_ERR) => self.single(records, 2, budget, |rows, cell, value| {
+                rows.bool_err(cell, value[0], value[1])
+            }),
+            Some(kind::BLANK) => self.single(records, 0, budget, |_, _, _| Ok(Content::Blank)),
             // [MS-XLS] 2.4.175 MulRk, 2.4.174 MulBlank.
             Some(kind::MUL_RK) => self.read_many(records, true, budget),
             Some(kind::MUL_BLANK) => self.read_many(records, false, budget),
             // [MS-XLS] 2.4.149 LabelSst: the string is read when the Cell is
             // placed.
-            Some(kind::LABEL_SST) => {
-                let mut data = [0; 10];
-                let (row, column, xf) = self.read_cell(records, &mut data)?;
-                let cell = Pending {
-                    row,
-                    column,
-                    xf,
-                    content: Content::Shared(u32::from_le_bytes([
-                        data[6], data[7], data[8], data[9],
-                    ])),
-                    formula: None,
-                };
-                self.enqueue(cell, budget).map(|()| true)
-            }
+            Some(kind::LABEL_SST) => self.single(records, 4, budget, |_, _, value| {
+                Ok(Content::Shared(u32::from_le_bytes(
+                    value.try_into().unwrap_or_default(),
+                )))
+            }),
             // Spec §9.2 (user decision 4.28): Label ([MS-XLS] 2.4.148) and
             // RString (documentation of OpenOffice.org), outside the ABNF of
             // BIFF8 but written by some producers: a Cell and an
             // `XLUnicodeString`; the format runs of RString are ignored.
             Some(kind::LABEL | kind::RSTRING) => {
-                let mut data = [0; 6];
+                let mut data = [0; CELL];
                 let (row, column, xf) = self.read_cell(records, &mut data)?;
                 let text = xl_unicode_string(records, budget)
                     .map_err(|error| self.locate(error, (row, column)))?;
@@ -621,7 +634,7 @@ impl SheetRows {
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
     ) -> Result<Pending> {
-        let mut head = [0; 22];
+        let mut head = [0; FORMULA_HEAD];
         let (row, column, xf) = self.read_cell(records, &mut head)?;
         let mut rest = vec![0; records.left()];
         records.read(&mut rest)?;
@@ -675,8 +688,8 @@ impl SheetRows {
         };
         // The offset of `cce`; a Table keeps nothing.
         let at = match kind {
-            MasterKind::Shared => Some(8),
-            MasterKind::Array => Some(12),
+            MasterKind::Shared => Some(SHR_FMLA_CCE),
+            MasterKind::Array => Some(ARRAY_CCE),
             MasterKind::Table => None,
         };
         let (ptgs, extra) = match at {
@@ -868,8 +881,7 @@ impl SheetRows {
     }
 
     fn fault(&self, cell: &Pending, why: &str) -> Error {
-        Error::new(ErrorKind::Corrupt, format!("the xls is broken: {why}"))
-            .with_location(self.place(cell))
+        broken(why).with_location(self.place(cell))
     }
 }
 
@@ -878,12 +890,12 @@ impl SheetRows {
 /// with `fX100`.
 fn rk_number(bytes: &[u8]) -> f64 {
     let rk = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-    let number = if rk & 0x02 != 0 {
+    let number = if rk & RK_INT != 0 {
         f64::from(i32::from_le_bytes(rk.to_le_bytes()) >> 2)
     } else {
-        f64::from_bits(u64::from(rk & !0x03) << 32)
+        f64::from_bits(u64::from(rk & !(RK_INT | RK_X100)) << 32)
     };
-    if rk & 0x01 != 0 {
+    if rk & RK_X100 != 0 {
         number / 100.0
     } else {
         number
@@ -894,14 +906,8 @@ fn rk_number(bytes: &[u8]) -> f64 {
 /// of a `LabelSst`, from the Shared Strings Table, is not here: the caller
 /// reads it.
 fn present<'a>(cell: &'a Pending, context: &Context<'_>) -> Option<(Value<'a>, StyleId)> {
-    // Spec §8.4, §9.2: an XF index past the XF records is XF 15, for the
-    // date too.
-    let xf = if usize::from(cell.xf) < context.styles.len() {
-        usize::from(cell.xf)
-    } else {
-        usize::from(DEFAULT_XF)
-    };
-    let (style, styled) = style_of(cell, context);
+    let (xf, style) = known_xf(cell, context);
+    let styled = style.is_some_and(|style| *style != Style::default());
     let value = match &cell.content {
         Content::Bool(value) => Value::Bool(*value),
         Content::Error(error) => Value::Error(error.clone()),
@@ -911,7 +917,7 @@ fn present<'a>(cell: &'a Pending, context: &Context<'_>) -> Option<(Value<'a>, S
         &Content::Number(number) => {
             let kind = context
                 .date_kinds
-                .get(xf)
+                .get(usize::from(xf))
                 .copied()
                 .flatten()
                 .filter(|_| !context.raw_dates);
@@ -921,17 +927,14 @@ fn present<'a>(cell: &'a Pending, context: &Context<'_>) -> Option<(Value<'a>, S
             }
         }
     };
-    Some((value, style))
+    Some((value, StyleId::from_index(u32::from(xf))))
 }
 
-/// The Style of `cell`, and whether it differs from the default; an XF
-/// index past the XF records is the default (spec §8.4).
-fn style_of(cell: &Pending, context: &Context<'_>) -> (StyleId, bool) {
+/// The XF of `cell` and its Style. Spec §8.4, §9.2: an XF index past the
+/// XF records is XF 15, for the date too, with the default Style.
+fn known_xf<'a>(cell: &Pending, context: &Context<'a>) -> (u16, Option<&'a Style>) {
     match context.styles.get(usize::from(cell.xf)) {
-        Some(style) => (
-            StyleId::from_index(u32::from(cell.xf)),
-            *style != Style::default(),
-        ),
-        None => (StyleId::from_index(u32::from(DEFAULT_XF)), false),
+        Some(style) => (cell.xf, Some(style)),
+        None => (DEFAULT_XF, None),
     }
 }

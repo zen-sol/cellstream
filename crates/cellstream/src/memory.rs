@@ -196,6 +196,13 @@ pub(crate) fn grown(capacity: usize, need: usize) -> usize {
     }
 }
 
+/// A Memory Budget of [`MIN_MEMORY_BUDGET`](crate::MIN_MEMORY_BUDGET), for
+/// the unit tests.
+#[cfg(test)]
+pub(crate) fn budget() -> MemoryBudget {
+    MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
