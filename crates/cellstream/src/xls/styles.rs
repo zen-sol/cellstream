@@ -10,7 +10,10 @@
 use std::collections::HashMap;
 
 use super::record::{Record, kind, short_xl_unicode_string, xl_unicode_string};
-use super::stylesheet::{FIRST_PALETTE_ICV, ICV_FONT_AUTO};
+use super::stylesheet::{
+    DEFAULT_XF, ENTRY_ESTIMATE, FIRST_PALETTE_ICV, ICV_FONT_AUTO, ITALIC, NO_FONT, STRIKE_OUT,
+    XF_SIZE,
+};
 use crate::color::DEFAULT_PALETTE;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
@@ -52,11 +55,8 @@ const FIXED_FORMATS: [(u16, &str); 8] = [
     (44, "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)"),
 ];
 
-/// Estimated memory of one table entry, besides its strings.
-const ENTRY_ESTIMATE: usize = 96;
-
 /// The data of a cell XF record.
-type XfData = [u8; 20];
+type XfData = [u8; XF_SIZE];
 
 /// A font as the Font record stores it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -87,14 +87,14 @@ impl FontKey {
     fn record(&self) -> Result<Record> {
         let mut flags = 0_u16;
         if self.italic {
-            flags |= 1 << 1;
+            flags |= u16::from(ITALIC);
         }
         if self.underline > 0 {
             // unused2 MUST be 1 when uls is greater than 0.
             flags |= 1 << 2;
         }
         if self.strikethrough {
-            flags |= 1 << 3;
+            flags |= u16::from(STRIKE_OUT);
         }
         let swiss = self.name == DEFAULT_FONT;
         Ok(Record::new(kind::FONT)
@@ -171,7 +171,7 @@ impl Styles {
             xfs: Vec::new(),
             xf_ids: HashMap::new(),
             by_style: vec![StyleXf {
-                xf: 15,
+                xf: DEFAULT_XF,
                 data: default_cell_xf(),
                 explicit_format: false,
             }],
@@ -216,7 +216,7 @@ impl Styles {
     /// otherwise. Nothing changes. The caller checked that there is room.
     fn xf_index(&self, data: XfData) -> Result<u16> {
         if data == default_cell_xf() {
-            return Ok(15);
+            return Ok(DEFAULT_XF);
         }
         if let Some(&xf) = self.xf_ids.get(&data) {
             return Ok(xf);
@@ -227,7 +227,7 @@ impl Styles {
     /// Adds the XF of `data` with the index [`xf_index`](Self::xf_index)
     /// gave, if it is new.
     fn intern_xf(&mut self, data: XfData, xf: u16) {
-        if xf == 15 || self.xf_ids.contains_key(&data) {
+        if xf == DEFAULT_XF || self.xf_ids.contains_key(&data) {
             return;
         }
         self.xfs.push(data);
@@ -372,14 +372,14 @@ impl Styles {
         if let Some(&index) = self.font_ids.get(&key) {
             return Ok((None, index));
         }
-        if 4 + self.fonts.len() + 1 > MAX_FONTS {
+        if usize::from(NO_FONT) + self.fonts.len() + 1 > MAX_FONTS {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 format!("more than {MAX_FONTS} fonts in xls"),
             ));
         }
         // [MS-XLS] 2.5.129: the fifth Font record is ifnt 5.
-        let index: u16 = fit(5 + self.fonts.len(), "ifnt")?;
+        let index: u16 = fit(usize::from(NO_FONT) + 1 + self.fonts.len(), "ifnt")?;
         Ok((Some(key), index))
     }
 
@@ -433,7 +433,7 @@ impl Styles {
         // [MS-XLS] 2.4.269: the built-in Normal style on XF 0.
         records.push(Record::new(kind::STYLE).u16(0x8000).u8(0).u8(0xFF));
         if !self.palette.is_empty() {
-            let mut palette = Record::new(kind::PALETTE).u16(56);
+            let mut palette = Record::new(kind::PALETTE).u16(fit(DEFAULT_PALETTE.len(), "ccv")?);
             for (slot, default) in DEFAULT_PALETTE.iter().enumerate() {
                 let (r, g, b) = self
                     .palette
@@ -683,6 +683,7 @@ mod tests {
         StyleId::from_test(index)
     }
 
+    // [MS-XLS] 2.5.282 XFIndex: the default Style is XF 15.
     #[test]
     fn default_style_is_xf_15() {
         let mut styles = Styles::new(StyleFidelity::Approximate);
@@ -714,6 +715,8 @@ mod tests {
         assert_eq!(&styles.by_style[2].data[0..2], &[5, 0]);
     }
 
+    // [MS-XLS] 2.4.122 Font: `dyHeight` 20 to 8191 twips, `fontName` up to
+    // 31 characters.
     #[test]
     fn font_limits() {
         let styles = Styles::new(StyleFidelity::Approximate);
@@ -735,6 +738,8 @@ mod tests {
         );
     }
 
+    // Spec §5.3.1, [MS-XLS] 2.4.126 Format: built-in identifiers, then custom
+    // ones from 164.
     #[test]
     fn number_formats() {
         let mut styles = Styles::new(StyleFidelity::Approximate);
@@ -764,6 +769,7 @@ mod tests {
         );
     }
 
+    // [MS-XLS] 2.1.7.20.3 `8*218Format`: the 8 fixed records leave 210.
     #[test]
     fn custom_formats_up_to_210() {
         let mut styles = Styles::new(StyleFidelity::Approximate);
@@ -788,10 +794,10 @@ mod tests {
     #[test]
     fn palette_exact_then_nearest() {
         let mut styles = Styles::new(StyleFidelity::Approximate);
-        for i in 0..56 {
+        for i in 0..u8::try_from(DEFAULT_PALETTE.len()).unwrap() {
             add(&mut styles, &colored(Color::rgb(i * 4, 0, 0))).unwrap();
         }
-        assert_eq!(styles.palette.len(), 56);
+        assert_eq!(styles.palette.len(), DEFAULT_PALETTE.len());
         assert_eq!(styles.by_style[56].data[18] & 0x7F, 8 + 55);
         add(&mut styles, &colored(Color::rgb(9, 0, 0))).unwrap();
         // Nearest is (8, 0, 0), slot 2, icv 10.
@@ -811,6 +817,7 @@ mod tests {
         assert!(strict.check(&colored(Color::rgb(8, 0, 0))).is_ok());
     }
 
+    // [MS-XLS] 2.4.188 Palette: only with custom colours, all 56 entries.
     #[test]
     fn palette_record_keeps_defaults_after_the_used_slots() {
         let mut styles = Styles::new(StyleFidelity::Approximate);
@@ -824,7 +831,7 @@ mod tests {
         add(&mut styles, &colored(Color::rgb(1, 2, 3))).unwrap();
         let records = styles.records().unwrap();
         let palette = records.iter().find(|r| r.kind == kind::PALETTE).unwrap();
-        assert_eq!(palette.data.len(), 2 + 56 * 4);
+        assert_eq!(palette.data.len(), 2 + DEFAULT_PALETTE.len() * 4);
         assert_eq!(&palette.data[2..6], &[1, 2, 3, 0]);
         assert_eq!(&palette.data[6..10], &[255, 255, 255, 0]);
     }
@@ -899,6 +906,7 @@ mod tests {
         ));
     }
 
+    // FORMATTING of [MS-XLS] 2.1.7.20.3 Globals Substream.
     #[test]
     fn records_follow_the_formatting_rule() {
         let styles = Styles::new(StyleFidelity::Approximate);

@@ -855,6 +855,8 @@ mod tests {
         );
     }
 
+    // Spec §9.2: without Formulas citing other Sheets there is neither
+    // [MS-XLS] 2.4.271 SupBook nor 2.4.106 ExternSheet.
     #[test]
     fn without_links_there_is_no_supbook() {
         let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();

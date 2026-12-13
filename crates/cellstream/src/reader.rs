@@ -942,7 +942,7 @@ mod tests {
 
     // Spec §8.2, §9.2 (user decisions 4.13, 4.26): a Sheet without name or a
     // Date1904 other than 0 or 1 break the Workbook; a Sheet that does not
-    // start with the BOF of a worksheet stays listed, and choosing it gives
+    // start with the BOF of a Sheet stays listed, and choosing it gives
     // Corrupt and poisons the Reader.
     #[test]
     fn broken_xls_globals_and_sheets() {

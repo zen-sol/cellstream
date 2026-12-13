@@ -10,6 +10,7 @@
 use std::io::Write;
 
 use super::record::{Record, kind};
+use super::stylesheet::DEFAULT_XF;
 use crate::columns::runs;
 use crate::error::fit;
 use crate::grid::Grid;
@@ -309,7 +310,7 @@ impl Sheet {
                 .u16(ROW_HEIGHT)
                 .u16(0)
                 .u16(0)
-                .u32(0x000F_0100)
+                .u32((u32::from(DEFAULT_XF) << 16) | 0x0100)
                 .write_to(&mut bytes)
                 .map_err(failed)?;
         }
@@ -412,7 +413,7 @@ fn col_infos(widths: &[(u16, f64)]) -> Result<Vec<Record>> {
                 .u16(first)
                 .u16(last)
                 .u16(coldx)
-                .u16(15)
+                .u16(DEFAULT_XF)
                 .u16(flags)
                 .u16(0),
         );
@@ -448,7 +449,8 @@ mod tests {
         );
     }
 
-    // The widths measured in the Excel fixtures (tests/files/excel/README.md).
+    // Spec §5.4, [MS-XLS] 2.4.53 ColInfo: the widths measured in the Excel
+    // fixtures (tests/files/excel/README.md).
     #[test]
     fn widths_as_coldx() {
         let widths = [
@@ -487,6 +489,7 @@ mod tests {
         );
     }
 
+    // Spec §5.4: adjacent equal widths share one [MS-XLS] 2.4.53 ColInfo.
     #[test]
     fn equal_adjacent_widths_share_a_record() {
         let records = col_infos(&[(3, 10.0), (1, 10.0), (2, 10.0), (5, 10.0)]).unwrap();
@@ -497,7 +500,7 @@ mod tests {
     fn cell(column: u16) -> CellRecord {
         CellRecord {
             column,
-            records: vec![Record::new(kind::BLANK).u16(0).u16(column).u16(15)],
+            records: vec![Record::new(kind::BLANK).u16(0).u16(column).u16(DEFAULT_XF)],
         }
     }
 
@@ -553,6 +556,8 @@ mod tests {
         assert_eq!(rgdb, [40, 0, 10]);
     }
 
+    // Spec §5.5, [MS-XLS] 2.2.1: a merged range inside the grid, apart from
+    // the other ranges and below the rows already written.
     #[test]
     fn merges_are_checked() {
         let mut budget = budget();

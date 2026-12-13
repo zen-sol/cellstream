@@ -388,6 +388,7 @@ mod tests {
         }
     }
 
+    // Spec §9.2: `\x05SummaryInformation` only if there are properties.
     #[test]
     fn no_property_no_stream() {
         assert_eq!(encode(&DocumentProperties::default()).unwrap(), None);
@@ -453,6 +454,7 @@ mod tests {
         );
     }
 
+    // Spec §5.6, [MS-OLEPS] 2.18.2 CodePage 65001, 2.5 CodePageString.
     #[test]
     fn strings_are_utf8() {
         let properties = DocumentProperties {
@@ -466,6 +468,7 @@ mod tests {
         );
     }
 
+    // [MS-OLEPS] 2.5 CodePageString: the empty string is its null terminator.
     #[test]
     fn empty_string_is_written() {
         let properties = DocumentProperties {
@@ -514,7 +517,8 @@ mod tests {
         assert!(encode(&properties).unwrap().unwrap().len() < 2_097_152);
     }
 
-    // The stream inside a container, read back by the `cfb` crate.
+    // [MS-OLEPS] 2.23: the stream inside a container under its name, read
+    // back by the `cfb` crate.
     #[test]
     fn stream_inside_a_container() {
         use std::io::{Cursor, Read};
