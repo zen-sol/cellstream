@@ -275,13 +275,15 @@ impl StyleRecords {
     }
 
     /// The Font of the XF record `xf`: [MS-XLS] 2.5.129, 0 to 3 count from
-    /// 0, from 5 on from 1; none for no such Font (spec §8.4).
+    /// 0, from 5 on from 1; for no such Font that of XF 15, or none
+    /// (spec §9.2).
     fn font(&self, xf: &[u8; XF_SIZE]) -> Option<&FontRecord> {
-        match u16::from_le_bytes([xf[0], xf[1]]) {
+        let indexed = |xf: &[u8; XF_SIZE]| match u16::from_le_bytes([xf[0], xf[1]]) {
             NO_FONT => None,
             index @ 0..NO_FONT => self.fonts.get(usize::from(index)),
             index => self.fonts.get(usize::from(index) - 1),
-        }
+        };
+        indexed(xf).or_else(|| self.xfs.get(usize::from(DEFAULT_XF)).and_then(indexed))
     }
 
     /// The bytes of the strings that the Style of `xf` can hold, the font
