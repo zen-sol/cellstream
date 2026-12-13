@@ -297,10 +297,8 @@ impl Packer {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn budget() -> MemoryBudget {
-        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
-    }
+    use crate::memory::budget;
+    use crate::xls::test_records::split_records;
 
     fn table() -> SharedStrings {
         SharedStrings::new(crate::temp::temp_file(&std::env::temp_dir()).unwrap())
@@ -308,16 +306,10 @@ mod tests {
 
     /// The records of `bytes`: (type, data).
     fn records(bytes: &[u8]) -> Vec<(u16, Vec<u8>)> {
-        let mut out = Vec::new();
-        let mut i = 0;
-        while i < bytes.len() {
-            let kind = u16::from_le_bytes([bytes[i], bytes[i + 1]]);
-            let len = usize::from(u16::from_le_bytes([bytes[i + 2], bytes[i + 3]]));
-            assert!(len <= MAX_DATA, "record of {len} bytes");
-            out.push((kind, bytes[i + 4..i + 4 + len].to_vec()));
-            i += 4 + len;
-        }
-        out
+        split_records(bytes)
+            .into_iter()
+            .map(|(_, kind, data)| (kind, data))
+            .collect()
     }
 
     /// Reads the strings back from SST and Continue records, following

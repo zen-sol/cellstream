@@ -50,6 +50,40 @@ pub(super) const ICV_FONT_AUTO: u16 = 0x7FFF;
 pub(super) const ICV_FOREGROUND: u8 = 0x40;
 pub(super) const ICV_BACKGROUND: u8 = 0x41;
 
+/// The `bls` of [MS-XLS] 2.4.122 Font for bold text, and for normal text.
+pub(super) const BOLD: u16 = 700;
+pub(super) const NORMAL_WEIGHT: u16 = 400;
+/// The `uls` of [MS-XLS] 2.4.122 Font: single and double, then the
+/// accounting ones.
+pub(super) const ULS_SINGLE: u8 = 0x01;
+pub(super) const ULS_DOUBLE: u8 = 0x02;
+const ULS_SINGLE_ACCOUNTING: u8 = 0x21;
+const ULS_DOUBLE_ACCOUNTING: u8 = 0x22;
+
+/// The `fLocked` and `fHidden` bits of byte 4 of [MS-XLS] 2.4.353 XF.
+pub(super) const LOCKED: u8 = 0x01;
+pub(super) const HIDDEN: u8 = 0x02;
+/// [MS-XLS] 2.5.20 `CellXF`: `alc` and `fWrap` in byte 6, with `alcV` from
+/// bit `ALC_V`; `fShrinkToFit` in byte 8.
+pub(super) const ALC: u8 = 0x07;
+pub(super) const WRAP: u8 = 0x08;
+pub(super) const ALC_V: u8 = 4;
+pub(super) const SHRINK_TO_FIT: u8 = 0x10;
+/// The first bit of the fields of a `CellXF` in its little-endian words:
+/// `dgLeft` to `icvRight` at byte 10, `icvTop`, `icvBottom` and `fls` at
+/// byte 14, `icvFore` and `icvBack` at byte 18.
+pub(super) const DG_LEFT: u32 = 0;
+pub(super) const DG_RIGHT: u32 = 4;
+pub(super) const DG_TOP: u32 = 8;
+pub(super) const DG_BOTTOM: u32 = 12;
+pub(super) const ICV_LEFT: u32 = 16;
+pub(super) const ICV_RIGHT: u32 = 23;
+pub(super) const ICV_TOP: u32 = 0;
+pub(super) const ICV_BOTTOM: u32 = 7;
+pub(super) const FLS: u32 = 26;
+pub(super) const ICV_FORE: u32 = 0;
+pub(super) const ICV_BACK: u32 = 7;
+
 /// What a Font record says.
 #[derive(Clone)]
 struct FontRecord {
@@ -141,13 +175,13 @@ impl StyleRecords {
                     name: Some(name).filter(|name| !name.is_empty()),
                     size: (height != 0).then(|| f64::from(height) / 20.0),
                     // User decision 4.27: bold from 700 on (futuro #223).
-                    bold: u16_at(&fixed, 6) >= 700,
+                    bold: u16_at(&fixed, 6) >= BOLD,
                     italic: fixed[2] & ITALIC != 0,
                     // Spec §5.3: the accounting underlines are single and
                     // double (futuro #193); an unknown one is absent.
                     underline: match fixed[10] {
-                        0x01 | 0x21 => Some(Underline::Single),
-                        0x02 | 0x22 => Some(Underline::Double),
+                        ULS_SINGLE | ULS_SINGLE_ACCOUNTING => Some(Underline::Single),
+                        ULS_DOUBLE | ULS_DOUBLE_ACCOUNTING => Some(Underline::Double),
                         _ => None,
                     },
                     strikethrough: fixed[2] & STRIKE_OUT != 0,
@@ -274,14 +308,15 @@ impl StyleRecords {
         style.font.strikethrough = Some(font.strikethrough);
         style.font.color = self.color(font.icv);
         // [MS-XLS] 2.4.353: fLocked, fHidden.
-        style.locked = Some(xf[4] & 0x01 != 0);
-        style.hidden = Some(xf[4] & 0x02 != 0);
-        // [MS-XLS] 2.5.20 CellXF: alc, fWrap, alcV, trot, fShrinkToFit.
-        style.h_align = h_align(xf[6] & 0x07);
-        style.wrap_text = Some(xf[6] & 0x08 != 0);
-        style.v_align = v_align(xf[6] >> 4 & 0x07);
+        style.locked = Some(xf[4] & LOCKED != 0);
+        style.hidden = Some(xf[4] & HIDDEN != 0);
+        // [MS-XLS] 2.5.20 CellXF: alc, fWrap, alcV, trot, fShrinkToFit; an
+        // unknown alignment is absent (spec §9.1).
+        style.h_align = decode(&H_ALIGNS, 0, u32::from(xf[6] & ALC));
+        style.wrap_text = Some(xf[6] & WRAP != 0);
+        style.v_align = decode(&V_ALIGNS, 0, u32::from(xf[6] >> ALC_V & 0x07));
         (style.rotation, style.vertical_text) = rotation(xf[7]);
-        style.shrink_to_fit = Some(xf[8] & 0x10 != 0);
+        style.shrink_to_fit = Some(xf[8] & SHRINK_TO_FIT != 0);
         // `width` bits at bit `shift` of the little-endian word at `at`.
         let bits = |at: usize, shift: u32, width: u32| {
             let mut word = [0; 4];
@@ -290,16 +325,17 @@ impl StyleRecords {
             }
             u32::from_le_bytes(word) >> shift & ((1 << width) - 1)
         };
+        // No border for 0 or an unknown style.
         let border = |style: u32, icv: u32| {
-            border_style(style).map(|kind| Border::new(kind, self.xf_color(icv)))
+            decode(&BORDER_STYLES, 1, style).map(|kind| Border::new(kind, self.xf_color(icv)))
         };
-        style.borders.left = border(bits(10, 0, 4), bits(10, 16, 7));
-        style.borders.right = border(bits(10, 4, 4), bits(10, 23, 7));
-        style.borders.top = border(bits(10, 8, 4), bits(14, 0, 7));
-        style.borders.bottom = border(bits(10, 12, 4), bits(14, 7, 7));
+        style.borders.left = border(bits(10, DG_LEFT, 4), bits(10, ICV_LEFT, 7));
+        style.borders.right = border(bits(10, DG_RIGHT, 4), bits(10, ICV_RIGHT, 7));
+        style.borders.top = border(bits(10, DG_TOP, 4), bits(14, ICV_TOP, 7));
+        style.borders.bottom = border(bits(10, DG_BOTTOM, 4), bits(14, ICV_BOTTOM, 7));
         // Spec §5.3: only a solid fill, in its foreground colour.
-        style.fill = (bits(14, 26, 6) == SOLID)
-            .then(|| self.xf_color(bits(18, 0, 7)))
+        style.fill = (bits(14, FLS, 6) == SOLID)
+            .then(|| self.xf_color(bits(18, ICV_FORE, 7)))
             .flatten();
         // Spec §5.3.1: a Format record wins over the built-in format, the
         // last of two with the same identifier.
@@ -341,31 +377,59 @@ impl StyleRecords {
     }
 }
 
-/// [MS-XLS] 2.5.159 `HorizAlign`.
-fn h_align(alc: u8) -> Option<HAlign> {
-    Some(match alc {
-        0 => HAlign::General,
-        1 => HAlign::Left,
-        2 => HAlign::Center,
-        3 => HAlign::Right,
-        4 => HAlign::Fill,
-        5 => HAlign::Justify,
-        6 => HAlign::CenterContinuous,
-        7 => HAlign::Distributed,
-        _ => return None,
-    })
+/// [MS-XLS] 2.5.159 `HorizAlign`, from 0.
+pub(super) const H_ALIGNS: [HAlign; 8] = [
+    HAlign::General,
+    HAlign::Left,
+    HAlign::Center,
+    HAlign::Right,
+    HAlign::Fill,
+    HAlign::Justify,
+    HAlign::CenterContinuous,
+    HAlign::Distributed,
+];
+
+/// [MS-XLS] 2.5.275 `VertAlign`, from 0.
+pub(super) const V_ALIGNS: [VAlign; 5] = [
+    VAlign::Top,
+    VAlign::Center,
+    VAlign::Bottom,
+    VAlign::Justify,
+    VAlign::Distributed,
+];
+
+/// [MS-XLS] 2.5.15 `BorderStyle`, from 1: 0 is no border.
+pub(super) const BORDER_STYLES: [BorderStyle; 13] = [
+    BorderStyle::Thin,
+    BorderStyle::Medium,
+    BorderStyle::Dashed,
+    BorderStyle::Dotted,
+    BorderStyle::Thick,
+    BorderStyle::Double,
+    BorderStyle::Hair,
+    BorderStyle::MediumDashed,
+    BorderStyle::DashDot,
+    BorderStyle::MediumDashDot,
+    BorderStyle::DashDotDot,
+    BorderStyle::MediumDashDotDot,
+    BorderStyle::SlantDashDot,
+];
+
+/// The entry of `table`, whose first code is `first`, for `code`; none for
+/// an unknown code (spec §9.1).
+fn decode<T: Copy>(table: &[T], first: u32, code: u32) -> Option<T> {
+    let index = usize::try_from(code.checked_sub(first)?).ok()?;
+    table.get(index).copied()
 }
 
-/// [MS-XLS] 2.5.275 `VertAlign`; an unknown value is absent (spec §9.1).
-fn v_align(alc_v: u8) -> Option<VAlign> {
-    Some(match alc_v {
-        0 => VAlign::Top,
-        1 => VAlign::Center,
-        2 => VAlign::Bottom,
-        3 => VAlign::Justify,
-        4 => VAlign::Distributed,
-        _ => return None,
-    })
+/// The code of `value` in `table`, whose first code is `first`; 0 if it is
+/// not there.
+pub(super) fn encode<T: Copy + PartialEq>(table: &[T], first: u8, value: T) -> u8 {
+    table
+        .iter()
+        .position(|entry| *entry == value)
+        .and_then(|index| u8::try_from(index).ok())
+        .map_or(0, |index| index + first)
 }
 
 /// The rotation and the vertical text of an [MS-XLS] 2.5.289
@@ -378,26 +442,6 @@ fn rotation(trot: u8) -> (Option<i16>, Option<bool>) {
         255 => (None, Some(true)),
         _ => (None, None),
     }
-}
-
-/// [MS-XLS] 2.5.15 `BorderStyle`: none for no border or an unknown style.
-fn border_style(dg: u32) -> Option<BorderStyle> {
-    Some(match dg {
-        1 => BorderStyle::Thin,
-        2 => BorderStyle::Medium,
-        3 => BorderStyle::Dashed,
-        4 => BorderStyle::Dotted,
-        5 => BorderStyle::Thick,
-        6 => BorderStyle::Double,
-        7 => BorderStyle::Hair,
-        8 => BorderStyle::MediumDashed,
-        9 => BorderStyle::DashDot,
-        10 => BorderStyle::MediumDashDot,
-        11 => BorderStyle::DashDotDot,
-        12 => BorderStyle::MediumDashDotDot,
-        13 => BorderStyle::SlantDashDot,
-        _ => return None,
-    })
 }
 
 /// The colours of the icv values 0 to 7 ([MS-XLS] 2.5.161), which the

@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use super::link_table::SELF_REFERENCING;
 use super::record::{MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::insertion_order::InsertionOrder;
@@ -98,9 +99,9 @@ impl Links {
         // check of the cited Sheets at `finish` (spec §5.2) prevents.
         let itab = |name: &String| itabs.get(name).copied().unwrap_or(-1);
         // [MS-XLS] 2.4.271 SupBook, self-referencing: `ctab` is undefined and
-        // ignored; it holds the number of Sheets. `cch` = 0x0401.
+        // ignored; it holds the number of Sheets.
         let ctab: u16 = fit(sheets.len(), "ctab")?;
-        let supbook = Record::new(kind::SUP_BOOK).u16(ctab).u16(0x0401);
+        let supbook = Record::new(kind::SUP_BOOK).u16(ctab).u16(SELF_REFERENCING);
         // [MS-XLS] 2.4.106 ExternSheet: `cXTI`, then each XTI: `iSupBook` 0
         // (the only SupBook), `itabFirst`, `itabLast`.
         let mut data = Vec::with_capacity(2 + 6 * self.pairs.len());
@@ -131,10 +132,7 @@ fn entry_bytes(key: &(String, String)) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn budget() -> MemoryBudget {
-        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
-    }
+    use crate::memory::budget;
 
     // [MS-XLS] 2.5.344 XTI: one per pair of Sheets, in order of first
     // citation; a refused row gives its pairs back (spec §8.2).

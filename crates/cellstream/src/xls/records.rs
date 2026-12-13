@@ -291,11 +291,11 @@ fn failed(error: io::Error) -> Error {
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::xls) mod tests {
     use super::*;
 
     /// The bytes of records given as (type, data).
-    fn stream(records: &[(u16, &[u8])]) -> Vec<u8> {
+    pub(in crate::xls) fn stream(records: &[(u16, &[u8])]) -> Vec<u8> {
         let mut bytes = Vec::new();
         for (kind, data) in records {
             bytes.extend(kind.to_le_bytes());

@@ -22,6 +22,11 @@ mod soffice;
 
 use soffice::Soffice;
 
+#[path = "common/xls_records.rs"]
+mod xls_records;
+
+use xls_records::split_records;
+
 // ---------------------------------------------------------------- decoder
 
 /// One record: type and data.
@@ -72,17 +77,10 @@ fn stream(file: &[u8], name: &str) -> Option<Vec<u8>> {
 
 /// The records of a stream with their offsets ([MS-XLS] 2.1.4).
 fn records(stream: &[u8]) -> Vec<(usize, RawRecord)> {
-    let mut out = Vec::new();
-    let mut at = 0;
-    while at < stream.len() {
-        let kind = u16_at(stream, at);
-        let len = usize::from(u16_at(stream, at + 2));
-        assert!(len <= 8224, "record {kind:#06x} of {len} bytes");
-        out.push((at, (kind, stream[at + 4..at + 4 + len].to_vec())));
-        at += 4 + len;
-    }
-    assert_eq!(at, stream.len(), "the stream ends inside a record");
-    out
+    split_records(stream)
+        .into_iter()
+        .map(|(at, kind, data)| (at, (kind, data)))
+        .collect()
 }
 
 /// The strings of the SST, following the Continue records

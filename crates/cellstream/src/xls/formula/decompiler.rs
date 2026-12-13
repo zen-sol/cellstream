@@ -851,6 +851,7 @@ mod tests {
     use crate::memory::MemoryBudget;
     use crate::xls::link_table::tests::{add_in_name, lbl};
     use crate::xls::records::Records;
+    use crate::xls::records::tests::stream;
 
     const DUMP: &str = include_str!("../../../tests/files/excel/formula-probes-dump.txt");
 
@@ -859,17 +860,6 @@ mod tests {
         let line = DUMP.lines().find(|line| line.starts_with(name)).unwrap();
         let hex = line.split(' ').nth(1).unwrap();
         crate::hex::bytes(hex).unwrap()
-    }
-
-    /// A stream of the records `(type, data)`.
-    fn stream(records: &[(u16, &[u8])]) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        for (kind, data) in records {
-            bytes.extend(kind.to_le_bytes());
-            bytes.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
-            bytes.extend(*data);
-        }
-        bytes
     }
 
     /// The links of the records of `stream`.
