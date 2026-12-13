@@ -2,6 +2,8 @@
 //! ([MS-XLS] 2.1.7.20.3; spec §9.2).
 
 use std::cell::Cell;
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::fmt;
 use std::io::{Read, Seek};
 use std::marker::PhantomData;
@@ -176,10 +178,20 @@ impl<R: Read + Seek> Reader<R> {
         let names = bound.iter().map(|sheet| sheet.name.clone()).collect();
         let mut sheets = Vec::new();
         let mut positions = Vec::new();
+        // Spec §9.2 (user decision 8.17f): each distinct `lbPlyPos` is read
+        // once.
+        let mut dialogs = HashMap::new();
         for sheet in bound {
             // Spec §9.2 (user decision 4.26): a dialog sheet is not a
             // worksheet; only its WsBool tells.
-            if !sheet.worksheet_or_dialog || is_dialog(&mut stream.records, sheet.position)? {
+            let dialog = sheet.worksheet_or_dialog
+                && match dialogs.entry(sheet.position) {
+                    Entry::Occupied(known) => *known.get(),
+                    Entry::Vacant(new) => {
+                        *new.insert(is_dialog(&mut stream.records, sheet.position)?)
+                    }
+                };
+            if !sheet.worksheet_or_dialog || dialog {
                 budget.release(sheet.name.len().saturating_add(SHEET_ESTIMATE));
                 continue;
             }
@@ -518,8 +530,9 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
 }
 
 /// Whether the substream at `position` is a dialog sheet: its `WsBool` has
-/// `fDialog` ([MS-XLS] 2.4.28, 2.4.351). A substream whose start cannot be
-/// read is not a dialog sheet: choosing it gives the error.
+/// `fDialog` ([MS-XLS] 2.4.28, 2.4.351). Without a `WsBool` before
+/// `Dimensions` or a Cell, it is not; a substream whose start cannot be read
+/// is not a dialog sheet either: choosing it gives the error.
 ///
 /// # Errors
 ///
@@ -538,7 +551,22 @@ fn is_dialog<R: Read + Seek>(records: &mut Records<R>, position: u64) -> Result<
                     records.read(&mut flags)?;
                     return Ok(flags[0] & DIALOG != 0);
                 }
-                Some(kind::EOF | kind::BOF) | None => return Ok(false),
+                // Spec §9.2 (user decision 8.17f): [MS-XLS] 2.1.7.20.5 puts
+                // Dimensions and the Cells after WsBool.
+                Some(
+                    kind::EOF
+                    | kind::BOF
+                    | kind::DIMENSIONS
+                    | kind::FORMULA
+                    | kind::BLANK
+                    | kind::MUL_BLANK
+                    | kind::RK
+                    | kind::MUL_RK
+                    | kind::BOOL_ERR
+                    | kind::NUMBER
+                    | kind::LABEL_SST,
+                )
+                | None => return Ok(false),
                 Some(_) => {}
             }
         }
@@ -1203,6 +1231,56 @@ mod tests {
             rows.push(row.to_row());
         }
         Ok(rows)
+    }
+
+    /// A source that counts the bytes read from it.
+    struct Counted<'a> {
+        inner: Cursor<Vec<u8>>,
+        read: &'a std::cell::Cell<usize>,
+    }
+
+    impl Read for Counted<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let read = self.inner.read(buf)?;
+            self.read.set(self.read.get() + read);
+            Ok(read)
+        }
+    }
+
+    impl Seek for Counted<'_> {
+        fn seek(&mut self, position: std::io::SeekFrom) -> std::io::Result<u64> {
+            self.inner.seek(position)
+        }
+    }
+
+    // Spec §9.2 (user decision 8.17f): `open` reads the start of each
+    // distinct `lbPlyPos` once, up to the `WsBool` or the first record that
+    // [MS-XLS] 2.1.7.20.5 puts after it (Dimensions, a Cell).
+    #[test]
+    fn open_reads_the_start_of_a_sheet_once() {
+        const COPIES: usize = 500;
+        let name = |n: usize| format!("S{n}");
+        // The `BoundSheet8` records point where `book` puts its worksheet:
+        // after the BOF, these records, its own `BoundSheet8` and the EOF.
+        let lengths: usize = (0..COPIES).map(|n| 4 + 8 + name(n).len()).sum();
+        let position = u32::try_from(8 + lengths + 18 + 4).unwrap();
+        let copies: Vec<_> = (0..COPIES)
+            .map(|n| {
+                let mut data = position.to_le_bytes().to_vec();
+                data.extend([0, 0, u8::try_from(name(n).len()).unwrap(), 0]);
+                data.extend(name(n).bytes());
+                (kind::BOUND_SHEET8, data)
+            })
+            .collect();
+        let mut sheet = vec![(kind::DIMENSIONS, vec![0; 14])];
+        sheet.extend((0..6000).map(|row| number(row, 0, 15, 1.0)));
+        let inner = book(&copies, &sheet);
+        let size = inner.get_ref().len();
+        let read = std::cell::Cell::new(0);
+        let mut reader =
+            Reader::open(Counted { inner, read: &read }, ReadOptions::default()).unwrap();
+        assert_eq!(reader.sheets().unwrap().len(), COPIES + 1);
+        assert!(read.get() < size / 2, "{} of {size} bytes read", read.get());
     }
 
     /// The row `index` with `cells` as (column, Value), all in XF 15.
