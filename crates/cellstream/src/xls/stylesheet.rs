@@ -25,16 +25,16 @@ use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign
 const SOLID: u32 = 1;
 
 /// Bytes accounted for each record or Style besides its strings.
-const ENTRY_ESTIMATE: usize = 96;
+pub(super) const ENTRY_ESTIMATE: usize = 96;
 /// The fixed part of [MS-XLS] 2.4.122 Font, before `fontName`.
 const FONT_FIXED: usize = 14;
 /// The data of [MS-XLS] 2.4.353 XF.
-const XF_SIZE: usize = 20;
+pub(super) const XF_SIZE: usize = 20;
 /// XF 15, the Cell without format ([MS-XLS] 2.5.282), also the Style of an
 /// XF index past the XF records (spec §8.4).
 pub(super) const DEFAULT_XF: u16 = 15;
 /// [MS-XLS] 2.5.129 `FontIndex`: 4 names no Font record.
-const NO_FONT: u16 = 4;
+pub(super) const NO_FONT: u16 = 4;
 
 /// The `fItalic` and `fStrikeOut` bits of [MS-XLS] 2.4.122 Font.
 pub(super) const ITALIC: u8 = 0x02;

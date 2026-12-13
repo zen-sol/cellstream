@@ -310,19 +310,19 @@ mod tests {
     #[test]
     fn records_come_one_after_the_other() {
         let bytes = stream(&[
-            (0x0809, &[1, 2, 3, 4]),
-            (0x003C, &[5]),
-            (0x0085, &[6, 7]),
-            (0x000A, &[]),
+            (kind::BOF, &[1, 2, 3, 4]),
+            (kind::CONTINUE, &[5]),
+            (kind::BOUND_SHEET8, &[6, 7]),
+            (kind::EOF, &[]),
         ]);
         let mut records = Records::new(&bytes[..]);
-        assert_eq!(records.next().unwrap(), Some(0x0809));
+        assert_eq!(records.next().unwrap(), Some(kind::BOF));
         let mut two = [0; 2];
         records.read(&mut two).unwrap();
         assert_eq!(two, [1, 2]);
-        assert_eq!(records.next().unwrap(), Some(0x0085));
+        assert_eq!(records.next().unwrap(), Some(kind::BOUND_SHEET8));
         assert_eq!(records.left(), 2);
-        assert_eq!(records.next().unwrap(), Some(0x000A));
+        assert_eq!(records.next().unwrap(), Some(kind::EOF));
         assert_eq!(records.left(), 0);
         assert_eq!(records.next().unwrap(), None);
         assert_eq!(records.next().unwrap(), None);
@@ -334,14 +334,14 @@ mod tests {
     #[test]
     fn continue_records_go_on_with_the_data() {
         let bytes = stream(&[
-            (0x00FC, &[1, 2, 3]),
-            (0x003C, &[4]),
-            (0x003C, &[]),
-            (0x003C, &[5, 6]),
-            (0x00FF, &[7]),
+            (kind::SST, &[1, 2, 3]),
+            (kind::CONTINUE, &[4]),
+            (kind::CONTINUE, &[]),
+            (kind::CONTINUE, &[5, 6]),
+            (kind::EXT_SST, &[7]),
         ]);
         let mut records = Records::new(&bytes[..]);
-        assert_eq!(records.next().unwrap(), Some(0x00FC));
+        assert_eq!(records.next().unwrap(), Some(kind::SST));
         let mut one = [0; 1];
         records.read(&mut one).unwrap();
         // Entering a Continue skips what is left of the fragment.
@@ -353,7 +353,7 @@ mod tests {
         assert_eq!(records.left(), 1);
         assert!(!records.next_fragment().unwrap());
         assert_eq!(records.left(), 0);
-        assert_eq!(records.next().unwrap(), Some(0x00FF));
+        assert_eq!(records.next().unwrap(), Some(kind::EXT_SST));
         // Reading across stops at a record that is not a Continue.
         assert!(!records.fill_across(&mut two).unwrap());
     }
@@ -363,7 +363,7 @@ mod tests {
     // with its size.
     #[test]
     fn a_stream_cut_inside_a_record_is_corrupt() {
-        let whole = stream(&[(0x0809, &[1, 2, 3, 4]), (0x000A, &[])]);
+        let whole = stream(&[(kind::BOF, &[1, 2, 3, 4]), (kind::EOF, &[])]);
         for cut in [2, 6, 7] {
             let mut records = Records::new(&whole[..cut]);
             let mut error = records.next().err();
@@ -373,18 +373,18 @@ mod tests {
             assert_eq!(error.map(|error| error.kind()), Some(ErrorKind::Corrupt));
         }
         let mut records = Records::new(&whole[..6]);
-        assert_eq!(records.next().unwrap(), Some(0x0809));
+        assert_eq!(records.next().unwrap(), Some(kind::BOF));
         let mut four = [0; 4];
         assert_eq!(
             records.read(&mut four).unwrap_err().kind(),
             ErrorKind::Corrupt
         );
         let big = vec![9; 9_000];
-        let bytes = stream(&[(0x00FC, &big), (0x000A, &[])]);
+        let bytes = stream(&[(kind::SST, &big), (kind::EOF, &[])]);
         let mut records = Records::new(&bytes[..]);
-        assert_eq!(records.next().unwrap(), Some(0x00FC));
+        assert_eq!(records.next().unwrap(), Some(kind::SST));
         assert_eq!(records.left(), 9_000);
-        assert_eq!(records.next().unwrap(), Some(0x000A));
+        assert_eq!(records.next().unwrap(), Some(kind::EOF));
     }
 
     // Spec §10.2 (4.26c): the reader knows where each record starts, and
@@ -393,27 +393,27 @@ mod tests {
     #[test]
     fn a_reader_comes_back_where_it_was() {
         let bytes = stream(&[
-            (0x00FC, &[1, 2]),
-            (0x003C, &[3]),
-            (0x0085, &[4, 5, 6]),
-            (0x000A, &[]),
+            (kind::SST, &[1, 2]),
+            (kind::CONTINUE, &[3]),
+            (kind::BOUND_SHEET8, &[4, 5, 6]),
+            (kind::EOF, &[]),
         ]);
         let mut records = Records::new(std::io::Cursor::new(bytes));
-        assert_eq!(records.next().unwrap(), Some(0x00FC));
+        assert_eq!(records.next().unwrap(), Some(kind::SST));
         assert_eq!(records.record_start(), 0);
-        assert_eq!(records.next().unwrap(), Some(0x0085));
+        assert_eq!(records.next().unwrap(), Some(kind::BOUND_SHEET8));
         assert_eq!(records.record_start(), 11);
         let mut one = [0; 1];
         records.read(&mut one).unwrap();
         let mark = records.mark();
         records.seek(0).unwrap();
-        assert_eq!(records.next().unwrap(), Some(0x00FC));
+        assert_eq!(records.next().unwrap(), Some(kind::SST));
         assert!(records.next_fragment().unwrap());
         records.restore(&mark).unwrap();
         let mut two = [0; 2];
         records.read(&mut two).unwrap();
         assert_eq!(two, [5, 6]);
-        assert_eq!(records.next().unwrap(), Some(0x000A));
+        assert_eq!(records.next().unwrap(), Some(kind::EOF));
         assert_eq!(records.record_start(), 18);
     }
 }

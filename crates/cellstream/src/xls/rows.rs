@@ -79,12 +79,6 @@ struct Ptgs {
     extra: usize,
 }
 
-/// [MS-XLS] 2.4.2 `Array`, 2.4.319 `Table` and 2.4.260 `ShrFmla`, which
-/// can come between a Formula and its String record.
-const ARRAY: u16 = 0x0221;
-const TABLE: u16 = 0x0236;
-const SHR_FMLA: u16 = 0x04BC;
-
 /// The `fExprO` of a [MS-XLS] 2.5.133 `FormulaValue` that is not a number.
 const NOT_A_NUMBER: [u8; 2] = [0xFF, 0xFF];
 
@@ -514,16 +508,16 @@ impl SheetRows {
             Some(kind::EOF) => Ok(false),
             // [MS-XLS] 2.4.260 ShrFmla and 2.4.4 Array, right after the
             // Formula of their first Cell; after another record ignored.
-            Some(SHR_FMLA) => {
+            Some(kind::SHR_FMLA) => {
                 self.master(MasterKind::Shared, after_formula, records, budget)?;
                 Ok(true)
             }
-            Some(ARRAY) => {
+            Some(kind::ARRAY) => {
                 self.master(MasterKind::Array, after_formula, records, budget)?;
                 Ok(true)
             }
             // [MS-XLS] 2.4.319 Table, likewise.
-            Some(TABLE) => {
+            Some(kind::TABLE) => {
                 self.master(MasterKind::Table, after_formula, records, budget)?;
                 Ok(true)
             }
@@ -727,11 +721,14 @@ impl SheetRows {
             return Ok(Content::Number(number));
         }
         match value[0] {
-            0 => self.string_result(cell, records, budget).map(Content::Text),
+            0 => self.cached_text(cell, records, budget).map(Content::Text),
             1 => self.bool_err(cell, value[2], 0),
             2 => self.bool_err(cell, value[2], 1),
             3 => Ok(Content::Text(String::new())),
-            other => Err(self.fault(cell, &format!("the type {other} of a result is unknown"))),
+            other => Err(self.fault(
+                cell,
+                &format!("the type {other} of a Cached Result is unknown"),
+            )),
         }
     }
 
@@ -741,7 +738,7 @@ impl SheetRows {
     /// *Continue]`), as an `XLUnicodeString` that goes on in `Continue`
     /// records. Spec §9.2 (user decision 4.32): without it, broken. A
     /// `ShrFmla`, an `Array` or a `Table` there is the master of `cell`.
-    fn string_result<R: Read>(
+    fn cached_text<R: Read>(
         &mut self,
         cell: &Pending,
         records: &mut Records<R>,
@@ -750,9 +747,9 @@ impl SheetRows {
         let at = Some((cell.row, cell.column));
         loop {
             match records.next()? {
-                Some(TABLE) => self.master(MasterKind::Table, at, records, budget)?,
-                Some(SHR_FMLA) => self.master(MasterKind::Shared, at, records, budget)?,
-                Some(ARRAY) => self.master(MasterKind::Array, at, records, budget)?,
+                Some(kind::TABLE) => self.master(MasterKind::Table, at, records, budget)?,
+                Some(kind::SHR_FMLA) => self.master(MasterKind::Shared, at, records, budget)?,
+                Some(kind::ARRAY) => self.master(MasterKind::Array, at, records, budget)?,
                 Some(kind::STRING) => {
                     return xl_unicode_string(records, budget).map_err(|error| {
                         if error.kind() == ErrorKind::Corrupt {
@@ -762,7 +759,7 @@ impl SheetRows {
                         }
                     });
                 }
-                _ => return Err(self.fault(cell, "a String result has no String record")),
+                _ => return Err(self.fault(cell, "a text Cached Result has no String record")),
             }
         }
     }

@@ -336,6 +336,8 @@ fn date(y: u16, m: u8, d: u8) -> Date {
 
 // ---------------------------------------------------------------- tests
 
+// Spec §9.2: Number in [MS-XLS] 2.4.180 Number, String in 2.4.149
+// LabelSst, Bool and Error Value in 2.4.24 BoolErr.
 #[test]
 fn values_are_written_as_their_records() {
     let mut w = writer();
@@ -427,6 +429,8 @@ fn dates_get_serials_and_default_formats() {
     assert_eq!(format(1, 0), 10);
 }
 
+// Spec §5.3, [MS-XLS] 2.4.353 XF and 2.4.188 Palette: an equal Style is
+// the same StyleId, the row Style applies to Cells without one.
 #[test]
 fn styles_reach_the_xf_records() {
     let mut w = writer();
@@ -456,6 +460,8 @@ fn styles_reach_the_xf_records() {
     assert_eq!(&palette.1.1[2..6], &[0x12, 0x34, 0x56, 0]);
 }
 
+// Spec §12: a dump of the BIFF records ([MS-XLS] 2.1.7.20 Workbook
+// stream), never of the bytes.
 #[test]
 fn structure_snapshot() {
     let mut w = Writer::create(
@@ -523,6 +529,8 @@ fn index_and_db_cells_are_consistent() {
     );
 }
 
+// Spec §5.4, §5.5: [MS-XLS] 2.4.53 ColInfo for the widths, 2.4.168
+// MergeCells with at most 1026 ranges each.
 #[test]
 fn widths_and_merges() {
     let mut w = writer();
@@ -545,6 +553,8 @@ fn widths_and_merges() {
     );
 }
 
+// [MS-XLS] 2.4.265 SST goes on in 2.4.58 Continue records, then 2.4.107
+// ExtSST.
 #[test]
 fn long_strings_continue_and_ext_sst_is_written() {
     let mut w = writer();
@@ -570,6 +580,7 @@ fn long_strings_continue_and_ext_sst_is_written() {
     }
 }
 
+// Spec §9.2: `\x05SummaryInformation` only if there are properties.
 #[test]
 fn summary_information_only_with_properties() {
     let mut w = writer();
@@ -589,6 +600,7 @@ fn summary_information_only_with_properties() {
     assert!(stream(&file, "\u{5}SummaryInformation").is_some());
 }
 
+// Spec §2: the same input, the same bytes.
 #[test]
 fn output_is_deterministic() {
     let make = || {
@@ -605,8 +617,6 @@ fn output_is_deterministic() {
     assert_eq!(make(), make());
 }
 
-// Spec §9.2: every limit fails in the method that breaks it, before any
-// byte, and the Writer stays usable.
 // Spec §9.2: a Formula is a `Formula` record with the Ptgs of the compiler,
 // `fClearErrors`, `fAlwaysCalc` for a volatile function, `fFill` for a fill
 // alignment, and a `String` record for a String result; a Formula citing a
@@ -775,6 +785,8 @@ fn formula_errors_are_recoverable() {
     w.finish().unwrap();
 }
 
+// Spec §9.2: every limit fails in the method that breaks it, before any
+// byte, and the Writer stays usable.
 #[test]
 fn limits_are_recoverable() {
     let mut w = writer();
@@ -971,6 +983,8 @@ fn date_xfs_at_the_limit_count_distinct_xfs() {
     assert_eq!(book.xf(0, 0, 0), book.xf(0, 0, 1));
 }
 
+// Spec §8.2: a StyleId of another Writer, past the Styles of this one, is
+// a usage error.
 #[test]
 fn style_ids_of_another_writer_are_usage_when_unknown() {
     let mut other = writer();
@@ -992,6 +1006,7 @@ fn style_ids_of_another_writer_are_usage_when_unknown() {
     assert_eq!(error.kind(), ErrorKind::Usage);
 }
 
+// Spec §6: `finish` without any `start_sheet` is Usage.
 #[test]
 fn finish_without_a_sheet_is_usage() {
     assert_eq!(writer().finish().unwrap_err().kind(), ErrorKind::Usage);
@@ -1023,6 +1038,8 @@ fn memory_budget_exceeded_poisons() {
     assert_eq!(w.finish().unwrap_err().kind(), ErrorKind::Usage);
 }
 
+// Spec §6: a `WriteOptions::format` other than the format of `create` is
+// Usage.
 #[test]
 fn create_checks_the_format() {
     let options = WriteOptions::default().format(Format::Xlsx);
@@ -1034,6 +1051,7 @@ fn create_checks_the_format() {
     );
 }
 
+// Spec §10.4: a sibling file renamed over the destination at `finish`.
 #[test]
 fn create_path_renames_at_finish() {
     let dir = tempfile::tempdir().unwrap();

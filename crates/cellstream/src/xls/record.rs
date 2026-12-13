@@ -78,11 +78,14 @@ pub(crate) mod kind {
     pub const STRING: u16 = 0x0207;
     pub const ROW: u16 = 0x0208;
     pub const INDEX: u16 = 0x020B;
+    pub const ARRAY: u16 = 0x0221;
     pub const DEFAULT_ROW_HEIGHT: u16 = 0x0225;
+    pub const TABLE: u16 = 0x0236;
     pub const RK: u16 = 0x027E;
     pub const WINDOW2: u16 = 0x023E;
     pub const STYLE: u16 = 0x0293;
     pub const FORMAT: u16 = 0x041E;
+    pub const SHR_FMLA: u16 = 0x04BC;
     pub const BOF: u16 = 0x0809;
 }
 
@@ -227,6 +230,7 @@ mod tests {
         assert_eq!(xl_unicode_string("").unwrap(), [0, 0, 0]);
     }
 
+    // [MS-XLS] 2.5.294 XLUnicodeString: `fHighByte` 1 for UTF-16 units.
     #[test]
     fn xl_unicode_string_double_byte() {
         assert_eq!(

@@ -364,6 +364,7 @@ mod tests {
         bytes
     }
 
+    // [MS-XLS] 2.4.265 SST with no string, then 2.4.107 ExtSST.
     #[test]
     fn empty_table() {
         let bytes = write(table(), 0);
@@ -374,6 +375,8 @@ mod tests {
         assert_eq!(records[1], (kind::EXT_SST, vec![8, 0]));
     }
 
+    // [MS-XLS] 2.4.265 SST: `cstTotal` counts every use, `cstUnique` each
+    // string once.
     #[test]
     fn repeated_strings_share_an_index() {
         let mut budget = budget();

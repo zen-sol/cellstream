@@ -137,7 +137,8 @@ struct BoundSheet {
 
 impl<R: Read + Seek> Reader<R> {
     /// Opens the xls Workbook in `source`: reads the Globals Substream, its
-    /// Sheets (worksheets only, also hidden ones) and its date system.
+    /// Sheets (also hidden ones, no chart or dialog sheet) and its date
+    /// system.
     ///
     /// # Errors
     ///
@@ -225,8 +226,8 @@ impl<R: Read + Seek> Reader<R> {
         })
     }
 
-    /// The Sheets of the Workbook in their order: the worksheets only, also
-    /// hidden ones (spec §9.0).
+    /// The Sheets of the Workbook in their order, also hidden ones, without
+    /// chart and dialog sheets (spec §9.0).
     ///
     /// # Errors
     ///
@@ -245,7 +246,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::Usage`] for no such Sheet, or if an earlier error
     ///   poisoned the Reader;
     /// - [`ErrorKind::Corrupt`] if the Sheet does not start with the BOF of
-    ///   a worksheet;
+    ///   a Sheet;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<usize> {
         self.poisoned.check()?;
@@ -275,8 +276,7 @@ impl<R: Read + Seek> Reader<R> {
             Ok(Some(WORKSHEET)) => {}
             Ok(_) => {
                 return Err(
-                    broken("the Sheet does not start with the BOF of a worksheet")
-                        .with_location(at),
+                    broken("the Sheet does not start with the BOF of a Sheet").with_location(at)
                 );
             }
             Err(error) => return Err(error.with_location(at)),
@@ -984,8 +984,9 @@ mod tests {
         );
     }
 
-    // Spec §5.3 (user decision 4.27): without XF 15 there is no default,
-    // and a Style holds all its attributes.
+    // Spec §5.3 (user decision 4.27): without XF 15 ([MS-XLS] 2.5.282
+    // XFIndex) there is no default, and a Style holds all its attributes
+    // (2.4.353 XF, 2.4.122 Font).
     #[test]
     fn without_xf_15_a_style_holds_all_its_attributes() {
         let mut globals = default_fonts();
@@ -1499,7 +1500,7 @@ mod tests {
             formula(0, 4, other(0, 0), 4, &[0x17, 1, 0, b'x']),
             string("ab"),
             formula(0, 5, other(0, 0), 4, &[0x17, 1, 0, b'y']),
-            (0x0221, vec![0; 14]),
+            (kind::ARRAY, vec![0; 14]),
             string("cd"),
             formula(1, 0, six, 5, &[0x01, 0, 0, 0, 0]),
             formula(1, 1, six, 9, &[0x1E, 6, 0]),
@@ -1543,7 +1544,7 @@ mod tests {
         data.extend([0, 1]);
         data.extend(cce.to_le_bytes());
         data.extend(rgce);
-        (0x04BC, data)
+        (kind::SHR_FMLA, data)
     }
 
     // [MS-XLS] 2.4.260 ShrFmla after the Formula of the first Cell of the
@@ -1614,7 +1615,7 @@ mod tests {
         data.extend([0; 6]);
         data.extend(cce.to_le_bytes());
         data.extend(rgce);
-        (0x0221, data)
+        (kind::ARRAY, data)
     }
 
     // [MS-XLS] 2.4.4 Array after the Formula of the top left Cell, before
@@ -1697,7 +1698,7 @@ mod tests {
     #[test]
     fn data_tables_are_read() {
         let n = |value: f64| value.to_le_bytes();
-        let table = (0x0236, vec![0; 16]);
+        let table = (kind::TABLE, vec![0; 16]);
         let sheet = [
             formula(1, 1, n(1.0), 5, &tbl(1, 1)),
             table.clone(),
