@@ -42,6 +42,7 @@ use self::record::{Record, xl_unicode_string};
 use self::sheet::{CellRecord, GRID, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
 use self::sst::SharedStrings;
 use self::styles::{Styles, XfLookup};
+use self::stylesheet::DEFAULT_XF;
 use self::summary_information::CP_WINUNICODE;
 use crate::cfb::{Stream, write_container};
 use crate::cited_sheets::CitedSheets;
@@ -369,10 +370,9 @@ impl<W: Write> Writer<W> {
                     .map_err(|e| e.with_location(at.clone()))?;
             }
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
-            if matches!(cell, Prepared::Empty) && style == StyleId::DEFAULT {
-                continue;
-            }
             match self.styles.xf(style, date_format) {
+                // Spec §9.2: an Empty becomes a Blank only with an XF other than XF 15.
+                XfLookup::Found(DEFAULT_XF) if matches!(cell, Prepared::Empty) => continue,
                 XfLookup::Found(_) => {}
                 XfLookup::New(data) => {
                     let format = date_format.unwrap_or(0);

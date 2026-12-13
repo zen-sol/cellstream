@@ -386,6 +386,31 @@ fn values_are_written_as_their_records() {
     assert_eq!(book.cell(0, 2, 1), Some(ReadCell::Error(0x2A)));
 }
 
+// Spec §9.2: an Empty becomes a Blank only if its Style gives an XF other
+// than XF 15, whatever its StyleId (decision of the user, #523 8.17 R51).
+#[test]
+fn an_empty_whose_style_gives_xf_15_writes_nothing() {
+    let mut w = writer();
+    let general = w
+        .add_style({
+            let mut s = Style::default();
+            s.number_format = Some("General".into());
+            s
+        })
+        .unwrap();
+    w.start_sheet("S", &[]).unwrap();
+    w.add_row(
+        0,
+        [(0, CellInput::new(1.0)), (1, CellInput::new(Value::Empty))],
+        Some(general),
+    )
+    .unwrap();
+    let book = Book::read(&w.finish().unwrap());
+    // The Style is not the default one, but its XF is XF 15.
+    assert_eq!(book.cells[0][&(0, 0)].1, 15);
+    assert_eq!(book.cell(0, 0, 1), None);
+}
+
 // Spec §5.1: 1900 Date System and the default formats 14, 22, 46.
 #[test]
 fn dates_get_serials_and_default_formats() {
