@@ -9,7 +9,9 @@ use std::collections::VecDeque;
 use std::io::{Read, Seek};
 use std::sync::Arc;
 
-use super::cell::error_value;
+use super::cell::{
+    BLANK_RESULT, BOOL_RESULT, ERROR_RESULT, NOT_A_NUMBER, STRING_RESULT, error_value,
+};
 use super::formula::{FormulaContext, FormulaMasters, MasterKind};
 use super::record::kind;
 use super::records::{Records, broken, u16_at};
@@ -78,9 +80,6 @@ struct Ptgs {
     bytes: Vec<u8>,
     extra: usize,
 }
-
-/// The `fExprO` of a [MS-XLS] 2.5.133 `FormulaValue` that is not a number.
-const NOT_A_NUMBER: [u8; 2] = [0xFF, 0xFF];
 
 /// The reading of the rows of one Sheet.
 pub(super) struct SheetRows {
@@ -645,7 +644,7 @@ impl SheetRows {
         // Spec §9.2: a ShrFmla, Array or Table right after the Formula, or
         // between it and its String record, is the master of its Cell;
         // after the String record it comes after another record.
-        let string_read = value[6..8] == NOT_A_NUMBER && value[0] == 0;
+        let string_read = value[6..8] == NOT_A_NUMBER && value[0] == STRING_RESULT;
         self.last_formula = (!string_read).then_some((row, column));
         Ok(cell)
     }
@@ -721,10 +720,10 @@ impl SheetRows {
             return Ok(Content::Number(number));
         }
         match value[0] {
-            0 => self.cached_text(cell, records, budget).map(Content::Text),
-            1 => self.bool_err(cell, value[2], 0),
-            2 => self.bool_err(cell, value[2], 1),
-            3 => Ok(Content::Text(String::new())),
+            STRING_RESULT => self.cached_text(cell, records, budget).map(Content::Text),
+            BOOL_RESULT => self.bool_err(cell, value[2], 0),
+            ERROR_RESULT => self.bool_err(cell, value[2], 1),
+            BLANK_RESULT => Ok(Content::Text(String::new())),
             other => Err(self.fault(
                 cell,
                 &format!("the type {other} of a Cached Result is unknown"),

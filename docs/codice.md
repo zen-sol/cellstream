@@ -11,10 +11,11 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Tema | Dove |
 |---|---|
 | Limiti della griglia di xlsx e ods (`MAX_ROW`, `MAX_COLUMN`, `GRID`) e il tipo `Grid` di celle unite e larghezze | `grid.rs`; quelli di xls (`GRID`) in `xls/sheet.rs`, le colonne delle Formule di xls (`COLUMNS`) in `xls/formula/compiler.rs` |
-| Lunghezza massima di una String e di una Document Property (`MAX_STRING_UNITS`) | `value.rs` |
+| Lunghezza massima di una String e di una Document Property (`MAX_STRING_UNITS`), il suo controllo nei Writer xls e xlsx (`check_string_units`) | `value.rs` |
 | Tipi dei record di xls (`kind::BOF`, `kind::CONTINUE`…), anche per i test fuori da `xls/` | `xls/record.rs`, riesportato da `xls.rs` |
 | Container CFB: writer (`write_container`) e lettore (`CompoundFile`, `find_stream`, `StreamReader` con `Read` + `Seek` su uno stream), costanti di [MS-CFB] (`ENDOFCHAIN`, `CFB_SIGNATURE`…), confronto dei nomi senza maiuscole (`compare_names`, `upper`) | `cfb.rs` |
-| Costanti degli stili di xls (`DEFAULT_XF`, `FIRST_PALETTE_ICV`, `ICV_FONT_AUTO`, bit dei Font) | `xls/stylesheet.rs`; la dimensione della palette è `DEFAULT_PALETTE.len()` di `color.rs` |
+| Costanti degli stili di xls (`DEFAULT_XF`, `FIRST_PALETTE_ICV`, `ICV_FONT_AUTO`, `ICV_FOREGROUND`, `ICV_BACKGROUND`, bit dei Font) | `xls/stylesheet.rs`; la dimensione della palette è `DEFAULT_PALETTE.len()` di `color.rs` |
+| Costanti di xls condivise fra reader e writer: versione e tipi del BOF (`BIFF8`, `GLOBALS`, `WORKSHEET`) in `xls/container.rs`; il `FormulaValue` di una Cached Result (`NOT_A_NUMBER`, `STRING_RESULT`…) e i codici degli Error Value (`error_code`, `error_value`) in `xls/cell.rs`; il code page UTF-16 (`CP_WINUNICODE`) in `xls/summary_information.rs` | vedi a sinistra |
 | Errori: costruttori comuni (`Error::no_sheet`), Reader o Writer avvelenato dopo un errore (`Poison`), un conteggio nell'intero di un campo del file o `LimitExceeded` che lo nomina (`fit`) | `error.rs` |
 | Formato dichiarato nelle opzioni contro quello di un Reader o Writer (`Format::check_declared`) | `lib.rs` |
 | Le opzioni comuni a `ReadOptions` e `WriteOptions` (Memory Budget, directory temporanea, formato, csv), in `options.common` (`CommonOptions`); un'opzione nuova di entrambi va qui, coi due builder pubblici | `options.rs` |
@@ -30,7 +31,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Number Format: validazione, tokenizer (`Token`), colori `[Red]`… (`COLORS`), un numero di condizione (`is_condition_number`), gli operatori Excel/ODF (`OPERATORS`) e le condizioni di default delle sezioni (`DEFAULT_CONDITIONS`), i limiti (`MAX_LEN`, `MAX_COUNT` per i conteggi letti da ods) | `number_format.rs`; ↔ data style ods in `number_format/ods.rs` e `from_ods.rs` |
 | Number Format e date: cosa mostra un formato di un seriale, Date, DateTime o Duration (`date_kind`, `DateKind` di `serial.rs`), `m`/`mm` minuto o mese (`is_minute`); gli ID predefiniti (`built_in_format`, `built_in_date_kind`, `FIRST_CUSTOM_FORMAT`), quelli di default di Date, DateTime e Duration (`DATE_FORMAT`, `DATE_TIME_FORMAT`, `DURATION_FORMAT`) | `number_format.rs` |
 | Style: modello e registro deduplicato dei Writer, un `Color` dal testo `#RRGGBB` o `#RGB` (`FromStr`), nome di un font di xls e xlsx (`MAX_FONT_NAME`) | `style.rs`; ↔ ods in `style/ods.rs` e `from_ods.rs` |
-| Larghezze delle colonne in caratteri: controllo su un `Grid` (`check_widths`), caratteri ↔ pixel, i pixel di una larghezza com'è scritta in xlsx e xls (`stored_width_pixels`) | `columns.rs`; in ods `ods/columns.rs` |
+| Larghezze delle colonne in caratteri: controllo su un `Grid` (`check_widths`), caratteri ↔ pixel, la Maximum Digit Width (`DIGIT_PIXELS`), i pixel di una larghezza com'è scritta in xlsx e xls (`stored_width_pixels`) | `columns.rs`; in ods `ods/columns.rs` |
 | Celle unite del foglio in scrittura di xls, xlsx e ods, contate nel Memory Budget con l'indice delle sovrapposizioni | `merges.rs` |
 | Notazione A1: lettere di una colonna (`column_name`), un `CellRange` come `A1:C2` (`Display`, `FromStr`), un riferimento come `B5` anche del reader xlsx (`parse_cell`) | `error.rs`, `range.rs` |
 | Regola dei nomi degli Sheet, coi caratteri vietati (`NOT_IN_SHEET_NAME`, anche per il parser delle Formule); confronto senza maiuscole (`same_sheet_name`) e la sua chiave per insiemi e mappe (`sheet_name_key`) | `sheet_name.rs` |

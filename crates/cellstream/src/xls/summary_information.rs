@@ -7,7 +7,7 @@
 use encoding_rs::Encoding;
 
 use crate::error::fit;
-use crate::{DocumentProperties, Result};
+use crate::{DocumentProperties, Error, ErrorKind, Location, Result};
 
 /// The name of the stream in the container ([MS-OLEPS] 2.23).
 pub(crate) const STREAM_NAME: &str = "\u{5}SummaryInformation";
@@ -81,17 +81,17 @@ pub(crate) fn encode(properties: &DocumentProperties) -> Result<Option<Vec<u8>>>
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) for a stream whose
+/// [`ErrorKind::Corrupt`] for a stream whose
 /// structure cannot be read: a header, a property set or its identifiers
 /// past the stream, a byte order other than little endian, a first
 /// property set that is not `SummaryInformation`.
 pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
     let broken = |why: &str| {
-        crate::Error::new(
-            crate::ErrorKind::Corrupt,
+        Error::new(
+            ErrorKind::Corrupt,
             format!("the SummaryInformation of the xls is broken: {why}"),
         )
-        .with_location(crate::Location::default().with_part(STREAM_NAME))
+        .with_location(Location::default().with_part(STREAM_NAME))
     };
     // [MS-OLEPS] 2.21 PropertySetStream.
     if stream.len() < HEADER_LEN || read_u16(stream, 0) != Some(0xFFFE) {
@@ -248,8 +248,9 @@ const VT_FILETIME: u16 = 0x0040;
 
 /// UTF-8 ([MS-UCODEREF] 2.2.1), so that every string fits whole.
 const CP_UTF8: u16 = 65001;
-/// UTF-16 ([MS-OLEPS] 2.18.2 `CP_WINUNICODE`).
-const CP_WINUNICODE: u16 = 1200;
+/// UTF-16 ([MS-OLEPS] 2.18.2 `CP_WINUNICODE`), also the code page of the
+/// xls strings (spec §9.2).
+pub(super) const CP_WINUNICODE: u16 = 1200;
 
 /// Seconds from 1601-01-01 to 1970-01-01 ([MS-DTYP] 2.3.3 `FILETIME`).
 const FILETIME_UNIX_EPOCH: i64 = 11_644_473_600;
@@ -319,7 +320,7 @@ mod tests {
 
     /// Reads the stream back, checking the structure of [MS-OLEPS] 2.20 and
     /// 2.21 on the way.
-    fn decode(stream: &[u8]) -> Vec<Property> {
+    fn read_back(stream: &[u8]) -> Vec<Property> {
         assert_eq!(u16_at(stream, 0), 0xFFFE, "ByteOrder");
         assert_eq!(u16_at(stream, 2), 0, "Version");
         assert_eq!(stream[8..24], [0; 16], "CLSID");
@@ -439,7 +440,7 @@ mod tests {
         };
         let stream = encode(&properties).unwrap().unwrap();
         assert_eq!(
-            decode(&stream),
+            read_back(&stream),
             [
                 code_page(),
                 lpstr(2, "Title"),
@@ -463,7 +464,7 @@ mod tests {
         };
         let stream = encode(&properties).unwrap().unwrap();
         assert_eq!(
-            decode(&stream),
+            read_back(&stream),
             [code_page(), lpstr(6, "è € 日本語 😀\r\nfine")]
         );
     }
@@ -476,7 +477,7 @@ mod tests {
             ..DocumentProperties::default()
         };
         let stream = encode(&properties).unwrap().unwrap();
-        assert_eq!(decode(&stream), [code_page(), lpstr(5, "")]);
+        assert_eq!(read_back(&stream), [code_page(), lpstr(5, "")]);
     }
 
     // [MS-DTYP] 2.3.3 FILETIME: 100 ns intervals since 1601-01-01T00:00:00Z.
@@ -490,7 +491,7 @@ mod tests {
         };
         let stream = encode(&properties).unwrap().unwrap();
         assert_eq!(
-            decode(&stream),
+            read_back(&stream),
             [
                 code_page(),
                 filetime(12, 0),
@@ -532,8 +533,7 @@ mod tests {
         crate::cfb::write_container(
             &mut file,
             vec![crate::cfb::Stream::new(STREAM_NAME, len, |out| {
-                out.write_all(&stream)
-                    .map_err(|e| crate::Error::io("write", e))
+                out.write_all(&stream).map_err(|e| Error::io("write", e))
             })],
         )
         .unwrap();
@@ -544,6 +544,6 @@ mod tests {
             .unwrap()
             .read_to_end(&mut read)
             .unwrap();
-        assert_eq!(decode(&read), [code_page(), lpstr(2, "Report")]);
+        assert_eq!(read_back(&read), [code_page(), lpstr(2, "Report")]);
     }
 }

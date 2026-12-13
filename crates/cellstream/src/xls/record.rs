@@ -23,11 +23,11 @@ pub(crate) mod kind {
     pub const PASSWORD: u16 = 0x0013;
     pub const HEADER: u16 = 0x0014;
     pub const FOOTER: u16 = 0x0015;
-    pub const WIN_PROTECT: u16 = 0x0019;
     pub const EXTERN_SHEET: u16 = 0x0017;
     pub const LBL: u16 = 0x0018;
-    pub const EXTERN_NAME: u16 = 0x0023;
+    pub const WIN_PROTECT: u16 = 0x0019;
     pub const DATE_1904: u16 = 0x0022;
+    pub const EXTERN_NAME: u16 = 0x0023;
     pub const PRINT_ROW_COL: u16 = 0x002A;
     pub const PRINT_GRID: u16 = 0x002B;
     pub const FILE_PASS: u16 = 0x002F;
@@ -66,8 +66,8 @@ pub(crate) mod kind {
     pub const RR_TAB_ID: u16 = 0x013D;
     pub const USES_ELFS: u16 = 0x0160;
     pub const DSF: u16 = 0x0161;
-    pub const PROT4_REV: u16 = 0x01AF;
     pub const SUP_BOOK: u16 = 0x01AE;
+    pub const PROT4_REV: u16 = 0x01AF;
     pub const REFRESH_ALL: u16 = 0x01B7;
     pub const PROT4_REV_PASS: u16 = 0x01BC;
     pub const DIMENSIONS: u16 = 0x0200;
@@ -81,8 +81,8 @@ pub(crate) mod kind {
     pub const ARRAY: u16 = 0x0221;
     pub const DEFAULT_ROW_HEIGHT: u16 = 0x0225;
     pub const TABLE: u16 = 0x0236;
-    pub const RK: u16 = 0x027E;
     pub const WINDOW2: u16 = 0x023E;
+    pub const RK: u16 = 0x027E;
     pub const STYLE: u16 = 0x0293;
     pub const FORMAT: u16 = 0x041E;
     pub const SHR_FMLA: u16 = 0x04BC;

@@ -11,12 +11,25 @@
 
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
-use super::record::{Chars, MAX_DATA, kind};
+use std::mem::take;
+
+use super::record::{Chars, MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::string_cache::StringCache;
 use crate::temp::TempFile;
-use crate::{Error, Result};
+use crate::{Error, ErrorKind, Result};
+
+/// [MS-XLS] 2.4.107 `ExtSST`: `dsst` is `cstUnique / 128 + 1`, at least 8.
+const DSST_DIVISOR: u32 = 128;
+const MIN_DSST: u32 = 8;
+/// The most strings in the table: beyond them `dsst` exceeds 16 bits
+/// (spec §9.2).
+const MAX_UNIQUE: u32 = u16::MAX as u32 * DSST_DIVISOR - 1;
+/// Bytes of an `ExtSST` record without its `ISSTInf`, header included, and
+/// of one [MS-XLS] 2.5.167 `ISSTInf`.
+const EXT_SST_FIXED_LEN: u64 = 4 + 2;
+const ISST_INF_LEN: u64 = 8;
 
 /// The strings of a Workbook being written.
 pub(crate) struct SharedStrings {
@@ -84,7 +97,7 @@ impl SharedStrings {
         }
         if *new > self.room() {
             return Err(Error::new(
-                crate::ErrorKind::LimitExceeded,
+                ErrorKind::LimitExceeded,
                 "a string beyond the 8,388,479 of the xls shared strings table",
             ));
         }
@@ -100,13 +113,12 @@ impl SharedStrings {
     /// New entries the table still takes: `dsst`, `cstUnique / 128 + 1`,
     /// is 16 bits ([MS-XLS] 2.4.107; spec §9.2).
     pub(crate) fn room(&self) -> u32 {
-        const MAX_UNIQUE: u32 = 65_534 * 128 + 127;
         MAX_UNIQUE - self.unique
     }
 
     /// `dsst` of [MS-XLS] 2.4.107: strings per `ExtSST` bucket.
     fn bucket(&self) -> u32 {
-        (self.unique / 128 + 1).max(8)
+        (self.unique / DSST_DIVISOR + 1).max(MIN_DSST)
     }
 
     /// Bytes of the SST record and its Continue records, headers included.
@@ -116,7 +128,7 @@ impl SharedStrings {
 
     /// Bytes of the `ExtSST` record, header included.
     pub(crate) fn ext_sst_len(&self) -> u64 {
-        4 + 2 + 8 * u64::from(self.unique.div_ceil(self.bucket()))
+        EXT_SST_FIXED_LEN + ISST_INF_LEN * u64::from(self.unique.div_ceil(self.bucket()))
     }
 
     /// Writes SST, its Continue records and `ExtSST` to `out`, where the SST
@@ -170,7 +182,7 @@ impl SharedStrings {
         let Some(out) = sink else {
             return Ok(());
         };
-        let mut ext = super::record::Record::new(kind::EXT_SST).u16(fit(bucket, "dsst")?);
+        let mut ext = Record::new(kind::EXT_SST).u16(fit(bucket, "dsst")?);
         for (ib, cb_offset) in infos {
             ext = ext.u32(ib).u16(cb_offset).u16(0);
         }
@@ -268,9 +280,9 @@ impl Packer {
             } else {
                 kind::CONTINUE
             };
-            let record = super::record::Record {
+            let record = Record {
                 kind,
-                data: std::mem::take(&mut self.buf),
+                data: take(&mut self.buf),
             };
             record.write_to(out)?;
         }
@@ -401,7 +413,7 @@ mod tests {
         table.check_room("other", &mut new).unwrap();
         table.check_room("cached", &mut new).unwrap();
         let error = table.check_room("other", &mut new).unwrap_err();
-        assert_eq!(error.kind(), crate::ErrorKind::LimitExceeded);
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded);
         table.unique = 8_388_479;
         assert_eq!(table.room(), 0);
         assert_eq!(table.bucket(), 65_535);

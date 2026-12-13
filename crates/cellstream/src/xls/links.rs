@@ -2,6 +2,8 @@
 //! one `XTI` per pair of Sheets cited, in order of first citation, then a
 //! self-referencing `SupBook` and an `ExternSheet` in the Globals Substream.
 
+use std::collections::HashMap;
+
 use super::record::{MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::insertion_order::InsertionOrder;
@@ -86,16 +88,15 @@ impl Links {
         if self.pairs.is_empty() {
             return Ok(Vec::new());
         }
-        let upper: Vec<String> = sheets.iter().map(|name| sheet_name_key(name)).collect();
+        // Sheet names are unique regardless of case: one key per Sheet.
+        let itabs: HashMap<String, i16> = sheets
+            .iter()
+            .enumerate()
+            .filter_map(|(index, name)| Some((sheet_name_key(name), i16::try_from(index).ok()?)))
+            .collect();
         // [MS-XLS] 2.5.344: -1 when the Sheet cannot be found, which the
         // check of the cited Sheets at `finish` (spec §5.2) prevents.
-        let itab = |name: &String| {
-            upper
-                .iter()
-                .position(|sheet| sheet == name)
-                .and_then(|index| i16::try_from(index).ok())
-                .unwrap_or(-1)
-        };
+        let itab = |name: &String| itabs.get(name).copied().unwrap_or(-1);
         // [MS-XLS] 2.4.271 SupBook, self-referencing: `ctab` is undefined and
         // ignored; it holds the number of Sheets. `cch` = 0x0401.
         let ctab: u16 = fit(sheets.len(), "ctab")?;
@@ -132,7 +133,7 @@ mod tests {
     use super::*;
 
     fn budget() -> MemoryBudget {
-        MemoryBudget::new(1 << 20).unwrap()
+        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
     }
 
     // [MS-XLS] 2.5.344 XTI: one per pair of Sheets, in order of first

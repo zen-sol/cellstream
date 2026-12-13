@@ -52,21 +52,22 @@ pub(crate) fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
 pub(crate) const DEFAULT_PIXELS: u16 = 64;
 
 /// The Maximum Digit Width of the default font, in pixels (spec §5.4).
-const DIGIT_PIXELS: f64 = 7.0;
+pub(crate) const DIGIT_PIXELS: u16 = 7;
+const DIGIT: f64 = DIGIT_PIXELS as f64;
 
 /// The padding of a column from 1 character up, in pixels (spec §5.4).
 const PADDING_PIXELS: f64 = 5.0;
 
 /// The pixels of a column 1 character wide, below which a width has no
 /// padding (spec §5.4).
-const ONE_CHARACTER_PIXELS: f64 = DIGIT_PIXELS + PADDING_PIXELS;
+const ONE_CHARACTER_PIXELS: f64 = DIGIT + PADDING_PIXELS;
 
 /// Spec §5.4: pixels of a width in characters, with a Maximum Digit Width
 /// of 7 px: `round(chars × 7) + 5` from 1 character, `round(chars × 12)`
 /// below.
 pub(crate) fn pixels(chars: f64) -> u16 {
     let px = if chars >= 1.0 {
-        (chars * DIGIT_PIXELS).round() + PADDING_PIXELS
+        (chars * DIGIT).round() + PADDING_PIXELS
     } else {
         (chars * ONE_CHARACTER_PIXELS).round()
     };
@@ -88,7 +89,7 @@ pub(crate) const MAX_PIXELS: u16 = 1790;
 pub(crate) fn characters(pixels: u16) -> f64 {
     let pixels = f64::from(pixels);
     if pixels >= ONE_CHARACTER_PIXELS {
-        (pixels - PADDING_PIXELS) / DIGIT_PIXELS
+        (pixels - PADDING_PIXELS) / DIGIT
     } else {
         pixels / ONE_CHARACTER_PIXELS
     }
@@ -102,8 +103,8 @@ pub(crate) fn stored_width_pixels(width: f64) -> Option<u16> {
     if !width.is_finite() || width < 0.0 {
         return None;
     }
-    let half_digit = (128.0 / DIGIT_PIXELS).trunc();
-    let pixels = ((256.0 * width + half_digit) / 256.0 * DIGIT_PIXELS).trunc();
+    let half_digit = (128.0 / DIGIT).trunc();
+    let pixels = ((256.0 * width + half_digit) / 256.0 * DIGIT).trunc();
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,

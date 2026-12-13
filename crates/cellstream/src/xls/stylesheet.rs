@@ -46,6 +46,10 @@ pub(super) const FIRST_PALETTE_ICV: u16 = 0x08;
 /// [MS-XLS] 2.5.163 `IcvFont`: the automatic font colour.
 pub(super) const ICV_FONT_AUTO: u16 = 0x7FFF;
 
+/// [MS-XLS] 2.5.164 `IcvXF`: the default foreground and background colours.
+pub(super) const ICV_FOREGROUND: u8 = 0x40;
+pub(super) const ICV_BACKGROUND: u8 = 0x41;
+
 /// What a Font record says.
 #[derive(Clone)]
 struct FontRecord {
