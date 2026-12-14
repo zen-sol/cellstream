@@ -959,6 +959,36 @@ final class WriterTest extends TestCase
         rmdir($dir);
     }
 
+    public function testArgumentsBehaveAsWithStrictTypesEvenInCoerciveMode(): void
+    {
+        // Spec §7.2 (8.17 R87): without declare(strict_types=1) an int is no string
+        // and a numeric string no int, but an int is still a float.
+        $dir = self::emptyDirectory();
+
+        $output = self::php(<<<PHP
+            \$writer = CellStream\\Writer::create('$dir/a.csv');
+            try {
+                \$writer->addSheet(2024);
+            } catch (\\TypeError \$e) {
+                echo \$e->getMessage(), "\\n";
+            }
+            try {
+                \$writer->addSheet('S')->addRow(['x'], at: '7');
+            } catch (\\TypeError \$e) {
+                echo \$e->getMessage(), "\\n";
+            }
+            echo (new CellStream\\Font(size: 11))->size, "\\n";
+            \$writer->close();
+            PHP);
+
+        self::assertSame(
+            "Invalid value given for argument `name`.\nInvalid value given for argument `at`.\n11\n",
+            $output,
+        );
+        unlink("$dir/a.csv");
+        rmdir($dir);
+    }
+
     public function testAWriterDestroyedWithoutCloseDiscardsItsFileWithAWarning(): void
     {
         // Spec §7.2 (Q17): __destruct runs even with exit(); a closed Writer is silent.
