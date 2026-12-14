@@ -10,7 +10,7 @@ CELLSTREAM_SOFFICE="C:/Program Files/LibreOffice/program/soffice.exe" cargo xtas
 CELLSTREAM_SOFFICE=... cargo xtask libreoffice fixtures values styles
 ```
 
-Il comando converte una xlsx alla volta (due `soffice` si contendono il profilo) con un profilo proprio in `target/libreoffice-fixtures/`, lo stesso di `cargo xtask corpus compare`: lingua en-US e **nessun ricalcolo all'apertura** (`OOXMLRecalcMode`), così ogni Formula tiene il Cached Result dell'xlsx e l'oracolo confronta il formato, non il motore di calcolo di LibreOffice (decisione dell'utente, [#357](https://github.com/zen-sol/cellstream/issues/357) 6.3). Alla fine elenca i file non convertiti.
+Il comando converte una xlsx alla volta (due `soffice` si contendono il profilo) con un profilo proprio in `target/libreoffice-fixtures/`, lo stesso di `cargo xtask corpus compare`: lingua en-US e **nessun ricalcolo all'apertura** (`OOXMLRecalcMode`), così ogni Formula tiene il Cached Result dell'xlsx e l'oracolo confronta il formato, non il motore di calcolo di LibreOffice (decisione dell'utente, [#357](https://github.com/zen-sol/cellstream/issues/357) 6.3). Una conversione fallita non ferma le altre: alla fine il comando esce con un errore che elenca i file non convertiti, quindi un giro completo fallisce sempre per la cifrata qui sotto.
 
 Rigenerare cambia i byte (LibreOffice registra date e versione in `meta.xml`): si rigenera solo per una fixture nuova o per un'altra versione di LibreOffice, e in quel caso si rigenerano tutte.
 

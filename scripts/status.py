@@ -55,14 +55,13 @@ def main(args):
     run("git", "fetch", "-q", "--prune", "origin")
     # A squash merge leaves the commits of a branch off main for good: the
     # branches of a merged PR, and local ones whose upstream is gone, are
-    # done.
-    merged = {
-        pr["headRefName"]
-        for pr in json.loads(
-            run("gh", "pr", "list", "--state", "merged", "--limit", "1000",
-                "--json", "headRefName")
-        )
-    }
+    # done. Every page, with no limit: an old merged branch past a limit
+    # would look like another session's work.
+    merged = set(
+        run("gh", "api", "--paginate",
+            "repos/{owner}/{repo}/pulls?state=closed&per_page=100",
+            "--jq", ".[] | select(.merged_at) | .head.ref").split()
+    )
     refs = run(
         "git", "for-each-ref",
         "--format=%(refname:short) %(upstream:track)",
