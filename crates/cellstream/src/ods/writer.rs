@@ -25,6 +25,7 @@ use crate::serial::DateKind;
 use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::{TempFile, temp_file};
+use crate::value::check_finite;
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::{Deflated, ZipArchive};
 use crate::{
@@ -1241,12 +1242,7 @@ fn prepare_value(value: &Value<'_>) -> Result<Prepared> {
         // Spec §9.3: an empty String is an empty Cell, as in xlsx.
         Value::Empty | Value::String("") => Prepared::Empty,
         Value::Number(n) => {
-            if !n.is_finite() {
-                return Err(Error::new(
-                    ErrorKind::InvalidValue,
-                    format!("{n} is not a finite Number"),
-                ));
-            }
+            check_finite(n)?;
             Prepared::Number(number_text(n))
         }
         Value::Bool(b) => Prepared::Bool(b),

@@ -2,6 +2,7 @@
 //! store for a date, and the Value of a serial when reading (spec §5.1).
 
 use crate::error::fit;
+use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::{Date, DateTime, Duration, Error, ErrorKind, Result, Value};
 
 /// Days from 1970-01-01 to `date`, in the proleptic Gregorian calendar.
@@ -110,6 +111,22 @@ pub(crate) fn duration_serial(value: Duration) -> f64 {
     )]
     let micros = value.as_micros() as f64;
     micros / MICROS_PER_DAY
+}
+
+/// The serial of a Date, a `DateTime` or a Duration and the built-in Number
+/// Format that shows it when the Cell has none (spec §5.1); `None` for any
+/// other Value.
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] before 1900-01-01.
+pub(crate) fn date_serial_and_format(value: &Value<'_>) -> Result<Option<(f64, u16)>> {
+    Ok(Some(match *value {
+        Value::Date(date) => (date_serial(date)?, DATE_FORMAT),
+        Value::DateTime(date_time) => (date_time_serial(date_time)?, DATE_TIME_FORMAT),
+        Value::Duration(duration) => (duration_serial(duration), DURATION_FORMAT),
+        _ => return Ok(None),
+    }))
 }
 
 /// The Date System of a Workbook: where its serials start.
@@ -274,6 +291,28 @@ mod tests {
         assert_eq!(date_serial(date(1970, 1, 1)).unwrap(), 25_569.0);
         assert_eq!(date_serial(date(2024, 2, 29)).unwrap(), 45_351.0);
         assert_eq!(date_serial(date(9999, 12, 31)).unwrap(), 2_958_465.0);
+    }
+
+    // Spec §5.1: a date written without a Number Format takes the built-in
+    // format 14, 22 or 46.
+    #[test]
+    fn dates_take_their_default_format() {
+        let noon = DateTime::new(date(1900, 1, 1), 12, 0, 0, 0).unwrap();
+        let day = Duration::from_micros(86_400_000_000);
+        assert_eq!(
+            date_serial_and_format(&Value::Date(date(1900, 1, 1))).unwrap(),
+            Some((1.0, 14))
+        );
+        assert_eq!(
+            date_serial_and_format(&Value::DateTime(noon)).unwrap(),
+            Some((1.5, 22))
+        );
+        assert_eq!(
+            date_serial_and_format(&Value::Duration(day)).unwrap(),
+            Some((1.0, 46))
+        );
+        assert_eq!(date_serial_and_format(&Value::Number(1.0)).unwrap(), None);
+        assert!(date_serial_and_format(&Value::Date(date(1899, 12, 31))).is_err());
     }
 
     #[test]

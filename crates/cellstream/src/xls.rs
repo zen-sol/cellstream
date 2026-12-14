@@ -49,8 +49,7 @@ use crate::cited_sheets::CitedSheets;
 use crate::columns::check_widths;
 use crate::error::{Poison, fit};
 use crate::memory::{Charge, MemoryBudget, recycled};
-use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
-use crate::serial::{date_serial, date_time_serial, duration_serial};
+use crate::serial::date_serial_and_format;
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::{TempFile, temp_file};
@@ -671,6 +670,9 @@ struct CheckedRow<'a> {
 /// The record content of a Cell without Formula holding `value` and, for a
 /// date, its default built-in Number Format (spec §5.1).
 fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
+    if let Some((serial, format)) = date_serial_and_format(value)? {
+        return Ok((Prepared::Number(serial), Some(format)));
+    }
     Ok(match value {
         Value::Empty => (Prepared::Empty, None),
         Value::String(text) => {
@@ -687,12 +689,9 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
         Value::Number(n) => (Prepared::Number(cell::number(*n)?), None),
         Value::Bool(b) => (Prepared::BoolErr(u8::from(*b), false), None),
         Value::Error(e) => (Prepared::BoolErr(cell::error_code(e)?, true), None),
-        Value::Date(d) => (Prepared::Number(date_serial(*d)?), Some(DATE_FORMAT)),
-        Value::DateTime(d) => (
-            Prepared::Number(date_time_serial(*d)?),
-            Some(DATE_TIME_FORMAT),
-        ),
-        Value::Duration(d) => (Prepared::Number(duration_serial(*d)), Some(DURATION_FORMAT)),
+        Value::Date(_) | Value::DateTime(_) | Value::Duration(_) => {
+            unreachable!("a date is prepared above")
+        }
     })
 }
 

@@ -3,6 +3,7 @@
 
 use super::record::{Chars, MAX_DATA, Record, kind};
 use crate::error::fit;
+use crate::value::{check_finite, check_normal};
 use crate::{Error, ErrorKind, ErrorValue, Result};
 
 /// [MS-XLS] 2.5.10 Bes: the `bBoolErr` of each Error Value of BIFF8.
@@ -38,18 +39,8 @@ pub(super) const BLANK_RESULT: u8 = 0x03;
 ///
 /// [`ErrorKind::InvalidValue`] for NaN, an infinity or a subnormal number.
 pub(crate) fn number(value: f64) -> Result<f64> {
-    if !value.is_finite() {
-        return Err(Error::new(
-            ErrorKind::InvalidValue,
-            format!("{value} is not a finite Number"),
-        ));
-    }
-    if value.is_subnormal() {
-        return Err(Error::new(
-            ErrorKind::InvalidValue,
-            format!("{value:e} is a subnormal Number, which xls cannot store"),
-        ));
-    }
+    check_finite(value)?;
+    check_normal(value, "which xls cannot store")?;
     Ok(if value == 0.0 { 0.0 } else { value })
 }
 

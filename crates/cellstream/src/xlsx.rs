@@ -33,14 +33,13 @@ use crate::error::{Poison, column_name};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget, recycled, strings_bytes};
 use crate::merges::MergedRanges;
-use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::number_text::number_text;
 use crate::row::Shift;
-use crate::serial::{date_serial, date_time_serial, duration_serial};
+use crate::serial::date_serial_and_format;
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::temp_file;
-use crate::value::check_string_units;
+use crate::value::{check_finite, check_normal, check_string_units};
 use crate::xml::check_xml_text;
 use crate::zip_archive::ZipArchive;
 use crate::{
@@ -719,7 +718,9 @@ fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
 
 /// The content of a Cell without Formula holding `value`.
 fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
-    let date = |serial: f64, format| (Prepared::Number(number_text(serial)), Some(format));
+    if let Some((serial, format)) = date_serial_and_format(value)? {
+        return Ok((Prepared::Number(number_text(serial)), Some(format)));
+    }
     Ok(match value {
         // Spec §9.1: an empty String is an empty Cell, as in xls.
         Value::Empty | Value::String("") => (Prepared::Empty, None),
@@ -728,26 +729,16 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
             (Prepared::String(text), None)
         }
         Value::Number(n) => {
-            if !n.is_finite() {
-                return Err(Error::new(
-                    ErrorKind::InvalidValue,
-                    format!("{n} is not a finite Number"),
-                ));
-            }
+            check_finite(*n)?;
             // Spec §9.1: Excel reads a subnormal as 0, which would invent a value.
-            if n.is_subnormal() {
-                return Err(Error::new(
-                    ErrorKind::InvalidValue,
-                    format!("{n:e} is a subnormal Number, which Excel reads as 0"),
-                ));
-            }
+            check_normal(*n, "which Excel reads as 0")?;
             (Prepared::Number(number_text(*n)), None)
         }
         Value::Bool(b) => (Prepared::Bool(*b), None),
         Value::Error(e) => (Prepared::Error(error_code(e)?), None),
-        Value::Date(d) => date(date_serial(*d)?, DATE_FORMAT),
-        Value::DateTime(d) => date(date_time_serial(*d)?, DATE_TIME_FORMAT),
-        Value::Duration(d) => date(duration_serial(*d), DURATION_FORMAT),
+        Value::Date(_) | Value::DateTime(_) | Value::Duration(_) => {
+            unreachable!("a date is prepared above")
+        }
     })
 }
 
