@@ -48,8 +48,8 @@ pub struct Reader<R> {
     positions: Vec<usize>,
     /// The Sheets and their positions in the Memory Budget, for the life of
     /// the Reader.
-    #[expect(dead_code, reason = "the charge stays until the Reader drops")]
-    charge: Charge,
+    #[expect(dead_code, reason = "the charges stay until the Reader drops")]
+    charges: [Charge; 3],
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
     /// The rows of the selected Sheet.
@@ -120,7 +120,7 @@ impl<R: Read + Seek> Reader<R> {
             budget,
             sheets: tables.sheets,
             positions: tables.positions,
-            charge: tables.charge,
+            charges: tables.charges,
             selected: None,
             sheet: None,
             row: RowBuffer::default(),
@@ -298,16 +298,16 @@ impl<R> Reader<R> {
 /// The Style of a Cell without format.
 static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
 
-/// Bytes accounted for a Sheet besides its name, and for a hidden table
-/// style besides its name.
+/// Bytes accounted for a hidden table style besides its name.
 const ENTRY_ESTIMATE: usize = 64;
 
 /// The Sheets of `content.xml`, from one pass over it (spec §9.3).
 struct Tables {
     sheets: Vec<SheetInfo>,
     positions: Vec<usize>,
-    /// The Sheets in the Memory Budget.
-    charge: Charge,
+    /// The Sheets in the Memory Budget: the names, and the capacity of
+    /// `sheets` and of `positions`.
+    charges: [Charge; 3],
 }
 
 impl Tables {
@@ -330,7 +330,7 @@ impl Tables {
         let mut tables = Self {
             sheets: Vec::new(),
             positions: Vec::new(),
-            charge: Charge::default(),
+            charges: Default::default(),
         };
         let mut hidden = HiddenStyles::default();
         let mut xml = XmlReader::new(BufReader::new(entry), CONTENT);
@@ -340,7 +340,9 @@ impl Tables {
         match read {
             Ok(()) => Ok(tables),
             Err(error) => {
-                tables.charge.clear(budget);
+                for charge in &mut tables.charges {
+                    charge.clear(budget);
+                }
                 Err(error)
             }
         }
@@ -444,16 +446,8 @@ impl Tables {
                         4 => {
                             if let Some((name, is_hidden, is_sheet)) = table.take() {
                                 if is_sheet {
-                                    self.charge
-                                        .add(budget, name.len() + ENTRY_ESTIMATE)
+                                    self.add_sheet(name, is_hidden, position, budget)
                                         .map_err(at_part)?;
-                                    let visibility = if is_hidden {
-                                        SheetVisibility::Hidden
-                                    } else {
-                                        SheetVisibility::Visible
-                                    };
-                                    self.sheets.push(SheetInfo::new(name, visibility));
-                                    self.positions.push(position);
                                 }
                                 position += 1;
                             }
@@ -466,6 +460,26 @@ impl Tables {
                 XmlEvent::Text(_) | XmlEvent::Other => {}
             }
         }
+    }
+
+    /// Adds the Sheet `name` at `position` among the tables, its name and
+    /// the capacity of both lists in the Memory Budget (spec §10).
+    fn add_sheet(
+        &mut self,
+        name: String,
+        is_hidden: bool,
+        position: usize,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let visibility = if is_hidden {
+            SheetVisibility::Hidden
+        } else {
+            SheetVisibility::Visible
+        };
+        let [strings, sheets, positions] = &mut self.charges;
+        strings.add(budget, name.len())?;
+        sheets.push(&mut self.sheets, SheetInfo::new(name, visibility), budget)?;
+        positions.push(&mut self.positions, position, budget)
     }
 }
 
@@ -948,6 +962,96 @@ mod tests {
         assert_eq!(error.location().part(), Some("content.xml"));
     }
 
+    // Spec §10: the Sheets that stay with the Reader count their allocated
+    // capacity.
+    #[test]
+    fn the_sheets_count_their_capacity() {
+        let mut tables = String::new();
+        for i in 0..1_025 {
+            let _ = write!(tables, r#"<table:table table:name="s{i}"/>"#);
+        }
+        let reader = open(with_content("", &tables)).unwrap();
+        let names: usize = reader.sheets.iter().map(|sheet| sheet.name().len()).sum();
+        let held = reader.sheets.capacity() * size_of::<SheetInfo>()
+            + reader.positions.capacity() * size_of::<usize>()
+            + names;
+        assert!(
+            reader.budget.used() >= held,
+            "{} < {held}",
+            reader.budget.used()
+        );
+    }
+
+    /// The bytes in use once all rows of the table `body` are read, with the
+    /// allocated bytes of the lists of the Sheet.
+    fn held_by_sheet(body: &str) -> (usize, [usize; 5]) {
+        let styles = r#"<style:style style:name="co1" style:family="table-column"><style:table-column-properties style:column-width="1in"/></style:style><style:style style:name="ce1" style:family="table-cell"><style:text-properties xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" fo:font-weight="bold"/></style:style>"#;
+        let tables = format!(r#"<table:table table:name="S">{body}</table:table>"#);
+        let mut reader = open(with_content(styles, &tables)).unwrap();
+        reader.select_sheet(0).unwrap();
+        while reader.next_row().unwrap().is_some() {}
+        let capacities = reader.sheet.as_ref().unwrap().capacities();
+        (reader.budget.used(), capacities)
+    }
+
+    /// Spec §10: the list `list` of the Sheet counts its allocated
+    /// capacity: what `many` holds over `one` grows with it.
+    fn assert_sheet_list_counted(list: usize, one: &str, many: &str) {
+        let (one_used, one_capacities) = held_by_sheet(one);
+        let (many_used, many_capacities) = held_by_sheet(many);
+        let grown = many_capacities[list] - one_capacities[list];
+        assert!(grown > 0);
+        assert!(
+            many_used - one_used >= grown,
+            "{} < {grown}",
+            many_used - one_used
+        );
+    }
+
+    const SPAN: &str =
+        r#"<table:table-cell table:number-columns-spanned="1" table:number-rows-spanned="2"/>"#;
+
+    // Spec §10: the column widths count their capacity.
+    #[test]
+    fn the_column_widths_count_their_capacity() {
+        let column = r#"<table:table-column table:style-name="co1"/>"#;
+        assert_sheet_list_counted(0, column, &column.repeat(8_193));
+    }
+
+    // Spec §10: the column styles count their capacity.
+    #[test]
+    fn the_column_styles_count_their_capacity() {
+        let column = r#"<table:table-column table:default-cell-style-name="ce1"/>"#;
+        assert_sheet_list_counted(1, column, &column.repeat(8_193));
+    }
+
+    // Spec §10: the spans of a row count their capacity, kept across rows.
+    #[test]
+    fn the_spans_count_their_capacity() {
+        let row = |cells: &str| format!("<table:table-row>{cells}</table:table-row>");
+        assert_sheet_list_counted(2, &row(SPAN), &row(&SPAN.repeat(8_193)));
+    }
+
+    // Spec §10: the repeated empty Cells waiting in a row count their
+    // capacity, kept across rows.
+    #[test]
+    fn the_pending_cells_count_their_capacity() {
+        let pending = r#"<table:table-cell table:style-name="ce1" table:number-columns-repeated="2"/><table:table-cell/>"#;
+        let row = |cells: &str| format!("<table:table-row>{cells}</table:table-row>");
+        assert_sheet_list_counted(3, &row(pending), &row(&pending.repeat(4_097)));
+    }
+
+    // Spec §10: the merged ranges count their capacity.
+    #[test]
+    fn the_merged_ranges_count_their_capacity() {
+        let rows = |repeat: u32| {
+            format!(
+                r#"<table:table-row table:number-rows-repeated="{repeat}"><table:table-cell table:number-columns-spanned="2"/></table:table-row>"#
+            )
+        };
+        assert_sheet_list_counted(4, &rows(1), &rows(8_193));
+    }
+
     // Spec §6: by index among the Sheets, or by name: exact first, then
     // regardless of case; no such Sheet is a usage error.
     #[test]
@@ -1197,6 +1301,59 @@ mod tests {
         let error = Reader::open(with_automatic("", "", &automatic), options).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("content.xml"));
+    }
+
+    // Spec §9.3, §10: the Styles that stay with the Reader count their
+    // allocated capacity.
+    #[test]
+    fn the_cell_styles_count_their_capacity() {
+        let mut styles = String::new();
+        for i in 0..2_048 {
+            let _ = write!(
+                styles,
+                r#"<style:style style:name="s{i}" style:family="table-cell"/>"#
+            );
+        }
+        let reader = open(with_styles("", &styles)).unwrap();
+        let held = reader.styles.capacity() * size_of::<crate::Style>();
+        assert!(
+            reader.budget.used() >= held,
+            "{} < {held}",
+            reader.budget.used()
+        );
+    }
+
+    // Spec §9.3, §10: the automatic styles count their allocated capacity
+    // while the package opens: 2.200 fit at a fixed estimate each, not with
+    // the capacity doubled.
+    #[test]
+    fn the_automatic_styles_count_their_capacity() {
+        let mut automatic = String::new();
+        for i in 0..2_200 {
+            let _ = write!(
+                automatic,
+                r#"<style:style style:name="c{i}" style:family="table-cell"/>"#
+            );
+        }
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
+        let error = Reader::open(with_automatic("", "", &automatic), options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("content.xml"));
+    }
+
+    // Spec §9.3, §10: the elements of properties of a common style count
+    // their allocated capacity: 8.000 fit at a fixed estimate each, not with
+    // the capacity doubled.
+    #[test]
+    fn the_style_elements_count_their_capacity() {
+        let styles = format!(
+            r#"<style:style style:name="s" style:family="table-cell">{}</style:style>"#,
+            "<style:text-properties/>".repeat(8_000)
+        );
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
+        let error = Reader::open(with_styles("", &styles), options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("styles.xml"));
     }
 
     // The automatic styles of Excel (spec §9.3): each over "Default", which

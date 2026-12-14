@@ -32,9 +32,11 @@ pub(super) struct CellStyles {
     /// The default of the Workbook first, as [`StyleId`] 0.
     styles: Vec<Style>,
     ids: BTreeMap<String, StyleId>,
-    /// The Styles and their names in the Memory Budget, for the life of the
+    /// The strings and `ids` in the Memory Budget, for the life of the
     /// Reader.
     charge: Charge,
+    /// The capacity of `styles` in the Memory Budget.
+    styles_charge: Charge,
 }
 
 /// The cell styles while the package opens: the common styles of
@@ -58,8 +60,11 @@ pub(super) struct StyleSheet {
     automatic_names: BTreeSet<String>,
     /// The column styles of both parts, in their own charge.
     columns: ColumnSheet,
-    /// What `faces`, `common` and `automatic` hold in the Memory Budget.
+    /// What `faces`, `common`, `automatic_names` and the strings of
+    /// `automatic` hold in the Memory Budget.
     charge: Charge,
+    /// The capacity of `automatic` in the Memory Budget.
+    automatic_charge: Charge,
 }
 
 /// An automatic cell style whose elements of properties are being read.
@@ -94,6 +99,7 @@ impl StyleSheet {
         };
         let resolved = read.and_then(|()| common.resolve_all(budget));
         common.charge.clear(budget);
+        common.elements_charge.clear(budget);
         if resolved.is_err() {
             common.data_styles.release(budget);
             common.columns.release(budget);
@@ -196,13 +202,15 @@ impl StyleSheet {
             return Ok(());
         }
         let data = automatic.data_style.as_ref().map_or(0, String::len);
-        self.charge.add(
+        self.charge
+            .add(budget, 2 * automatic.name.len() + data + ENTRY_ESTIMATE)?;
+        let name = automatic.name.clone();
+        self.automatic_charge.push(
+            &mut self.automatic,
+            (automatic.name, automatic.properties, automatic.data_style),
             budget,
-            2 * automatic.name.len() + data + PROPERTIES_ESTIMATE,
         )?;
-        self.automatic_names.insert(automatic.name.clone());
-        self.automatic
-            .push((automatic.name, automatic.properties, automatic.data_style));
+        self.automatic_names.insert(name);
         Ok(())
     }
 
@@ -225,13 +233,10 @@ impl StyleSheet {
             || self.style(&self.base, None),
             |(properties, data)| self.style(properties, data.as_deref()),
         );
-        let mut styles = CellStyles {
-            styles: vec![Style::default()],
-            ..CellStyles::default()
-        };
+        let mut styles = CellStyles::default();
         styles
-            .charge
-            .add(budget, size_of::<Style>() + ENTRY_ESTIMATE)?;
+            .styles_charge
+            .push(&mut styles.styles, Style::default(), budget)?;
         let entries = self
             .common
             .iter()
@@ -245,6 +250,7 @@ impl StyleSheet {
             let style = difference(self.style(properties, data.as_deref()), &default);
             if let Err(error) = styles.push(name, style, budget) {
                 styles.charge.clear(budget);
+                styles.styles_charge.clear(budget);
                 return Err(error);
             }
         }
@@ -269,6 +275,7 @@ impl StyleSheet {
         self.automatic.clear();
         self.automatic_names.clear();
         self.charge.clear(budget);
+        self.automatic_charge.clear(budget);
         self.data_styles.release(budget);
         self.columns.release(budget);
     }
@@ -280,17 +287,22 @@ impl CellStyles {
         let strings = style.font.name.as_ref().map_or(0, String::len)
             + style.number_format.as_ref().map_or(0, String::len)
             + name.len();
-        self.charge
-            .add(budget, size_of::<Style>() + strings + ENTRY_ESTIMATE)?;
+        self.charge.add(budget, strings + ENTRY_ESTIMATE)?;
         let index = u32::try_from(self.styles.len()).unwrap_or(u32::MAX);
+        self.styles_charge.push(&mut self.styles, style, budget)?;
         self.ids.insert(name.to_owned(), StyleId::from_index(index));
-        self.styles.push(style);
         Ok(())
     }
 
     /// The Style `id`, the default for an id that names none (spec §8.4).
     pub(super) fn style(&self, id: StyleId) -> Option<&Style> {
         id.index().and_then(|index| self.styles.get(index))
+    }
+
+    /// The capacity of the list of Styles.
+    #[cfg(test)]
+    pub(super) fn capacity(&self) -> usize {
+        self.styles.capacity()
     }
 
     /// The [`StyleId`] of the cell style `name`, the default for a style
@@ -320,6 +332,8 @@ struct Common {
     columns: ColumnSheet,
     /// What these hold in the Memory Budget.
     charge: Charge,
+    /// The capacity of the elements of the style being read.
+    elements_charge: Charge,
 }
 
 /// A common cell style as written.
@@ -407,8 +421,8 @@ impl Common {
                             };
                             if let Some(elements) = elements {
                                 let owned = element.to_owned_element()?;
-                                self.charge.add(budget, owned.bytes() + ENTRY_ESTIMATE)?;
-                                elements.push(owned);
+                                self.charge.add(budget, owned.bytes())?;
+                                self.elements_charge.push(elements, owned, budget)?;
                             }
                         }
                         _ => {}
@@ -422,6 +436,11 @@ impl Common {
                             in_automatic = false;
                         }
                         3 => {
+                            // The elements of the closed style are final:
+                            // their capacity joins what the styles hold.
+                            let elements = self.elements_charge.bytes();
+                            self.elements_charge.clear(budget);
+                            self.charge.add(budget, elements)?;
                             let named = match open.take() {
                                 Some(Open::Column(name, written)) => {
                                     self.columns.add_common(name, written, budget)?;
