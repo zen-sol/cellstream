@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CellStream\Tests;
 
 use CellStream\Internal\Stream;
+use CellStream\IoFailure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -24,6 +25,9 @@ final class StreamTest extends TestCase
         yield 'a drive with a slash' => ['C:/x.xlsx', 'C:/x.xlsx'];
         yield 'file://' => ['file:///tmp/a.xlsx', '/tmp/a.xlsx'];
         yield 'FILE://, as PHP reads a scheme' => ['FILE:///tmp/a.xlsx', '/tmp/a.xlsx'];
+        yield 'file:// with more slashes' => ['file:////tmp/a.xlsx', '/tmp/a.xlsx'];
+        yield 'file://localhost/' => ['file://localhost/tmp/a.xlsx', '/tmp/a.xlsx'];
+        yield 'file://LOCALHOST/ with more slashes' => ['file://LOCALHOST///tmp/a.xlsx', '/tmp/a.xlsx'];
         yield 'php://output' => ['php://output', null];
         yield 'php://stdin' => ['php://stdin', null];
         yield 'data://' => ['data://text/plain,abc', null];
@@ -35,6 +39,23 @@ final class StreamTest extends TestCase
     public function testAPathIsAUrlOnlyWithASchemeOfTwoCharactersOrMore(string $path, ?string $expected): void
     {
         self::assertSame($expected, path($path));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function remoteHosts(): iterable
+    {
+        // Spec §7.2: text after file:// that does not start with /.
+        yield 'a host' => ['file://example.com/tmp/a.xlsx'];
+        yield 'localhost without a slash' => ['file://localhost'];
+        yield 'nothing' => ['file://'];
+    }
+
+    #[DataProvider('remoteHosts')]
+    public function testAFileUrlWithAHostOtherThanLocalhostIsAnIoFailure(string $path): void
+    {
+        $this->expectException(IoFailure::class);
+
+        path($path);
     }
 
     public function testANulByteIsAValueErrorAsInFopen(): void

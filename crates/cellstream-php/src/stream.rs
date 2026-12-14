@@ -47,7 +47,8 @@ pub enum Target {
 ///
 /// # Errors
 ///
-/// `\ValueError` for a NUL byte, as `fopen()`.
+/// `\ValueError` for a NUL byte, as `fopen()`; `IoFailure` for a `file://`
+/// URL with a host other than `localhost`.
 pub fn target(path: Vec<u8>) -> PhpResult<Target> {
     let path = CString::new(path)
         .map_err(|_| exception::value_error("$path must not contain any null bytes"))?;
@@ -61,9 +62,23 @@ pub fn target(path: Vec<u8>) -> PhpResult<Target> {
         return Ok(Target::Path(path));
     }
     if bytes[..scheme].eq_ignore_ascii_case(b"file") {
-        let rest = bytes[scheme + 3..].to_vec();
+        // As php_stream_locate_url_wrapper: `localhost/` goes, another host
+        // fails, and the slashes in front become one.
+        let mut rest = &bytes[scheme + 3..];
+        if rest.len() >= 10 && rest[..10].eq_ignore_ascii_case(b"localhost/") {
+            rest = &rest[9..];
+        }
+        if !rest.starts_with(b"/") {
+            return Err(exception::io(&io::Error::other(format!(
+                "remote host file access not supported: {}",
+                path.to_string_lossy()
+            ))));
+        }
+        let slashes = rest.iter().take_while(|&&byte| byte == b'/').count();
         // A part of a CString has no NUL either: never the default.
-        return Ok(Target::Path(CString::new(rest).unwrap_or_default()));
+        return Ok(Target::Path(
+            CString::new(&rest[slashes - 1..]).unwrap_or_default(),
+        ));
     }
     Ok(Target::Url(path))
 }
