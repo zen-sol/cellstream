@@ -114,6 +114,12 @@ pub(crate) fn stored_width_pixels(width: f64) -> Option<u16> {
     Some(pixels)
 }
 
+/// Spec §5.4: a width in pixels as xlsx and xls write it, in 1/256 of a
+/// character, padding included: `trunc(px / MDW × 256)`, MDW 7 px.
+pub(crate) fn width_256ths(pixels: u16) -> u32 {
+    u32::from(pixels) * 256 / u32::from(DIGIT_PIXELS)
+}
+
 /// The columns of `widths` that differ from the default, as (first column,
 /// last column, pixels) runs: adjacent columns of the same width share a
 /// run.
@@ -158,6 +164,8 @@ mod tests {
             (255.710_937_5, 1790, 255.0),
         ] {
             assert_eq!(stored_width_pixels(width), Some(pixels), "{width}");
+            // Written back, the pixels give the width Excel saved.
+            assert_eq!(f64::from(width_256ths(pixels)) / 256.0, width);
             let chars = characters(pixels);
             assert!((chars - shown).abs() < 0.005, "{width}: {chars}");
         }

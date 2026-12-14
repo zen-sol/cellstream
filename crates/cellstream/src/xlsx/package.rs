@@ -6,6 +6,7 @@
 use std::fmt::Write as _;
 
 use crate::CellRange;
+use crate::columns::width_256ths;
 use crate::number_text::number_text;
 use crate::xml::push_attribute;
 
@@ -17,7 +18,7 @@ pub(super) const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetm
 /// The namespace of relationship ids in markup, Transitional.
 pub(super) const RELATIONSHIPS_NS: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-/// The namespace of a relationships part ([ECMA-376-2] §9.3).
+/// The namespace of a relationships part ([ECMA-376-2] §6.5.2.1).
 pub(super) const PACKAGE_RELATIONSHIPS_NS: &str =
     "http://schemas.openxmlformats.org/package/2006/relationships";
 
@@ -41,9 +42,8 @@ pub(super) fn sheet_head(runs: &[(u16, u16, u16)]) -> String {
                     "<col min=\"{min}\" max=\"{max}\" width=\"0\" hidden=\"1\" customWidth=\"1\"/>"
                 );
             } else {
-                // Spec §5.4: width = trunc(px / MDW × 256) / 256, MDW 7 px;
-                // exact in an f64.
-                let width = f64::from(u32::from(px) * 256 / 7) / 256.0;
+                // Exact in an f64.
+                let width = f64::from(width_256ths(px)) / 256.0;
                 let _ = write!(
                     xml,
                     "<col min=\"{min}\" max=\"{max}\" width=\"{}\" customWidth=\"1\"/>",
@@ -199,6 +199,7 @@ pub(super) fn content_types(sheets: usize, parts: &[&Part], core: bool) -> Strin
 mod tests {
     use super::*;
 
+    // [ECMA-376-1] §18.2.19 sheet, §18.2.20 sheets (spec §9.1).
     #[test]
     fn workbook_escapes_sheet_names() {
         let xml = workbook(["a&b", "c\"d"].into_iter());
@@ -211,6 +212,7 @@ mod tests {
         );
     }
 
+    // [ECMA-376-2] §7.3.7: one override per Worksheet part (spec §9.1).
     #[test]
     fn content_types_override_every_sheet() {
         let xml = content_types(2, &[], false);
@@ -219,6 +221,8 @@ mod tests {
         assert!(!xml.contains("sheet3"));
     }
 
+    // [ECMA-376-2] §6.5.2.3, §7.3.7; [ECMA-376-1] §12.3.15: the Shared
+    // String Table Part comes after the Worksheets (spec §9.1).
     #[test]
     fn parts_follow_the_sheets() {
         let rels = workbook_relationships(2, &[&SHARED_STRINGS]);

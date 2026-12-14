@@ -269,8 +269,8 @@ impl<R: Read + Seek> Reader<R> {
         }
     }
 
-    /// The Sheets of the Workbook in their order: the worksheets only, also
-    /// hidden ones (spec §9.0).
+    /// The Sheets of the Workbook in their order, also hidden ones, without
+    /// chart, dialog and macro sheets (spec §9.0).
     ///
     /// # Errors
     ///
@@ -787,9 +787,6 @@ mod tests {
         Underline, VAlign, Value,
     };
 
-    const PACKAGE_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
-    const TYPES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-
     fn zip(parts: &[(&str, String)]) -> Cursor<Vec<u8>> {
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
         for (name, content) in parts {
@@ -804,12 +801,12 @@ mod tests {
     /// A Relationships part: (id, type after the Transitional prefix or a
     /// whole URI, target).
     fn rels(relationships: &[(&str, &str, &str)]) -> String {
-        let mut xml = format!("<Relationships xmlns=\"{PACKAGE_NS}\">");
+        let mut xml = format!("<Relationships xmlns=\"{PACKAGE_RELATIONSHIPS_NS}\">");
         for (id, kind, target) in relationships {
             let kind = if kind.contains(':') {
                 (*kind).to_owned()
             } else {
-                format!("{TYPES}/{kind}")
+                format!("{RELATIONSHIPS_NS}/{kind}")
             };
             let _ = write!(
                 xml,
@@ -820,12 +817,13 @@ mod tests {
     }
 
     fn workbook(inside: &str) -> String {
-        format!("<workbook xmlns=\"{MAIN_NS}\" xmlns:r=\"{TYPES}\">{inside}</workbook>")
+        format!("<workbook xmlns=\"{MAIN_NS}\" xmlns:r=\"{RELATIONSHIPS_NS}\">{inside}</workbook>")
     }
 
     /// An empty Worksheet part ([ECMA-376-1] §18.3.1.99).
-    const EMPTY_SHEET: &str =
-        "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>";
+    fn empty_sheet() -> String {
+        format!("<worksheet xmlns=\"{MAIN_NS}\"/>")
+    }
 
     /// A package with `sheets` (the `<sheet>` elements), the workbook
     /// relationships `relationships` and the parts `more`.
@@ -948,10 +946,10 @@ mod tests {
                 ("rId4", "worksheet", "worksheets/sheet%204.xml"),
             ],
             &[
-                ("xl/worksheets/sheet1.xml", EMPTY_SHEET),
-                ("xl/worksheets/sheet2.xml", EMPTY_SHEET),
-                ("xl/worksheets/sheet3.xml", EMPTY_SHEET),
-                ("xl/worksheets/sheet 4.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet1.xml", &empty_sheet()),
+                ("xl/worksheets/sheet2.xml", &empty_sheet()),
+                ("xl/worksheets/sheet3.xml", &empty_sheet()),
+                ("xl/worksheets/sheet 4.xml", &empty_sheet()),
             ],
         );
         let mut reader = open(source).unwrap();
@@ -984,9 +982,9 @@ mod tests {
                 ("rId3", "worksheet", "worksheets/sheet3.xml"),
             ],
             &[
-                ("xl/worksheets/sheet1.xml", EMPTY_SHEET),
-                ("xl/worksheets/sheet2.xml", EMPTY_SHEET),
-                ("xl/worksheets/sheet3.xml", EMPTY_SHEET),
+                ("xl/worksheets/sheet1.xml", &empty_sheet()),
+                ("xl/worksheets/sheet2.xml", &empty_sheet()),
+                ("xl/worksheets/sheet3.xml", &empty_sheet()),
             ],
         );
         let crate::Reader::Xlsx(mut reader) = open(source).unwrap() else {
@@ -1125,7 +1123,7 @@ mod tests {
             ("xl/bold.xml", bold),
             ("xl/plain.xml", plain),
             ("xl/worksheets/data.xml", data),
-            ("xl/worksheets/empty.xml", EMPTY_SHEET.to_owned()),
+            ("xl/worksheets/empty.xml", empty_sheet()),
         ]);
         let mut reader = open(source).unwrap();
         assert_eq!(reader.style(StyleId::from_test(1)).font.bold, Some(true));
@@ -1171,7 +1169,7 @@ mod tests {
             let source = package(
                 sheets,
                 &relationships,
-                &[("xl/worksheets/sheet1.xml", EMPTY_SHEET)],
+                &[("xl/worksheets/sheet1.xml", &empty_sheet())],
             );
             let mut reader = open(source).unwrap();
             assert_eq!(reader.sheets().unwrap().len(), 5);
@@ -1748,11 +1746,7 @@ mod tests {
     // border styles; the 8 + 5 alignments; the Number Formats.
     #[test]
     fn excel_styles_are_read() {
-        let path = format!(
-            "{}/tests/files/excel/styles.xlsx",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let file = std::fs::File::open(path).unwrap();
+        let file = crate::reader::fixture("styles.xlsx");
         let reader = Reader::open(file, ReadOptions::default()).unwrap();
         assert_eq!(*reader.style(StyleId::from_test(0)), Style::default());
         let styles = &reader.styles;

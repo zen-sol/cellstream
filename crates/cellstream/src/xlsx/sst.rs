@@ -274,11 +274,14 @@ mod tests {
         out
     }
 
+    // [ECMA-376-1] §18.4.12 t is XML text: markup is escaped (spec §9.1).
     #[test]
     fn markup_is_escaped() {
         assert_eq!(si("a<b>&c\"d'"), "<si><t>a&lt;b&gt;&amp;c\"d'</t></si>");
     }
 
+    // [ECMA-376-1] §22.9.2.19 `ST_Xstring`: a character XML cannot hold is
+    // written as `_xHHHH_`.
     #[test]
     fn characters_outside_xml_become_x_escapes() {
         assert_eq!(
@@ -287,6 +290,8 @@ mod tests {
         );
     }
 
+    // [ECMA-376-1] §22.9.2.19 `ST_Xstring`: a literal `_xHHHH_` keeps its
+    // `_` as `_x005F_`.
     #[test]
     fn literal_escapes_are_protected() {
         assert_eq!(si("_x0041_"), "<si><t>_x005F_x0041_</t></si>");
@@ -298,6 +303,8 @@ mod tests {
         );
     }
 
+    // [ECMA-376-1] §18.4.12 t: `xml:space="preserve"` keeps the leading,
+    // trailing and control whitespace (spec §9.1).
     #[test]
     fn whitespace_is_preserved_only_when_needed() {
         assert_eq!(si("a b"), "<si><t>a b</t></si>");
@@ -310,9 +317,11 @@ mod tests {
         );
     }
 
+    // [ECMA-376-1] §18.4.9 sst: `count` and `uniqueCount`; the cache stops
+    // at half the Memory Budget (spec §10.2).
     #[test]
     fn repeated_strings_share_an_index_until_the_cache_freezes() {
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut sst = SharedStrings::new(crate::temp::temp_file(&std::env::temp_dir()).unwrap());
         assert_eq!(sst.add("a", &mut budget).unwrap(), 0);
         assert_eq!(sst.add("b", &mut budget).unwrap(), 1);
@@ -325,6 +334,8 @@ mod tests {
         assert_eq!(sst.add("a", &mut budget).unwrap(), 0);
     }
 
+    // APPNOTE 4.4.8, 4.5.3: without Zip64 an entry stays below 4 GiB (spec
+    // §9.1).
     #[test]
     fn room_stops_before_4_gib() {
         let mut sst = SharedStrings::new(crate::temp::temp_file(&std::env::temp_dir()).unwrap());

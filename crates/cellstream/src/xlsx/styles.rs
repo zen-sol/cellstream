@@ -693,8 +693,7 @@ mod tests {
 
     fn add(styles: &mut Styles, style: &Style) -> Result<u32> {
         styles.check(style)?;
-        let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
-        styles.add(style, &mut budget)?;
+        styles.add(style, &mut crate::memory::budget())?;
         Ok(styles.by_style.last().map_or(0, |s| s.xf))
     }
 
@@ -715,6 +714,7 @@ mod tests {
         style
     }
 
+    // [ECMA-376-1] §18.8.39 styleSheet: the fixed entries of spec §9.1.
     #[test]
     fn default_tables_follow_the_spec() {
         let xml = xml(&Styles::new());
@@ -736,6 +736,8 @@ mod tests {
         assert!(!xml.contains("numFmts"));
     }
 
+    // [ECMA-376-1] §18.8.22 font, §18.8.20 fill, §18.8.4 border, §18.8.1
+    // alignment, §18.8.33 protection, §18.8.30 numFmt (spec §9.1).
     #[test]
     fn every_attribute_reaches_its_table() {
         let mut styles = Styles::new();
@@ -776,6 +778,8 @@ mod tests {
         }
     }
 
+    // [ECMA-376-1] §18.8.10 cellXfs: equal fonts and cell formats share an
+    // index (spec §9.1).
     #[test]
     fn equal_parts_are_shared_and_defaults_dropped() {
         let mut styles = Styles::new();
@@ -792,6 +796,7 @@ mod tests {
         assert_eq!(styles.fonts.len(), 2);
     }
 
+    // [ECMA-376-1] §18.8.1 `textRotation` (spec §9.1).
     #[test]
     fn vertical_text_and_rotations() {
         let rotated = |rotation, vertical| {
@@ -808,6 +813,8 @@ mod tests {
         assert_eq!(rotated(Some(0), Some(false)), 0);
     }
 
+    // [MS-OI29500] 2.1.711 (Part 1 §18.8.29): 31 characters of font name;
+    // 1 to 409 points (spec §9.1).
     #[test]
     fn font_limits() {
         let mut styles = Styles::new();
@@ -865,6 +872,7 @@ mod tests {
         }
     }
 
+    // [MS-OI29500] 2.1.713 (Part 1 §18.8.31).
     #[test]
     fn custom_formats_up_to_206() {
         let mut styles = Styles::new();
@@ -883,6 +891,7 @@ mod tests {
         assert_eq!(styles.xfs.last().map(|xf| xf.format), Some(10));
     }
 
+    // [MS-OI29500] 2.1.700 (Part 1 §18.8.10).
     #[test]
     fn cell_formats_up_to_65430() {
         let mut styles = Styles::new();
@@ -908,13 +917,15 @@ mod tests {
         styles.check(&Style::default()).unwrap();
     }
 
+    // [ECMA-376-1] §18.8.10 cellXfs: a date Value without a date format gets
+    // one derived cell format, counted in the Memory Budget (spec §9.1).
     #[test]
     fn date_formats_are_derived_once() {
         let mut styles = Styles::new();
         let XfLookup::New(data) = styles.xf(StyleId::DEFAULT, Some(14)) else {
             panic!("expected a new cell format");
         };
-        let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let used = budget.used();
         assert_eq!(
             styles
