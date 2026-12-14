@@ -5,7 +5,6 @@ use std::borrow::Cow;
 use std::fs::File;
 use std::io::Cursor;
 #[path = "common/files.rs"]
-#[expect(dead_code, reason = "no smallest budget here")]
 mod files;
 
 use cellstream::{

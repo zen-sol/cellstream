@@ -3,9 +3,6 @@
 
 use std::path::{Path, PathBuf};
 
-/// The smallest Memory Budget the Reader accepts (spec §10.1).
-pub(crate) const SMALLEST_BUDGET: usize = 1024 * 1024;
-
 /// The fixture `name` of `tests/files/excel`; the folder itself for "".
 pub(crate) fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -484,7 +484,11 @@ impl<'a> Parser<'a> {
                 "," | ")" | ";" if depth == 0 => return Ok(text),
                 "" => return Err(self.error("unterminated default value")),
                 "(" | "[" => depth += 1,
-                ")" | "]" => depth -= 1,
+                ")" | "]" => {
+                    depth = depth
+                        .checked_sub(1)
+                        .ok_or_else(|| self.error("unbalanced default value"))?;
+                }
                 _ => {}
             }
             let token = self.next()?;
@@ -574,6 +578,15 @@ mod tests {
             public readonly \\CellStream\\BorderStyle $style;\n\n        \
             public function __construct(\\CellStream\\BorderStyle $style, ?string $color = null) {}\n    }\n}\n";
         assert_eq!(differences(stub, generated), Ok(vec![]));
+    }
+
+    #[test]
+    fn a_closing_bracket_without_its_opening_one_is_a_line_error() {
+        let stub = "<?php\n\nnamespace CellStream;\n\nfunction f(array $a = ]): int {}\n";
+        assert_eq!(
+            differences(stub, EMPTY),
+            Err("cellstream.stub.php: line 5: unbalanced default value, found `]`".to_owned())
+        );
     }
 
     #[test]

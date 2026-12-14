@@ -16,6 +16,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+from fetch_specs import specs_dir  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 CRATE = "crates/cellstream"
 
@@ -30,15 +33,6 @@ GENERATED = [
     (f"{CRATE}/tests/files/excel/ods-reopened-dump.txt", ["ods_function_names.py", "--reopened"]),
     (f"{CRATE}/tests/files/libreoffice/written/formulas-dump.txt", ["ods_function_names.py", "--libreoffice"]),
 ]
-
-
-def specs_dir():
-    """`.specs/` of the main clone, also from a worktree."""
-    common = subprocess.run(
-        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-        cwd=REPO, capture_output=True, text=True, check=True,
-    ).stdout.strip()
-    return Path(common).parent / ".specs"
 
 
 def generate(generator, specs):
