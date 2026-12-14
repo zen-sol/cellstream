@@ -1860,6 +1860,46 @@ mod tests {
         }
     }
 
+    // Spec §9.2 (#523 8.17 R52): a master whose `cce` is past the record
+    // keeps no Ptg, and the bytes of its record are not kept unaccounted:
+    // 300 ShrFmla of 8,224 bytes ([MS-XLS] 2.1.4) with `cce` 0xFFFF fit
+    // in the minimum Memory Budget.
+    #[test]
+    fn a_master_past_its_record_keeps_nothing() {
+        let sheet: Vec<_> = (0..300)
+            .flat_map(|row| {
+                [
+                    formula(row, 0, 1.0_f64.to_le_bytes(), 5, &exp(row, 0)),
+                    shr_fmla([row, row], [0, 0], 0xFFFF, &[0x1E; 8_224 - 10]),
+                ]
+            })
+            .collect();
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
+        let mut reader = Reader::open(book(&globals_with_bold_xf(), &sheet), options).unwrap();
+        reader.select_sheet(0).unwrap();
+        let mut count = 0;
+        while reader.next_row().unwrap().is_some() {
+            count += 1;
+        }
+        assert_eq!(count, 300);
+    }
+
+    // Spec §9.2 (#523 8.17 R52): a second master of the same Cell, between
+    // its Formula and its String record, replaces the first one and gives
+    // its memory back: 3,000 of 400 bytes fit in the minimum Memory Budget.
+    #[test]
+    fn a_replaced_master_gives_its_memory_back() {
+        let (_, shared) = masters(1, 400).remove(1);
+        let mut sheet = vec![formula(0, 0, other(0, 0), 5, &exp(0, 0))];
+        sheet.extend((0..3_000).map(|_| (kind::SHR_FMLA, shared.clone())));
+        sheet.push(string("t"));
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
+        let mut reader = Reader::open(book(&globals_with_bold_xf(), &sheet), options).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        assert!(row.get(0).unwrap().has_formula());
+    }
+
     // Spec §9.2 (user decisions 4.32): a FormulaValue of an unknown type, a
     // boolean other than 0 and 1, an error code outside BErr or a number
     // that is not finite is broken, as in BoolErr and Number; so is a

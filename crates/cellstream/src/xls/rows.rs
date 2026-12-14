@@ -700,7 +700,7 @@ impl SheetRows {
                 };
                 let mut ptgs = ptgs.split_off(ptgs.len().min(at + 2));
                 if cce > ptgs.len() {
-                    ptgs.clear();
+                    ptgs = Vec::new();
                 }
                 let extra = cce.min(ptgs.len());
                 (ptgs, extra)

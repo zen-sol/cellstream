@@ -47,6 +47,11 @@ pub(crate) fn fuzz_decompile(rgce: &[u8], rgb_extra: &[u8]) {
 /// Bytes accounted for a Formula master besides its Ptg tokens.
 const MASTER_ESTIMATE: usize = 64;
 
+/// The bytes accounted for a master holding `ptgs`.
+fn held(ptgs: &Vec<u8>) -> usize {
+    ptgs.capacity().saturating_add(MASTER_ESTIMATE)
+}
+
 /// What a master holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum MasterKind {
@@ -91,7 +96,8 @@ impl FormulaMasters {
     }
 
     /// Keeps `ptgs`, an `rgce` with its `RgbExtra` from `extra` on, as the
-    /// master of kind `kind` of the Cell at `row`, `column`.
+    /// master of kind `kind` of the Cell at `row`, `column`, in place of
+    /// the master that Cell had.
     ///
     /// # Errors
     ///
@@ -104,9 +110,10 @@ impl FormulaMasters {
         extra: usize,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let bytes = ptgs.len().saturating_add(MASTER_ESTIMATE);
-        self.charge.add(budget, bytes)?;
-        self.masters.insert((row, column), (kind, ptgs, extra));
+        self.charge.add(budget, held(&ptgs))?;
+        if let Some((_, replaced, _)) = self.masters.insert((row, column), (kind, ptgs, extra)) {
+            self.charge.give_back(budget, held(&replaced));
+        }
         Ok(())
     }
 
@@ -368,5 +375,18 @@ mod tests {
                 .contains("ABS takes 1 arguments")
         );
         assert!(function("PI").unwrap().check_arguments(0).is_ok());
+    }
+
+    // Spec §9.2 (#523 8.17 R52): a master counts what it holds in RAM, its
+    // capacity, in the Memory Budget.
+    #[test]
+    fn a_master_counts_its_capacity() {
+        let mut budget = crate::memory::budget();
+        let mut masters = FormulaMasters::new(Arc::default());
+        let ptgs = Vec::with_capacity(8_000);
+        masters
+            .keep(MasterKind::Shared, (0, 0), ptgs, 0, &mut budget)
+            .unwrap();
+        assert!(budget.used() >= 8_000, "{}", budget.used());
     }
 }
