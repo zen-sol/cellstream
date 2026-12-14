@@ -507,6 +507,16 @@ fn resolve_reference<'a>(
         .ok_or_else(|| corrupt(format!("the entity &{name}; is not defined")))
 }
 
+/// The xsd:boolean `text`, without the white space around that XML Schema
+/// collapses; none if it is not one.
+pub(crate) fn xsd_boolean(text: &str) -> Option<bool> {
+    match text.trim() {
+        "true" | "1" => Some(true),
+        "false" | "0" => Some(false),
+        _ => None,
+    }
+}
+
 /// The error of `quick-xml` at `position` in the part `part`.
 fn xml_error(part: &str, position: u64, error: quick_xml::Error) -> Error {
     let location = Location::default().with_part(part).with_offset(position);

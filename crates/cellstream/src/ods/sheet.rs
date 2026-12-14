@@ -11,7 +11,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::reader::WidthRange;
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::DateKind;
-use crate::xml_reader::{Element, XmlEvent, XmlReader};
+use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
     CellRange, ColumnWidths, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location,
@@ -876,11 +876,15 @@ fn cell_value<'a>(state: &'a CellState, text: &'a str) -> Result<Value<'a>> {
             Value::Number(number)
         }
         // §19.371 office:boolean-value.
-        Some("boolean") => match state.boolean.as_deref().map(str::trim) {
-            Some("true" | "1") => Value::Bool(true),
-            Some("false" | "0") => Value::Bool(false),
-            other => return Err(broken(format!("the boolean {other:?} cannot be read"))),
-        },
+        Some("boolean") => {
+            let text = state.boolean.as_deref();
+            Value::Bool(text.and_then(xsd_boolean).ok_or_else(|| {
+                broken(format!(
+                    "the boolean {:?} cannot be read",
+                    text.map(str::trim)
+                ))
+            })?)
+        }
         // §19.374 office:date-value.
         Some("date") => {
             // Spec §9.3 (user decision in 6.25): without the white space

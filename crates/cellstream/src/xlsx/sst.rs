@@ -212,21 +212,19 @@ pub(crate) fn decode_xstring(text: &str) -> Cow<'_, str> {
             continue;
         };
         let after = from.get(7..).unwrap_or_default();
-        let low = escaped_unit(after).filter(|low| (0xDC00..0xE000).contains(low));
-        match low {
-            Some(low) if (0xD800..0xDC00).contains(&unit) => {
-                let code = 0x10000 + ((u32::from(unit) - 0xD800) << 10) + (u32::from(low) - 0xDC00);
-                out.extend(char::from_u32(code));
-                rest = after.get(7..).unwrap_or_default();
+        let units = std::iter::once(unit).chain(escaped_unit(after));
+        rest = if let Some(Ok(c)) = char::decode_utf16(units).next() {
+            out.push(c);
+            // A surrogate pair takes the next escape too.
+            if c.len_utf16() == 2 {
+                after.get(7..).unwrap_or_default()
+            } else {
+                after
             }
-            _ => {
-                match char::from_u32(u32::from(unit)) {
-                    Some(c) => out.push(c),
-                    None => out.push_str(from.get(..7).unwrap_or_default()),
-                }
-                rest = after;
-            }
-        }
+        } else {
+            out.push_str(from.get(..7).unwrap_or_default());
+            after
+        };
     }
     out.push_str(rest);
     Cow::Owned(out)

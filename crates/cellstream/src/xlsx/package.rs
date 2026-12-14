@@ -22,6 +22,42 @@ pub(super) const RELATIONSHIPS_NS: &str =
 pub(super) const PACKAGE_RELATIONSHIPS_NS: &str =
     "http://schemas.openxmlformats.org/package/2006/relationships";
 
+/// The package Relationships part ([ECMA-376-2] §6.5.2.2).
+pub(super) const PACKAGE_RELATIONSHIPS: &str = "_rels/.rels";
+/// The relationship to the Workbook part ([ECMA-376-1] §12.3.23), Transitional.
+pub(super) const OFFICE_DOCUMENT_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+/// The relationship to a Worksheet part ([ECMA-376-1] §12.3.24), Transitional.
+pub(super) const WORKSHEET_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
+/// The relationship to the Core Properties part ([ECMA-376-2] §8.2,
+/// Annex E).
+pub(super) const CORE_PROPERTIES_REL: &str =
+    "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
+/// The relationship to the Styles part ([ECMA-376-1] §12.3.20), Transitional.
+pub(super) const STYLES_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles";
+/// The relationship to the Shared Strings Table part ([ECMA-376-1]
+/// §12.3.15), Transitional.
+pub(super) const SHARED_STRINGS_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings";
+/// The relationship to the Theme part ([ECMA-376-1] §14.2.7), Transitional.
+pub(super) const THEME_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme";
+/// The relationship to the Metadata part ([ECMA-376-1] §12.3.10), which
+/// Excel writes from the Workbook part (`rich-errors.xlsx`, spec §9.1).
+pub(super) const METADATA_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata";
+/// The relationships to the Rich Value Data and Structure parts ([MS-XLSX]
+/// 2.1.10, 2.1.11), from the Workbook part as Excel writes them.
+pub(super) const RICH_VALUES_REL: &str =
+    "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValue";
+pub(super) const RICH_STRUCTURES_REL: &str =
+    "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValueStructure";
+/// The start of every namespace and relationship type of Strict
+/// ([ECMA-376-1] §12.3.23), which the v1 does not read (spec §9.1).
+pub(super) const STRICT: &str = "http://purl.oclc.org/ooxml/";
+
 /// The name of the Worksheet part of the Sheet at `index` (0-based).
 pub(super) fn sheet_part(index: usize) -> String {
     format!("xl/worksheets/sheet{}.xml", index + 1)
@@ -92,7 +128,7 @@ pub(super) fn workbook<'a>(names: impl Iterator<Item = &'a str>) -> String {
 pub(super) struct Part {
     /// The name in the package, under `xl/`.
     pub(super) name: &'static str,
-    /// The last segment of the relationship type, Transitional.
+    /// The relationship type, Transitional.
     relationship: &'static str,
     /// The last segment of the content type.
     content_type: &'static str,
@@ -101,14 +137,14 @@ pub(super) struct Part {
 /// [ECMA-376-1] §12.3.15 Shared String Table Part.
 pub(super) const SHARED_STRINGS: Part = Part {
     name: "xl/sharedStrings.xml",
-    relationship: "sharedStrings",
+    relationship: SHARED_STRINGS_REL,
     content_type: "sharedStrings+xml",
 };
 
 /// [ECMA-376-1] §12.3.20 Styles Part.
 pub(super) const STYLES: Part = Part {
     name: "xl/styles.xml",
-    relationship: "styles",
+    relationship: STYLES_REL,
     content_type: "styles+xml",
 };
 
@@ -120,7 +156,7 @@ pub(super) fn workbook_relationships(sheets: usize, parts: &[&Part]) -> String {
         let id = i + 1;
         let _ = write!(
             xml,
-            "<Relationship Id=\"rId{id}\" Type=\"{RELATIONSHIPS_NS}/worksheet\" Target=\"worksheets/sheet{id}.xml\"/>"
+            "<Relationship Id=\"rId{id}\" Type=\"{WORKSHEET_REL}\" Target=\"worksheets/sheet{id}.xml\"/>"
         );
     }
     for (i, part) in parts.iter().enumerate() {
@@ -128,7 +164,7 @@ pub(super) fn workbook_relationships(sheets: usize, parts: &[&Part]) -> String {
         let target = part.name.strip_prefix("xl/").unwrap_or(part.name);
         let _ = write!(
             xml,
-            "<Relationship Id=\"rId{id}\" Type=\"{RELATIONSHIPS_NS}/{}\" Target=\"{target}\"/>",
+            "<Relationship Id=\"rId{id}\" Type=\"{}\" Target=\"{target}\"/>",
             part.relationship
         );
     }
@@ -142,22 +178,22 @@ pub(super) fn workbook_relationships(sheets: usize, parts: &[&Part]) -> String {
 pub(super) fn package_relationships(core: bool) -> String {
     let mut xml = format!(
         "{DECLARATION}<Relationships xmlns=\"{PACKAGE_RELATIONSHIPS_NS}\">\
-         <Relationship Id=\"rId1\" Type=\"{RELATIONSHIPS_NS}/officeDocument\" \
+         <Relationship Id=\"rId1\" Type=\"{OFFICE_DOCUMENT_REL}\" \
          Target=\"xl/workbook.xml\"/>"
     );
     if core {
         let _ = write!(
             xml,
-            "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/\
-             relationships/metadata/core-properties\" Target=\"{CORE}\"/>"
+            "<Relationship Id=\"rId2\" Type=\"{CORE_PROPERTIES_REL}\" Target=\"{CORE_PART}\"/>"
         );
     }
     xml.push_str("</Relationships>");
     xml
 }
 
-/// The name of the Core File Properties part.
-pub(super) const CORE: &str = "docProps/core.xml";
+/// The name of the Core File Properties part, where Excel writes it (spec
+/// §5.6).
+pub(super) const CORE_PART: &str = "docProps/core.xml";
 
 /// `[Content_Types].xml`: the defaults for `rels` and `xml`, and an
 /// override for the Workbook part, each Worksheet part, each of `parts` and,
@@ -187,7 +223,7 @@ pub(super) fn content_types(sheets: usize, parts: &[&Part], core: bool) -> Strin
     if core {
         let _ = write!(
             xml,
-            "<Override PartName=\"/{CORE}\" \
+            "<Override PartName=\"/{CORE_PART}\" \
              ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>"
         );
     }

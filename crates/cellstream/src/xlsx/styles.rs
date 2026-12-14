@@ -12,6 +12,7 @@ use std::fmt::Write as _;
 use std::io::Write;
 
 use super::package::{DECLARATION, MAIN_NS};
+use super::stylesheet::{BORDER_STYLES, H_ALIGNS, V_ALIGNS, name_of, text_rotation};
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::number_format::{self, FIRST_CUSTOM_FORMAT};
@@ -20,8 +21,7 @@ use crate::style::MAX_FONT_NAME;
 use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
 use crate::{
-    Border, BorderStyle, Borders, Color, Error, ErrorKind, HAlign, Result, Style, StyleId,
-    Underline, VAlign,
+    Border, Borders, Color, Error, ErrorKind, HAlign, Result, Style, StyleId, Underline, VAlign,
 };
 
 /// [MS-OI29500] 2.1.700 (Part 1 §18.8.10): at most 65,430 cell formats,
@@ -171,10 +171,10 @@ impl Xf {
         if !a.is_default() {
             out.push_str("<alignment");
             if let Some(h) = a.horizontal {
-                let _ = write!(out, " horizontal=\"{}\"", h_align(h));
+                let _ = write!(out, " horizontal=\"{}\"", name_of(&H_ALIGNS, h));
             }
             if let Some(v) = a.vertical {
-                let _ = write!(out, " vertical=\"{}\"", v_align(v));
+                let _ = write!(out, " vertical=\"{}\"", name_of(&V_ALIGNS, v));
             }
             if a.rotation != 0 {
                 let _ = write!(out, " textRotation=\"{}\"", a.rotation);
@@ -613,7 +613,11 @@ fn push_borders(out: &mut String, borders: &Borders) {
                 let _ = write!(out, "<{element}/>");
             }
             Some(Border { style, color }) => {
-                let _ = write!(out, "<{element} style=\"{}\"", border_style(style));
+                let _ = write!(
+                    out,
+                    "<{element} style=\"{}\"",
+                    name_of(&BORDER_STYLES, style)
+                );
                 match color {
                     None => out.push_str("/>"),
                     Some(color) => {
@@ -628,68 +632,10 @@ fn push_borders(out: &mut String, borders: &Borders) {
     out.push_str("<diagonal/></border>");
 }
 
-/// [ECMA-376-1] §18.18.3 `ST_BorderStyle`.
-fn border_style(style: BorderStyle) -> &'static str {
-    match style {
-        BorderStyle::Thin => "thin",
-        BorderStyle::Medium => "medium",
-        BorderStyle::Dashed => "dashed",
-        BorderStyle::Dotted => "dotted",
-        BorderStyle::Thick => "thick",
-        BorderStyle::Double => "double",
-        BorderStyle::Hair => "hair",
-        BorderStyle::MediumDashed => "mediumDashed",
-        BorderStyle::DashDot => "dashDot",
-        BorderStyle::MediumDashDot => "mediumDashDot",
-        BorderStyle::DashDotDot => "dashDotDot",
-        BorderStyle::MediumDashDotDot => "mediumDashDotDot",
-        BorderStyle::SlantDashDot => "slantDashDot",
-    }
-}
-
-/// [ECMA-376-1] §18.18.40 `ST_HorizontalAlignment`.
-fn h_align(align: HAlign) -> &'static str {
-    match align {
-        HAlign::General => "general",
-        HAlign::Left => "left",
-        HAlign::Center => "center",
-        HAlign::Right => "right",
-        HAlign::Fill => "fill",
-        HAlign::Justify => "justify",
-        HAlign::CenterContinuous => "centerContinuous",
-        HAlign::Distributed => "distributed",
-    }
-}
-
-/// [ECMA-376-1] §18.18.88 `ST_VerticalAlignment`.
-fn v_align(align: VAlign) -> &'static str {
-    match align {
-        VAlign::Top => "top",
-        VAlign::Center => "center",
-        VAlign::Bottom => "bottom",
-        VAlign::Justify => "justify",
-        VAlign::Distributed => "distributed",
-    }
-}
-
-/// `textRotation` of a Style: 0 to 90 counterclockwise as they are, -1 to
-/// -90 as 91 to 180, vertical text as 255 (spec §9.1).
-fn text_rotation(style: &Style) -> u8 {
-    if style.vertical_text == Some(true) {
-        return 255;
-    }
-    let rotation = style.rotation.unwrap_or(0);
-    let value = if rotation >= 0 {
-        rotation
-    } else {
-        90 - rotation
-    };
-    u8::try_from(value).unwrap_or(0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::BorderStyle;
 
     fn add(styles: &mut Styles, style: &Style) -> Result<u32> {
         styles.check(style)?;
