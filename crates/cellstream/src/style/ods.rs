@@ -204,11 +204,23 @@ fn border_line(style: BorderStyle, fidelity: StyleFidelity) -> Result<&'static s
 
 /// The declaration of the font `name` that a `style:font-name` cites
 /// (§16.23, §20.277). `svg:font-family` is a CSS font family (§19.532,
-/// CSS 2 §15.3.2): quoted, as Excel writes it, unless it is an identifier,
-/// with `\` before `"` and `\` (CSS 2 §4.3.7).
+/// CSS 2 §15.3.2): quoted, as Excel writes it, unless it is an identifier
+/// other than a keyword of CSS 2.1 §15.3, in any ASCII case (§4.1.3), with
+/// `\` before `"` and `\` (CSS 2 §4.3.7).
 pub(crate) fn font_face(name: &str) -> String {
+    const KEYWORDS: [&str; 8] = [
+        "serif",
+        "sans-serif",
+        "monospace",
+        "cursive",
+        "fantasy",
+        "inherit",
+        "initial",
+        "default",
+    ];
     let identifier = name.starts_with(|c: char| c.is_ascii_alphabetic())
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        && !KEYWORDS.iter().any(|k| k.eq_ignore_ascii_case(name));
     let mut family = String::new();
     if identifier {
         family.push_str(name);
@@ -577,6 +589,35 @@ mod tests {
         assert_eq!(
             font_face("1Font"),
             r#"<style:font-face style:name="1Font" svg:font-family="&quot;1Font&quot;"/>"#
+        );
+    }
+
+    // CSS 2.1 §15.3: a family named as a keyword is quoted, or it is the
+    // keyword; keywords ignore ASCII case (§4.1.3).
+    #[test]
+    fn font_faces_named_as_css_keywords_are_quoted() {
+        for name in [
+            "serif",
+            "sans-serif",
+            "monospace",
+            "cursive",
+            "fantasy",
+            "inherit",
+            "initial",
+            "default",
+            "Serif",
+            "MONOSPACE",
+        ] {
+            assert_eq!(
+                font_face(name),
+                format!(
+                    r#"<style:font-face style:name="{name}" svg:font-family="&quot;{name}&quot;"/>"#
+                )
+            );
+        }
+        assert_eq!(
+            font_face("serifs"),
+            r#"<style:font-face style:name="serifs" svg:font-family="serifs"/>"#
         );
     }
 
