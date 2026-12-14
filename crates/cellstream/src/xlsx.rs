@@ -408,7 +408,7 @@ impl<W: Write> Writer<W> {
             }
             let (cell, date_format) = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
-            let xf = match self.styles.xf(style, date_format) {
+            let xf = match self.styles.xfs.xf(style, date_format) {
                 XfLookup::Found(xf) => xf,
                 XfLookup::New(data) => {
                     let position = new_xfs.iter().position(|xf| *xf == data);
@@ -421,6 +421,7 @@ impl<W: Write> Writer<W> {
                         new_dates.push((style, format, data));
                     }
                     self.styles
+                        .xfs
                         .next_xf(position)
                         .map_err(|e| e.with_location(at.clone()))?
                 }
@@ -439,7 +440,7 @@ impl<W: Write> Writer<W> {
                 .push(&mut prepared, (column, xf, cell), &mut self.budget)
                 .map_err(|e| e.with_location(at))?;
         }
-        if !self.styles.has_room_for(new_xfs.len()) {
+        if !self.styles.xfs.has_room_for(new_xfs.len()) {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 "a date needs a cell format beyond the 65,430 of xlsx",
@@ -504,6 +505,7 @@ impl<W: Write> Writer<W> {
         )?;
         for &(style, format, data) in new_dates {
             self.styles
+                .xfs
                 .add_date_xf(style, format, data, &mut self.budget)?;
         }
         if strings == 0 {

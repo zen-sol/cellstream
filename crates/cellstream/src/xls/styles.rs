@@ -19,11 +19,10 @@ use super::stylesheet::{
 use crate::color::DEFAULT_PALETTE;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
-use crate::number_format::FIRST_CUSTOM_FORMAT;
 use crate::style::MAX_FONT_NAME;
+use crate::style::cell_formats::{self, CellFormat, CustomFormats, XfTable};
 use crate::{
-    Color, Error, ErrorKind, Font, HAlign, Result, Style, StyleFidelity, StyleId, Underline,
-    VAlign, number_format,
+    Color, Error, ErrorKind, Font, HAlign, Result, Style, StyleFidelity, Underline, VAlign,
 };
 
 /// [MS-XLS] 2.5.129: Font records, the four default ones included.
@@ -129,13 +128,8 @@ struct Plan {
     explicit_format: bool,
 }
 
-/// The XF of one registered Style.
-#[derive(Debug, Clone, Copy)]
-struct StyleXf {
-    xf: u16,
-    data: XfData,
-    explicit_format: bool,
-}
+/// What [`XfTable::xf`] found.
+pub(crate) type XfLookup = cell_formats::XfLookup<XfData, u16>;
 
 /// The Style tables of one Workbook being written.
 pub(crate) struct Styles {
@@ -143,16 +137,10 @@ pub(crate) struct Styles {
     /// Fonts after the four default ones.
     fonts: Vec<FontKey>,
     font_ids: HashMap<FontKey, u16>,
-    formats: Vec<(u16, String)>,
-    format_ids: HashMap<String, u16>,
+    formats: CustomFormats,
     palette: Vec<Color>,
-    /// Cell XFs after the fixed XF 15.
-    xfs: Vec<XfData>,
-    xf_ids: HashMap<XfData, u16>,
-    /// One entry per [`StyleId`], in order.
-    by_style: Vec<StyleXf>,
-    /// XFs of dates written with a Style without Number Format.
-    date_xfs: HashMap<(StyleId, u16), u16>,
+    /// Cell XFs from the fixed XF 15.
+    pub(crate) xfs: XfTable<XfData, u16>,
 }
 
 impl Styles {
@@ -169,17 +157,15 @@ impl Styles {
             fidelity,
             fonts: Vec::new(),
             font_ids,
-            formats: Vec::new(),
-            format_ids: HashMap::new(),
+            formats: CustomFormats::new(MAX_CUSTOM_FORMATS, "xls"),
             palette: Vec::new(),
-            xfs: Vec::new(),
-            xf_ids: HashMap::new(),
-            by_style: vec![StyleXf {
-                xf: DEFAULT_XF,
-                data: default_cell_xf(),
-                explicit_format: false,
-            }],
-            date_xfs: HashMap::new(),
+            // XF 15 counts too.
+            xfs: XfTable::new(
+                default_cell_xf(),
+                DEFAULT_XF,
+                MAX_CELL_XFS + 1,
+                ENTRY_ESTIMATE,
+            ),
         }
     }
 
@@ -196,97 +182,18 @@ impl Styles {
     /// Adds `style`, already checked, as the next [`StyleId`].
     pub(crate) fn add(&mut self, style: &Style, budget: &mut MemoryBudget) -> Result<()> {
         let plan = self.plan(style)?;
-        let xf = self.xf_index(plan.xf)?;
+        let xf = self.xfs.index_of(plan.xf)?;
         budget.reserve(ENTRY_ESTIMATE * 3)?;
         if let Some(font) = plan.font {
             self.font_ids.insert(font.clone(), plan.font_index);
             self.fonts.push(font);
         }
         if let Some(format) = plan.format {
-            self.format_ids.insert(format.clone(), plan.format_id);
-            self.formats.push((plan.format_id, format));
+            self.formats.add(plan.format_id, format);
         }
         self.palette.extend(plan.new_colors);
-        self.intern_xf(plan.xf, xf);
-        self.by_style.push(StyleXf {
-            xf,
-            data: plan.xf,
-            explicit_format: plan.explicit_format,
-        });
+        self.xfs.add_style(plan.xf, xf, plan.explicit_format);
         Ok(())
-    }
-
-    /// The index of the XF of `data`: its own if it exists, the next one
-    /// otherwise. Nothing changes. The caller checked that there is room.
-    fn xf_index(&self, data: XfData) -> Result<u16> {
-        if data == default_cell_xf() {
-            return Ok(DEFAULT_XF);
-        }
-        if let Some(&xf) = self.xf_ids.get(&data) {
-            return Ok(xf);
-        }
-        fit(
-            usize::from(DEFAULT_XF) + 1 + self.xfs.len(),
-            "the index of an XF",
-        )
-    }
-
-    /// Adds the XF of `data` with the index [`xf_index`](Self::xf_index)
-    /// gave, if it is new.
-    fn intern_xf(&mut self, data: XfData, xf: u16) {
-        if xf == DEFAULT_XF || self.xf_ids.contains_key(&data) {
-            return;
-        }
-        self.xfs.push(data);
-        self.xf_ids.insert(data, xf);
-    }
-
-    /// The XF of a cell with `style`; `date_format` is the built-in format of
-    /// a date Value, used when the Style has no Number Format. `None` means
-    /// a new XF is needed and does not fit, or `style` is unknown.
-    pub(crate) fn xf(&self, style: StyleId, date_format: Option<u16>) -> XfLookup {
-        let Some(entry) = style.index().and_then(|index| self.by_style.get(index)) else {
-            return XfLookup::Unknown;
-        };
-        match date_format {
-            Some(format) if !entry.explicit_format => {
-                if let Some(&xf) = self.date_xfs.get(&(style, format)) {
-                    return XfLookup::Found(xf);
-                }
-                let data = with_format(entry.data, format);
-                match self.xf_ids.get(&data) {
-                    Some(&xf) => XfLookup::Found(xf),
-                    None => XfLookup::New(data),
-                }
-            }
-            _ => XfLookup::Found(entry.xf),
-        }
-    }
-
-    /// Room for `count` more cell XFs.
-    pub(crate) fn has_room_for(&self, count: usize) -> bool {
-        self.xfs.len() + count <= MAX_CELL_XFS
-    }
-
-    /// Adds the date XF of `style` and `format`, already looked up, counting
-    /// it in `budget`.
-    ///
-    /// # Errors
-    ///
-    /// [`ErrorKind::MemoryBudgetExceeded`] if it does not fit; nothing is
-    /// added.
-    pub(crate) fn add_date_xf(
-        &mut self,
-        style: StyleId,
-        format: u16,
-        data: XfData,
-        budget: &mut MemoryBudget,
-    ) -> Result<u16> {
-        let xf = self.xf_index(data)?;
-        budget.reserve(ENTRY_ESTIMATE * 2)?;
-        self.intern_xf(data, xf);
-        self.date_xfs.insert((style, format), xf);
-        Ok(xf)
     }
 
     fn plan(&self, style: &Style) -> Result<Plan> {
@@ -296,7 +203,8 @@ impl Styles {
             new: Vec::new(),
         };
         let (font, font_index) = self.plan_font(&style.font, &mut colors)?;
-        let (format, format_id) = self.plan_format(style.number_format.as_deref())?;
+        // Spec §5.3.1, §9.2, [MS-XLS] 2.4.126 Format.
+        let (format, format_id) = self.formats.plan(style.number_format.as_deref())?;
         let fill = style.fill.map(|c| colors.icv(c)).transpose()?;
         let mut sides = [Side::default(); 4];
         let borders = [
@@ -318,8 +226,7 @@ impl Styles {
             }
         }
         let xf = cell_xf(style, font_index, format_id, fill, sides);
-        let new_xf = xf != default_cell_xf() && !self.xf_ids.contains_key(&xf);
-        if new_xf && !self.has_room_for(1) {
+        if !self.xfs.contains(&xf) && !self.xfs.has_room_for(1) {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 format!("more than {MAX_CELL_XFS} cell formats (XF) in xls"),
@@ -393,28 +300,6 @@ impl Styles {
         Ok((Some(key), index))
     }
 
-    /// The Number Format of a Style: a new Format record if needed, and its
-    /// identifier (spec §5.3.1, §9.2, [MS-XLS] 2.4.126).
-    fn plan_format(&self, format: Option<&str>) -> Result<(Option<String>, u16)> {
-        let Some(text) = format else {
-            return Ok((None, 0));
-        };
-        if let Some(id) = number_format::for_writing(text)? {
-            return Ok((None, id));
-        }
-        if let Some(&id) = self.format_ids.get(text) {
-            return Ok((None, id));
-        }
-        if self.formats.len() >= MAX_CUSTOM_FORMATS {
-            return Err(Error::new(
-                ErrorKind::LimitExceeded,
-                format!("more than {MAX_CUSTOM_FORMATS} custom number formats in xls"),
-            ));
-        }
-        let id = FIRST_CUSTOM_FORMAT + u16::try_from(self.formats.len()).unwrap_or(0);
-        Ok((Some(text.to_owned()), id))
-    }
-
     /// The Font, Format, XF, Style and Palette records, in the order of the
     /// FORMATTING rule of [MS-XLS] 2.1.7.20.3.
     pub(crate) fn records(&self) -> Result<Vec<Record>> {
@@ -426,7 +311,11 @@ impl Styles {
             records.push(font.record()?);
         }
         let fixed = FIXED_FORMATS.iter().map(|&(id, f)| (id, f));
-        let custom = self.formats.iter().map(|(id, f)| (*id, f.as_str()));
+        let custom = self
+            .formats
+            .formats()
+            .iter()
+            .map(|(id, f)| (*id, f.as_str()));
         for (id, format) in fixed.chain(custom) {
             records.push(
                 Record::new(kind::FORMAT)
@@ -438,8 +327,12 @@ impl Styles {
         for _ in 0..DEFAULT_XF {
             records.push(Record::new(kind::XF).bytes(&style_xf()));
         }
-        records.push(Record::new(kind::XF).bytes(&default_cell_xf()));
-        records.extend(self.xfs.iter().map(|xf| Record::new(kind::XF).bytes(xf)));
+        records.extend(
+            self.xfs
+                .xfs()
+                .iter()
+                .map(|xf| Record::new(kind::XF).bytes(xf)),
+        );
         // [MS-XLS] 2.4.269: the built-in Normal style on XF 0.
         records.push(Record::new(kind::STYLE).u16(BUILT_IN_STYLE).u8(0).u8(0xFF));
         if !self.palette.is_empty() {
@@ -574,14 +467,6 @@ fn cell_xf(style: &Style, font: u16, format: u16, fill: Option<u8>, sides: [Side
     xf
 }
 
-/// What [`Styles::xf`] found.
-pub(crate) enum XfLookup {
-    Found(u16),
-    /// A date XF to add, with its data.
-    New(XfData),
-    Unknown,
-}
-
 fn slot_icv(slot: usize) -> u8 {
     u8::try_from(usize::from(FIRST_PALETTE_ICV) + slot).unwrap_or(0)
 }
@@ -633,23 +518,30 @@ fn style_xf() -> XfData {
     xf
 }
 
-fn with_format(mut xf: XfData, format: u16) -> XfData {
-    xf[9] = OWN_ATTRIBUTES;
-    xf[2..4].copy_from_slice(&format.to_le_bytes());
-    xf
+impl CellFormat for XfData {
+    fn with_format(mut self, format: u16) -> Self {
+        self[9] = OWN_ATTRIBUTES;
+        self[2..4].copy_from_slice(&format.to_le_bytes());
+        self
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::memory::budget;
-    use crate::number_format::DATE_FORMAT;
-    use crate::{Border, BorderStyle, Borders};
+    use crate::number_format::{self, DATE_FORMAT};
+    use crate::{Border, BorderStyle, Borders, StyleId};
 
     fn add(styles: &mut Styles, style: &Style) -> Result<u16> {
         styles.check(style)?;
         styles.add(style, &mut budget())?;
-        Ok(styles.by_style.last().unwrap().xf)
+        Ok(styles.xfs.styles().last().unwrap().0)
+    }
+
+    /// The XF of the `index`-th Style.
+    fn data(styles: &Styles, index: usize) -> XfData {
+        styles.xfs.styles()[index].1
     }
 
     fn colored(fill: Color) -> Style {
@@ -687,12 +579,12 @@ mod tests {
         let mut bold = Style::default();
         bold.font.bold = Some(true);
         add(&mut styles, &bold).unwrap();
-        assert_eq!(&styles.by_style[1].data[0..2], &[1, 0]);
+        assert_eq!(&data(&styles, 1)[0..2], &[1, 0]);
         assert_eq!(styles.fonts, []);
         let mut big = Style::default();
         big.font.size = Some(14.0);
         add(&mut styles, &big).unwrap();
-        assert_eq!(&styles.by_style[2].data[0..2], &[5, 0]);
+        assert_eq!(&data(&styles, 2)[0..2], &[5, 0]);
     }
 
     // [MS-XLS] 2.4.122 Font: `dyHeight` 20 to 8191 twips, `fontName` up to
@@ -728,12 +620,12 @@ mod tests {
             ..Style::default()
         };
         add(&mut styles, &format("0.00%")).unwrap();
-        assert_eq!(&styles.by_style[1].data[2..4], &[10, 0]);
+        assert_eq!(&data(&styles, 1)[2..4], &[10, 0]);
         // Locale-dependent built-ins stay custom (spec §9.2).
         add(&mut styles, &format("mm-dd-yy")).unwrap();
-        assert_eq!(&styles.by_style[2].data[2..4], &[164, 0]);
+        assert_eq!(&data(&styles, 2)[2..4], &[164, 0]);
         add(&mut styles, &format("0.000")).unwrap();
-        assert_eq!(&styles.by_style[3].data[2..4], &[165, 0]);
+        assert_eq!(&data(&styles, 3)[2..4], &[165, 0]);
         assert_eq!(
             styles.check(&format("")).unwrap_err().kind(),
             ErrorKind::InvalidValue
@@ -781,10 +673,10 @@ mod tests {
         assert_eq!(styles.palette.len(), full);
         // The last Style takes the last slot.
         let last_icv = usize::from(FIRST_PALETTE_ICV) + full - 1;
-        assert_eq!(usize::from(styles.by_style[full].data[18] & 0x7F), last_icv);
+        assert_eq!(usize::from(data(&styles, full)[18] & 0x7F), last_icv);
         add(&mut styles, &colored(Color::rgb(9, 0, 0))).unwrap();
         // Nearest is (8, 0, 0), slot 2, icv 10.
-        assert_eq!(styles.by_style[full + 1].data[18] & 0x7F, 10);
+        assert_eq!(data(&styles, full + 1)[18] & 0x7F, 10);
         let strict = Styles {
             fidelity: StyleFidelity::Strict,
             ..styles
@@ -838,7 +730,7 @@ mod tests {
             ..Style::default()
         };
         add(&mut styles, &style).unwrap();
-        let xf = styles.by_style[1].data;
+        let xf = data(&styles, 1);
         assert_eq!(u16::from_le_bytes([xf[4], xf[5]]), 0b10);
         assert_eq!(xf[6], 2 | 1 << 3);
         assert_eq!(xf[7], 135);
@@ -852,7 +744,7 @@ mod tests {
             ..Style::default()
         };
         add(&mut styles, &vertical).unwrap();
-        assert_eq!(styles.by_style[2].data[7], 255);
+        assert_eq!(data(&styles, 2)[7], 255);
     }
 
     // Spec §5.1: a date without Number Format gets a derived XF, once.
@@ -860,20 +752,21 @@ mod tests {
     fn date_xfs_are_derived_once() {
         let mut styles = Styles::new(StyleFidelity::Approximate);
         let base = id(0);
-        let XfLookup::New(data) = styles.xf(base, Some(DATE_FORMAT)) else {
+        let XfLookup::New(new) = styles.xfs.xf(base, Some(DATE_FORMAT)) else {
             panic!()
         };
-        assert_eq!(&data[2..4], &[14, 0]);
+        assert_eq!(&new[2..4], &[14, 0]);
         let xf = styles
-            .add_date_xf(base, DATE_FORMAT, data, &mut budget())
+            .xfs
+            .add_date_xf(base, DATE_FORMAT, new, &mut budget())
             .unwrap();
         assert_eq!(xf, 16);
         assert!(matches!(
-            styles.xf(base, Some(DATE_FORMAT)),
+            styles.xfs.xf(base, Some(DATE_FORMAT)),
             XfLookup::Found(16)
         ));
-        assert!(matches!(styles.xf(base, None), XfLookup::Found(15)));
-        assert!(matches!(styles.xf(id(3), None), XfLookup::Unknown));
+        assert!(matches!(styles.xfs.xf(base, None), XfLookup::Found(15)));
+        assert!(matches!(styles.xfs.xf(id(3), None), XfLookup::Unknown));
         // An explicit Number Format wins.
         add(
             &mut styles,
@@ -884,7 +777,7 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(
-            styles.xf(id(1), Some(DATE_FORMAT)),
+            styles.xfs.xf(id(1), Some(DATE_FORMAT)),
             XfLookup::Found(17)
         ));
     }

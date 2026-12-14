@@ -369,7 +369,7 @@ impl<W: Write> Writer<W> {
                     .map_err(|e| e.with_location(at.clone()))?;
             }
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
-            match self.styles.xf(style, date_format) {
+            match self.styles.xfs.xf(style, date_format) {
                 // Spec §9.2: an Empty becomes a Blank only with an XF other than XF 15.
                 XfLookup::Found(DEFAULT_XF) if matches!(cell, Prepared::Empty) => continue,
                 XfLookup::Found(_) => {}
@@ -406,7 +406,7 @@ impl<W: Write> Writer<W> {
         let mut new_xfs: Vec<[u8; 20]> = pending.iter().map(|p| p.data).collect();
         new_xfs.sort_unstable();
         new_xfs.dedup();
-        if !self.styles.has_room_for(new_xfs.len()) {
+        if !self.styles.xfs.has_room_for(new_xfs.len()) {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 "a date needs a cell format (XF) beyond the 4,034 of xls",
@@ -459,6 +459,7 @@ impl<W: Write> Writer<W> {
     fn commit_row(&mut self, row: u32, mut checked: CheckedRow<'_>) -> Result<()> {
         for new in checked.new_date_xfs {
             self.styles
+                .xfs
                 .add_date_xf(new.style, new.format, new.data, &mut self.budget)?;
         }
         let row16: u16 = fit(row, "rw")?;
@@ -470,7 +471,7 @@ impl<W: Write> Writer<W> {
             cell,
         } in checked.cells.drain(..)
         {
-            let XfLookup::Found(xf) = self.styles.xf(style, date_format) else {
+            let XfLookup::Found(xf) = self.styles.xfs.xf(style, date_format) else {
                 return Err(Error::unknown_style());
             };
             let record = match cell {
