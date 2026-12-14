@@ -182,6 +182,42 @@ fn xls_formulas_read_back() {
     assert_eq!(read, expected);
 }
 
+// Spec §9.2 (Q37, #523 8.17 R58): a 3D reference whose first Sheet comes
+// after its last is swapped at `finish` in the order of the Sheets, also
+// for a Sheet created after the Formula, and reads back in that order.
+#[test]
+fn xls_reversed_3d_references_read_back_in_sheet_order() {
+    let formulas = [
+        ("=SUM(Later:Data!A1)", "=SUM(Data:Later!A1)"),
+        ("=SUM(Data:Later!A1)", "=SUM(Data:Later!A1)"),
+        ("=SUM('My Sheet:Data'!B2)", "=SUM('Data:My Sheet'!B2)"),
+    ];
+    let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer
+        .add_row(
+            0,
+            formulas
+                .iter()
+                .zip(0..)
+                .map(|((text, _), column)| (column, CellInput::new(0.0).with_formula(text))),
+            None,
+        )
+        .unwrap();
+    writer.start_sheet("My Sheet", &[]).unwrap();
+    writer.start_sheet("Later", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    reader.select_sheet("Data").unwrap();
+    let row = reader.next_row().unwrap().unwrap();
+    let read: Vec<String> = row
+        .cells()
+        .filter_map(|(_, cell)| cell.formula().map(std::borrow::Cow::into_owned))
+        .collect();
+    let expected: Vec<&str> = formulas.iter().map(|(_, read)| *read).collect();
+    assert_eq!(read, expected);
+}
+
 // Spec §5.2, §9.1: the Formulas the xlsx writer writes read back in
 // Canonical Formula Syntax, with spaces, line breaks, prefixes and
 // `_xHHHH_` undone, and their Cached Results.

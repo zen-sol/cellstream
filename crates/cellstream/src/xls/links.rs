@@ -108,9 +108,12 @@ impl Links {
         let count: u16 = fit(self.pairs.len(), "cXTI")?;
         data.extend(count.to_le_bytes());
         for ((first, last), ()) in self.pairs.iter() {
+            // A 3D reference written backwards (`Sheet3:Sheet1`) is swapped
+            // in the order of the Sheets, as Excel does (spec §9.2, Q37).
+            let (first, last) = (itab(first), itab(last));
             data.extend(0_u16.to_le_bytes());
-            data.extend(itab(first).to_le_bytes());
-            data.extend(itab(last).to_le_bytes());
+            data.extend(first.min(last).to_le_bytes());
+            data.extend(first.max(last).to_le_bytes());
         }
         // [MS-XLS] 2.1.4: data beyond 8,224 bytes goes on in Continue
         // records (`SUPBOOK = SupBook … [ExternSheet] *Continue`).

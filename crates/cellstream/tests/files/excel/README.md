@@ -538,3 +538,10 @@ Si committano le copie `excel-` dei file che Excel apre senza riparazione, insie
 - `06`: `A1:D1` e `A10:Z2000` unite;
 - `11`: tutti i controlli danno `ok`, all'apertura e dopo `CalculateFull`, compreso `=SUM(TRANSPOSE(data!A1:A3))` (`#VALUE!`). Il foglio *Recalc* mostra 2, cioè Excel ricalcola all'apertura;
 - nessuna copia contiene nome, cognome o account dell'utente; `dc:creator` è `cellstream`.
+
+### Fase 8: 3D al contrario in xls (da fare)
+
+[#523](https://github.com/zen-sol/cellstream/issues/523) 8.17 R58, spec §9.2: cellstream scambia a `finish()` gli estremi di un 3D scritto al contrario nell'ordine dei `BoundSheet8`, come Excel fa per le aree al contrario (`formula-probes.xls`, Q37). Da verificare:
+
+- [ ] In un Workbook nuovo con gli Sheet `data` e `S3` (in quest'ordine, 1 in A1 di entrambi), digitare in `data` `=SUM(S3:data!A1)` e salvare come xls: Excel deve mostrare `=SUM(data:S3!A1)` con valore 2, e nell'`XTI` dell'`ExternSheet` `itabFirst` < `itabLast`. Se Excel tiene l'ordine digitato, la decisione va rivista.
+- [ ] Lo stesso testo scritto da cellstream (`=SUM(S3:data!A1)` con Cached Result 2): si apre senza riparazione, mostra `=SUM(data:S3!A1)` e dopo Ctrl+Alt+F9 dà 2.
