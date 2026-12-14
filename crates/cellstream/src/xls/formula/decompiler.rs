@@ -2,7 +2,7 @@
 //! `CellParsedFormula` ([MS-XLS] 2.5.198.3), Ptg tokens in reverse Polish
 //! order, to a Formula in Canonical Formula Syntax.
 
-use super::compiler::COLUMNS;
+use super::compiler::{COLUMNS, ROWS};
 use super::ptg;
 use super::{FormulaMasters, MasterKind, exp, ftab};
 use crate::ErrorValue;
@@ -155,7 +155,7 @@ pub(in crate::xls) fn decompile(
             // The operands with a class ([MS-XLS] 2.5.198.44 PtgDataType)
             // in bits 5 and 6, which reading ignores; bit 7 is reserved and
             // "MUST be ignored" (2.5.198.84; user decision, #296).
-            classed if classed & 0x60 != 0 => match classed & 0x1F {
+            classed if classed & ptg::CLASS != 0 => match classed & ptg::TYPE {
                 // 2.5.198.104 `mem-area-expression`: a mem token adds
                 // nothing to the text; its expression follows it.
                 ptg::MEM_AREA => {
@@ -580,7 +580,7 @@ impl Tokens<'_> {
         let row = u16::from_le_bytes(self.bytes()?);
         let column = u16::from_le_bytes(self.bytes()?);
         let (row, column) = moved(row, column, origin);
-        cell(row, column)
+        from_col_rel(row, column)
     }
 
     /// An [MS-XLS] 2.5.198.105 `RgceArea`: the first and last rows, then the
@@ -593,9 +593,9 @@ impl Tokens<'_> {
             [(); 4].map(|()| self.bytes().map(u16::from_le_bytes));
         let (first_row, first_column) = moved(first_row?, first_column?, origin);
         let (last_row, last_column) = moved(last_row?, last_column?, origin);
-        let first = cell(first_row, first_column)?;
-        let last = cell(last_row, last_column)?;
-        let all_rows = first.row.index == 0 && last.row.index == u32::from(u16::MAX);
+        let first = from_col_rel(first_row, first_column)?;
+        let last = from_col_rel(last_row, last_column)?;
+        let all_rows = first.row.index == 0 && last.row.index == ROWS - 1;
         let all_columns = first.column.index == 0 && last.column.index == COLUMNS - 1;
         Some(if all_columns {
             Area::Rows(first.row, last.row)
@@ -741,16 +741,16 @@ fn first_operand(expr: &mut Expr) -> Option<&mut Operand> {
 /// `ColRelU`: bits 0–13 the column, bit 14 `colRelative`, bit 15
 /// `rowRelative`. Spec §9.2 (user decision 4.31): a column beyond the 256
 /// of xls gives `None`.
-fn cell(row: u16, column: u16) -> Option<CellRef> {
-    let index = column & 0x3FFF;
+fn from_col_rel(row: u16, column: u16) -> Option<CellRef> {
+    let index = column & ptg::COLUMN;
     (index < COLUMNS).then_some(CellRef {
         column: Column {
             index,
-            absolute: column & 0x4000 == 0,
+            absolute: column & ptg::COLUMN_RELATIVE == 0,
         },
         row: Row {
             index: u32::from(row),
-            absolute: column & 0x8000 == 0,
+            absolute: column & ptg::ROW_RELATIVE == 0,
         },
     })
 }
@@ -766,15 +766,15 @@ fn moved(row: u16, column: u16, origin: Option<Origin>) -> (u16, u16) {
     let Some((from_row, from_column)) = origin else {
         return (row, column);
     };
-    let row = if column & 0x8000 == 0 {
+    let row = if column & ptg::ROW_RELATIVE == 0 {
         row
     } else {
         row.wrapping_add(from_row)
     };
-    let column = if column & 0x4000 == 0 {
+    let column = if column & ptg::COLUMN_RELATIVE == 0 {
         column
     } else {
-        (column & 0xC000) | (from_column.wrapping_add(column & 0x3FFF) % COLUMNS)
+        (column & !ptg::COLUMN) | (from_column.wrapping_add(column & ptg::COLUMN) % COLUMNS)
     };
     (row, column)
 }
