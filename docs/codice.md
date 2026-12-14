@@ -107,6 +107,28 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Uno stream xls diviso in record (`split_records`: offset, tipo, dati), anche per i test unitari di `src/xls.rs` | `xls_records.rs` |
 | LibreOffice come oracolo nei test (`Soffice`) | `soffice.rs`; per le conversioni di `cargo xtask`, `xtask/src/soffice.rs` |
 
+## Scrittori delle checklist (`crates/cellstream/examples/common`)
+
+| Tema | Dove |
+|---|---|
+| I file delle checklist che Excel desktop risalva come fixture, scritti dagli esempi `*_checklist` e di nuovo dai test `tests/*_checklist.rs` che li confrontano | `xlsx_checklist.rs`, `xls_checklist.rs`, `ods_checklist.rs` |
+| Helper condivisi (`Result`, `create`, `labelled`, `style`, i `*_in` con un nome di file): `xls_checklist` e `ods_checklist` riusano quelli di `xlsx_checklist` | `xlsx_checklist.rs` |
+| Le Formule delle checklist di xls e xlsx: campioni del compilatore, Cached Result sbagliato, Sheet citati | `formulas.rs` |
+
+## Strumenti (`xtask/`, `scripts/`)
+
+| Tema | Dove |
+|---|---|
+| Comandi di `cargo xtask`, con l'elenco nella doc del modulo | `xtask/src/main.rs` |
+| `corpus fetch` (sha256), `corpus pin <owner/repo>`, il manifest | `xtask/src/corpus.rs` |
+| `corpus compare`: Values di cellstream contro il csv di LibreOffice | `xtask/src/libreoffice.rs` |
+| `libreoffice fixtures`: le fixture xlsx di Excel convertite in ods | `xtask/src/fixtures.rs` |
+| `libreoffice written-formulas`: le Formule scritte in ods da cellstream e convertite in xlsx | `xtask/src/written.rs` |
+| `stub --check`: lo stub PHP scritto a mano contro quello generato | `xtask/src/stub.rs` |
+| LibreOffice headless per le conversioni di xtask (`Soffice`, `CELLSTREAM_SOFFICE`) | `xtask/src/soffice.rs`; per i test, `tests/common/soffice.rs` |
+| `.specs/` del clone principale, condivisa dai worktree (`specs_dir`) | `scripts/fetch_specs.py`, usata da `generate.py` e `validate_ods.py` |
+| Lo stream `Workbook` di un xls e i suoi record (`workbook_stream`, `records`) | `scripts/xls_formula_dump.py`, usati da `formula_seeds.py` |
+
 ## Benchmark (`bench/`)
 
 | Tema | Dove |
