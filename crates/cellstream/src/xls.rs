@@ -340,10 +340,7 @@ impl<W: Write> Writer<W> {
             .with_location(location));
         }
         if sheet.last_row().is_some_and(|last| row <= last) {
-            return Err(
-                Error::new(ErrorKind::Usage, "rows must be written in increasing order")
-                    .with_location(location),
-            );
+            return Err(Error::rows_out_of_order().with_location(location));
         }
         // First pass: check every Cell, change nothing.
         let mut prepared: Vec<PreparedCell<'a>> = recycled(take(&mut self.prepared));
@@ -353,10 +350,7 @@ impl<W: Write> Writer<W> {
         for (column, input) in cells {
             let at = location.clone().with_column(column);
             if previous.is_some_and(|p| column <= p) {
-                return Err(
-                    Error::new(ErrorKind::Usage, "columns must increase within a row")
-                        .with_location(at),
-                );
+                return Err(Error::columns_out_of_order().with_location(at));
             }
             previous = Some(column);
             if column > MAX_COLUMN {
@@ -392,7 +386,7 @@ impl<W: Write> Writer<W> {
                         });
                     }
                 }
-                XfLookup::Unknown => return Err(unknown_style().with_location(at)),
+                XfLookup::Unknown => return Err(Error::unknown_style().with_location(at)),
             }
             if let Prepared::Formula(compiled, _) = &cell {
                 self.cells_charge
@@ -477,7 +471,7 @@ impl<W: Write> Writer<W> {
         } in checked.cells.drain(..)
         {
             let XfLookup::Found(xf) = self.styles.xf(style, date_format) else {
-                return Err(unknown_style());
+                return Err(Error::unknown_style());
             };
             let record = match cell {
                 Prepared::Empty => Record::new(kind::BLANK).u16(row16).u16(column).u16(xf),
@@ -545,10 +539,7 @@ impl<W: Write> Writer<W> {
         self.poisoned.check()?;
         self.close_sheet()?;
         if self.sheets.is_empty() {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "a Workbook needs at least one Sheet: call start_sheet before finish",
-            ));
+            return Err(Error::no_sheet_to_finish());
         }
         // Spec §5.2: every Sheet a Formula cites must exist.
         let names: Vec<&str> = self.sheets.iter().map(|s| s.name.as_str()).collect();
@@ -651,11 +642,6 @@ enum Prepared<'a> {
     BoolErr(u8, bool),
     /// A compiled Formula and its Cached Result (spec §9.2).
     Formula(formula::Compiled, CachedResult<'a>),
-}
-
-/// A [`StyleId`] beyond the Styles of this Writer.
-fn unknown_style() -> Error {
-    Error::new(ErrorKind::Usage, "the StyleId is not one of this Writer")
 }
 
 /// A Cell of a row that passed the checks of `add_row`.

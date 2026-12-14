@@ -162,10 +162,7 @@ impl<R: Read> Reader<R> {
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
         self.poisoned.check()?;
         if !self.selected {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "next_row needs a Sheet chosen with select_sheet",
-            ));
+            return Err(Error::no_selected_sheet("next_row"));
         }
         match self.read_row() {
             Ok(true) => Ok(Some(self.row.as_row())),
@@ -211,10 +208,7 @@ impl<R: Read> Reader<R> {
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
         self.poisoned.check()?;
         if !self.selected {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "column_widths needs a Sheet chosen with select_sheet",
-            ));
+            return Err(Error::no_selected_sheet("column_widths"));
         }
         Ok(ColumnWidths::default())
     }
@@ -228,11 +222,11 @@ impl<R: Read> Reader<R> {
     /// or if an earlier error poisoned the Reader.
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
         self.poisoned.check()?;
+        if !self.selected {
+            return Err(Error::no_selected_sheet("merged_ranges"));
+        }
         if !self.done {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "merged_ranges comes after the last row of the Sheet chosen with select_sheet",
-            ));
+            return Err(Error::merges_before_last_row());
         }
         Ok(&[])
     }

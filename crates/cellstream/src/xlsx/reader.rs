@@ -211,10 +211,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
         self.poisoned.check()?;
         let Some(sheet) = self.sheet.as_mut() else {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "next_row needs a Sheet chosen with select_sheet",
-            ));
+            return Err(Error::no_selected_sheet("next_row"));
         };
         let context = Context {
             styles: &self.styles,
@@ -340,12 +337,10 @@ impl<R: Read + Seek> Reader<R> {
     /// error poisoned the Reader.
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
         self.poisoned.check()?;
-        self.sheet.as_ref().map(SheetReader::widths).ok_or_else(|| {
-            Error::new(
-                ErrorKind::Usage,
-                "column_widths needs a Sheet chosen with select_sheet",
-            )
-        })
+        self.sheet
+            .as_ref()
+            .map(SheetReader::widths)
+            .ok_or_else(|| Error::no_selected_sheet("column_widths"))
     }
 
     /// The merged ranges of the selected Sheet (spec §5.5), after its last
@@ -362,10 +357,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
         self.poisoned.check()?;
         let Some(sheet) = self.sheet.as_mut() else {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "merged_ranges needs a Sheet chosen with select_sheet",
-            ));
+            return Err(Error::no_selected_sheet("merged_ranges"));
         };
         self.poisoned
             .record(sheet.merged_ranges(&mut self.budget))?;

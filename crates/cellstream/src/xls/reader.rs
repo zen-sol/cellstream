@@ -309,7 +309,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the row does not fit;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
-        self.check_selected()?;
+        self.check_selected("next_row")?;
         let Some(rows) = self.rows.as_mut() else {
             return Ok(None);
         };
@@ -376,7 +376,7 @@ impl<R: Read + Seek> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
     /// error poisoned the Reader.
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
-        self.check_selected()?;
+        self.check_selected("column_widths")?;
         Ok(ColumnWidths::from_pixels(
             self.rows
                 .as_ref()
@@ -392,13 +392,10 @@ impl<R: Read + Seek> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
     /// or if an earlier error poisoned the Reader.
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
-        self.check_selected()?;
+        self.check_selected("merged_ranges")?;
         match &self.rows {
             Some(rows) if rows.is_done() => Ok(rows.merges()),
-            _ => Err(Error::new(
-                ErrorKind::Usage,
-                "merged_ranges comes after the last row of the Sheet",
-            )),
+            _ => Err(Error::merges_before_last_row()),
         }
     }
 
@@ -417,13 +414,10 @@ impl<R: Read + Seek> Reader<R> {
             .map(std::borrow::Cow::into_owned)
     }
 
-    fn check_selected(&self) -> Result<()> {
+    fn check_selected(&self, method: &str) -> Result<()> {
         self.poisoned.check()?;
         if self.selected.is_none() {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "the Sheet must be chosen with select_sheet first",
-            ));
+            return Err(Error::no_selected_sheet(method));
         }
         Ok(())
     }

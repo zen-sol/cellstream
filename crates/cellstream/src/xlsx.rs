@@ -385,10 +385,7 @@ impl<W: Write> Writer<W> {
             .with_location(location));
         }
         if sheet.last_row.is_some_and(|last| row <= last) {
-            return Err(
-                Error::new(ErrorKind::Usage, "rows must be written in increasing order")
-                    .with_location(location),
-            );
+            return Err(Error::rows_out_of_order().with_location(location));
         }
         // First pass: check every Cell, change nothing. The date cell formats
         // to add get the indices they will have, in order.
@@ -399,10 +396,7 @@ impl<W: Write> Writer<W> {
         for (column, input) in cells {
             let at = location.clone().with_column(column);
             if previous.is_some_and(|p| column <= p) {
-                return Err(
-                    Error::new(ErrorKind::Usage, "columns must increase within a row")
-                        .with_location(at),
-                );
+                return Err(Error::columns_out_of_order().with_location(at));
             }
             previous = Some(column);
             if column > MAX_COLUMN {
@@ -431,11 +425,7 @@ impl<W: Write> Writer<W> {
                         .map_err(|e| e.with_location(at.clone()))?
                 }
                 XfLookup::Unknown => {
-                    return Err(Error::new(
-                        ErrorKind::Usage,
-                        "the StyleId is not one of this Writer",
-                    )
-                    .with_location(at));
+                    return Err(Error::unknown_style().with_location(at));
                 }
             };
             // Spec §9.1: an empty Cell is written only with a cell format.
@@ -590,10 +580,7 @@ impl<W: Write> Writer<W> {
     pub fn finish(mut self) -> Result<W> {
         self.poisoned.check()?;
         if self.sheets.is_empty() {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "a Workbook needs at least one Sheet: call start_sheet before finish",
-            ));
+            return Err(Error::no_sheet_to_finish());
         }
         // Spec §5.2: every Sheet a Formula cites must exist.
         self.cited.check(&self.sheets)?;

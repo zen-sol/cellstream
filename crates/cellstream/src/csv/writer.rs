@@ -264,11 +264,7 @@ impl<W: Write> Writer<W> {
         // first add_row too, are empty records.
         let missing = match self.last_row {
             Some(last) if row <= last => {
-                return Err(Error::new(
-                    ErrorKind::Usage,
-                    "rows must be written in increasing order",
-                )
-                .with_location(location));
+                return Err(Error::rows_out_of_order().with_location(location));
             }
             Some(last) => row - last - 1,
             None => row,
@@ -285,10 +281,7 @@ impl<W: Write> Writer<W> {
         for (column, input) in cells {
             let at = |e: Error| e.with_location(location.clone().with_column(column));
             if usize::from(column) < fields.len() {
-                return Err(at(Error::new(
-                    ErrorKind::Usage,
-                    "columns must increase within a row",
-                )));
+                return Err(at(Error::columns_out_of_order()));
             }
             while fields.len() < usize::from(column) {
                 self.fields_charge

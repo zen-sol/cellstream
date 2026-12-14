@@ -125,6 +125,52 @@ impl Error {
         Self::new(ErrorKind::Usage, "no Sheet: call start_sheet first")
     }
 
+    /// The [`ErrorKind::Usage`] error of a Reader whose `method` is called
+    /// before `select_sheet`.
+    pub(crate) fn no_selected_sheet(method: &str) -> Self {
+        Self::new(
+            ErrorKind::Usage,
+            format!("{method} needs a Sheet chosen with select_sheet"),
+        )
+    }
+
+    /// The [`ErrorKind::Usage`] error of a Reader asked for the merged
+    /// ranges before the last row of the Sheet.
+    pub(crate) fn merges_before_last_row() -> Self {
+        Self::new(
+            ErrorKind::Usage,
+            "merged_ranges comes after the last row of the Sheet",
+        )
+    }
+
+    /// The [`ErrorKind::Usage`] error of a Writer given a row not after the
+    /// previous one.
+    pub(crate) fn rows_out_of_order() -> Self {
+        Self::new(ErrorKind::Usage, "rows must be written in increasing order")
+    }
+
+    /// The [`ErrorKind::Usage`] error of a Writer given a column not after
+    /// the previous one of the row.
+    pub(crate) fn columns_out_of_order() -> Self {
+        Self::new(ErrorKind::Usage, "columns must increase within a row")
+    }
+
+    /// The [`ErrorKind::Usage`] error of a Writer given a [`StyleId`]
+    /// registered by another Writer.
+    ///
+    /// [`StyleId`]: crate::StyleId
+    pub(crate) fn unknown_style() -> Self {
+        Self::new(ErrorKind::Usage, "the StyleId is not one of this Writer")
+    }
+
+    /// The [`ErrorKind::Usage`] error of a Writer finished without a Sheet.
+    pub(crate) fn no_sheet_to_finish() -> Self {
+        Self::new(
+            ErrorKind::Usage,
+            "a Workbook needs at least one Sheet: call start_sheet before finish",
+        )
+    }
+
     /// What went wrong.
     pub fn kind(&self) -> ErrorKind {
         self.inner.kind

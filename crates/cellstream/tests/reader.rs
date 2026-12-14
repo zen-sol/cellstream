@@ -1003,6 +1003,54 @@ fn a_budget_below_one_mib_is_a_usage_error() {
     );
 }
 
+// Spec §6, §8.2: a Sheet is read only after select_sheet, and merged_ranges
+// only after its last row; every File Format says so with the same words.
+#[test]
+fn every_format_reports_the_order_of_the_calls_with_the_same_message() {
+    let message = |result: cellstream::Result<()>| result.unwrap_err().to_string();
+    let csv = |content: &'static [u8]| {
+        let options = ReadOptions::default().format(Format::Csv);
+        Reader::open_csv(Cursor::new(content), options).unwrap()
+    };
+    let opened: Vec<Box<dyn Fn() -> Reader<_>>> = vec![
+        Box::new(|| {
+            open_path(fixture("excel-01-properties.xlsx"), ReadOptions::default()).unwrap()
+        }),
+        Box::new(|| open_path(fixture("excel-01-properties.xls"), ReadOptions::default()).unwrap()),
+        Box::new(|| open_path(fixture("styles.ods"), ReadOptions::default()).unwrap()),
+    ];
+    for open in &opened {
+        assert_eq!(
+            message(open().next_row().map(drop)),
+            "next_row needs a Sheet chosen with select_sheet"
+        );
+        assert_eq!(
+            message(open().column_widths().map(drop)),
+            "column_widths needs a Sheet chosen with select_sheet"
+        );
+        assert_eq!(
+            message(open().merged_ranges().map(drop)),
+            "merged_ranges needs a Sheet chosen with select_sheet"
+        );
+        let mut reader = open();
+        reader.select_sheet(0).unwrap();
+        assert_eq!(
+            message(reader.merged_ranges().map(drop)),
+            "merged_ranges comes after the last row of the Sheet"
+        );
+    }
+    assert_eq!(
+        message(csv(b"a\r\n").merged_ranges().map(drop)),
+        "merged_ranges needs a Sheet chosen with select_sheet"
+    );
+    let mut reader = csv(b"a\r\n");
+    reader.select_sheet(0).unwrap();
+    assert_eq!(
+        message(reader.merged_ranges().map(drop)),
+        "merged_ranges comes after the last row of the Sheet"
+    );
+}
+
 // Spec §6: a path that does not exist is an error of the operating system.
 #[test]
 fn a_missing_path_is_io() {
