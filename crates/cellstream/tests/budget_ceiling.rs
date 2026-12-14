@@ -131,6 +131,7 @@ fn the_writer_holds_what_the_budget_accounts() {
         (Format::Xlsx, 16_384),
         (Format::Ods, 16_384),
         (Format::Xls, 256),
+        (Format::Csv, 16_384),
     ] {
         let mut error = None;
         let peak = peak(|| error = wide_rows(format, budget, columns));
@@ -150,5 +151,33 @@ fn the_writer_holds_what_the_budget_accounts() {
                 "{format:?}: {peak} bytes with a cache of at most {cache}"
             );
         }
+    }
+    // Spec §10.1 (#523 8.17 R76): the row buffer of the csv Writer is
+    // counted before it grows, the bytes in the encoding and the text that
+    // a WHATWG encoding reads back included: a String of 900 KB in UTF-32
+    // (3.6 MB of bytes) or in Shift_JIS stops the Writer within the budget.
+    let long = "表".repeat(300_000);
+    for encoding in ["UTF-8", "UTF-32LE", "Shift_JIS"] {
+        let mut error = None;
+        let peak = peak(|| error = long_csv_row(encoding, budget, &long));
+        assert!(
+            matches!(error, None | Some(ErrorKind::MemoryBudgetExceeded)),
+            "{encoding}: {error:?}"
+        );
+        assert!(peak <= budget + FIXED, "{encoding}: {peak} bytes");
+    }
+}
+
+/// Writes a csv of one row with `text` in `encoding` with a budget of
+/// `budget`; gives the kind of the error that stopped it, if any.
+fn long_csv_row(encoding: &str, budget: usize, text: &str) -> Option<ErrorKind> {
+    let csv = cellstream::CsvOptions::default().encoding(encoding);
+    let options = WriteOptions::default().memory_budget(budget).csv(csv);
+    let mut writer = Writer::create(std::io::sink(), Format::Csv, options).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let cells = [(0, CellInput::new(Value::String(text)))];
+    match writer.add_row(0, cells, None) {
+        Ok(()) => writer.finish().err().map(|error| error.kind()),
+        Err(error) => Some(error.kind()),
     }
 }
