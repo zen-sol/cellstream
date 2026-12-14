@@ -2,6 +2,7 @@
 //! §4.3), for the Document Properties (spec §5.6, §9.3).
 
 use super::{META_NS, OFFICE_NS, corrupt};
+use crate::Location;
 use crate::properties::Field;
 use crate::properties::xml::{DC_NS, Keywords, Layout};
 
@@ -37,5 +38,5 @@ pub(super) const LAYOUT: Layout = Layout {
     date_attributes: "",
     // §4.3.2.8: each meta:keyword is one keyword.
     keywords: Keywords::Joined,
-    corrupt,
+    corrupt: |part, why| corrupt(Location::default().with_part(part), why),
 };

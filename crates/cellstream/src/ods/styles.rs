@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::columns::{ColumnSheet, Written};
 use super::parents::Parents;
-use super::{OFFICE_NS, STYLE_NS, corrupt};
+use super::{ENTRY_ESTIMATE, OFFICE_NS, STYLE_NS, corrupt};
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
 use crate::style::difference;
@@ -20,8 +20,6 @@ use crate::{Location, Result, Style, StyleId};
 /// The part with the common styles (ODF 1.4 Part 3 §3.1.3.3).
 const STYLES: &str = "styles.xml";
 
-/// Bytes accounted for one style or font face besides its strings.
-const ENTRY_ESTIMATE: usize = 64;
 /// Bytes accounted for one resolved style besides its strings.
 const PROPERTIES_ESTIMATE: usize = size_of::<Properties>() + ENTRY_ESTIMATE;
 
@@ -119,12 +117,7 @@ impl StyleSheet {
         element: &Element<'_>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        if let Some((name, family)) = font_face(element)? {
-            self.charge
-                .add(budget, name.len() + family.len() + ENTRY_ESTIMATE)?;
-            self.faces.entry(name).or_insert(family);
-        }
-        Ok(())
+        add_face(&mut self.faces, &mut self.charge, element, budget)
     }
 
     /// The data styles, for the automatic ones of `content.xml`.
@@ -143,8 +136,9 @@ impl StyleSheet {
         std::mem::take(&mut self.columns)
     }
 
-    /// The automatic cell style that `element`, a child of
-    /// `office:automatic-styles`, opens: a copy of its common parent, or of
+    /// The automatic cell style that `element`, a `style:style` of the
+    /// family `table-cell` in `office:automatic-styles` that the caller
+    /// checked, opens if it has a name: a copy of its common parent, or of
     /// the default style for a parent that does not exist (spec §9.3).
     ///
     /// # Errors
@@ -152,10 +146,6 @@ impl StyleSheet {
     /// [`crate::ErrorKind::Corrupt`] for attributes that are not well
     /// formed.
     pub(super) fn open_automatic(&self, element: &Element<'_>) -> Result<Option<Automatic>> {
-        let family = element.attribute(Some(STYLE_NS), "family")?;
-        if !element.is(STYLE_NS, "style") || family.as_deref() != Some("table-cell") {
-            return Ok(None);
-        }
         let Some(name) = element.attribute(Some(STYLE_NS), "name")? else {
             return Ok(None);
         };
@@ -336,6 +326,26 @@ struct Common {
     elements_charge: Charge,
 }
 
+/// Adds to `faces` the font face `element`, if it is one, charged to
+/// `charge`; the first with a name counts.
+///
+/// # Errors
+///
+/// [`crate::ErrorKind::Corrupt`] for attributes that are not well formed,
+/// [`crate::ErrorKind::MemoryBudgetExceeded`] if it does not fit.
+fn add_face(
+    faces: &mut BTreeMap<String, String>,
+    charge: &mut Charge,
+    element: &Element<'_>,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    if let Some((name, family)) = font_face(element)? {
+        charge.add(budget, name.len() + family.len() + ENTRY_ESTIMATE)?;
+        faces.entry(name).or_insert(family);
+    }
+    Ok(())
+}
+
 /// A common cell style as written.
 struct Named {
     parent: Option<String>,
@@ -374,7 +384,10 @@ impl Common {
                     depth += 1;
                     match depth {
                         1 if !element.is(OFFICE_NS, "document-styles") => {
-                            return Err(corrupt(STYLES, "the root is not document-styles"));
+                            return Err(corrupt(
+                                Location::default().with_part(STYLES),
+                                "the root is not document-styles",
+                            ));
                         }
                         2 => {
                             in_faces = element.is(OFFICE_NS, "font-face-decls");
@@ -382,11 +395,7 @@ impl Common {
                             in_automatic = element.is(OFFICE_NS, "automatic-styles");
                         }
                         3 if in_faces => {
-                            if let Some((name, family)) = font_face(&element)? {
-                                self.charge
-                                    .add(budget, name.len() + family.len() + ENTRY_ESTIMATE)?;
-                                self.faces.entry(name).or_insert(family);
-                            }
+                            add_face(&mut self.faces, &mut self.charge, &element, budget)?;
                         }
                         // §16.2 style:style, §16.4 style:default-style,
                         // §19.480 style:family.
@@ -514,10 +523,11 @@ impl Common {
 
     /// The style that `element`, a child of `office:styles`, opens.
     fn open(&self, element: &Element<'_>) -> Result<Open> {
-        if let Some((name, written)) = Written::open(element)? {
-            return Ok(Open::Column(name, written));
-        }
         let family = element.attribute(Some(STYLE_NS), "family")?;
+        if family.as_deref() == Some("table-column") && element.is(STYLE_NS, "style") {
+            return Ok(Written::open(element)?
+                .map_or(Open::Skipped, |(name, written)| Open::Column(name, written)));
+        }
         if family.as_deref() != Some("table-cell") {
             return Ok(Open::Skipped);
         }

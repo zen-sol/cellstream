@@ -4,16 +4,13 @@
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use super::STYLE_NS;
 use super::length::Length;
 use super::parents::Parents;
+use super::{ENTRY_ESTIMATE, STYLE_NS};
 use crate::Result;
 use crate::columns::MAX_PIXELS;
 use crate::memory::{Charge, MemoryBudget};
 use crate::xml_reader::Element;
-
-/// Bytes accounted for one column style besides its strings.
-const ENTRY_ESTIMATE: usize = 64;
 
 /// The width of a column style.
 #[derive(Debug, Clone, PartialEq)]
@@ -52,18 +49,15 @@ pub(super) struct Written {
 }
 
 impl Written {
-    /// The column style that `element` opens, if it is a `style:style` of
-    /// the family `table-column` with a name, and its name.
+    /// The column style that `element`, a `style:style` of the family
+    /// `table-column` that the caller checked, opens if it has a name, and
+    /// its name.
     ///
     /// # Errors
     ///
     /// [`crate::ErrorKind::Corrupt`] for attributes that are not well
     /// formed.
     pub(super) fn open(element: &Element<'_>) -> Result<Option<(String, Self)>> {
-        let family = element.attribute(Some(STYLE_NS), "family")?;
-        if !element.is(STYLE_NS, "style") || family.as_deref() != Some("table-column") {
-            return Ok(None);
-        }
         let Some(name) = element.attribute(Some(STYLE_NS), "name")? else {
             return Ok(None);
         };

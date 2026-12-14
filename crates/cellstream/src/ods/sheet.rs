@@ -14,10 +14,14 @@ use crate::serial::DateKind;
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    CellRange, ColumnWidths, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location,
-    Result, Style, StyleId, Value,
+    CellRange, ColumnWidths, Date, DateTime, Duration, ErrorValue, Location, Result, Style,
+    StyleId, Value,
 };
 use crate::{iso8601, number_format};
+
+// The errors of the docs.
+#[cfg(doc)]
+use crate::ErrorKind;
 
 /// The depth of a `table:table` of the spreadsheet: `office:document-content`,
 /// `office:body`, `office:spreadsheet`, `table:table`.
@@ -225,9 +229,9 @@ impl CellText {
             // §6.1.3 text:s, §19.768 text:c.
             if let Some(c) = element.attribute(Some(TEXT_NS), "c")? {
                 count = c.trim().parse().map_err(|_| {
-                    Error::new(
-                        ErrorKind::Corrupt,
-                        format!("the ods is broken: the space count {c:?} cannot be read"),
+                    corrupt(
+                        Location::default(),
+                        format!("the space count {c:?} cannot be read"),
                     )
                 })?;
             }
@@ -323,9 +327,12 @@ impl<R: Read + Seek> SheetReader<R> {
         columns: &ColumnStyles,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
-        let entry = zip
-            .entry(CONTENT)?
-            .ok_or_else(|| corrupt(CONTENT, "the part is missing"))?;
+        let entry = zip.entry(CONTENT)?.ok_or_else(|| {
+            corrupt(
+                Location::default().with_part(CONTENT),
+                "the part is missing",
+            )
+        })?;
         let mut reader = Self {
             xml: XmlReader::new(BufReader::new(entry), CONTENT),
             next: NextRow {
@@ -485,7 +492,12 @@ impl<R: Read + Seek> SheetReader<R> {
                     }
                 }
                 XmlEvent::End => self.depth = self.depth.saturating_sub(1),
-                XmlEvent::Eof => return Err(corrupt(CONTENT, "the table of the Sheet is missing")),
+                XmlEvent::Eof => {
+                    return Err(corrupt(
+                        Location::default().with_part(CONTENT),
+                        "the table of the Sheet is missing",
+                    ));
+                }
                 XmlEvent::Text(_) | XmlEvent::Other => {}
             }
         }
@@ -551,7 +563,7 @@ impl<R: Read + Seek> SheetReader<R> {
                         }
                     } else if element.is(TABLE_NS, "table-column") {
                         // Spec §5.4: the columns come before the rows.
-                        return Err(fault(
+                        return Err(corrupt(
                             self.next.at(None),
                             "a table-column comes after the rows",
                         ));
@@ -561,8 +573,10 @@ impl<R: Read + Seek> SheetReader<R> {
                     }
                 }
                 XmlEvent::Text(text) => {
-                    if cell.is_some() {
-                        self.text.characters(&text, budget)?;
+                    if let Some(cell) = cell.as_ref() {
+                        self.text.characters(&text, budget).map_err(|error| {
+                            error.with_location(self.next.at(Some(cell.run.column)))
+                        })?;
                     }
                 }
                 XmlEvent::End => {
@@ -789,7 +803,7 @@ impl<R: Read + Seek> SheetReader<R> {
                             CellRange::new(first_row, first, last_row, last)
                         })
                         .ok_or_else(|| {
-                            fault(
+                            corrupt(
                                 place(&self.next.sheet, row, Some(column)),
                                 "a merged range is past the grid",
                             )
@@ -825,7 +839,7 @@ impl<R: Read + Seek> SheetReader<R> {
         u32::try_from(index)
             .ok()
             .filter(|&index| index <= MAX_ROW)
-            .ok_or_else(|| fault(place(&self.next.sheet, index, None), PAST_THE_GRID))
+            .ok_or_else(|| corrupt(place(&self.next.sheet, index, None), PAST_THE_GRID))
     }
 
     /// Gives back what the reader holds in the budget.
@@ -869,7 +883,8 @@ struct ColumnStyle {
 ///
 /// [`ErrorKind::Corrupt`] for a value that cannot be read.
 fn cell_value<'a>(state: &'a CellState, text: &'a str) -> Result<Value<'a>> {
-    let broken = |why: String| Error::new(ErrorKind::Corrupt, format!("the ods is broken: {why}"));
+    // The caller adds where the Cell is.
+    let broken = |why: String| corrupt(Location::default(), why);
     // Spec §9.3 (Q23): the code comes from office:string-value, otherwise
     // from the text; an empty string-value, as LibreOffice writes it, is
     // none (my choice in 6.12).
@@ -1047,13 +1062,13 @@ impl NextRow {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         if self.index > u64::from(MAX_ROW) {
-            return Err(fault(self.at(Some(run.column)), PAST_THE_GRID));
+            return Err(corrupt(self.at(Some(run.column)), PAST_THE_GRID));
         }
         for column in run.columns() {
             let index = u16::try_from(column)
                 .ok()
                 .filter(|_| column <= u64::from(MAX_COLUMN))
-                .ok_or_else(|| fault(self.at(Some(column)), PAST_THE_GRID))?;
+                .ok_or_else(|| corrupt(self.at(Some(column)), PAST_THE_GRID))?;
             row.push(index, content.value.clone(), style, content.formula, budget)
                 .map_err(|error| error.with_location(self.at(Some(column))))?;
         }
@@ -1074,11 +1089,6 @@ fn place(sheet: &str, row: u64, column: Option<u64>) -> Location {
     }
 }
 
-/// The [`ErrorKind::Corrupt`] error at `at`, for `why`.
-fn fault(at: Location, why: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, format!("the ods is broken: {why}")).with_location(at)
-}
-
 /// The repetition `name` of `element` (ODF 1.4 Part 3 §19.679, §19.681), 1
 /// without it.
 ///
@@ -1094,13 +1104,7 @@ fn repeated(element: &Element<'_>, name: &str, at: Location) -> Result<u64> {
         .parse::<u64>()
         .ok()
         .filter(|&count| count > 0)
-        .ok_or_else(|| {
-            Error::new(
-                ErrorKind::Corrupt,
-                format!("the ods is broken: {name} {text:?} is not a positive integer"),
-            )
-            .with_location(at)
-        })
+        .ok_or_else(|| corrupt(at, format!("{name} {text:?} is not a positive integer")))
 }
 
 /// The attributes of the `table:table-row` `element`, at `at`.
@@ -1149,11 +1153,10 @@ fn column_width(
     let style = element.attribute(Some(TABLE_NS), "style-name")?;
     match style.and_then(|name| columns.width(&name).cloned()) {
         Some(Width::Pixels(pixels)) => Ok(Some(pixels)),
-        Some(Width::Unreadable(text)) => Err(Error::new(
-            ErrorKind::Corrupt,
-            format!("the ods is broken: the column width {text:?} cannot be read"),
-        )
-        .with_location(at)),
+        Some(Width::Unreadable(text)) => Err(corrupt(
+            at,
+            format!("the column width {text:?} cannot be read"),
+        )),
         None => Ok(None),
     }
 }

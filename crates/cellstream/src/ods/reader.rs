@@ -12,7 +12,7 @@ use super::columns::{ColumnStyles, Written};
 use super::meta::{LAYOUT, META};
 use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
-use super::{CONTENT, MANIFEST_NS, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
+use super::{CONTENT, ENTRY_ESTIMATE, MANIFEST_NS, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
@@ -101,7 +101,10 @@ impl<R: Read + Seek> Reader<R> {
         check_manifest(&mut zip, &mut budget)?;
         // ODF 1.4 Part 3 §2.2: a spreadsheet has its cells in `content.xml`.
         if !zip.has(CONTENT) {
-            return Err(corrupt(CONTENT, "the part is missing"));
+            return Err(corrupt(
+                Location::default().with_part(CONTENT),
+                "the part is missing",
+            ));
         }
         let mut sheet = StyleSheet::read(&mut zip, &mut budget)?;
         let tables = match Tables::read(&mut zip, &mut sheet, &mut budget) {
@@ -298,9 +301,6 @@ impl<R> Reader<R> {
 /// The Style of a Cell without format.
 static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
 
-/// Bytes accounted for a hidden table style besides its name.
-const ENTRY_ESTIMATE: usize = 64;
-
 /// The Sheets of `content.xml`, from one pass over it (spec §9.3).
 struct Tables {
     sheets: Vec<SheetInfo>,
@@ -324,9 +324,12 @@ impl Tables {
         sheet: &mut StyleSheet,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
-        let entry = zip
-            .entry(CONTENT)?
-            .ok_or_else(|| corrupt(CONTENT, "the part is missing"))?;
+        let entry = zip.entry(CONTENT)?.ok_or_else(|| {
+            corrupt(
+                Location::default().with_part(CONTENT),
+                "the part is missing",
+            )
+        })?;
         let mut tables = Self {
             sheets: Vec::new(),
             positions: Vec::new(),
@@ -379,7 +382,10 @@ impl Tables {
                     depth += 1;
                     match depth {
                         1 if !element.is(OFFICE_NS, "document-content") => {
-                            return Err(corrupt(CONTENT, "the root is not document-content"));
+                            return Err(corrupt(
+                                Location::default().with_part(CONTENT),
+                                "the root is not document-content",
+                            ));
                         }
                         2 => {
                             in_faces = element.is(OFFICE_NS, "font-face-decls");
@@ -415,7 +421,12 @@ impl Tables {
                             let name = element
                                 .attribute(Some(TABLE_NS), "name")?
                                 .filter(|name| !name.is_empty())
-                                .ok_or_else(|| corrupt(CONTENT, "a table has no name"))?
+                                .ok_or_else(|| {
+                                    corrupt(
+                                        Location::default().with_part(CONTENT),
+                                        "a table has no name",
+                                    )
+                                })?
                                 .into_owned();
                             let style_name = element.attribute(Some(TABLE_NS), "style-name")?;
                             let is_hidden = style_name.is_some_and(|name| hidden.has(&name));
@@ -497,19 +508,21 @@ impl OpenStyle {
     /// The style that `element`, a child of `office:automatic-styles`
     /// other than a data style, opens, if it counts.
     fn open(element: &Element<'_>, sheet: &StyleSheet) -> Result<Option<Self>> {
-        if let Some(cell) = sheet.open_automatic(element)? {
-            return Ok(Some(Self::Cell(cell)));
-        }
-        if let Some((name, written)) = Written::open(element)? {
-            return Ok(Some(Self::Column(name, written)));
-        }
         // ODF 1.4 Part 3 §16.2 style:style, §19.476 style:family.
         let family = element.attribute(Some(STYLE_NS), "family")?;
-        if !element.is(STYLE_NS, "style") || family.as_deref() != Some("table") {
+        if !element.is(STYLE_NS, "style") {
             return Ok(None);
         }
-        let name = element.attribute(Some(STYLE_NS), "name")?;
-        Ok(name.map(|name| Self::Table(name.into_owned(), false)))
+        Ok(match family.as_deref() {
+            Some("table-cell") => sheet.open_automatic(element)?.map(Self::Cell),
+            Some("table-column") => {
+                Written::open(element)?.map(|(name, written)| Self::Column(name, written))
+            }
+            Some("table") => element
+                .attribute(Some(STYLE_NS), "name")?
+                .map(|name| Self::Table(name.into_owned(), false)),
+            _ => None,
+        })
     }
 
     /// Reads `element`, a child of the style.
@@ -640,7 +653,10 @@ fn find_encryption<B: BufRead>(xml: &mut XmlReader<B>, budget: &mut MemoryBudget
             XmlEvent::Start(element) => {
                 depth += 1;
                 if depth == 1 && !element.is(MANIFEST_NS, "manifest") {
-                    return Err(corrupt(MANIFEST, "the root is not manifest"));
+                    return Err(corrupt(
+                        Location::default().with_part(MANIFEST),
+                        "the root is not manifest",
+                    ));
                 }
                 if element.is(MANIFEST_NS, "encryption-data") {
                     return Err(Error::new(

@@ -42,8 +42,12 @@ pub(crate) const LOEXT_NS: &str =
 /// The part with the body of the document (ODF 1.4 Part 3 §3.1.3.2).
 const CONTENT: &str = "content.xml";
 
-/// The [`ErrorKind::Corrupt`] error of the part `part`, for `why`.
-fn corrupt(part: &str, why: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, format!("the ods is broken: {why}"))
-        .with_location(Location::default().with_part(part))
+/// Bytes accounted for one style, font face or hidden table style besides
+/// its strings.
+const ENTRY_ESTIMATE: usize = 64;
+
+/// The [`ErrorKind::Corrupt`] error at `at`, for `why`: the only way the
+/// ods reader builds one.
+fn corrupt(at: Location, why: impl std::fmt::Display) -> Error {
+    Error::new(ErrorKind::Corrupt, format!("the ods is broken: {why}")).with_location(at)
 }
