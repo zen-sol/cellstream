@@ -365,15 +365,30 @@ pub(crate) fn xls_function_name(word: &str) -> Option<String> {
 /// name reads as a cell (`A1`, `R1C1`), or the parser does not read the
 /// bare names back as the same Sheets (spec §9.2, user decision 4.31).
 pub(crate) fn needs_quotes(first: &str, last: Option<&str>) -> bool {
-    if std::iter::once(first).chain(last).any(parser::is_cell_like) {
-        return true;
-    }
-    let bare = Sheets {
+    std::iter::once(first).chain(last).any(parser::is_cell_like)
+        || !reads_back(&sheet_names(first, last, false))
+}
+
+/// The Sheet prefix from `first` to `last`, between apostrophes only where
+/// [`needs_quotes`]; `None` if the parser does not read it back even
+/// between apostrophes (`a:b`, `[`, `*`; spec §9.2, user decision 8.17g).
+pub(crate) fn sheet_prefix(first: &str, last: Option<&str>) -> Option<Sheets> {
+    let quoted = needs_quotes(first, last);
+    let sheets = sheet_names(first, last, quoted);
+    (!quoted || reads_back(&sheets)).then_some(sheets)
+}
+
+fn sheet_names(first: &str, last: Option<&str>, quoted: bool) -> Sheets {
+    Sheets {
         workbook: None,
         first: first.to_owned(),
         last: last.map(str::to_owned),
-        quoted: false,
-    };
+        quoted,
+    }
+}
+
+/// Whether the parser reads `sheets!A1` back with the same `sheets`.
+fn reads_back(sheets: &Sheets) -> bool {
     let a1 = ast::CellRef {
         column: ast::Column {
             index: 0,
@@ -388,13 +403,13 @@ pub(crate) fn needs_quotes(first: &str, last: Option<&str>) -> bool {
         expr: Expr::Operand(ast::Operand {
             before: String::new(),
             kind: OperandKind::Reference(Reference {
-                sheets: Some(bare.clone()),
+                sheets: Some(sheets.clone()),
                 area: Area::Cell(a1),
             }),
             after: String::new(),
         }),
     });
-    !matches!(
+    matches!(
         parser::parse(&text),
         Ok(Formula {
             expr: Expr::Operand(ast::Operand {
@@ -404,7 +419,7 @@ pub(crate) fn needs_quotes(first: &str, last: Option<&str>) -> bool {
                 }),
                 ..
             }),
-        }) if read == bare
+        }) if read == *sheets
     )
 }
 

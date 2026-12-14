@@ -10,7 +10,7 @@ use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, Operand,
     OperandKind, PrefixOp, Reference, Row, Scope, Sheets,
 };
-use crate::formula::{MAX_NESTING, canonical_read, is_name, needs_quotes, walk, xls_function_name};
+use crate::formula::{MAX_NESTING, canonical_read, is_name, sheet_prefix, walk, xls_function_name};
 use crate::xls::cell::error_value;
 use crate::xls::link_table::LinkTable;
 use crate::xls::strings::{HIGH_BYTE, extend_units};
@@ -211,7 +211,7 @@ fn with_class(
             }
             let defined = workbook.links.name(index)?;
             let sheet = match defined.sheet {
-                Some(at) => Some(workbook.sheets.get(at)?.as_str()),
+                Some(at) => Some(sheet_prefix(workbook.sheets.get(at)?, None)?),
                 None => None,
             };
             name(&defined.text, sheet)
@@ -263,23 +263,17 @@ impl FormulaContext {
     /// The Sheet prefix of the `XTI` `ixti`: one Sheet, or the first and
     /// the last, between apostrophes only where the parser needs them
     /// (spec §9.2, user decision 4.31). `None` for another Workbook, a
-    /// deleted Sheet or an index out of range.
+    /// deleted Sheet, an index out of range or a name the parser does not
+    /// read back.
     fn sheets(&self, ixti: u16) -> Option<Sheets> {
         let (first, last) = self.links.own_sheets(ixti)?;
-        let name = |index: usize| self.sheets.get(index).cloned();
-        let first_name = name(first)?;
+        let name = |index: usize| self.sheets.get(index).map(String::as_str);
         let last_name = if last == first {
             None
         } else {
             Some(name(last)?)
         };
-        let quoted = needs_quotes(&first_name, last_name.as_deref());
-        Some(Sheets {
-            workbook: None,
-            first: first_name,
-            last: last_name,
-            quoted,
-        })
+        sheet_prefix(name(first)?, last_name)
     }
 }
 
@@ -758,16 +752,8 @@ const SER_ERR: u8 = 0x10;
 /// The defined name `text`, after the `sheet` of a local name if given.
 /// Whether the parser reads it back is checked at the end: a function
 /// called by name is not a name to the parser.
-fn name(text: &str, sheet: Option<&str>) -> Item {
-    let scope = match sheet {
-        Some(sheet) => Scope::Sheet(Sheets {
-            workbook: None,
-            first: sheet.to_owned(),
-            last: None,
-            quoted: needs_quotes(sheet, None),
-        }),
-        None => Scope::Workbook,
-    };
+fn name(text: &str, sheet: Option<Sheets>) -> Item {
+    let scope = sheet.map_or(Scope::Workbook, Scope::Sheet);
     Item::new(operand(OperandKind::Name(Name {
         scope,
         text: text.to_owned(),
@@ -1415,6 +1401,32 @@ mod tests {
                 "='Sheet1:My Sheet'!A1",
             ]
             .map(|text| Some(text.to_owned()))
+        );
+    }
+
+    // Spec §9.2 (user decision 8.17g, 1): a Sheet name the parser does not
+    // read back even between apostrophes gives `None`, as a name does.
+    #[test]
+    fn sheet_names_the_parser_cannot_read_give_none() {
+        let names = [
+            "a:b", "a[b", "a]b", "a*b", "a?b", "a/b", "a\\b", "a\u{1}b", "Sheet1",
+        ];
+        let xtis: Vec<(u16, i16, i16)> = (0..8).map(|n| (0, n, n)).chain([(0, 8, 0)]).collect();
+        let links = [sup_book(SELF_REFERENCING), extern_sheet(&xtis)];
+        for ixti in 0..9 {
+            let rgce = three_d(0x1A, ixti, &[0, 0, 0, 0xC0]);
+            assert_eq!(decompile_in(&rgce, &names, &links), None, "{ixti}");
+        }
+        // A local name through PtgNameX takes the Sheet of its `itab`.
+        let local = [
+            sup_book(SELF_REFERENCING),
+            extern_sheet(&[(0, -2, -2)]),
+            (kind::LBL, lbl(0, 1, b"\0Local", &[])),
+        ];
+        assert_eq!(decompile_in(&name_x(0, 1), &["a:b"], &local), None);
+        assert_eq!(
+            decompile_in(&name_x(0, 1), &["ok"], &local).as_deref(),
+            Some("=ok!Local")
         );
     }
 
