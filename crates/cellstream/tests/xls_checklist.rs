@@ -21,6 +21,9 @@ mod formulas;
 )]
 #[path = "../examples/common/xls_checklist.rs"]
 mod xls_checklist;
+#[expect(dead_code, reason = "only what the xls files share with xlsx")]
+#[path = "../examples/common/xlsx_checklist.rs"]
+mod xlsx_checklist;
 
 use checklist::{Checked, number_format, recalculated, report, unchanged};
 use files::fixture;

@@ -58,7 +58,7 @@ pub(crate) fn labelled<'a>(
     Ok(())
 }
 
-fn style(change: impl FnOnce(&mut Style)) -> Style {
+pub(crate) fn style(change: impl FnOnce(&mut Style)) -> Style {
     let mut style = Style::default();
     change(&mut style);
     style

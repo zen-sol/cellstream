@@ -12,17 +12,11 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+from fetch_specs import specs_dir  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 WIDTH = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}column-width"
-
-
-def specs_dir():
-    """`.specs/` of the main clone, also from a worktree."""
-    common = subprocess.run(
-        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-        cwd=REPO, capture_output=True, text=True, check=True,
-    ).stdout.strip()
-    return Path(common).parent / ".specs"
 
 
 def schema(etree, path):

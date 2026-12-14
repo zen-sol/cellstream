@@ -1,23 +1,21 @@
 //! The xls files of the phase 1 and phase 3 checklists, which Excel
 //! desktop resaved as the `excel-NN-*.xls` fixtures: written by the
 //! `xls_checklist` example, and again by the tests that compare them with
-//! the fixtures. Needs the `formulas` module next to it.
+//! the fixtures. Needs the `formulas` and `xlsx_checklist` modules next to
+//! it, whose helpers it shares.
 //!
 //! What to look at in each file is in
 //! `crates/cellstream/tests/files/excel/README.md`.
 
-use std::error::Error;
 use std::path::Path;
 
 use cellstream::{
     Border, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
     Duration, ErrorValue, Format, HAlign, Style, Timestamp, Underline, VAlign, Value, WriteOptions,
-    Writer,
 };
 
 use super::formulas;
-
-pub(crate) type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
+use super::xlsx_checklist::{Result, create, labelled, style};
 
 /// Writes every file of the checklists into `dir`.
 pub(crate) fn write_all(dir: &Path) -> Result {
@@ -38,27 +36,6 @@ pub(crate) fn write_all(dir: &Path) -> Result {
     formula_results(dir)?;
     formula_limits(dir)?;
     Ok(())
-}
-
-fn create(dir: &Path, name: &str, options: WriteOptions) -> Result<Writer<std::fs::File>> {
-    Ok(cellstream::create_path(dir.join(name), options)?)
-}
-
-/// A label in column A and a value in column B.
-fn labelled<'a>(
-    writer: &mut Writer<std::fs::File>,
-    row: u32,
-    label: &'a str,
-    value: CellInput<'a>,
-) -> Result {
-    writer.add_row(row, [(0, CellInput::new(label)), (1, value)], None)?;
-    Ok(())
-}
-
-fn style(change: impl FnOnce(&mut Style)) -> Style {
-    let mut style = Style::default();
-    change(&mut style);
-    style
 }
 
 pub(crate) fn properties(dir: &Path) -> Result {

@@ -26,7 +26,8 @@ mod options;
 #[path = "common/parallel.rs"]
 mod parallel;
 
-use files::{SMALLEST_BUDGET as SMALLEST, files};
+use cellstream::MIN_MEMORY_BUDGET as SMALLEST;
+use files::files;
 use options::read_options;
 
 /// The facts of the Workbook at `path` read with `options`, and the kind
