@@ -128,12 +128,13 @@ if [ -n "$(git diff --name-only "$base" -- "${fuzz_paths[@]}")" ] ||
 else
   echo "skip fuzz (no change to the Core or to fuzz/)"
 fi
-bench_paths=(bench/ scripts/bench)
+# The adapter in bench/src uses the PHP API and PHPStan reads the stub.
+bench_paths=(bench/ scripts/bench crates/cellstream-php/)
 if [ -n "$(git diff --name-only "$base" -- "${bench_paths[@]}")" ] ||
   [ -n "$(git ls-files --others --exclude-standard -- "${bench_paths[@]}")" ]; then
   step bench scripts/bench
 else
-  echo "skip bench (no change to bench/)"
+  echo "skip bench (no change to bench/ or the Binding)"
 fi
 
 # The tree that passed, through a copy of the index so that the real one
