@@ -479,6 +479,8 @@ mod tests {
         writer.finish().unwrap()
     }
 
+    // Spec §9.4, Q10: a row is a record of its Cells, ended by `lineEnding`
+    // (CRLF by default) even when it is the last.
     #[test]
     fn a_row_is_a_record() {
         let csv = written(
