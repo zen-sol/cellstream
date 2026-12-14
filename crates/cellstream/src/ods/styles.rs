@@ -56,10 +56,12 @@ pub(super) struct StyleSheet {
     automatic: Vec<(String, Properties, Option<String>)>,
     /// The names in `automatic`.
     automatic_names: BTreeSet<String>,
+    /// The names of the font faces of `content.xml` in `faces`.
+    content_faces: BTreeSet<String>,
     /// The column styles of both parts, in their own charge.
     columns: ColumnSheet,
-    /// What `faces`, `common`, `automatic_names` and the strings of
-    /// `automatic` hold in the Memory Budget.
+    /// What `faces`, `common`, `automatic_names`, `content_faces` and the
+    /// strings of `automatic` hold in the Memory Budget.
     charge: Charge,
     /// The capacity of `automatic` in the Memory Budget.
     automatic_charge: Charge,
@@ -105,7 +107,9 @@ impl StyleSheet {
         resolved.map_err(|error| error.with_location(Location::default().with_part(STYLES)))
     }
 
-    /// Adds the font face `element` of `content.xml`, if it is one.
+    /// Adds the font face `element` of `content.xml`, if it is one: it wins
+    /// over one of `styles.xml` with its name, and the first of
+    /// `content.xml` counts (ODF 1.4 Part 3 §16.1, spec §9.3).
     ///
     /// # Errors
     ///
@@ -117,7 +121,16 @@ impl StyleSheet {
         element: &Element<'_>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        add_face(&mut self.faces, &mut self.charge, element, budget)
+        if let Some((name, family)) = font_face(element)?
+            && !self.content_faces.contains(&name)
+        {
+            // The family it replaces stays counted until the release.
+            self.charge
+                .add(budget, 2 * name.len() + family.len() + 2 * ENTRY_ESTIMATE)?;
+            self.content_faces.insert(name.clone());
+            self.faces.insert(name, family);
+        }
+        Ok(())
     }
 
     /// The data styles, for the automatic ones of `content.xml`.

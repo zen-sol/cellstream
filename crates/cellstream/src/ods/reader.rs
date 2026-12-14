@@ -1257,6 +1257,26 @@ mod tests {
         assert_eq!(style_of(&reader, "co1"), crate::Style::default());
     }
 
+    // ODF 1.4 Part 3 §16.1; spec §9.3 (user decision in 8.17i): for the
+    // automatic styles a font face of `content.xml` wins over one of
+    // `styles.xml` with its name, and within a part the first wins; the
+    // common styles keep the one of `styles.xml`.
+    #[test]
+    fn a_font_face_of_content_wins_for_the_automatic_styles() {
+        let faces = r#"<style:font-face style:name="F" svg:font-family="Arial"/>"#;
+        let common = r#"<style:style style:name="Common" style:family="table-cell"><style:text-properties style:font-name="F"/></style:style>"#;
+        let content = r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"><office:font-face-decls><style:font-face style:name="F" svg:font-family="Courier"/><style:font-face style:name="F" svg:font-family="Times"/></office:font-face-decls><office:automatic-styles><style:style style:name="ce1" style:family="table-cell"><style:text-properties style:font-name="F"/></style:style></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S"/></office:spreadsheet></office:body></office:document-content>"#;
+        let reader = open(zip(&[
+            ("mimetype", SPREADSHEET),
+            ("styles.xml", &styles_part(faces, common)),
+            ("content.xml", content),
+        ]))
+        .unwrap();
+        let font = |name| reader.style(reader.style_id(name)).font.name.clone();
+        assert_eq!(font("ce1").as_deref(), Some("Courier"));
+        assert_eq!(font("Common").as_deref(), Some("Arial"));
+    }
+
     // ODF 1.4 Part 3 §16.2, §16.4; spec §5.3, §9.3 (Q4): the common
     // styles of LibreOffice: "Heading 1" over "Heading" over
     // "Default", whose font is the default of the Workbook; the default
