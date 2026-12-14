@@ -12,7 +12,7 @@ use super::columns::{ColumnStyles, Written};
 use super::meta::{LAYOUT, META};
 use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
-use super::{CONTENT, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
+use super::{CONTENT, MANIFEST_NS, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
@@ -571,8 +571,6 @@ impl HiddenStyles {
 
 /// The manifest of the package (ODF 1.4 Part 2 §3.2).
 const MANIFEST: &str = "META-INF/manifest.xml";
-/// The namespace of the manifest (ODF 1.4 Part 2 §4).
-const MANIFEST_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
 
 /// The mimetypes of the documents read as ods (spec §9.3, Q2): a
 /// spreadsheet and a spreadsheet template (ODF 1.4 Part 2 §3.3, Part 3
@@ -808,7 +806,8 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::Usage);
     }
 
-    // The packages of Excel and of LibreOffice open.
+    // ODF 1.4 Part 2 §3; spec §9.3: the packages of Excel and of
+    // LibreOffice open.
     #[test]
     fn excel_and_libreoffice_packages_open() {
         let files = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files");
@@ -1243,7 +1242,8 @@ mod tests {
         assert_eq!(style_of(&reader, "co1"), crate::Style::default());
     }
 
-    // The common styles of LibreOffice: "Heading 1" over "Heading" over
+    // ODF 1.4 Part 3 §16.2, §16.4; spec §5.3, §9.3 (Q4): the common
+    // styles of LibreOffice: "Heading 1" over "Heading" over
     // "Default", whose font is the default of the Workbook; the default
     // style wraps the text and "Heading" does not.
     #[test]
@@ -1379,12 +1379,11 @@ mod tests {
     // changes, through the public facade.
     #[test]
     fn excel_automatic_styles_hold_what_differs() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/excel/styles.ods");
-        let file = std::fs::File::open(path).unwrap();
+        let file = crate::reader::fixture("styles.ods");
         let ods = Reader::open(file, ReadOptions::default()).unwrap();
         let id = |name| ods.style_id(name);
         let (arial, bold, orange) = (id("ce2"), id("ce3"), id("ce9"));
-        let file = std::fs::File::open(path).unwrap();
+        let file = crate::reader::fixture("styles.ods");
         let reader = crate::Reader::open(file, ReadOptions::default()).unwrap();
         let mut expected = crate::Style::default();
         expected.font.name = Some("Arial".to_owned());

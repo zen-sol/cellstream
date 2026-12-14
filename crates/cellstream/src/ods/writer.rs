@@ -48,10 +48,10 @@ const COLUMN_STYLE_ESTIMATE: usize = 16;
 /// Bytes kept for a cell style with a default data style until `finish`.
 const DEFAULT_STYLE_ESTIMATE: usize = 64;
 
-/// The manifest (ODF 1.4 Part 2 §4): the entry `/` and one per part, but
-/// `meta.xml` ([`META_ENTRY`]) and the end ([`MANIFEST_END`]).
+/// The manifest (ODF 1.4 Part 2 §4) after the namespace of its root: the
+/// entry `/` and one per part, but `meta.xml` ([`META_ENTRY`]) and the end
+/// ([`MANIFEST_END`]).
 const MANIFEST: &str = concat!(
-    "<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\"",
     " manifest:version=\"1.4\">",
     "<manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.4\"",
     " manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/>",
@@ -65,12 +65,11 @@ const MANIFEST_END: &str = "</manifest:manifest>";
 
 /// The namespaces of the document parts (ODF 1.4 Part 3 §3.1.3, Table 1).
 fn namespaces() -> String {
-    use super::{FO_NS, NUMBER_NS, OFFICE_NS, STYLE_NS, TABLE_NS, TEXT_NS};
+    use super::{FO_NS, NUMBER_NS, OF_NS, OFFICE_NS, STYLE_NS, SVG_NS, TABLE_NS, TEXT_NS};
     format!(
         " xmlns:office=\"{OFFICE_NS}\" xmlns:style=\"{STYLE_NS}\" xmlns:text=\"{TEXT_NS}\" \
          xmlns:table=\"{TABLE_NS}\" xmlns:number=\"{NUMBER_NS}\" xmlns:fo=\"{FO_NS}\" \
-         xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" \
-         xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\""
+         xmlns:svg=\"{SVG_NS}\" xmlns:of=\"{OF_NS}\""
     )
 }
 
@@ -766,6 +765,11 @@ impl<W: Write> Writer<W> {
         zip.add_stored_entry("mimetype", MEDIA_TYPE.as_bytes())?;
         zip.start_entry("META-INF/manifest.xml")?;
         zip.write(DECLARATION.as_bytes())?;
+        let root = format!(
+            "<manifest:manifest xmlns:manifest=\"{}\"",
+            super::MANIFEST_NS
+        );
+        zip.write(root.as_bytes())?;
         zip.write(MANIFEST.as_bytes())?;
         let meta = !self.properties.is_empty();
         if meta {

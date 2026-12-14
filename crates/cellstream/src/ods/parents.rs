@@ -81,8 +81,8 @@ mod tests {
         assert_eq!(chain(&parents, "S"), (vec!["S"], Some("S")));
     }
 
-    // A caller that stops early has met no cycle, even if the next parent
-    // would close one.
+    // Spec §9.3 (user decision in 6.11): a caller that stops early has met
+    // no cycle, even if the next parent would close one.
     #[test]
     fn a_chain_left_early_has_no_cycle() {
         let parents = BTreeMap::from([("X", "Y"), ("Y", "X")]);

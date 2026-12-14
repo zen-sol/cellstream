@@ -20,10 +20,19 @@ const OFFICE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
 pub(crate) const STYLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
 const TABLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:table:1.0";
 const TEXT_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+const META_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:meta:1.0";
 /// The namespace of the data styles (ODF 1.4 Part 3 §16.29).
 pub(crate) const NUMBER_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
 /// The properties that ODF takes from XSL.
 pub(crate) const FO_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
+/// The properties that ODF takes from SVG.
+pub(crate) const SVG_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0";
+/// The namespace of OpenFormula (ODF 1.4 Part 3 §19.646).
+const OF_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
+/// The namespace of the manifest (ODF 1.4 Part 2 §4).
+const MANIFEST_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
+/// The CSS 3 text properties that LibreOffice writes.
+pub(crate) const CSS3T_NS: &str = "http://www.w3.org/TR/css3-text/";
 /// The extensions of LibreOffice Calc, outside ODF.
 const CALCEXT_NS: &str = "urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0";
 /// The extensions of LibreOffice, outside ODF.

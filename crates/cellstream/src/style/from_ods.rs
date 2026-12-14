@@ -4,16 +4,11 @@
 use std::collections::BTreeMap;
 
 use crate::ods::length::Length;
-use crate::ods::{FO_NS, LOEXT_NS, STYLE_NS};
+use crate::ods::{CSS3T_NS, FO_NS, LOEXT_NS, STYLE_NS, SVG_NS};
 use crate::xml_reader::{Attributes, Element};
 use crate::{
     Border, BorderStyle, Borders, Color, Error, ErrorKind, HAlign, Result, Style, Underline, VAlign,
 };
-
-/// The namespace of the properties that ODF takes from SVG.
-const SVG_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0";
-/// The namespace of the CSS 3 text properties that LibreOffice writes.
-const CSS3T_NS: &str = "http://www.w3.org/TR/css3-text/";
 
 /// The formatting properties of an ods cell style, as its elements of
 /// properties set them. A style starts from a copy of the properties of
@@ -459,7 +454,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
-    use crate::memory::MemoryBudget;
+    use crate::memory::budget;
     use crate::xml_reader::{XmlEvent, XmlReader};
     use crate::{Font, StyleFidelity};
 
@@ -479,7 +474,7 @@ mod tests {
 
     fn try_read(xml: &str, faces: &BTreeMap<String, String>) -> Result<Style> {
         let part = format!("<style:style{NAMESPACES}>{xml}</style:style>");
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = budget();
         let mut reader = XmlReader::new(part.as_bytes(), "content.xml");
         let mut properties = Properties::default();
         loop {
@@ -496,7 +491,7 @@ mod tests {
         read_with(xml, &BTreeMap::new())
     }
 
-    // `styles.ods` of Excel, ce3.
+    // ODF 1.4 Part 3 §20.193: `styles.ods` of Excel, ce3.
     #[test]
     fn bold_font() {
         let style = read(
@@ -522,8 +517,9 @@ mod tests {
         }
     }
 
-    // `styles.ods` of LibreOffice, ce1 and ce5: the face of style:font-name
-    // gives the family, and LibreOffice writes every flag, even when false.
+    // ODF 1.4 Part 3 §16.29.29, §20.277: `styles.ods` of LibreOffice, ce1
+    // and ce5: the face of style:font-name gives the family, and
+    // LibreOffice writes every flag, even when false.
     #[test]
     fn font_as_libreoffice_writes_it() {
         let faces = BTreeMap::from([("Arial".to_owned(), "Arial Family".to_owned())]);
@@ -714,7 +710,8 @@ mod tests {
         );
     }
 
-    // `styles.ods` of Excel, ce9 and ce27–ce47.
+    // ODF 1.4 Part 3 §17.18, §17.6: `styles.ods` of Excel, ce9 and
+    // ce27–ce47.
     #[test]
     fn cell_properties_as_excel_writes_them() {
         let style = read(concat!(
@@ -913,7 +910,7 @@ mod tests {
 
     fn face(xml: &str) -> Option<(String, String)> {
         let part = format!("<office:font-face-decls{NAMESPACES}>{xml}</office:font-face-decls>");
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = budget();
         let mut reader = XmlReader::new(part.as_bytes(), "styles.xml");
         let mut found = None;
         loop {
