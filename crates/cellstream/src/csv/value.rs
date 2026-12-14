@@ -313,7 +313,7 @@ mod tests {
         for decimal_separator in ['.', ','] {
             for value in &values {
                 let text = written(value, decimal_separator).unwrap();
-                let back = infer(&text, decimal_separator);
+                let back = infer(&text, decimal_separator, &mut crate::memory::budget()).unwrap();
                 match (value, &back) {
                     // -0 and 0 are equal as f64: the bits tell the sign.
                     (Value::Number(a), Value::Number(b)) => {

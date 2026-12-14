@@ -2,21 +2,34 @@
 //! the forms the csv writer produces (spec §9.4).
 
 use super::MAX_EXACT_INTEGER;
+use crate::error::Result;
 use crate::iso8601::{self, digits};
+use crate::memory::MemoryBudget;
 use crate::{DateTime, Duration, ErrorValue, Value};
 
 /// The Value of the non-empty `field`: a Number (with `decimal_separator`),
 /// Bool, Error Value, Date, [`DateTime`] or Duration if the whole text has the
 /// form the csv writer gives it, else a String (spec §9.4).
-pub(super) fn infer(field: &str, decimal_separator: char) -> Value<'_> {
-    number(field, decimal_separator)
+///
+/// # Errors
+///
+/// [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
+/// if the copy of a Number with a `decimal_separator` other than `.` does
+/// not fit in `budget`.
+pub(super) fn infer<'a>(
+    field: &'a str,
+    decimal_separator: char,
+    budget: &mut MemoryBudget,
+) -> Result<Value<'a>> {
+    Ok(number(field, decimal_separator, budget)?
         .map(Value::Number)
         .or_else(|| boolean(field).map(Value::Bool))
-        .or_else(|| error_value(field).map(Value::Error))
+        // Spec §9.4 Q8: a known Error Value in any case.
+        .or_else(|| ErrorValue::known_ignoring_case(field).map(Value::Error))
         .or_else(|| iso8601::date(field, false).map(Value::Date))
         .or_else(|| date_time(field).map(Value::DateTime))
         .or_else(|| duration(field).map(Value::Duration))
-        .unwrap_or(Value::String(field))
+        .unwrap_or(Value::String(field)))
 }
 
 /// The Duration of `h:mm:ss` with an optional `-` and fraction, `None`
@@ -66,24 +79,13 @@ fn clock(text: &str) -> Option<(&str, u8, u8, u32)> {
     (minute < 60 && second < 60).then_some((hours, minute, second, micros))
 }
 
-/// The known Error Value of `text`, in any case (spec §9.4 Q8): the known
-/// codes are all upper case.
-fn error_value(text: &str) -> Option<ErrorValue> {
-    if !text.starts_with('#') {
-        return None;
-    }
-    match ErrorValue::from_code(&text.to_ascii_uppercase()) {
-        ErrorValue::Other(_) => None,
-        known => Some(known),
-    }
-}
-
 /// The Number of `text` in the form of spec §9.4 Q6.
-fn number(text: &str, decimal_separator: char) -> Option<f64> {
-    match number_form(text.as_bytes(), decimal_separator)? {
-        NumberForm::Integer => parse_integer(text),
-        NumberForm::Decimal => parse(text, decimal_separator),
-    }
+fn number(text: &str, decimal_separator: char, budget: &mut MemoryBudget) -> Result<Option<f64>> {
+    Ok(match number_form(text.as_bytes(), decimal_separator) {
+        None => None,
+        Some(NumberForm::Integer) => parse_integer(text),
+        Some(NumberForm::Decimal) => parse(text, decimal_separator, budget)?,
+    })
 }
 
 /// The Bool of `TRUE` or `FALSE`, in any case (spec §9.4).
@@ -119,17 +121,29 @@ fn parse_integer(text: &str) -> Option<f64> {
 
 /// The `f64` of `text`, which has the form of a Number with
 /// `decimal_separator`, rounded; `None` beyond the `f64`, or for a nonzero
-/// value too small for it, that would be 0 (spec §9.4 Q6, 5.7).
-fn parse(text: &str, decimal_separator: char) -> Option<f64> {
-    let parsed: f64 = if decimal_separator == '.' {
+/// value too small for it, that would be 0 (spec §9.4 Q6, 5.7). The copy
+/// with `.` is held in `budget` while it is parsed.
+fn parse(text: &str, decimal_separator: char, budget: &mut MemoryBudget) -> Result<Option<f64>> {
+    let parsed: std::result::Result<f64, _> = if decimal_separator == '.' {
         text.parse()
     } else {
-        text.replace(decimal_separator, ".").parse()
-    }
-    .ok()?;
+        budget.reserve(text.len())?;
+        let mut copy = String::with_capacity(text.len());
+        copy.extend(
+            text.chars()
+                .map(|c| if c == decimal_separator { '.' } else { c }),
+        );
+        let parsed = copy.parse();
+        drop(copy);
+        budget.release(text.len());
+        parsed
+    };
+    let Ok(parsed) = parsed else {
+        return Ok(None);
+    };
     let mantissa = text.split(['e', 'E']).next().unwrap_or(text);
     let nonzero = mantissa.bytes().any(|byte| matches!(byte, b'1'..=b'9'));
-    (parsed.is_finite() && (parsed != 0.0 || !nonzero)).then_some(parsed)
+    Ok((parsed.is_finite() && (parsed != 0.0 || !nonzero)).then_some(parsed))
 }
 
 /// The form of a Number that `text` has, if any: `-` optional, digits

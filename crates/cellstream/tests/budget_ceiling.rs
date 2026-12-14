@@ -1,5 +1,5 @@
 //! Spec §10.1 and §10.2: what the Memory Budget accounts is what the Writer
-//! holds. The allocator of this binary keeps the peak of the live memory at
+//! holds, and the csv Reader with Type Inference (§9.4). The allocator of this binary keeps the peak of the live memory at
 //! every allocation, each block at its cost in glibc malloc: the bytes asked
 //! plus an 8-byte header, rounded up to 16, at least 32.
 //!
@@ -166,6 +166,44 @@ fn the_writer_holds_what_the_budget_accounts() {
         );
         assert!(peak <= budget + FIXED, "{encoding}: {peak} bytes");
     }
+    // Spec §9.4 (#523 8.17 R77): a field is in the budget of the Reader, and
+    // Type Inference copies none outside it: an Error Value is looked up as
+    // it is, a Number with `,` copied within the budget.
+    // The field takes 4 MiB, and 2 MiB more while it doubles: a copy of it
+    // would go past budget + FIXED.
+    let budget = 6 * MIB;
+    for (field, decimal_separator) in [
+        (format!("#{}", "A".repeat(4_000_000)), '.'),
+        (format!("1,{}", "0".repeat(4_000_000)), ','),
+    ] {
+        let mut error = None;
+        let peak = peak(|| error = inferred_csv(&field, decimal_separator, budget));
+        assert!(
+            matches!(error, None | Some(ErrorKind::MemoryBudgetExceeded)),
+            "{decimal_separator}: {error:?}"
+        );
+        assert!(peak <= budget + FIXED, "{decimal_separator}: {peak} bytes");
+    }
+}
+
+/// Reads a csv of one `field` with Type Inference and `decimal_separator`
+/// with a budget of `budget`; gives the kind of the error that stopped it,
+/// if any.
+fn inferred_csv(field: &str, decimal_separator: char, budget: usize) -> Option<ErrorKind> {
+    let csv = cellstream::CsvOptions::default()
+        .infer_types(true)
+        .decimal_separator(decimal_separator)
+        .delimiter(';');
+    let options = cellstream::ReadOptions::default()
+        .memory_budget(budget)
+        .csv(csv);
+    let read = || -> cellstream::Result<()> {
+        let mut reader = cellstream::csv::Reader::open(field.as_bytes(), options)?;
+        reader.select_sheet(0)?;
+        while reader.next_row()?.is_some() {}
+        Ok(())
+    };
+    read().err().map(|error| error.kind())
 }
 
 /// Writes a csv of one row with `text` in `encoding` with a budget of

@@ -179,6 +179,14 @@ impl ErrorValue {
             .map_or_else(|| Self::Other(code.to_owned()), |(value, _)| value.clone())
     }
 
+    /// The known Error Value of `code` in any case, without copying it.
+    pub(crate) fn known_ignoring_case(code: &str) -> Option<Self> {
+        KNOWN_CODES
+            .iter()
+            .find(|(_, known)| known.eq_ignore_ascii_case(code))
+            .map(|(value, _)| value.clone())
+    }
+
     /// The Error Value a writer stores (spec §5.1, Error Value on
     /// writing): an [`Other`](Self::Other) holding a known code becomes
     /// that code. Which codes a File Format can store is up to its writer.
