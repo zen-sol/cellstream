@@ -16,8 +16,8 @@ use super::package::{
 use super::rich_values::{RichErrors, RichParts};
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
-use super::sst::decode_xstring;
 use super::stylesheet::{read_stylesheet, read_theme};
+use super::xstring::decode_xstring;
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};

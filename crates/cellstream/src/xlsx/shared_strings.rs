@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use super::corrupt;
 use super::package::MAIN_NS;
-use super::sst::decode_xstring;
+use super::xstring::decode_xstring;
 use crate::memory::{Charge, MemoryBudget};
 use crate::string_store::StringStore;
 use crate::xml_reader::{XmlEvent, XmlReader};

@@ -12,7 +12,7 @@ use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::corrupt;
 use super::package::MAIN_NS;
-use super::sst::decode_xstring;
+use super::xstring::decode_xstring;
 use crate::color::{apply_tint, indexed_color};
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};

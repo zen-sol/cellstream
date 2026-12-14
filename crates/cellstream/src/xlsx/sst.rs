@@ -7,15 +7,13 @@
 //! up to half of it and at most 4 MiB; then the cache freezes and new strings are appended
 //! even if repeated.
 
-use std::borrow::Cow;
-use std::fmt::Write as _;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
-use super::package::{DECLARATION, MAIN_NS};
+use super::package::{CHUNK, DECLARATION, MAIN_NS};
+use super::xstring::push_xstring;
 use crate::memory::MemoryBudget;
 use crate::string_cache::StringCache;
 use crate::temp::TempFile;
-use crate::xml::is_xml_char;
 use crate::zip_archive::{MAX_ENTRY_LEN, ZipArchive};
 use crate::{Error, Result};
 
@@ -116,7 +114,7 @@ impl SharedStrings {
         );
         zip.write(head.as_bytes())?;
         let mut input = BufReader::new(file).take(self.len);
-        let mut chunk = vec![0; 64 * 1024];
+        let mut chunk = vec![0; CHUNK];
         let mut copied = 0;
         loop {
             let n = input.read(&mut chunk).map_err(failed)?;
@@ -135,9 +133,9 @@ impl SharedStrings {
 
 /// The bytes of the `<si>` element of `text`.
 pub(super) fn si_len(text: &str) -> usize {
-    let mut si = String::new();
-    push_si(&mut si, text);
-    si.len()
+    let mut len = Len(0);
+    push_si(&mut len, text);
+    len.0
 }
 
 /// Appends the `<si>` element of `text` to `out` (spec §9.1).
@@ -149,121 +147,31 @@ pub(super) fn si_len(text: &str) -> usize {
 ///   keeps ([XML 1.0] §2.11).
 /// - `xml:space="preserve"` only with a space at either end, a tab or a line
 ///   break.
-fn push_si(out: &mut String, text: &str) {
+fn push_si(out: &mut impl std::fmt::Write, text: &str) {
     let preserve =
         text.starts_with(' ') || text.ends_with(' ') || text.contains(['\t', '\n', '\r']);
-    out.push_str(if preserve {
+    let _ = out.write_str(if preserve {
         "<si><t xml:space=\"preserve\">"
     } else {
         "<si><t>"
     });
     push_xstring(out, text);
-    out.push_str("</t></si>");
+    let _ = out.write_str("</t></si>");
 }
 
-/// Appends `text` as the character data of an `ST_Xstring` ([ECMA-376-1]
-/// §22.9.2.19): `<t>`, the `<v>` of a `t="str"` Cell and `<f>` (spec §9.1).
-/// `&`, `<` and `>` become entities and a carriage return `&#13;`, which XML
-/// end-of-line handling keeps ([XML 1.0] §2.11); a character XML 1.0 cannot
-/// hold becomes `_xHHHH_`, and a `_` that would read as the start of such an
-/// escape becomes `_x005F_`.
-pub(super) fn push_xstring(out: &mut String, text: &str) {
-    for (at, c) in text.char_indices() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '\r' => out.push_str("&#13;"),
-            '_' if looks_escaped(&text[at..]) => out.push_str("_x005F_"),
-            c if !is_xml_char(c) => {
-                let _ = write!(out, "_x{:04X}_", u32::from(c));
-            }
-            c => out.push(c),
-        }
-    }
-}
+/// Counts the bytes written to it.
+struct Len(usize);
 
-/// `true` if `text` starts with `_xHHHH_`, H a hexadecimal digit in any
-/// case.
-fn looks_escaped(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.len() >= 7
-        && bytes[1] == b'x'
-        && bytes[2..6].iter().all(u8::is_ascii_hexdigit)
-        && bytes[6] == b'_'
-}
-
-/// The text of an `ST_Xstring` ([ECMA-376-1] §22.9.2.19): each `_xHHHH_`
-/// becomes the character U+HHHH and a pair of escaped surrogates one
-/// character; an escape that names no character (a lone surrogate) stays as
-/// it is.
-pub(crate) fn decode_xstring(text: &str) -> Cow<'_, str> {
-    if !text.contains("_x") {
-        return Cow::Borrowed(text);
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(at) = rest.find('_') {
-        let (before, from) = rest.split_at(at);
-        out.push_str(before);
-        let Some(unit) = escaped_unit(from) else {
-            out.push('_');
-            rest = from.get(1..).unwrap_or_default();
-            continue;
-        };
-        let after = from.get(7..).unwrap_or_default();
-        let units = std::iter::once(unit).chain(escaped_unit(after));
-        rest = if let Some(Ok(c)) = char::decode_utf16(units).next() {
-            out.push(c);
-            // A surrogate pair takes the next escape too.
-            if c.len_utf16() == 2 {
-                after.get(7..).unwrap_or_default()
-            } else {
-                after
-            }
-        } else {
-            out.push_str(from.get(..7).unwrap_or_default());
-            after
-        };
-    }
-    out.push_str(rest);
-    Cow::Owned(out)
-}
-
-/// The UTF-16 unit of the escape `_xHHHH_` at the start of `text`, if any.
-fn escaped_unit(text: &str) -> Option<u16> {
-    if text.starts_with('_') && looks_escaped(text) {
-        crate::hex::parse(text.get(2..6)?).and_then(|unit| u16::try_from(unit).ok())
-    } else {
-        None
+impl std::fmt::Write for Len {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        self.0 += s.len();
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // [ECMA-376-1] §22.9.2.19: `_xHHHH_` names a character, in any case of
-    // the hexadecimal digits; escaped surrogates pair up.
-    #[test]
-    fn xstring_escapes_decode() {
-        for (text, decoded) in [
-            ("plain", "plain"),
-            ("a_x0001_b", "a\u{1}b"),
-            ("_x0041__x0042_", "AB"),
-            ("_x005F_x0041_", "_x0041_"),
-            ("_x00e9_", "é"),
-            ("_xD83D__xDE00_", "😀"),
-            ("_xD83D_", "_xD83D_"),
-            ("_xD83D_x", "_xD83D_x"),
-            ("_x12_", "_x12_"),
-            ("_X0041_", "_X0041_"),
-            ("a_", "a_"),
-            ("é_xZZZZ_é", "é_xZZZZ_é"),
-        ] {
-            assert_eq!(decode_xstring(text), decoded, "{text}");
-        }
-    }
 
     fn si(text: &str) -> String {
         let mut out = String::new();
