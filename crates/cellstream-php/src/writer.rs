@@ -6,7 +6,6 @@
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
 )]
 
-use std::collections::HashMap;
 use std::fs::File;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
@@ -46,9 +45,9 @@ pub struct Writer {
     pub(crate) next_row: u64,
     /// How many Sheets `addSheet` started: the last is the open one.
     sheets: u32,
-    /// The `StyleId` of each `Style` object seen, keyed by its address,
-    /// which the kept object reserves (§7.2, Q9).
-    styles: HashMap<usize, (Object<Style>, StyleId)>,
+    /// The last `Style` object seen and its `StyleId`: only one, so the cache
+    /// does not grow with the rows (§7.2, Q9).
+    style: Option<(Object<Style>, StyleId)>,
 }
 
 /// The Writer of the Core to a file, through the sibling file of §10.4, or to
@@ -115,7 +114,7 @@ impl Writer {
             poison: None,
             next_row: 0,
             sheets: 0,
-            styles: HashMap::new(),
+            style: None,
         })
     }
 
@@ -165,7 +164,7 @@ impl Writer {
             let Some(sink) = writer.sink.take() else {
                 return Ok(());
             };
-            writer.styles.clear();
+            writer.style = None;
             // A failure has already dropped the Core Writer: buffers,
             // temporary files and the sibling file are gone (§10.4).
             let failure = match sink {
@@ -213,7 +212,7 @@ pub(crate) fn guarded<T>(
         .or_else(|| payload.downcast_ref::<String>().cloned())
         .unwrap_or_else(|| "non-string panic payload".to_owned());
     writer.sink = None;
-    writer.styles.clear();
+    writer.style = None;
     let poison = Poison::Panic(message);
     let exception = poison.throw();
     writer.poison = Some(poison);
@@ -232,19 +231,19 @@ impl Writer {
             .ok_or_else(|| exception::usage("the Writer is closed"))
     }
 
-    /// The `StyleId` of `style`, registered the first time the Writer sees
-    /// the object: an error, such as `Strict`'s, comes from there (§7.2, Q9).
+    /// The `StyleId` of `style`, registered each time the Writer sees an
+    /// object other than the last one, which `add_style` deduplicates: an
+    /// error, such as `Strict`'s, comes from there (§7.2, Q9).
     fn style_id(&mut self, style: &Object<Style>) -> PhpResult<StyleId> {
-        let key = style
-            .zval()
-            .object()
-            .map_or(0, |object| std::ptr::from_ref(object) as usize);
-        if let Some(&(_, id)) = self.styles.get(&key) {
-            return Ok(id);
+        let address = |object: &Object<Style>| object.zval().object().map(std::ptr::from_ref);
+        if let Some((last, id)) = &self.style
+            && address(last) == address(style)
+        {
+            return Ok(*id);
         }
         let core = style.get()?.write()?;
         let id = each!(self.sink()?, sink => sink.add_style(core)).or_throw()?;
-        self.styles.insert(key, (style.clone(), id));
+        self.style = Some((style.clone(), id));
         Ok(id)
     }
 }

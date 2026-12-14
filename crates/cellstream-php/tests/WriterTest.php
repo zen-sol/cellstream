@@ -500,7 +500,7 @@ final class WriterTest extends TestCase
 
     public function testWithStrictAStyleTheFormatCannotHoldIsInvalidValueEachTimeTheWriterSeesIt(): void
     {
-        // Spec §5.3, §7.2 (Q9): the error comes when the Binding first sees
+        // Spec §5.3, §7.2 (Q9): the error comes each time the Binding sees
         // the object, even as the Style of a row without Cells; a Style that
         // failed is not kept. ods has no hair line (#352).
         $hair = new Style(borders: Borders::all(BorderStyle::Hair));
@@ -519,6 +519,27 @@ final class WriterTest extends TestCase
         $writer->close();
 
         self::assertSame([1 => ['next']], iterator_to_array(Reader::open($path)->firstSheet()->rows()));
+    }
+
+    public function testTheWriterKeepsOnlyTheLastStyleObjectItSaw(): void
+    {
+        // Spec §7.2 (Q9): the cache does not grow with the rows; two equal
+        // objects get the same Style from the Core's deduplication.
+        $path = self::temporary('xlsx');
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        $first = new Style(fill: 'FF0000');
+        $sheet->addRow([new Cell('a', style: $first)]);
+        $kept = \WeakReference::create($first);
+        unset($first);
+        $sheet->addRow([new Cell('b', style: new Style(fill: 'FF0000'))]);
+
+        self::assertNull($kept->get());
+
+        $writer->close();
+        $cells = iterator_to_array(Reader::open($path)->firstSheet()->cells());
+        self::assertSame($cells[1][0]?->style, $cells[2][0]?->style);
+        self::assertNotNull($cells[1][0]?->style?->fill);
     }
 
     public function testApproximateIsTheDefault(): void
