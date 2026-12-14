@@ -1,6 +1,14 @@
 //! ods: `OpenDocument` spreadsheets in an ODF package (ODF 1.4 Parts 2–4;
 //! spec §9.3).
 
+/// The media type of a spreadsheet (ODF 1.4 Part 2 §3.3, Part 3 Appendix
+/// C), a macro so that `concat!` can take it; [`MEDIA_TYPE`] elsewhere.
+macro_rules! media_type {
+    () => {
+        "application/vnd.oasis.opendocument.spreadsheet"
+    };
+}
+
 mod columns;
 pub(crate) mod length;
 mod meta;
@@ -38,6 +46,10 @@ const CALCEXT_NS: &str = "urn:org:documentfoundation:names:experimental:calc:xml
 /// The extensions of LibreOffice, outside ODF.
 pub(crate) const LOEXT_NS: &str =
     "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0";
+
+/// The media type of a spreadsheet, in the `mimetype` file and the
+/// manifest (ODF 1.4 Part 2 §3.3, §4.3).
+const MEDIA_TYPE: &str = media_type!();
 
 /// The part with the body of the document (ODF 1.4 Part 3 §3.1.3.2).
 const CONTENT: &str = "content.xml";
