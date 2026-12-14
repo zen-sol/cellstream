@@ -600,10 +600,7 @@ impl<R: Read + Seek> SheetReader<R> {
     /// ranges do not fit; [`ErrorKind::Io`] if reading fails.
     pub(super) fn merged_ranges(&mut self, budget: &mut MemoryBudget) -> Result<&[CellRange]> {
         if !self.done {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "merged_ranges comes after the last row of the Sheet",
-            ));
+            return Err(Error::merges_before_last_row());
         }
         if !self.merges_read {
             self.read_merges(budget)?;
