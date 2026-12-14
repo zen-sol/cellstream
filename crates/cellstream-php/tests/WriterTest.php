@@ -129,6 +129,28 @@ final class WriterTest extends TestCase
         Writer::create(self::temporary('dat'));
     }
 
+    public function testADeclaredFormatWinsOverTheExtension(): void
+    {
+        // Spec §7.2 (7.16 R10, user decision): create('a.csv', format: Format::Xlsx) writes an xlsx.
+        $path = self::temporary('csv');
+        $writer = Writer::create($path, format: Format::Xlsx);
+        $writer->addSheet('S')->addRow(['x']);
+        $writer->close();
+
+        self::assertSame(Format::Xlsx, Reader::open($path)->format());
+    }
+
+    public function testTheExtensionIgnoresCase(): void
+    {
+        // Spec §7.2 (7.16 R10, user decision): .XLSX is .xlsx.
+        $path = self::temporary('XLSX');
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow(['x']);
+        $writer->close();
+
+        self::assertSame(Format::Xlsx, Reader::open($path)->format());
+    }
+
     public function testEachSheetStartsAtRow1(): void
     {
         // Spec §7.2: addRow writes the row after the last one of its Sheet.
