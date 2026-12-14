@@ -13,8 +13,9 @@ pub(crate) struct Tokenizer<R> {
     decoder: Decoder<R>,
     /// The text of the fields of the current record, one after the other.
     text: String,
-    /// The end of each field of the current record in `text`.
-    ends: Vec<usize>,
+    /// The end of each field of the current record in `text`, and the
+    /// 0-based physical line where the field starts (spec §9.4 Q5).
+    ends: Vec<(usize, u64)>,
     /// The Memory Budget held by `text` and by `ends`; the buffers are
     /// reused by every record.
     text_charge: Charge,
@@ -81,9 +82,7 @@ enum State {
 pub(crate) struct Record<'a> {
     index: u64,
     text: &'a str,
-    ends: &'a [usize],
-    /// The 0-based physical line of its last character.
-    last_line: u64,
+    ends: &'a [(usize, u64)],
 }
 
 impl Record<'_> {
@@ -93,29 +92,16 @@ impl Record<'_> {
     }
 
     /// The 0-based physical line where field `field` starts (spec §9.4
-    /// Q5), counted back from the last line of the record: a field holds
-    /// the line ends read inside its enclosures.
+    /// Q5), as the decoder counted it: not from the text of the fields,
+    /// where an escape may join a CR and a LF of two lines.
     pub(crate) fn line(&self, field: usize) -> u64 {
-        let line_ends = |text: &str| {
-            // As the decoder counts them: a CR LF is one.
-            let mut after_cr = false;
-            text.chars()
-                .filter(|&character| {
-                    let line_end = character == '\r' || (character == '\n' && !after_cr);
-                    after_cr = character == '\r';
-                    line_end
-                })
-                .count()
-        };
-        let after: usize = self.fields().skip(field).map(line_ends).sum();
-        self.last_line
-            .saturating_sub(u64::try_from(after).unwrap_or(u64::MAX))
+        self.ends[field].1
     }
 
     /// The fields, in order.
     pub(crate) fn fields(&self) -> impl Iterator<Item = &str> {
         let mut start = 0;
-        self.ends.iter().map(move |&end| {
+        self.ends.iter().map(move |&(end, _)| {
             let field = &self.text[start..end];
             start = end;
             field
@@ -171,8 +157,8 @@ impl<R: Read> Tokenizer<R> {
         let mut state = State::Plain;
         // The physical line of the enclosure that opened the field.
         let mut opened = 0;
-        // The record ends with a line end, which the decoder has counted.
-        let mut line_end = false;
+        // The physical line where the current field starts.
+        let mut field_line = 0;
         loop {
             // Spec §9.4 Q5: an invalid byte, at its physical line, in the
             // current field.
@@ -192,6 +178,11 @@ impl<R: Read> Tokenizer<R> {
                 }
                 break;
             };
+            if !started {
+                // The line before the first character: a line end there is
+                // already counted (the LF of a CR LF is skipped).
+                field_line = self.line() - u64::from(matches!(character, '\r' | '\n'));
+            }
             started = true;
             match state {
                 State::Enclosed if character == self.enclosure => {
@@ -218,16 +209,14 @@ impl<R: Read> Tokenizer<R> {
                 State::EnclosureInEnclosed | State::Plain => state = State::Plain,
             }
             if character == self.delimiter {
-                self.end_field(budget)?;
+                self.end_field(field_line, budget)?;
+                field_line = self.line();
                 field_start = true;
                 continue;
             }
             match character {
                 // Spec §9.4: CRLF, LF and CR end a record, also mixed.
-                '\r' | '\n' => {
-                    line_end = true;
-                    break;
-                }
+                '\r' | '\n' => break,
                 _ if field_start && character == self.enclosure => {
                     state = State::Enclosed;
                     opened = self.decoder.line();
@@ -236,15 +225,21 @@ impl<R: Read> Tokenizer<R> {
             }
             field_start = false;
         }
-        self.end_field(budget)?;
+        self.end_field(field_line, budget)?;
         let index = self.next_record;
         self.next_record += 1;
         Ok(Some(Record {
             index,
             text: &self.text,
             ends: &self.ends,
-            last_line: self.decoder.line() - u64::from(line_end),
         }))
+    }
+
+    /// The physical line of the next character: the decoder has already
+    /// counted the line end of a first line given again.
+    fn line(&self) -> u64 {
+        let pending = matches!(self.replay.last, Some('\r' | '\n'));
+        self.decoder.line() - u64::from(pending)
     }
 
     /// Appends `character` to the current field, within the Memory Budget
@@ -264,18 +259,19 @@ impl<R: Read> Tokenizer<R> {
         error.with_location(self.in_field(line))
     }
 
-    /// Ends the current field, within the Memory Budget.
-    fn end_field(&mut self, budget: &mut MemoryBudget) -> Result<()> {
+    /// Ends the current field, which starts at the physical line `line`,
+    /// within the Memory Budget.
+    fn end_field(&mut self, line: u64, budget: &mut MemoryBudget) -> Result<()> {
         let capacity = grown(self.ends.capacity(), self.ends.len().saturating_add(1));
         if capacity > self.ends.capacity() {
             let more = capacity - self.ends.capacity();
             let added = self
                 .ends_charge
-                .add(budget, more.saturating_mul(size_of::<usize>()));
+                .add(budget, more.saturating_mul(size_of::<(usize, u64)>()));
             added.map_err(|error| self.at_field(error))?;
             self.ends.reserve_exact(capacity - self.ends.len());
         }
-        self.ends.push(self.text.len());
+        self.ends.push((self.text.len(), line));
         Ok(())
     }
 
@@ -376,6 +372,7 @@ impl<R: Read> Tokenizer<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::memory;
 
     /// The fields of every record of `input`, with `options`.
     fn records(input: &str, options: &CsvOptions) -> Result<Vec<Vec<String>>> {
@@ -454,6 +451,34 @@ mod tests {
             );
         }
         assert_eq!(lines, [vec![1], vec![2, 2, 5, 5], vec![6, 7]]);
+    }
+
+    /// The physical line of each field of each record of `input`.
+    fn field_lines(input: &str, options: &CsvOptions) -> Vec<Vec<u64>> {
+        let mut budget = memory::budget();
+        let mut tokenizer = Tokenizer::new(input.as_bytes(), options).unwrap();
+        let mut lines = Vec::new();
+        while let Some(record) = tokenizer.next_record(&mut budget).unwrap() {
+            let count = record.fields().count();
+            lines.push((0..count).map(|field| record.line(field)).collect());
+        }
+        lines
+    }
+
+    // Spec §9.4 Q5 and Q3: an escape between CR and LF makes them two
+    // physical lines for the decoder, though the field holds a CR LF; a
+    // first line given again keeps its line.
+    #[test]
+    fn an_escape_between_cr_and_lf_counts_two_physical_lines() {
+        let escape = CsvOptions::default().escape('\\');
+        assert_eq!(
+            field_lines("\"a\r\\\nb\",c\nd", &escape),
+            [vec![0, 2], vec![3]]
+        );
+        assert_eq!(
+            field_lines("sep\n\"x\ny\",z", &CsvOptions::default()),
+            [vec![0], vec![1, 2]]
+        );
     }
 
     // Spec §9.4: the tolerance of Excel, as in the fixture csv-probes: the
