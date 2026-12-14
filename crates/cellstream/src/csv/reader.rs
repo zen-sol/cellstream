@@ -284,7 +284,7 @@ impl<R: Read> Reader<R> {
                     ));
                 };
                 let value = match self.inference {
-                    Some(decimal_separator) => infer(field, decimal_separator),
+                    Some(decimal_separator) => infer(field, decimal_separator, &mut self.budget)?,
                     None => Value::String(field),
                 };
                 self.row
