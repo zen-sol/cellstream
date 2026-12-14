@@ -3,8 +3,9 @@
 use std::fmt::Write as _;
 
 use super::MAX_EXACT_INTEGER;
-use crate::error::{Error, ErrorKind, Result};
+use crate::error::Result;
 use crate::number_text::number_text;
+use crate::value::check_finite;
 use crate::{Date, Value};
 
 /// Appends to `out` the text of `value` (spec §9.4): nothing for Empty, the
@@ -23,12 +24,7 @@ pub(super) fn value_text(
         Value::Empty => {}
         Value::String(text) => out.push_str(text),
         Value::Number(number) => {
-            if !number.is_finite() {
-                return Err(Error::new(
-                    ErrorKind::InvalidValue,
-                    format!("{number} is not a finite Number"),
-                ));
-            }
+            check_finite(*number)?;
             number_into(*number, decimal_separator, out);
         }
         Value::Bool(bool) => out.push_str(if *bool { "TRUE" } else { "FALSE" }),
@@ -123,7 +119,7 @@ fn number_into(number: f64, decimal_separator: char, out: &mut String) {
 mod tests {
     use super::*;
     use crate::csv::infer::infer;
-    use crate::{DateTime, Duration, ErrorValue};
+    use crate::{DateTime, Duration, ErrorKind, ErrorValue};
 
     /// The text of `value` with `decimal_separator`.
     fn written(value: &Value<'_>, decimal_separator: char) -> Result<String> {

@@ -23,6 +23,37 @@ pub(crate) fn check_string_units(text: &str, format: &str) -> Result<()> {
     Ok(())
 }
 
+/// A Number that every Writer can store: not NaN nor ±∞ (spec §5.1).
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] for NaN or an infinity.
+pub(crate) fn check_finite(number: f64) -> Result<()> {
+    if !number.is_finite() {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!("{number} is not a finite Number"),
+        ));
+    }
+    Ok(())
+}
+
+/// A Number that is not subnormal, for xls and xlsx (spec §9.1, §9.2);
+/// `consequence` ends the message with what the format would do with it.
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] for a subnormal Number.
+pub(crate) fn check_normal(number: f64, consequence: &str) -> Result<()> {
+    if number.is_subnormal() {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!("{number:e} is a subnormal Number, {consequence}"),
+        ));
+    }
+    Ok(())
+}
+
 /// The content of a Cell: exactly one of these.
 ///
 /// A Formula is not a Value: the Value of a Cell with a Formula is its Cached
@@ -314,6 +345,27 @@ impl<'a> From<Value<'a>> for CellInput<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Spec §5.1, §9.1, §9.2: a Writer refuses NaN, ±∞ and, in xls and
+    // xlsx, a subnormal Number, with the texts of every Writer.
+    #[test]
+    fn refuses_a_number_not_finite_or_subnormal() {
+        let error = check_finite(f64::NAN).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert_eq!(error.to_string(), "NaN is not a finite Number");
+        assert_eq!(
+            check_finite(f64::NEG_INFINITY).unwrap_err().to_string(),
+            "-inf is not a finite Number"
+        );
+        check_finite(1.5).unwrap();
+        let error = check_normal(5e-324, "which xls cannot store").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert_eq!(
+            error.to_string(),
+            "5e-324 is a subnormal Number, which xls cannot store"
+        );
+        check_normal(0.0, "which xls cannot store").unwrap();
+    }
 
     // Spec §5.1, Error Value on writing: an Other holding a known code
     // counts as that code; the comparison is exact.
