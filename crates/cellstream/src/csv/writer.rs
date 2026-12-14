@@ -10,7 +10,7 @@ use super::encoder::Encoder;
 use super::text::{Field, Text};
 use super::value::value_text;
 use crate::error::{Error, ErrorKind, Location, Poison, Result};
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::{CellInput, CellRange, Format, Style, StyleId, Value, WriteOptions};
 
 /// A csv in Streaming Write: the rows of one Sheet as records, with the
@@ -46,10 +46,15 @@ pub struct Writer<W: Write> {
     /// Each field of the row being written, with where its text ends in
     /// `values`, reused.
     fields: Vec<Field<usize>>,
-    /// The Memory Budget, which counts the buffers of the row (spec §10.1).
+    /// The text of a Value other than a String, reused: a few bytes.
+    scratch: String,
+    /// The Memory Budget, which counts the buffers of the row before they
+    /// grow, each with its charge (spec §10.1).
     budget: MemoryBudget,
-    /// The bytes of the buffers of the row reserved in `budget`.
-    reserved: usize,
+    row_charge: Charge,
+    bytes_charge: Charge,
+    values_charge: Charge,
+    fields_charge: Charge,
     /// The name of the one Sheet, once started.
     sheet: Option<String>,
     /// The last row written.
@@ -144,8 +149,12 @@ impl<W: Write> Writer<W> {
             bytes: Vec::new(),
             values: String::new(),
             fields: Vec::new(),
+            scratch: String::new(),
             budget,
-            reserved: 0,
+            row_charge: Charge::default(),
+            bytes_charge: Charge::default(),
+            values_charge: Charge::default(),
+            fields_charge: Charge::default(),
             sheet: None,
             last_row: None,
             poisoned: Poison::default(),
@@ -265,38 +274,66 @@ impl<W: Write> Writer<W> {
             None => row,
         };
         // The text of every Value one after the other, and where each field
-        // ends in it; a missing column is an empty field.
+        // ends in it; a missing column is an empty field. Both are counted
+        // before they grow, so that the row stops at the Cell past the
+        // Memory Budget (spec §10.1).
+        let budget = &mut self.budget;
         let values = &mut self.values;
         let fields = &mut self.fields;
         values.clear();
         fields.clear();
         for (column, input) in cells {
-            let at = || location.clone().with_column(column);
+            let at = |e: Error| e.with_location(location.clone().with_column(column));
             if usize::from(column) < fields.len() {
-                return Err(
-                    Error::new(ErrorKind::Usage, "columns must increase within a row")
-                        .with_location(at()),
-                );
+                return Err(at(Error::new(
+                    ErrorKind::Usage,
+                    "columns must increase within a row",
+                )));
             }
-            fields.resize(usize::from(column), Field::Empty);
-            value_text(&input.value, self.decimal_separator, values)
-                .map_err(|e| e.with_location(at()))?;
-            fields.push(match input.value {
+            while fields.len() < usize::from(column) {
+                self.fields_charge
+                    .push(fields, Field::Empty, budget)
+                    .map_err(at)?;
+            }
+            let text = match &input.value {
+                Value::String(text) => text,
+                value => {
+                    self.scratch.clear();
+                    value_text(value, self.decimal_separator, &mut self.scratch).map_err(at)?;
+                    self.scratch.as_str()
+                }
+            };
+            self.values_charge
+                .push_str(values, text, budget)
+                .map_err(at)?;
+            let field = match input.value {
                 Value::Empty => Field::Empty,
                 Value::String(_) => Field::String(values.len()),
                 _ => Field::Other(values.len()),
-            });
+            };
+            self.fields_charge.push(fields, field, budget).map_err(at)?;
         }
         self.row.clear();
-        if self.last_row.is_none() {
-            self.text.sep_line(&mut self.row);
+        let first = self.last_row.is_none();
+        let text = &self.text;
+        let in_row = |e: Error| e.with_location(location.clone());
+        let mut push = |piece: &str| {
+            self.row_charge
+                .push_str(&mut self.row, piece, &mut self.budget)
+        };
+        if first {
+            text.sep_line(&mut push).map_err(in_row)?;
         }
         // The text holds EMPTIES_HELD empty records at most, and their bytes
         // are written again for the others (spec §10.1).
         let start = self.row.len();
         let held = missing.min(EMPTIES_HELD);
+        let mut push = |piece: &str| {
+            self.row_charge
+                .push_str(&mut self.row, piece, &mut self.budget)
+        };
         for _ in 0..held {
-            self.text.record([], &mut self.row);
+            text.record([], &mut push).map_err(in_row)?;
         }
         let empties = Empties {
             text: start..self.row.len(),
@@ -304,10 +341,14 @@ impl<W: Write> Writer<W> {
             count: missing,
         };
         let fields = texts(&self.fields, &self.values);
-        if self.last_row.is_none() && missing == 0 {
-            self.text.first_record(fields, &mut self.row);
+        let mut push = |piece: &str| {
+            self.row_charge
+                .push_str(&mut self.row, piece, &mut self.budget)
+        };
+        if first && missing == 0 {
+            text.first_record(fields, &mut push).map_err(in_row)?;
         } else {
-            self.text.record(fields, &mut self.row);
+            text.record(fields, &mut push).map_err(in_row)?;
         }
         self.emit(&empties)
             .map_err(|e| self.locate_in_row(e, location))?;
@@ -339,25 +380,39 @@ impl<W: Write> Writer<W> {
     /// of the sink or of the Memory Budget the Writer is poisoned.
     fn emit(&mut self, empties: &Empties) -> Result<()> {
         self.bytes.clear();
-        if self.last_row.is_none() {
-            self.bytes.extend_from_slice(self.encoder.bom());
-        }
+        let bom = if self.last_row.is_none() {
+            self.encoder.bom()
+        } else {
+            &[]
+        };
         // The text before, of and after the empty records held, encoded one
-        // piece at a time to know where they are in the bytes.
+        // piece at a time to know where they are in the bytes: the bytes
+        // are counted before they are written, and the text the encoding
+        // reads back while it is held (spec §10.1).
+        let pieces = [
+            0..empties.text.start,
+            empties.text.clone(),
+            empties.text.end..self.row.len(),
+        ];
+        let need = pieces.iter().fold(bom.len(), |need, piece| {
+            need.saturating_add(self.encoder.max_len(&self.row[piece.clone()]))
+        });
+        self.bytes_charge
+            .reserve(&mut self.bytes, need, &mut self.budget)?;
+        let mut reread = Charge::default();
+        reread.add(&mut self.budget, self.encoder.reread_len(&self.row))?;
+        self.bytes.extend_from_slice(bom);
         let before = self.encoder.clone();
         let mut ends = [0; 3];
-        let pieces = [..empties.text.start, ..empties.text.end, ..self.row.len()];
-        let mut start = 0;
         for (end, piece) in ends.iter_mut().zip(pieces) {
-            let text = &self.row[start..piece.end];
-            if let Err(error) = self.encoder.encode(text, &mut self.bytes) {
+            if let Err(error) = self.encoder.encode(&self.row[piece], &mut self.bytes) {
                 self.encoder = before;
+                reread.clear(&mut self.budget);
                 return Err(error);
             }
             *end = self.bytes.len();
-            start = piece.end;
         }
-        self.account()?;
+        reread.clear(&mut self.budget);
         let held = &self.bytes[ends[0]..ends[1]];
         let more = empties.count - empties.held;
         // The text holds all the empty records, or EMPTIES_HELD of them.
@@ -377,20 +432,6 @@ impl<W: Write> Writer<W> {
         write(&mut self.sink).map_err(|e| Error::io("cannot write the output", e))
     }
 
-    /// Reserves in the Memory Budget the growth of the buffers of the row
-    /// (spec §10.1).
-    fn account(&mut self) -> Result<()> {
-        let total = self.row.capacity()
-            + self.bytes.capacity()
-            + self.values.capacity()
-            + self.fields.capacity() * size_of::<Field<usize>>();
-        if total > self.reserved {
-            self.budget.reserve(total - self.reserved)?;
-            self.reserved = total;
-        }
-        Ok(())
-    }
-
     /// Completes the csv and returns the sink: without rows, the BOM and the
     /// `sep=` line only.
     ///
@@ -402,7 +443,11 @@ impl<W: Write> Writer<W> {
         self.poisoned.check()?;
         if self.last_row.is_none() {
             self.row.clear();
-            self.text.sep_line(&mut self.row);
+            let mut push = |piece: &str| {
+                self.row_charge
+                    .push_str(&mut self.row, piece, &mut self.budget)
+            };
+            self.text.sep_line(&mut push)?;
             self.emit(&Empties::none(self.row.len()))?;
         }
         let sink = self

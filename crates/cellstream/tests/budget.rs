@@ -151,6 +151,21 @@ fn a_csv_row_past_the_budget_poisons_the_writer() {
     assert_eq!(writer.finish().unwrap_err().kind(), ErrorKind::Usage);
 }
 
+// Spec §10.1 (#523 8.17 R76): the csv Writer counts the text of each Cell
+// before it is held: a row of 3,000 Strings of 500 bytes stops at the
+// Cell past the smallest budget, which the error names.
+#[test]
+fn a_csv_row_stops_at_the_cell_past_the_budget() {
+    let text = "x".repeat(500);
+    let options = WriteOptions::default().memory_budget(SMALLEST);
+    let mut writer = Writer::create(Vec::new(), Format::Csv, options).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    let cells = (0..3000).map(|c| (c, CellInput::new(text.as_str())));
+    let error = writer.add_row(0, cells, None).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    assert!(error.location().column().is_some());
+}
+
 /// A Sheet name of 31 characters, 93 bytes in UTF-8.
 fn long_sheet() -> String {
     "漢".repeat(31)

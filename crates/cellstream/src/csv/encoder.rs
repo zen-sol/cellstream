@@ -39,6 +39,47 @@ impl Encoder {
         self.bom
     }
 
+    /// The bytes that [`encode`](Self::encode) appends for `text` at most,
+    /// counted before they are written (spec §10.1).
+    pub(crate) fn max_len(&self, text: &str) -> usize {
+        match self.encoding {
+            Encoding::Whatwg(encoding) if encoding == encoding_rs::UTF_8 => text.len(),
+            Encoding::Whatwg(encoding)
+                if encoding == encoding_rs::UTF_16LE || encoding == encoding_rs::UTF_16BE =>
+            {
+                text.encode_utf16().count().saturating_mul(2)
+            }
+            // What encode_whatwg reserves.
+            Encoding::Whatwg(encoding) => encoding
+                .new_encoder()
+                .max_buffer_length_from_utf8_without_replacement(text.len())
+                .unwrap_or(usize::MAX),
+            Encoding::Utf32 { .. } => text.chars().count().saturating_mul(4),
+        }
+    }
+
+    /// The bytes of the text that [`encode`](Self::encode) reads back from
+    /// the bytes of `text` at most: only a WHATWG encoding other than UTF-8
+    /// and UTF-16 reads them back (spec §9.4, §10.1).
+    pub(crate) fn reread_len(&self, text: &str) -> usize {
+        match self.encoding {
+            Encoding::Whatwg(encoding)
+                if ![
+                    encoding_rs::UTF_8,
+                    encoding_rs::UTF_16LE,
+                    encoding_rs::UTF_16BE,
+                ]
+                .contains(&encoding) =>
+            {
+                encoding
+                    .new_decoder_without_bom_handling()
+                    .max_utf8_buffer_length_without_replacement(self.max_len(text))
+                    .unwrap_or(usize::MAX)
+            }
+            _ => 0,
+        }
+    }
+
     /// Appends `text` to `out` in the encoding, after the pieces before
     /// it and the BOM; on an error `out` is as it was, and the encoder is
     /// still usable (spec §8).

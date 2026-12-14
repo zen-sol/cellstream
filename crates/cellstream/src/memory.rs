@@ -164,15 +164,33 @@ impl Charge {
         item: T,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        if buffer.len() == buffer.capacity() {
-            let capacity = grown(buffer.capacity(), buffer.len().saturating_add(1));
+        self.reserve(buffer, 1, budget)?;
+        buffer.push(item);
+        Ok(())
+    }
+
+    /// Makes room in `buffer` for `more` elements, as
+    /// [`push`](Self::push) does for one.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the grown capacity does not
+    /// fit; `buffer` is left as it was.
+    pub(crate) fn reserve<T>(
+        &mut self,
+        buffer: &mut Vec<T>,
+        more: usize,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let need = buffer.len().saturating_add(more);
+        if need > buffer.capacity() {
+            let capacity = grown(buffer.capacity(), need);
             let bytes = capacity.saturating_mul(size_of::<T>());
             if bytes > self.0 {
                 self.add(budget, bytes - self.0)?;
             }
             buffer.reserve_exact(capacity - buffer.len());
         }
-        buffer.push(item);
         Ok(())
     }
 }

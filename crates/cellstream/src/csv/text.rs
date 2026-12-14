@@ -1,6 +1,7 @@
 //! The text of a csv output: the records with their fields quoted where
 //! needed, and the `sep=` line (spec §9.4).
 
+use crate::error::Result;
 use crate::options::CsvOptions;
 
 /// One field of a record, with its text `T`: a `&str`, or where the writer
@@ -49,48 +50,61 @@ impl Text {
         }
     }
 
-    /// Appends to `out` the `sep=` line with the delimiter when `sepLine`
+    /// Appends with `push` the `sep=` line with the delimiter when `sepLine`
     /// is on, and nothing otherwise; it comes after the BOM and before the
     /// first record (spec §9.4).
-    pub(crate) fn sep_line(&self, out: &mut String) {
+    ///
+    /// # Errors
+    ///
+    /// The first error of `push`.
+    pub(crate) fn sep_line(&self, push: &mut impl FnMut(&str) -> Result<()>) -> Result<()> {
         if self.sep_line {
-            out.push_str("sep=");
-            out.push(self.delimiter);
-            out.push_str(self.line_ending);
+            push("sep=")?;
+            push(self.delimiter.encode_utf8(&mut [0; 4]))?;
+            push(self.line_ending)?;
         }
+        Ok(())
     }
 
-    /// Appends to `out` the record of `fields`, line ending included, for
-    /// any record but the first line of the file.
+    /// Appends with `push` the record of `fields`, line ending included,
+    /// for any record but the first line of the file.
+    ///
+    /// # Errors
+    ///
+    /// The first error of `push`.
     pub(crate) fn record<'a>(
         &self,
         fields: impl IntoIterator<Item = Field<&'a str>>,
-        out: &mut String,
-    ) {
-        self.write_record(fields, false, out);
+        push: &mut impl FnMut(&str) -> Result<()>,
+    ) -> Result<()> {
+        self.write_record(fields, false, push)
     }
 
-    /// Appends to `out` the first record of the file: as
+    /// Appends with `push` the first record of the file: as
     /// [`Text::record`], but a first field that starts with `ID` (SYLK) or
     /// `sep=` goes between enclosures, also after a `sep=` line (spec §9.4,
     /// Q11 and 5.10).
+    ///
+    /// # Errors
+    ///
+    /// The first error of `push`.
     pub(crate) fn first_record<'a>(
         &self,
         fields: impl IntoIterator<Item = Field<&'a str>>,
-        out: &mut String,
-    ) {
-        self.write_record(fields, true, out);
+        push: &mut impl FnMut(&str) -> Result<()>,
+    ) -> Result<()> {
+        self.write_record(fields, true, push)
     }
 
     fn write_record<'a>(
         &self,
         fields: impl IntoIterator<Item = Field<&'a str>>,
         first: bool,
-        out: &mut String,
-    ) {
+        push: &mut impl FnMut(&str) -> Result<()>,
+    ) -> Result<()> {
         for (index, field) in fields.into_iter().enumerate() {
             if index > 0 {
-                out.push(self.delimiter);
+                push(self.delimiter.encode_utf8(&mut [0; 4]))?;
             }
             let protect = first && index == 0;
             match field {
@@ -99,48 +113,74 @@ impl Text {
                     if self.escape_formulas
                         && text.starts_with(['=', '+', '-', '@', '\t', '\r']) =>
                 {
-                    self.field(&format!("'{text}"), protect, out);
+                    self.field("'", text, protect, push)?;
                 }
-                Field::String(text) | Field::Other(text) => self.field(text, protect, out),
+                Field::String(text) | Field::Other(text) => self.field("", text, protect, push)?,
             }
         }
-        out.push_str(self.line_ending);
+        push(self.line_ending)
     }
 
-    /// Appends `text` to `out`, between enclosures only when it must be
-    /// (spec §9.4, Q11); `protect` for the first field of the file.
-    fn field(&self, text: &str, protect: bool, out: &mut String) {
+    /// Appends with `push` the field of `prefix` followed by `text`, between
+    /// enclosures only when it must be (spec §9.4, Q11); `protect` for the
+    /// first field of the file.
+    fn field(
+        &self,
+        prefix: &str,
+        text: &str,
+        protect: bool,
+        push: &mut impl FnMut(&str) -> Result<()>,
+    ) -> Result<()> {
         let sylk_or_sep = || {
-            text.starts_with("ID")
-                || text
-                    .get(..4)
-                    .is_some_and(|start| start.eq_ignore_ascii_case("sep="))
+            prefix.is_empty()
+                && (text.starts_with("ID")
+                    || text
+                        .get(..4)
+                        .is_some_and(|start| start.eq_ignore_ascii_case("sep=")))
         };
-        if !(self.must_quote(text) || protect && sylk_or_sep()) {
-            out.push_str(text);
-            return;
+        if !(self.must_quote(prefix, text) || protect && sylk_or_sep()) {
+            push(prefix)?;
+            return push(text);
         }
-        out.push(self.enclosure);
-        for c in text.chars() {
-            match self.escape {
-                // Q3: escape and enclosure, and the escape doubled.
-                Some(escape) if c == self.enclosure || c == escape => out.push(escape),
-                None if c == self.enclosure => out.push(self.enclosure),
-                _ => {}
-            }
-            out.push(c);
-        }
-        out.push(self.enclosure);
+        let mut bytes = [0; 4];
+        let enclosure: &str = self.enclosure.encode_utf8(&mut bytes);
+        push(enclosure)?;
+        self.escaped(prefix, push)?;
+        self.escaped(text, push)?;
+        push(enclosure)
     }
 
-    /// `true` when `text` has the delimiter, the enclosure, CR or LF, or
-    /// starts or ends with a space or tab.
-    fn must_quote(&self, text: &str) -> bool {
+    /// Appends with `push` `text` between enclosures, its enclosures and
+    /// escapes escaped.
+    fn escaped(&self, text: &str, push: &mut impl FnMut(&str) -> Result<()>) -> Result<()> {
+        let mut start = 0;
+        for (at, c) in text.char_indices() {
+            let before = match self.escape {
+                // Q3: escape and enclosure, and the escape doubled.
+                Some(escape) if c == self.enclosure || c == escape => escape,
+                None if c == self.enclosure => self.enclosure,
+                _ => continue,
+            };
+            push(&text[start..at])?;
+            push(before.encode_utf8(&mut [0; 4]))?;
+            start = at;
+        }
+        push(&text[start..])
+    }
+
+    /// `true` when `prefix` followed by `text` has the delimiter, the
+    /// enclosure, CR or LF, or starts or ends with a space or tab.
+    fn must_quote(&self, prefix: &str, text: &str) -> bool {
         let space = |c: char| c == ' ' || c == '\t';
-        text.starts_with(space)
-            || text.ends_with(space)
-            || text.contains([self.delimiter, self.enclosure, '\r', '\n'])
-            || self.escape.is_some_and(|escape| text.contains(escape))
+        let special = |text: &str| {
+            text.contains([self.delimiter, self.enclosure, '\r', '\n'])
+                || self.escape.is_some_and(|escape| text.contains(escape))
+        };
+        let mut chars = prefix.chars().chain(text.chars());
+        chars.next().is_some_and(space)
+            || chars.next_back().is_some_and(space)
+            || special(prefix)
+            || special(text)
     }
 }
 
@@ -149,10 +189,20 @@ mod tests {
     use super::*;
     use crate::options::LineEnding;
 
+    /// A `push` that appends to `out`.
+    fn into(out: &mut String) -> impl FnMut(&str) -> Result<()> + '_ {
+        move |piece| {
+            out.push_str(piece);
+            Ok(())
+        }
+    }
+
     /// The record of `fields` with `options`.
     fn record(fields: &[Field<&str>], options: &CsvOptions) -> String {
         let mut out = String::new();
-        Text::new(options).record(fields.iter().copied(), &mut out);
+        Text::new(options)
+            .record(fields.iter().copied(), &mut into(&mut out))
+            .unwrap();
         out
     }
 
@@ -273,7 +323,12 @@ mod tests {
     fn the_first_field_of_the_file_is_quoted_against_sylk_and_sep() {
         let first = |text: &str, options: &CsvOptions| {
             let mut out = String::new();
-            Text::new(options).first_record([Field::String(text), Field::String(text)], &mut out);
+            Text::new(options)
+                .first_record(
+                    [Field::String(text), Field::String(text)],
+                    &mut into(&mut out),
+                )
+                .unwrap();
             out
         };
         let options = CsvOptions::default();
@@ -297,7 +352,9 @@ mod tests {
         );
         // An empty first field: nothing to quote.
         let mut out = String::new();
-        Text::new(&options).first_record([Field::Empty, Field::String("ID")], &mut out);
+        Text::new(&options)
+            .first_record([Field::Empty, Field::String("ID")], &mut into(&mut out))
+            .unwrap();
         assert_eq!(out, ",ID\r\n");
     }
 
@@ -307,7 +364,7 @@ mod tests {
     fn sep_line_writes_the_delimiter() {
         let sep_line = |options: &CsvOptions| {
             let mut out = String::new();
-            Text::new(options).sep_line(&mut out);
+            Text::new(options).sep_line(&mut into(&mut out)).unwrap();
             out
         };
         assert_eq!(sep_line(&CsvOptions::default()), "");
@@ -349,13 +406,16 @@ mod tests {
         for options in options {
             let text = Text::new(&options);
             let mut out = String::new();
-            text.sep_line(&mut out);
-            for (index, row) in rows.iter().enumerate() {
-                let fields = row.iter().copied().map(Field::String);
-                if index == 0 {
-                    text.first_record(fields, &mut out);
-                } else {
-                    text.record(fields, &mut out);
+            {
+                let push = &mut into(&mut out);
+                text.sep_line(push).unwrap();
+                for (index, row) in rows.iter().enumerate() {
+                    let fields = row.iter().copied().map(Field::String);
+                    if index == 0 {
+                        text.first_record(fields, push).unwrap();
+                    } else {
+                        text.record(fields, push).unwrap();
+                    }
                 }
             }
             let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
