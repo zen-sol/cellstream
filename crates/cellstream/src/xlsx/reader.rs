@@ -2572,6 +2572,32 @@ mod tests {
         }
     }
 
+    // Spec §9.1: the first `<rc>` of a value block counts: an unreadable
+    // one keeps the `<v>` fallback even if a readable one follows.
+    #[test]
+    fn the_first_record_of_a_value_block_counts() {
+        let data = "<row r=\"1\"><c t=\"e\" vm=\"1\"><v>#VALUE!</v></c></row>";
+        let structures = "<s t=\"_error\"><k n=\"errorType\" t=\"i\"/></s>";
+        let values = "<rv s=\"0\"><v>8</v></rv>";
+        let metadata = rich_metadata(1);
+        for (first, expected) in [
+            ("<rc t=\"x\" v=\"0\"/>", ErrorValue::Value),
+            ("<rc t=\"2\"/>", ErrorValue::Value),
+            ("<rc t=\"2\" v=\"0\"/>", ErrorValue::Spill),
+        ] {
+            let metadata = metadata.replacen(
+                "<bk><rc t=\"2\" v=\"0\"/></bk>",
+                &format!("<bk>{first}<rc t=\"2\" v=\"0\"/></bk>"),
+                1,
+            );
+            assert_eq!(
+                rich_values_of(data, Some(&metadata), Some(values), Some(structures)),
+                [format!("{:?}", Value::Error(expected))],
+                "{first}"
+            );
+        }
+    }
+
     // Spec §5.2 (4.22, user decision 4.23): `_xlfn.ANCHORARRAY` and
     // `_xlfn.SINGLE`, as Excel writes them (`rich-errors.xlsx`), read as
     // Excel shows them: `#` after a Cell or a name, `@` before an operand,

@@ -271,6 +271,7 @@ fn value_blocks<B: BufRead>(
     let mut depth = 0_usize;
     let mut in_rich_future = false;
     let mut in_values = false;
+    let mut first_record = false;
     loop {
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
@@ -288,6 +289,7 @@ fn value_blocks<B: BufRead>(
                         rich_charge.push(&mut rich, None, budget)?;
                     } else if in_values {
                         records_charge.push(&mut records, None, budget)?;
+                        first_record = true;
                     }
                 } else if in_rich_future && element.is(RICH_NS, "rvb") {
                     if let Some(last) = rich.last_mut() {
@@ -295,7 +297,9 @@ fn value_blocks<B: BufRead>(
                             .attribute(None, "i")?
                             .and_then(|i| i.trim().parse().ok());
                     }
-                } else if in_values && depth == 4 && element.is(MAIN_NS, "rc") {
+                } else if in_values && first_record && depth == 4 && element.is(MAIN_NS, "rc") {
+                    // Only the first `<rc>` of the block counts, readable or not.
+                    first_record = false;
                     let number = |name: &str| -> Result<Option<usize>> {
                         Ok(element
                             .attribute(None, name)?
