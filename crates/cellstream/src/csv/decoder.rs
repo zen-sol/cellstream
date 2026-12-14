@@ -391,8 +391,8 @@ mod tests {
         assert_eq!(lines, expected);
     }
 
-    // Spec §9.4 Q5 and §8: offset is the 0-based physical line, the message
-    // shows it 1-based.
+    // Spec §9.4 Q5 and §8: line is the 0-based physical line, the message
+    // shows it 1-based, and offset stays empty (#343).
     #[test]
     fn an_invalid_byte_names_its_physical_line() {
         let error = decode(b"a\r\nb\rc\n\r\nd\xFF", "utf-8").unwrap_err();

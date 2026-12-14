@@ -385,7 +385,7 @@ mod tests {
     #[test]
     fn the_tokenizer_reads_back_the_fields() {
         use crate::csv::tokenizer::Tokenizer;
-        use crate::memory::MemoryBudget;
+        use crate::memory;
 
         let rows: [&[&str]; 4] = [
             &["sep=;", "ID", " a ", "\t"],
@@ -418,7 +418,7 @@ mod tests {
                     }
                 }
             }
-            let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+            let mut budget = memory::budget();
             let mut tokenizer = Tokenizer::new(out.as_bytes(), &options).unwrap();
             let mut read = Vec::new();
             while let Some(record) = tokenizer.next_record(&mut budget).unwrap() {
