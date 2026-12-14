@@ -161,10 +161,10 @@ fn exp(rgce: &[u8]) -> Option<(u16, u16)> {
 fn lone(rgce: &[u8]) -> Option<(u8, (u16, u16))> {
     match *rgce {
         [first, row_low, row_high, column_low, column_high]
-            if matches!(first & 0x7F, ptg::EXP | ptg::TBL) =>
+            if matches!(first & ptg::UNCLASSED, ptg::EXP | ptg::TBL) =>
         {
             Some((
-                first & 0x7F,
+                first & ptg::UNCLASSED,
                 (
                     u16::from_le_bytes([row_low, row_high]),
                     u16::from_le_bytes([column_low, column_high]),

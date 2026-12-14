@@ -1,5 +1,26 @@
-//! The first byte of each Ptg ([MS-XLS] 2.5.198.25), for the compiler and
-//! the decompiler.
+//! The first byte of each Ptg ([MS-XLS] 2.5.198.25), its class and the bits
+//! of a `ColRelU`, for the compiler and the decompiler.
+
+/// The `ptg` of a Ptg without a class, in 7 bits: the eighth is reserved
+/// and ignored (2.5.198.58 `PtgExp`, 2.5.198.92 `PtgTbl`).
+pub(super) const UNCLASSED: u8 = 0x7F;
+/// The `ptg` of a Ptg with a class, without it.
+pub(super) const TYPE: u8 = 0x1F;
+/// The bits of the class (2.5.198.44 `PtgDataType`) in the first byte.
+pub(super) const CLASS: u8 = 0x60;
+/// The class reference.
+pub(super) const CLASS_REFERENCE: u8 = 0x20;
+/// The class value.
+pub(super) const CLASS_VALUE: u8 = 0x40;
+/// The class array.
+pub(super) const CLASS_ARRAY: u8 = 0x60;
+
+/// The column of a 2.5.51 `ColRelU`, bits 0–13.
+pub(super) const COLUMN: u16 = 0x3FFF;
+/// `colRelative`, bit 14 of a `ColRelU`.
+pub(super) const COLUMN_RELATIVE: u16 = 0x4000;
+/// `rowRelative`, bit 15 of a `ColRelU`.
+pub(super) const ROW_RELATIVE: u16 = 0x8000;
 
 /// 2.5.198.58 `PtgExp`, alone in the `rgce` of a Cell of a shared Formula.
 pub(super) const EXP: u8 = 0x01;

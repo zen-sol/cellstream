@@ -32,9 +32,9 @@ impl Class {
     /// The bits of the class in the first byte of the Ptg.
     fn bits(self) -> u8 {
         match self {
-            Self::Reference => 0x20,
-            Self::Value => 0x40,
-            Self::Array => 0x60,
+            Self::Reference => ptg::CLASS_REFERENCE,
+            Self::Value => ptg::CLASS_VALUE,
+            Self::Array => ptg::CLASS_ARRAY,
         }
     }
 
@@ -80,16 +80,8 @@ fn takes_array(function: &str, position: usize) -> bool {
     }
 }
 
-/// The `iftab` of IF in Ftab ([MS-XLS] 2.5.198.17).
-const IF: u16 = 0x0001;
-/// The `iftab` of CHOOSE.
-const CHOOSE: u16 = 0x0064;
-/// The `iftab` of SUM.
-const SUM: u16 = 0x0004;
-
-/// The `iftab` of the volatile functions (spec §9.2, Q39): NOW, RAND,
-/// OFFSET, CELL, INDIRECT, TODAY and INFO.
-const VOLATILE: [u16; 7] = [74, 63, 78, 125, 148, 221, 244];
+/// The volatile functions (spec §9.2, Q39).
+const VOLATILE: [&str; 7] = ["NOW", "RAND", "OFFSET", "CELL", "INDIRECT", "TODAY", "INFO"];
 
 /// The limits of [MS-XLS] 2.5.198.104 (spec §9.2): the weighted size of
 /// the Ptgs (`ACTUAL_EXPRESSION_SIZE`), the functions nested on the path to
@@ -100,7 +92,7 @@ const MAX_OPERANDS: usize = 40;
 
 /// The rows and columns of the xls grid ([MS-XLS] 2.5.198.84: a 16-bit row
 /// and an 8-bit column).
-const ROWS: u32 = 65_536;
+pub(super) const ROWS: u32 = crate::xls::sheet::MAX_ROW + 1;
 pub(super) const COLUMNS: u16 = 256;
 
 /// A compiled Formula.
@@ -330,7 +322,7 @@ impl Compiler<'_> {
             // Spec §5.2 (#575 Q2): xlsx only.
             OperandKind::Spill(_) | OperandKind::Single(_) => Err(Error::new(
                 ErrorKind::InvalidValue,
-                "a formula cannot hold `#` or `@`",
+                "a formula in xls cannot hold `#` or `@`",
             )),
         }
     }
@@ -451,7 +443,7 @@ impl Compiler<'_> {
             ));
         };
         function.check_arguments(call.args.len())?;
-        if VOLATILE.contains(&function.index) {
+        if VOLATILE.contains(&function.name) {
             self.volatile = true;
         }
         let own = match class {
@@ -460,7 +452,7 @@ impl Compiler<'_> {
             Class::Reference => Class::Value,
             other => other,
         };
-        let lazy = function.index == IF || function.index == CHOOSE;
+        let lazy = matches!(function.name, "IF" | "CHOOSE");
         let classes: Vec<Class> = (0..call.args.len())
             .map(|position| match function.params.get(position) {
                 Some(Param::R | Param::RV) => Class::Reference,
@@ -469,18 +461,17 @@ impl Compiler<'_> {
                 _ => Class::Value,
             })
             .collect();
-        if function.index == IF {
-            return self.if_expression(&call.args, &classes, own);
-        }
-        if function.index == CHOOSE {
-            return self.choose_expression(&call.args, &classes, own);
+        match function.name {
+            "IF" => return self.if_expression(&call.args, &classes, own, function.index),
+            "CHOOSE" => return self.choose_expression(&call.args, &classes, own, function.index),
+            _ => {}
         }
         for (argument, &class) in call.args.iter().zip(&classes) {
             self.argument(argument, class)?;
         }
         // 2.5.198.104 `expression PtgAttrSum`: Excel writes SUM with one
         // argument as a PtgAttrSum (2.5.198.41) instead of a PtgFuncVar.
-        if function.index == SUM && call.args.len() == 1 {
+        if function.name == "SUM" && call.args.len() == 1 {
             self.rgce.extend([ptg::ATTR, ptg::ATTR_SUM, 0, 0]);
             return Ok(());
         }
@@ -512,8 +503,15 @@ impl Compiler<'_> {
     /// §9.2): the condition, a `PtgAttrIf` (2.5.198.36) that skips to the
     /// second branch, each branch followed by a `PtgAttrGoto` (2.5.198.35)
     /// that skips to the end, then the `PtgFuncVar` of IF. `args` holds 2 or
-    /// 3 arguments, as [`super::Function::check_arguments`] checked.
-    fn if_expression(&mut self, args: &[Argument], classes: &[Class], class: Class) -> Result<()> {
+    /// 3 arguments, as [`super::Function::check_arguments`] checked; `iftab`
+    /// is the one of IF.
+    fn if_expression(
+        &mut self,
+        args: &[Argument],
+        classes: &[Class],
+        class: Class,
+        iftab: u16,
+    ) -> Result<()> {
         let Some((condition, branches)) = args.split_first() else {
             return Ok(());
         };
@@ -530,7 +528,7 @@ impl Compiler<'_> {
         let count: u8 = fit(args.len(), "cparams")?;
         self.rgce.push(ptg::FUNC_VAR | class.bits());
         self.rgce.push(count);
-        self.rgce.extend(IF.to_le_bytes());
+        self.rgce.extend(iftab.to_le_bytes());
         // The `offset` of PtgAttrIf: the bytes through the first
         // PtgAttrGoto; of each PtgAttrGoto: one less than the bytes left.
         let end = self.rgce.len();
@@ -550,12 +548,14 @@ impl Compiler<'_> {
     /// count from the start of `rgOffset`, as in `attr-choose` of
     /// formula-probes.xls: the first is the size of `rgOffset`, the one after
     /// choice n reaches past its `PtgAttrGoto`. `args` holds 2 to 30
-    /// arguments, as [`super::Function::check_arguments`] checked.
+    /// arguments, as [`super::Function::check_arguments`] checked; `iftab`
+    /// is the one of CHOOSE.
     fn choose_expression(
         &mut self,
         args: &[Argument],
         classes: &[Class],
         class: Class,
+        iftab: u16,
     ) -> Result<()> {
         let Some((index, choices)) = args.split_first() else {
             return Ok(());
@@ -577,7 +577,7 @@ impl Compiler<'_> {
         let count: u8 = fit(args.len(), "cparams")?;
         self.rgce.push(ptg::FUNC_VAR | class.bits());
         self.rgce.push(count);
-        self.rgce.extend(CHOOSE.to_le_bytes());
+        self.rgce.extend(iftab.to_le_bytes());
         let end = self.rgce.len();
         let first = offsets + 2 * (choices.len() + 1);
         self.patch_offset(offsets + 2, first - offsets)?;
@@ -684,10 +684,10 @@ fn location(row: Row, column: Column) -> Result<(u16, u16)> {
 fn col_rel(column: u16, column_absolute: bool, row_absolute: bool) -> u16 {
     let mut bits = column;
     if !column_absolute {
-        bits |= 0x4000;
+        bits |= ptg::COLUMN_RELATIVE;
     }
     if !row_absolute {
-        bits |= 0x8000;
+        bits |= ptg::ROW_RELATIVE;
     }
     bits
 }
@@ -1066,13 +1066,13 @@ pub(super) mod tests {
         (125, "mem-local-top", "=A1:A2 A2:A3"),
     ];
 
-    /// `rgce` without its `PtgAttrSpace` tokens (2.5.198.38: 0x19, 0x40 and
-    /// two bytes), for a Formula of operands and functions only.
+    /// `rgce` without its `PtgAttrSpace` tokens (2.5.198.38: four bytes),
+    /// for a Formula of operands and functions only.
     fn without_spaces(rgce: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         let mut at = 0;
         while at < rgce.len() {
-            if rgce[at..].starts_with(&[0x19, 0x40]) {
+            if rgce[at..].starts_with(&[ptg::ATTR, ptg::ATTR_SPACE]) {
                 at += 4;
             } else {
                 out.push(rgce[at]);
@@ -1108,8 +1108,9 @@ pub(super) mod tests {
                 // subexpression, without the areas in RgbExtra.
                 _ => {
                     let ours = rgce(text);
-                    assert_eq!(saved[0], 0x46, "{name}: PtgMemArea");
-                    assert_eq!(ours[0], 0x49, "{name}: PtgMemFunc");
+                    let value = ptg::CLASS_VALUE;
+                    assert_eq!(saved[0], ptg::MEM_AREA | value, "{name}: PtgMemArea");
+                    assert_eq!(ours[0], ptg::MEM_FUNC | value, "{name}: PtgMemFunc");
                     assert_eq!(ours[1..], saved[5..], "{name}: cce and subexpression");
                 }
             }
