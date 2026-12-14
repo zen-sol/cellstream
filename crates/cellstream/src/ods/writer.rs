@@ -116,6 +116,8 @@ pub struct Writer<W: Write> {
     prepared: Vec<(u16, CellName, Ready)>,
     /// The capacity of `prepared` in the Memory Budget.
     prepared_charge: Charge,
+    /// The heap bytes of the Cells in `prepared`, given back with the row.
+    cells_charge: Charge,
     fidelity: StyleFidelity,
     /// The registered Styles: [`StyleId`] `n` is the automatic style `cen`.
     registry: StyleRegistry,
@@ -216,6 +218,7 @@ impl<W: Write> Writer<W> {
             row_reserved: 0,
             prepared: Vec::new(),
             prepared_charge: Charge::default(),
+            cells_charge: Charge::default(),
             fidelity: options.style_fidelity,
             registry,
             cell_styles: vec![CellStyle::default()],
@@ -468,7 +471,9 @@ impl<W: Write> Writer<W> {
         cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
         row_style: Option<StyleId>,
     ) -> Result<()> {
-        self.guard(|this| this.write_row(row, cells, row_style))
+        let result = self.guard(|this| this.write_row(row, cells, row_style));
+        self.cells_charge.clear(&mut self.budget);
+        result
     }
 
     fn write_row<'a>(
@@ -530,7 +535,7 @@ impl<W: Write> Writer<W> {
                         .with_location(at),
                 );
             }
-            let cell = prepare(&input).map_err(|e| e.with_location(at))?;
+            let cell = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
             // Spec §5.3.1 (Q28): without a Number Format, a date or a Bool
             // takes the default data style of its kind.
             let kind = DefaultKind::of(&input.value).filter(|_| {
@@ -544,6 +549,9 @@ impl<W: Write> Writer<W> {
                 || !matches!(cell.value, Prepared::Empty)
                 || style != StyleId::DEFAULT
             {
+                self.cells_charge
+                    .add(&mut self.budget, cell.bytes())
+                    .map_err(|e| e.with_location(at))?;
                 self.prepared_charge
                     .push(&mut prepared, (column, name, cell), &mut self.budget)?;
             }
@@ -1172,6 +1180,21 @@ const ERROR_VALUES: [ErrorValue; 7] = [
 struct Ready {
     formula: Option<WrittenFormula>,
     value: Prepared,
+}
+
+impl Ready {
+    /// The heap bytes it holds, for the row buffer (spec §10).
+    fn bytes(&self) -> usize {
+        let value = match &self.value {
+            Prepared::Number(text)
+            | Prepared::Date(text)
+            | Prepared::Duration(text)
+            | Prepared::String(text) => text.capacity(),
+            Prepared::Empty | Prepared::Bool(_) | Prepared::Error(_) => 0,
+        };
+        let formula = self.formula.as_ref().map_or(0, WrittenFormula::bytes);
+        value.saturating_add(formula)
+    }
 }
 
 /// The content of `input` as a `table:table-cell` (spec §5.2, §9.3).

@@ -763,6 +763,15 @@ pub(crate) struct WrittenFormula {
     pub(crate) sheets: Vec<String>,
 }
 
+impl WrittenFormula {
+    /// The heap bytes it holds, for the row buffer of a Writer (spec §10).
+    pub(crate) fn bytes(&self) -> usize {
+        self.text
+            .capacity()
+            .saturating_add(crate::memory::strings_bytes(&self.sheets))
+    }
+}
+
 /// The names of the Sheets of this Workbook that `formula` cites: both ends
 /// of a 3D reference, and the Sheet of a Sheet-scoped name.
 pub(crate) fn cited_sheets(formula: &Formula) -> Vec<String> {
