@@ -125,6 +125,9 @@ pub struct Writer<W: Write> {
     cell_styles: Vec<CellStyle>,
     /// The data styles of the Number Formats: `Nn` for [`StyleId`] `n`.
     data_styles: String,
+    /// The capacities of `cell_styles`, `data_styles` and `fonts` in the
+    /// Memory Budget; their strings are reserved apart.
+    style_charges: [Charge; 3],
     /// The cell styles with a default data style the Cells named so far,
     /// in order of first use.
     default_order: Vec<CellName>,
@@ -223,6 +226,7 @@ impl<W: Write> Writer<W> {
             registry,
             cell_styles: vec![CellStyle::default()],
             data_styles: String::new(),
+            style_charges: Default::default(),
             default_order: Vec::new(),
             defaults: HashSet::new(),
             fonts: Vec::new(),
@@ -289,24 +293,39 @@ impl<W: Write> Writer<W> {
                 .name
                 .clone()
                 .filter(|name| !this.fonts.contains(name));
-            this.budget.reserve(
-                properties.len()
-                    + new_font.as_ref().map_or(0, String::len)
-                    + data_style
-                        .as_ref()
-                        .map_or(0, |(xml, name)| xml.len() + name.len()),
-            )?;
-            let id = this.registry.add(style, &mut this.budget)?;
-            let data_style = data_style.map(|(xml, name)| {
-                this.data_styles.push_str(&xml);
-                name
-            });
-            this.cell_styles.push(CellStyle {
-                data_style,
-                properties,
-            });
-            this.fonts.extend(new_font);
-            Ok(id)
+            let strings = properties.capacity()
+                + new_font.as_ref().map_or(0, String::capacity)
+                + data_style.as_ref().map_or(0, |(_, name)| name.capacity());
+            this.budget.reserve(strings)?;
+            let (data_len, fonts_len) = (this.data_styles.len(), this.fonts.len());
+            let [cells, data, fonts] = &mut this.style_charges;
+            let budget = &mut this.budget;
+            let result = (|| {
+                let data_style = match data_style {
+                    Some((xml, name)) => {
+                        data.push_str(&mut this.data_styles, &xml, budget)?;
+                        Some(name)
+                    }
+                    None => None,
+                };
+                if let Some(font) = new_font {
+                    fonts.push(&mut this.fonts, font, budget)?;
+                }
+                let cell_style = CellStyle {
+                    data_style,
+                    properties,
+                };
+                cells.push(&mut this.cell_styles, cell_style, budget)?;
+                this.registry.add(style, budget)
+            })();
+            if result.is_err() {
+                // The capacities stay charged; the strings go.
+                this.data_styles.truncate(data_len);
+                this.fonts.truncate(fonts_len);
+                this.cell_styles.truncate(index);
+                this.budget.release(strings);
+            }
+            result
         })
     }
 
@@ -1343,4 +1362,71 @@ fn duration_text(duration: Duration) -> String {
     push_fraction(&mut text, (magnitude % 1_000_000) as u32);
     text.push('S');
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A Style with its own font and Number Format, so that it adds a
+    /// font, a data style and an automatic cell style.
+    fn styled(index: usize) -> Style {
+        let mut style = Style::default();
+        style.font.name = Some(format!("Font {index}"));
+        style.number_format = Some("0.00".into());
+        style
+    }
+
+    /// The heap bytes of the automatic styles of `writer`.
+    fn style_heap(writer: &Writer<Vec<u8>>) -> usize {
+        let cells: usize = writer
+            .cell_styles
+            .iter()
+            .map(|style| {
+                style.properties.capacity() + style.data_style.as_ref().map_or(0, String::capacity)
+            })
+            .sum();
+        writer.cell_styles.capacity() * size_of::<CellStyle>()
+            + cells
+            + writer.data_styles.capacity()
+            + crate::memory::strings_bytes(&writer.fonts)
+    }
+
+    // Spec §10: the tables of the Styles count their allocated capacity
+    // (#523 8.17 R68): beyond the bytes of the registry, the automatic
+    // styles hold at least the heap of their lists and strings.
+    #[test]
+    fn the_automatic_styles_count_their_capacity() {
+        let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut registry = StyleRegistry::new(&mut budget).unwrap();
+        let (used, heap) = (writer.budget.used() - budget.used(), style_heap(&writer));
+        for index in 0..200 {
+            writer.add_style(styled(index)).unwrap();
+            registry.add(styled(index), &mut budget).unwrap();
+        }
+        let held = writer.budget.used() - budget.used() - used;
+        assert!(held >= style_heap(&writer) - heap, "{held}");
+    }
+
+    // Spec §10 (#523 8.17 R68): a Style that does not fit gives back what
+    // it reserved, wherever it stops, the registry included; the capacity
+    // of the lists stays charged as long as it is allocated.
+    #[test]
+    fn a_style_that_does_not_fit_gives_back_its_bytes() {
+        for room in 0.. {
+            let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+            let free = writer.budget.limit() - writer.budget.used();
+            writer.budget.reserve(free - room).unwrap();
+            let used = writer.budget.used();
+            let Err(error) = writer.add_style(styled(0)) else {
+                // Past the bytes of the strings, the lists and the registry.
+                assert!(room > 200, "{room}");
+                break;
+            };
+            assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded, "{room}");
+            let lists: usize = writer.style_charges.iter().map(Charge::bytes).sum();
+            assert_eq!(writer.budget.used() - used, lists, "{room}");
+        }
+    }
 }
