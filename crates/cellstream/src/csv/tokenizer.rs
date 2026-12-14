@@ -5,7 +5,7 @@ use std::io::Read;
 
 use super::decoder::Decoder;
 use crate::error::{Error, ErrorKind, Location, Result};
-use crate::memory::{Charge, MemoryBudget, grown};
+use crate::memory::{Charge, MemoryBudget};
 use crate::options::CsvOptions;
 
 /// The records of a csv input, one at a time.
@@ -262,17 +262,9 @@ impl<R: Read> Tokenizer<R> {
     /// Ends the current field, which starts at the physical line `line`,
     /// within the Memory Budget.
     fn end_field(&mut self, line: u64, budget: &mut MemoryBudget) -> Result<()> {
-        let capacity = grown(self.ends.capacity(), self.ends.len().saturating_add(1));
-        if capacity > self.ends.capacity() {
-            let more = capacity - self.ends.capacity();
-            let added = self
-                .ends_charge
-                .add(budget, more.saturating_mul(size_of::<(usize, u64)>()));
-            added.map_err(|error| self.at_field(error))?;
-            self.ends.reserve_exact(capacity - self.ends.len());
-        }
-        self.ends.push((self.text.len(), line));
-        Ok(())
+        let end = (self.text.len(), line);
+        let pushed = self.ends_charge.push(&mut self.ends, end, budget);
+        pushed.map_err(|error| self.at_field(error))
     }
 
     /// The [`ErrorKind::Corrupt`] of an enclosure opened at the physical
