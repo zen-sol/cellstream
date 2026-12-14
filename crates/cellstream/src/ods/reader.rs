@@ -12,7 +12,9 @@ use super::columns::{ColumnStyles, Written};
 use super::meta::{LAYOUT, META};
 use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
-use super::{CONTENT, ENTRY_ESTIMATE, MANIFEST_NS, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
+use super::{
+    CONTENT, ENTRY_ESTIMATE, MANIFEST_NS, MEDIA_TYPE, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt,
+};
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
@@ -588,10 +590,7 @@ const MANIFEST: &str = "META-INF/manifest.xml";
 /// The mimetypes of the documents read as ods (spec §9.3, Q2): a
 /// spreadsheet and a spreadsheet template (ODF 1.4 Part 2 §3.3, Part 3
 /// Appendix C).
-const MIMETYPES: [&str; 2] = [
-    "application/vnd.oasis.opendocument.spreadsheet",
-    "application/vnd.oasis.opendocument.spreadsheet-template",
-];
+const MIMETYPES: [&str; 2] = [MEDIA_TYPE, concat!(media_type!(), "-template")];
 
 /// Checks that the `mimetype` file of the package (ODF 1.4 Part 2 §3.3)
 /// names a spreadsheet.

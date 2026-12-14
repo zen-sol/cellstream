@@ -32,8 +32,6 @@ use crate::{
     Location, Result, Style, StyleFidelity, StyleId, Value, WriteOptions,
 };
 
-/// The media type of an ods (ODF 1.4 Part 2 §3.3, Part 3 Appendix C).
-const MEDIA_TYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
 /// The XML declaration of every part (spec §9.3).
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 /// The row of a table without rows.
@@ -54,7 +52,9 @@ const DEFAULT_STYLE_ESTIMATE: usize = 64;
 const MANIFEST: &str = concat!(
     " manifest:version=\"1.4\">",
     "<manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.4\"",
-    " manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/>",
+    " manifest:media-type=\"",
+    media_type!(),
+    "\"/>",
     "<manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/>",
     "<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>",
 );
@@ -762,7 +762,7 @@ impl<W: Write> Writer<W> {
             .and_then(|len| body.seek(SeekFrom::Start(0)).map(|_| len))
             .map_err(|source| Error::io("cannot read the temporary file of content.xml", source))?;
         let mut zip = ZipArchive::new(BufWriter::new(self.sink));
-        zip.add_stored_entry("mimetype", MEDIA_TYPE.as_bytes())?;
+        zip.add_stored_entry("mimetype", super::MEDIA_TYPE.as_bytes())?;
         zip.start_entry("META-INF/manifest.xml")?;
         zip.write(DECLARATION.as_bytes())?;
         let root = format!(
@@ -894,9 +894,14 @@ impl DefaultKind {
         }
     }
 
-    /// Its default data style `N-suffix`.
+    /// The name `N-suffix` of its default data style.
+    fn data_style_name(self) -> String {
+        format!("N-{}", self.suffix())
+    }
+
+    /// Its default data style, named [`data_style_name`](Self::data_style_name).
     fn data_style(self) -> String {
-        let name = format!("N-{}", self.suffix());
+        let name = self.data_style_name();
         match self {
             Self::Date => default_style(DateKind::Date, &name),
             Self::DateTime => default_style(DateKind::DateTime, &name),
@@ -985,7 +990,7 @@ fn automatic_styles(
         push_style(name, style.data_style.as_deref());
     }
     for &name in defaults {
-        let data_style = name.kind.map(|kind| format!("N-{}", kind.suffix()));
+        let data_style = name.kind.map(DefaultKind::data_style_name);
         push_style(name, data_style.as_deref());
     }
     for (index, &px) in columns.iter().enumerate() {
