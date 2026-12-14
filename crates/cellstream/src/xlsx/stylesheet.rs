@@ -18,7 +18,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
 use crate::style::difference;
-use crate::xml_reader::{Element, XmlEvent, XmlReader};
+use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::ZipSource;
 use crate::{
     Border, BorderStyle, Color, Error, HAlign, Location, Result, Style, Underline, VAlign,
@@ -410,7 +410,9 @@ fn parse_stylesheet<B: BufRead>(
                         {
                             *slot = match style.as_deref() {
                                 None | Some("none") => None,
-                                Some(name) => Some((border_style(name), ColorSpec::default())),
+                                Some(name) => {
+                                    Some((value_of(&BORDER_STYLES, name), ColorSpec::default()))
+                                }
                             };
                         }
                     }
@@ -540,26 +542,17 @@ impl XfSpec {
     fn read_child(&mut self, element: &Element<'_>, part: &str) -> Result<()> {
         if element.is(MAIN_NS, "alignment") {
             if let Some(name) = element.attribute(None, "horizontal")? {
-                self.h_align = h_align(&name);
+                self.h_align = value_of(&H_ALIGNS, &name);
             }
             if let Some(name) = element.attribute(None, "vertical")? {
-                self.v_align = v_align(&name);
+                self.v_align = value_of(&V_ALIGNS, &name);
             }
             self.wrap_text = flag(element, "wrapText", part)?.unwrap_or(false);
             self.shrink_to_fit = flag(element, "shrinkToFit", part)?.unwrap_or(false);
-            // [ECMA-376-1] §18.8.1: 0 to 90 up, 91 to 180 down, 255
-            // vertical text.
-            match number::<u32>(element, "textRotation", part)? {
-                None => {}
-                Some(255) => {
-                    self.vertical_text = true;
-                    self.rotation = Some(0);
-                }
-                Some(up @ 0..=90) => self.rotation = i16::try_from(up).ok(),
-                Some(down @ 91..=180) => {
-                    self.rotation = i16::try_from(down).ok().map(|down| 90 - down);
-                }
-                Some(_) => self.rotation = None,
+            if let Some(value) = number(element, "textRotation", part)? {
+                let vertical;
+                (self.rotation, vertical) = rotation(value);
+                self.vertical_text |= vertical;
             }
         } else if element.is(MAIN_NS, "protection") {
             self.locked = flag(element, "locked", part)?.unwrap_or(true);
@@ -697,52 +690,87 @@ fn strings_len(xf: &XfSpec, lists: &Lists) -> usize {
     name.saturating_add(format)
 }
 
-/// [ECMA-376-1] §18.18.3 `ST_BorderStyle`; none for an unknown name.
-fn border_style(name: &str) -> Option<BorderStyle> {
-    Some(match name {
-        "thin" => BorderStyle::Thin,
-        "medium" => BorderStyle::Medium,
-        "dashed" => BorderStyle::Dashed,
-        "dotted" => BorderStyle::Dotted,
-        "thick" => BorderStyle::Thick,
-        "double" => BorderStyle::Double,
-        "hair" => BorderStyle::Hair,
-        "mediumDashed" => BorderStyle::MediumDashed,
-        "dashDot" => BorderStyle::DashDot,
-        "mediumDashDot" => BorderStyle::MediumDashDot,
-        "dashDotDot" => BorderStyle::DashDotDot,
-        "mediumDashDotDot" => BorderStyle::MediumDashDotDot,
-        "slantDashDot" => BorderStyle::SlantDashDot,
-        _ => return None,
-    })
+/// [ECMA-376-1] §18.18.3 `ST_BorderStyle`, without `none`.
+pub(super) const BORDER_STYLES: [(BorderStyle, &str); 13] = [
+    (BorderStyle::Thin, "thin"),
+    (BorderStyle::Medium, "medium"),
+    (BorderStyle::Dashed, "dashed"),
+    (BorderStyle::Dotted, "dotted"),
+    (BorderStyle::Thick, "thick"),
+    (BorderStyle::Double, "double"),
+    (BorderStyle::Hair, "hair"),
+    (BorderStyle::MediumDashed, "mediumDashed"),
+    (BorderStyle::DashDot, "dashDot"),
+    (BorderStyle::MediumDashDot, "mediumDashDot"),
+    (BorderStyle::DashDotDot, "dashDotDot"),
+    (BorderStyle::MediumDashDotDot, "mediumDashDotDot"),
+    (BorderStyle::SlantDashDot, "slantDashDot"),
+];
+
+/// [ECMA-376-1] §18.18.40 `ST_HorizontalAlignment`.
+pub(super) const H_ALIGNS: [(HAlign, &str); 8] = [
+    (HAlign::General, "general"),
+    (HAlign::Left, "left"),
+    (HAlign::Center, "center"),
+    (HAlign::Right, "right"),
+    (HAlign::Fill, "fill"),
+    (HAlign::Justify, "justify"),
+    (HAlign::CenterContinuous, "centerContinuous"),
+    (HAlign::Distributed, "distributed"),
+];
+
+/// [ECMA-376-1] §18.18.88 `ST_VerticalAlignment`.
+pub(super) const V_ALIGNS: [(VAlign, &str); 5] = [
+    (VAlign::Top, "top"),
+    (VAlign::Center, "center"),
+    (VAlign::Bottom, "bottom"),
+    (VAlign::Justify, "justify"),
+    (VAlign::Distributed, "distributed"),
+];
+
+/// The value of `name` in `table`; none for an unknown name.
+fn value_of<T: Copy>(table: &[(T, &str)], name: &str) -> Option<T> {
+    table
+        .iter()
+        .find(|(_, entry)| *entry == name)
+        .map(|&(value, _)| value)
 }
 
-/// [ECMA-376-1] §18.18.40 `ST_HorizontalAlignment`; none for an unknown
-/// name.
-fn h_align(name: &str) -> Option<HAlign> {
-    Some(match name {
-        "general" => HAlign::General,
-        "left" => HAlign::Left,
-        "center" => HAlign::Center,
-        "right" => HAlign::Right,
-        "fill" => HAlign::Fill,
-        "justify" => HAlign::Justify,
-        "centerContinuous" => HAlign::CenterContinuous,
-        "distributed" => HAlign::Distributed,
-        _ => return None,
-    })
+/// The name of `value` in `table`; the first name if it is not there (a new
+/// variant goes in the table: this is not an exhaustive match).
+pub(super) fn name_of<T: Copy + PartialEq>(table: &[(T, &'static str)], value: T) -> &'static str {
+    table
+        .iter()
+        .find(|(entry, _)| *entry == value)
+        .or_else(|| table.first())
+        .map_or("", |&(_, name)| name)
 }
 
-/// [ECMA-376-1] §18.18.88 `ST_VerticalAlignment`; none for an unknown name.
-fn v_align(name: &str) -> Option<VAlign> {
-    Some(match name {
-        "top" => VAlign::Top,
-        "center" => VAlign::Center,
-        "bottom" => VAlign::Bottom,
-        "justify" => VAlign::Justify,
-        "distributed" => VAlign::Distributed,
-        _ => return None,
-    })
+/// [ECMA-376-1] §18.8.1 `textRotation` as the rotation and the vertical
+/// text: 0 to 90 up, 91 to 180 down, 255 vertical; any other value has no
+/// rotation.
+fn rotation(text_rotation: u32) -> (Option<i16>, bool) {
+    match text_rotation {
+        255 => (Some(0), true),
+        up @ 0..=90 => (i16::try_from(up).ok(), false),
+        down @ 91..=180 => (i16::try_from(down).ok().map(|down| 90 - down), false),
+        _ => (None, false),
+    }
+}
+
+/// `textRotation` of a Style, the inverse of [`rotation`]: 0 to 90 as they
+/// are, -1 to -90 as 91 to 180, vertical text as 255 (spec §9.1).
+pub(super) fn text_rotation(style: &Style) -> u8 {
+    if style.vertical_text == Some(true) {
+        return 255;
+    }
+    let rotation = style.rotation.unwrap_or(0);
+    let value = if rotation >= 0 {
+        rotation
+    } else {
+        90 - rotation
+    };
+    u8::try_from(value).unwrap_or(0)
 }
 
 /// The colour of `ARGB` or `RGB` hexadecimal digits ([ECMA-376-1]
@@ -784,13 +812,10 @@ fn number<T: std::str::FromStr>(
 ///
 /// [`ErrorKind::Corrupt`] for a value that is not a boolean.
 fn flag(element: &Element<'_>, name: &str, part: &str) -> Result<Option<bool>> {
-    match element.attribute(None, name)?.as_deref().map(str::trim) {
+    match element.attribute(None, name)? {
         None => Ok(None),
-        Some("1" | "true") => Ok(Some(true)),
-        Some("0" | "false") => Ok(Some(false)),
-        Some(other) => Err(corrupt(
-            part,
-            &format!("{name} is {other:?}, not a boolean"),
-        )),
+        Some(text) => xsd_boolean(&text)
+            .map(Some)
+            .ok_or_else(|| corrupt(part, &format!("{name} is {text:?}, not a boolean"))),
     }
 }

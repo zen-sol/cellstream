@@ -16,7 +16,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer, Shift};
 use crate::serial::{DateKind, DateSystem, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, serial_value};
-use crate::xml_reader::{Element, XmlEvent, XmlReader};
+use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
     CellRange, ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
@@ -717,11 +717,10 @@ fn finish_cell<R: Read + Seek>(
                 None => Value::Number(number),
             }
         }
-        "b" => match text.trim() {
-            "1" | "true" => Value::Bool(true),
-            "0" | "false" => Value::Bool(false),
-            other => return Err(at(&format!("the boolean {other:?} cannot be read"))),
-        },
+        "b" => Value::Bool(
+            xsd_boolean(text)
+                .ok_or_else(|| at(&format!("the boolean {:?} cannot be read", text.trim())))?,
+        ),
         // Spec §9.1: a new Error Value is a Rich Value, `<v>` a fallback.
         "e" => Value::Error(error_value(state, text, place_of, strings, budget)?),
         "d" => iso_value(text.trim())
@@ -844,10 +843,10 @@ fn col_range(element: &Element<'_>, at: &Location) -> Result<Option<WidthRange>>
     if min > max {
         return Ok(None);
     }
-    let hidden = match element.attribute(None, "hidden")?.as_deref().map(str::trim) {
-        None | Some("0" | "false") => false,
-        Some("1" | "true") => true,
-        Some(other) => return Err(fail(&format!("hidden is {other:?}, not a boolean"))),
+    let hidden = match element.attribute(None, "hidden")? {
+        None => false,
+        Some(text) => xsd_boolean(&text)
+            .ok_or_else(|| fail(&format!("hidden is {:?}, not a boolean", text.trim())))?,
     };
     let width = match element.attribute(None, "width")? {
         None => None,

@@ -618,7 +618,10 @@ impl<W: Write> Writer<W> {
                 "xl/_rels/workbook.xml.rels",
                 package::workbook_relationships(sheets, &extra),
             ),
-            ("_rels/.rels", package::package_relationships(core)),
+            (
+                package::PACKAGE_RELATIONSHIPS,
+                package::package_relationships(core),
+            ),
             (
                 "[Content_Types].xml",
                 package::content_types(sheets, &extra, core),
@@ -629,7 +632,7 @@ impl<W: Write> Writer<W> {
             self.zip.write(xml.as_bytes())?;
             // Spec §9.1: core.xml, if any, before the package relationships.
             if core && name == "xl/_rels/workbook.xml.rels" {
-                self.zip.start_entry(package::CORE)?;
+                self.zip.start_entry(package::CORE_PART)?;
                 let xml = core::CORE.xml(&self.properties, package::DECLARATION);
                 self.zip.write(xml.as_bytes())?;
             }

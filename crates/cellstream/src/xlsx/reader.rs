@@ -8,7 +8,11 @@ use std::marker::PhantomData;
 
 use super::core::CORE;
 use super::corrupt;
-use super::package::{MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS};
+use super::package::{
+    CORE_PART, CORE_PROPERTIES_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL,
+    PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL,
+    RICH_VALUES_REL, SHARED_STRINGS_REL, STRICT, STYLES_REL, THEME_REL, WORKSHEET_REL,
+};
 use super::rich_values::{RichErrors, RichParts};
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
@@ -19,7 +23,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
-use crate::xml_reader::{XmlEvent, XmlReader};
+use crate::xml_reader::{XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::ZipSource;
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Format, Location, ReadOptions,
@@ -28,41 +32,6 @@ use crate::{
 
 /// The Style of a Cell without format, for an id that names no Style.
 static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
-
-/// The package Relationships part ([ECMA-376-2] §6.5.2.2).
-const PACKAGE_RELATIONSHIPS: &str = "_rels/.rels";
-/// The relationship to the Workbook part ([ECMA-376-1] §12.3.23), Transitional.
-const OFFICE_DOCUMENT: &str =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
-/// The relationship to a Worksheet part ([ECMA-376-1] §12.3.24), Transitional.
-const WORKSHEET: &str =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
-/// The relationship to the Core Properties part ([ECMA-376-2] §8.2,
-/// Annex E).
-const CORE_PROPERTIES: &str =
-    "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
-/// Where Excel writes the Core Properties part (spec §5.6).
-const CORE_PART: &str = "docProps/core.xml";
-/// The relationship to the Styles part ([ECMA-376-1] §12.3.20), Transitional.
-const STYLES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles";
-/// The relationship to the Shared Strings Table part ([ECMA-376-1]
-/// §12.3.15), Transitional.
-const SHARED_STRINGS: &str =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings";
-/// The relationship to the Theme part ([ECMA-376-1] §14.2.7), Transitional.
-const THEME: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme";
-/// The relationship to the Metadata part ([ECMA-376-1] §12.3.10), which
-/// Excel writes from the Workbook part (`rich-errors.xlsx`, spec §9.1).
-const METADATA: &str =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata";
-/// The relationships to the Rich Value Data and Structure parts ([MS-XLSX]
-/// 2.1.10, 2.1.11), from the Workbook part as Excel writes them.
-const RICH_VALUES: &str = "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValue";
-const RICH_STRUCTURES: &str =
-    "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValueStructure";
-/// The start of every namespace and relationship type of Strict
-/// ([ECMA-376-1] §12.3.23), which the v1 does not read (spec §9.1).
-const STRICT: &str = "http://purl.oclc.org/ooxml/";
 
 /// Streaming Read of an xlsx Workbook, one Sheet at a time.
 ///
@@ -166,7 +135,7 @@ impl<R: Read + Seek> Reader<R> {
         let workbook = package.office_document();
         // Spec §5.6: without the relationship, where Excel writes the part.
         let core_part = package
-            .target_of(CORE_PROPERTIES)
+            .target_of(CORE_PROPERTIES_REL)
             .unwrap_or_else(|| CORE_PART.to_owned());
         package.release(&mut budget);
         let workbook = workbook?;
@@ -182,13 +151,13 @@ impl<R: Read + Seek> Reader<R> {
             &mut budget,
         )?;
         let read = read_workbook(&mut zip, &workbook, &relationships, &mut budget);
-        let styles_part = relationships.target_of(STYLES);
-        let theme_part = relationships.target_of(THEME);
-        let strings_part = relationships.target_of(SHARED_STRINGS);
+        let styles_part = relationships.target_of(STYLES_REL);
+        let theme_part = relationships.target_of(THEME_REL);
+        let strings_part = relationships.target_of(SHARED_STRINGS_REL);
         let rich_parts = RichParts {
-            metadata: relationships.target_of(METADATA),
-            values: relationships.target_of(RICH_VALUES),
-            structures: relationships.target_of(RICH_STRUCTURES),
+            metadata: relationships.target_of(METADATA_REL),
+            values: relationships.target_of(RICH_VALUES_REL),
+            structures: relationships.target_of(RICH_STRUCTURES_REL),
         };
         relationships.release(&mut budget);
         let WorkbookPart {
@@ -557,7 +526,7 @@ impl Relationships {
     /// [`ErrorKind::UnsupportedFormat`] for Strict, [`ErrorKind::Corrupt`]
     /// if the relationship is missing.
     fn office_document(&self) -> Result<String> {
-        if let Some(relationship) = self.list.iter().find(|r| r.kind == OFFICE_DOCUMENT) {
+        if let Some(relationship) = self.list.iter().find(|r| r.kind == OFFICE_DOCUMENT_REL) {
             return relationship.target.clone().ok_or_else(|| {
                 corrupt(
                     PACKAGE_RELATIONSHIPS,
@@ -648,16 +617,12 @@ fn parse_workbook<B: std::io::BufRead>(
                     2 if element.is(MAIN_NS, "workbookPr") => {
                         // [ECMA-376-1] §18.2.28 date1904, an xsd:boolean.
                         if let Some(value) = element.attribute(None, "date1904")? {
-                            workbook.date1904 = match value.trim() {
-                                "true" | "1" => true,
-                                "false" | "0" => false,
-                                other => {
-                                    return Err(corrupt(
-                                        part,
-                                        &format!("date1904 is {other:?}, not a boolean"),
-                                    ));
-                                }
-                            };
+                            workbook.date1904 = xsd_boolean(&value).ok_or_else(|| {
+                                corrupt(
+                                    part,
+                                    &format!("date1904 is {:?}, not a boolean", value.trim()),
+                                )
+                            })?;
                         }
                         None
                     }
@@ -682,7 +647,7 @@ fn parse_workbook<B: std::io::BufRead>(
                             .attribute(Some(RELATIONSHIPS_NS), "id")?
                             .and_then(|id| relationships.get(&id));
                         match relationship {
-                            Some(relationship) if relationship.kind != WORKSHEET => None,
+                            Some(relationship) if relationship.kind != WORKSHEET_REL => None,
                             _ => Some((
                                 decode_xstring(&name).into_owned(),
                                 visibility,
@@ -723,7 +688,7 @@ fn parse_workbook<B: std::io::BufRead>(
 
 /// Whether `element`, the root of the Workbook part, is a Strict workbook.
 fn is_strict_workbook(element: &crate::xml_reader::Element<'_>) -> bool {
-    element.is("http://purl.oclc.org/ooxml/spreadsheetml/main", "workbook")
+    element.is(&format!("{STRICT}spreadsheetml/main"), "workbook")
 }
 
 /// The name of the Relationships part of the part `source` ([ECMA-376-2]
