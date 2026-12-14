@@ -284,7 +284,8 @@ mod tests {
         properties(style, StyleFidelity::Approximate).unwrap()
     }
 
-    // As Excel writes a bold font in `styles.ods` (ce3), Western only.
+    // ODF 1.4 Part 3 §16.29.29, §20.193: as Excel writes a bold font in
+    // `styles.ods` (ce3), Western only.
     #[test]
     fn bold_font_is_a_text_property() {
         let mut style = Style::default();
@@ -295,7 +296,7 @@ mod tests {
         );
     }
 
-    // `styles.ods` of Excel, ce2 and ce4–ce8.
+    // ODF 1.4 Part 3 §16.29.29: `styles.ods` of Excel, ce2 and ce4–ce8.
     #[test]
     fn font_attributes_are_text_properties() {
         let mut style = Style::default();
@@ -332,7 +333,8 @@ mod tests {
         bordered
     }
 
-    // `styles.ods` of Excel, ce13–ce21 and ce26.
+    // ODF 1.4 Part 3 §20.183, XSL §7.8.20: `styles.ods` of Excel,
+    // ce13–ce21 and ce26.
     #[test]
     fn borders_are_written_side_by_side() {
         for (style, line) in [
@@ -388,8 +390,8 @@ mod tests {
         }
     }
 
-    // `styles.ods` of Excel, ce9 and ce28–ce47, without the attributes
-    // that only repeat the defaults.
+    // ODF 1.4 Part 3 §17.18, §17.6: `styles.ods` of Excel, ce9 and
+    // ce28–ce47, without the attributes that only repeat the defaults.
     #[test]
     fn fill_alignment_and_protection_are_cell_properties() {
         let style = Style {
@@ -428,6 +430,7 @@ mod tests {
         );
     }
 
+    // ODF 1.4 Part 3 §20.223, §20.364, §20.342.
     #[test]
     fn horizontal_alignments() {
         for (align, cell, paragraph) in [
@@ -507,7 +510,7 @@ mod tests {
         }
     }
 
-    // `styles.ods` of Excel, ce41–ce45.
+    // ODF 1.4 Part 3 §20.347, §20.263: `styles.ods` of Excel, ce41–ce45.
     #[test]
     fn rotation_and_vertical_text() {
         for (rotation, angle) in [(0, "0"), (45, "45"), (-90, "270"), (-1, "359")] {
@@ -555,7 +558,8 @@ mod tests {
         }
     }
 
-    // `styles.ods` of Excel: a name with a space is quoted.
+    // ODF 1.4 Part 3 §16.23, §19.532, CSS 2 §15.3.2: `styles.ods` of
+    // Excel: a name with a space is quoted.
     #[test]
     fn font_faces_are_declared_as_excel_does() {
         assert_eq!(
@@ -576,7 +580,7 @@ mod tests {
         );
     }
 
-    // A false flag is the default: nothing to write.
+    // Spec §5.3: a false flag is the default: nothing to write.
     #[test]
     fn default_style_has_no_properties() {
         let mut style = Style::default();

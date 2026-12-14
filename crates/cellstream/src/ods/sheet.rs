@@ -5,7 +5,7 @@ use std::io::{BufReader, Read, Seek};
 
 use super::columns::{ColumnStyles, Width};
 use super::styles::CellStyles;
-use super::{CALCEXT_NS, CONTENT, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
+use super::{CALCEXT_NS, CONTENT, OF_NS, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::WidthRange;
@@ -25,9 +25,6 @@ const TABLE_DEPTH: usize = 4;
 
 /// The error of a present Cell past the grid (spec §9.0).
 const PAST_THE_GRID: &str = "a Cell is past the grid of 1,048,576 rows by 16,384 columns";
-
-/// The namespace of OpenFormula (ODF 1.4 Part 3 §19.646).
-const OF_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
 
 /// The reader of the rows of one Sheet.
 pub(super) struct SheetReader<R> {

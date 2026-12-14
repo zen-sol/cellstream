@@ -82,8 +82,8 @@ mod tests {
         }
     }
 
-    // A length beyond the points of an `f64` has none; in pixels it is
-    // infinite, for the caller to cap.
+    // ODF 1.4 Part 3 §18.3.19: a length beyond the points of an `f64` has
+    // none; in pixels it is infinite, for the caller to cap.
     #[test]
     fn lengths_too_long_have_no_points() {
         let length = Length::parse(&format!("{}in", "9".repeat(308))).unwrap();

@@ -1,14 +1,12 @@
 //! `meta.xml`, the metadata of the document (ODF 1.4 Part 3 §3.1.3.4,
 //! §4.3), for the Document Properties (spec §5.6, §9.3).
 
-use super::{OFFICE_NS, corrupt};
+use super::{META_NS, OFFICE_NS, corrupt};
 use crate::properties::Field;
 use crate::properties::xml::{DC_NS, Keywords, Layout};
 
 /// The part with the metadata (ODF 1.4 Part 3 §3.1.3.4).
 pub(super) const META: &str = "meta.xml";
-/// The namespaces of ODF 1.4 Part 3 §3.1.3, Table 1.
-const META_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:meta:1.0";
 
 /// `meta.xml` (spec §5.6, §9.3): §3.1.3.4 office:document-meta, §3.3
 /// office:meta, then the properties in the order of the fixture
