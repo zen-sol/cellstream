@@ -28,7 +28,7 @@ use crate::cited_sheets::CitedSheets;
 use crate::columns::{check_widths, runs};
 use crate::error::{Poison, column_name};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
-use crate::memory::{Charge, MemoryBudget, recycled};
+use crate::memory::{Charge, MemoryBudget, recycled, strings_bytes};
 use crate::merges::MergedRanges;
 use crate::number_format::{DATE_FORMAT, DATE_TIME_FORMAT, DURATION_FORMAT};
 use crate::number_text::number_text;
@@ -126,6 +126,8 @@ pub struct Writer<W: Write> {
     prepared: Vec<(u16, u32, Prepared<'static>)>,
     /// The capacity of `prepared` in the Memory Budget.
     prepared_charge: Charge,
+    /// The heap bytes of the Cells in `prepared`, given back with the row.
+    cells_charge: Charge,
     /// The Sheets that Formulas cite (spec §5.2).
     cited: CitedSheets,
     properties: DocumentProperties,
@@ -193,6 +195,7 @@ impl<W: Write> Writer<W> {
             row_reserved: 0,
             prepared: Vec::new(),
             prepared_charge: Charge::default(),
+            cells_charge: Charge::default(),
             cited: CitedSheets::default(),
             properties: options.properties,
             poisoned: Poison::default(),
@@ -357,7 +360,9 @@ impl<W: Write> Writer<W> {
         cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
         row_style: Option<StyleId>,
     ) -> Result<()> {
-        self.guard(|this| this.write_row(row, cells, row_style))
+        let result = self.guard(|this| this.write_row(row, cells, row_style));
+        self.cells_charge.clear(&mut self.budget);
+        result
     }
 
     fn write_row<'a>(
@@ -433,6 +438,9 @@ impl<W: Write> Writer<W> {
             if matches!(cell, Prepared::Empty) && xf == 0 {
                 continue;
             }
+            self.cells_charge
+                .add(&mut self.budget, cell.bytes())
+                .map_err(|e| e.with_location(at.clone()))?;
             self.prepared_charge
                 .push(&mut prepared, (column, xf, cell), &mut self.budget)
                 .map_err(|e| e.with_location(at))?;
@@ -680,6 +688,21 @@ enum Prepared<'a> {
     /// goes in `<v>` as `t="str"`, never in the Shared Strings Table, and may
     /// be empty (spec §9.1).
     Formula(String, Vec<String>, Box<Prepared<'a>>),
+}
+
+impl Prepared<'_> {
+    /// The heap bytes it holds, for the row buffer (spec §10).
+    fn bytes(&self) -> usize {
+        match self {
+            Prepared::Number(text) => text.capacity(),
+            Prepared::Formula(text, sheets, result) => text
+                .capacity()
+                .saturating_add(strings_bytes(sheets))
+                .saturating_add(size_of::<Prepared<'_>>())
+                .saturating_add(result.bytes()),
+            _ => 0,
+        }
+    }
 }
 
 /// The content of `input` as a `<c>` element and, for a date, its default

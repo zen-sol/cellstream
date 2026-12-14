@@ -107,6 +107,15 @@ pub(in crate::xls) struct Compiled {
     pub(in crate::xls) volatile: bool,
 }
 
+impl Compiled {
+    /// The heap bytes it holds, for the row buffer of the Writer (spec §10).
+    pub(in crate::xls) fn bytes(&self) -> usize {
+        self.rgce
+            .capacity()
+            .saturating_add(crate::memory::strings_bytes(&self.sheets))
+    }
+}
+
 /// Compiles `text`, a Formula in Canonical Formula Syntax. A reference to
 /// other Sheets gets the index of its `XTI` from `links`, which may grow
 /// even if the Formula is then refused.

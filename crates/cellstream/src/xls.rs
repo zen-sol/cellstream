@@ -116,6 +116,8 @@ pub struct Writer<W: Write> {
     prepared: Vec<PreparedCell<'static>>,
     /// The capacity of `prepared` in the Memory Budget.
     prepared_charge: Charge,
+    /// The heap bytes of the Formulas in `prepared`, given back with the row.
+    cells_charge: Charge,
     /// The Sheets, one after the other.
     body: BufWriter<TempFile>,
     sheets: Vec<SheetSummary>,
@@ -167,6 +169,7 @@ impl<W: Write> Writer<W> {
             cited: CitedSheets::default(),
             prepared: Vec::new(),
             prepared_charge: Charge::default(),
+            cells_charge: Charge::default(),
             body: BufWriter::new(temp_file(&dir)?),
             sheets: Vec::new(),
             current: None,
@@ -296,7 +299,9 @@ impl<W: Write> Writer<W> {
         cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
         row_style: Option<StyleId>,
     ) -> Result<()> {
-        self.guard(|this| this.write_row(row, cells, row_style))
+        let result = self.guard(|this| this.write_row(row, cells, row_style));
+        self.cells_charge.clear(&mut self.budget);
+        result
     }
 
     fn write_row<'a>(
@@ -388,6 +393,11 @@ impl<W: Write> Writer<W> {
                     }
                 }
                 XfLookup::Unknown => return Err(unknown_style().with_location(at)),
+            }
+            if let Prepared::Formula(compiled, _) = &cell {
+                self.cells_charge
+                    .add(&mut self.budget, compiled.bytes())
+                    .map_err(|e| e.with_location(at))?;
             }
             let cell = PreparedCell {
                 column,

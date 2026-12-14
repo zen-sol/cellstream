@@ -151,6 +151,53 @@ fn a_csv_row_past_the_budget_poisons_the_writer() {
     assert_eq!(writer.finish().unwrap_err().kind(), ErrorKind::Usage);
 }
 
+/// A Sheet name of 31 characters, 93 bytes in UTF-8.
+fn long_sheet() -> String {
+    "漢".repeat(31)
+}
+
+/// A Formula citing [`long_sheet`] 60 times, 13 KB of text and cited
+/// Sheets, within the 1,800 weighted bytes of xls.
+fn long_formula() -> String {
+    let argument = format!("'{0}:{0}'!A1", long_sheet());
+    format!("=SUM({})", vec![argument; 30].join(","))
+}
+
+// Spec §10: the row buffer of the xlsx, xls and ods Writers counts the
+// Formulas of its Cells and the Sheets they cite (#523 8.17 R60): a row of
+// 200 long Formulas, 2.6 MB, stops at the Cell beyond the smallest budget,
+// before the row is serialized.
+#[test]
+fn the_row_buffer_counts_the_formulas() {
+    let text = long_formula();
+    for format in [Format::Xlsx, Format::Xls, Format::Ods] {
+        let options = WriteOptions::default().memory_budget(SMALLEST);
+        let mut writer = Writer::create(Vec::new(), format, options).unwrap();
+        writer.start_sheet(&long_sheet(), &[]).unwrap();
+        let cells = (0..200).map(|c| (c, CellInput::new(1.0).with_formula(&text)));
+        let error = writer.add_row(0, cells, None).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded, "{format:?}");
+        assert!(error.location().column().is_some(), "{format:?}");
+    }
+}
+
+// Spec §10: the Formulas of a row are given back with it: ten rows of 20
+// long Formulas, 2.6 MB in all, fit in the smallest budget.
+#[test]
+fn the_formulas_of_a_row_are_given_back() {
+    let text = long_formula();
+    for format in [Format::Xlsx, Format::Xls, Format::Ods] {
+        let options = WriteOptions::default().memory_budget(SMALLEST);
+        let mut writer = Writer::create(Vec::new(), format, options).unwrap();
+        writer.start_sheet(&long_sheet(), &[]).unwrap();
+        for row in 0..10 {
+            let cells = (0..20).map(|c| (c, CellInput::new(1.0).with_formula(&text)));
+            writer.add_row(row, cells, None).unwrap();
+        }
+        writer.finish().unwrap();
+    }
+}
+
 // Spec §9.4 Q10, §10.1: the missing rows are empty records, written
 // without a buffer that grows with them: 600,000 missing rows, 1.2 MB of
 // line endings, fit in the smallest budget, also before the first row
