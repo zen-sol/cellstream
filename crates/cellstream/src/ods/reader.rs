@@ -1052,6 +1052,24 @@ mod tests {
         assert_sheet_list_counted(4, &rows(1), &rows(8_193));
     }
 
+    // Spec §10: the attributes of a Cell copied while its text and row are
+    // read count in the Memory Budget: the event, the copy and the row
+    // value of a 400 KB office:string-value (ODF 1.4 Part 3 §19.383) do
+    // not fit in the minimum budget.
+    #[test]
+    fn the_cell_attributes_count_in_the_memory_budget() {
+        let tables = format!(
+            r#"<table:table table:name="S"><table:table-row><table:table-cell office:value-type="string" office:string-value="{}"/></table:table-row></table:table>"#,
+            "s".repeat(400_000)
+        );
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
+        let mut reader = Reader::open(with_content("", &tables), options).unwrap();
+        reader.select_sheet(0).unwrap();
+        let error = reader.next_row().unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("content.xml"));
+    }
+
     // Spec §6: by index among the Sheets, or by name: exact first, then
     // regardless of case; no such Sheet is a usage error.
     #[test]
