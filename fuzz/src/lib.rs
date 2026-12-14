@@ -18,7 +18,7 @@ use cellstream::{MIN_MEMORY_BUDGET, Reader, Result};
 pub const BUDGET: usize = MIN_MEMORY_BUDGET;
 
 /// What a Reader may hold past its budget, for the structures outside it of
-/// spec §10.1; to review after the first campaign.
+/// spec §10.1; kept after the first campaign (#523, 8.16).
 const TOLERANCE: usize = 4 * 1024 * 1024;
 
 static LIVE: AtomicUsize = AtomicUsize::new(0);
