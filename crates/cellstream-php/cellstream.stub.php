@@ -493,9 +493,10 @@ final class SheetWriter
 /**
  * A Cell with its value, its Formula in Canonical Formula Syntax and its
  * Style. The constructor checks nothing, and keeps a Formula that is not
- * UTF-8: the Writer checks the Cell when it writes it. Read from a Workbook, `$hasFormula` is `true` with `$formula`
- * `null` for a Formula that cannot be translated. Writing a property throws an
- * `\Exception` and leaves it as it is.
+ * UTF-8: the Writer checks the Cell when it writes it. Read from a Workbook,
+ * `$hasFormula` is `true` with `$formula` `null` for a Formula that cannot be
+ * translated. Writing a property throws an `\Exception` and leaves it as it
+ * is.
  */
 final class Cell
 {
@@ -512,8 +513,8 @@ final class Cell
 /**
  * An error value of a Cell, such as `#DIV/0!`. The constructor does not check
  * the code: writing an unknown one, or one that is not UTF-8, throws
- * `InvalidValue`. Writing the property
- * throws an `\Exception` and leaves it as it is.
+ * `InvalidValue`. Writing the property throws an `\Exception` and leaves it
+ * as it is.
  */
 final class ErrorValue
 {
@@ -523,8 +524,8 @@ final class ErrorValue
 /**
  * The Document Properties of a Workbook: `null` is not set, the empty string
  * is set and empty. The constructor checks nothing, and keeps a string that is
- * not UTF-8: the Writer does in `create()`. A date stays the object passed in. Writing a property throws an
- * `\Exception` and leaves it as it is.
+ * not UTF-8: the Writer does in `create()`. A date stays the object passed
+ * in. Writing a property throws an `\Exception` and leaves it as it is.
  */
 final class DocumentProperties
 {
