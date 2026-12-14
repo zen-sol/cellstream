@@ -65,6 +65,9 @@ pub(super) struct SheetReader<R> {
     spans_charge: Charge,
     merges: Vec<CellRange>,
     merges_charge: Charge,
+    /// The attributes of the current Cell copied in its [`CellState`],
+    /// accounted in the budget until the Cell ends (spec §10).
+    cell_charge: Charge,
 }
 
 /// A Cell of the current row that spans more than one Cell (ODF 1.4 Part 3
@@ -350,6 +353,7 @@ impl<R: Read + Seek> SheetReader<R> {
             spans_charge: Charge::default(),
             merges: Vec::new(),
             merges_charge: Charge::default(),
+            cell_charge: Charge::default(),
         };
         let read = reader
             .skip_to(position, budget)
@@ -543,7 +547,10 @@ impl<R: Read + Seek> SheetReader<R> {
                         {
                             self.text.clear();
                             let at = self.next.at(Some(column));
-                            cell = Some(open_cell(&element, self.depth, column, styles, at)?);
+                            self.cell_charge.clear(budget);
+                            let place = (self.depth, column, at);
+                            let charge = &mut self.cell_charge;
+                            cell = Some(open_cell(&element, place, styles, charge, budget)?);
                         }
                     } else if element.is(TABLE_NS, "table-column") {
                         // Spec §5.4: the columns come before the rows.
@@ -570,6 +577,7 @@ impl<R: Read + Seek> SheetReader<R> {
                             && let Some(state) = cell.take()
                         {
                             self.finish_cell(&state, styles, row, budget)?;
+                            self.cell_charge.clear(budget);
                             column = state.run.end();
                         }
                     } else if row_depth == Some(depth) {
@@ -837,6 +845,7 @@ impl<R: Read + Seek> SheetReader<R> {
         self.spans = Vec::new();
         self.merges_charge.clear(budget);
         self.merges = Vec::new();
+        self.cell_charge.clear(budget);
     }
 }
 
@@ -1164,24 +1173,33 @@ fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<St
 }
 
 /// The Cell that `element`, a `table:table-cell` or a
-/// `table:covered-table-cell` at `depth`, opens at `column`, the place
-/// `at`.
+/// `table:covered-table-cell`, opens at `place`: its depth, its column and
+/// its place in the file. The attributes it copies are added to `charge`.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] for attributes that are not well formed, or a
-/// repetition or a span that is not a positive integer.
+/// repetition or a span that is not a positive integer;
+/// [`ErrorKind::MemoryBudgetExceeded`] if the copies do not fit.
 fn open_cell(
     element: &Element<'_>,
-    depth: usize,
-    column: u64,
+    (depth, column, at): (usize, u64, Location),
     styles: &CellStyles,
-    at: Location,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
 ) -> Result<CellState> {
-    let owned = |name: &str, namespace: &str| -> Result<Option<String>> {
-        Ok(element
+    let place = at.clone();
+    let mut copy = |text: &str| -> Result<String> {
+        charge
+            .add(budget, text.len())
+            .map_err(|error| error.with_location(place.clone()))?;
+        Ok(text.to_owned())
+    };
+    let mut owned = |name: &str, namespace: &str| -> Result<Option<String>> {
+        element
             .attribute(Some(namespace), name)?
-            .map(std::borrow::Cow::into_owned))
+            .map(|text| copy(&text))
+            .transpose()
     };
     let repeat = repeated(element, "number-columns-repeated", at.clone())?;
     // Spec §9.3 (Q10): a covered Cell spans nothing.
@@ -1191,29 +1209,39 @@ fn open_cell(
         None
     };
     // §19.730 table:style-name.
-    let style = owned("style-name", TABLE_NS)?.map(|name| styles.id(&name));
+    let style = element
+        .attribute(Some(TABLE_NS), "style-name")?
+        .map(|name| styles.id(&name));
+    let kind = owned("value-type", OFFICE_NS)?;
+    let value = owned("value", OFFICE_NS)?;
+    let boolean = owned("boolean-value", OFFICE_NS)?;
+    let string = owned("string-value", OFFICE_NS)?;
+    let date = owned("date-value", OFFICE_NS)?;
+    let time = owned("time-value", OFFICE_NS)?;
+    let formula = match element.attribute(Some(TABLE_NS), "formula")? {
+        Some(formula) => Some(match open_formula(element, &formula) {
+            Some(text) => CellFormula::Open(copy(text)?),
+            None => CellFormula::Other,
+        }),
+        None => None,
+    };
     Ok(CellState {
         depth,
         run: ColumnRun { column, repeat },
         span,
-        kind: owned("value-type", OFFICE_NS)?,
-        value: owned("value", OFFICE_NS)?,
-        boolean: owned("boolean-value", OFFICE_NS)?,
-        string: owned("string-value", OFFICE_NS)?,
-        date: owned("date-value", OFFICE_NS)?,
-        time: owned("time-value", OFFICE_NS)?,
+        kind,
+        value,
+        boolean,
+        string,
+        date,
+        time,
         // The calcext:value-type of LibreOffice, outside ODF (spec §9.3,
         // Q8).
         calc_error: element
             .attribute(Some(CALCEXT_NS), "value-type")?
             .is_some_and(|kind| kind == "error"),
         style,
-        formula: element
-            .attribute(Some(TABLE_NS), "formula")?
-            .map(|formula| match open_formula(element, &formula) {
-                Some(text) => CellFormula::Open(text.to_owned()),
-                None => CellFormula::Other,
-            }),
+        formula,
     })
 }
 
