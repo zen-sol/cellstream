@@ -802,6 +802,7 @@ fn small_integer(value: f64) -> Option<u16> {
 
 #[cfg(test)]
 pub(super) mod tests {
+    use super::super::tests::{DUMP, excel};
     use super::*;
 
     /// The Sheets of formula-probes.xls, with the `XTI` of its
@@ -838,19 +839,6 @@ pub(super) mod tests {
             Ok(compiled) => panic!("{text:?} should not compile, got {compiled:?}"),
             Err(error) => error,
         }
-    }
-
-    /// The `rgce` Excel wrote for probe `index` (from 0) of
-    /// formula-probes.xls, from its dump.
-    pub(in crate::xls::formula) fn excel(index: usize) -> Vec<u8> {
-        let dump = include_str!("../../../tests/files/excel/formula-probes-dump.txt");
-        let prefix = format!("F r{index} ");
-        let line = dump.lines().find(|line| line.starts_with(&prefix)).unwrap();
-        let hex = line
-            .split(' ')
-            .find_map(|field| field.strip_prefix("rgce="))
-            .unwrap();
-        crate::hex::bytes(hex).unwrap()
     }
 
     /// The probes of `Build-FormulaProbes` in make-fixtures.ps1 that the
@@ -1086,8 +1074,7 @@ pub(super) mod tests {
     // or departs from it for a reason of spec §9.2 (sub-part 3.7l).
     #[test]
     fn every_probe_of_the_dump_is_covered() {
-        let dump = include_str!("../../../tests/files/excel/formula-probes-dump.txt");
-        let count = dump.lines().filter(|line| line.starts_with("F r")).count();
+        let count = DUMP.lines().filter(|line| line.starts_with("F r")).count();
         let mut covered: Vec<usize> = PROBES
             .iter()
             .chain(DEPARTURES)

@@ -3,8 +3,8 @@
 //! order, to a Formula in Canonical Formula Syntax.
 
 use super::compiler::{COLUMNS, ROWS};
+use super::ftab;
 use super::ptg;
-use super::{FormulaMasters, MasterKind, exp, ftab};
 use crate::ErrorValue;
 use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, Operand,
@@ -20,6 +20,8 @@ use crate::{Error, ErrorKind};
 /// names of all its `BoundSheet8` and its links (spec §9.2).
 #[derive(Debug, Default)]
 pub(crate) struct FormulaContext {
+    /// The names of the Sheets of every `BoundSheet8`, chart and macro
+    /// Sheets too: an `XTI` counts them all.
     sheets: Vec<String>,
     links: LinkTable,
 }
@@ -30,60 +32,15 @@ impl FormulaContext {
     pub(in crate::xls) fn new(sheets: Vec<String>, links: LinkTable) -> Self {
         Self { sheets, links }
     }
-
-    /// The Formula of `rgce` and its `RgbExtra`, in the Cell at `row` and
-    /// `column` (0-based), in Canonical Formula Syntax, with its `=`; `None`
-    /// if it cannot be translated (spec §5.2). A lone [MS-XLS] 2.5.198.58
-    /// `PtgExp` gives the master of `shared` it points to: a shared Formula
-    /// read for this Cell, an array Formula in its top left Cell only;
-    /// without one, `None`.
-    pub(crate) fn formula(
-        &self,
-        rgce: &[u8],
-        rgb_extra: &[u8],
-        shared: &FormulaMasters,
-        row: u32,
-        column: u16,
-    ) -> Option<String> {
-        let workbook = Workbook {
-            sheets: &self.sheets,
-            links: &self.links,
-        };
-        let Some((master_row, master_column)) = exp(rgce) else {
-            return decompile(rgce, rgb_extra, &workbook, None);
-        };
-        let at = (u16::try_from(row).ok()?, column);
-        match shared.get(master_row, master_column)? {
-            (MasterKind::Shared, rgce, rgb_extra) => {
-                decompile(rgce, rgb_extra, &workbook, Some(at))
-            }
-            // Spec §5.2: the text of an array Formula is in its top left
-            // Cell; another Cell gets here only when read before its Array
-            // record (user decision 4.34).
-            (MasterKind::Array, rgce, rgb_extra) if at == (master_row, master_column) => {
-                decompile(rgce, rgb_extra, &workbook, None)
-            }
-            // A data table has no text (spec §5.2).
-            (MasterKind::Array | MasterKind::Table, ..) => None,
-        }
-    }
-}
-
-/// What a Formula of the Workbook can point to.
-pub(in crate::xls) struct Workbook<'a> {
-    /// The names of the Sheets of every `BoundSheet8`, chart and macro Sheets too:
-    /// an `XTI` counts them all.
-    pub(in crate::xls) sheets: &'a [String],
-    pub(in crate::xls) links: &'a LinkTable,
 }
 
 /// The Formula of `rgce` in Canonical Formula Syntax, with its `=`; `None`
 /// if it cannot be translated (spec §5.2): a Ptg unknown, cut short or out
 /// of place. A shared Formula is read for the Cell at `origin`.
-pub(in crate::xls) fn decompile(
+pub(super) fn decompile(
     rgce: &[u8],
     rgb_extra: &[u8],
-    workbook: &Workbook<'_>,
+    workbook: &FormulaContext,
     origin: Option<Origin>,
 ) -> Option<String> {
     let mut tokens = Tokens { rest: rgce };
@@ -126,7 +83,10 @@ pub(in crate::xls) fn decompile(
             ptg::UMINUS => stack.pop_item()?.prefix(PrefixOp::Minus)?,
             ptg::PERCENT => stack.pop()?.percent()?,
             ptg::PAREN => stack.pop()?.paren()?,
-            ptg::MISS_ARG => Item::missing(),
+            ptg::MISS_ARG => {
+                stack.items.push(None);
+                continue;
+            }
             // The PtgAttr tokens are four bytes long but PtgAttrChoose. Spaces
             // are not read back (spec §5.2, user decision 4.31); the jumps
             // of IF and CHOOSE come before their PtgFuncVar.
@@ -159,7 +119,7 @@ pub(in crate::xls) fn decompile(
                 // 2.5.198.104 `mem-area-expression`: a mem token adds
                 // nothing to the text; its expression follows it.
                 ptg::MEM_AREA => {
-                    tokens.skip(6)?;
+                    tokens.skip(MEM_LENGTH)?;
                     // 2.5.198.61 PtgExtraMem: `count`, then as many Ref8U.
                     let count = usize::from(u16::from_le_bytes(extra.bytes()?));
                     extra.skip(count * 8)?;
@@ -168,24 +128,24 @@ pub(in crate::xls) fn decompile(
                 // `err`, three unused bytes and `cce` for PtgMemErr; four
                 // unused bytes and `cce` for PtgMemNoMem.
                 ptg::MEM_ERR | ptg::MEM_NO_MEM => {
-                    tokens.skip(6)?;
+                    tokens.skip(MEM_LENGTH)?;
                     continue;
                 }
                 ptg::MEM_FUNC => {
-                    tokens.skip(2)?;
+                    tokens.skip(MEM_FUNC_LENGTH)?;
                     continue;
                 }
                 // 2.5.198.32 PtgArray: seven unused bytes, the values in
                 // the RgbExtra.
                 ptg::ARRAY => {
-                    tokens.skip(7)?;
+                    tokens.skip(ARRAY_LENGTH)?;
                     Item::new(operand(OperandKind::Array(extra.array()?)))
                 }
                 other => with_class(other, &mut tokens, &mut stack, workbook, origin)?,
             },
             _ => return None,
         };
-        stack.items.push(item);
+        stack.items.push(Some(item));
     }
     let expr = stack.pop().filter(|_| stack.items.is_empty())?.expr;
     // Spec §5.2: the parser must read each name back.
@@ -205,7 +165,7 @@ fn with_class(
     ptg: u8,
     tokens: &mut Tokens<'_>,
     stack: &mut Stack,
-    workbook: &Workbook<'_>,
+    workbook: &FormulaContext,
     origin: Option<Origin>,
 ) -> Option<Item> {
     Some(match ptg {
@@ -219,7 +179,7 @@ fn with_class(
         ptg::FUNC_VAR => {
             let [count] = tokens.bytes()?;
             let tab = u16::from_le_bytes(tokens.bytes()?);
-            if tab & 0x8000 != 0 {
+            if tab & CE_FUNC != 0 {
                 return None;
             }
             if tab == BY_NAME {
@@ -299,7 +259,7 @@ fn with_class(
     })
 }
 
-impl Workbook<'_> {
+impl FormulaContext {
     /// The Sheet prefix of the `XTI` `ixti`: one Sheet, or the first and
     /// the last, between apostrophes only where the parser needs them
     /// (spec §9.2, user decision 4.31). `None` for another Workbook, a
@@ -326,14 +286,15 @@ impl Workbook<'_> {
 /// The operands read and not yet used by an operator.
 #[derive(Default)]
 struct Stack {
-    items: Vec<Item>,
+    /// `None` for a [MS-XLS] 2.5.198.74 `PtgMissArg`.
+    items: Vec<Option<Item>>,
 }
 
 impl Stack {
     /// The last operand, its prefix operators still apart; `None` for a
     /// missing argument, which only a function takes.
     fn pop_item(&mut self) -> Option<Item> {
-        self.items.pop().filter(|item| !item.missing)
+        self.items.pop().flatten()
     }
 
     /// The last operand, its prefix operators in its expression.
@@ -348,7 +309,10 @@ impl Stack {
         let mut args = Vec::with_capacity(usize::from(count));
         let mut depth = 0;
         for item in self.items.drain(at..) {
-            let (argument, nested) = item.argument()?;
+            let (argument, nested) = match item {
+                Some(item) => item.argument()?,
+                None => (Argument::Empty(String::new()), 0),
+            };
             args.push(argument);
             depth = depth.max(nested);
         }
@@ -370,7 +334,11 @@ impl Stack {
     /// it (spec §5.2): a future function loses its prefix.
     fn call_by_name(&mut self, count: u8) -> Option<Item> {
         let at = self.items.len().checked_sub(usize::from(count))?;
-        let first = self.items.get(at).filter(|item| item.prefix.is_empty())?;
+        let first = self
+            .items
+            .get(at)?
+            .as_ref()
+            .filter(|item| item.prefix.is_empty())?;
         let Expr::Operand(Operand {
             kind:
                 OperandKind::Name(Name {
@@ -397,8 +365,6 @@ struct Item {
     expr: Expr,
     prefix: Vec<PrefixOp>,
     depth: u32,
-    /// A `PtgMissArg`.
-    missing: bool,
     /// A union outside parentheses, which needs them as an argument.
     bare_union: bool,
 }
@@ -409,16 +375,7 @@ impl Item {
             expr,
             prefix: Vec::new(),
             depth: 0,
-            missing: false,
             bare_union: false,
-        }
-    }
-
-    /// [MS-XLS] 2.5.198.74 `PtgMissArg`.
-    fn missing() -> Self {
-        Self {
-            missing: true,
-            ..Self::new(operand(OperandKind::Constant(Constant::Bool(false))))
         }
     }
 
@@ -445,9 +402,6 @@ impl Item {
     /// The operand as an argument with its nesting. The parser reads a `,`
     /// in an argument as its end: a union goes between parentheses.
     fn argument(self) -> Option<(Argument, u32)> {
-        if self.missing {
-            return Some((Argument::Empty(String::new()), 0));
-        }
         let mut item = self.folded();
         if item.bare_union {
             item = item.paren()?;
@@ -537,15 +491,15 @@ impl Tokens<'_> {
     /// `SerStr`, 2.5.198.113 `SerBool` or 2.5.198.114 `SerErr`.
     fn ser_ar(&mut self) -> Option<Constant> {
         Some(match self.u8()? {
-            0x01 => {
+            SER_NUM => {
                 let value = f64::from_le_bytes(self.bytes()?);
                 if !value.is_finite() {
                     return None;
                 }
                 Constant::Number(value)
             }
-            0x02 => Constant::Text(self.unicode_string()?),
-            0x04 => {
+            SER_STR => Constant::Text(self.unicode_string()?),
+            SER_BOOL => {
                 let [value, ..] = self.bytes::<8>()?;
                 Constant::Bool(match value {
                     0 => false,
@@ -553,7 +507,7 @@ impl Tokens<'_> {
                     _ => return None,
                 })
             }
-            0x10 => {
+            SER_ERR => {
                 let [code, ..] = self.bytes::<8>()?;
                 Constant::Error(error_value(code)?)
             }
@@ -781,6 +735,25 @@ fn moved(row: u16, column: u16, origin: Option<Origin>) -> (u16, u16) {
 
 /// The `iftab` of a function called by name ([MS-XLS] 2.5.198.17 Ftab).
 const BY_NAME: u16 = 0x00FF;
+/// `fCeFunc`, bit 15 of the `tab` of a 2.5.198.63 `PtgFuncVar`: a command
+/// of a macro sheet (Cetab).
+const CE_FUNC: u16 = 0x8000;
+
+/// The bytes after the first of 2.5.198.70 `PtgMemArea`, 2.5.198.71
+/// `PtgMemErr` and 2.5.198.73 `PtgMemNoMem`: four, then `cce`.
+const MEM_LENGTH: usize = 6;
+/// The bytes after the first of 2.5.198.72 `PtgMemFunc`: `cce`.
+const MEM_FUNC_LENGTH: usize = 2;
+/// The bytes after the first of 2.5.198.32 `PtgArray`, all unused.
+const ARRAY_LENGTH: usize = 7;
+
+/// The first byte of the [MS-XLS] 2.5.198.112 `SerAr` types:
+/// 2.5.198.116 `SerNum`, 2.5.198.117 `SerStr`, 2.5.198.113 `SerBool` and
+/// 2.5.198.114 `SerErr`.
+const SER_NUM: u8 = 0x01;
+const SER_STR: u8 = 0x02;
+const SER_BOOL: u8 = 0x04;
+const SER_ERR: u8 = 0x10;
 
 /// The defined name `text`, after the `sheet` of a local name if given.
 /// Whether the parser reads it back is checked at the end: a function
@@ -839,21 +812,13 @@ fn number(value: f64) -> Option<Item> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::compiler::tests::{DEPARTURES, PROBES, excel};
+    use super::super::compiler::tests::{DEPARTURES, PROBES};
+    use super::super::tests::{dumped, excel, extra};
     use super::*;
     use crate::MIN_MEMORY_BUDGET;
     use crate::xls::kind;
     use crate::xls::link_table::tests::{add_in_name, lbl, links_of};
     use crate::xls::link_table::{ADD_IN, SELF_REFERENCING};
-
-    const DUMP: &str = include_str!("../../../tests/files/excel/formula-probes-dump.txt");
-
-    /// The bytes of the line of the dump that starts with `name`.
-    fn dumped(name: &str) -> Vec<u8> {
-        let line = DUMP.lines().find(|line| line.starts_with(name)).unwrap();
-        let hex = line.split(' ').nth(1).unwrap();
-        crate::hex::bytes(hex).unwrap()
-    }
 
     /// The Sheets of formula-probes.xls, in the order of their `BoundSheet8`.
     fn probe_sheets() -> Vec<String> {
@@ -883,16 +848,8 @@ mod tests {
     /// `rgce` and its `RgbExtra` decompiled in the Workbook of
     /// formula-probes.xls.
     fn decompile_with(rgce: &[u8], rgb_extra: &[u8]) -> Option<String> {
-        let (sheets, links) = (probe_sheets(), probe_links());
-        super::decompile(
-            rgce,
-            rgb_extra,
-            &Workbook {
-                sheets: &sheets,
-                links: &links,
-            },
-            None,
-        )
+        let workbook = FormulaContext::new(probe_sheets(), probe_links());
+        super::decompile(rgce, rgb_extra, &workbook, None)
     }
 
     // [MS-XLS] 2.5.198.66 PtgInt.
@@ -1243,16 +1200,8 @@ mod tests {
     /// `rgce` of a shared Formula decompiled for the Cell at `row` and
     /// `column` (0-based) in the Workbook of formula-probes.xls.
     fn decompile_at(rgce: &[u8], row: u16, column: u16) -> Option<String> {
-        let (sheets, links) = (probe_sheets(), probe_links());
-        super::decompile(
-            rgce,
-            &[],
-            &Workbook {
-                sheets: &sheets,
-                links: &links,
-            },
-            Some((row, column)),
-        )
+        let workbook = FormulaContext::new(probe_sheets(), probe_links());
+        super::decompile(rgce, &[], &workbook, Some((row, column)))
     }
 
     // [MS-XLS] 2.5.198.88 PtgRefN and 2.5.198.31 PtgAreaN, of any class, in
@@ -1380,16 +1329,8 @@ mod tests {
             .map(|(kind, data)| (*kind, data.as_slice()))
             .collect();
         let links = links_of(&records, MIN_MEMORY_BUDGET).unwrap();
-        let sheets: Vec<String> = names.iter().map(|&name| name.to_owned()).collect();
-        super::decompile(
-            rgce,
-            &[],
-            &Workbook {
-                sheets: &sheets,
-                links: &links,
-            },
-            None,
-        )
+        let sheets = names.iter().map(|&name| name.to_owned()).collect();
+        super::decompile(rgce, &[], &FormulaContext::new(sheets, links), None)
     }
 
     /// A 3D token `ptg` of class value with `ixti`, then `rest`.
@@ -1756,17 +1697,6 @@ mod tests {
         assert_eq!(decompile(&tokens(&[&one, &choose[..8]])), None);
     }
 
-    /// The `RgbExtra` Excel wrote for probe `index`, from the dump.
-    fn extra(index: usize) -> Vec<u8> {
-        let prefix = format!("F r{index} ");
-        let line = DUMP.lines().find(|line| line.starts_with(&prefix)).unwrap();
-        let hex = line
-            .split(' ')
-            .find_map(|field| field.strip_prefix("extra="))
-            .unwrap();
-        crate::hex::bytes(hex).unwrap()
-    }
-
     /// A `PtgArray` of class array.
     const ARRAY: [u8; 8] = [0x60, 0, 0, 0, 0, 0, 0, 0];
 
@@ -1979,7 +1909,7 @@ mod tests {
         }
         row.push(3, Value::Number(1.0), StyleId::DEFAULT, None, &mut budget)
             .unwrap();
-        let shared = FormulaMasters::new(std::sync::Arc::new(context));
+        let shared = super::super::FormulaMasters::new(std::sync::Arc::new(context));
         let view = row.as_row_with(&shared);
         let formulas: Vec<(bool, Option<String>)> = view
             .cells()

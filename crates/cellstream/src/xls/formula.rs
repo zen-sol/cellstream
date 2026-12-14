@@ -7,6 +7,7 @@ mod compiler;
 pub(super) use compiler::{Compiled, compile};
 mod decompiler;
 pub(super) use decompiler::FormulaContext;
+use decompiler::decompile;
 #[rustfmt::skip]
 mod ftab;
 mod ptg;
@@ -34,22 +35,31 @@ pub(crate) fn fuzz_compile(text: &str, budget: &mut MemoryBudget) {
 pub(crate) fn fuzz_decompile(rgce: &[u8], rgb_extra: &[u8]) {
     // shortcut: no SupBook nor ExternSheet, so a Ptg with an XTI gives
     // None; build the links from records if the campaign asks for those paths.
-    let links = crate::xls::link_table::LinkTable::default();
-    let sheets = ["Sheet1".to_owned(), "Sheet2".to_owned()];
-    let workbook = decompiler::Workbook {
-        sheets: &sheets,
-        links: &links,
-    };
-    let _ = decompiler::decompile(rgce, rgb_extra, &workbook, None);
-    let _ = decompiler::decompile(rgce, rgb_extra, &workbook, Some((7, 3)));
+    let workbook = FormulaContext::new(
+        vec!["Sheet1".to_owned(), "Sheet2".to_owned()],
+        crate::xls::link_table::LinkTable::default(),
+    );
+    let _ = decompile(rgce, rgb_extra, &workbook, None);
+    let _ = decompile(rgce, rgb_extra, &workbook, Some((7, 3)));
 }
 
 /// Bytes accounted for a Formula master besides its Ptg tokens.
 const MASTER_ESTIMATE: usize = 64;
 
-/// The bytes accounted for a master holding `ptgs`.
-fn held(ptgs: &Vec<u8>) -> usize {
-    ptgs.capacity().saturating_add(MASTER_ESTIMATE)
+/// The master of a shared or array Formula, or of a data table.
+#[derive(Debug)]
+struct Master {
+    kind: MasterKind,
+    /// The `rgce`, then the `RgbExtra` from `extra` on.
+    ptgs: Vec<u8>,
+    extra: usize,
+}
+
+impl Master {
+    /// The bytes accounted for the master.
+    fn held(&self) -> usize {
+        self.ptgs.capacity().saturating_add(MASTER_ESTIMATE)
+    }
 }
 
 /// What a master holds.
@@ -71,17 +81,37 @@ pub(super) enum MasterKind {
 /// Formulas of the rows of the Sheet.
 #[derive(Debug)]
 pub(crate) struct FormulaMasters {
-    /// The kind of each master, and its `rgce` and `RgbExtra`, split at the
-    /// index.
-    masters: HashMap<(u16, u16), (MasterKind, Vec<u8>, usize)>,
+    masters: HashMap<(u16, u16), Master>,
     charge: Charge,
     /// What the Formulas of the Workbook point to, shared with the Reader.
     context: Arc<FormulaContext>,
 }
 
 impl Translate for FormulaMasters {
+    /// The Formula of `rgce` and its `RgbExtra`, in the Cell at `row` and
+    /// `column` (0-based), in Canonical Formula Syntax, with its `=`; `None`
+    /// if it cannot be translated (spec §5.2). A lone [MS-XLS] 2.5.198.58
+    /// `PtgExp` gives the master it points to: a shared Formula read for
+    /// this Cell, an array Formula in its top left Cell only; without one,
+    /// `None`.
     fn formula(&self, rgce: &[u8], rgb_extra: &[u8], row: u32, column: u16) -> Option<String> {
-        self.context.formula(rgce, rgb_extra, self, row, column)
+        let Some((master_row, master_column)) = exp(rgce) else {
+            return decompile(rgce, rgb_extra, &self.context, None);
+        };
+        let at = (u16::try_from(row).ok()?, column);
+        match self.get(master_row, master_column)? {
+            (MasterKind::Shared, rgce, rgb_extra) => {
+                decompile(rgce, rgb_extra, &self.context, Some(at))
+            }
+            // Spec §5.2: the text of an array Formula is in its top left
+            // Cell; another Cell gets here only when read before its Array
+            // record (user decision 4.34).
+            (MasterKind::Array, rgce, rgb_extra) if at == (master_row, master_column) => {
+                decompile(rgce, rgb_extra, &self.context, None)
+            }
+            // A data table has no text (spec §5.2).
+            (MasterKind::Array | MasterKind::Table, ..) => None,
+        }
     }
 }
 
@@ -110,9 +140,10 @@ impl FormulaMasters {
         extra: usize,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        self.charge.add(budget, held(&ptgs))?;
-        if let Some((_, replaced, _)) = self.masters.insert((row, column), (kind, ptgs, extra)) {
-            self.charge.give_back(budget, held(&replaced));
+        let master = Master { kind, ptgs, extra };
+        self.charge.add(budget, master.held())?;
+        if let Some(replaced) = self.masters.insert((row, column), master) {
+            self.charge.give_back(budget, replaced.held());
         }
         Ok(())
     }
@@ -120,9 +151,9 @@ impl FormulaMasters {
     /// The kind, the `rgce` and the `RgbExtra` of the master of the Cell at
     /// `row`, `column`.
     fn get(&self, row: u16, column: u16) -> Option<(MasterKind, &[u8], &[u8])> {
-        let (kind, ptgs, extra) = self.masters.get(&(row, column))?;
-        let (rgce, rgb_extra) = ptgs.split_at(*extra);
-        Some((*kind, rgce, rgb_extra))
+        let master = self.masters.get(&(row, column))?;
+        let (rgce, rgb_extra) = master.ptgs.split_at(master.extra);
+        Some((master.kind, rgce, rgb_extra))
     }
 
     /// Whether `rgce`, the Ptg tokens of the Cell at `row`, `column`, give
@@ -259,6 +290,40 @@ impl Function {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The dump of formula-probes.xls that make-fixtures.ps1 writes.
+    pub(in crate::xls::formula) const DUMP: &str =
+        include_str!("../../tests/files/excel/formula-probes-dump.txt");
+
+    /// The bytes of the line of the dump that starts with `name`, its
+    /// second field.
+    pub(in crate::xls::formula) fn dumped(name: &str) -> Vec<u8> {
+        let line = DUMP.lines().find(|line| line.starts_with(name)).unwrap();
+        let hex = line.split(' ').nth(1).unwrap();
+        crate::hex::bytes(hex).unwrap()
+    }
+
+    /// The field `field` (`rgce` or `extra`) Excel wrote for probe `index`
+    /// (from 0) of formula-probes.xls, from its dump.
+    fn probe(index: usize, field: &str) -> Vec<u8> {
+        let prefix = format!("F r{index} ");
+        let line = DUMP.lines().find(|line| line.starts_with(&prefix)).unwrap();
+        let hex = line
+            .split(' ')
+            .find_map(|field_hex| field_hex.strip_prefix(field)?.strip_prefix('='))
+            .unwrap();
+        crate::hex::bytes(hex).unwrap()
+    }
+
+    /// The `rgce` Excel wrote for probe `index` (from 0).
+    pub(in crate::xls::formula) fn excel(index: usize) -> Vec<u8> {
+        probe(index, "rgce")
+    }
+
+    /// The `RgbExtra` Excel wrote for probe `index` (from 0).
+    pub(in crate::xls::formula) fn extra(index: usize) -> Vec<u8> {
+        probe(index, "extra")
+    }
 
     // [MS-XLS] 2.5.198.17, spec §9.2: the table of the compiler holds the
     // functions of Ftab defined in ECMA-376-1 §18.17.7, sorted by name.
