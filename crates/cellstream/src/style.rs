@@ -11,6 +11,7 @@ use crate::{Error, ErrorKind, Result};
 /// Font.fontName) and of xlsx ([MS-OI29500] 2.1.711, Part 1 §18.8.29): 31.
 pub(crate) const MAX_FONT_NAME: usize = 31;
 
+pub(crate) mod cell_formats;
 pub(crate) mod from_ods;
 pub(crate) mod ods;
 
