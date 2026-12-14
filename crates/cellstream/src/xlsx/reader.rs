@@ -63,8 +63,6 @@ const RICH_STRUCTURES: &str =
 /// The start of every namespace and relationship type of Strict
 /// ([ECMA-376-1] §12.3.23), which the v1 does not read (spec §9.1).
 const STRICT: &str = "http://purl.oclc.org/ooxml/";
-/// Bytes accounted for a relationship or a Sheet besides its strings.
-const ENTRY_ESTIMATE: usize = 64;
 
 /// Streaming Read of an xlsx Workbook, one Sheet at a time.
 ///
@@ -423,7 +421,10 @@ struct Relationships {
     /// The positions in `list`, sorted by id; equal ids keep the order of
     /// the file.
     by_id: Vec<usize>,
+    /// The strings and `by_id` in the budget.
     charge: Charge,
+    /// The capacity of `list` in the budget.
+    list_charge: Charge,
 }
 
 impl Relationships {
@@ -443,8 +444,17 @@ impl Relationships {
             list: Vec::new(),
             by_id: Vec::new(),
             charge: Charge::default(),
+            list_charge: Charge::default(),
         };
-        let read = relationships.fill(zip, part, source, budget);
+        let read = relationships
+            .fill(zip, part, source, budget)
+            .and_then(|()| {
+                let len = relationships.list.len();
+                relationships
+                    .charge
+                    .add(budget, len.saturating_mul(size_of::<usize>()))
+                    .map_err(|error| error.with_location(Location::default().with_part(part)))
+            });
         if let Err(error) = read {
             relationships.release(budget);
             return Err(error);
@@ -511,12 +521,11 @@ impl Relationships {
             if let Some(relationship) = found {
                 let len = relationship.id.len()
                     + relationship.kind.len()
-                    + relationship.target.as_ref().map_or(0, String::len)
-                    + ENTRY_ESTIMATE;
+                    + relationship.target.as_ref().map_or(0, String::len);
                 self.charge
                     .add(budget, len)
+                    .and_then(|()| self.list_charge.push(&mut self.list, relationship, budget))
                     .map_err(|error| error.with_location(Location::default().with_part(part)))?;
-                self.list.push(relationship);
             }
         }
     }
@@ -571,6 +580,7 @@ impl Relationships {
 
     fn release(mut self, budget: &mut MemoryBudget) {
         self.charge.clear(budget);
+        self.list_charge.clear(budget);
     }
 }
 
@@ -596,20 +606,22 @@ fn read_workbook<R: Read + Seek>(
         parts: Vec::new(),
         date1904: false,
     };
-    // The Sheets stay with the Reader: the charge is given back only if
-    // reading fails.
-    let mut charge = Charge::default();
+    // The Sheets stay with the Reader: the charges, of the strings and of
+    // the capacity of the two lists, are given back only if reading fails.
+    let mut charges = [Charge::default(), Charge::default(), Charge::default()];
     let read = parse_workbook(
         &mut xml,
         part,
         relationships,
         budget,
         &mut workbook,
-        &mut charge,
+        &mut charges,
     );
     xml.release(budget);
     if let Err(error) = read {
-        charge.clear(budget);
+        for charge in &mut charges {
+            charge.clear(budget);
+        }
         return Err(error);
     }
     Ok(workbook)
@@ -621,7 +633,7 @@ fn parse_workbook<B: std::io::BufRead>(
     relationships: &Relationships,
     budget: &mut MemoryBudget,
     workbook: &mut WorkbookPart,
-    charge: &mut Charge,
+    charges: &mut [Charge; 3],
 ) -> Result<()> {
     let mut depth = 0_usize;
     let mut in_sheets = false;
@@ -692,12 +704,19 @@ fn parse_workbook<B: std::io::BufRead>(
             XmlEvent::Text(_) | XmlEvent::Other => None,
         };
         if let Some((name, visibility, target)) = sheet {
-            let len = name.len() + target.as_ref().map_or(0, String::len) + ENTRY_ESTIMATE;
-            charge
+            let len = name.len() + target.as_ref().map_or(0, String::len);
+            let [strings, sheets, parts] = &mut *charges;
+            strings
                 .add(budget, len)
+                .and_then(|()| {
+                    sheets.push(
+                        &mut workbook.sheets,
+                        SheetInfo::new(name, visibility),
+                        budget,
+                    )
+                })
+                .and_then(|()| parts.push(&mut workbook.parts, target, budget))
                 .map_err(|error| error.with_location(Location::default().with_part(part)))?;
-            workbook.sheets.push(SheetInfo::new(name, visibility));
-            workbook.parts.push(target);
         }
     }
 }
@@ -1231,6 +1250,44 @@ mod tests {
         assert_eq!(error.location().part(), Some("xl/workbook.xml"));
     }
 
+    // Spec §10: the Sheets that stay with the Reader count their allocated
+    // capacity.
+    #[test]
+    fn the_sheets_count_their_capacity() {
+        let mut sheets = String::new();
+        for i in 0..1_025 {
+            let _ = write!(sheets, "<sheet name=\"s{i}\"/>");
+        }
+        let reader = Reader::open(package(&sheets, &[], &[]), ReadOptions::default()).unwrap();
+        let names: usize = reader.sheets.iter().map(|sheet| sheet.name().len()).sum();
+        let held = reader.sheets.capacity() * size_of::<SheetInfo>()
+            + reader.parts.capacity() * size_of::<Option<String>>()
+            + names;
+        assert!(
+            reader.budget.used() >= held,
+            "{} < {held}",
+            reader.budget.used()
+        );
+    }
+
+    // Spec §10: the relationships count their allocated capacity: 8.193
+    // fit at 64 bytes each, not at 72 with the capacity doubled.
+    #[test]
+    fn the_relationships_count_their_capacity() {
+        let mut relationships = vec![("rId1".to_owned(), "officeDocument", "xl/workbook.xml")];
+        relationships.extend((0..8_192).map(|i| (format!("r{i}"), "k:", "t")));
+        let relationships: Vec<(&str, &str, &str)> = relationships
+            .iter()
+            .map(|(id, kind, target)| (id.as_str(), *kind, *target))
+            .collect();
+        let error = tight_open_error(zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            ("_rels/.rels", rels(&relationships)),
+        ]));
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("_rels/.rels"));
+    }
+
     const THEME_XML: &str = "<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">\
         <a:themeElements><a:clrScheme name=\"Office\">\
         <a:dk1><a:sysClr val=\"windowText\" lastClr=\"000000\"/></a:dk1>\
@@ -1574,6 +1631,70 @@ mod tests {
         let error = Reader::open(source, options).err().unwrap();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("xl/styles.xml"));
+    }
+
+    /// A Workbook without Sheets whose `styles.xml` holds `inside`.
+    fn with_styles(inside: &str) -> Cursor<Vec<u8>> {
+        zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+            ),
+            ("xl/workbook.xml", workbook("<sheets/>")),
+            (
+                "xl/_rels/workbook.xml.rels",
+                rels(&[("rId1", "styles", "styles.xml")]),
+            ),
+            (
+                "xl/styles.xml",
+                format!("<styleSheet xmlns=\"{MAIN_NS}\">{inside}</styleSheet>"),
+            ),
+        ])
+    }
+
+    /// The error of opening `source` within the smallest Memory Budget.
+    fn tight_open_error(source: Cursor<Vec<u8>>) -> Error {
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
+        Reader::open(source, options).err().unwrap()
+    }
+
+    // Spec §9.1, §10: the borders of `styles.xml` count their allocated
+    // capacity: 5.000 fit at 96 bytes each, not at 160 with the capacity
+    // doubled.
+    #[test]
+    fn the_borders_count_their_capacity() {
+        let borders = format!("<borders>{}</borders>", "<border/>".repeat(5_000));
+        let error = tight_open_error(with_styles(&borders));
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("xl/styles.xml"));
+    }
+
+    // Spec §9.1, §10: the fonts of `styles.xml` count their names.
+    #[test]
+    fn the_fonts_count_their_names() {
+        let font = format!("<font><name val=\"{}\"/></font>", "n".repeat(200));
+        let error = tight_open_error(with_styles(&format!(
+            "<fonts>{}</fonts>",
+            font.repeat(4_000)
+        )));
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("xl/styles.xml"));
+    }
+
+    // Spec §9.1 ("Gli Style contano nel Memory Budget"), §10: the Styles
+    // that stay with the Reader count their allocated capacity.
+    #[test]
+    fn the_styles_count_their_capacity() {
+        let xfs = format!("<cellXfs>{}</cellXfs>", "<xf/>".repeat(2_049));
+        let reader = Reader::open(with_styles(&xfs), ReadOptions::default()).unwrap();
+        let held = reader.styles.capacity() * size_of::<Style>()
+            + reader.date_kinds.capacity() * size_of::<Option<crate::serial::DateKind>>();
+        assert!(
+            reader.budget.used() >= held,
+            "{} < {held}",
+            reader.budget.used()
+        );
     }
 
     // Spec §5.3.1, §10.1: of two numFmt with the same identifier the last
@@ -2241,6 +2362,17 @@ mod tests {
         values: Option<&str>,
         structures: Option<&str>,
     ) -> Vec<String> {
+        rich_values_with(data, metadata, values, structures, ReadOptions::default()).unwrap()
+    }
+
+    /// As [`rich_values_of`], read with `options`.
+    fn rich_values_with(
+        data: &str,
+        metadata: Option<&str>,
+        values: Option<&str>,
+        structures: Option<&str>,
+        options: ReadOptions,
+    ) -> Result<Vec<String>> {
         let mut relationships = vec![("rId1", "worksheet", "worksheets/sheet1.xml")];
         let mut parts = vec![
             ("[Content_Types].xml", "<Types/>".to_owned()),
@@ -2296,12 +2428,34 @@ mod tests {
             }
         }
         parts.push(("xl/_rels/workbook.xml.rels", rels(&relationships)));
-        let mut reader = crate::Reader::open(zip(&parts), ReadOptions::default()).unwrap();
-        reader.select_sheet(0).unwrap();
-        let row = reader.next_row().unwrap().unwrap();
-        row.cells()
+        let mut reader = crate::Reader::open(zip(&parts), options)?;
+        reader.select_sheet(0)?;
+        let row = reader.next_row()?.unwrap();
+        Ok(row
+            .cells()
             .map(|(_, cell)| format!("{:?}", cell.value()))
-            .collect()
+            .collect())
+    }
+
+    // Spec §9.1, §10: the tables of the Rich Values count their allocated
+    // capacity: 22.000 value blocks fit at 16 bytes each, not at 24 with
+    // the capacity doubled.
+    #[test]
+    fn the_rich_value_tables_count_their_capacity() {
+        let blocks = "<bk><rc t=\"1\" v=\"0\"/></bk>".repeat(22_000);
+        let metadata = format!(
+            "<metadataTypes><metadataType name=\"XLDAPR\"/></metadataTypes>\
+             <valueMetadata>{blocks}</valueMetadata>"
+        );
+        let error = rich_values_with(
+            "<row r=\"1\"><c t=\"e\" vm=\"1\"><v>#VALUE!</v></c></row>",
+            Some(&metadata),
+            Some(""),
+            Some(""),
+            ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
+        )
+        .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 
     /// Metadata with the types XLDAPR and XLRICHVALUE, `rich` blocks of
@@ -2976,6 +3130,29 @@ mod tests {
         let mut reader = worksheet("<sheetData/>").unwrap();
         assert!(reader.next_row().unwrap().is_none());
         assert_eq!(reader.merged_ranges().unwrap(), []);
+    }
+
+    // Spec §5.5, §10: the merged ranges count their allocated capacity:
+    // 65.537 fit at 12 bytes each, not with the capacity doubled.
+    #[test]
+    fn the_merged_ranges_count_their_capacity() {
+        let merges = "<mergeCell ref=\"A1:B2\"/>".repeat(65_537);
+        let source = package(
+            "<sheet name=\"S\" r:id=\"rId1\"/>",
+            &[("rId1", "worksheet", "worksheets/sheet1.xml")],
+            &[(
+                "xl/worksheets/sheet1.xml",
+                &format!(
+                    "<worksheet xmlns=\"{MAIN_NS}\"><sheetData/><mergeCells>{merges}</mergeCells></worksheet>"
+                ),
+            )],
+        );
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
+        let mut reader = Reader::open(source, options).unwrap();
+        reader.select_sheet(0).unwrap();
+        // The merged ranges are read at the end of the rows.
+        let error = reader.next_row().unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 
     // Spec §5.5 (4.39c6, user decision): a merged range of whole columns or

@@ -35,8 +35,8 @@ const THEME_ORDER: [&str; 12] = [
     "hlink", "folHlink",
 ];
 
-/// Bytes accounted for each entry of a list of `styles.xml` besides its
-/// strings.
+/// Bytes accounted for each entry of the map of the number formats besides
+/// its string: the key, the `String` and the nodes of the map.
 const ENTRY_ESTIMATE: usize = 96;
 
 /// The colours of the Theme, in the order of [`THEME_ORDER`].
@@ -242,9 +242,14 @@ struct Lists {
     xfs: Vec<XfSpec>,
     /// The custom palette; a slot that is not hexadecimal has no colour.
     palette: Vec<Option<Color>>,
-    /// The bytes of the lists in the budget, given back once the Styles are
-    /// built.
+    /// The bytes of the number formats and of the font names in the budget,
+    /// given back once the Styles are built, like the charges of the lists.
     charge: Charge,
+    /// The capacity of `fonts`, `fills`, `borders` and `xfs` (spec §10).
+    fonts_charge: Charge,
+    fills_charge: Charge,
+    borders_charge: Charge,
+    xfs_charge: Charge,
 }
 
 /// The part of `styles.xml` being read.
@@ -284,7 +289,15 @@ pub(super) fn read_stylesheet<R: Read + Seek>(
     let read = parse_stylesheet(&mut xml, part, budget, &mut lists);
     xml.release(budget);
     let built = read.and_then(|()| build(&lists, theme, part, budget));
-    lists.charge.clear(budget);
+    for charge in [
+        &mut lists.charge,
+        &mut lists.fonts_charge,
+        &mut lists.fills_charge,
+        &mut lists.borders_charge,
+        &mut lists.xfs_charge,
+    ] {
+        charge.clear(budget);
+    }
     built
 }
 
@@ -335,27 +348,36 @@ fn parse_stylesheet<B: BufRead>(
                         let code = element.attribute(None, "formatCode")?;
                         if let (Some(id), Some(code)) = (id, code) {
                             let code = decode_xstring(&code).into_owned();
-                            lists.reserve(budget, part, code.len())?;
+                            lists.reserve(budget, part, ENTRY_ESTIMATE + code.len())?;
                             if let Some(old) = lists.num_fmts.insert(id, code) {
                                 lists.charge.give_back(budget, ENTRY_ESTIMATE + old.len());
                             }
                         }
                     }
                     (3, Section::Fonts) if element.is(MAIN_NS, "font") => {
-                        lists.reserve(budget, part, 0)?;
-                        lists.fonts.push(FontSpec::default());
+                        lists
+                            .fonts_charge
+                            .push(&mut lists.fonts, FontSpec::default(), budget)
+                            .map_err(at_part(part))?;
                     }
                     (3, Section::Fills) if element.is(MAIN_NS, "fill") => {
-                        lists.reserve(budget, part, 0)?;
-                        lists.fills.push(None);
+                        lists
+                            .fills_charge
+                            .push(&mut lists.fills, None, budget)
+                            .map_err(at_part(part))?;
                     }
                     (3, Section::Borders) if element.is(MAIN_NS, "border") => {
-                        lists.reserve(budget, part, 0)?;
-                        lists.borders.push(BorderSpec::default());
+                        lists
+                            .borders_charge
+                            .push(&mut lists.borders, BorderSpec::default(), budget)
+                            .map_err(at_part(part))?;
                     }
                     (3, Section::CellXfs) if element.is(MAIN_NS, "xf") => {
-                        lists.reserve(budget, part, 0)?;
-                        lists.xfs.push(XfSpec::of(&element, part)?);
+                        let xf = XfSpec::of(&element, part)?;
+                        lists
+                            .xfs_charge
+                            .push(&mut lists.xfs, xf, budget)
+                            .map_err(at_part(part))?;
                     }
                     (3, Section::Colors) => {
                         indexed_colors = element.is(MAIN_NS, "indexedColors");
@@ -363,6 +385,10 @@ fn parse_stylesheet<B: BufRead>(
                     (4, Section::Fonts) => {
                         if let Some(font) = lists.fonts.last_mut() {
                             font.read_child(&element, part)?;
+                            if element.is(MAIN_NS, "name") {
+                                let len = font.name.as_ref().map_or(0, String::len);
+                                lists.reserve(budget, part, len)?;
+                            }
                         }
                     }
                     (4, Section::Fills) if element.is(MAIN_NS, "patternFill") => {
@@ -435,12 +461,15 @@ fn parse_stylesheet<B: BufRead>(
 }
 
 impl Lists {
-    /// Accounts one more entry of `extra` bytes.
-    fn reserve(&mut self, budget: &mut MemoryBudget, part: &str, extra: usize) -> Result<()> {
-        self.charge
-            .add(budget, ENTRY_ESTIMATE + extra)
-            .map_err(|error| error.with_location(Location::default().with_part(part)))
+    /// Accounts `bytes` more of the number formats and font names.
+    fn reserve(&mut self, budget: &mut MemoryBudget, part: &str, bytes: usize) -> Result<()> {
+        self.charge.add(budget, bytes).map_err(at_part(part))
     }
+}
+
+/// `error` placed at the part `part`.
+fn at_part(part: &str) -> impl FnOnce(Error) -> Error + '_ {
+    move |error| error.with_location(Location::default().with_part(part))
 }
 
 impl FontSpec {
@@ -548,32 +577,39 @@ fn build(
     let Some(first) = lists.xfs.first() else {
         return Ok(Stylesheet::default_only());
     };
-    // Each Style is counted before its strings are copied: it keeps at most
-    // these bytes. The default lives while the Styles are built.
-    let style_len =
-        |xf| (ENTRY_ESTIMATE + std::mem::size_of::<Style>()).saturating_add(strings_len(xf, lists));
-    let at_part = |error: Error| error.with_location(Location::default().with_part(part));
+    // The strings of each Style are counted before they are copied: it
+    // keeps at most these bytes. The default lives while the Styles are
+    // built.
     let mut default_charge = Charge::default();
     default_charge
-        .add(budget, style_len(first))
-        .map_err(at_part)?;
+        .add(
+            budget,
+            size_of::<Style>().saturating_add(strings_len(first, lists)),
+        )
+        .map_err(at_part(part))?;
     let default = full_style(first, lists, theme).0;
-    // The Styles stay with the Reader: their charge is given back only if
-    // building them fails.
-    let mut charge = Charge::default();
+    // The Styles stay with the Reader: their charges, the strings and the
+    // capacity of the two lists, are given back only if building fails.
+    let mut charges = [Charge::default(), Charge::default(), Charge::default()];
     let mut stylesheet = Stylesheet {
         styles: Vec::new(),
         date_kinds: Vec::new(),
     };
     for xf in &lists.xfs {
-        if let Err(error) = charge.add(budget, style_len(xf)) {
-            charge.clear(budget);
+        let [strings, styles, kinds] = &mut charges;
+        let built = (|| {
+            strings.add(budget, strings_len(xf, lists))?;
+            let (full, kind) = full_style(xf, lists, theme);
+            styles.push(&mut stylesheet.styles, difference(full, &default), budget)?;
+            kinds.push(&mut stylesheet.date_kinds, kind, budget)
+        })();
+        if let Err(error) = built {
+            for charge in &mut charges {
+                charge.clear(budget);
+            }
             default_charge.clear(budget);
-            return Err(at_part(error));
+            return Err(at_part(part)(error));
         }
-        let (full, kind) = full_style(xf, lists, theme);
-        stylesheet.styles.push(difference(full, &default));
-        stylesheet.date_kinds.push(kind);
     }
     default_charge.clear(budget);
     Ok(stylesheet)

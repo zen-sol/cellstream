@@ -23,8 +23,6 @@ use crate::{
     Style, StyleId, Value,
 };
 
-/// Bytes accounted for a width range or a merged range (spec §5.5).
-const RANGE_ESTIMATE: usize = 12;
 /// Bytes accounted for a shared Formula master besides its text.
 const MASTER_ESTIMATE: usize = 64;
 
@@ -78,8 +76,9 @@ pub(super) struct SheetReader<R> {
     /// The merged ranges of `<mergeCells>`, read after the rows.
     merges: Vec<CellRange>,
     merges_read: bool,
-    /// The bytes of `widths` and `merges` accounted in the budget.
-    ranges_charge: Charge,
+    /// The capacity of `widths` and of `merges` in the budget.
+    widths_charge: Charge,
+    merges_charge: Charge,
 }
 
 /// The Cell being read.
@@ -148,7 +147,8 @@ impl<R: Read + Seek> SheetReader<R> {
             widths: Vec::new(),
             merges: Vec::new(),
             merges_read: false,
-            ranges_charge: Charge::default(),
+            widths_charge: Charge::default(),
+            merges_charge: Charge::default(),
         }
     }
 
@@ -439,7 +439,8 @@ impl<R: Read + Seek> SheetReader<R> {
         self.formula = String::new();
         self.masters_charge.clear(budget);
         self.masters = HashMap::new();
-        self.ranges_charge.clear(budget);
+        self.widths_charge.clear(budget);
+        self.merges_charge.clear(budget);
     }
 
     /// Keeps the Formula of the Cell `state` as the master of its group if
@@ -536,10 +537,9 @@ impl<R: Read + Seek> SheetReader<R> {
                         3 if in_cols && element.is(MAIN_NS, "col") => {
                             let at = place(&self.sheet, &self.part, None, None);
                             if let Some(range) = col_range(&element, &at)? {
-                                self.ranges_charge
-                                    .add(budget, RANGE_ESTIMATE)
+                                self.widths_charge
+                                    .push(&mut self.widths, range, budget)
                                     .map_err(|error| error.with_location(at))?;
-                                self.widths.push(range);
                             }
                         }
                         _ => {}
@@ -633,17 +633,10 @@ impl<R: Read + Seek> SheetReader<R> {
                                 at(&format!("the merged range {reference:?} cannot be read"))
                             })?;
                             if let Merge::Range(range) = range {
-                                self.ranges_charge.add(budget, RANGE_ESTIMATE).map_err(
-                                    |error| {
-                                        error.with_location(place(
-                                            &self.sheet,
-                                            &self.part,
-                                            None,
-                                            None,
-                                        ))
-                                    },
-                                )?;
-                                self.merges.push(range);
+                                let at = place(&self.sheet, &self.part, None, None);
+                                self.merges_charge
+                                    .push(&mut self.merges, range, budget)
+                                    .map_err(|error| error.with_location(at))?;
                             }
                         }
                         _ => {}

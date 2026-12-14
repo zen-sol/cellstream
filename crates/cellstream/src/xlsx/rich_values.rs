@@ -16,8 +16,6 @@ use crate::{ErrorKind, ErrorValue, Result};
 pub(super) const RICH_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata";
 /// The metadata type of the Rich Values in the Metadata part.
 const RICH_VALUE_TYPE: &str = "XLRICHVALUE";
-/// Bytes accounted for each entry of the tables while loading.
-const ENTRY_ESTIMATE: usize = 16;
 
 /// The parts that hold the Rich Values, from the relationships of the
 /// Workbook.
@@ -91,11 +89,6 @@ fn error_of(error_type: i64) -> Option<ErrorValue> {
     })
 }
 
-/// Counts one more entry of a table in `budget`.
-fn count(charge: &mut Charge, budget: &mut MemoryBudget) -> Result<()> {
-    charge.add(budget, ENTRY_ESTIMATE)
-}
-
 /// The table by `vm - 1`, which stays accounted in `budget`.
 fn load<R: Read + Seek>(
     parts: &RichParts,
@@ -107,32 +100,43 @@ fn load<R: Read + Seek>(
     else {
         return Ok(Vec::new());
     };
-    // The tables of the three parts, given back once the table is built.
-    let mut scratch = Charge::default();
+    // The capacity of the lists of the three parts, one charge each, given
+    // back once the table is built: the structures, the Rich Values, and
+    // the metadata types, the Rich Value blocks and the value blocks.
+    let mut scratch: [Charge; 5] = Default::default();
     let read = (|| {
+        let [keys_charge, types_charge, blocks_charges @ ..] = &mut scratch;
         let keys = read_part(zip, structures, budget, |xml, budget| {
-            error_keys(xml, &mut scratch, budget)
+            error_keys(xml, keys_charge, budget)
         })?;
         let error_types = read_part(zip, values, budget, |xml, budget| {
-            error_types(xml, &keys, &mut scratch, budget)
+            error_types(xml, &keys, types_charge, budget)
         })?;
         let blocks = read_part(zip, metadata, budget, |xml, budget| {
-            value_blocks(xml, &mut scratch, budget)
+            value_blocks(xml, blocks_charges, budget)
         })?;
-        let mut table = Vec::with_capacity(blocks.len());
         // The table stays with the Reader: its charge is never given back,
         // the budget goes when the Reader closes.
         let mut table_charge = Charge::default();
+        table_charge.add(
+            budget,
+            blocks.len().saturating_mul(size_of::<Option<ErrorValue>>()),
+        )?;
+        let mut table = Vec::with_capacity(blocks.len());
         for rv in blocks {
-            count(&mut table_charge, budget)?;
-            table.push(
-                rv.and_then(|rv| error_types.get(rv).copied().flatten())
-                    .and_then(error_of),
-            );
+            let error = rv
+                .and_then(|rv| error_types.get(rv).copied().flatten())
+                .and_then(error_of);
+            if let Some(ErrorValue::Other(text)) = &error {
+                table_charge.add(budget, text.len())?;
+            }
+            table.push(error);
         }
         Ok(table)
     })();
-    scratch.clear(budget);
+    for charge in &mut scratch {
+        charge.clear(budget);
+    }
     read
 }
 
@@ -170,9 +174,8 @@ fn error_keys<B: BufRead>(
             XmlEvent::Start(element) => {
                 depth += 1;
                 if depth == 2 && element.is(RICH_NS, "s") {
-                    count(charge, budget)?;
                     let error = element.attribute(None, "t")?.as_deref() == Some("_error");
-                    keys.push(error.then_some(usize::MAX));
+                    charge.push(&mut keys, error.then_some(usize::MAX), budget)?;
                     position = 0;
                 } else if depth == 3 && element.is(RICH_NS, "k") {
                     if let Some(key) = keys.last_mut().and_then(Option::as_mut)
@@ -217,8 +220,7 @@ fn error_types<B: BufRead>(
             XmlEvent::Start(element) => {
                 depth += 1;
                 if depth == 2 && element.is(RICH_NS, "rv") {
-                    count(charge, budget)?;
-                    types.push(None);
+                    charge.push(&mut types, None, budget)?;
                     key = element
                         .attribute(None, "s")?
                         .and_then(|s| s.trim().parse::<usize>().ok())
@@ -257,9 +259,10 @@ fn error_types<B: BufRead>(
 /// Rich Value.
 fn value_blocks<B: BufRead>(
     xml: &mut XmlReader<B>,
-    charge: &mut Charge,
+    charges: &mut [Charge; 3],
     budget: &mut MemoryBudget,
 ) -> Result<Vec<Option<usize>>> {
+    let [types_charge, rich_charge, records_charge] = charges;
     // The metadata types, 1-based; the `rvb` of the `XLRICHVALUE` blocks;
     // the first record (type, value) of each value block.
     let mut types: Vec<bool> = Vec::new();
@@ -277,16 +280,14 @@ fn value_blocks<B: BufRead>(
                     in_rich_future = element.is(MAIN_NS, "futureMetadata")
                         && element.attribute(None, "name")?.as_deref() == Some(RICH_VALUE_TYPE);
                 } else if depth == 3 && element.is(MAIN_NS, "metadataType") {
-                    count(charge, budget)?;
-                    types
-                        .push(element.attribute(None, "name")?.as_deref() == Some(RICH_VALUE_TYPE));
+                    let rich_type =
+                        element.attribute(None, "name")?.as_deref() == Some(RICH_VALUE_TYPE);
+                    types_charge.push(&mut types, rich_type, budget)?;
                 } else if depth == 3 && element.is(MAIN_NS, "bk") {
                     if in_rich_future {
-                        count(charge, budget)?;
-                        rich.push(None);
+                        rich_charge.push(&mut rich, None, budget)?;
                     } else if in_values {
-                        count(charge, budget)?;
-                        records.push(None);
+                        records_charge.push(&mut records, None, budget)?;
                     }
                 } else if in_rich_future && element.is(RICH_NS, "rvb") {
                     if let Some(last) = rich.last_mut() {
