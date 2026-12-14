@@ -1,4 +1,4 @@
-//! `docProps/core.xml`, the Core File Properties part ([ECMA-376-2] §11,
+//! `docProps/core.xml`, the Core File Properties part ([ECMA-376-2] §8,
 //! spec §5.6), with the elements in the order Excel writes them (fixture
 //! `properties.xlsx`).
 
@@ -41,6 +41,8 @@ mod tests {
     use super::*;
     use crate::{DocumentProperties, ErrorKind, Timestamp};
 
+    // [ECMA-376-2] §8.3.4: `dcterms:created` and `dcterms:modified` are
+    // W3CDTF, written in UTC (spec §5.6).
     #[test]
     fn dates_are_w3cdtf_in_utc() {
         let at = |seconds| Timestamp::from_unix_seconds(seconds).w3cdtf();
@@ -52,6 +54,7 @@ mod tests {
         assert_eq!(at(Timestamp::MAX_UNIX_SECONDS), "9999-12-31T23:59:59Z");
     }
 
+    // [ECMA-376-2] §8.3.3 coreProperties, §8.3.4 (spec §5.6).
     #[test]
     fn only_the_properties_set_are_written() {
         let properties = DocumentProperties {
@@ -83,6 +86,7 @@ mod tests {
         );
     }
 
+    // Spec §9.0: the part must stay well-formed XML.
     #[test]
     fn characters_outside_xml_are_invalid() {
         let properties = DocumentProperties {

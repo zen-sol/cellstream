@@ -786,8 +786,9 @@ const ERROR_VALUES: [ErrorValue; 8] = [
 mod tests {
     use super::*;
 
+    // [ECMA-376-1] §18.17.3: the 8 codes of `t="e"` (spec §9.1).
     #[test]
-    fn error_codes_are_the_8_of_xls() {
+    fn error_codes_are_the_8_of_xlsx() {
         assert_eq!(error_code(&ErrorValue::Div0).unwrap(), "#DIV/0!");
         assert_eq!(
             error_code(&ErrorValue::from_code("#N/A")).unwrap(),
@@ -805,6 +806,7 @@ mod tests {
         );
     }
 
+    // Spec §10.1: the row being written counts in the Memory Budget.
     #[test]
     fn row_buffer_counts_in_the_budget() {
         let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();

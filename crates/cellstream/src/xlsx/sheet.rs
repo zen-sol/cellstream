@@ -15,7 +15,7 @@ use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer, Shift};
-use crate::serial::{DateKind, DateSystem, serial_value};
+use crate::serial::{DateKind, DateSystem, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, serial_value};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
@@ -968,9 +968,10 @@ fn iso_value(text: &str) -> Option<Value<'static>> {
             Value::DateTime(DateTime::new(date, hour, minute, second, micros)?)
         }
         (None, Some((hour, minute, second, micros))) => {
-            let total = ((i64::from(hour) * 60 + i64::from(minute)) * 60 + i64::from(second))
-                * 1_000_000
-                + i64::from(micros);
+            let seconds = i64::from(hour) * i64::from(SECONDS_PER_HOUR)
+                + i64::from(minute) * i64::from(SECONDS_PER_MINUTE)
+                + i64::from(second);
+            let total = seconds * 1_000_000 + i64::from(micros);
             Value::Duration(Duration::from_micros(total))
         }
         (None, None) => return None,

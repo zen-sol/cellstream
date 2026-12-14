@@ -35,6 +35,10 @@ const THEME_ORDER: [&str; 12] = [
     "hlink", "folHlink",
 ];
 
+/// [MS-OI29500] 2.1.709: Excel keeps at most 64 colours of a custom
+/// palette.
+const MAX_PALETTE_COLORS: usize = 64;
+
 /// Bytes accounted for each entry of the map of the number formats besides
 /// its string: the key, the `String` and the nodes of the map.
 const ENTRY_ESTIMATE: usize = 96;
@@ -416,10 +420,9 @@ fn parse_stylesheet<B: BufRead>(
                         }
                     }
                     (4, Section::Colors) if indexed_colors && element.is(MAIN_NS, "rgbColor") => {
-                        // [MS-OI29500] 2.1.709: Excel keeps at most 64.
                         // Spec §5.3 (user decision): a slot that is not
                         // hexadecimal has no colour.
-                        if lists.palette.len() < 64
+                        if lists.palette.len() < MAX_PALETTE_COLORS
                             && let Some(rgb) = element.attribute(None, "rgb")?
                         {
                             lists.palette.push(parse_rgb(&rgb));

@@ -12,7 +12,7 @@ use std::io::Write;
 use super::container::{BIFF8, WORKSHEET};
 use super::record::{Record, kind};
 use super::stylesheet::{DEFAULT_XF, ICV_FOREGROUND};
-use crate::columns::{DIGIT_PIXELS, runs};
+use crate::columns::{runs, width_256ths};
 use crate::error::fit;
 use crate::grid::Grid;
 use crate::memory::MemoryBudget;
@@ -464,8 +464,7 @@ impl Sheet {
 fn col_infos(widths: &[(u16, f64)]) -> Result<Vec<Record>> {
     let mut records = Vec::new();
     for (first, last, px) in runs(widths) {
-        // coldx = trunc(px / MDW × 256), padding included.
-        let coldx: u16 = fit(u32::from(px) * 256 / u32::from(DIGIT_PIXELS), "coldx")?;
+        let coldx: u16 = fit(width_256ths(px), "coldx")?;
         // [MS-XLS] 2.4.53: fHidden for 0 characters, fUserSet always.
         let flags = if px == 0 {
             COL_INFO_HIDDEN | COL_INFO_USER_SET

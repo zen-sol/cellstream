@@ -1,5 +1,5 @@
 //! The Document Properties in an XML part (spec §5.6): `docProps/core.xml`
-//! of xlsx ([ECMA-376-2] §11) and `meta.xml` of ods (ODF 1.4 Part 3 §4.3)
+//! of xlsx ([ECMA-376-2] §8) and `meta.xml` of ods (ODF 1.4 Part 3 §4.3)
 //! hold the same properties, each in an element of text, with another root,
 //! other names and another order.
 
