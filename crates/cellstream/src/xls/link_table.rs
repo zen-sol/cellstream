@@ -18,7 +18,7 @@ const ENTRY_ESTIMATE: usize = 16;
 pub(super) const SELF_REFERENCING: u16 = 0x0401;
 
 /// The `cch` of a `SupBook` that references add-ins.
-const ADD_IN: u16 = 0x3A01;
+pub(super) const ADD_IN: u16 = 0x3A01;
 
 /// The links read so far. A record that cannot be read never fails
 /// opening the Workbook: the Formulas that need what it holds cannot be
@@ -278,7 +278,8 @@ pub(in crate::xls) mod tests {
     use crate::ErrorKind;
     use crate::xls::records::tests::stream;
 
-    fn links_of(records: &[(u16, &[u8])], budget: usize) -> Result<LinkTable> {
+    /// The links of `records`, read within a Memory Budget of `budget`.
+    pub(in crate::xls) fn links_of(records: &[(u16, &[u8])], budget: usize) -> Result<LinkTable> {
         let bytes = stream(records);
         let mut records = Records::new(Cursor::new(bytes));
         let mut budget = MemoryBudget::new(budget).unwrap();

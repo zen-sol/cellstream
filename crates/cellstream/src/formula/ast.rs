@@ -249,8 +249,9 @@ impl InfixOp {
 }
 
 /// The functions that can return a reference ([MS-XLSX] 2.2.2
-/// `ref-function-call`).
-const REFERENCE_FUNCTIONS: [&str; 5] = ["CHOOSE", "IF", "INDEX", "INDIRECT", "OFFSET"];
+/// `ref-function-call`); in xls of class reference where a reference is
+/// expected.
+pub(crate) const REFERENCE_FUNCTIONS: [&str; 5] = ["CHOOSE", "IF", "INDEX", "INDIRECT", "OFFSET"];
 
 impl Expr {
     /// Whether the grammar lets this expression be an operand of `:`, `,`

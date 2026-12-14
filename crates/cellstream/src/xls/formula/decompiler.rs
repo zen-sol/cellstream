@@ -13,6 +13,7 @@ use crate::formula::ast::{
 use crate::formula::{MAX_NESTING, canonical_read, is_name, needs_quotes, walk, xls_function_name};
 use crate::xls::cell::error_value;
 use crate::xls::link_table::LinkTable;
+use crate::xls::strings::{HIGH_BYTE, extend_units};
 use crate::{Error, ErrorKind};
 
 /// What the Formulas of an xls Workbook point to, kept by the Reader: the
@@ -70,7 +71,7 @@ impl FormulaContext {
 
 /// What a Formula of the Workbook can point to.
 pub(in crate::xls) struct Workbook<'a> {
-    /// The names of the Sheets of every `BoundSheet8`, worksheets or not:
+    /// The names of the Sheets of every `BoundSheet8`, chart and macro Sheets too:
     /// an `XTI` counts them all.
     pub(in crate::xls) sheets: &'a [String],
     pub(in crate::xls) links: &'a LinkTable,
@@ -615,21 +616,13 @@ impl Tokens<'_> {
 
     /// `fHighByte`, then `count` characters.
     fn characters(&mut self, count: usize) -> Option<String> {
-        let high = self.u8()? & 0x01 == 1;
+        let high = self.u8()? & HIGH_BYTE != 0;
         let width = if high { 2 } else { 1 };
         let (chars, rest) = self.rest.split_at_checked(count * width)?;
         self.rest = rest;
-        Some(if high {
-            let units: Vec<u16> = chars
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|&unit| u16::from_le_bytes(unit))
-                .collect();
-            String::from_utf16_lossy(&units)
-        } else {
-            chars.iter().map(|&byte| char::from(byte)).collect()
-        })
+        let mut units = Vec::with_capacity(count);
+        extend_units(&mut units, chars, high);
+        Some(String::from_utf16_lossy(&units))
     }
 }
 
@@ -848,10 +841,10 @@ fn number(value: f64) -> Option<Item> {
 mod tests {
     use super::super::compiler::tests::{DEPARTURES, PROBES, excel};
     use super::*;
-    use crate::memory::MemoryBudget;
-    use crate::xls::link_table::tests::{add_in_name, lbl};
-    use crate::xls::records::Records;
-    use crate::xls::records::tests::stream;
+    use crate::MIN_MEMORY_BUDGET;
+    use crate::xls::kind;
+    use crate::xls::link_table::tests::{add_in_name, lbl, links_of};
+    use crate::xls::link_table::{ADD_IN, SELF_REFERENCING};
 
     const DUMP: &str = include_str!("../../../tests/files/excel/formula-probes-dump.txt");
 
@@ -860,17 +853,6 @@ mod tests {
         let line = DUMP.lines().find(|line| line.starts_with(name)).unwrap();
         let hex = line.split(' ').nth(1).unwrap();
         crate::hex::bytes(hex).unwrap()
-    }
-
-    /// The links of the records of `stream`.
-    fn links_of(stream: &[u8]) -> LinkTable {
-        let mut records = Records::new(std::io::Cursor::new(stream));
-        let mut budget = MemoryBudget::new(1 << 20).unwrap();
-        let mut links = LinkTable::default();
-        while let Some(kind) = records.next().unwrap() {
-            links.read(kind, &mut records, &mut budget).unwrap();
-        }
-        links
     }
 
     /// The Sheets of formula-probes.xls, in the order of their `BoundSheet8`.
@@ -883,10 +865,14 @@ mod tests {
     /// The links Excel wrote in formula-probes.xls: its `SupBook` and its
     /// `ExternSheet`, from the dump.
     fn probe_links() -> LinkTable {
-        links_of(&stream(&[
-            (0x01AE, &dumped("SupBook ")),
-            (0x0017, &dumped("ExternSheet ")),
-        ]))
+        links_of(
+            &[
+                (kind::SUP_BOOK, &dumped("SupBook ")),
+                (kind::EXTERN_SHEET, &dumped("ExternSheet ")),
+            ],
+            MIN_MEMORY_BUDGET,
+        )
+        .unwrap()
     }
 
     /// `rgce` decompiled in the Workbook of formula-probes.xls.
@@ -1161,7 +1147,7 @@ mod tests {
             "=NOW()+ROUND(A1,2)",
             "=INDEX(A1:B3,2,1)+OFFSET(A1,1,0)",
         ] {
-            let mut budget = crate::memory::MemoryBudget::new(1 << 20).unwrap();
+            let mut budget = crate::memory::budget();
             let compiled =
                 super::super::compile(text, &mut crate::xls::links::Links::default(), &mut budget)
                     .unwrap();
@@ -1370,7 +1356,7 @@ mod tests {
     /// A `SupBook` record of `cch`, with `ctab` 1.
     fn sup_book(cch: u16) -> (u16, Vec<u8>) {
         (
-            0x01AE,
+            kind::SUP_BOOK,
             [1u16, cch].iter().flat_map(|v| v.to_le_bytes()).collect(),
         )
     }
@@ -1384,7 +1370,7 @@ mod tests {
             data.extend(first.to_le_bytes());
             data.extend(last.to_le_bytes());
         }
-        (0x0017, data)
+        (kind::EXTERN_SHEET, data)
     }
 
     /// `rgce` decompiled with the links of `records` and the Sheets `names`.
@@ -1393,7 +1379,7 @@ mod tests {
             .iter()
             .map(|(kind, data)| (*kind, data.as_slice()))
             .collect();
-        let links = links_of(&stream(&records));
+        let links = links_of(&records, MIN_MEMORY_BUDGET).unwrap();
         let sheets: Vec<String> = names.iter().map(|&name| name.to_owned()).collect();
         super::decompile(
             rgce,
@@ -1437,9 +1423,9 @@ mod tests {
         let names = ["Sheet1", "Sheet2"];
         let links = |xti: (u16, i16, i16)| {
             vec![
-                sup_book(0x0401),
-                sup_book(0x3A01),
-                (0x01AE, b"\x01\x00\x03\x00\x00abc".to_vec()),
+                sup_book(SELF_REFERENCING),
+                sup_book(ADD_IN),
+                (kind::SUP_BOOK, b"\x01\x00\x03\x00\x00abc".to_vec()),
                 extern_sheet(&[xti]),
             ]
         };
@@ -1470,7 +1456,7 @@ mod tests {
             "Sheet1", "My Sheet", "it's", "été", "a.b_c", "a-b", "A1", "R1C1", "IV1",
         ];
         let xtis: Vec<(u16, i16, i16)> = (0..9).map(|n| (0, n, n)).chain([(0, 0, 1)]).collect();
-        let links = [sup_book(0x0401), extern_sheet(&xtis)];
+        let links = [sup_book(SELF_REFERENCING), extern_sheet(&xtis)];
         let read = |ixti: u16| decompile_in(&three_d(0x1A, ixti, &[0, 0, 0, 0xC0]), &names, &links);
         let texts: Vec<Option<String>> = (0..10).map(read).collect();
         assert_eq!(
@@ -1539,24 +1525,24 @@ mod tests {
     }
 
     /// The functions of the add-in `SupBook` of the name tests.
-    const ADD_IN: [&str; 4] = ["DATA.MESE", "EDATE", "_xlfn.NEWFN", "a b"];
+    const ADD_IN_FUNCTIONS: [&str; 4] = ["DATA.MESE", "EDATE", "_xlfn.NEWFN", "a b"];
 
     /// The Sheets and names of the name tests: the `Lbl` records of `names`
     /// (`itab`, name), a self-referencing `SupBook`, another Workbook's, an
-    /// add-in `SupBook` with the `ExternName` records of [`ADD_IN`], and the
+    /// add-in `SupBook` with the `ExternName` records of [`ADD_IN_FUNCTIONS`], and the
     /// `XTI` 0 for the Workbook itself (-2), 1 for the other Workbook, 2
     /// for the add-ins.
     fn decompile_names(rgce: &[u8], names: &[(u16, &str)]) -> Option<String> {
-        let mut records = vec![sup_book(0x0401), sup_book(5), sup_book(0x3A01)];
-        for function in ADD_IN {
-            records.push((0x0023, add_in_name(function)));
+        let mut records = vec![sup_book(SELF_REFERENCING), sup_book(5), sup_book(ADD_IN)];
+        for function in ADD_IN_FUNCTIONS {
+            records.push((kind::EXTERN_NAME, add_in_name(function)));
         }
         records.push(extern_sheet(&[(0, -2, -2), (1, 0, 0), (2, -2, -2)]));
         for &(itab, name) in names {
             // Compressed: one byte per character, U+0000 to U+00FF.
             let mut text = vec![0];
             text.extend(name.chars().map(|c| u8::try_from(u32::from(c)).unwrap()));
-            records.push((0x0018, lbl(0, itab, &text, &[])));
+            records.push((kind::LBL, lbl(0, itab, &text, &[])));
         }
         decompile_in(rgce, &["names", "data", "Altro foglio"], &records)
     }
@@ -1899,8 +1885,7 @@ mod tests {
     /// The Cells of column C of the Sheet `sheet` of the Excel fixture
     /// `file`, through the Reader: (row, Value, Formula).
     fn column_c(file: &str, sheet: &str) -> Vec<(u32, String, Option<String>)> {
-        let path = format!("{}/tests/files/excel/{file}", env!("CARGO_MANIFEST_DIR"));
-        let source = std::io::Cursor::new(std::fs::read(path).unwrap());
+        let source = crate::reader::fixture(file);
         let mut reader = crate::xls::Reader::open(source, crate::ReadOptions::default()).unwrap();
         reader.select_sheet(sheet).unwrap();
         let mut cells = Vec::new();
@@ -1976,7 +1961,7 @@ mod tests {
         use crate::{StyleId, Value};
 
         let context = FormulaContext::new(probe_sheets(), probe_links());
-        let mut budget = MemoryBudget::new(1 << 20).unwrap();
+        let mut budget = crate::memory::budget();
         let mut row = RowBuffer::default();
         row.start(4);
         let sum = excel(3);
@@ -2012,7 +1997,7 @@ mod tests {
         let owned = view.to_row();
         assert_eq!(owned.get(0).unwrap().formula(), Some("=SUM(data!A1:A3)"));
         // Spec §10.1: the bytes of the Formulas count in the Memory Budget.
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let huge = vec![0x15; crate::MIN_MEMORY_BUDGET];
         let formula = FormulaSource::Bytes(&huge, &[]);
         let error = row
