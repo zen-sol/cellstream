@@ -726,8 +726,9 @@ fn formulas_are_written_with_their_records() {
     assert_ne!(u16_at(formulas[4].1, 4), u16_at(formulas[0].1, 4));
 }
 
-// Spec §5.2: a Formula citing a Sheet the Workbook does not have fails at
-// `finish`, located at the first Cell that cites it.
+// Spec §5.2, §9.2: a Formula citing a Sheet the Workbook does not have
+// fails at `finish`, located at the first Cell that cites it, before an
+// [MS-XLS] 2.5.344 XTI of the 2.4.106 ExternSheet points to no Sheet.
 #[test]
 fn a_formula_citing_a_missing_sheet_fails_at_finish() {
     let mut w = writer();
@@ -748,7 +749,8 @@ fn a_formula_citing_a_missing_sheet_fails_at_finish() {
     assert_eq!((location.row(), location.column()), (Some(3), Some(1)));
 }
 
-// Without Formulas citing Sheets there is no SupBook (spec §9.2).
+// Spec §9.2: without Formulas citing Sheets there is no [MS-XLS] 2.4.271
+// SupBook nor 2.4.106 ExternSheet.
 #[test]
 fn local_formulas_add_no_links() {
     let mut w = writer();

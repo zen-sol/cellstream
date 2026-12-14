@@ -4,11 +4,11 @@
 
 use super::{Param, function, ptg};
 use crate::error::fit;
-use crate::formula::ast::INTERSECTION;
 use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, InfixOp, OperandKind, PrefixOp,
     Reference, Row,
 };
+use crate::formula::ast::{INTERSECTION, REFERENCE_FUNCTIONS};
 use crate::formula::{cited_sheets, parse, walk};
 use crate::memory::MemoryBudget;
 use crate::xls::cell::{error_code, number};
@@ -48,10 +48,6 @@ impl Class {
         }
     }
 }
-
-/// The functions that can return a reference ([MS-XLSX] 2.2.2
-/// `ref-function-call`): of class reference where a reference is expected.
-const RETURN_REFERENCE: [&str; 5] = ["CHOOSE", "IF", "INDEX", "INDIRECT", "OFFSET"];
 
 /// The functions that return an array: of class array where a reference is
 /// expected, as `class-mmult` and the `return-array-*` probes of
@@ -262,8 +258,13 @@ impl Compiler<'_> {
         } else {
             let (error, function) = contents(expr);
             if error && !function {
-                self.rgce
-                    .extend([ptg::MEM_ERR | class.bits(), 0x17, 0, 0, 0]);
+                self.rgce.extend([
+                    ptg::MEM_ERR | class.bits(),
+                    error_code(&ErrorValue::Ref)?,
+                    0,
+                    0,
+                    0,
+                ]);
             } else {
                 self.rgce.push(ptg::MEM_FUNC | class.bits());
             }
@@ -413,9 +414,6 @@ impl Compiler<'_> {
         Ok(())
     }
 
-    /// [MS-XLS] 2.5.198.104 `function-call`: the arguments, then a
-    /// `PtgFunc` (2.5.198.62) for a function with a fixed number of
-    /// arguments or a `PtgFuncVar` (2.5.198.63) with the count. An argument
     /// A function call, within the `NESTING_DEPTH` of [MS-XLS]
     /// 2.5.198.104: IF, CHOOSE and SUM with `PtgAttrSum` count too.
     fn call(&mut self, call: &Call, class: Class) -> Result<()> {
@@ -457,7 +455,7 @@ impl Compiler<'_> {
             self.volatile = true;
         }
         let own = match class {
-            Class::Reference if RETURN_REFERENCE.contains(&function.name) => Class::Reference,
+            Class::Reference if REFERENCE_FUNCTIONS.contains(&function.name) => Class::Reference,
             Class::Reference if RETURN_ARRAY.contains(&function.name) => Class::Array,
             Class::Reference => Class::Value,
             other => other,
@@ -822,7 +820,7 @@ pub(super) mod tests {
     }
 
     fn compile_probe(text: &str) -> Result<Compiled> {
-        let mut budget = MemoryBudget::new(1 << 20).unwrap();
+        let mut budget = crate::memory::budget();
         let mut links = probe_links(&mut budget);
         compile(text, &mut links, &mut budget)
     }

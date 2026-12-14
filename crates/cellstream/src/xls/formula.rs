@@ -260,6 +260,8 @@ impl Function {
 mod tests {
     use super::*;
 
+    // [MS-XLS] 2.5.198.17, spec §9.2: the table of the compiler holds the
+    // functions of Ftab defined in ECMA-376-1 §18.17.7, sorted by name.
     #[test]
     fn the_table_is_sorted_and_has_the_246_functions_of_ecma() {
         assert_eq!(functions::FUNCTIONS.len(), 246);
@@ -345,6 +347,8 @@ mod tests {
         }
     }
 
+    // Spec §9.2: more arguments than the function takes in BIFF8 give
+    // `LimitExceeded`, too few `InvalidValue`.
     #[test]
     fn arguments_must_be_in_range() {
         let sum = function("SUM").unwrap();
