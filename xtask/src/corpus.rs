@@ -212,6 +212,8 @@ pub fn fetch(
 /// files into `dir` on the way. GitHub lists only the paths: no file other
 /// than a spreadsheet or a csv is downloaded (clean-room, spec §3). `license`
 /// replaces the one of GitHub, and is needed when GitHub cannot tell it.
+/// The section is named after the repo, in lower case: a name already taken
+/// by another repo (a fork) is an error.
 pub fn pin(
     manifest: &mut Manifest,
     repo: &str,
@@ -219,6 +221,17 @@ pub fn pin(
     dir: &Path,
     download: impl Fn(&str) -> Result<Vec<u8>, String>,
 ) -> Result<(), String> {
+    let name = repo.rsplit('/').next().unwrap_or(repo).to_ascii_lowercase();
+    if let Some(other) = manifest
+        .source
+        .iter()
+        .find(|other| other.name == name && !other.repo.eq_ignore_ascii_case(repo))
+    {
+        return Err(format!(
+            "{repo}: the name `{name}` is taken by {}",
+            other.repo
+        ));
+    }
     let api = |path: &str| -> Result<serde_json::Value, String> {
         let url = format!("https://api.github.com/repos/{repo}{path}");
         serde_json::from_slice(&download(&url)?).map_err(|error| format!("{url}: {error}"))
@@ -263,7 +276,7 @@ pub fn pin(
     paths.sort_unstable();
 
     let mut source = Source {
-        name: repo.rsplit('/').next().unwrap_or(repo).to_ascii_lowercase(),
+        name,
         repo: repo.to_owned(),
         commit,
         license,
@@ -553,6 +566,25 @@ files = [
         );
         let again = Manifest::parse(&manifest.render()).unwrap();
         assert_eq!(again.render(), manifest.render());
+    }
+
+    // A fork has the name of its upstream: it must not take its section nor
+    // write into its folder. The same repo in other case is the same section.
+    #[test]
+    fn pin_refuses_a_name_taken_by_another_repo() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut manifest = Manifest::parse(&MANIFEST.replace("owner/demo", "fork/demo")).unwrap();
+
+        let error = pin(&mut manifest, "owner/Demo", None, dir.path(), github).unwrap_err();
+
+        assert!(error.contains("fork/demo"), "{error}");
+        assert_eq!(manifest.source[0].repo, "fork/demo");
+        assert!(!dir.path().join("demo").exists());
+
+        let mut manifest = Manifest::parse(MANIFEST).unwrap();
+        pin(&mut manifest, "owner/Demo", None, dir.path(), github).unwrap();
+        assert_eq!(manifest.source.len(), 1);
+        assert_eq!(manifest.source[0].repo, "owner/Demo");
     }
 
     // GitHub cannot always tell the license (NOASSERTION, or none): then it
