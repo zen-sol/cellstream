@@ -67,9 +67,6 @@ pub(super) struct SheetReader<R> {
     merges_charge: Charge,
 }
 
-/// Bytes accounted for one merged range (spec §5.5).
-const RANGE_ESTIMATE: usize = 12;
-
 /// A Cell of the current row that spans more than one Cell (ODF 1.4 Part 3
 /// §19.680, §19.682).
 struct Span {
@@ -436,18 +433,30 @@ impl<R: Read + Seek> SheetReader<R> {
         let last = u64::from(first)
             .saturating_add(repeat - 1)
             .min(u64::from(MAX_COLUMN));
-        self.widths_charge.add(budget, size_of::<WidthRange>())?;
-        self.widths.push(WidthRange {
+        let range = WidthRange {
             first,
             last: u16::try_from(last).unwrap_or(u16::MAX),
             pixels,
-        });
-        Ok(())
+        };
+        self.widths_charge.push(&mut self.widths, range, budget)
     }
 
     /// The merged ranges of the table, once all its rows are read.
     pub(super) fn merges(&self) -> Option<&[CellRange]> {
         self.done.then_some(&self.merges[..])
+    }
+
+    /// The allocated bytes of `widths`, `columns`, `spans`, `pending` and
+    /// `merges`.
+    #[cfg(test)]
+    pub(super) fn capacities(&self) -> [usize; 5] {
+        [
+            self.widths.capacity() * size_of::<WidthRange>(),
+            self.columns.capacity() * size_of::<ColumnStyle>(),
+            self.spans.capacity() * size_of::<Span>(),
+            self.pending.capacity() * size_of::<Pending>(),
+            self.merges.capacity() * size_of::<CellRange>(),
+        ]
     }
 
     /// The column widths read by `open`.
@@ -564,7 +573,7 @@ impl<R: Read + Seek> SheetReader<R> {
                             column = state.run.end();
                         }
                     } else if row_depth == Some(depth) {
-                        self.drop_pending(budget);
+                        self.drop_pending();
                         let index = self.next.index;
                         self.add_merges(index, rows_repeat, budget)?;
                         self.next.index = index.saturating_add(rows_repeat);
@@ -600,12 +609,12 @@ impl<R: Read + Seek> SheetReader<R> {
     ) -> Result<()> {
         // Spec §9.3 (Q10): the span counts even if the Cell is not present.
         if let Some((columns, rows)) = state.span {
-            self.spans_charge.add(budget, size_of::<Span>())?;
-            self.spans.push(Span {
+            let span = Span {
                 run: state.run,
                 columns,
                 rows,
-            });
+            };
+            self.spans_charge.push(&mut self.spans, span, budget)?;
         }
         let text = std::mem::take(&mut self.text);
         let finished = self.place_cell(state, text.as_str(), styles, row, budget);
@@ -682,9 +691,8 @@ impl<R: Read + Seek> SheetReader<R> {
         // Style wait for a present Cell after them in the row; a repeated
         // Cell counts as such in each run of its columns.
         if empty && content.repeated {
-            self.pending_charge.add(budget, size_of::<Pending>())?;
-            self.pending.push(Pending { run, style });
-            return Ok(());
+            let pending = Pending { run, style };
+            return self.pending_charge.push(&mut self.pending, pending, budget);
         }
         let at = &self.next;
         for pending in self.pending.drain(..) {
@@ -696,7 +704,6 @@ impl<R: Read + Seek> SheetReader<R> {
             };
             at.push(row, pending.run, &cell, pending.style, budget)?;
         }
-        self.pending_charge.clear(budget);
         // Spec §9.0: a repeated Cell with a Value is expanded.
         if let Some(date) = midnight_date(value, styles.style(style)) {
             let date = Value::Date(date);
@@ -725,12 +732,13 @@ impl<R: Read + Seek> SheetReader<R> {
         self.column_count = first.saturating_add(repeat);
         // Past the grid no Cell is read (spec §9.0).
         if let Some(style) = style.filter(|_| first <= u64::from(MAX_COLUMN)) {
-            self.columns_charge.add(budget, size_of::<ColumnStyle>())?;
-            self.columns.push(ColumnStyle {
+            let column = ColumnStyle {
                 first,
                 end: self.column_count,
                 style,
-            });
+            };
+            self.columns_charge
+                .push(&mut self.columns, column, budget)?;
         }
         Ok(())
     }
@@ -749,13 +757,13 @@ impl<R: Read + Seek> SheetReader<R> {
         rows_repeat: u64,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let spans = std::mem::take(&mut self.spans);
-        self.spans_charge.clear(budget);
         // Without spans the repetitions add nothing: a huge repetition
         // costs nothing (spec §9.0).
-        if spans.is_empty() {
+        if self.spans.is_empty() {
             return Ok(());
         }
+        // The capacity of `spans` stays, and with it its charge.
+        let spans = std::mem::take(&mut self.spans);
         // Each repetition adds a range or stops past the grid, so the
         // loops end within the grid or the budget.
         for row in (0..rows_repeat).map(|copy| first_row.saturating_add(copy)) {
@@ -781,8 +789,7 @@ impl<R: Read + Seek> SheetReader<R> {
                                 "a merged range is past the grid",
                             )
                         })?;
-                    self.merges_charge.add(budget, RANGE_ESTIMATE)?;
-                    self.merges.push(range);
+                    self.merges_charge.push(&mut self.merges, range, budget)?;
                 }
             }
         }
@@ -799,9 +806,9 @@ impl<R: Read + Seek> SheetReader<R> {
     }
 
     /// Drops the repeated empty Cells at the end of the row (spec §9.0).
-    fn drop_pending(&mut self, budget: &mut MemoryBudget) {
+    /// Their capacity stays, and with it its charge.
+    fn drop_pending(&mut self) {
         self.pending.clear();
-        self.pending_charge.clear(budget);
     }
 
     /// The row at `index`, which has present Cells.
@@ -820,7 +827,8 @@ impl<R: Read + Seek> SheetReader<R> {
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.xml.release(budget);
         self.text.release(budget);
-        self.drop_pending(budget);
+        self.pending_charge.clear(budget);
+        self.pending = Vec::new();
         self.columns_charge.clear(budget);
         self.columns = Vec::new();
         self.widths_charge.clear(budget);

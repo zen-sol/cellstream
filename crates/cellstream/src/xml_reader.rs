@@ -419,12 +419,14 @@ pub(crate) struct OwnedElement {
 }
 
 impl OwnedElement {
-    /// The bytes of its strings, for the Memory Budget.
+    /// The bytes of its strings and of its list of attributes, for the
+    /// Memory Budget.
     pub(crate) fn bytes(&self) -> usize {
         let strings = |namespace: &Option<String>, local: &String| {
             namespace.as_ref().map_or(0, String::len) + local.len()
         };
         strings(&self.namespace, &self.local)
+            + self.attributes.capacity() * size_of::<(Option<String>, String, String)>()
             + self
                 .attributes
                 .iter()
