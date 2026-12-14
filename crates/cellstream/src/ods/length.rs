@@ -16,16 +16,11 @@ impl Length {
     /// `in`, `pt`, `pc` or `px` attached (user decision, 6.25 R4). Any
     /// other text, or a number too long for an `f64`, is `None`.
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        let text = text.trim();
-        let (negative, unsigned) = match text.strip_prefix('-') {
+        let (number, unit) = split_number(text)?;
+        let (negative, number) = match number.strip_prefix('-') {
             Some(unsigned) => (true, unsigned),
-            None => (false, text),
+            None => (false, number),
         };
-        let unit = unsigned.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
-        let number = &unsigned[..unsigned.len() - unit.len()];
-        if number.matches('.').count() > 1 || !number.bytes().any(|byte| byte.is_ascii_digit()) {
-            return None;
-        }
         let per_inch = match unit {
             "cm" => 2.54,
             "mm" => 25.4,
@@ -55,6 +50,25 @@ impl Length {
     pub(crate) fn pixels(self) -> f64 {
         self.value * (96.0 / self.per_inch)
     }
+}
+
+/// Whether `text`, spaces around ignored, is a `percent` of the schema,
+/// `-?([0-9]+(\.[0-9]*)?|\.[0-9]+)%` (user decision, 8.17i).
+pub(crate) fn is_percent(text: &str) -> bool {
+    split_number(text).is_some_and(|(_, rest)| rest == "%")
+}
+
+/// `text` without the spaces around split after the number of the schema
+/// `-?([0-9]+(\.[0-9]*)?|\.[0-9]+)`, sign included, and what follows it.
+fn split_number(text: &str) -> Option<(&str, &str)> {
+    let text = text.trim();
+    let unsigned = text.strip_prefix('-').unwrap_or(text);
+    let rest = unsigned.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+    let number = &unsigned[..unsigned.len() - rest.len()];
+    if number.matches('.').count() > 1 || !number.bytes().any(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Some((&text[..text.len() - rest.len()], rest))
 }
 
 #[cfg(test)]

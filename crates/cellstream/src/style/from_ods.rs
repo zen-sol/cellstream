@@ -242,11 +242,9 @@ impl Properties {
         if let Some(size) = element.attribute(Some(FO_NS), "font-size")? {
             // §20.190: a length, or a percentage of the parent, which is
             // ignored; anything else, or a length not above 0, is broken,
-            // as `sz` of xlsx (spec §9.1, §9.3, user decision in 6.25).
-            let percentage = size
-                .strip_suffix('%')
-                .is_some_and(|number| number.parse::<f64>().is_ok());
-            if !percentage {
+            // as `sz` of xlsx (spec §9.1, §9.3, user decision in 6.25); a
+            // percentage as the schema `percent` writes it (8.17i).
+            if !crate::ods::length::is_percent(&size) {
                 let points = points(&size)
                     .filter(|&points| points > 0.0)
                     .ok_or_else(|| {
@@ -576,6 +574,21 @@ mod tests {
                 &BTreeMap::new(),
             );
             assert_eq!(read.unwrap_err().kind(), ErrorKind::Corrupt, "{size}");
+        }
+        // User decision (8.17i, 3): a percentage follows the schema
+        // `percent`, spaces around ignored, and does not count.
+        for size in ["+5%", "1e2%", "inf%", "NaN%", "%", "5 %", "1.2.3%"] {
+            let read = try_read(
+                &format!(r#"<style:text-properties fo:font-size="{size}"/>"#),
+                &BTreeMap::new(),
+            );
+            assert_eq!(read.unwrap_err().kind(), ErrorKind::Corrupt, "{size}");
+        }
+        for size in [" 50% ", "-5%", ".5%", "5.%"] {
+            let style = read(&format!(
+                r#"<style:text-properties fo:font-size="{size}"/>"#
+            ));
+            assert_eq!(style.font.size, None, "{size}");
         }
         for (families, name) in [
             ("'Liberation Sans', serif", Some("Liberation Sans")),
