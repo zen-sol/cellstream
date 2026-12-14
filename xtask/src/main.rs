@@ -11,7 +11,8 @@
 //! - `libreoffice fixtures [name...]`: converts the xlsx fixtures of
 //!   `crates/cellstream/tests/files/excel/` (only the named ones, when
 //!   given) into ods in `crates/cellstream/tests/files/libreoffice/` with
-//!   `LibreOffice` (`CELLSTREAM_SOFFICE`);
+//!   `LibreOffice` (`CELLSTREAM_SOFFICE`), an error at the end listing the
+//!   files not converted;
 //! - `libreoffice written-formulas`: writes the Formulas of the fixtures
 //!   `function-names` and `formulas` to ods with cellstream and converts
 //!   them into xlsx with `LibreOffice`, in

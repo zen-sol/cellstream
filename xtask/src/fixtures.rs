@@ -45,7 +45,7 @@ pub fn select(excel: &Path, only: &[&str]) -> Result<Vec<PathBuf>, String> {
 
 /// Converts the xlsx of `excel` (only those in `only`, when given) into ods
 /// in `out` with `LibreOffice` (`CELLSTREAM_SOFFICE`), through a profile in
-/// `work`, one at a time, and lists at the end the files not converted.
+/// `work`, one at a time; an error at the end lists the files not converted.
 pub fn fixtures_command(
     excel: &Path,
     out: &Path,
@@ -55,24 +55,40 @@ pub fn fixtures_command(
     let soffice = Soffice::from_env(work.join("profile"))?;
     let files = select(excel, only)?;
     std::fs::create_dir_all(out).map_err(|error| format!("{}: {error}", out.display()))?;
+    let converted = convert_all(&files, out, |path, ods| {
+        soffice.convert_to(ODS_FILTER, path, ods)
+    })?;
+    println!("{converted} converted into {}", out.display());
+    Ok(())
+}
+
+/// Converts each of `files` into the ods of the same name in `out` with
+/// `convert`: a failure does not stop the others, and the error lists
+/// every failure at the end, as `corpus fetch` does. The count converted
+/// otherwise.
+fn convert_all(
+    files: &[PathBuf],
+    out: &Path,
+    convert: impl Fn(&Path, &Path) -> Result<(), String>,
+) -> Result<usize, String> {
     let mut failed = Vec::new();
     for (at, path) in files.iter().enumerate() {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         eprintln!("{}/{} {name}", at + 1, files.len());
         let ods = out.join(path.with_extension("ods").file_name().unwrap_or_default());
-        if let Err(error) = soffice.convert_to(ODS_FILTER, path, &ods) {
+        if let Err(error) = convert(path, &ods) {
             failed.push(format!("{name}: {error}"));
         }
     }
-    println!(
-        "{} converted into {}",
-        files.len() - failed.len(),
-        out.display()
-    );
-    if !failed.is_empty() {
-        println!("Not converted:\n{}", failed.join("\n"));
+    if failed.is_empty() {
+        Ok(files.len())
+    } else {
+        Err(format!(
+            "{} files not converted:\n{}",
+            failed.len(),
+            failed.join("\n")
+        ))
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -112,6 +128,32 @@ mod tests {
         let dir = folder(&["values.xlsx", "styles.xlsx", "merged.xlsx"]);
         let files = select(dir.path(), &["styles", "merged"]).unwrap();
         assert_eq!(names(&files), ["merged.xlsx", "styles.xlsx"]);
+    }
+
+    #[test]
+    fn convert_all_goes_on_after_a_failure_and_lists_it_at_the_end() {
+        let tried = std::cell::RefCell::new(Vec::new());
+        let files = [PathBuf::from("a.xlsx"), PathBuf::from("b.xlsx")];
+        let error = convert_all(&files, Path::new("out"), |path, ods| {
+            tried.borrow_mut().push(ods.to_path_buf());
+            if path.ends_with("a.xlsx") {
+                Err("crashed".to_owned())
+            } else {
+                Ok(())
+            }
+        })
+        .unwrap_err();
+        assert_eq!(
+            tried.into_inner(),
+            [Path::new("out/a.ods"), Path::new("out/b.ods")]
+        );
+        assert_eq!(error, "1 files not converted:\na.xlsx: crashed");
+    }
+
+    #[test]
+    fn convert_all_counts_the_files_converted() {
+        let files = [PathBuf::from("a.xlsx")];
+        assert_eq!(convert_all(&files, Path::new("out"), |_, _| Ok(())), Ok(1));
     }
 
     #[test]
