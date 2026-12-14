@@ -14,6 +14,7 @@ mod sheet;
 mod sst;
 mod styles;
 mod stylesheet;
+mod xstring;
 
 use std::cell::Cell;
 use std::fmt::Write as _;
@@ -21,9 +22,11 @@ use std::io::{BufWriter, Write};
 use std::marker::PhantomData;
 use std::mem::take;
 
+use self::package::CHUNK;
 pub use self::reader::Reader;
-use self::sst::{SharedStrings, decode_xstring, push_xstring, si_len};
+use self::sst::{SharedStrings, si_len};
 use self::styles::{Styles, Xf, XfLookup};
+use self::xstring::{decode_xstring, push_xstring};
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{check_widths, runs};
 use crate::error::{Poison, column_name};
@@ -173,8 +176,9 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB or the options
     /// declare another File Format; [`ErrorKind::LimitExceeded`] or
     /// [`ErrorKind::InvalidValue`] for Document Properties that no File Format
-    /// can store or with a character that XML 1.0 cannot hold; [`ErrorKind::Io`] if the temporary file of the Shared
-    /// Strings Table cannot be created in [`WriteOptions::temp_dir`].
+    /// can store or with a character that XML 1.0 cannot hold;
+    /// [`ErrorKind::Io`] if the temporary file of the Shared Strings Table
+    /// cannot be created in [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         Format::Xlsx.check_declared(options.common.format)?;
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
@@ -236,8 +240,8 @@ impl<W: Write> Writer<W> {
             if let Some(id) = this.registry.find(&style)? {
                 return Ok(id);
             }
-            this.styles.check(&style)?;
-            this.styles.add(&style, &mut this.budget)?;
+            let plan = this.styles.plan(&style)?;
+            this.styles.add(plan, &mut this.budget)?;
             this.registry.add(style, &mut this.budget)
         })
     }
@@ -288,7 +292,7 @@ impl<W: Write> Writer<W> {
             let _ = write!(xml, "<mergeCells count=\"{}\">", ranges.len());
             for &range in ranges {
                 package::push_merge_cell(&mut xml, range);
-                if xml.len() >= 64 * 1024 {
+                if xml.len() >= CHUNK {
                     self.zip.write(xml.as_bytes())?;
                     xml.clear();
                 }
@@ -552,10 +556,7 @@ impl<W: Write> Writer<W> {
                 Prepared::String(_) => {
                     // `commit_row` gives one index per String, in order.
                     let Some(index) = indices.next() else {
-                        return Err(Error::new(
-                            ErrorKind::Usage,
-                            "a String has no index in the Shared Strings Table: a bug of cellstream",
-                        ));
+                        unreachable!("`commit_row` gives one index per String");
                     };
                     write!(self.row, " t=\"s\"><v>{index}</v></c>")
                 }

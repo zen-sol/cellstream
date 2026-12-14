@@ -93,6 +93,9 @@ pub(super) fn sheet_head(runs: &[(u16, u16, u16)]) -> String {
     xml
 }
 
+/// Bytes of a part buffered before they go to the archive, and of each copy
+/// from a temporary file.
+pub(super) const CHUNK: usize = 64 * 1024;
 /// The end of `<sheetData>`.
 pub(super) const SHEET_DATA_END: &str = "</sheetData>";
 /// The end of a Worksheet part.

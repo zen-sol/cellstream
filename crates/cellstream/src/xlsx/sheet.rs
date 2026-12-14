@@ -8,7 +8,7 @@ use super::broken;
 use super::package::MAIN_NS;
 use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
-use super::sst::decode_xstring;
+use super::xstring::decode_xstring;
 use crate::columns::stored_width_pixels;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::iso8601;

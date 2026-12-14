@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::Write;
 
-use super::package::{DECLARATION, MAIN_NS};
+use super::package::{CHUNK, DECLARATION, MAIN_NS};
 use super::stylesheet::{BORDER_STYLES, H_ALIGNS, V_ALIGNS, name_of, text_rotation};
 use crate::error::fit;
 use crate::memory::MemoryBudget;
@@ -38,8 +38,6 @@ const DEFAULT_SIZE: f64 = 11.0;
 /// Estimated bytes of one table entry kept in RAM: the entry, its map slot
 /// and the allocator headers.
 const ENTRY_ESTIMATE: usize = 128;
-/// Bytes of `styles.xml` buffered before they go to the archive.
-const CHUNK: usize = 64 * 1024;
 
 /// A font of the `fonts` table.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -202,7 +200,8 @@ impl Xf {
 }
 
 /// What registering a Style adds, computed before anything changes.
-struct Plan {
+#[derive(Debug)]
+pub(super) struct Plan {
     font: Option<FontKey>,
     fill: Option<Color>,
     border: Option<Borders>,
@@ -274,19 +273,8 @@ impl Styles {
         }
     }
 
-    /// Checks that `style`, a new Style, fits the limits of xlsx.
-    ///
-    /// # Errors
-    ///
-    /// [`ErrorKind::LimitExceeded`] or [`ErrorKind::InvalidValue`] naming the
-    /// limit or the attribute.
-    pub(super) fn check(&self, style: &Style) -> Result<()> {
-        self.plan(style).map(drop)
-    }
-
-    /// Adds `style`, already checked, as the next [`StyleId`].
-    pub(super) fn add(&mut self, style: &Style, budget: &mut MemoryBudget) -> Result<()> {
-        let plan = self.plan(style)?;
+    /// Adds the Style of `plan` as the next [`StyleId`].
+    pub(super) fn add(&mut self, plan: Plan, budget: &mut MemoryBudget) -> Result<()> {
         let xf = self.xf_index(plan.xf)?;
         let strings = plan.font.as_ref().map_or(0, |f| f.name.len())
             + plan.format.as_ref().map_or(0, |f| f.1.len());
@@ -387,7 +375,14 @@ impl Styles {
         Ok(xf)
     }
 
-    fn plan(&self, style: &Style) -> Result<Plan> {
+    /// What adding `style`, a new Style, changes, once checked against the
+    /// limits of xlsx.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::LimitExceeded`] or [`ErrorKind::InvalidValue`] naming the
+    /// limit or the attribute.
+    pub(super) fn plan(&self, style: &Style) -> Result<Plan> {
         let (font, font_id) = self.plan_font(style)?;
         let (format, format_id) = self.plan_format(style.number_format.as_deref())?;
         let (fill, fill_id) = match style.fill {
@@ -638,8 +633,8 @@ mod tests {
     use crate::BorderStyle;
 
     fn add(styles: &mut Styles, style: &Style) -> Result<u32> {
-        styles.check(style)?;
-        styles.add(style, &mut crate::memory::budget())?;
+        let plan = styles.plan(style)?;
+        styles.add(plan, &mut crate::memory::budget())?;
         Ok(styles.by_style.last().map_or(0, |s| s.xf))
     }
 
@@ -770,7 +765,7 @@ mod tests {
             style.font.size = Some(size);
             style
         };
-        let kind = |styles: &Styles, style: &Style| styles.check(style).unwrap_err().kind();
+        let kind = |styles: &Styles, style: &Style| styles.plan(style).unwrap_err().kind();
         assert_eq!(kind(&styles, &with_font("", 11.0)), ErrorKind::InvalidValue);
         assert_eq!(
             kind(&styles, &with_font("a\0b", 11.0)),
@@ -800,7 +795,7 @@ mod tests {
             let mut style = Style::default();
             style.font.name = Some(name.into());
             assert_eq!(
-                styles.check(&style).unwrap_err().kind(),
+                styles.plan(&style).unwrap_err().kind(),
                 ErrorKind::InvalidValue,
                 "{name:?}"
             );
@@ -811,7 +806,7 @@ mod tests {
                 ..Style::default()
             };
             assert_eq!(
-                styles.check(&style).unwrap_err().kind(),
+                styles.plan(&style).unwrap_err().kind(),
                 ErrorKind::InvalidValue,
                 "{format:?}"
             );
@@ -830,7 +825,7 @@ mod tests {
             add(&mut styles, &with_format(format!("\"{i}\"0"))).unwrap();
         }
         assert_eq!(styles.formats.len(), 206);
-        let error = styles.check(&with_format("\"extra\"0".into())).unwrap_err();
+        let error = styles.plan(&with_format("\"extra\"0".into())).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
         // A built-in format does not count.
         add(&mut styles, &with_format("0.00%".into())).unwrap();
@@ -857,10 +852,10 @@ mod tests {
             ..Style::default()
         };
         assert_eq!(
-            styles.check(&filled).unwrap_err().kind(),
+            styles.plan(&filled).unwrap_err().kind(),
             ErrorKind::LimitExceeded
         );
-        styles.check(&Style::default()).unwrap();
+        styles.plan(&Style::default()).unwrap();
     }
 
     // [ECMA-376-1] §18.8.10 cellXfs: a date Value without a date format gets
