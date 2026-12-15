@@ -976,6 +976,24 @@ fn ods_names() {
     assert_eq!(ods("='It''s'!a.b"), "of:='It''s'.$$'a.b'");
 }
 
+// Spec §9.3 (user decision 8.18 R17): LibreOffice reads `TRUE` and `FALSE`
+// in any case as Bools, even with a name `true`. The parser never gives such
+// a name, so the tree is built by hand.
+#[test]
+fn ods_names_that_read_as_bools_are_quoted() {
+    for text in ["true", "True", "false"] {
+        let mut formula = parse("=Tax").unwrap();
+        let Expr::Operand(operand) = &mut formula.expr else {
+            panic!("a name is an operand");
+        };
+        let OperandKind::Name(name) = &mut operand.kind else {
+            panic!("Tax is a name");
+        };
+        name.text = text.to_owned();
+        assert_eq!(super::emit::ods(&formula), format!("of:=$$'{text}'"));
+    }
+}
+
 // The oracle of Excel: every Formula of the fixtures `function-names` and
 // `formulas`, read from the xlsx, gives the `table:formula` Excel wrote in
 // the ods, but for the choices of spec §9.3 listed here.
@@ -1301,6 +1319,8 @@ fn from_ods_error_constants_end_with_their_grammar() {
     assert_eq!(from_ods("=#N/A/[.A1]"), "=#N/A/A1");
     assert_eq!(from_ods("=#DIV/0!/2"), "=#DIV/0!/2");
     assert_eq!(from_ods("=#NULL!/#N/A"), "=#NULL!/#N/A");
+    // `[A-Z0-9]+`: no `_`, so Excel's `#GETTING_DATA` is not one (8.18 R17).
+    assert_eq!(super::from_ods("=#GETTING_DATA"), None);
 }
 
 // Spec §9.3: `~` is `,`, between parentheses where it would be an argument

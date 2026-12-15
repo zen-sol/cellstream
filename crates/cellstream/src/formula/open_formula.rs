@@ -119,6 +119,10 @@ impl Translator<'_> {
             }
             '#' => {
                 let end = error_end(self.rest);
+                // Glued to a following name, `#GETTING_DATA` would come back.
+                if self.rest.get(end..)?.starts_with('_') {
+                    return None;
+                }
                 self.copy(end);
             }
             '+' | '-' | '*' | '/' | '^' | '&' | '=' | '<' | '>' | '%' => self.copy(1),
@@ -285,10 +289,7 @@ fn error_end(text: &str) -> usize {
     let bytes = text.as_bytes();
     let mark = |at: usize| bytes.get(at).is_some_and(|b| *b == b'!' || *b == b'?');
     let mut i = 1;
-    while bytes
-        .get(i)
-        .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
-    {
+    while bytes.get(i).is_some_and(u8::is_ascii_alphanumeric) {
         i += 1;
     }
     if mark(i) {
