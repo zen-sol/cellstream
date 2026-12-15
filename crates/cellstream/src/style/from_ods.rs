@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use crate::ods::length::Length;
 use crate::ods::{CSS3T_NS, FO_NS, LOEXT_NS, STYLE_NS, SVG_NS};
-use crate::xml_reader::{Attributes, Element};
+use crate::xml_reader::{Attributes, Element, odf_boolean};
 use crate::{
     Border, BorderStyle, Borders, Color, Error, ErrorKind, HAlign, Result, Style, Underline, VAlign,
 };
@@ -135,7 +135,7 @@ impl Properties {
             self.by_value_type = Some(source == "value-type");
         }
         if let Some(repeat) = element.attribute(Some(STYLE_NS), "repeat-content")? {
-            self.repeat = Some(repeat == "true");
+            self.repeat = odf_boolean(&repeat).or(self.repeat);
         }
         if let Some(vertical) = element.attribute(Some(STYLE_NS), "vertical-align")? {
             // `justify` is of LibreOffice (user decision, 6.9).
@@ -157,7 +157,7 @@ impl Properties {
         }
         if let Some(shrink) = element.attribute(Some(STYLE_NS), "shrink-to-fit")? {
             // §20.360
-            style.shrink_to_fit = Some(shrink == "true");
+            style.shrink_to_fit = odf_boolean(&shrink).or(style.shrink_to_fit);
         }
         if let Some(angle) = element.attribute(Some(STYLE_NS), "rotation-angle")? {
             style.rotation = rotation_of(&angle).or(style.rotation);
@@ -755,6 +755,22 @@ mod tests {
             vertical_text: Some(true),
             locked: Some(false),
             hidden: Some(false),
+            ..Style::default()
+        };
+        assert_eq!(style, expected);
+    }
+
+    // Spec §9.3 (user decision in 8.17m): a boolean is trimmed, and one that
+    // is not `true` or `false` is not there.
+    #[test]
+    fn booleans_are_trimmed_and_others_are_not_there() {
+        let style = read(concat!(
+            r#"<style:table-cell-properties style:repeat-content=" true ""#,
+            r#" style:shrink-to-fit="1"/>"#,
+            r#"<style:paragraph-properties fo:text-align="start"/>"#,
+        ));
+        let expected = Style {
+            h_align: Some(HAlign::Fill),
             ..Style::default()
         };
         assert_eq!(style, expected);

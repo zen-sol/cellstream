@@ -9,7 +9,7 @@ use super::{COLORS, DEFAULT_CONDITIONS, MAX_COUNT, OPERATORS, is_minute};
 use crate::Result;
 use crate::memory::{Charge, MemoryBudget};
 use crate::ods::{FO_NS, LOEXT_NS, NUMBER_NS, STYLE_NS, open_formula};
-use crate::xml_reader::{Element, XmlEvent, XmlReader};
+use crate::xml_reader::{Element, XmlEvent, XmlReader, odf_boolean};
 
 /// The data styles of an ods by name, as the reader meets them in
 /// `styles.xml` and `content.xml`, each already in Excel syntax.
@@ -76,7 +76,8 @@ impl DataStyles {
         let elapsed = time
             && element
                 .attribute(Some(NUMBER_NS), "truncate-on-overflow")?
-                .is_some_and(|truncate| truncate == "false");
+                .and_then(|truncate| odf_boolean(&truncate))
+                == Some(false);
         let language = lcid_of(element)?;
         let transliterated = element
             .attribute(Some(NUMBER_NS), "transliteration-format")?
@@ -364,12 +365,12 @@ impl Node {
             too_big |= count.is_some_and(|count| count > MAX_COUNT);
             Ok(count)
         };
-        let flag = |local: &str| -> Result<bool> {
+        let flag = |local: &str| -> Result<Option<bool>> {
             Ok(element
                 .attribute(Some(NUMBER_NS), local)?
-                .is_some_and(|value| value == "true"))
+                .and_then(|value| odf_boolean(&value)))
         };
-        let grouping = flag("grouping")?;
+        let grouping = flag("grouping")?.unwrap_or(false);
         let node = if element.is(NUMBER_NS, "number") {
             let Some(decimal_places) = count("decimal-places")? else {
                 return Ok(Self::General);
@@ -413,9 +414,7 @@ impl Node {
                 min_integer_digits: count("min-integer-digits")?.unwrap_or(0),
                 exponent_interval: count("exponent-interval")?.unwrap_or(1),
                 min_exponent_digits: count("min-exponent-digits")?.unwrap_or(1),
-                forced_exponent_sign: element
-                    .attribute(Some(NUMBER_NS), "forced-exponent-sign")?
-                    .is_none_or(|value| value == "true"),
+                forced_exponent_sign: flag("forced-exponent-sign")?.unwrap_or(true),
             })
         } else if element.is(NUMBER_NS, "fraction") {
             let value = element.attribute(Some(NUMBER_NS), "denominator-value")?;
@@ -453,7 +452,7 @@ impl Node {
             Self::Date(DatePart {
                 unit,
                 long,
-                textual: flag("textual")?,
+                textual: flag("textual")?.unwrap_or(false),
                 decimals: count("decimal-places")?.unwrap_or(0),
             })
         } else if element.is(NUMBER_NS, "am-pm") {
@@ -1082,6 +1081,16 @@ mod tests {
             (
                 r#"number:decimal-places="2" number:min-integer-digits="1" number:min-exponent-digits="1""#,
                 "0.00E+0",
+            ),
+            // Spec §9.3 (user decision in 8.17m): a boolean is trimmed, and
+            // one that is not `true` or `false` is not there.
+            (
+                r#"number:decimal-places="0" number:min-integer-digits="1" number:min-exponent-digits="1" number:forced-exponent-sign=" false ""#,
+                "0E-0",
+            ),
+            (
+                r#"number:decimal-places="0" number:min-integer-digits="1" number:min-exponent-digits="1" number:forced-exponent-sign="0""#,
+                "0E+0",
             ),
         ] {
             assert_eq!(
