@@ -9,20 +9,11 @@ use super::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, OperandKind,
     PrefixOp, Reference, Row, Scope, Sheets,
 };
-use super::scope::{Arguments, Parameters};
+use super::scope::{self, Arguments, Parameters};
 use super::{
     ANCHOR_ARRAY, LONG_TEXT, MAX_TEXT_CONSTANT_UNITS, SINGLE, future_function, ods_function_name,
 };
 use crate::number_text::number_text;
-
-/// The prefix of a `LET` or `LAMBDA` parameter in xlsx, as [MS-XLSX] 2.2.2
-/// `parameter-name` writes it. Excel opens it without repair, while it
-/// repairs `_xlpm.`, which it writes itself only with a `calcFeatures`
-/// declaration (spec §9.1, checklist of phase 3).
-const PARAMETER_PREFIX: &str = "xlpm.";
-/// The prefix of a `LET` or `LAMBDA` parameter in ods, as Excel and
-/// LibreOffice write it (user decision 6.5).
-const ODS_PARAMETER_PREFIX: &str = "_xlpm.";
 
 /// The Formula with its leading `=`.
 pub(crate) fn canonical(formula: &Formula) -> String {
@@ -64,8 +55,8 @@ impl Dialect {
     fn parameter_prefix(self) -> Option<&'static str> {
         match self {
             Self::Canonical => None,
-            Self::Xlsx => Some(PARAMETER_PREFIX),
-            Self::Ods => Some(ODS_PARAMETER_PREFIX),
+            Self::Xlsx => Some(scope::XLSX_PREFIX),
+            Self::Ods => Some(scope::ODS_PREFIX),
         }
     }
 
