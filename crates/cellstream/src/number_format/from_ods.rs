@@ -245,7 +245,7 @@ fn children<B: BufRead>(
                     // §16.29.4: text at a position within the number.
                     let position = element
                         .attribute(Some(NUMBER_NS), "position")?
-                        .and_then(|position| position.parse().ok())
+                        .and_then(|position| position.trim().parse().ok())
                         .filter(|&position| position <= MAX_COUNT);
                     match position {
                         Some(position) if element.is(NUMBER_NS, "embedded-text") => {
@@ -370,7 +370,7 @@ impl Node {
         let mut count = |local: &str| -> Result<Option<usize>> {
             let count = element
                 .attribute(Some(NUMBER_NS), local)?
-                .and_then(|value| value.parse::<usize>().ok());
+                .and_then(|value| value.trim().parse::<usize>().ok());
             too_big |= count.is_some_and(|count| count > MAX_COUNT);
             Ok(count)
         };
@@ -457,7 +457,7 @@ impl Node {
             }
             let long = element
                 .attribute(Some(NUMBER_NS), "style")?
-                .is_some_and(|style| style == "long");
+                .is_some_and(|style| style.trim() == "long");
             Self::Date(DatePart {
                 unit,
                 long,
@@ -522,13 +522,15 @@ fn lcid_of(element: &Element<'_>) -> Result<Option<u16>> {
 /// `style:condition` of a `style:map` (ODF 1.4 Part 3 §19.472): `value()`,
 /// an operator and a number that [MS-XLS] 2.4.126 `NFPartCondNum` holds;
 /// `!=` is `<>`. `None` for any other condition. A prefix bound to
-/// OpenFormula is already off (spec §5.3.1).
+/// OpenFormula is already off (spec §5.3.1). Spaces go only between the
+/// tokens, not inside the operator or the number (spec §9.3).
 fn condition_of(condition: &str) -> Option<String> {
-    let condition: String = condition.chars().filter(|c| !c.is_whitespace()).collect();
-    let rest = condition.strip_prefix("value()")?;
+    let rest = condition.trim_start().strip_prefix("value")?;
+    let rest = rest.trim_start().strip_prefix('(')?;
+    let rest = rest.trim_start().strip_prefix(')')?.trim_start();
     let (operator, number) = OPERATORS
         .iter()
-        .find_map(|&(excel, odf)| Some((excel, rest.strip_prefix(odf)?)))?;
+        .find_map(|&(excel, odf)| Some((excel, rest.strip_prefix(odf)?.trim())))?;
     if !super::is_condition_number(number) {
         return None;
     }
@@ -562,7 +564,7 @@ const UNITS: [(&str, Unit); 7] = [
 /// `None` if it is not one: Excel divides only by 1000 for each trailing
 /// comma.
 fn thousands(factor: &str) -> Option<usize> {
-    let factor: f64 = factor.parse().ok()?;
+    let factor: f64 = factor.trim().parse().ok()?;
     let mut power = 1.0;
     for scale in 0..=7 {
         // Powers of 1000 up to 10^21 are exact in an f64.
@@ -1572,6 +1574,22 @@ mod tests {
             ),
             r"[<>1.5]\x;\y"
         );
+        // Spec §9.3 (user decision in 8.18): spaces only between the
+        // tokens, not inside the operator or the number.
+        for (condition, format) in [
+            ("\tvalue ( ) >= 10 ", r"[>=10]\x;\y"),
+            ("value()>=1 0", "General"),
+            ("value()> =10", "General"),
+            ("val ue()>=10", "General"),
+        ] {
+            assert_eq!(
+                format_of(&format!(
+                    r#"<number:text-style style:name="NP0"><number:text>x</number:text></number:text-style><number:number-style style:name="N"><number:text>y</number:text><style:map style:condition="{condition}" style:apply-style-name="NP0"/></number:number-style>"#
+                )),
+                format,
+                "{condition}"
+            );
+        }
         // A prefix counts if it is bound to OpenFormula, as in a Formula
         // (spec §5.3.1, user decision in 8.17e).
         let of = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
@@ -1787,6 +1805,63 @@ mod tests {
             ),
             "General"
         );
+    }
+
+    /// Spec §9.3 (user decision in 8.18): the integer counts,
+    /// `number:style` and `number:display-factor` are read trimmed, as the
+    /// tokens of the schema; a value still malformed is not there.
+    #[test]
+    fn attributes_are_trimmed() {
+        let integer = r#"number:decimal-places=" 0 " number:min-decimal-places="0" number:min-integer-digits="&#9;1&#10;""#;
+        for (children, format) in [
+            (
+                r#"<number:number number:decimal-places=" 2" number:min-decimal-places="2 " number:min-integer-digits=" 3 "/>"#.to_owned(),
+                "000.00",
+            ),
+            (
+                format!(
+                    r#"<number:number {integer} number:display-factor=" 1000 "/>"#
+                ),
+                "0,",
+            ),
+            (
+                format!(
+                    r#"<number:number {integer}><number:embedded-text number:position=" 1 ">/</number:embedded-text></number:number>"#
+                ),
+                r"#\/0",
+            ),
+            (
+                r#"<number:hours number:style=" long "/><number:text>:</number:text><number:minutes number:style="long"/><number:text>:</number:text><number:seconds number:style="long" number:decimal-places=" 2 "/>"#.to_owned(),
+                "hh:mm:ss.00",
+            ),
+            (
+                r#"<number:number number:decimal-places="1 0" number:min-integer-digits="1"/>"#.to_owned(),
+                "General",
+            ),
+            (
+                format!(
+                    r#"<number:number {integer} number:display-factor="1 000"/>"#
+                ),
+                "General",
+            ),
+            (
+                r#"<number:hours number:style="lo ng"/><number:text>:</number:text><number:minutes number:style="long"/>"#.to_owned(),
+                "h:mm",
+            ),
+        ] {
+            let style = if children.contains("hours") {
+                "time-style"
+            } else {
+                "number-style"
+            };
+            assert_eq!(
+                format_of(&format!(
+                    r#"<number:{style} style:name="N">{children}</number:{style}>"#
+                )),
+                format,
+                "{children}"
+            );
+        }
     }
 
     /// Every data style that Excel writes in `number-formats.ods` reads
