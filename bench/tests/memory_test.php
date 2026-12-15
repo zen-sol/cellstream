@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-require __DIR__ . '/../vendor/autoload.php';
+require __DIR__ . '/../runner.php';
 require __DIR__ . '/helpers.php';
 
 use CellStream\Bench\Dataset;
@@ -137,6 +137,14 @@ foreach (Libraries::all() as $name => $library) {
         }
     }
 }
+unlink($path);
+
+// A measure fails when the file has not a Value per Cell of the dataset: here
+// the read of S finds the 40 rows of a smaller csv.
+$path = tempnam(sys_get_temp_dir(), 'bench');
+Libraries::all()['cellstream']->write(new Dataset('small', 40, 20), 'csv', $path);
+$measure = proc_open(measure_command($argv[1], ['cellstream', 'csv', 'S', 'read', $path]), [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+$passed[] = check('measure of a short file', 255, proc_close($measure ?: throw new RuntimeException('cannot start measure.php')));
 unlink($path);
 
 // A run of the runner: a line per measure, the RSS net of the baseline.
