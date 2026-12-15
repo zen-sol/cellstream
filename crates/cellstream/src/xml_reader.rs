@@ -154,9 +154,9 @@ impl<R: BufRead> XmlReader<R> {
                     return Err(corrupt(&format!("the prefix {prefix:?} is not declared")));
                 }
                 let bytes = 2 * (start.name().as_ref().len() + declarations(&start));
-                self.names.add(budget, bytes).map_err(|error| {
-                    error.at_part(&self.part)
-                })?;
+                self.names
+                    .add(budget, bytes)
+                    .map_err(|error| error.at_part(&self.part))?;
                 self.open[self.depth] = bytes;
                 self.depth += 1;
                 XmlEvent::Start(Element {

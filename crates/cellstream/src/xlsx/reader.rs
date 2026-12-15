@@ -7,7 +7,6 @@ use std::io::{BufReader, Read, Seek};
 use std::marker::PhantomData;
 
 use super::core::CORE;
-use super::{corrupt, flag};
 use super::package::{
     CORE_PART, CORE_PROPERTIES_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL,
     PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL,
@@ -18,6 +17,7 @@ use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
 use super::stylesheet::{read_stylesheet, read_theme};
 use super::xstring::decode_xstring;
+use super::{corrupt, flag};
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
@@ -468,9 +468,7 @@ impl Relationships {
                             .is_some_and(|mode| mode == "External");
                         let target = match element.attribute(None, "Target")? {
                             Some(target) if !external => resolve_target(source, &target, budget)
-                                .map_err(|error| {
-                                    error.at_part(part)
-                                })?,
+                                .map_err(|error| error.at_part(part))?,
                             _ => None,
                         };
                         id.zip(kind)
@@ -746,8 +744,7 @@ fn segments_of<'a>(
 
 /// The error for the missing part `part`.
 fn missing(part: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, "a part of the package is missing")
-        .at_part(part)
+    Error::new(ErrorKind::Corrupt, "a part of the package is missing").at_part(part)
 }
 
 /// The error for an xlsx Strict Workbook (spec §9.1).

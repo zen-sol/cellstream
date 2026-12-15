@@ -20,9 +20,7 @@ use crate::serial::DateKind;
 use crate::style::difference;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{
-    Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign,
-};
+use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign};
 
 /// The namespace of `DrawingML`, where the Theme keeps its colours.
 const DRAWING_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -468,7 +466,9 @@ fn parse_stylesheet<B: BufRead>(
 impl Lists {
     /// Accounts `bytes` more of the number formats and font names.
     fn reserve(&mut self, budget: &mut MemoryBudget, part: &str, bytes: usize) -> Result<()> {
-        self.charge.add(budget, bytes).map_err(|error| error.at_part(part))
+        self.charge
+            .add(budget, bytes)
+            .map_err(|error| error.at_part(part))
     }
 }
 

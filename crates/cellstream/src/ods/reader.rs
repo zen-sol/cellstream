@@ -103,10 +103,7 @@ impl<R: Read + Seek> Reader<R> {
         check_manifest(&mut zip, &mut budget)?;
         // ODF 1.4 Part 3 §2.2: a spreadsheet has its cells in `content.xml`.
         if !zip.has(CONTENT) {
-            return Err(corrupt(
-                Location::in_part(CONTENT),
-                "the part is missing",
-            ));
+            return Err(corrupt(Location::in_part(CONTENT), "the part is missing"));
         }
         let mut sheet = StyleSheet::read(&mut zip, &mut budget)?;
         let tables = match Tables::read(&mut zip, &mut sheet, &mut budget) {
@@ -313,12 +310,9 @@ impl Tables {
         sheet: &mut StyleSheet,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
-        let entry = zip.entry(CONTENT)?.ok_or_else(|| {
-            corrupt(
-                Location::in_part(CONTENT),
-                "the part is missing",
-            )
-        })?;
+        let entry = zip
+            .entry(CONTENT)?
+            .ok_or_else(|| corrupt(Location::in_part(CONTENT), "the part is missing"))?;
         let mut tables = Self {
             sheets: Vec::new(),
             positions: Vec::new(),
@@ -411,10 +405,7 @@ impl Tables {
                                 .attribute(Some(TABLE_NS), "name")?
                                 .filter(|name| !name.is_empty())
                                 .ok_or_else(|| {
-                                    corrupt(
-                                        Location::in_part(CONTENT),
-                                        "a table has no name",
-                                    )
+                                    corrupt(Location::in_part(CONTENT), "a table has no name")
                                 })?
                                 .into_owned();
                             let style_name = element.attribute(Some(TABLE_NS), "style-name")?;

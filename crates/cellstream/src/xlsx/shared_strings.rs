@@ -9,11 +9,11 @@ use std::path::PathBuf;
 use super::corrupt;
 use super::package::MAIN_NS;
 use super::xstring::decode_xstring_counted;
+use crate::Result;
 use crate::memory::{Charge, MemoryBudget};
 use crate::string_store::StringStore;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::Result;
 
 /// The Shared Strings Table, loaded on demand.
 pub(super) struct SharedStrings {

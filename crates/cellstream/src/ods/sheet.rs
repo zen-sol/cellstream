@@ -327,12 +327,9 @@ impl<R: Read + Seek> SheetReader<R> {
         columns: &ColumnStyles,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
-        let entry = zip.entry(CONTENT)?.ok_or_else(|| {
-            corrupt(
-                Location::in_part(CONTENT),
-                "the part is missing",
-            )
-        })?;
+        let entry = zip
+            .entry(CONTENT)?
+            .ok_or_else(|| corrupt(Location::in_part(CONTENT), "the part is missing"))?;
         let mut reader = Self {
             xml: XmlReader::new(BufReader::new(entry), CONTENT),
             next: NextRow {
