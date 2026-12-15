@@ -19,13 +19,18 @@ require __DIR__ . '/runner.php';
 
 /**
  * The bytes of the files process $pid holds open in $dir, deleted ones
- * included: the temporary files of cellstream have no name.
+ * included: the temporary files of cellstream have no name. The standard
+ * streams are inherited, never its own files: under scripts/check stderr is
+ * a log in /tmp.
  */
 function temporary_space(int $pid, string $dir): int
 {
     clearstatcache();
     $bytes = 0;
     foreach (@scandir("/proc/$pid/fd") ?: [] as $fd) {
+        if (in_array($fd, ['.', '..', '0', '1', '2'], true)) {
+            continue;
+        }
         $target = @readlink("/proc/$pid/fd/$fd");
         if (is_string($target) && str_starts_with($target, "$dir/")) {
             $bytes += (int) @filesize("/proc/$pid/fd/$fd");
