@@ -273,9 +273,7 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
 fn parse_file_text(text: &str) -> Option<Formula> {
     let formula = parser::parse(text).ok()?;
     walk(&formula.expr, &mut |kind| match kind {
-        OperandKind::Spill(_) | OperandKind::Single(_) => {
-            Err(Error::new(ErrorKind::InvalidValue, "`#` or `@`"))
-        }
+        OperandKind::Spill(_) | OperandKind::Single(_) => Err(()),
         _ => Ok(()),
     })
     .ok()?;
@@ -288,11 +286,7 @@ fn parse_file_text(text: &str) -> Option<Formula> {
 fn finish_reading(mut formula: Formula) -> Option<String> {
     as_read(&mut formula.expr)?;
     walk(&formula.expr, &mut |kind| {
-        if is_external(kind) {
-            Err(Error::new(ErrorKind::InvalidValue, "another Workbook"))
-        } else {
-            Ok(())
-        }
+        if is_external(kind) { Err(()) } else { Ok(()) }
     })
     .ok()?;
     Some(emit::canonical(&formula))
@@ -494,9 +488,7 @@ fn as_read(expr: &mut Expr) -> Option<()> {
                 return Ok(());
             };
             let off = match role {
-                Role::Declares if !is_name(bare) => {
-                    return Err(Error::new(ErrorKind::InvalidValue, "not a name"));
-                }
+                Role::Declares if !is_name(bare) => return Err(()),
                 Role::Declares => true,
                 Role::Name => parameters.has_name(bare),
                 Role::Call => parameters.has_call(bare),
@@ -526,11 +518,11 @@ enum Role {
 /// called name of `expr`, with its role and the parameters in scope there
 /// (spec §9.1); a declared parameter enters the scope as `visit` leaves it,
 /// without prefix.
-fn walk_names(
+fn walk_names<E>(
     expr: &mut Expr,
     parameters: &mut Parameters,
-    visit: &mut impl FnMut(&mut String, Role, &Parameters) -> Result<()>,
-) -> Result<()> {
+    visit: &mut impl FnMut(&mut String, Role, &Parameters) -> std::result::Result<(), E>,
+) -> std::result::Result<(), E> {
     match expr {
         Expr::Operand(operand) => walk_names_kind(&mut operand.kind, parameters, visit),
         Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => {
@@ -545,11 +537,11 @@ fn walk_names(
 }
 
 /// [`walk_names`] from an operand.
-fn walk_names_kind(
+fn walk_names_kind<E>(
     kind: &mut OperandKind,
     parameters: &mut Parameters,
-    visit: &mut impl FnMut(&mut String, Role, &Parameters) -> Result<()>,
-) -> Result<()> {
+    visit: &mut impl FnMut(&mut String, Role, &Parameters) -> std::result::Result<(), E>,
+) -> std::result::Result<(), E> {
     match kind {
         OperandKind::Name(name) if name.scope == Scope::Workbook => {
             visit(&mut name.text, Role::Name, parameters)
@@ -687,19 +679,7 @@ fn spill_or_single(call: &Call) -> Option<OperandKind> {
 fn to_spills_and_singles(expr: &mut Expr) {
     match expr {
         Expr::Operand(operand) => {
-            match &mut operand.kind {
-                OperandKind::Paren(inner) | OperandKind::Single(inner) => {
-                    to_spills_and_singles(inner);
-                }
-                OperandKind::Call(call) => {
-                    for argument in &mut call.args {
-                        if let Argument::Expr(inner) = argument {
-                            to_spills_and_singles(inner);
-                        }
-                    }
-                }
-                _ => {}
-            }
+            inner_exprs_mut(&mut operand.kind).for_each(to_spills_and_singles);
             to_spill_or_single(operand);
         }
         Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => to_spills_and_singles(expr),
@@ -880,21 +860,8 @@ fn walk_mut(
 ) -> Option<()> {
     match expr {
         Expr::Operand(operand) => {
-            match &mut operand.kind {
-                OperandKind::Paren(inner) | OperandKind::Single(inner) => walk_mut(inner, visit)?,
-                OperandKind::Call(call) => {
-                    for argument in &mut call.args {
-                        if let Argument::Expr(inner) = argument {
-                            walk_mut(inner, visit)?;
-                        }
-                    }
-                }
-                OperandKind::Constant(_)
-                | OperandKind::Array(_)
-                | OperandKind::Reference(_)
-                | OperandKind::Name(_)
-                | OperandKind::StructuredReference(_)
-                | OperandKind::Spill(_) => {}
+            for inner in inner_exprs_mut(&mut operand.kind) {
+                walk_mut(inner, visit)?;
             }
             visit(operand)
         }
@@ -905,4 +872,29 @@ fn walk_mut(
                 .try_for_each(|(_, operand)| walk_mut(operand, visit))
         }
     }
+}
+
+/// The expressions right inside `kind`, in order: those of `(…)`, of `@`
+/// and the arguments of a call. The reference or name of a `#` is not an
+/// expression.
+fn inner_exprs_mut(kind: &mut OperandKind) -> impl Iterator<Item = &mut Expr> {
+    let (one, arguments) = match kind {
+        OperandKind::Paren(inner) | OperandKind::Single(inner) => (Some(&mut **inner), None),
+        OperandKind::Call(call) => (None, Some(call.args.iter_mut())),
+        OperandKind::Constant(_)
+        | OperandKind::Array(_)
+        | OperandKind::Reference(_)
+        | OperandKind::Name(_)
+        | OperandKind::StructuredReference(_)
+        | OperandKind::Spill(_) => (None, None),
+    };
+    one.into_iter().chain(
+        arguments
+            .into_iter()
+            .flatten()
+            .filter_map(|argument| match argument {
+                Argument::Expr(inner) => Some(inner),
+                Argument::Empty(_) => None,
+            }),
+    )
 }
