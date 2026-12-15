@@ -1592,11 +1592,7 @@ mod reader_tests {
     use std::io::Cursor;
 
     use super::*;
-    use crate::memory::MemoryBudget;
-
-    fn budget() -> MemoryBudget {
-        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
-    }
+    use crate::memory::budget;
 
     fn written(streams: &[(&str, u64)]) -> Vec<u8> {
         let mut bytes = Vec::new();

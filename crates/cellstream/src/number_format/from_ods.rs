@@ -856,7 +856,7 @@ mod tests {
         let part = format!(
             r#"<office:styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:number="{NUMBER_NS}" xmlns:style="{STYLE_NS}" xmlns:fo="{FO_NS}" xmlns:loext="{LOEXT_NS}">{styles}</office:styles>"#
         );
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET)?;
+        let mut budget = crate::memory::budget();
         let mut xml = XmlReader::new(part.as_bytes(), "styles.xml");
         let mut data_styles = DataStyles::default();
         loop {
@@ -1798,7 +1798,7 @@ mod tests {
     /// The styles give back to the Memory Budget what they held.
     #[test]
     fn release_gives_back_the_budget() {
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let part = format!(
             r#"<office:styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:number="{NUMBER_NS}" xmlns:style="{STYLE_NS}"><number:number-style style:name="N"><number:text>x</number:text></number:number-style></office:styles>"#
         );

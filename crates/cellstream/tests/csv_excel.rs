@@ -10,10 +10,14 @@
 use std::collections::BTreeMap;
 use std::fs::File;
 
+#[path = "common/cells.rs"]
+#[expect(dead_code, reason = "only the A1 reference here")]
+mod cells;
 #[path = "common/files.rs"]
 #[expect(dead_code, reason = "only the fixtures here")]
 mod files;
 
+use cells::a1;
 use cellstream::csv::Reader;
 use cellstream::{
     Cell, CsvOptions, Date, DateTime, Duration, ErrorKind, ErrorValue, ReadOptions, Row, Value,
@@ -134,18 +138,6 @@ fn excel(cell: &Json) -> Seen {
     }
 }
 
-/// `A1` for the record `row` and the field `column`, both from 0.
-fn address(row: u32, column: u16) -> String {
-    let mut letters = Vec::new();
-    let mut column = u32::from(column) + 1;
-    while column > 0 {
-        column -= 1;
-        letters.push(char::from(b'A' + u8::try_from(column % 26).unwrap()));
-        column /= 26;
-    }
-    letters.iter().rev().collect::<String>() + &(row + 1).to_string()
-}
-
 /// The Cells that our reader gives for the probe, with Type Inference and
 /// the options matching how Excel opened it, and the error that stopped it.
 fn read(probe: &str, open: &str) -> (BTreeMap<String, Seen>, Option<ErrorKind>) {
@@ -168,7 +160,7 @@ fn read(probe: &str, open: &str) -> (BTreeMap<String, Seen>, Option<ErrorKind>) 
             Ok(Some(row)) => {
                 for (column, cell) in row.cells() {
                     if let Some(seen) = ours(cell.value()) {
-                        cells.insert(address(row.index(), column), seen);
+                        cells.insert(a1(row.index(), column), seen);
                     }
                 }
             }

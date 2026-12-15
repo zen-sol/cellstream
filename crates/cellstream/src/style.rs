@@ -575,10 +575,7 @@ pub(crate) fn difference(full: Style, default: &Style) -> Style {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn budget() -> MemoryBudget {
-        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
-    }
+    use crate::memory::budget;
 
     fn bold() -> Style {
         let mut style = Style::default();

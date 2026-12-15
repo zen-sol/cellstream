@@ -22,8 +22,13 @@ mod soffice;
 
 use soffice::Soffice;
 
+#[path = "common/cells.rs"]
+#[expect(dead_code, reason = "only the Cells to write here")]
+mod cells;
 #[path = "common/xls_records.rs"]
 mod xls_records;
+
+use cells::cells;
 
 use xls_records::split_records;
 
@@ -308,13 +313,6 @@ fn dump(file: &[u8]) -> String {
 
 fn writer() -> Writer<Vec<u8>> {
     Writer::create(Vec::new(), Format::Xls, WriteOptions::default()).unwrap()
-}
-
-fn cells<'a>(values: impl IntoIterator<Item = (u16, Value<'a>)>) -> Vec<(u16, CellInput<'a>)> {
-    values
-        .into_iter()
-        .map(|(c, v)| (c, CellInput::new(v)))
-        .collect()
 }
 
 fn formula<'a>(text: &'a str, value: Value<'a>) -> [(u16, CellInput<'a>); 1] {

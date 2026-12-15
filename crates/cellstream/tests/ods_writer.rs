@@ -5,7 +5,7 @@
     reason = "the helpers of a test crate: a failure is a failing test"
 )]
 
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 
 use cellstream::{
     BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
@@ -13,18 +13,14 @@ use cellstream::{
     StyleFidelity, Timestamp, Value, WriteOptions, Writer, ods,
 };
 
-/// The parts of `file`, in the order of the archive.
-fn parts(file: &[u8]) -> Vec<(String, String)> {
-    let mut zip = zip::ZipArchive::new(Cursor::new(file)).unwrap();
-    (0..zip.len())
-        .map(|i| {
-            let mut entry = zip.by_index(i).unwrap();
-            let mut text = String::new();
-            entry.read_to_string(&mut text).unwrap();
-            (entry.name().unwrap().into_owned(), text)
-        })
-        .collect()
-}
+#[path = "common/cells.rs"]
+#[expect(dead_code, reason = "only the Cells to write here")]
+mod cells;
+#[path = "common/package.rs"]
+mod package;
+
+use cells::cells;
+use package::parts;
 
 fn writer() -> ods::Writer<Vec<u8>> {
     ods::Writer::create(Vec::new(), WriteOptions::default()).unwrap()
@@ -32,13 +28,6 @@ fn writer() -> ods::Writer<Vec<u8>> {
 
 fn reader(file: Vec<u8>) -> ods::Reader<Cursor<Vec<u8>>> {
     ods::Reader::open(Cursor::new(file), ReadOptions::default()).unwrap()
-}
-
-fn cells<'a>(values: impl IntoIterator<Item = (u16, Value<'a>)>) -> Vec<(u16, CellInput<'a>)> {
-    values
-        .into_iter()
-        .map(|(column, value)| (column, CellInput::new(value)))
-        .collect()
 }
 
 /// A row as `read_rows` gives it: its index and its Values, as `Debug`.

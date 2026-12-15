@@ -368,7 +368,7 @@ mod tests {
 
     /// The fields of every record of `input`, with `options`.
     fn records(input: &str, options: &CsvOptions) -> Result<Vec<Vec<String>>> {
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET)?;
+        let mut budget = crate::memory::budget();
         let mut tokenizer = Tokenizer::new(input.as_bytes(), options)?;
         let mut records = Vec::new();
         while let Some(record) = tokenizer.next_record(&mut budget)? {

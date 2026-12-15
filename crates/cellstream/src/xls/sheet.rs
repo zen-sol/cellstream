@@ -605,7 +605,7 @@ mod tests {
     // does: excel-rgdb-overflow.xls, spec §9.2.
     #[test]
     fn a_row_beyond_rgdb_gets_offset_0() {
-        let mut budget = MemoryBudget::new(64 << 20).unwrap();
+        let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
         let mut sheet = Sheet::new("S".into(), true, &[]).unwrap();
         let mut out = Vec::new();
         let mut long = cell(0);

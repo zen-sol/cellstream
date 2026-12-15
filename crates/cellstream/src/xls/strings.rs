@@ -174,7 +174,7 @@ mod tests {
     /// the Continue records after it.
     fn read_two(records: &[(u16, &[u8])], read: ReadString) -> Result<(String, String)> {
         let mut reader = Records::new(Cursor::new(stream(records)));
-        let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET)?;
+        let mut budget = crate::memory::budget();
         reader.next()?;
         Ok((
             read(&mut reader, &mut budget)?,
@@ -224,7 +224,7 @@ mod tests {
             let bytes = stream(records);
             let mut reader = Records::new(Cursor::new(bytes));
             reader.next().unwrap();
-            let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
+            let mut budget = crate::memory::budget();
             let error = xl_unicode_string(&mut reader, &mut budget).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{records:?}");
             assert_eq!(budget.used(), 0);
@@ -245,7 +245,7 @@ mod tests {
         let mut data = vec![0xE8, 0x03, 0];
         data.extend([b'a'; 1000]);
         let decode = |room: usize| {
-            let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
+            let mut budget = crate::memory::budget();
             budget.reserve(MIN_MEMORY_BUDGET - room).unwrap();
             let mut reader = Records::new(Cursor::new(stream(&[(0x0204, &data)])));
             reader.next().unwrap();
@@ -280,7 +280,7 @@ mod tests {
         let bytes = stream(&records);
         let mut reader = Records::new(Cursor::new(bytes));
         reader.next().unwrap();
-        let mut budget = MemoryBudget::new(MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let read: Vec<String> = (0..4)
             .map(|_| xl_unicode_rich_extended_string(&mut reader, &mut budget).unwrap())
             .collect();
