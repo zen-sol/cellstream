@@ -19,7 +19,7 @@ use crate::le::u16_at;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
-use crate::style::difference;
+use crate::style::{difference, rotation_field};
 use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign};
 
 /// [MS-XLS] 2.5.127 `FillPattern`: the solid fill.
@@ -322,7 +322,7 @@ impl StyleRecords {
         style.h_align = decode(&H_ALIGNS, 0, u32::from(xf[6] & ALC));
         style.wrap_text = Some(xf[6] & WRAP != 0);
         style.v_align = decode(&V_ALIGNS, 0, u32::from(xf[6] >> ALC_V & 0x07));
-        (style.rotation, style.vertical_text) = rotation(xf[7]);
+        (style.rotation, style.vertical_text) = rotation_field(u32::from(xf[7]));
         style.shrink_to_fit = Some(xf[8] & SHRINK_TO_FIT != 0);
         // `width` bits at bit `shift` of the little-endian word at `at`.
         let bits = |at: usize, shift: u32, width: u32| {
@@ -437,18 +437,6 @@ pub(super) fn encode<T: Copy + PartialEq>(table: &[T], first: u8, value: T) -> u
         .position(|entry| *entry == value)
         .and_then(|index| u8::try_from(index).ok())
         .map_or(0, |index| index + first)
-}
-
-/// The rotation and the vertical text of an [MS-XLS] 2.5.289
-/// `XFPropTextRotation`: 0 to 90 counterclockwise, 91 to 180 clockwise, 255
-/// vertical; any other value leaves both absent.
-fn rotation(trot: u8) -> (Option<i16>, Option<bool>) {
-    match trot {
-        0..=90 => (Some(i16::from(trot)), Some(false)),
-        91..=180 => (Some(90 - i16::from(trot)), Some(false)),
-        255 => (None, Some(true)),
-        _ => (None, None),
-    }
 }
 
 /// The colours of the icv values 0 to 7 ([MS-XLS] 2.5.161), which the

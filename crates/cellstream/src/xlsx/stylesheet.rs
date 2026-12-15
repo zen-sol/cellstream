@@ -17,7 +17,7 @@ use crate::color::{apply_tint, indexed_color};
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
-use crate::style::difference;
+use crate::style::{difference, rotation_field};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign};
@@ -226,7 +226,7 @@ struct XfSpec {
     wrap_text: bool,
     shrink_to_fit: bool,
     rotation: Option<i16>,
-    vertical_text: bool,
+    vertical_text: Option<bool>,
     locked: bool,
     hidden: bool,
 }
@@ -527,7 +527,7 @@ impl XfSpec {
             wrap_text: false,
             shrink_to_fit: false,
             rotation: Some(0),
-            vertical_text: false,
+            vertical_text: Some(false),
             locked: true,
             hidden: false,
         })
@@ -556,13 +556,11 @@ impl XfSpec {
                         &format!("textRotation is {text:?}, not an integer"),
                     ));
                 }
-                let vertical;
-                (self.rotation, vertical) = value
+                (self.rotation, self.vertical_text) = value
                     .parse::<i64>()
                     .ok()
                     .and_then(|value| u32::try_from(value).ok())
-                    .map_or((None, false), rotation);
-                self.vertical_text |= vertical;
+                    .map_or((None, None), rotation_field);
             }
         } else if element.is(MAIN_NS, "protection") {
             self.locked = flag(element, "locked", part)?.unwrap_or(true);
@@ -664,7 +662,7 @@ fn full_style(xf: &XfSpec, lists: &Lists, theme: &ThemeColors) -> (Style, Option
     style.wrap_text = Some(xf.wrap_text);
     style.shrink_to_fit = Some(xf.shrink_to_fit);
     style.rotation = xf.rotation;
-    style.vertical_text = Some(xf.vertical_text);
+    style.vertical_text = xf.vertical_text;
     style.locked = Some(xf.locked);
     style.hidden = Some(xf.hidden);
     // Spec §5.3.1: a format of the file wins over the built-in one.
@@ -756,19 +754,7 @@ pub(super) fn name_of<T: Copy + PartialEq>(table: &[(T, &'static str)], value: T
         .map_or("", |&(_, name)| name)
 }
 
-/// [ECMA-376-1] §18.8.1 `textRotation` as the rotation and the vertical
-/// text: 0 to 90 up, 91 to 180 down, 255 vertical; any other value has no
-/// rotation.
-fn rotation(text_rotation: u32) -> (Option<i16>, bool) {
-    match text_rotation {
-        255 => (Some(0), true),
-        up @ 0..=90 => (i16::try_from(up).ok(), false),
-        down @ 91..=180 => (i16::try_from(down).ok().map(|down| 90 - down), false),
-        _ => (None, false),
-    }
-}
-
-/// `textRotation` of a Style, the inverse of [`rotation`]: 0 to 90 as they
+/// `textRotation` of a Style, the inverse of [`rotation_field`]: 0 to 90 as they
 /// are, -1 to -90 as 91 to 180, vertical text as 255 (spec §9.1).
 pub(super) fn text_rotation(style: &Style) -> u8 {
     if style.vertical_text == Some(true) {
