@@ -20,7 +20,9 @@ use crate::style::MAX_FONT_NAME;
 use crate::style::cell_formats::{self, CellFormat, CustomFormats, XfTable};
 use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
-use crate::{Border, Borders, Color, Error, ErrorKind, HAlign, Result, Style, Underline, VAlign};
+use crate::{
+    Border, Borders, Color, Error, ErrorKind, HAlign, Result, Style, StyleId, Underline, VAlign,
+};
 
 /// [MS-OI29500] 2.1.700 (Part 1 §18.8.10): at most 65,430 cell formats,
 /// the default and the date formats included (spec §9.1).
@@ -226,7 +228,7 @@ pub(super) struct Styles {
     border_ids: HashMap<Borders, u32>,
     formats: CustomFormats,
     /// Cell format 0 is the default.
-    pub(super) xfs: XfTable<Xf, u32>,
+    xfs: XfTable<Xf, u32>,
 }
 
 impl Styles {
@@ -244,6 +246,28 @@ impl Styles {
             formats: CustomFormats::new(MAX_CUSTOM_FORMATS, "xlsx"),
             xfs: XfTable::new(Xf::default(), 0, MAX_CELL_XFS, ENTRY_ESTIMATE),
         }
+    }
+
+    /// The cell formats, to look up the one of a Cell.
+    pub(super) fn xfs(&self) -> &XfTable<Xf, u32> {
+        &self.xfs
+    }
+
+    /// Adds the date cell format of `style` and `format`, already looked up
+    /// in [`Self::xfs`], counting it in `budget`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if it does not fit; nothing is
+    /// added.
+    pub(super) fn add_date_xf(
+        &mut self,
+        style: StyleId,
+        format: u16,
+        data: Xf,
+        budget: &mut MemoryBudget,
+    ) -> Result<u32> {
+        self.xfs.add_date_xf(style, format, data, budget)
     }
 
     /// Adds the Style of `plan` as the next [`StyleId`].

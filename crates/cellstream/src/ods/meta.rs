@@ -38,5 +38,5 @@ pub(super) const LAYOUT: Layout = Layout {
     date_attributes: "",
     // §4.3.2.8: each meta:keyword is one keyword.
     keywords: Keywords::Joined,
-    corrupt: |part, why| corrupt(Location::default().with_part(part), why),
+    corrupt: |part, why| corrupt(Location::in_part(part), why),
 };

@@ -578,7 +578,7 @@ pub(crate) fn part(name: &str) -> Location {
     if name.is_empty() {
         Location::default()
     } else {
-        Location::default().with_part(name)
+        Location::in_part(name)
     }
 }
 

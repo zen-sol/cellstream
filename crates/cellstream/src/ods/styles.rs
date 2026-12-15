@@ -104,7 +104,7 @@ impl StyleSheet {
             common.data_styles.release(budget);
             common.columns.release(budget);
         }
-        resolved.map_err(|error| error.with_location(Location::default().with_part(STYLES)))
+        resolved.map_err(|error| error.at_part(STYLES))
     }
 
     /// Adds the font face `element` of `content.xml`, if it is one: it wins
@@ -398,7 +398,7 @@ impl Common {
                     match depth {
                         1 if !element.is(OFFICE_NS, "document-styles") => {
                             return Err(corrupt(
-                                Location::default().with_part(STYLES),
+                                Location::in_part(STYLES),
                                 "the root is not document-styles",
                             ));
                         }

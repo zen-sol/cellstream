@@ -13,7 +13,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::string_store::StringStore;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Location, Result};
+use crate::Result;
 
 /// The Shared Strings Table, loaded on demand.
 pub(super) struct SharedStrings {
@@ -83,7 +83,7 @@ fn load<R: Read + Seek>(
         if error.location().part().is_some() {
             error
         } else {
-            error.with_location(Location::default().with_part(part))
+            error.at_part(part)
         }
     })
 }

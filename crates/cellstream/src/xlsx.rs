@@ -41,6 +41,7 @@ use crate::style::StyleRegistry;
 use crate::temp::temp_file;
 use crate::value::{check_finite, check_normal, check_string_units};
 use crate::xml::check_xml_text;
+use crate::xml_reader::{Element, xsd_boolean};
 use crate::zip_archive::ZipArchive;
 use crate::{
     CellInput, CellRange, DocumentProperties, Error, ErrorKind, ErrorValue, Format, Location,
@@ -55,7 +56,24 @@ fn broken(why: &str) -> Error {
 
 /// The [`ErrorKind::Corrupt`] error of the part `part`, for `why`.
 fn corrupt(part: &str, why: &str) -> Error {
-    broken(why).with_location(Location::default().with_part(part))
+    broken(why).at_part(part)
+}
+
+/// The xsd:boolean in the attribute `name` of `element`, if any.
+///
+/// # Errors
+///
+/// The error of `fail` for a value that is not a boolean.
+fn flag(
+    element: &Element<'_>,
+    name: &str,
+    fail: impl FnOnce(&str) -> Error,
+) -> Result<Option<bool>> {
+    element.attribute(None, name)?.map_or(Ok(None), |text| {
+        xsd_boolean(&text)
+            .map(Some)
+            .ok_or_else(|| fail(&format!("{name} is {:?}, not a boolean", text.trim())))
+    })
 }
 
 /// The Formula of the text of an `<f>` in Canonical Formula Syntax, without
@@ -407,7 +425,7 @@ impl<W: Write> Writer<W> {
             }
             let (cell, date_format) = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
-            let xf = match self.styles.xfs.xf(style, date_format) {
+            let xf = match self.styles.xfs().xf(style, date_format) {
                 XfLookup::Found(xf) => xf,
                 XfLookup::New(data) => {
                     let position = new_xfs.iter().position(|xf| *xf == data);
@@ -420,7 +438,7 @@ impl<W: Write> Writer<W> {
                         new_dates.push((style, format, data));
                     }
                     self.styles
-                        .xfs
+                        .xfs()
                         .next_xf(position)
                         .map_err(|e| e.with_location(at.clone()))?
                 }
@@ -439,7 +457,7 @@ impl<W: Write> Writer<W> {
                 .push(&mut prepared, (column, xf, cell), &mut self.budget)
                 .map_err(|e| e.with_location(at))?;
         }
-        if !self.styles.xfs.has_room_for(new_xfs.len()) {
+        if !self.styles.xfs().has_room_for(new_xfs.len()) {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 "a date needs a cell format beyond the 65,430 of xlsx",
@@ -504,7 +522,6 @@ impl<W: Write> Writer<W> {
         )?;
         for &(style, format, data) in new_dates {
             self.styles
-                .xfs
                 .add_date_xf(style, format, data, &mut self.budget)?;
         }
         if strings == 0 {
@@ -600,11 +617,11 @@ impl<W: Write> Writer<W> {
         let core = !self.properties.is_empty();
         let parts = [
             (
-                "xl/workbook.xml",
+                package::WORKBOOK,
                 package::workbook(self.sheets.iter().map(String::as_str)),
             ),
             (
-                "xl/_rels/workbook.xml.rels",
+                package::WORKBOOK_RELATIONSHIPS,
                 package::workbook_relationships(sheets, &extra),
             ),
             (
@@ -612,7 +629,7 @@ impl<W: Write> Writer<W> {
                 package::package_relationships(core),
             ),
             (
-                "[Content_Types].xml",
+                package::CONTENT_TYPES,
                 package::content_types(sheets, &extra, core),
             ),
         ];
@@ -620,7 +637,7 @@ impl<W: Write> Writer<W> {
             self.zip.start_entry(name)?;
             self.zip.write(xml.as_bytes())?;
             // Spec §9.1: core.xml, if any, before the package relationships.
-            if core && name == "xl/_rels/workbook.xml.rels" {
+            if core && name == package::WORKBOOK_RELATIONSHIPS {
                 self.zip.start_entry(package::CORE_PART)?;
                 let xml = core::CORE.xml(&self.properties, package::DECLARATION);
                 self.zip.write(xml.as_bytes())?;

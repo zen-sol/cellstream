@@ -7,7 +7,7 @@ use std::io::{BufReader, Read, Seek};
 use std::marker::PhantomData;
 
 use super::core::CORE;
-use super::corrupt;
+use super::{corrupt, flag};
 use super::package::{
     CORE_PART, CORE_PROPERTIES_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL,
     PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL,
@@ -23,7 +23,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
-use crate::xml_reader::{XmlEvent, XmlReader, xsd_boolean};
+use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Format, Location, ReadOptions,
@@ -417,7 +417,7 @@ impl Relationships {
                 relationships
                     .by_id_charge
                     .reserve(&mut relationships.by_id, len, budget)
-                    .map_err(|error| error.with_location(Location::default().with_part(part)))
+                    .map_err(|error| error.at_part(part))
             });
         if let Err(error) = read {
             relationships.release(budget);
@@ -469,7 +469,7 @@ impl Relationships {
                         let target = match element.attribute(None, "Target")? {
                             Some(target) if !external => resolve_target(source, &target, budget)
                                 .map_err(|error| {
-                                    error.with_location(Location::default().with_part(part))
+                                    error.at_part(part)
                                 })?,
                             _ => None,
                         };
@@ -493,7 +493,7 @@ impl Relationships {
                 self.charge
                     .add(budget, len)
                     .and_then(|()| self.list_charge.push(&mut self.list, relationship, budget))
-                    .map_err(|error| error.with_location(Location::default().with_part(part)))?;
+                    .map_err(|error| error.at_part(part))?;
             }
         }
     }
@@ -616,13 +616,8 @@ fn parse_workbook<B: std::io::BufRead>(
                     1 => return Err(corrupt(part, "the root is not a Transitional workbook")),
                     2 if element.is(MAIN_NS, "workbookPr") => {
                         // [ECMA-376-1] §18.2.28 date1904, an xsd:boolean.
-                        if let Some(value) = element.attribute(None, "date1904")? {
-                            workbook.date1904 = xsd_boolean(&value).ok_or_else(|| {
-                                corrupt(
-                                    part,
-                                    &format!("date1904 is {:?}, not a boolean", value.trim()),
-                                )
-                            })?;
+                        if let Some(value) = flag(&element, "date1904", |why| corrupt(part, why))? {
+                            workbook.date1904 = value;
                         }
                         None
                     }
@@ -681,7 +676,7 @@ fn parse_workbook<B: std::io::BufRead>(
                     )
                 })
                 .and_then(|()| parts.push(&mut workbook.parts, target, budget))
-                .map_err(|error| error.with_location(Location::default().with_part(part)))?;
+                .map_err(|error| error.at_part(part))?;
         }
     }
 }
@@ -752,7 +747,7 @@ fn segments_of<'a>(
 /// The error for the missing part `part`.
 fn missing(part: &str) -> Error {
     Error::new(ErrorKind::Corrupt, "a part of the package is missing")
-        .with_location(Location::default().with_part(part))
+        .at_part(part)
 }
 
 /// The error for an xlsx Strict Workbook (spec §9.1).

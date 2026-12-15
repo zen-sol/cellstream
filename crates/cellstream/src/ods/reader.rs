@@ -104,7 +104,7 @@ impl<R: Read + Seek> Reader<R> {
         // ODF 1.4 Part 3 §2.2: a spreadsheet has its cells in `content.xml`.
         if !zip.has(CONTENT) {
             return Err(corrupt(
-                Location::default().with_part(CONTENT),
+                Location::in_part(CONTENT),
                 "the part is missing",
             ));
         }
@@ -116,7 +116,7 @@ impl<R: Read + Seek> Reader<R> {
                 return Err(error);
             }
         };
-        let at_content = |error: Error| error.with_location(Location::default().with_part(CONTENT));
+        let at_content = |error: Error| error.at_part(CONTENT);
         let columns = sheet.take_columns();
         let styles = sheet.finish(&mut budget).map_err(at_content)?;
         let columns = columns.finish(&mut budget).map_err(at_content)?;
@@ -315,7 +315,7 @@ impl Tables {
     ) -> Result<Self> {
         let entry = zip.entry(CONTENT)?.ok_or_else(|| {
             corrupt(
-                Location::default().with_part(CONTENT),
+                Location::in_part(CONTENT),
                 "the part is missing",
             )
         })?;
@@ -347,7 +347,7 @@ impl Tables {
         sheet: &mut StyleSheet,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let at_part = |error: Error| error.with_location(Location::default().with_part(CONTENT));
+        let at_part = |error: Error| error.at_part(CONTENT);
         // Spec §9.3: a data style of `content.xml` wins over one of
         // `styles.xml` with its name.
         sheet.data_styles().next_part();
@@ -372,7 +372,7 @@ impl Tables {
                     match depth {
                         1 if !element.is(OFFICE_NS, "document-content") => {
                             return Err(corrupt(
-                                Location::default().with_part(CONTENT),
+                                Location::in_part(CONTENT),
                                 "the root is not document-content",
                             ));
                         }
@@ -412,7 +412,7 @@ impl Tables {
                                 .filter(|name| !name.is_empty())
                                 .ok_or_else(|| {
                                     corrupt(
-                                        Location::default().with_part(CONTENT),
+                                        Location::in_part(CONTENT),
                                         "a table has no name",
                                     )
                                 })?
@@ -640,7 +640,7 @@ fn find_encryption<B: BufRead>(xml: &mut XmlReader<B>, budget: &mut MemoryBudget
                 depth += 1;
                 if depth == 1 && !element.is(MANIFEST_NS, "manifest") {
                     return Err(corrupt(
-                        Location::default().with_part(MANIFEST),
+                        Location::in_part(MANIFEST),
                         "the root is not manifest",
                     ));
                 }

@@ -8,7 +8,7 @@ use encoding_rs::Encoding;
 
 use crate::error::fit;
 use crate::le::{get_u16, get_u32};
-use crate::{DocumentProperties, Error, ErrorKind, Location, Result};
+use crate::{DocumentProperties, Error, ErrorKind, Result};
 
 /// The name of the stream in the container ([MS-OLEPS] 2.23).
 pub(crate) const STREAM_NAME: &str = "\u{5}SummaryInformation";
@@ -92,7 +92,7 @@ pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
             ErrorKind::Corrupt,
             format!("the SummaryInformation of the xls is broken: {why}"),
         )
-        .with_location(Location::default().with_part(STREAM_NAME))
+        .at_part(STREAM_NAME)
     };
     // [MS-OLEPS] 2.21 PropertySetStream.
     if stream.len() < HEADER_LEN || get_u16(stream, 0) != Some(0xFFFE) {

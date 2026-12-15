@@ -155,7 +155,7 @@ impl<R: BufRead> XmlReader<R> {
                 }
                 let bytes = 2 * (start.name().as_ref().len() + declarations(&start));
                 self.names.add(budget, bytes).map_err(|error| {
-                    error.with_location(Location::default().with_part(&self.part))
+                    error.at_part(&self.part)
                 })?;
                 self.open[self.depth] = bytes;
                 self.depth += 1;
@@ -227,7 +227,7 @@ fn settle(charge: &mut Charge, budget: &mut MemoryBudget, bytes: usize, part: &s
     if bytes > charge.bytes() {
         charge
             .add(budget, bytes - charge.bytes())
-            .map_err(|error| error.with_location(Location::default().with_part(part)))
+            .map_err(|error| error.at_part(part))
     } else {
         charge.give_back(budget, charge.bytes() - bytes);
         Ok(())
@@ -358,7 +358,7 @@ impl Element<'_> {
             ErrorKind::Corrupt,
             format!("the XML is not well formed: {error}"),
         )
-        .with_location(Location::default().with_part(self.part))
+        .at_part(self.part)
     }
 }
 
@@ -495,7 +495,7 @@ fn resolve_reference<'a>(
             ErrorKind::Corrupt,
             format!("the XML is not well formed: {why}"),
         )
-        .with_location(Location::default().with_part(part).with_offset(position))
+        .with_location(Location::in_part(part).with_offset(position))
     };
     if let Some(c) = reference
         .resolve_char_ref()
@@ -532,7 +532,7 @@ pub(crate) fn odf_boolean(text: &str) -> Option<bool> {
 
 /// The error of `quick-xml` at `position` in the part `part`.
 fn xml_error(part: &str, position: u64, error: quick_xml::Error) -> Error {
-    let location = Location::default().with_part(part).with_offset(position);
+    let location = Location::in_part(part).with_offset(position);
     match error {
         quick_xml::Error::Io(source) => match Error::carried_by(&source) {
             Some(carried) if carried.location().part().is_some() => carried,

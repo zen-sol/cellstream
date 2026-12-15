@@ -174,7 +174,7 @@ impl Texts {
         part: &str,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let at = || Location::default().with_part(part);
+        let at = || Location::in_part(part);
         // The depth of the properties, below the path.
         let properties = layout.path.len().saturating_add(1);
         let mut depth = 0_usize;
@@ -264,7 +264,7 @@ impl Texts {
         let separator = if keywords.is_empty() { "" } else { ", " };
         self.charge
             .add(budget, separator.len() + keyword.len())
-            .map_err(|error| error.with_location(Location::default().with_part(part)))?;
+            .map_err(|error| error.at_part(part))?;
         keywords.push_str(separator);
         keywords.push_str(keyword);
         Ok(())
