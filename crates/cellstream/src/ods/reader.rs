@@ -406,8 +406,7 @@ impl Tables {
                         4 if in_spreadsheet && element.is(TABLE_NS, "table") => {
                             let sub_table = element
                                 .attribute(Some(TABLE_NS), "is-sub-table")?
-                                .and_then(|value| odf_boolean(&value))
-                                == Some(true);
+                                .is_some_and(|value| odf_boolean(&value) == Some(true));
                             let name = element
                                 .attribute(Some(TABLE_NS), "name")?
                                 .filter(|name| !name.is_empty())
