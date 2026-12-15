@@ -153,6 +153,16 @@ impl Charge {
         Ok(())
     }
 
+    /// [`push_str`](Self::push_str) on `buffer` as a closure, for the code
+    /// that writes a text piece by piece.
+    pub(crate) fn pusher<'a>(
+        &'a mut self,
+        buffer: &'a mut String,
+        budget: &'a mut MemoryBudget,
+    ) -> impl FnMut(&str) -> Result<()> + 'a {
+        move |piece| self.push_str(buffer, piece, budget)
+    }
+
     /// Makes room in `buffer` for `more` bytes, as
     /// [`push_str`](Self::push_str) does for a piece.
     ///

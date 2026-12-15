@@ -425,7 +425,7 @@ impl<W: Write> Writer<W> {
             }
             let (cell, date_format) = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
-            let xf = match self.styles.xfs().xf(style, date_format) {
+            let xf = match self.styles.xfs().cell_format(style, date_format) {
                 XfLookup::Found(xf) => xf,
                 XfLookup::New(data) => {
                     let position = new_xfs.iter().position(|xf| *xf == data);
@@ -439,7 +439,7 @@ impl<W: Write> Writer<W> {
                     }
                     self.styles
                         .xfs()
-                        .next_xf(position)
+                        .next_index(position)
                         .map_err(|e| e.with_location(at.clone()))?
                 }
                 XfLookup::Unknown => {

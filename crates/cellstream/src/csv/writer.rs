@@ -310,23 +310,19 @@ impl<W: Write> Writer<W> {
         let first = self.last_row.is_none();
         let text = &self.text;
         let in_row = |e: Error| e.with_location(location.clone());
-        let mut push = |piece: &str| {
-            self.row_charge
-                .push_str(&mut self.row, piece, &mut self.budget)
-        };
         if first {
+            let mut push = self.row_charge.pusher(&mut self.row, &mut self.budget);
             text.sep_line(&mut push).map_err(in_row)?;
         }
         // The text holds EMPTIES_HELD empty records at most, and their bytes
         // are written again for the others (spec §10.1).
         let start = self.row.len();
         let held = missing.min(EMPTIES_HELD);
-        let mut push = |piece: &str| {
-            self.row_charge
-                .push_str(&mut self.row, piece, &mut self.budget)
-        };
-        for _ in 0..held {
-            text.record([], &mut push).map_err(in_row)?;
+        {
+            let mut push = self.row_charge.pusher(&mut self.row, &mut self.budget);
+            for _ in 0..held {
+                text.record([], &mut push).map_err(in_row)?;
+            }
         }
         let empties = Empties {
             text: start..self.row.len(),
@@ -334,15 +330,13 @@ impl<W: Write> Writer<W> {
             count: missing,
         };
         let fields = texts(&self.fields, &self.values);
-        let mut push = |piece: &str| {
-            self.row_charge
-                .push_str(&mut self.row, piece, &mut self.budget)
-        };
+        let mut push = self.row_charge.pusher(&mut self.row, &mut self.budget);
         if first && missing == 0 {
             text.first_record(fields, &mut push).map_err(in_row)?;
         } else {
             text.record(fields, &mut push).map_err(in_row)?;
         }
+        drop(push);
         self.emit(&empties)
             .map_err(|e| self.locate_in_row(e, location))?;
         self.last_row = Some(row);
@@ -436,11 +430,8 @@ impl<W: Write> Writer<W> {
         self.poisoned.check()?;
         if self.last_row.is_none() {
             self.row.clear();
-            let mut push = |piece: &str| {
-                self.row_charge
-                    .push_str(&mut self.row, piece, &mut self.budget)
-            };
-            self.text.sep_line(&mut push)?;
+            self.text
+                .sep_line(&mut self.row_charge.pusher(&mut self.row, &mut self.budget))?;
             self.emit(&Empties::none(self.row.len()))?;
         }
         let sink = self

@@ -17,11 +17,12 @@ use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::number_text::number_text;
 use crate::style::MAX_FONT_NAME;
-use crate::style::cell_formats::{self, CellFormat, CustomFormats, XfTable};
+use crate::style::cell_formats::{self, CellFormat, CellFormatTable, CustomFormats};
 use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
 use crate::{
-    Border, Borders, Color, Error, ErrorKind, HAlign, Result, Style, StyleId, Underline, VAlign,
+    Border, Borders, Color, Error, ErrorKind, Format, HAlign, Result, Style, StyleId, Underline,
+    VAlign,
 };
 
 /// [MS-OI29500] 2.1.700 (Part 1 §18.8.10): at most 65,430 cell formats,
@@ -212,8 +213,8 @@ pub(super) struct Plan {
     explicit_format: bool,
 }
 
-/// What [`XfTable::xf`] found.
-pub(super) type XfLookup = cell_formats::XfLookup<Xf, u32>;
+/// What [`CellFormatTable::cell_format`] found.
+pub(super) type XfLookup = cell_formats::CellFormatLookup<Xf, u32>;
 
 /// The Style tables of one Workbook being written.
 pub(super) struct Styles {
@@ -228,7 +229,7 @@ pub(super) struct Styles {
     border_ids: HashMap<Borders, u32>,
     formats: CustomFormats,
     /// Cell format 0 is the default.
-    xfs: XfTable<Xf, u32>,
+    xfs: CellFormatTable<Xf, u32>,
 }
 
 impl Styles {
@@ -243,13 +244,13 @@ impl Styles {
             fill_ids: HashMap::new(),
             borders: Vec::new(),
             border_ids: HashMap::new(),
-            formats: CustomFormats::new(MAX_CUSTOM_FORMATS, "xlsx"),
-            xfs: XfTable::new(Xf::default(), 0, MAX_CELL_XFS, ENTRY_ESTIMATE),
+            formats: CustomFormats::new(MAX_CUSTOM_FORMATS, Format::Xlsx),
+            xfs: CellFormatTable::new(Xf::default(), 0, MAX_CELL_XFS, ENTRY_ESTIMATE),
         }
     }
 
     /// The cell formats, to look up the one of a Cell.
-    pub(super) fn xfs(&self) -> &XfTable<Xf, u32> {
+    pub(super) fn xfs(&self) -> &CellFormatTable<Xf, u32> {
         &self.xfs
     }
 
@@ -267,7 +268,7 @@ impl Styles {
         data: Xf,
         budget: &mut MemoryBudget,
     ) -> Result<u32> {
-        self.xfs.add_date_xf(style, format, data, budget)
+        self.xfs.add_date_cell_format(style, format, data, budget)
     }
 
     /// Adds the Style of `plan` as the next [`StyleId`].
@@ -443,9 +444,9 @@ impl Styles {
             "</borders><cellStyleXfs count=\"1\">\
              <xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>\
              <cellXfs count=\"{}\">",
-            self.xfs.xfs().len()
+            self.xfs.cell_formats().len()
         );
-        for xf in self.xfs.xfs() {
+        for xf in self.xfs.cell_formats() {
             xf.push_xml(&mut out.buf);
             out.flush_if_full()?;
         }
@@ -730,7 +731,10 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
         // A built-in format does not count.
         add(&mut styles, &with_format("0.00%".into())).unwrap();
-        assert_eq!(styles.xfs.xfs().last().map(|xf| xf.format), Some(10));
+        assert_eq!(
+            styles.xfs.cell_formats().last().map(|xf| xf.format),
+            Some(10)
+        );
     }
 
     // [MS-OI29500] 2.1.700 (Part 1 §18.8.10).
@@ -738,7 +742,7 @@ mod tests {
     fn cell_formats_up_to_65430() {
         let mut styles = Styles::new();
         while styles.xfs.has_room_for(1) {
-            let n = styles.xfs.xfs().len();
+            let n = styles.xfs.cell_formats().len();
             let data = Xf {
                 font: next_id(n).unwrap(),
                 ..Xf::default()
@@ -746,7 +750,7 @@ mod tests {
             let xf = styles.xfs.index_of(data).unwrap();
             styles.xfs.add_style(data, xf, false);
         }
-        assert_eq!(styles.xfs.xfs().len(), 65_430);
+        assert_eq!(styles.xfs.cell_formats().len(), 65_430);
         // A new fill needs a new cell format; an existing format does not.
         let filled = Style {
             fill: Some(Color::rgb(1, 2, 3)),
@@ -764,7 +768,7 @@ mod tests {
     #[test]
     fn date_formats_are_derived_once() {
         let mut styles = Styles::new();
-        let XfLookup::New(data) = styles.xfs.xf(StyleId::DEFAULT, Some(14)) else {
+        let XfLookup::New(data) = styles.xfs.cell_format(StyleId::DEFAULT, Some(14)) else {
             panic!("expected a new cell format");
         };
         let mut budget = crate::memory::budget();
@@ -772,17 +776,17 @@ mod tests {
         assert_eq!(
             styles
                 .xfs
-                .add_date_xf(StyleId::DEFAULT, 14, data, &mut budget)
+                .add_date_cell_format(StyleId::DEFAULT, 14, data, &mut budget)
                 .unwrap(),
             1
         );
         assert!(budget.used() > used);
         assert!(matches!(
-            styles.xfs.xf(StyleId::DEFAULT, Some(14)),
+            styles.xfs.cell_format(StyleId::DEFAULT, Some(14)),
             XfLookup::Found(1)
         ));
         assert!(matches!(
-            styles.xfs.xf(StyleId::DEFAULT, None),
+            styles.xfs.cell_format(StyleId::DEFAULT, None),
             XfLookup::Found(0)
         ));
         let percent = Style {
@@ -791,10 +795,10 @@ mod tests {
         };
         let xf = add(&mut styles, &percent).unwrap();
         assert!(
-            matches!(styles.xfs.xf(StyleId::from_test(1), Some(14)), XfLookup::Found(found) if found == xf)
+            matches!(styles.xfs.cell_format(StyleId::from_test(1), Some(14)), XfLookup::Found(found) if found == xf)
         );
         assert!(matches!(
-            styles.xfs.xf(StyleId::from_test(9), None),
+            styles.xfs.cell_format(StyleId::from_test(9), None),
             XfLookup::Unknown
         ));
     }

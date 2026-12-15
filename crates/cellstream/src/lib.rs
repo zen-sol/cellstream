@@ -99,14 +99,20 @@ impl Format {
     /// ```
     pub fn from_path(path: impl AsRef<std::path::Path>) -> Option<Self> {
         let extension = path.as_ref().extension()?.to_str()?;
-        [
-            ("csv", Self::Csv),
-            ("xls", Self::Xls),
-            ("xlsx", Self::Xlsx),
-            ("ods", Self::Ods),
-        ]
-        .into_iter()
-        .find_map(|(name, format)| extension.eq_ignore_ascii_case(name).then_some(format))
+        [Self::Csv, Self::Xls, Self::Xlsx, Self::Ods]
+            .into_iter()
+            .find(|format| extension.eq_ignore_ascii_case(format.extension()))
+    }
+
+    /// The extension of the File Format, lowercase, also its name in the
+    /// errors: `csv`, `xls`, `xlsx`, `ods`.
+    pub(crate) fn extension(self) -> &'static str {
+        match self {
+            Self::Csv => "csv",
+            Self::Xls => "xls",
+            Self::Xlsx => "xlsx",
+            Self::Ods => "ods",
+        }
     }
 
     /// Checks that the options, which declare `declared`, fit a Reader or

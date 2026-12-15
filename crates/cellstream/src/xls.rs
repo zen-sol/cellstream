@@ -368,7 +368,7 @@ impl<W: Write> Writer<W> {
                     .map_err(|e| e.with_location(at.clone()))?;
             }
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
-            match self.styles.xfs.xf(style, date_format) {
+            match self.styles.xfs.cell_format(style, date_format) {
                 // Spec §9.2: an Empty becomes a Blank only with an XF other than XF 15.
                 XfLookup::Found(DEFAULT_XF) if matches!(cell, Prepared::Empty) => continue,
                 XfLookup::Found(_) => {}
@@ -457,9 +457,12 @@ impl<W: Write> Writer<W> {
     /// Second pass of [`add_row`](Self::add_row): writes a checked row.
     fn commit_row(&mut self, row: u32, mut checked: CheckedRow<'_>) -> Result<()> {
         for new in checked.new_date_xfs {
-            self.styles
-                .xfs
-                .add_date_xf(new.style, new.format, new.data, &mut self.budget)?;
+            self.styles.xfs.add_date_cell_format(
+                new.style,
+                new.format,
+                new.data,
+                &mut self.budget,
+            )?;
         }
         let row16: u16 = fit(row, "rw")?;
         let mut records = Vec::with_capacity(checked.cells.len());
@@ -470,7 +473,7 @@ impl<W: Write> Writer<W> {
             cell,
         } in checked.cells.drain(..)
         {
-            let XfLookup::Found(xf) = self.styles.xfs.xf(style, date_format) else {
+            let XfLookup::Found(xf) = self.styles.xfs.cell_format(style, date_format) else {
                 return Err(Error::unknown_style());
             };
             let record = match cell {
