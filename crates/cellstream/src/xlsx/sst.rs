@@ -12,7 +12,7 @@ use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use super::package::{CHUNK, DECLARATION, MAIN_NS};
 use super::xstring::push_xstring;
 use crate::memory::MemoryBudget;
-use crate::string_cache::StringCache;
+use crate::string_cache::{StringCache, write_failed};
 use crate::temp::TempFile;
 use crate::zip_archive::{MAX_ENTRY_LEN, ZipArchive};
 use crate::{Error, Result};
@@ -69,23 +69,15 @@ impl SharedStrings {
     ///
     /// [`ErrorKind::Io`](crate::ErrorKind::Io) if the temporary file fails.
     pub(super) fn add(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
-        self.total = self.total.saturating_add(1);
-        if let Some(index) = self.find(text) {
-            return Ok(index);
-        }
-        let index = self.unique;
-        self.si.clear();
-        push_si(&mut self.si, text);
-        self.file.write_all(self.si.as_bytes()).map_err(|source| {
-            Error::io(
-                "cannot write the shared strings to a temporary file",
-                source,
-            )
-        })?;
-        self.len += self.si.len() as u64;
-        self.unique += 1;
-        self.cache.insert(text, index, budget);
-        Ok(index)
+        let (file, si, len) = (&mut self.file, &mut self.si, &mut self.len);
+        self.cache
+            .add(text, &mut self.unique, &mut self.total, budget, || {
+                si.clear();
+                push_si(si, text);
+                file.write_all(si.as_bytes()).map_err(write_failed)?;
+                *len += si.len() as u64;
+                Ok(())
+            })
     }
 
     /// `true` if no string was added: the part is not written.
@@ -100,12 +92,10 @@ impl SharedStrings {
     /// [`ErrorKind::Io`](crate::ErrorKind::Io) if reading the temporary file
     /// or writing the archive fails.
     pub(super) fn write_to<W: Write>(self, zip: &mut ZipArchive<W>) -> Result<()> {
-        let mut file = self.file.into_inner().map_err(|e| {
-            Error::io(
-                "cannot write the shared strings to a temporary file",
-                e.into_error(),
-            )
-        })?;
+        let mut file = self
+            .file
+            .into_inner()
+            .map_err(|e| write_failed(e.into_error()))?;
         let failed = |source| Error::io("cannot copy the shared strings to the output", source);
         file.seek(SeekFrom::Start(0)).map_err(failed)?;
         let head = format!(

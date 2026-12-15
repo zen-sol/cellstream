@@ -7,8 +7,18 @@
 //! table and the new one alive together while it grows.
 
 use std::collections::HashMap;
+use std::io;
 
 use crate::memory::{self, MemoryBudget, buckets};
+use crate::{Error, Result};
+
+/// The error of a Shared Strings Table whose temporary file fails.
+pub(crate) fn write_failed(source: io::Error) -> Error {
+    Error::io(
+        "cannot write the shared strings to a temporary file",
+        source,
+    )
+}
 
 /// The strings already in the table, with their index.
 #[derive(Debug, Default)]
@@ -23,6 +33,33 @@ impl StringCache {
     /// The index of `text`, if the cache holds it.
     pub(crate) fn get(&self, text: &str) -> Option<u32> {
         self.map.get(text).copied()
+    }
+
+    /// The index of `text` in a Shared Strings Table of `unique` strings,
+    /// referenced `total` times, this one counted: the cached one, or
+    /// `unique` once `append` wrote `text` to the table, cached if there is
+    /// room.
+    ///
+    /// # Errors
+    ///
+    /// The errors of `append`; then `text` is not added.
+    pub(crate) fn add(
+        &mut self,
+        text: &str,
+        unique: &mut u32,
+        total: &mut u32,
+        budget: &mut MemoryBudget,
+        append: impl FnOnce() -> Result<()>,
+    ) -> Result<u32> {
+        *total = total.saturating_add(1);
+        if let Some(index) = self.get(text) {
+            return Ok(index);
+        }
+        let index = *unique;
+        append()?;
+        *unique += 1;
+        self.insert(text, index, budget);
+        Ok(index)
     }
 
     /// Caches `text` with `index`, if the budget in use stays within half

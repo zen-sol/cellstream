@@ -78,6 +78,10 @@ _Avoid_: format, type, extension
 La tabella delle stringhe distinte di un Workbook, a cui le Cell stringa rimandano per indice. Esiste in xlsx e xls.
 _Avoid_: SST (da solo), string pool
 
+**Cell Format**:
+La combinazione deduplicata di Font, Fill, Border, allineamento e Number Format che un File Format salva una volta e a cui le Cell rimandano per indice: l'XF di xls e xlsx. Si distingue dallo Style che l'utente registra: più Style possono avere lo stesso Cell Format.
+_Avoid_: XF (fuori dai moduli di xls e xlsx), format
+
 **Type Inference**:
 Il riconoscimento del tipo di Value (numero, booleano, data...) dal testo di un campo di un File Format che non dichiara i tipi, come il csv. Senza Type Inference ogni campo è una stringa o vuoto.
 _Avoid_: parsing dei tipi, auto-detect

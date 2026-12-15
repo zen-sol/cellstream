@@ -20,9 +20,9 @@ use crate::color::DEFAULT_PALETTE;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::style::MAX_FONT_NAME;
-use crate::style::cell_formats::{self, CellFormat, CustomFormats, XfTable};
+use crate::style::cell_formats::{self, CellFormat, CellFormatTable, CustomFormats};
 use crate::{
-    Color, Error, ErrorKind, Font, HAlign, Result, Style, StyleFidelity, Underline, VAlign,
+    Color, Error, ErrorKind, Font, Format, HAlign, Result, Style, StyleFidelity, Underline, VAlign,
 };
 
 /// [MS-XLS] 2.5.129: Font records, the four default ones included.
@@ -128,8 +128,8 @@ struct Plan {
     explicit_format: bool,
 }
 
-/// What [`XfTable::xf`] found.
-pub(crate) type XfLookup = cell_formats::XfLookup<XfData, u16>;
+/// What [`CellFormatTable::cell_format`] found.
+pub(crate) type XfLookup = cell_formats::CellFormatLookup<XfData, u16>;
 
 /// The Style tables of one Workbook being written.
 pub(crate) struct Styles {
@@ -140,7 +140,7 @@ pub(crate) struct Styles {
     formats: CustomFormats,
     palette: Vec<Color>,
     /// Cell XFs from the fixed XF 15.
-    pub(crate) xfs: XfTable<XfData, u16>,
+    pub(crate) xfs: CellFormatTable<XfData, u16>,
 }
 
 impl Styles {
@@ -157,10 +157,10 @@ impl Styles {
             fidelity,
             fonts: Vec::new(),
             font_ids,
-            formats: CustomFormats::new(MAX_CUSTOM_FORMATS, "xls"),
+            formats: CustomFormats::new(MAX_CUSTOM_FORMATS, Format::Xls),
             palette: Vec::new(),
             // XF 15 counts too.
-            xfs: XfTable::new(
+            xfs: CellFormatTable::new(
                 default_cell_xf(),
                 DEFAULT_XF,
                 MAX_CELL_XFS + 1,
@@ -329,7 +329,7 @@ impl Styles {
         }
         records.extend(
             self.xfs
-                .xfs()
+                .cell_formats()
                 .iter()
                 .map(|xf| Record::new(kind::XF).bytes(xf)),
         );
@@ -752,21 +752,27 @@ mod tests {
     fn date_xfs_are_derived_once() {
         let mut styles = Styles::new(StyleFidelity::Approximate);
         let base = id(0);
-        let XfLookup::New(new) = styles.xfs.xf(base, Some(DATE_FORMAT)) else {
+        let XfLookup::New(new) = styles.xfs.cell_format(base, Some(DATE_FORMAT)) else {
             panic!()
         };
         assert_eq!(&new[2..4], &[14, 0]);
         let xf = styles
             .xfs
-            .add_date_xf(base, DATE_FORMAT, new, &mut budget())
+            .add_date_cell_format(base, DATE_FORMAT, new, &mut budget())
             .unwrap();
         assert_eq!(xf, 16);
         assert!(matches!(
-            styles.xfs.xf(base, Some(DATE_FORMAT)),
+            styles.xfs.cell_format(base, Some(DATE_FORMAT)),
             XfLookup::Found(16)
         ));
-        assert!(matches!(styles.xfs.xf(base, None), XfLookup::Found(15)));
-        assert!(matches!(styles.xfs.xf(id(3), None), XfLookup::Unknown));
+        assert!(matches!(
+            styles.xfs.cell_format(base, None),
+            XfLookup::Found(15)
+        ));
+        assert!(matches!(
+            styles.xfs.cell_format(id(3), None),
+            XfLookup::Unknown
+        ));
         // An explicit Number Format wins.
         add(
             &mut styles,
@@ -777,7 +783,7 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(
-            styles.xfs.xf(id(1), Some(DATE_FORMAT)),
+            styles.xfs.cell_format(id(1), Some(DATE_FORMAT)),
             XfLookup::Found(17)
         ));
     }

@@ -16,7 +16,7 @@ use std::mem::take;
 use super::record::{Chars, MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::memory::MemoryBudget;
-use crate::string_cache::StringCache;
+use crate::string_cache::{StringCache, write_failed};
 use crate::temp::TempFile;
 use crate::{Error, ErrorKind, Result};
 
@@ -60,28 +60,19 @@ impl SharedStrings {
     ///
     /// [`ErrorKind::Io`](crate::ErrorKind::Io) if the temporary file fails.
     pub(crate) fn add(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
-        self.total = self.total.saturating_add(1);
-        if let Some(index) = self.cache.get(text) {
-            return Ok(index);
-        }
-        let index = self.unique;
-        let chars = Chars::new(text);
-        let cch: u16 = fit(chars.count, "cch")?;
-        let failed = |source| {
-            Error::io(
-                "cannot write the shared strings to a temporary file",
-                source,
-            )
-        };
-        self.file
-            .write_all(&[u8::from(chars.high_byte)])
-            .map_err(failed)?;
-        self.file.write_all(&cch.to_le_bytes()).map_err(failed)?;
-        self.file.write_all(&chars.bytes).map_err(failed)?;
-        self.packer.string(&chars, &mut None).map_err(failed)?;
-        self.unique += 1;
-        self.cache.insert(text, index, budget);
-        Ok(index)
+        let file = &mut self.file;
+        let packer = &mut self.packer;
+        self.cache
+            .add(text, &mut self.unique, &mut self.total, budget, || {
+                let chars = Chars::new(text);
+                let cch: u16 = fit(chars.count, "cch")?;
+                file.write_all(&[u8::from(chars.high_byte)])
+                    .map_err(write_failed)?;
+                file.write_all(&cch.to_le_bytes()).map_err(write_failed)?;
+                file.write_all(&chars.bytes).map_err(write_failed)?;
+                packer.string(&chars, &mut None).map_err(write_failed)?;
+                Ok(())
+            })
     }
 
     /// Counts `text` among the `new` entries of a row unless it is in the
@@ -140,12 +131,10 @@ impl SharedStrings {
     /// or writing `out` fails.
     pub(crate) fn write_to(self, out: &mut dyn Write, offset: u64) -> Result<()> {
         let bucket = self.bucket();
-        let mut file = self.file.into_inner().map_err(|e| {
-            Error::io(
-                "cannot write the shared strings to a temporary file",
-                e.into_error(),
-            )
-        })?;
+        let mut file = self
+            .file
+            .into_inner()
+            .map_err(|e| write_failed(e.into_error()))?;
         let failed = |source| Error::io("cannot copy the shared strings to the output", source);
         file.seek(SeekFrom::Start(0)).map_err(failed)?;
         let mut input = BufReader::new(file);
