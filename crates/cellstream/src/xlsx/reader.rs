@@ -382,10 +382,12 @@ struct Relationships {
     /// The positions in `list`, sorted by id; equal ids keep the order of
     /// the file.
     by_id: Vec<usize>,
-    /// The strings and `by_id` in the budget.
+    /// The strings in the budget.
     charge: Charge,
     /// The capacity of `list` in the budget.
     list_charge: Charge,
+    /// The capacity of `by_id` in the budget.
+    by_id_charge: Charge,
 }
 
 impl Relationships {
@@ -406,14 +408,15 @@ impl Relationships {
             by_id: Vec::new(),
             charge: Charge::default(),
             list_charge: Charge::default(),
+            by_id_charge: Charge::default(),
         };
         let read = relationships
             .fill(zip, part, source, budget)
             .and_then(|()| {
                 let len = relationships.list.len();
                 relationships
-                    .charge
-                    .add(budget, len.saturating_mul(size_of::<usize>()))
+                    .by_id_charge
+                    .reserve(&mut relationships.by_id, len, budget)
                     .map_err(|error| error.with_location(Location::default().with_part(part)))
             });
         if let Err(error) = read {
@@ -421,9 +424,10 @@ impl Relationships {
             return Err(error);
         }
         let list = &relationships.list;
-        let mut by_id: Vec<usize> = (0..list.len()).collect();
-        by_id.sort_by(|&a, &b| list[a].id.cmp(&list[b].id));
-        relationships.by_id = by_id;
+        relationships.by_id.extend(0..list.len());
+        relationships
+            .by_id
+            .sort_by(|&a, &b| list[a].id.cmp(&list[b].id));
         Ok(relationships)
     }
 
@@ -545,6 +549,7 @@ impl Relationships {
     fn release(mut self, budget: &mut MemoryBudget) {
         self.charge.clear(budget);
         self.list_charge.clear(budget);
+        self.by_id_charge.clear(budget);
     }
 }
 

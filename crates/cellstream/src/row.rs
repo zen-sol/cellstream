@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use crate::memory::{MemoryBudget, grown};
+use crate::memory::{Charge, MemoryBudget};
 use crate::{
     Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, StyleId, Value,
 };
@@ -91,6 +91,9 @@ pub(crate) struct RowBuffer {
     text: String,
     /// The Formulas kept as bytes.
     bytes: Vec<u8>,
+    /// The capacity of `text`, `cells` and `bytes` in the budget, which
+    /// goes with the Reader.
+    charges: [Charge; 3],
 }
 
 impl RowBuffer {
@@ -223,22 +226,10 @@ impl RowBuffer {
         bytes_len: usize,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let text_need = self.text.len().saturating_add(text_len);
-        let cells_need = self.cells.len().saturating_add(1);
-        let bytes_need = self.bytes.len().saturating_add(bytes_len);
-        let text = grown(self.text.capacity(), text_need);
-        let cells = grown(self.cells.capacity(), cells_need);
-        let raw = grown(self.bytes.capacity(), bytes_need);
-        let grown_by = (text - self.text.capacity())
-            .saturating_add(raw - self.bytes.capacity())
-            .saturating_add((cells - self.cells.capacity()).saturating_mul(size_of::<Entry>()));
-        if grown_by > 0 {
-            budget.reserve(grown_by)?;
-            self.text.reserve_exact(text - self.text.len());
-            self.bytes.reserve_exact(raw - self.bytes.len());
-            self.cells.reserve_exact(cells - self.cells.len());
-        }
-        Ok(())
+        let [text, cells, bytes] = &mut self.charges;
+        text.reserve_str(&mut self.text, text_len, budget)?;
+        cells.reserve(&mut self.cells, 1, budget)?;
+        bytes.reserve(&mut self.bytes, bytes_len, budget)
     }
 }
 

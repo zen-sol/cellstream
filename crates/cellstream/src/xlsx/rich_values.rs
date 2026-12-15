@@ -118,11 +118,8 @@ fn load<R: Read + Seek>(
         // The table stays with the Reader: its charge is never given back,
         // the budget goes when the Reader closes.
         let mut table_charge = Charge::default();
-        table_charge.add(
-            budget,
-            blocks.len().saturating_mul(size_of::<Option<ErrorValue>>()),
-        )?;
-        let mut table = Vec::with_capacity(blocks.len());
+        let mut table = Vec::new();
+        table_charge.reserve(&mut table, blocks.len(), budget)?;
         for rv in blocks {
             let error = rv
                 .and_then(|rv| error_types.get(rv).copied().flatten())
