@@ -10,18 +10,18 @@
 use std::collections::BTreeMap;
 use std::fs::File;
 
-#[path = "common/files.rs"]
-#[expect(dead_code, reason = "only the fixtures here")]
-mod files;
 #[path = "common/cells.rs"]
 #[expect(dead_code, reason = "only the A1 reference here")]
 mod cells;
+#[path = "common/files.rs"]
+#[expect(dead_code, reason = "only the fixtures here")]
+mod files;
 
+use cells::a1;
 use cellstream::csv::Reader;
 use cellstream::{
     Cell, CsvOptions, Date, DateTime, Duration, ErrorKind, ErrorValue, ReadOptions, Row, Value,
 };
-use cells::a1;
 use files::fixture;
 use serde_json::Value as Json;
 

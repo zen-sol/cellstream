@@ -652,10 +652,7 @@ mod tests {
     }
 
     fn detect<R: Read + Seek>(source: &mut R) -> Result<Format> {
-        detect_format(
-            source,
-            &mut crate::memory::budget(),
-        )
+        detect_format(source, &mut crate::memory::budget())
     }
 
     // Spec §7.2: the format comes from the content: CFB is xls, a ZIP with

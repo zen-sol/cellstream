@@ -1078,12 +1078,9 @@ pub(crate) mod tests {
             &[1, 0, 8, 0, 5, 0, 0, 0, 0, 0, 0, 0],
             0xFFFF_FFFF,
         );
-        let error = ZipSource::new(
-            Cursor::new(bytes),
-            &mut crate::memory::budget(),
-        )
-        .err()
-        .unwrap();
+        let error = ZipSource::new(Cursor::new(bytes), &mut crate::memory::budget())
+            .err()
+            .unwrap();
         assert_eq!(error.kind(), ErrorKind::Corrupt);
     }
 

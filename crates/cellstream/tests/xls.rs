@@ -22,11 +22,11 @@ mod soffice;
 
 use soffice::Soffice;
 
-#[path = "common/xls_records.rs"]
-mod xls_records;
 #[path = "common/cells.rs"]
 #[expect(dead_code, reason = "only the Cells to write here")]
 mod cells;
+#[path = "common/xls_records.rs"]
+mod xls_records;
 
 use cells::cells;
 
