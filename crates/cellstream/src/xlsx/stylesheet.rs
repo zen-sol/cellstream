@@ -421,11 +421,11 @@ fn parse_stylesheet<B: BufRead>(
                     }
                     (4, Section::Colors) if indexed_colors && element.is(MAIN_NS, "rgbColor") => {
                         // Spec §5.3 (user decision): a slot that is not
-                        // hexadecimal has no colour.
-                        if lists.palette.len() < MAX_PALETTE_COLORS
-                            && let Some(rgb) = element.attribute(None, "rgb")?
-                        {
-                            lists.palette.push(parse_rgb(&rgb));
+                        // hexadecimal, or has no `rgb` (§9.1, #523 8.18
+                        // R18), has no colour.
+                        if lists.palette.len() < MAX_PALETTE_COLORS {
+                            let rgb = element.attribute(None, "rgb")?;
+                            lists.palette.push(rgb.as_deref().and_then(parse_rgb));
                         }
                     }
                     (5, Section::Fills) if solid && element.is(MAIN_NS, "fgColor") => {
@@ -544,9 +544,24 @@ impl XfSpec {
             }
             self.wrap_text = flag(element, "wrapText", part)?.unwrap_or(false);
             self.shrink_to_fit = flag(element, "shrinkToFit", part)?.unwrap_or(false);
-            if let Some(value) = number(element, "textRotation", part)? {
+            if let Some(text) = element.attribute(None, "textRotation")? {
+                // Spec §9.1 (user decision, #523 8.18 R18): any integer out
+                // of range, even past u32, is no rotation; only a value that
+                // is not an integer is Corrupt.
+                let value = text.trim();
+                let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
+                if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                    return Err(corrupt(
+                        part,
+                        &format!("textRotation is {text:?}, not an integer"),
+                    ));
+                }
                 let vertical;
-                (self.rotation, vertical) = rotation(value);
+                (self.rotation, vertical) = value
+                    .parse::<i64>()
+                    .ok()
+                    .and_then(|value| u32::try_from(value).ok())
+                    .map_or((None, false), rotation);
                 self.vertical_text |= vertical;
             }
         } else if element.is(MAIN_NS, "protection") {
