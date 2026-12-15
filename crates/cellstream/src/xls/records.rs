@@ -277,12 +277,6 @@ impl<R: Read + Seek> Records<R> {
     }
 }
 
-/// The little-endian `u16` at `at` of `N` bytes read from a record; `at + 1`
-/// is within `N` at every call, with constant offsets.
-pub(super) fn u16_at<const N: usize>(data: &[u8; N], at: usize) -> u16 {
-    u16::from_le_bytes([data[at], data[at + 1]])
-}
-
 /// An [`ErrorKind::Corrupt`] error of the Workbook stream.
 pub(super) fn broken(why: &str) -> Error {
     Error::new(ErrorKind::Corrupt, format!("the xls is broken: {why}"))

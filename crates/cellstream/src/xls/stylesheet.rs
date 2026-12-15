@@ -12,9 +12,10 @@ use std::collections::BTreeMap;
 use std::io::Read;
 
 use super::record::kind;
-use super::records::{Records, u16_at};
+use super::records::Records;
 use super::strings::{short_xl_unicode_string, xl_unicode_string};
 use crate::color::DEFAULT_PALETTE;
+use crate::le::u16_at;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;

@@ -12,8 +12,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use flate2::Crc;
 use flate2::read::DeflateDecoder;
 
+use crate::le::{u16_at, u32_at, u64_at};
 use crate::memory::{Charge, MemoryBudget};
-use crate::zip_archive::part;
+use crate::zip_archive::{DEFLATED, FULL_32, STORED, ZIP64_EXTRA, part, signature};
 use crate::{Error, ErrorKind, Result};
 
 /// A ZIP archive open for reading: the central directory in RAM, the entries
@@ -136,7 +137,7 @@ impl<R: Read + Seek> ZipSource<R> {
                 _ => error,
             },
         )?;
-        if !header.starts_with(b"PK\x03\x04") {
+        if !header.starts_with(&signature::LOCAL_HEADER) {
             return Err(corrupt(name, "its local header is missing"));
         }
         let header_len = 30 + u64::from(u16_at(&header, 26)) + u64::from(u16_at(&header, 28));
@@ -146,10 +147,9 @@ impl<R: Read + Seek> ZipSource<R> {
             .checked_add(header_len)
             .ok_or_else(|| corrupt(name, "its data cannot be found"))?;
         let window = window.take(entry.compressed_size);
-        // APPNOTE 4.4.5: 0 is stored, 8 is deflated.
         let body = match entry.method {
-            0 => Body::Stored(window),
-            8 => Body::Deflated(DeflateDecoder::new(window)),
+            STORED => Body::Stored(window),
+            DEFLATED => Body::Deflated(DeflateDecoder::new(window)),
             other => {
                 return Err(corrupt(
                     name,
@@ -180,7 +180,7 @@ impl<R: Read + Seek> ZipSource<R> {
 /// [`ErrorKind::Io`] if reading fails.
 fn central_start<R: Read + Seek>(source: &mut R, end: &End) -> Result<u64> {
     match read_array::<4, _>(source, end.start) {
-        Ok(signature) if signature == *b"PK\x01\x02" => return Ok(end.start),
+        Ok(found) if found == signature::CENTRAL_HEADER => return Ok(end.start),
         Err(error) if error.kind() != ErrorKind::Corrupt => return Err(error),
         _ => {}
     }
@@ -245,7 +245,7 @@ fn read_entries<R: Read + Seek>(
     for _ in 0..end.entries {
         let mut header = [0; 46];
         read(&mut header)?;
-        if !header.starts_with(b"PK\x01\x02") {
+        if !header.starts_with(&signature::CENTRAL_HEADER) {
             return Err(broken_directory("an entry has no signature"));
         }
         raw_name.resize(usize::from(u16_at(&header, 28)), 0);
@@ -291,13 +291,12 @@ fn read_entries<R: Read + Seek>(
 fn zip64_extra(extra: &[u8], entry: &mut CentralEntry) -> Result<()> {
     let mut rest = extra;
     // APPNOTE 4.5.1: each block is an id and a size, of 2 bytes each.
-    while let [a, b, c, d, tail @ ..] = rest {
-        let id = u16::from_le_bytes([*a, *b]);
-        let len = usize::from(u16::from_le_bytes([*c, *d]));
+    while let Some((head, tail)) = rest.split_first_chunk::<4>() {
+        let len = usize::from(u16_at(head, 2));
         let Some((data, next)) = tail.split_at_checked(len) else {
             return Ok(());
         };
-        if id == 1 {
+        if u16_at(head, 0) == ZIP64_EXTRA {
             let mut values = data
                 .as_chunks::<8>()
                 .0
@@ -308,7 +307,7 @@ fn zip64_extra(extra: &[u8], entry: &mut CentralEntry) -> Result<()> {
                 &mut entry.compressed_size,
                 &mut entry.local_header,
             ] {
-                if *field == 0xFFFF_FFFF {
+                if *field == u64::from(FULL_32) {
                     *field = values
                         .next()
                         .ok_or_else(|| broken_directory("a Zip64 extra field is too short"))?;
@@ -406,10 +405,10 @@ fn end_candidates<R: Read + Seek>(source: &mut R) -> Result<Vec<u64>> {
     let mut candidates: Vec<(u64, bool)> = tail
         .windows(22)
         .enumerate()
-        .filter(|(_, record)| record.starts_with(b"PK\x05\x06"))
+        .filter(|(_, record)| record.starts_with(&signature::END))
         .map(|(offset, record)| {
             let at = from + offset as u64;
-            let comment = u64::from(u16::from_le_bytes([record[20], record[21]]));
+            let comment = u64::from(u16_at(record, 20));
             (at, at + 22 + comment == len)
         })
         .rev()
@@ -441,7 +440,7 @@ fn read_end<R: Read + Seek>(source: &mut R, at: u64) -> Result<End> {
         return Ok(end);
     };
     let locator: [u8; 20] = read_array(source, locator_at)?;
-    if !locator.starts_with(b"PK\x06\x07") {
+    if !locator.starts_with(&signature::ZIP64_LOCATOR) {
         return Ok(end);
     }
     if u32_at(&locator, 4) != 0 || u32_at(&locator, 16) != 1 {
@@ -459,7 +458,7 @@ fn read_end<R: Read + Seek>(source: &mut R, at: u64) -> Result<End> {
             Err(error) if error.kind() == ErrorKind::Corrupt => continue,
             Err(error) => return Err(error),
         };
-        if record.starts_with(b"PK\x06\x06") {
+        if record.starts_with(&signature::ZIP64_END) {
             found = Some((record_at, record));
             break;
         }
@@ -497,22 +496,6 @@ fn read_array<const N: usize, R: Read + Seek>(source: &mut R, at: u64) -> Result
             }
         })?;
     Ok(bytes)
-}
-
-/// The little-endian `u16` at `at` of `N` bytes; `at + 1` is within `N` at
-/// every call, with constant offsets.
-fn u16_at<const N: usize>(bytes: &[u8; N], at: usize) -> u16 {
-    u16::from_le_bytes([bytes[at], bytes[at + 1]])
-}
-
-/// The little-endian `u32` at `at` of `N` bytes, as [`u16_at`].
-fn u32_at<const N: usize>(bytes: &[u8; N], at: usize) -> u32 {
-    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
-}
-
-/// The little-endian `u64` at `at` of `N` bytes, as [`u16_at`].
-fn u64_at<const N: usize>(bytes: &[u8; N], at: usize) -> u64 {
-    u64::from(u32_at(bytes, at)) | (u64::from(u32_at(bytes, at + 4)) << 32)
 }
 
 /// An error of the source while reading the central directory.

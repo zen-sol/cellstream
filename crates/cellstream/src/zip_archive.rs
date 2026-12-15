@@ -27,7 +27,7 @@ pub(crate) const MAX_ENTRY_LEN: u64 = 0xFFFF_FFFE;
 
 /// A 4-byte field that does not fit: the value is in the Zip64 records
 /// (APPNOTE 4.4.1.4).
-const FULL_32: u32 = 0xFFFF_FFFF;
+pub(crate) const FULL_32: u32 = 0xFFFF_FFFF;
 /// A 2-byte field that does not fit, as [`FULL_32`].
 const FULL_16: u16 = 0xFFFF;
 /// The DOS date 1980-01-01 (APPNOTE 4.4.6): day 1, month 1, year 0; the
@@ -37,8 +37,22 @@ const DOS_DATE: u16 = (1 << 5) | 1;
 /// with its CRC and sizes (APPNOTE 4.4.4).
 const DATA_DESCRIPTOR: u16 = 1 << 3;
 /// The compression methods (APPNOTE 4.4.5).
-const STORED: u16 = 0;
-const DEFLATED: u16 = 8;
+pub(crate) const STORED: u16 = 0;
+pub(crate) const DEFLATED: u16 = 8;
+/// The header ID of the Zip64 extended information extra field (APPNOTE
+/// 4.5.3).
+pub(crate) const ZIP64_EXTRA: u16 = 1;
+
+/// The signatures of the records (APPNOTE 4.3.7, 4.3.9, 4.3.12, 4.3.14 to
+/// 4.3.16).
+pub(crate) mod signature {
+    pub(crate) const LOCAL_HEADER: [u8; 4] = *b"PK\x03\x04";
+    pub(crate) const DATA_DESCRIPTOR: [u8; 4] = *b"PK\x07\x08";
+    pub(crate) const CENTRAL_HEADER: [u8; 4] = *b"PK\x01\x02";
+    pub(crate) const ZIP64_END: [u8; 4] = *b"PK\x06\x06";
+    pub(crate) const ZIP64_LOCATOR: [u8; 4] = *b"PK\x06\x07";
+    pub(crate) const END: [u8; 4] = *b"PK\x05\x06";
+}
 /// The versions needed to extract (APPNOTE 4.4.3.2), host MS-DOS (0) in
 /// the version made by.
 const VERSION_STORED: u16 = 10;
@@ -321,7 +335,7 @@ impl<W: Write> ZipArchive<W> {
         if count_16.is_none() || size_32.is_none() || start_32.is_none() {
             // APPNOTE 4.3.14 Zip64 end of central directory record: 44
             // bytes after the size field, then 4.3.15 its locator.
-            tail.extend(0x0606_4b50_u32.to_le_bytes());
+            tail.extend(signature::ZIP64_END);
             tail.extend(44_u64.to_le_bytes());
             tail.extend(VERSION_ZIP64.to_le_bytes());
             tail.extend(VERSION_ZIP64.to_le_bytes());
@@ -330,14 +344,14 @@ impl<W: Write> ZipArchive<W> {
             tail.extend((count as u64).to_le_bytes());
             tail.extend(size.to_le_bytes());
             tail.extend(start.to_le_bytes());
-            tail.extend(0x0706_4b50_u32.to_le_bytes());
+            tail.extend(signature::ZIP64_LOCATOR);
             tail.extend(0_u32.to_le_bytes());
             tail.extend(end.to_le_bytes());
             tail.extend(1_u32.to_le_bytes());
         }
         // APPNOTE 4.3.16 End of central directory record.
         let count_16 = count_16.unwrap_or(FULL_16);
-        tail.extend(0x0605_4b50_u32.to_le_bytes());
+        tail.extend(signature::END);
         tail.extend([0; 4]);
         tail.extend(count_16.to_le_bytes());
         tail.extend(count_16.to_le_bytes());
@@ -443,7 +457,7 @@ impl<W: Write> Deflated<W> {
 /// sizes in 8 bytes for a Zip64 entry (4.3.9.2).
 fn data_descriptor(entry: &Record) -> Vec<u8> {
     let mut descriptor = Vec::with_capacity(24);
-    descriptor.extend(0x0807_4b50_u32.to_le_bytes());
+    descriptor.extend(signature::DATA_DESCRIPTOR);
     descriptor.extend(entry.crc.to_le_bytes());
     if entry.zip64 {
         descriptor.extend(entry.compressed.to_le_bytes());
@@ -465,7 +479,7 @@ fn local_header(name: &str, method: u16, flags: u16, crc: u32, len: u32, zip64: 
     };
     let extra = zip64_extra(if zip64 { &[0; 16] } else { &[] });
     let mut header = Vec::with_capacity(30 + name.len() + extra.len());
-    header.extend(0x0403_4b50_u32.to_le_bytes());
+    header.extend(signature::LOCAL_HEADER);
     header.extend(version.to_le_bytes());
     header.extend(flags.to_le_bytes());
     header.extend(method.to_le_bytes());
@@ -488,7 +502,7 @@ fn zip64_extra(data: &[u8]) -> Vec<u8> {
         return Vec::new();
     }
     let mut extra = Vec::with_capacity(4 + data.len());
-    extra.extend(1_u16.to_le_bytes());
+    extra.extend(ZIP64_EXTRA.to_le_bytes());
     extra.extend(extra_len(data).to_le_bytes());
     extra.extend(data);
     extra
@@ -524,7 +538,7 @@ fn central_header(entry: &Record) -> Vec<u8> {
         _ => VERSION_DEFLATED,
     };
     let mut header = Vec::with_capacity(46 + entry.name.len() + extra.len());
-    header.extend(0x0201_4b50_u32.to_le_bytes());
+    header.extend(signature::CENTRAL_HEADER);
     header.extend(version.to_le_bytes());
     header.extend(version.to_le_bytes());
     header.extend(entry.flags.to_le_bytes());
