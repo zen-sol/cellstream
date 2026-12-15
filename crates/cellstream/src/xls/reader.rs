@@ -2,8 +2,6 @@
 //! ([MS-XLS] 2.1.7.20.3; spec §9.2).
 
 use std::cell::Cell;
-use std::collections::HashMap;
-use std::collections::hash_map::Entry;
 use std::fmt;
 use std::io::{Read, Seek};
 use std::marker::PhantomData;
@@ -21,7 +19,7 @@ use super::stylesheet::StyleRecords;
 use super::summary_information;
 use crate::cfb::{CompoundFile, StreamReader};
 use crate::error::Poison;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
@@ -42,10 +40,6 @@ const DIALOG: u8 = 0x10;
 const HS_STATE: u8 = 0x03;
 const HS_HIDDEN: u8 = 1;
 const HS_VERY_HIDDEN: u8 = 2;
-/// Bytes accounted for a Sheet besides its name.
-const SHEET_ESTIMATE: usize = 64;
-/// Bytes accounted for the copy of a Sheet name besides its text.
-const NAME_ESTIMATE: usize = 24;
 
 /// Streaming Read of an xls Workbook, one Sheet at a time.
 ///
@@ -124,6 +118,8 @@ impl<R> Reader<R> {
 /// What `open` takes from the Globals Substream.
 struct Globals {
     sheets: Vec<BoundSheet>,
+    /// The capacity of `sheets` in the Memory Budget, without the names.
+    sheets_charge: Charge,
     date1904: bool,
     /// The stream position of the SST record.
     strings: Option<u64>,
@@ -167,6 +163,7 @@ impl<R: Read + Seek> Reader<R> {
         let mut stream = open_workbook_stream(source, &mut budget)?;
         let Globals {
             sheets: bound,
+            sheets_charge: mut bound_charge,
             date1904,
             strings,
             styles,
@@ -177,34 +174,49 @@ impl<R: Read + Seek> Reader<R> {
         // macro sheets.
         // The copies live as long as the Reader: they count apart from the
         // BoundSheet8 names, which go to `sheets` or are released below.
-        let copies = bound.iter().fold(0, |sum: usize, sheet| {
-            sum.saturating_add(sheet.name.len())
-                .saturating_add(NAME_ESTIMATE)
-        });
+        let copies = bound
+            .iter()
+            .fold(0, |sum: usize, sheet| sum.saturating_add(sheet.name.len()));
+        let mut names = Vec::new();
+        Charge::default().reserve(&mut names, bound.len(), &mut budget)?;
         budget.reserve(copies)?;
-        let names = bound.iter().map(|sheet| sheet.name.clone()).collect();
-        let mut sheets = Vec::new();
-        let mut positions = Vec::new();
-        // Spec §9.2 (user decision 8.17f): each distinct `lbPlyPos` is read
-        // once.
-        let mut dialogs = HashMap::new();
+        names.extend(bound.iter().map(|sheet| sheet.name.clone()));
+        // Spec §9.2 (user decision 4.26): a dialog sheet is not a
+        // worksheet; only its WsBool tells. Each distinct `lbPlyPos` is read
+        // once (user decision 8.17f).
+        let mut dialogs = Vec::new();
+        let mut dialogs_charge = Charge::default();
+        dialogs_charge.reserve(&mut dialogs, bound.len(), &mut budget)?;
+        dialogs.extend(
+            bound
+                .iter()
+                .filter(|sheet| sheet.worksheet_or_dialog)
+                .map(|sheet| (sheet.position, false)),
+        );
+        dialogs.sort_unstable();
+        dialogs.dedup();
+        for (position, dialog) in &mut dialogs {
+            *dialog = is_dialog(&mut stream.records, *position)?;
+        }
+        // The two lists stay with the Reader: their charges are not given
+        // back.
+        let (mut sheets, mut sheets_charge) = (Vec::new(), Charge::default());
+        let (mut positions, mut positions_charge) = (Vec::new(), Charge::default());
         for sheet in bound {
-            // Spec §9.2 (user decision 4.26): a dialog sheet is not a
-            // worksheet; only its WsBool tells.
-            let dialog = sheet.worksheet_or_dialog
-                && match dialogs.entry(sheet.position) {
-                    Entry::Occupied(known) => *known.get(),
-                    Entry::Vacant(new) => {
-                        *new.insert(is_dialog(&mut stream.records, sheet.position)?)
-                    }
-                };
+            let dialog = dialogs.binary_search(&(sheet.position, true)).is_ok();
             if !sheet.worksheet_or_dialog || dialog {
-                budget.release(sheet.name.len().saturating_add(SHEET_ESTIMATE));
+                budget.release(sheet.name.len());
                 continue;
             }
-            sheets.push(SheetInfo::new(sheet.name, sheet.visibility));
-            positions.push(sheet.position);
+            sheets_charge.push(
+                &mut sheets,
+                SheetInfo::new(sheet.name, sheet.visibility),
+                &mut budget,
+            )?;
+            positions_charge.push(&mut positions, sheet.position, &mut budget)?;
         }
+        dialogs_charge.clear(&mut budget);
+        bound_charge.clear(&mut budget);
         Ok(Self {
             stream,
             budget,
@@ -465,6 +477,7 @@ fn read_properties<R: Read + Seek>(
 /// if the Sheets do not fit; [`ErrorKind::Io`] if reading fails.
 fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) -> Result<Globals> {
     let mut sheets = Vec::new();
+    let mut sheets_charge = Charge::default();
     let mut date1904 = false;
     let mut strings = None;
     let mut styles = StyleRecords::default();
@@ -474,6 +487,7 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
             Some(kind::EOF) => {
                 return Ok(Globals {
                     sheets,
+                    sheets_charge,
                     date1904,
                     strings,
                     styles,
@@ -499,19 +513,20 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
                 if name.is_empty() {
                     return Err(broken("a Sheet has no name"));
                 }
-                budget.reserve(name.len().saturating_add(SHEET_ESTIMATE))?;
+                budget.reserve(name.len())?;
                 // Spec §9.1, §9.2: an unknown state is visible.
                 let visibility = match head[4] & HS_STATE {
                     HS_HIDDEN => SheetVisibility::Hidden,
                     HS_VERY_HIDDEN => SheetVisibility::VeryHidden,
                     _ => SheetVisibility::Visible,
                 };
-                sheets.push(BoundSheet {
+                let sheet = BoundSheet {
                     name,
                     visibility,
                     position: u64::from(u32::from_le_bytes([head[0], head[1], head[2], head[3]])),
                     worksheet_or_dialog: head[5] == WORKSHEET_OR_DIALOG,
-                });
+                };
+                sheets_charge.push(&mut sheets, sheet, budget)?;
             }
             Some(kind::DATE_1904) => {
                 let mut value = [0; 2];
@@ -1266,28 +1281,45 @@ mod tests {
         }
     }
 
-    // Spec §9.2 (user decision 8.17f): `open` reads the start of each
-    // distinct `lbPlyPos` once, up to the `WsBool` or the first record that
-    // [MS-XLS] 2.1.7.20.5 puts after it (Dimensions, a Cell).
-    #[test]
-    fn open_reads_the_start_of_a_sheet_once() {
-        const COPIES: usize = 500;
+    /// `count` `BoundSheet8` records `S0`, `S1`… for the globals of `book`,
+    /// each pointing to its worksheet: after the BOF, these records, its own
+    /// `BoundSheet8` and the EOF.
+    fn copies(count: usize) -> Vec<(u16, Vec<u8>)> {
         let name = |n: usize| format!("S{n}");
-        // The `BoundSheet8` records point where `book` puts its worksheet:
-        // after the BOF, these records, its own `BoundSheet8` and the EOF.
-        let lengths: usize = (0..COPIES).map(|n| 4 + 8 + name(n).len()).sum();
+        let lengths: usize = (0..count).map(|n| 4 + 8 + name(n).len()).sum();
         let position = u32::try_from(8 + lengths + 18 + 4).unwrap();
-        let copies: Vec<_> = (0..COPIES)
+        (0..count)
             .map(|n| {
                 let mut data = position.to_le_bytes().to_vec();
                 data.extend([0, 0, u8::try_from(name(n).len()).unwrap(), 0]);
                 data.extend(name(n).bytes());
                 (kind::BOUND_SHEET8, data)
             })
-            .collect();
+            .collect()
+    }
+
+    // Spec §10: what `open` holds together for the `BoundSheet8` records
+    // (their list, the Sheets with their positions, the names of the
+    // Formulas) counts its allocated capacity: 8.194 Sheets fit at a fixed
+    // estimate each, not with the capacities doubled.
+    #[test]
+    fn the_sheets_count_their_capacity() {
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
+        let error = Reader::open(book(&copies(8_193), &[]), options)
+            .err()
+            .unwrap();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    // Spec §9.2 (user decision 8.17f): `open` reads the start of each
+    // distinct `lbPlyPos` once, up to the `WsBool` or the first record that
+    // [MS-XLS] 2.1.7.20.5 puts after it (Dimensions, a Cell).
+    #[test]
+    fn open_reads_the_start_of_a_sheet_once() {
+        const COPIES: usize = 500;
         let mut sheet = vec![(kind::DIMENSIONS, vec![0; 14])];
         sheet.extend((0..6000).map(|row| number(row, 0, 15, 1.0)));
-        let inner = book(&copies, &sheet);
+        let inner = book(&copies(COPIES), &sheet);
         let size = inner.get_ref().len();
         let read = std::cell::Cell::new(0);
         let mut reader =
