@@ -625,27 +625,31 @@ fn parse_workbook<B: std::io::BufRead>(
                     }
                     3 if in_sheets && element.is(MAIN_NS, "sheet") => {
                         // [ECMA-376-1] §18.2.19 sheet, §18.18.68 ST_SheetState.
-                        // Spec §9.1 (user decision, #296): an empty name is
-                        // no name, as in xls.
-                        let name = element
-                            .attribute(None, "name")?
-                            .filter(|name| !name.is_empty())
-                            .ok_or_else(|| corrupt(part, "a Sheet has no name"))?;
-                        let visibility = match element.attribute(None, "state")?.as_deref() {
-                            Some("hidden") => SheetVisibility::Hidden,
-                            Some("veryHidden") => SheetVisibility::VeryHidden,
-                            _ => SheetVisibility::Visible,
-                        };
                         let relationship = element
                             .attribute(Some(RELATIONSHIPS_NS), "id")?
                             .and_then(|id| relationships.get(&id));
-                        match relationship {
-                            Some(relationship) if relationship.kind != WORKSHEET_REL => None,
-                            _ => Some((
+                        // Spec §9.1 (user decision, #523 8.18 R18): a sheet
+                        // that is not a worksheet is skipped before its name
+                        // is looked at.
+                        if relationship.is_some_and(|r| r.kind != WORKSHEET_REL) {
+                            None
+                        } else {
+                            // Spec §9.1 (user decision, #296): an empty name
+                            // is no name, as in xls.
+                            let name = element
+                                .attribute(None, "name")?
+                                .filter(|name| !name.is_empty())
+                                .ok_or_else(|| corrupt(part, "a Sheet has no name"))?;
+                            let visibility = match element.attribute(None, "state")?.as_deref() {
+                                Some("hidden") => SheetVisibility::Hidden,
+                                Some("veryHidden") => SheetVisibility::VeryHidden,
+                                _ => SheetVisibility::Visible,
+                            };
+                            Some((
                                 decode_xstring(&name).into_owned(),
                                 visibility,
                                 relationship.and_then(|r| r.target.clone()),
-                            )),
+                            ))
                         }
                     }
                     _ => None,
@@ -833,8 +837,9 @@ mod tests {
 
     // Spec §9.0; [ECMA-376-1] §18.2.19, §18.18.68: the worksheets in the
     // order of the file, with their visibility; a chartsheet, a dialogsheet
-    // and a macro sheet are not Sheets. The parts come from the
-    // relationships ([ECMA-376-1] §12.3.23 Workbook, §12.3.24 Worksheet).
+    // and a macro sheet are not Sheets, even without a name (#523 8.18
+    // R18). The parts come from the relationships ([ECMA-376-1] §12.3.23
+    // Workbook, §12.3.24 Worksheet).
     #[test]
     fn sheets_are_the_worksheets_in_order() {
         let source = package(
@@ -844,7 +849,8 @@ mod tests {
              <sheet name=\"Dialog\" sheetId=\"4\" r:id=\"rId4\"/>\
              <sheet name=\"C\" sheetId=\"5\" state=\"veryHidden\" r:id=\"rId5\"/>\
              <sheet name=\"Macro\" sheetId=\"6\" r:id=\"rId6\"/>\
-             <sheet name=\"D\" sheetId=\"7\" state=\"shown\" r:id=\"rId7\"/>",
+             <sheet name=\"D\" sheetId=\"7\" state=\"shown\" r:id=\"rId7\"/>\
+             <sheet sheetId=\"8\" r:id=\"rId3\"/><sheet name=\"\" r:id=\"rId4\"/>",
             &[
                 ("rId1", "worksheet", "worksheets/sheet1.xml"),
                 ("rId2", "worksheet", "worksheets/sheet2.xml"),
@@ -1548,11 +1554,24 @@ mod tests {
             "<fonts><font><sz val=\"-3\"/></font></fonts>",
             "<cellXfs><xf fontId=\"x\"/></cellXfs>",
             "<cellXfs><xf><alignment wrapText=\"yes\"/></xf></cellXfs>",
+            "<cellXfs><xf><alignment textRotation=\"1.5\"/></xf></cellXfs>",
             "<fonts><font></fonts>",
         ] {
             let error = styled(Some(styles), None).err().unwrap();
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{styles}");
             assert_eq!(error.location().part(), Some("xl/styles.xml"));
+        }
+    }
+
+    // Spec §9.1 (user decision, #523 8.18 R18): an integer `textRotation`
+    // out of range, even negative or past u32, is no rotation.
+    #[test]
+    fn a_text_rotation_out_of_range_is_no_rotation() {
+        for value in ["-5", "4294967296", "181"] {
+            let styles =
+                format!("<cellXfs><xf/><xf><alignment textRotation=\"{value}\"/></xf></cellXfs>");
+            let reader = styled(Some(&styles), None).unwrap();
+            assert_eq!(style_of(&reader, 1), Style::default(), "{value}");
         }
     }
 
@@ -1563,7 +1582,8 @@ mod tests {
     #[test]
     fn an_unreadable_colour_is_no_colour() {
         let theme = THEME_XML.replace("0E2841", "0E28GG");
-        let palette = "<colors><indexedColors><rgbColor rgb=\"XYZ\"/>\
+        // #523 8.18 R18: an `rgbColor` without `rgb` keeps its slot.
+        let palette = "<colors><indexedColors><rgbColor rgb=\"XYZ\"/><rgbColor/>\
                        <rgbColor rgb=\"FF010203\"/></indexedColors></colors>";
         let colors = font_colors(
             &[
@@ -1572,6 +1592,7 @@ mod tests {
                 "<color theme=\"3\"/>",
                 "<color indexed=\"0\"/>",
                 "<color indexed=\"1\"/>",
+                "<color indexed=\"2\"/>",
                 // [ECMA-376-1] §18.18.86: the alpha is hexadecimal too,
                 // and there is no sign.
                 "<color rgb=\"ZZFF0000\" indexed=\"12\"/>",
@@ -1585,6 +1606,7 @@ mod tests {
             [
                 None,
                 Some(Color::rgb(0xFF, 0, 0)),
+                None,
                 None,
                 None,
                 Some(Color::rgb(1, 2, 3)),
