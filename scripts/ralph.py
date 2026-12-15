@@ -20,17 +20,17 @@ reset. Each session's events go to .ralph/log/.
 import argparse
 import datetime
 import json
-import os
 import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STATE = os.path.join(ROOT, ".ralph")
-NEXT = os.path.join(STATE, "next.md")
-LOG = os.path.join(STATE, "log")
-RULES = os.path.join(ROOT, "scripts", "ralph-prompt.md")
+ROOT = Path(__file__).resolve().parent.parent
+STATE = ROOT / ".ralph"
+NEXT = STATE / "next.md"
+LOG = STATE / "log"
+RULES = ROOT / "scripts" / "ralph-prompt.md"
 WINDOWS = ("five_hour", "seven_day")
 
 
@@ -67,7 +67,7 @@ def wait_until(info, limit):
 def usage():
     """The `rate_limit_info` of a one-word probe session."""
     run = subprocess.run(
-        claude("Rispondi solo: ok", "--model", "haiku", "--tools", ""),
+        claude("Reply only: ok", "--model", "haiku", "--tools", ""),
         capture_output=True,
         text=True,
         encoding="utf8",
@@ -106,10 +106,10 @@ def wait_for_quota(limit):
 
 def session(prompt, number):
     """Runs one session on `prompt`; (ended without error, hit the usage limit)."""
-    os.makedirs(LOG, exist_ok=True)
+    LOG.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    log = os.path.join(LOG, f"{stamp}-{number}.jsonl")
-    with open(log, "w", encoding="utf8") as file:
+    log = LOG / f"{stamp}-{number}.jsonl"
+    with log.open("w", encoding="utf8") as file:
         file.write(json.dumps({"type": "ralph_prompt", "prompt": prompt}) + "\n")
         process = subprocess.Popen(
             claude(
@@ -119,7 +119,7 @@ def session(prompt, number):
                 "--permission-prompts",
                 "none",
                 "--append-system-prompt-file",
-                RULES,
+                str(RULES),
             ),
             stdout=subprocess.PIPE,
             text=True,
@@ -168,35 +168,34 @@ def main():
     # -I ignores PYTHONUTF8: on Windows a "→" in a prompt would stop the loop in cp1252
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
-    os.makedirs(STATE, exist_ok=True)
+    STATE.mkdir(exist_ok=True)
     if args.quota:
         print(describe(usage()))
         return
     for number in range(1, args.max + 1):
-        if not os.path.exists(NEXT):
+        if not NEXT.exists():
             sys.exit("ralph: no .ralph/next.md: write the first prompt there")
-        with open(NEXT, encoding="utf8") as file:
-            prompt = file.read().strip()
+        prompt = NEXT.read_text(encoding="utf8").strip()
         if prompt.startswith("STOP"):
             sys.exit(f"ralph: {prompt}")
         wait_for_quota(args.limit)
-        os.remove(NEXT)
+        NEXT.unlink()
         print(f"ralph: session {number} of {args.max}: {prompt.splitlines()[0]}", flush=True)
         ok, limited = session(prompt, number)
-        if limited and not os.path.exists(NEXT):
+        if limited and not NEXT.exists():
             # Cut off by the plan, not failed: the same prompt runs again after the
             # reset, and its status.py shows a branch the session left half done.
-            with open(NEXT, "w", encoding="utf8") as file:
-                file.write(prompt + "\n")
+            NEXT.write_text(prompt + "\n", encoding="utf8")
             print("ralph: the session hit the usage limit, its prompt runs again", flush=True)
             continue
         if not ok:
             # A STOP the session wrote says more than this one.
-            if not os.path.exists(NEXT):
-                with open(NEXT, "w", encoding="utf8") as file:
-                    file.write(f"STOP: the session failed; its prompt was\n\n{prompt}\n")
+            if not NEXT.exists():
+                NEXT.write_text(
+                    f"STOP: the session failed; its prompt was\n\n{prompt}\n", encoding="utf8"
+                )
             sys.exit("ralph: the session failed, see its log")
-        if not os.path.exists(NEXT):
+        if not NEXT.exists():
             sys.exit("ralph: the session wrote no .ralph/next.md")
     print(f"ralph: {args.max} sessions done")
 

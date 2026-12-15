@@ -67,8 +67,19 @@ pub struct Rows {
     dates: Vec<Date>,
 }
 
+/// What a dataset has besides its size, as the named arguments of
+/// `bench/src/Dataset.php`.
+#[derive(Default, Clone, Copy)]
+pub struct Shape {
+    /// The strings drawn from a pool of 1000.
+    pub pool: bool,
+    /// The Cells with Style indexes.
+    pub styled: bool,
+}
+
 impl Rows {
-    pub fn new(seed: u64, rows: usize, columns: usize, pool: bool, styled: bool) -> Self {
+    pub fn new(seed: u64, rows: usize, columns: usize, shape: Shape) -> Self {
+        let Shape { pool, styled } = shape;
         let mut rng = Rng::new(seed);
         let pool = if pool {
             (0..POOL)

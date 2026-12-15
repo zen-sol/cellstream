@@ -18,21 +18,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ "$(uname -s)" != Linux ]; then
+  . scripts/wsl.sh
   # shellcheck disable=SC2016 # expanded by the bash inside WSL
-  linux='
-    set -eu
-    src=$(wslpath "$1")
-    shift
-    mkdir -p cellstream-fuzz/corpus/files
-    rsync -a --delete --exclude=/.git --exclude=/corpus \
-      --filter=":- .gitignore" "$src/" cellstream-fuzz/
+  in_wsl cellstream-fuzz '
+    mkdir -p corpus/files
     [ ! -d "$src/corpus/files" ] ||
-      rsync -a --delete "$src/corpus/files/" cellstream-fuzz/corpus/files/
-    cd cellstream-fuzz
+      rsync -a --delete "$src/corpus/files/" corpus/files/
     exec scripts/fuzz "$@"
-  '
-  MSYS_NO_PATHCONV=1 exec wsl.exe -d Ubuntu-24.04 --cd '~' \
-    --exec bash -lc "$linux" _ "$(pwd -W)" "$@"
+  ' "$@"
 fi
 
 # In fuzz/, so that rustup takes the nightly of its rust-toolchain.toml.

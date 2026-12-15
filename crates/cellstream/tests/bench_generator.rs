@@ -5,7 +5,7 @@
 #[path = "../benches/common/rows.rs"]
 mod rows;
 
-use rows::{Generated, Rng, Rows};
+use rows::{Generated, Rng, Rows, Shape};
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
 
@@ -61,7 +61,7 @@ fn xorshift128_plus_from_seed_1() {
 #[test]
 fn dataset_s() {
     assert_eq!(
-        digest(Rows::new(1, 1000, 20, false, false)),
+        digest(Rows::new(1, 1000, 20, Shape::default())),
         "557ab871cfb7e19e8a3ffb9f9c61d577761ba4f9dd11ef364f50a65706766f22"
     );
 }
@@ -69,7 +69,15 @@ fn dataset_s() {
 #[test]
 fn dataset_s_with_repeated_strings() {
     assert_eq!(
-        digest(Rows::new(1, 1000, 20, true, false)),
+        digest(Rows::new(
+            1,
+            1000,
+            20,
+            Shape {
+                pool: true,
+                ..Shape::default()
+            }
+        )),
         "b803536f430eec1dce5ac3b9b2bad0c37a97e21e655220383cd75ec4936ba00e"
     );
 }
@@ -77,7 +85,15 @@ fn dataset_s_with_repeated_strings() {
 #[test]
 fn dataset_s_with_styled_cells() {
     assert_eq!(
-        digest(Rows::new(1, 1000, 20, false, true)),
+        digest(Rows::new(
+            1,
+            1000,
+            20,
+            Shape {
+                styled: true,
+                ..Shape::default()
+            }
+        )),
         "b87e255489cf850818462ab884847471f525ee455ed8b49415980ae2bea2cfab"
     );
 }

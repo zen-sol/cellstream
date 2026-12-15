@@ -24,10 +24,10 @@ $version = null;
 $times = [];
 if (($argv[1] ?? '') !== 'baseline') {
     require __DIR__ . '/vendor/autoload.php';
-    [, $name, $format, $name_of_dataset, $operation, $path, $mode] = $argv + array_fill(0, 7, '');
+    [, $name, $format, $datasetName, $operation, $path, $mode] = $argv + array_fill(0, 7, '');
     $library = Libraries::all()[$name];
-    $datasets = array_filter(Dataset::catalog($format), fn(Dataset $d) => $d->name === $name_of_dataset);
-    $dataset = reset($datasets) ?: throw new InvalidArgumentException("no dataset $name_of_dataset for $format");
+    $datasets = array_filter(Dataset::catalog($format), fn(Dataset $d) => $d->name === $datasetName);
+    $dataset = reset($datasets) ?: throw new InvalidArgumentException("no dataset $datasetName for $format");
     $runs = $mode === 'time' ? 6 : 1;
     for ($run = 0; $run < $runs; $run++) {
         $start = hrtime(true);

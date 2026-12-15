@@ -40,8 +40,9 @@ const _: u32 = ext_php_rs::ffi::PHP_STREAM_FREE_CLOSE;
 const _: u32 = ext_php_rs::ffi::PHP_STREAM_FLAG_NO_SEEK;
 
 // The exceptions, for exception.rs: writes the private and protected
-// properties of `\Exception` with its scope (§8.5). Only its existence: the scope is `zend_class_entry *` in PHP 8.3 and
-// `const zend_class_entry *` in 8.5, and exception.rs passes a `*mut` to both.
+// properties of `\Exception` with its scope (§8.5). Only its existence: the
+// scope is `zend_class_entry *` in PHP 8.3 and `const zend_class_entry *` in
+// 8.5, and exception.rs passes a `*mut` to both.
 const _: () = {
     let _ = ext_php_rs::ffi::zend_update_property;
 };

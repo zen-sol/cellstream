@@ -109,10 +109,7 @@ fn formula_at<R: std::io::Read + std::io::Seek>(
             let Some(cell) = found.get(column) else {
                 panic!("no Cell at row {row}, column {column}");
             };
-            return Ok((
-                cell.has_formula(),
-                cell.formula().map(std::borrow::Cow::into_owned),
-            ));
+            return Ok((cell.has_formula(), cell.formula().map(Cow::into_owned)));
         }
     }
     panic!("no row {row}");
@@ -165,13 +162,7 @@ fn xls_formulas_read_back() {
     let row = reader.next_row().unwrap().unwrap();
     let read: Vec<(u16, Value<'_>, Option<String>)> = row
         .cells()
-        .map(|(column, cell)| {
-            (
-                column,
-                cell.value(),
-                cell.formula().map(std::borrow::Cow::into_owned),
-            )
-        })
+        .map(|(column, cell)| (column, cell.value(), cell.formula().map(Cow::into_owned)))
         .collect();
     let expected: Vec<(u16, Value<'_>, Option<String>)> = formulas
         .iter()
@@ -211,7 +202,7 @@ fn xls_reversed_3d_references_read_back_in_sheet_order() {
     let row = reader.next_row().unwrap().unwrap();
     let read: Vec<String> = row
         .cells()
-        .filter_map(|(_, cell)| cell.formula().map(std::borrow::Cow::into_owned))
+        .filter_map(|(_, cell)| cell.formula().map(Cow::into_owned))
         .collect();
     let expected: Vec<&str> = formulas.iter().map(|(_, read)| *read).collect();
     assert_eq!(read, expected);
@@ -250,13 +241,7 @@ fn xlsx_formulas_read_back() {
     let row = reader.next_row().unwrap().unwrap();
     let read: Vec<(u16, Value<'_>, Option<String>)> = row
         .cells()
-        .map(|(column, cell)| {
-            (
-                column,
-                cell.value(),
-                cell.formula().map(std::borrow::Cow::into_owned),
-            )
-        })
+        .map(|(column, cell)| (column, cell.value(), cell.formula().map(Cow::into_owned)))
         .collect();
     let expected: Vec<(u16, Value<'_>, Option<String>)> = [
         "=SUM( A2 , A3 )",
@@ -1250,10 +1235,9 @@ fn a_declared_format_that_does_not_match_is_a_usage_error() {
 }
 
 /// Reads all of the file at `path`, in any File Format: the Document
-/// Properties, then each Sheet
-/// with its column widths, every Cell with its Value and Formula, and its
-/// merged ranges. Gives the Cells whose Formula cannot be translated, as
-/// (Sheet, row, column).
+/// Properties, then each Sheet with its column widths, every Cell with its
+/// Value and Formula, and its merged ranges. Gives the Cells whose Formula
+/// cannot be translated, as (Sheet, row, column).
 fn read_all(path: &std::path::Path) -> cellstream::Result<Vec<(String, u32, u16)>> {
     let mut reader = open_path(path, ReadOptions::default())?;
     reader.properties()?;
