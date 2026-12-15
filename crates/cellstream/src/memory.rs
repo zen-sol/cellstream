@@ -129,6 +129,12 @@ impl Charge {
         self.0
     }
 
+    /// Takes over what `other` holds, which then holds nothing: the buffer
+    /// of `other` is done growing and stays accounted here.
+    pub(crate) fn absorb(&mut self, other: &mut Charge) {
+        self.0 = self.0.saturating_add(std::mem::take(&mut other.0));
+    }
+
     /// Appends `piece` to `buffer`, whose capacity this charge holds: the
     /// capacity grows by doubling, and exactly as accounted.
     ///
@@ -142,13 +148,30 @@ impl Charge {
         piece: &str,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let need = buffer.len().saturating_add(piece.len());
+        self.reserve_str(buffer, piece.len(), budget)?;
+        buffer.push_str(piece);
+        Ok(())
+    }
+
+    /// Makes room in `buffer` for `more` bytes, as
+    /// [`push_str`](Self::push_str) does for a piece.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the grown capacity does not
+    /// fit; `buffer` is left as it was.
+    pub(crate) fn reserve_str(
+        &mut self,
+        buffer: &mut String,
+        more: usize,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let need = buffer.len().saturating_add(more);
         let capacity = grown(self.0, need);
         if capacity > self.0 {
             self.add(budget, capacity - self.0)?;
             buffer.reserve_exact(capacity.saturating_sub(buffer.len()));
         }
-        buffer.push_str(piece);
         Ok(())
     }
 

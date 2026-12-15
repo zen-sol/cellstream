@@ -101,6 +101,9 @@ impl StringStore {
     /// budget or [`MemoryBudget::STRINGS_CAP`]. `false` if even the exact
     /// capacity does not fit.
     fn reserve(&mut self, len: usize, budget: &mut MemoryBudget) -> bool {
+        // Not `Charge::reserve`, the exception of docs/codice.md: past the
+        // limits doubling falls back to the exact size, and a capacity that
+        // does not fit sends the strings to disk instead of an error.
         let text_need = self.text.len().saturating_add(len);
         let ends_need = self.ends.len().saturating_add(1);
         let text_capacity = self.text.capacity();

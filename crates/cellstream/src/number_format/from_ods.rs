@@ -106,9 +106,11 @@ impl DataStyles {
         xml: &mut XmlReader<B>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let mut held = Charge::default();
+        let mut held: [Charge; 5] = Default::default();
         let children = children(xml, budget, &mut held);
-        held.clear(budget);
+        for charge in &mut held {
+            charge.clear(budget);
+        }
         let (nodes, maps) = children?;
         // ODF 1.4 Part 3 §19.502.2: one name per family. Within a part the
         // first wins; a part read later wins over an earlier one (spec §9.3,
@@ -202,13 +204,14 @@ impl DataStyles {
 
 /// The children and the `style:map` of the data style whose start `xml`
 /// has just returned, up to its end, counted in `held` while they are read
-/// (spec §10.1): each item twice, as a buffer that grows by doubling holds
-/// it, and each text twice its bytes.
+/// (spec §10.1): the buffers done, then those that grow (the nodes, the
+/// maps, the embedded texts of the last node and the last text).
 fn children<B: BufRead>(
     xml: &mut XmlReader<B>,
     budget: &mut MemoryBudget,
-    held: &mut Charge,
+    held: &mut [Charge; 5],
 ) -> Result<(Vec<Node>, Vec<Map>)> {
+    let [done, nodes_charge, maps_charge, embedded_charge, text_charge] = held;
     let mut depth = 0_usize;
     let mut nodes = Vec::new();
     let mut maps = Vec::new();
@@ -224,11 +227,12 @@ fn children<B: BufRead>(
                         .and_then(|condition| Some(open_formula(&element, &condition)?.to_owned()))
                         .unwrap_or_default();
                     let apply = apply.unwrap_or_default().into_owned();
-                    held.add(budget, 2 * size_of::<Map>() + condition.len() + apply.len())?;
-                    maps.push((condition, apply));
+                    done.add(budget, condition.capacity() + apply.capacity())?;
+                    maps_charge.push(&mut maps, (condition, apply), budget)?;
                 } else if depth == 0 {
-                    held.add(budget, 2 * size_of::<Node>())?;
-                    nodes.push(Node::of(&element)?);
+                    done.absorb(embedded_charge);
+                    done.absorb(text_charge);
+                    nodes_charge.push(&mut nodes, Node::of(&element)?, budget)?;
                 } else if let (1, Some(Node::Digits(Digits::Number { embedded, .. }))) =
                     (depth, nodes.last_mut())
                 {
@@ -239,8 +243,8 @@ fn children<B: BufRead>(
                         .filter(|&position| position <= MAX_COUNT);
                     match position {
                         Some(position) if element.is(NUMBER_NS, "embedded-text") => {
-                            held.add(budget, 2 * size_of::<(usize, String)>())?;
-                            embedded.push((position, String::new()));
+                            done.absorb(text_charge);
+                            embedded_charge.push(embedded, (position, String::new()), budget)?;
                         }
                         _ => {
                             if let Some(last) = nodes.last_mut() {
@@ -267,8 +271,7 @@ fn children<B: BufRead>(
                     _ => None,
                 };
                 if let Some(content) = content {
-                    held.add(budget, 2 * text.len())?;
-                    content.push_str(&text);
+                    text_charge.push_str(content, &text, budget)?;
                 }
             }
             XmlEvent::Other | XmlEvent::Eof => {}
@@ -886,6 +889,18 @@ mod tests {
         ))
         .unwrap_err();
         assert_eq!(error.kind(), crate::ErrorKind::MemoryBudgetExceeded);
+    }
+
+    /// The children count with the capacity of their buffers (spec §10.1),
+    /// not twice each: 8.192 `<number:text>` of one byte are 8.192 nodes
+    /// and 8.192 bytes, which fit in 1 MiB.
+    #[test]
+    fn the_children_count_their_capacity() {
+        let styles = read_styles(&format!(
+            r#"<number:number-style style:name="N">{}</number:number-style>"#,
+            "<number:text>x</number:text>".repeat(8_192)
+        ));
+        assert!(styles.is_ok(), "{styles:?}");
     }
 
     /// The row `dec2` of `number-formats.ods` (ODF 1.4 Part 3 §16.29.3).
