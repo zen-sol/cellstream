@@ -211,7 +211,13 @@ fn children<B: BufRead>(
     budget: &mut MemoryBudget,
     held: &mut [Charge; 5],
 ) -> Result<(Vec<Node>, Vec<Map>)> {
-    let [done, nodes_charge, maps_charge, embedded_charge, text_charge] = held;
+    let [
+        done,
+        nodes_charge,
+        maps_charge,
+        embedded_charge,
+        text_charge,
+    ] = held;
     let mut depth = 0_usize;
     let mut nodes = Vec::new();
     let mut maps = Vec::new();
