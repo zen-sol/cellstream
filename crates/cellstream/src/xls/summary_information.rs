@@ -7,6 +7,7 @@
 use encoding_rs::Encoding;
 
 use crate::error::fit;
+use crate::le::{get_u16, get_u32};
 use crate::{DocumentProperties, Error, ErrorKind, Location, Result};
 
 /// The name of the stream in the container ([MS-OLEPS] 2.23).
@@ -94,21 +95,21 @@ pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
         .with_location(Location::default().with_part(STREAM_NAME))
     };
     // [MS-OLEPS] 2.21 PropertySetStream.
-    if stream.len() < HEADER_LEN || read_u16(stream, 0) != Some(0xFFFE) {
+    if stream.len() < HEADER_LEN || get_u16(stream, 0) != Some(0xFFFE) {
         return Err(broken("the header cannot be read"));
     }
-    if read_u32(stream, 24) == Some(0) || stream.get(28..44) != Some(&FMTID_SUMMARY_INFORMATION) {
+    if get_u32(stream, 24) == Some(0) || stream.get(28..44) != Some(&FMTID_SUMMARY_INFORMATION) {
         return Err(broken("the first property set is not SummaryInformation"));
     }
     // [MS-OLEPS] 2.20 PropertySet: Size, NumProperties, then the pairs.
-    let set = read_u32(stream, 44)
+    let set = get_u32(stream, 44)
         .and_then(|offset| stream.get(usize::try_from(offset).ok()?..))
         .and_then(|set| {
-            let size = usize::try_from(read_u32(set, 0)?).ok()?;
+            let size = usize::try_from(get_u32(set, 0)?).ok()?;
             set.get(..size)
         })
         .ok_or_else(|| broken("the property set is past the stream"))?;
-    let count = read_u32(set, 4)
+    let count = get_u32(set, 4)
         .and_then(|count| usize::try_from(count).ok())
         .filter(|&count| count.checked_mul(8).and_then(|n| n.checked_add(8)) <= Some(set.len()))
         .ok_or_else(|| broken("the property identifiers are past the property set"))?;
@@ -118,16 +119,16 @@ pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
     let value = |id: u32| {
         (0..count)
             .map(|pair| 8 + 8 * pair)
-            .find(|&at| read_u32(set, at) == Some(id))
-            .and_then(|at| read_u32(set, at + 4))
+            .find(|&at| get_u32(set, at) == Some(id))
+            .and_then(|at| get_u32(set, at + 4))
             .and_then(|offset| usize::try_from(offset).ok())
             .and_then(|offset| set.get(offset..))
     };
     // [MS-OLEPS] 2.18.2: without it the strings cannot be read (user
     // decision 4.30).
     let code_page = value(CODEPAGE)
-        .filter(|v| read_u16(v, 0) == Some(VT_I2))
-        .and_then(|v| read_u16(v, 4));
+        .filter(|v| get_u16(v, 0) == Some(VT_I2))
+        .and_then(|v| get_u16(v, 4));
     let text = |id: u32| value(id).and_then(|v| string_value(v, code_page));
     let time = |id: u32| value(id).and_then(filetime);
     Ok(DocumentProperties {
@@ -149,8 +150,8 @@ pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
 /// another type, a value past the property set or bytes the code page does
 /// not decode.
 fn string_value(value: &[u8], code_page: Option<u16>) -> Option<String> {
-    let size = usize::try_from(read_u32(value, 4)?).ok()?;
-    let text = match read_u16(value, 0)? {
+    let size = usize::try_from(get_u32(value, 4)?).ok()?;
+    let text = match get_u16(value, 0)? {
         VT_LPSTR => {
             let bytes = value.get(8..8_usize.checked_add(size)?)?;
             match code_page? {
@@ -202,22 +203,14 @@ fn utf16(bytes: &[u8]) -> Option<String> {
 
 /// The time of a `VT_FILETIME` ([MS-OLEPS] 2.8), to the second (spec §5.6).
 fn filetime(value: &[u8]) -> Option<crate::Timestamp> {
-    if read_u16(value, 0)? != VT_FILETIME {
+    if get_u16(value, 0)? != VT_FILETIME {
         return None;
     }
-    let low = read_u32(value, 4)?;
-    let high = read_u32(value, 8)?;
+    let low = get_u32(value, 4)?;
+    let high = get_u32(value, 8)?;
     let intervals = u64::from(high) << 32 | u64::from(low);
     let seconds = i64::try_from(intervals / 10_000_000).ok()? - FILETIME_UNIX_EPOCH;
     Some(crate::Timestamp::from_unix_seconds(seconds))
-}
-
-fn read_u16(bytes: &[u8], at: usize) -> Option<u16> {
-    Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?))
-}
-
-fn read_u32(bytes: &[u8], at: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
 }
 
 /// The bytes of the `PropertySetStream` before `PropertySet 0`.
@@ -301,6 +294,7 @@ fn put_u32(buf: &mut Vec<u8>, value: usize) -> Result<()> {
 mod tests {
     use super::*;
     use crate::Timestamp;
+    use crate::le::{u16_at, u32_at};
 
     /// A property read back: its identifier, type and value bytes.
     #[derive(Debug, PartialEq)]
@@ -308,14 +302,6 @@ mod tests {
         id: u32,
         kind: u16,
         value: Vec<u8>,
-    }
-
-    fn u16_at(bytes: &[u8], offset: usize) -> u16 {
-        u16::from_le_bytes(bytes[offset..offset + 2].try_into().unwrap())
-    }
-
-    fn u32_at(bytes: &[u8], offset: usize) -> u32 {
-        u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
     }
 
     /// Reads the stream back, checking the structure of [MS-OLEPS] 2.20 and

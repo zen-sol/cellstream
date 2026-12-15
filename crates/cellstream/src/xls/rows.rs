@@ -14,12 +14,13 @@ use super::cell::{
 };
 use super::formula::{FormulaContext, FormulaMasters, MasterKind};
 use super::record::kind;
-use super::records::{Records, broken, u16_at};
+use super::records::{Records, broken};
 use super::sheet::MAX_COLUMN;
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use super::stylesheet::DEFAULT_XF;
 use crate::columns::stored_width_pixels;
+use crate::le::u16_at;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer};

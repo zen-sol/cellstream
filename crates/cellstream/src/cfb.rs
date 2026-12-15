@@ -13,6 +13,7 @@
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::DerefMut;
 
+use crate::le::{u16_at, u32_at, u64_at};
 use crate::memory::{Charge, MemoryBudget};
 use crate::{Error, ErrorKind, Result};
 
@@ -106,6 +107,45 @@ const ENTRIES_PER_SECTOR: u64 = SECTOR / 128;
 const MAX_FILE_LEN: u64 = 0x7FFF_FE00;
 /// [MS-CFB] 2.6.1: 32 UTF-16 code units with the terminating null.
 const MAX_NAME_UNITS: usize = 31;
+
+/// The offsets of the fields of the header ([MS-CFB] 2.2), for the writer
+/// and the reader.
+mod header_field {
+    pub(super) const MINOR_VERSION: usize = 0x18;
+    pub(super) const MAJOR_VERSION: usize = 0x1A;
+    pub(super) const BYTE_ORDER: usize = 0x1C;
+    pub(super) const SECTOR_SHIFT: usize = 0x1E;
+    pub(super) const MINI_SECTOR_SHIFT: usize = 0x20;
+    pub(super) const FAT_SECTORS: usize = 0x2C;
+    pub(super) const FIRST_DIRECTORY_SECTOR: usize = 0x30;
+    pub(super) const MINI_STREAM_CUTOFF: usize = 0x38;
+    pub(super) const FIRST_MINI_FAT_SECTOR: usize = 0x3C;
+    pub(super) const MINI_FAT_SECTORS: usize = 0x40;
+    pub(super) const FIRST_DIFAT_SECTOR: usize = 0x44;
+    pub(super) const DIFAT_SECTORS: usize = 0x48;
+    /// The first 109 FAT sector locations.
+    pub(super) const DIFAT: usize = 0x4C;
+}
+
+/// The offsets of the fields of a directory entry ([MS-CFB] 2.6.1), for the
+/// writer and the reader.
+mod entry_field {
+    pub(super) const NAME_LENGTH: usize = 0x40;
+    pub(super) const OBJECT_TYPE: usize = 0x42;
+    pub(super) const COLOR: usize = 0x43;
+    pub(super) const LEFT_SIBLING: usize = 0x44;
+    pub(super) const RIGHT_SIBLING: usize = 0x48;
+    pub(super) const CHILD: usize = 0x4C;
+    pub(super) const STARTING_SECTOR: usize = 0x74;
+    pub(super) const STREAM_SIZE: usize = 0x78;
+}
+
+/// The object types of a directory entry ([MS-CFB] 2.6.1).
+mod object_type {
+    pub(super) const STORAGE: u8 = 1;
+    pub(super) const STREAM: u8 = 2;
+    pub(super) const ROOT: u8 = 5;
+}
 
 /// Where one stream goes.
 #[derive(Debug)]
@@ -254,33 +294,41 @@ impl Layout {
         let mut header = [0_u8; 512];
         header[..8].copy_from_slice(&CFB_SIGNATURE);
         // Header CLSID: 16 zero bytes.
-        put_u16(&mut header, 0x18, 0x003E); // minor version
-        put_u16(&mut header, 0x1A, 0x0003); // major version
-        put_u16(&mut header, 0x1C, 0xFFFE); // byte order
-        put_u16(&mut header, 0x1E, 0x0009); // sector shift
-        put_u16(&mut header, 0x20, MINI_SECTOR_SHIFT);
+        put_u16(&mut header, header_field::MINOR_VERSION, 0x003E);
+        put_u16(&mut header, header_field::MAJOR_VERSION, 0x0003);
+        put_u16(&mut header, header_field::BYTE_ORDER, 0xFFFE);
+        put_u16(&mut header, header_field::SECTOR_SHIFT, 0x0009);
+        put_u16(
+            &mut header,
+            header_field::MINI_SECTOR_SHIFT,
+            MINI_SECTOR_SHIFT,
+        );
         // Reserved (6 bytes) and number of directory sectors: zero in version 3.
-        put_u32(&mut header, 0x2C, self.fat);
-        put_u32(&mut header, 0x30, self.directory_start());
-        // 0x34, transaction signature number: zero, no transactions.
-        put_u32(&mut header, 0x38, MINI_CUTOFF);
+        put_u32(&mut header, header_field::FAT_SECTORS, self.fat);
         put_u32(
             &mut header,
-            0x3C,
+            header_field::FIRST_DIRECTORY_SECTOR,
+            self.directory_start(),
+        );
+        // 0x34, transaction signature number: zero, no transactions.
+        put_u32(&mut header, header_field::MINI_STREAM_CUTOFF, MINI_CUTOFF);
+        put_u32(
+            &mut header,
+            header_field::FIRST_MINI_FAT_SECTOR,
             Self::chain_start(self.mini_fat_start(), self.mini_fat),
         );
-        put_u32(&mut header, 0x40, self.mini_fat);
+        put_u32(&mut header, header_field::MINI_FAT_SECTORS, self.mini_fat);
         put_u32(
             &mut header,
-            0x44,
+            header_field::FIRST_DIFAT_SECTOR,
             Self::chain_start(self.difat_start(), self.difat),
         );
-        put_u32(&mut header, 0x48, self.difat);
+        put_u32(&mut header, header_field::DIFAT_SECTORS, self.difat);
         let in_header = self.fat.min(DIFAT_IN_HEADER);
         for i in 0..DIFAT_IN_HEADER {
             // The FAT sectors come first: FAT sector i is sector i.
             let id = if i < in_header { i } else { FREESECT };
-            put_u32(&mut header, 0x4C + 4 * i as usize, id);
+            put_u32(&mut header, header_field::DIFAT + 4 * i as usize, id);
         }
         out.write(&header)
     }
@@ -343,7 +391,7 @@ impl Layout {
         // [MS-CFB] 2.6.2 Root Directory Entry.
         entries.push(Entry {
             name: "Root Entry",
-            object_type: 5,
+            object_type: object_type::ROOT,
             left: NOSTREAM,
             right: NOSTREAM,
             child: tree.root,
@@ -353,7 +401,7 @@ impl Layout {
         for (i, (&(name, len), placement)) in streams.iter().zip(&self.placements).enumerate() {
             entries.push(Entry {
                 name,
-                object_type: 2,
+                object_type: object_type::STREAM,
                 left: tree.left[i],
                 right: tree.right[i],
                 child: NOSTREAM,
@@ -490,26 +538,26 @@ impl Entry<'_> {
         // Name length in bytes, terminating null included.
         put_u16(
             &mut entry,
-            0x40,
+            entry_field::NAME_LENGTH,
             u16::try_from(2 * (units + 1)).unwrap_or(0),
         );
-        entry[0x42] = self.object_type;
-        entry[0x43] = 1; // black
-        put_u32(&mut entry, 0x44, self.left);
-        put_u32(&mut entry, 0x48, self.right);
-        put_u32(&mut entry, 0x4C, self.child);
+        entry[entry_field::OBJECT_TYPE] = self.object_type;
+        entry[entry_field::COLOR] = 1; // black
+        put_u32(&mut entry, entry_field::LEFT_SIBLING, self.left);
+        put_u32(&mut entry, entry_field::RIGHT_SIBLING, self.right);
+        put_u32(&mut entry, entry_field::CHILD, self.child);
         // CLSID, state bits, creation and modified time: zero.
-        put_u32(&mut entry, 0x74, self.start);
-        put_u64(&mut entry, 0x78, self.size);
+        put_u32(&mut entry, entry_field::STARTING_SECTOR, self.start);
+        put_u64(&mut entry, entry_field::STREAM_SIZE, self.size);
         entry
     }
 
     /// [MS-CFB] 2.6.3: zero, but for the three IDs set to NOSTREAM.
     fn unallocated() -> [u8; 128] {
         let mut entry = [0_u8; 128];
-        put_u32(&mut entry, 0x44, NOSTREAM);
-        put_u32(&mut entry, 0x48, NOSTREAM);
-        put_u32(&mut entry, 0x4C, NOSTREAM);
+        put_u32(&mut entry, entry_field::LEFT_SIBLING, NOSTREAM);
+        put_u32(&mut entry, entry_field::RIGHT_SIBLING, NOSTREAM);
+        put_u32(&mut entry, entry_field::CHILD, NOSTREAM);
         entry
     }
 }
@@ -700,7 +748,10 @@ impl<R: Read + Seek> CompoundFile<R> {
             return Err(corrupt("the signature is wrong"));
         }
         // [MS-CFB] 2.2: Major Version with its Sector Shift.
-        let shift = match (u16_at(&header, 0x1A), u16_at(&header, 0x1E)) {
+        let shift = match (
+            u16_at(&header, header_field::MAJOR_VERSION),
+            u16_at(&header, header_field::SECTOR_SHIFT),
+        ) {
             (3, 9) => 9,
             (4, 12) => 12,
             (3 | 4, shift) => return Err(corrupt(&format!("the sector shift {shift} is wrong"))),
@@ -708,12 +759,12 @@ impl<R: Read + Seek> CompoundFile<R> {
                 return Err(corrupt(&format!("version {version} is not 3 or 4")));
             }
         };
-        if u16_at(&header, 0x20) != MINI_SECTOR_SHIFT {
+        if u16_at(&header, header_field::MINI_SECTOR_SHIFT) != MINI_SECTOR_SHIFT {
             return Err(corrupt(&format!(
                 "the mini sector shift is not {MINI_SECTOR_SHIFT}"
             )));
         }
-        if u32_at(&header, 0x38) != MINI_CUTOFF {
+        if u32_at(&header, header_field::MINI_STREAM_CUTOFF) != MINI_CUTOFF {
             return Err(corrupt(&format!(
                 "the mini stream cutoff is not {MINI_CUTOFF}"
             )));
@@ -728,14 +779,17 @@ impl<R: Read + Seek> CompoundFile<R> {
             directory: Vec::new(),
             entries: 0,
             root_child: NOSTREAM,
-            mini_fat_start: u32_at(&header, 0x3C),
+            mini_fat_start: u32_at(&header, header_field::FIRST_MINI_FAT_SECTOR),
             mini_stream: StreamEntry { start: 0, size: 0 },
             fat_index: None,
             fat: [FREESECT; MAX_IDS_PER_SECTOR],
         };
-        let checked = file
-            .read_difat(&header, budget)
-            .and_then(|()| file.read_directory(u32_at(&header, 0x30), budget));
+        let checked = file.read_difat(&header, budget).and_then(|()| {
+            file.read_directory(
+                u32_at(&header, header_field::FIRST_DIRECTORY_SECTOR),
+                budget,
+            )
+        });
         if let Err(error) = checked {
             file.charge.clear(budget);
             return Err(error);
@@ -783,18 +837,20 @@ impl<R: Read + Seek> CompoundFile<R> {
                 return Err(corrupt("the directory tree has a cycle"));
             }
             let entry = self.entry(id)?;
-            match entry[0x42] {
-                2 if same_name(&entry, name) => return Ok(Some(self.stream_entry(&entry))),
+            match entry[entry_field::OBJECT_TYPE] {
+                object_type::STREAM if same_name(&entry, name) => {
+                    return Ok(Some(self.stream_entry(&entry)));
+                }
                 // A storage, or a stream with another name.
-                1 | 2 => {}
+                object_type::STORAGE | object_type::STREAM => {}
                 other => {
                     return Err(corrupt(&format!(
                         "directory entry {id} has object type {other}"
                     )));
                 }
             }
-            charge.push(stack, u32_at(&entry, 0x44), budget)?;
-            charge.push(stack, u32_at(&entry, 0x48), budget)?;
+            charge.push(stack, u32_at(&entry, entry_field::LEFT_SIBLING), budget)?;
+            charge.push(stack, u32_at(&entry, entry_field::RIGHT_SIBLING), budget)?;
         }
         Ok(None)
     }
@@ -808,20 +864,21 @@ impl<R: Read + Seek> CompoundFile<R> {
     /// and the DIFAT chain. Only those that cover the file stay; the others
     /// and the tail of the last one must be free (#274).
     fn read_difat(&mut self, header: &[u8; 512], budget: &mut MemoryBudget) -> Result<()> {
-        let declared = u64::from(u32_at(header, 0x2C));
+        let declared = u64::from(u32_at(header, header_field::FAT_SECTORS));
         if declared > self.sectors {
             return Err(corrupt("the FAT has more sectors than the file"));
         }
         let ids = self.ids_per_sector();
         let covering = self.sectors.div_ceil(ids as u64);
         let mut slots = [FREESECT; MAX_IDS_PER_SECTOR];
-        for (slot, bytes) in slots.iter_mut().zip(header[0x4C..].as_chunks::<4>().0) {
+        let in_header = &header[header_field::DIFAT..];
+        for (slot, bytes) in slots.iter_mut().zip(in_header.as_chunks::<4>().0) {
             *slot = u32::from_le_bytes(*bytes);
         }
-        let (mut available, mut used) = (header[0x4C..].len() / 4, 0);
+        let (mut available, mut used) = (in_header.len() / 4, 0);
         // The loop is bounded by `declared`: a DIFAT chain that loops only
         // repeats FAT sector locations, each checked like the others.
-        let mut next = u32_at(header, 0x44);
+        let mut next = u32_at(header, header_field::FIRST_DIFAT_SECTOR);
         for index in 0..declared {
             if used == available {
                 if u64::from(next) >= self.sectors {
@@ -875,10 +932,10 @@ impl<R: Read + Seek> CompoundFile<R> {
             return Err(corrupt("the directory is empty"));
         }
         let root = self.entry(0)?;
-        if root[0x42] != 5 {
+        if root[entry_field::OBJECT_TYPE] != object_type::ROOT {
             return Err(corrupt("the first directory entry is not the root"));
         }
-        self.root_child = u32_at(&root, 0x4C);
+        self.root_child = u32_at(&root, entry_field::CHILD);
         self.mini_stream = self.stream_entry(&root);
         Ok(())
     }
@@ -903,12 +960,12 @@ impl<R: Read + Seek> CompoundFile<R> {
     fn stream_entry(&self, entry: &[u8; 128]) -> StreamEntry {
         // [MS-CFB] 2.6.3: version 3 ignores the high DWORD.
         let size = if self.shift == 9 {
-            u64::from(u32_at(entry, 0x78))
+            u64::from(u32_at(entry, entry_field::STREAM_SIZE))
         } else {
-            u64_at(entry, 0x78)
+            u64_at(entry, entry_field::STREAM_SIZE)
         };
         StreamEntry {
-            start: u32_at(entry, 0x74),
+            start: u32_at(entry, entry_field::STARTING_SECTOR),
             size,
         }
     }
@@ -1183,7 +1240,7 @@ impl<F> Seek for StreamReader<F> {
 /// [MS-CFB] 2.6.1: whether the name of a directory entry is `name`, by the
 /// comparison of 2.6.4. A name length out of 2..=64 bytes matches nothing.
 fn same_name(entry: &[u8; 128], name: &str) -> bool {
-    let len = usize::from(u16_at(entry, 0x40));
+    let len = usize::from(u16_at(entry, entry_field::NAME_LENGTH));
     if !(2..=64).contains(&len) || len % 2 != 0 {
         return false;
     }
@@ -1216,22 +1273,6 @@ fn corrupt(why: &str) -> Error {
         ErrorKind::Corrupt,
         format!("the Compound File is broken: {why}"),
     )
-}
-
-fn u16_at(buf: &[u8], offset: usize) -> u16 {
-    u16::from_le_bytes([buf[offset], buf[offset + 1]])
-}
-
-fn u32_at(buf: &[u8], offset: usize) -> u32 {
-    let mut bytes = [0; 4];
-    bytes.copy_from_slice(&buf[offset..offset + 4]);
-    u32::from_le_bytes(bytes)
-}
-
-fn u64_at(buf: &[u8], offset: usize) -> u64 {
-    let mut bytes = [0; 8];
-    bytes.copy_from_slice(&buf[offset..offset + 8]);
-    u64::from_le_bytes(bytes)
 }
 
 fn put_u16(buf: &mut [u8], offset: usize, value: u16) {

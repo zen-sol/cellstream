@@ -18,6 +18,7 @@ mod grid;
 mod hex;
 mod insertion_order;
 mod iso8601;
+mod le;
 mod memory;
 mod merges;
 mod number_format;
