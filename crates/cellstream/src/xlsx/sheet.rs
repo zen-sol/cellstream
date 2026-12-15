@@ -4,11 +4,11 @@
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 
-use super::broken;
 use super::package::MAIN_NS;
 use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
 use super::xstring::decode_xstring_counted;
+use super::{broken, flag};
 use crate::columns::stored_width_pixels;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::iso8601;
@@ -847,11 +847,7 @@ fn col_range(element: &Element<'_>, at: &Location) -> Result<Option<WidthRange>>
     if min > max {
         return Ok(None);
     }
-    let hidden = match element.attribute(None, "hidden")? {
-        None => false,
-        Some(text) => xsd_boolean(&text)
-            .ok_or_else(|| fail(&format!("hidden is {:?}, not a boolean", text.trim())))?,
-    };
+    let hidden = flag(element, "hidden", fail)?.unwrap_or(false);
     let width = match element.attribute(None, "width")? {
         None => None,
         Some(text) => Some(

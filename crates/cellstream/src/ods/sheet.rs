@@ -327,12 +327,9 @@ impl<R: Read + Seek> SheetReader<R> {
         columns: &ColumnStyles,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
-        let entry = zip.entry(CONTENT)?.ok_or_else(|| {
-            corrupt(
-                Location::default().with_part(CONTENT),
-                "the part is missing",
-            )
-        })?;
+        let entry = zip
+            .entry(CONTENT)?
+            .ok_or_else(|| corrupt(Location::in_part(CONTENT), "the part is missing"))?;
         let mut reader = Self {
             xml: XmlReader::new(BufReader::new(entry), CONTENT),
             next: NextRow {
@@ -494,7 +491,7 @@ impl<R: Read + Seek> SheetReader<R> {
                 XmlEvent::End => self.depth = self.depth.saturating_sub(1),
                 XmlEvent::Eof => {
                     return Err(corrupt(
-                        Location::default().with_part(CONTENT),
+                        Location::in_part(CONTENT),
                         "the table of the Sheet is missing",
                     ));
                 }

@@ -18,11 +18,9 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
 use crate::style::difference;
-use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
+use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{
-    Border, BorderStyle, Color, Error, HAlign, Location, Result, Style, Underline, VAlign,
-};
+use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign};
 
 /// The namespace of `DrawingML`, where the Theme keeps its colours.
 const DRAWING_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -362,26 +360,26 @@ fn parse_stylesheet<B: BufRead>(
                         lists
                             .fonts_charge
                             .push(&mut lists.fonts, FontSpec::default(), budget)
-                            .map_err(at_part(part))?;
+                            .map_err(|error| error.at_part(part))?;
                     }
                     (3, Section::Fills) if element.is(MAIN_NS, "fill") => {
                         lists
                             .fills_charge
                             .push(&mut lists.fills, None, budget)
-                            .map_err(at_part(part))?;
+                            .map_err(|error| error.at_part(part))?;
                     }
                     (3, Section::Borders) if element.is(MAIN_NS, "border") => {
                         lists
                             .borders_charge
                             .push(&mut lists.borders, BorderSpec::default(), budget)
-                            .map_err(at_part(part))?;
+                            .map_err(|error| error.at_part(part))?;
                     }
                     (3, Section::CellXfs) if element.is(MAIN_NS, "xf") => {
                         let xf = XfSpec::of(&element, part)?;
                         lists
                             .xfs_charge
                             .push(&mut lists.xfs, xf, budget)
-                            .map_err(at_part(part))?;
+                            .map_err(|error| error.at_part(part))?;
                     }
                     (3, Section::Colors) => {
                         indexed_colors = element.is(MAIN_NS, "indexedColors");
@@ -468,13 +466,10 @@ fn parse_stylesheet<B: BufRead>(
 impl Lists {
     /// Accounts `bytes` more of the number formats and font names.
     fn reserve(&mut self, budget: &mut MemoryBudget, part: &str, bytes: usize) -> Result<()> {
-        self.charge.add(budget, bytes).map_err(at_part(part))
+        self.charge
+            .add(budget, bytes)
+            .map_err(|error| error.at_part(part))
     }
-}
-
-/// `error` placed at the part `part`.
-fn at_part(part: &str) -> impl FnOnce(Error) -> Error + '_ {
-    move |error| error.with_location(Location::default().with_part(part))
 }
 
 impl FontSpec {
@@ -582,7 +577,7 @@ fn build(
             budget,
             size_of::<Style>().saturating_add(strings_len(first, lists)),
         )
-        .map_err(at_part(part))?;
+        .map_err(|error| error.at_part(part))?;
     let default = full_style(first, lists, theme).0;
     // The Styles stay with the Reader: their charges, the strings and the
     // capacity of the two lists, are given back only if building fails.
@@ -604,7 +599,7 @@ fn build(
                 charge.clear(budget);
             }
             default_charge.clear(budget);
-            return Err(at_part(part)(error));
+            return Err(error.at_part(part));
         }
     }
     default_charge.clear(budget);
@@ -812,10 +807,5 @@ fn number<T: std::str::FromStr>(
 ///
 /// [`ErrorKind::Corrupt`] for a value that is not a boolean.
 fn flag(element: &Element<'_>, name: &str, part: &str) -> Result<Option<bool>> {
-    match element.attribute(None, name)? {
-        None => Ok(None),
-        Some(text) => xsd_boolean(&text)
-            .map(Some)
-            .ok_or_else(|| corrupt(part, &format!("{name} is {text:?}, not a boolean"))),
-    }
+    super::flag(element, name, |why| corrupt(part, why))
 }

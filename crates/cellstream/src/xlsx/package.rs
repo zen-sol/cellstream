@@ -24,6 +24,12 @@ pub(super) const PACKAGE_RELATIONSHIPS_NS: &str =
 
 /// The package Relationships part ([ECMA-376-2] §6.5.2.2).
 pub(super) const PACKAGE_RELATIONSHIPS: &str = "_rels/.rels";
+/// The Media Types stream ([ECMA-376-2] §7.3.7).
+pub(super) const CONTENT_TYPES: &str = "[Content_Types].xml";
+/// The Workbook part the writer makes ([ECMA-376-1] §12.3.23).
+pub(super) const WORKBOOK: &str = "xl/workbook.xml";
+/// The Relationships part of [`WORKBOOK`] ([ECMA-376-2] §6.5.2.3).
+pub(super) const WORKBOOK_RELATIONSHIPS: &str = "xl/_rels/workbook.xml.rels";
 /// The relationship to the Workbook part ([ECMA-376-1] §12.3.23), Transitional.
 pub(super) const OFFICE_DOCUMENT_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";

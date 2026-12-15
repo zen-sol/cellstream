@@ -62,6 +62,12 @@ impl Error {
         self
     }
 
+    /// Sets the location to the part `part` alone.
+    #[must_use]
+    pub(crate) fn at_part(self, part: impl Into<String>) -> Self {
+        self.with_location(Location::in_part(part))
+    }
+
     /// Changes the location with `change`, keeping what it does not set; a
     /// shared error is copied first.
     #[must_use]
@@ -349,6 +355,11 @@ enum Position {
 }
 
 impl Location {
+    /// The location of the part `part` alone.
+    pub(crate) fn in_part(part: impl Into<String>) -> Self {
+        Self::default().with_part(part)
+    }
+
     /// Sets the name of the Sheet.
     #[must_use]
     pub(crate) fn with_sheet(mut self, sheet: impl Into<String>) -> Self {

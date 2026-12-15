@@ -35,6 +35,8 @@ use crate::{
 
 /// The XML declaration of every part (spec §9.3).
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+/// The name of the table style of every table, shown (§17.15, §20.416).
+const TABLE_STYLE: &str = "ta1";
 /// The row of a table without rows.
 const EMPTY_ROW: &str = "<table:table-row><table:table-cell/></table:table-row>";
 /// Bytes kept for a Sheet until `finish` besides its name.
@@ -385,7 +387,7 @@ impl<W: Write> Writer<W> {
             this.close_sheet()?;
             let mut xml = String::from("<table:table table:name=\"");
             push_attribute(&mut xml, name);
-            xml.push_str("\" table:style-name=\"ta1\">");
+            let _ = write!(xml, "\" table:style-name=\"{TABLE_STYLE}\">");
             this.push_columns(&mut xml, &runs);
             this.write_body(xml.as_bytes())?;
             this.sheets.push(name.to_owned());
@@ -992,8 +994,9 @@ fn automatic_styles(
         );
     }
     // OpenSpout 4.33 does not read a table without a style (spec §9.3).
-    xml.push_str(
-        "<style:style style:name=\"ta1\" style:family=\"table\">\
+    let _ = write!(
+        xml,
+        "<style:style style:name=\"{TABLE_STYLE}\" style:family=\"table\">\
          <style:table-properties table:display=\"true\"/></style:style>\
          </office:automatic-styles>",
     );
