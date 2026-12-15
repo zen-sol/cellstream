@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use super::corrupt;
 use super::package::MAIN_NS;
-use super::xstring::decode_xstring;
+use super::xstring::decode_xstring_counted;
 use crate::memory::{Charge, MemoryBudget};
 use crate::string_store::StringStore;
 use crate::xml_reader::{XmlEvent, XmlReader};
@@ -129,7 +129,11 @@ fn parse<B: BufRead>(
                 match depth {
                     2 if in_si => {
                         in_si = false;
-                        store.push(&decode_xstring(text), budget)?;
+                        let mut copy = Charge::default();
+                        let pushed = decode_xstring_counted(text, &mut copy, budget)
+                            .and_then(|decoded| store.push(&decoded, budget));
+                        copy.clear(budget);
+                        pushed?;
                     }
                     3 => {
                         in_phonetic = false;

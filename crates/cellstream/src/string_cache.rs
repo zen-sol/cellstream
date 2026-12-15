@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use crate::memory::MemoryBudget;
+use crate::memory::{self, MemoryBudget, buckets};
 
 /// The strings already in the table, with their index.
 #[derive(Debug, Default)]
@@ -68,27 +68,12 @@ fn block(size: usize) -> usize {
     size.saturating_add(8).next_multiple_of(16).max(32)
 }
 
-/// The buckets of the table of a `HashMap` with `capacity`: a power of two,
-/// at most 7/8 full from 8 buckets up (hashbrown, the map of std).
-fn buckets(capacity: usize) -> usize {
-    match capacity {
-        0 => 0,
-        1..8 => capacity.saturating_add(1).next_power_of_two(),
-        _ => capacity.saturating_mul(8).div_ceil(7).next_power_of_two(),
-    }
-}
-
-/// The block of a table of `buckets`: an entry and a control byte for each,
-/// and 16 more control bytes.
+/// The block of a table of `buckets`.
 fn table_bytes(buckets: usize) -> usize {
     if buckets == 0 {
         return 0;
     }
-    block(
-        buckets
-            .saturating_mul(size_of::<(Box<str>, u32)>() + 1)
-            .saturating_add(16),
-    )
+    block(memory::table_bytes(buckets, size_of::<(Box<str>, u32)>()))
 }
 
 #[cfg(test)]
