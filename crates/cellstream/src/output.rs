@@ -185,10 +185,8 @@ mod tests {
         let reference = dir.path().join("reference");
         File::create(&reference).unwrap();
         let destination = dir.path().join("out.csv");
-        SiblingFile::create(&destination)
-            .unwrap()
-            .persist()
-            .unwrap();
+        let (file, pending) = SiblingFile::create(&destination).unwrap().split();
+        pending.persist(&file).unwrap();
         let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode();
         assert_eq!(mode(&destination), mode(&reference));
     }
