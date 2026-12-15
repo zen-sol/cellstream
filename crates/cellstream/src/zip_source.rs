@@ -41,10 +41,6 @@ struct CentralEntry {
     local_header: u64,
 }
 
-/// What each entry of the central directory costs in the Memory Budget
-/// besides its name (spec §10.1).
-const ENTRY_COST: usize = 64;
-
 impl<R: Read + Seek> ZipSource<R> {
     /// Reads the central directory of the archive in `source`, accounted in
     /// `budget` until [`Self::release`].
@@ -206,26 +202,48 @@ fn read_central<R: Read + Seek>(
     budget: &mut MemoryBudget,
 ) -> Result<(Vec<CentralEntry>, Charge)> {
     let mut entries = Vec::new();
+    // The names, and the capacity of `entries` on its own, as `push` wants.
     let mut charge = Charge::default();
+    let mut list = Charge::default();
     let shift = start.wrapping_sub(end.start);
-    match read_entries(source, start, shift, end, &mut entries, &mut charge, budget) {
-        Ok(()) => Ok((entries, charge)),
+    let read = read_entries(
+        source,
+        start,
+        shift,
+        end,
+        &mut entries,
+        &mut list,
+        &mut charge,
+        budget,
+    );
+    match read {
+        Ok(()) => {
+            charge.absorb(&mut list);
+            Ok((entries, charge))
+        }
         Err(error) => {
             charge.clear(budget);
+            list.clear(budget);
             Err(error)
         }
     }
 }
 
-/// Reads the entries of [`read_central`] into `entries`, accounted in
-/// `charge`; `shift` is added to every offset, modulo 2^64.
+/// Reads the entries of [`read_central`] into `entries`, whose capacity
+/// `list` holds, with their names in `names`; `shift` is added to every
+/// offset, modulo 2^64.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the two charges are cleared together by the caller on error"
+)]
 fn read_entries<R: Read + Seek>(
     source: &mut R,
     start: u64,
     shift: u64,
     end: &End,
     entries: &mut Vec<CentralEntry>,
-    charge: &mut Charge,
+    list: &mut Charge,
+    names: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     source.seek(SeekFrom::Start(start)).map_err(read_error)?;
@@ -258,7 +276,7 @@ fn read_entries<R: Read + Seek>(
             String::from_utf8_lossy(&raw_name).into_owned()
         };
         // Up to 3 times the raw bytes: the decoded name is what is kept.
-        charge.add(budget, name.len() + ENTRY_COST)?;
+        names.add(budget, name.capacity())?;
         extra.resize(usize::from(u16_at(&header, 30)), 0);
         read(&mut extra)?;
         // The comment, skipped through the buffer of the name, decoded by now.
@@ -275,7 +293,7 @@ fn read_entries<R: Read + Seek>(
         };
         zip64_extra(&extra, &mut entry)?;
         entry.local_header = entry.local_header.wrapping_add(shift);
-        entries.push(entry);
+        list.push(entries, entry, budget)?;
     }
     Ok(())
 }
@@ -936,18 +954,22 @@ pub(crate) mod tests {
         zip.finish().unwrap()
     }
 
-    // Spec §10.1 (#588 D3): each entry of the central directory costs its
-    // name and 64 bytes in the Memory Budget, given back by `release`.
+    // Spec §10.1 (#523 8.18 R15): the central directory costs what it
+    // holds in the Memory Budget, given back by `release`: the list of the
+    // entries, 56 bytes each, with the capacity it doubles to, and the
+    // capacity of each name.
     #[test]
     fn the_central_directory_counts_in_the_budget() {
+        assert_eq!(size_of::<CentralEntry>(), 56);
         let mut budget = crate::memory::budget();
-        // 11,397 × (28 + 64) = 1,048,524 bytes, within 1 MiB.
-        let zip = ZipSource::new(Cursor::new(entries_of(11_397)), &mut budget).unwrap();
-        assert_eq!(budget.used(), 1_048_524);
+        // 8,192 × 56 + 8,192 × 28 = 688,128 bytes, within 1 MiB.
+        let zip = ZipSource::new(Cursor::new(entries_of(8_192)), &mut budget).unwrap();
+        assert_eq!(budget.used(), 688_128);
         zip.release(&mut budget);
         assert_eq!(budget.used(), 0);
-        // One more entry is 1,048,616 bytes.
-        let error = ZipSource::new(Cursor::new(entries_of(11_398)), &mut budget)
+        // One more entry doubles the list: 16,384 × 56 + 8,193 × 28 =
+        // 1,146,908 bytes, over 1 MiB.
+        let error = ZipSource::new(Cursor::new(entries_of(8_193)), &mut budget)
             .err()
             .unwrap();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
@@ -1092,7 +1114,7 @@ pub(crate) mod tests {
     }
 
     // Spec §10.1 (#588 D3): an entry costs its decoded name, not its raw
-    // bytes, and 64 bytes.
+    // bytes, and its place in the list.
     #[test]
     fn the_budget_counts_the_decoded_name() {
         let mut budget = crate::memory::budget();
@@ -1103,7 +1125,7 @@ pub(crate) mod tests {
         )
         .unwrap();
         assert!(zip.has("████.xml"));
-        assert_eq!(budget.used(), 16 + 64);
+        assert_eq!(budget.used(), 16 + 56);
     }
 
     /// An end of central directory record (APPNOTE 4.3.16) on one disk.
