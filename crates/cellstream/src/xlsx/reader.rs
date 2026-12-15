@@ -1575,6 +1575,26 @@ mod tests {
         }
     }
 
+    // Spec §5.3 (user decision, #523 8.18 R19): `textRotation` decodes as
+    // `trot` of xls: vertical text has no rotation, a value out of range
+    // leaves both absent. Seen from a plain `xf` (rotation 0, not vertical)
+    // after a default `xf` with the value.
+    #[test]
+    fn text_rotation_reads_as_trot_of_xls() {
+        for (value, expected) in [
+            ("255", (Some(0), Some(false))),
+            ("200", (Some(0), Some(false))),
+            ("-1", (Some(0), Some(false))),
+            ("135", (Some(0), None)),
+        ] {
+            let styles =
+                format!("<cellXfs><xf><alignment textRotation=\"{value}\"/></xf><xf/></cellXfs>");
+            let reader = styled(Some(&styles), None).unwrap();
+            let style = style_of(&reader, 1);
+            assert_eq!((style.rotation, style.vertical_text), expected, "{value}");
+        }
+    }
+
     // Spec §5.3 (4.39c5, user decision): a colour that is not hexadecimal
     // is no colour, in a Style, in the Theme or in a custom palette
     // (PhpSpreadsheet `issue.2494.xlsx`: `rgb="FF"`); in a Style the other

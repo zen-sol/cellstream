@@ -11,6 +11,19 @@ use crate::{Error, ErrorKind, Result};
 /// Font.fontName) and of xlsx ([MS-OI29500] 2.1.711, Part 1 §18.8.29): 31.
 pub(crate) const MAX_FONT_NAME: usize = 31;
 
+/// The rotation and the vertical text of the one field of xls ([MS-XLS]
+/// 2.5.289 `trot`) and xlsx ([ECMA-376-1] §18.8.1 `textRotation`): 0 to 90
+/// counterclockwise, 91 to 180 clockwise as -1 to -90, 255 vertical text
+/// without rotation; any other value leaves both absent (spec §5.3).
+pub(crate) fn rotation_field(field: u32) -> (Option<i16>, Option<bool>) {
+    match i16::try_from(field) {
+        Ok(up @ 0..=90) => (Some(up), Some(false)),
+        Ok(down @ 91..=180) => (Some(90 - down), Some(false)),
+        Ok(255) => (None, Some(true)),
+        _ => (None, None),
+    }
+}
+
 pub(crate) mod cell_formats;
 pub(crate) mod from_ods;
 pub(crate) mod ods;
@@ -658,6 +671,25 @@ mod tests {
                 ..Style::default()
             };
             assert!(registry.add(style, &mut budget).is_ok());
+        }
+    }
+
+    // Spec §5.3 (user decision, #523 8.18 R19): one decoding for `trot` of
+    // xls and `textRotation` of xlsx; vertical text has no rotation.
+    #[test]
+    fn the_rotation_field_of_xls_and_xlsx() {
+        for (field, expected) in [
+            (0, (Some(0), Some(false))),
+            (90, (Some(90), Some(false))),
+            (91, (Some(-1), Some(false))),
+            (180, (Some(-90), Some(false))),
+            (255, (None, Some(true))),
+            (181, (None, None)),
+            (254, (None, None)),
+            (256, (None, None)),
+            (u32::MAX, (None, None)),
+        ] {
+            assert_eq!(rotation_field(field), expected, "{field}");
         }
     }
 
