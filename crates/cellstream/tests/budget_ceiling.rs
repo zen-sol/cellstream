@@ -64,6 +64,15 @@ fn wide_rows(format: Format, budget: usize, columns: u16) -> Option<ErrorKind> {
 
 #[test]
 fn the_writer_holds_what_the_budget_accounts() {
+    // Spec §12 (#523 8.18 R20): a realloc counts the difference between the
+    // new block and the old one, so growing 2 MiB to 4 MiB peaks at 4 MiB,
+    // not at 6.
+    let grown = peak(|| {
+        let mut buffer = Vec::<u8>::with_capacity(2 * MIB);
+        buffer.reserve_exact(4 * MIB);
+        assert!(buffer.capacity() >= 4 * MIB);
+    });
+    assert!(grown < 5 * MIB, "{grown} bytes");
     // Spec §10.1: the row buffer is in the budget, so a row as wide as the
     // grid either fits the smallest budget or stops the Writer.
     let budget = MIN_MEMORY_BUDGET;
@@ -109,8 +118,7 @@ fn the_writer_holds_what_the_budget_accounts() {
     // Spec §9.4 (#523 8.17 R77): a field is in the budget of the Reader, and
     // Type Inference copies none outside it: an Error Value is looked up as
     // it is, a Number with `,` copied within the budget.
-    // The field takes 4 MiB, and 2 MiB more while it doubles: a copy of it
-    // would go past budget + FIXED.
+    // The field takes 4 MiB: a copy of it would go past budget + FIXED.
     let budget = 6 * MIB;
     for (field, decimal_separator) in [
         (format!("#{}", "A".repeat(4_000_000)), '.'),
