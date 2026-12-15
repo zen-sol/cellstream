@@ -48,8 +48,12 @@ run)
     # The Compound Files are the xls files.
     extension=$target
     [ "$target" != cfb ] || extension=xls
+    # The xlsm files are xlsx too.
+    also=$extension
+    [ "$target" != xlsx ] || also=xlsm
     # Files of the same name in two folders are both kept.
-    find ../crates/cellstream/tests/files ../corpus/files -type f -iname "*.$extension" \
+    find ../crates/cellstream/tests/files ../corpus/files -type f \
+      \( -iname "*.$extension" -o -iname "*.$also" \) \
       -exec cp --backup=numbered -t "seeds/$target" {} +
     ;;
   esac

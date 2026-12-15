@@ -1,14 +1,14 @@
-//! The Reader on any input, seeded with xls files (spec §12): the format is
-//! detected from the content, as for a file of unknown origin.
+//! The xls Reader on any input, seeded with xls files (spec §12): the format
+//! is declared, so that a mutated input always reaches the xls Reader.
 #![no_main]
 
 use std::io::Cursor;
 
-use cellstream::{ReadOptions, Reader};
+use cellstream::{Format, ReadOptions};
 use cellstream_fuzz::{BUDGET, check};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
     let options = ReadOptions::default().memory_budget(BUDGET);
-    check(|| Reader::open(Cursor::new(data), options));
+    check(|| cellstream::fuzz::open(Cursor::new(data), Format::Xls, options));
 });

@@ -2,14 +2,14 @@
 //! exists only under `cfg(fuzzing)`, set by cargo-fuzz, and is not part of
 //! the public API.
 
-use std::io::{self, Cursor};
+use std::io::{self, Cursor, Read, Seek};
 
 use crate::cfb::{CompoundFile, StreamReader};
 use crate::formula::{emit, from_ods, from_xlsx, parse};
 use crate::memory::MemoryBudget;
 use crate::row::Shift;
 use crate::xls::container::STREAM_NAMES;
-use crate::{Error, Result};
+use crate::{Error, Format, ReadOptions, Reader, Result};
 
 /// The streams the Readers look for besides the Workbook stream of xls
 /// ([`STREAM_NAMES`]): the SummaryInformation and the one of an encrypted
@@ -36,6 +36,22 @@ pub fn compound_file(data: &[u8], budget: usize) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Opens the Workbook in `source` with the Reader of `format`, not the one
+/// recognised from the content, so that a mutated input always reaches the
+/// Reader of its seeds (#523, 8.18, decision of the user).
+///
+/// # Errors
+///
+/// Those of [`Reader::open`], or of [`Reader::open_csv`] for csv.
+pub fn open<R: Read + Seek>(source: R, format: Format, options: ReadOptions) -> Result<Reader<R>> {
+    Ok(match format {
+        Format::Xlsx => Reader::Xlsx(crate::xlsx::Reader::open(source, options)?),
+        Format::Xls => Reader::Xls(crate::xls::Reader::open(source, options)?),
+        Format::Ods => Reader::Ods(crate::ods::Reader::open(source, options)?),
+        Format::Csv => Reader::open_csv(source, options)?,
+    })
 }
 
 /// Parses `text` as a Formula in Canonical Formula Syntax, translates it as
