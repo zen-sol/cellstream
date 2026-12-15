@@ -519,6 +519,17 @@ pub(crate) fn xsd_boolean(text: &str) -> Option<bool> {
     }
 }
 
+/// The ODF boolean `text` (ODF 1.4 Part 3 §18.3.3, a token of `true` or
+/// `false`) without the white space around; none for any other value, which
+/// reads as an attribute that is not there (spec §9.3).
+pub(crate) fn odf_boolean(text: &str) -> Option<bool> {
+    match text.trim() {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
+}
+
 /// The error of `quick-xml` at `position` in the part `part`.
 fn xml_error(part: &str, position: u64, error: quick_xml::Error) -> Error {
     let location = Location::default().with_part(part).with_offset(position);
@@ -604,6 +615,24 @@ mod tests {
             events(&xml).unwrap(),
             ["<main|workbook>", "<main|sheet>", "</>", "</>"]
         );
+    }
+
+    #[test]
+    fn odf_booleans_are_only_true_and_false() {
+        // Spec §9.3 (user decision in 8.17m): a token, trimmed; any other
+        // value reads as an attribute that is not there.
+        for (text, expected) in [
+            ("true", Some(true)),
+            ("false", Some(false)),
+            (" true\t", Some(true)),
+            ("\nfalse ", Some(false)),
+            ("1", None),
+            ("0", None),
+            ("TRUE", None),
+            ("", None),
+        ] {
+            assert_eq!(odf_boolean(text), expected, "{text:?}");
+        }
     }
 
     // Spec §9.1; Namespaces in XML §6.3: an attribute without prefix has no

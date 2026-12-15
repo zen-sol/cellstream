@@ -20,7 +20,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
-use crate::xml_reader::{Element, XmlEvent, XmlReader};
+use crate::xml_reader::{Element, XmlEvent, XmlReader, odf_boolean};
 use crate::zip_source::ZipSource;
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Format, Location, ReadOptions,
@@ -406,7 +406,7 @@ impl Tables {
                         4 if in_spreadsheet && element.is(TABLE_NS, "table") => {
                             let sub_table = element
                                 .attribute(Some(TABLE_NS), "is-sub-table")?
-                                .is_some_and(|value| value == "true");
+                                .is_some_and(|value| odf_boolean(&value) == Some(true));
                             let name = element
                                 .attribute(Some(TABLE_NS), "name")?
                                 .filter(|name| !name.is_empty())
@@ -522,7 +522,7 @@ impl OpenStyle {
             Self::Table(_, hides) => {
                 if element.is(STYLE_NS, "table-properties") {
                     let display = element.attribute(Some(TABLE_NS), "display")?;
-                    *hides = display.as_deref() == Some("false");
+                    *hides = display.and_then(|display| odf_boolean(&display)) == Some(false);
                 }
                 Ok(())
             }
@@ -886,6 +886,28 @@ mod tests {
         assert_eq!(
             names(&mut reader),
             expected.map(|(name, visibility)| (name.to_owned(), visibility))
+        );
+    }
+
+    // Spec §9.3 (user decision in 8.17m): a boolean is trimmed, and one that
+    // is not `true` or `false` is not there.
+    #[test]
+    fn table_booleans_are_trimmed_and_others_are_not_there() {
+        let styles = format!(
+            "{}{}",
+            table_style("hidden", " false "),
+            table_style("odd", "0"),
+        );
+        let tables = r#"<table:table table:name="A" table:style-name="hidden"/>
+            <table:table table:name="Sub" table:is-sub-table=" true "/>
+            <table:table table:name="B" table:style-name="odd" table:is-sub-table="1"/>"#;
+        let mut reader = open(with_content(&styles, tables)).unwrap();
+        assert_eq!(
+            names(&mut reader),
+            [
+                ("A".to_owned(), SheetVisibility::Hidden),
+                ("B".to_owned(), SheetVisibility::Visible),
+            ]
         );
     }
 
