@@ -13,7 +13,8 @@
 // of its own after the first, the warm-up, then the JSON object with the 5
 // times in seconds as "repetitions". After every run, out of the clock, the
 // library reads the file again and it must have a Value per Cell of the
-// dataset.
+// dataset. Without `time` the same check comes after ru_maxrss is read, out
+// of the measure: a write reads the file again, a read uses its own count.
 
 declare(strict_types=1);
 
@@ -22,6 +23,8 @@ use CellStream\Bench\Libraries;
 
 $version = null;
 $times = [];
+$values = null;
+$rss = null;
 if (($argv[1] ?? '') !== 'baseline') {
     require __DIR__ . '/vendor/autoload.php';
     [, $name, $format, $datasetName, $operation, $path, $mode] = $argv + array_fill(0, 7, '');
@@ -33,7 +36,7 @@ if (($argv[1] ?? '') !== 'baseline') {
         $start = hrtime(true);
         match ($operation) {
             'write' => $library->write($dataset, $format, $path),
-            'read' => $library->read($format, $path),
+            'read' => $values = $library->read($format, $path),
             default => throw new InvalidArgumentException("unknown operation $operation"),
         };
         $time = (hrtime(true) - $start) / 1e9;
@@ -46,14 +49,28 @@ if (($argv[1] ?? '') !== 'baseline') {
         } else {
             $times[] = $time;
         }
-        $values = $library->read($format, $path);
-        if ($values !== $dataset->rows * $dataset->columns * $dataset->sheets) {
-            throw new UnexpectedValueException("$path has $values Values");
-        }
+        check_values($dataset, $path, $library->read($format, $path));
+    }
+    if ($mode !== 'time') {
+        $rss = rss();
+        check_values($dataset, $path, $values ?? $library->read($format, $path));
     }
     $version = $library->version();
 }
-// ru_maxrss is in KiB on Linux.
-$usage = getrusage();
-assert(is_array($usage) && is_int($usage['ru_maxrss']));
-echo json_encode(['rss' => $usage['ru_maxrss'] * 1024, 'version' => $version, 'repetitions' => $times], JSON_THROW_ON_ERROR), "\n";
+echo json_encode(['rss' => $rss ?? rss(), 'version' => $version, 'repetitions' => $times], JSON_THROW_ON_ERROR), "\n";
+
+/** The peak RSS of the process in bytes: ru_maxrss is in KiB on Linux. */
+function rss(): int
+{
+    $usage = getrusage();
+    assert(is_array($usage) && is_int($usage['ru_maxrss']));
+    return $usage['ru_maxrss'] * 1024;
+}
+
+/** Throws unless the file has a Value per Cell of the dataset. */
+function check_values(Dataset $dataset, string $path, int $values): void
+{
+    if ($values !== $dataset->rows * $dataset->columns * $dataset->sheets) {
+        throw new UnexpectedValueException("$path has $values Values");
+    }
+}
