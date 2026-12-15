@@ -6,6 +6,9 @@
 //! on `false`; the others call [`MemoryBudget::reserve`], which fails with
 //! [`ErrorKind::MemoryBudgetExceeded`].
 
+use std::collections::HashMap;
+use std::hash::Hash;
+
 use crate::{Error, ErrorKind, Result};
 
 /// The default Memory Budget: 64 MiB, `64M` in the notation of `memory_limit`.
@@ -193,6 +196,57 @@ impl Charge {
         }
         Ok(())
     }
+
+    /// Inserts `key` with `value` in `map`, whose table this charge holds
+    /// with what else it adds: the table doubles when the map is full, and
+    /// the growth is accounted before the table grows.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the grown table does not fit;
+    /// `map` is left as it was.
+    pub(crate) fn insert<K: Eq + Hash, V>(
+        &mut self,
+        map: &mut HashMap<K, V>,
+        key: K,
+        value: V,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        if map.len() == map.capacity() {
+            let old = buckets(map.capacity());
+            let new = old.saturating_mul(2).max(4);
+            let table = |buckets: usize| {
+                if buckets == 0 {
+                    0
+                } else {
+                    table_bytes(buckets, size_of::<(K, V)>())
+                }
+            };
+            self.add(budget, table(new).saturating_sub(table(old)))?;
+            map.reserve(1);
+            debug_assert!(buckets(map.capacity()) <= new);
+        }
+        map.insert(key, value);
+        Ok(())
+    }
+}
+
+/// The buckets of the table of a `HashMap` with `capacity`: a power of two,
+/// at most 7/8 full from 8 buckets up (hashbrown, the map of std).
+pub(crate) fn buckets(capacity: usize) -> usize {
+    match capacity {
+        0 => 0,
+        1..8 => capacity.saturating_add(1).next_power_of_two(),
+        _ => capacity.saturating_mul(8).div_ceil(7).next_power_of_two(),
+    }
+}
+
+/// The bytes of a `HashMap` table of `buckets` entries of `entry` bytes:
+/// an entry and a control byte for each, and 16 more control bytes.
+pub(crate) fn table_bytes(buckets: usize, entry: usize) -> usize {
+    buckets
+        .saturating_mul(entry.saturating_add(1))
+        .saturating_add(16)
 }
 
 /// `buffer` emptied, with its allocation kept for elements of the same size

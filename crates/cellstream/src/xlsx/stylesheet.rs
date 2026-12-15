@@ -390,8 +390,8 @@ fn parse_stylesheet<B: BufRead>(
                         if let Some(font) = lists.fonts.last_mut() {
                             font.read_child(&element, part)?;
                             if element.is(MAIN_NS, "name") {
-                                let len = font.name.as_ref().map_or(0, String::len);
-                                lists.reserve(budget, part, len)?;
+                                let capacity = font.name.as_ref().map_or(0, String::capacity);
+                                lists.reserve(budget, part, capacity)?;
                             }
                         }
                     }

@@ -462,10 +462,13 @@ impl Relationships {
                         let external = element
                             .attribute(None, "TargetMode")?
                             .is_some_and(|mode| mode == "External");
-                        let target = element
-                            .attribute(None, "Target")?
-                            .filter(|_| !external)
-                            .and_then(|target| resolve_target(source, &target));
+                        let target = match element.attribute(None, "Target")? {
+                            Some(target) if !external => resolve_target(source, &target, budget)
+                                .map_err(|error| {
+                                    error.with_location(Location::default().with_part(part))
+                                })?,
+                            _ => None,
+                        };
                         id.zip(kind)
                             .map(|(id, kind)| Relationship { id, kind, target })
                     } else {
@@ -694,25 +697,51 @@ fn relationships_part(source: &str) -> String {
 
 /// The part that `target` names, relative to the folder of the part
 /// `source` unless it starts with `/` ([ECMA-376-2] §6.4, §6.5.2), with
-/// `\` read as `/` (spec §9.1); none if `..` leaves the package.
-fn resolve_target(source: &str, target: &str) -> Option<String> {
-    let target = target.replace('\\', "/");
+/// `\` read as `/` (spec §9.1); none if `..` leaves the package. The
+/// segments count in `budget` while they are resolved (spec §10).
+///
+/// # Errors
+///
+/// [`ErrorKind::MemoryBudgetExceeded`] if the segments do not fit.
+fn resolve_target(source: &str, target: &str, budget: &mut MemoryBudget) -> Result<Option<String>> {
     let mut segments: Vec<&str> = Vec::new();
-    if !target.starts_with('/') {
-        segments.extend(source.split('/'));
+    let mut charge = Charge::default();
+    let resolved = segments_of(source, target, &mut segments, &mut charge, budget)
+        .map(|inside| inside.then(|| segments.join("/")));
+    charge.clear(budget);
+    resolved
+}
+
+/// Pushes to `segments` the segments of the part that `target` names from
+/// `source`, as [`resolve_target`] reads them, counting their capacity in
+/// `charge`; `false` if `..` leaves the package.
+fn segments_of<'a>(
+    source: &'a str,
+    target: &'a str,
+    segments: &mut Vec<&'a str>,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<bool> {
+    const SEPARATORS: [char; 2] = ['/', '\\'];
+    if !target.starts_with(SEPARATORS) {
+        for segment in source.split('/') {
+            charge.push(segments, segment, budget)?;
+        }
         // The source part itself is not a folder.
         segments.pop();
     }
-    for segment in target.split('/') {
+    for segment in target.split(SEPARATORS) {
         match segment {
             "" | "." => {}
             ".." => {
-                segments.pop()?;
+                if segments.pop().is_none() {
+                    return Ok(false);
+                }
             }
-            other => segments.push(other),
+            other => charge.push(segments, other, budget)?,
         }
     }
-    Some(segments.join("/"))
+    Ok(true)
 }
 
 /// The error for the missing part `part`.
@@ -900,11 +929,18 @@ mod tests {
         for index in 0..4 {
             reader.select_sheet(index).unwrap();
         }
+        let mut budget = crate::memory::budget();
         assert_eq!(
-            resolve_target("", "/xl/workbook.xml").as_deref(),
+            resolve_target("", "/xl/workbook.xml", &mut budget)
+                .unwrap()
+                .as_deref(),
             Some("xl/workbook.xml")
         );
-        assert_eq!(resolve_target("xl/workbook.xml", "../../x.xml"), None);
+        assert_eq!(
+            resolve_target("xl/workbook.xml", "../../x.xml", &mut budget).unwrap(),
+            None
+        );
+        assert_eq!(budget.used(), 0);
         assert_eq!(
             relationships_part("xl/workbook.xml"),
             "xl/_rels/workbook.xml.rels"
@@ -1225,6 +1261,25 @@ mod tests {
         let error = tight_open_error(zip(&[
             ("[Content_Types].xml", "<Types/>".to_owned()),
             ("_rels/.rels", rels(&relationships)),
+        ]));
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("_rels/.rels"));
+    }
+
+    // Spec §10: resolving a Target counts its segments: 50.000 `a/` are
+    // 100 KB of text, but 800 KB of segments.
+    #[test]
+    fn resolving_a_target_counts_its_segments() {
+        let target = "a/".repeat(50_000);
+        let error = tight_open_error(zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[
+                    ("rId1", "officeDocument", "xl/workbook.xml"),
+                    ("rId2", "k:", &target),
+                ]),
+            ),
         ]));
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
         assert_eq!(error.location().part(), Some("_rels/.rels"));
@@ -2623,6 +2678,16 @@ mod tests {
         );
     }
 
+    // Spec §9.1, §10: a font name counts its capacity: decoding 60.000
+    // `_xHHHH_` keeps the 420 KB of the escapes for 60 KB of name.
+    #[test]
+    fn the_font_names_count_their_capacity() {
+        let font = format!("<font><name val=\"{}\"/></font>", "_x0041_".repeat(60_000));
+        let error = tight_open_error(with_styles(&format!("<fonts>{font}</fonts>")));
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert_eq!(error.location().part(), Some("xl/styles.xml"));
+    }
+
     // Spec §9.1: `<f>` is an `ST_Xstring`, whose `_xHHHH_` escapes are
     // decoded. A lone LF, which XML makes of a CR LF in the file, is read
     // as the CR LF of the grammar (user decision, 4.19).
@@ -2797,6 +2862,50 @@ mod tests {
             ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
         );
         let error = all_rows(&mut reader).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    // Spec §9.1, §10: decoding the `_xHHHH_` of a `t="str"` Cell counts the
+    // copy: 42.000 escapes are 294 KB of text, read twice by the XML event
+    // and once by the text, and 294 KB more of copy.
+    #[test]
+    fn decoding_a_string_cell_counts_the_copy() {
+        let text = "_x0041_".repeat(42_000);
+        let mut reader = sheet_with(
+            &format!("<row r=\"1\"><c r=\"A1\" t=\"str\"><v>{text}</v></c></row>"),
+            "",
+            ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
+        );
+        let error = all_rows(&mut reader).err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    // Spec §9.1, §10: decoding the `_xHHHH_` of a shared string counts the
+    // copy, as for a `t="str"` Cell.
+    #[test]
+    fn decoding_a_shared_string_counts_the_copy() {
+        let text = "_x0041_".repeat(42_000);
+        let mut reader = sheet_with_strings(
+            "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>",
+            "",
+            Some(&format!("<si><t>{text}</t></si>")),
+            ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
+        );
+        let error = all_rows(&mut reader).err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    // Spec §5.2, §10: the masters count the table of their map: 14.337
+    // fit at 65 bytes each, not with the table doubled to 32.768 entries
+    // of 41 bytes.
+    #[test]
+    fn the_masters_count_their_table() {
+        let mut reader = sheet_with(
+            &masters(14_337, 0),
+            "",
+            ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET),
+        );
+        let error = all_rows(&mut reader).err().unwrap();
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 

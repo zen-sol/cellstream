@@ -8,7 +8,7 @@ use super::broken;
 use super::package::MAIN_NS;
 use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
-use super::xstring::decode_xstring;
+use super::xstring::decode_xstring_counted;
 use crate::columns::stored_width_pixels;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::iso8601;
@@ -22,9 +22,6 @@ use crate::{
     CellRange, ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
     Style, StyleId, Value,
 };
-
-/// Bytes accounted for a shared Formula master besides its text.
-const MASTER_ESTIMATE: usize = 64;
 
 /// What the rows need from the Workbook.
 pub(super) struct Context<'a> {
@@ -397,9 +394,13 @@ impl<R: Read + Seek> SheetReader<R> {
                                     row: self.last_row.unwrap_or(0),
                                 };
                                 let formula = state.has_f.then(|| self.formula_of(&state));
-                                finish_cell(
-                                    &state, &self.text, formula, &at, context, strings, row, budget,
-                                )?;
+                                let mut copy = Charge::default();
+                                let finished = finish_cell(
+                                    &state, &self.text, formula, &at, context, strings, row,
+                                    &mut copy, budget,
+                                );
+                                copy.clear(budget);
+                                finished?;
                             }
                         }
                         5 => {
@@ -456,23 +457,25 @@ impl<R: Read + Seek> SheetReader<R> {
         };
         let row = self.last_row.unwrap_or(0);
         if !self.masters.contains_key(&si) && !self.formula.trim().is_empty() {
-            let bytes = self.formula.len().saturating_add(MASTER_ESTIMATE);
-            self.masters_charge.add(budget, bytes).map_err(|error| {
-                error.with_location(place(
-                    &self.sheet,
-                    &self.part,
-                    Some(row),
-                    Some(state.column),
-                ))
-            })?;
-            self.masters.insert(
-                si,
-                Master {
-                    text: self.formula.clone(),
-                    row,
-                    column: state.column,
-                },
-            );
+            let master = Master {
+                text: self.formula.clone(),
+                row,
+                column: state.column,
+            };
+            self.masters_charge
+                .add(budget, master.text.capacity())
+                .and_then(|()| {
+                    self.masters_charge
+                        .insert(&mut self.masters, si, master, budget)
+                })
+                .map_err(|error| {
+                    error.with_location(place(
+                        &self.sheet,
+                        &self.part,
+                        Some(row),
+                        Some(state.column),
+                    ))
+                })?;
         }
         Ok(())
     }
@@ -653,7 +656,8 @@ impl<R: Read + Seek> SheetReader<R> {
     }
 }
 
-/// Adds the Cell `state` to `row` if it is present (spec §9.0).
+/// Adds the Cell `state` to `row` if it is present (spec §9.0), with the
+/// copy of its decoded text counted in `copy` (spec §10).
 #[expect(
     clippy::too_many_arguments,
     reason = "the Cell, its texts, where it is and what it is read into"
@@ -666,6 +670,7 @@ fn finish_cell<R: Read + Seek>(
     context: &Context<'_>,
     strings: &mut Strings<'_, R>,
     row: &mut RowBuffer,
+    copy: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     let index = place_of.row;
@@ -677,6 +682,15 @@ fn finish_cell<R: Read + Seek>(
             Some(state.column),
             why,
         )
+    };
+    let placed = |error: Error| {
+        let place = place(
+            place_of.sheet,
+            place_of.part,
+            Some(index),
+            Some(state.column),
+        );
+        error.with_location(place)
     };
     let decoded;
     let shared;
@@ -692,7 +706,7 @@ fn finish_cell<R: Read + Seek>(
         // Spec §9.1 (user decision): an `inlineStr` with its text in `<v>`
         // instead of `<is>` reads too.
         "str" | "inlineStr" => {
-            decoded = decode_xstring(text);
+            decoded = decode_xstring_counted(text, copy, budget).map_err(placed)?;
             Value::String(&decoded)
         }
         _ if known && text.trim().is_empty() => Value::Empty,
@@ -765,14 +779,7 @@ fn finish_cell<R: Read + Seek>(
     let column = u16::try_from(state.column).map_err(|_| at("a Cell is past the grid"))?;
     let formula = formula.map(|(text, shift)| FormulaSource::Xlsx(text, shift));
     row.push(column, value, style, formula, budget)
-        .map_err(|error| {
-            error.with_location(place(
-                place_of.sheet,
-                place_of.part,
-                Some(index),
-                Some(state.column),
-            ))
-        })
+        .map_err(placed)
 }
 
 /// The Error Value of the `t="e"` Cell `state` with `<v>` `text`: a new

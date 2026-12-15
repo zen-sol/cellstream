@@ -5,6 +5,8 @@
 use std::borrow::Cow;
 use std::fmt::Write;
 
+use crate::Result;
+use crate::memory::{Charge, MemoryBudget};
 use crate::xml::is_xml_char;
 
 /// Appends `text` as the character data of an `ST_Xstring` ([ECMA-376-1]
@@ -37,12 +39,35 @@ fn looks_escaped(text: &str) -> bool {
         && bytes[6] == b'_'
 }
 
+/// `true` if [`decode_xstring`] copies `text`, into a String of its length.
+fn copies(text: &str) -> bool {
+    text.contains("_x")
+}
+
+/// [`decode_xstring`], with its copy of `text`, if any, counted in `charge`
+/// before it is made (spec §10).
+///
+/// # Errors
+///
+/// [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
+/// if the copy does not fit.
+pub(super) fn decode_xstring_counted<'a>(
+    text: &'a str,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<Cow<'a, str>> {
+    if copies(text) {
+        charge.add(budget, text.len())?;
+    }
+    Ok(decode_xstring(text))
+}
+
 /// The text of an `ST_Xstring` ([ECMA-376-1] §22.9.2.19): each `_xHHHH_`
 /// becomes the character U+HHHH and a pair of escaped surrogates one
 /// character; an escape that names no character (a lone surrogate) stays as
 /// it is.
 pub(super) fn decode_xstring(text: &str) -> Cow<'_, str> {
-    if !text.contains("_x") {
+    if !copies(text) {
         return Cow::Borrowed(text);
     }
     let mut out = String::with_capacity(text.len());
