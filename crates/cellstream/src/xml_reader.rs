@@ -544,14 +544,12 @@ mod tests {
 
     use super::*;
 
-    const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-    const RELATIONSHIPS: &str =
-        "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    use crate::xlsx::package::{MAIN_NS as MAIN, RELATIONSHIPS_NS as RELATIONSHIPS};
 
     /// The events of `xml` as text: `<ns|name>`, `</>` and the text pieces
     /// joined.
     fn events(xml: &str) -> Result<Vec<String>> {
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut reader = XmlReader::new(xml.as_bytes(), "xl/workbook.xml");
         let mut out = Vec::new();
         loop {
@@ -615,7 +613,7 @@ mod tests {
         let xml = format!(
             r#"<sheet xmlns="{MAIN}" xmlns:rel="{RELATIONSHIPS}" name="A &amp; B&#x21;" rel:id="rId1" id="plain"/>"#
         );
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut reader = XmlReader::new(xml.as_bytes(), "xl/workbook.xml");
         let XmlEvent::Start(sheet) = reader.next(&mut budget).unwrap() else {
             panic!("no start");
@@ -657,7 +655,7 @@ mod tests {
             events(xml).unwrap(),
             ["<other>", "\"a\nb\nc <>&'\" AB <d>\n\"", "</>"]
         );
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut reader = XmlReader::new(xml.as_bytes(), "p.xml");
         let XmlEvent::Start(t) = reader.next(&mut budget).unwrap() else {
             panic!("no start");
@@ -704,7 +702,7 @@ mod tests {
     }
 
     fn text_of(bytes: &[u8]) -> Result<String> {
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut reader = XmlReader::new(bytes, "xl/workbook.xml");
         let mut text = String::new();
         loop {
@@ -784,7 +782,7 @@ mod tests {
     fn an_event_counts_in_the_memory_budget() {
         let text = "x".repeat(300_000);
         let xml = format!("<t>{text}</t>");
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut reader = XmlReader::new(xml.as_bytes(), "xl/sharedStrings.xml");
         reader.next(&mut budget).unwrap();
         let XmlEvent::Text(piece) = reader.next(&mut budget).unwrap() else {
@@ -796,7 +794,7 @@ mod tests {
         reader.release(&mut budget);
         assert_eq!(budget.used(), 0);
 
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         budget.reserve(crate::MIN_MEMORY_BUDGET - 200_000).unwrap();
         let mut reader = XmlReader::new(xml.as_bytes(), "xl/sharedStrings.xml");
         reader.next(&mut budget).unwrap();
@@ -812,7 +810,7 @@ mod tests {
     fn the_names_of_the_open_elements_count_in_the_memory_budget() {
         let name = "a".repeat(30_000);
         let xml = format!("<{name}><{name}/></{name}>");
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut reader = XmlReader::new(xml.as_bytes(), "content.xml");
         reader.next(&mut budget).unwrap();
         reader.next(&mut budget).unwrap();
@@ -836,7 +834,7 @@ mod tests {
             format!("<{name}>").repeat(40),
             format!("</{name}>").repeat(40)
         );
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut reader = XmlReader::new(nested.as_bytes(), "content.xml");
         let error = loop {
             match reader.next(&mut budget) {
@@ -858,7 +856,7 @@ mod tests {
         let opening = |i: usize| format!("<a xmlns:p{i}=\"{uri}\" xmlns=\"{uri}\">");
         let open: String = (0..40).map(opening).collect();
         let xml = format!("{open}{}", "</a>".repeat(40));
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut reader = XmlReader::new(xml.as_bytes(), "content.xml");
         let error = loop {
             match reader.next(&mut budget) {
@@ -903,7 +901,7 @@ mod tests {
             (io::Error::other("the disk is gone"), ErrorKind::Io),
         ] {
             let source = io::BufReader::new(b"<t>".chain(Failing(Some(error))));
-            let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+            let mut budget = crate::memory::budget();
             let mut reader = XmlReader::new(source, "xl/workbook.xml");
             let error = loop {
                 match reader.next(&mut budget) {
@@ -921,7 +919,7 @@ mod tests {
     #[test]
     fn the_buffer_of_an_event_counts_as_soon_as_it_is_read() {
         let xml = format!("<t>{}</t>", "a".repeat(100_000));
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut reader = XmlReader::new(xml.as_bytes(), "xl/workbook.xml");
         assert!(matches!(reader.next(&mut budget), Ok(XmlEvent::Start(_))));
         match reader.next(&mut budget) {

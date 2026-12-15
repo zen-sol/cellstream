@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn a_range_in_the_last_columns_counts_every_column_slot() {
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut merges = MergedRanges::default();
         merges
             .add("XFC1:XFD1".parse().unwrap(), &mut budget)

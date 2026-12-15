@@ -186,7 +186,7 @@ mod tests {
     // refused at once (spec §9.2, limits), a known one keeps its index.
     #[test]
     fn a_new_pair_beyond_65_535_is_refused_at_once() {
-        let mut budget = MemoryBudget::new(64 << 20).unwrap();
+        let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
         let mut links = Links::default();
         for i in 0..65_535 {
             links.xti(&format!("S{i}"), "S0", &mut budget).unwrap();
@@ -203,7 +203,7 @@ mod tests {
     // Continue records.
     #[test]
     fn a_long_extern_sheet_continues() {
-        let mut budget = MemoryBudget::new(64 << 20).unwrap();
+        let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
         let mut links = Links::default();
         for i in 0..2_000 {
             links.xti(&format!("S{i}"), "S0", &mut budget).unwrap();

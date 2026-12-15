@@ -733,27 +733,14 @@ fn strict() -> Error {
 mod tests {
     use std::borrow::Cow;
     use std::fmt::Write as _;
-    use std::io::{Cursor, Write};
-
-    use zip::ZipWriter;
-    use zip::write::SimpleFileOptions;
+    use std::io::Cursor;
 
     use super::*;
+    use crate::zip_source::tests::zip;
     use crate::{
         Border, BorderStyle, Color, Date, DateTime, Duration, ErrorValue, HAlign, Timestamp,
         Underline, VAlign, Value,
     };
-
-    fn zip(parts: &[(&str, String)]) -> Cursor<Vec<u8>> {
-        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-        for (name, content) in parts {
-            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
-            zip.write_all(content.as_bytes()).unwrap();
-        }
-        let mut file = zip.finish().unwrap();
-        file.set_position(0);
-        file
-    }
 
     /// A Relationships part: (id, type after the Transitional prefix or a
     /// whole URI, target).

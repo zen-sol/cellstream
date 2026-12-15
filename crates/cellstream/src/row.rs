@@ -528,12 +528,8 @@ mod tests {
     use std::borrow::Cow;
 
     use super::*;
-    use crate::memory::MemoryBudget;
+    use crate::memory::{MemoryBudget, budget};
     use crate::{Date, ErrorKind, ErrorValue, StyleId, Value};
-
-    fn budget() -> MemoryBudget {
-        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
-    }
 
     fn style(index: u32) -> StyleId {
         StyleId::from_test(index)

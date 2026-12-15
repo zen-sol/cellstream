@@ -22,9 +22,13 @@ use cellstream::{
     WriteOptions, create_path, open_path,
 };
 
+#[path = "common/cells.rs"]
+#[expect(dead_code, reason = "only the A1 reference here")]
+mod cells;
 #[path = "common/soffice.rs"]
 mod soffice;
 
+use cells::a1;
 use soffice::Soffice;
 
 /// Where a fact of a Workbook is: the Sheet by index, rows and columns
@@ -152,18 +156,6 @@ fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()
         }
     }
     Ok(())
-}
-
-/// The A1 reference of `row`, `column`, from 0.
-fn a1(row: u32, column: u16) -> String {
-    let mut letters = Vec::new();
-    let mut n = usize::from(column) + 1;
-    while n > 0 {
-        n -= 1;
-        letters.push(char::from(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ"[n % 26]));
-        n /= 26;
-    }
-    letters.iter().rev().collect::<String>() + &(row + 1).to_string()
 }
 
 /// The column letters of `column`, from 0.

@@ -661,26 +661,13 @@ fn find_encryption<B: BufRead>(xml: &mut XmlReader<B>, budget: &mut MemoryBudget
 #[cfg(test)]
 mod tests {
     use std::fmt::Write as _;
-    use std::io::{Cursor, Write};
-
-    use zip::ZipWriter;
-    use zip::write::SimpleFileOptions;
+    use std::io::Cursor;
 
     use super::*;
+    use crate::zip_source::tests::zip;
     use crate::{ReadOptions, SheetVisibility};
 
     const SPREADSHEET: &str = "application/vnd.oasis.opendocument.spreadsheet";
-
-    fn zip(parts: &[(&str, &str)]) -> Cursor<Vec<u8>> {
-        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-        for (name, content) in parts {
-            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
-            zip.write_all(content.as_bytes()).unwrap();
-        }
-        let mut file = zip.finish().unwrap();
-        file.set_position(0);
-        file
-    }
 
     const CONTENT: &str = r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"><office:body><office:spreadsheet/></office:body></office:document-content>"#;
 

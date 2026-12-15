@@ -14,9 +14,9 @@ use crate::xml::push_attribute;
 pub(super) const DECLARATION: &str =
     "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 /// The `SpreadsheetML` namespace, Transitional.
-pub(super) const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+pub(crate) const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 /// The namespace of relationship ids in markup, Transitional.
-pub(super) const RELATIONSHIPS_NS: &str =
+pub(crate) const RELATIONSHIPS_NS: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 /// The namespace of a relationships part ([ECMA-376-2] §6.5.2.1).
 pub(super) const PACKAGE_RELATIONSHIPS_NS: &str =

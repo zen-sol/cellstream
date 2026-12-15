@@ -644,13 +644,23 @@ fn corrupt(name: &str, why: &str) -> Error {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::io::{Cursor, Write};
 
     use zip::write::SimpleFileOptions;
     use zip::{CompressionMethod, ZipWriter};
 
     use super::*;
+
+    /// A ZIP in memory with `parts` deflated, read from the start: the
+    /// package of the unit tests of the readers.
+    pub(crate) fn zip<B: AsRef<[u8]>>(parts: &[(&str, B)]) -> Cursor<Vec<u8>> {
+        let entries: Vec<_> = parts
+            .iter()
+            .map(|(name, bytes)| (*name, CompressionMethod::Deflated, bytes.as_ref()))
+            .collect();
+        Cursor::new(zip_of(&entries))
+    }
 
     /// The archive in `source`, with the default Memory Budget.
     fn open<R: Read + Seek>(source: R) -> ZipSource<R> {
@@ -661,7 +671,8 @@ mod tests {
         .unwrap()
     }
 
-    fn zip_of(entries: &[(&str, CompressionMethod, &[u8])]) -> Vec<u8> {
+    /// A ZIP in memory, each entry with its compression method.
+    pub(crate) fn zip_of(entries: &[(&str, CompressionMethod, &[u8])]) -> Vec<u8> {
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
         for (name, method, bytes) in entries {
             let options = SimpleFileOptions::DEFAULT.compression_method(*method);
@@ -946,7 +957,7 @@ mod tests {
     // name and 64 bytes in the Memory Budget, given back by `release`.
     #[test]
     fn the_central_directory_counts_in_the_budget() {
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         // 11,397 × (28 + 64) = 1,048,524 bytes, within 1 MiB.
         let zip = ZipSource::new(Cursor::new(entries_of(11_397)), &mut budget).unwrap();
         assert_eq!(budget.used(), 1_048_524);
@@ -971,7 +982,7 @@ mod tests {
         // APPNOTE 4.3.16: the counts are at offsets 8 and 10.
         let end = bytes.len() - 22;
         bytes[end + 8..end + 12].copy_from_slice(&[0xFF; 4]);
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let error = ZipSource::new(Cursor::new(bytes), &mut budget)
             .err()
             .unwrap();
@@ -1009,7 +1020,7 @@ mod tests {
         // With no good candidate, the error of the first.
         let error = ZipSource::new(
             Cursor::new(end_record(1, 0, 0, b"")),
-            &mut MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap(),
+            &mut crate::memory::budget(),
         )
         .err()
         .unwrap();
@@ -1069,7 +1080,7 @@ mod tests {
         );
         let error = ZipSource::new(
             Cursor::new(bytes),
-            &mut MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap(),
+            &mut crate::memory::budget(),
         )
         .err()
         .unwrap();
@@ -1104,7 +1115,7 @@ mod tests {
     // bytes, and 64 bytes.
     #[test]
     fn the_budget_counts_the_decoded_name() {
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         // 8 raw bytes; "████.xml" is 4 × 3 + 4 = 16 bytes of UTF-8.
         let zip = ZipSource::new(
             Cursor::new(one_entry(b"\xDB\xDB\xDB\xDB.xml", 0, b"", 5)),

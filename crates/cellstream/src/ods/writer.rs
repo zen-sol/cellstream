@@ -1391,7 +1391,7 @@ mod tests {
     #[test]
     fn the_automatic_styles_count_their_capacity() {
         let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
-        let mut budget = MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap();
+        let mut budget = crate::memory::budget();
         let mut registry = StyleRegistry::new(&mut budget).unwrap();
         let (used, heap) = (writer.budget.used() - budget.used(), style_heap(&writer));
         for index in 0..200 {

@@ -5,31 +5,23 @@
     reason = "the helpers of a test crate: a failure is a failing test"
 )]
 
-use std::io::{Cursor, Read};
-
 use cellstream::{
     CellInput, CellRange, Date, DateTime, DocumentProperties, Duration, ErrorKind, ErrorValue,
     Format, Style, Timestamp, Value, WriteOptions, Writer, xlsx,
 };
 
+#[path = "common/cells.rs"]
+#[expect(dead_code, reason = "only the Cells to write here")]
+mod cells;
+#[path = "common/package.rs"]
+mod package;
 #[path = "common/soffice.rs"]
 #[expect(dead_code, reason = "the profile of the user here")]
 mod soffice;
 
+use cells::cells;
+use package::parts;
 use soffice::Soffice;
-
-/// The parts of `file`, in the order of the archive.
-fn parts(file: &[u8]) -> Vec<(String, String)> {
-    let mut zip = zip::ZipArchive::new(Cursor::new(file)).unwrap();
-    (0..zip.len())
-        .map(|i| {
-            let mut entry = zip.by_index(i).unwrap();
-            let mut text = String::new();
-            entry.read_to_string(&mut text).unwrap();
-            (entry.name().unwrap().into_owned(), text)
-        })
-        .collect()
-}
 
 fn part(file: &[u8], name: &str) -> String {
     parts(file)
@@ -49,13 +41,6 @@ fn sheet_data(file: &[u8], index: usize) -> String {
 
 fn writer() -> xlsx::Writer<Vec<u8>> {
     xlsx::Writer::create(Vec::new(), WriteOptions::default()).unwrap()
-}
-
-fn cells<'a>(values: impl IntoIterator<Item = (u16, Value<'a>)>) -> Vec<(u16, CellInput<'a>)> {
-    values
-        .into_iter()
-        .map(|(column, value)| (column, CellInput::new(value)))
-        .collect()
 }
 
 #[test]

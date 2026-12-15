@@ -641,28 +641,20 @@ pub(crate) fn fixture(name: &str) -> std::fs::File {
 mod tests {
     use std::io::{Cursor, Read, Write};
 
-    use zip::ZipWriter;
-    use zip::write::SimpleFileOptions;
-
     use super::*;
     use crate::ErrorKind;
     use crate::xls::kind;
 
+    /// A package with the entries `names`, each holding `x`.
     fn zip_with(names: &[&str]) -> Cursor<Vec<u8>> {
-        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-        for name in names {
-            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
-            zip.write_all(b"x").unwrap();
-        }
-        let mut file = zip.finish().unwrap();
-        file.set_position(0);
-        file
+        let parts: Vec<_> = names.iter().map(|name| (*name, "x")).collect();
+        crate::zip_source::tests::zip(&parts)
     }
 
     fn detect<R: Read + Seek>(source: &mut R) -> Result<Format> {
         detect_format(
             source,
-            &mut MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap(),
+            &mut crate::memory::budget(),
         )
     }
 

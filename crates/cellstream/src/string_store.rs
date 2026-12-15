@@ -271,11 +271,7 @@ pub(crate) fn long(i: impl std::fmt::Display) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::memory::MemoryBudget;
-
-    fn budget() -> MemoryBudget {
-        MemoryBudget::new(crate::MIN_MEMORY_BUDGET).unwrap()
-    }
+    use crate::memory::budget;
 
     // Spec §10.2: one store for the strings of xlsx and xls, read by index.
     #[test]
