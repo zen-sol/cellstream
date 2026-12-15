@@ -15,8 +15,13 @@ $passed = [];
 
 $out = tempnam(sys_get_temp_dir(), 'bench');
 unlink($out);
+// A stderr open under the temporary directory, as under scripts/check: the
+// measured process inherits it, and it is not a temporary file of its own.
+$stderr = tempnam(sys_get_temp_dir(), 'bench');
+file_put_contents($stderr, "inherited\n");
 $command = [PHP_BINARY, __DIR__ . '/../time.php', "--extension=$argv[1]", '--only=^cellstream (csv|ods) S ', "--out=$out"];
-$passed[] = check('runner exit', 0, proc_close(proc_open($command, [], $pipes) ?: throw new RuntimeException('cannot start the runner')));
+$passed[] = check('runner exit', 0, proc_close(proc_open($command, [2 => ['file', $stderr, 'a']], $pipes) ?: throw new RuntimeException('cannot start the runner')));
+@unlink($stderr);
 $lines = array_map(fn($line) => json_decode($line, true, flags: JSON_THROW_ON_ERROR), file($out, FILE_IGNORE_NEW_LINES) ?: []);
 @unlink($out);
 $lines = array_values(array_filter($lines, fn($l) => is_array($l) && is_string($l['format']) && is_string($l['operation'])));
