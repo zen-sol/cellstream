@@ -12,7 +12,7 @@ use cellstream::{
     CellInput, Color, DateTime, Format, ReadOptions, Style, StyleId, Value, WriteOptions,
 };
 use criterion::{Criterion, criterion_group, criterion_main};
-use rows::{Generated, Rows};
+use rows::{Generated, Rows, Shape};
 use std::hint::black_box;
 use std::path::Path;
 
@@ -31,6 +31,8 @@ fn ok<T, E: std::fmt::Display>(result: Result<T, E>) -> T {
 /// floats are numbers, a date is a `DateTime` at midnight.
 fn value(generated: &Generated) -> Value<'_> {
     match generated {
+        // Within ±1,000,000, so never 0 by default; the Binding would reject
+        // an integer past ±2^53, not write 0.
         Generated::Integer(n) => Value::Number(f64::from(i32::try_from(*n).unwrap_or_default())),
         Generated::Float(x) => Value::Number(*x),
         Generated::String(s) => Value::String(s),
@@ -54,7 +56,15 @@ fn write(path: &Path, rows: usize, styled: bool) {
         }
     }
     ok(writer.start_sheet("Sheet1", &[]));
-    for (row, (values, indexes)) in (0..).zip(Rows::new(1, rows, COLUMNS, false, styled)) {
+    for (row, (values, indexes)) in (0..).zip(Rows::new(
+        1,
+        rows,
+        COLUMNS,
+        Shape {
+            styled,
+            ..Shape::default()
+        },
+    )) {
         let cells = (0..).zip(&values).map(|(column, generated)| {
             let mut cell = CellInput::new(value(generated));
             cell.style = indexes

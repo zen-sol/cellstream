@@ -15,18 +15,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ "$(uname -s)" != Linux ]; then
-  # shellcheck disable=SC2016 # expanded by the bash inside WSL
-  linux='
-    set -eu
-    src=$(wslpath "$1")
-    mkdir -p cellstream-php
-    rsync -a --delete --exclude=/.git --exclude=/corpus \
-      --filter=":- .gitignore" "$src/" cellstream-php/
-    cd cellstream-php
-    exec scripts/php
-  '
-  MSYS_NO_PATHCONV=1 exec wsl.exe -d Ubuntu-24.04 --cd '~' \
-    --exec bash -lc "$linux" _ "$(pwd -W)"
+  . scripts/wsl.sh
+  in_wsl cellstream-php 'exec scripts/php'
 fi
 
 for version in 8.3 8.5; do

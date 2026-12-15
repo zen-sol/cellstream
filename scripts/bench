@@ -26,16 +26,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ "$(uname -s)" != Linux ]; then
+  . scripts/wsl.sh
   # shellcheck disable=SC2016 # expanded by the bash inside WSL
-  linux='
-    set -eu
-    src=$(wslpath "$1")
-    export BENCH_COMMIT=$2
-    shift 2
-    mkdir -p cellstream-bench
-    rsync -a --delete-after --exclude=/.git --exclude=/corpus \
-      --filter=":- .gitignore" "$src/" cellstream-bench/
-    cd cellstream-bench
+  in_wsl cellstream-bench '
+    export BENCH_COMMIT=$1
+    shift
     status=0
     scripts/bench "$@" || status=$?
     if [ -d bench/results ]; then
@@ -43,9 +38,7 @@ if [ "$(uname -s)" != Linux ]; then
     fi
     # Not `exit`: in a login shell it runs ~/.bash_logout, whose status wins.
     (exit $status)
-  '
-  MSYS_NO_PATHCONV=1 exec wsl.exe -d Ubuntu-24.04 --cd '~' \
-    --exec bash -lc "$linux" _ "$(pwd -W)" "$(git rev-parse --short HEAD)" "$@"
+  ' "$(git rev-parse --short HEAD)" "$@"
 fi
 
 if [ "${1:-}" = report ]; then

@@ -110,28 +110,28 @@ else
   echo "skip ods-schema (no lxml: pip install lxml)"
 fi
 
-# Skipped when the branch, working tree included, changes neither the Core
-# nor the Binding nor their build (§7.3).
-php_paths=(crates/ Cargo.toml Cargo.lock .cargo/ rust-toolchain.toml scripts/php)
 base=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD)
-if [ -n "$(git diff --name-only "$base" -- "${php_paths[@]}")" ] ||
-  [ -n "$(git ls-files --others --exclude-standard -- "${php_paths[@]}")" ]; then
+# Whether the branch, working tree included, changes one of the paths.
+changed() {
+  [ -n "$(git diff --name-only "$base" -- "$@")" ] ||
+    [ -n "$(git ls-files --others --exclude-standard -- "$@")" ]
+}
+
+# Skipped when the branch changes neither the Core nor the Binding nor their
+# build (§7.3).
+if changed crates/ Cargo.toml Cargo.lock .cargo/ rust-toolchain.toml scripts/php scripts/wsl; then
   step php scripts/php
 else
   echo "skip php (no change to the Core or the Binding)"
 fi
 # The fuzz targets build against the Core (spec §12).
-fuzz_paths=(crates/cellstream/ Cargo.toml Cargo.lock fuzz/ scripts/fuzz)
-if [ -n "$(git diff --name-only "$base" -- "${fuzz_paths[@]}")" ] ||
-  [ -n "$(git ls-files --others --exclude-standard -- "${fuzz_paths[@]}")" ]; then
+if changed crates/cellstream/ Cargo.toml Cargo.lock fuzz/ scripts/fuzz scripts/wsl; then
   step fuzz scripts/fuzz build
 else
   echo "skip fuzz (no change to the Core or to fuzz/)"
 fi
 # The adapter in bench/src uses the PHP API and PHPStan reads the stub.
-bench_paths=(bench/ scripts/bench crates/cellstream-php/)
-if [ -n "$(git diff --name-only "$base" -- "${bench_paths[@]}")" ] ||
-  [ -n "$(git ls-files --others --exclude-standard -- "${bench_paths[@]}")" ]; then
+if changed bench/ scripts/bench scripts/wsl crates/cellstream-php/; then
   step bench scripts/bench
 else
   echo "skip bench (no change to bench/ or the Binding)"

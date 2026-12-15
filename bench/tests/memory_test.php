@@ -16,6 +16,7 @@ use CellStream\Bench\Library;
 
 use function CellStream\Bench\Tests\check;
 use function CellStream\Bench\Tests\digest;
+use function CellStream\Bench\Tests\run_runner;
 
 $passed = [];
 
@@ -139,12 +140,8 @@ foreach (Libraries::all() as $name => $library) {
 unlink($path);
 
 // A run of the runner: a line per measure, the RSS net of the baseline.
-$out = tempnam(sys_get_temp_dir(), 'bench');
-unlink($out);
-$command = [PHP_BINARY, __DIR__ . '/../memory.php', "--extension=$argv[1]", '--only=^cellstream csv S ', "--out=$out"];
-$passed[] = check('runner exit', 0, proc_close(proc_open($command, [], $pipes) ?: throw new RuntimeException('cannot start the runner')));
-$lines = array_map(fn($line) => json_decode($line, true, flags: JSON_THROW_ON_ERROR), file($out, FILE_IGNORE_NEW_LINES) ?: []);
-unlink($out);
+[$status, $lines] = run_runner('memory.php', $argv[1], '^cellstream csv S ');
+$passed[] = check('runner exit', 0, $status);
 $passed[] = check('runner lines', ['write', 'read'], array_column($lines, 'operation'));
 foreach ($lines as $line) {
     assert(is_array($line));

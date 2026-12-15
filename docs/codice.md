@@ -90,7 +90,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 
 | Tema | Dove |
 |---|---|
-| Allocatore contatore (blocchi di glibc, come `tests/budget_ceiling.rs`), budget minimo più 4 MiB, lettura di tutto il Workbook toccando ogni Value (`check`) | `src/lib.rs` |
+| Allocatore contatore (`crates/cellstream/tests/common/blocks.rs`, incluso con `#[path]`), budget minimo più 4 MiB, lettura di tutto il Workbook toccando ogni Value (`check`) | `src/lib.rs` |
 | Un target per lettore; quello csv sceglie le CsvOptions dal primo byte, xlsx, ods e xls aprono con `Reader::open` e differiscono solo nei semi | `fuzz_targets/csv.rs`, `xlsx.rs`, `ods.rs`, `xls.rs` |
 | Il target del solo Compound File, semi xls, e il suo punto d'ingresso nel Core, solo con `cfg(fuzzing)` | `fuzz_targets/cfb.rs`, `crates/cellstream/src/fuzz.rs` |
 | I target del parser delle Formule: `formula` (testo, con `parse(emit(ast)) == ast`) e `rgce` (token di xls); i loro punti d'ingresso in `fuzz.rs` arrivano a xls con `fuzz_compile` e `fuzz_decompile` di `xls/formula.rs` | `fuzz_targets/formula.rs`, `rgce.rs`, `crates/cellstream/src/fuzz.rs` |
@@ -112,6 +112,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | LibreOffice come oracolo nei test (`Soffice`) | `soffice.rs`; per le conversioni di `cargo xtask`, `xtask/src/soffice.rs` |
 | Le parti di un pacchetto scritto, lette col crate `zip` (`parts`) | `package.rs` |
 | Le Cells di una riga da scrivere (`cells`) e il riferimento A1 di una Cell (`a1`) | `cells.rs` |
+| Allocatore contatore che tiene il picco della memoria viva (`peak`), anche per `fuzz/src/lib.rs` | `blocks.rs` |
 
 ## Scrittori delle checklist (`crates/cellstream/examples/common`)
 
@@ -134,6 +135,8 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | LibreOffice headless per le conversioni di xtask (`Soffice`, `CELLSTREAM_SOFFICE`) | `xtask/src/soffice.rs`; per i test, `tests/common/soffice.rs` |
 | `.specs/` del clone principale, condivisa dai worktree (`specs_dir`) | `scripts/fetch_specs.py`, usata da `generate.py` e `validate_ods.py` |
 | Lo stream `Workbook` di un xls e i suoi record (`workbook_stream`, `records`) | `scripts/xls_formula_dump.py`, usati da `formula_seeds.py` |
+| La copia dell'albero in WSL con rsync e la corsa lì (`in_wsl`), per `scripts/bench`, `scripts/fuzz` e `scripts/php` | `scripts/wsl.sh` |
+| Se il branch tocca dei percorsi (`changed`), per saltare php, fuzz e bench | `scripts/check` |
 
 ## Benchmark (`bench/`)
 
@@ -149,4 +152,4 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Runner del tempo: riscaldamento + 5 ripetizioni, verifica, spazio temporaneo da `/proc/PID/fd` | `time.php` (il padre), `measure.php ... time` (il figlio); si lancia con `scripts/bench time` |
 | Ciò che i due runner condividono: opzioni, misure del catalogo filtrate da `--only`, file delle letture in `data/`, righe JSONL | `runner.php` |
 | Rapporto: i JSONL contro le soglie di §11, PASS/FAIL/MISSING, exit 1 se una non passa | `report.php`; si lancia con `scripts/bench report [FILE...]` |
-| `check` e `digest` dei test | `tests/helpers.php` |
+| `check`, `digest` e un runner lanciato con le sue righe JSONL (`run_runner`) dei test | `tests/helpers.php` |

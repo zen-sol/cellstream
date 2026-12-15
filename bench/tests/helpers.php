@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace CellStream\Bench\Tests;
 
 use DateTimeImmutable;
+use RuntimeException;
 
 function check(string $name, mixed $expected, mixed $actual): bool
 {
@@ -40,4 +41,23 @@ function digest(iterable $rows): string
         hash_update($hash, implode("\t", $cells) . "\n");
     }
     return hash_final($hash);
+}
+
+/**
+ * Runs bench/$runner with the extension at $extension on the measures that
+ * match $only, with the descriptors of proc_open: its exit status and the
+ * JSONL lines it wrote, decoded.
+ *
+ * @param array<int, list<string>|resource> $descriptors
+ * @return array{int, list<mixed>}
+ */
+function run_runner(string $runner, string $extension, string $only, array $descriptors = []): array
+{
+    $out = tempnam(sys_get_temp_dir(), 'bench');
+    unlink($out);
+    $command = [PHP_BINARY, __DIR__ . "/../$runner", "--extension=$extension", "--only=$only", "--out=$out"];
+    $status = proc_close(proc_open($command, $descriptors, $pipes) ?: throw new RuntimeException('cannot start the runner'));
+    $lines = array_map(fn($line) => json_decode($line, true, flags: JSON_THROW_ON_ERROR), file($out, FILE_IGNORE_NEW_LINES) ?: []);
+    @unlink($out);
+    return [$status, $lines];
 }

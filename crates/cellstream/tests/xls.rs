@@ -16,26 +16,23 @@ use cellstream::{
     WriteOptions, Writer,
 };
 
-#[path = "common/soffice.rs"]
-#[expect(dead_code, reason = "the profile of the user here")]
-mod soffice;
-
-use soffice::Soffice;
-
 #[path = "common/cells.rs"]
 #[expect(dead_code, reason = "only the Cells to write here")]
 mod cells;
+#[path = "common/soffice.rs"]
+#[expect(dead_code, reason = "the profile of the user here")]
+mod soffice;
 #[path = "common/xls_records.rs"]
 mod xls_records;
 
 use cells::cells;
-
+use soffice::Soffice;
 use xls_records::split_records;
 
 // ---------------------------------------------------------------- decoder
 
-/// One record: type and data.
-type RawRecord = (u16, Vec<u8>);
+/// One record: offset, type and data.
+type RawRecord = (usize, u16, Vec<u8>);
 
 const BOF: u16 = 0x0809;
 const EOF: u16 = 0x000A;
@@ -80,26 +77,18 @@ fn stream(file: &[u8], name: &str) -> Option<Vec<u8>> {
     Some(data)
 }
 
-/// The records of a stream with their offsets ([MS-XLS] 2.1.4).
-fn records(stream: &[u8]) -> Vec<(usize, RawRecord)> {
-    split_records(stream)
-        .into_iter()
-        .map(|(at, kind, data)| (at, (kind, data)))
-        .collect()
-}
-
 /// The strings of the SST, following the Continue records
 /// ([MS-XLS] 2.4.265, 2.5.293).
-fn shared_strings(records: &[(usize, RawRecord)]) -> Vec<String> {
-    let start = records.iter().position(|(_, (k, _))| *k == SST).unwrap();
-    let mut parts: Vec<&[u8]> = vec![&records[start].1.1[8..]];
+fn shared_strings(records: &[RawRecord]) -> Vec<String> {
+    let start = records.iter().position(|(_, k, _)| *k == SST).unwrap();
+    let mut parts: Vec<&[u8]> = vec![&records[start].2[8..]];
     parts.extend(
         records[start + 1..]
             .iter()
-            .take_while(|(_, (k, _))| *k == CONTINUE)
-            .map(|(_, (_, d))| d.as_slice()),
+            .take_while(|(_, k, _)| *k == CONTINUE)
+            .map(|(_, _, d)| d.as_slice()),
     );
-    let unique = u32_at(&records[start].1.1, 4);
+    let unique = u32_at(&records[start].2, 4);
     parts.reverse();
     let mut current = parts.pop().unwrap();
     let mut strings = Vec::new();
@@ -142,8 +131,8 @@ enum ReadCell {
 
 /// A Workbook read back: sheet names, and per sheet the cells with their XF.
 struct Book {
-    globals: Vec<(usize, RawRecord)>,
-    sheets: Vec<(String, Vec<(usize, RawRecord)>)>,
+    globals: Vec<RawRecord>,
+    sheets: Vec<(String, Vec<RawRecord>)>,
     cells: Vec<BTreeMap<(u16, u16), (ReadCell, u16)>>,
     stream: Vec<u8>,
 }
@@ -151,16 +140,16 @@ struct Book {
 impl Book {
     fn read(file: &[u8]) -> Self {
         let stream = stream(file, "Workbook").expect("a Workbook stream");
-        let all = records(&stream);
+        let all = split_records(&stream);
         // [MS-XLS] 2.1.7.20.3: the Globals Substream comes first.
-        assert_eq!(all[0].1.0, BOF);
-        assert_eq!(u16_at(&all[0].1.1, 2), 0x0005);
-        let end = all.iter().position(|(_, (k, _))| *k == EOF).unwrap();
+        assert_eq!(all[0].1, BOF);
+        assert_eq!(u16_at(&all[0].2, 2), 0x0005);
+        let end = all.iter().position(|(_, k, _)| *k == EOF).unwrap();
         let globals = all[..=end].to_vec();
         let strings = shared_strings(&globals);
         let mut sheets = Vec::new();
         let mut cells = Vec::new();
-        for (_, (kind, data)) in &globals {
+        for (_, kind, data) in &globals {
             if *kind != BOUND_SHEET8 {
                 continue;
             }
@@ -172,18 +161,14 @@ impl Book {
             // BoundSheet8.lbPlyPos points at the BOF of the sheet.
             let first = all
                 .iter()
-                .position(|(at, _)| *at == position)
+                .position(|(at, _, _)| *at == position)
                 .expect("lbPlyPos on a record");
-            assert_eq!(all[first].1.0, BOF);
-            assert_eq!(u16_at(&all[first].1.1, 2), 0x0010);
-            let last = first
-                + all[first..]
-                    .iter()
-                    .position(|(_, (k, _))| *k == EOF)
-                    .unwrap();
+            assert_eq!(all[first].1, BOF);
+            assert_eq!(u16_at(&all[first].2, 2), 0x0010);
+            let last = first + all[first..].iter().position(|(_, k, _)| *k == EOF).unwrap();
             let sheet = all[first..=last].to_vec();
             let mut map = BTreeMap::new();
-            for (_, (kind, data)) in &sheet {
+            for (_, kind, data) in &sheet {
                 let key = || (u16_at(data, 0), u16_at(data, 2));
                 let xf = || u16_at(data, 4);
                 let value = match *kind {
@@ -219,8 +204,8 @@ impl Book {
         let xfs: Vec<&Vec<u8>> = self
             .globals
             .iter()
-            .filter(|(_, (k, _))| *k == XF)
-            .map(|(_, (_, d))| d)
+            .filter(|(_, k, _)| *k == XF)
+            .map(|(_, _, d)| d)
             .collect();
         xfs[usize::from(index)].clone()
     }
@@ -229,8 +214,8 @@ impl Book {
         self.sheets[sheet]
             .1
             .iter()
-            .filter(|(_, (k, _))| *k == kind)
-            .map(|(_, (_, d))| d.clone())
+            .filter(|(_, k, _)| *k == kind)
+            .map(|(_, _, d)| d.clone())
             .collect()
     }
 }
@@ -239,7 +224,7 @@ impl Book {
 fn dump(file: &[u8]) -> String {
     let stream = stream(file, "Workbook").unwrap();
     let mut lines = Vec::new();
-    for (_, (kind, data)) in records(&stream) {
+    for (_, kind, data) in split_records(&stream) {
         let name = match kind {
             0x0809 => "BOF",
             0x000A => "EOF",
@@ -473,12 +458,8 @@ fn styles_reach_the_xf_records() {
     // fls solid, icvFore 8: the first palette slot holds the exact colour.
     assert_eq!(u32_at(&xf, 14) >> 26, 1);
     assert_eq!(u16_at(&xf, 18) & 0x7F, 8);
-    let palette = book
-        .globals
-        .iter()
-        .find(|(_, (k, _))| *k == 0x0092)
-        .unwrap();
-    assert_eq!(&palette.1.1[2..6], &[0x12, 0x34, 0x56, 0]);
+    let palette = book.globals.iter().find(|(_, k, _)| *k == 0x0092).unwrap();
+    assert_eq!(&palette.2[2..6], &[0x12, 0x34, 0x56, 0]);
 }
 
 // Spec §12: a dump of the BIFF records ([MS-XLS] 2.1.7.20 Workbook
@@ -591,8 +572,8 @@ fn long_strings_continue_and_ext_sst_is_written() {
             .unwrap();
     }
     let book = Book::read(&w.finish().unwrap());
-    assert!(book.globals.iter().any(|(_, (k, _))| *k == CONTINUE));
-    assert!(book.globals.iter().any(|(_, (k, _))| *k == EXT_SST));
+    assert!(book.globals.iter().any(|(_, k, _)| *k == CONTINUE));
+    assert!(book.globals.iter().any(|(_, k, _)| *k == EXT_SST));
     for row in [0_u16, 1, 150, 299] {
         let Some(ReadCell::String(text)) = book.cell(0, row, 0) else {
             panic!()
@@ -673,20 +654,20 @@ fn formulas_are_written_with_their_records() {
         .unwrap();
     let bytes = w.finish().unwrap();
     let workbook = stream(&bytes, "Workbook").unwrap();
-    let all = records(&workbook);
-    let kinds: Vec<u16> = all.iter().map(|(_, (kind, _))| *kind).collect();
+    let all = split_records(&workbook);
+    let kinds: Vec<u16> = all.iter().map(|(_, kind, _)| *kind).collect();
     let country = kinds.iter().position(|&k| k == COUNTRY).unwrap();
     assert_eq!(kinds[country + 1], SUP_BOOK);
     assert_eq!(kinds[country + 2], EXTERN_SHEET);
     // [MS-XLS] 2.4.271 SupBook of this Workbook: 2 Sheets, `cch` 0x0401.
-    assert_eq!(all[country + 1].1.1, [2, 0, 1, 4]);
+    assert_eq!(all[country + 1].2, [2, 0, 1, 4]);
     // 2.4.106 ExternSheet: one XTI from Sheet 1 to Sheet 1 (`Data`).
-    assert_eq!(all[country + 2].1.1, [1, 0, 0, 0, 1, 0, 1, 0]);
+    assert_eq!(all[country + 2].2, [1, 0, 0, 0, 1, 0, 1, 0]);
     let formulas: Vec<(usize, &[u8])> = all
         .iter()
         .enumerate()
-        .filter(|(_, (_, (kind, _)))| *kind == FORMULA)
-        .map(|(n, (_, (_, data)))| (n, data.as_slice()))
+        .filter(|(_, (_, kind, _))| *kind == FORMULA)
+        .map(|(n, (_, _, data))| (n, data.as_slice()))
         .collect();
     assert_eq!(formulas.len(), 5);
     // 2.4.127 Formula: cell, val, flags, chn, cce, rgce.
@@ -712,7 +693,7 @@ fn formulas_are_written_with_their_records() {
     let (_, val, flags, _, rgce) = field(formulas[2].1);
     assert_eq!((flags, val[0]), (0x0024, 0));
     assert_eq!(rgce, [0x17, 1, 0, b'x']);
-    let (kind, data) = &all[formulas[2].0 + 1].1;
+    let (_, kind, data) = &all[formulas[2].0 + 1];
     assert_eq!((*kind, data.as_slice()), (STRING, &[1, 0, 0, b'x'][..]));
     // A volatile function: `fAlwaysCalc` and PtgAttrSemi.
     let (_, _, flags, _, rgce) = field(formulas[3].1);
@@ -757,9 +738,9 @@ fn local_formulas_add_no_links() {
         .unwrap();
     let workbook = stream(&w.finish().unwrap(), "Workbook").unwrap();
     assert!(
-        records(&workbook)
+        split_records(&workbook)
             .iter()
-            .all(|(_, (kind, _))| *kind != SUP_BOOK && *kind != EXTERN_SHEET)
+            .all(|(_, kind, _)| *kind != SUP_BOOK && *kind != EXTERN_SHEET)
     );
 }
 
