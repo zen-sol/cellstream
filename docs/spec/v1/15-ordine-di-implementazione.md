@@ -74,6 +74,12 @@ Il [Grilling della Fase 8](https://github.com/zen-sol/cellstream/issues/519) (20
 
 23. Le issue `futuro` che cambiano l'API pubblica del Core o del Binding (nomi, firme, comportamento promesso da §6 e §7), smistate nel grilling prima della Fase 7; dopo il rilascio sarebbero breaking change. Milestone [Fase 9](https://github.com/zen-sol/cellstream/milestone/2).
 
+Il [Grilling della Fase 9](https://github.com/zen-sol/cellstream/issues/736) (2026-12-16) ha stabilito:
+- **Cosa entra**: [#691](https://github.com/zen-sol/cellstream/issues/691) (conversione coercitiva degli argomenti, decisione dell'utente anche se accetta di più senza rompere nessuno), [#468](https://github.com/zen-sol/cellstream/issues/468) (`readonly` vero), [#392](https://github.com/zen-sol/cellstream/issues/392) (valori neutri, ogni formato), [#186](https://github.com/zen-sol/cellstream/issues/186) (stringhe di Excel per gli ID), [#172](https://github.com/zen-sol/cellstream/issues/172) (solo l'elenco dei fogli col loro `SheetKind`; le Cell dei macro sheet sono [#737](https://github.com/zen-sol/cellstream/issues/737), Fase 11) e [#265](https://github.com/zen-sol/cellstream/issues/265) (`=A:IV` in xls, con una fixture di Excel prima e la regola decisa con l'utente sui fatti), Q1, Q3–Q7, Q15.
+- **Cosa esce**: [#568](https://github.com/zen-sol/cellstream/issues/568) va nella milestone Rilascio 0.x, con la seconda analisi (punto 24); #306, #366, #583 e #579 nella Fase 10; #114, #576, #577, #645 e #472 nella Fase 11, Q2, Q7, Q8.
+- **API**: le regole in §5.3 (Q12), §5.3.1 (Q13), §6 (Q14) e §7.2 (Q9–Q11).
+- **Divisione**: sotto-parti 9.0–9.8 nell'[issue di tracciamento](https://github.com/zen-sol/cellstream/issues/738): spec, una sessione di fixture di Excel, poi il Core (9.2–9.5), poi il Binding (9.6–9.8), Q16.
+
 ### Rilascio della 0.x
 
 24. Seconda analisi: di nuovo benchmark e fuzzing, per misurare l'effetto della Fase 9. Poi i limiti noti nel README (le perdite di dati ancora aperte), la CI della fase pubblica, la checklist del primo rilascio (repo pubblico, PIE, Packagist) e il rilascio di una `0.x` (§13).
