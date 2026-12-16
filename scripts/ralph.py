@@ -6,7 +6,10 @@ as a person would with /clear and the prompt the last session gave.
 
 Each session reads its prompt from .ralph/next.md and, by the rules of
 scripts/ralph-prompt.md, writes there the prompt of the next one, or a line
-starting with `STOP:` when it needs the user. The loop stops on STOP, on a
+starting with `STOP:` when it needs the user. A question goes first to the
+queue .ralph/domande.md and the loop goes on with an independent sub-part;
+the STOP comes when only blocked ones are left, and the loop prints the
+queue. The loop stops on STOP, on a
 missing next prompt, on a failed session, after N sessions (default 5)
 and when the weekly window of the plan is at LIMIT or more.
 
@@ -44,6 +47,7 @@ NEXT = STATE / "next.md"
 LOG = STATE / "log"
 RULES = ROOT / "scripts" / "ralph-prompt.md"
 LOCK = STATE / "ralph.lock"
+QUESTIONS = STATE / "domande.md"
 WINDOWS = ("five_hour", "seven_day")
 # Why the loop stopped: the ntfy tag and the text, with no name of the project.
 EVENTS = {
@@ -256,7 +260,14 @@ def show(event, ok):
     return ok
 
 
+def print_questions(kind):
+    """Prints the queue of questions on a STOP that asks the user."""
+    if kind == "domanda" and QUESTIONS.exists():
+        print(QUESTIONS.read_text(encoding="utf8"), flush=True)
+
+
 def stop(kind, message):
+    print_questions(kind)
     notify(kind)
     sys.exit(message)
 
@@ -303,6 +314,7 @@ def main():
         prompt = NEXT.read_text(encoding="utf8").strip()
         if prompt.startswith("STOP"):
             # A STOP left from before the launch is no news to the user.
+            print_questions(stop_kind(prompt))
             if number > 1:
                 notify(stop_kind(prompt))
             sys.exit(f"ralph: {prompt}")
