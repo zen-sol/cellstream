@@ -30,7 +30,7 @@ Lettura e scrittura in streaming di fogli di calcolo **csv, xls, xlsx e ods**, c
 
 ## Prestazioni
 
-Misurate da PHP 8.3, attraverso il Binding, su dati misti (interi, decimali, stringhe, Bool e date) in 20 colonne. Ogni misura è un processo nuovo che tocca ogni Value.
+Misurate da PHP 8.3, attraverso il Binding, su dati misti (interi, decimali, stringhe, Bool e date) in 20 colonne. Ogni misura ha un processo suo, e una lettura tocca ogni Value.
 
 **Tempo**, in secondi: la mediana di 5 ripetizioni su 100.000 righe (65.536 per xls).
 

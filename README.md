@@ -30,7 +30,7 @@ Streaming read and write of **csv, xls, xlsx and ods** spreadsheets, with low me
 
 ## Performance
 
-Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, strings, Bools and dates) in 20 columns. Every run is a new process that touches every Value.
+Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, strings, Bools and dates) in 20 columns. Every measure has its own process, and a read touches every Value.
 
 **Time**, in seconds: the median of 5 runs on 100,000 rows (65,536 for xls).
 
