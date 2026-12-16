@@ -2,11 +2,15 @@
 
     python scripts/status.py ISSUE
     python scripts/status.py 311
+    python scripts/status.py ISSUE --handoff "8.17h rivista"
 
 Prints the sub-parts still open, the last handoff comment, the open PRs,
 the local branches with commits that are not on origin/main, the
 worktrees and the state of the current checkout. Another session may be
 working on the same issue: an open PR or a branch ahead of main says so.
+
+With --handoff TITLE it prints only the comments that start with
+**TITLE**, such as the handoff of an earlier sub-part a prompt cites.
 """
 
 import json
@@ -25,13 +29,25 @@ def section(title, lines):
     print("\n".join(lines) if lines else "(none)")
 
 
+def handoffs(comments, title):
+    """The comments whose body starts with **title**."""
+    return [c for c in comments if c["body"].startswith(f"**{title}**")]
+
+
 def main(args):
-    if len(args) != 1:
+    if len(args) not in (1, 3) or (len(args) == 3 and args[1] != "--handoff"):
         sys.exit(__doc__)
     sys.stdout.reconfigure(encoding="utf8")
     issue = json.loads(
         run("gh", "issue", "view", args[0], "--json", "title,state,body,comments")
     )
+    if len(args) == 3:
+        found = handoffs(issue["comments"], args[2])
+        if not found:
+            sys.exit(f"no comment of #{args[0]} starts with **{args[2]}**")
+        for comment in found:
+            section(comment["createdAt"], comment["body"].splitlines())
+        return
     print(f"#{args[0]} {issue['title']} ({issue['state']})")
     open_boxes = [
         line.strip()
