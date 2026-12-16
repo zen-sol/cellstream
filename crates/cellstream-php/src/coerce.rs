@@ -36,8 +36,18 @@ impl Scalar for Bytes {
     const MASK: u32 = 1 << IS_STRING;
 }
 
+// A nullable argument: a null is `None`, any other value converts as `T`.
+impl<T: Scalar> Scalar for Option<T> {
+    const MASK: u32 = T::MASK;
+}
+
 impl<'a, T: for<'b> FromZval<'b> + Scalar> FromZvalMut<'a> for Coerced<T> {
     const TYPE: DataType = T::TYPE;
+    const NULLABLE: bool = <T as FromZval<'a>>::NULLABLE;
+
+    fn from_missing() -> Option<Self> {
+        <T as FromZval<'a>>::from_missing().map(Self)
+    }
 
     fn from_zval_mut(zval: &'a mut Zval) -> Option<Self> {
         if T::from_zval(zval).is_none() {

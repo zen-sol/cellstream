@@ -17,7 +17,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
 
-use crate::coerce::Coerced;
+use crate::coerce::{Coerced, Scalar};
 use crate::enums::Format;
 use crate::exception::OrThrow;
 use crate::sheet::{self, Generation, Generator, Sheet};
@@ -70,13 +70,13 @@ impl Reader {
     fn open(
         path: Coerced<Bytes>,
         format: Option<Format>,
-        memoryBudget: Option<i64>,
-        tempDir: Option<Bytes>,
+        memoryBudget: Coerced<Option<i64>>,
+        tempDir: Coerced<Option<Bytes>>,
         rawDates: Coerced<bool>,
         csv: Option<&CsvOptions>,
     ) -> PhpResult<Self> {
-        let memory_budget = ini::memory_budget(memoryBudget)?;
-        let temp_dir = ini::temp_dir(tempDir)?;
+        let memory_budget = ini::memory_budget(memoryBudget.0)?;
+        let temp_dir = ini::temp_dir(tempDir.0)?;
         let mut options = ReadOptions::default()
             .memory_budget(memory_budget)
             .temp_dir(&temp_dir)
@@ -129,9 +129,12 @@ impl Reader {
     /// Chooses the Sheet `$nameOrIndex`: the exact name wins, then the first
     /// name equal regardless of case (§6). The Sheet chosen before can no
     /// longer be read (§7.2).
-    fn sheet(self_: &mut ZendClassObject<Self>, nameOrIndex: SheetKey) -> PhpResult<Sheet> {
+    fn sheet(
+        self_: &mut ZendClassObject<Self>,
+        nameOrIndex: Coerced<SheetKey>,
+    ) -> PhpResult<Sheet> {
         let name;
-        let selector = match nameOrIndex {
+        let selector = match nameOrIndex.0 {
             SheetKey::Index(index) => {
                 SheetSelector::Index(usize::try_from(index).map_err(|_| {
                     exception::usage(&format!("the Workbook has no Sheet at index {index}"))
@@ -310,11 +313,16 @@ impl Sheets {
 }
 
 /// The `string|int $nameOrIndex` of `sheet()`, which ext-php-rs declares
-/// `mixed`: another type is a `\TypeError`.
+/// `mixed`: another type converts as for an internal function of PHP, or is
+/// a `\TypeError`.
 #[derive(ZvalConvert)]
 enum SheetKey {
     Index(i64),
     Name(Bytes),
+}
+
+impl Scalar for SheetKey {
+    const MASK: u32 = <i64 as Scalar>::MASK | <Bytes as Scalar>::MASK;
 }
 
 /// Chooses the Sheet of `selector` on the Reader `object`.

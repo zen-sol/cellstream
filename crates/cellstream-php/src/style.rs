@@ -8,6 +8,7 @@
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
 )]
 
+use crate::coerce::Coerced;
 use crate::enums::{BorderStyle, HAlign, Underline, VAlign};
 use crate::exception;
 use crate::values::{Bytes, Object, utf8};
@@ -193,31 +194,31 @@ impl Style {
     #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]
     fn __construct(
         font: Option<Object<Font>>,
-        fill: Option<Bytes>,
+        fill: Coerced<Option<Bytes>>,
         borders: Option<Object<Borders>>,
         hAlign: Option<HAlign>,
         vAlign: Option<VAlign>,
-        wrapText: Option<bool>,
-        shrinkToFit: Option<bool>,
-        rotation: Option<i64>,
-        verticalText: Option<bool>,
-        locked: Option<bool>,
-        hidden: Option<bool>,
-        numberFormat: Option<Bytes>,
+        wrapText: Coerced<Option<bool>>,
+        shrinkToFit: Coerced<Option<bool>>,
+        rotation: Coerced<Option<i64>>,
+        verticalText: Coerced<Option<bool>>,
+        locked: Coerced<Option<bool>>,
+        hidden: Coerced<Option<bool>>,
+        numberFormat: Coerced<Option<Bytes>>,
     ) -> Self {
         Self {
             font,
-            fill,
+            fill: fill.0,
             borders,
             h_align: hAlign,
             v_align: vAlign,
-            wrap_text: wrapText,
-            shrink_to_fit: shrinkToFit,
-            rotation,
-            vertical_text: verticalText,
-            locked,
-            hidden,
-            number_format: numberFormat,
+            wrap_text: wrapText.0,
+            shrink_to_fit: shrinkToFit.0,
+            rotation: rotation.0,
+            vertical_text: verticalText.0,
+            locked: locked.0,
+            hidden: hidden.0,
+            number_format: numberFormat.0,
         }
     }
 
@@ -226,31 +227,31 @@ impl Style {
     fn with(
         &self,
         font: Option<Object<Font>>,
-        fill: Option<Bytes>,
+        fill: Coerced<Option<Bytes>>,
         borders: Option<Object<Borders>>,
         hAlign: Option<HAlign>,
         vAlign: Option<VAlign>,
-        wrapText: Option<bool>,
-        shrinkToFit: Option<bool>,
-        rotation: Option<i64>,
-        verticalText: Option<bool>,
-        locked: Option<bool>,
-        hidden: Option<bool>,
-        numberFormat: Option<Bytes>,
+        wrapText: Coerced<Option<bool>>,
+        shrinkToFit: Coerced<Option<bool>>,
+        rotation: Coerced<Option<i64>>,
+        verticalText: Coerced<Option<bool>>,
+        locked: Coerced<Option<bool>>,
+        hidden: Coerced<Option<bool>>,
+        numberFormat: Coerced<Option<Bytes>>,
     ) -> Self {
         Self {
             font: font.or_else(|| self.font.clone()),
-            fill: fill.or_else(|| self.fill.clone()),
+            fill: fill.0.or_else(|| self.fill.clone()),
             borders: borders.or_else(|| self.borders.clone()),
             h_align: hAlign.or(self.h_align),
             v_align: vAlign.or(self.v_align),
-            wrap_text: wrapText.or(self.wrap_text),
-            shrink_to_fit: shrinkToFit.or(self.shrink_to_fit),
-            rotation: rotation.or(self.rotation),
-            vertical_text: verticalText.or(self.vertical_text),
-            locked: locked.or(self.locked),
-            hidden: hidden.or(self.hidden),
-            number_format: numberFormat.or_else(|| self.number_format.clone()),
+            wrap_text: wrapText.0.or(self.wrap_text),
+            shrink_to_fit: shrinkToFit.0.or(self.shrink_to_fit),
+            rotation: rotation.0.or(self.rotation),
+            vertical_text: verticalText.0.or(self.vertical_text),
+            locked: locked.0.or(self.locked),
+            hidden: hidden.0.or(self.hidden),
+            number_format: numberFormat.0.or_else(|| self.number_format.clone()),
         }
     }
 
@@ -335,22 +336,22 @@ pub struct Font {
 #[php_impl]
 impl Font {
     fn __construct(
-        name: Option<Bytes>,
-        size: Option<f64>,
-        bold: Option<bool>,
-        italic: Option<bool>,
+        name: Coerced<Option<Bytes>>,
+        size: Coerced<Option<f64>>,
+        bold: Coerced<Option<bool>>,
+        italic: Coerced<Option<bool>>,
         underline: Option<Underline>,
-        strikethrough: Option<bool>,
-        color: Option<Bytes>,
+        strikethrough: Coerced<Option<bool>>,
+        color: Coerced<Option<Bytes>>,
     ) -> Self {
         Self {
-            name,
-            size,
-            bold,
-            italic,
+            name: name.0,
+            size: size.0,
+            bold: bold.0,
+            italic: italic.0,
             underline,
-            strikethrough,
-            color,
+            strikethrough: strikethrough.0,
+            color: color.0,
         }
     }
 
@@ -358,22 +359,22 @@ impl Font {
     #[expect(clippy::too_many_arguments, reason = "the with() of §7")]
     fn with(
         &self,
-        name: Option<Bytes>,
-        size: Option<f64>,
-        bold: Option<bool>,
-        italic: Option<bool>,
+        name: Coerced<Option<Bytes>>,
+        size: Coerced<Option<f64>>,
+        bold: Coerced<Option<bool>>,
+        italic: Coerced<Option<bool>>,
         underline: Option<Underline>,
-        strikethrough: Option<bool>,
-        color: Option<Bytes>,
+        strikethrough: Coerced<Option<bool>>,
+        color: Coerced<Option<Bytes>>,
     ) -> Self {
         Self {
-            name: name.or_else(|| self.name.clone()),
-            size: size.or(self.size),
-            bold: bold.or(self.bold),
-            italic: italic.or(self.italic),
+            name: name.0.or_else(|| self.name.clone()),
+            size: size.0.or(self.size),
+            bold: bold.0.or(self.bold),
+            italic: italic.0.or(self.italic),
             underline: underline.or(self.underline),
-            strikethrough: strikethrough.or(self.strikethrough),
-            color: color.or_else(|| self.color.clone()),
+            strikethrough: strikethrough.0.or(self.strikethrough),
+            color: color.0.or_else(|| self.color.clone()),
         }
     }
 
@@ -447,8 +448,11 @@ impl Borders {
     /// # Errors
     ///
     /// When PHP cannot create the Border.
-    fn all(style: BorderStyle, color: Option<Bytes>) -> PhpResult<Self> {
-        let border = Object::new(Border { style, color })?;
+    fn all(style: BorderStyle, color: Coerced<Option<Bytes>>) -> PhpResult<Self> {
+        let border = Object::new(Border {
+            style,
+            color: color.0,
+        })?;
         Ok(Self {
             top: Some(border.clone()),
             right: Some(border.clone()),
@@ -489,15 +493,18 @@ pub struct Border {
 
 #[php_impl]
 impl Border {
-    fn __construct(style: BorderStyle, color: Option<Bytes>) -> Self {
-        Self { style, color }
+    fn __construct(style: BorderStyle, color: Coerced<Option<Bytes>>) -> Self {
+        Self {
+            style,
+            color: color.0,
+        }
     }
 
     /// A copy with the given properties changed; `null` keeps one.
-    fn with(&self, style: Option<BorderStyle>, color: Option<Bytes>) -> Self {
+    fn with(&self, style: Option<BorderStyle>, color: Coerced<Option<Bytes>>) -> Self {
         Self {
             style: style.unwrap_or(self.style),
-            color: color.or_else(|| self.color.clone()),
+            color: color.0.or_else(|| self.color.clone()),
         }
     }
 
