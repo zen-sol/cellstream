@@ -62,6 +62,8 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `excel-11-…` a `excel-16-…` | xlsx | I file della checklist della Fase 3 (Formule) scritti da cellstream e risalvati da Excel 16.0.20527 (utente `cellstream`, informazioni personali rimosse, salvati da `C:\cellstream-fixtures\`), comprese le copie da 65 livelli e con la costante da 256 caratteri, che Excel apre; esclusi 8.193 caratteri, 256 argomenti e `_xlpm.`, che Excel ripara | Rilettura delle Formule dal lettore xlsx della Fase 4: `_xlpm.`, `_xlfn._LONGTEXT`, `calcChain.xml` |
 | `excel-01-…` a `excel-11-…` | ods | I sei file della checklist della Fase 6 (`01`, `02`, `03`, `05`, `06`, `11`) scritti da cellstream, aperti e risalvati da Excel 16.0.20625 con `make-fixtures.ps1 -Only ods-checklist` (utente `cellstream`, informazioni personali rimosse tranne in `01`, salvati da `C:\cellstream-fixtures\checklist-ods`); log in `generation-log-ods-checklist.json` | Rilettura dal lettore ods: confronto con quanto scritto (6.24d) |
 | `xlpm-probes-…` | xlsx | Le prove di [#575](https://github.com/zen-sol/cellstream/issues/575) 575.1, con `make-fixtures.ps1 -Only xlpm-probes` (Excel 16.0.20625): `xlpm-names` costruito in Excel; `dynamic-forms` scritto dallo script con le parti che scrive cellstream e `excel-dynamic-forms` la copia risalvata da Excel; log in `generation-log-xlpm-probes.json` | Nomi `xlpm.`, `@`, `#` e `_LONGTEXT` nel testo canonico (vedi sotto) |
+| `sheet-kinds` | xlsx, xlsm, xls | Le schede `work1` (foglio di lavoro, A1:A3 = 1, 2, 3), `chart` (chartsheet su `work1!A1:A3`), `dialog` (dialog sheet), `macro4` (macro sheet di Excel 4, A1 = `macro sheet`), `work2` (foglio di lavoro); l'xls ha anche un modulo VB `Module1`, l'xlsm lo stesso Workbook dell'xlsx salvato con le macro | Ordine delle schede e `SheetKind` ([#738](https://github.com/zen-sol/cellstream/issues/738) 9.1, 9.2; spec §6) |
+| `whole-grid` | xls | Foglio `data` (B2 = 5) e foglio `probes` con una prova per riga in A: `=A:IV`, `=1:65536` e le varianti coi `$`, locali, verso `data` e dentro ROWS e SUM, più `data!A:A`, `data!1:1` e `data!A1:IV65536`; digitate nel file riaperto da xls (griglia 256 × 65.536); il dump è [`whole-grid-dump.txt`](whole-grid-dump.txt) | Ciò che Excel scrive e mostra per un'area che copre righe e colonne intere ([#265](https://github.com/zen-sol/cellstream/issues/265), [#738](https://github.com/zen-sol/cellstream/issues/738) 9.5) |
 | `spill-probes-…` | xlsx | Le prove di [#523](https://github.com/zen-sol/cellstream/issues/523) 8.16, con `make-fixtures.ps1 -Only spill-probes` (Excel 16.0.20625): `typed` costruito in Excel; `written` scritto dallo script con le parti che scrive cellstream e `excel-written` la copia risalvata da Excel; log in `generation-log-spill-probes.json` | `#` come operando di `:`, `,` e dell'intersezione (vedi sotto) |
 
 ## Fatti ricavati dalle fixture
@@ -342,6 +344,37 @@ Provato il 2026-12-08 per [#523](https://github.com/zen-sol/cellstream/issues/52
 **(b) Un xlsx con le parti che scrive cellstream** (`spill-probes-written.xlsx`, E1:E3 = 1, 2, 3 come valori). Excel lo apre **senza riparazioni** e mostra `=SUM(E1#:F5)`, `=SUM(D1:E1#)` per `SUM(D1:_xlfn.ANCHORARRAY(E1))`, `=SUM((D1,E1#))`, `=SUM(E1# E2:F2)` e `=SUM((E1#):F5)`; i valori sono `#REF!` perché E1 non si espande, come in `xlpm-probes`. Risalvato (`spill-probes-excel-written.xlsx`) il testo nel file non cambia.
 
 - `D1:_xlfn.ANCHORARRAY(E1)` si mostra `D1:E1#`, lo stesso testo che digitato vuol dire `(D1:E1)#`: Excel mostra due Formule diverse con lo stesso testo. Decisione dell'utente: in lettura resta la chiamata (spec §5.2).
+
+### Ordine e tipo delle schede (`sheet-kinds`, Excel 16.0.20625)
+
+Generate il 2026-12-16 con `make-fixtures.ps1 -Only sheet-kinds,whole-grid` ([#738](https://github.com/zen-sol/cellstream/issues/738) 9.1); log in `generation-log-sheet-kinds-whole-grid.json` (`sheetKinds`: le schede viste da COM, `workbook.xml` e le relazioni dell'xlsx e dell'xlsm).
+
+- **xlsx.** `<sheets>` elenca le cinque schede nell'ordine delle schede, ognuna con il suo `r:id`; il tipo sta solo nella relazione: `worksheet`, `chartsheet` (`chartsheets/sheet1.xml`), `dialogsheet` (`dialogsheets/sheet1.xml`). **Il macro sheet di Excel 4 salvato in xlsx diventa un foglio di lavoro** (relazione `worksheet`, `worksheets/sheet2.xml`, con la sua Cell), senza avviso perché lo script spegne gli avvisi.
+- **xlsm.** Lo stesso Workbook salvato con le macro tiene il macro sheet: relazione `http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet`, parte `macrosheets/sheet1.xml`. Le altre schede come nell'xlsx.
+- **xls.** Un `BoundSheet8` per scheda, nell'ordine delle schede: `dt` 0 per `work1`, `dialog` e `work2`, 2 per `chart`, 1 per `macro4`. Il dialog sheet si distingue solo dal `WsBool` del suo substream: `fDialog` acceso (0x04D1 contro 0x04C1 dei fogli di lavoro), come dice [MS-XLS] 2.4.28. Il `BOF` dei substream ha `dt` 0x0010 per fogli di lavoro e dialog sheet, 0x0020 per il chartsheet, 0x0040 per il macro sheet; il chartsheet non ha `WsBool`.
+- **Modulo VB.** Excel non lo mette fra le schede: nessun `BoundSheet8` con `dt` 6, il modulo sta solo nello storage `_VBA_PROJECT_CUR` (COM non lo elenca fra gli `Sheets`). Nessuna fixture ha quindi un `dt` 6.
+
+### Righe e colonne intere insieme in xls (`whole-grid`, Excel 16.0.20625)
+
+Stessa generazione; log in `wholeGrid` (`Formula`, `Formula2` e testo mostrato appena digitate e dopo la riapertura, uguali). La riga N del dump è la prova N. Nel dump i byte di `PtgArea` (0x45 locale, 0x5B/0x3B 3D) sono `rwFirst`, `rwLast`, `colFirst`, `colLast`; nei 16 bit di colonna ([MS-XLS] 2.5.51 `ColRelU`) 0x4000 è la colonna relativa (`fColRel`), 0x8000 la riga relativa (`fRwRel`).
+
+| Digitata | `colFirst` `colLast` | Excel mostra |
+|---|---|---|
+| `=A:IV` | 0x4000 0x40FF (colonne relative, righe assolute) | `=$1:$65536` |
+| `=1:65536` | 0x8000 0x80FF (righe relative, colonne assolute) | `=1:65536` |
+| `=$A:$IV` | 0x0000 0x00FF | `=$1:$65536` |
+| `=$1:$65536` | 0x0000 0x00FF | `=$1:$65536` |
+| `=A:$IV` | 0x4000 0x00FF | `=A:$IV` |
+| `=$1:65536` | 0x0000 0x80FF | `=$1:65536` |
+| `=data!A:IV` | 0x4000 0x40FF | `=data!$1:$65536` |
+| `=data!1:65536` | 0x8000 0x80FF | `=data!1:65536` |
+| `=data!A1:IV65536` | 0xC000 0xC0FF | `=data!1:65536` |
+| `=data!$A$1:$IV$65536` | 0x0000 0x00FF | `=data!$1:$65536` |
+
+- Excel scrive `=A:IV` come ogni colonna intera (righe 0–65.535 assolute, colonne coi loro `$`) e lo rilegge come righe intere coi `$` delle righe: `=$1:$65536`, come la regola di lettura di spec §9.2. **Excel stesso quindi non rilegge `=A:IV`**.
+- L'eccezione è `=A:$IV`: con i `$` delle due colonne diversi Excel la mostra come colonne intere, coi `$` delle colonne. Le altre, con i `$` delle colonne uguali (entrambi o nessuno), come righe intere coi `$` delle righe.
+- `ROWS(data!A:IV)` = 65.536; `SUM(data!A:IV)` e `SUM(data!1:65536)` = 5. Al livello più alto le prove sono intersezioni implicite (`Formula2` con `@`), circolari quelle locali: il valore 0 non conta.
+- `data!A:A` ha 0x4000 0x4000 (righe assolute), `data!1:1` 0x8000 0x8000 (colonne assolute), come in `formula-probes`.
 
 ## Checklist di apertura dell'output di cellstream
 

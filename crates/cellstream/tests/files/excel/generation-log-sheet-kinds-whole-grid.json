@@ -1,0 +1,94 @@
+﻿{
+    "generatedAt":  "2026-12-16T06:49:52Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "sheetKinds":  {
+                       "xlsx-tabs":  [
+                                         "work1 Worksheet",
+                                         "chart Chart",
+                                         "dialog DialogSheet",
+                                         "macro4 Worksheet",
+                                         "work2 Worksheet"
+                                     ],
+                       "xlsx-workbookXml":  "\u003c?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?\u003e\r\n\u003cworkbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x15 xr xr6 xr10 xr2\" xmlns:x15=\"http://schemas.microsoft.com/office/spreadsheetml/2010/11/main\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\" xmlns:xr6=\"http://schemas.microsoft.com/office/spreadsheetml/2016/revision6\" xmlns:xr10=\"http://schemas.microsoft.com/office/spreadsheetml/2016/revision10\" xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\"\u003e\u003cfileVersion appName=\"xl\" lastEdited=\"7\" lowestEdited=\"7\" rupBuild=\"30625\"/\u003e\u003cworkbookPr filterPrivacy=\"1\" defaultThemeVersion=\"202300\"/\u003e\u003cxr:revisionPtr revIDLastSave=\"0\" documentId=\"8_{4130121F-DFD5-488E-8CFF-21CAC639878E}\" xr6:coauthVersionLast=\"47\" xr6:coauthVersionMax=\"47\" xr10:uidLastSave=\"{00000000-0000-0000-0000-000000000000}\"/\u003e\u003cbookViews\u003e\u003cworkbookView xWindow=\"600\" yWindow=\"-120\" windowWidth=\"28320\" windowHeight=\"18240\" xr2:uid=\"{BA987B95-76EC-4804-82F8-69CA3A74F594}\"/\u003e\u003c/bookViews\u003e\u003csheets\u003e\u003csheet name=\"work1\" sheetId=\"1\" r:id=\"rId1\"/\u003e\u003csheet name=\"chart\" sheetId=\"2\" r:id=\"rId2\"/\u003e\u003csheet name=\"dialog\" sheetId=\"3\" r:id=\"rId3\"/\u003e\u003csheet name=\"macro4\" sheetId=\"4\" r:id=\"rId4\"/\u003e\u003csheet name=\"work2\" sheetId=\"5\" r:id=\"rId5\"/\u003e\u003c/sheets\u003e\u003ccalcPr calcId=\"191029\"/\u003e\u003cextLst\u003e\u003cext uri=\"{140A7094-0E35-4892-8432-C4D2E57EDEB5}\" xmlns:x15=\"http://schemas.microsoft.com/office/spreadsheetml/2010/11/main\"\u003e\u003cx15:workbookPr chartTrackingRefBase=\"1\"/\u003e\u003c/ext\u003e\u003cext uri=\"{B58B0392-4F1F-4190-BB64-5DF3571DCE5F}\" xmlns:xcalcf=\"http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures\"\u003e\u003cxcalcf:calcFeatures\u003e\u003cxcalcf:feature name=\"microsoft.com:RD\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:Single\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:FV\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:CNMTM\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:LET_WF\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:LAMBDA_WF\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:ARRAYTEXT_WF\"/\u003e\u003c/xcalcf:calcFeatures\u003e\u003c/ext\u003e\u003cext uri=\"{D14903EA-33C4-47F7-8F05-3474C54BE107}\" xmlns:xlwcv=\"http://schemas.microsoft.com/office/spreadsheetml/2024/workbookCompatibilityVersion\"\u003e\u003cxlwcv:version setVersion=\"2\"/\u003e\u003c/ext\u003e\u003c/extLst\u003e\u003c/workbook\u003e",
+                       "xlsx-workbookRels":  "\u003c?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?\u003e\r\n\u003cRelationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"\u003e\u003cRelationship Id=\"rId8\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/\u003e\u003cRelationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/dialogsheet\" Target=\"dialogsheets/sheet1.xml\"/\u003e\u003cRelationship Id=\"rId7\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/\u003e\u003cRelationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet\" Target=\"chartsheets/sheet1.xml\"/\u003e\u003cRelationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/\u003e\u003cRelationship Id=\"rId6\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"theme/theme1.xml\"/\u003e\u003cRelationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet3.xml\"/\u003e\u003cRelationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/\u003e\u003c/Relationships\u003e",
+                       "xlsm-workbookXml":  "\u003c?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?\u003e\r\n\u003cworkbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x15 xr xr6 xr10 xr2\" xmlns:x15=\"http://schemas.microsoft.com/office/spreadsheetml/2010/11/main\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\" xmlns:xr6=\"http://schemas.microsoft.com/office/spreadsheetml/2016/revision6\" xmlns:xr10=\"http://schemas.microsoft.com/office/spreadsheetml/2016/revision10\" xmlns:xr2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/revision2\"\u003e\u003cfileVersion appName=\"xl\" lastEdited=\"7\" lowestEdited=\"7\" rupBuild=\"30625\"/\u003e\u003cworkbookPr filterPrivacy=\"1\" defaultThemeVersion=\"202300\"/\u003e\u003cxr:revisionPtr revIDLastSave=\"0\" documentId=\"8_{9FFCCF96-6333-4E63-9500-31D3DDB309F2}\" xr6:coauthVersionLast=\"47\" xr6:coauthVersionMax=\"47\" xr10:uidLastSave=\"{00000000-0000-0000-0000-000000000000}\"/\u003e\u003cbookViews\u003e\u003cworkbookView xWindow=\"600\" yWindow=\"-120\" windowWidth=\"28320\" windowHeight=\"18240\" xr2:uid=\"{BA987B95-76EC-4804-82F8-69CA3A74F594}\"/\u003e\u003c/bookViews\u003e\u003csheets\u003e\u003csheet name=\"work1\" sheetId=\"1\" r:id=\"rId1\"/\u003e\u003csheet name=\"chart\" sheetId=\"2\" r:id=\"rId2\"/\u003e\u003csheet name=\"dialog\" sheetId=\"3\" r:id=\"rId3\"/\u003e\u003csheet name=\"macro4\" sheetId=\"4\" r:id=\"rId4\"/\u003e\u003csheet name=\"work2\" sheetId=\"5\" r:id=\"rId5\"/\u003e\u003c/sheets\u003e\u003ccalcPr calcId=\"191029\"/\u003e\u003cextLst\u003e\u003cext uri=\"{140A7094-0E35-4892-8432-C4D2E57EDEB5}\" xmlns:x15=\"http://schemas.microsoft.com/office/spreadsheetml/2010/11/main\"\u003e\u003cx15:workbookPr chartTrackingRefBase=\"1\"/\u003e\u003c/ext\u003e\u003cext uri=\"{B58B0392-4F1F-4190-BB64-5DF3571DCE5F}\" xmlns:xcalcf=\"http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures\"\u003e\u003cxcalcf:calcFeatures\u003e\u003cxcalcf:feature name=\"microsoft.com:RD\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:Single\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:FV\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:CNMTM\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:LET_WF\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:LAMBDA_WF\"/\u003e\u003cxcalcf:feature name=\"microsoft.com:ARRAYTEXT_WF\"/\u003e\u003c/xcalcf:calcFeatures\u003e\u003c/ext\u003e\u003cext uri=\"{D14903EA-33C4-47F7-8F05-3474C54BE107}\" xmlns:xlwcv=\"http://schemas.microsoft.com/office/spreadsheetml/2024/workbookCompatibilityVersion\"\u003e\u003cxlwcv:version setVersion=\"2\"/\u003e\u003c/ext\u003e\u003c/extLst\u003e\u003c/workbook\u003e",
+                       "xlsm-workbookRels":  "\u003c?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?\u003e\r\n\u003cRelationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"\u003e\u003cRelationship Id=\"rId8\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/\u003e\u003cRelationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/dialogsheet\" Target=\"dialogsheets/sheet1.xml\"/\u003e\u003cRelationship Id=\"rId7\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/\u003e\u003cRelationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet\" Target=\"chartsheets/sheet1.xml\"/\u003e\u003cRelationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/\u003e\u003cRelationship Id=\"rId6\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"theme/theme1.xml\"/\u003e\u003cRelationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/\u003e\u003cRelationship Id=\"rId4\" Type=\"http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet\" Target=\"macrosheets/sheet1.xml\"/\u003e\u003c/Relationships\u003e",
+                       "xls-tabs":  [
+                                        "work1 Worksheet",
+                                        "chart Chart",
+                                        "dialog DialogSheet",
+                                        "macro4 Worksheet",
+                                        "work2 Worksheet"
+                                    ]
+                   },
+    "wholeGrid":  {
+                      "rows":  65536,
+                      "columns":  256,
+                      "typed":  {
+                                    "A1":  "typed \u0027=A:IV\u0027",
+                                    "A2":  "typed \u0027=1:65536\u0027",
+                                    "A3":  "typed \u0027=$A:$IV\u0027",
+                                    "A4":  "typed \u0027=$1:$65536\u0027",
+                                    "A5":  "typed \u0027=A:$IV\u0027",
+                                    "A6":  "typed \u0027=$1:65536\u0027",
+                                    "A7":  "typed \u0027=data!A:IV\u0027",
+                                    "A8":  "typed \u0027=data!1:65536\u0027",
+                                    "A9":  "typed \u0027=ROWS(data!A:IV)\u0027",
+                                    "A10":  "typed \u0027=SUM(data!A:IV)\u0027",
+                                    "A11":  "typed \u0027=SUM(data!1:65536)\u0027",
+                                    "A12":  "typed \u0027=data!A:A\u0027",
+                                    "A13":  "typed \u0027=data!1:1\u0027",
+                                    "A14":  "typed \u0027=data!A1:IV65536\u0027",
+                                    "A15":  "typed \u0027=data!$A$1:$IV$65536\u0027"
+                                },
+                      "typedCells":  {
+                                         "A1":  "HasFormula True, Formula \u0027=$1:$65536\u0027, Formula2 \u0027=@$1:$65536\u0027, Text \u00270\u0027",
+                                         "A2":  "HasFormula True, Formula \u0027=1:65536\u0027, Formula2 \u0027=@1:65536\u0027, Text \u00270\u0027",
+                                         "A3":  "HasFormula True, Formula \u0027=$1:$65536\u0027, Formula2 \u0027=@$1:$65536\u0027, Text \u00270\u0027",
+                                         "A4":  "HasFormula True, Formula \u0027=$1:$65536\u0027, Formula2 \u0027=@$1:$65536\u0027, Text \u00270\u0027",
+                                         "A5":  "HasFormula True, Formula \u0027=A:$IV\u0027, Formula2 \u0027=@A:$IV\u0027, Text \u00270\u0027",
+                                         "A6":  "HasFormula True, Formula \u0027=$1:65536\u0027, Formula2 \u0027=@$1:65536\u0027, Text \u00270\u0027",
+                                         "A7":  "HasFormula True, Formula \u0027=data!$1:$65536\u0027, Formula2 \u0027=@data!$1:$65536\u0027, Text \u00270\u0027",
+                                         "A8":  "HasFormula True, Formula \u0027=data!1:65536\u0027, Formula2 \u0027=@data!1:65536\u0027, Text \u00270\u0027",
+                                         "A9":  "HasFormula True, Formula \u0027=ROWS(data!$1:$65536)\u0027, Formula2 \u0027=ROWS(data!$1:$65536)\u0027, Text \u002765536\u0027",
+                                         "A10":  "HasFormula True, Formula \u0027=SUM(data!$1:$65536)\u0027, Formula2 \u0027=SUM(data!$1:$65536)\u0027, Text \u00275\u0027",
+                                         "A11":  "HasFormula True, Formula \u0027=SUM(data!1:65536)\u0027, Formula2 \u0027=SUM(data!1:65536)\u0027, Text \u00275\u0027",
+                                         "A12":  "HasFormula True, Formula \u0027=data!A:A\u0027, Formula2 \u0027=@data!A:A\u0027, Text \u00270\u0027",
+                                         "A13":  "HasFormula True, Formula \u0027=data!1:1\u0027, Formula2 \u0027=@data!1:1\u0027, Text \u00270\u0027",
+                                         "A14":  "HasFormula True, Formula \u0027=data!1:65536\u0027, Formula2 \u0027=@data!1:65536\u0027, Text \u00270\u0027",
+                                         "A15":  "HasFormula True, Formula \u0027=data!$1:$65536\u0027, Formula2 \u0027=@data!$1:$65536\u0027, Text \u00270\u0027"
+                                     },
+                      "reopenedCells":  {
+                                            "A1":  "HasFormula True, Formula \u0027=$1:$65536\u0027, Formula2 \u0027=@$1:$65536\u0027, Text \u00270\u0027",
+                                            "A2":  "HasFormula True, Formula \u0027=1:65536\u0027, Formula2 \u0027=@1:65536\u0027, Text \u00270\u0027",
+                                            "A3":  "HasFormula True, Formula \u0027=$1:$65536\u0027, Formula2 \u0027=@$1:$65536\u0027, Text \u00270\u0027",
+                                            "A4":  "HasFormula True, Formula \u0027=$1:$65536\u0027, Formula2 \u0027=@$1:$65536\u0027, Text \u00270\u0027",
+                                            "A5":  "HasFormula True, Formula \u0027=A:$IV\u0027, Formula2 \u0027=@A:$IV\u0027, Text \u00270\u0027",
+                                            "A6":  "HasFormula True, Formula \u0027=$1:65536\u0027, Formula2 \u0027=@$1:65536\u0027, Text \u00270\u0027",
+                                            "A7":  "HasFormula True, Formula \u0027=data!$1:$65536\u0027, Formula2 \u0027=@data!$1:$65536\u0027, Text \u00270\u0027",
+                                            "A8":  "HasFormula True, Formula \u0027=data!1:65536\u0027, Formula2 \u0027=@data!1:65536\u0027, Text \u00270\u0027",
+                                            "A9":  "HasFormula True, Formula \u0027=ROWS(data!$1:$65536)\u0027, Formula2 \u0027=ROWS(data!$1:$65536)\u0027, Text \u002765536\u0027",
+                                            "A10":  "HasFormula True, Formula \u0027=SUM(data!$1:$65536)\u0027, Formula2 \u0027=SUM(data!$1:$65536)\u0027, Text \u00275\u0027",
+                                            "A11":  "HasFormula True, Formula \u0027=SUM(data!1:65536)\u0027, Formula2 \u0027=SUM(data!1:65536)\u0027, Text \u00275\u0027",
+                                            "A12":  "HasFormula True, Formula \u0027=data!A:A\u0027, Formula2 \u0027=@data!A:A\u0027, Text \u00270\u0027",
+                                            "A13":  "HasFormula True, Formula \u0027=data!1:1\u0027, Formula2 \u0027=@data!1:1\u0027, Text \u00270\u0027",
+                                            "A14":  "HasFormula True, Formula \u0027=data!1:65536\u0027, Formula2 \u0027=@data!1:65536\u0027, Text \u00270\u0027",
+                                            "A15":  "HasFormula True, Formula \u0027=data!$1:$65536\u0027, Formula2 \u0027=@data!$1:$65536\u0027, Text \u00270\u0027"
+                                        }
+                  },
+    "failed":  [
+
+               ]
+}
