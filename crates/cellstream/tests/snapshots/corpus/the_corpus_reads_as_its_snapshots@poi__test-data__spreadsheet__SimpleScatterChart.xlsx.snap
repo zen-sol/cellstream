@@ -18,3 +18,4 @@ cell 0 1 0 Number(0.0) None s0
 cell 0 1 1 Number(0.5) None s0
 cell 0 2 0 Number(1.0) None s0
 cell 0 2 1 Number(1.5) None s0
+sheet 1 Chart1 Visible Chartsheet

@@ -42,3 +42,4 @@ cell 0 6 0 String("Jun") None s0
 cell 0 6 1 Number(184.0) None s1
 cell 0 6 2 Number(1.0) None s1
 cell 0 6 3 Number(72.0) None s1
+sheet 1 Chart1 Visible Chartsheet

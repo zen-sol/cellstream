@@ -457,7 +457,7 @@ fn zip_format<R: Read + Seek>(source: &mut R, budget: &mut MemoryBudget) -> Resu
     Ok(format)
 }
 
-/// A Sheet of a Workbook open for reading: its name and visibility.
+/// A Sheet of a Workbook open for reading: its name, visibility and kind.
 ///
 /// # Examples
 ///
@@ -478,12 +478,27 @@ fn zip_format<R: Read + Seek>(source: &mut R, budget: &mut MemoryBudget) -> Resu
 pub struct SheetInfo {
     name: String,
     visibility: SheetVisibility,
+    kind: SheetKind,
 }
 
 impl SheetInfo {
-    /// A Sheet as a reader finds it in the file.
+    /// A worksheet as a reader finds it in the file.
     pub(crate) fn new(name: String, visibility: SheetVisibility) -> Self {
-        Self { name, visibility }
+        Self::of_kind(name, visibility, SheetKind::Worksheet)
+    }
+
+    /// A Sheet of `kind` as a reader finds it in the file.
+    pub(crate) fn of_kind(name: String, visibility: SheetVisibility, kind: SheetKind) -> Self {
+        Self {
+            name,
+            visibility,
+            kind,
+        }
+    }
+
+    /// The kind of the Sheet: only a worksheet has rows (spec §6).
+    pub fn kind(&self) -> SheetKind {
+        self.kind
     }
 
     /// The name of the Sheet.
@@ -516,6 +531,38 @@ pub enum SheetVisibility {
     Hidden,
     /// Hidden; only a macro or the file can show it again.
     VeryHidden,
+}
+
+/// The kind of a Sheet (spec §6): xls and xlsx have all of them, ods and
+/// csv only worksheets. A Sheet that is not a worksheet is selected with no
+/// rows, no widths and no merged Cells.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{SheetInfo, SheetKind};
+///
+/// fn worksheets(sheets: &[SheetInfo]) -> usize {
+///     sheets
+///         .iter()
+///         .filter(|sheet| sheet.kind() == SheetKind::Worksheet)
+///         .count()
+/// }
+/// # let _ = worksheets;
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SheetKind {
+    /// A grid of Cells.
+    Worksheet,
+    /// A sheet holding a single chart.
+    Chartsheet,
+    /// A dialog sheet of Excel 5.
+    DialogSheet,
+    /// An Excel 4 macro sheet.
+    MacroSheet,
+    /// A VB module.
+    VbModule,
 }
 
 /// Which Sheet to read: by 0-based index among the Sheets of the Workbook,
@@ -890,12 +937,12 @@ mod tests {
         xls_with("Workbook", &borrowed)
     }
 
-    // Spec §9.0, §9.2, [MS-XLS] 2.4.28 (user decisions 4.13, 4.26): the
-    // worksheets of BoundSheet8, also hidden ones; chart, macro and dialog
-    // sheets are left out (a dialog sheet by `fDialog` of its WsBool); an
-    // unknown state is visible.
+    // Spec §6, §9.0, §9.2, [MS-XLS] 2.4.28 (user decisions 4.13, 4.26,
+    // #738 9.2): every BoundSheet8 with its kind, also hidden ones; a dialog
+    // sheet by `fDialog` of its WsBool; an unknown state is visible. One
+    // that is not a worksheet selects with no rows, its substream unread.
     #[test]
-    fn xls_sheets_are_the_worksheets() {
+    fn xls_sheets_have_their_kind() {
         let mut reader = Reader::open(
             xls_book(
                 &[(kind::DATE_1904, &[1, 0])],
@@ -906,6 +953,7 @@ mod tests {
                     ("macro", 0, 1, Some(&[])),
                     ("hidden", 1, 0, Some(&[])),
                     ("odd state", 3, 0, Some(&[(kind::WS_BOOL, &[0x00, 0x00])])),
+                    ("module", 2, 6, None),
                 ],
             ),
             ReadOptions::default(),
@@ -915,20 +963,28 @@ mod tests {
             .sheets()
             .unwrap()
             .iter()
-            .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
+            .map(|sheet| (sheet.name().to_owned(), sheet.visibility(), sheet.kind()))
             .collect();
+        let sheet = |name: &str, visibility, kind| (name.to_owned(), visibility, kind);
         assert_eq!(
             sheets,
             [
-                ("plain".to_owned(), SheetVisibility::Visible),
-                ("hidden".to_owned(), SheetVisibility::Hidden),
-                ("odd state".to_owned(), SheetVisibility::Visible),
+                sheet("plain", SheetVisibility::Visible, SheetKind::Worksheet),
+                sheet("chart", SheetVisibility::Visible, SheetKind::Chartsheet),
+                sheet("dialog", SheetVisibility::Visible, SheetKind::DialogSheet),
+                sheet("macro", SheetVisibility::Visible, SheetKind::MacroSheet),
+                sheet("hidden", SheetVisibility::Hidden, SheetKind::Worksheet),
+                sheet("odd state", SheetVisibility::Visible, SheetKind::Worksheet),
+                sheet("module", SheetVisibility::VeryHidden, SheetKind::VbModule),
             ]
         );
         // Spec §6: first a Sheet is chosen; this one has no Cells.
         assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
         reader.select_sheet("hidden").unwrap();
         assert!(reader.next_row().unwrap().is_none());
+        assert_eq!(reader.select_sheet("module").unwrap(), 6);
+        assert!(reader.next_row().unwrap().is_none());
+        assert_eq!(reader.merged_ranges().unwrap(), []);
     }
 
     // Spec §8.2, §9.2 (user decisions 4.13, 4.26): a Sheet without name or a

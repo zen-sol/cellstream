@@ -215,3 +215,4 @@ merge 0 CellRange { first_row: 0, last_row: 1, first_column: 0, last_column: 0 }
 merge 0 CellRange { first_row: 0, last_row: 1, first_column: 1, last_column: 1 }
 merge 0 CellRange { first_row: 0, last_row: 1, first_column: 2, last_column: 2 }
 merge 0 CellRange { first_row: 0, last_row: 1, first_column: 3, last_column: 3 }
+sheet 1 Graph2 Visible Chartsheet

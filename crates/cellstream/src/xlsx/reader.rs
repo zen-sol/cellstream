@@ -8,9 +8,10 @@ use std::marker::PhantomData;
 
 use super::core::CORE;
 use super::package::{
-    CORE_PART, CORE_PROPERTIES_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL,
-    PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL,
-    RICH_VALUES_REL, SHARED_STRINGS_REL, STRICT, STYLES_REL, THEME_REL, WORKSHEET_REL,
+    CHARTSHEET_REL, CORE_PART, CORE_PROPERTIES_REL, DIALOGSHEET_REL, INTL_MACROSHEET_REL,
+    MACROSHEET_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL, PACKAGE_RELATIONSHIPS,
+    PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL, RICH_VALUES_REL,
+    SHARED_STRINGS_REL, STRICT, STYLES_REL, THEME_REL, WORKSHEET_REL,
 };
 use super::rich_values::{RichErrors, RichParts};
 use super::shared_strings::SharedStrings;
@@ -20,7 +21,7 @@ use super::xstring::decode_xstring;
 use super::{corrupt, flag};
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
-use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
+use crate::reader::{SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
 use crate::xml_reader::{XmlEvent, XmlReader};
@@ -211,7 +212,10 @@ impl<R: Read + Seek> Reader<R> {
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
         self.poisoned.check()?;
         let Some(sheet) = self.sheet.as_mut() else {
-            return Err(Error::no_selected_sheet("next_row"));
+            return match self.selected {
+                Some(_) => Ok(None),
+                None => Err(Error::no_selected_sheet("next_row")),
+            };
         };
         let context = Context {
             styles: &self.styles,
@@ -235,8 +239,8 @@ impl<R: Read + Seek> Reader<R> {
         }
     }
 
-    /// The Sheets of the Workbook in their order, also hidden ones, without
-    /// chart, dialog and macro sheets (spec §9.0).
+    /// The Sheets of the Workbook in the order of the tabs, also hidden
+    /// ones, each with its kind (spec §6, §9.0).
     ///
     /// # Errors
     ///
@@ -265,6 +269,19 @@ impl<R: Read + Seek> Reader<R> {
     }
 
     fn open_sheet(&mut self, index: usize) -> Result<()> {
+        // Spec §6: a Sheet that is not a worksheet has no rows; its part is
+        // not read.
+        if self
+            .sheets
+            .get(index)
+            .is_some_and(|sheet| sheet.kind() != SheetKind::Worksheet)
+        {
+            if let Some(mut previous) = self.sheet.take() {
+                previous.release(&mut self.budget);
+            }
+            self.selected = Some(index);
+            return Ok(());
+        }
         let name = self.sheets.get(index).map_or("", SheetInfo::name);
         let at = Location::default().with_sheet(name);
         let part = self.parts.get(index).cloned().flatten().ok_or_else(|| {
@@ -337,10 +354,11 @@ impl<R: Read + Seek> Reader<R> {
     /// error poisoned the Reader.
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
         self.poisoned.check()?;
-        self.sheet
-            .as_ref()
-            .map(SheetReader::widths)
-            .ok_or_else(|| Error::no_selected_sheet("column_widths"))
+        match (&self.sheet, self.selected) {
+            (Some(sheet), _) => Ok(sheet.widths()),
+            (None, Some(_)) => Ok(ColumnWidths::default()),
+            (None, None) => Err(Error::no_selected_sheet("column_widths")),
+        }
     }
 
     /// The merged ranges of the selected Sheet (spec §5.5), after its last
@@ -357,7 +375,10 @@ impl<R: Read + Seek> Reader<R> {
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
         self.poisoned.check()?;
         let Some(sheet) = self.sheet.as_mut() else {
-            return Err(Error::no_selected_sheet("merged_ranges"));
+            return match self.selected {
+                Some(_) => Ok(&[]),
+                None => Err(Error::no_selected_sheet("merged_ranges")),
+            };
         };
         self.poisoned
             .record(sheet.merged_ranges(&mut self.budget))?;
@@ -628,14 +649,22 @@ fn parse_workbook<B: std::io::BufRead>(
                         let relationship = element
                             .attribute(Some(RELATIONSHIPS_NS), "id")?
                             .and_then(|id| relationships.get(&id));
-                        // Spec §9.1 (user decision, #523 8.18 R18): a sheet
-                        // that is not a worksheet is skipped before its name
-                        // is looked at.
-                        if relationship.is_some_and(|r| r.kind != WORKSHEET_REL) {
-                            None
-                        } else {
-                            // Spec §9.1 (user decision, #296): an empty name
-                            // is no name, as in xls.
+                        // Spec §6, §9.1: the kind is only in the relationship;
+                        // a broken one is a worksheet.
+                        let kind = match relationship.map(|r| r.kind.as_str()) {
+                            None | Some(WORKSHEET_REL) => Some(SheetKind::Worksheet),
+                            Some(CHARTSHEET_REL) => Some(SheetKind::Chartsheet),
+                            Some(DIALOGSHEET_REL) => Some(SheetKind::DialogSheet),
+                            Some(MACROSHEET_REL | INTL_MACROSHEET_REL) => {
+                                Some(SheetKind::MacroSheet)
+                            }
+                            // User decision (#738 9.2): another kind is
+                            // skipped in silence, before its name.
+                            Some(_) => None,
+                        };
+                        if let Some(kind) = kind {
+                            // Spec §9.1 (user decisions, #296, #738 9.2): an
+                            // empty name is no name, as in xls, for every kind.
                             let name = element
                                 .attribute(None, "name")?
                                 .filter(|name| !name.is_empty())
@@ -648,8 +677,11 @@ fn parse_workbook<B: std::io::BufRead>(
                             Some((
                                 decode_xstring(&name).into_owned(),
                                 visibility,
+                                kind,
                                 relationship.and_then(|r| r.target.clone()),
                             ))
+                        } else {
+                            None
                         }
                     }
                     _ => None,
@@ -665,7 +697,7 @@ fn parse_workbook<B: std::io::BufRead>(
             XmlEvent::Eof => return Ok(()),
             XmlEvent::Text(_) | XmlEvent::Other => None,
         };
-        if let Some((name, visibility, target)) = sheet {
+        if let Some((name, visibility, kind, target)) = sheet {
             let len = name.len() + target.as_ref().map_or(0, String::len);
             let [strings, sheets, parts] = &mut *charges;
             strings
@@ -673,7 +705,7 @@ fn parse_workbook<B: std::io::BufRead>(
                 .and_then(|()| {
                     sheets.push(
                         &mut workbook.sheets,
-                        SheetInfo::new(name, visibility),
+                        SheetInfo::of_kind(name, visibility, kind),
                         budget,
                     )
                 })
@@ -835,13 +867,13 @@ mod tests {
             .collect()
     }
 
-    // Spec §9.0; [ECMA-376-1] §18.2.19, §18.18.68: the worksheets in the
-    // order of the file, with their visibility; a chartsheet, a dialogsheet
-    // and a macro sheet are not Sheets, even without a name (#523 8.18
-    // R18). The parts come from the relationships ([ECMA-376-1] §12.3.23
-    // Workbook, §12.3.24 Worksheet).
+    // Spec §6, §9.0; [ECMA-376-1] §18.2.19, §18.18.68: the Sheets in the
+    // order of the file, with their visibility and the kind of their
+    // relationship (#738 9.2; user decision: `xlIntlMacrosheet` is a macro
+    // sheet, another kind is skipped). The parts come from the relationships
+    // ([ECMA-376-1] §12.3.23 Workbook, §12.3.24 Worksheet).
     #[test]
-    fn sheets_are_the_worksheets_in_order() {
+    fn sheets_are_in_order_with_their_kind() {
         let source = package(
             "<sheet name=\"B\" sheetId=\"1\" r:id=\"rId2\"/>\
              <sheet name=\"Chart\" sheetId=\"2\" r:id=\"rId3\"/>\
@@ -850,7 +882,8 @@ mod tests {
              <sheet name=\"C\" sheetId=\"5\" state=\"veryHidden\" r:id=\"rId5\"/>\
              <sheet name=\"Macro\" sheetId=\"6\" r:id=\"rId6\"/>\
              <sheet name=\"D\" sheetId=\"7\" state=\"shown\" r:id=\"rId7\"/>\
-             <sheet sheetId=\"8\" r:id=\"rId3\"/><sheet name=\"\" r:id=\"rId4\"/>",
+             <sheet name=\"Intl\" sheetId=\"8\" r:id=\"rId8\"/>\
+             <sheet name=\"Other\" sheetId=\"9\" r:id=\"rId9\"/>",
             &[
                 ("rId1", "worksheet", "worksheets/sheet1.xml"),
                 ("rId2", "worksheet", "worksheets/sheet2.xml"),
@@ -863,6 +896,12 @@ mod tests {
                     "macrosheets/sheet1.xml",
                 ),
                 ("rId7", "worksheet", "worksheets/sheet4.xml"),
+                (
+                    "rId8",
+                    "http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet",
+                    "macrosheets/intlsheet1.xml",
+                ),
+                ("rId9", "http://example.com/other", "other/sheet1.xml"),
             ],
             &[],
         );
@@ -872,9 +911,32 @@ mod tests {
             names(&mut reader),
             [
                 ("B".to_owned(), SheetVisibility::Visible),
+                ("Chart".to_owned(), SheetVisibility::Visible),
                 ("A1".to_owned(), SheetVisibility::Hidden),
+                ("Dialog".to_owned(), SheetVisibility::Visible),
                 ("C".to_owned(), SheetVisibility::VeryHidden),
+                ("Macro".to_owned(), SheetVisibility::Visible),
                 ("D".to_owned(), SheetVisibility::Visible),
+                ("Intl".to_owned(), SheetVisibility::Visible),
+            ]
+        );
+        let kinds: Vec<_> = reader
+            .sheets()
+            .unwrap()
+            .iter()
+            .map(SheetInfo::kind)
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                SheetKind::Worksheet,
+                SheetKind::Chartsheet,
+                SheetKind::Worksheet,
+                SheetKind::DialogSheet,
+                SheetKind::Worksheet,
+                SheetKind::MacroSheet,
+                SheetKind::Worksheet,
+                SheetKind::MacroSheet,
             ]
         );
     }
@@ -1045,6 +1107,25 @@ mod tests {
                         workbook("<sheets><sheet name=\"\" r:id=\"rId1\"/></sheets>"),
                     ),
                     ("xl/_rels/workbook.xml.rels", rels(&[])),
+                ],
+                "xl/workbook.xml",
+            ),
+            // Spec §9.1 (user decision, #738 9.2): a Sheet that is not a
+            // worksheet needs a name too.
+            (
+                vec![
+                    (
+                        "_rels/.rels",
+                        rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+                    ),
+                    (
+                        "xl/workbook.xml",
+                        workbook("<sheets><sheet name=\"\" r:id=\"rId1\"/></sheets>"),
+                    ),
+                    (
+                        "xl/_rels/workbook.xml.rels",
+                        rels(&[("rId1", "chartsheet", "chartsheets/sheet1.xml")]),
+                    ),
                 ],
                 "xl/workbook.xml",
             ),

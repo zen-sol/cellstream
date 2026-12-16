@@ -21,3 +21,4 @@ cell 0 2 1 Number(6.0) None s0
 cell 0 4 0 String("This workbook contains 4 sheets: Visible, Hidden, VeryHidden and Chart") None s0
 sheet 1 Hidden Hidden
 sheet 2 VeryHidden VeryHidden
+sheet 3 Chart Visible Chartsheet
