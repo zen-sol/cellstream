@@ -24,4 +24,14 @@ final class Coercive
     {
         return \is_string($target) ? $target::$method(...$arguments) : $target->$method(...$arguments);
     }
+
+    /**
+     * `$function(...$arguments)`, called from this file.
+     *
+     * @param callable-string $function
+     */
+    public static function callFunction(string $function, mixed ...$arguments): mixed
+    {
+        return $function(...$arguments);
+    }
 }
