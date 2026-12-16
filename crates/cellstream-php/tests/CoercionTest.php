@@ -107,6 +107,84 @@ final class CoercionTest extends TestCase
         self::assertSame(3, iterator_count($cells));
     }
 
+    public function testACoerciveCallConvertsTheNullableOptions(): void
+    {
+        $path = self::temporaryPath('.csv');
+        $directory = new \SplFileInfo(sys_get_temp_dir());
+
+        $writer = Coercive::call(Writer::class, 'create', $path, memoryBudget: '1048576', tempDir: $directory);
+        self::assertInstanceOf(Writer::class, $writer);
+        $sheet = $writer->addSheet('a');
+        Coercive::call($sheet, 'addRow', ['x'], at: '2');
+        $writer->close();
+        $reader = Coercive::call(Reader::class, 'open', $path, format: Format::Csv, memoryBudget: 1048576.0, tempDir: $directory, csv: Coercive::new(CsvOptions::class, delimiter: 7));
+
+        self::assertInstanceOf(Reader::class, $reader);
+        self::assertSame([2 => ['x']], iterator_to_array($reader->firstSheet()->rows()));
+        self::assertSame('7', Coercive::new(CsvOptions::class, delimiter: 7)->delimiter);
+        // A null stays the default of a nullable argument.
+        self::assertInstanceOf(Reader::class, Coercive::call(Reader::class, 'open', $path, format: Format::Csv, memoryBudget: null));
+    }
+
+    public function testACoerciveCallConvertsTheNullableArgumentsOfTheValueObjects(): void
+    {
+        $style = Coercive::new(\CellStream\Style::class, fill: 0xFF, rotation: '45', locked: 1);
+        $font = Coercive::new(\CellStream\Font::class, size: '11', bold: 'yes');
+        $properties = Coercive::new(\CellStream\DocumentProperties::class, title: 2024);
+
+        self::assertSame(['255', 45, true], [$style->fill, $style->rotation, $style->locked]);
+        self::assertSame([11.0, true], [$font->size, $font->bold]);
+        $with = Coercive::call($style, 'with', rotation: 5.0);
+        self::assertInstanceOf(\CellStream\Style::class, $with);
+        self::assertSame(5, $with->rotation);
+        self::assertNull(Coercive::new(\CellStream\Style::class, rotation: null)->rotation);
+        self::assertSame('2024', $properties->title);
+        self::assertSame('=1', Coercive::new(\CellStream\Cell::class, 1, formula: new class implements \Stringable {
+            public function __toString(): string
+            {
+                return '=1';
+            }
+        })->formula);
+    }
+
+    public function testAStrictCallOfANullableKeepsTheTypeError(): void
+    {
+        $this->expectException(\TypeError::class);
+
+        // @phpstan-ignore argument.type
+        new \CellStream\Style(rotation: '45');
+    }
+
+    public function testACoerciveCallConvertsTheUnionOfSheet(): void
+    {
+        $reader = Reader::open(self::fixture('excel/sheets.xls'));
+        $name = new class implements \Stringable {
+            public function __toString(): string
+            {
+                return 'VERYHIDDEN';
+            }
+        };
+
+        $sheet = static function (mixed $nameOrIndex) use ($reader): string {
+            $sheet = Coercive::call($reader, 'sheet', $nameOrIndex);
+            self::assertInstanceOf(\CellStream\Sheet::class, $sheet);
+
+            return $sheet->name;
+        };
+
+        self::assertSame('Foglio con spazi', $sheet(1.0));
+        self::assertSame('Foglio con spazi', $sheet(true));
+        self::assertSame('veryhidden', $sheet($name));
+    }
+
+    public function testAStrictCallOfSheetKeepsTheTypeError(): void
+    {
+        $this->expectException(\TypeError::class);
+
+        // @phpstan-ignore argument.type
+        Reader::open(self::fixture('excel/sheets.xls'))->sheet(1.0);
+    }
+
     private static function csv(): \CellStream\Sheet
     {
         return Reader::open('data://text/plain;base64,' . base64_encode("a\n\nb\n"), format: Format::Csv)->firstSheet();

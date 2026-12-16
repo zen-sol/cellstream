@@ -78,15 +78,15 @@ impl Writer {
     fn create(
         path: Coerced<Bytes>,
         format: Option<Format>,
-        memoryBudget: Option<i64>,
-        tempDir: Option<Bytes>,
+        memoryBudget: Coerced<Option<i64>>,
+        tempDir: Coerced<Option<Bytes>>,
         styleFidelity: StyleFidelity,
         properties: Option<&DocumentProperties>,
         csv: Option<&CsvOptions>,
     ) -> PhpResult<Self> {
         let mut options = WriteOptions::default()
-            .memory_budget(ini::memory_budget(memoryBudget)?)
-            .temp_dir(ini::temp_dir(tempDir)?)
+            .memory_budget(ini::memory_budget(memoryBudget.0)?)
+            .temp_dir(ini::temp_dir(tempDir.0)?)
             .style_fidelity(styleFidelity.into());
         if let Some(properties) = properties {
             options = options.properties(properties.write()?);
@@ -269,11 +269,11 @@ impl SheetWriter {
         &mut self,
         values: &ZendHashTable,
         style: Option<Object<Style>>,
-        at: Option<i64>,
+        at: Coerced<Option<i64>>,
     ) -> PhpResult<()> {
         // A closed or poisoned Writer comes before the arguments (§8.5).
         guarded(self.open_writer()?, |writer| {
-            add_row(writer, values, style, at)
+            add_row(writer, values, style, at.0)
         })
     }
 

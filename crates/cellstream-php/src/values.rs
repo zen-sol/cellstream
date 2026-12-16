@@ -72,9 +72,10 @@ impl Cell {
     #[php(optional = value)]
     fn __construct(
         value: Option<&Zval>,
-        formula: Option<Bytes>,
+        formula: Coerced<Option<Bytes>>,
         style: Option<Object<Style>>,
     ) -> Self {
+        let Coerced(formula) = formula;
         Self {
             value: value.map_or_else(Zval::null, Zval::shallow_clone),
             has_formula: formula.is_some(),
@@ -245,22 +246,22 @@ pub struct DocumentProperties {
 impl DocumentProperties {
     #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]
     fn __construct(
-        title: Option<Bytes>,
-        subject: Option<Bytes>,
-        author: Option<Bytes>,
-        keywords: Option<Bytes>,
-        description: Option<Bytes>,
-        lastModifiedBy: Option<Bytes>,
+        title: Coerced<Option<Bytes>>,
+        subject: Coerced<Option<Bytes>>,
+        author: Coerced<Option<Bytes>>,
+        keywords: Coerced<Option<Bytes>>,
+        description: Coerced<Option<Bytes>>,
+        lastModifiedBy: Coerced<Option<Bytes>>,
         created: Option<Date>,
         modified: Option<Date>,
     ) -> Self {
         Self {
-            title,
-            subject,
-            author,
-            keywords,
-            description,
-            last_modified_by: lastModifiedBy,
+            title: title.0,
+            subject: subject.0,
+            author: author.0,
+            keywords: keywords.0,
+            description: description.0,
+            last_modified_by: lastModifiedBy.0,
             created,
             modified,
         }
@@ -434,9 +435,9 @@ impl CsvOptions {
     #[php(optional = delimiter)]
     #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]
     fn __construct(
-        delimiter: Option<Bytes>,
+        delimiter: Coerced<Option<Bytes>>,
         enclosure: Coerced<Bytes>,
-        escape: Option<Bytes>,
+        escape: Coerced<Option<Bytes>>,
         encoding: Coerced<Bytes>,
         lineEnding: Coerced<Bytes>,
         sepLine: Coerced<bool>,
@@ -446,9 +447,9 @@ impl CsvOptions {
         escapeFormulas: Coerced<bool>,
     ) -> Self {
         Self {
-            delimiter,
+            delimiter: delimiter.0,
             enclosure: enclosure.0,
-            escape,
+            escape: escape.0,
             encoding: encoding.0,
             line_ending: lineEnding.0,
             sep_line: sepLine.0,
