@@ -1,14 +1,16 @@
 Sei in un ciclo automatico (`scripts/ralph.py`): nessuno legge i tuoi messaggi e nessuno risponde. Queste regole prendono il posto di quelle di AGENTS.md che parlano all'utente.
 
-- **Una sola sotto-parte** per sessione: una PR, fusa con `scripts/merge`, spuntata con `scripts/tick.py`, come dice AGENTS.md.
+- **Una sola casella** per sessione, un commit sul branch del gruppo, come dice AGENTS.md. Il gruppo sono le caselle sotto la stessa casella madre N.M (8.17h R59 … R65 sotto 8.17h, 8.18 R1 … sotto 8.18), e il suo branch è `gruppo/N.M`: `git switch gruppo/8.18`, o `git switch -c gruppo/8.18 origin/main` se non c'è ancora.
+  - Prima del commit `scripts/check test` verde (fmt, clippy, i test del Core), non il check completo; poi `git push -u origin gruppo/8.18` e `python scripts/tick.py ISSUE CASELLA --commit HEAD FILE`, che linka il commit invece della PR.
+  - L'ultima casella aperta del gruppo, dopo il suo tick, apre la PR del gruppo e la fonde con `scripts/merge`, che sui branch `gruppo/` esegue `scripts/check` e `scripts/check --linux` e fonde con `--rebase` (un commit e una voce di CHANGELOG per casella); poi `tick.py ISSUE N.M PR` spunta la casella madre col link alla PR. Se `scripts/merge` dice che la PR non è basata su `main`: `git rebase origin/main`, `git push --force-with-lease`, di nuovo `scripts/merge`. Rosso di `--linux`: `STOP rosso: ` con l'errore.
+  - Una casella senza casella madre resta una PR da `main`, fusa con `scripts/merge` e spuntata col numero della PR.
 - **Il prossimo prompt**: alla fine, al posto dei due blocchi di codice per l'utente, scrivi con Write il file `.ralph/next.md` con il prompt della sessione seguente, su una riga: la skill e subito dopo il prompt (`/mattpocock-skills:tdd #523 8.17 R24. …`), o il solo prompt se nessuna skill calza. Il ciclo lo legge e lo lancia così com'è.
 - **Quando serve l'utente**, fermati e scrivi `.ralph/next.md` che comincia con lo STOP del suo tipo, `STOP domanda: `, `STOP rosso: `, `STOP fine fase: ` o `STOP retro: `, seguito da cosa serve, con il contesto per riprendere e il prompt che la sessione seguente dovrà ricevere dopo la risposta. Il tipo sceglie la notifica che il ciclo manda all'utente. Succede quando (il tipo è `domanda` dove non è detto):
   - una domanda della coda (sotto) blocca ogni casella aperta che resta;
   - ti viene negato un permesso;
-  - `python scripts/status.py ISSUE` mostra una PR aperta o un branch avanti rispetto a `main` di un'altra sessione (non quelli in attesa di risposta in `.ralph/domande.md`);
+  - `python scripts/status.py ISSUE` mostra una PR aperta o un branch avanti rispetto a `main` di un'altra sessione (non il branch del gruppo, che `status.py` stampa a parte, né quelli in attesa di risposta in `.ralph/domande.md`);
   - `scripts/check` resta rosso e non sai perché: `STOP rosso: `;
   - la retrospettiva ha pronte le proposte per l'utente: `STOP retro: `.
-- **La fine di un gruppo**: la sessione che spunta l'ultima casella aperta sotto la stessa casella madre (per esempio l'ultima di 8.17a … 8.17m) fa poi `scripts/check --linux` su `main` aggiornato, perché `scripts/check` su Windows non compila il codice `cfg(unix)`; se è anche l'ultima casella della fase lo fa il ciclo (sotto). Rosso: `STOP rosso: ` con l'errore.
 - **La fine fase** (docs/chiusura.md) la porta avanti il ciclo:
   - dopo l'ultima casella della fase, scrivi `STOP fine fase: ` e, sulla stessa riga, la skill e il prompt della code review di docs/chiusura.md con i valori della fase; il ciclo fa `scripts/check --linux` su `main` e lancia quella sessione (rosso: scrive lui lo `STOP rosso: `);
   - la code review, scritte le caselle, scrive in `.ralph/next.md` il prompt del pre-volo, che finisce con lo `STOP domanda: `;
@@ -17,7 +19,7 @@ Sei in un ciclo automatico (`scripts/ralph.py`): nessuno legge i tuoi messaggi e
   - Aggiungi a `.ralph/domande.md` un blocco: `## ` e la casella, poi le righe `Domanda: `, `Opzioni: ` (con quella che consiglieresti e perché), `Branch: ` col nome fra backtick del branch laterale dove resta il lavoro a metà (`gruppo/8.18-r11`) o `nessuno`, e `Risposta: ` vuota, che scrive l'utente.
   - Poi scrivi in `.ralph/next.md` il prompt della prima casella aperta che non dipende da una casella in coda, col contesto del prompt che hai ricevuto. Una casella dipende se il suo testo dice "dopo Rk" di una casella in coda, se tocca gli stessi file, o se è la casella madre.
   - Se nessuna casella aperta è libera, `STOP domanda: domande in .ralph/domande.md`, col prompt da cui ripartire dopo le risposte.
-  - **Le risposte prima di tutto**: se `.ralph/domande.md` ha un blocco con la `Risposta: ` scritta, la sessione fa quella casella (dal suo branch laterale, se c'è) invece di quella del prompt, toglie il blocco dal file e scrive in `.ralph/next.md` il prompt che aveva ricevuto.
+  - **Le risposte prima di tutto**: se `.ralph/domande.md` ha un blocco con la `Risposta: ` scritta, la sessione fa quella casella invece di quella del prompt (dal suo branch laterale, se c'è: sul branch del gruppo `git merge --squash gruppo/8.18-r11`, poi il branch laterale si cancella), toglie il blocco dal file e scrive in `.ralph/next.md` il prompt che aveva ricevuto.
 - **La memoria** non tiene lo stato delle caselle, che sta nell'issue di tracciamento (`scripts/tick.py`): si aggiorna solo con una decisione dell'utente, con una trappola che non sta in un passaggio, o a fine fase.
 - **Un passaggio precedente** citato dal prompt si legge con `python scripts/status.py ISSUE --handoff "8.17h rivista"`.
-- **Lavoro a metà**: non fare mai commit di lavoro incompleto su `main`; lascia il branch e scrivi come si chiama nel blocco della domanda o nello STOP.
+- **Lavoro a metà**: non fare mai commit di lavoro incompleto su `main` né sul branch del gruppo; va in un commit su un branch laterale preso dal branch del gruppo (`gruppo/8.18-r11`), il cui nome scrivi nel blocco della domanda o nello STOP.

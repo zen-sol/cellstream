@@ -8,7 +8,9 @@ Prints the sub-parts still open, the last handoff comment, the open PRs,
 the local branches with commits that are not on origin/main, the
 worktrees and the state of the current checkout. Another session may be
 working on the same issue: an open PR or a branch ahead of main says so,
-unless .ralph/domande.md, the queue of questions of scripts/ralph.py,
+unless the branch is `gruppo/N.M`, the branch of a group of boxes under
+the open box N.M, where each box is one commit and the next session goes
+on, or .ralph/domande.md, the queue of questions of scripts/ralph.py,
 names it on a `Branch:` line: that work waits for an answer. The queue is
 printed as it is.
 
@@ -39,6 +41,14 @@ def section(title, lines):
 def handoffs(comments, title):
     """The comments whose body starts with **title**."""
     return [c for c in comments if c["body"].startswith(f"**{title}**")]
+
+
+def group(branch, body):
+    """Whether `branch` is `gruppo/N.M` and N.M is an open box of `body`."""
+    box = branch.removeprefix("gruppo/")
+    return box != branch and bool(
+        re.search(rf"^[ \t]*- \[ \] \*\*{re.escape(box)}[\s*]", body, re.MULTILINE)
+    )
 
 
 def waiting(questions):
@@ -83,7 +93,7 @@ def main(args):
     questions = QUESTIONS.read_text(encoding="utf8") if QUESTIONS.exists() else ""
     section("Questions in .ralph/domande.md", questions.strip().splitlines())
     run("git", "fetch", "-q", "--prune", "origin")
-    # A squash merge leaves the commits of a branch off main for good: the
+    # A squash or rebase merge leaves the commits of a branch off main: the
     # branches of a merged PR, and local ones whose upstream is gone, are
     # done. Every page, with no limit: an old merged branch past a limit
     # would look like another session's work.
@@ -97,7 +107,7 @@ def main(args):
         "--format=%(refname:short) %(upstream:track)",
         "refs/heads", "refs/remotes/origin",
     ).splitlines()
-    ahead, parked, seen = [], [], set()
+    ahead, groups, parked, seen = [], [], [], set()
     for ref in refs:
         branch, _, track = ref.partition(" ")
         name = branch.removeprefix("origin/")
@@ -109,7 +119,12 @@ def main(args):
         count = run("git", "rev-list", "--count", f"origin/main..{branch}").strip()
         if count != "0":
             line = f"{branch}: {count} commits not on origin/main"
-            (parked if name in waiting(questions) else ahead).append(line)
+            if group(name, issue["body"]):
+                last = run("git", "log", "--oneline", "-1", branch).strip()
+                groups.append(f"{line}, the last {last}")
+            else:
+                (parked if name in waiting(questions) else ahead).append(line)
+    section("Group branches, one commit per box", groups)
     section("Branches ahead of origin/main, without a merged PR", ahead)
     section("Branches waiting for an answer in .ralph/domande.md", parked)
     section("Worktrees", run("git", "worktree", "list").splitlines())
