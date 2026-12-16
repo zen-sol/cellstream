@@ -1,29 +1,41 @@
 """Runs one Claude Code session after another, each with a fresh context,
 as a person would with /clear and the prompt the last session gave.
 
-    python scripts/ralph.py [--max N] [--limit 0.9]
+    python scripts/ralph.py [--max N] [--limit 0.9] [--detach]
     python scripts/ralph.py --quota
 
 Each session reads its prompt from .ralph/next.md and, by the rules of
 scripts/ralph-prompt.md, writes there the prompt of the next one, or a line
 starting with `STOP:` when it needs the user. The loop stops on STOP, on a
-missing next prompt, on a failed session and after N sessions (default 5).
+missing next prompt, on a failed session, after N sessions (default 5)
+and when the weekly window of the plan is at LIMIT or more.
 
 Before each session it reads the usage of the plan from the
-`rate_limit_event` of a tiny probe session: when the 5-hour or the weekly
-window is at LIMIT or more, it waits until that window resets, then asks
-again. A session already running is never stopped, but the plan can cut
-it off at 100%: then its prompt runs again in a new session after the
-reset. Each session's events go to .ralph/log/.
+`rate_limit_event` of a tiny probe session: when the 5-hour window is at
+LIMIT or more (LIMIT - 0.25 before a code review or a retro, which cost
+4-6 times a fix), it waits until that window resets, then asks again. A
+session already running is never stopped, but the plan can cut it off at
+100%: then its prompt runs again in a new session after the reset. Each
+session's events go to .ralph/log/.
+
+One loop at a time: a second one exits while .ralph/ralph.lock is locked.
+--detach starts the loop as a process of its own, with its output in
+.ralph/ralph.log, since a background command of Claude Code dies after
+2 hours. When the loop stops, it notifies through ntfy.sh the topic in
+the environment variable NTFY_TOPIC (none: no notification), with a
+button to the URL in RALPH_SESSION_URL; the text says only why it stopped.
 """
 
 import argparse
 import datetime
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,7 +43,18 @@ STATE = ROOT / ".ralph"
 NEXT = STATE / "next.md"
 LOG = STATE / "log"
 RULES = ROOT / "scripts" / "ralph-prompt.md"
+LOCK = STATE / "ralph.lock"
 WINDOWS = ("five_hour", "seven_day")
+# Why the loop stopped: the ntfy tag and the text, with no name of the project.
+EVENTS = {
+    "domanda": ("question", "Il ciclo si è fermato: serve una risposta"),
+    "fine fase": ("checkered_flag", "La fase è finita: tocca alla chiusura"),
+    "rosso": ("rotating_light", "Il ciclo si è fermato: un check resta rosso"),
+    "retro": ("tada", "La retrospettiva è pronta"),
+    "fallita": ("rotating_light", "Il ciclo si è fermato: una sessione è fallita"),
+    "max": ("pause_button", "Il ciclo ha fatto tutte le sessioni di --max"),
+    "settimanale": ("pause_button", "Il ciclo si è fermato: la quota settimanale è al limite"),
+}
 
 
 def claude(*args):
@@ -50,18 +73,87 @@ def events(lines):
 
 
 def wait_until(info, limit):
-    """The time (epoch seconds) to wait for when a window of `info`, the
-    `rate_limit_info` of a `rate_limit_event`, is at `limit` or more; None
-    to go on. The latest reset of the windows over the limit."""
-    windows = info.get("unifiedWindows") or {}
-    over = [
-        window["resetsAt"]
-        for name in WINDOWS
-        if (window := windows.get(name)) and window.get("utilization", 0) >= limit
-    ]
+    """The time (epoch seconds) to wait for when the 5-hour window of
+    `info`, the `rate_limit_info` of a `rate_limit_event`, is at `limit` or
+    more, or the plan rejected the request; None to go on."""
+    window = (info.get("unifiedWindows") or {}).get("five_hour")
+    over = [window["resetsAt"]] if window and window.get("utilization", 0) >= limit else []
     if info.get("status") == "rejected" and info.get("resetsAt"):
         over.append(info["resetsAt"])
     return max(over) if over else None
+
+
+def weekly_full(info, limit):
+    """Whether the weekly window of `info` is at `limit` or more."""
+    window = (info.get("unifiedWindows") or {}).get("seven_day")
+    return bool(window) and window.get("utilization", 0) >= limit
+
+
+def five_hour_limit(prompt, limit):
+    """The usage of the 5-hour window that waits before `prompt`: lower for a
+    code review or a retro, so that the plan does not cut them off at 100%."""
+    return limit - 0.25 if re.match(r"/\S*:(code-review|retro)\b", prompt) else limit
+
+
+def lock(path):
+    """The open file of `path` with an exclusive lock, or None when another
+    process holds it. The system drops the lock when the process dies; a PID
+    in a file could not say as much, and on Windows `os.kill(pid, 0)` ends
+    the process instead of checking it."""
+    file = open(path, "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            file.seek(0)
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        file.close()
+        return None
+    return file
+
+
+def stop_kind(prompt):
+    """The event of a STOP prompt from its type, `STOP domanda:` and the like;
+    a plain `STOP:` asks the user."""
+    match = re.match(r"STOP (domanda|fine fase|rosso|retro):", prompt)
+    return match.group(1) if match else "domanda"
+
+
+def notification(kind, topic, url):
+    """The JSON body of the ntfy.sh message for the event `kind`."""
+    tag, message = EVENTS[kind]
+    body = {
+        "topic": topic,
+        "title": "Ciclo automatico",
+        "message": message,
+        "tags": [tag],
+        "priority": 3,
+    }
+    if url:
+        body["actions"] = [{"action": "view", "label": "Apri la sessione", "url": url}]
+    return body
+
+
+def notify(kind):
+    """Sends the notification of `kind`; a failure never stops the loop."""
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        return
+    body = notification(kind, topic, os.environ.get("RALPH_SESSION_URL"))
+    request = urllib.request.Request(
+        "https://ntfy.sh/",
+        data=json.dumps(body, ensure_ascii=True).encode("ascii"),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        urllib.request.urlopen(request, timeout=10).close()
+    except (OSError, ValueError) as error:
+        print(f"ralph: no notification: {error}", flush=True)
 
 
 def usage():
@@ -90,13 +182,18 @@ def describe(info):
     )
 
 
-def wait_for_quota(limit):
+def wait_for_quota(limit, five_hour):
+    """Waits until the 5-hour window is under `five_hour`; False when the
+    weekly window is at `limit` or more, and the loop ends."""
     while True:
         info = usage()
-        until = wait_until(info, limit)
+        if weekly_full(info, limit):
+            print(f"ralph: usage {describe(info)}, the weekly window is full", flush=True)
+            return False
+        until = wait_until(info, five_hour)
         if until is None:
             print(f"ralph: usage {describe(info)}", flush=True)
-            return
+            return True
         # One minute after the reset, so the probe sees the new window.
         resume = until + 60
         at = datetime.datetime.fromtimestamp(resume).strftime("%a %H:%M")
@@ -159,11 +256,32 @@ def show(event, ok):
     return ok
 
 
+def stop(kind, message):
+    notify(kind)
+    sys.exit(message)
+
+
+def detach():
+    """Starts this loop again, without --detach, as a process of its own."""
+    args = [sys.executable, *(arg for arg in sys.argv if arg != "--detach")]
+    if os.name == "nt":
+        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        options = {"creationflags": flags}
+    else:
+        options = {"start_new_session": True}
+    with (STATE / "ralph.log").open("a", encoding="utf8") as log:
+        process = subprocess.Popen(
+            args, stdin=subprocess.DEVNULL, stdout=log, stderr=log, cwd=ROOT, **options
+        )
+    print(f"ralph: started as process {process.pid}, output in .ralph/ralph.log")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--max", type=int, default=5, help="sessions at most")
     parser.add_argument("--limit", type=float, default=0.9, help="usage that waits")
     parser.add_argument("--quota", action="store_true", help="print the usage and exit")
+    parser.add_argument("--detach", action="store_true", help="run as a process of its own")
     args = parser.parse_args()
     # -I ignores PYTHONUTF8: on Windows a "→" in a prompt would stop the loop in cp1252
     sys.stdout.reconfigure(encoding="utf-8")
@@ -172,13 +290,24 @@ def main():
     if args.quota:
         print(describe(usage()))
         return
+    held = lock(LOCK)
+    if held is None:
+        sys.exit("ralph: another loop is running")
+    if args.detach:
+        held.close()
+        detach()
+        return
     for number in range(1, args.max + 1):
         if not NEXT.exists():
             sys.exit("ralph: no .ralph/next.md: write the first prompt there")
         prompt = NEXT.read_text(encoding="utf8").strip()
         if prompt.startswith("STOP"):
+            # A STOP left from before the launch is no news to the user.
+            if number > 1:
+                notify(stop_kind(prompt))
             sys.exit(f"ralph: {prompt}")
-        wait_for_quota(args.limit)
+        if not wait_for_quota(args.limit, five_hour_limit(prompt, args.limit)):
+            stop("settimanale", "ralph: the weekly window is full")
         NEXT.unlink()
         print(f"ralph: session {number} of {args.max}: {prompt.splitlines()[0]}", flush=True)
         ok, limited = session(prompt, number)
@@ -194,10 +323,17 @@ def main():
                 NEXT.write_text(
                     f"STOP: the session failed; its prompt was\n\n{prompt}\n", encoding="utf8"
                 )
-            sys.exit("ralph: the session failed, see its log")
+                stop("fallita", "ralph: the session failed, see its log")
+            written = NEXT.read_text(encoding="utf8")
+            kind = stop_kind(written) if written.startswith("STOP") else "fallita"
+            stop(kind, "ralph: the session failed, see its log")
         if not NEXT.exists():
-            sys.exit("ralph: the session wrote no .ralph/next.md")
+            stop("fallita", "ralph: the session wrote no .ralph/next.md")
+    prompt = NEXT.read_text(encoding="utf8").strip() if NEXT.exists() else ""
+    if prompt.startswith("STOP"):
+        stop(stop_kind(prompt), f"ralph: {prompt}")
     print(f"ralph: {args.max} sessions done")
+    notify("max")
 
 
 if __name__ == "__main__":

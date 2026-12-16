@@ -1,10 +1,20 @@
-"""Checks when scripts/ralph.py waits for the plan's usage to reset."""
+"""Checks when scripts/ralph.py waits for the plan's usage to reset, its
+lock, and the notifications it would send."""
 
+import json
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ralph import wait_until  # noqa: E402
+from ralph import (  # noqa: E402
+    five_hour_limit,
+    lock,
+    notification,
+    stop_kind,
+    wait_until,
+    weekly_full,
+)
 
 
 def info(five_hour, seven_day, status="allowed"):
@@ -18,10 +28,56 @@ def info(five_hour, seven_day, status="allowed"):
     }
 
 
+# The 5-hour window waits for its reset; the weekly one ends the loop.
 assert wait_until(info(0.87, 0.62), 0.9) is None
 assert wait_until(info(0.9, 0.62), 0.9) == 100
-assert wait_until(info(0.5, 0.95), 0.9) == 200
-assert wait_until(info(0.95, 0.95), 0.9) == 200
+assert wait_until(info(0.5, 0.95), 0.9) is None
 assert wait_until(info(0.5, 0.5, "rejected"), 0.9) == 300
 assert wait_until({"status": "allowed"}, 0.9) is None
+assert not weekly_full(info(0.95, 0.62), 0.9)
+assert weekly_full(info(0.5, 0.9), 0.9)
+assert not weekly_full({"status": "allowed"}, 0.9)
+
+# A code review or a retro starts with a quarter of the window to spare.
+assert five_hour_limit("/mattpocock-skills:code-review Code review della Fase 9", 0.9) == 0.65
+assert five_hour_limit("/mattpocock-skills:retro Retrospettiva della Fase 9", 0.9) == 0.65
+assert five_hour_limit("/mattpocock-skills:tdd #523 8.18 R21. retrospettiva, code-review", 0.9) == 0.9
+
+# A second loop does not get the lock while the first holds it.
+with tempfile.TemporaryDirectory() as directory:
+    path = os.path.join(directory, "ralph.lock")
+    first = lock(path)
+    assert first is not None
+    assert lock(path) is None
+    first.close()
+    again = lock(path)
+    assert again is not None
+    again.close()
+
+assert stop_kind("STOP domanda: R10, quale nome?") == "domanda"
+assert stop_kind("STOP fine fase: i prompt di docs/chiusura.md") == "fine fase"
+assert stop_kind("STOP rosso: fmt") == "rosso"
+assert stop_kind("STOP retro: le proposte") == "retro"
+assert stop_kind("STOP: the session failed") == "domanda"
+
+assert notification("domanda", "topic-x", "https://claude.ai/code/s") == {
+    "topic": "topic-x",
+    "title": "Ciclo automatico",
+    "message": "Il ciclo si è fermato: serve una risposta",
+    "tags": ["question"],
+    "priority": 3,
+    "actions": [{"action": "view", "label": "Apri la sessione", "url": "https://claude.ai/code/s"}],
+}
+assert "actions" not in notification("max", "topic-x", None)
+for kind, tag in [
+    ("fine fase", "checkered_flag"),
+    ("rosso", "rotating_light"),
+    ("retro", "tada"),
+    ("fallita", "rotating_light"),
+    ("max", "pause_button"),
+    ("settimanale", "pause_button"),
+]:
+    body = notification(kind, "t", None)
+    assert body["tags"] == [tag], kind
+    json.dumps(body, ensure_ascii=True).encode("ascii")
 print("ok")
