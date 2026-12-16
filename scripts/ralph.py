@@ -27,9 +27,10 @@ session's events go to .ralph/log/.
 One loop at a time: a second one exits while .ralph/ralph.lock is locked.
 --detach starts the loop as a process of its own, with its output in
 .ralph/ralph.log, since a background command of Claude Code dies after
-2 hours. When the loop stops, it notifies through ntfy.sh the topic in
-the environment variable NTFY_TOPIC (none: no notification), with a
-button to the URL in RALPH_SESSION_URL; the text says only why it stopped.
+2 hours. When the loop stops, and after a session for each PR it merged
+into main, it notifies through ntfy.sh the topic in the environment
+variable NTFY_TOPIC (none: no notification), with a button to the URL in
+RALPH_SESSION_URL; the text says only why it stopped, or the PR number.
 """
 
 import argparse
@@ -61,6 +62,7 @@ EVENTS = {
     "fallita": ("rotating_light", "Il ciclo si è fermato: una sessione è fallita"),
     "max": ("pause_button", "Il ciclo ha fatto tutte le sessioni di --max"),
     "settimanale": ("pause_button", "Il ciclo si è fermato: la quota settimanale è al limite"),
+    "merge": ("white_check_mark", "Una PR è stata fusa su main"),
 }
 
 
@@ -154,9 +156,11 @@ def linux_check():
     return True
 
 
-def notification(kind, topic, url):
-    """The JSON body of the ntfy.sh message for the event `kind`."""
-    tag, message = EVENTS[kind]
+def notification(kind, topic, url, message=None):
+    """The JSON body of the ntfy.sh message for the event `kind`; `message`
+    replaces its text."""
+    tag, text = EVENTS[kind]
+    message = message or text
     body = {
         "topic": topic,
         "title": "Ciclo automatico",
@@ -169,12 +173,12 @@ def notification(kind, topic, url):
     return body
 
 
-def notify(kind):
+def notify(kind, message=None):
     """Sends the notification of `kind`; a failure never stops the loop."""
     topic = os.environ.get("NTFY_TOPIC")
     if not topic:
         return
-    body = notification(kind, topic, os.environ.get("RALPH_SESSION_URL"))
+    body = notification(kind, topic, os.environ.get("RALPH_SESSION_URL"), message)
     request = urllib.request.Request(
         "https://ntfy.sh/",
         data=json.dumps(body, ensure_ascii=True).encode("ascii"),
@@ -184,6 +188,33 @@ def notify(kind):
         urllib.request.urlopen(request, timeout=10).close()
     except (OSError, ValueError) as error:
         print(f"ralph: no notification: {error}", flush=True)
+
+
+def merged_into_main(pulls, since):
+    """The numbers of the PRs of `pulls` (the GitHub API's) merged into main
+    at `since` or later, an ISO time in UTC; closed unmerged ones do not count."""
+    return sorted(
+        pull["number"]
+        for pull in pulls
+        if pull["base"]["ref"] == "main" and (pull.get("merged_at") or "") >= since
+    )
+
+
+def merged_since(since):
+    """The PRs merged into main on GitHub since `since`; none when gh fails."""
+    run = subprocess.run(
+        ["gh", "api", "repos/{owner}/{repo}/pulls?state=closed&base=main&sort=updated"
+         "&direction=desc&per_page=30"],
+        capture_output=True,
+        text=True,
+        encoding="utf8",
+        cwd=ROOT,
+    )
+    try:
+        return merged_into_main(json.loads(run.stdout), since)
+    except (json.JSONDecodeError, KeyError, TypeError):
+        print(f"ralph: cannot list the merged PRs: {run.stderr.strip()}", flush=True)
+        return []
 
 
 def usage():
@@ -360,7 +391,11 @@ def main():
             stop("settimanale", "ralph: the weekly window is full")
         NEXT.unlink()
         print(f"ralph: session {number} of {args.max}: {prompt.splitlines()[0]}", flush=True)
+        since = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         ok, limited = session(prompt, number)
+        # A merge into main, not a commit on a branch, closes a point.
+        for pull in merged_since(since):
+            notify("merge", f"PR #{pull} fusa su main")
         if limited and not NEXT.exists():
             # Cut off by the plan, not failed: the same prompt runs again after the
             # reset, and its status.py shows a branch the session left half done.
