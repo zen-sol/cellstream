@@ -9,8 +9,12 @@ Un intero documento di foglio di calcolo, comunque sia codificato su disco: cont
 _Avoid_: file, documento, cartella di lavoro
 
 **Sheet**:
-Una griglia di Cell con nome all'interno di un Workbook. Un file csv è un Workbook con un solo Sheet. Un foglio grafico o di dialogo non è uno Sheet.
+Una griglia di Cell con nome all'interno di un Workbook. Un file csv è un Workbook con un solo Sheet. Un foglio grafico, di dialogo, di macro o un modulo VB è uno Sheet di un altro Sheet Kind, senza Cell da leggere.
 _Avoid_: worksheet, foglio, tab
+
+**Sheet Kind**:
+Il tipo di uno Sheet: foglio di lavoro (`Worksheet`), foglio grafico (`Chartsheet`), foglio di dialogo (`DialogSheet`), foglio di macro di Excel 4 (`MacroSheet`) o modulo VB (`VbModule`). Si legge da xls e xlsx; in ods e csv ogni Sheet è un foglio di lavoro. Solo un foglio di lavoro ha righe.
+_Avoid_: sheet type, tipo di foglio
 
 **Sheet Visibility**:
 Se uno Sheet si vede: visibile, nascosto (l'utente lo può mostrare di nuovo) o molto nascosto (solo una macro o il file lo possono mostrare). Si legge da xls, xlsx e ods; in scrittura gli Sheet sono sempre visibili.
