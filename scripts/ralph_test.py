@@ -11,6 +11,7 @@ from ralph import (  # noqa: E402
     five_hour_limit,
     lock,
     notification,
+    phase_end,
     stop_kind,
     wait_until,
     weekly_full,
@@ -80,4 +81,12 @@ for kind, tag in [
     body = notification(kind, "t", None)
     assert body["tags"] == [tag], kind
     json.dumps(body, ensure_ascii=True).encode("ascii")
+# A phase end names the session that follows the check on Linux; with no
+# skill after it, it asks the user as before.
+review = "/mattpocock-skills:code-review Code review della Fase 9 (xlsx), issue #600, 9.9."
+assert phase_end(f"STOP fine fase: {review}") == review
+assert phase_end(f"STOP fine fase:   {review}\n") == review
+assert phase_end("STOP fine fase: i prompt di docs/chiusura.md") is None
+assert phase_end(f"STOP retro: {review}") is None
+assert phase_end(review) is None
 print("ok")
