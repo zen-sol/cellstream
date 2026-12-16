@@ -39,6 +39,10 @@ const _: u32 = ext_php_rs::ffi::REPORT_ERRORS;
 const _: u32 = ext_php_rs::ffi::PHP_STREAM_FREE_CLOSE;
 const _: u32 = ext_php_rs::ffi::PHP_STREAM_FLAG_NO_SEEK;
 
+// The conversion of the scalar arguments, for coerce.rs.
+const _: unsafe extern "C" fn(u32, *mut ext_php_rs::ffi::zval, bool, bool) -> bool =
+    ext_php_rs::ffi::zend_verify_scalar_type_hint;
+
 // The exceptions, for exception.rs: writes the private and protected
 // properties of `\Exception` with its scope (§8.5). Only its existence: the
 // scope is `zend_class_entry *` in PHP 8.3 and `const zend_class_entry *` in

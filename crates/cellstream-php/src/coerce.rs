@@ -1,0 +1,87 @@
+//! The declared scalar arguments, converted as in an internal function of PHP
+//! by the `strict_types` of the calling file (§7.2, Q9, Q10).
+
+use ext_php_rs::convert::{FromZval, FromZvalMut, StubLiteral};
+use ext_php_rs::ffi::{IS_DOUBLE, IS_LONG, IS_STRING, MAY_BE_BOOL, zend_verify_scalar_type_hint};
+use ext_php_rs::flags::{DataType, MethodFlags};
+use ext_php_rs::types::Zval;
+use ext_php_rs::zend::{ExecuteData, ExecutorGlobals};
+
+use crate::values::Bytes;
+
+/// An argument of the declared scalar type of `T`: a value of another type
+/// converts in place as PHP converts the argument of an internal function,
+/// and with `strict_types=1` only an `int` for a `float` does.
+#[derive(Clone, Copy)]
+pub struct Coerced<T>(pub T);
+
+/// The scalar types an argument converts to, as a type mask of PHP.
+pub trait Scalar {
+    const MASK: u32;
+}
+
+impl Scalar for bool {
+    const MASK: u32 = MAY_BE_BOOL;
+}
+
+impl Scalar for i64 {
+    const MASK: u32 = 1 << IS_LONG;
+}
+
+impl Scalar for f64 {
+    const MASK: u32 = 1 << IS_DOUBLE;
+}
+
+impl Scalar for Bytes {
+    const MASK: u32 = 1 << IS_STRING;
+}
+
+impl<'a, T: for<'b> FromZval<'b> + Scalar> FromZvalMut<'a> for Coerced<T> {
+    const TYPE: DataType = T::TYPE;
+
+    fn from_zval_mut(zval: &'a mut Zval) -> Option<Self> {
+        if T::from_zval(zval).is_none() {
+            // SAFETY: the zval is the argument of the running call, which
+            // PHP lets the callee convert in place, as its own parser does.
+            if !unsafe { zend_verify_scalar_type_hint(T::MASK, zval, strict(), true) } {
+                return None;
+            }
+        }
+        T::from_zval(zval).map(Self)
+    }
+}
+
+impl<T> From<T> for Coerced<T> {
+    fn from(value: T) -> Self {
+        Self(value)
+    }
+}
+
+// The string defaults of `#[php(defaults)]`, which ext-php-rs turns into the
+// argument with `.into()`.
+impl From<&str> for Coerced<Bytes> {
+    fn from(text: &str) -> Self {
+        Self(text.into())
+    }
+}
+
+impl<T: StubLiteral> StubLiteral for Coerced<T> {
+    fn stub_literal(&self) -> String {
+        self.0.stub_literal()
+    }
+}
+
+/// Whether the file that calls the running function declares
+/// `strict_types=1`, as `ZEND_ARG_USES_STRICT_TYPES()` of PHP.
+fn strict() -> bool {
+    let frame = ExecutorGlobals::get().current_execute_data;
+    // SAFETY: the frames of the call stack outlive the running call.
+    unsafe { frame.as_ref() }
+        .and_then(ExecuteData::previous)
+        .and_then(ExecuteData::function)
+        .is_some_and(|function| {
+            // SAFETY: `common` is the head that every kind of function shares.
+            let flags = unsafe { function.common.fn_flags };
+            MethodFlags::from_bits_retain(flags).contains(MethodFlags::StrictTypes)
+        })
+}

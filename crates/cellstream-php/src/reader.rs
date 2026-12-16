@@ -17,6 +17,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
 
+use crate::coerce::Coerced;
 use crate::enums::Format;
 use crate::exception::OrThrow;
 use crate::sheet::{self, Generation, Generator, Sheet};
@@ -67,11 +68,11 @@ impl Reader {
     #[php(optional = format)]
     #[php(defaults(rawDates = false))]
     fn open(
-        path: Bytes,
+        path: Coerced<Bytes>,
         format: Option<Format>,
         memoryBudget: Option<i64>,
         tempDir: Option<Bytes>,
-        rawDates: bool,
+        rawDates: Coerced<bool>,
         csv: Option<&CsvOptions>,
     ) -> PhpResult<Self> {
         let memory_budget = ini::memory_budget(memoryBudget)?;
@@ -79,14 +80,14 @@ impl Reader {
         let mut options = ReadOptions::default()
             .memory_budget(memory_budget)
             .temp_dir(&temp_dir)
-            .raw_dates(rawDates);
+            .raw_dates(rawDates.0);
         if let Some(format) = format {
             options = options.format(format.into());
         }
         if let Some(csv) = csv {
             options = options.csv(csv.read_options()?);
         }
-        let reader = match stream::target(path.0)? {
+        let reader = match stream::target(path.0.0)? {
             Target::Path(path) => {
                 let path = stream::allowed_path(path).or_throw()?;
                 Source::File(cellstream::open_path(path, options).or_throw()?)

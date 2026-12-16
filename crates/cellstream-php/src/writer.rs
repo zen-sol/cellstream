@@ -17,6 +17,7 @@ use ext_php_rs::flags::{ClassFlags, ErrorType};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, Zval};
 
+use crate::coerce::Coerced;
 use crate::dates;
 use crate::enums::{Format, StyleFidelity};
 use crate::exception::{OrThrow, Poison, type_error, value_error};
@@ -75,7 +76,7 @@ impl Writer {
     #[php(optional = format)]
     #[php(defaults(styleFidelity = StyleFidelity::Approximate))]
     fn create(
-        path: Bytes,
+        path: Coerced<Bytes>,
         format: Option<Format>,
         memoryBudget: Option<i64>,
         tempDir: Option<Bytes>,
@@ -97,7 +98,7 @@ impl Writer {
             Some(format) => Ok(format.into()),
             None => format_of(path),
         };
-        let sink = match stream::target(path.0)? {
+        let sink = match stream::target(path.0.0)? {
             Target::Path(path) => {
                 let path = stream::allowed_path(path).or_throw()?;
                 let options = options.format(format(&path)?);
@@ -124,7 +125,7 @@ impl Writer {
     #[php(optional = columnWidths)]
     fn add_sheet(
         self_: &mut ZendClassObject<Self>,
-        name: Bytes,
+        name: Coerced<Bytes>,
         columnWidths: Option<&ZendHashTable>,
     ) -> PhpResult<SheetWriter> {
         let sheet = guarded(self_, |writer| {
@@ -145,7 +146,7 @@ impl Writer {
                 })?;
                 widths.push((column, width));
             }
-            let Bytes(name) = name;
+            let Coerced(Bytes(name)) = name;
             let name = utf8(&name, "the name of a Sheet")?;
             each!(sink, sink => sink.start_sheet(name, &widths)).or_throw()?;
             writer.next_row = 0;
@@ -278,11 +279,11 @@ impl SheetWriter {
 
     /// Merges the Cells of `$range` in A1 notation, such as `A1:C2`, before
     /// the first row of the range is written (§5.5, §7.2).
-    fn merge_cells(&mut self, range: Bytes) -> PhpResult<()> {
+    fn merge_cells(&mut self, range: Coerced<Bytes>) -> PhpResult<()> {
         // A closed or poisoned Writer comes before the arguments (§8.5).
         guarded(self.open_writer()?, |writer| {
             let sink = writer.sink()?;
-            let Bytes(range) = range;
+            let Coerced(Bytes(range)) = range;
             // Text that is not UTF-8 is not A1 notation either.
             let range = String::from_utf8_lossy(&range)
                 .parse::<CellRange>()
