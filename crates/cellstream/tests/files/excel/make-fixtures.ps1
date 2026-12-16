@@ -1806,6 +1806,90 @@ function Build-SpillProbes {
     }
 }
 
+# --- sheet-kinds (#738 9.1) ------------------------------------------------
+# The tab order of every kind of sheet (spec §6 SheetKind, #736 Q14):
+# worksheet, chartsheet, dialog sheet, Excel 4 macro sheet, worksheet; in
+# xls also a VB module. The log keeps the workbook.xml of the xlsx; an xlsx
+# that does not keep the macro sheet as such is saved again as xlsm.
+$xlWorksheet = -4167; $xlChart = -4109; $xlDialogSheet = -4116; $xlExcel4MacroSheet = 3
+function Build-SheetKinds {
+    $result = [ordered]@{}
+    foreach ($fmt in 'xlsx', 'xls') {
+        $wb = New-Book
+        $w1 = $wb.Worksheets.Item(1); $w1.Name = 'work1'
+        Set-Value $w1.Range('A1') 1; Set-Value $w1.Range('A2') 2; Set-Value $w1.Range('A3') 3
+        $prev = $w1
+        foreach ($kind in @(@('chart', $xlChart), @('dialog', $xlDialogSheet), @('macro4', $xlExcel4MacroSheet), @('work2', $xlWorksheet))) {
+            $s = $wb.Sheets.Add([Type]::Missing, $prev, 1, $kind[1]); $s.Name = $kind[0]; $prev = $s
+        }
+        # Sheets.Add puts the chartsheet before work1 even with After.
+        $w1.Move($wb.Sheets.Item(1))
+        $wb.Sheets.Item('chart').SetSourceData($w1.Range('A1:A3'))
+        Set-Value $wb.Sheets.Item('macro4').Range('A1') ('macro sheet')
+        Set-Value $wb.Sheets.Item('work2').Range('A1') ('work2')
+        if ($fmt -eq 'xls') {
+            try {
+                $module = $wb.VBProject.VBComponents.Add(1)
+                $module.Name = 'Module1'
+                $module.CodeModule.AddFromString("Sub Hello()`r`n    MsgBox ""hello""`r`nEnd Sub")
+            } catch { $result['vbModule'] = "skipped: $($_.Exception.Message)" }
+        }
+        Add-Type -AssemblyName Microsoft.VisualBasic
+        $result["$fmt-tabs"] = @($wb.Sheets | ForEach-Object { "$($_.Name) $([Microsoft.VisualBasic.Information]::TypeName($_))" })
+        $w1.Activate()
+        Save-All $wb 'sheet-kinds' @($fmt)
+        # Excel locks the file it saved last: the xlsm, kept only if needed, frees the xlsx.
+        if ($fmt -eq 'xlsx') { Save-As $wb 'sheet-kinds.xlsm' $xlOpenXMLWorkbookMacroEnabled }
+        $wb.Close($false)
+        if ($fmt -eq 'xlsx') {
+            foreach ($ext in 'xlsx', 'xlsm') {
+                $file = Join-Path $Out "sheet-kinds.$ext"
+                $result["$ext-workbookXml"] = Get-ZipText $file 'xl/workbook.xml'
+                $result["$ext-workbookRels"] = Get-ZipText $file 'xl/_rels/workbook.xml.rels'
+            }
+            if ($result['xlsx-workbookRels'] -match 'xlMacrosheet') { Remove-Item (Join-Path $Out 'sheet-kinds.xlsm') }
+        }
+    }
+    $log['sheetKinds'] = $result
+}
+
+# --- whole-grid (#738 9.1, #265) -------------------------------------------
+# What Excel stores and shows in xls for areas that cover whole rows and
+# whole columns at once. Typed into a workbook reopened from xls, so that the
+# grid is 256 x 65536 (compatibility mode). Row N of sheet `probes` is probe N.
+function Build-WholeGrid {
+    $probes = @(
+        '=A:IV', '=1:65536', '=$A:$IV', '=$1:$65536', '=A:$IV', '=$1:65536',
+        '=data!A:IV', '=data!1:65536', '=ROWS(data!A:IV)', '=SUM(data!A:IV)', '=SUM(data!1:65536)',
+        '=data!A:A', '=data!1:1', '=data!A1:IV65536', '=data!$A$1:$IV$65536'
+    )
+    $wb = New-Book
+    $wb.Worksheets.Item(1).Name = 'data'
+    Set-Value $wb.Worksheets.Item(1).Range('B2') 5
+    $p = $wb.Worksheets.Add([Type]::Missing, $wb.Worksheets.Item(1)); $p.Name = 'probes'
+    Save-As $wb 'whole-grid.xls' $xlExcel8
+    $wb.Close($false)
+
+    $path = Join-Path $Out 'whole-grid.xls'
+    $wb = $xl.Workbooks.Open($path)
+    $result = [ordered]@{ rows = $wb.Worksheets.Item(1).Rows.Count; columns = $wb.Worksheets.Item(1).Columns.Count; typed = [ordered]@{} }
+    $ws = $wb.Worksheets.Item('probes')
+    $addresses = @()
+    for ($i = 0; $i -lt $probes.Count; $i++) {
+        $a = "A$($i + 1)"; $addresses += $a
+        try { $ws.Range($a).Formula = $probes[$i]; $result.typed[$a] = "typed '$($probes[$i])'" } catch { $result.typed[$a] = "refused '$($probes[$i])': $($_.Exception.Message)" }
+    }
+    $xl.CalculateFull()
+    $result['typedCells'] = Get-CellReport $ws $addresses
+    $wb.Save()
+    $wb.Close($false)
+
+    $wb = $xl.Workbooks.Open($path)
+    $result['reopenedCells'] = Get-CellReport $wb.Worksheets.Item('probes') $addresses
+    $wb.Close($false)
+    $log['wholeGrid'] = $result
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -1817,6 +1901,7 @@ $builders = [ordered]@{
     'csv-probes' = ${function:Build-CsvProbes}
     'function-names' = ${function:Build-FunctionNames}; 'number-formats' = ${function:Build-NumberFormats}
     'ods-formulas' = ${function:Build-OdsFormulas}; 'ods-reopened' = ${function:Build-OdsReopened}
+    'sheet-kinds' = ${function:Build-SheetKinds}; 'whole-grid' = ${function:Build-WholeGrid}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).
