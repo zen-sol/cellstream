@@ -2,10 +2,6 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/values.ods
 ---
-[font.italic]
-0!B29 - → Some(false)
-[font.strikethrough]
-0!B29 - → Some(false)
 [formula]
 0!B14 - → Some("=TRUE()")
 0!B15 - → Some("=FALSE()")
@@ -16,8 +12,6 @@ input_file: crates/cellstream/tests/files/libreoffice/values.ods
 0!B20 - → Some("=#NAME?")
 0!B21 - → Some("=#NUM!")
 0!B22 - → Some("=#N/A")
-[h_align]
-0!B3 - → Some(General)
 [number_format]
 0!B23 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
 0!B24 Some("mm-dd-yy") → Some("m/d/yyyy")
@@ -25,10 +19,6 @@ input_file: crates/cellstream/tests/files/libreoffice/values.ods
 [property]
 author Some("") → None
 last_modified_by Some("") → None
-[rotation]
-0!B3 - → Some(0)
-[shrink_to_fit]
-0!B3 - → Some(false)
 [value]
 0!B12 Number(2.2250738585072014e-308) → Number(2.2250738585072e-308)
 0!B13 Number(9007199254740992.0) → Number(9007199254740990.0)
@@ -36,8 +26,6 @@ last_modified_by Some("") → None
 0!B19 Error(Ref) → Error(Other("#NOME?"))
 0!B20 Error(Name) → Error(Other("#NOME?"))
 0!B22 Error(Na) → Error(Other("#N/D"))
-[vertical_text]
-0!B3 - → Some(false)
 [width]
 0!A 132 → 126
 0!B:XFD - → 58

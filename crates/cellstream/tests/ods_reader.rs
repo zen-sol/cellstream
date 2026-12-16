@@ -321,7 +321,31 @@ fn the_wrap_option_of_the_default_style_does_not_count() {
         .into_iter()
         .map(|style| reader.style(style).wrap_text)
         .collect();
-    assert_eq!(wraps, [Some(true), Some(false), None]);
+    // Spec §5.3 (Q12): `no-wrap` is the neutral value.
+    assert_eq!(wraps, [Some(true), None, None]);
+}
+
+// Spec §5.3 (Phase 9 grilling, Q12, #392): what the default of the
+// Workbook does not say has its neutral value, and an explicit neutral
+// value is absent, as LibreOffice writes them in every style; in ods an
+// explicit bottom is not neutral (absent is `automatic`).
+#[test]
+fn explicit_neutral_values_are_absent() {
+    let automatic = r#"<style:style style:name="neutral" style:family="table-cell"><style:table-cell-properties style:text-align-source="value-type" fo:wrap-option="no-wrap" style:shrink-to-fit="false" style:rotation-angle="0" style:direction="ltr" style:cell-protect="protected"/><style:text-properties fo:font-weight="normal" fo:font-style="normal" style:text-underline-style="none" style:text-line-through-style="none"/></style:style><style:style style:name="bottom" style:family="table-cell"><style:table-cell-properties style:vertical-align="bottom"/></style:style>"#;
+    let tables = table(
+        "S",
+        r#"<table:table-row><table:table-cell table:style-name="neutral" office:value-type="float" office:value="1"/><table:table-cell table:style-name="bottom" office:value-type="float" office:value="1"/></table:table-row>"#,
+    );
+    let mut reader =
+        ods::Reader::open(package(automatic, &tables), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let styles: Vec<_> = rows(&mut reader).unwrap()[0]
+        .cells()
+        .map(|(_, cell)| reader.style(cell.style()).clone())
+        .collect();
+    let mut bottom = Style::default();
+    bottom.v_align = Some(cellstream::VAlign::Bottom);
+    assert_eq!(styles, [Style::default(), bottom]);
 }
 
 // Spec §9.3 (Q8): a float, percentage or currency without a readable

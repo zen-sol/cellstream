@@ -826,6 +826,21 @@ mod tests {
         assert_eq!(style_of(&reader, 17), Style::default());
     }
 
+    // Spec §5.3 (Phase 9 grilling, Q12, #392): without XF 15 the default
+    // of the Workbook is the neutral values, so a plain cell XF has only
+    // what has no neutral: the font name and size, and the Number Format.
+    #[test]
+    fn without_xf_15_the_neutral_values_are_absent() {
+        let mut globals = default_fonts();
+        globals.push((kind::XF, cell_xf(0, 0).to_vec()));
+        let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
+        let mut expected = Style::default();
+        expected.font.name = Some("Arial".into());
+        expected.font.size = Some(10.0);
+        expected.number_format = Some("General".into());
+        assert_eq!(style_of(&reader, 0), expected);
+    }
+
     /// A Reader of a Workbook with `fonts` after the four default ones, the
     /// 16 default XFs, then one cell XF per font.
     fn with_fonts(fonts: Vec<(u16, Vec<u8>)>) -> Reader<Cursor<Vec<u8>>> {
@@ -1022,33 +1037,6 @@ mod tests {
                 Some(DateKind::Date)
             ]
         );
-    }
-
-    // Spec §5.3 (user decision 4.27): without XF 15 ([MS-XLS] 2.5.282
-    // XFIndex) there is no default, and a Style holds all its attributes
-    // (2.4.353 XF, 2.4.122 Font).
-    #[test]
-    fn without_xf_15_a_style_holds_all_its_attributes() {
-        let mut globals = default_fonts();
-        globals.push((kind::XF, cell_xf(0, 0).to_vec()));
-        let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
-        let mut expected = Style::default();
-        expected.font.name = Some("Arial".into());
-        expected.font.size = Some(10.0);
-        expected.font.bold = Some(false);
-        expected.font.italic = Some(false);
-        expected.font.strikethrough = Some(false);
-        expected.h_align = Some(HAlign::General);
-        expected.v_align = Some(VAlign::Bottom);
-        expected.wrap_text = Some(false);
-        expected.shrink_to_fit = Some(false);
-        expected.rotation = Some(0);
-        expected.vertical_text = Some(false);
-        expected.locked = Some(true);
-        expected.hidden = Some(false);
-        expected.number_format = Some("General".into());
-        assert_eq!(style_of(&reader, 0), expected);
-        assert_eq!(style_of(&reader, 1), Style::default());
     }
 
     // Spec §8.4: a Font, Format or XF record shorter than its fields is

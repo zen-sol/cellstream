@@ -17,7 +17,7 @@ use crate::color::{apply_tint, indexed_color};
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
-use crate::style::{difference, rotation_field};
+use crate::style::{difference, rotation_field, with_neutrals};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign};
@@ -591,7 +591,7 @@ fn build(
             size_of::<Style>().saturating_add(strings_len(first, lists)),
         )
         .map_err(|error| error.at_part(part))?;
-    let default = full_style(first, lists, theme).0;
+    let default = with_neutrals(full_style(first, lists, theme).0, Some(VAlign::Bottom));
     // The Styles stay with the Reader: their charges, the strings and the
     // capacity of the two lists, are given back only if building fails.
     let mut charges = [Charge::default(), Charge::default(), Charge::default()];

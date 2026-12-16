@@ -550,6 +550,30 @@ impl Hash for Key {
     }
 }
 
+/// `default` with the neutral value of each property it does not say, so
+/// an explicit neutral value is absent after [`difference`] (spec §5.3,
+/// Phase 9 grilling Q12): false flags, `General`, rotation 0, locked, and
+/// the vertical alignment `v_align` (`Bottom` in xlsx and xls, none in ods).
+/// No underline is already `None`.
+pub(crate) fn with_neutrals(mut default: Style, v_align: Option<VAlign>) -> Style {
+    for flag in [
+        &mut default.font.bold,
+        &mut default.font.italic,
+        &mut default.font.strikethrough,
+        &mut default.wrap_text,
+        &mut default.shrink_to_fit,
+        &mut default.vertical_text,
+        &mut default.hidden,
+    ] {
+        flag.get_or_insert(false);
+    }
+    default.locked.get_or_insert(true);
+    default.h_align.get_or_insert(HAlign::General);
+    default.rotation.get_or_insert(0);
+    default.v_align = default.v_align.or(v_align);
+    default
+}
+
 /// `full` without what equals `default`: a Style read from a file holds
 /// only what differs from the default of its Workbook (spec §5.3).
 pub(crate) fn difference(full: Style, default: &Style) -> Style {

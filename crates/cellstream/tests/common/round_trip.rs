@@ -442,26 +442,17 @@ fn without_defaults(format: Format, style: Style) -> Style {
     out.font.italic = drop(out.font.italic, &false);
     out.font.strikethrough = drop(out.font.strikethrough, &false);
     out.h_align = drop(out.h_align, &HAlign::General);
-    // §5.3: the default Style of ods names no vertical alignment (it is
-    // `automatic`, not `Bottom`) nor rotation, so a `Bottom` or a rotation
-    // of 0 written reads back.
+    // §5.3 (Q12): in ods an absent vertical alignment is `automatic`, not
+    // `Bottom`, so a `Bottom` written reads back.
     if format != Format::Ods {
         out.v_align = drop(out.v_align, &VAlign::Bottom);
-        out.rotation = drop(out.rotation, &0);
     }
+    out.rotation = drop(out.rotation, &0);
     out.wrap_text = drop(out.wrap_text, &false);
     out.shrink_to_fit = drop(out.shrink_to_fit, &false);
     out.vertical_text = drop(out.vertical_text, &false);
-    // §5.3: ods has one attribute for both, written when one of them is
-    // not the default; then both read back.
-    let protected = out.locked == Some(false) || out.hidden == Some(true);
-    if format == Format::Ods && protected {
-        out.locked = Some(out.locked.unwrap_or(true));
-        out.hidden = Some(out.hidden.unwrap_or(false));
-    } else {
-        out.locked = drop(out.locked, &true);
-        out.hidden = drop(out.hidden, &false);
-    }
+    out.locked = drop(out.locked, &true);
+    out.hidden = drop(out.hidden, &false);
     out.number_format = out.number_format.filter(|format| format != "General");
     out
 }

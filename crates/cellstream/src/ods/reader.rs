@@ -1155,8 +1155,8 @@ mod tests {
         let mut a = bold.clone();
         a.font.italic = Some(true);
         assert_eq!(style_of(&reader, "A"), a);
-        let mut b = bold;
-        b.font.italic = Some(false);
+        // B: `normal` is the neutral value (spec §5.3, Q12).
+        let b = bold;
         assert_eq!(style_of(&reader, "B"), b);
         let mut c = a;
         c.font.size = Some(9.0);
@@ -1266,8 +1266,8 @@ mod tests {
 
     // ODF 1.4 Part 3 §16.2, §16.4; spec §5.3, §9.3 (Q4): the common
     // styles of LibreOffice: "Heading 1" over "Heading" over
-    // "Default", whose font is the default of the Workbook; the default
-    // style wraps the text and "Heading" does not.
+    // "Default", whose font is the default of the Workbook; the neutral
+    // values "Heading" writes are absent (Q12).
     #[test]
     fn libreoffice_common_styles_inherit() {
         let path = concat!(
@@ -1279,10 +1279,7 @@ mod tests {
         let style = reader.style(reader.style_id("Heading_20_1"));
         let mut expected = crate::Style::default();
         expected.font.bold = Some(true);
-        expected.font.italic = Some(false);
         expected.font.size = Some(18.0);
-        expected.wrap_text = Some(false);
-        expected.shrink_to_fit = Some(false);
         assert_eq!(*style, expected);
         assert_eq!(
             *reader.style(reader.style_id("Default")),

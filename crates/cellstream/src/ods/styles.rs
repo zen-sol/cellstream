@@ -11,8 +11,8 @@ use super::parents::Parents;
 use super::{ENTRY_ESTIMATE, OFFICE_NS, STYLE_NS, corrupt};
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
-use crate::style::difference;
 use crate::style::from_ods::{Properties, font_face};
+use crate::style::{difference, with_neutrals};
 use crate::xml_reader::{Element, OwnedElement, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{Location, Result, Style, StyleId};
@@ -232,9 +232,13 @@ impl StyleSheet {
     }
 
     fn build(&self, budget: &mut MemoryBudget) -> Result<CellStyles> {
-        let default = self.common.get("Default").map_or_else(
-            || self.style(&self.base, None),
-            |(properties, data)| self.style(properties, data.as_deref()),
+        // In ods an absent vertical alignment is `automatic` (spec §5.3).
+        let default = with_neutrals(
+            self.common.get("Default").map_or_else(
+                || self.style(&self.base, None),
+                |(properties, data)| self.style(properties, data.as_deref()),
+            ),
+            None,
         );
         let mut styles = CellStyles::default();
         styles
