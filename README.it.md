@@ -37,9 +37,9 @@ Misurate da PHP 8.3, attraverso il Binding, su dati misti (interi, decimali, str
 | | cellstream | Confronto | |
 |---|---:|---|---:|
 | xlsx, lettura | **2,55** | OpenSpout 11,65 | 4,6× più veloce |
-| xlsx, scrittura | **2,91** | OpenSpout 10,49 | 3,6× più veloce |
-| ods, lettura | **4,33** | OpenSpout 5,78 | 1,3× più veloce |
-| ods, scrittura | **2,24** | OpenSpout 10,99 | 4,9× più veloce |
+| xlsx, scrittura | **2,90** | OpenSpout 10,49 | 3,6× più veloce |
+| ods, lettura | **4,33** | OpenSpout 5,77 | 1,3× più veloce |
+| ods, scrittura | **2,23** | OpenSpout 10,99 | 4,9× più veloce |
 | xls, lettura | **0,65** | PhpSpreadsheet 9,87 | 15× più veloce |
 | xls, scrittura | **1,08** | PhpSpreadsheet 24,62 | 23× più veloce |
 | csv, lettura | **0,30** | `fgetcsv` 0,74 | 2,5× più veloce |
