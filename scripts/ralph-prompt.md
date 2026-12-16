@@ -8,6 +8,7 @@ Sei in un ciclo automatico (`scripts/ralph.py`): nessuno legge i tuoi messaggi e
   - `python scripts/status.py ISSUE` mostra una PR aperta o un branch avanti rispetto a `main` di un'altra sessione (non quelli in attesa di risposta in `.ralph/domande.md`);
   - `scripts/check` resta rosso e non sai perché: `STOP rosso: `;
   - la retrospettiva ha pronte le proposte per l'utente: `STOP retro: `.
+- **La fine di un gruppo**: la sessione che spunta l'ultima casella aperta sotto la stessa casella madre (per esempio l'ultima di 8.17a … 8.17m) fa poi `scripts/check --linux` su `main` aggiornato, perché `scripts/check` su Windows non compila il codice `cfg(unix)`; se è anche l'ultima casella della fase lo fa il ciclo (sotto). Rosso: `STOP rosso: ` con l'errore.
 - **La fine fase** (docs/chiusura.md) la porta avanti il ciclo:
   - dopo l'ultima casella della fase, scrivi `STOP fine fase: ` e, sulla stessa riga, la skill e il prompt della code review di docs/chiusura.md con i valori della fase; il ciclo fa `scripts/check --linux` su `main` e lancia quella sessione (rosso: scrive lui lo `STOP rosso: `);
   - la code review, scritte le caselle, scrive in `.ralph/next.md` il prompt del pre-volo, che finisce con lo `STOP domanda: `;
