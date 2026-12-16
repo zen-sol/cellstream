@@ -14,6 +14,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
 
+use crate::coerce::Coerced;
 use crate::dates;
 use crate::enums::SheetVisibility;
 use crate::exception;
@@ -78,15 +79,15 @@ impl Sheet {
 
     /// The rows keyed by their 1-based number, once (§7.2).
     #[php(defaults(skipEmptyRows = true))]
-    fn rows(&mut self, skipEmptyRows: bool) -> PhpResult<Rows> {
-        self.iterate(skipEmptyRows, values)
+    fn rows(&mut self, skipEmptyRows: Coerced<bool>) -> PhpResult<Rows> {
+        self.iterate(skipEmptyRows.0, values)
     }
 
     /// The rows as lists of `Cell`, keyed by their 1-based number, once:
     /// a row of Empty Cells with a Style is not empty (§7.2).
     #[php(defaults(skipEmptyRows = true))]
-    fn cells(&mut self, skipEmptyRows: bool) -> PhpResult<Rows> {
-        self.iterate(skipEmptyRows, cells)
+    fn cells(&mut self, skipEmptyRows: Coerced<bool>) -> PhpResult<Rows> {
+        self.iterate(skipEmptyRows.0, cells)
     }
 
     /// The widths in characters from column A, `null` for the default.

@@ -18,6 +18,7 @@ use ext_php_rs::types::{ZendObject, Zval};
 use ext_php_rs::zend::ClassEntry;
 use std::marker::PhantomData;
 
+use crate::coerce::Coerced;
 use crate::dates::Date;
 use crate::exception::{self, value_error};
 use crate::style::Style;
@@ -114,8 +115,8 @@ pub struct ErrorValue {
 
 #[php_impl]
 impl ErrorValue {
-    fn __construct(code: Bytes) -> Self {
-        Self { code }
+    fn __construct(code: Coerced<Bytes>) -> Self {
+        Self { code: code.0 }
     }
 
     /// The code, such as `#N/A`.
@@ -432,30 +433,29 @@ impl CsvOptions {
     ))]
     #[php(optional = delimiter)]
     #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]
-    #[expect(clippy::fn_params_excessive_bools, reason = "the constructor of §7")]
     fn __construct(
         delimiter: Option<Bytes>,
-        enclosure: Bytes,
+        enclosure: Coerced<Bytes>,
         escape: Option<Bytes>,
-        encoding: Bytes,
-        lineEnding: Bytes,
-        sepLine: bool,
-        bom: bool,
-        inferTypes: bool,
-        decimalSeparator: Bytes,
-        escapeFormulas: bool,
+        encoding: Coerced<Bytes>,
+        lineEnding: Coerced<Bytes>,
+        sepLine: Coerced<bool>,
+        bom: Coerced<bool>,
+        inferTypes: Coerced<bool>,
+        decimalSeparator: Coerced<Bytes>,
+        escapeFormulas: Coerced<bool>,
     ) -> Self {
         Self {
             delimiter,
-            enclosure,
+            enclosure: enclosure.0,
             escape,
-            encoding,
-            line_ending: lineEnding,
-            sep_line: sepLine,
-            bom,
-            infer_types: inferTypes,
-            decimal_separator: decimalSeparator,
-            escape_formulas: escapeFormulas,
+            encoding: encoding.0,
+            line_ending: lineEnding.0,
+            sep_line: sepLine.0,
+            bom: bom.0,
+            infer_types: inferTypes.0,
+            decimal_separator: decimalSeparator.0,
+            escape_formulas: escapeFormulas.0,
         }
     }
 

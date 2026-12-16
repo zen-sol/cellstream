@@ -11,6 +11,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendCallable, ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecuteData, ExecutorGlobals, ce};
 
+use crate::coerce::Coerced;
 use crate::values::Bytes;
 
 /// The marker interface: where the error happened, with the conventions of
@@ -340,11 +341,11 @@ macro_rules! exception {
         impl $class {
             #[php(defaults(message = "\"\"", code = 0))]
             fn __construct(
-                message: Bytes,
-                code: i64,
+                message: Coerced<Bytes>,
+                code: Coerced<i64>,
                 previous: Option<Throwable<'_>>,
             ) -> PhpResult<Self> {
-                construct(&message.0, code, previous.map(|Throwable(zval)| zval))?;
+                construct(&message.0.0, code.0, previous.map(|Throwable(zval)| zval))?;
                 Ok(Self {
                     location: Location::default(),
                 })

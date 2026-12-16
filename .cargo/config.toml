@@ -11,5 +11,5 @@ EXT_PHP_RS_ALLOWED_BINDINGS = """\
   php_stream_filter_remove,\
   php_check_open_basedir,REPORT_ERRORS,PHP_STREAM_FREE_CLOSE,\
   PHP_STREAM_FLAG_NO_SEEK,\
-  zend_update_property\
+  zend_update_property,zend_verify_scalar_type_hint\
   """
