@@ -9,7 +9,10 @@ scripts/ralph-prompt.md, writes there the prompt of the next one, or a line
 starting with `STOP:` when it needs the user. A question goes first to the
 queue .ralph/domande.md and the loop goes on with an independent sub-part;
 the STOP comes when only blocked ones are left, and the loop prints the
-queue. The loop stops on STOP, on a
+queue. A `STOP fine fase: /skill …` is handled here: the loop pulls main,
+runs `scripts/check --linux` (red: a `STOP rosso:`) and then the session
+of the prompt after it, the code review or the retro of docs/chiusura.md.
+The loop stops on any other STOP, on a
 missing next prompt, on a failed session, after N sessions (default 5)
 and when the weekly window of the plan is at LIMIT or more.
 
@@ -126,6 +129,29 @@ def stop_kind(prompt):
     a plain `STOP:` asks the user."""
     match = re.match(r"STOP (domanda|fine fase|rosso|retro):", prompt)
     return match.group(1) if match else "domanda"
+
+
+def phase_end(prompt):
+    """The prompt after `STOP fine fase:`, the session of docs/chiusura.md
+    that follows the check on Linux, when it starts with a skill; None for
+    any other prompt, and for a phase end that leaves the closing to the user."""
+    match = re.match(r"STOP fine fase:\s*(/\S.*)", prompt.strip(), re.DOTALL)
+    return match.group(1) if match else None
+
+
+def linux_check():
+    """Pulls main and runs `scripts/check --linux` on it; whether it passed.
+    Its lock in WSL makes a second check wait for the first."""
+    bash = shutil.which("bash")
+    if bash is None:
+        sys.exit("ralph: bash is not on PATH")
+    steps = [["git", "switch", "-q", "main"], ["git", "pull", "-q", "--ff-only"]]
+    steps.append([bash, "scripts/check", "--linux"])
+    for step in steps:
+        print(f"ralph: {' '.join(step[-3:])}", flush=True)
+        if subprocess.run(step, cwd=ROOT).returncode != 0:
+            return False
+    return True
 
 
 def notification(kind, topic, url):
@@ -312,6 +338,18 @@ def main():
         if not NEXT.exists():
             sys.exit("ralph: no .ralph/next.md: write the first prompt there")
         prompt = NEXT.read_text(encoding="utf8").strip()
+        after = phase_end(prompt)
+        if after is not None:
+            if not linux_check():
+                NEXT.write_text(
+                    "STOP rosso: scripts/check --linux è rosso su main; correggilo in una PR"
+                    " dedicata (docs/chiusura.md, passo 1), poi rimetti in .ralph/next.md"
+                    f" questa riga:\n\n{prompt}\n",
+                    encoding="utf8",
+                )
+                stop("rosso", "ralph: scripts/check --linux failed on main")
+            NEXT.write_text(after + "\n", encoding="utf8")
+            prompt = after
         if prompt.startswith("STOP"):
             # A STOP left from before the launch is no news to the user.
             print_questions(stop_kind(prompt))
@@ -342,7 +380,8 @@ def main():
         if not NEXT.exists():
             stop("fallita", "ralph: the session wrote no .ralph/next.md")
     prompt = NEXT.read_text(encoding="utf8").strip() if NEXT.exists() else ""
-    if prompt.startswith("STOP"):
+    # A phase end runs on the next launch: no news for the user yet.
+    if prompt.startswith("STOP") and phase_end(prompt) is None:
         stop(stop_kind(prompt), f"ralph: {prompt}")
     print(f"ralph: {args.max} sessions done")
     notify("max")
