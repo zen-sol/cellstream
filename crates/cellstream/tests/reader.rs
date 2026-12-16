@@ -1376,3 +1376,50 @@ fn a_row_past_the_rgdb_of_excel_reads() {
         ]
     );
 }
+
+// Spec §6, §9.0 (#738 9.2, #172): every Sheet of the file with its kind, in
+// the order of the tabs; one that is not a worksheet selects with no rows,
+// no widths and no merged Cells. Excel saves the Excel 4 macro sheet of an
+// xlsx as a worksheet, so the macro sheet is in the xlsm; in xls the dialog
+// sheet has `dt` 0 like a worksheet (tests/files/excel/README.md, "Ordine e
+// tipo delle schede").
+#[test]
+fn sheets_have_their_kind_in_the_order_of_the_tabs() {
+    use cellstream::SheetKind::{Chartsheet, DialogSheet, MacroSheet, Worksheet};
+    for (file, macro4) in [
+        ("sheet-kinds.xlsx", Worksheet),
+        ("sheet-kinds.xlsm", MacroSheet),
+        ("sheet-kinds.xls", MacroSheet),
+    ] {
+        let mut reader = open_path(fixture(file), ReadOptions::default()).unwrap();
+        let sheets: Vec<_> = reader
+            .sheets()
+            .unwrap()
+            .iter()
+            .map(|sheet| (sheet.name().to_owned(), sheet.kind()))
+            .collect();
+        assert_eq!(
+            sheets,
+            [
+                ("work1".to_owned(), Worksheet),
+                ("chart".to_owned(), Chartsheet),
+                ("dialog".to_owned(), DialogSheet),
+                ("macro4".to_owned(), macro4),
+                ("work2".to_owned(), Worksheet),
+            ],
+            "{file}"
+        );
+        for (index, (name, kind)) in sheets.iter().enumerate() {
+            assert_eq!(reader.select_sheet(index).unwrap(), index, "{file} {name}");
+            let rows = reader.rows().count();
+            if *kind == Worksheet {
+                assert!(rows > 0, "{file} {name}");
+            } else {
+                assert_eq!(rows, 0, "{file} {name}");
+                let widths = reader.column_widths().unwrap();
+                assert_eq!(widths.iter().count(), 0, "{file} {name}");
+                assert!(reader.merged_ranges().unwrap().is_empty(), "{file} {name}");
+            }
+        }
+    }
+}

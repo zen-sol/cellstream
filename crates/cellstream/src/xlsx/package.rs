@@ -36,6 +36,20 @@ pub(super) const OFFICE_DOCUMENT_REL: &str =
 /// The relationship to a Worksheet part ([ECMA-376-1] §12.3.24), Transitional.
 pub(super) const WORKSHEET_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
+/// The relationship to a Chartsheet part ([ECMA-376-1] §12.3.2), Transitional.
+pub(super) const CHARTSHEET_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet";
+/// The relationship to a Dialogsheet part ([ECMA-376-1] §12.3.7), Transitional.
+pub(super) const DIALOGSHEET_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/dialogsheet";
+/// The relationship to an Excel 4 macro sheet part, as Excel writes it in
+/// an xlsm (tests/files/excel/README.md, "Ordine e tipo delle schede").
+pub(super) const MACROSHEET_REL: &str =
+    "http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet";
+/// The relationship to an international macro sheet part
+/// (`corpus/files/calamine/tests/macro_sheets.xlsm`, `dt` 1 in its xls).
+pub(super) const INTL_MACROSHEET_REL: &str =
+    "http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet";
 /// The relationship to the Core Properties part ([ECMA-376-2] §8.2,
 /// Annex E).
 pub(super) const CORE_PROPERTIES_REL: &str =

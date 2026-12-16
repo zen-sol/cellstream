@@ -216,4 +216,4 @@ cell 0 65 1 Number(0.898794046299167) Some("=SIN(RADIANS(A66))") s1
 cell 0 65 2 Number(0.43837114678907746) Some("=COS(RADIANS(A66))") s1
 cell 0 66 0 Number(65.0) None s1
 cell 0 66 1 Number(0.9063077870366499) Some("=SIN(RADIANS(A67))") s1
-… 1967 more lines, 1964 Cells, sha256 9e18c4df150254981fd28a6e83321d29cbdd457577caa74fffa37021a93f5559
+… 1968 more lines, 1964 Cells, sha256 447c139f3f5da08edcf751dd77ce628cdeeb60a99b602981f091a8a99200a888

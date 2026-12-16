@@ -52,7 +52,7 @@ pub use options::{CsvOptions, LineEnding, ReadOptions, StyleFidelity, WriteOptio
 pub use properties::{DocumentProperties, Timestamp};
 pub use range::CellRange;
 pub use reader::{
-    ColumnWidths, Reader, Rows, SheetInfo, SheetSelector, SheetVisibility, open_path,
+    ColumnWidths, Reader, Rows, SheetInfo, SheetKind, SheetSelector, SheetVisibility, open_path,
 };
 pub use row::{Cell, CellRef, Row, RowRef};
 pub use style::{

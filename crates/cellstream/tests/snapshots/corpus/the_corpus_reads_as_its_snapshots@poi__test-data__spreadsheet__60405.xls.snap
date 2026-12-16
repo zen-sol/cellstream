@@ -34,3 +34,4 @@ cell 0 4 3 String("User1") None s0
 cell 0 4 4 String("Add functionality to automatically insert history comment in a file") None s0
 cell 0 4 5 String("-") None s0
 cell 0 4 6 String("Standard") None s0
+sheet 1 Macro1 Visible MacroSheet

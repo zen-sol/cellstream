@@ -15,3 +15,4 @@ style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, u
 cell 0 0 0 String("Contetn of Sheet A") None s0
 sheet 1 Sheet B Visible
 cell 1 0 0 String("Content of Sheet B") None s0
+sheet 2 Macro Sheet Visible MacroSheet

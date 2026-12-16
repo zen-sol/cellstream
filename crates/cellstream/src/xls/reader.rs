@@ -20,7 +20,7 @@ use super::summary_information;
 use crate::cfb::{CompoundFile, StreamReader};
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
-use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
+use crate::reader::{SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
 use crate::{
@@ -31,8 +31,6 @@ use crate::{
 /// The Style of an id that names no XF (spec §8.4).
 static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
 
-/// `dt` of [MS-XLS] 2.4.28 `BoundSheet8` for a worksheet or dialog sheet.
-const WORKSHEET_OR_DIALOG: u8 = 0x00;
 /// The `fDialog` bit of the first byte of [MS-XLS] 2.4.351 `WsBool`.
 const DIALOG: u8 = 0x10;
 /// The `hsState` bits of [MS-XLS] 2.4.28 `BoundSheet8` and its hidden and
@@ -133,13 +131,13 @@ struct BoundSheet {
     name: String,
     visibility: SheetVisibility,
     position: u64,
-    worksheet_or_dialog: bool,
+    /// `Worksheet` also for a dialog sheet; none for an unknown `dt`.
+    kind: Option<SheetKind>,
 }
 
 impl<R: Read + Seek> Reader<R> {
     /// Opens the xls Workbook in `source`: reads the Globals Substream, its
-    /// Sheets (also hidden ones, no chart or dialog sheet) and its date
-    /// system.
+    /// Sheets (also hidden ones, each with its kind) and its date system.
     ///
     /// # Errors
     ///
@@ -190,7 +188,7 @@ impl<R: Read + Seek> Reader<R> {
         dialogs.extend(
             bound
                 .iter()
-                .filter(|sheet| sheet.worksheet_or_dialog)
+                .filter(|sheet| sheet.kind == Some(SheetKind::Worksheet))
                 .map(|sheet| (sheet.position, false)),
         );
         dialogs.sort_unstable();
@@ -203,14 +201,18 @@ impl<R: Read + Seek> Reader<R> {
         let (mut sheets, mut sheets_charge) = (Vec::new(), Charge::default());
         let (mut positions, mut positions_charge) = (Vec::new(), Charge::default());
         for sheet in bound {
-            let dialog = dialogs.binary_search(&(sheet.position, true)).is_ok();
-            if !sheet.worksheet_or_dialog || dialog {
+            let Some(mut kind) = sheet.kind else {
                 budget.release(sheet.name.len());
                 continue;
+            };
+            if kind == SheetKind::Worksheet
+                && dialogs.binary_search(&(sheet.position, true)).is_ok()
+            {
+                kind = SheetKind::DialogSheet;
             }
             sheets_charge.push(
                 &mut sheets,
-                SheetInfo::new(sheet.name, sheet.visibility),
+                SheetInfo::of_kind(sheet.name, sheet.visibility, kind),
                 &mut budget,
             )?;
             positions_charge.push(&mut positions, sheet.position, &mut budget)?;
@@ -244,8 +246,8 @@ impl<R: Read + Seek> Reader<R> {
         })
     }
 
-    /// The Sheets of the Workbook in their order, also hidden ones, without
-    /// chart and dialog sheets (spec §9.0).
+    /// The Sheets of the Workbook in the order of the tabs, also hidden
+    /// ones, each with its kind (spec §6, §9.0).
     ///
     /// # Errors
     ///
@@ -282,6 +284,15 @@ impl<R: Read + Seek> Reader<R> {
     }
 
     fn open_sheet(&mut self, index: usize) -> Result<()> {
+        // Spec §6: a Sheet that is not a worksheet has no rows; its
+        // substream is not read.
+        if self
+            .sheets
+            .get(index)
+            .is_some_and(|sheet| sheet.kind() != SheetKind::Worksheet)
+        {
+            return Ok(());
+        }
         let name = self.sheets.get(index).map_or("", SheetInfo::name);
         let at = Location::default().with_sheet(name);
         let position = self.positions.get(index).copied().unwrap_or(u64::MAX);
@@ -407,7 +418,9 @@ impl<R: Read + Seek> Reader<R> {
         self.check_selected("merged_ranges")?;
         match &self.rows {
             Some(rows) if rows.is_done() => Ok(rows.merges()),
-            _ => Err(Error::merges_before_last_row()),
+            Some(_) => Err(Error::merges_before_last_row()),
+            // Spec §6: a Sheet that is not a worksheet has none.
+            None => Ok(&[]),
         }
     }
 
@@ -524,7 +537,17 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
                     name,
                     visibility,
                     position: u64::from(u32::from_le_bytes([head[0], head[1], head[2], head[3]])),
-                    worksheet_or_dialog: head[5] == WORKSHEET_OR_DIALOG,
+                    // [MS-XLS] 2.4.28: a dialog sheet has `dt` 0 too, and
+                    // only its WsBool tells (spec §9.2).
+                    kind: match head[5] {
+                        0 => Some(SheetKind::Worksheet),
+                        1 => Some(SheetKind::MacroSheet),
+                        2 => Some(SheetKind::Chartsheet),
+                        6 => Some(SheetKind::VbModule),
+                        // User decision (#738 9.2): another `dt` is skipped
+                        // in silence.
+                        _ => None,
+                    },
                 };
                 sheets_charge.push(&mut sheets, sheet, budget)?;
             }
@@ -1355,6 +1378,29 @@ mod tests {
         let short_ws_bool = book(&[], &[(kind::WS_BOOL, vec![0])]);
         let error = Reader::open(short_ws_bool, ReadOptions::default()).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt);
+    }
+
+    // Spec §9.2 (user decision, #738 9.2): a `BoundSheet8.dt` that
+    // [MS-XLS] 2.4.28 does not list is skipped in silence.
+    #[test]
+    fn an_unknown_dt_is_skipped() {
+        let bound_sheet = |dt: u8, name: u8| {
+            let mut data = 0_u32.to_le_bytes().to_vec();
+            data.extend([0, dt, 1, 0, name]);
+            (kind::BOUND_SHEET8, data)
+        };
+        let mut reader = Reader::open(
+            workbook(&[bound_sheet(3, b'U'), bound_sheet(2, b'C')]),
+            ReadOptions::default(),
+        )
+        .unwrap();
+        let sheets: Vec<_> = reader
+            .sheets()
+            .unwrap()
+            .iter()
+            .map(|sheet| (sheet.name().to_owned(), sheet.kind()))
+            .collect();
+        assert_eq!(sheets, [("C".to_owned(), SheetKind::Chartsheet)]);
     }
 
     /// The row `index` with `cells` as (column, Value), all in XF 15.

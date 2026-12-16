@@ -27,7 +27,7 @@ pub(crate) fn dump_reader<R: Read + Seek>(
     let sheets: Vec<_> = reader
         .sheets()?
         .iter()
-        .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
+        .map(|sheet| (sheet.name().to_owned(), sheet.visibility(), sheet.kind()))
         .collect();
     let p = reader.properties()?;
     line(format!("property title {:?}", p.title));
@@ -41,8 +41,13 @@ pub(crate) fn dump_reader<R: Read + Seek>(
     ));
     line(format!("property created {:?}", p.created));
     line(format!("property modified {:?}", p.modified));
-    for (at, (name, visibility)) in sheets.iter().enumerate() {
-        line(format!("sheet {at} {name} {visibility:?}"));
+    for (at, (name, visibility, kind)) in sheets.iter().enumerate() {
+        // The kind only when it is not a worksheet (spec §6).
+        if *kind == cellstream::SheetKind::Worksheet {
+            line(format!("sheet {at} {name} {visibility:?}"));
+        } else {
+            line(format!("sheet {at} {name} {visibility:?} {kind:?}"));
+        }
         reader.select_sheet(at)?;
         // A run of adjacent columns as wide is one line: some files give a
         // width to all 16,384 columns.
