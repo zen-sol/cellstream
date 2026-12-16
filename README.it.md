@@ -1,4 +1,9 @@
-# cellstream
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/cellstream-logo-dark.svg">
+    <img src="assets/cellstream-logo-light.svg" alt="cellstream" width="420">
+  </picture>
+</h1>
 
 [English](README.md)
 
