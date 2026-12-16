@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ralph import (  # noqa: E402
     five_hour_limit,
     lock,
+    merged_into_main,
     notification,
     phase_end,
     stop_kind,
@@ -77,10 +78,23 @@ for kind, tag in [
     ("fallita", "rotating_light"),
     ("max", "pause_button"),
     ("settimanale", "pause_button"),
+    ("merge", "white_check_mark"),
 ]:
     body = notification(kind, "t", None)
     assert body["tags"] == [tag], kind
     json.dumps(body, ensure_ascii=True).encode("ascii")
+assert notification("merge", "t", None, "PR #7 fusa su main")["message"] == "PR #7 fusa su main"
+# Only a merge into main during the session counts: not a PR closed unmerged,
+# merged before, or merged into another branch.
+since = "2026-12-16T01:00:00Z"
+pulls = [
+    {"number": 9, "base": {"ref": "main"}, "merged_at": "2026-12-16T01:20:00Z"},
+    {"number": 8, "base": {"ref": "main"}, "merged_at": None},
+    {"number": 7, "base": {"ref": "main"}, "merged_at": "2026-12-16T00:59:59Z"},
+    {"number": 6, "base": {"ref": "gruppo/8.18"}, "merged_at": "2026-12-16T01:10:00Z"},
+    {"number": 5, "base": {"ref": "main"}, "merged_at": "2026-12-16T01:00:00Z"},
+]
+assert merged_into_main(pulls, since) == [5, 9]
 # A phase end names the session that follows the check on Linux; with no
 # skill after it, it asks the user as before.
 review = "/mattpocock-skills:code-review Code review della Fase 9 (xlsx), issue #600, 9.9."
