@@ -19,7 +19,7 @@ use crate::le::u16_at;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
-use crate::style::{difference, rotation_field};
+use crate::style::{difference, rotation_field, with_neutrals};
 use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign};
 
 /// [MS-XLS] 2.5.127 `FillPattern`: the solid fill.
@@ -258,6 +258,7 @@ impl StyleRecords {
             }
             None => Style::default(),
         };
+        let default = with_neutrals(default, Some(VAlign::Bottom));
         // The Styles stay with the Reader: their charge is never given back.
         let mut charge = Charge::default();
         let mut stylesheet = Stylesheet {

@@ -22,10 +22,6 @@ input_file: crates/cellstream/tests/files/libreoffice/csv-probes.ods
 19!A11 - → Some("=FALSE()")
 19!A13 - → Some("=#N/A")
 19!A15 - → Some("=#VALUE!")
-[h_align]
-6!B1 - → Some(General)
-10!A1 - → Some(General)
-10!C1 - → Some(General)
 [number_format]
 18!A24 Some("#,##0\\ \"€\";[Red]\\-#,##0\\ \"€\"") → Some("#,##0\" €\";[Red]-#,##0\" €\"")
 18!A47 Some("mm-dd-yy") → Some("m/d/yyyy")
@@ -42,14 +38,6 @@ input_file: crates/cellstream/tests/files/libreoffice/csv-probes.ods
 [property]
 author Some("") → None
 last_modified_by Some("") → None
-[rotation]
-6!B1 - → Some(0)
-10!A1 - → Some(0)
-10!C1 - → Some(0)
-[shrink_to_fit]
-6!B1 - → Some(false)
-10!A1 - → Some(false)
-10!C1 - → Some(false)
 [value]
 3!A1 String("a ") → String("a")
 6!B1 String("b\r\nc,d\r\ne,f\r\n") → String("b\nc,d\ne,f\n")
@@ -70,10 +58,6 @@ last_modified_by Some("") → None
 18!A70 Error(Name) → Error(Other("#NOME?"))
 19!A13 Error(Na) → Error(Other("#N/D"))
 19!A15 Error(Value) → Error(Other("#VALORE!"))
-[vertical_text]
-6!B1 - → Some(false)
-10!A1 - → Some(false)
-10!C1 - → Some(false)
 [width]
 0!A:XFD - → 58
 1!A:XFD - → 58

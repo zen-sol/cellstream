@@ -215,7 +215,7 @@ final class SheetTest extends TestCase
 
     public function testACellGivesEachPropertyOfItsStyleAndNullForTheOthers(): void
     {
-        // Spec §5.3, §5.3.1, §7, §9.3.
+        // Spec §5.3, §5.3.1, §7, §9.3; `locked` true is the neutral value (Q12), so null.
         $path = self::ods(['content.xml' => self::table(
             '<table:table-row><table:table-cell table:style-name="ce1"/><table:table-cell table:style-name="ce2"/></table:table-row>',
             '<number:number-style style:name="N1" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0">'
@@ -245,7 +245,7 @@ final class SheetTest extends TestCase
             [
                 ['Arial', 14.0, true, true, Underline::Single, true, '#0000FF'], '#FFFF00',
                 [[BorderStyle::Thick, '#00FF00'], null, [BorderStyle::Thin, '#000000'], null],
-                HAlign::Center, VAlign::Top, true, true, 45, true, true, true, '0.00',
+                HAlign::Center, VAlign::Top, true, true, 45, true, null, true, '0.00',
             ],
             [[null, null, true, null, null, null, null], null, null, null, null, null, null, null, null, null, null, null],
         ], $described);

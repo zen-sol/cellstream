@@ -1515,6 +1515,22 @@ mod tests {
         assert_eq!(reader.date_kinds[0], None);
     }
 
+    // Spec §5.3 (Phase 9 grilling, Q12, #392): what cellXfs[0] does not
+    // say, here because it is unreadable, has its neutral value, and an
+    // explicit neutral value is absent.
+    #[test]
+    fn explicit_neutral_values_are_absent() {
+        let styles = format!(
+            "<fonts>{DEFAULT_FONT}</fonts>\
+             <cellXfs>\
+             <xf><alignment horizontal=\"x\" vertical=\"x\" textRotation=\"200\"/></xf>\
+             <xf><alignment horizontal=\"general\" vertical=\"bottom\" textRotation=\"0\"/></xf>\
+             </cellXfs>"
+        );
+        let reader = styled(Some(&styles), None).unwrap();
+        assert_eq!(style_of(&reader, 1), Style::default());
+    }
+
     fn font_colors(colors: &[&str], theme: Option<&str>, extra: &str) -> Vec<Option<Color>> {
         let mut fonts = String::from(DEFAULT_FONT);
         let mut xfs = String::from("<xf/>");
@@ -1659,13 +1675,14 @@ mod tests {
     // Spec §5.3 (user decision, #523 8.18 R19): `textRotation` decodes as
     // `trot` of xls: vertical text has no rotation, a value out of range
     // leaves both absent. Seen from a plain `xf` (rotation 0, not vertical)
-    // after a default `xf` with the value.
+    // after a default `xf` with the value, where an absent value is the
+    // neutral one (Q12): rotation 0, not vertical.
     #[test]
     fn text_rotation_reads_as_trot_of_xls() {
         for (value, expected) in [
-            ("255", (Some(0), Some(false))),
-            ("200", (Some(0), Some(false))),
-            ("-1", (Some(0), Some(false))),
+            ("255", (None, Some(false))),
+            ("200", (None, None)),
+            ("-1", (None, None)),
             ("135", (Some(0), None)),
         ] {
             let styles =

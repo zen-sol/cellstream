@@ -34,10 +34,6 @@ input_file: crates/cellstream/tests/files/excel/styles.ods
 [h_align]
 0!B32 Some(CenterContinuous) → Some(Left)
 0!B33 Some(Distributed) → Some(Left)
-[hidden]
-0!B46 - → Some(false)
-[locked]
-0!B47 - → Some(true)
 [number_format]
 0!B53 Some("#,##0.00\\ [$€-410]") → Some("#,##0.00 [$€-410]")
 0!B54 Some("[$-410]dddd\\ d\\ mmmm\\ yyyy") → Some("[$-410]dddd d mmmm yyyy")
