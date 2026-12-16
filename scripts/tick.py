@@ -2,10 +2,14 @@
 its handoff comment.
 
     python scripts/tick.py ISSUE SUBPART PR [HANDOFF]
+    python scripts/tick.py ISSUE SUBPART --commit SHA [HANDOFF]
     python scripts/tick.py 178 4.19 206 handoff.md
 
 Finds the one line `- [ ] **SUBPART ...` of the issue body, ticks it and
-appends ` ([PR #N](url))`; with HANDOFF, posts that file as a comment,
+appends ` ([PR #N](url))`, or with --commit the link to the commit: a box
+of a group of boxes is one commit on the branch of the group, which has
+one PR for the whole group (merged with --rebase, so the commit stays in
+the history). With HANDOFF, posts that file as a comment,
 which starts with `**SUBPART fatta**`. Fails without editing when the line
 is missing, already ticked or ambiguous, or when a comment of the issue
 already starts with `**SUBPART fatta**`: another session may have done it.
@@ -33,6 +37,10 @@ def done_mark(subpart):
     return f"**{subpart} fatta**"
 
 
+def commit_link(repo_url, sha):
+    return f" ([{sha[:7]}]({repo_url}/commit/{sha}))"
+
+
 def box_pattern(subpart):
     # A nested sub-part (4.26a, 7.16 R2) is indented under its parent, and
     # the line of 7.16 is not the line of its review fix 7.16 R2.
@@ -42,12 +50,13 @@ def box_pattern(subpart):
 
 
 def main(args):
-    if len(args) not in (3, 4):
+    commit = len(args) > 2 and args[2] == "--commit"
+    if len(args) - commit not in (3, 4):
         sys.exit(__doc__)
-    issue, subpart, pr = args[:3]
+    issue, subpart, pr = args[0], args[1], args[2 + commit]
     handoff = None
-    if len(args) == 4:
-        with open(args[3], encoding="utf8") as file:
+    if len(args) - commit == 4:
+        with open(args[-1], encoding="utf8") as file:
             handoff = file.read()
         if not handoff.startswith(done_mark(subpart)):
             sys.exit(f"tick: the handoff must start with {done_mark(subpart)}")
@@ -65,8 +74,17 @@ def main(args):
     line = found[0]
     if lines[0] == "x":
         sys.exit(f"tick: {subpart} is already ticked in #{issue}")
-    url = gh("pr", "view", pr, "--json", "url", "-q", ".url").strip()
-    ticked = line.group(0).replace("- [ ]", "- [x]", 1) + f" ([PR #{pr}]({url}))"
+    if commit:
+        sha = subprocess.run(
+            ["git", "rev-parse", "--verify", pr + "^{commit}"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        repo = gh("repo", "view", "--json", "url", "-q", ".url").strip()
+        link = commit_link(repo, sha)
+    else:
+        url = gh("pr", "view", pr, "--json", "url", "-q", ".url").strip()
+        link = f" ([PR #{pr}]({url}))"
+    ticked = line.group(0).replace("- [ ]", "- [x]", 1) + link
     body = body[: line.start()] + ticked + body[line.end() :]
     gh("issue", "edit", issue, "--body-file", "-", stdin=body)
     sys.stdout.reconfigure(encoding="utf8")

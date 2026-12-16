@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Squash-merge a PR once scripts/check has passed on its head, here on the
-# local machine, then return to an updated main.
+# local machine, then return to an updated main. The PR of a group of
+# boxes (branch `gruppo/N.M`, one commit per box) also passes
+# `scripts/check --linux` and is merged with --rebase, so that each box
+# keeps its commit and its entry in the CHANGELOG.
 #
 #   scripts/merge [PR]   default: the PR of the current branch
 #
@@ -44,9 +47,17 @@ elif ! scripts/check; then
   echo "merge: scripts/check did not pass; nothing merged" >&2
   exit 1
 fi
+how=--squash
+if [[ $branch == gruppo/* ]]; then
+  how=--rebase
+  if ! scripts/check --linux; then
+    echo "merge: scripts/check --linux did not pass; nothing merged" >&2
+    exit 1
+  fi
+fi
 
 # Its messages go to stderr: a failure shows why.
-gh pr merge $pr --squash --delete-branch >/dev/null
+gh pr merge $pr $how --delete-branch >/dev/null
 if [ "$(gh pr view $pr --json state -q .state)" != MERGED ]; then
   echo "merge: gh pr merge failed" >&2
   exit 1

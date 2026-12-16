@@ -4,7 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from status import handoffs, waiting  # noqa: E402
+from status import group, handoffs, waiting  # noqa: E402
 
 COMMENTS = [
     {"body": "**8.17h rivista**\n\nR59-R65", "createdAt": "1"},
@@ -29,4 +29,16 @@ Risposta: la prima
 
 assert waiting(QUESTIONS) == {"gruppo/8.18-r11"}
 assert waiting("") == set()
+BODY = """- [x] **8.17h Review**
+  - [x] **8.17h R59** fatta
+- [ ] **8.18 Chiusura**: code review
+  - [x] **8.18 R1** fatta
+  - [ ] **8.18 R25** proposta 0
+"""
+
+assert group("gruppo/8.18", BODY)
+assert not group("gruppo/8.17h", BODY)  # every box of the group is ticked
+assert not group("gruppo/8.1", BODY)
+assert not group("gruppo/8.18-r11", BODY)  # a side branch
+assert not group("8.18", BODY)
 print("ok")

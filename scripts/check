@@ -7,11 +7,12 @@
 # the build of the fuzz targets (scripts/fuzz build, in WSL).
 #
 #   scripts/check                  every check, in the order of the CI
-#   scripts/check test [ARGS...]   clippy as in the CI, then only
-#                                  `cargo test -q ARGS` (default
-#                                  `-p cellstream`), for the TDD loop:
-#                                  the pedantic lints show up while the
-#                                  code is written, not at the full check
+#   scripts/check test [ARGS...]   fmt and clippy as in the CI, then
+#                                  only `cargo test -q ARGS` (default
+#                                  `-p cellstream`), for the TDD loop
+#                                  and before the commit of a box of a
+#                                  group: the pedantic lints show up
+#                                  while the code is written
 #   scripts/check --linux          every check in WSL2, at the end of a phase
 #
 # Prints one line per passing step; on a failure, only the lines that
@@ -62,6 +63,10 @@ fi
 if [ "${1:-}" = test ]; then
   shift
   [ $# -eq 0 ] && set -- -p cellstream
+  if ! cargo fmt --all --check >/dev/null 2>&1; then
+    echo "FAIL fmt (cargo fmt --all)"
+    exit 1
+  fi
   if ! lints=$(cargo clippy -q "${rust[@]}" --all-targets --locked -- -D warnings 2>&1); then
     echo "FAIL clippy"
     grep -E "$relevant" <<<"$lints" | head -60
