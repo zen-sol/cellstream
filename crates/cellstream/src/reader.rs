@@ -313,6 +313,14 @@ impl<R> Reader<R> {
     }
 }
 
+/// Whether the Sheet at `index` of `sheets` has no rows because it is not a
+/// [`SheetKind::Worksheet`] (spec §6); `false` for an index out of bounds.
+pub(crate) fn without_rows(sheets: &[SheetInfo], index: usize) -> bool {
+    sheets
+        .get(index)
+        .is_some_and(|sheet| sheet.kind() != SheetKind::Worksheet)
+}
+
 /// The index of the Sheet that `selector` names among `sheets`: the exact
 /// name wins, then the first name equal regardless of case (spec §6).
 ///
