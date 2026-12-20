@@ -199,7 +199,7 @@ style 29 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), b
 cell 0 8 21 Empty None s29
 style 30 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("General_)") }
 cell 0 9 0 String("QU8654") None s30
-style 31 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 31 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 9 2 Date(Date { year: 2001, month: 3, day: 1 }) None s31
 style 32 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("General_)") }
 cell 0 9 4 String("WPS Energy") None s32
@@ -219,7 +219,7 @@ style 36 Style { font: Font { name: Some("Times New Roman"), size: None, bold: N
 cell 0 9 17 String("4/1-6/1") None s36
 cell 0 9 18 String("Index Flat") None s30
 cell 0 9 19 String("MICH_CG-GD") None s30
-style 37 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0 ;[Red](#,##0)") }
+style 37 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0_);[Red](#,##0)") }
 cell 0 9 20 Empty None s37
 cell 0 9 21 String("EMW") None s29
 style 38 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("General_)") }
@@ -292,4 +292,4 @@ cell 0 13 12 Number(21.4) Some("=N14/1000") s35
 cell 0 13 13 Number(21400.0) None s14
 cell 0 13 14 String("Pollan") None s30
 cell 0 13 15 String("NG-Price") None s39
-… 2526 more lines, 2452 Cells, sha256 b20faaf4ae3bfc177e556420394aa58b05438e5971383c971fb6ee874cd40070
+… 2526 more lines, 2452 Cells, sha256 d1b7c04fe88f2ca612139a2e4191a05fee12d2d56f31fa3f8dd3c7e933815a24

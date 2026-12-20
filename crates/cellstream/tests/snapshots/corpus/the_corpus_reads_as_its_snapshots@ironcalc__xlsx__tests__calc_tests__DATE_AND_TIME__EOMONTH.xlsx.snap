@@ -17,11 +17,11 @@ style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: N
 cell 0 0 0 String("date") None s0
 cell 0 0 1 String("months") None s0
 cell 0 0 2 String("EOMONTH") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 1 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
 style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 1 1 Number(7.0) None s2
-style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 1 2 Date(Date { year: 2023, month: 10, day: 31 }) Some("=EOMONTH(A2,B2)") s3
 cell 0 2 0 Date(Date { year: 2023, month: 3, day: 2 }) Some("=DATE(2023,3,2)") s1
 cell 0 2 1 Number(3.0) None s2
@@ -222,4 +222,4 @@ width 1 0 80
 width 1 1..=2 75
 width 1 3 275
 cell 1 0 0 String("date") None s0
-… 24 more lines, 23 Cells, sha256 b1d27390472650cc324bb986640271c6063da050ae211d26953da5f692ae8d13
+… 24 more lines, 23 Cells, sha256 e31c97d8740c9a582ab005c3b98662f1f9cb4ae6201d7393c0791ccf54c6fb1f

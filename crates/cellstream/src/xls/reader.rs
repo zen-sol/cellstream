@@ -1017,7 +1017,7 @@ mod tests {
         let expected = [
             "#,##0 \"EUR\"",
             "dd/mm/yyyy",
-            "mm-dd-yy",
+            "m/d/yyyy",
             "[h]:mm:ss",
             "0.00",
         ];
@@ -1062,7 +1062,7 @@ mod tests {
         let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
         assert_eq!(
             style_of(&reader, 16).number_format.as_deref(),
-            Some("mm-dd-yy")
+            Some("m/d/yyyy")
         );
     }
 

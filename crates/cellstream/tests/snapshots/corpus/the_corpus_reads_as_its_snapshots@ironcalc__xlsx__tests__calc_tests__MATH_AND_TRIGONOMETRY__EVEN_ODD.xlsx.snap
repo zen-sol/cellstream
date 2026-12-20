@@ -136,7 +136,7 @@ cell 0 31 0 String("16") None s1
 cell 0 31 1 Number(16.0) Some("=EVEN(A32)") s2
 cell 0 31 2 Number(17.0) Some("=ODD(A32)") s2
 cell 0 31 3 String("Numeric string") None s1
-style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 32 0 Date(Date { year: 2025, month: 7, day: 16 }) None s9
 cell 0 32 1 Number(45854.0) Some("=EVEN(A33)") s2
 cell 0 32 2 Number(45855.0) Some("=ODD(A33)") s2

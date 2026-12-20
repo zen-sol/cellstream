@@ -126,7 +126,7 @@ cell 0 1 5 String("Ancho") None s20
 cell 0 1 6 String("Circunferencia") None s20
 cell 0 1 7 String("Tipo de impregnación") None s20
 cell 0 1 8 String("Año de impregnación") None s20
-style 21 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 21 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 1 9 String("Fecha") None s21
 style 22 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-F400]h:mm:ss\\ AM/PM") }
 cell 0 1 10 String("Hora") None s22
@@ -189,7 +189,7 @@ cell 0 2 5 String("[m]") None s41
 cell 0 2 6 String("[cm]") None s41
 cell 0 2 7 Empty None s41
 cell 0 2 8 Empty None s41
-style 42 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 42 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 2 9 Empty None s42
 style 43 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 225, g: 239, b: 216 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-F400]h:mm:ss\\ AM/PM") }
 cell 0 2 10 Empty None s43
@@ -251,7 +251,7 @@ cell 0 3 5 Number(12.0) None s59
 cell 0 3 6 Number(55.0) None s59
 cell 0 3 7 String("Sales y madera dura") None s59
 cell 0 3 8 Number(1994.0) None s59
-style 62 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 62 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 3 9 DateTime(DateTime { date: Date { year: 2022, month: 3, day: 24 }, hour: 22, minute: 42, second: 24, microsecond: 382000 }) None s62
 style 63 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-F400]h:mm:ss\\ AM/PM") }
 cell 0 3 10 Duration(Duration { micros: 3857323344382000 }) None s63
@@ -303,7 +303,7 @@ cell 0 4 5 Number(12.0) None s71
 cell 0 4 6 Number(80.0) None s71
 cell 0 4 7 String("Sales y madera dura") None s71
 cell 0 4 8 Number(2000.0) None s71
-style 73 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 73 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 4 9 DateTime(DateTime { date: Date { year: 2023, month: 7, day: 20 }, hour: 10, minute: 38, second: 56, microsecond: 571000 }) None s73
 style 74 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$-F400]h:mm:ss\\ AM/PM") }
 cell 0 4 10 Duration(Duration { micros: 3899011136571000 }) None s74
@@ -333,4 +333,4 @@ cell 0 4 39 String("poste en buen estado") None s76
 style 77 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Medium, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 4 40 String("000082[02].jpg, 000082[00].jpg, 000082[01].jpg") None s77
 style 78 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Double, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-… 4049 more lines, 4027 Cells, sha256 91bb6d7df93e41b9b4ab825bb57d1253f37bc4347983789474c19a434e17ee9a
+… 4049 more lines, 4027 Cells, sha256 223a1b70764acdc2fb570d4c5c50fbe25e6cce74526adf1031b6fa8bbeb5cde1

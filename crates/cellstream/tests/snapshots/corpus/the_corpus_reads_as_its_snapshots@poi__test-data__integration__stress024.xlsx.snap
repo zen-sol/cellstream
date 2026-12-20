@@ -133,7 +133,7 @@ style 22 Style { font: Font { name: Some("Arial"), size: None, bold: Some(true),
 cell 0 7 2 Empty None s22
 style 23 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 112, g: 48, b: 160 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 7 3 Empty None s23
-style 24 Style { font: Font { name: Some("Arial"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 112, g: 48, b: 160 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 24 Style { font: Font { name: Some("Arial"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 112, g: 48, b: 160 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 7 4 Empty None s24
 style 25 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 112, g: 48, b: 160 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 7 5 Empty None s25
@@ -255,4 +255,4 @@ cell 0 34 8 Empty None s36
 cell 0 34 9 Empty None s36
 cell 0 34 10 Empty None s36
 cell 0 34 11 Empty None s36
-… 2404 more lines, 2248 Cells, sha256 e6b09075f3709d006a4f611e9f609ab88cdf9d84b1d8849cef2aed5ec1dc8975
+… 2404 more lines, 2248 Cells, sha256 73da35f98681c422a68e4f0ea0c94869b8f1d14b41303d3ff1465deff3923ace

@@ -53,7 +53,7 @@ cell 1 1 0 Empty None s0
 cell 1 1 1 Empty None s0
 cell 1 1 2 Empty None s0
 cell 1 2 0 Empty None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 1 58 0 Date(Date { year: 2007, month: 2, day: 7 }) Some("=TODAY()") s2
 cell 1 58 8 String("Attachment 4.1c") None s1
 cell 1 58 9 Empty None s1

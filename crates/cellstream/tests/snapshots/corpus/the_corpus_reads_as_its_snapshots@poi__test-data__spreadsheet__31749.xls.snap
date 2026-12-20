@@ -65,7 +65,7 @@ style 16 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: N
 cell 0 4 0 String("Residential Rent") None s16
 style 17 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 4 1 Empty None s17
-style 18 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0 ;(#,##0)") }
+style 18 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0_);(#,##0)") }
 cell 0 4 2 Error(Ref) None s18
 cell 0 4 3 Empty None s18
 cell 0 4 4 Empty None s18
@@ -76,7 +76,7 @@ cell 0 4 8 Empty None s15
 cell 0 4 9 Error(Ref) None s4
 cell 0 5 0 String("Concessions") None s16
 cell 0 5 1 Empty None s17
-style 19 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0 ;(#,##0)") }
+style 19 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0_);(#,##0)") }
 cell 0 5 2 Error(Ref) None s19
 cell 0 5 3 Empty None s18
 cell 0 5 4 Empty None s19
@@ -127,7 +127,7 @@ cell 0 9 8 Empty None s15
 cell 0 9 9 Error(Ref) None s4
 cell 0 10 0 String("Parking") None s16
 cell 0 10 1 Empty None s17
-style 20 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0 ;(#,##0)") }
+style 20 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0_);(#,##0)") }
 cell 0 10 2 Error(Ref) None s20
 cell 0 10 3 Empty None s19
 cell 0 10 4 Empty None s19
@@ -241,4 +241,4 @@ cell 0 21 1 Empty None s17
 cell 0 21 2 Error(Ref) None s19
 cell 0 21 3 Empty None s19
 cell 0 21 4 Empty None s19
-… 2088 more lines, 1845 Cells, sha256 1537448d03f06ca6f1d7a42c77d6706b4de0ae8914f4cb71fe15b2bb133aac7e
+… 2088 more lines, 1845 Cells, sha256 9abaa49ca774c5dc606db04599653a3e44bab62d1cdff30246d8bb55b47e7431

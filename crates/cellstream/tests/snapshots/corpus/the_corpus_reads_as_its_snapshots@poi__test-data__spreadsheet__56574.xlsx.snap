@@ -49,7 +49,7 @@ cell 2 14 0 Number(5.0) Some("=LEN(B15)") s0
 cell 2 14 1 String("AAAAA") None s0
 cell 2 14 2 Number(4.0) Some("=LEN(D15)") s0
 cell 2 14 3 String("BBBB") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 2 14 9 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
 cell 2 14 10 Date(Date { year: 2014, month: 5, day: 29 }) Some("=TODAY()") s1
 cell 2 15 0 Number(5.0) Some("=LEN(B16)") s0

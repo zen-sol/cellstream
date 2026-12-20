@@ -63,7 +63,7 @@ cell 0 22 0 Bool(false) Some("=NOT(3>2)") s0
 cell 0 23 0 Number(1.0) Some("=MOD(7,2)") s0
 cell 0 24 0 String("03.50") Some("=TEXT(\"3.5\",\"0#.#0\")") s0
 cell 0 25 0 Number(0.0023970012855822898) Some("=RAND()") s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 26 0 Date(Date { year: 2023, month: 2, day: 3 }) Some("=DATE(2023,2,3)") s1
 style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm AM/PM") }
 cell 0 27 0 Duration(Duration { micros: 22470000000 }) Some("=TIME(6,14,30)") s2
@@ -73,7 +73,7 @@ cell 0 30 0 Number(2023.0) Some("=YEAR(A27)") s0
 cell 0 31 0 Number(6.0) Some("=HOUR(A28)") s0
 cell 0 32 0 Number(14.0) Some("=MINUTE(A28)") s0
 cell 0 33 0 Number(30.0) Some("=SECOND(A28)") s0
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy h:mm") }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy h:mm") }
 cell 0 34 0 DateTime(DateTime { date: Date { year: 2023, month: 2, day: 2 }, hour: 12, minute: 33, second: 42, microsecond: 440000 }) Some("=NOW()") s3
 cell 0 35 0 Number(1.0) Some("=AREAS(A1:A8)") s0
 cell 0 36 0 Number(5.0) Some("=ROWS(A1:C5)") s0

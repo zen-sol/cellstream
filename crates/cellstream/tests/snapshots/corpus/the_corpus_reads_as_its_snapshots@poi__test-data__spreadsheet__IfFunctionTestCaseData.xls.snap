@@ -183,11 +183,11 @@ style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: N
 cell 1 45 4 String("test data") None s5
 cell 1 45 5 Empty None s5
 cell 1 45 6 Empty None s5
-style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 1 46 1 Date(Date { year: 2017, month: 7, day: 12 }) Some("=MAX(IF(F47:F51=F47,E47:E51))") s6
 cell 1 46 2 Date(Date { year: 2017, month: 7, day: 12 }) None s6
 cell 1 46 3 String("the last date POI was donated to") None s4
-style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 1 46 4 Date(Date { year: 2005, month: 1, day: 1 }) None s7
 style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 150, g: 150, b: 150 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 1 46 5 String("POI") None s8
@@ -234,4 +234,4 @@ cell 1 52 4 Empty None s7
 cell 1 52 5 Empty None s7
 cell 1 52 6 Empty None s7
 cell 1 53 1 Number(200.0) Some("=LARGE(IF(F47:F51=F47,G47:G51),2)") s0
-… 56 more lines, 52 Cells, sha256 3bf8357f40469e7833b439274565e2291e070f9266207bf6f5e8374aa729922d
+… 56 more lines, 52 Cells, sha256 edd93d95255c38a377ac218d6cd0e8ed01a9ab9b6c91b4d13ce361c4e142441b

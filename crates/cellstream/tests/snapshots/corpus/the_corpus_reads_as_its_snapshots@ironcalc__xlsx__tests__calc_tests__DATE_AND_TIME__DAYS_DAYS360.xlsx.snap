@@ -27,7 +27,7 @@ style 1 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), ita
 cell 0 0 7 String("DAYS360") None s1
 cell 0 0 8 String("METHOD") None s0
 cell 0 0 9 String("NOTES") None s0
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 1 0 Date(Date { year: 2025, month: 1, day: 10 }) Some("=DATE(2025,1,10)") s2
 cell 0 1 1 Date(Date { year: 2025, month: 1, day: 1 }) Some("=DATE(2025,1,1)") s2
 style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
@@ -166,7 +166,7 @@ cell 0 17 7 Number(29.0) Some("=DAYS360(DATE(2025,1,1),DATE(2025,1,31),I18)") s3
 cell 0 17 8 Number(1e-15) None s4
 cell 0 17 9 String("Argument is near-zero decimal") None s4
 cell 0 18 0 Date(Date { year: 2025, month: 1, day: 13 }) Some("=DATE(2025,1,13)") s2
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy h:mm") }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy h:mm") }
 cell 0 18 1 DateTime(DateTime { date: Date { year: 2025, month: 1, day: 10 }, hour: 16, minute: 30, second: 0, microsecond: 0 }) Some("=DATE(2025,1,10)+TIME(16,30,0)") s5
 cell 0 18 2 Number(3.0) Some("=DAYS(A19,B19)") s3
 cell 0 18 3 Number(3.0) Some("=DAYS360(B19,A19)") s3

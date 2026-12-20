@@ -32,7 +32,7 @@ fn checklist_files_read_back_from_excel() {
     };
     let styles = |lines: &mut [String]| {
         number_format(lines, 101, "mm-dd-yy", "mm\\-dd\\-yy");
-        number_format(lines, 102, "dd/mm/yyyy", "mm-dd-yy");
+        number_format(lines, 102, "dd/mm/yyyy", "m/d/yyyy");
     };
     let carriage_return = |lines: &mut [String]| {
         rewrite(

@@ -385,10 +385,10 @@ fn normalized(
         other => other.clone(),
     };
     // §5.1: without a Number Format a date takes ID 14, 22 or 46, which
-    // reads back with the strings of ECMA-376 §18.8.30 (§5.3.1).
+    // reads back with the strings Excel gives them (§5.3.1).
     let default_format = match value {
-        Owned::Date(_) => Some("mm-dd-yy"),
-        Owned::DateTime(_) => Some("m/d/yy h:mm"),
+        Owned::Date(_) => Some("m/d/yyyy"),
+        Owned::DateTime(_) => Some("m/d/yyyy h:mm"),
         Owned::Duration(_) => Some("[h]:mm:ss"),
         _ => None,
     };

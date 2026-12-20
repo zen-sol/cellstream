@@ -39,7 +39,7 @@ cell 0 5 0 String("David Bowie") None s0
 cell 0 5 1 String("musician") None s0
 cell 0 5 2 Number(69.0) Some("=DATEDIF(E6,F6,\"y\")") s0
 cell 0 5 3 Bool(true) None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 5 4 Date(Date { year: 1947, month: 1, day: 8 }) None s1
 cell 0 5 5 Date(Date { year: 2016, month: 1, day: 10 }) None s1
 cell 0 6 0 String("Carrie Fisher") None s0

@@ -21,7 +21,7 @@ cell 0 0 4 String("Сайт") None s0
 cell 0 0 5 String("Признаки, установленные Банком России") None s0
 cell 0 0 6 String("Деятельность прекращена") None s0
 cell 0 0 7 String("Дополнительно") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 1 0 Date(Date { year: 2021, month: 10, day: 29 }) None s1
 cell 0 1 1 String("Brokers Park LTD, Brokers Park, BrokersPark") None s0
 cell 0 1 4 String("brokerspark.com") None s0

@@ -20,7 +20,7 @@ cell 0 4 0 String("1/0/1900") Some("=TEXT(0, \"m/d/yyyy\")") s0
 cell 0 5 0 Number(31.0) Some("=EDATE(0,1)") s0
 cell 0 6 0 Number(31.0) Some("=EOMONTH(0,0)") s0
 cell 0 7 0 Number(1.0) Some("=DAYS360(0,1)") s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 8 0 Number(0.0) Some("=DATE(1900,1,0)") s1
 cell 0 9 0 Number(7.0) Some("=WEEKDAY(0)") s0
 style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmm-yy") }
