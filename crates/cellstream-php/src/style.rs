@@ -7,11 +7,15 @@
     non_snake_case,
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
 )]
+#![expect(
+    clippy::unused_self,
+    reason = "ext-php-rs calls a setter on the object, and these only throw"
+)]
 
 use crate::coerce::Coerced;
 use crate::enums::{BorderStyle, HAlign, Underline, VAlign};
 use crate::exception;
-use crate::values::{Bytes, Object, utf8};
+use crate::values::{Bytes, Object, Readonly, utf8};
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
@@ -256,66 +260,126 @@ impl Style {
     }
 
     #[php(getter)]
-    fn get_font(&self) -> Option<Object<Font>> {
-        self.font.clone()
+    fn get_font(&self) -> Readonly<Option<Object<Font>>> {
+        self.font.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_font(&mut self, _: Readonly<Option<Object<Font>>>) {
+        exception::readonly::<Self>("font");
     }
 
     /// The solid fill, `#RRGGBB`.
     #[php(getter)]
-    fn get_fill(&self) -> Option<Bytes> {
-        self.fill.clone()
+    fn get_fill(&self) -> Readonly<Option<Bytes>> {
+        self.fill.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_fill(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("fill");
     }
 
     #[php(getter)]
-    fn get_borders(&self) -> Option<Object<Borders>> {
-        self.borders.clone()
+    fn get_borders(&self) -> Readonly<Option<Object<Borders>>> {
+        self.borders.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_borders(&mut self, _: Readonly<Option<Object<Borders>>>) {
+        exception::readonly::<Self>("borders");
     }
 
     #[php(getter)]
-    fn get_h_align(&self) -> Option<HAlign> {
-        self.h_align
+    fn get_h_align(&self) -> Readonly<Option<HAlign>> {
+        self.h_align.into()
+    }
+
+    #[php(setter)]
+    fn set_h_align(&mut self, _: Readonly<Option<HAlign>>) {
+        exception::readonly::<Self>("hAlign");
     }
 
     #[php(getter)]
-    fn get_v_align(&self) -> Option<VAlign> {
-        self.v_align
+    fn get_v_align(&self) -> Readonly<Option<VAlign>> {
+        self.v_align.into()
+    }
+
+    #[php(setter)]
+    fn set_v_align(&mut self, _: Readonly<Option<VAlign>>) {
+        exception::readonly::<Self>("vAlign");
     }
 
     #[php(getter)]
-    fn get_wrap_text(&self) -> Option<bool> {
-        self.wrap_text
+    fn get_wrap_text(&self) -> Readonly<Option<bool>> {
+        self.wrap_text.into()
+    }
+
+    #[php(setter)]
+    fn set_wrap_text(&mut self, _: Readonly<Option<bool>>) {
+        exception::readonly::<Self>("wrapText");
     }
 
     #[php(getter)]
-    fn get_shrink_to_fit(&self) -> Option<bool> {
-        self.shrink_to_fit
+    fn get_shrink_to_fit(&self) -> Readonly<Option<bool>> {
+        self.shrink_to_fit.into()
+    }
+
+    #[php(setter)]
+    fn set_shrink_to_fit(&mut self, _: Readonly<Option<bool>>) {
+        exception::readonly::<Self>("shrinkToFit");
     }
 
     /// In degrees.
     #[php(getter)]
-    fn get_rotation(&self) -> Option<i64> {
-        self.rotation
+    fn get_rotation(&self) -> Readonly<Option<i64>> {
+        self.rotation.into()
+    }
+
+    #[php(setter)]
+    fn set_rotation(&mut self, _: Readonly<Option<i64>>) {
+        exception::readonly::<Self>("rotation");
     }
 
     #[php(getter)]
-    fn get_vertical_text(&self) -> Option<bool> {
-        self.vertical_text
+    fn get_vertical_text(&self) -> Readonly<Option<bool>> {
+        self.vertical_text.into()
+    }
+
+    #[php(setter)]
+    fn set_vertical_text(&mut self, _: Readonly<Option<bool>>) {
+        exception::readonly::<Self>("verticalText");
     }
 
     #[php(getter)]
-    fn get_locked(&self) -> Option<bool> {
-        self.locked
+    fn get_locked(&self) -> Readonly<Option<bool>> {
+        self.locked.into()
+    }
+
+    #[php(setter)]
+    fn set_locked(&mut self, _: Readonly<Option<bool>>) {
+        exception::readonly::<Self>("locked");
     }
 
     #[php(getter)]
-    fn get_hidden(&self) -> Option<bool> {
-        self.hidden
+    fn get_hidden(&self) -> Readonly<Option<bool>> {
+        self.hidden.into()
+    }
+
+    #[php(setter)]
+    fn set_hidden(&mut self, _: Readonly<Option<bool>>) {
+        exception::readonly::<Self>("hidden");
     }
 
     /// In the syntax of Excel.
     #[php(getter)]
-    fn get_number_format(&self) -> Option<Bytes> {
-        self.number_format.clone()
+    fn get_number_format(&self) -> Readonly<Option<Bytes>> {
+        self.number_format.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_number_format(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("numberFormat");
     }
 }
 
@@ -379,40 +443,75 @@ impl Font {
     }
 
     #[php(getter)]
-    fn get_name(&self) -> Option<Bytes> {
-        self.name.clone()
+    fn get_name(&self) -> Readonly<Option<Bytes>> {
+        self.name.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_name(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("name");
     }
 
     /// In points.
     #[php(getter)]
-    fn get_size(&self) -> Option<f64> {
-        self.size
+    fn get_size(&self) -> Readonly<Option<f64>> {
+        self.size.into()
+    }
+
+    #[php(setter)]
+    fn set_size(&mut self, _: Readonly<Option<f64>>) {
+        exception::readonly::<Self>("size");
     }
 
     #[php(getter)]
-    fn get_bold(&self) -> Option<bool> {
-        self.bold
+    fn get_bold(&self) -> Readonly<Option<bool>> {
+        self.bold.into()
+    }
+
+    #[php(setter)]
+    fn set_bold(&mut self, _: Readonly<Option<bool>>) {
+        exception::readonly::<Self>("bold");
     }
 
     #[php(getter)]
-    fn get_italic(&self) -> Option<bool> {
-        self.italic
+    fn get_italic(&self) -> Readonly<Option<bool>> {
+        self.italic.into()
+    }
+
+    #[php(setter)]
+    fn set_italic(&mut self, _: Readonly<Option<bool>>) {
+        exception::readonly::<Self>("italic");
     }
 
     #[php(getter)]
-    fn get_underline(&self) -> Option<Underline> {
-        self.underline
+    fn get_underline(&self) -> Readonly<Option<Underline>> {
+        self.underline.into()
+    }
+
+    #[php(setter)]
+    fn set_underline(&mut self, _: Readonly<Option<Underline>>) {
+        exception::readonly::<Self>("underline");
     }
 
     #[php(getter)]
-    fn get_strikethrough(&self) -> Option<bool> {
-        self.strikethrough
+    fn get_strikethrough(&self) -> Readonly<Option<bool>> {
+        self.strikethrough.into()
+    }
+
+    #[php(setter)]
+    fn set_strikethrough(&mut self, _: Readonly<Option<bool>>) {
+        exception::readonly::<Self>("strikethrough");
     }
 
     /// `#RRGGBB`.
     #[php(getter)]
-    fn get_color(&self) -> Option<Bytes> {
-        self.color.clone()
+    fn get_color(&self) -> Readonly<Option<Bytes>> {
+        self.color.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_color(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("color");
     }
 }
 
@@ -462,23 +561,43 @@ impl Borders {
     }
 
     #[php(getter)]
-    fn get_top(&self) -> Option<Object<Border>> {
-        self.top.clone()
+    fn get_top(&self) -> Readonly<Option<Object<Border>>> {
+        self.top.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_top(&mut self, _: Readonly<Option<Object<Border>>>) {
+        exception::readonly::<Self>("top");
     }
 
     #[php(getter)]
-    fn get_right(&self) -> Option<Object<Border>> {
-        self.right.clone()
+    fn get_right(&self) -> Readonly<Option<Object<Border>>> {
+        self.right.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_right(&mut self, _: Readonly<Option<Object<Border>>>) {
+        exception::readonly::<Self>("right");
     }
 
     #[php(getter)]
-    fn get_bottom(&self) -> Option<Object<Border>> {
-        self.bottom.clone()
+    fn get_bottom(&self) -> Readonly<Option<Object<Border>>> {
+        self.bottom.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_bottom(&mut self, _: Readonly<Option<Object<Border>>>) {
+        exception::readonly::<Self>("bottom");
     }
 
     #[php(getter)]
-    fn get_left(&self) -> Option<Object<Border>> {
-        self.left.clone()
+    fn get_left(&self) -> Readonly<Option<Object<Border>>> {
+        self.left.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_left(&mut self, _: Readonly<Option<Object<Border>>>) {
+        exception::readonly::<Self>("left");
     }
 }
 
@@ -509,13 +628,23 @@ impl Border {
     }
 
     #[php(getter)]
-    fn get_style(&self) -> BorderStyle {
-        self.style
+    fn get_style(&self) -> Readonly<BorderStyle> {
+        self.style.into()
+    }
+
+    #[php(setter)]
+    fn set_style(&mut self, _: Readonly<BorderStyle>) {
+        exception::readonly::<Self>("style");
     }
 
     /// `#RRGGBB`.
     #[php(getter)]
-    fn get_color(&self) -> Option<Bytes> {
-        self.color.clone()
+    fn get_color(&self) -> Readonly<Option<Bytes>> {
+        self.color.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_color(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("color");
     }
 }

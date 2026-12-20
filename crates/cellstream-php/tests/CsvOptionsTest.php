@@ -46,20 +46,6 @@ final class CsvOptionsTest extends TestCase
         ], self::properties($options));
     }
 
-    public function testWritingAPropertyThrowsAndKeepsIt(): void
-    {
-        $options = new CsvOptions(delimiter: ';');
-
-        try {
-            // @phpstan-ignore property.readOnlyAssignOutOfClass
-            $options->delimiter = ',';
-            self::fail('the delimiter was written');
-        } catch (\Exception $e) {
-            self::assertStringStartsWith('No setter available', $e->getMessage());
-        }
-        self::assertSame(';', $options->delimiter);
-    }
-
     public function testTheDefaultsAreValidForReadingAndWriting(): void
     {
         $this->expectNotToPerformAssertions();

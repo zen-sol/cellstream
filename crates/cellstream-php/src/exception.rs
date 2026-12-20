@@ -4,6 +4,7 @@
 use std::{io, ptr};
 
 use cellstream::{ErrorKind, Location};
+use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::{FromZval, IntoZval};
 use ext_php_rs::ffi;
 use ext_php_rs::flags::{ClassFlags, DataType};
@@ -154,6 +155,16 @@ impl<T> OrThrow<T> for io::Result<T> {
 /// PHP's `\ValueError`, for an argument PHP would refuse as well (§7.2).
 pub fn value_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::value_error())
+}
+
+/// Throws PHP's `\Error` for writing the `readonly` `property` of `C`, from
+/// its setter, whose return value ext-php-rs drops (§7.2, #468).
+pub fn readonly<C: RegisteredClass>(property: &str) {
+    let message = format!(
+        "Cannot modify readonly property {}::${property}",
+        C::CLASS_NAME
+    );
+    PhpException::new(message, 0, ce::error()).throw();
 }
 
 /// PHP's `\TypeError`, for a type the API does not take (§7.2).
