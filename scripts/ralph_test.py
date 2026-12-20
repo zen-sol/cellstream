@@ -84,6 +84,15 @@ for kind, tag in [
     assert body["tags"] == [tag], kind
     json.dumps(body, ensure_ascii=True).encode("ascii")
 assert notification("merge", "t", None, "PR #7 fusa su main")["message"] == "PR #7 fusa su main"
+# The last usage seen is a line of every notification; none seen, no line.
+assert (
+    notification("merge", "t", None, "PR #7 fusa su main", info(0.42, 0.07))["message"]
+    == "PR #7 fusa su main\nUso: sessione 42%, settimana 7%"
+)
+assert notification("pausa", "t", None, None, {})["message"] == (
+    "Il ciclo è in pausa fino al reset della sessione"
+)
+assert notification("pausa", "t", None)["tags"] == ["hourglass_flowing_sand"]
 # Only a merge into main during the session counts: not a PR closed unmerged,
 # merged before, or merged into another branch.
 since = "2026-12-16T01:00:00Z"
