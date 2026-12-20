@@ -20,7 +20,7 @@ use super::summary_information;
 use crate::cfb::{CompoundFile, StreamReader};
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
-use crate::reader::{SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
+use crate::reader::{self, SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
 use crate::{
@@ -286,11 +286,7 @@ impl<R: Read + Seek> Reader<R> {
     fn open_sheet(&mut self, index: usize) -> Result<()> {
         // Spec §6: a Sheet that is not a worksheet has no rows; its
         // substream is not read.
-        if self
-            .sheets
-            .get(index)
-            .is_some_and(|sheet| sheet.kind() != SheetKind::Worksheet)
-        {
+        if reader::without_rows(&self.sheets, index) {
             return Ok(());
         }
         let name = self.sheets.get(index).map_or("", SheetInfo::name);

@@ -21,7 +21,7 @@ use super::xstring::decode_xstring;
 use super::{corrupt, flag};
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
-use crate::reader::{SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
+use crate::reader::{self, SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
 use crate::xml_reader::{XmlEvent, XmlReader};
@@ -271,11 +271,7 @@ impl<R: Read + Seek> Reader<R> {
     fn open_sheet(&mut self, index: usize) -> Result<()> {
         // Spec §6: a Sheet that is not a worksheet has no rows; its part is
         // not read.
-        if self
-            .sheets
-            .get(index)
-            .is_some_and(|sheet| sheet.kind() != SheetKind::Worksheet)
-        {
+        if reader::without_rows(&self.sheets, index) {
             if let Some(mut previous) = self.sheet.take() {
                 previous.release(&mut self.budget);
             }
