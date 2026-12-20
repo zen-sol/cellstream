@@ -44,10 +44,13 @@ pub(super) const DIALOGSHEET_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/dialogsheet";
 /// The relationship to an Excel 4 macro sheet part, as Excel writes it in
 /// an xlsm (tests/files/excel/README.md, "Ordine e tipo delle schede").
+/// No spec in `.specs/` ([ECMA-376-1], [MS-XLSX], [MS-OI29500]) defines
+/// this relationship or [`INTL_MACROSHEET_REL`]: both come from files.
 pub(super) const MACROSHEET_REL: &str =
     "http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet";
 /// The relationship to an international macro sheet part
-/// (`corpus/files/calamine/tests/macro_sheets.xlsm`, `dt` 1 in its xls).
+/// (`corpus/files/calamine/tests/macro_sheets.xlsm`, `dt` 1 in its xls);
+/// not in any spec of `.specs/`, like [`MACROSHEET_REL`].
 pub(super) const INTL_MACROSHEET_REL: &str =
     "http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet";
 /// The relationship to the Core Properties part ([ECMA-376-2] §8.2,
