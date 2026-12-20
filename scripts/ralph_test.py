@@ -13,6 +13,7 @@ from ralph import (  # noqa: E402
     merged_into_main,
     notification,
     phase_end,
+    status_lines,
     stop_kind,
     wait_until,
     weekly_full,
@@ -112,4 +113,17 @@ assert phase_end(f"STOP fine fase:   {review}\n") == review
 assert phase_end("STOP fine fase: i prompt di docs/chiusura.md") is None
 assert phase_end(f"STOP retro: {review}") is None
 assert phase_end(review) is None
+# --status: the last `ralph:` line of the log and the first line of next.md.
+log = "ralph: session 1 of 5: #738 9.1\nsome output\nralph: usage five_hour 91%, waiting until 19:01\n"
+assert status_lines(True, log, "/x:tdd #738 9.2. ctx\nmore\n", "five_hour 91%") == [
+    "loop: running",
+    "last: ralph: usage five_hour 91%, waiting until 19:01",
+    "next: /x:tdd #738 9.2. ctx",
+    "usage: five_hour 91%",
+]
+assert status_lines(False, "", "", "")[:3] == [
+    "loop: not running",
+    "last: (no ralph: line in .ralph/ralph.log)",
+    "next: (no .ralph/next.md)",
+]
 print("ok")

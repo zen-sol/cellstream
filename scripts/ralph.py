@@ -3,6 +3,7 @@ as a person would with /clear and the prompt the last session gave.
 
     python scripts/ralph.py [--max N] [--limit 0.9] [--detach]
     python scripts/ralph.py --quota
+    python scripts/ralph.py --status
 
 Each session reads its prompt from .ralph/next.md and, by the rules of
 scripts/ralph-prompt.md, writes there the prompt of the next one, or a line
@@ -347,6 +348,19 @@ def stop(kind, message):
     sys.exit(message)
 
 
+def status_lines(running, log, next_prompt, quota):
+    """The answer of --status: whether a loop runs, its last `ralph:` line
+    (the session or the wait), the first line of the next prompt, the usage."""
+    last = next((line for line in reversed(log.splitlines()) if line.startswith("ralph:")), None)
+    first = next_prompt.strip().splitlines()[0] if next_prompt.strip() else None
+    return [
+        "loop: running" if running else "loop: not running",
+        f"last: {last or '(no ralph: line in .ralph/ralph.log)'}",
+        f"next: {first or '(no .ralph/next.md)'}",
+        f"usage: {quota}",
+    ]
+
+
 def detach():
     """Starts this loop again, without --detach, as a process of its own."""
     args = [sys.executable, *(arg for arg in sys.argv if arg != "--detach")]
@@ -368,6 +382,7 @@ def main():
     parser.add_argument("--limit", type=float, default=0.9, help="usage that waits")
     parser.add_argument("--quota", action="store_true", help="print the usage and exit")
     parser.add_argument("--detach", action="store_true", help="run as a process of its own")
+    parser.add_argument("--status", action="store_true", help="print the loop's state and exit")
     args = parser.parse_args()
     # -I ignores PYTHONUTF8: on Windows a "→" in a prompt would stop the loop in cp1252
     sys.stdout.reconfigure(encoding="utf-8")
@@ -375,6 +390,19 @@ def main():
     STATE.mkdir(exist_ok=True)
     if args.quota:
         print(describe(usage()))
+        return
+    if args.status:
+        free = lock(LOCK)
+        if free is not None:
+            free.close()
+
+        def read(path):
+            return path.read_text(encoding="utf8", errors="replace") if path.exists() else ""
+
+        lines = status_lines(
+            free is None, read(STATE / "ralph.log"), read(NEXT), describe(usage())
+        )
+        print("\n".join(lines))
         return
     held = lock(LOCK)
     if held is None:

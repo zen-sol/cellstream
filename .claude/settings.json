@@ -2,6 +2,11 @@
   "env": {
     "PYTHONUTF8": "1"
   },
+  "permissions": {
+    "allow": [
+      "Bash(git push origin --delete domanda/*)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {

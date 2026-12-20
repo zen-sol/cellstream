@@ -18,8 +18,9 @@ per_command=(
   # sed -i / --in-place at the start of a command (not in prose, such as
   # a commit message), with a .rs file as the last argument (a .rs named
   # in the expression of a sed on a .md is fine): the .rs, maybe quoted,
-  # then the end of the command or of the JSON string
-  '^\s*sed\s+(-[A-Za-z.]+\s+)*(-[A-Za-z]*i\b|-i\.[A-Za-z]+|--in-place).*\.rs\b(\\"|'"'"')?\s*("|$)'
+  # then the redirections the split on `&` leaves (`2>&1` becomes `2>`,
+  # phase 9), then the end of the command or of the JSON string
+  '^\s*sed\s+(-[A-Za-z.]+\s+)*(-[A-Za-z]*i\b|-i\.[A-Za-z]+|--in-place).*\.rs\b(\\"|'"'"')?(\s+[0-9]*>\S*)*\s*("|$)'
   # perl -i, the same
   '^\s*perl\s+(-[A-Za-z]+\s+)*-[A-Za-z]*i.*\.rs\b'
   # shell or PowerShell output to a .rs file
