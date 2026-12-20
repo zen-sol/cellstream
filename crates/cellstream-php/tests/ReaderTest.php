@@ -196,6 +196,14 @@ final class ReaderTest extends TestCase
         self::assertSame(['first', 0], [$sheet->name, $sheet->index]);
     }
 
+    public function testTheFirstSheetIsAtIndex0WhateverItsKind(): void
+    {
+        // Spec §7.2 (#738 9.9 R8): index 0, not the first Worksheet.
+        $sheet = Reader::open(self::fixture('excel/sheet-kinds.xlsx'))->firstSheet();
+
+        self::assertSame(['work1', 0, SheetKind::Worksheet], [$sheet->name, $sheet->index, $sheet->kind]);
+    }
+
     public function testSheetsComeInTheirOrderKeyedByIndex(): void
     {
         // Spec §7: hidden and very hidden too.
