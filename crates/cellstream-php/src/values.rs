@@ -66,7 +66,7 @@ impl Cell {
     }
 
     /// Gives a Cell read its Style.
-    pub fn give_style(&mut self, style: Object<Style>) {
+    pub fn set_read_style(&mut self, style: Object<Style>) {
         self.style = Some(style);
     }
 }
