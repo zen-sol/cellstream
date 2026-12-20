@@ -30,7 +30,8 @@ One loop at a time: a second one exits while .ralph/ralph.lock is locked.
 2 hours. When the loop stops, and after a session for each PR it merged
 into main, it notifies through ntfy.sh the topic in the environment
 variable NTFY_TOPIC (none: no notification), with a button to the URL in
-RALPH_SESSION_URL; the text says only why it stopped, or the PR number.
+RALPH_SESSION_URL; the text says only why it stopped, or the PR number,
+and the last usage seen. A wait for the 5-hour window notifies too.
 """
 
 import argparse
@@ -53,6 +54,8 @@ RULES = ROOT / "scripts" / "ralph-prompt.md"
 LOCK = STATE / "ralph.lock"
 QUESTIONS = STATE / "domande.md"
 WINDOWS = ("five_hour", "seven_day")
+# The last `rate_limit_info` seen, from the probe or a session, for the notifications.
+LAST_USAGE = {}
 # Why the loop stopped: the ntfy tag and the text, with no name of the project.
 EVENTS = {
     "domanda": ("question", "Il ciclo si è fermato: serve una risposta"),
@@ -63,6 +66,7 @@ EVENTS = {
     "max": ("pause_button", "Il ciclo ha fatto tutte le sessioni di --max"),
     "settimanale": ("pause_button", "Il ciclo si è fermato: la quota settimanale è al limite"),
     "merge": ("white_check_mark", "Una PR è stata fusa su main"),
+    "pausa": ("hourglass_flowing_sand", "Il ciclo è in pausa fino al reset della sessione"),
 }
 
 
@@ -156,11 +160,22 @@ def linux_check():
     return True
 
 
-def notification(kind, topic, url, message=None):
+def usage_text(info):
+    """The usage of `info`, a `rate_limit_info`, as the notification says it."""
+    windows = info.get("unifiedWindows") or {}
+    names = {"five_hour": "sessione", "seven_day": "settimana"}
+    return ", ".join(
+        f"{names[name]} {windows[name]['utilization']:.0%}" for name in WINDOWS if name in windows
+    )
+
+
+def notification(kind, topic, url, message=None, usage=None):
     """The JSON body of the ntfy.sh message for the event `kind`; `message`
-    replaces its text."""
+    replaces its text, and `usage`, a `rate_limit_info`, adds a line."""
     tag, text = EVENTS[kind]
     message = message or text
+    if usage and usage_text(usage):
+        message += f"\nUso: {usage_text(usage)}"
     body = {
         "topic": topic,
         "title": "Ciclo automatico",
@@ -178,7 +193,7 @@ def notify(kind, message=None):
     topic = os.environ.get("NTFY_TOPIC")
     if not topic:
         return
-    body = notification(kind, topic, os.environ.get("RALPH_SESSION_URL"), message)
+    body = notification(kind, topic, os.environ.get("RALPH_SESSION_URL"), message, LAST_USAGE)
     request = urllib.request.Request(
         "https://ntfy.sh/",
         data=json.dumps(body, ensure_ascii=True).encode("ascii"),
@@ -233,6 +248,7 @@ def usage():
     ]
     if not infos:
         sys.exit(f"ralph: no rate_limit_event from the probe\n{run.stderr[-2000:]}")
+    LAST_USAGE.update(infos[-1])
     return infos[-1]
 
 
@@ -259,6 +275,7 @@ def wait_for_quota(limit, five_hour):
         resume = until + 60
         at = datetime.datetime.fromtimestamp(resume).strftime("%a %H:%M")
         print(f"ralph: usage {describe(info)}, waiting until {at}", flush=True)
+        notify("pausa", f"Il ciclo è in pausa fino a {at}")
         time.sleep(max(resume - time.time(), 60))
 
 
@@ -309,6 +326,7 @@ def show(event, ok):
                 detail = content["input"].get("description") or ""
                 print(f"  [{content['name']}] {detail}", flush=True)
     elif kind == "rate_limit_event":
+        LAST_USAGE.update(event["rate_limit_info"])
         print(f"ralph: usage {describe(event['rate_limit_info'])}", flush=True)
     elif kind == "result":
         ok = event.get("subtype") == "success" and not event.get("is_error")
