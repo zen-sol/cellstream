@@ -6,13 +6,15 @@ I passi alla fine di un grilling e alla fine di una fase di [§15](spec/v1/15-or
 
 Alla fine di ogni sessione di grilling, gli spunti di miglioria o di indagine emersi ma non adottati si registrano come issue con l'etichetta `futuro` (formato: `## Contesto`, link al ticket d'origine, riga 'Escluso dalla v1'), con una riga in Out of scope della mappa (issue #1).
 
+Dopo la sotto-parte della spec (N.0), e dopo quella delle fixture se c'è, una sessione di **pre-volo** legge le caselle N.1… come il pre-volo della review (passo 3 qui sotto): raccoglie ogni scelta non scritta, prova i fatti che costano poco (il dump di una fixture appena salvata, `scripts/php` contro una classe PHP, LibreOffice headless) e mette tutte le domande in un solo `STOP domanda:` (decisione dell'utente, retrospettiva della Fase 9). Il prompt è quello del pre-volo, con le caselle N.1–N.K.
+
 ## Alla fine di una fase
 
 Alla fine di ogni fase di §15, prima di iniziare la successiva, si fanno quattro passi, in quest'ordine:
 
 1. **Controllo su Linux**: `scripts/check --linux` su `main` aggiornato, in Ubuntu sotto WSL2 (le PR si controllano solo su Windows). Un errore che c'è solo su Linux si corregge in una PR dedicata, come un bug della review.
 2. **Code review**: la skill `mattpocock-skills:code-review` sull'intervallo di commit della fase, escluse fixture e documenti. Nell'asse Standards si correggono tutti i punti, smell compresi, non solo i bug (decisione dell'utente, [#296](https://github.com/zen-sol/cellstream/issues/296)). Nell'asse Spec, ogni comportamento del codice che la spec non descrive è un punto per l'utente. I bug si correggono in una PR dedicata; i punti discutibili sono domande per l'utente; le idee non adottate diventano issue `futuro`. Le correzioni vanno nel corpo dell'issue di tracciamento, una casella annidata sotto N.M per PR, con i punti nominati per funzione e tipo (`modulo::funzione`, `Tipo::metodo`), la riga al massimo come aiuto (`:62`), e i test attesi: `  - [ ] **N.M R1** …`. Le correzioni sono un gruppo di caselle: un commit ciascuna sul branch `gruppo/N.M` e una sola PR alla fine ([AGENTS.md](../AGENTS.md)). `scripts/tick.py ISSUE "N.M R1" --commit SHA FILE` la spunta, con un passaggio che comincia con `**N.M R1 fatta**`, e N.M si spunta col numero della PR dopo l'ultima. Così il prompt di una correzione è solo `#<issue> N.M R1`.
-3. **Pre-volo**: fra la review e le correzioni, una sessione legge le caselle aperte e raccoglie ogni scelta che non è scritta per intero: un nome, opzioni fra cui la casella non sceglie, un fatto che si verifica con l'oracolo. Un fatto lo prova dove costa poco (LibreOffice headless, `make-fixtures.ps1`, un test in WSL) e scrive nella domanda cosa ha visto. Non corregge nulla: finisce con tutte le domande insieme, nel ciclo automatico in `.ralph/domande.md` e uno solo `STOP domanda:`. Le risposte entrano nelle caselle come "Decisione dell'utente (N.M, K)" prima delle correzioni, così nessuna correzione si ferma su una scelta prevedibile.
+3. **Pre-volo**: fra la review e le correzioni, una sessione legge le caselle aperte e raccoglie ogni scelta che non è scritta per intero: un nome, opzioni fra cui la casella non sceglie, un fatto che si verifica con l'oracolo. Un fatto lo prova dove costa poco (LibreOffice headless, `make-fixtures.ps1`, un test in WSL) e scrive nella domanda cosa ha visto. Non corregge nulla: finisce con tutte le domande insieme, nel ciclo automatico in `.ralph/domande.md` e uno solo `STOP domanda:`. Le risposte entrano nelle caselle come "Decisione dell'utente (N.M, K)" prima delle correzioni, così nessuna correzione si ferma su una scelta prevedibile. Lo stesso pre-volo si fa dopo un grilling, sulle caselle N.1… (sopra).
 4. **Retrospettiva**: dopo le correzioni della review, la skill `mattpocock-skills:retro` sulle sessioni che hanno sviluppato la fase, cioè i log `.jsonl` di Claude Code di questo progetto (in `~/.claude/projects/`) che citano l'issue di tracciamento della fase. La skill la lancia l'utente con `/mattpocock-skills:retro`, o il ciclo automatico come prompt di una sessione nuova: l'agente non può invocarla. Le proposte vanno all'utente; quelle adottate vanno in una sola PR da `main`, fusa con `scripts/merge` (decisione dell'utente nelle retrospettive delle fasi 5 e 6), e le altre diventano issue `futuro`.
 
 Nel ciclo automatico questi passi non aspettano l'utente: l'ultima casella della fase scrive `STOP fine fase: ` seguito dal prompt della code review, e `scripts/ralph.py` aggiorna `main`, fa il passo 1 e lancia la review; la review passa al pre-volo, che finisce con le domande; dopo l'ultima correzione, un altro `STOP fine fase: ` col prompt della retrospettiva rifà il passo 1 e lancia il passo 4, che finisce con `STOP retro: ` e le proposte per l'utente. Le regole stanno in [scripts/ralph-prompt.md](../scripts/ralph-prompt.md), i prompt solo qui sotto.
@@ -34,7 +36,7 @@ Prima scripts/check --linux su main aggiornato (nel ciclo automatico l'ha già f
 Alla fine proponi la divisione delle correzioni in PR da main, poi scrivile come caselle N.M R1, N.M R2, … nel corpo di #<issue>, e poni le domande sulla spec una alla volta.
 ```
 
-Pre-volo, un solo blocco perché non ha una skill:
+Pre-volo, un solo blocco perché non ha una skill (dopo un grilling: "caselle N.1–N.K" e il prompt della prima, #<issue> N.1):
 
 ```
 Pre-volo della Fase N (<formato>), issue di tracciamento #<issue>, caselle N.M R1–N.M R<ultima>, come in docs/chiusura.md (passo 3).
@@ -52,5 +54,5 @@ Retrospettiva della Fase N (<formato>), issue di tracciamento #<issue>, sotto-pa
 Intervallo: <commit dopo la retro precedente>..<ultimo commit>, cioè le PR #<prima>–#<ultima>.
 Sessioni: i log .jsonl di questo progetto in ~/.claude/projects/ dal <data> al <data> che citano #<issue>: il grilling #<grilling>, le sotto-parti, la code review e le sue correzioni.
 Stesso formato della retro precedente (PR #<retro precedente>): cosa ha funzionato, cosa no, e le modifiche ad AGENTS.md, CONTRIBUTING.md, skill e script in una PR da main fusa con scripts/merge.
-Alla fine: spunta N.M con scripts/tick.py e il commento di passaggio, chiudi #<issue>, aggiorna la memoria e indica la fase successiva.
+Alla fine: spunta N.M con scripts/tick.py e il commento di passaggio, chiudi #<issue>, chiudi con il link alla PR le issue della milestone fatte nella fase e sposta le altre nella milestone giusta, aggiorna la memoria e indica la fase successiva.
 ```

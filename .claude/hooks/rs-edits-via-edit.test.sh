@@ -36,7 +36,14 @@ expect block "sed -i 's/a/b/' src/x.rs src/y.rs"
 # Phase 6 (#357): a generator goes through scripts/generate.py.
 expect block "python -I scripts/lcid_table.py .specs/MS-LCID.txt > crates/cellstream/src/number_format/lcids.rs"
 
+# Phase 9 (#738): a redirection after the .rs, split on `&`.
+expect block "sed -i 's/a/b/' crates/cellstream/src/xlsx/reader.rs 2>&1; cargo fmt"
+expect block "sed -i 's/a/b/' crates/cellstream/src/xls/reader.rs 2>&1"
+expect block "sed -i 's/a/b/' src/x.rs 2>/dev/null"
+expect block "perl -pi -e 's/a/b/' src/x.rs 2>&1"
+
 expect allow "cargo test -q"
+expect allow "sed -n 1,10p a.rs 2>&1"
 expect allow "sed -n 1,20p src/x.rs"
 expect allow "sed -i 's/^a = \"1\"\$/b/' Cargo.toml && grep -n x tests/budget.rs"
 expect allow "sed -i 's/x/y/' \"\$TMP/b178.md\"; grep foo src/a.rs"
