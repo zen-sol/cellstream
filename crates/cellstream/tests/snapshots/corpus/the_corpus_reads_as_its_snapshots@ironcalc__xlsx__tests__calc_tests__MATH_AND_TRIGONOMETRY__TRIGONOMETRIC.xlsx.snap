@@ -149,7 +149,7 @@ cell 0 27 1 Error(Value) Some("=SIN(A28)") s3
 cell 0 27 2 Error(Value) Some("=COS(A28)") s3
 cell 0 27 3 Error(Value) Some("=TAN(A28)") s3
 cell 0 27 4 String("Non-numeric string") None s2
-style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 28 0 Error(Div0) Some("=1/0") s7
 cell 0 28 1 Error(Div0) Some("=SIN(A29)") s3
 cell 0 28 2 Error(Div0) Some("=COS(A29)") s3

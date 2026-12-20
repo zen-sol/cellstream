@@ -97,7 +97,7 @@ cell 0 7 8 Empty None s3
 cell 0 7 9 Empty None s3
 cell 0 7 10 Empty None s3
 cell 0 8 1 String("Published:") None s0
-style 12 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 12 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 8 2 String("12th January 2023") None s12
 style 13 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
 cell 0 8 6 Empty None s13

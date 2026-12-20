@@ -45,7 +45,7 @@ cell 0 1 10 Empty None s0
 cell 0 1 11 Empty None s0
 cell 0 1 12 Empty None s0
 cell 0 1 13 Empty None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 2 1 Empty None s1
 cell 0 2 2 Empty None s0
 cell 0 2 3 Empty None s0
@@ -194,7 +194,7 @@ cell 0 25 9 Empty None s0
 cell 0 25 11 Empty None s0
 cell 0 25 12 Empty None s0
 cell 0 25 13 Empty None s0
-style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 26 1 Empty None s8
 cell 0 26 7 Empty None s0
 cell 0 26 11 Empty None s0

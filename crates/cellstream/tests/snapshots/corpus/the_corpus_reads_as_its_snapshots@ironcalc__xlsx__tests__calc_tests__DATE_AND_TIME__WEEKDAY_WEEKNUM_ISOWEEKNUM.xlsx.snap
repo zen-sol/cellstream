@@ -32,7 +32,7 @@ cell 0 0 14 Error(Div0) Some("=1/0") s0
 cell 0 0 15 Error(Na) Some("=NA()") s0
 cell 0 0 16 Bool(true) None s0
 cell 0 0 17 Number(1.999) None s0
-style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 1 0 Date(Date { year: 2026, month: 1, day: 1 }) Some("=DATE(2026,1,1)") s1
 style 2 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 1 1 Number(5.0) Some("=WEEKDAY($A2,B$1)") s2
@@ -191,7 +191,7 @@ cell 0 8 16 Error(Value) Some("=WEEKDAY($A9,Q$1)") s2
 cell 0 8 17 Error(Value) Some("=WEEKDAY($A9,R$1)") s2
 cell 0 8 18 Error(Value) Some("=WEEKDAY($A9)") s2
 cell 0 8 19 String("Above high bound") None s0
-style 3 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy h:mm") }
+style 3 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy h:mm") }
 cell 0 9 0 DateTime(DateTime { date: Date { year: 2025, month: 1, day: 10 }, hour: 16, minute: 30, second: 0, microsecond: 0 }) None s3
 cell 0 9 1 Number(6.0) Some("=WEEKDAY($A10,B$1)") s2
 cell 0 9 2 Number(5.0) Some("=WEEKDAY($A10,C$1)") s2

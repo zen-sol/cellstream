@@ -1502,7 +1502,7 @@ mod tests {
         expected[6].locked = Some(false);
         expected[6].hidden = Some(true);
         expected[8].number_format = Some("0.0%".into());
-        expected[9].number_format = Some("mm-dd-yy".into());
+        expected[9].number_format = Some("m/d/yyyy".into());
         for (index, style) in expected.iter().enumerate() {
             let index = u32::try_from(index).unwrap();
             assert_eq!(&style_of(&reader, index), style, "cellXfs[{index}]");

@@ -1401,11 +1401,11 @@ mod tests {
     fn default_data_styles() {
         assert_eq!(
             default_style(DateKind::Date, "N1"),
-            r#"<number:date-style style:name="N1" number:automatic-order="true"><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/><number:text>-</number:text><number:year/></number:date-style>"#
+            r#"<number:date-style style:name="N1" number:automatic-order="true"><number:month/><number:text>/</number:text><number:day/><number:text>/</number:text><number:year number:style="long"/></number:date-style>"#
         );
         assert_eq!(
             default_style(DateKind::DateTime, "N1"),
-            r#"<number:date-style style:name="N1" number:automatic-order="true"><number:month/><number:text>/</number:text><number:day/><number:text>/</number:text><number:year/><number:text> </number:text><number:hours/><number:text>:</number:text><number:minutes number:style="long"/></number:date-style>"#
+            r#"<number:date-style style:name="N1" number:automatic-order="true"><number:month/><number:text>/</number:text><number:day/><number:text>/</number:text><number:year number:style="long"/><number:text> </number:text><number:hours/><number:text>:</number:text><number:minutes number:style="long"/></number:date-style>"#
         );
         assert_eq!(
             default_style(DateKind::Duration, "N1"),

@@ -18,7 +18,7 @@ cell 0 1 0 Number(1.5) None s0
 cell 0 2 0 String("ab") Some("=CONCATENATE(\"a\",\"b\")") s0
 cell 0 3 0 Bool(false) Some("=A1>A2") s0
 cell 0 4 0 String("test") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 5 0 Date(Date { year: 2016, month: 10, day: 20 }) None s1
 sheet 1 Sheet1 Visible
 cell 1 1 0 Number(0.0) Some("=B1+OneRange") s0

@@ -24,17 +24,6 @@ input_file: crates/cellstream/tests/files/libreoffice/csv-probes.ods
 19!A15 - → Some("=#VALUE!")
 [number_format]
 18!A24 Some("#,##0\\ \"€\";[Red]\\-#,##0\\ \"€\"") → Some("#,##0\" €\";[Red]-#,##0\" €\"")
-18!A47 Some("mm-dd-yy") → Some("m/d/yyyy")
-18!A51 Some("m/d/yy h:mm") → Some("m/d/yyyy h:mm")
-18!A53 Some("m/d/yy h:mm") → Some("m/d/yyyy h:mm")
-18!A54 Some("mmss.0") → Some("mm:ss.0")
-18!A55 Some("mmss.0") → Some("mm:ss.0")
-18!A66 Some("mmss.0") → Some("mm:ss.0")
-19!A16 Some("mm-dd-yy") → Some("m/d/yyyy")
-19!A17 Some("mm-dd-yy") → Some("m/d/yyyy")
-19!A18 Some("mm-dd-yy") → Some("m/d/yyyy")
-19!A19 Some("m/d/yy h:mm") → Some("m/d/yyyy h:mm")
-19!A20 Some("m/d/yy h:mm") → Some("m/d/yyyy h:mm")
 [property]
 author Some("") → None
 last_modified_by Some("") → None

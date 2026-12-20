@@ -70,7 +70,7 @@ width 0 70 47
 width 0 71..=255 68
 style 0 Style { font: Font { name: Some("Arial Narrow"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(CenterContinuous), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 0 0 Empty None s0
-style 1 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 128, b: 128 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 0 1 Empty None s1
 style 2 Style { font: Font { name: None, size: Some(32.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: Some(Color { r: 255, g: 0, b: 0 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 0 2 String("TTTTTTT") None s2
@@ -291,4 +291,4 @@ cell 0 1 124 Empty None s22
 cell 0 1 125 Empty None s22
 cell 0 1 126 Empty None s22
 cell 0 1 127 Empty None s22
-… 1300 more lines, 1223 Cells, sha256 e13eaa68102496ff8b0915925b316bf031af917d94afd9a0d172897c64bc421b
+… 1300 more lines, 1223 Cells, sha256 3af9c3ed55b4afa99306e5f70c58de393cda8632339e37b494f4ca97b6e2275c

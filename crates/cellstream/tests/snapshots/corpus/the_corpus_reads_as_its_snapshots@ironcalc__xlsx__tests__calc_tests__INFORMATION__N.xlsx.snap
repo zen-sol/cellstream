@@ -58,7 +58,7 @@ cell 1 10 2 String("Non-numerical string") None s1
 cell 1 11 0 String("10") None s1
 cell 1 11 1 Number(0.0) Some("=N(A12)") s2
 cell 1 11 2 String("Numerical string") None s1
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 1 12 0 Date(Date { year: 2020, month: 12, day: 21 }) None s5
 cell 1 12 1 Number(44186.0) Some("=N(A13)") s2
 cell 1 12 2 String("Date") None s1

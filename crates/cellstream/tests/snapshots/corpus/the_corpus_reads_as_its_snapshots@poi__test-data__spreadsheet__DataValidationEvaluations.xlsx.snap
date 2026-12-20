@@ -28,7 +28,7 @@ cell 0 0 4 Empty None s2
 style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 0 5 String("List Values") None s3
 cell 0 0 7 String("Date Start") None s3
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 0 8 Date(Date { year: 1999, month: 1, day: 1 }) None s4
 cell 0 1 0 String("Any with value") None s3
 cell 0 1 1 String("any") None s3
@@ -113,7 +113,7 @@ cell 0 15 0 String("list text number with number options") None s3
 cell 0 15 1 String("1.1") None s3
 cell 0 15 2 Bool(false) None s3
 cell 0 16 0 String("date valid, different format than constant constants") None s3
-style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy h:mm") }
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy h:mm") }
 cell 0 16 1 DateTime(DateTime { date: Date { year: 2000, month: 1, day: 1 }, hour: 15, minute: 0, second: 0, microsecond: 0 }) None s9
 cell 0 16 2 Bool(true) None s3
 cell 0 17 0 String("date valid, different format than range cells") None s3

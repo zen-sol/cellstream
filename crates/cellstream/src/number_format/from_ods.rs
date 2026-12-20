@@ -1376,9 +1376,9 @@ mod tests {
         }
         assert_eq!(
             format_of(
-                r#"<number:date-style style:name="N" number:automatic-order="true"><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/><number:text>-</number:text><number:year/></number:date-style>"#
+                r#"<number:date-style style:name="N" number:automatic-order="true"><number:month/><number:text>/</number:text><number:day/><number:text>/</number:text><number:year number:style="long"/></number:date-style>"#
             ),
-            super::super::built_in_format(super::super::DATE_FORMAT)
+            "m/d/yyyy"
         );
     }
 
@@ -1455,9 +1455,9 @@ mod tests {
             (
                 r#"date-style number:automatic-order="true""#,
                 format!(
-                    "<number:month/><number:text>/</number:text><number:day/><number:text>/</number:text><number:year/><number:text> </number:text><number:hours/><number:text>:</number:text><number:minutes{long}/>"
+                    "<number:month/><number:text>/</number:text><number:day/><number:text>/</number:text><number:year{long}/><number:text> </number:text><number:hours/><number:text>:</number:text><number:minutes{long}/>"
                 ),
-                super::super::built_in_format(super::super::DATE_TIME_FORMAT),
+                "m/d/yyyy h:mm",
             ),
         ] {
             assert_eq!(

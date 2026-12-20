@@ -335,7 +335,7 @@ fn cached_results_are_written_as_values() {
         .into_iter()
         .map(|(_, column, style)| (column, style.number_format))
         .collect();
-    assert_eq!(formats, [(0, None), (1, Some("mm-dd-yy".into()))]);
+    assert_eq!(formats, [(0, None), (1, Some("m/d/yyyy".into()))]);
 }
 
 // Spec §9.3: the Formula is escaped in its attribute and its CR LF are LF
@@ -1114,12 +1114,12 @@ fn dates_and_bools_get_default_data_styles() {
     assert_eq!(
         read,
         [
-            (0, formatted("mm-dd-yy")),
-            (1, formatted("m/d/yy h:mm")),
+            (0, formatted("m/d/yyyy")),
+            (1, formatted("m/d/yyyy h:mm")),
             (2, formatted("[h]:mm:ss")),
             (3, Style::default()),
-            (4, with(self::bold(), "mm-dd-yy")),
-            (5, formatted("mm-dd-yy")),
+            (4, with(self::bold(), "m/d/yyyy")),
+            (5, formatted("m/d/yyyy")),
             (6, formatted("yyyy-mm-dd")),
         ]
     );

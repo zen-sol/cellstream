@@ -60,13 +60,13 @@ fn fat_files_read_back_from_excel() {
 // and resaved by Excel desktop, read back alike, but for the Document
 // Properties Excel stamps and two Number Formats of `03-styles.xls`: Excel
 // escapes the `-` of `mm-dd-yy`, and saves `dd/mm/yyyy` as the built-in
-// format 14 (the short date of the Italian Excel), read as `mm-dd-yy` (ECMA
-// table, spec §5.3.1).
+// format 14 (the short date of the Italian Excel), read as `m/d/yyyy` (as
+// Excel defines it, spec §5.3.1).
 #[test]
 fn checklist_files_read_back_from_excel() {
     let styles = |lines: &mut [String]| {
         number_format(lines, 93, "mm-dd-yy", "mm\\-dd\\-yy");
-        number_format(lines, 94, "dd/mm/yyyy", "mm-dd-yy");
+        number_format(lines, 94, "dd/mm/yyyy", "m/d/yyyy");
     };
     let files: [Checked; 9] = [
         ("01-properties.xls", xls_checklist::properties, unchanged),

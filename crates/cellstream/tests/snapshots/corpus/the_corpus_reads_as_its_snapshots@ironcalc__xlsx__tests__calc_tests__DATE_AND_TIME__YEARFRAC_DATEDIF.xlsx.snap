@@ -32,7 +32,7 @@ cell 0 0 8 String("NOTES") None s0
 cell 0 0 10 String("DATEDIF") None s0
 cell 0 0 11 String("UNIT") None s0
 cell 0 0 12 String("NOTES") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 1 0 Date(Date { year: 2025, month: 1, day: 10 }) Some("=DATE(2025,1,10)") s1
 cell 0 1 1 Date(Date { year: 2025, month: 1, day: 1 }) Some("=DATE(2025,1,1)") s1
 style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
@@ -121,7 +121,7 @@ cell 0 9 4 String("One month different day lengths") None s3
 cell 0 9 6 Number(0.9972677595628415) Some("=YEARFRAC($B$3,$A$3,H10)") s2
 cell 0 9 7 Number(1.5) None s3
 cell 0 9 8 String("Decimal number") None s3
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yy h:mm") }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy h:mm") }
 cell 0 10 0 DateTime(DateTime { date: Date { year: 2025, month: 1, day: 10 }, hour: 16, minute: 30, second: 0, microsecond: 0 }) Some("=DATE(2025,1,10)+TIME(16,30,0)") s4
 cell 0 10 1 DateTime(DateTime { date: Date { year: 2025, month: 1, day: 1 }, hour: 20, minute: 30, second: 0, microsecond: 0 }) Some("=DATE(2025,1,1)+TIME(20,30,0)") s4
 cell 0 10 2 Number(0.025) Some("=YEARFRAC(B11,A11)") s2

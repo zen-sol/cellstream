@@ -9,7 +9,7 @@ input_file: crates/cellstream/tests/files/excel/ods-formulas.ods
 0!C30 Some("='Altro foglio'!#REF!") → Some("=Altro_foglio!#REF!")
 0!C50 None → -
 [number_format]
-0!C46 Some("m/d/yy h:mm") → Some("dd/mm/yyyy hh:mm")
+0!C46 Some("m/d/yyyy h:mm") → Some("dd/mm/yyyy hh:mm")
 [sheet]
 2 "Altro foglio" Visible → "Altro_foglio" Visible
 [value]

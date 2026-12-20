@@ -694,8 +694,9 @@ fn elapsed(inside: &[char]) -> Option<DateCode> {
 }
 
 /// The string of a built-in Number Format, from the "All Languages" table of
-/// [ECMA-376] Part 1 18.8.30 numFmt; `General` for an identifier the table
-/// does not list (spec §5.3.1).
+/// [ECMA-376] Part 1 18.8.30 numFmt with the strings Excel defines in another
+/// way ([MS-OI29500] 2.1.712 a); `General` for an identifier the table does
+/// not list (spec §5.3.1).
 pub(crate) fn built_in_format(id: u16) -> &'static str {
     match id {
         1 => "0",
@@ -707,7 +708,7 @@ pub(crate) fn built_in_format(id: u16) -> &'static str {
         11 => "0.00E+00",
         12 => "# ?/?",
         13 => "# ??/??",
-        14 => "mm-dd-yy",
+        14 => "m/d/yyyy",
         15 => "d-mmm-yy",
         16 => "d-mmm",
         17 => "mmm-yy",
@@ -715,14 +716,14 @@ pub(crate) fn built_in_format(id: u16) -> &'static str {
         19 => "h:mm:ss AM/PM",
         20 => "h:mm",
         21 => "h:mm:ss",
-        22 => "m/d/yy h:mm",
-        37 => "#,##0 ;(#,##0)",
-        38 => "#,##0 ;[Red](#,##0)",
-        39 => "#,##0.00;(#,##0.00)",
-        40 => "#,##0.00;[Red](#,##0.00)",
+        22 => "m/d/yyyy h:mm",
+        37 => "#,##0_);(#,##0)",
+        38 => "#,##0_);[Red](#,##0)",
+        39 => "#,##0.00_);(#,##0.00)",
+        40 => "#,##0.00_);[Red](#,##0.00)",
         45 => "mm:ss",
         46 => "[h]:mm:ss",
-        47 => "mmss.0",
+        47 => "mm:ss.0",
         48 => "##0.0E+0",
         49 => "@",
         _ => "General",
@@ -756,7 +757,10 @@ mod tests {
         assert_eq!(for_writing("0.00%").unwrap(), Some(10));
         assert_eq!(for_writing("[h]:mm:ss").unwrap(), Some(DURATION_FORMAT));
         assert_eq!(for_writing("@").unwrap(), Some(49));
-        assert_eq!(for_writing("mm-dd-yy").unwrap(), None);
+        assert_eq!(for_writing("m/d/yyyy").unwrap(), None);
+        assert_eq!(for_writing("#,##0_);(#,##0)").unwrap(), None);
+        assert_eq!(for_writing("mm:ss.0").unwrap(), Some(47));
+        assert_eq!(for_writing("mmss.0").unwrap(), None);
         assert_eq!(for_writing("0.000").unwrap(), None);
     }
 
@@ -789,10 +793,19 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::InvalidValue, "{format:?}");
     }
 
-    // The built-in formats of ECMA-376 18.8.30.
+    // The built-in formats of ECMA-376 18.8.30, and the ones Excel defines in
+    // another way ([MS-OI29500] 2.1.712 a).
     #[test]
     fn built_in_formats_are_valid() {
         for format in [
+            "m/d/yyyy",
+            "m/d/yyyy h:mm",
+            "#,##0_);(#,##0)",
+            "#,##0_);[Red](#,##0)",
+            "#,##0.00_);(#,##0.00)",
+            "#,##0.00_);[Red](#,##0.00)",
+            "mm:ss.0",
+            "yyyy/mm/dd",
             "General",
             "0",
             "0.00",
@@ -987,19 +1000,19 @@ mod tests {
             "0.00E+00",
             "# ?/?",
             "# ??/??",
-            "#,##0 ;(#,##0)",
-            "#,##0 ;[Red](#,##0)",
-            "#,##0.00;(#,##0.00)",
-            "#,##0.00;[Red](#,##0.00)",
+            "#,##0_);(#,##0)",
+            "#,##0_);[Red](#,##0)",
+            "#,##0.00_);(#,##0.00)",
+            "#,##0.00_);[Red](#,##0.00)",
             "##0.0E+0",
             "@",
         ] {
             assert_eq!(date_kind(format), None, "{format}");
         }
-        for format in ["mm-dd-yy", "d-mmm-yy", "d-mmm", "mmm-yy"] {
+        for format in ["m/d/yyyy", "d-mmm-yy", "d-mmm", "mmm-yy"] {
             assert_eq!(date_kind(format), Some(DateKind::Date), "{format}");
         }
-        assert_eq!(date_kind("m/d/yy h:mm"), Some(DateKind::DateTime));
+        assert_eq!(date_kind("m/d/yyyy h:mm"), Some(DateKind::DateTime));
         for format in [
             "h:mm AM/PM",
             "h:mm:ss AM/PM",
@@ -1007,7 +1020,7 @@ mod tests {
             "h:mm:ss",
             "mm:ss",
             "[h]:mm:ss",
-            "mmss.0",
+            "mm:ss.0",
         ] {
             assert_eq!(date_kind(format), Some(DateKind::Duration), "{format}");
         }
@@ -1112,7 +1125,8 @@ mod tests {
     }
 
     // Spec §5.3.1, ECMA-376 18.8.30: the built-in formats with a string, as
-    // the "All Languages" table lists them.
+    // the "All Languages" table lists them, except the ones Excel defines in
+    // another way ([MS-OI29500] 2.1.712 a).
     #[test]
     fn built_in_identifiers_have_the_strings_of_the_table() {
         let table = [
@@ -1126,7 +1140,7 @@ mod tests {
             (11, "0.00E+00"),
             (12, "# ?/?"),
             (13, "# ??/??"),
-            (14, "mm-dd-yy"),
+            (14, "m/d/yyyy"),
             (15, "d-mmm-yy"),
             (16, "d-mmm"),
             (17, "mmm-yy"),
@@ -1134,14 +1148,14 @@ mod tests {
             (19, "h:mm:ss AM/PM"),
             (20, "h:mm"),
             (21, "h:mm:ss"),
-            (22, "m/d/yy h:mm"),
-            (37, "#,##0 ;(#,##0)"),
-            (38, "#,##0 ;[Red](#,##0)"),
-            (39, "#,##0.00;(#,##0.00)"),
-            (40, "#,##0.00;[Red](#,##0.00)"),
+            (22, "m/d/yyyy h:mm"),
+            (37, "#,##0_);(#,##0)"),
+            (38, "#,##0_);[Red](#,##0)"),
+            (39, "#,##0.00_);(#,##0.00)"),
+            (40, "#,##0.00_);[Red](#,##0.00)"),
             (45, "mm:ss"),
             (46, "[h]:mm:ss"),
-            (47, "mmss.0"),
+            (47, "mm:ss.0"),
             (48, "##0.0E+0"),
             (49, "@"),
         ];

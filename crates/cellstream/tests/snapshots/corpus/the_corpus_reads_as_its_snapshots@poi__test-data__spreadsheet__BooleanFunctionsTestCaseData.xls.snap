@@ -76,7 +76,7 @@ cell 1 9 3 Empty None s3
 cell 1 9 4 String("") Some("=\"\"") s4
 cell 1 9 5 String(" =\"\"") None s0
 cell 1 10 3 Empty None s3
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 1 10 4 Empty None s5
 cell 1 10 5 Empty None s5
 cell 1 10 6 Empty None s5

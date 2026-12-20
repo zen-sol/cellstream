@@ -228,4 +228,4 @@ cell 0 21 7 Number(0.234) Some("=BETA.INV(G22,B22,C22,E22,F22)") s3
 cell 0 21 8 String("Alpha and beta = 1") None s1
 cell 0 22 0 Number(-0.234) None s4
 cell 0 22 1 Number(2.0) None s1
-… 463 more lines, 459 Cells, sha256 5add4c6f30a99d231e586ab1c9774a955819b0e0fb38fec256d59e98f3b050d5
+… 463 more lines, 459 Cells, sha256 ac3fae83d969600dbda1096cd288c0937c87d6a0fcbf95140c34031326e6cabd

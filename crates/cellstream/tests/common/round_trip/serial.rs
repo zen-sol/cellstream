@@ -20,8 +20,8 @@ pub(super) enum Kind {
 /// elapsed time is a Duration. The first three are the default formats of
 /// the dates; "General" is the default of the Workbook.
 pub(super) const FORMATS: [(&str, Kind); 22] = [
-    ("mm-dd-yy", Kind::Date),
-    ("m/d/yy h:mm", Kind::DateTime),
+    ("m/d/yyyy", Kind::Date),
+    ("m/d/yyyy h:mm", Kind::DateTime),
     ("[h]:mm:ss", Kind::Duration),
     ("General", Kind::Number),
     ("0", Kind::Number),

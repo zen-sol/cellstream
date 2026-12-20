@@ -218,4 +218,4 @@ cell 0 39 4 String("Error propagation – DIV/0 in cumulative") None s1
 cell 0 40 0 Bool(true) None s1
 cell 0 40 1 Number(5.0) None s1
 cell 0 40 2 Bool(true) None s1
-… 102 more lines, 100 Cells, sha256 ce45c857dbb158d62598e0a7ef7ea4a31e43f444ffa12e5e11e68f211c40cd12
+… 102 more lines, 100 Cells, sha256 77d4198d44e2bca63b6666cf7c237d8f95c944e0863ad3b5f66f8a1d26fc5652

@@ -14,7 +14,6 @@ input_file: crates/cellstream/tests/files/libreoffice/values.ods
 0!B22 - → Some("=#N/A")
 [number_format]
 0!B23 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
-0!B24 Some("mm-dd-yy") → Some("m/d/yyyy")
 0!B25 Some("yyyy\\-mm\\-dd\\ hh:mm:ss") → Some("yyyy-mm-dd hh:mm:ss")
 [property]
 author Some("") → None

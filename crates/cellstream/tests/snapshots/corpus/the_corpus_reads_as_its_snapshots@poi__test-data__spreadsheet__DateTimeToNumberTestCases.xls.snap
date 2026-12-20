@@ -74,7 +74,7 @@ cell 1 9 5 String("15-43") Some("=TEXT(F4,\"hh-mm\")") s0
 cell 1 10 1 Number(0.6548611111111111) Some("=F11+0") s0
 cell 1 10 2 Number(0.654861111) None s0
 cell 1 10 4 Number(1e-6) None s0
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 1 10 5 String("3:43 PM") Some("=TEXT(F4,\"H:MM AM/PM\")") s5
 cell 1 11 1 Number(0.6549652777777778) Some("=F12+0") s0
 cell 1 11 2 Number(0.654965278) None s0

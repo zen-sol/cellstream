@@ -218,4 +218,4 @@ cell 0 40 2 String("TRUE") None s1
 cell 0 40 3 Number(0.8646647167633873) Some("=EXPON.DIST(A41,B41,C41)") s2
 cell 0 40 4 String("cumulative as string \"TRUE\"") None s1
 cell 0 41 0 Number(0.2) None s1
-… 73 more lines, 72 Cells, sha256 7a0a233debcec2dbd341127e523c487bb78b2f034625d7f488030d23be6f4a7a
+… 73 more lines, 72 Cells, sha256 88b665c9fa3fea9ed4ae96e111d23c65a4cf52aa1dd9e4f78bf2e3ee317d507b

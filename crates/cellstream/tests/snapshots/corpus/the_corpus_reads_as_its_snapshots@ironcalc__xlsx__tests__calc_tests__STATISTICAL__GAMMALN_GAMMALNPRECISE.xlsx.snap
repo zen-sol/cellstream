@@ -191,7 +191,7 @@ cell 0 42 1 Number(1.791759469228055) Some("=GAMMALN(A43)") s2
 cell 0 42 2 Number(1.791759469228055) Some("=GAMMALN.PRECISE(A43)") s2
 cell 0 42 3 String("x as numeric text with spaces") None s1
 cell 0 42 4 Number(0.5) None s1
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 0 43 0 Date(Date { year: 2026, month: 1, day: 18 }) None s4
 cell 0 43 1 Number(448299.270632373) Some("=GAMMALN(A44)") s2
 cell 0 43 2 Number(448299.270632373) Some("=GAMMALN.PRECISE(A44)") s2

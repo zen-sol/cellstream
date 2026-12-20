@@ -227,4 +227,4 @@ cell 0 16 3 String("0") Some("=TEXT($A17,D$2)") s2
 cell 0 16 4 String("(0)") Some("=TEXT($A17,E$2)") s2
 cell 0 16 5 String("($0)") Some("=TEXT($A17,F$2)") s2
 cell 0 16 6 String("00-00-00-00") Some("=TEXT($A17,G$2)") s2
-… 244 more lines, 235 Cells, sha256 a42b5d5e4897bacecb4433380dabcdc4935674b3ed8c4ff51169abc3325e6683
+… 244 more lines, 235 Cells, sha256 b40ea2a6457fcb476bc17937d6272dffb9e88801d088c0eee142f782a2f2512d

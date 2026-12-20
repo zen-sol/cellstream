@@ -158,7 +158,7 @@ cell 1 32 3 Empty None s2
 cell 1 33 0 String("") Some("=TEXT(C34, B34)") s6
 cell 1 33 3 Empty None s2
 cell 1 34 0 String("") Some("=TEXT(C35, B35)") s6
-style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mm-dd-yy") }
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
 cell 1 34 2 Empty None s8
 cell 1 34 3 Empty None s2
 cell 1 35 0 String("") Some("=TEXT(C36, B36)") s6
