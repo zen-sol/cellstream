@@ -23,9 +23,9 @@ ALLOWED = {
     # chance, tuned one by one (spec §10.1).
     "ENTRY_ESTIMATE", "ENTRY_OVERHEAD", "SHEET_ESTIMATE", "MASTER_ESTIMATE",
     "RANGE_ESTIMATE", "CACHE_ENTRY_OVERHEAD",
-    # The associated constant that IntoZval of ext-php-rs requires of each
-    # type, without a default.
-    "NULLABLE",
+    # The associated constants that IntoZval and FromZval of ext-php-rs
+    # require of each type, without a default.
+    "NULLABLE", "TYPE",
 }
 
 
