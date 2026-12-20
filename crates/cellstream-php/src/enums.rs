@@ -7,6 +7,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Format>()
         .enumeration::<SheetVisibility>()
+        .enumeration::<SheetKind>()
         .enumeration::<StyleFidelity>()
         .enumeration::<Underline>()
         .enumeration::<BorderStyle>()
@@ -22,6 +23,18 @@ pub enum SheetVisibility {
     Visible,
     Hidden,
     VeryHidden,
+}
+
+/// What a Sheet is: only a Worksheet has rows (§6).
+#[php_enum]
+#[php(name = "CellStream\\SheetKind")]
+#[derive(Clone, Copy)]
+pub enum SheetKind {
+    Worksheet,
+    Chartsheet,
+    DialogSheet,
+    MacroSheet,
+    VbModule,
 }
 
 /// `From` the enum of the Core with the same name and these cases, and back.
@@ -51,6 +64,13 @@ from_core!(SheetVisibility {
     Visible,
     Hidden,
     VeryHidden,
+});
+from_core!(SheetKind {
+    Worksheet,
+    Chartsheet,
+    DialogSheet,
+    MacroSheet,
+    VbModule,
 });
 from_core!(Format {
     Csv,

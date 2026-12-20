@@ -7,6 +7,7 @@ namespace CellStream\Tests;
 use CellStream\BorderStyle;
 use CellStream\Format;
 use CellStream\HAlign;
+use CellStream\SheetKind;
 use CellStream\SheetVisibility;
 use CellStream\StyleFidelity;
 use CellStream\Underline;
@@ -28,6 +29,7 @@ final class EnumTest extends TestCase
     {
         // The cases of spec §7, in its order.
         yield 'SheetVisibility' => [SheetVisibility::class, ['Visible', 'Hidden', 'VeryHidden']];
+        yield 'SheetKind' => [SheetKind::class, ['Worksheet', 'Chartsheet', 'DialogSheet', 'MacroSheet', 'VbModule']];
         yield 'StyleFidelity' => [StyleFidelity::class, ['Approximate', 'Strict']];
         yield 'Underline' => [Underline::class, ['Single', 'Double']];
         yield 'BorderStyle' => [BorderStyle::class, [

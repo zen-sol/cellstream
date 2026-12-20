@@ -12,6 +12,7 @@ use CellStream\InvalidUsage;
 use CellStream\IoFailure;
 use CellStream\MemoryBudgetExceeded;
 use CellStream\Reader;
+use CellStream\SheetKind;
 use CellStream\SheetVisibility;
 use CellStream\UnsupportedFormat;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -214,6 +215,42 @@ final class ReaderTest extends TestCase
             ['veryhidden', SheetVisibility::VeryHidden],
             ['corner', SheetVisibility::Visible],
         ], $sheets);
+    }
+
+    /** @return iterable<string, array{string, SheetKind}> */
+    public static function sheetKindFixtures(): iterable
+    {
+        // Excel saves the Excel 4 macro sheet of an xlsx as a worksheet
+        // (tests/files/excel/README.md, "Ordine e tipo delle schede").
+        yield 'xlsx' => ['excel/sheet-kinds.xlsx', SheetKind::Worksheet];
+        yield 'xlsm' => ['excel/sheet-kinds.xlsm', SheetKind::MacroSheet];
+        yield 'xls' => ['excel/sheet-kinds.xls', SheetKind::MacroSheet];
+    }
+
+    #[DataProvider('sheetKindFixtures')]
+    public function testSheetsHaveTheirKindAndOnlyAWorksheetHasRows(string $file, SheetKind $macro4): void
+    {
+        // Spec §6, §7 (#738 9.6, #172): a Sheet that is not a Worksheet has no rows.
+        $sheets = [];
+        foreach (Reader::open(self::fixture($file))->sheets() as $sheet) {
+            $sheets[] = [$sheet->name, $sheet->kind, count(iterator_to_array($sheet->rows())) > 0];
+        }
+
+        self::assertSame([
+            ['work1', SheetKind::Worksheet, true],
+            ['chart', SheetKind::Chartsheet, false],
+            ['dialog', SheetKind::DialogSheet, false],
+            ['macro4', $macro4, $macro4 === SheetKind::Worksheet],
+            ['work2', SheetKind::Worksheet, true],
+        ], $sheets);
+    }
+
+    public function testACsvSheetIsAWorksheet(): void
+    {
+        // Spec §6: ods and csv always give Worksheet.
+        $url = 'data://text/plain;base64,' . base64_encode("a\n");
+
+        self::assertSame(SheetKind::Worksheet, Reader::open($url, format: Format::Csv)->firstSheet()->kind);
     }
 
     public function testSheetsRewindsLikeAGenerator(): void

@@ -52,7 +52,7 @@ final class ReadonlyTest extends TestCase
         $date = new \DateTimeImmutable('2026-01-02');
         $url = 'data://text/plain;base64,' . base64_encode("a\n");
         $classes = [
-            [Reader::open($url, format: Format::Csv)->firstSheet(), ['name', 'index', 'visibility']],
+            [Reader::open($url, format: Format::Csv)->firstSheet(), ['name', 'index', 'visibility', 'kind']],
             [new Cell(1, '=A1', $style), ['value', 'formula', 'hasFormula', 'style']],
             [new ErrorValue('#N/A'), ['code']],
             [new DocumentProperties('t', 's', 'a', 'k', 'd', 'l', $date, $date), [

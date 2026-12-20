@@ -20,7 +20,7 @@ use ext_php_rs::zend::ce;
 
 use crate::coerce::Coerced;
 use crate::dates;
-use crate::enums::SheetVisibility;
+use crate::enums::{SheetKind, SheetVisibility};
 use crate::exception;
 use crate::reader::Reader;
 use crate::values::{Cell, ErrorValue, Readonly};
@@ -38,6 +38,7 @@ pub struct Sheet {
     name: String,
     index: usize,
     visibility: SheetVisibility,
+    kind: SheetKind,
     /// The `CellStream\Reader`, which this keeps alive.
     reader: Zval,
     /// The choice of this Sheet among those of the Reader.
@@ -54,6 +55,7 @@ impl Sheet {
             name: info.name().to_owned(),
             index,
             visibility: info.visibility().into(),
+            kind: info.kind().into(),
             reader,
             opening,
             iterated: false,
@@ -94,6 +96,17 @@ impl Sheet {
     #[php(setter)]
     fn set_visibility(&mut self, _: Readonly<SheetVisibility>) {
         exception::readonly::<Self>("visibility");
+    }
+
+    /// What the Sheet is: only a Worksheet has rows (§6).
+    #[php(getter)]
+    fn get_kind(&self) -> Readonly<SheetKind> {
+        self.kind.into()
+    }
+
+    #[php(setter)]
+    fn set_kind(&mut self, _: Readonly<SheetKind>) {
+        exception::readonly::<Self>("kind");
     }
 
     /// The rows keyed by their 1-based number, once (§7.2).
