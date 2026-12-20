@@ -36,31 +36,31 @@ Misurate da PHP 8.3, attraverso il Binding, su dati misti (interi, decimali, str
 
 | | cellstream | Confronto | |
 |---|---:|---|---:|
-| xlsx, lettura | **2,55** | OpenSpout 11,65 | 4,6× più veloce |
-| xlsx, scrittura | **2,90** | OpenSpout 10,49 | 3,6× più veloce |
-| ods, lettura | **4,33** | OpenSpout 5,77 | 1,3× più veloce |
-| ods, scrittura | **2,23** | OpenSpout 10,99 | 4,9× più veloce |
-| xls, lettura | **0,65** | PhpSpreadsheet 9,87 | 15× più veloce |
-| xls, scrittura | **1,08** | PhpSpreadsheet 24,62 | 23× più veloce |
-| csv, lettura | **0,30** | `fgetcsv` 0,74 | 2,5× più veloce |
-| csv, scrittura | **1,23** | `fputcsv` 1,32 | 1,1× più veloce |
+| xlsx, lettura | **2,58** | OpenSpout 11,79 | 4,6× più veloce |
+| xlsx, scrittura | **2,58** | OpenSpout 10,64 | 4,1× più veloce |
+| ods, lettura | **4,86** | OpenSpout 5,80 | 1,2× più veloce |
+| ods, scrittura | **2,07** | OpenSpout 11,13 | 5,4× più veloce |
+| xls, lettura | **4,73** | PhpSpreadsheet 9,63 | 2,0× più veloce |
+| xls, scrittura | **0,93** | PhpSpreadsheet 24,86 | 27× più veloce |
+| csv, lettura | **0,31** | `fgetcsv` 0,74 | 2,4× più veloce |
+| csv, scrittura | **1,27** | `fputcsv` 1,29 | 1,0× più veloce |
 
 **Memoria**, in MiB: il picco di RSS del processo, al netto di uno script PHP vuoto, su 1.000 righe e su 1.048.576 righe (65.536 per xls, il limite del formato).
 
 | | cellstream, 1.000 righe | cellstream, tutte le righe | Confronto, tutte le righe |
 |---|---:|---:|---|
-| xlsx, lettura | 2,7 | **6,7** | OpenSpout 3,7 |
-| xlsx, scrittura | 3,2 | **5,9** | OpenSpout 1,8 |
-| ods, lettura | 2,6 | **2,4** | OpenSpout 1,6 |
-| ods, scrittura | 2,7 | **2,7** | OpenSpout 1,5 |
-| xls, lettura | 2,0 | **8,0** | PhpSpreadsheet 838 |
-| xls, scrittura | 2,7 | **5,7** | PhpSpreadsheet 798 |
-| csv, lettura | 1,8 | **1,6** | `fgetcsv` 0,4 |
-| csv, scrittura | 1,7 | **1,8** | `fputcsv` 0,5 |
+| xlsx, lettura | 2,7 | **6,8** | OpenSpout 3,7 |
+| xlsx, scrittura | 3,0 | **5,7** | OpenSpout 1,9 |
+| ods, lettura | 2,4 | **2,4** | OpenSpout 1,7 |
+| ods, scrittura | 2,7 | **2,7** | OpenSpout 1,8 |
+| xls, lettura | 2,4 | **6,6** | PhpSpreadsheet 838 |
+| xls, scrittura | 2,8 | **5,7** | PhpSpreadsheet 800 |
+| csv, lettura | 1,9 | **1,9** | `fgetcsv` 0,4 |
+| csv, scrittura | 1,9 | **2,0** | `fputcsv` 0,4 |
 
 Anche OpenSpout e le funzioni csv di PHP lavorano in streaming, e usano meno memoria. In xlsx e xls, i file con molte stringhe distinte occupano fino a 4 MiB in più per tenerle o deduplicarle, e il resto va in un file temporaneo: è gran parte della differenza fra le due colonne di cellstream.
 
-Valori indicativi di dicembre 2026, su una sola macchina (Ubuntu 24.04 in WSL2), con una versione di sviluppo di cellstream, OpenSpout 4.33.0 e PhpSpreadsheet 5.12.0. Saranno rimisurati prima del primo rilascio. Il [metodo](docs/spec/v1/11-obiettivi-misurabili.md), il [codice](bench/) e i [risultati grezzi](bench/results/) sono nel repository.
+Valori del 20 dicembre 2026, su una sola macchina (Ubuntu 24.04 in WSL2, PHP 8.3.37), con cellstream prima della 0.1.0, OpenSpout 4.33.0 e PhpSpreadsheet 5.12.0. Il [metodo](docs/spec/v1/11-obiettivi-misurabili.md), il [codice](bench/) e i [risultati grezzi](bench/results/) sono nel repository.
 
 ## Rust
 
