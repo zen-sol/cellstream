@@ -15,6 +15,7 @@ use CellStream\Font;
 use CellStream\Format;
 use CellStream\HAlign;
 use CellStream\Reader;
+use CellStream\Sheet;
 use CellStream\Style;
 use CellStream\Underline;
 use CellStream\VAlign;
@@ -51,28 +52,32 @@ final class ReadonlyTest extends TestCase
         );
         $date = new \DateTimeImmutable('2026-01-02');
         $url = 'data://text/plain;base64,' . base64_encode("a\n");
-        $classes = [
-            [Reader::open($url, format: Format::Csv)->firstSheet(), ['name', 'index', 'visibility', 'kind']],
-            [new Cell(1, '=A1', $style), ['value', 'formula', 'hasFormula', 'style']],
-            [new ErrorValue('#N/A'), ['code']],
-            [new DocumentProperties('t', 's', 'a', 'k', 'd', 'l', $date, $date), [
-                'title', 'subject', 'author', 'keywords', 'description', 'lastModifiedBy', 'created', 'modified',
-            ]],
-            [new CsvOptions(';', '"', '\\', 'UTF-8', "\r\n", true, true, true, ',', true), [
-                'delimiter', 'enclosure', 'escape', 'encoding', 'lineEnding', 'sepLine', 'bom', 'inferTypes',
-                'decimalSeparator', 'escapeFormulas',
-            ]],
-            [$style, [
-                'font', 'fill', 'borders', 'hAlign', 'vAlign', 'wrapText', 'shrinkToFit', 'rotation', 'verticalText',
-                'locked', 'hidden', 'numberFormat',
-            ]],
-            [$font, ['name', 'size', 'bold', 'italic', 'underline', 'strikethrough', 'color']],
-            [$borders, ['top', 'right', 'bottom', 'left']],
-            [$border, ['style', 'color']],
+        $objects = [
+            Sheet::class => Reader::open($url, format: Format::Csv)->firstSheet(),
+            Cell::class => new Cell(1, '=A1', $style),
+            ErrorValue::class => new ErrorValue('#N/A'),
+            DocumentProperties::class => new DocumentProperties('t', 's', 'a', 'k', 'd', 'l', $date, $date),
+            CsvOptions::class => new CsvOptions(';', '"', '\\', 'UTF-8', "\r\n", true, true, true, ',', true),
+            Style::class => $style,
+            Font::class => $font,
+            Borders::class => $borders,
+            Border::class => $border,
         ];
-        foreach ($classes as [$object, $names]) {
-            foreach ($names as $name) {
-                yield $object::class . "::\$$name" => [$object, $name];
+        foreach (get_declared_classes() as $class) {
+            $reflection = new \ReflectionClass($class);
+            $properties = $reflection->getProperties(\ReflectionProperty::IS_PUBLIC);
+            // isInternal: the classes of the extension, not those of these tests in CellStream\Tests.
+            if (
+                !str_starts_with($class, 'CellStream\\')
+                || !$reflection->isInternal()
+                || $reflection->isEnum()
+                || $properties === []
+            ) {
+                continue;
+            }
+            self::assertArrayHasKey($class, $objects, "$class has public properties and no object to test");
+            foreach ($properties as $property) {
+                yield "$class::\${$property->getName()}" => [$objects[$class], $property->getName()];
             }
         }
     }
