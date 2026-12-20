@@ -75,6 +75,7 @@ impl Reader {
         rawDates: Coerced<bool>,
         csv: Option<&CsvOptions>,
     ) -> PhpResult<Self> {
+        let Coerced(Bytes(path)) = path;
         let memory_budget = ini::memory_budget(memoryBudget.0)?;
         let temp_dir = ini::temp_dir(tempDir.0)?;
         let mut options = ReadOptions::default()
@@ -87,7 +88,7 @@ impl Reader {
         if let Some(csv) = csv {
             options = options.csv(csv.read_options()?);
         }
-        let reader = match stream::target(path.0.0)? {
+        let reader = match stream::target(path)? {
             Target::Path(path) => {
                 let path = stream::allowed_path(path).or_throw()?;
                 Source::File(cellstream::open_path(path, options).or_throw()?)

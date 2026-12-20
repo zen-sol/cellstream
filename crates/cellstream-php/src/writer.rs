@@ -84,6 +84,7 @@ impl Writer {
         properties: Option<&DocumentProperties>,
         csv: Option<&CsvOptions>,
     ) -> PhpResult<Self> {
+        let Coerced(Bytes(path)) = path;
         let mut options = WriteOptions::default()
             .memory_budget(ini::memory_budget(memoryBudget.0)?)
             .temp_dir(ini::temp_dir(tempDir.0)?)
@@ -98,7 +99,7 @@ impl Writer {
             Some(format) => Ok(format.into()),
             None => format_of(path),
         };
-        let sink = match stream::target(path.0.0)? {
+        let sink = match stream::target(path)? {
             Target::Path(path) => {
                 let path = stream::allowed_path(path).or_throw()?;
                 let options = options.format(format(&path)?);
