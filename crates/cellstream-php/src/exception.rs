@@ -356,7 +356,8 @@ macro_rules! exception {
                 code: Coerced<i64>,
                 previous: Option<Throwable<'_>>,
             ) -> PhpResult<Self> {
-                construct(&message.0.0, code.0, previous.map(|Throwable(zval)| zval))?;
+                let Coerced(Bytes(message)) = message;
+                construct(&message, code.0, previous.map(|Throwable(zval)| zval))?;
                 Ok(Self {
                     location: Location::default(),
                 })
