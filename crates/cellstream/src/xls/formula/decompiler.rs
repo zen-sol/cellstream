@@ -535,7 +535,8 @@ impl Tokens<'_> {
     /// first and last columns; with an `origin`, a 2.5.198.106 `RgceAreaRel`
     /// of the Cell there. Spec §9.2 (user decision 4.31): the 65,536 rows
     /// are whole columns, as Excel shows them; the 256 columns whole rows;
-    /// both whole rows.
+    /// both whole rows, unless the `$` of the two columns differ, then whole
+    /// columns as Excel shows `=A:$IV` (whole-grid.xls, user decision 9.5).
     fn area(&mut self, origin: Option<Origin>) -> Option<Area> {
         let [first_row, last_row, first_column, last_column] =
             [(); 4].map(|()| self.bytes().map(u16::from_le_bytes));
@@ -545,7 +546,8 @@ impl Tokens<'_> {
         let last = from_col_rel(last_row, last_column)?;
         let all_rows = first.row.index == 0 && last.row.index == ROWS - 1;
         let all_columns = first.column.index == 0 && last.column.index == COLUMNS - 1;
-        Some(if all_columns {
+        let mixed_columns = first.column.absolute != last.column.absolute;
+        Some(if all_columns && !(all_rows && mixed_columns) {
             Area::Rows(first.row, last.row)
         } else if all_rows {
             Area::Columns(first.column, last.column)
@@ -1167,6 +1169,11 @@ mod tests {
             (area([2, 3], [0x8000, 0x8000 | 255]), "=3:4"),
             (area([2, 3], [0x4000, 0x4000 | 255]), "=$3:$4"),
             (area([0, 65_535], [rel, rel | 255]), "=1:65536"),
+            // The `$` of the two columns differ: whole columns, as Excel
+            // shows `=A:$IV` (whole-grid.xls, user decision 9.5).
+            (area([0, 65_535], [0x4000, 255]), "=A:$IV"),
+            (area([0, 65_535], [0x4000, 0x8000 | 255]), "=A:$IV"),
+            (area([0, 65_535], [0, 0x40FF]), "=$A:IV"),
             (area([0, 65_534], [rel, rel]), "=A1:A65535"),
             (vec![0x4A, 0, 0, 0, 0], "=#REF!"),
             (vec![0x2B, 0, 0, 0, 0, 0, 0, 0, 0], "=#REF!"),

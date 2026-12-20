@@ -465,6 +465,41 @@ fn excel_array_formulas_are_read() {
     }
 }
 
+// Spec §9.2 (#738 9.5, #265): an area over every row and every column of
+// the xls grid reads back as Excel shows it in `whole-grid.xls`
+// (tests/files/excel/README.md, "Righe e colonne intere insieme in xls"):
+// Excel itself writes `=A:IV` and shows `=$1:$65536`, and shows `=A:$IV`,
+// with the `$` of the two columns different, as whole columns.
+#[test]
+fn whole_grid_areas_read_as_excel_shows_them() {
+    let mut reader = open_path(fixture("whole-grid.xls"), ReadOptions::default()).unwrap();
+    reader.select_sheet("probes").unwrap();
+    let mut formulas = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        formulas.push(row.get(0).unwrap().formula().unwrap().into_owned());
+    }
+    assert_eq!(
+        formulas,
+        [
+            "=$1:$65536",
+            "=1:65536",
+            "=$1:$65536",
+            "=$1:$65536",
+            "=A:$IV",
+            "=$1:65536",
+            "=data!$1:$65536",
+            "=data!1:65536",
+            "=ROWS(data!$1:$65536)",
+            "=SUM(data!$1:$65536)",
+            "=SUM(data!1:65536)",
+            "=data!A:A",
+            "=data!1:1",
+            "=data!1:65536",
+            "=data!$1:$65536",
+        ]
+    );
+}
+
 /// A Cell as (row from 1, column, Value, `has_formula`, Formula).
 type ArrayCell = (u32, u16, String, bool, Option<String>);
 

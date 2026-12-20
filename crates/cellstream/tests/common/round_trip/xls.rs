@@ -137,7 +137,9 @@ pub(super) fn call(
 
 /// The text xls reads back for the area from column `c1` to `c2` and from
 /// row `r1` to `r2`, each with its `$` (§9.2): all the rows are whole
-/// columns, all the columns whole rows, and both whole rows.
+/// columns, all the columns whole rows, and both whole rows, unless the `$`
+/// of the two columns differ, then whole columns (`=A:$IV`, user decision
+/// 9.5).
 pub(super) fn area(
     c1: (&str, &str),
     c2: (&str, &str),
@@ -149,6 +151,7 @@ pub(super) fn area(
     let rows = format!("{}{}:{}{}", r1.1, r1.0, r2.1, r2.0);
     match (all_rows, all_columns) {
         (true, false) => columns,
+        (true, true) if c1.1 != c2.1 => columns,
         (_, true) => rows,
         (false, false) => format!(
             "{}{}{}{}:{}{}{}{}",
