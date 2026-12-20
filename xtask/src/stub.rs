@@ -36,8 +36,10 @@ pub fn check_command(stub: &Path, extension: &str) -> Result<(), String> {
 
 /// The declarations found in only one of the two stubs, each as one line.
 pub fn differences(stub: &str, generated: &str) -> Result<Vec<String>, String> {
-    let stub = shape(stub).map_err(|e| format!("cellstream.stub.php: {e}"))?;
-    let mut generated = shape(generated).map_err(|e| format!("cargo php stubs: {e}"))?;
+    let stub = shape(stub, false).map_err(|e| format!("cellstream.stub.php: {e}"))?;
+    // The setters of the Binding all throw, but take `readonly` away from
+    // cargo-php (§7.2).
+    let mut generated = shape(generated, true).map_err(|e| format!("cargo php stubs: {e}"))?;
     // The hooks of the cargo feature test-hooks, absent from the stub (§7.3).
     generated.retain(|line| !line.contains("\\CellStream\\Internal\\"));
     let only = |label: &str, a: &BTreeSet<String>, b: &BTreeSet<String>| {
@@ -52,13 +54,14 @@ pub fn differences(stub: &str, generated: &str) -> Result<Vec<String>, String> {
 
 /// One line per declaration of a stub, with every name fully qualified and
 /// what the comparison ignores (docblocks, `final`, bodies) left out.
-fn shape(source: &str) -> Result<BTreeSet<String>, String> {
+fn shape(source: &str, readonly_properties: bool) -> Result<BTreeSet<String>, String> {
     let mut parser = Parser {
         tokens: tokens(source)?,
         pos: 0,
         namespace: String::new(),
         class: String::new(),
         lines: BTreeSet::new(),
+        readonly_properties,
     };
     parser.expect("<?php")?;
     while !parser.at_end() {
@@ -191,6 +194,8 @@ struct Parser<'a> {
     /// The class being parsed, fully qualified: what `self` means.
     class: String,
     lines: BTreeSet<String>,
+    /// Every instance property counts as `readonly`.
+    readonly_properties: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -352,6 +357,12 @@ impl<'a> Parser<'a> {
             return Ok(());
         }
         let mut property = modifiers;
+        if self.readonly_properties
+            && !property.contains("static ")
+            && !property.contains("readonly ")
+        {
+            property.push_str("readonly ");
+        }
         if !self.peek().starts_with('$') {
             property.push_str(&self.type_()?);
             property.push(' ');
@@ -366,7 +377,7 @@ impl<'a> Parser<'a> {
         if self.eat("=") {
             let default = self.constant_expression()?;
             // PHP rejects a default on a readonly property, but cargo-php
-            // gives one to a nullable property with only a getter.
+            // gives one to a nullable property.
             if !readonly {
                 property.push_str(" = ");
                 property.push_str(&default);
@@ -577,6 +588,20 @@ mod tests {
             public readonly ?string $color = null;\n\n        \
             public readonly \\CellStream\\BorderStyle $style;\n\n        \
             public function __construct(\\CellStream\\BorderStyle $style, ?string $color = null) {}\n    }\n}\n";
+        assert_eq!(differences(stub, generated), Ok(vec![]));
+    }
+
+    #[test]
+    fn every_generated_instance_property_is_readonly() {
+        let stub = "<?php\n\nnamespace CellStream;\n\n\
+            final class Font\n{\n    \
+            public function __construct(public readonly ?string $name = null) {}\n\n    \
+            public static string $version;\n}\n";
+        // A setter that throws takes `readonly` away from cargo-php (§7.2).
+        let generated = "<?php\n\nnamespace CellStream {\n    class Font {\n        \
+            public ?string $name = null;\n\n        \
+            public static string $version;\n\n        \
+            public function __construct(?string $name = null) {}\n    }\n}\n";
         assert_eq!(differences(stub, generated), Ok(vec![]));
     }
 

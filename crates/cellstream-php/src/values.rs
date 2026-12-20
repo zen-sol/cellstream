@@ -1,12 +1,16 @@
 //! The value objects of the PHP API (§7): pure data, the constructor does not
-//! validate (Q7), and a `readonly` property is a property with only a getter
-//! (Q14).
+//! validate (Q7), and a `readonly` property has a getter returning
+//! `Readonly` and a setter throwing PHP's `\Error` (§7.2, #468).
 
 // On the module: the lint fires in the code `#[php_impl]` generates beside
 // the impl block, for `lastModifiedBy` of `DocumentProperties::__construct`.
 #![expect(
     non_snake_case,
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
+)]
+#![expect(
+    clippy::unused_self,
+    reason = "ext-php-rs calls a setter on the object, and these only throw"
 )]
 
 use cellstream::LineEnding;
@@ -62,7 +66,7 @@ impl Cell {
     }
 
     /// Gives a Cell read its Style.
-    pub fn set_style(&mut self, style: Object<Style>) {
+    pub fn give_style(&mut self, style: Object<Style>) {
         self.style = Some(style);
     }
 }
@@ -85,24 +89,44 @@ impl Cell {
     }
 
     #[php(getter)]
-    fn get_value(&self) -> Zval {
-        self.value.shallow_clone()
+    fn get_value(&self) -> Readonly<Zval> {
+        self.value.shallow_clone().into()
+    }
+
+    #[php(setter)]
+    fn set_value(&mut self, _: Readonly<Zval>) {
+        exception::readonly::<Self>("value");
     }
 
     /// In Canonical Formula Syntax, with its `=`.
     #[php(getter)]
-    fn get_formula(&self) -> Option<Bytes> {
-        self.formula.clone()
+    fn get_formula(&self) -> Readonly<Option<Bytes>> {
+        self.formula.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_formula(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("formula");
     }
 
     #[php(getter)]
-    fn get_has_formula(&self) -> bool {
-        self.has_formula
+    fn get_has_formula(&self) -> Readonly<bool> {
+        self.has_formula.into()
+    }
+
+    #[php(setter)]
+    fn set_has_formula(&mut self, _: Readonly<bool>) {
+        exception::readonly::<Self>("hasFormula");
     }
 
     #[php(getter)]
-    fn get_style(&self) -> Option<Object<Style>> {
-        self.style.clone()
+    fn get_style(&self) -> Readonly<Option<Object<Style>>> {
+        self.style.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_style(&mut self, _: Readonly<Option<Object<Style>>>) {
+        exception::readonly::<Self>("style");
     }
 }
 
@@ -122,8 +146,13 @@ impl ErrorValue {
 
     /// The code, such as `#N/A`.
     #[php(getter)]
-    fn get_code(&self) -> Bytes {
-        self.code.clone()
+    fn get_code(&self) -> Readonly<Bytes> {
+        self.code.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_code(&mut self, _: Readonly<Bytes>) {
+        exception::readonly::<Self>("code");
     }
 }
 
@@ -227,6 +256,35 @@ impl<T: RegisteredClass> IntoZval for Object<T> {
     }
 }
 
+/// The type of a property of the Binding, all `readonly` (§7.2, #468): the
+/// getter returns the value, and every value assigned converts, so the setter
+/// throws the `\Error` of PHP for a value of any type instead of ext-php-rs
+/// its `\Exception` for a type that does not convert.
+pub struct Readonly<T>(Option<T>);
+
+impl<T> From<T> for Readonly<T> {
+    fn from(value: T) -> Self {
+        Self(Some(value))
+    }
+}
+
+impl<T> FromZval<'_> for Readonly<T> {
+    const TYPE: DataType = DataType::Mixed;
+
+    fn from_zval(_: &Zval) -> Option<Self> {
+        Some(Self(None))
+    }
+}
+
+impl<T: IntoZval> IntoZval for Readonly<T> {
+    const TYPE: DataType = T::TYPE;
+    const NULLABLE: bool = T::NULLABLE;
+
+    fn set_zval(self, zval: &mut Zval, persistent: bool) -> ext_php_rs::error::Result<()> {
+        self.0.set_zval(zval, persistent)
+    }
+}
+
 /// The Document Properties of a Workbook (§5.6).
 #[php_class]
 #[php(name = "CellStream\\DocumentProperties")]
@@ -268,46 +326,86 @@ impl DocumentProperties {
     }
 
     #[php(getter)]
-    fn get_title(&self) -> Option<Bytes> {
-        self.title.clone()
+    fn get_title(&self) -> Readonly<Option<Bytes>> {
+        self.title.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_title(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("title");
     }
 
     #[php(getter)]
-    fn get_subject(&self) -> Option<Bytes> {
-        self.subject.clone()
+    fn get_subject(&self) -> Readonly<Option<Bytes>> {
+        self.subject.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_subject(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("subject");
     }
 
     #[php(getter)]
-    fn get_author(&self) -> Option<Bytes> {
-        self.author.clone()
+    fn get_author(&self) -> Readonly<Option<Bytes>> {
+        self.author.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_author(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("author");
     }
 
     #[php(getter)]
-    fn get_keywords(&self) -> Option<Bytes> {
-        self.keywords.clone()
+    fn get_keywords(&self) -> Readonly<Option<Bytes>> {
+        self.keywords.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_keywords(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("keywords");
     }
 
     #[php(getter)]
-    fn get_description(&self) -> Option<Bytes> {
-        self.description.clone()
+    fn get_description(&self) -> Readonly<Option<Bytes>> {
+        self.description.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_description(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("description");
     }
 
     /// The author of the last change.
     #[php(getter)]
-    fn get_last_modified_by(&self) -> Option<Bytes> {
-        self.last_modified_by.clone()
+    fn get_last_modified_by(&self) -> Readonly<Option<Bytes>> {
+        self.last_modified_by.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_last_modified_by(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("lastModifiedBy");
     }
 
     /// When the Workbook was created.
     #[php(getter)]
-    fn get_created(&self) -> Option<Date> {
-        self.created.clone()
+    fn get_created(&self) -> Readonly<Option<Date>> {
+        self.created.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_created(&mut self, _: Readonly<Option<Date>>) {
+        exception::readonly::<Self>("created");
     }
 
     /// When the Workbook was last changed.
     #[php(getter)]
-    fn get_modified(&self) -> Option<Date> {
-        self.modified.clone()
+    fn get_modified(&self) -> Readonly<Option<Date>> {
+        self.modified.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_modified(&mut self, _: Readonly<Option<Date>>) {
+        exception::readonly::<Self>("modified");
     }
 }
 
@@ -463,62 +561,112 @@ impl CsvOptions {
     /// The field delimiter; `null` is the one of a `sep=` line when reading,
     /// otherwise `,`.
     #[php(getter)]
-    fn get_delimiter(&self) -> Option<Bytes> {
-        self.delimiter.clone()
+    fn get_delimiter(&self) -> Readonly<Option<Bytes>> {
+        self.delimiter.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_delimiter(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("delimiter");
     }
 
     #[php(getter)]
-    fn get_enclosure(&self) -> Bytes {
-        self.enclosure.clone()
+    fn get_enclosure(&self) -> Readonly<Bytes> {
+        self.enclosure.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_enclosure(&mut self, _: Readonly<Bytes>) {
+        exception::readonly::<Self>("enclosure");
     }
 
     /// The escape; `null` is off.
     #[php(getter)]
-    fn get_escape(&self) -> Option<Bytes> {
-        self.escape.clone()
+    fn get_escape(&self) -> Readonly<Option<Bytes>> {
+        self.escape.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_escape(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("escape");
     }
 
     /// The WHATWG label of the encoding, or `utf-32`, `utf-32le`, `utf-32be`.
     #[php(getter)]
-    fn get_encoding(&self) -> Bytes {
-        self.encoding.clone()
+    fn get_encoding(&self) -> Readonly<Bytes> {
+        self.encoding.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_encoding(&mut self, _: Readonly<Bytes>) {
+        exception::readonly::<Self>("encoding");
     }
 
     /// `"\r\n"`, `"\n"` or `"\r"`; writing only.
     #[php(getter)]
-    fn get_line_ending(&self) -> Bytes {
-        self.line_ending.clone()
+    fn get_line_ending(&self) -> Readonly<Bytes> {
+        self.line_ending.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_line_ending(&mut self, _: Readonly<Bytes>) {
+        exception::readonly::<Self>("lineEnding");
     }
 
     /// Writes a `sep=` line first; writing only.
     #[php(getter)]
-    fn get_sep_line(&self) -> bool {
-        self.sep_line
+    fn get_sep_line(&self) -> Readonly<bool> {
+        self.sep_line.into()
+    }
+
+    #[php(setter)]
+    fn set_sep_line(&mut self, _: Readonly<bool>) {
+        exception::readonly::<Self>("sepLine");
     }
 
     /// Writes the BOM of a Unicode encoding; writing only.
     #[php(getter)]
-    fn get_bom(&self) -> bool {
-        self.bom
+    fn get_bom(&self) -> Readonly<bool> {
+        self.bom.into()
+    }
+
+    #[php(setter)]
+    fn set_bom(&mut self, _: Readonly<bool>) {
+        exception::readonly::<Self>("bom");
     }
 
     /// Type Inference; reading only.
     #[php(getter)]
-    fn get_infer_types(&self) -> bool {
-        self.infer_types
+    fn get_infer_types(&self) -> Readonly<bool> {
+        self.infer_types.into()
+    }
+
+    #[php(setter)]
+    fn set_infer_types(&mut self, _: Readonly<bool>) {
+        exception::readonly::<Self>("inferTypes");
     }
 
     /// `.` or `,`.
     #[php(getter)]
-    fn get_decimal_separator(&self) -> Bytes {
-        self.decimal_separator.clone()
+    fn get_decimal_separator(&self) -> Readonly<Bytes> {
+        self.decimal_separator.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_decimal_separator(&mut self, _: Readonly<Bytes>) {
+        exception::readonly::<Self>("decimalSeparator");
     }
 
     /// Prefixes `'` to a String a spreadsheet would run as a formula; writing
     /// only.
     #[php(getter)]
-    fn get_escape_formulas(&self) -> bool {
-        self.escape_formulas
+    fn get_escape_formulas(&self) -> Readonly<bool> {
+        self.escape_formulas.into()
+    }
+
+    #[php(setter)]
+    fn set_escape_formulas(&mut self, _: Readonly<bool>) {
+        exception::readonly::<Self>("escapeFormulas");
     }
 }
 

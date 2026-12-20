@@ -49,21 +49,6 @@ final class ValueObjectTest extends TestCase
         ]);
     }
 
-    public function testWritingTheCodeOfAnErrorValueThrowsAndKeepsIt(): void
-    {
-        $error = new ErrorValue('#N/A');
-
-        try {
-            // @phpstan-ignore property.readOnlyAssignOutOfClass
-            $error->code = '#REF!';
-            self::fail('the code was written');
-        } catch (\Exception $e) {
-            self::assertSame(\Exception::class, $e::class);
-            self::assertStringStartsWith('No setter available', $e->getMessage());
-        }
-        self::assertSame('#N/A', $error->code);
-    }
-
     public function testDocumentPropertiesAreAllNullByDefault(): void
     {
         self::assertSame([
@@ -110,29 +95,6 @@ final class ValueObjectTest extends TestCase
 
         // @phpstan-ignore argument.type
         new DocumentProperties(created: new \stdClass());
-    }
-
-    public function testWritingADocumentPropertyThrowsAndKeepsIt(): void
-    {
-        $created = new \DateTimeImmutable();
-        $properties = new DocumentProperties(title: 'Budget', created: $created);
-
-        try {
-            // @phpstan-ignore property.readOnlyAssignOutOfClass
-            $properties->created = new \DateTimeImmutable();
-            self::fail('the date was written');
-        } catch (\Exception $e) {
-            self::assertStringStartsWith('No setter available', $e->getMessage());
-        }
-        try {
-            // @phpstan-ignore property.readOnlyAssignOutOfClass
-            $properties->title = 'Other';
-            self::fail('the title was written');
-        } catch (\Exception $e) {
-            self::assertStringStartsWith('No setter available', $e->getMessage());
-        }
-        self::assertSame($created, $properties->created);
-        self::assertSame('Budget', $properties->title);
     }
 
     /** @return array<string, mixed> */

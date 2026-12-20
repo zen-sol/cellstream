@@ -221,7 +221,7 @@ impl Reader {
                         .get_mut(position)
                         .and_then(<&mut ZendClassObject<Cell>>::from_zval_mut)
                         .ok_or("a Cell of the row is gone")?;
-                    cell.set_style(style);
+                    cell.give_style(style);
                 }
                 break Ok(Some((index, values.into_zval(false)?)));
             }

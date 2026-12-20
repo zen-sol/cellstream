@@ -4,6 +4,10 @@
     non_snake_case,
     reason = "ext-php-rs names a PHP parameter after the Rust one, and named arguments use it"
 )]
+#![expect(
+    clippy::unused_self,
+    reason = "ext-php-rs calls a setter on the object, and these only throw"
+)]
 
 use std::borrow::Cow;
 
@@ -19,7 +23,7 @@ use crate::dates;
 use crate::enums::SheetVisibility;
 use crate::exception;
 use crate::reader::Reader;
-use crate::values::{Cell, ErrorValue};
+use crate::values::{Cell, ErrorValue, Readonly};
 
 /// Adds the classes of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -61,20 +65,35 @@ impl Sheet {
 impl Sheet {
     /// The name of the Sheet.
     #[php(getter)]
-    fn get_name(&self) -> String {
-        self.name.clone()
+    fn get_name(&self) -> Readonly<String> {
+        self.name.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_name(&mut self, _: Readonly<String>) {
+        exception::readonly::<Self>("name");
     }
 
     /// The 0-based position among the Sheets of the Workbook.
     #[php(getter)]
-    fn get_index(&self) -> i64 {
-        exception::int(self.index)
+    fn get_index(&self) -> Readonly<i64> {
+        exception::int(self.index).into()
+    }
+
+    #[php(setter)]
+    fn set_index(&mut self, _: Readonly<i64>) {
+        exception::readonly::<Self>("index");
     }
 
     /// Whether the Sheet shows in the tabs.
     #[php(getter)]
-    fn get_visibility(&self) -> SheetVisibility {
-        self.visibility
+    fn get_visibility(&self) -> Readonly<SheetVisibility> {
+        self.visibility.into()
+    }
+
+    #[php(setter)]
+    fn set_visibility(&mut self, _: Readonly<SheetVisibility>) {
+        exception::readonly::<Self>("visibility");
     }
 
     /// The rows keyed by their 1-based number, once (§7.2).

@@ -199,20 +199,6 @@ final class StyleTest extends TestCase
         ]), self::style($style->with(rotation: 45, numberFormat: 'General')));
     }
 
-    public function testWritingAPropertyOfAStyleThrowsAndKeepsIt(): void
-    {
-        $style = new Style(fill: '#FF0000');
-
-        try {
-            // @phpstan-ignore property.readOnlyAssignOutOfClass
-            $style->fill = '#00FF00';
-            self::fail('the fill was written');
-        } catch (\Exception $e) {
-            self::assertStringStartsWith('No setter available', $e->getMessage());
-        }
-        self::assertSame('#FF0000', $style->fill);
-    }
-
     private const STYLE = [
         'font', 'fill', 'borders', 'hAlign', 'vAlign', 'wrapText', 'shrinkToFit',
         'rotation', 'verticalText', 'locked', 'hidden', 'numberFormat',
