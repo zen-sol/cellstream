@@ -37,6 +37,16 @@ enum SheetVisibility
     case VeryHidden;
 }
 
+/** What a Sheet is: only a Worksheet has rows, and ods and csv give only Worksheets. */
+enum SheetKind
+{
+    case Worksheet;
+    case Chartsheet;
+    case DialogSheet;
+    case MacroSheet;
+    case VbModule;
+}
+
 /**
  * What the Writer does with a Style the target File Format cannot represent:
  * write the closest one it can, or throw `InvalidValue`.
@@ -280,6 +290,9 @@ final class Sheet
     public readonly int $index;
 
     public readonly SheetVisibility $visibility;
+
+    /** A Sheet that is not a Worksheet gives no rows, no widths and no merged ranges. */
+    public readonly SheetKind $kind;
 
     /** Not callable: it throws an `\Exception`. */
     public function __construct() {}
