@@ -210,12 +210,9 @@ impl<R: Read + Seek> Reader<R> {
     ///   Memory Budget;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
-        self.poisoned.check()?;
+        self.check_selected("next_row")?;
         let Some(sheet) = self.sheet.as_mut() else {
-            return match self.selected {
-                Some(_) => Ok(None),
-                None => Err(Error::no_selected_sheet("next_row")),
-            };
+            return Ok(None);
         };
         let context = Context {
             styles: &self.styles,
@@ -349,12 +346,11 @@ impl<R: Read + Seek> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
     /// error poisoned the Reader.
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
-        self.poisoned.check()?;
-        match (&self.sheet, self.selected) {
-            (Some(sheet), _) => Ok(sheet.widths()),
-            (None, Some(_)) => Ok(ColumnWidths::default()),
-            (None, None) => Err(Error::no_selected_sheet("column_widths")),
-        }
+        self.check_selected("column_widths")?;
+        Ok(self
+            .sheet
+            .as_ref()
+            .map_or_else(ColumnWidths::default, SheetReader::widths))
     }
 
     /// The merged ranges of the selected Sheet (spec §5.5), after its last
@@ -369,16 +365,22 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the ranges do not fit;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
-        self.poisoned.check()?;
+        self.check_selected("merged_ranges")?;
+        // Spec §6: a Sheet that is not a worksheet has none.
         let Some(sheet) = self.sheet.as_mut() else {
-            return match self.selected {
-                Some(_) => Ok(&[]),
-                None => Err(Error::no_selected_sheet("merged_ranges")),
-            };
+            return Ok(&[]);
         };
         self.poisoned
             .record(sheet.merged_ranges(&mut self.budget))?;
         Ok(self.sheet.as_mut().map_or(&[], |sheet| sheet.merges()))
+    }
+
+    fn check_selected(&self, method: &str) -> Result<()> {
+        self.poisoned.check()?;
+        if self.selected.is_none() {
+            return Err(Error::no_selected_sheet(method));
+        }
+        Ok(())
     }
 }
 
@@ -935,6 +937,26 @@ mod tests {
                 SheetKind::MacroSheet,
             ]
         );
+    }
+
+    // Spec §6: a chartsheet has no rows, no column widths and no merged
+    // ranges, and its part is not read; before `select_sheet` the same
+    // methods are Usage.
+    #[test]
+    fn a_chartsheet_has_no_rows_widths_or_merges() {
+        let source = package(
+            "<sheet name=\"Chart\" sheetId=\"1\" r:id=\"rId1\"/>",
+            &[("rId1", "chartsheet", "chartsheets/sheet1.xml")],
+            &[],
+        );
+        let mut reader = open(source).unwrap();
+        assert_eq!(reader.next_row().unwrap_err().kind(), ErrorKind::Usage);
+        assert_eq!(reader.column_widths().unwrap_err().kind(), ErrorKind::Usage);
+        assert_eq!(reader.merged_ranges().unwrap_err().kind(), ErrorKind::Usage);
+        reader.select_sheet(0).unwrap();
+        assert!(reader.next_row().unwrap().is_none());
+        assert_eq!(reader.column_widths().unwrap(), ColumnWidths::default());
+        assert_eq!(reader.merged_ranges().unwrap(), []);
     }
 
     fn date1904(inside: &str) -> Result<bool> {
