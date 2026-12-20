@@ -10,6 +10,10 @@ updates:
     ignore:
       # Pinned version: updated by hand only (spec §4.6).
       - dependency-name: ext-php-rs
+      # 0.17 opens Compound Files whose FAT goes past the end of the file,
+      # which [MS-CFB] 2.3 forbids: decided with #274 (Fase 10).
+      - dependency-name: cfb
+        versions: [">= 0.17"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
