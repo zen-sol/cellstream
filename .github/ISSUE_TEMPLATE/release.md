@@ -10,7 +10,7 @@ labels: release
 - [ ] le soglie di §11 con `PASS` (`scripts/bench report`);
 - [ ] il fuzzing senza crash nuovi;
 - [ ] la tabella delle future function confrontata con l'ultima revisione di [MS-XLSX] 2.2.3, scaricata da `python scripts/future_functions.py` (uscita 0) (#101);
-- [ ] `pie install` riuscito per ogni artefatto;
+- [ ] lo zip di ogni artefatto caricato con `php -m`;
 - [ ] i numeri del README aggiornati;
 - [ ] la Release in bozza controllata (binari, `SHA256SUMS`, attestazioni, stub).
 

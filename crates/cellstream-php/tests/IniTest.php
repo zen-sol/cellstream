@@ -6,6 +6,7 @@ namespace CellStream\Tests;
 
 use CellStream\IoFailure;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystem;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
@@ -48,6 +49,7 @@ final class IniTest extends TestCase
         self::assertSame('', ini_get('cellstream.temp_dir'));
     }
 
+    #[Group('test-hooks')]
     public function testTheDefaultBudgetIs64MiB(): void
     {
         self::assertSame(64 * 1024 * 1024, memory_budget());
@@ -65,6 +67,7 @@ final class IniTest extends TestCase
     }
 
     #[DataProvider('budgets')]
+    #[Group('test-hooks')]
     public function testTheBudgetReadsTheNotationOfMemoryLimit(string $setting, int $bytes): void
     {
         ini_set('cellstream.memory_budget', $setting);
@@ -88,6 +91,7 @@ final class IniTest extends TestCase
     }
 
     #[DataProvider('invalidBudgets')]
+    #[Group('test-hooks')]
     public function testAnUnusableBudgetIsAValueErrorNamingTheIni(string $setting): void
     {
         ini_set('cellstream.memory_budget', $setting);
@@ -98,11 +102,13 @@ final class IniTest extends TestCase
         memory_budget();
     }
 
+    #[Group('test-hooks')]
     public function testAnEmptyTempDirIsTheOneOfPhp(): void
     {
         self::assertSame(sys_get_temp_dir(), temp_dir());
     }
 
+    #[Group('test-hooks')]
     public function testASetTempDirIsTakenAsItIs(): void
     {
         ini_set('cellstream.temp_dir', '/does/not/exist');
@@ -112,6 +118,7 @@ final class IniTest extends TestCase
 
     // Every PHP_OS but WINNT.
     #[RequiresOperatingSystem('^(?!WIN)')]
+    #[Group('test-hooks')]
     public function testATempDirThatIsNotUtf8KeepsItsBytes(): void
     {
         // Spec §7.2: as $tempDir, a path of bytes on Linux and macOS.
@@ -121,6 +128,7 @@ final class IniTest extends TestCase
     }
 
     #[RequiresOperatingSystemFamily('Windows')]
+    #[Group('test-hooks')]
     public function testATempDirThatIsNotUtf8IsAnIoFailureOnWindows(): void
     {
         ini_set('cellstream.temp_dir', "caf\xE9");
@@ -130,6 +138,7 @@ final class IniTest extends TestCase
         temp_dir();
     }
 
+    #[Group('test-hooks')]
     public function testATempDirWithANulByteIsAValueErrorNamingTheIni(): void
     {
         ini_set('cellstream.temp_dir', "/tmp/a\0b");

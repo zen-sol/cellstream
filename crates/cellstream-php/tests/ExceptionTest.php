@@ -14,6 +14,7 @@ use CellStream\LimitExceeded;
 use CellStream\MemoryBudgetExceeded;
 use CellStream\UnsupportedFormat;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 final class ExceptionTest extends TestCase
@@ -103,6 +104,7 @@ final class ExceptionTest extends TestCase
         new IoFailure('x', 0, new \stdClass());
     }
 
+    #[Group('test-hooks')]
     public function testAPanicIsAPlainErrorOutsideTheHierarchy(): void
     {
         // Spec §8.5 and §7.3; panic() exists only with the cargo feature

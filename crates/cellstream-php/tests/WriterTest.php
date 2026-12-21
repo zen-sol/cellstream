@@ -23,6 +23,7 @@ use CellStream\Style;
 use CellStream\StyleFidelity;
 use CellStream\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 use function CellStream\Internal\panic_in;
@@ -786,6 +787,7 @@ final class WriterTest extends TestCase
         self::assertSame([2 => ['first'], 3 => ['next']], iterator_to_array($rows));
     }
 
+    #[Group('test-hooks')]
     public function testWithoutAtTheRowAfterTheLastOfTheApiIsLimitExceeded(): void
     {
         // Spec §7.2 (7.16, user decision): the hook stands for
@@ -944,6 +946,7 @@ final class WriterTest extends TestCase
         rmdir($dir);
     }
 
+    #[Group('test-hooks')]
     public function testAPanicOnAnOpenWriterPoisonsItAndDiscardsItsFile(): void
     {
         // Spec §7.3 (Q12), §8.2: the Writer behaves as one destroyed without

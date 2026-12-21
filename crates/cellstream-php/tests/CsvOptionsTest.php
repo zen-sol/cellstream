@@ -6,6 +6,7 @@ namespace CellStream\Tests;
 
 use CellStream\CsvOptions;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 use function CellStream\Internal\csv_read_options;
@@ -46,6 +47,7 @@ final class CsvOptionsTest extends TestCase
         ], self::properties($options));
     }
 
+    #[Group('test-hooks')]
     public function testTheDefaultsAreValidForReadingAndWriting(): void
     {
         $this->expectNotToPerformAssertions();
@@ -71,6 +73,7 @@ final class CsvOptionsTest extends TestCase
     }
 
     #[DataProvider('invalidOptions')]
+    #[Group('test-hooks')]
     public function testAnInvalidOptionIsAValueErrorForReadingAndWriting(CsvOptions $options, string $message): void
     {
         foreach ([csv_read_options(...), csv_write_options(...)] as $check) {
@@ -83,6 +86,7 @@ final class CsvOptionsTest extends TestCase
         }
     }
 
+    #[Group('test-hooks')]
     public function testTheOptionsForWritingAreCheckedOnlyForWriting(): void
     {
         // Spec §9.4: reading ignores them.
@@ -100,6 +104,7 @@ final class CsvOptionsTest extends TestCase
         }
     }
 
+    #[Group('test-hooks')]
     public function testEveryLineEndingOfTheSpecIsValid(): void
     {
         $this->expectNotToPerformAssertions();

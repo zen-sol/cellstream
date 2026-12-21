@@ -1,0 +1,105 @@
+name: Tag
+
+# The workflow of the tag (§13): the 36 builds of build.yml, each with its
+# zip loaded as it is with `php -m` and PHPUnit; the thresholds of §11,
+# memory (a) and (b) and time only as ratios between the libraries on the
+# same runner (#754 Q22); then a draft Release with the zips, SHA256SUMS,
+# their attestation of provenance and the PHP stub. Only by hand on a tag
+# (`gh workflow run tag.yml --ref vX.Y.Z`) until #757 24.17 adds the push
+# of the tags; publishing the draft is the click of the user.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/build.yml
+    with:
+      tag: ${{ github.ref_name }}
+
+  bench:
+    name: thresholds of §11
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    # The memory of cellstream alone took ~70 minutes in WSL (#757 24.4).
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # scripts/bench wants php8.3 and php-config8.3; the competitors of
+      # bench/composer.lock want gd and zip.
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          extensions: gd, zip
+          tools: composer
+      - name: Measure the memory of cellstream
+        run: scripts/bench memory --only='^cellstream '
+      # Only the pairs of the time thresholds of bench/report.php.
+      - name: Measure the time of cellstream and its rivals
+        run: scripts/bench time --only='^(cellstream|fgetcsv) csv M |^(cellstream|openspout) (xlsx|ods) M |^(cellstream|phpspreadsheet) xls L '
+      - name: Report
+        run: |
+          set -o pipefail
+          # Only the files of this run: bench/results has those committed.
+          cat bench/results/*-"$(git rev-parse --short HEAD)".jsonl > bench.jsonl
+          scripts/bench report bench.jsonl | tee report.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bench
+          path: |
+            bench.jsonl
+            report.txt
+          if-no-files-found: ignore
+
+  release:
+    name: draft Release
+    needs: [build, bench]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - name: SHA256SUMS and the stub
+        run: |
+          count=$(ls dist/*.zip | wc -l)
+          if [ "$count" != 36 ]; then
+            echo "::error::$count zips, not the 36 of §1"
+            exit 1
+          fi
+          (cd dist && sha256sum *.zip > SHA256SUMS)
+          cp crates/cellstream-php/cellstream.stub.php dist/
+      - id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+      # The notes: the entry of the tag in CHANGELOG.md, without its heading.
+      - name: Create the draft
+        run: |
+          cp "${{ steps.attest.outputs.bundle-path }}" "dist/php_cellstream-$TAG.sigstore.json"
+          awk -v v="${TAG#v}" '/^## \[/ { on = index($0, "## [" v "]") == 1; next } on' CHANGELOG.md > notes.md
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md dist/*

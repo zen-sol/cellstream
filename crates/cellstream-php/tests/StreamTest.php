@@ -9,12 +9,15 @@ use CellStream\Internal\Stream;
 use CellStream\IoFailure;
 use CellStream\Reader;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystem;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 
 use function CellStream\Internal\path;
 
+// Every test but one needs the hooks of test-hooks.
+#[Group('test-hooks')]
 final class StreamTest extends TestCase
 {
     use RunsPhp;
