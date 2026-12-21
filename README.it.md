@@ -9,8 +9,6 @@
 
 Lettura e scrittura in streaming di fogli di calcolo **csv, xls, xlsx e ods**, con memoria bassa che non cresce con la dimensione del file. Un Core in Rust e un'estensione PHP nativa.
 
-> **Stato**: lavori in corso, non ancora pubblicato. Il Core Rust e il Binding PHP leggono e scrivono tutti e quattro i formati. È in corso la revisione dell'API; il primo rilascio (0.x) arriva dopo, con un secondo giro di benchmark e fuzzing. Fino ad allora l'API può cambiare.
-
 ## Perché cellstream
 
 - **Streaming in entrambe le direzioni**: le righe si leggono e si scrivono una alla volta. Nessuna struttura cresce con il numero di righe: ciò che può crescere con il file è contato in un Memory Budget, e le stringhe condivise, quando lo raggiungono, si riversano in file temporanei anonimi.
@@ -62,14 +60,25 @@ Anche OpenSpout e le funzioni csv di PHP lavorano in streaming, e usano meno mem
 
 Valori del 20 dicembre 2026, su una sola macchina (Ubuntu 24.04 in WSL2, PHP 8.3.37), con cellstream prima della 0.1.0, OpenSpout 4.33.0 e PhpSpreadsheet 5.12.0. Il [metodo](docs/spec/v1/11-obiettivi-misurabili.md), il [codice](bench/) e i [risultati grezzi](bench/results/) sono nel repository.
 
-## Rust
+## Installazione
 
-Non ancora su crates.io. Fino ad allora, come dipendenza git (Rust 1.100 o successivo):
+cellstream è alla 0.x: fino alla 1.0 l'API può cambiare fra due minor.
 
-```toml
-[dependencies]
-cellstream = { git = "https://github.com/zen-sol/cellstream" }
+**Rust**, 1.100 o successivo:
+
+```sh
+cargo add cellstream
 ```
+
+**PHP** 8.3, 8.4 e 8.5, NTS e ZTS, con [PIE](https://github.com/php/pie):
+
+```sh
+pie install cellstream/cellstream
+```
+
+PIE scarica un binario precompilato per Linux x86_64 e aarch64 (glibc e musl), macOS arm64 e Windows x64, e abilita l'estensione. Sugli altri sistemi compila dai sorgenti, e servono Rust 1.100 o successivo ([rustup](https://rustup.rs)), clang e i file di sviluppo di PHP (`phpize`); su Windows non si compila dai sorgenti.
+
+## Rust
 
 ```rust
 use cellstream::{CellInput, ReadOptions, WriteOptions, create_path, open_path};
@@ -97,7 +106,7 @@ Righe e colonne partono da 0. `finish()` è obbligatorio: senza, l'output si sca
 
 ## PHP
 
-L'estensione PHP funziona, ma non ha ancora pacchetti da installare. Per ora si compila e si prova su Linux, con PHP 8.3 e 8.5; il primo rilascio punta a PHP 8.3, 8.4 e 8.5, NTS e ZTS, su Linux, macOS e Windows. La sua API è descritta in [§7 della spec](docs/spec/v1/07-api-php.md).
+L'estensione PHP si installa con PIE (vedi [Installazione](#installazione)). La sua API è descritta in [§7 della spec](docs/spec/v1/07-api-php.md).
 
 ## Fuori perimetro
 

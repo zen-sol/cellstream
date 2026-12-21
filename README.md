@@ -9,8 +9,6 @@
 
 Streaming read and write of **csv, xls, xlsx and ods** spreadsheets, with low memory that does not grow with the size of the file. A Core in Rust and a native PHP extension.
 
-> **Status**: work in progress, not yet published. The Rust Core and the PHP Binding read and write all four formats. The API review is in progress; the first release (0.x) comes after it and a second round of benchmarks and fuzzing. Until then the API may change.
-
 ## Why cellstream
 
 - **Streaming in both directions**: rows are read and written one at a time. No structure grows with the number of rows: what can grow with the file counts against a Memory Budget, and the shared strings spill to anonymous temporary files when they reach it.
@@ -62,14 +60,25 @@ OpenSpout and the csv functions of PHP stream too, and use less memory. In xlsx 
 
 Figures of 20 December 2026, on one machine (Ubuntu 24.04 in WSL2, PHP 8.3.37), with cellstream before 0.1.0, OpenSpout 4.33.0 and PhpSpreadsheet 5.12.0. The [method](docs/spec/v1/11-obiettivi-misurabili.md) (in Italian), the [code](bench/) and the [raw results](bench/results/) are in the repository.
 
-## Rust
+## Installation
 
-Not yet on crates.io. Until then, as a git dependency (Rust 1.100 or later):
+cellstream is at 0.x: until 1.0 the API may change between two minor versions.
 
-```toml
-[dependencies]
-cellstream = { git = "https://github.com/zen-sol/cellstream" }
+**Rust**, 1.100 or later:
+
+```sh
+cargo add cellstream
 ```
+
+**PHP** 8.3, 8.4 and 8.5, NTS and ZTS, with [PIE](https://github.com/php/pie):
+
+```sh
+pie install cellstream/cellstream
+```
+
+PIE downloads a prebuilt binary for Linux x86_64 and aarch64 (glibc and musl), macOS arm64 and Windows x64, and enables the extension. On other systems it builds from source, which needs Rust 1.100 or later ([rustup](https://rustup.rs)), clang and the PHP development files (`phpize`); on Windows there is no build from source.
+
+## Rust
 
 ```rust
 use cellstream::{CellInput, ReadOptions, WriteOptions, create_path, open_path};
@@ -97,7 +106,7 @@ Rows and columns are 0-based. `finish()` is required: without it the output is d
 
 ## PHP
 
-The PHP extension works, but it has no packages to install yet. So far it is built and tested on Linux, with PHP 8.3 and 8.5; the first release targets PHP 8.3, 8.4 and 8.5, NTS and ZTS, on Linux, macOS and Windows. Its API is described in [§7 of the spec](docs/spec/v1/07-api-php.md) (in Italian).
+The PHP extension installs with PIE (see [Installation](#installation)). Its API is described in [§7 of the spec](docs/spec/v1/07-api-php.md) (in Italian).
 
 ## Out of scope
 
