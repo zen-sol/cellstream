@@ -301,19 +301,7 @@ pub(crate) fn from_ods(text: &str) -> Option<String> {
     let body = text
         .strip_prefix('=')
         .map_or(text, |rest| rest.strip_prefix('=').unwrap_or(rest));
-    let xlsx = open_formula::to_xlsx(body)?;
-    // A LF is the CR LF of the grammar, as in xlsx (spec §9.1).
-    let mut text = String::with_capacity(xlsx.len() + 1);
-    text.push('=');
-    let mut after_cr = false;
-    for c in xlsx.chars() {
-        if c == '\n' && !after_cr {
-            text.push('\r');
-        }
-        text.push(c);
-        after_cr = c == '\r';
-    }
-    let mut formula = parse_file_text(&text)?;
+    let mut formula = parse_file_text(&format!("={}", open_formula::to_xlsx(body)?))?;
     walk_mut(&mut formula.expr, &mut |operand| {
         // User decision 6.6: Excel reads BETADIST(x;α;β;A;B;cumulative) as
         // BETA.DIST(x,α,β,cumulative,A,B).

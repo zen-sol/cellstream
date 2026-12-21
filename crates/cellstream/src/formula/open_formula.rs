@@ -81,13 +81,14 @@ impl Translator<'_> {
         match c {
             ' ' | '\t' | '\n' | '\r' => {
                 // Part 4 §5.14 whitespace in the only forms of an xlsx `<f>`,
-                // spaces and CR LF; `from_ods` adds the CR before a LF.
-                match c {
-                    '\t' => self.out.push(' '),
-                    '\r' if !self.rest[1..].starts_with('\n') => self.out.push_str("\r\n"),
-                    _ => self.out.push(c),
+                // spaces and CR LF.
+                if c == '\r' || c == '\n' {
+                    self.out.push_str("\r\n");
+                    self.skip(if self.rest.starts_with("\r\n") { 2 } else { 1 });
+                } else {
+                    self.out.push(' ');
+                    self.skip(1);
                 }
-                self.skip(1);
                 return Some(
                     match std::mem::replace(&mut self.previous, Previous::Other) {
                         // Part 4 §5.14: no whitespace between a function name
@@ -115,7 +116,18 @@ impl Translator<'_> {
             }
             '"' => {
                 let end = string_end(self.rest)?;
-                self.copy(end);
+                // A LF in a string is the CR LF of the grammar, as in xlsx
+                // (spec §9.1, §9.3).
+                let (string, rest) = self.rest.split_at(end);
+                let mut after_cr = false;
+                for c in string.chars() {
+                    if c == '\n' && !after_cr {
+                        self.out.push('\r');
+                    }
+                    self.out.push(c);
+                    after_cr = c == '\r';
+                }
+                self.rest = rest;
             }
             '#' => {
                 let end = error_end(self.rest);

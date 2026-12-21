@@ -1259,6 +1259,30 @@ fn from_ods_references_to_other_sheets() {
     assert_eq!(from_ods("=[data.A:.B]"), "=data!A:B");
 }
 
+// Spec §9.3, Part 4 §5.14: between apostrophes TAB, CR and LF are data,
+// as in a string (user decision, 24.5, #626).
+#[test]
+fn from_ods_sheet_names_keep_tabs_and_line_breaks() {
+    for c in ['\t', '\r', '\n'] {
+        assert_eq!(from_ods(&format!("=['a{c}b'.A1]")), format!("='a{c}b'!A1"));
+        assert_eq!(
+            from_ods(&format!("=[$'a{c}b'.A1:.B2]")),
+            format!("='a{c}b'!A1:B2")
+        );
+        assert_eq!(
+            from_ods(&format!("='a{c}b'.Local")),
+            format!("='a{c}b'!Local")
+        );
+        // No name of Excel holds them.
+        assert_eq!(super::from_ods(&format!("=$$'a{c}b'")), None);
+    }
+    // A string keeps TAB and CR; its LF is the CR LF of the grammar.
+    assert_eq!(
+        from_ods("=\"a\nb\r\nc\rd\"&['\n'.A1]"),
+        "=\"a\r\nb\r\nc\rd\"&'\n'!A1"
+    );
+}
+
 // Spec §9.3: `[#REF!]` and the forms Excel writes, `[.#REF!]` and
 // `[Sheet.#REF!]` (fixture ods-reopened).
 #[test]
