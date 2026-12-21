@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The CI checks of .github/workflows/ci.yml, run locally, plus the docs,
-# the hook's cases, the generated files (scripts/generate.py), the
+# The checks of the PRs (the Linux job of .github/workflows/ci.yml runs this
+# script), the docs, the hook's cases, the generated files
+# (scripts/generate.py), the
 # constants copied in several files (scripts/duplicate_consts.py), the ods
 # written against the ODF schema (scripts/validate_ods.py), the
 # PHP Binding (scripts/php, in WSL, and on Windows also scripts/php
