@@ -20,7 +20,7 @@ La checklist di ogni rilascio, cioè il corpo del template dell'issue RC ([#754]
 
 - le soglie di §11 con `PASS` (`scripts/bench report`);
 - il fuzzing senza crash nuovi;
-- la tabella delle future function confrontata con l'ultima revisione di [MS-XLSX] in `.specs/` dal suo script ([#101](https://github.com/zen-sol/cellstream/issues/101));
+- la tabella delle future function confrontata con l'ultima revisione di [MS-XLSX] 2.2.3, scaricata da `python scripts/future_functions.py` (uscita 0) ([#101](https://github.com/zen-sol/cellstream/issues/101));
 - `pie install` riuscito per ogni artefatto;
 - i numeri del README aggiornati;
 - la Release in bozza controllata (binari, `SHA256SUMS`, attestazioni, stub).
