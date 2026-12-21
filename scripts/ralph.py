@@ -1,7 +1,7 @@
 """Runs one Claude Code session after another, each with a fresh context,
 as a person would with /clear and the prompt the last session gave.
 
-    python scripts/ralph.py [--max N] [--limit 0.9] [--detach]
+    python scripts/ralph.py [--max N] [--limit 0.9] [--model MODEL] [--detach]
     python scripts/ralph.py --quota
     python scripts/ralph.py --status
 
@@ -23,7 +23,8 @@ LIMIT or more (LIMIT - 0.25 before a code review or a retro, which cost
 4-6 times a fix), it waits until that window resets, then asks again. A
 session already running is never stopped, but the plan can cut it off at
 100%: then its prompt runs again in a new session after the reset. Each
-session's events go to .ralph/log/.
+session's events go to .ralph/log/. --model picks the model of the sessions
+(none: the default of Claude Code).
 
 One loop at a time: a second one exits while .ralph/ralph.lock is locked.
 --detach starts the loop as a process of its own, with its output in
@@ -280,7 +281,7 @@ def wait_for_quota(limit, five_hour):
         time.sleep(max(resume - time.time(), 60))
 
 
-def session(prompt, number):
+def session(prompt, number, model=None):
     """Runs one session on `prompt`; (ended without error, hit the usage limit)."""
     LOG.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -296,6 +297,7 @@ def session(prompt, number):
                 "none",
                 "--append-system-prompt-file",
                 str(RULES),
+                *(["--model", model] if model else []),
             ),
             stdout=subprocess.PIPE,
             text=True,
@@ -380,6 +382,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--max", type=int, default=5, help="sessions at most")
     parser.add_argument("--limit", type=float, default=0.9, help="usage that waits")
+    parser.add_argument("--model", help="model of the sessions")
     parser.add_argument("--quota", action="store_true", help="print the usage and exit")
     parser.add_argument("--detach", action="store_true", help="run as a process of its own")
     parser.add_argument("--status", action="store_true", help="print the loop's state and exit")
@@ -438,7 +441,7 @@ def main():
         NEXT.unlink()
         print(f"ralph: session {number} of {args.max}: {prompt.splitlines()[0]}", flush=True)
         since = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        ok, limited = session(prompt, number)
+        ok, limited = session(prompt, number, args.model)
         # A merge into main, not a commit on a branch, closes a point.
         for pull in merged_since(since):
             notify("merge", f"PR #{pull} fusa su main")
