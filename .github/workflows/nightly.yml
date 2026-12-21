@@ -1,0 +1,117 @@
+name: Nightly
+
+# The nightly of §13: the 36 builds of build.yml, the fuzz targets ~10
+# minutes each and the memory of #521 (thresholds (a) and (b) of §11). With
+# `weekly`, the weekly of #520: fuzzing ~30 minutes each. Only by hand until
+# the repo is public (#757 24.17 adds the schedules).
+on:
+  workflow_dispatch:
+    inputs:
+      private:
+        description: Only the builds the private repo can afford (see build.yml)
+        type: boolean
+        default: true
+      weekly:
+        description: The weekly run (fuzzing ~30 minutes per target)
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      private: ${{ inputs.private }}
+
+  fuzz:
+    name: fuzz ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [cfb, csv, formula, ods, rgce, xls, xlsx]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchains
+        run: |
+          rustup toolchain install
+          (cd fuzz && rustup toolchain install)
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            .
+            fuzz
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-fuzz
+      # The seeds of scripts/fuzz come also from corpus/files, as in corpus.yml.
+      - name: Restore the corpus
+        id: corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: corpus/files
+          key: corpus-${{ hashFiles('corpus/manifest.toml') }}
+      - name: Fetch the corpus
+        if: steps.corpus.outputs.cache-hit != 'true'
+        run: cargo xtask corpus fetch
+      # The corpus of the fuzzer, kept from one night to the next: a new key
+      # every run, restored from the latest.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus/${{ matrix.target }}
+          key: fuzz-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-${{ matrix.target }}-
+      - run: scripts/fuzz run ${{ matrix.target }} -max_total_time=${{ inputs.weekly && 1800 || 600 }}
+      - name: Upload the crash
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore
+
+  memory:
+    name: memory (a) and (b)
+    runs-on: ubuntu-24.04
+    # cellstream alone took ~70 minutes in WSL (#757 24.4).
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # scripts/bench wants php8.3 and php-config8.3; the competitors of
+      # bench/composer.lock want gd and zip.
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          extensions: gd, zip
+          tools: composer
+      - name: Measure cellstream
+        run: scripts/bench memory --only='^cellstream '
+      # The report has also the time thresholds, MISSING here: only the
+      # lines of (a) and (b) decide.
+      - name: Report
+        run: |
+          cp bench/results/*-"$(git rev-parse --short HEAD)".jsonl memory.jsonl
+          scripts/bench report memory.jsonl | tee report.txt || true
+          grep -q ' (a) ' report.txt
+          ! grep -E '^(FAIL|MISSING) .* \((a|b)\) ' report.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: memory
+          path: |
+            memory.jsonl
+            report.txt
+          if-no-files-found: ignore

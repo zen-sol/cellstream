@@ -14,6 +14,46 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# scripts/php --here: with the php, php-config and composer on PATH, on
+# Linux (glibc or musl), macOS or Windows: build, `php -m` with the extension
+# and PHPUnit, nothing else; a build of .github/workflows/build.yml. On
+# Windows with the nightly of rust-toolchain-windows and rust-lld (see
+# --windows); bindgen finds libclang on its own or in LIBCLANG_PATH.
+if [ "${1:-}" = --here ]; then
+  # Not an array: the bash 3.2 of macOS fails on an empty one under set -u.
+  nightly=
+  case $(uname -s) in
+  Linux) file=libcellstream_php.so ;;
+  Darwin) file=libcellstream_php.dylib ;;
+  *)
+    file=cellstream_php.dll
+    nightly=+$(tr -d '\r' <rust-toolchain-windows)
+    export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld
+    ;;
+  esac
+  PHP=$(command -v php)
+  [ -z "$nightly" ] || PHP=$(cygpath -w "$PHP")
+  export PHP
+  # Windows has no php-config: ext-php-rs asks php.exe.
+  if command -v php-config >/dev/null; then
+    PHP_CONFIG=$(command -v php-config)
+    export PHP_CONFIG
+  fi
+  cargo ${nightly:+"$nightly"} build -q -p cellstream-php --features test-hooks --locked
+  extension=$PWD/target/debug/$file
+  [ -z "$nightly" ] || extension=$(cygpath -w "$extension")
+  if ! php -n -d extension="$extension" -m | tr -d '\r' | grep -qx cellstream; then
+    echo "error: $(php -r 'echo PHP_VERSION, PHP_ZTS ? " ZTS" : " NTS";') does not load the extension cellstream" >&2
+    exit 1
+  fi
+  echo "ok   php -m"
+  cd crates/cellstream-php
+  composer install -q --no-interaction --no-progress
+  export CELLSTREAM_EXTENSION=$extension
+  php -d extension="$extension" vendor/bin/phpunit
+  exit 0
+fi
+
 # scripts/php --windows: on Windows itself, with the PHP 8.3 and 8.5 NTS of
 # scripts/windows-php.ps1 and the nightly of rust-toolchain-windows: clippy,
 # build, `php -m` with the extension and PHPUnit (the php-windows step of
@@ -92,7 +132,7 @@ grep -qs '^"cargo-php 0.2.3 ' "$tools/.crates.toml" ||
   cargo install -q --locked cargo-php@0.2.3 --root "$tools"
 # cargo-php loads the extension without PHP and defines a null symbol only for
 # the bindings of ext-php-rs: those .cargo/config.toml adds get one here.
-sed -n '/^EXT_PHP_RS_ALLOWED_BINDINGS/,/^ *"""$/p' .cargo/config.toml |
+sed -n '/^EXT_PHP_RS_ALLOWED_BINDINGS/,/^ *"""/p' .cargo/config.toml |
   grep -o '[A-Za-z_][A-Za-z0-9_]*' | grep -vx EXT_PHP_RS_ALLOWED_BINDINGS |
   sed 's/.*/char &;/' | clang -shared -x c - -o "$tools/bindings.so"
 LD_PRELOAD=$tools/bindings.so PATH=$tools/bin:$PATH CARGO_TARGET_DIR=target \

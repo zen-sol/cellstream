@@ -13,3 +13,12 @@ EXT_PHP_RS_ALLOWED_BINDINGS = """\
   PHP_STREAM_FLAG_NO_SEEK,\
   zend_update_property,zend_verify_scalar_type_hint\
   """
+
+# The extension takes the symbols of PHP when PHP loads it: the linker of
+# macOS wants that said, Linux allows it by default.
+[target.'cfg(target_os = "macos")']
+rustflags = ["-C", "link-arg=-Wl,-undefined,dynamic_lookup"]
+
+# On musl Rust links the C runtime statically, which leaves out a cdylib.
+[target.'cfg(target_env = "musl")']
+rustflags = ["-C", "target-feature=-crt-static"]

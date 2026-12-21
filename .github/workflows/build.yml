@@ -1,0 +1,117 @@
+name: Build
+
+# The 36 builds of §1 (6 platforms × NTS/ZTS × PHP 8.3, 8.4, 8.5), each with
+# `php -m` and PHPUnit (scripts/php --here), called by nightly.yml and by the
+# workflow of the tag. On the private repo only the Linux x86_64 builds and
+# one Windows NTS build run, for the minutes (§13, #754 Q20).
+on:
+  workflow_call:
+    inputs:
+      private:
+        description: Only Linux x86_64 and one Windows NTS build
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  glibc:
+    name: linux glibc ${{ matrix.os }} php ${{ matrix.php }} ${{ matrix.ts }}
+    # glibc 2.35, the baseline of §13.
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.private && '["ubuntu-22.04"]' || '["ubuntu-22.04", "ubuntu-22.04-arm"]') }}
+        php: ['8.3', '8.4', '8.5']
+        ts: [nts, zts]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          phpts: ${{ matrix.ts }}
+          tools: composer
+      - run: scripts/php --here
+
+  musl:
+    name: linux musl ${{ matrix.os }} php ${{ matrix.php }} ${{ matrix.ts }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.private && '["ubuntu-24.04"]' || '["ubuntu-24.04", "ubuntu-24.04-arm"]') }}
+        php: ['8.3', '8.4', '8.5']
+        ts: [nts, zts]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # docker run, not `container:`: the actions do not run in Alpine on arm64.
+      # Composer pinned as in scripts/windows-php.ps1.
+      - name: Build and test in php:${{ matrix.php }}-${{ matrix.ts == 'zts' && 'zts' || 'cli' }}-alpine
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src \
+            "php:${{ matrix.php }}-${{ matrix.ts == 'zts' && 'zts' || 'cli' }}-alpine" sh -euc '
+              apk add -q --no-cache bash clang-dev curl git musl-dev rustup unzip
+              rustup-init -q -y --profile minimal --default-toolchain none
+              export PATH=$HOME/.cargo/bin:$PATH
+              rustup toolchain install
+              curl -fsSLo /usr/local/bin/composer https://getcomposer.org/download/2.11.4/composer.phar
+              echo "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de  /usr/local/bin/composer" | sha256sum -c -
+              chmod +x /usr/local/bin/composer
+              scripts/php --here
+            '
+
+  macos:
+    name: macos arm64 php ${{ matrix.php }} ${{ matrix.ts }}
+    if: ${{ !inputs.private }}
+    runs-on: macos-14
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+        ts: [nts, zts]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          phpts: ${{ matrix.ts }}
+          tools: composer
+      - run: scripts/php --here
+
+  windows:
+    name: windows x64 php ${{ matrix.php }} ${{ matrix.ts }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ${{ fromJSON(inputs.private && '["8.5"]' || '["8.3", "8.4", "8.5"]') }}
+        ts: ${{ fromJSON(inputs.private && '["nts"]' || '["nts", "ts"]') }}
+    env:
+      # The LLVM of the runner image, for bindgen.
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the nightly of rust-toolchain-windows
+        run: rustup toolchain install --profile minimal "$(tr -d '\r' <rust-toolchain-windows)"
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          phpts: ${{ matrix.ts }}
+          tools: composer
+      - run: scripts/php --here
