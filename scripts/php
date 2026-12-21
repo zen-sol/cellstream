@@ -54,6 +54,78 @@ if [ "${1:-}" = --here ]; then
   exit 0
 fi
 
+# scripts/php --package TAG: as --here, but the release build without
+# test-hooks, in the zip PIE looks for (§13) under target/package; the zip
+# is then unpacked as it is and loaded with `php -m` and PHPUnit, without
+# the tests of the group test-hooks. The asset of the workflow of the tag.
+if [ "${1:-}" = --package ]; then
+  tag=${2:?usage: scripts/php --package TAG}
+  nightly=
+  version=$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')
+  zts=$(php -r 'echo PHP_ZTS ? "zts" : "nts";')
+  arch=$(uname -m)
+  [ "$arch" != aarch64 ] || arch=arm64
+  case $(uname -s) in
+  Linux)
+    file=libcellstream_php.so
+    # The ldd of musl names itself and exits 1.
+    case $(ldd --version 2>&1 || true) in
+    *musl*) libc=musl ;;
+    *) libc=glibc ;;
+    esac
+    name=php_cellstream-${tag}_php$version-$arch-linux-$libc-$zts
+    inner=cellstream.so
+    ;;
+  Darwin)
+    file=libcellstream_php.dylib
+    name=php_cellstream-${tag}_php$version-arm64-darwin-bsdlibc-$zts
+    inner=cellstream.so
+    ;;
+  *)
+    file=cellstream_php.dll
+    nightly=+$(tr -d '\r' <rust-toolchain-windows)
+    export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld
+    # The compiler of the PHP builds of windows.php.net.
+    [ "$version" = 8.3 ] && vs=vs16 || vs=vs17
+    name=php_cellstream-$tag-$version-${zts/zts/ts}-$vs-x86_64
+    # PIE looks for a DLL named as the zip.
+    inner=$name.dll
+    ;;
+  esac
+  PHP=$(command -v php)
+  [ -z "$nightly" ] || PHP=$(cygpath -w "$PHP")
+  export PHP
+  if command -v php-config >/dev/null; then
+    PHP_CONFIG=$(command -v php-config)
+    export PHP_CONFIG
+  fi
+  cargo ${nightly:+"$nightly"} build -q --release -p cellstream-php --locked
+  out=$PWD/target/package
+  rm -rf "$out" && mkdir -p "$out/staging" "$out/unpacked"
+  cp "target/release/$file" "$out/staging/$inner"
+  if [ -z "$nightly" ]; then
+    (cd "$out/staging" && zip -q "../$name.zip" "$inner")
+    unzip -q "$out/$name.zip" -d "$out/unpacked"
+  else
+    (cd "$out/staging" && 7z a -tzip -bd "../$name.zip" "$inner" >/dev/null)
+    7z x -bd -o"$(cygpath -w "$out/unpacked")" "$(cygpath -w "$out/$name.zip")" >/dev/null
+  fi
+  rm -r "$out/staging"
+  extension=$out/unpacked/$inner
+  [ -z "$nightly" ] || extension=$(cygpath -w "$extension")
+  if ! php -n -d extension="$extension" -m | tr -d '\r' | grep -qx cellstream; then
+    echo "error: $version $zts does not load $name.zip" >&2
+    exit 1
+  fi
+  echo "ok   php -m $name.zip"
+  cd crates/cellstream-php
+  composer install -q --no-interaction --no-progress
+  export CELLSTREAM_EXTENSION=$extension
+  php -d extension="$extension" vendor/bin/phpunit --exclude-group test-hooks
+  rm -r "$out/unpacked"
+  exit 0
+fi
+
 # scripts/php --windows: on Windows itself, with the PHP 8.3 and 8.5 NTS of
 # scripts/windows-php.ps1 and the nightly of rust-toolchain-windows: clippy,
 # build, `php -m` with the extension and PHPUnit (the php-windows step of

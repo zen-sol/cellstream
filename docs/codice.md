@@ -84,7 +84,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Contatore globale della memoria nativa | `memory.rs` |
 | INI `cellstream.*`: registrazione al MINIT (l'unica `startup_function`), lettura e validazione, i nomi una volta sola, il default del budget dal Core, con l'argomento con nome di `open` e `create` che vince (`memory_budget`, `temp_dir`) | `ini.rs` |
 | `$path`: percorso o URL (`target`), `open_basedir` (`allowed_path`), i byte di una stringa PHP come percorso (`os_path`), lo stream di PHP come `Read`/`Write`/`Seek` (`Stream`, `seekable`), con i whence (`SEEK_SET`, `SEEK_CUR`, `SEEK_END`); l'unico modulo che chiama le funzioni degli stream | `stream.rs` |
-| Hook dei test (feature `test-hooks`) | `internal.rs` |
+| Hook dei test (feature `test-hooks`); un test PHPUnit che ne usa uno ha `#[Group('test-hooks')]`, perché il workflow del tag prova lo zip rilasciato senza quel gruppo (`scripts/php --package`) | `internal.rs` |
 | Test PHP: un PHP a parte con l'estensione (`RunsPhp::php`), le fixture, un percorso temporaneo che non esiste ancora o una cartella vuota, e un ods costruito nel test (`Workbooks::fixture`, `Workbooks::temporaryPath`, `Workbooks::emptyDirectory`, `Workbooks::ods`), un filtro di scrittura che aggiunge `!` a ogni flush di chiusura (`TailFilter`) e uno stream wrapper che non riesce a fare il flush (`UnflushableStream`) | `tests/RunsPhp.php`, `tests/Workbooks.php`, `tests/TailFilter.php`, `tests/UnflushableStream.php` |
 
 ## Fuzzing (`fuzz/`)
