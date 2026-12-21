@@ -103,6 +103,73 @@ L'estensione PHP funziona, ma non ha ancora pacchetti da installare. Per ora si 
 
 Modifica di un file esistente, grafici e immagini, tabelle pivot, macro, motore di calcolo, file cifrati (riconosciuti e rifiutati), xlsb, fods, xlsx Strict, Rich Text. L'elenco completo, con il motivo, è nelle issue con l'etichetta [`futuro`](https://github.com/zen-sol/cellstream/issues?q=is%3Aissue+label%3Afuturo).
 
+## Limiti noti
+
+I dati che oggi si possono perdere o leggere male, una riga per ogni issue aperta della milestone [Fase 10](https://github.com/zen-sol/cellstream/milestone/3); ogni correzione toglie la sua riga.
+
+### csv
+
+- [#583](https://github.com/zen-sol/cellstream/issues/583): il test del round trip può generare una prima Cell che comincia con U+FEFF, che il Writer csv rifiuta a ragione (solo nei test).
+
+### xlsx
+
+- [#74](https://github.com/zen-sol/cellstream/issues/74): una String vuota si scrive come Cell Empty, quindi si rilegge Empty.
+- [#214](https://github.com/zen-sol/cellstream/issues/214): un colore del tema con una tinta positiva può differire da quello di Excel di 1 o 2 per canale.
+- [#274](https://github.com/zen-sol/cellstream/issues/274): un xlsx cifrato il cui Compound File ha una FAT più lunga del file dà `Corrupt` invece di `Encrypted`.
+- [#307](https://github.com/zen-sol/cellstream/issues/307): i colori del tema diversi da `srgbClr` e `sysClr` si leggono assenti.
+- [#308](https://github.com/zen-sol/cellstream/issues/308): un `<mergeCells>` prima di `<sheetData>` si ignora senza errore.
+
+### xls
+
+- [#68](https://github.com/zen-sol/cellstream/issues/68): oltre i 56 colori, il Writer sceglie il colore più vicino della palette per distanza in RGB, non con una metrica percettiva.
+- [#99](https://github.com/zen-sol/cellstream/issues/99): gli spazi e gli a capo di una Formula si scartano in scrittura.
+- [#220](https://github.com/zen-sol/cellstream/issues/220): i dati fonetici (`ExtRst`) spezzati da un `Continue` si leggono come i format run, senza byte di flag; non verificato in Excel.
+- [#222](https://github.com/zen-sol/cellstream/issues/222): i colori si leggono dalla palette a 56 colori, non quelli esatti di `XFExt` e del record `Theme`.
+- [#233](https://github.com/zen-sol/cellstream/issues/233): gli spazi e gli a capo di una Formula salvata da Excel si scartano in lettura.
+- [#241](https://github.com/zen-sol/cellstream/issues/241): le funzioni dell'Analysis ToolPak salvate da un Excel non inglese tengono il nome tradotto (`DATA.MESE` per `EDATE`).
+- [#273](https://github.com/zen-sol/cellstream/issues/273): le Cell fuori ordine, scritte da programmi diversi da Excel, danno `Corrupt`.
+- [#289](https://github.com/zen-sol/cellstream/issues/289): le Formule nel record Formula di BIFF4 (`0x0406`) si ignorano, e le loro Cell si leggono Empty.
+- [#309](https://github.com/zen-sol/cellstream/issues/309): un `MulRk` o `MulBlank` senza il `colLast` finale perde in silenzio l'ultima voce.
+- [#659](https://github.com/zen-sol/cellstream/issues/659): un `PtgFuncVar` con un numero di argomenti fuori dal range della funzione si legge così com'è, e riscriverlo fallisce.
+- [#709](https://github.com/zen-sol/cellstream/issues/709): la ricerca del `WsBool` di un dialog sheet si ferma anche a `EOF` e a un `BOF` annidato.
+
+### ods
+
+- [#350](https://github.com/zen-sol/cellstream/issues/350): i Number Format senza un data style equivalente (`mmmmm`, `A/P`, le ere, `[DBNum1]`, …) danno `InvalidValue` in scrittura.
+- [#351](https://github.com/zen-sol/cellstream/issues/351): il segnaposto `?` di un Number Format si scrive come `#`, e `_x` come uno spazio.
+- [#352](https://github.com/zen-sol/cellstream/issues/352): i bordi hair e dash-dot, e gli allineamenti giustificati o distribuiti, si approssimano (`InvalidValue` con `Strict`).
+- [#353](https://github.com/zen-sol/cellstream/issues/353): i data style con trimestre, settimana dell'anno, era o booleano si leggono `General`.
+- [#354](https://github.com/zen-sol/cellstream/issues/354): le funzioni `ORG.OPENOFFICE.*` e `ORG.LIBREOFFICE.*` restano come sono scritte, e danno `InvalidValue` scritte in xls.
+- [#355](https://github.com/zen-sol/cellstream/issues/355): una costante Error Value salvata da Excel (`of:=#N/A`) si rilegge come Formula.
+- [#356](https://github.com/zen-sol/cellstream/issues/356): i nomi di Sheet oltre 31 caratteri si scrivono, anche se Excel ne accetta al massimo 31.
+- [#366](https://github.com/zen-sol/cellstream/issues/366): un'unione e un'intersezione senza parentesi (`[.A1]~[.B1]![.C1]`) si leggono con la precedenza opposta.
+- [#387](https://github.com/zen-sol/cellstream/issues/387): le Formule `msoxl:`, scritte da Excel 2007 SP2, danno `formula()` None.
+- [#393](https://github.com/zen-sol/cellstream/issues/393): gli Error Value scritti da un LibreOffice localizzato (`#NOME?`) si leggono `Other`.
+- [#405](https://github.com/zen-sol/cellstream/issues/405): un DateTime senza Number Format LibreOffice lo mostra in ordine americano; non verificato in Excel.
+- [#416](https://github.com/zen-sol/cellstream/issues/416): LibreOffice legge i bordi `thin` come linee capillari, quindi convertendo in xlsx perde tratteggio, punteggiato e doppio.
+- [#433](https://github.com/zen-sol/cellstream/issues/433): Excel legge una Duration negativa come `#VALUE!`.
+- [#435](https://github.com/zen-sol/cellstream/issues/435): una Date con un Number Format che non è una data: Excel ignora il formato e lo perde salvando.
+- [#457](https://github.com/zen-sol/cellstream/issues/457): il testo di un `<text:list>` in una cella si scarta.
+- [#531](https://github.com/zen-sol/cellstream/issues/531): una colonna nascosta si scrive con larghezza `0cm`, che lo schema di ODF non ammette (Excel fa lo stesso).
+- [#615](https://github.com/zen-sol/cellstream/issues/615): i booleani di un array costante si scrivono come `TRUE()` e `FALSE()`, che non sono costanti.
+- [#768](https://github.com/zen-sol/cellstream/issues/768): un nome fra apici dopo `$$` con uno spazio (`$$'a b'`) si legge come intersezione invece di None.
+
+### Tutti i formati
+
+- [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, uno `StyleId` di un altro Writer dà in silenzio lo Style sbagliato.
+- [#57](https://github.com/zen-sol/cellstream/issues/57): l'output su percorso che sostituisce un file prende i permessi di un file nuovo, non quelli del file sostituito.
+- [#173](https://github.com/zen-sol/cellstream/issues/173): le Formule annidate oltre 64 livelli danno `formula()` None.
+- [#174](https://github.com/zen-sol/cellstream/issues/174): le Formule che citano un altro Workbook danno `formula()` None.
+- [#176](https://github.com/zen-sol/cellstream/issues/176): le Formule matrice (CSE o dinamiche) si leggono come Formule normali, senza tipo né intervallo.
+- [#193](https://github.com/zen-sol/cellstream/issues/193): la sottolineatura contabile si legge `Single` o `Double`.
+- [#203](https://github.com/zen-sol/cellstream/issues/203): una LAMBDA chiamata subito (`LAMBDA(y,y+1)(1)`) dà `InvalidValue` in scrittura e `formula()` None in lettura.
+- [#306](https://github.com/zen-sol/cellstream/issues/306): nel Date System 1900, i seriali del giorno 0 e del giorno 60 restano Number anche con un'ora e un formato data.
+- [#529](https://github.com/zen-sol/cellstream/issues/529): un parametro di LET o LAMBDA col nome di una funzione (`=LET(sum,1,SUM(A1))`): vince la funzione; non verificato in Excel.
+- [#579](https://github.com/zen-sol/cellstream/issues/579): `xlpm.x` nell'ambito del parametro `x` si rifiuta, e `_xlpm.x` usato senza prefisso si legge `=LET(x,1,x)`; non verificato in Excel.
+- [#601](https://github.com/zen-sol/cellstream/issues/601): i nomi degli Sheet si confrontano con le maiuscole di Unicode, quindi `Straße` e `STRASSE` collidono; non verificato in Excel.
+- [#607](https://github.com/zen-sol/cellstream/issues/607): in xlsx e ods, una parte col nome UTF-8 solo nell'extra field Info-ZIP Unicode Path non si trova.
+- [#631](https://github.com/zen-sol/cellstream/issues/631): in `0;@` e `0;-0;@` la sezione di `@` vale per posizione (negativi, zero); non verificato in Excel.
+
 ## Documentazione e contributi
 
 La [spec](docs/spec/v1.md), le [decisioni architetturali](docs/adr/), il [glossario](GLOSSARY.md) e le [regole per contribuire](CONTRIBUTING.md) sono in italiano. Codice, doc comment e commit sono in inglese.
