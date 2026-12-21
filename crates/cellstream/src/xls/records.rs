@@ -1,5 +1,6 @@
 //! The records of a BIFF8 stream when reading ([MS-XLS] 2.1.4 Record,
-//! 2.4.58 Continue), one fragment at a time, without buffering.
+//! 2.4.58 Continue), one fragment at a time; the buffering, if any, is the
+//! source's (the Workbook stream is read through a `BufReader`).
 
 use std::io::{self, Read, Seek, SeekFrom};
 

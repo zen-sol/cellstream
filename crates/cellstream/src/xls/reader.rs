@@ -371,7 +371,7 @@ impl<R: Read + Seek> Reader<R> {
         if let Some(properties) = &self.properties {
             return Ok(properties.clone());
         }
-        let compound_file = self.stream.records.source_mut().file_mut();
+        let compound_file = self.stream.records.source_mut().get_mut().file_mut();
         match read_properties(compound_file, &mut self.budget) {
             Ok(properties) => {
                 self.properties = Some(properties.clone());
@@ -1268,16 +1268,18 @@ mod tests {
         Ok(rows)
     }
 
-    /// A source that counts the bytes read from it.
+    /// A source that counts the bytes read from it and the calls to `read`.
     struct Counted<'a> {
         inner: Cursor<Vec<u8>>,
         read: &'a std::cell::Cell<usize>,
+        calls: &'a std::cell::Cell<usize>,
     }
 
     impl Read for Counted<'_> {
         fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
             let read = self.inner.read(buf)?;
             self.read.set(self.read.get() + read);
+            self.calls.set(self.calls.get() + 1);
             Ok(read)
         }
     }
@@ -1329,10 +1331,43 @@ mod tests {
         let inner = book(&copies(COPIES), &sheet);
         let size = inner.get_ref().len();
         let read = std::cell::Cell::new(0);
-        let mut reader =
-            Reader::open(Counted { inner, read: &read }, ReadOptions::default()).unwrap();
+        let calls = std::cell::Cell::new(0);
+        let source = Counted {
+            inner,
+            read: &read,
+            calls: &calls,
+        };
+        let mut reader = Reader::open(source, ReadOptions::default()).unwrap();
         assert_eq!(reader.sheets().unwrap().len(), COPIES + 1);
         assert!(read.get() < size / 2, "{} of {size} bytes read", read.get());
+    }
+
+    // #757 24.3 (user decision): the records of the Workbook stream are
+    // read through a buffer, not with a read of the source for each header
+    // and each record.
+    #[test]
+    fn records_are_read_through_a_buffer() {
+        const RECORDS: u16 = 6000;
+        let sheet: Vec<_> = (0..RECORDS).map(|row| number(row, 0, 15, 1.0)).collect();
+        let read = std::cell::Cell::new(0);
+        let calls = std::cell::Cell::new(0);
+        let source = Counted {
+            inner: book(&[], &sheet),
+            read: &read,
+            calls: &calls,
+        };
+        let mut reader = Reader::open(source, ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let mut rows = 0;
+        while reader.next_row().unwrap().is_some() {
+            rows += 1;
+        }
+        assert_eq!(rows, usize::from(RECORDS));
+        let calls = calls.get();
+        assert!(
+            calls < usize::from(RECORDS) / 10,
+            "{calls} reads for {RECORDS} records"
+        );
     }
 
     // Spec §9.2 (user decision 8.17f, #523 8.17 R47): looking for the
