@@ -1,7 +1,7 @@
 //! The Workbook stream of an xls when reading: the Compound File, the name
 //! of the stream and the BIFF version (spec §9.2).
 
-use std::io::{Read, Seek};
+use std::io::{BufReader, Read, Seek};
 
 use super::record::kind;
 use super::records::{Records, broken};
@@ -25,9 +25,12 @@ pub(super) const WORKSHEET: u16 = 0x0010;
 pub(super) const BOF_HEAD: usize = 4;
 
 /// The Workbook stream of a Compound File. Its reader owns the Compound
-/// File, where the Document Properties are in another stream.
+/// File, where the Document Properties are in another stream. The records
+/// are read through a buffer (8 KiB, outside the Memory Budget like the
+/// buffers of xlsx and ods): a read of the Compound File for each header
+/// and each record costs a system call each (#757 24.3).
 pub(super) struct WorkbookStream<R> {
-    pub(super) records: Records<StreamReader<Box<CompoundFile<R>>>>,
+    pub(super) records: Records<BufReader<StreamReader<Box<CompoundFile<R>>>>>,
 }
 
 /// The Workbook stream of the Compound File in `source`, after the BOF of
@@ -60,7 +63,7 @@ pub(super) fn open_workbook_stream<R: Read + Seek>(
             "the Compound File has no Workbook stream: it is not an xls",
         ));
     };
-    let mut records = Records::new(StreamReader::new(compound_file, entry));
+    let mut records = Records::new(BufReader::new(StreamReader::new(compound_file, entry)));
     let first = records.next()?;
     if first.is_some_and(|record| OLD_BOFS.contains(&record)) {
         return Err(old_biff());
