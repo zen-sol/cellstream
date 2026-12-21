@@ -41,13 +41,13 @@ function report(array $lines, array ...$more): array
 /** @return array<string, mixed> */
 function memory(string $library, string $format, string $dataset, string $operation, int $mib, int $bytes = 0): array
 {
-    return ['library' => $library, 'version' => '1', 'format' => $format, 'dataset' => $dataset, 'operation' => $operation, 'rss_net' => $mib * MIB + $bytes, 'temp' => null, 'machine' => 'test'];
+    return ['library' => $library, 'version' => '1', 'format' => $format, 'dataset' => $dataset, 'operation' => $operation, 'rss_net' => $mib * MIB + $bytes, 'temp' => null];
 }
 
 /** @return array<string, mixed> */
 function time_line(string $library, string $format, string $dataset, string $operation, float $median): array
 {
-    return ['library' => $library, 'version' => '1', 'format' => $format, 'dataset' => $dataset, 'operation' => $operation, 'rss_net' => null, 'median' => $median, 'repetitions' => array_fill(0, 5, $median), 'temp' => 0, 'machine' => 'test'];
+    return ['library' => $library, 'version' => '1', 'format' => $format, 'dataset' => $dataset, 'operation' => $operation, 'rss_net' => null, 'median' => $median, 'repetitions' => array_fill(0, 5, $median), 'temp' => 0];
 }
 
 $passed = [];

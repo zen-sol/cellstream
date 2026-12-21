@@ -88,6 +88,6 @@ function measures(string $extension, string $only): Generator
 function append(string $out, array $measure, ?string $version, array $fields): void
 {
     [$library, $format, $dataset, $operation] = $measure;
-    $line = ['library' => $library, 'version' => $version, 'format' => $format, 'dataset' => $dataset, 'operation' => $operation, ...$fields, 'machine' => php_uname()];
+    $line = ['library' => $library, 'version' => $version, 'format' => $format, 'dataset' => $dataset, 'operation' => $operation, ...$fields];
     file_put_contents($out, json_encode($line, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND);
 }
