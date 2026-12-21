@@ -132,7 +132,7 @@ grep -qs '^"cargo-php 0.2.3 ' "$tools/.crates.toml" ||
   cargo install -q --locked cargo-php@0.2.3 --root "$tools"
 # cargo-php loads the extension without PHP and defines a null symbol only for
 # the bindings of ext-php-rs: those .cargo/config.toml adds get one here.
-sed -n '/^EXT_PHP_RS_ALLOWED_BINDINGS/,/^ *"""$/p' .cargo/config.toml |
+sed -n '/^EXT_PHP_RS_ALLOWED_BINDINGS/,/^ *"""/p' .cargo/config.toml |
   grep -o '[A-Za-z_][A-Za-z0-9_]*' | grep -vx EXT_PHP_RS_ALLOWED_BINDINGS |
   sed 's/.*/char &;/' | clang -shared -x c - -o "$tools/bindings.so"
 LD_PRELOAD=$tools/bindings.so PATH=$tools/bin:$PATH CARGO_TARGET_DIR=target \
