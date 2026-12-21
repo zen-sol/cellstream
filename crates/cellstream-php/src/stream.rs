@@ -63,21 +63,28 @@ pub fn target(path: Vec<u8>) -> PhpResult<Target> {
     }
     if bytes[..scheme].eq_ignore_ascii_case(b"file") {
         // As php_stream_locate_url_wrapper: `localhost/` goes, another host
-        // fails, and the slashes in front become one.
+        // fails, and the slashes in front become one; on Windows a `:` as
+        // second character is a drive, with no host and no slash in front.
+        let drive = |path: &[u8]| cfg!(windows) && path.get(1) == Some(&b':');
         let mut rest = &bytes[scheme + 3..];
         if rest.len() >= 10 && rest[..10].eq_ignore_ascii_case(b"localhost/") {
             rest = &rest[9..];
         }
-        if !rest.starts_with(b"/") {
+        if !rest.starts_with(b"/") && !drive(rest) {
             return Err(exception::io(&io::Error::other(format!(
                 "remote host file access not supported: {}",
                 path.to_string_lossy()
             ))));
         }
         let slashes = rest.iter().take_while(|&&byte| byte == b'/').count();
+        let start = if drive(&rest[slashes..]) {
+            slashes
+        } else {
+            slashes - 1
+        };
         // A part of a CString has no NUL either: never the default.
         return Ok(Target::Path(
-            CString::new(&rest[slashes - 1..]).unwrap_or_default(),
+            CString::new(&rest[start..]).unwrap_or_default(),
         ));
     }
     Ok(Target::Url(path))

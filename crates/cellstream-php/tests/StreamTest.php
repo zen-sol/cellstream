@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\Format;
 use CellStream\Internal\Stream;
 use CellStream\IoFailure;
 use CellStream\Reader;
@@ -59,6 +60,64 @@ final class StreamTest extends TestCase
         $this->expectException(IoFailure::class);
 
         path($path);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function windowsPaths(): iterable
+    {
+        // Spec §7.2, the table of fopen() on Windows.
+        yield 'file:///C:/' => ['file:///C:/x.xlsx', 'C:/x.xlsx'];
+        yield 'file:///c:/' => ['file:///c:/x.xlsx', 'c:/x.xlsx'];
+        yield 'file:///C:\\' => ['file:///C:\x.xlsx', 'C:\x.xlsx'];
+        yield 'file://C:/' => ['file://C:/x.xlsx', 'C:/x.xlsx'];
+        yield 'file:////C:/' => ['file:////C:/x.xlsx', 'C:/x.xlsx'];
+        yield 'file://localhost/C:/' => ['file://localhost/C:/x.xlsx', 'C:/x.xlsx'];
+        yield 'file://LOCALHOST//C:/' => ['file://LOCALHOST//C:/x.xlsx', 'C:/x.xlsx'];
+        yield 'file:///C|/, not a drive' => ['file:///C|/x.xlsx', '/C|/x.xlsx'];
+        yield 'file://localhost/C|/, not a drive' => ['file://localhost/C|/x.xlsx', '/C|/x.xlsx'];
+        yield 'file:////host/share/, not UNC' => ['file:////host/share/x.xlsx', '/host/share/x.xlsx'];
+        yield 'file:///\\\\host\\share\\, not UNC' => ['file:///\\\\host\share\x.xlsx', '/\\\\host\share\x.xlsx'];
+    }
+
+    #[DataProvider('windowsPaths')]
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testAFileUrlWithADriveIsTheDriveOnWindowsAsInFopen(string $path, string $expected): void
+    {
+        self::assertSame($expected, path($path));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function windowsRemoteHosts(): iterable
+    {
+        // Spec §7.2, the table of fopen() on Windows.
+        yield 'file://C|/' => ['file://C|/x.xlsx'];
+        yield 'file://host/share/' => ['file://host/share/x.xlsx'];
+        yield 'file://\\\\host\\share\\' => ['file://\\\\host\share\x.xlsx'];
+    }
+
+    #[DataProvider('windowsRemoteHosts')]
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testAFileUrlWithAHostIsAnIoFailureOnWindowsAsInFopen(string $path): void
+    {
+        $this->expectException(IoFailure::class);
+
+        path($path);
+    }
+
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testAFileUrlWithADriveOpensTheFileOnWindows(): void
+    {
+        $file = sys_get_temp_dir() . '\cellstream-514.csv';
+        file_put_contents($file, "a\n");
+        $url = 'file:///' . str_replace('\\', '/', $file);
+
+        try {
+            $rows = iterator_to_array(Reader::open($url, format: Format::Csv)->firstSheet()->rows());
+        } finally {
+            unlink($file);
+        }
+
+        self::assertSame([1 => ['a']], $rows);
     }
 
     public function testANulByteIsAValueErrorAsInFopen(): void
