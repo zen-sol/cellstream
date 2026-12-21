@@ -1,0 +1,15 @@
+{
+    "name": "cellstream/cellstream",
+    "description": "Streaming read and write of csv, xls, xlsx and ods: a PHP extension written in Rust",
+    "type": "php-ext",
+    "license": ["MIT", "Apache-2.0"],
+    "require": {
+        "php": ">=8.3"
+    },
+    "php-ext": {
+        "extension-name": "cellstream",
+        "support-zts": true,
+        "support-nts": true,
+        "download-url-method": ["pre-packaged-binary", "composer-default"]
+    }
+}
