@@ -40,8 +40,8 @@ Misurate da PHP 8.3, attraverso il Binding, su dati misti (interi, decimali, str
 | xlsx, scrittura | **2,58** | OpenSpout 10,64 | 4,1× più veloce |
 | ods, lettura | **4,86** | OpenSpout 5,80 | 1,2× più veloce |
 | ods, scrittura | **2,07** | OpenSpout 11,13 | 5,4× più veloce |
-| xls, lettura | **4,73** | PhpSpreadsheet 9,63 | 2,0× più veloce |
-| xls, scrittura | **0,93** | PhpSpreadsheet 24,86 | 27× più veloce |
+| xls, lettura | **0,64** | PhpSpreadsheet 9,63 | 15× più veloce |
+| xls, scrittura | **0,91** | PhpSpreadsheet 24,86 | 27× più veloce |
 | csv, lettura | **0,31** | `fgetcsv` 0,74 | 2,4× più veloce |
 | csv, scrittura | **1,27** | `fputcsv` 1,29 | 1,0× più veloce |
 
@@ -53,8 +53,8 @@ Misurate da PHP 8.3, attraverso il Binding, su dati misti (interi, decimali, str
 | xlsx, scrittura | 3,0 | **5,7** | OpenSpout 1,9 |
 | ods, lettura | 2,4 | **2,4** | OpenSpout 1,7 |
 | ods, scrittura | 2,7 | **2,7** | OpenSpout 1,8 |
-| xls, lettura | 2,4 | **6,6** | PhpSpreadsheet 838 |
-| xls, scrittura | 2,8 | **5,7** | PhpSpreadsheet 800 |
+| xls, lettura | 1,9 | **6,0** | PhpSpreadsheet 838 |
+| xls, scrittura | 2,3 | **5,3** | PhpSpreadsheet 800 |
 | csv, lettura | 1,9 | **1,9** | `fgetcsv` 0,4 |
 | csv, scrittura | 1,9 | **2,0** | `fputcsv` 0,4 |
 

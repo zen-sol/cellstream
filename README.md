@@ -40,8 +40,8 @@ Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, s
 | xlsx write | **2.58** | OpenSpout 10.64 | 4.1× faster |
 | ods read | **4.86** | OpenSpout 5.80 | 1.2× faster |
 | ods write | **2.07** | OpenSpout 11.13 | 5.4× faster |
-| xls read | **4.73** | PhpSpreadsheet 9.63 | 2.0× faster |
-| xls write | **0.93** | PhpSpreadsheet 24.86 | 27× faster |
+| xls read | **0.64** | PhpSpreadsheet 9.63 | 15× faster |
+| xls write | **0.91** | PhpSpreadsheet 24.86 | 27× faster |
 | csv read | **0.31** | `fgetcsv` 0.74 | 2.4× faster |
 | csv write | **1.27** | `fputcsv` 1.29 | 1.0× faster |
 
@@ -53,8 +53,8 @@ Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, s
 | xlsx write | 3.0 | **5.7** | OpenSpout 1.9 |
 | ods read | 2.4 | **2.4** | OpenSpout 1.7 |
 | ods write | 2.7 | **2.7** | OpenSpout 1.8 |
-| xls read | 2.4 | **6.6** | PhpSpreadsheet 838 |
-| xls write | 2.8 | **5.7** | PhpSpreadsheet 800 |
+| xls read | 1.9 | **6.0** | PhpSpreadsheet 838 |
+| xls write | 2.3 | **5.3** | PhpSpreadsheet 800 |
 | csv read | 1.9 | **1.9** | `fgetcsv` 0.4 |
 | csv write | 1.9 | **2.0** | `fputcsv` 0.4 |
 
