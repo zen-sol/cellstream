@@ -6,7 +6,10 @@ namespace CellStream\Tests;
 
 use CellStream\Internal\Stream;
 use CellStream\IoFailure;
+use CellStream\Reader;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystem;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 
 use function CellStream\Internal\path;
@@ -66,10 +69,20 @@ final class StreamTest extends TestCase
         path("/tmp/a\0.xlsx");
     }
 
+    // Every PHP_OS but WINNT.
+    #[RequiresOperatingSystem('^(?!WIN)')]
     public function testAPathThatIsNotUtf8KeepsItsBytes(): void
     {
         self::assertSame("/tmp/caf\xE9.xlsx", path("/tmp/caf\xE9.xlsx"));
         self::assertSame("/tmp/caf\xE9.xlsx", path("file:///tmp/caf\xE9.xlsx"));
+    }
+
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testAPathThatIsNotUtf8IsAnIoFailureOnWindows(): void
+    {
+        $this->expectException(IoFailure::class);
+
+        Reader::open("caf\xE9.xlsx");
     }
 
     public function testAPathOutsideOpenBasedirFailsWithTheWarningOfPhp(): void

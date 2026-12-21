@@ -1,6 +1,9 @@
 //! The PHP extension of cellstream (§7): the `CellStream\` classes over the
 //! Core.
 
+// ext-php-rs calls PHP with vectorcall on Windows, a nightly feature (§7.3).
+#![cfg_attr(windows, feature(abi_vectorcall))]
+
 mod bindings;
 mod coerce;
 mod dates;
