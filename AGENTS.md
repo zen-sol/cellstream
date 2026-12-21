@@ -24,7 +24,7 @@ I `.rs` si modificano con Edit, un cambio per Edit, o con Write per un file nuov
 
 Prima di scrivere il codice di una fase, o di qualsiasi lavoro grande, lo si divide nel maggior numero possibile di sotto-parti e si propone la divisione all'utente.
 
-- **Una PR per sotto-parte**, aperta da `main` e fusa subito con `scripts/merge [PR]` dopo aver aperto la PR, che esegue `scripts/check` in locale sulla testa della PR (la CI di GitHub parte solo a mano). Mai PR impilate.
+- **Una PR per sotto-parte**, aperta da `main` e fusa subito con `scripts/merge [PR]` dopo aver aperto la PR, che esegue `scripts/check` in locale sulla testa della PR e, a repo pubblico, aspetta anche la CI di GitHub, che il ruleset di `main` chiede verde. Mai PR impilate.
 - **Un gruppo di caselle** sotto la stessa casella madre N.M (le correzioni di una review, 8.18 R1 … R25) ha invece un branch `gruppo/N.M` da `main`: un commit per casella, con `scripts/check test` verde e `tick.py … --commit SHA`, e una sola PR dopo l'ultima casella, fusa con `scripts/merge`, che per un gruppo aggiunge `scripts/check --linux` e fonde con `--rebase` (decisione dell'utente, retrospettiva della Fase 8, 2026-12-16).
 - **Un'issue di tracciamento** elenca le sotto-parti come caselle. Per riprendere, e prima di dire all'utente a che punto è il lavoro, `python scripts/status.py ISSUE`, che stampa anche l'ultimo passaggio per intero (uno precedente con `--handoff "8.17h rivista"`): una PR aperta o un branch avanti rispetto a `main` vogliono dire che un'altra sessione ci sta lavorando, salvo il branch del gruppo, che `status.py` stampa a parte.
 - **Alla fine di ogni sotto-parte**:

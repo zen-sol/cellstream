@@ -7,8 +7,8 @@
 #
 #   scripts/merge [PR]   default: the PR of the current branch
 #
-# The checks run locally, not on GitHub, to save the Actions minutes of the
-# private repo (user decision, 2026-11-24): the working tree must be clean
+# The checks run locally, which answers before GitHub (user decision,
+# 2026-11-24), and on the public repo the CI of GitHub too: the working tree must be clean
 # and at the head of the PR, and `corpus/files/` must be there, or the
 # corpus test would pass without reading anything.
 set -uo pipefail
@@ -45,6 +45,13 @@ if [ "$(cat "$(git rev-parse --git-path check-ok)" 2>/dev/null)" = "$(git rev-pa
   echo "ok   check (already passed on this tree)"
 elif ! scripts/check; then
   echo "merge: scripts/check did not pass; nothing merged" >&2
+  exit 1
+fi
+# On the public repo the ruleset of main wants the CI of GitHub green too
+# (§13, #754 Q9): it waits for it after the local check, which answers first.
+if [ "$(gh repo view --json visibility -q .visibility)" = PUBLIC ] &&
+  ! gh pr checks $pr --watch --fail-fast; then
+  echo "merge: the CI of GitHub did not pass on PR $pr; nothing merged" >&2
   exit 1
 fi
 how=--squash

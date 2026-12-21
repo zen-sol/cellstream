@@ -4,9 +4,13 @@ name: Published
 # publish -p cellstream` with the trusted publishing of crates.io, and a
 # real `pie install` of each of the 36 zips from Packagist and the Release,
 # part of the test after the publication (#757 24.13 and 24.20, decision of
-# the user). Only by hand on a tag (`gh workflow run published.yml --ref
-# vX.Y.Z`) until #757 24.17 adds `release: published`.
+# the user). Also by hand on a tag (`gh workflow run published.yml --ref
+# vX.Y.Z`). crates.io accepts a trusted publisher only for a crate already
+# published (RFC 3691): the user publishes 0.1.0 by hand, then configures it
+# with `scripts/release-setup trusted-publishing`.
 on:
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -27,7 +31,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # If trusted publishing needs a first release with a token, the user
+      # Trusted publishing needs a first release with a token: the user
       # publishes 0.1.0 by hand at the click (#757 24.13, 24.17).
       - name: Already on crates.io?
         id: published
@@ -58,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-14]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15]
         php: ['8.3', '8.4', '8.5']
         ts: [nts, zts]
     steps:

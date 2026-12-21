@@ -94,7 +94,7 @@ jobs:
   macos:
     name: macos arm64 php ${{ matrix.php }} ${{ matrix.ts }}
     if: ${{ !inputs.private }}
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 30
     strategy:
       fail-fast: false
