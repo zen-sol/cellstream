@@ -157,6 +157,7 @@ impl Writer {
         Ok(SheetWriter {
             sheet,
             writer: self_.into_zval(false)?,
+            cells: Vec::new(),
         })
     }
 
@@ -259,7 +260,13 @@ pub struct SheetWriter {
     writer: Zval,
     /// Its `Writer::sheets` when `addSheet` started it.
     sheet: u32,
+    /// The Cells of `addRow`, empty between calls: its capacity stays, so a
+    /// wide row does not allocate a MiB each time (#757 24.1a).
+    cells: Vec<RowCell<'static>>,
 }
+
+/// A Cell of `addRow`: its column, its input and the Style to resolve.
+type RowCell<'a> = (u16, CellInput<'a>, Option<&'a Object<Style>>);
 
 #[php_impl]
 impl SheetWriter {
@@ -272,10 +279,13 @@ impl SheetWriter {
         style: Option<Object<Style>>,
         at: Coerced<Option<i64>>,
     ) -> PhpResult<()> {
+        let mut cells = recycled(std::mem::take(&mut self.cells));
         // A closed or poisoned Writer comes before the arguments (§8.5).
-        guarded(self.open_writer()?, |writer| {
-            add_row(writer, values, style, at.0)
-        })
+        let result = guarded(self.open_writer()?, |writer| {
+            add_row(writer, &mut cells, values, style, at.0)
+        });
+        self.cells = recycled(cells);
+        result
     }
 
     /// Merges the Cells of `$range` in A1 notation, such as `A1:C2`, before
@@ -297,10 +307,18 @@ impl SheetWriter {
     }
 }
 
-/// `addRow` on the Writer of an open Sheet.
-fn add_row(
+/// The empty `buffer` with its allocation, for elements of another lifetime,
+/// as `recycled` of the Core.
+fn recycled<T, U>(buffer: Vec<T>) -> Vec<U> {
+    // In-place collection keeps the allocation of `buffer`.
+    buffer.into_iter().filter_map(|_| None).collect()
+}
+
+/// `addRow` on the Writer of an open Sheet, with `cells` empty.
+fn add_row<'a>(
     writer: &mut Writer,
-    values: &ZendHashTable,
+    cells: &mut Vec<RowCell<'a>>,
+    values: &'a ZendHashTable,
     style: Option<Object<Style>>,
     at: Option<i64>,
 ) -> PhpResult<()> {
@@ -315,13 +333,14 @@ fn add_row(
         })?),
         None => None,
     };
-    let mut cells = Vec::with_capacity(values.len());
+    cells.reserve(values.len());
     for (key, value) in values {
         let column = column(&key, "$values")?;
         let (input, style) = input_of(value)?;
         cells.push((column, input, style));
     }
-    cells.sort_by_key(|&(column, _, _)| column);
+    // The keys of an array are unique: no scratch buffer of a stable sort.
+    cells.sort_unstable_by_key(|&(column, _, _)| column);
     let row = match at {
         Some(row) => row,
         None => u32::try_from(writer.next_row).map_err(|_| {
@@ -329,16 +348,14 @@ fn add_row(
         })?,
     };
     let row_style = style.map(|style| writer.style_id(&style)).transpose()?;
-    let cells = cells
-        .into_iter()
-        .map(|(column, input, style)| {
-            Ok(match style {
-                Some(style) => (column, input.with_style(writer.style_id(style)?)),
-                None => (column, input),
-            })
-        })
-        .collect::<PhpResult<Vec<_>>>()?;
+    // In column order, as the Styles were always added (§7.2, Q9).
+    for (_, input, style) in cells.iter_mut() {
+        if let Some(style) = style {
+            input.style = Some(writer.style_id(style)?);
+        }
+    }
     let sink = writer.sink()?;
+    let cells = cells.drain(..).map(|(column, input, _)| (column, input));
     each!(sink, sink => sink.add_row(row, cells, row_style)).or_throw()?;
     writer.next_row = u64::from(row) + 1;
     Ok(())

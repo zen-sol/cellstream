@@ -542,6 +542,24 @@ final class WriterTest extends TestCase
         self::assertNotNull($cells[1][0]?->style?->fill);
     }
 
+    public function testTheStylesOfARowAreAddedInColumnOrderWhateverTheOrderOfItsKeys(): void
+    {
+        // Spec §7.2 (Q9; #757 24.2): the order of the keys does not change
+        // the bytes written, Styles included.
+        $a = new Cell('a', style: new Style(fill: 'FF0000'));
+        $b = new Cell('b', style: new Style(fill: '00FF00'));
+        $files = [];
+        foreach ([[0 => $a, 1 => $b], [1 => $b, 0 => $a]] as $values) {
+            $path = self::temporary('xlsx');
+            $writer = Writer::create($path);
+            $writer->addSheet('S')->addRow($values);
+            $writer->close();
+            $files[] = file_get_contents($path);
+        }
+
+        self::assertSame($files[0], $files[1]);
+    }
+
     public function testApproximateIsTheDefault(): void
     {
         // Spec §5.3, §7: a hair line is a thin one in ods.
