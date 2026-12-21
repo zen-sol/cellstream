@@ -31,10 +31,9 @@ foreach ($lines as $line) {
         sort($repetitions);
         $passed[] = check("$name median", $repetitions[2] ?? null, $line['median']);
     }
-    $passed[] = check("$name machine", true, is_string($line['machine']) && $line['machine'] !== '');
     // The writer of ods keeps the content in a temporary file; csv and the readers need none.
     $passed[] = check("$name temp", $name === 'ods write', is_int($line['temp']) && $line['temp'] > 0);
-    unset($line['repetitions'], $line['median'], $line['machine'], $line['temp'], $line['format'], $line['operation']);
+    unset($line['repetitions'], $line['median'], $line['temp'], $line['format'], $line['operation']);
     $passed[] = check("$name line", ['library' => 'cellstream', 'version' => phpversion('cellstream'), 'dataset' => 'S', 'rss_net' => null], $line);
 }
 

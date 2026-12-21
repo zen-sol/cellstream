@@ -154,8 +154,7 @@ $passed[] = check('runner lines', ['write', 'read'], array_column($lines, 'opera
 foreach ($lines as $line) {
     assert(is_array($line));
     $passed[] = check('runner rss', true, is_int($line['rss_net']) && $line['rss_net'] > 0);
-    $passed[] = check('runner machine', true, is_string($line['machine']) && $line['machine'] !== '');
-    unset($line['rss_net'], $line['machine'], $line['operation']);
+    unset($line['rss_net'], $line['operation']);
     $passed[] = check('runner line', ['library' => 'cellstream', 'version' => phpversion('cellstream'), 'format' => 'csv', 'dataset' => 'S', 'temp' => null], $line);
 }
 

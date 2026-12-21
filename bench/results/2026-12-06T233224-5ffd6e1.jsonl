@@ -1,12 +1,12 @@
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-2K","operation":"write","rss_net":8355840,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-2K","operation":"read","rss_net":5922816,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xlsx","dataset":"wide-2K","operation":"write","rss_net":109133824,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xlsx","dataset":"wide-2K","operation":"read","rss_net":41177088,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"ods","dataset":"wide-2K","operation":"write","rss_net":12783616,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"ods","dataset":"wide-2K","operation":"read","rss_net":7585792,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"openspout","version":"v4.33.0","format":"xlsx","dataset":"wide-2K","operation":"write","rss_net":26255360,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"openspout","version":"v4.33.0","format":"xlsx","dataset":"wide-2K","operation":"read","rss_net":31797248,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"wide-2K","operation":"write","rss_net":31551488,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"wide-2K","operation":"read","rss_net":31281152,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"fgetcsv","version":"8.3.37","format":"csv","dataset":"wide-2K","operation":"write","rss_net":4980736,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"fgetcsv","version":"8.3.37","format":"csv","dataset":"wide-2K","operation":"read","rss_net":3076096,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-2K","operation":"write","rss_net":8355840,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-2K","operation":"read","rss_net":5922816,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xlsx","dataset":"wide-2K","operation":"write","rss_net":109133824,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xlsx","dataset":"wide-2K","operation":"read","rss_net":41177088,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"ods","dataset":"wide-2K","operation":"write","rss_net":12783616,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"ods","dataset":"wide-2K","operation":"read","rss_net":7585792,"temp":null}
+{"library":"openspout","version":"v4.33.0","format":"xlsx","dataset":"wide-2K","operation":"write","rss_net":26255360,"temp":null}
+{"library":"openspout","version":"v4.33.0","format":"xlsx","dataset":"wide-2K","operation":"read","rss_net":31797248,"temp":null}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"wide-2K","operation":"write","rss_net":31551488,"temp":null}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"wide-2K","operation":"read","rss_net":31281152,"temp":null}
+{"library":"fgetcsv","version":"8.3.37","format":"csv","dataset":"wide-2K","operation":"write","rss_net":4980736,"temp":null}
+{"library":"fgetcsv","version":"8.3.37","format":"csv","dataset":"wide-2K","operation":"read","rss_net":3076096,"temp":null}

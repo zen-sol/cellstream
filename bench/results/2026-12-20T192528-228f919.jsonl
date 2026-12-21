@@ -1,36 +1,36 @@
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"S","operation":"write","rss_net":1966080,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"S","operation":"read","rss_net":2002944,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"M","operation":"write","rss_net":2252800,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"M","operation":"read","rss_net":1949696,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"L","operation":"write","rss_net":2080768,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"L","operation":"read","rss_net":1961984,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-1K","operation":"write","rss_net":8359936,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-1K","operation":"read","rss_net":6119424,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-5K","operation":"write","rss_net":7266304,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-5K","operation":"read","rss_net":6320128,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-S","operation":"write","rss_net":2306048,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-S","operation":"read","rss_net":1884160,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-M","operation":"write","rss_net":2220032,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-M","operation":"read","rss_net":1839104,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-L","operation":"write","rss_net":2277376,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-L","operation":"read","rss_net":1888256,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"S","operation":"write","rss_net":2912256,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"S","operation":"read","rss_net":2465792,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"L","operation":"write","rss_net":5959680,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"L","operation":"read","rss_net":6905856,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"pool-S","operation":"write","rss_net":2514944,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"pool-S","operation":"read","rss_net":2326528,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"pool-L","operation":"write","rss_net":2617344,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"pool-L","operation":"read","rss_net":2367488,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"styled-S","operation":"write","rss_net":2953216,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"styled-S","operation":"read","rss_net":2568192,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"styled-L","operation":"write","rss_net":6070272,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"styled-L","operation":"read","rss_net":6324224,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"empty-styled","operation":"write","rss_net":2392064,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"empty-styled","operation":"read","rss_net":2179072,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"sheets","operation":"write","rss_net":5742592,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"sheets","operation":"read","rss_net":6934528,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"full","operation":"write","rss_net":6053888,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"full","operation":"read","rss_net":6991872,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"full-3","operation":"write","rss_net":2850816,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"full-3","operation":"read","rss_net":2531328,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"S","operation":"write","rss_net":1966080,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"S","operation":"read","rss_net":2002944,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"M","operation":"write","rss_net":2252800,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"M","operation":"read","rss_net":1949696,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"L","operation":"write","rss_net":2080768,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"L","operation":"read","rss_net":1961984,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-1K","operation":"write","rss_net":8359936,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-1K","operation":"read","rss_net":6119424,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-5K","operation":"write","rss_net":7266304,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"wide-5K","operation":"read","rss_net":6320128,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-S","operation":"write","rss_net":2306048,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-S","operation":"read","rss_net":1884160,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-M","operation":"write","rss_net":2220032,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-M","operation":"read","rss_net":1839104,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-L","operation":"write","rss_net":2277376,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"csv","dataset":"pool-L","operation":"read","rss_net":1888256,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"S","operation":"write","rss_net":2912256,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"S","operation":"read","rss_net":2465792,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"L","operation":"write","rss_net":5959680,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"L","operation":"read","rss_net":6905856,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"pool-S","operation":"write","rss_net":2514944,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"pool-S","operation":"read","rss_net":2326528,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"pool-L","operation":"write","rss_net":2617344,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"pool-L","operation":"read","rss_net":2367488,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"styled-S","operation":"write","rss_net":2953216,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"styled-S","operation":"read","rss_net":2568192,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"styled-L","operation":"write","rss_net":6070272,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"styled-L","operation":"read","rss_net":6324224,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"empty-styled","operation":"write","rss_net":2392064,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"empty-styled","operation":"read","rss_net":2179072,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"sheets","operation":"write","rss_net":5742592,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"sheets","operation":"read","rss_net":6934528,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"full","operation":"write","rss_net":6053888,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"full","operation":"read","rss_net":6991872,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"full-3","operation":"write","rss_net":2850816,"temp":null}
+{"library":"cellstream","version":"0.0.0","format":"xls","dataset":"full-3","operation":"read","rss_net":2531328,"temp":null}

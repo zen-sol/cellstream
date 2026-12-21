@@ -1,6 +1,6 @@
-{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"S","operation":"write","rss_net":1867776,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"S","operation":"read","rss_net":1785856,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"M","operation":"write","rss_net":1449984,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"M","operation":"read","rss_net":2023424,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"L","operation":"write","rss_net":1880064,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
-{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"L","operation":"read","rss_net":1761280,"temp":null,"machine":"Linux EMMANUELE-PC 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64"}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"S","operation":"write","rss_net":1867776,"temp":null}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"S","operation":"read","rss_net":1785856,"temp":null}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"M","operation":"write","rss_net":1449984,"temp":null}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"M","operation":"read","rss_net":2023424,"temp":null}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"L","operation":"write","rss_net":1880064,"temp":null}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"L","operation":"read","rss_net":1761280,"temp":null}
