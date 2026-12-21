@@ -14,6 +14,53 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# scripts/php --windows: on Windows itself, with the PHP 8.3 and 8.5 NTS of
+# scripts/windows-php.ps1 and the nightly of rust-toolchain-windows: clippy,
+# build, `php -m` with the extension and PHPUnit (the php-windows step of
+# scripts/check); the stub, PHPStan and PER-CS stay in WSL.
+if [ "${1:-}" = --windows ]; then
+  root=$(cygpath "$LOCALAPPDATA")/cellstream/php
+  nightly=+$(tr -d '\r' <rust-toolchain-windows)
+  # The libclang of bindgen, from the LLVM of windows-php.ps1.
+  llvm=$(cygpath "$LOCALAPPDATA")/cellstream/llvm/bin
+  LIBCLANG_PATH=$(cygpath -w "$llvm")
+  export LIBCLANG_PATH
+  # PHP refuses an extension linked by a newer MSVC than its own (the 14.44
+  # of VS 2022 against the 14.29 of PHP 8.3, vs16): rust-lld writes 14.0.
+  export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld
+  for version in 8.3 8.5; do
+    dir=$root/$version
+    if [ ! -x "$dir/php.exe" ] || [ ! -d "$dir/devel/lib" ] || [ ! -f "$llvm/libclang.dll" ]; then
+      echo "error: no PHP $version with its devel pack in $dir, or no LLVM:" \
+        "run powershell -ExecutionPolicy Bypass -File scripts/windows-php.ps1" >&2
+      exit 1
+    fi
+    # Read by the build script of ext-php-rs: php.exe and the lib of the devel pack.
+    PHP=$(cygpath -w "$dir/php.exe")
+    PHP_LIB=$(cygpath -w "$dir/devel/lib")
+    export PHP PHP_LIB
+    export CARGO_TARGET_DIR=target/windows-php$version
+    cargo "$nightly" clippy -q -p cellstream-php --all-targets --all-features --locked -- -D warnings
+    cargo "$nightly" build -q -p cellstream-php --features test-hooks --locked
+    extension=$(cygpath -w "$PWD/$CARGO_TARGET_DIR/debug/cellstream_php.dll")
+    if ! "$dir/php.exe" -n -d extension="$extension" -m | tr -d '\r' | grep -qx cellstream; then
+      echo "error: PHP $version does not load the extension cellstream" >&2
+      exit 1
+    fi
+    echo "ok   php-windows $version"
+  done
+  cd crates/cellstream-php
+  "$root/8.3/php.exe" "$root/composer.phar" install -q --no-interaction --no-progress
+  for version in 8.3 8.5; do
+    # Also for the tests that start a PHP of their own (StreamTest).
+    CELLSTREAM_EXTENSION=$(cygpath -w "$OLDPWD/target/windows-php$version/debug/cellstream_php.dll")
+    export CELLSTREAM_EXTENSION
+    "$root/$version/php.exe" -d extension="$CELLSTREAM_EXTENSION" vendor/bin/phpunit
+    echo "ok   phpunit-windows $version"
+  done
+  exit 0
+fi
+
 if [ "$(uname -s)" != Linux ]; then
   . scripts/wsl.sh
   in_wsl cellstream-php 'exec scripts/php'

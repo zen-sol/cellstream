@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\IoFailure;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystem;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 
 use function CellStream\Internal\memory_budget;
@@ -107,12 +110,24 @@ final class IniTest extends TestCase
         self::assertSame('/does/not/exist', temp_dir());
     }
 
+    // Every PHP_OS but WINNT.
+    #[RequiresOperatingSystem('^(?!WIN)')]
     public function testATempDirThatIsNotUtf8KeepsItsBytes(): void
     {
         // Spec §7.2: as $tempDir, a path of bytes on Linux and macOS.
         ini_set('cellstream.temp_dir', "/tmp/caf\xE9");
 
         self::assertSame("/tmp/caf\xE9", temp_dir());
+    }
+
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testATempDirThatIsNotUtf8IsAnIoFailureOnWindows(): void
+    {
+        ini_set('cellstream.temp_dir', "caf\xE9");
+
+        $this->expectException(IoFailure::class);
+
+        temp_dir();
     }
 
     public function testATempDirWithANulByteIsAValueErrorNamingTheIni(): void

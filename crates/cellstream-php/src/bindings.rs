@@ -16,9 +16,15 @@ const _: unsafe extern "C" fn(
     *mut *mut zend_string,
     *mut php_stream_context,
 ) -> *mut php_stream = ext_php_rs::ffi::_php_stream_open_wrapper_ex;
-const _: unsafe extern "C" fn(*mut php_stream, *mut c_char, usize) -> isize =
+// The `ssize_t` of PHP: bindgen gives `isize` on Unix, the `SSIZE_T` of
+// main/config.w32.h (`i64`) on Windows.
+#[cfg(not(windows))]
+type Ssize = isize;
+#[cfg(windows)]
+type Ssize = i64;
+const _: unsafe extern "C" fn(*mut php_stream, *mut c_char, usize) -> Ssize =
     ext_php_rs::ffi::_php_stream_read;
-const _: unsafe extern "C" fn(*mut php_stream, *const c_char, usize) -> isize =
+const _: unsafe extern "C" fn(*mut php_stream, *const c_char, usize) -> Ssize =
     ext_php_rs::ffi::_php_stream_write;
 const _: unsafe extern "C" fn(*mut php_stream, zend_off_t, c_int) -> c_int =
     ext_php_rs::ffi::_php_stream_seek;

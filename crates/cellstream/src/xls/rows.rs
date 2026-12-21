@@ -699,10 +699,8 @@ impl SheetRows {
                     Some(&[low, high]) => usize::from(u16::from_le_bytes([low, high])),
                     _ => usize::MAX,
                 };
-                let mut ptgs = ptgs.split_off(ptgs.len().min(at + 2));
-                if cce > ptgs.len() {
-                    ptgs = Vec::new();
-                }
+                let ptgs = ptgs.split_off(ptgs.len().min(at + 2));
+                let ptgs = if cce > ptgs.len() { Vec::new() } else { ptgs };
                 let extra = cce.min(ptgs.len());
                 (ptgs, extra)
             }
