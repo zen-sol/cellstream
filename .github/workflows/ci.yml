@@ -3,10 +3,14 @@ name: CI
 # The CI of the PRs (§13, public phase): on Linux scripts/check as it runs
 # locally (cargo doc with -D warnings among its steps); on macOS and Windows
 # the build of the workspace, the Binding against PHP 8.5 NTS. The Excel
-# and LibreOffice oracles stay local. Only by hand until the repo is public
-# (#757 24.17 adds the pull_request and push triggers); on the private repo
-# without macOS, for the minutes (#754 Q20).
+# and LibreOffice oracles stay local. The three jobs are the required
+# checks of the ruleset of main (#757 24.17); by hand, `private` skips
+# macOS, for the minutes of a private repo (#754 Q20).
 on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       private:

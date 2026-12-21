@@ -4,10 +4,13 @@ name: Tag
 # zip loaded as it is with `php -m` and PHPUnit; the thresholds of §11,
 # memory (a) and (b) and time only as ratios between the libraries on the
 # same runner (#754 Q22); then a draft Release with the zips, SHA256SUMS,
-# their attestation of provenance and the PHP stub. Only by hand on a tag
-# (`gh workflow run tag.yml --ref vX.Y.Z`) until #757 24.17 adds the push
-# of the tags; publishing the draft is the click of the user.
+# their attestation of provenance and the PHP stub. Started by the push of
+# the tag of the Release button (its deploy key, unlike GITHUB_TOKEN,
+# starts workflows), or by hand on a tag (`gh workflow run tag.yml --ref
+# vX.Y.Z`); publishing the draft is the click of the user.
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
 
 concurrency:
