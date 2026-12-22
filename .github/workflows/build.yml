@@ -37,6 +37,10 @@ jobs:
         os: ${{ fromJSON(inputs.private && '["ubuntu-22.04"]' || '["ubuntu-22.04", "ubuntu-22.04-arm"]') }}
         php: ['8.3', '8.4', '8.5']
         ts: [nts, zts]
+    env:
+      # The libclang of the `clang` of the image, whose headers bindgen takes:
+      # alone it finds the newest, 15, which rejects the headers of 14.
+      LIBCLANG_PATH: /usr/lib/llvm-14/lib
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
