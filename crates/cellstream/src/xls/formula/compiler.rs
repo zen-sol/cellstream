@@ -330,6 +330,11 @@ impl Compiler<'_> {
                 ErrorKind::InvalidValue,
                 "a formula in xls cannot hold `#` or `@`",
             )),
+            // Spec §5.2 (#203): Excel itself loses it.
+            OperandKind::ImmediateCall(_) => Err(Error::new(
+                ErrorKind::InvalidValue,
+                "a formula in xls cannot hold an immediate call such as LAMBDA(x,x)(1)",
+            )),
         }
     }
 
@@ -1627,6 +1632,12 @@ pub(super) mod tests {
             let error = rejects(text);
             assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text}");
             assert!(error.to_string().contains("`#` or `@`"), "{error}");
+        }
+        // Spec §5.2 (#203).
+        for text in ["=INDEX(A1:A2,1)(1)", "=A1(1)", "=LAMBDA(1)()"] {
+            let error = rejects(text);
+            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text}");
+            assert!(error.to_string().contains("immediate call"), "{error}");
         }
         // The common checks of spec §5.2.
         assert_eq!(

@@ -534,6 +534,15 @@ Provato il 2026-12-22 per [#790](https://github.com/zen-sol/cellstream/issues/79
 - Un file di cellstream con `_xlpm.` e `calcFeatures`, e il Cached Result sbagliato (99) in ogni Cell, si apre senza riparazione e si ricalcola: `=LET(x,2,y,x+1,y*x)` 6, `=LET(area,LAMBDA(x,y,x*y),area(3,4))` 12, `=SUM(MAP({1,2,3},LAMBDA(a,a*2)))` 12, `=REDUCE(0,{1,2,3},LAMBDA(acc,v,acc+v))` 6, `=LET(sum,1,SUM(2,3)+sum)` 6, `=1+1` 2.
 - Senza `cm` Excel mostra l'`@` dell'intersezione implicita dove una matrice sarebbe possibile (`=@LET(area,LAMBDA(x,y,@x*@y),area(3,4))`), con lo stesso valore.
 
+### Chiamate immediate, `LAMBDA(…)(…)` (#203, Excel 16.0.20625)
+
+Provato il 2026-12-22 per [#203](https://github.com/zen-sol/cellstream/issues/203) con `Range.Formula2` in en-US; nessuna fixture nuova.
+
+- Excel **accetta** `=LAMBDA(x,x)(1)`, `=(LAMBDA(x,x))(1)`, `=LET(f,LAMBDA(x,x),f)(1)`, `=IF(TRUE,LAMBDA(x,x),1)(1)`, `=INDEX(B1:B2,1)(1)`, `=LAMBDA(1)()`, `=LAMBDA(x,x)( 1 )`, `f(1)(2)` con `f` parametro o nome definito, `=myUdf(1)(1)`, `=B1(1)`, `=(B1)(1)`, `=B1:B2(1)`, `=B:B(1)`, `=(B1,B2)(1)`, `='S1'!B1(1)`, `='S1'!g(1)`, `=#REF!(1)`, `=B1#(1)#`, e il risultato come operando di `:`, `,`, intersezione, `#`, `%` e `@`.
+- Excel **rifiuta** `=SUM(1)(1)`, `=ABS(1)(1)`, `=LOG10(1)(1)`, `='S1'!SUM(1)`, `=1(1)`, `="a"(1)`, `={1,2}(1)` e `=LAMBDA(x,x) (1)`.
+- In xlsx il testo resta quello, coi prefissi: `_xlfn.LAMBDA(_xlpm.x,_xlpm.x)(1)`, `_xlfn.ANCHORARRAY(_xlfn.LAMBDA(_xlpm.x,B1)(1))`, quasi sempre con `t="array"` e `cm="1"`. In xls la Cell si rilegge `=#VALUE!`, in ods la Formula si perde.
+- 15 Formule scritte da cellstream, senza `t="array"` né `cm` e col Cached Result sbagliato (99), si aprono senza riparazione e si ricalcolano: `=LAMBDA(x,LAMBDA(y,x+y))(1)(2)` 3, `=SUM(LAMBDA(x,B1:B2)(1):B3)` la somma di B1:B3. Excel ci mostra l'`@` dell'intersezione implicita, come sotto #790.
+
 ### Fase 4: `rich-errors` e `theme-colors` (Excel 16.0.20625)
 
 Generate il 22 novembre 2026 con `-Only rich-errors,theme-colors` ([Fase 4, 4.22](https://github.com/zen-sol/cellstream/issues/178)). Il log è `generation-log-rich-errors-theme-colors.json`, con il testo mostrato e la `Formula2` di ogni caso di `rich-errors`.

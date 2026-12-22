@@ -164,7 +164,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#174](https://github.com/zen-sol/cellstream/issues/174): le Formule che citano un altro Workbook danno `formula()` None.
 - [#176](https://github.com/zen-sol/cellstream/issues/176): le Formule matrice (CSE o dinamiche) si leggono come Formule normali, senza tipo né intervallo.
 - [#193](https://github.com/zen-sol/cellstream/issues/193): la sottolineatura contabile si legge `Single` o `Double`.
-- [#203](https://github.com/zen-sol/cellstream/issues/203): una LAMBDA chiamata subito (`LAMBDA(y,y+1)(1)`) dà `InvalidValue` in scrittura e `formula()` None in lettura.
 - [#306](https://github.com/zen-sol/cellstream/issues/306): nel Date System 1900, i seriali del giorno 0 e del giorno 60 restano Number anche con un'ora e un formato data.
 - [#529](https://github.com/zen-sol/cellstream/issues/529): un parametro di LET o LAMBDA col nome di una funzione (`=LET(sum,1,SUM(A1))`): vince la funzione; non verificato in Excel.
 - [#579](https://github.com/zen-sol/cellstream/issues/579): `xlpm.x` nell'ambito del parametro `x` si rifiuta, e `_xlpm.x` usato senza prefisso si legge `=LET(x,1,x)`; non verificato in Excel.

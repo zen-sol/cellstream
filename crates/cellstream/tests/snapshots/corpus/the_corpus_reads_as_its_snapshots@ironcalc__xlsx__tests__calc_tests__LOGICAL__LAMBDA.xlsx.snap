@@ -12,12 +12,12 @@ property created Some(Timestamp { seconds: 1777463494 })
 property modified Some(Timestamp { seconds: 1777464174 })
 sheet 0 Sheet1 Visible
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 0 0 Number(6.0) None s0
+cell 0 0 0 Number(6.0) Some("=LAMBDA(x, x+1)(5)") s0
 cell 0 0 1 String("<= on cell") None s0
 cell 0 0 3 Number(7.0) None s0
 cell 0 0 4 Number(6.0) None s0
 cell 0 0 5 String("Because it's in the Impossible that you find reality") None s0
-cell 0 1 0 Number(5.0) None s0
+cell 0 1 0 Number(5.0) Some("=LAMBDA(x,y, SQRT(x*x+y*y))(3,4)") s0
 cell 0 1 1 String("<=more complex lambda") None s0
 cell 0 1 5 Number(9.0) Some("=CountWords(F1)") s0
 cell 0 3 0 String("Temps") None s0

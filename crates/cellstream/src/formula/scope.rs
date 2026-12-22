@@ -1,8 +1,8 @@
 //! The scope of the parameters of `LET` and `LAMBDA` (spec §9.1), one rule
-//! for the emitter, the reading and the checks of the parser (#575 X1).
+//! for the parser, the emitter, the reading and the checks (#575 X1).
 
-use super::parser::is_function_word;
-use super::{future_function, strip_prefix_ignore_case};
+use super::parser::is_known_function;
+use super::strip_prefix_ignore_case;
 
 /// The prefix of a `LET` or `LAMBDA` parameter written to xlsx and ods, as
 /// Excel and LibreOffice write it. Excel 16.0.20625 does not open an xlsx
@@ -34,9 +34,7 @@ impl Parameters {
     /// Whether a call of `name`, without prefix, calls a parameter in scope:
     /// a known function stays the function (#529).
     pub(super) fn has_call(&self, name: &str) -> bool {
-        !is_function_word(name)
-            && future_function(&name.to_ascii_uppercase()).is_none()
-            && self.has_name(name)
+        !is_known_function(name) && self.has_name(name)
     }
 }
 

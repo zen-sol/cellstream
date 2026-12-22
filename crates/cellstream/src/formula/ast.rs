@@ -62,8 +62,10 @@ pub(crate) enum OperandKind {
     StructuredReference(String),
     Paren(Box<Expr>),
     Call(Call),
-    /// `A1#`: the spilled range of a Cell or a name; `_xlfn.ANCHORARRAY` in
-    /// xlsx (spec §5.2).
+    /// `LAMBDA(x,x)(1)`: an immediate call (spec §5.2, #203).
+    ImmediateCall(ImmediateCall),
+    /// `A1#`: the spilled range of a Cell, a name or an immediate call;
+    /// `_xlfn.ANCHORARRAY` in xlsx (spec §5.2).
     Spill(Box<OperandKind>),
     /// `@x`: the implicit intersection of an operand or a range;
     /// `_xlfn.SINGLE` in xlsx (spec §5.2).
@@ -156,6 +158,17 @@ pub(crate) struct Call {
     pub(crate) args: Vec<Argument>,
     /// The whitespace between the parentheses of a call without arguments.
     pub(crate) space: Space,
+}
+
+/// A call of what an expression gives, one or more times in a row. The run
+/// `f(1)(2)` is one node, as for [`Expr::Prefix`].
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ImmediateCall {
+    /// An [`Expr::Operand`] without whitespace.
+    pub(crate) called: Box<Expr>,
+    /// The arguments of each call, and the whitespace between the
+    /// parentheses without arguments.
+    pub(crate) calls: Vec<(Vec<Argument>, Space)>,
 }
 
 /// One argument of a [`Call`].
@@ -254,28 +267,48 @@ impl InfixOp {
 /// expected.
 pub(crate) const REFERENCE_FUNCTIONS: [&str; 5] = ["CHOOSE", "IF", "INDEX", "INDIRECT", "OFFSET"];
 
+impl OperandKind {
+    /// [`Expr::is_reference`] of an operand.
+    pub(crate) fn is_reference(&self) -> bool {
+        match self {
+            Self::Reference(_)
+            | Self::Name(_)
+            | Self::StructuredReference(_)
+            | Self::Spill(_)
+            | Self::ImmediateCall(_)
+            | Self::Constant(Constant::Error(ErrorValue::Ref)) => true,
+            Self::Paren(inner) => inner.is_reference(),
+            // `_xlfn.ANCHORARRAY` is `#`, which Excel writes as an operand
+            // of `:`, `,` and the intersection (spill-probes).
+            Self::Call(call) => {
+                REFERENCE_FUNCTIONS.contains(&call.name.as_str())
+                    || call.name.eq_ignore_ascii_case(super::ANCHOR_ARRAY)
+            }
+            Self::Constant(_) | Self::Array(_) | Self::Single(_) => false,
+        }
+    }
+}
+
 impl Expr {
     /// Whether the grammar lets this expression be an operand of `:`, `,`
     /// or the intersection ([MS-XLSX] 2.2.2 `ref-expression`).
     pub(crate) fn is_reference(&self) -> bool {
         match self {
-            Self::Operand(operand) => match &operand.kind {
-                OperandKind::Reference(_)
-                | OperandKind::Name(_)
-                | OperandKind::StructuredReference(_)
-                | OperandKind::Spill(_)
-                | OperandKind::Constant(Constant::Error(ErrorValue::Ref)) => true,
-                OperandKind::Paren(inner) => inner.is_reference(),
-                // `_xlfn.ANCHORARRAY` is `#`, which Excel writes as an
-                // operand of `:`, `,` and the intersection (spill-probes).
-                OperandKind::Call(call) => {
-                    REFERENCE_FUNCTIONS.contains(&call.name.as_str())
-                        || call.name.eq_ignore_ascii_case(super::ANCHOR_ARRAY)
-                }
-                OperandKind::Constant(_) | OperandKind::Array(_) | OperandKind::Single(_) => false,
-            },
+            Self::Operand(operand) => operand.kind.is_reference(),
             Self::Infix { rest, .. } => rest.first().is_some_and(|(op, _)| op.level() >= UNION),
             Self::Prefix { .. } | Self::Percent { .. } => false,
+        }
+    }
+
+    /// The text of the expression where `LET` or `LAMBDA` declares a
+    /// parameter: a plain name.
+    pub(crate) fn parameter_name(&self) -> Option<&str> {
+        match self {
+            Self::Operand(operand) => match &operand.kind {
+                OperandKind::Name(name) if name.scope == Scope::Workbook => Some(&name.text),
+                _ => None,
+            },
+            _ => None,
         }
     }
 

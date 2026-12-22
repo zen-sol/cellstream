@@ -257,6 +257,13 @@ impl Emitter {
                 self.out.push(')');
             }
             OperandKind::Call(call) => self.call(call),
+            // Ods refuses it before emitting (spec §5.2).
+            OperandKind::ImmediateCall(immediate) => {
+                self.expr(&immediate.called);
+                for (args, space) in &immediate.calls {
+                    self.arguments("", args, space);
+                }
+            }
             // Spec §9.1: calls in xlsx, as Excel writes them; ods refuses
             // them before emitting (spec §5.2).
             OperandKind::Spill(inner) if dialect == Dialect::Xlsx => {
@@ -292,13 +299,19 @@ impl Emitter {
             }
             _ => self.dialect.function(&mut self.out, &call.name),
         }
+        self.arguments(&call.name, &call.args, &call.space);
+    }
+
+    /// The arguments of a call of `name`, empty for an immediate call, with
+    /// their parentheses.
+    fn arguments(&mut self, name: &str, args: &[Argument], space: &str) {
         self.out.push('(');
-        if call.args.is_empty() {
-            self.space(&call.space);
+        if args.is_empty() {
+            self.space(space);
         }
         // The parser checked that the parameters are names (spec §5.2).
-        let mut scope = Arguments::new(&call.name, call.args.len(), &self.parameters);
-        for (i, argument) in call.args.iter().enumerate() {
+        let mut scope = Arguments::new(name, args.len(), &self.parameters);
+        for (i, argument) in args.iter().enumerate() {
             if i > 0 {
                 self.out.push(self.dialect.list_separator());
             }
@@ -308,7 +321,7 @@ impl Emitter {
                     None
                 }
                 Argument::Expr(inner) => {
-                    let declared = parameter_name(inner).filter(|_| scope.declares(i));
+                    let declared = inner.parameter_name().filter(|_| scope.declares(i));
                     if declared.is_some() {
                         self.parameter(inner);
                     } else {
@@ -338,17 +351,6 @@ impl Emitter {
         } else {
             self.expr(expr);
         }
-    }
-}
-
-/// The name of a parameter: a plain name.
-fn parameter_name(expr: &Expr) -> Option<&str> {
-    match expr {
-        Expr::Operand(operand) => match &operand.kind {
-            OperandKind::Name(name) if name.scope == Scope::Workbook => Some(&name.text),
-            _ => None,
-        },
-        _ => None,
     }
 }
 

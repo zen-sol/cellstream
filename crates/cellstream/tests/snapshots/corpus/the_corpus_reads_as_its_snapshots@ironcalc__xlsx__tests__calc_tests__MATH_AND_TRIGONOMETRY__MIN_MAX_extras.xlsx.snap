@@ -42,9 +42,9 @@ cell 0 11 0 Bool(true) Some("=ISREF(TextCell)") s0
 cell 0 11 1 String("isref text name") None s0
 cell 0 12 0 Bool(true) Some("=ISREF(NumCells)") s0
 cell 0 12 1 String("isref range name") None s0
-cell 0 13 0 Bool(true) None s0
+cell 0 13 0 Bool(true) Some("=LAMBDA(x, ISREF(x))(K1)") s0
 cell 0 13 1 String("isref bound variable") None s0
-cell 0 14 0 Bool(true) None s0
+cell 0 14 0 Bool(true) Some("=LAMBDA(x, ISREF(x))(K1:K2)") s0
 cell 0 14 1 String("isref bound range") None s0
 cell 0 15 0 Bool(true) Some("=LET(x, K1, ISREF(x))") s0
 cell 0 15 1 String("isref let variable") None s0

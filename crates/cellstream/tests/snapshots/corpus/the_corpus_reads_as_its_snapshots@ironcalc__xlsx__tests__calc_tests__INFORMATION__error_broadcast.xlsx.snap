@@ -213,4 +213,4 @@ cell 0 52 3 String("TEXT array, error format") None s0
 cell 0 52 4 Error(Na) Some("=TEXT(A1:C1, NA())") s0
 cell 0 52 5 Error(Na) None s0
 cell 0 52 6 Error(Na) None s0
-… 124 more lines, 123 Cells, sha256 29c61e5ac7288878bcad2fe17e29581ef867c7d9ce7eb59321989a4fe8eeff77
+… 124 more lines, 123 Cells, sha256 88308130c1d670d91f250fbf36aa72d6cf31823b8ae306e24c9da1d208c7905b

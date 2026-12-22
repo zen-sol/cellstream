@@ -6,10 +6,11 @@
 //! `TRUE`, error codes and references are matched without regard to case.
 
 use super::ast::{
-    Area, Argument, COMPARISON, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name,
-    Operand, OperandKind, PrefixOp, RANGE, Reference, Row, Scope, Sheets, Space, UNION,
+    Area, Argument, COMPARISON, Call, CellRef, Column, Constant, Expr, Formula, ImmediateCall,
+    InfixOp, Name, Operand, OperandKind, PrefixOp, RANGE, Reference, Row, Scope, Sheets, Space,
+    UNION,
 };
-use super::scope::{Arguments, Parameters};
+use super::scope::{self, Arguments, Parameters};
 use super::{FunctionPrefix, XLWS, functions, strip_prefix_ignore_case};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::sheet_name::NOT_IN_SHEET_NAME;
@@ -51,11 +52,7 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
             "a formula must start with '='",
         ));
     };
-    let mut parser = Parser {
-        text,
-        pos: text.len() - body.len(),
-        depth: 0,
-    };
+    let mut parser = Parser::new(text, text.len() - body.len());
     let expr = parser.expression(true)?;
     if parser.pos < text.len() {
         return Err(parser.expected("an operator or the end of the formula"));
@@ -68,6 +65,23 @@ struct Parser<'a> {
     /// Byte offset of the next character.
     pos: usize,
     depth: u32,
+    /// The deepest nesting reached since the operand being parsed started:
+    /// a `#` after it is a call around all of it in the file.
+    deepest: u32,
+    /// The parameters of `LET` and `LAMBDA` in scope, without prefix.
+    parameters: Parameters,
+}
+
+impl<'a> Parser<'a> {
+    fn new(text: &'a str, pos: usize) -> Self {
+        Self {
+            text,
+            pos,
+            depth: 0,
+            deepest: 0,
+            parameters: Parameters::default(),
+        }
+    }
 }
 
 impl Parser<'_> {
@@ -137,7 +151,13 @@ impl Parser<'_> {
 
     fn enter(&mut self) -> Result<()> {
         self.depth += 1;
-        if self.depth > MAX_NESTING {
+        self.reach(self.depth)
+    }
+
+    /// The text nests `depth` levels.
+    fn reach(&mut self, depth: u32) -> Result<()> {
+        self.deepest = self.deepest.max(depth);
+        if depth > MAX_NESTING {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 format!("formula nests more than {MAX_NESTING} parentheses and function calls"),
@@ -304,7 +324,64 @@ impl Parser<'_> {
         })
     }
 
+    /// An operand with the `#` and the immediate calls after it.
     fn operand_kind(&mut self) -> Result<OperandKind> {
+        let outside = std::mem::replace(&mut self.deepest, self.depth);
+        let mut kind = self.first_kind()?;
+        loop {
+            // Spec §5.2: `#` right after a Cell, a name or an immediate
+            // call; `_xlfn.ANCHORARRAY` in the file, so one level of nesting.
+            if self.peek() == Some('#') && !can_spill(&kind) {
+                return Err(
+                    self.expected("a Cell on one Sheet, a name or an immediate call before '#'")
+                );
+            }
+            if self.eat('#') {
+                self.reach(self.deepest + 1)?;
+                kind = OperandKind::Spill(Box::new(kind));
+            } else if self.peek() == Some('(') && self.can_call(&kind) {
+                kind = self.immediate_call(kind)?;
+            } else {
+                break;
+            }
+        }
+        self.deepest = self.deepest.max(outside);
+        Ok(kind)
+    }
+
+    /// The immediate calls of `called`, up to a `#` or the end of the run.
+    fn immediate_call(&mut self, called: OperandKind) -> Result<OperandKind> {
+        let mut calls = Vec::new();
+        while self.peek() == Some('(') {
+            calls.push(self.arguments("")?);
+        }
+        Ok(OperandKind::ImmediateCall(ImmediateCall {
+            called: Box::new(Expr::Operand(Operand {
+                before: Space::new(),
+                kind: called,
+                after: Space::new(),
+            })),
+            calls,
+        }))
+    }
+
+    /// Whether a `(` right after `kind` calls it (spec §5.2, user decision
+    /// #203): a reference, a call of `LAMBDA`, of `LET` or of a parameter in
+    /// scope, or parentheses around one.
+    fn can_call(&self, kind: &OperandKind) -> bool {
+        match kind {
+            OperandKind::Call(call) if matches!(call.name.as_str(), "LAMBDA" | "LET") => true,
+            OperandKind::Call(call) if self.parameters.has_call(bare_parameter(&call.name)) => true,
+            OperandKind::Paren(inner) => match &**inner {
+                Expr::Operand(operand) => self.can_call(&operand.kind),
+                inner => inner.is_reference(),
+            },
+            kind => kind.is_reference(),
+        }
+    }
+
+    /// An operand without what follows it.
+    fn first_kind(&mut self) -> Result<OperandKind> {
         let start = self.pos;
         match self.peek() {
             Some('(') => {
@@ -347,17 +424,7 @@ impl Parser<'_> {
                     || c.is_ascii_digit()
                     || is_name_start(c) =>
             {
-                let kind = self.reference_or_name(start)?;
-                // Spec §5.2: `#` right after a Cell or a name;
-                // `_xlfn.ANCHORARRAY` in the file, so one level of nesting.
-                if self.peek() == Some('#') && !can_spill(&kind) {
-                    return Err(self.expected("a Cell on one Sheet or a name before '#'"));
-                }
-                if self.eat('#') {
-                    self.nested(|_| Ok(()))?;
-                    return Ok(OperandKind::Spill(Box::new(kind)));
-                }
-                Ok(kind)
+                self.reference_or_name(start)
             }
             _ => Err(self.expected("an operand")),
         }
@@ -506,15 +573,11 @@ impl Parser<'_> {
             return self.structured_reference(start);
         }
         if let Some(area) = self.area() {
-            if let Area::Cell(_) = area
-                && self.peek() == Some('(')
-            {
-                // [MS-XLSX] 2.2.2 `cell-function-call`.
-                let name = self
-                    .text
-                    .get(start..self.pos)
-                    .unwrap_or("")
-                    .to_ascii_uppercase();
+            // `LOG10(1)` is the function; `A1(1)`, [MS-XLSX] 2.2.2
+            // `cell-function-call`, an immediate call of the Cell.
+            let word = self.text.get(start..self.pos).unwrap_or("");
+            if self.peek() == Some('(') && is_function_word(word) {
+                let name = word.to_ascii_uppercase();
                 return self.call(name);
             }
             return Ok(OperandKind::Reference(Reference { sheets: None, area }));
@@ -723,7 +786,8 @@ impl Parser<'_> {
         }
         if sheets.last.is_none() {
             let word = self.word();
-            if is_name(&word) && self.peek() != Some('(') {
+            // Excel refuses `Sheet1!SUM(1)`.
+            if is_name(&word) && !(self.peek() == Some('(') && is_known_function(&word)) {
                 return Ok(OperandKind::Name(Name {
                     text: word,
                     scope: Scope::Sheet(sheets),
@@ -862,9 +926,19 @@ impl Parser<'_> {
         ))
     }
 
-    /// The arguments of a call, after its name.
+    /// A call, after its name.
     fn call(&mut self, name: String) -> Result<OperandKind> {
         let open = self.pos;
+        let (args, space) = self.arguments(&name)?;
+        let call = Call { name, args, space };
+        self.check_parameters(&call, open)?;
+        Ok(OperandKind::Call(call))
+    }
+
+    /// The arguments of a call of `name`, empty for an immediate call, with
+    /// their parentheses; and the whitespace between the parentheses without
+    /// arguments.
+    fn arguments(&mut self, name: &str) -> Result<(Vec<Argument>, Space)> {
         self.pos += 1;
         self.enter()?;
         let mut args = Vec::new();
@@ -872,11 +946,12 @@ impl Parser<'_> {
         let space = self.space();
         if self.eat(')') {
             self.depth -= 1;
-            let call = Call { name, args, space };
-            self.check_parameters(&call, open)?;
-            return Ok(OperandKind::Call(call));
+            return Ok((args, space));
         }
         self.pos = start;
+        // The last argument, which declares nothing, is the one no `,`
+        // follows: the scope never sees it.
+        let mut scope = Arguments::new(name, usize::MAX, &self.parameters);
         loop {
             let start = self.pos;
             let space = self.space();
@@ -887,17 +962,17 @@ impl Parser<'_> {
                 args.push(Argument::Expr(self.expression(false)?));
             }
             if self.eat(',') {
+                let declared = match args.last() {
+                    Some(Argument::Expr(expr)) => expr.parameter_name().map(bare_parameter),
+                    _ => None,
+                };
+                scope.after(args.len() - 1, declared, &mut self.parameters);
                 continue;
             }
             if self.eat(')') {
                 self.depth -= 1;
-                let call = Call {
-                    name,
-                    args,
-                    space: Space::new(),
-                };
-                self.check_parameters(&call, open)?;
-                return Ok(OperandKind::Call(call));
+                scope.end(&mut self.parameters);
+                return Ok((args, Space::new()));
             }
             return Err(self.expected("',' or ')'"));
         }
@@ -915,8 +990,7 @@ impl Parser<'_> {
         };
         let scope = Arguments::new(&call.name, count, &Parameters::default());
         let names = call.args.iter().enumerate().filter(|(i, _)| scope.declares(*i)).all(|(_, argument)| {
-            matches!(argument, Argument::Expr(Expr::Operand(operand))
-                if matches!(&operand.kind, OperandKind::Name(name) if name.scope == Scope::Workbook))
+            matches!(argument, Argument::Expr(expr) if expr.parameter_name().is_some())
         });
         if shape && names {
             return Ok(());
@@ -971,6 +1045,7 @@ fn starts_unquoted(expr: &Expr) -> bool {
                 scope: Scope::Sheet(sheets),
                 ..
             }) => !sheets.quoted,
+            OperandKind::ImmediateCall(immediate) => starts_unquoted(&immediate.called),
             _ => false,
         },
         Expr::Infix { first, .. } => starts_unquoted(first),
@@ -979,17 +1054,22 @@ fn starts_unquoted(expr: &Expr) -> bool {
 }
 
 /// Whether `#` may follow `kind` (spec §5.2): a Cell, also on another
-/// Sheet but not on a range of Sheets (user decision, #523 8.17 R22), or a
-/// name.
+/// Sheet but not on a range of Sheets (user decision, #523 8.17 R22), a name
+/// or an immediate call (#203).
 pub(super) fn can_spill(kind: &OperandKind) -> bool {
     match kind {
         OperandKind::Reference(Reference {
             area: Area::Cell(_),
             sheets,
         }) => sheets.as_ref().is_none_or(|sheets| sheets.last.is_none()),
-        OperandKind::Name(_) => true,
+        OperandKind::Name(_) | OperandKind::ImmediateCall(_) => true,
         _ => false,
     }
+}
+
+/// `name` without the prefix of a parameter, if it has one.
+fn bare_parameter(name: &str) -> &str {
+    scope::without_prefix(name).unwrap_or(name)
 }
 
 /// `left op right`, appended to `left` when it is a chain of the same
@@ -1038,6 +1118,12 @@ pub(super) fn is_function_word(word: &str) -> bool {
     contains(functions::FUNCTIONS, &upper) || contains(functions::COMMANDS, bare)
 }
 
+/// Whether a call of `word`, without prefix, calls a function of the lists
+/// or of the future function table.
+pub(super) fn is_known_function(word: &str) -> bool {
+    is_function_word(word) || super::future_function(&word.to_ascii_uppercase()).is_some()
+}
+
 fn contains(list: &[&str], upper: &str) -> bool {
     list.binary_search(&upper).is_ok()
 }
@@ -1072,11 +1158,7 @@ pub(super) fn is_cell_like(word: &str) -> bool {
 
 /// Whether `upper` is exactly an `A1-cell` without `$`.
 fn is_cell(upper: &str) -> bool {
-    let mut parser = Parser {
-        text: upper,
-        pos: 0,
-        depth: 0,
-    };
+    let mut parser = Parser::new(upper, 0);
     parser.cell().is_some() && parser.pos == upper.len()
 }
 

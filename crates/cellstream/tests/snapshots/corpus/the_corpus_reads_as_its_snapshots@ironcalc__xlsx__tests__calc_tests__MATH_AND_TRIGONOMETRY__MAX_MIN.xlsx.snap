@@ -123,13 +123,13 @@ cell 0 50 7 Number(0.0) Some("=MAX(,-1)") s0
 cell 0 51 6 String("empty last argument") None s0
 cell 0 51 7 Number(0.0) Some("=MIN(5,)") s0
 cell 0 52 6 String("lambda range") None s0
-cell 0 52 7 Number(-2.0) None s0
+cell 0 52 7 Number(-2.0) Some("=LAMBDA(x, MAX(x))(A1:A6)") s0
 cell 0 53 6 String("lambda single cell") None s0
-cell 0 53 7 Number(0.0) None s0
+cell 0 53 7 Number(0.0) Some("=LAMBDA(x, MAX(x))(A2)") s0
 cell 0 54 6 String("lambda text") None s0
-cell 0 54 7 Error(Value) None s0
+cell 0 54 7 Error(Value) Some("=LAMBDA(x, MAX(x))(\"h\")") s0
 cell 0 55 6 String("lambda array") None s0
-cell 0 55 7 Number(30.0) None s0
+cell 0 55 7 Number(30.0) Some("=LAMBDA(x, MAX(x))(B1:B3*1)") s0
 cell 0 57 6 String("maxa range") None s0
 cell 0 57 7 Number(1.0) Some("=MAXA(A1:A6)") s0
 cell 0 58 6 String("mina range") None s0

@@ -442,7 +442,8 @@ fn reference_text() -> impl Strategy<Value = String> {
             }),
             (inner.clone(), inner.clone()).prop_map(|(a, b)| format!("({a},{b})")),
             operand(inner.clone().prop_map(|a| format!("({a})"))),
-            operand(inner.prop_map(|a| format!("INDEX({a},1)"))),
+            operand(inner.clone().prop_map(|a| format!("INDEX({a},1)"))),
+            operand(inner.prop_map(|a| format!("({a})(1)( )"))),
         ]
     })
 }
@@ -485,8 +486,12 @@ fn expression_text() -> impl Strategy<Value = String> {
                     .prop_map(|args| format!("my_udf({})", args.join(",")))
             ),
             operand(
-                prop::collection::vec(inner, 3..4)
+                prop::collection::vec(inner.clone(), 3..4)
                     .prop_map(|args| format!("XLOOKUP({})", args.join(",")))
+            ),
+            operand(
+                (inner.clone(), inner)
+                    .prop_map(|(body, argument)| format!("LAMBDA(nm_x,{body})({argument})"))
             ),
         ]
     })
@@ -525,11 +530,10 @@ proptest! {
         let emitted = canonical(&formula);
         let again = parse(&emitted).map_err(|error| TestCaseError::fail(format!("{emitted:?}: {error}")))?;
         prop_assert_eq!(&again, &formula);
-        prop_assert_eq!(canonical(&again), emitted);
-        // The xlsx text reads back as the same Formula: the parser removes
-        // the prefixes the emitter adds.
-        let stored = format!("={}", super::emit::xlsx(&formula));
-        prop_assert_eq!(parse(&stored).ok(), Some(formula));
+        prop_assert_eq!(&canonical(&again), &emitted);
+        // The xlsx text reads back as the same Formula, without the prefixes
+        // the emitter adds.
+        prop_assert_eq!(from_xlsx(&super::emit::xlsx(&formula)), Some(emitted));
     }
 }
 
@@ -1422,6 +1426,211 @@ fn assert_xlsx_round_trip(text: &str, xlsx: &str, read: &str) {
             .as_deref(),
         Some(xlsx)
     );
+}
+
+// Spec §5.2, §9.1 (#203, #792 10.1e): an immediate call, as Excel saves it
+// (README of the fixtures, "Chiamate immediate").
+#[test]
+fn xlsx_immediate_calls() {
+    for (text, xlsx) in [
+        ("=LAMBDA(x,x+1)(1)", "_xlfn.LAMBDA(_xlpm.x,_xlpm.x+1)(1)"),
+        ("=(LAMBDA(x,x))(1)", "(_xlfn.LAMBDA(_xlpm.x,_xlpm.x))(1)"),
+        ("=LAMBDA(1)()", "_xlfn.LAMBDA(1)()"),
+        ("=LAMBDA(x,x)( 1 )%", "_xlfn.LAMBDA(_xlpm.x,_xlpm.x)( 1 )%"),
+        (
+            "=LAMBDA(x,y,x)(1,)",
+            "_xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x)(1,)",
+        ),
+        // The scope of the parameters ends before the second parentheses.
+        (
+            "=LAMBDA(x,LAMBDA(y,x+y))(x)(y)",
+            "_xlfn.LAMBDA(_xlpm.x,_xlfn.LAMBDA(_xlpm.y,_xlpm.x+_xlpm.y))(x)(y)",
+        ),
+        (
+            "=LET(f,LAMBDA(x,x),f)(1)",
+            "_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.x,_xlpm.x),_xlpm.f)(1)",
+        ),
+        (
+            "=LET(x,1,LAMBDA(y,x+y)(x))",
+            "_xlfn.LET(_xlpm.x,1,_xlfn.LAMBDA(_xlpm.y,_xlpm.x+_xlpm.y)(_xlpm.x))",
+        ),
+        // A call of a parameter, and the parentheses around one.
+        (
+            "=LET(f,LAMBDA(x,LAMBDA(y,x+y)),f(1)(2)+(F(1))(2))",
+            "_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.x,_xlfn.LAMBDA(_xlpm.y,_xlpm.x+_xlpm.y)),\
+             _xlpm.f(1)(2)+(_xlpm.F(1))(2))",
+        ),
+        ("=LAMBDA(f,f(1)(2))", "_xlfn.LAMBDA(_xlpm.f,_xlpm.f(1)(2))"),
+        // Whatever the grammar takes as a reference.
+        (
+            "=IF(TRUE,LAMBDA(x,x),1)(1)",
+            "IF(TRUE,_xlfn.LAMBDA(_xlpm.x,_xlpm.x),1)(1)",
+        ),
+        ("=INDEX(B1:B2,1)(1)", "INDEX(B1:B2,1)(1)"),
+        ("=B1(1)(2)", "B1(1)(2)"),
+        ("=(B1)(1)", "(B1)(1)"),
+        ("=(B1,B2)(1)", "(B1,B2)(1)"),
+        ("=B1:B2(1)", "B1:B2(1)"),
+        ("='S1'!B1(1)", "'S1'!B1(1)"),
+        ("=Data!g(1)", "Data!g(1)"),
+        ("=#REF!(1)", "#REF!(1)"),
+        ("=B1#(1)", "_xlfn.ANCHORARRAY(B1)(1)"),
+        // The result is a reference.
+        (
+            "=LAMBDA(x,B1:B2)(1):B3",
+            "_xlfn.LAMBDA(_xlpm.x,B1:B2)(1):B3",
+        ),
+        (
+            "=LAMBDA(x,B1:B2)(1) B2:B3",
+            "_xlfn.LAMBDA(_xlpm.x,B1:B2)(1) B2:B3",
+        ),
+        (
+            "=SUM((LAMBDA(x,B1)(1),B2))",
+            "SUM((_xlfn.LAMBDA(_xlpm.x,B1)(1),B2))",
+        ),
+        (
+            "=LAMBDA(x,B1)(1)#",
+            "_xlfn.ANCHORARRAY(_xlfn.LAMBDA(_xlpm.x,B1)(1))",
+        ),
+        ("=B1#(1)#", "_xlfn.ANCHORARRAY(_xlfn.ANCHORARRAY(B1)(1))"),
+        (
+            "=@LAMBDA(x,x)(1)",
+            "_xlfn.SINGLE(_xlfn.LAMBDA(_xlpm.x,_xlpm.x)(1))",
+        ),
+        // `#` and `@` inside the called expression and the arguments.
+        (
+            "=LAMBDA(x,@x)(B1#)#",
+            "_xlfn.ANCHORARRAY(_xlfn.LAMBDA(_xlpm.x,_xlfn.SINGLE(_xlpm.x))(_xlfn.ANCHORARRAY(B1)))",
+        ),
+    ] {
+        assert_xlsx_round_trip(text, xlsx, text);
+    }
+}
+
+// Spec §5.2 (#203): what Excel does not call, and a space before the `(`; a
+// name that is no parameter stays out too.
+#[test]
+fn what_cannot_be_called_at_once() {
+    for text in [
+        "=SUM(1)(1)",
+        "=ABS(1)(1)",
+        "=LOG10(1)(1)",
+        "=(SUM(1))(1)",
+        "=1(1)",
+        "=\"a\"(1)",
+        "={1,2}(1)",
+        "=(1+A1)(1)",
+        "=(@A1)(1)",
+        "=LAMBDA(x,x) (1)",
+        "=LAMBDA(x,x)(1) (1)",
+        "=Data!SUM(1)",
+        "=myUdf(1)(1)",
+        // Out of the scope of `f`, or a known function (#529).
+        "=LET(f,LAMBDA(x,x),1)+f(1)(1)",
+        "=LET(f,f(1)(1),1)",
+        "=LET(sum,LAMBDA(x,x),sum(1)(1))",
+        "=LAMBDA(x,x)(1",
+    ] {
+        rejects(text);
+    }
+}
+
+// Spec §5.2 (#203): the parentheses of an immediate call are a level of
+// nesting as those of a call, and a run of them is not deeper than one: it
+// parses, emits and drops on a 1 MiB stack even in a debug build. A `#` on
+// the result is one more level around all of it, as the call of the file.
+#[test]
+fn immediate_calls_and_nesting() {
+    let depth = usize::try_from(MAX_NESTING).unwrap_or(usize::MAX);
+    let kind = |text: &str| super::xlsx_text(text).map(|_| ()).map_err(|e| e.kind());
+    let run = format!("=B1{}", "(1)".repeat(2_500));
+    let deepest = format!("=B1{}1{}", "(-B1:B2%+B1".repeat(depth), ")".repeat(depth));
+    let spills = format!("=B1{}", "#(1)".repeat(depth));
+    for text in [run, deepest, spills] {
+        let handle = std::thread::Builder::new()
+            .stack_size(1 << 20)
+            .spawn(move || {
+                let written = super::xlsx_text(&text).map_err(|error| error.to_string())?;
+                Ok::<_, String>(from_xlsx(&written.text) == Some(text))
+            })
+            .unwrap();
+        assert_eq!(handle.join().unwrap(), Ok(true));
+    }
+    let nested = |n: usize| format!("=B1{}1{}", "(".repeat(n), ")".repeat(n));
+    assert_eq!(kind(&nested(depth)), Ok(()));
+    assert_eq!(kind(&nested(depth + 1)), Err(ErrorKind::LimitExceeded));
+    assert_eq!(
+        kind(&format!("{}#", nested(depth))),
+        Err(ErrorKind::LimitExceeded)
+    );
+    let spills = format!("=B1{}#", "#(1)".repeat(depth));
+    assert_eq!(kind(&spills), Err(ErrorKind::LimitExceeded));
+    let call = |n: usize| format!("=B1({})", vec!["1"; n].join(","));
+    assert_eq!(kind(&call(255)), Ok(()));
+    assert_eq!(kind(&call(256)), Err(ErrorKind::LimitExceeded));
+}
+
+// Spec §5.2 (#203): only xlsx has the immediate call, as `@` and `#`; an ods
+// with one gives no Formula, `$$'x'(1)` included, which is not the call of a
+// function `x`.
+#[test]
+fn ods_has_no_immediate_calls() {
+    for text in [
+        "=LAMBDA(x,x)(1)",
+        "=LET(f,LAMBDA(x,LAMBDA(y,x)),f(1)(2))",
+        "=B1(1)",
+        "=SUM(INDEX(A1:A2,1)(1))",
+    ] {
+        assert_eq!(
+            super::ods_text(text).map(|_| ()).map_err(|e| e.kind()),
+            Err(ErrorKind::InvalidValue),
+            "{text}"
+        );
+    }
+    for text in [
+        "=COM.MICROSOFT.LAMBDA(_xlpm.x;_xlpm.x)(1)",
+        "=(COM.MICROSOFT.LAMBDA(_xlpm.x;_xlpm.x))(1)",
+        "=INDEX([.A1:.A2];1)(1)",
+        "=[.B1](1)",
+        "=[.B1:.B2](1)",
+        "=[#REF!](1)",
+        "=$$'x'(1)",
+        "=$$x(1)",
+        "='Data'.g(1)",
+        "='Data'.$$'g'(1)",
+    ] {
+        assert_eq!(super::from_ods(text), None, "{text}");
+    }
+    // A function with the name of a cell, as before.
+    assert_eq!(from_ods("=foo1(1)+(2)*(3)"), "=FOO1(1)+(2)*(3)");
+}
+
+// Spec §5.2: the relative references of a shared Formula move in the called
+// expression too; after `:` a `#` that would join the operand before stays a
+// call, also when it is called; `[0]` is the Workbook itself.
+#[test]
+fn immediate_calls_as_read() {
+    let shift = crate::row::Shift {
+        rows: 1,
+        columns: 1,
+    };
+    for (f, canonical) in [
+        ("B1(B$1)", Some("=C2(C$1)")),
+        ("LOG10(A1)", Some("=LOG10(B2)")),
+        ("_xlfn.ANCHORARRAY(B1(A1))(A1)", Some("=C2(B2)#(B2)")),
+        (
+            "D1:_xlfn.ANCHORARRAY(E1)(1)",
+            Some("=E2:_xlfn.ANCHORARRAY(F2)(1)"),
+        ),
+        ("[1]Sheet1!A1(1)", None),
+        ("[1]!f(1)", None),
+        ("[0]!f(1)", Some("=f(1)")),
+        ("A1(1)#", None),
+    ] {
+        assert_eq!(super::from_xlsx(f, shift).as_deref(), canonical, "{f}");
+    }
+    // `My Sheet!B1` needs its apostrophes (§5.2) also when it is called.
+    rejects("=My Sheet!B1(1)");
 }
 
 // Spec §5.2 (#523 8.16, spill-probes): `#` is an operand of `:`, `,` and
