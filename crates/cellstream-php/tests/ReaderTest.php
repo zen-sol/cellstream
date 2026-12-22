@@ -16,6 +16,7 @@ use CellStream\SheetKind;
 use CellStream\SheetVisibility;
 use CellStream\UnsupportedFormat;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 
 final class ReaderTest extends TestCase
@@ -29,6 +30,30 @@ final class ReaderTest extends TestCase
         $reader = Reader::open(self::fixture('excel/sheets.xlsx'));
 
         self::assertSame(Format::Xlsx, $reader->format());
+    }
+
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testAFileUrlWithADriveOpensTheFileOnWindows(): void
+    {
+        $file = self::temporaryPath('.csv');
+        file_put_contents($file, "a\n");
+        $url = 'file:///' . str_replace('\\', '/', $file);
+
+        try {
+            $rows = iterator_to_array(Reader::open($url, format: Format::Csv)->firstSheet()->rows());
+        } finally {
+            unlink($file);
+        }
+
+        self::assertSame([1 => ['a']], $rows);
+    }
+
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testAPathThatIsNotUtf8IsAnIoFailureOnWindows(): void
+    {
+        $this->expectException(IoFailure::class);
+
+        Reader::open("caf\xE9.xlsx");
     }
 
     public function testAnErrorOfTheCoreIsItsExceptionThrownFromTheCaller(): void

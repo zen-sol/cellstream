@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
-use CellStream\Format;
 use CellStream\Internal\Stream;
 use CellStream\IoFailure;
-use CellStream\Reader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystem;
@@ -16,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 use function CellStream\Internal\path;
 
-// Every test but one needs the hooks of test-hooks.
+// Every test needs the hooks of test-hooks.
 #[Group('test-hooks')]
 final class StreamTest extends TestCase
 {
@@ -107,22 +105,6 @@ final class StreamTest extends TestCase
         path($path);
     }
 
-    #[RequiresOperatingSystemFamily('Windows')]
-    public function testAFileUrlWithADriveOpensTheFileOnWindows(): void
-    {
-        $file = sys_get_temp_dir() . '\cellstream-514.csv';
-        file_put_contents($file, "a\n");
-        $url = 'file:///' . str_replace('\\', '/', $file);
-
-        try {
-            $rows = iterator_to_array(Reader::open($url, format: Format::Csv)->firstSheet()->rows());
-        } finally {
-            unlink($file);
-        }
-
-        self::assertSame([1 => ['a']], $rows);
-    }
-
     public function testANulByteIsAValueErrorAsInFopen(): void
     {
         $this->expectException(\ValueError::class);
@@ -137,14 +119,6 @@ final class StreamTest extends TestCase
     {
         self::assertSame("/tmp/caf\xE9.xlsx", path("/tmp/caf\xE9.xlsx"));
         self::assertSame("/tmp/caf\xE9.xlsx", path("file:///tmp/caf\xE9.xlsx"));
-    }
-
-    #[RequiresOperatingSystemFamily('Windows')]
-    public function testAPathThatIsNotUtf8IsAnIoFailureOnWindows(): void
-    {
-        $this->expectException(IoFailure::class);
-
-        Reader::open("caf\xE9.xlsx");
     }
 
     public function testAPathOutsideOpenBasedirFailsWithTheWarningOfPhp(): void
