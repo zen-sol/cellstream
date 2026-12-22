@@ -37,6 +37,7 @@ BODY = """- [x] **8.17h Review**
 """
 
 assert group("gruppo/8.18", BODY)
+assert group("gruppo/8.18-2", BODY)  # the second PR of the group
 assert not group("gruppo/8.17h", BODY)  # every box of the group is ticked
 assert not group("gruppo/8.1", BODY)
 assert not group("gruppo/8.18-r11", BODY)  # a side branch

@@ -126,6 +126,7 @@ step consts-test "$py" -I scripts/duplicate_consts_test.py
 step tick "$py" -I scripts/tick_test.py
 step ralph "$py" -I scripts/ralph_test.py
 step status "$py" -I scripts/status_test.py
+step rerun "$py" -I scripts/rerun_unstarted_test.py
 step future-functions "$py" -I scripts/future_functions_test.py
 # Without -I: lxml can be in the user's site-packages.
 if "$py" -P -c "import lxml" 2>/dev/null; then

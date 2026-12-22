@@ -5,8 +5,9 @@
     python scripts/status.py ISSUE --handoff "8.17h rivista"
 
 Prints the sub-parts still open, the last handoff comment, the open PRs,
-the local branches with commits that are not on origin/main, the
-worktrees and the state of the current checkout. Another session may be
+the open issues without a milestone (the map aside), the local branches
+with commits that are not on origin/main, the worktrees and the state of
+the current checkout. Another session may be
 working on the same issue: an open PR or a branch ahead of main says so,
 unless the branch is `gruppo/N.M`, the branch of a group of boxes under
 the open box N.M, where each box is one commit and the next session goes
@@ -44,9 +45,10 @@ def handoffs(comments, title):
 
 
 def group(branch, body):
-    """Whether `branch` is `gruppo/N.M` and N.M is an open box of `body`."""
-    box = branch.removeprefix("gruppo/")
-    return box != branch and bool(
+    """Whether `branch` is `gruppo/N.M`, or `gruppo/N.M-2` for its second PR,
+    and N.M is an open box of `body`."""
+    box = re.sub(r"-\d+$", "", branch.removeprefix("gruppo/"))
+    return branch.startswith("gruppo/") and bool(
         re.search(rf"^[ \t]*- \[ \] \*\*{re.escape(box)}[\s*]", body, re.MULTILINE)
     )
 
@@ -89,6 +91,14 @@ def main(args):
     section(
         "Open PRs",
         [f"#{pr['number']} {pr['headRefName']}: {pr['title']}" for pr in prs],
+    )
+    loose = json.loads(
+        run("gh", "issue", "list", "--state", "open", "--limit", "100",
+            "--search", "no:milestone -label:wayfinder:map", "--json", "number,title")
+    )
+    section(
+        "Open issues without a milestone: give them one",
+        [f"#{issue['number']} {issue['title']}" for issue in loose],
     )
     questions = QUESTIONS.read_text(encoding="utf8") if QUESTIONS.exists() else ""
     section("Questions in .ralph/domande.md", questions.strip().splitlines())
