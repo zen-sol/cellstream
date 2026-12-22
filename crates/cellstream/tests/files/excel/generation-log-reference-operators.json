@@ -1,0 +1,26 @@
+﻿{
+    "generatedAt":  "2026-12-22T18:15:28Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "referenceOperators":  {
+                               "A1":  "HasFormula True, Formula \u0027=SUM((K1:K3,K1:K2 K2:K3))\u0027, Formula2 \u0027=SUM((K1:K3,K1:K2 K2:K3))\u0027, Text \u0027121\u0027",
+                               "A2":  "HasFormula True, Formula \u0027=SUM(((K1:K3,K1:K2) K2:K3))\u0027, Formula2 \u0027=SUM(((K1:K3,K1:K2) K2:K3))\u0027, Text \u0027120\u0027",
+                               "A3":  "HasFormula True, Formula \u0027=SUM((K1:K2 K2:K3,K1:K3))\u0027, Formula2 \u0027=SUM((K1:K2 K2:K3,K1:K3))\u0027, Text \u0027121\u0027",
+                               "A4":  "HasFormula True, Formula \u0027=SUM((K1:K3,(K1:K2 K2:K3)))\u0027, Formula2 \u0027=SUM((K1:K3,(K1:K2 K2:K3)))\u0027, Text \u0027121\u0027",
+                               "A5":  "HasFormula True, Formula \u0027={TRUE,0}\u0027, Formula2 \u0027={TRUE,0}\u0027, Text \u0027VERO\u0027"
+                           },
+    "failed":  [
+
+               ]
+}

@@ -195,15 +195,16 @@ pub(crate) enum InfixOp {
 }
 
 /// The precedence levels of the infix operators, lowest first
-/// (ECMA-376-1 §18.17.2.2). The prefix operators and `%` sit between
-/// [`POWER`] and [`INTERSECTION`].
+/// (ECMA-376-1 §18.17.2.2), but the intersection above the union, as in
+/// Excel (spec §5.2, #366). The prefix operators and `%` sit between
+/// [`POWER`] and [`UNION`], the lowest of the reference operators.
 pub(crate) const COMPARISON: u8 = 0;
 pub(crate) const CONCAT: u8 = 1;
 pub(crate) const ADDITIVE: u8 = 2;
 pub(crate) const MULTIPLICATIVE: u8 = 3;
 pub(crate) const POWER: u8 = 4;
-pub(crate) const INTERSECTION: u8 = 5;
-pub(crate) const UNION: u8 = 6;
+pub(crate) const UNION: u8 = 5;
+pub(crate) const INTERSECTION: u8 = 6;
 pub(crate) const RANGE: u8 = 7;
 
 impl InfixOp {
@@ -273,9 +274,7 @@ impl Expr {
                 }
                 OperandKind::Constant(_) | OperandKind::Array(_) | OperandKind::Single(_) => false,
             },
-            Self::Infix { rest, .. } => rest
-                .first()
-                .is_some_and(|(op, _)| op.level() >= INTERSECTION),
+            Self::Infix { rest, .. } => rest.first().is_some_and(|(op, _)| op.level() >= UNION),
             Self::Prefix { .. } | Self::Percent { .. } => false,
         }
     }

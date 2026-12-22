@@ -1259,8 +1259,8 @@ mod tests {
     // [MS-XLS] 2.5.198.104 `binary-reference-expression`: two references,
     // then 2.5.198.83 PtgRange, 2.5.198.94 PtgUnion or 2.5.198.67 PtgIsect.
     // They bind tighter than the prefix operators, and as in the parser the
-    // range tighter than the union, the union tighter than the
-    // intersection; an operand that is no reference gives `None` (spec §5.2:
+    // range tighter than the intersection, the intersection tighter than
+    // the union (#366); an operand that is no reference gives `None` (spec §5.2:
     // the grammar refuses it).
     #[test]
     fn reference_operators() {
@@ -1274,8 +1274,10 @@ mod tests {
             (tokens(&[&a, &b, range, &c, range]), "=A1:B1:C1"),
             (tokens(&[&a, &b, &c, range, range]), "=A1:(B1:C1)"),
             (tokens(&[&a, &b, union, &c, range]), "=(A1,B1):C1"),
-            (tokens(&[&a, &b, &c, union, isect]), "=A1 B1,C1"),
-            (tokens(&[&a, &b, isect, &c, union]), "=(A1 B1),C1"),
+            (tokens(&[&a, &b, &c, union, isect]), "=A1 (B1,C1)"),
+            (tokens(&[&a, &b, union, &c, isect]), "=(A1,B1) C1"),
+            (tokens(&[&a, &b, isect, &c, union]), "=A1 B1,C1"),
+            (tokens(&[&a, &b, &c, isect, union]), "=A1,B1 C1"),
             (tokens(&[&a, &b, range, &[0x13]]), "=-A1:B1"),
             (tokens(&[&a, &b, range, &[0x14]]), "=A1:B1%"),
             (tokens(&[&a, &b, &[0x03]]), "=A1+B1"),
@@ -1658,7 +1660,11 @@ mod tests {
             (tokens(&[&a, &b, union, &func(75)]), "=AREAS((A1,B1))"),
             (
                 tokens(&[&a, &b, &c, union, isect, &func(75)]),
-                "=AREAS((A1 B1,C1))",
+                "=AREAS(A1 (B1,C1))",
+            ),
+            (
+                tokens(&[&a, &b, &c, isect, union, &func(75)]),
+                "=AREAS((A1,B1 C1))",
             ),
             (
                 tokens(&[&a, &b, union, &[0x15], &func(75)]),

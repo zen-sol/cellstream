@@ -147,7 +147,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#354](https://github.com/zen-sol/cellstream/issues/354): `ORG.OPENOFFICE.*` and `ORG.LIBREOFFICE.*` functions stay as written, and give `InvalidValue` when written to xls.
 - [#355](https://github.com/zen-sol/cellstream/issues/355): an Error Value constant saved by Excel (`of:=#N/A`) reads back as a Formula.
 - [#356](https://github.com/zen-sol/cellstream/issues/356): Sheet names longer than 31 characters are written, though Excel accepts at most 31.
-- [#366](https://github.com/zen-sol/cellstream/issues/366): a union and an intersection without parentheses (`[.A1]~[.B1]![.C1]`) are read with the opposite precedence.
 - [#387](https://github.com/zen-sol/cellstream/issues/387): `msoxl:` Formulas, written by Excel 2007 SP2, give `formula()` None.
 - [#393](https://github.com/zen-sol/cellstream/issues/393): Error Values written by a localized LibreOffice (`#NOME?`) are read as `Other`.
 - [#405](https://github.com/zen-sol/cellstream/issues/405): a DateTime without a Number Format is shown by LibreOffice in US order; not verified against Excel.

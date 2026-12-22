@@ -3,7 +3,7 @@
 
 use proptest::prelude::*;
 
-use super::ast::{Area, Expr, OperandKind};
+use super::ast::{Area, Expr, InfixOp, OperandKind};
 use super::emit::canonical;
 use super::parser::{MAX_NESTING, parse};
 use crate::ErrorKind;
@@ -218,7 +218,19 @@ fn reference_operators() {
     assert_eq!(round("=A1:INDEX(B:B,2)"), "=A1:INDEX(B:B,2)");
     assert_eq!(round("=Tax:B2"), "=Tax:B2");
     assert_eq!(round("=A1 (B1)"), "=A1 (B1)");
+    // Spec §5.2 (#366): the union splits first, around the intersections.
+    let union = |text: &str| {
+        matches!(
+            parse(text).map(|formula| formula.expr),
+            Ok(Expr::Infix { rest, .. }) if matches!(rest.as_slice(), [(InfixOp::Union, _)])
+        )
+    };
+    assert!(union("=A1 , B1 C1"));
+    assert!(union("=A1 B1,C1"));
+    assert!(!union("=(A1,B1) C1"));
+    assert_eq!(round("=SUM((A1 , B1  C1))"), "=SUM((A1 , B1  C1))");
     rejects("=1 2");
+    rejects("=A1,1 B1");
     rejects("=A1 1");
     rejects("=1:A1");
     rejects("=A1:SUM(B1)");
@@ -1360,6 +1372,10 @@ fn from_ods_operators_and_constants() {
     assert_eq!(from_ods("=SUM(([.A1]~[.A3]))"), "=SUM((A1,A3))");
     assert_eq!(from_ods("=SUM([.A1]~[.A3];1)"), "=SUM((A1,A3),1)");
     assert_eq!(from_ods("=[.A1]~[.B1]"), "=A1,B1");
+    // Part 4 §5.5: `!` binds tighter than `~`, as in Excel (#366).
+    assert_eq!(from_ods("=[.A1]~[.B1]![.C1]"), "=A1,B1 C1");
+    assert_eq!(from_ods("=SUM([.A1]~[.B1]![.C1];1)"), "=SUM((A1,B1 C1),1)");
+    assert_eq!(from_ods("=([.A1]~[.B1])![.C1]"), "=(A1,B1) C1");
     assert_eq!(super::from_ods("=1;2"), None);
     assert_eq!(from_ods("=SUM([.A1:.A2]![.A2:.A3])"), "=SUM(A1:A2 A2:A3)");
     assert_eq!(from_ods("=SUM({1;2|3;4})"), "=SUM({1,2;3,4})");

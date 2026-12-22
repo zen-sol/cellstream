@@ -8,7 +8,7 @@ use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, InfixOp, OperandKind, PrefixOp,
     Reference, Row,
 };
-use crate::formula::ast::{INTERSECTION, REFERENCE_FUNCTIONS};
+use crate::formula::ast::{REFERENCE_FUNCTIONS, UNION};
 use crate::formula::{cited_sheets, parse, walk};
 use crate::memory::MemoryBudget;
 use crate::xls::cell::{error_code, number};
@@ -215,10 +215,7 @@ impl Compiler<'_> {
             }
             // A chain of operators of the same precedence, left to right.
             Expr::Infix { first, rest } => {
-                if rest
-                    .first()
-                    .is_some_and(|(op, _)| op.level() >= INTERSECTION)
-                {
+                if rest.first().is_some_and(|(op, _)| op.level() >= UNION) {
                     return self.reference_expression(expr, first, rest, class);
                 }
                 // `binary-value-expression`: both operands, then the
@@ -1579,6 +1576,14 @@ pub(super) mod tests {
         assert_eq!(nested[..3], [0x49, 18, 0]);
         assert_eq!(nested[3..].iter().position(|&byte| byte == 0x49), None);
         assert_eq!(nested[nested.len() - 1], 0x0F);
+        // Spec §5.2 (#366): the intersection first, then the union, as A1
+        // and A3 of `reference-operators.xls`; a prefix operator last.
+        let c1 = [0x24, 0, 0, 2, 0xC0];
+        let last: Vec<u8> = [&[0x49, 17, 0][..], &a1, &b1, &c1, &[0x0F, 0x10]].concat();
+        assert_eq!(rgce("=A1,B1 C1"), last);
+        let first: Vec<u8> = [&[0x49, 17, 0][..], &a1, &b1, &[0x0F], &c1, &[0x10]].concat();
+        assert_eq!(rgce("=A1 B1,C1"), first);
+        assert_eq!(rgce("=-A1,B1 C1"), [&last[..], &[0x13]].concat());
         // 3D references: the subexpression of `mem-union` with local cells.
         let mut sheets = vec![0x49, 15, 0, 0x3A, 0, 0, 0, 0, 0, 0xC0];
         sheets.extend([0x3A, 0, 0, 2, 0, 0, 0xC0, 0x10, 0x15]);

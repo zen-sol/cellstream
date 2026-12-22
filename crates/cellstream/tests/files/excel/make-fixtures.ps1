@@ -1890,6 +1890,24 @@ function Build-WholeGrid {
     $log['wholeGrid'] = $result
 }
 
+# --- reference-operators (#792 10.1b, #366) --------------------------------
+# Which of the union and the intersection binds tighter, on K1:K3 = 1, 10,
+# 100, and a Bool in a constant array (#615). The log keeps what Excel shows.
+function Build-ReferenceOperators {
+    $formulas = @(
+        '=SUM((K1:K3,K1:K2 K2:K3))', '=SUM(((K1:K3,K1:K2) K2:K3))',
+        '=SUM((K1:K2 K2:K3,K1:K3))', '=SUM((K1:K3,(K1:K2 K2:K3)))', '={TRUE,0}'
+    )
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'operators'
+    Set-Value $ws.Range('K1') 1; Set-Value $ws.Range('K2') 10; Set-Value $ws.Range('K3') 100
+    for ($i = 1; $i -le $formulas.Count; $i++) { $ws.Range("A$i").Formula2 = $formulas[$i - 1] }
+    $xl.CalculateFull()
+    $log['referenceOperators'] = Get-CellReport $ws @(1..$formulas.Count | ForEach-Object { "A$_" })
+    Save-All $wb 'reference-operators' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -1902,6 +1920,7 @@ $builders = [ordered]@{
     'function-names' = ${function:Build-FunctionNames}; 'number-formats' = ${function:Build-NumberFormats}
     'ods-formulas' = ${function:Build-OdsFormulas}; 'ods-reopened' = ${function:Build-OdsReopened}
     'sheet-kinds' = ${function:Build-SheetKinds}; 'whole-grid' = ${function:Build-WholeGrid}
+    'reference-operators' = ${function:Build-ReferenceOperators}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).

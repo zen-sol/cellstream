@@ -147,7 +147,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#354](https://github.com/zen-sol/cellstream/issues/354): le funzioni `ORG.OPENOFFICE.*` e `ORG.LIBREOFFICE.*` restano come sono scritte, e danno `InvalidValue` scritte in xls.
 - [#355](https://github.com/zen-sol/cellstream/issues/355): una costante Error Value salvata da Excel (`of:=#N/A`) si rilegge come Formula.
 - [#356](https://github.com/zen-sol/cellstream/issues/356): i nomi di Sheet oltre 31 caratteri si scrivono, anche se Excel ne accetta al massimo 31.
-- [#366](https://github.com/zen-sol/cellstream/issues/366): un'unione e un'intersezione senza parentesi (`[.A1]~[.B1]![.C1]`) si leggono con la precedenza opposta.
 - [#387](https://github.com/zen-sol/cellstream/issues/387): le Formule `msoxl:`, scritte da Excel 2007 SP2, danno `formula()` None.
 - [#393](https://github.com/zen-sol/cellstream/issues/393): gli Error Value scritti da un LibreOffice localizzato (`#NOME?`) si leggono `Other`.
 - [#405](https://github.com/zen-sol/cellstream/issues/405): un DateTime senza Number Format LibreOffice lo mostra in ordine americano; non verificato in Excel.
