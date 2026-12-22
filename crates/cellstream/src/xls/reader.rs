@@ -371,8 +371,7 @@ impl<R: Read + Seek> Reader<R> {
         if let Some(properties) = &self.properties {
             return Ok(properties.clone());
         }
-        let compound_file = self.stream.records.source_mut().get_mut().file_mut();
-        match read_properties(compound_file, &mut self.budget) {
+        match read_properties(self.stream.compound_file_mut(), &mut self.budget) {
             Ok(properties) => {
                 self.properties = Some(properties.clone());
                 Ok(properties)

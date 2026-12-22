@@ -20,7 +20,7 @@ use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use super::stylesheet::DEFAULT_XF;
 use crate::columns::stored_width_pixels;
-use crate::le::u16_at;
+use crate::le::{get_u16, u16_at};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer};
@@ -695,10 +695,7 @@ impl SheetRows {
         };
         let (ptgs, extra) = match at {
             Some(at) => {
-                let cce = match ptgs.get(at..at + 2) {
-                    Some(&[low, high]) => usize::from(u16::from_le_bytes([low, high])),
-                    _ => usize::MAX,
-                };
+                let cce = get_u16(&ptgs, at).map_or(usize::MAX, usize::from);
                 let ptgs = ptgs.split_off(ptgs.len().min(at + 2));
                 let ptgs = if cce > ptgs.len() { Vec::new() } else { ptgs };
                 let extra = cce.min(ptgs.len());
