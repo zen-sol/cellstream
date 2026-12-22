@@ -22,8 +22,11 @@ trait RunsPhp
         Assert::assertIsString($extension, 'scripts/php sets CELLSTREAM_EXTENSION');
         $command = [PHP_BINARY, '-n', '-d', "extension=$extension", '-d', 'display_errors=stdout'];
         foreach ($ini as $setting) {
+            // Quoted: a bare `~`, as in the short TEMP of Windows
+            // (C:\Users\RUNNER~1), is an operator of the ini syntax.
+            [$name, $value] = explode('=', $setting, 2);
             $command[] = '-d';
-            $command[] = $setting;
+            $command[] = "$name=\"$value\"";
         }
         $command[] = '-r';
         $command[] = $code;
