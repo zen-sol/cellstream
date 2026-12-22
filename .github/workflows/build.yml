@@ -2,17 +2,11 @@ name: Build
 
 # The 36 builds of §1 (6 platforms × NTS/ZTS × PHP 8.3, 8.4, 8.5), each with
 # `php -m` and PHPUnit (scripts/php --here), called by nightly.yml and by the
-# workflow of the tag. On the private repo only the Linux x86_64 builds and
-# one Windows NTS build run, for the minutes (§13, #754 Q20). With `tag`,
-# each build also uploads the zip of scripts/php --package, the asset of the
-# Release.
+# workflow of the tag. With `tag`, each build also uploads the zip of
+# scripts/php --package, the asset of the Release.
 on:
   workflow_call:
     inputs:
-      private:
-        description: Only Linux x86_64 and one Windows NTS build
-        type: boolean
-        default: false
       tag:
         description: The tag in the names of the zips; no zip without it
         type: string
@@ -34,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.private && '["ubuntu-22.04"]' || '["ubuntu-22.04", "ubuntu-22.04-arm"]') }}
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
         php: ['8.3', '8.4', '8.5']
         ts: [nts, zts]
     env:
@@ -63,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.private && '["ubuntu-24.04"]' || '["ubuntu-24.04", "ubuntu-24.04-arm"]') }}
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
         php: ['8.3', '8.4', '8.5']
         ts: [nts, zts]
     steps:
@@ -93,7 +87,6 @@ jobs:
 
   macos:
     name: macos arm64 php ${{ matrix.php }} ${{ matrix.ts }}
-    if: ${{ !inputs.private }}
     runs-on: macos-15
     timeout-minutes: 30
     strategy:
@@ -123,8 +116,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ${{ fromJSON(inputs.private && '["8.5"]' || '["8.3", "8.4", "8.5"]') }}
-        ts: ${{ fromJSON(inputs.private && '["nts"]' || '["nts", "ts"]') }}
+        php: ['8.3', '8.4', '8.5']
+        ts: [nts, ts]
     env:
       # The LLVM of the runner image, for bindgen.
       LIBCLANG_PATH: C:\Program Files\LLVM\bin
