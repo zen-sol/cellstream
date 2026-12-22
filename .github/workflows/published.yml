@@ -75,7 +75,10 @@ jobs:
           php-version: ${{ matrix.php }}
           ts: ${{ matrix.ts }}
           tools: pie:${{ env.PIE_VERSION }}
-      - run: pie install --suppress-download-url-method=composer-default "cellstream/cellstream:${TAG#v}"
+      # On Linux the directory of the extensions is of root, and PIE calls sudo
+      # itself only in an interactive terminal.
+      - run: |
+          ${{ runner.os == 'Linux' && 'sudo -E env "PATH=$PATH"' || '' }} pie install             --suppress-download-url-method=composer-default "cellstream/cellstream:${TAG#v}"
       - run: php -m | grep -x cellstream
 
   musl:

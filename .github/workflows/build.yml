@@ -3,7 +3,8 @@ name: Build
 # The 36 builds of §1 (6 platforms × NTS/ZTS × PHP 8.3, 8.4, 8.5), each with
 # `php -m` and PHPUnit (scripts/php --here), called by nightly.yml and by the
 # workflow of the tag. With `tag`, each build also uploads the zip of
-# scripts/php --package, the asset of the Release.
+# scripts/php --package, the asset of the Release; the musl ones make it
+# always, to load it in an image without the build tools.
 on:
   workflow_call:
     inputs:
@@ -77,7 +78,19 @@ jobs:
               echo "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de  /usr/local/bin/composer" | sha256sum -c -
               chmod +x /usr/local/bin/composer
               scripts/php --here
-              [ -z "$TAG" ] || scripts/php --package "$TAG"
+              scripts/php --package "${TAG:-untagged}"
+              if readelf -d target/release/libcellstream_php.so | grep libgcc_s; then
+                echo "error: the extension needs libgcc_s.so.1" >&2
+                exit 1
+              fi
+            '
+      # The image as a user has it: a library that only the build tools bring
+      # stops the extension from loading (#757 24.20a).
+      - name: Load the zip in a clean image
+        run: |
+          docker run --rm -v "$PWD/target/package:/package:ro"             "php:${{ matrix.php }}-${{ matrix.ts == 'zts' && 'zts' || 'cli' }}-alpine" sh -euc '
+              unzip -q /package/*.zip -d /tmp/package
+              php -n -d extension=/tmp/package/cellstream.so -m | grep -x cellstream
             '
       - if: inputs.tag != ''
         uses: ./.github/actions/package
