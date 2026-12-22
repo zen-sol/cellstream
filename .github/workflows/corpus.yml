@@ -26,13 +26,5 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Restore the corpus
-        id: corpus
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: corpus/files
-          key: corpus-${{ hashFiles('corpus/manifest.toml') }}
-      - name: Fetch the corpus
-        if: steps.corpus.outputs.cache-hit != 'true'
-        run: cargo xtask corpus fetch
+      - uses: ./.github/actions/corpus
       - run: cargo test -p cellstream --test corpus --test budget --locked

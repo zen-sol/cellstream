@@ -45,24 +45,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
         run: rustup toolchain install
-      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+      - uses: ./.github/actions/setup-php
         with:
           php-version: ${{ matrix.php }}
+          ts: ${{ matrix.ts }}
           tools: composer
-        env:
-          phpts: ${{ matrix.ts }}
-      # setup-php goes on with an NTS PHP when it does not get phpts.
-      - name: Check that PHP is ${{ matrix.ts }}
-        run: php -r 'exit((int) (PHP_ZTS == ("${{ matrix.ts }}" === "nts")));'
       - run: scripts/php --here
       - if: inputs.tag != ''
-        run: scripts/php --package "$TAG"
-      - if: inputs.tag != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/package
         with:
-          name: package-${{ github.job }}-${{ strategy.job-index }}
-          path: target/package/*.zip
-          if-no-files-found: error
+          tag: ${{ inputs.tag }}
 
   musl:
     name: linux musl ${{ matrix.os }} php ${{ matrix.php }} ${{ matrix.ts }}
@@ -93,11 +85,10 @@ jobs:
               [ -z "$TAG" ] || scripts/php --package "$TAG"
             '
       - if: inputs.tag != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/package
         with:
-          name: package-${{ github.job }}-${{ strategy.job-index }}
-          path: target/package/*.zip
-          if-no-files-found: error
+          tag: ${{ inputs.tag }}
+          build: false # done in the container
 
   macos:
     name: macos arm64 php ${{ matrix.php }} ${{ matrix.ts }}
@@ -113,24 +104,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
         run: rustup toolchain install
-      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+      - uses: ./.github/actions/setup-php
         with:
           php-version: ${{ matrix.php }}
+          ts: ${{ matrix.ts }}
           tools: composer
-        env:
-          phpts: ${{ matrix.ts }}
-      # setup-php goes on with an NTS PHP when it does not get phpts.
-      - name: Check that PHP is ${{ matrix.ts }}
-        run: php -r 'exit((int) (PHP_ZTS == ("${{ matrix.ts }}" === "nts")));'
       - run: scripts/php --here
       - if: inputs.tag != ''
-        run: scripts/php --package "$TAG"
-      - if: inputs.tag != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/package
         with:
-          name: package-${{ github.job }}-${{ strategy.job-index }}
-          path: target/package/*.zip
-          if-no-files-found: error
+          tag: ${{ inputs.tag }}
 
   windows:
     name: windows x64 php ${{ matrix.php }} ${{ matrix.ts }}
@@ -151,21 +134,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the nightly of rust-toolchain-windows
         run: rustup toolchain install --profile minimal "$(tr -d '\r' <rust-toolchain-windows)"
-      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+      - uses: ./.github/actions/setup-php
         with:
           php-version: ${{ matrix.php }}
+          ts: ${{ matrix.ts }}
           tools: composer
-        env:
-          phpts: ${{ matrix.ts }}
-      # setup-php goes on with an NTS PHP when it does not get phpts.
-      - name: Check that PHP is ${{ matrix.ts }}
-        run: php -r 'exit((int) (PHP_ZTS == ("${{ matrix.ts }}" === "nts")));'
       - run: scripts/php --here
       - if: inputs.tag != ''
-        run: scripts/php --package "$TAG"
-      - if: inputs.tag != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/package
         with:
-          name: package-${{ github.job }}-${{ strategy.job-index }}
-          path: target/package/*.zip
-          if-no-files-found: error
+          tag: ${{ inputs.tag }}

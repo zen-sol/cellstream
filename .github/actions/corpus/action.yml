@@ -1,0 +1,16 @@
+name: corpus
+description: The files of corpus/manifest.toml in corpus/files, from the cache or fetched
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the corpus
+      id: corpus
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: corpus/files
+        key: corpus-${{ hashFiles('corpus/manifest.toml') }}
+    - name: Fetch the corpus
+      if: steps.corpus.outputs.cache-hit != 'true'
+      shell: bash
+      run: cargo xtask corpus fetch
