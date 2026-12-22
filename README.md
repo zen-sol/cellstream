@@ -116,10 +116,6 @@ Editing an existing file, charts and images, pivot tables, macros, a calculation
 
 Data that can be lost or misread today, one line per open issue of the [Fase 10](https://github.com/zen-sol/cellstream/milestone/3) milestone; each fix removes its line.
 
-### csv
-
-- [#583](https://github.com/zen-sol/cellstream/issues/583): the round-trip test can generate a first Cell starting with U+FEFF, which the csv Writer rightly rejects (tests only).
-
 ### xlsx
 
 - [#74](https://github.com/zen-sol/cellstream/issues/74): an empty String is written as an Empty Cell, so it reads back as Empty.
