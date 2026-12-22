@@ -96,6 +96,13 @@ Il [Grilling del Rilascio della 0.x](https://github.com/zen-sol/cellstream/issue
 
 25. Le issue `futuro` in cui un dato si perde o un altro programma lo legge male, come aggiornamenti 0.x. Milestone [Fase 10](https://github.com/zen-sol/cellstream/milestone/3).
 
+Il [Grilling della Fase 10](https://github.com/zen-sol/cellstream/issues/791) (2026-12-22) ha stabilito:
+- **Cosa entra**: 28 issue della milestone più [#790](https://github.com/zen-sol/cellstream/issues/790), trovata nel grilling; 12 chiuse (non rappresentabili, senza file reali o smentite dalle prove in Excel) e 7 passate alla Fase 11, D1.
+- **Ordine**: prima ciò che dà un valore o una Formula sbagliati senza avviso ([#615](https://github.com/zen-sol/cellstream/issues/615) e [#366](https://github.com/zen-sol/cellstream/issues/366) in testa), per ultimo ciò che non cambia il risultato, D2.
+- **Comportamento**: le decisioni sono in §5.2 (D7, D8), §5.3.1 (D6), §9.2 (D9, D10), §9.3 (D4, D5) e §10.4 (D11), ognuna con la sotto-parte che la porta nel codice.
+- **Rilasci**: quando pubblicare lo decide l'utente di volta in volta; una versione che aggiunge API o cambia ciò che si legge (#176, #193, #222, #435) è una 0.2.0, altrimenti 0.1.x, D3.
+- **Divisione**: gruppi 10.1–10.8 nell'[issue di tracciamento](https://github.com/zen-sol/cellstream/issues/792), una PR per gruppo di 5–8 caselle, con un pre-volo prima di ogni gruppo.
+
 ### Fase 11: nuove funzionalità
 
 26. Le issue `futuro` che aggiungono funzionalità, come aggiornamenti 0.x; la `1.0.0` quando l'API è considerata stabile. Milestone [Fase 11](https://github.com/zen-sol/cellstream/milestone/4).
