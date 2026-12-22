@@ -13,6 +13,8 @@ the history). With HANDOFF, posts that file as a comment,
 which starts with `**SUBPART fatta**`. Fails without editing when the line
 is missing, already ticked or ambiguous, or when a comment of the issue
 already starts with `**SUBPART fatta**`: another session may have done it.
+Warns about each issue the box, or a box nested under it, cites and that is
+still open: the PR that completes it has `Closes #N` in its body.
 A fix of the phase review is a sub-part too: `7.16 R2`, nested under 7.16.
 """
 
@@ -47,6 +49,32 @@ def box_pattern(subpart):
     return re.compile(
         rf"^[ \t]*- \[( |x)\] \*\*{re.escape(subpart)}(?=[\s*])(?! R\d).*$", re.M
     )
+
+
+def cited_issues(body, line, tracking):
+    """The issues cited by the box that starts at `line` (a match of
+    box_pattern) and by the lines nested under it, without `tracking`."""
+    indent = len(line.group(0)) - len(line.group(0).lstrip())
+    text = [line.group(0)]
+    for below in body[line.end() :].splitlines()[1:]:
+        if len(below) - len(below.lstrip()) <= indent:
+            break
+        text.append(below)
+    # Not `[PR #5](…)`, the link of an earlier tick.
+    found = re.findall(r"(?<!PR )#(\d+)\b", "\n".join(text))
+    return sorted(set(found) - {tracking}, key=int)
+
+
+def warn_open(numbers):
+    for number in numbers:
+        # A number can be a PR: `gh issue view` shows it too, with its state.
+        issue = json.loads(gh("issue", "view", number, "--json", "state,title"))
+        if issue["state"] == "OPEN":
+            print(
+                f"tick: the box cites #{number}, still open ({issue['title']}). If the"
+                f" box completes it: `Closes #{number}` in the body of the PR, or"
+                f" `gh issue close {number}` with the link if it is already merged"
+            )
 
 
 def main(args):
@@ -85,12 +113,14 @@ def main(args):
         url = gh("pr", "view", pr, "--json", "url", "-q", ".url").strip()
         link = f" ([PR #{pr}]({url}))"
     ticked = line.group(0).replace("- [ ]", "- [x]", 1) + link
+    cited = cited_issues(body, line, issue)
     body = body[: line.start()] + ticked + body[line.end() :]
     gh("issue", "edit", issue, "--body-file", "-", stdin=body)
     sys.stdout.reconfigure(encoding="utf8")
     print(ticked)
     if handoff is not None:
         print(gh("issue", "comment", issue, "--body-file", "-", stdin=handoff).strip())
+    warn_open(cited)
 
 
 if __name__ == "__main__":
