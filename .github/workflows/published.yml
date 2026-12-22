@@ -55,9 +55,7 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
-  # Without the source fallback: a zip that PIE does not find is an error,
-  # not a build from source with the Rust of the runner.
-  unix:
+  linux:
     name: pie install ${{ matrix.os }} php ${{ matrix.php }} ${{ matrix.ts }}
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ matrix.os }}
@@ -65,21 +63,50 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15]
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
         php: ['8.3', '8.4', '8.5']
         ts: [nts, zts]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-php
+      - uses: ./.github/actions/pie-install
         with:
           php-version: ${{ matrix.php }}
           ts: ${{ matrix.ts }}
-          tools: pie:${{ env.PIE_VERSION }}
-      # On Linux the directory of the extensions is of root, and PIE calls sudo
-      # itself only in an interactive terminal.
-      - run: |
-          ${{ runner.os == 'Linux' && 'sudo -E env "PATH=$PATH"' || '' }} pie install             --suppress-download-url-method=composer-default "cellstream/cellstream:${TAG#v}"
-      - run: php -m | grep -x cellstream
+          pie-version: ${{ env.PIE_VERSION }}
+          tag: ${{ env.TAG }}
+
+  # One job for the three PHP versions, as in build.yml.
+  macos:
+    name: pie install macos arm64 php 8.3, 8.4 and 8.5 ${{ matrix.ts }}
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ts: [nts, zts]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/pie-install
+        with:
+          php-version: '8.3'
+          ts: ${{ matrix.ts }}
+          pie-version: ${{ env.PIE_VERSION }}
+          tag: ${{ env.TAG }}
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/pie-install
+        with:
+          php-version: '8.4'
+          ts: ${{ matrix.ts }}
+          pie-version: ${{ env.PIE_VERSION }}
+          tag: ${{ env.TAG }}
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/pie-install
+        with:
+          php-version: '8.5'
+          ts: ${{ matrix.ts }}
+          pie-version: ${{ env.PIE_VERSION }}
+          tag: ${{ env.TAG }}
 
   musl:
     name: pie install musl ${{ matrix.os }} php ${{ matrix.php }} ${{ matrix.ts }}

@@ -1,0 +1,27 @@
+name: build-php
+description: A build of the extension for one PHP (scripts/php --here), with its zip as an artifact when there is a tag
+inputs:
+  php-version:
+    description: The PHP to build for
+    required: true
+  ts:
+    description: nts or zts (on Windows also ts)
+    required: true
+  tag:
+    description: The tag in the name of the zip; no zip without it
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-php
+      with:
+        php-version: ${{ inputs.php-version }}
+        ts: ${{ inputs.ts }}
+        tools: composer
+    - shell: bash
+      run: scripts/php --here
+    - if: inputs.tag != ''
+      uses: ./.github/actions/package
+      with:
+        tag: ${{ inputs.tag }}

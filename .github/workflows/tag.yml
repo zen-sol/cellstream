@@ -30,37 +30,40 @@ jobs:
     with:
       tag: ${{ github.ref_name }}
 
-  # Two jobs, so that "Re-run failed jobs" on a time that is red for the
-  # noise of the runner does not measure the memory again.
   memory:
-    name: memory (a) and (b)
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
-    # cellstream alone took ~70 minutes in WSL (#757 24.4).
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/bench
-        with:
-          runner: memory
-          measures: '^cellstream '
-          thresholds: ' \((a|b)\) '
+    uses: ./.github/workflows/memory.yml
 
+  # A job per File Format, so that "Re-run failed jobs" on a time that is red
+  # for the noise of the runner measures only that one again. The two
+  # libraries of a ratio stay on the same runner.
   time:
-    name: time ratios
+    name: time ratios ${{ matrix.format }}
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - format: xlsx
+            measures: ^(cellstream|openspout) xlsx M
+          # With the pair of csv, which is printed but does not decide: its
+          # write is a tie with fputcsv that depends on the CPU of the runner
+          # (#757 24.19 R9).
+          - format: ods
+            measures: ^(cellstream|openspout) ods M |^(cellstream|fgetcsv) csv M
+          - format: xls
+            measures: ^(cellstream|phpspreadsheet) xls L
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Only the pairs of the time thresholds of bench/report.php. The one of
-      # csv is printed but does not decide: its write is a tie with fputcsv
-      # that depends on the CPU of the runner (#757 24.19 R9).
+      # Only the pairs of the time thresholds of bench/report.php.
       - uses: ./.github/actions/bench
         with:
           runner: time
-          measures: '^(cellstream|fgetcsv) csv M |^(cellstream|openspout) (xlsx|ods) M |^(cellstream|phpspreadsheet) xls L '
-          thresholds: '^(xlsx|ods|xls) .* time '
+          name: time-${{ matrix.format }}
+          measures: ${{ matrix.measures }}
+          thresholds: ^${{ matrix.format }} .* time
 
   release:
     name: draft Release

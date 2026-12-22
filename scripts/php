@@ -69,12 +69,14 @@ native() {
 # Exports the php and php-config on PATH as PHP and PHP_CONFIG, which the build
 # script of ext-php-rs reads. After platform.
 php_on_path() {
-  PHP=$(command -v php)
+  # Without the symlinks: Homebrew keeps one path for every PHP, and the build
+  # script of ext-php-rs runs again only when these paths change.
+  PHP=$(realpath "$(command -v php)")
   PHP=$(native "$PHP")
   export PHP
   # Windows has no php-config: ext-php-rs asks php.exe.
   if command -v php-config >/dev/null; then
-    PHP_CONFIG=$(command -v php-config)
+    PHP_CONFIG=$(realpath "$(command -v php-config)")
     export PHP_CONFIG
   fi
 }

@@ -40,15 +40,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
         run: rustup toolchain install
-      - uses: ./.github/actions/setup-php
+      - uses: ./.github/actions/build-php
         with:
           php-version: ${{ matrix.php }}
           ts: ${{ matrix.ts }}
-          tools: composer
-      - run: scripts/php --here
-      - if: inputs.tag != ''
-        uses: ./.github/actions/package
-        with:
           tag: ${{ inputs.tag }}
 
   musl:
@@ -99,27 +94,36 @@ jobs:
           build: false # done in the container
 
   macos:
-    name: macos arm64 php ${{ matrix.php }} ${{ matrix.ts }}
+    name: macos arm64 php 8.3, 8.4 and 8.5 ${{ matrix.ts }}
+    # One job for the three PHP versions: GitHub is short of macOS runners, and
+    # the wait for one is longer than a build. A red version does not stop
+    # the next.
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.3', '8.4', '8.5']
         ts: [nts, zts]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
         run: rustup toolchain install
-      - uses: ./.github/actions/setup-php
+      - uses: ./.github/actions/build-php
         with:
-          php-version: ${{ matrix.php }}
+          php-version: '8.3'
           ts: ${{ matrix.ts }}
-          tools: composer
-      - run: scripts/php --here
-      - if: inputs.tag != ''
-        uses: ./.github/actions/package
+          tag: ${{ inputs.tag }}
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/build-php
         with:
+          php-version: '8.4'
+          ts: ${{ matrix.ts }}
+          tag: ${{ inputs.tag }}
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/build-php
+        with:
+          php-version: '8.5'
+          ts: ${{ matrix.ts }}
           tag: ${{ inputs.tag }}
 
   windows:
@@ -141,13 +145,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the nightly of rust-toolchain-windows
         run: rustup toolchain install --profile minimal "$(tr -d '\r' <rust-toolchain-windows)"
-      - uses: ./.github/actions/setup-php
+      - uses: ./.github/actions/build-php
         with:
           php-version: ${{ matrix.php }}
           ts: ${{ matrix.ts }}
-          tools: composer
-      - run: scripts/php --here
-      - if: inputs.tag != ''
-        uses: ./.github/actions/package
-        with:
           tag: ${{ inputs.tag }}
