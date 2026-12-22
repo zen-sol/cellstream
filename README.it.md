@@ -116,10 +116,6 @@ Modifica di un file esistente, grafici e immagini, tabelle pivot, macro, motore 
 
 I dati che oggi si possono perdere o leggere male, una riga per ogni issue aperta della milestone [Fase 10](https://github.com/zen-sol/cellstream/milestone/3); ogni correzione toglie la sua riga.
 
-### csv
-
-- [#583](https://github.com/zen-sol/cellstream/issues/583): il test del round trip può generare una prima Cell che comincia con U+FEFF, che il Writer csv rifiuta a ragione (solo nei test).
-
 ### xlsx
 
 - [#74](https://github.com/zen-sol/cellstream/issues/74): una String vuota si scrive come Cell Empty, quindi si rilegge Empty.
