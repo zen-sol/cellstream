@@ -64,6 +64,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `xlpm-probes-…` | xlsx | Le prove di [#575](https://github.com/zen-sol/cellstream/issues/575) 575.1, con `make-fixtures.ps1 -Only xlpm-probes` (Excel 16.0.20625): `xlpm-names` costruito in Excel; `dynamic-forms` scritto dallo script con le parti che scrive cellstream e `excel-dynamic-forms` la copia risalvata da Excel; log in `generation-log-xlpm-probes.json` | Nomi `xlpm.`, `@`, `#` e `_LONGTEXT` nel testo canonico (vedi sotto) |
 | `sheet-kinds` | xlsx, xlsm, xls | Le schede `work1` (foglio di lavoro, A1:A3 = 1, 2, 3), `chart` (chartsheet su `work1!A1:A3`), `dialog` (dialog sheet), `macro4` (macro sheet di Excel 4, A1 = `macro sheet`), `work2` (foglio di lavoro); l'xls ha anche un modulo VB `Module1`, l'xlsm lo stesso Workbook dell'xlsx salvato con le macro | Ordine delle schede e `SheetKind` ([#738](https://github.com/zen-sol/cellstream/issues/738) 9.1, 9.2; spec §6) |
 | `whole-grid` | xls | Foglio `data` (B2 = 5) e foglio `probes` con una prova per riga in A: `=A:IV`, `=1:65536` e le varianti coi `$`, locali, verso `data` e dentro ROWS e SUM, più `data!A:A`, `data!1:1` e `data!A1:IV65536`; digitate nel file riaperto da xls (griglia 256 × 65.536); il dump è [`whole-grid-dump.txt`](whole-grid-dump.txt) | Ciò che Excel scrive e mostra per un'area che copre righe e colonne intere ([#265](https://github.com/zen-sol/cellstream/issues/265), [#738](https://github.com/zen-sol/cellstream/issues/738) 9.5) |
+| `reference-operators` | xlsx, ods, xls | Foglio `operators`: K1:K3 = 1, 10, 100; in A1:A4 un'unione e un'intersezione dentro SUM, con e senza parentesi; in A5 `={TRUE,0}`; log in `generation-log-reference-operators.json` | Precedenza fra unione e intersezione ([#366](https://github.com/zen-sol/cellstream/issues/366)) e Bool in una costante matrice ([#615](https://github.com/zen-sol/cellstream/issues/615)) |
 | `spill-probes-…` | xlsx | Le prove di [#523](https://github.com/zen-sol/cellstream/issues/523) 8.16, con `make-fixtures.ps1 -Only spill-probes` (Excel 16.0.20625): `typed` costruito in Excel; `written` scritto dallo script con le parti che scrive cellstream e `excel-written` la copia risalvata da Excel; log in `generation-log-spill-probes.json` | `#` come operando di `:`, `,` e dell'intersezione (vedi sotto) |
 
 ## Fatti ricavati dalle fixture
@@ -375,6 +376,21 @@ Stessa generazione; log in `wholeGrid` (`Formula`, `Formula2` e testo mostrato a
 - L'eccezione è `=A:$IV`: con i `$` delle due colonne diversi Excel la mostra come colonne intere, coi `$` delle colonne. Le altre, con i `$` delle colonne uguali (entrambi o nessuno), come righe intere coi `$` delle righe.
 - `ROWS(data!A:IV)` = 65.536; `SUM(data!A:IV)` e `SUM(data!1:65536)` = 5. Al livello più alto le prove sono intersezioni implicite (`Formula2` con `@`), circolari quelle locali: il valore 0 non conta.
 - `data!A:A` ha 0x4000 0x4000 (righe assolute), `data!1:1` 0x8000 0x8000 (colonne assolute), come in `formula-probes`.
+
+### Unione e intersezione (`reference-operators`, Excel 16.0.20625)
+
+Generate il 2026-12-22 con `make-fixtures.ps1 -Only reference-operators` ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.1b); log in `referenceOperators`. In xls le Ptg sono quelle dentro `PtgMemArea`, seguite da `PtgAttrSum`; `a`, `b`, `c` sono `PtgArea`.
+
+| Cell | Formula | Risultato | Ptg in xls | ods |
+|---|---|---|---|---|
+| A1 | `=SUM((K1:K3,K1:K2 K2:K3))` | 121 | `a b c PtgIsect PtgUnion PtgParen` | `([.K1:.K3]~[.K1:.K2]![.K2:.K3])` |
+| A2 | `=SUM(((K1:K3,K1:K2) K2:K3))` | 120 | `a b PtgUnion PtgParen c PtgIsect PtgParen` | `(([.K1:.K3]~[.K1:.K2])![.K2:.K3])` |
+| A3 | `=SUM((K1:K2 K2:K3,K1:K3))` | 121 | `a b PtgIsect c PtgUnion PtgParen` | `([.K1:.K2]![.K2:.K3]~[.K1:.K3])` |
+| A4 | `=SUM((K1:K3,(K1:K2 K2:K3)))` | 121 | `a b c PtgIsect PtgParen PtgUnion PtgParen` | `([.K1:.K3]~([.K1:.K2]![.K2:.K3]))` |
+
+- **L'intersezione lega più dell'unione**: A1 vale quanto A4, non quanto A2, e le Ptg di xls lo confermano. ECMA-376-1 §18.17.2.2 elenca l'unione prima; la nota 1 di ODF 1.4 Parte 4 §5.5 dice come Excel.
+- Excel tiene le parentesi come sono digitate, in ogni formato, e non ne aggiunge.
+- **`={TRUE,0}`** (A5, matrice dinamica su A5:B5): in ods `of:={TRUE;0}`, senza le parentesi di `TRUE()`; in xls una Formula matrice (`PtgArray`).
 
 ## Checklist di apertura dell'output di cellstream
 

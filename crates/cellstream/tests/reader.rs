@@ -553,6 +553,38 @@ fn excel_array_formulas_and_data_tables_read_the_same_in_xls_and_xlsx() {
     assert_eq!(xls, xlsx);
 }
 
+// Spec §5.2 (#366, #615): the intersection binds tighter than the union, as
+// in Excel, which keeps the parentheses that were typed; `reference-operators`
+// of the fixtures reads as Excel shows it in every File Format.
+#[test]
+fn excel_unions_and_intersections_read_as_typed_in_every_format() {
+    for name in [
+        "reference-operators.xlsx",
+        "reference-operators.xls",
+        "reference-operators.ods",
+    ] {
+        let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+        reader.select_sheet("operators").unwrap();
+        let mut formulas = Vec::new();
+        while let Some(row) = reader.next_row().unwrap() {
+            for (_, cell) in row.cells().filter(|(_, cell)| cell.has_formula()) {
+                formulas.push(cell.formula().unwrap().into_owned());
+            }
+        }
+        assert_eq!(
+            formulas,
+            [
+                "=SUM((K1:K3,K1:K2 K2:K3))",
+                "=SUM(((K1:K3,K1:K2) K2:K3))",
+                "=SUM((K1:K2 K2:K3,K1:K3))",
+                "=SUM((K1:K3,(K1:K2 K2:K3)))",
+                "={TRUE,0}",
+            ],
+            "{name}"
+        );
+    }
+}
+
 /// The fills of `theme-colors.ods` as Excel desktop resolved them: rows 2–13
 /// are the theme colors in the order of `XlThemeColor` (theme index 0, 1,
 /// 2, 3, 4–11), columns B–I the tints 0, −0.5, −0.25, −0.1, 0.25, 0.4, 0.6,

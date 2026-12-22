@@ -6,8 +6,8 @@
 //! `TRUE`, error codes and references are matched without regard to case.
 
 use super::ast::{
-    Area, Argument, COMPARISON, Call, CellRef, Column, Constant, Expr, Formula, INTERSECTION,
-    InfixOp, Name, Operand, OperandKind, PrefixOp, RANGE, Reference, Row, Scope, Sheets, Space,
+    Area, Argument, COMPARISON, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name,
+    Operand, OperandKind, PrefixOp, RANGE, Reference, Row, Scope, Sheets, Space, UNION,
 };
 use super::scope::{Arguments, Parameters};
 use super::{FunctionPrefix, XLWS, functions, strip_prefix_ignore_case};
@@ -218,7 +218,7 @@ impl Parser<'_> {
             };
             prefixes.push((space, op));
         }
-        let mut expr = self.reference_climb(INTERSECTION, union)?;
+        let mut expr = self.reference_climb(UNION, union)?;
         if !prefixes.is_empty() {
             expr = Expr::Prefix {
                 ops: prefixes,
@@ -239,7 +239,7 @@ impl Parser<'_> {
     }
 
     /// Precedence climbing over the reference operators of level `min` and
-    /// up: intersection, union, range ([MS-XLSX] 2.2.2
+    /// up: union, intersection, range ([MS-XLSX] 2.2.2
     /// `ref-infix-operator`). Both operands must be references.
     fn reference_climb(&mut self, min: u8, union: bool) -> Result<Expr> {
         let mut left = Expr::Operand(self.operand()?);
