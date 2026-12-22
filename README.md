@@ -135,7 +135,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#273](https://github.com/zen-sol/cellstream/issues/273): Cells out of order, written by programs other than Excel, give `Corrupt`.
 - [#289](https://github.com/zen-sol/cellstream/issues/289): Formulas in the BIFF4 Formula record (`0x0406`) are ignored, and their Cells read as Empty.
 - [#309](https://github.com/zen-sol/cellstream/issues/309): a `MulRk` or `MulBlank` without its final `colLast` silently loses its last entry.
-- [#659](https://github.com/zen-sol/cellstream/issues/659): a `PtgFuncVar` with an argument count outside the function's range is read as it is, and writing it back fails.
 - [#709](https://github.com/zen-sol/cellstream/issues/709): the search for the `WsBool` of a dialog sheet also stops at `EOF` and at a nested `BOF`.
 
 ### ods

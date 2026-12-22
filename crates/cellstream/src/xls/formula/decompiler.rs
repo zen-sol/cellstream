@@ -171,8 +171,8 @@ fn with_class(
     Some(match ptg {
         // 2.5.198.62 PtgFunc: the arguments Ftab gives its function.
         ptg::FUNC => match ftab(u16::from_le_bytes(tokens.bytes()?))? {
-            (name, Some(count)) => stack.call(name, count)?,
-            (_, None) => return None,
+            (name, true, arguments) => stack.call(name, *arguments.end())?,
+            (_, false, _) => return None,
         },
         // 2.5.198.63 PtgFuncVar: `cparams`, then `tab` with `fCeFunc`, set
         // for a command of a macro sheet (Cetab).
@@ -185,7 +185,13 @@ fn with_class(
             if tab == BY_NAME {
                 return stack.call_by_name(count);
             }
-            let (name, _) = ftab(tab)?;
+            let (name, _, arguments) = ftab(tab)?;
+            // A single missing argument reads `F()` for any function (spec
+            // §9.2, user decision 8.17g).
+            let missing = count == 1 && matches!(stack.items.last(), Some(None));
+            if !missing && !arguments.contains(&count) {
+                return None;
+            }
             stack.call(name, count)?
         }
         // 2.5.198.76 PtgName: the `Lbl` by its index from 1, as written,
@@ -1486,6 +1492,31 @@ mod tests {
         }
     }
 
+    // [MS-XLS] 2.5.198.63: `cparams` "MUST be within the range defined for
+    // the function", the arguments of 2.5.198.17 Ftab: ABS takes 1, SUM 1 to
+    // 30, VLOOKUP 3 or 4, ROW 0 or 1, the XLM GET.CELL 1 or 2. Outside it
+    // the Formula is `None` (spec §9.2, user decision 10.1f), but a single
+    // missing argument, which reads `F()` (user decision 8.17g).
+    #[test]
+    fn arguments_outside_the_range_of_the_function() {
+        let call = |count: u8, tab| {
+            let args = int(1).repeat(usize::from(count));
+            decompile(&tokens(&[&args, &func_var(count, tab)]))
+        };
+        for (tab, least, most) in [(24, 1, 1), (4, 1, 30), (102, 3, 4), (8, 0, 1), (185, 1, 2)] {
+            assert!(call(least, tab).is_some(), "{tab}");
+            assert!(call(most, tab).is_some(), "{tab}");
+            assert_eq!(call(most + 1, tab), None, "{tab}");
+            if least > 0 {
+                assert_eq!(call(least - 1, tab), None, "{tab}");
+            }
+        }
+        for (tab, text) in [(24, "=ABS()"), (102, "=VLOOKUP()"), (19, "=PI()")] {
+            let rgce = tokens(&[&[0x16], &func_var(1, tab)]);
+            assert_eq!(decompile(&rgce).as_deref(), Some(text), "{text}");
+        }
+    }
+
     /// The functions of the add-in `SupBook` of the name tests.
     const ADD_IN_FUNCTIONS: [&str; 4] = ["DATA.MESE", "EDATE", "_xlfn.NEWFN", "a b"];
 
@@ -1616,6 +1647,13 @@ mod tests {
                 "{text}"
             );
         }
+        // Excel writes up to 30 arguments and the name, 31 `cparams`, one
+        // more than Ftab gives 0x00FF (README of the fixtures).
+        let thirty = call(&[&name(1), &one.repeat(30)], 31);
+        assert_eq!(
+            decompile_names(&thirty, &names),
+            Some(format!("=CONCAT({})", ["1"; 30].join(",")))
+        );
         for rgce in [
             call(&[&one, &one], 2),
             call(&[&one, &name(2)], 2),
