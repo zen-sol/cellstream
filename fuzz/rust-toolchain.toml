@@ -1,5 +1,6 @@
 # cargo-fuzz needs a nightly: the one of the day 1.100.0 came out, moved
-# together with the stable of ../rust-toolchain.toml (spec §12).
+# together with the stable of ../rust-toolchain.toml (spec §12) and with
+# ../rust-toolchain-windows (scripts/duplicate_consts.py checks it).
 [toolchain]
 channel = "nightly-2026-11-12"
 profile = "minimal"

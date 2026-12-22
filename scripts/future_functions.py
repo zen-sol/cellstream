@@ -17,10 +17,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_specs import docx_text, fetch, latest_ms_docx  # noqa: E402
-from formula_functions import future_table  # noqa: E402
+from formula_functions import PREFIXES, future_table  # noqa: E402
 
 CORE = Path(__file__).resolve().parent.parent / "crates/cellstream/src/formula/functions.rs"
-PREFIXES = {"XlfnXlws": "_xlfn._xlws.", "Xlfn": "_xlfn.", "None": ""}
 
 
 def differences(spec_text, core_rs):

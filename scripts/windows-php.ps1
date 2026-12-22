@@ -39,6 +39,8 @@ $php = @(
         DevelSha = 'cc000cf49743fb548661a0a837bb21be41004a14c94ac84171db53831994c9a2'
     }
 )
+# The same in .github/workflows/build.yml: move both
+# (scripts/duplicate_consts.py checks it).
 $composer = @{
     Version = '2.11.4'
     Sha     = '564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de'
