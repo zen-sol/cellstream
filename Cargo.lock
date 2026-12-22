@@ -240,7 +240,7 @@ dependencies = [
 
 [[package]]
 name = "cellstream"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cfb",
  "crc32fast",
@@ -259,7 +259,7 @@ dependencies = [
 
 [[package]]
 name = "cellstream-php"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cellstream",
  "ext-php-rs",
