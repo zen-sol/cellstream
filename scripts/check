@@ -28,12 +28,13 @@ cd "$(dirname "$0")/.."
 
 relevant='^(error|warning)|-->|^test result|panicked|^  left|^ right|^failures:|^---- '
 
-# The PHP Binding builds only against a PHP on Linux: scripts/php checks it.
+# The PHP Binding builds only against a PHP: scripts/php checks it, on Windows
+# also scripts/php --windows.
 rust=(--workspace --exclude cellstream-php)
 
 if [ "${1:-}" = --linux ]; then
   # From Git Bash on Windows: every check in Ubuntu 24.04 under WSL2, the
-  # image of the old GitHub runner, on the committed HEAD of this clone
+  # Ubuntu of the Linux job of ci.yml, on the committed HEAD of this clone
   # (uncommitted changes are not checked). The clone in ~/cellstream lives
   # on the Linux filesystem, since /mnt/c is slow; the corpus is mirrored
   # there from corpus/files. The commit is fetched from the common .git
