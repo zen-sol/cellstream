@@ -48,8 +48,12 @@ jobs:
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
-          phpts: ${{ matrix.ts }}
           tools: composer
+        env:
+          phpts: ${{ matrix.ts }}
+      # setup-php goes on with an NTS PHP when it does not get phpts.
+      - name: Check that PHP is ${{ matrix.ts }}
+        run: php -r 'exit((int) (PHP_ZTS == ("${{ matrix.ts }}" === "nts")));'
       - run: scripts/php --here
       - if: inputs.tag != ''
         run: scripts/php --package "$TAG"
@@ -112,8 +116,12 @@ jobs:
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
-          phpts: ${{ matrix.ts }}
           tools: composer
+        env:
+          phpts: ${{ matrix.ts }}
+      # setup-php goes on with an NTS PHP when it does not get phpts.
+      - name: Check that PHP is ${{ matrix.ts }}
+        run: php -r 'exit((int) (PHP_ZTS == ("${{ matrix.ts }}" === "nts")));'
       - run: scripts/php --here
       - if: inputs.tag != ''
         run: scripts/php --package "$TAG"
@@ -146,8 +154,12 @@ jobs:
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
-          phpts: ${{ matrix.ts }}
           tools: composer
+        env:
+          phpts: ${{ matrix.ts }}
+      # setup-php goes on with an NTS PHP when it does not get phpts.
+      - name: Check that PHP is ${{ matrix.ts }}
+        run: php -r 'exit((int) (PHP_ZTS == ("${{ matrix.ts }}" === "nts")));'
       - run: scripts/php --here
       - if: inputs.tag != ''
         run: scripts/php --package "$TAG"
