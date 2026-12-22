@@ -164,7 +164,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#174](https://github.com/zen-sol/cellstream/issues/174): Formulas citing another Workbook give `formula()` None.
 - [#176](https://github.com/zen-sol/cellstream/issues/176): array Formulas (CSE or dynamic) read as normal Formulas, without their kind and range.
 - [#193](https://github.com/zen-sol/cellstream/issues/193): an accounting underline is read as `Single` or `Double`.
-- [#203](https://github.com/zen-sol/cellstream/issues/203): a LAMBDA called at once (`LAMBDA(y,y+1)(1)`) gives `InvalidValue` when written and `formula()` None when read.
 - [#306](https://github.com/zen-sol/cellstream/issues/306): in the 1900 Date System, serials of day 0 and day 60 stay Number even with a time and a date format.
 - [#529](https://github.com/zen-sol/cellstream/issues/529): a LET or LAMBDA parameter named like a function (`=LET(sum,1,SUM(A1))`): the function wins; not verified against Excel.
 - [#579](https://github.com/zen-sol/cellstream/issues/579): `xlpm.x` in the scope of the parameter `x` is rejected, and `_xlpm.x` used without the prefix reads as `=LET(x,1,x)`; not verified against Excel.

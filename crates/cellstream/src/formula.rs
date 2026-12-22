@@ -135,7 +135,8 @@ pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
 ///
 /// As [`parse`]; [`ErrorKind::InvalidValue`] for the constant
 /// `#GETTING_DATA`, which OpenFormula does not have (ODF 1.4 Part 4 §5.12;
-/// spec §9.3, user decision 6.18), and for `#` and `@` (spec §5.2).
+/// spec §9.3, user decision 6.18), and for `#`, `@` and an immediate call
+/// (spec §5.2).
 pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
     let getting_data = |constant: &Constant| {
@@ -158,6 +159,11 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
         OperandKind::Spill(_) | OperandKind::Single(_) => Err(Error::new(
             ErrorKind::InvalidValue,
             "`#` and `@` cannot be written to ods",
+        )),
+        // Spec §5.2 (#203).
+        OperandKind::ImmediateCall(_) => Err(Error::new(
+            ErrorKind::InvalidValue,
+            "an immediate call such as LAMBDA(x,x)(1) cannot be written to ods",
         )),
         _ => Ok(()),
     })?;
@@ -551,26 +557,14 @@ fn walk_names_kind<E>(
         OperandKind::Spill(inner) => walk_names_kind(inner, parameters, visit),
         OperandKind::Call(call) => {
             visit(&mut call.name, Role::Call, parameters)?;
-            let mut scope = Arguments::new(&call.name, call.args.len(), parameters);
-            for (i, argument) in call.args.iter_mut().enumerate() {
-                let mut declared = None;
-                if let Argument::Expr(inner) = argument {
-                    match inner {
-                        Expr::Operand(ast::Operand {
-                            kind: OperandKind::Name(name),
-                            ..
-                        }) if scope.declares(i) => {
-                            visit(&mut name.text, Role::Declares, parameters)?;
-                            let bare = scope::without_prefix(&name.text).unwrap_or(&name.text);
-                            declared = Some(bare.to_owned());
-                        }
-                        _ => walk_names(inner, parameters, visit)?,
-                    }
-                }
-                scope.after(i, declared.as_deref(), parameters);
-            }
-            scope.end(parameters);
-            Ok(())
+            walk_names_arguments(&call.name, &mut call.args, parameters, visit)
+        }
+        OperandKind::ImmediateCall(immediate) => {
+            walk_names(&mut immediate.called, parameters, visit)?;
+            immediate
+                .calls
+                .iter_mut()
+                .try_for_each(|(args, _)| walk_names_arguments("", args, parameters, visit))
         }
         OperandKind::Name(_)
         | OperandKind::Constant(_)
@@ -578,6 +572,36 @@ fn walk_names_kind<E>(
         | OperandKind::Reference(_)
         | OperandKind::StructuredReference(_) => Ok(()),
     }
+}
+
+/// [`walk_names`] of the arguments of a call of `name`, empty for an
+/// immediate call.
+fn walk_names_arguments<E>(
+    name: &str,
+    args: &mut [Argument],
+    parameters: &mut Parameters,
+    visit: &mut impl FnMut(&mut String, Role, &Parameters) -> std::result::Result<(), E>,
+) -> std::result::Result<(), E> {
+    let mut scope = Arguments::new(name, args.len(), parameters);
+    for (i, argument) in args.iter_mut().enumerate() {
+        let mut declared = None;
+        if let Argument::Expr(inner) = argument {
+            match inner {
+                Expr::Operand(ast::Operand {
+                    kind: OperandKind::Name(name),
+                    ..
+                }) if scope.declares(i) => {
+                    visit(&mut name.text, Role::Declares, parameters)?;
+                    let bare = scope::without_prefix(&name.text).unwrap_or(&name.text);
+                    declared = Some(bare.to_owned());
+                }
+                _ => walk_names(inner, parameters, visit)?,
+            }
+        }
+        scope.after(i, declared.as_deref(), parameters);
+    }
+    scope.end(parameters);
+    Ok(())
 }
 
 /// [`as_read`] of one operand, whose inner operands are already rewritten.
@@ -674,7 +698,8 @@ fn spill_or_single(call: &Call) -> Option<OperandKind> {
 /// converts, inner calls first, except a `_xlfn.ANCHORARRAY` after `:`
 /// whose `#` would join the operand before it: `A1:B1#` reads as
 /// `(A1:B1)#`, as Excel reads it when typed, and `A1:Sheet1!B1#` as a
-/// reference across Sheets (user decision, #523 8.16; spill-probes).
+/// reference across Sheets (user decision, #523 8.16; spill-probes). The
+/// calls inside one that stays stay too.
 fn to_spills_and_singles(expr: &mut Expr) {
     match expr {
         Expr::Operand(operand) => {
@@ -698,15 +723,20 @@ fn to_spills_and_singles(expr: &mut Expr) {
 }
 
 /// Whether `left:right` does not parse back as `left` and `right`, when
-/// `right` is a `#`: the parser joins the two, as in `A1:B1#`.
+/// `right` is a `#` or the immediate call of one: the parser joins the two,
+/// as in `A1:B1#`.
 fn joins(left: &Expr, right: &Expr) -> bool {
-    let Expr::Operand(ast::Operand {
-        kind: OperandKind::Spill(_),
-        ..
-    }) = right
-    else {
-        return false;
+    let spilled = |expr: &Expr| matches!(expr, Expr::Operand(operand) if matches!(operand.kind, OperandKind::Spill(_)));
+    let called = match right {
+        Expr::Operand(ast::Operand {
+            kind: OperandKind::ImmediateCall(immediate),
+            ..
+        }) => &*immediate.called,
+        right => right,
     };
+    if !spilled(called) {
+        return false;
+    }
     let pair = ast::Formula {
         expr: Expr::Infix {
             first: Box::new(left.clone()),
@@ -792,6 +822,17 @@ fn check_common(formula: &Formula) -> Result<()> {
             ErrorKind::LimitExceeded,
             format!("{} has more than the 255 arguments of Excel", call.name),
         )),
+        OperandKind::ImmediateCall(immediate)
+            if immediate
+                .calls
+                .iter()
+                .any(|(args, _)| args.len() > MAX_ARGUMENTS) =>
+        {
+            Err(Error::new(
+                ErrorKind::LimitExceeded,
+                "an immediate call has more than the 255 arguments of Excel",
+            ))
+        }
         _ => Ok(()),
     })
 }
@@ -839,16 +880,31 @@ fn walk_kind<E>(
     match kind {
         OperandKind::Paren(inner) | OperandKind::Single(inner) => walk(inner, visit),
         OperandKind::Spill(inner) => walk_kind(inner, visit),
-        OperandKind::Call(call) => call.args.iter().try_for_each(|argument| match argument {
-            Argument::Expr(inner) => walk(inner, visit),
-            Argument::Empty(_) => Ok(()),
-        }),
+        OperandKind::Call(call) => walk_arguments(&call.args, visit),
+        OperandKind::ImmediateCall(immediate) => {
+            walk(&immediate.called, visit)?;
+            immediate
+                .calls
+                .iter()
+                .try_for_each(|(args, _)| walk_arguments(args, visit))
+        }
         OperandKind::Constant(_)
         | OperandKind::Array(_)
         | OperandKind::Reference(_)
         | OperandKind::Name(_)
         | OperandKind::StructuredReference(_) => Ok(()),
     }
+}
+
+/// [`walk`] of the arguments of a call.
+fn walk_arguments<E>(
+    args: &[Argument],
+    visit: &mut impl FnMut(&OperandKind) -> std::result::Result<(), E>,
+) -> std::result::Result<(), E> {
+    args.iter().try_for_each(|argument| match argument {
+        Argument::Expr(inner) => walk(inner, visit),
+        Argument::Empty(_) => Ok(()),
+    })
 }
 
 /// Calls `visit` on every operand of `expr`, the operands inside it first,
@@ -875,24 +931,33 @@ fn walk_mut(
     }
 }
 
-/// The expressions right inside `kind`, in order: those of `(…)`, of `@`
-/// and the arguments of a call. The reference or name of a `#` is not an
-/// expression.
-fn inner_exprs_mut(kind: &mut OperandKind) -> impl Iterator<Item = &mut Expr> {
-    let (one, arguments) = match kind {
-        OperandKind::Paren(inner) | OperandKind::Single(inner) => (Some(&mut **inner), None),
-        OperandKind::Call(call) => (None, Some(call.args.iter_mut())),
+/// The expressions right inside `kind`, in order: those of `(…)`, of `@`,
+/// the called expression and the arguments of a call. The reference or name
+/// of a `#` is not an expression, but an immediate call has some inside.
+fn inner_exprs_mut(mut kind: &mut OperandKind) -> impl Iterator<Item = &mut Expr> {
+    while let OperandKind::Spill(inner) = kind {
+        kind = inner;
+    }
+    let (one, arguments, calls) = match kind {
+        OperandKind::Paren(inner) | OperandKind::Single(inner) => (Some(&mut **inner), None, None),
+        OperandKind::Call(call) => (None, Some(call.args.iter_mut()), None),
+        OperandKind::ImmediateCall(immediate) => (
+            Some(&mut *immediate.called),
+            None,
+            Some(immediate.calls.iter_mut().flat_map(|(args, _)| args)),
+        ),
         OperandKind::Constant(_)
         | OperandKind::Array(_)
         | OperandKind::Reference(_)
         | OperandKind::Name(_)
         | OperandKind::StructuredReference(_)
-        | OperandKind::Spill(_) => (None, None),
+        | OperandKind::Spill(_) => (None, None, None),
     };
     one.into_iter().chain(
         arguments
             .into_iter()
             .flatten()
+            .chain(calls.into_iter().flatten())
             .filter_map(|argument| match argument {
                 Argument::Expr(inner) => Some(inner),
                 Argument::Empty(_) => None,

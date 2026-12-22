@@ -197,6 +197,10 @@ impl Translator<'_> {
     fn bracket(&mut self, c: char) -> Option<()> {
         let kind = match c {
             '(' if matches!(self.previous, Previous::Name) => FrameKind::Arguments,
+            // Right after an operand xlsx has an immediate call, which
+            // OpenFormula has not (spec §5.2, #203): `$$'x'(1)` is no call
+            // of a function `x`.
+            '(' if self.out.ends_with(|c| !" \n(,:+-*/^&=<>".contains(c)) => return None,
             '(' => FrameKind::Group,
             '{' => FrameKind::Array,
             _ => {

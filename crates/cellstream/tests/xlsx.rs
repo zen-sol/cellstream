@@ -146,6 +146,9 @@ fn a_let_or_a_lambda_declares_its_calc_features() {
     for formulas in [
         &["=LET(x,1,x+1)", "=A1"][..],
         &["=SUM(1,-(MAP(A1:A2,LAMBDA(x,x+1))))"],
+        // Called at once, or an argument of an immediate call (#203).
+        &["=(LAMBDA(x,x+1))(1)"],
+        &["=INDEX(A1:A2,1)(1)(LAMBDA(x,x))#"],
     ] {
         let xml = workbook(formulas);
         assert!(xml.ends_with(FEATURES), "{formulas:?}: {xml}");
