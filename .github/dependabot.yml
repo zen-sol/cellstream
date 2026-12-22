@@ -15,7 +15,8 @@ updates:
       - dependency-name: cfb
         versions: [">= 0.17"]
   - package-ecosystem: github-actions
-    directory: /
+    # "/" is only .github/workflows (and an action.yml in the root).
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
     groups:

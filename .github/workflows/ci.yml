@@ -48,7 +48,7 @@ jobs:
           workspaces: |
             .
             fuzz
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
         with:
           tool: cargo-deny,cargo-fuzz
       # What CONTRIBUTING.md asks for scripts/php, plus gd and zip for the
@@ -58,15 +58,7 @@ jobs:
           sudo add-apt-repository -y ppa:ondrej/php
           sudo apt-get install -y -q php8.3-dev php8.5-dev php8.3-xml php8.5-xml \
             php8.3-mbstring php8.5-mbstring php8.3-gd php8.3-zip composer clang python3-lxml
-      - name: Restore the corpus
-        id: corpus
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: corpus/files
-          key: corpus-${{ hashFiles('corpus/manifest.toml') }}
-      - name: Fetch the corpus
-        if: steps.corpus.outputs.cache-hit != 'true'
-        run: cargo xtask corpus fetch
+      - uses: ./.github/actions/corpus
       # The PHP 8.3 of the image loads Xdebug, which turns a DateObjectError
       # into an Error, in any PHP code.
       - run: scripts/check

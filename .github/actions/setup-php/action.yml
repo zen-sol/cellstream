@@ -1,0 +1,28 @@
+name: setup-php
+description: A PHP of a thread safety, NTS or ZTS, that is checked
+inputs:
+  php-version:
+    description: The PHP to install
+    required: true
+  ts:
+    description: nts or zts (on Windows also ts)
+    required: true
+  tools:
+    description: The tools of shivammathur/setup-php
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+      with:
+        php-version: ${{ inputs.php-version }}
+        tools: ${{ inputs.tools }}
+      env:
+        phpts: ${{ inputs.ts }}
+    # setup-php goes on with an NTS PHP when it does not get phpts.
+    - name: Check that PHP is ${{ inputs.ts }}
+      shell: bash
+      env:
+        TS: ${{ inputs.ts }}
+      run: php -r 'exit((int) (PHP_ZTS == (getenv("TS") === "nts")));'
