@@ -1634,7 +1634,12 @@ pub(super) mod tests {
             assert!(error.to_string().contains("`#` or `@`"), "{error}");
         }
         // Spec §5.2 (#203).
-        for text in ["=INDEX(A1:A2,1)(1)", "=A1(1)", "=LAMBDA(1)()"] {
+        for text in [
+            "=INDEX(A1:A2,1)(1)",
+            "=A1(1)",
+            "=LAMBDA(1)()",
+            "=myUdf(1)(1)",
+        ] {
             let error = rejects(text);
             assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text}");
             assert!(error.to_string().contains("immediate call"), "{error}");

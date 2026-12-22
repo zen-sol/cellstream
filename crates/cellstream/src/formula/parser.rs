@@ -10,7 +10,7 @@ use super::ast::{
     InfixOp, Name, Operand, OperandKind, PrefixOp, RANGE, Reference, Row, Scope, Sheets, Space,
     UNION,
 };
-use super::scope::{self, Arguments, Parameters};
+use super::scope::{Arguments, Parameters};
 use super::{FunctionPrefix, XLWS, functions, strip_prefix_ignore_case};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::sheet_name::NOT_IN_SHEET_NAME;
@@ -68,8 +68,6 @@ struct Parser<'a> {
     /// The deepest nesting reached since the operand being parsed started:
     /// a `#` after it is a call around all of it in the file.
     deepest: u32,
-    /// The parameters of `LET` and `LAMBDA` in scope, without prefix.
-    parameters: Parameters,
 }
 
 impl<'a> Parser<'a> {
@@ -79,7 +77,6 @@ impl<'a> Parser<'a> {
             pos,
             depth: 0,
             deepest: 0,
-            parameters: Parameters::default(),
         }
     }
 }
@@ -339,7 +336,7 @@ impl Parser<'_> {
             if self.eat('#') {
                 self.reach(self.deepest + 1)?;
                 kind = OperandKind::Spill(Box::new(kind));
-            } else if self.peek() == Some('(') && self.can_call(&kind) {
+            } else if self.peek() == Some('(') && can_call(&kind) {
                 kind = self.immediate_call(kind)?;
             } else {
                 break;
@@ -353,7 +350,7 @@ impl Parser<'_> {
     fn immediate_call(&mut self, called: OperandKind) -> Result<OperandKind> {
         let mut calls = Vec::new();
         while self.peek() == Some('(') {
-            calls.push(self.arguments("")?);
+            calls.push(self.arguments()?);
         }
         Ok(OperandKind::ImmediateCall(ImmediateCall {
             called: Box::new(Expr::Operand(Operand {
@@ -363,21 +360,6 @@ impl Parser<'_> {
             })),
             calls,
         }))
-    }
-
-    /// Whether a `(` right after `kind` calls it (spec §5.2, user decision
-    /// #203): a reference, a call of `LAMBDA`, of `LET` or of a parameter in
-    /// scope, or parentheses around one.
-    fn can_call(&self, kind: &OperandKind) -> bool {
-        match kind {
-            OperandKind::Call(call) if matches!(call.name.as_str(), "LAMBDA" | "LET") => true,
-            OperandKind::Call(call) if self.parameters.has_call(bare_parameter(&call.name)) => true,
-            OperandKind::Paren(inner) => match &**inner {
-                Expr::Operand(operand) => self.can_call(&operand.kind),
-                inner => inner.is_reference(),
-            },
-            kind => kind.is_reference(),
-        }
     }
 
     /// An operand without what follows it.
@@ -929,16 +911,15 @@ impl Parser<'_> {
     /// A call, after its name.
     fn call(&mut self, name: String) -> Result<OperandKind> {
         let open = self.pos;
-        let (args, space) = self.arguments(&name)?;
+        let (args, space) = self.arguments()?;
         let call = Call { name, args, space };
         self.check_parameters(&call, open)?;
         Ok(OperandKind::Call(call))
     }
 
-    /// The arguments of a call of `name`, empty for an immediate call, with
-    /// their parentheses; and the whitespace between the parentheses without
-    /// arguments.
-    fn arguments(&mut self, name: &str) -> Result<(Vec<Argument>, Space)> {
+    /// The arguments of a call with their parentheses; and the whitespace
+    /// between the parentheses without arguments.
+    fn arguments(&mut self) -> Result<(Vec<Argument>, Space)> {
         self.pos += 1;
         self.enter()?;
         let mut args = Vec::new();
@@ -949,9 +930,6 @@ impl Parser<'_> {
             return Ok((args, space));
         }
         self.pos = start;
-        // The last argument, which declares nothing, is the one no `,`
-        // follows: the scope never sees it.
-        let mut scope = Arguments::new(name, usize::MAX, &self.parameters);
         loop {
             let start = self.pos;
             let space = self.space();
@@ -962,16 +940,10 @@ impl Parser<'_> {
                 args.push(Argument::Expr(self.expression(false)?));
             }
             if self.eat(',') {
-                let declared = match args.last() {
-                    Some(Argument::Expr(expr)) => expr.parameter_name().map(bare_parameter),
-                    _ => None,
-                };
-                scope.after(args.len() - 1, declared, &mut self.parameters);
                 continue;
             }
             if self.eat(')') {
                 self.depth -= 1;
-                scope.end(&mut self.parameters);
                 return Ok((args, Space::new()));
             }
             return Err(self.expected("',' or ')'"));
@@ -1067,9 +1039,25 @@ pub(super) fn can_spill(kind: &OperandKind) -> bool {
     }
 }
 
-/// `name` without the prefix of a parameter, if it has one.
-fn bare_parameter(name: &str) -> &str {
-    scope::without_prefix(name).unwrap_or(name)
+/// Whether a `(` right after `kind` calls it (spec §5.2, user decisions #203
+/// and #793): a reference, a call of `LAMBDA`, of `LET` or of a name that is
+/// no known function, or parentheses around one.
+fn can_call(kind: &OperandKind) -> bool {
+    match kind {
+        OperandKind::Call(call) => {
+            matches!(call.name.as_str(), "LAMBDA" | "LET")
+                || kind.is_reference()
+                // `@` and a text constant, outside the lists of functions.
+                || !(is_known_function(&call.name)
+                    || call.name.eq_ignore_ascii_case(super::SINGLE)
+                    || call.name.eq_ignore_ascii_case(super::LONG_TEXT))
+        }
+        OperandKind::Paren(inner) => match &**inner {
+            Expr::Operand(operand) => can_call(&operand.kind),
+            inner => inner.is_reference(),
+        },
+        kind => kind.is_reference(),
+    }
 }
 
 /// `left op right`, appended to `left` when it is a chain of the same
