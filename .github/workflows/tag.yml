@@ -30,49 +30,41 @@ jobs:
     with:
       tag: ${{ github.ref_name }}
 
-  bench:
-    name: thresholds of §11
+  # Two jobs, so that "Re-run failed jobs" on a time that is red for the
+  # noise of the runner does not measure the memory again.
+  memory:
+    name: memory (a) and (b)
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
-    # The memory of cellstream alone took ~70 minutes in WSL (#757 24.4).
-    timeout-minutes: 240
+    # cellstream alone took ~70 minutes in WSL (#757 24.4).
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the pinned toolchain
-        run: rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # scripts/bench wants php8.3 and php-config8.3; the competitors of
-      # bench/composer.lock want gd and zip.
-      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+      - uses: ./.github/actions/bench
         with:
-          php-version: '8.3'
-          extensions: gd, zip
-          # No Xdebug, which slows down the PHP libraries of the time ratios.
-          coverage: none
-          tools: composer
-      - name: Measure the memory of cellstream
-        run: scripts/bench memory --only='^cellstream '
-      # Only the pairs of the time thresholds of bench/report.php.
-      - name: Measure the time of cellstream and its rivals
-        run: scripts/bench time --only='^(cellstream|fgetcsv) csv M |^(cellstream|openspout) (xlsx|ods) M |^(cellstream|phpspreadsheet) xls L '
-      - name: Report
-        run: |
-          set -o pipefail
-          # Only the files of this run: bench/results has those committed.
-          cat bench/results/*-"$(git rev-parse --short HEAD)".jsonl > bench.jsonl
-          scripts/bench report bench.jsonl | tee report.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+          runner: memory
+          measures: '^cellstream '
+          thresholds: ' \((a|b)\) '
+
+  time:
+    name: time ratios
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Only the pairs of the time thresholds of bench/report.php. The one of
+      # csv is printed but does not decide: its write is a tie with fputcsv
+      # that depends on the CPU of the runner (#757 24.19 R9).
+      - uses: ./.github/actions/bench
         with:
-          name: bench
-          path: |
-            bench.jsonl
-            report.txt
-          if-no-files-found: ignore
+          runner: time
+          measures: '^(cellstream|fgetcsv) csv M |^(cellstream|openspout) (xlsx|ods) M |^(cellstream|phpspreadsheet) xls L '
+          thresholds: '^(xlsx|ods|xls) .* time '
 
   release:
     name: draft Release
-    needs: [build, bench]
+    needs: [build, memory, time]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

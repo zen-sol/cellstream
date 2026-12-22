@@ -3,11 +3,13 @@
 // The report of §11: the JSONL lines of the runners against the thresholds,
 // a line per threshold, PASS, FAIL or MISSING. Run by `scripts/bench report`.
 //
-//   report.php [FILE...]
+//   report.php [--only=REGEX] [FILE...]
 //
 // Without files it reads every results/*.jsonl in the order of their names,
 // that is of their dates; the last line of a measure wins. Exits 1 unless
-// every threshold passes.
+// every threshold passes; with --only, unless every threshold whose name
+// matches REGEX does: the others are printed as informative, when they are
+// measured.
 
 declare(strict_types=1);
 
@@ -17,7 +19,12 @@ use CellStream\Bench\Dataset;
 
 const MIB = 1_048_576;
 
-$files = array_slice($argv, 1) ?: glob(__DIR__ . '/results/*.jsonl') ?: [];
+$only = getopt('', ['only:'], $rest)['only'] ?? '';
+if (!is_string($only)) {
+    fwrite(STDERR, "usage: report.php [--only=REGEX] [FILE...]\n");
+    exit(2);
+}
+$files = array_slice($argv, $rest) ?: glob(__DIR__ . '/results/*.jsonl') ?: [];
 /** @var array<string, int> $memory "library format dataset operation" => rss_net */
 $memory = [];
 /** @var array<string, float> $time "library format dataset operation" => median */
@@ -40,15 +47,22 @@ foreach ($files as $file) {
     }
 }
 
-/** Prints the line of a threshold; $pass is null when a measure is missing. */
-function verdict(?bool $pass, string $name, string $values): bool
+/**
+ * Prints the line of a threshold and returns whether it passes; $pass is null
+ * when a measure is missing. Null for a threshold out of $only.
+ */
+function verdict(string $only, ?bool $pass, string $name, string $values): ?bool
 {
+    $chosen = preg_match('{' . $only . '}', $name) === 1;
+    if (!$chosen && $pass === null) {
+        return null;
+    }
     echo match ($pass) {
         true => 'PASS',
         false => 'FAIL',
         null => 'MISSING',
-    }, " $name", $pass === null ? '' : ": $values", "\n";
-    return $pass === true;
+    }, " $name", $pass === null ? '' : ": $values", $chosen ? '' : ' (informative)', "\n";
+    return $chosen ? $pass === true : null;
 }
 
 $passed = [];
@@ -73,11 +87,11 @@ foreach (['csv', 'xlsx', 'ods', 'xls'] as $format) {
             };
             if ($small !== null) {
                 $s = $memory["cellstream $format $small $operation"] ?? null;
-                $passed[] = verdict($l === null || $s === null ? null : $l <= $s + 8 * MIB, "$format $operation (a) $large ≤ $small + 8 MiB", mib((int) $l) . ', ' . mib((int) $s));
+                $passed[] = verdict($only, $l === null || $s === null ? null : $l <= $s + 8 * MIB, "$format $operation (a) $large ≤ $small + 8 MiB", mib((int) $l) . ', ' . mib((int) $s));
             }
             // (b): the default budget of 64 MiB + 32; on wide Sheets only recorded.
             if (!str_starts_with($large, 'wide-')) {
-                $passed[] = verdict($l === null ? null : $l <= 96 * MIB, "$format $operation (b) $large ≤ 96 MiB", mib((int) $l));
+                $passed[] = verdict($only, $l === null ? null : $l <= 96 * MIB, "$format $operation (b) $large ≤ 96 MiB", mib((int) $l));
             }
         }
         // Time: xls has no M, L is the nearest (decision of the user).
@@ -89,6 +103,7 @@ foreach (['csv', 'xlsx', 'ods', 'xls'] as $format) {
         $ours = $time["cellstream $format $dataset $operation"] ?? null;
         $theirs = $time["$rival $format $dataset $operation"] ?? null;
         $passed[] = verdict(
+            $only,
             $ours === null || $theirs === null ? null : ($strict ? $ours < $theirs : $ours <= $theirs),
             "$format $operation time $dataset cellstream " . ($strict ? '<' : '≤') . " $rival",
             sprintf('%.3f s, %.3f s', $ours, $theirs),
@@ -96,4 +111,5 @@ foreach (['csv', 'xlsx', 'ods', 'xls'] as $format) {
     }
 }
 
-exit(in_array(false, $passed, true) ? 1 : 0);
+// 1 also when --only chooses no threshold.
+exit(in_array(true, $passed, true) && !in_array(false, $passed, true) ? 0 : 1);

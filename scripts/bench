@@ -12,11 +12,12 @@
 #   scripts/bench time [--only=REGEX]
 #                                 the time runner, bench/time.php, into a
 #                                 file named the same way
-#   scripts/bench report [FILE...]
+#   scripts/bench report [--only=REGEX] [FILE...]
 #                                 bench/report.php: the JSONL files (by
 #                                 default every bench/results/*.jsonl)
 #                                 against the thresholds of §11; exits 1
-#                                 unless every threshold passes
+#                                 unless every threshold passes, or
+#                                 every one whose name matches REGEX
 #
 # From Git Bash on Windows it copies the working tree with rsync (what
 # .gitignore ignores left out, so bench/vendor and bench/data stay) to
