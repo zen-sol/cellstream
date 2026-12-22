@@ -114,14 +114,12 @@ Editing an existing file, charts and images, pivot tables, macros, a calculation
 
 ## Known limitations
 
-Data that can be lost or misread today, one line per open issue of the [Fase 10](https://github.com/zen-sol/cellstream/milestone/3) milestone; each fix removes its line.
+Data that can be lost or misread today, one line per open issue of the [Fase 10](https://github.com/zen-sol/cellstream/milestone/3) and [Fase 11](https://github.com/zen-sol/cellstream/milestone/4) milestones that loses data, plus the limits by design; each fix removes its line.
 
 ### xlsx
 
 - [#74](https://github.com/zen-sol/cellstream/issues/74): an empty String is written as an Empty Cell, so it reads back as Empty.
-- [#214](https://github.com/zen-sol/cellstream/issues/214): a theme color with a positive tint can differ from Excel's by 1 or 2 per channel.
 - [#274](https://github.com/zen-sol/cellstream/issues/274): an encrypted xlsx whose Compound File has a FAT longer than the file gives `Corrupt` instead of `Encrypted`.
-- [#307](https://github.com/zen-sol/cellstream/issues/307): theme colors other than `srgbClr` and `sysClr` are read as absent.
 - [#308](https://github.com/zen-sol/cellstream/issues/308): a `<mergeCells>` before `<sheetData>` is ignored without an error.
 
 ### xls
@@ -133,26 +131,20 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#233](https://github.com/zen-sol/cellstream/issues/233): the spaces and line breaks of a Formula saved by Excel are dropped when it is read.
 - [#241](https://github.com/zen-sol/cellstream/issues/241): Analysis ToolPak functions saved by a non-English Excel keep their localized name (`DATA.MESE` for `EDATE`).
 - [#273](https://github.com/zen-sol/cellstream/issues/273): Cells out of order, written by programs other than Excel, give `Corrupt`.
-- [#289](https://github.com/zen-sol/cellstream/issues/289): Formulas in the BIFF4 Formula record (`0x0406`) are ignored, and their Cells read as Empty.
 - [#309](https://github.com/zen-sol/cellstream/issues/309): a `MulRk` or `MulBlank` without its final `colLast` silently loses its last entry.
 - [#709](https://github.com/zen-sol/cellstream/issues/709): the search for the `WsBool` of a dialog sheet also stops at `EOF` and at a nested `BOF`.
 
 ### ods
 
 - [#350](https://github.com/zen-sol/cellstream/issues/350): Number Formats with no data style equivalent (`mmmmm`, `A/P`, eras, `[DBNum1]`, …) give `InvalidValue` when written.
-- [#351](https://github.com/zen-sol/cellstream/issues/351): the `?` placeholder of a Number Format is written as `#`, and `_x` as a space.
-- [#352](https://github.com/zen-sol/cellstream/issues/352): hair and dash-dot borders, and justified or distributed alignments, are approximated (`InvalidValue` with `Strict`).
 - [#353](https://github.com/zen-sol/cellstream/issues/353): data styles with a quarter, a week of the year, an era or a boolean are read as `General`.
 - [#354](https://github.com/zen-sol/cellstream/issues/354): `ORG.OPENOFFICE.*` and `ORG.LIBREOFFICE.*` functions stay as written, and give `InvalidValue` when written to xls.
 - [#355](https://github.com/zen-sol/cellstream/issues/355): an Error Value constant saved by Excel (`of:=#N/A`) reads back as a Formula.
-- [#356](https://github.com/zen-sol/cellstream/issues/356): Sheet names longer than 31 characters are written, though Excel accepts at most 31.
 - [#387](https://github.com/zen-sol/cellstream/issues/387): `msoxl:` Formulas, written by Excel 2007 SP2, give `formula()` None.
 - [#393](https://github.com/zen-sol/cellstream/issues/393): Error Values written by a localized LibreOffice (`#NOME?`) are read as `Other`.
-- [#405](https://github.com/zen-sol/cellstream/issues/405): a DateTime without a Number Format is shown by LibreOffice in US order; not verified against Excel.
 - [#416](https://github.com/zen-sol/cellstream/issues/416): LibreOffice reads `thin` borders as hairlines, so converting to xlsx it loses dashed, dotted and double.
 - [#433](https://github.com/zen-sol/cellstream/issues/433): Excel reads a negative Duration as `#VALUE!`.
 - [#435](https://github.com/zen-sol/cellstream/issues/435): a Date with a Number Format that is not a date: Excel ignores the format and loses it when saving.
-- [#457](https://github.com/zen-sol/cellstream/issues/457): the text of a `<text:list>` in a cell is dropped.
 - [#531](https://github.com/zen-sol/cellstream/issues/531): a hidden column is written with width `0cm`, which the ODF schema does not allow (Excel does the same).
 
 ### All formats
@@ -163,12 +155,20 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#174](https://github.com/zen-sol/cellstream/issues/174): Formulas citing another Workbook give `formula()` None.
 - [#176](https://github.com/zen-sol/cellstream/issues/176): array Formulas (CSE or dynamic) read as normal Formulas, without their kind and range.
 - [#193](https://github.com/zen-sol/cellstream/issues/193): an accounting underline is read as `Single` or `Double`.
-- [#306](https://github.com/zen-sol/cellstream/issues/306): in the 1900 Date System, serials of day 0 and day 60 stay Number even with a time and a date format.
-- [#529](https://github.com/zen-sol/cellstream/issues/529): a LET or LAMBDA parameter named like a function (`=LET(sum,1,SUM(A1))`): the function wins; not verified against Excel.
-- [#579](https://github.com/zen-sol/cellstream/issues/579): `xlpm.x` in the scope of the parameter `x` is rejected, and `_xlpm.x` used without the prefix reads as `=LET(x,1,x)`; not verified against Excel.
 - [#601](https://github.com/zen-sol/cellstream/issues/601): Sheet names are compared through Unicode uppercase, so `Straße` and `STRASSE` collide; not verified against Excel.
-- [#607](https://github.com/zen-sol/cellstream/issues/607): in xlsx and ods, a part whose UTF-8 name is only in the Info-ZIP Unicode Path extra field is not found.
 - [#631](https://github.com/zen-sol/cellstream/issues/631): in `0;@` and `0;-0;@` the `@` section counts by position (negatives, zero); not verified against Excel.
+
+### By design
+
+- [#214](https://github.com/zen-sol/cellstream/issues/214): in xlsx, a theme color with a positive tint can differ from Excel's by 1 or 2 per channel.
+- [#289](https://github.com/zen-sol/cellstream/issues/289): in xls, Formulas in the BIFF4 Formula record (`0x0406`) are ignored, and their Cells read as Empty.
+- [#306](https://github.com/zen-sol/cellstream/issues/306): in the 1900 Date System, serials of day 0 and day 60 stay Number even with a time and a date format.
+- [#307](https://github.com/zen-sol/cellstream/issues/307): in xlsx, theme colors other than `srgbClr` and `sysClr` are read as absent.
+- [#351](https://github.com/zen-sol/cellstream/issues/351): in ods, the `?` placeholder of a Number Format is written as `#`, and `_x` as a space.
+- [#352](https://github.com/zen-sol/cellstream/issues/352): in ods, hair and dash-dot borders, and justified or distributed alignments, are approximated (`InvalidValue` with `Strict`).
+- [#356](https://github.com/zen-sol/cellstream/issues/356): in ods, Sheet names longer than 31 characters are written, though Excel accepts at most 31.
+- [#457](https://github.com/zen-sol/cellstream/issues/457): in ods, the text of a `<text:list>` in a cell is dropped.
+- [#607](https://github.com/zen-sol/cellstream/issues/607): in xlsx and ods, a part whose UTF-8 name is only in the Info-ZIP Unicode Path extra field is not found.
 
 ## Documentation and contributing
 
