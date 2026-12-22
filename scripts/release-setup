@@ -204,7 +204,7 @@ finish() {
 # is already done.
 #
 #   scripts/release-setup                       the whole setup
-#   scripts/release-setup trusted-publishing    after the 0.1.0 is on crates.io
+#   scripts/release-setup trusted-publishing    after the first version is on crates.io
 
 REPO=zen-sol/cellstream
 BRANCH=ci/24.17-triggers
@@ -220,7 +220,7 @@ trusted_publishing() {
   stage "crates.io: trusted publisher"
   if ! crate_published; then
     warn "cellstream is not on crates.io yet: crates.io accepts a trusted"
-    warn "publisher only for a published crate (RFC 3691). Publish 0.1.0 first:"
+    warn "publisher only for a published crate (RFC 3691). Publish a first version:"
     note "  cargo publish -p cellstream"
     exit 1
   fi
