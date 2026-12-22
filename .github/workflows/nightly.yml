@@ -82,33 +82,8 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the pinned toolchain
-        run: rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # scripts/bench wants php8.3 and php-config8.3; the competitors of
-      # bench/composer.lock want gd and zip.
-      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+      - uses: ./.github/actions/bench
         with:
-          php-version: '8.3'
-          extensions: gd, zip
-          # No Xdebug: the PHP of the benchmarks as in tag.yml.
-          coverage: none
-          tools: composer
-      - name: Measure cellstream
-        run: scripts/bench memory --only='^cellstream '
-      # The report has also the time thresholds, MISSING here: only the
-      # lines of (a) and (b) decide.
-      - name: Report
-        run: |
-          cp bench/results/*-"$(git rev-parse --short HEAD)".jsonl memory.jsonl
-          scripts/bench report memory.jsonl | tee report.txt || true
-          grep -q ' (a) ' report.txt
-          ! grep -E '^(FAIL|MISSING) .* \((a|b)\) ' report.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: memory
-          path: |
-            memory.jsonl
-            report.txt
-          if-no-files-found: ignore
+          runner: memory
+          measures: '^cellstream '
+          thresholds: ' \((a|b)\) '

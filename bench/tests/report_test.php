@@ -18,20 +18,20 @@ const MIB = 1_048_576;
 
 /**
  * The printed lines and the exit status of report.php on $lines, and on the
- * lines of each further file in order.
+ * lines of a $later file, with its --only.
  *
  * @param list<array<string, mixed>> $lines
- * @param list<array<string, mixed>> ...$more
+ * @param list<array<string, mixed>>|null $later
  * @return array{list<string>, int}
  */
-function report(array $lines, array ...$more): array
+function report(array $lines, ?array $later = null, ?string $only = null): array
 {
     $files = [];
-    foreach ([$lines, ...$more] as $fileLines) {
+    foreach ($later === null ? [$lines] : [$lines, $later] as $fileLines) {
         $files[] = $file = tempnam(sys_get_temp_dir(), 'report');
         file_put_contents($file, implode('', array_map(fn($l) => json_encode($l, JSON_THROW_ON_ERROR) . "\n", $fileLines)));
     }
-    $process = proc_open([PHP_BINARY, __DIR__ . '/../report.php', ...$files], [1 => ['pipe', 'w']], $pipes) ?: throw new RuntimeException('cannot start the report');
+    $process = proc_open([PHP_BINARY, __DIR__ . '/../report.php', ...($only === null ? [] : ["--only=$only"]), ...$files], [1 => ['pipe', 'w']], $pipes) ?: throw new RuntimeException('cannot start the report');
     $output = (string) stream_get_contents($pipes[1]);
     $status = proc_close($process);
     array_map('unlink', $files);
@@ -101,5 +101,30 @@ $passed[] = check('all passed', [], array_values(preg_grep('{^PASS }', $output, 
 $passed[] = check('exit when all passed', 0, $status);
 // Per operation: csv 3 (a) + 6 (b) + time, xlsx and ods 5 + 11 + 1 each, xls 6 + 10 + 1.
 $passed[] = check('lines when all passed', 2 * (10 + 17 + 17 + 17), count($output));
+
+// --only chooses the thresholds that decide: the others are printed if they
+// are measured, as informative, and are never missing.
+$times = [];
+foreach (['xlsx', 'ods'] as $format) {
+    foreach (['write', 'read'] as $operation) {
+        $times[] = time_line('cellstream', $format, 'M', $operation, 1);
+        $times[] = time_line('openspout', $format, 'M', $operation, 2);
+    }
+}
+$slowCsv = [time_line('cellstream', 'csv', 'M', 'write', 2), time_line('fgetcsv', 'csv', 'M', 'write', 1)];
+$passed[] = check('only', [[
+    'FAIL csv write time M cellstream ≤ fgetcsv: 2.000 s, 1.000 s (informative)',
+    'PASS xlsx write time M cellstream ≤ openspout: 1.000 s, 2.000 s',
+    'PASS xlsx read time M cellstream ≤ openspout: 1.000 s, 2.000 s',
+    'PASS ods write time M cellstream ≤ openspout: 1.000 s, 2.000 s',
+    'PASS ods read time M cellstream ≤ openspout: 1.000 s, 2.000 s',
+], 0], report([...$slowCsv, ...$times], only: '^(xlsx|ods) .* time '));
+[, $status] = report([...$slowCsv, ...$times], only: '^(csv|xlsx|ods) .* time ');
+$passed[] = check('exit on a chosen failure', 1, $status);
+[$output, $status] = report($times, only: '^(xlsx|ods|xls) .* time ');
+$passed[] = check('chosen and missing', true, in_array('MISSING xls read time L cellstream < phpspreadsheet', $output, true));
+$passed[] = check('exit on a chosen missing', 1, $status);
+[, $status] = report($times, only: 'nothing');
+$passed[] = check('exit when nothing is chosen', 1, $status);
 
 exit(in_array(false, $passed, true) ? 1 : 0);
