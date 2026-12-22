@@ -63,7 +63,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Cache di deduplicazione della SST dei Writer xlsx e xls, contata come la tiene malloc (blocchi, tabella che raddoppia, coi `buckets` di `memory.rs`); l'aggiunta di una stringa con i conteggi `unique` e `total` (`StringCache::add`, la scrittura propria di ogni formato in una chiusura) e l'errore del file temporaneo (`write_failed`); il tetto di 4 MiB di cache e deposito, `MemoryBudget::STRINGS_CAP` in `memory.rs` | `string_cache.rs` |
 | Chiavi in ordine d'inserimento | `insertion_order.rs` |
 
-I file generati (`formula/functions.rs`, `formula/ods_functions.rs`, `number_format/lcids.rs`, `xls/formula/functions.rs`, `ftab.rs`) non si modificano a mano: li scrive `python -I scripts/generate.py`, e `scripts/check` controlla che coincidano con i generatori.
+I file generati (`formula/functions.rs`, `formula/ods_functions.rs`, `number_format/lcids.rs`, `xls/formula/functions.rs`, `ftab.rs`, e `THIRD-PARTY-LICENSES` di `crates/cellstream-php`) non si modificano a mano: li scrive `python -I scripts/generate.py`, e `scripts/check` controlla che coincidano con i generatori.
 
 ## Binding PHP (`crates/cellstream-php/src`)
 

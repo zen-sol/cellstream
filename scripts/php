@@ -102,9 +102,10 @@ if [ "${1:-}" = --here ]; then
 fi
 
 # scripts/php --package TAG: as --here, but the release build without
-# test-hooks, in the zip PIE looks for (§13) under target/package; the zip
-# is then unpacked as it is and loaded with `php -m` and PHPUnit, without
-# the tests of the group test-hooks. The asset of the workflow of the tag.
+# test-hooks, in the zip PIE looks for (§13) under target/package, with the
+# licenses next to the binary; the zip is then unpacked as it is and loaded
+# with `php -m` and PHPUnit, without the tests of the group test-hooks. The
+# asset of the workflow of the tag.
 if [ "${1:-}" = --package ]; then
   tag=${2:?usage: scripts/php --package TAG}
   platform
@@ -139,11 +140,14 @@ if [ "${1:-}" = --package ]; then
   out=$PWD/target/package
   rm -rf "$out" && mkdir -p "$out/staging" "$out/unpacked"
   cp "target/release/$cdylib" "$out/staging/$inner"
+  # PIE installs only the binary on Linux and macOS, and copies the rest to
+  # extras\cellstream\ on Windows.
+  cp LICENSE-MIT LICENSE-APACHE crates/cellstream-php/THIRD-PARTY-LICENSES "$out/staging/"
   if [ -z "$nightly" ]; then
-    (cd "$out/staging" && zip -q "../$name.zip" "$inner")
+    (cd "$out/staging" && zip -q "../$name.zip" ./*)
     unzip -q "$out/$name.zip" -d "$out/unpacked"
   else
-    (cd "$out/staging" && 7z a -tzip -bd "../$name.zip" "$inner" >/dev/null)
+    (cd "$out/staging" && 7z a -tzip -bd "../$name.zip" ./* >/dev/null)
     7z x -bd -o"$(cygpath -w "$out/unpacked")" "$(cygpath -w "$out/$name.zip")" >/dev/null
   fi
   rm -r "$out/staging"

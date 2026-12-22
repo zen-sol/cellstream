@@ -1,11 +1,11 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/cellstream-logo-dark.svg">
-    <img src="assets/cellstream-logo-light.svg" alt="cellstream" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zen-sol/cellstream/main/assets/cellstream-logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/zen-sol/cellstream/main/assets/cellstream-logo-light.svg" alt="cellstream" width="420">
   </picture>
 </h1>
 
-[Italiano](README.it.md)
+[Italiano](https://github.com/zen-sol/cellstream/blob/main/README.it.md)
 
 Streaming read and write of **csv, xls, xlsx and ods** spreadsheets, with low memory that does not grow with the size of the file. A Core in Rust and a native PHP extension.
 
@@ -58,7 +58,7 @@ Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, s
 
 OpenSpout and the csv functions of PHP stream too, and use less memory. In xlsx and xls, files with many distinct strings take up to 4 MiB more to keep or deduplicate them, and the rest goes to a temporary file: that is most of the difference between the two columns of cellstream.
 
-Figures of 20 December 2026, on one machine (Ubuntu 24.04 in WSL2, PHP 8.3.37), with cellstream before 0.1.0, OpenSpout 4.33.0 and PhpSpreadsheet 5.12.0. The [method](docs/spec/v1/11-obiettivi-misurabili.md) (in Italian), the [code](bench/) and the [raw results](bench/results/) are in the repository.
+Figures of 20 December 2026, on one machine (Ubuntu 24.04 in WSL2, PHP 8.3.37), with cellstream before 0.1.0, OpenSpout 4.33.0 and PhpSpreadsheet 5.12.0. The [method](https://github.com/zen-sol/cellstream/blob/main/docs/spec/v1/11-obiettivi-misurabili.md) (in Italian), the [code](https://github.com/zen-sol/cellstream/tree/main/bench/) and the [raw results](https://github.com/zen-sol/cellstream/tree/main/bench/results/) are in the repository.
 
 ## Installation
 
@@ -106,7 +106,7 @@ Rows and columns are 0-based. `finish()` is required: without it the output is d
 
 ## PHP
 
-The PHP extension installs with PIE (see [Installation](#installation)). Its API is described in [§7 of the spec](docs/spec/v1/07-api-php.md) (in Italian).
+The PHP extension installs with PIE (see [Installation](#installation)). Its API is described in [§7 of the spec](https://github.com/zen-sol/cellstream/blob/main/docs/spec/v1/07-api-php.md) (in Italian).
 
 ## Out of scope
 
@@ -181,8 +181,8 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 
 ## Documentation and contributing
 
-The design documents are in Italian: the [specification](docs/spec/v1.md), the [architecture decisions](docs/adr/), the [glossary](GLOSSARY.md) and the [contributing rules](CONTRIBUTING.md). Code, doc comments and commits are in English.
+The design documents are in Italian: the [specification](https://github.com/zen-sol/cellstream/blob/main/docs/spec/v1.md), the [architecture decisions](https://github.com/zen-sol/cellstream/tree/main/docs/adr/), the [glossary](https://github.com/zen-sol/cellstream/blob/main/GLOSSARY.md) and the [contributing rules](https://github.com/zen-sol/cellstream/blob/main/CONTRIBUTING.md). Code, doc comments and commits are in English.
 
 ## License
 
-Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.
+Licensed under either of [Apache License, Version 2.0](https://github.com/zen-sol/cellstream/blob/main/LICENSE-APACHE) or [MIT license](https://github.com/zen-sol/cellstream/blob/main/LICENSE-MIT), at your option.
