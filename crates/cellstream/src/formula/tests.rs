@@ -907,7 +907,8 @@ fn ods_references_to_other_sheets() {
 
 // Spec §9.3: union `~`, intersection `!`, arrays `{1;2|3;4}`, CR LF → LF
 // (Part 4 §5.14); Bool as `TRUE()` and `FALSE()`, since OpenFormula has no
-// logical constant (Part 4 §5.6, user decision 6.5).
+// logical constant (Part 4 §5.6, user decision 6.5), but `TRUE` and `FALSE`
+// in an array.
 #[test]
 fn ods_operators_and_constants() {
     assert_eq!(ods("=SUM((A1,B1:B2))"), "of:=SUM(([.A1]~[.B1:.B2]))");
@@ -916,8 +917,12 @@ fn ods_operators_and_constants() {
     assert_eq!(ods("={1,2;3,4}"), "of:={1;2|3;4}");
     assert_eq!(
         ods("={-1.5,\"a\"\"b\";TRUE,#N/A}"),
-        "of:={-1.5;\"a\"\"b\"|TRUE();#N/A}"
+        "of:={-1.5;\"a\"\"b\"|TRUE;#N/A}"
     );
+    // #615: an array holds only constants (Part 4 §5.13), and Excel drops a
+    // Formula with `{TRUE();1}`.
+    assert_eq!(ods("={TRUE,0;FALSE,1}"), "of:={TRUE;0|FALSE;1}");
+    assert_eq!(from_ods("={TRUE;0|FALSE;1}"), "={TRUE,0;FALSE,1}");
     assert_eq!(ods("=IF(FALSE,TRUE)"), "of:=IF(FALSE();TRUE())");
     assert_eq!(
         ods("=-(1+2)%^2&\"x\"<>#DIV/0!"),

@@ -156,7 +156,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#435](https://github.com/zen-sol/cellstream/issues/435): a Date with a Number Format that is not a date: Excel ignores the format and loses it when saving.
 - [#457](https://github.com/zen-sol/cellstream/issues/457): the text of a `<text:list>` in a cell is dropped.
 - [#531](https://github.com/zen-sol/cellstream/issues/531): a hidden column is written with width `0cm`, which the ODF schema does not allow (Excel does the same).
-- [#615](https://github.com/zen-sol/cellstream/issues/615): booleans in a constant array are written as `TRUE()` and `FALSE()`, which are not constants.
 - [#768](https://github.com/zen-sol/cellstream/issues/768): a quoted name after `$$` with a space (`$$'a b'`) is read as an intersection instead of None.
 
 ### All formats

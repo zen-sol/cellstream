@@ -156,7 +156,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#435](https://github.com/zen-sol/cellstream/issues/435): una Date con un Number Format che non è una data: Excel ignora il formato e lo perde salvando.
 - [#457](https://github.com/zen-sol/cellstream/issues/457): il testo di un `<text:list>` in una cella si scarta.
 - [#531](https://github.com/zen-sol/cellstream/issues/531): una colonna nascosta si scrive con larghezza `0cm`, che lo schema di ODF non ammette (Excel fa lo stesso).
-- [#615](https://github.com/zen-sol/cellstream/issues/615): i booleani di un array costante si scrivono come `TRUE()` e `FALSE()`, che non sono costanti.
 - [#768](https://github.com/zen-sol/cellstream/issues/768): un nome fra apici dopo `$$` con uno spazio (`$$'a b'`) si legge come intersezione invece di None.
 
 ### Tutti i formati

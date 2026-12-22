@@ -91,8 +91,8 @@ impl Dialect {
         }
     }
 
-    /// A constant; in OpenFormula a Bool is the call `TRUE()` or `FALSE()`
-    /// (ODF 1.4 Part 4 §5.6, user decision 6.5).
+    /// A constant; in OpenFormula a Bool outside an array is the call
+    /// `TRUE()` or `FALSE()` (ODF 1.4 Part 4 §5.6, user decision 6.5).
     fn constant(self, out: &mut String, value: &Constant) {
         match value {
             Constant::Number(number) => out.push_str(&number_text(*number)),
@@ -231,7 +231,11 @@ impl Emitter {
                         if c > 0 {
                             out.push(dialect.list_separator());
                         }
-                        dialect.constant(out, value);
+                        // Spec §9.3 (#615): `TRUE` without the parentheses.
+                        match value {
+                            Constant::Bool(_) => Dialect::Canonical.constant(out, value),
+                            _ => dialect.constant(out, value),
+                        }
                     }
                 }
                 out.push('}');
