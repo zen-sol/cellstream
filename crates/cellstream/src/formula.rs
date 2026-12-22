@@ -124,6 +124,7 @@ pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
     Ok(WrittenFormula {
         text: emit::xlsx(&formula),
         sheets: cited_sheets(&formula),
+        has_parameters: has_parameters(&formula),
     })
 }
 
@@ -163,7 +164,17 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
     Ok(WrittenFormula {
         text: emit::ods(&formula),
         sheets: cited_sheets(&formula),
+        has_parameters: has_parameters(&formula),
     })
+}
+
+/// Whether `formula` calls `LET` or `LAMBDA`.
+fn has_parameters(formula: &Formula) -> bool {
+    walk(&formula.expr, &mut |kind| match kind {
+        OperandKind::Call(call) if matches!(call.name.as_str(), "LET" | "LAMBDA") => Err(()),
+        _ => Ok(()),
+    })
+    .is_err()
 }
 
 /// Parses `text`, a Formula in Canonical Formula Syntax, with the checks
@@ -729,6 +740,8 @@ pub(crate) struct WrittenFormula {
     /// The Sheets it cites, possibly repeated, to check at `finish` (spec
     /// §5.2).
     pub(crate) sheets: Vec<String>,
+    /// Whether it calls `LET` or `LAMBDA`, which xlsx declares (spec §9.1).
+    pub(crate) has_parameters: bool,
 }
 
 impl WrittenFormula {

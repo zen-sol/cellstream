@@ -150,6 +150,8 @@ pub struct Writer<W: Write> {
     cells_charge: Charge,
     /// The Sheets that Formulas cite (spec §5.2).
     cited: CitedSheets,
+    /// Whether a Formula written calls `LET` or `LAMBDA` (spec §9.1).
+    calc_features: bool,
     properties: DocumentProperties,
     poisoned: Poison,
     /// Send but not Sync (spec §4.3).
@@ -218,6 +220,7 @@ impl<W: Write> Writer<W> {
             prepared_charge: Charge::default(),
             cells_charge: Charge::default(),
             cited: CitedSheets::default(),
+            calc_features: false,
             properties: options.properties,
             poisoned: Poison::default(),
             _not_sync: PhantomData,
@@ -515,11 +518,14 @@ impl<W: Write> Writer<W> {
         self.cited.add_row(
             (sheet, row),
             cells.iter().map(|(column, _, cell)| match cell {
-                Prepared::Formula(_, sheets, _) => (*column, sheets.as_slice()),
+                Prepared::Formula(_, sheets, ..) => (*column, sheets.as_slice()),
                 _ => (*column, &[][..]),
             }),
             &mut self.budget,
         )?;
+        self.calc_features |= cells
+            .iter()
+            .any(|(_, _, cell)| matches!(cell, Prepared::Formula(_, _, true, _)));
         for &(style, format, data) in new_dates {
             self.styles
                 .add_date_xf(style, format, data, &mut self.budget)?;
@@ -572,7 +578,7 @@ impl<W: Write> Writer<W> {
                 Prepared::Bool(b) => write!(self.row, " t=\"b\"><v>{}</v></c>", u8::from(*b)),
                 // The 8 codes of xlsx need no escape.
                 Prepared::Error(code) => write!(self.row, " t=\"e\"><v>{code}</v></c>"),
-                Prepared::Formula(text, _, result) => {
+                Prepared::Formula(text, _, _, result) => {
                     push_formula(&mut self.row, text, result);
                     Ok(())
                 }
@@ -618,7 +624,7 @@ impl<W: Write> Writer<W> {
         let parts = [
             (
                 package::WORKBOOK,
-                package::workbook(self.sheets.iter().map(String::as_str)),
+                package::workbook(self.sheets.iter().map(String::as_str), self.calc_features),
             ),
             (
                 package::WORKBOOK_RELATIONSHIPS,
@@ -692,11 +698,11 @@ enum Prepared<'a> {
     Bool(bool),
     /// The code of an Error Value.
     Error(&'static str),
-    /// A Formula: the text of `<f>`, the Sheets it cites and the Cached
-    /// Result, whose String
-    /// goes in `<v>` as `t="str"`, never in the Shared Strings Table, and may
-    /// be empty (spec §9.1).
-    Formula(String, Vec<String>, Box<Prepared<'a>>),
+    /// A Formula: the text of `<f>`, the Sheets it cites, whether it calls
+    /// `LET` or `LAMBDA`, and the Cached Result, whose String goes in `<v>`
+    /// as `t="str"`, never in the Shared Strings Table, and may be empty
+    /// (spec §9.1).
+    Formula(String, Vec<String>, bool, Box<Prepared<'a>>),
 }
 
 impl Prepared<'_> {
@@ -704,7 +710,7 @@ impl Prepared<'_> {
     fn bytes(&self) -> usize {
         match self {
             Prepared::Number(text) => text.capacity(),
-            Prepared::Formula(text, sheets, result) => text
+            Prepared::Formula(text, sheets, _, result) => text
                 .capacity()
                 .saturating_add(strings_bytes(sheets))
                 .saturating_add(size_of::<Prepared<'_>>())
@@ -728,7 +734,12 @@ fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
         ref value => prepare_value(value)?,
     };
     Ok((
-        Prepared::Formula(formula.text, formula.sheets, Box::new(result)),
+        Prepared::Formula(
+            formula.text,
+            formula.sheets,
+            formula.has_parameters,
+            Box::new(result),
+        ),
         format,
     ))
 }

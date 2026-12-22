@@ -133,9 +133,17 @@ pub(super) fn push_merge_cell(xml: &mut String, range: CellRange) {
     let _ = write!(xml, "<mergeCell ref=\"{range}\"/>");
 }
 
-/// `xl/workbook.xml`: only `<sheets>` (spec §9.1, minimal package). The
-/// Sheet at index `i` has `sheetId` and relationship `rId` `i + 1`.
-pub(super) fn workbook<'a>(names: impl Iterator<Item = &'a str>) -> String {
+/// The `<extLst>` of a Workbook with a `LET` or a `LAMBDA`, as Excel writes
+/// it ([MS-XLSX] 2.4.82 calcFeatures, 2.6.199 `CT_CalcFeature`; spec §9.1).
+const CALC_FEATURES: &str = "<extLst><ext uri=\"{B58B0392-4F1F-4190-BB64-5DF3571DCE5F}\" \
+     xmlns:xcalcf=\"http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures\">\
+     <xcalcf:calcFeatures><xcalcf:feature name=\"microsoft.com:LET_WF\"/>\
+     <xcalcf:feature name=\"microsoft.com:LAMBDA_WF\"/></xcalcf:calcFeatures></ext></extLst>";
+
+/// `xl/workbook.xml`: only `<sheets>` (spec §9.1, minimal package), and
+/// [`CALC_FEATURES`] with `calc_features`. The Sheet at index `i` has
+/// `sheetId` and relationship `rId` `i + 1`.
+pub(super) fn workbook<'a>(names: impl Iterator<Item = &'a str>, calc_features: bool) -> String {
     let mut xml = format!(
         "{DECLARATION}<workbook xmlns=\"{MAIN_NS}\" xmlns:r=\"{RELATIONSHIPS_NS}\"><sheets>"
     );
@@ -145,7 +153,11 @@ pub(super) fn workbook<'a>(names: impl Iterator<Item = &'a str>) -> String {
         let id = i + 1;
         let _ = write!(xml, "\" sheetId=\"{id}\" r:id=\"rId{id}\"/>");
     }
-    xml.push_str("</sheets></workbook>");
+    xml.push_str("</sheets>");
+    if calc_features {
+        xml.push_str(CALC_FEATURES);
+    }
+    xml.push_str("</workbook>");
     xml
 }
 
@@ -264,7 +276,7 @@ mod tests {
     // [ECMA-376-1] §18.2.19 sheet, §18.2.20 sheets (spec §9.1).
     #[test]
     fn workbook_escapes_sheet_names() {
-        let xml = workbook(["a&b", "c\"d"].into_iter());
+        let xml = workbook(["a&b", "c\"d"].into_iter(), false);
         assert!(
             xml.ends_with(
                 "<sheets><sheet name=\"a&amp;b\" sheetId=\"1\" r:id=\"rId1\"/>\

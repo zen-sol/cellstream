@@ -511,7 +511,7 @@ Gli xlsx si generano con l'esempio della Fase 2 (`cargo run --release --example 
 | `13-formula-64-levels.xlsx`, `13-formula-65-levels.xlsx` | 64 funzioni annidate (1); la copia 65. |
 | `14-formula-255-arguments.xlsx`, `14-formula-256-arguments.xlsx` | SUM con 255 argomenti (32640); la copia 256. |
 | `15-formula-255-character-constant.xlsx`, `15-formula-256-character-constant.xlsx` | Costante di testo da 255 caratteri (LEN = 255); la copia 256. |
-| `16-let-xlpm.xlsx`, `16-let-_xlpm.xlsx` | `LET(x,1,x+1)` = 2, con i parametri `xlpm.x` come scrive [MS-XLSX] 2.2.2 e, nella copia, `_xlpm.x`. Si adotta la forma che Excel apre senza riparazione (§9.1). |
+| `16-let-xlpm.xlsx`, `16-let-_xlpm.xlsx` | `LET(x,1,x+1)` = 2, con i parametri `xlpm.x` come scrive [MS-XLSX] 2.2.2 e, nell'altro, `_xlpm.x`. Dalla #790 cellstream scrive `16-let-_xlpm.xlsx`, e la copia riscritta è `16-let-xlpm.xlsx`. Si adotta la forma che Excel apre senza riparazione (§9.1). |
 
 Ciò che regge oltre il limite di cellstream (le copie) o la forma di `LET` che Excel ripara si riportano in §5.2 e §9.1. Verificati prima con LibreOffice: in `11-formulas.xlsx` tutti i controlli danno `ok` tranne due stranezze note di LibreOffice con l'xlsx: non decodifica `_x005F_` (§16) e legge l'Error Value `#REF!` di una costante e di `=#REF!+1` come `#NOME?` (in xls lo legge giusto). Come in xls, dà 6 invece di `#VALUE!` per `=SUM(TRANSPOSE(data!A1:A3))`. Excel decide.
 
@@ -522,8 +522,17 @@ Infine si risalvano come xlsx con il prefisso `excel-` i file che Excel apre sen
 - foglio *Recalc*: Excel mostra 2, cioè con `calcPr` assente ricalcola all'apertura (spec §5.2, §9.1);
 - 8.192 caratteri e 255 argomenti si aprono puliti; con 8.193 caratteri e 256 argomenti Excel ripara il file ("Record rimossi: Formula dalla parte /xl/worksheets/sheet1.xml") e lascia solo il Cached Result;
 - 65 livelli di funzioni annidate e una costante da 256 caratteri si aprono puliti, con la Formula intera: Excel li accetta in lettura oltre i limiti di cellstream, che restano 64 e 255 ([#152](https://github.com/zen-sol/cellstream/issues/152));
-- `LET` con `xlpm.x` si apre pulito e si mostra come `=LET(x,1,x+1)`; con `_xlpm.x` Excel toglie la Formula. Si resta su `xlpm.` (§9.1).
+- `LET` con `xlpm.x` si apre pulito e si mostra come `=LET(x,1,x+1)`; con `_xlpm.x` Excel toglie la Formula. Vale solo per la build 20527: con la 20625 è il contrario, e cellstream scrive `_xlpm.` (§9.1; [sotto](#let-e-lambda-in-xlsx-790-excel-16020625)).
 - **Ciò che Excel scrive risalvando** (le copie `excel-`): i parametri di `LET` diventano `_xlpm.` (`_xlfn.LET(_xlpm.x,1,_xlpm.x+1)`, lo stesso testo della copia che Excel ripara) e `workbook.xml` dichiara `microsoft.com:LET_WF` in `<xcalcf:calcFeatures>`, che con ogni probabilità rende valido `_xlpm.`. La costante da 256 caratteri diventa `_xlfn._LONGTEXT("…")`, una funzione nascosta fuori dalla tabella di [MS-XLSX] 2.2.3 ([#152](https://github.com/zen-sol/cellstream/issues/152)). Il lettore nasconde `_xlpm.` (spec §5.2).
+
+### `LET` e `LAMBDA` in xlsx (#790, Excel 16.0.20625)
+
+Provato il 2026-12-22 per [#790](https://github.com/zen-sol/cellstream/issues/790) con `Workbooks.Open` via COM e `DisplayAlerts` spento; nessuna fixture nuova.
+
+- Con i parametri `xlpm.x` (`16-let-xlpm.xlsx`) il file **non si apre**, con o senza `calcFeatures`, e senza non lo apre neanche la riparazione (con, non provata); con `_xlpm.x` si apre, con o senza `calcFeatures`. La build 20527 faceva il contrario, su file senza `calcFeatures`: non è più installata, quindi non si sa se con le `calcFeatures` aprisse `_xlpm.`.
+- Excel salva `microsoft.com:LET_WF` e `microsoft.com:LAMBDA_WF` fra le `calcFeatures` di `workbook.xml`; cellstream dichiara solo queste due, quando il Workbook ha una `LET` o una `LAMBDA`.
+- Un file di cellstream con `_xlpm.` e `calcFeatures`, e il Cached Result sbagliato (99) in ogni Cell, si apre senza riparazione e si ricalcola: `=LET(x,2,y,x+1,y*x)` 6, `=LET(area,LAMBDA(x,y,x*y),area(3,4))` 12, `=SUM(MAP({1,2,3},LAMBDA(a,a*2)))` 12, `=REDUCE(0,{1,2,3},LAMBDA(acc,v,acc+v))` 6, `=LET(sum,1,SUM(2,3)+sum)` 6, `=1+1` 2.
+- Senza `cm` Excel mostra l'`@` dell'intersezione implicita dove una matrice sarebbe possibile (`=@LET(area,LAMBDA(x,y,@x*@y),area(3,4))`), con lo stesso valore.
 
 ### Fase 4: `rich-errors` e `theme-colors` (Excel 16.0.20625)
 

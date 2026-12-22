@@ -119,6 +119,41 @@ fn workbook_lists_the_sheets_with_their_relationships() {
     assert!(types.contains("/xl/worksheets/sheet2.xml"), "{types}");
 }
 
+// Spec §9.1 (#790), [MS-XLSX] 2.4.82 calcFeatures: declared as Excel does,
+// after `<sheets>`, only with a call of LET or LAMBDA in a row written.
+#[test]
+fn a_let_or_a_lambda_declares_its_calc_features() {
+    const FEATURES: &str = "</sheets><extLst><ext uri=\"{B58B0392-4F1F-4190-BB64-5DF3571DCE5F}\" \
+         xmlns:xcalcf=\"http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures\">\
+         <xcalcf:calcFeatures><xcalcf:feature name=\"microsoft.com:LET_WF\"/>\
+         <xcalcf:feature name=\"microsoft.com:LAMBDA_WF\"/></xcalcf:calcFeatures></ext></extLst>\
+         </workbook>";
+    let workbook = |formulas: &[&str]| {
+        let mut writer = writer();
+        writer.start_sheet("Data", &[]).unwrap();
+        for (row, formula) in (0..).zip(formulas) {
+            let cell = CellInput::new(1.0).with_formula(formula);
+            writer.add_row(row, [(0, cell)], None).unwrap();
+        }
+        // A row refused whole writes no LET.
+        let refused = [
+            (0, CellInput::new(1.0).with_formula("=LET(x,1,x)")),
+            (1, CellInput::new(1.0).with_formula("=1+")),
+        ];
+        writer.add_row(9, refused, None).unwrap_err();
+        part(&writer.finish().unwrap(), "xl/workbook.xml")
+    };
+    for formulas in [
+        &["=LET(x,1,x+1)", "=A1"][..],
+        &["=SUM(1,-(MAP(A1:A2,LAMBDA(x,x+1))))"],
+    ] {
+        let xml = workbook(formulas);
+        assert!(xml.ends_with(FEATURES), "{formulas:?}: {xml}");
+    }
+    let xml = workbook(&["=SUM(A1)", "=\"_xlfn.LET(\"", "=let+1"]);
+    assert!(xml.ends_with("</sheets></workbook>"), "{xml}");
+}
+
 #[test]
 fn output_is_deterministic() {
     let write = || {

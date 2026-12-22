@@ -33,7 +33,7 @@ Il testo di calcolo associato facoltativamente a una Cell (per esempio `=SUM(A1:
 _Avoid_: espressione, funzione
 
 **Canonical Formula Syntax**:
-L'unica sintassi in cui cellstream legge e scrive le Formule, qualunque sia il File Format: quella di Excel con `=` iniziale, nomi di funzione in inglese, `,` fra gli argomenti, `.` decimale e riferimenti A1. È la Formula come la mostra Excel nella barra della formula, senza i prefissi e le forme di servizio che il File Format aggiunge (`_xlfn.`, `xlpm.` di un parametro di `LET` e `LAMBDA` nel suo ambito, `_xlfn.SINGLE` e `_xlfn.ANCHORARRAY`, che si mostrano `@` e `#`).
+L'unica sintassi in cui cellstream legge e scrive le Formule, qualunque sia il File Format: quella di Excel con `=` iniziale, nomi di funzione in inglese, `,` fra gli argomenti, `.` decimale e riferimenti A1. È la Formula come la mostra Excel nella barra della formula, senza i prefissi e le forme di servizio che il File Format aggiunge (`_xlfn.`, `_xlpm.` di un parametro di `LET` e `LAMBDA` nel suo ambito, `_xlfn.SINGLE` e `_xlfn.ANCHORARRAY`, che si mostrano `@` e `#`).
 _Avoid_: sintassi nativa, sintassi Excel, formula localizzata
 
 **Cached Result**:
