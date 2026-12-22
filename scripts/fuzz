@@ -30,9 +30,12 @@ fi
 
 # In fuzz/, so that rustup takes the nightly of its rust-toolchain.toml.
 cd fuzz
+# The cargo-fuzz of the CI is a musl binary and builds for its own target by
+# default, where ASan does not link.
+host=$(rustc -vV | sed -n 's/^host: //p')
 case "${1:-}" in
 build)
-  cargo fuzz build
+  cargo fuzz build --target "$host"
   ;;
 run)
   target=${2:?usage: scripts/fuzz run TARGET [ARG...]}
@@ -59,7 +62,7 @@ run)
   esac
   # The minimal files of the crashes found, replayed by every run.
   [ ! -d "regressions/$target" ] || cp -t "seeds/$target" "regressions/$target"/*
-  cargo fuzz run "$target" "corpus/$target" "seeds/$target" -- -timeout=10 "$@"
+  cargo fuzz run --target "$host" "$target" "corpus/$target" "seeds/$target" -- -timeout=10 "$@"
   ;;
 *)
   echo "usage: scripts/fuzz build | scripts/fuzz run TARGET [ARG...]" >&2
