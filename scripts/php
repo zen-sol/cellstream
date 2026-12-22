@@ -21,43 +21,83 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# scripts/php --here: with the php, php-config and composer on PATH, on
-# Linux (glibc or musl), macOS or Windows: build, `php -m` with the extension
-# and PHPUnit, nothing else; a build of .github/workflows/build.yml. On
-# Windows with the nightly of rust-toolchain-windows and rust-lld (see
-# --windows); bindgen finds libclang on its own or in LIBCLANG_PATH.
-if [ "${1:-}" = --here ]; then
+# Sets $cdylib, the file name of the extension cargo builds, and $nightly, the
+# toolchain argument of cargo: empty but on Windows, where rust-lld links too,
+# because PHP refuses an extension linked by a newer MSVC than its own (the
+# 14.44 of VS 2022 against the 14.29 of PHP 8.3, vs16): rust-lld writes 14.0.
+platform() {
   # Not an array: the bash 3.2 of macOS fails on an empty one under set -u.
   nightly=
   case $(uname -s) in
-  Linux) file=libcellstream_php.so ;;
-  Darwin) file=libcellstream_php.dylib ;;
+  Linux) cdylib=libcellstream_php.so ;;
+  Darwin) cdylib=libcellstream_php.dylib ;;
   *)
-    file=cellstream_php.dll
+    cdylib=cellstream_php.dll
     nightly=+$(tr -d '\r' <rust-toolchain-windows)
     export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld
     ;;
   esac
+}
+
+# native PATH: the path as cargo and PHP want it, a Windows one on Windows.
+# After platform.
+native() {
+  if [ -n "$nightly" ]; then cygpath -w "$1"; else printf '%s\n' "$1"; fi
+}
+
+# Exports the php and php-config on PATH as PHP and PHP_CONFIG, which the build
+# script of ext-php-rs reads. After platform.
+php_on_path() {
   PHP=$(command -v php)
-  [ -z "$nightly" ] || PHP=$(cygpath -w "$PHP")
+  PHP=$(native "$PHP")
   export PHP
   # Windows has no php-config: ext-php-rs asks php.exe.
   if command -v php-config >/dev/null; then
     PHP_CONFIG=$(command -v php-config)
     export PHP_CONFIG
   fi
-  cargo ${nightly:+"$nightly"} build -q -p cellstream-php --features test-hooks --locked
-  extension=$PWD/target/debug/$file
-  [ -z "$nightly" ] || extension=$(cygpath -w "$extension")
-  if ! php -n -d extension="$extension" -m | tr -d '\r' | grep -qx cellstream; then
-    echo "error: $(php -r 'echo PHP_VERSION, PHP_ZTS ? " ZTS" : " NTS";') does not load the extension cellstream" >&2
+}
+
+# check_loads PHP EXTENSION ERROR: stops with ERROR unless PHP, without its
+# ini, loads EXTENSION.
+check_loads() {
+  if ! "$1" -n -d extension="$2" -m | tr -d '\r' | grep -qx cellstream; then
+    echo "error: $3" >&2
     exit 1
   fi
-  echo "ok   php -m"
+}
+
+# composer_install COMPOSER...: goes to the directory of the Binding and
+# installs the tools of its dev composer.json with that command.
+composer_install() {
   cd crates/cellstream-php
-  composer install -q --no-interaction --no-progress
-  export CELLSTREAM_EXTENSION=$extension
-  php -d extension="$extension" vendor/bin/phpunit
+  "$@" install -q --no-interaction --no-progress
+}
+
+# phpunit PHP EXTENSION [ARG...]: PHPUnit, after composer_install.
+phpunit() {
+  local php=$1
+  # Also for the tests that start a PHP of their own (StreamTest).
+  export CELLSTREAM_EXTENSION=$2
+  shift 2
+  "$php" -d extension="$CELLSTREAM_EXTENSION" vendor/bin/phpunit "$@"
+}
+
+# scripts/php --here: with the php, php-config and composer on PATH, on
+# Linux (glibc or musl), macOS or Windows: build, `php -m` with the extension
+# and PHPUnit, nothing else; a build of .github/workflows/build.yml. On
+# Windows with the nightly of rust-toolchain-windows and rust-lld (see
+# platform); bindgen finds libclang on its own or in LIBCLANG_PATH.
+if [ "${1:-}" = --here ]; then
+  platform
+  php_on_path
+  cargo ${nightly:+"$nightly"} build -q -p cellstream-php --features test-hooks --locked
+  extension=$(native "$PWD/target/debug/$cdylib")
+  check_loads php "$extension" \
+    "$(php -r 'echo PHP_VERSION, PHP_ZTS ? " ZTS" : " NTS";') does not load the extension cellstream"
+  echo "ok   php -m"
+  composer_install composer
+  phpunit php "$extension"
   exit 0
 fi
 
@@ -67,14 +107,14 @@ fi
 # the tests of the group test-hooks. The asset of the workflow of the tag.
 if [ "${1:-}" = --package ]; then
   tag=${2:?usage: scripts/php --package TAG}
-  nightly=
+  platform
+  php_on_path
   version=$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')
   zts=$(php -r 'echo PHP_ZTS ? "zts" : "nts";')
   arch=$(uname -m)
   [ "$arch" != aarch64 ] || arch=arm64
   case $(uname -s) in
   Linux)
-    file=libcellstream_php.so
     # The ldd of musl names itself and exits 1.
     case $(ldd --version 2>&1 || true) in
     *musl*) libc=musl ;;
@@ -84,14 +124,10 @@ if [ "${1:-}" = --package ]; then
     inner=cellstream.so
     ;;
   Darwin)
-    file=libcellstream_php.dylib
     name=php_cellstream-${tag}_php$version-arm64-darwin-bsdlibc-$zts
     inner=cellstream.so
     ;;
   *)
-    file=cellstream_php.dll
-    nightly=+$(tr -d '\r' <rust-toolchain-windows)
-    export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld
     # The compiler of the PHP builds of windows.php.net.
     [ "$version" = 8.3 ] && vs=vs16 || vs=vs17
     name=php_cellstream-$tag-$version-${zts/zts/ts}-$vs-x86_64
@@ -99,17 +135,10 @@ if [ "${1:-}" = --package ]; then
     inner=$name.dll
     ;;
   esac
-  PHP=$(command -v php)
-  [ -z "$nightly" ] || PHP=$(cygpath -w "$PHP")
-  export PHP
-  if command -v php-config >/dev/null; then
-    PHP_CONFIG=$(command -v php-config)
-    export PHP_CONFIG
-  fi
   cargo ${nightly:+"$nightly"} build -q --release -p cellstream-php --locked
   out=$PWD/target/package
   rm -rf "$out" && mkdir -p "$out/staging" "$out/unpacked"
-  cp "target/release/$file" "$out/staging/$inner"
+  cp "target/release/$cdylib" "$out/staging/$inner"
   if [ -z "$nightly" ]; then
     (cd "$out/staging" && zip -q "../$name.zip" "$inner")
     unzip -q "$out/$name.zip" -d "$out/unpacked"
@@ -118,17 +147,11 @@ if [ "${1:-}" = --package ]; then
     7z x -bd -o"$(cygpath -w "$out/unpacked")" "$(cygpath -w "$out/$name.zip")" >/dev/null
   fi
   rm -r "$out/staging"
-  extension=$out/unpacked/$inner
-  [ -z "$nightly" ] || extension=$(cygpath -w "$extension")
-  if ! php -n -d extension="$extension" -m | tr -d '\r' | grep -qx cellstream; then
-    echo "error: $version $zts does not load $name.zip" >&2
-    exit 1
-  fi
+  extension=$(native "$out/unpacked/$inner")
+  check_loads php "$extension" "$version $zts does not load $name.zip"
   echo "ok   php -m $name.zip"
-  cd crates/cellstream-php
-  composer install -q --no-interaction --no-progress
-  export CELLSTREAM_EXTENSION=$extension
-  php -d extension="$extension" vendor/bin/phpunit --exclude-group test-hooks
+  composer_install composer
+  phpunit php "$extension" --exclude-group test-hooks
   rm -r "$out/unpacked"
   exit 0
 fi
@@ -138,15 +161,12 @@ fi
 # build, `php -m` with the extension and PHPUnit (the php-windows step of
 # scripts/check); the stub, PHPStan and PER-CS stay in WSL.
 if [ "${1:-}" = --windows ]; then
+  platform
   root=$(cygpath "$LOCALAPPDATA")/cellstream/php
-  nightly=+$(tr -d '\r' <rust-toolchain-windows)
   # The libclang of bindgen, from the LLVM of windows-php.ps1.
   llvm=$(cygpath "$LOCALAPPDATA")/cellstream/llvm/bin
   LIBCLANG_PATH=$(cygpath -w "$llvm")
   export LIBCLANG_PATH
-  # PHP refuses an extension linked by a newer MSVC than its own (the 14.44
-  # of VS 2022 against the 14.29 of PHP 8.3, vs16): rust-lld writes 14.0.
-  export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld
   for version in 8.3 8.5; do
     dir=$root/$version
     if [ ! -x "$dir/php.exe" ] || [ ! -d "$dir/devel/lib" ] || [ ! -f "$llvm/libclang.dll" ]; then
@@ -161,20 +181,13 @@ if [ "${1:-}" = --windows ]; then
     export CARGO_TARGET_DIR=target/windows-php$version
     cargo "$nightly" clippy -q -p cellstream-php --all-targets --all-features --locked -- -D warnings
     cargo "$nightly" build -q -p cellstream-php --features test-hooks --locked
-    extension=$(cygpath -w "$PWD/$CARGO_TARGET_DIR/debug/cellstream_php.dll")
-    if ! "$dir/php.exe" -n -d extension="$extension" -m | tr -d '\r' | grep -qx cellstream; then
-      echo "error: PHP $version does not load the extension cellstream" >&2
-      exit 1
-    fi
+    check_loads "$dir/php.exe" "$(native "$PWD/$CARGO_TARGET_DIR/debug/$cdylib")" \
+      "PHP $version does not load the extension cellstream"
     echo "ok   php-windows $version"
   done
-  cd crates/cellstream-php
-  "$root/8.3/php.exe" "$root/composer.phar" install -q --no-interaction --no-progress
+  composer_install "$root/8.3/php.exe" "$root/composer.phar"
   for version in 8.3 8.5; do
-    # Also for the tests that start a PHP of their own (StreamTest).
-    CELLSTREAM_EXTENSION=$(cygpath -w "$OLDPWD/target/windows-php$version/debug/cellstream_php.dll")
-    export CELLSTREAM_EXTENSION
-    "$root/$version/php.exe" -d extension="$CELLSTREAM_EXTENSION" vendor/bin/phpunit
+    phpunit "$root/$version/php.exe" "$(native "$OLDPWD/target/windows-php$version/debug/$cdylib")"
     echo "ok   phpunit-windows $version"
   done
   exit 0
@@ -195,11 +208,8 @@ for version in 8.3 8.5; do
   # The PHPUnit tests need the hooks of test-hooks (§7.3); the stub check
   # leaves out the namespace CellStream\Internal they live in.
   cargo build -q -p cellstream-php --features test-hooks --locked
-  if ! "$PHP" -n -d extension="$PWD/$CARGO_TARGET_DIR/debug/libcellstream_php.so" \
-    -r 'exit(extension_loaded("cellstream") ? 0 : 1);'; then
-    echo "error: PHP $version does not load the extension cellstream" >&2
-    exit 1
-  fi
+  check_loads "$PHP" "$PWD/$CARGO_TARGET_DIR/debug/libcellstream_php.so" \
+    "PHP $version does not load the extension cellstream"
   echo "ok   php $version"
 done
 
@@ -222,12 +232,9 @@ echo "ok   stub"
 # for the oldest PHP; PHPUnit runs on each version, with the system ini for the
 # extensions it needs (dom, mbstring, xml). The progress bar of the composer
 # of Ubuntu needs intl, which PHP 8.3 lacks.
-cd crates/cellstream-php
-php8.3 "$(command -v composer)" install -q --no-interaction --no-progress
+composer_install php8.3 "$(command -v composer)"
 for version in 8.3 8.5; do
-  # Also for the tests that start a PHP of their own (StreamTest).
-  export CELLSTREAM_EXTENSION=$OLDPWD/target/php$version/debug/libcellstream_php.so
-  "php$version" -d extension="$CELLSTREAM_EXTENSION" vendor/bin/phpunit
+  phpunit "php$version" "$OLDPWD/target/php$version/debug/libcellstream_php.so"
   echo "ok   phpunit $version"
 done
 php8.3 vendor/bin/phpstan analyse --no-progress -q
