@@ -264,8 +264,10 @@ impl Translator<'_> {
         self.rest = rest;
         if self.rest.starts_with('\'') {
             let end = quoted_end(self.rest, '\'')?;
-            let name = self.rest.get(1..end - 1)?.replace("''", "'");
-            self.out.push_str(&name);
+            let name = self.rest.get(1..end - 1)?;
+            // Bare, any other text would read as something else (`a b` as an
+            // intersection, `A1` as a cell).
+            super::is_name(name).then(|| self.out.push_str(name))?;
             self.skip(end);
         } else {
             let end = identifier_end(self.rest);

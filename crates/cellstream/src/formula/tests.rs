@@ -1354,6 +1354,20 @@ fn from_ods_names() {
     assert_eq!(from_ods("='My Sheet'.Local"), "='My Sheet'!Local");
 }
 
+// Spec §9.3 (user decision, 10.1d, #768): a text between apostrophes that is
+// no name of the Canonical Formula Syntax is not read as something else; the
+// names cellstream writes that way come back.
+#[test]
+fn from_ods_quoted_names_that_are_no_name() {
+    for text in ["a b", "a-b", "A1", "R1C1", "true", "FALSE", "1", "a''b", ""] {
+        assert_eq!(super::from_ods(&format!("=$$'{text}'")), None, "{text}");
+        assert_eq!(super::from_ods(&format!("='S'.$$'{text}'")), None, "{text}");
+    }
+    for text in ["=_x.y?", "=\\back", "=Rate.2", "=ABCD1", "='It''s'!a.b"] {
+        assert_eq!(from_ods(ods(text).strip_prefix("of:").unwrap()), text);
+    }
+}
+
 // Spec §9.3, Part 4 §5.12: an error constant ends where its grammar does,
 // after one letter or a digit and `!` or `?` past its `/`, so an operator
 // and a Number can follow it (found by the round trip, 6.21).
