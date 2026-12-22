@@ -74,7 +74,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src" -w /src -e TAG \
             "php:${{ matrix.php }}-${{ matrix.ts == 'zts' && 'zts' || 'cli' }}-alpine" sh -euc '
-              apk add -q --no-cache bash clang-dev curl git musl-dev rustup unzip zip
+              apk add -q --no-cache bash clang-dev curl gcc git musl-dev rustup unzip zip
               rustup-init -q -y --profile minimal --default-toolchain none
               export PATH=$HOME/.cargo/bin:$PATH
               rustup toolchain install
