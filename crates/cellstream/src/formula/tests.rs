@@ -483,6 +483,10 @@ fn expression_text() -> impl Strategy<Value = String> {
             ),
             operand(
                 prop::collection::vec(inner.clone(), 1..3)
+                    .prop_map(|args| format!("my_udf({})(1)", args.join(",")))
+            ),
+            operand(
+                prop::collection::vec(inner.clone(), 1..3)
                     .prop_map(|args| format!("my_udf({})", args.join(",")))
             ),
             operand(
@@ -1461,6 +1465,17 @@ fn xlsx_immediate_calls() {
              _xlpm.f(1)(2)+(_xlpm.F(1))(2))",
         ),
         ("=LAMBDA(f,f(1)(2))", "_xlfn.LAMBDA(_xlpm.f,_xlpm.f(1)(2))"),
+        // A call of a name that is no known function (#793), also out of the
+        // scope of a parameter `f`.
+        ("=f(1)(2)", "f(1)(2)"),
+        ("=myUdf(1)(1)()", "myUdf(1)(1)()"),
+        ("=(myUdf(1))(1)#", "_xlfn.ANCHORARRAY((myUdf(1))(1))"),
+        ("=_xlfn.MYFUNCTION(1)(1)", "_xlfn.MYFUNCTION(1)(1)"),
+        (
+            "=LET(f,LAMBDA(x,x),1)+f(1)(1)",
+            "_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.x,_xlpm.x),1)+f(1)(1)",
+        ),
+        ("=LET(f,f(1)(1),1)", "_xlfn.LET(_xlpm.f,f(1)(1),1)"),
         // Whatever the grammar takes as a reference.
         (
             "=IF(TRUE,LAMBDA(x,x),1)(1)",
@@ -1507,8 +1522,7 @@ fn xlsx_immediate_calls() {
     }
 }
 
-// Spec §5.2 (#203): what Excel does not call, and a space before the `(`; a
-// name that is no parameter stays out too.
+// Spec §5.2 (#203): what Excel does not call, and a space before the `(`.
 #[test]
 fn what_cannot_be_called_at_once() {
     for text in [
@@ -1524,10 +1538,13 @@ fn what_cannot_be_called_at_once() {
         "=LAMBDA(x,x) (1)",
         "=LAMBDA(x,x)(1) (1)",
         "=Data!SUM(1)",
-        "=myUdf(1)(1)",
-        // Out of the scope of `f`, or a known function (#529).
-        "=LET(f,LAMBDA(x,x),1)+f(1)(1)",
-        "=LET(f,f(1)(1),1)",
+        "=myUdf(1) (1)",
+        "=xlookup(1,A:A,B:B)(1)",
+        // `@` and a text constant, which these calls read as.
+        "=_xlfn.SINGLE(A1)(1)",
+        "=(_xlfn.single(A1))(1)",
+        "=_xlfn._LONGTEXT(\"a\")(1)",
+        // A known function, not the parameter (#529).
         "=LET(sum,LAMBDA(x,x),sum(1)(1))",
         "=LAMBDA(x,x)(1",
     ] {
@@ -1580,6 +1597,7 @@ fn ods_has_no_immediate_calls() {
         "=LET(f,LAMBDA(x,LAMBDA(y,x)),f(1)(2))",
         "=B1(1)",
         "=SUM(INDEX(A1:A2,1)(1))",
+        "=myUdf(1)(1)",
     ] {
         assert_eq!(
             super::ods_text(text).map(|_| ()).map_err(|e| e.kind()),
@@ -1598,6 +1616,8 @@ fn ods_has_no_immediate_calls() {
         "=$$x(1)",
         "='Data'.g(1)",
         "='Data'.$$'g'(1)",
+        "=myUdf(1)(1)",
+        "=foo1(1)(1)",
     ] {
         assert_eq!(super::from_ods(text), None, "{text}");
     }
