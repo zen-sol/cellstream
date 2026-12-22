@@ -1,4 +1,4 @@
-"""Fail when the same constant is defined in two files.
+"""Fail when the same constant is defined in two files, or a pin differs.
 
 Usage: python -I scripts/duplicate_consts.py
 
@@ -8,6 +8,9 @@ review found MAX_ROW in 5 places and the ODF namespaces in 3 (R3). The
 constant goes in one module and the others use it. A pair that only looks
 the same (two estimates of different structures that happen to agree) goes
 in ALLOWED, with the reason.
+
+The versions of PINS are written in two files that cannot share them: they
+must be equal.
 """
 import re
 import sys
@@ -28,6 +31,34 @@ ALLOWED = {
     "NULLABLE", "TYPE",
 }
 
+# What is pinned in two files: where, and the pattern that finds it there.
+PINS = {
+    "nightly": {
+        "rust-toolchain-windows": r"\A(\S+)\s*\Z",
+        "fuzz/rust-toolchain.toml": r'(?m)^channel = "([^"]+)"',
+    },
+    "Composer version": {
+        ".github/workflows/build.yml": r"getcomposer\.org/download/([\d.]+)/composer\.phar",
+        "scripts/windows-php.ps1": r"\$composer = @\{[^}]*\bVersion\s*=\s*'([^']+)'",
+    },
+    "Composer SHA256": {
+        ".github/workflows/build.yml": r"\b([0-9a-f]{64})  /usr/local/bin/composer\b",
+        "scripts/windows-php.ps1": r"\$composer = @\{[^}]*\bSha\s*=\s*'([^']+)'",
+    },
+}
+
+
+def different_pins(read):
+    """A message for each of PINS that is not equal in its files, or not found
+    in one; `read` gives the text of a path of the repo."""
+    messages = []
+    for what, places in PINS.items():
+        found = {path: re.search(pattern, read(path)) for path, pattern in places.items()}
+        if None in found.values() or len({match.group(1) for match in found.values()}) > 1:
+            where = (f"{m.group(1)} in {path}" if m else f"not found in {path}" for path, m in found.items())
+            messages.append(f"{what}: {', '.join(where)}")
+    return messages
+
 
 def main():
     found = defaultdict(set)
@@ -41,8 +72,13 @@ def main():
     copies = sorted((key, paths) for key, paths in found.items() if len(paths) > 1)
     for (name, value), paths in copies:
         print(f"{name} = {value}: {', '.join(sorted(paths))}")
+    pins = different_pins(lambda path: (REPO / path).read_text(encoding="utf-8"))
+    for message in pins:
+        print(message)
     if copies:
         sys.exit("the same constant in several files: keep one and use it")
+    if pins:
+        sys.exit("a version pinned in two files differs: move both")
 
 
 if __name__ == "__main__":

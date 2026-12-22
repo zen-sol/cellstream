@@ -2,7 +2,8 @@
 # The checks of the PRs (the Linux job of .github/workflows/ci.yml runs this
 # script), the docs, the hook's cases, the generated files
 # (scripts/generate.py), the
-# constants copied in several files (scripts/duplicate_consts.py), the ods
+# constants copied in several files and the versions pinned in two
+# (scripts/duplicate_consts.py), the ods
 # written against the ODF schema (scripts/validate_ods.py), the
 # PHP Binding (scripts/php, in WSL, and on Windows also scripts/php
 # --windows), bench/ (scripts/bench, in WSL) and
@@ -113,6 +114,7 @@ step hooks-bench bash .claude/hooks/bench-vendor.test.sh
 py=$(command -v python || command -v python3)
 step generated "$py" -I scripts/generate.py --check
 step consts "$py" -I scripts/duplicate_consts.py
+step consts-test "$py" -I scripts/duplicate_consts_test.py
 step tick "$py" -I scripts/tick_test.py
 step ralph "$py" -I scripts/ralph_test.py
 step status "$py" -I scripts/status_test.py
