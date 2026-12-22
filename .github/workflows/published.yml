@@ -91,8 +91,12 @@ jobs:
         ts: [nts, zts]
     steps:
       - name: pie install in php:${{ matrix.php }}-${{ matrix.ts == 'zts' && 'zts' || 'cli' }}-alpine
+        env:
+          # PIE reads this one, not GITHUB_TOKEN; without it, the rate limit
+          # of the API of GitHub is the one of the shared IP of the runner.
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
         run: |
-          docker run --rm -e TAG -e PIE_VERSION -e PIE_SHA256 \
+          docker run --rm -e TAG -e PIE_VERSION -e PIE_SHA256 -e COMPOSER_AUTH \
             "php:${{ matrix.php }}-${{ matrix.ts == 'zts' && 'zts' || 'cli' }}-alpine" sh -euc '
               apk add -q --no-cache curl unzip
               curl -fsSLo /usr/local/bin/pie "https://github.com/php/pie/releases/download/$PIE_VERSION/pie.phar"
