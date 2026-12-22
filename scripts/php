@@ -25,11 +25,32 @@ cd "$(dirname "$0")/.."
 # toolchain argument of cargo: empty but on Windows, where rust-lld links too,
 # because PHP refuses an extension linked by a newer MSVC than its own (the
 # 14.44 of VS 2022 against the 14.29 of PHP 8.3, vs16): rust-lld writes 14.0.
+# On Linux also $libc, glibc or musl.
 platform() {
   # Not an array: the bash 3.2 of macOS fails on an empty one under set -u.
   nightly=
   case $(uname -s) in
-  Linux) cdylib=libcellstream_php.so ;;
+  Linux)
+    cdylib=libcellstream_php.so
+    # The ldd of musl names itself and exits 1.
+    case $(ldd --version 2>&1 || true) in
+    *musl*)
+      libc=musl
+      # The php:*-alpine images on arm64 have no libgcc_s.so.1, which the std
+      # of Rust links by name: this linker script, found first, gives it the
+      # static libgcc instead (#757 24.20a).
+      mkdir -p target/static-libgcc
+      echo 'INPUT(-lgcc_eh -lgcc)' >target/static-libgcc/libgcc_s.so
+      # Joined with the rustflags of .cargo/config.toml; RUSTFLAGS would
+      # replace them, and gcc searches LIBRARY_PATH after its own directories.
+      case $(uname -m) in
+      aarch64) export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-L native=$PWD/target/static-libgcc" ;;
+      *) export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-L native=$PWD/target/static-libgcc" ;;
+      esac
+      ;;
+    *) libc=glibc ;;
+    esac
+    ;;
   Darwin) cdylib=libcellstream_php.dylib ;;
   *)
     cdylib=cellstream_php.dll
@@ -116,11 +137,6 @@ if [ "${1:-}" = --package ]; then
   [ "$arch" != aarch64 ] || arch=arm64
   case $(uname -s) in
   Linux)
-    # The ldd of musl names itself and exits 1.
-    case $(ldd --version 2>&1 || true) in
-    *musl*) libc=musl ;;
-    *) libc=glibc ;;
-    esac
     name=php_cellstream-${tag}_php$version-$arch-linux-$libc-$zts
     inner=cellstream.so
     ;;
