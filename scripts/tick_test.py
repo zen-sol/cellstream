@@ -4,7 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tick import box_pattern, cited_issues, commit_link, done_mark  # noqa: E402
+from tick import box_lines, box_pattern, cited_issues, commit_link, done_mark  # noqa: E402
 
 BODY = """- [x] **7.15 Verifica di #460**
 - [ ] **7.16 Fine fase**: check --linux e code review
@@ -31,6 +31,9 @@ GROUP = """- [ ] **10.1 Formule** (#615, #792 10.1)
 
 - [ ] **10.2 Date** (#435)
 """
+PARAGRAPHS = "- [ ] **1.1 A**\n\n  Una decisione\n\n- [ ] **1.2 B**\n"
+assert box_lines(PARAGRAPHS, box_pattern("1.1").search(PARAGRAPHS))[1:] == ["  Una decisione"]
+assert len(box_lines(GROUP, box_pattern("10.1").search(GROUP))) == 2
 assert cited_issues(GROUP, box_pattern("10.1").search(GROUP), "792") == ["366", "615"]
 assert cited_issues(GROUP, box_pattern("10.2").search(GROUP), "792") == ["435"]
 print("ok")

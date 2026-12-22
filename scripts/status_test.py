@@ -1,10 +1,10 @@
-"""Checks which comments `scripts/status.py ISSUE --handoff TITLE` prints."""
+"""Checks what scripts/status.py prints of the comments, the boxes and the queue."""
 
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from status import group, handoffs, waiting  # noqa: E402
+from status import group, handoffs, open_boxes, waiting  # noqa: E402
 
 COMMENTS = [
     {"body": "**8.17h rivista**\n\nR59-R65", "createdAt": "1"},
@@ -42,4 +42,17 @@ assert not group("gruppo/8.17h", BODY)  # every box of the group is ticked
 assert not group("gruppo/8.1", BODY)
 assert not group("gruppo/8.18-r11", BODY)  # a side branch
 assert not group("8.18", BODY)
+LONG = """- [ ] **24.19 Correzioni**
+  - [x] **24.19 R4** fatta
+  - [ ] **24.19 R5** due parole
+  - [ ] **24.19 R6** più di venti caratteri
+- [ ] **24.21a CI**
+  Decisione dell'utente
+"""
+assert open_boxes(LONG, 30) == [
+    "- [ ] **24.19 Correzioni**",
+    "- [ ] **24.19 R5** due parole",
+    '- [ ] **24.19 R6** più di vent [… cut: --box "24.19 R6"]',
+    '- [ ] **24.21a CI** [… cut: --box "24.21a"]',
+]
 print("ok")
