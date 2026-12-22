@@ -135,7 +135,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#273](https://github.com/zen-sol/cellstream/issues/273): le Cell fuori ordine, scritte da programmi diversi da Excel, danno `Corrupt`.
 - [#289](https://github.com/zen-sol/cellstream/issues/289): le Formule nel record Formula di BIFF4 (`0x0406`) si ignorano, e le loro Cell si leggono Empty.
 - [#309](https://github.com/zen-sol/cellstream/issues/309): un `MulRk` o `MulBlank` senza il `colLast` finale perde in silenzio l'ultima voce.
-- [#659](https://github.com/zen-sol/cellstream/issues/659): un `PtgFuncVar` con un numero di argomenti fuori dal range della funzione si legge così com'è, e riscriverlo fallisce.
 - [#709](https://github.com/zen-sol/cellstream/issues/709): la ricerca del `WsBool` di un dialog sheet si ferma anche a `EOF` e a un `BOF` annidato.
 
 ### ods

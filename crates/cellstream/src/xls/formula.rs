@@ -15,6 +15,7 @@ mod ptg;
 mod functions;
 
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use crate::memory::{Charge, MemoryBudget};
@@ -236,16 +237,16 @@ pub(super) enum Param {
     RV,
 }
 
-/// The name of the function `iftab` of Ftab ([MS-XLS] 2.5.198.17) and the
-/// arguments of its `PtgFunc` (`None` for a function of `PtgFuncVar`), for
+/// The name of the function `iftab` of Ftab ([MS-XLS] 2.5.198.17), whether it
+/// is a `PtgFunc` (else a `PtgFuncVar`) and how many arguments it takes, for
 /// the decompiler: every function of Ftab but the user-defined 0x00FF (spec
 /// §9.2, user decision 4.31).
-fn ftab(iftab: u16) -> Option<(&'static str, Option<u8>)> {
+fn ftab(iftab: u16) -> Option<(&'static str, bool, RangeInclusive<u8>)> {
     ftab::FTAB
         .binary_search_by_key(&iftab, |&(index, ..)| index)
         .ok()
         .and_then(|at| ftab::FTAB.get(at))
-        .map(|&(_, name, count)| (name, count))
+        .map(|(_, name, fixed, arguments)| (*name, *fixed, arguments.clone()))
 }
 
 /// The function named `name`, uppercase, if xls can call it.
@@ -353,18 +354,16 @@ mod tests {
         assert!(ftab::FTAB.windows(2).all(|pair| pair[0].0 < pair[1].0));
         assert_eq!(ftab(0x00FF), None);
         for function in functions::FUNCTIONS {
-            let count = function
-                .fixed
-                .then(|| u8::try_from(function.params.len()).unwrap());
+            let most = u8::try_from(function.params.len()).unwrap();
             assert_eq!(
                 ftab(function.index),
-                Some((function.name, count)),
+                Some((function.name, function.fixed, function.min..=most)),
                 "{}",
                 function.name
             );
         }
-        assert_eq!(ftab(375), Some(("ISTHAIDIGIT", Some(1))));
-        assert_eq!(ftab(185), Some(("GET.CELL", None)));
+        assert_eq!(ftab(375), Some(("ISTHAIDIGIT", true, 1..=1)));
+        assert_eq!(ftab(185), Some(("GET.CELL", false, 1..=2)));
     }
 
     // [MS-XLS] 2.5.198.17: indices, kinds and classes of a few functions.
