@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The checks of the PRs (the Linux job of .github/workflows/ci.yml runs this
 # script), the docs, the hook's cases, the generated files
-# (scripts/generate.py), the
+# (scripts/generate.py), the licenses copied in crates/cellstream, the
 # constants copied in several files and the versions pinned in two
 # (scripts/duplicate_consts.py), the ods
 # written against the ODF schema (scripts/validate_ods.py), the
@@ -113,6 +113,14 @@ step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
 step hooks-bench bash .claude/hooks/bench-vendor.test.sh
 py=$(command -v python || command -v python3)
 step generated "$py" -I scripts/generate.py --check
+# The copies cargo package puts in the .crate (§13).
+same_licenses() {
+  local file
+  for file in LICENSE-MIT LICENSE-APACHE; do
+    diff "$file" "crates/cellstream/$file" || return 1
+  done
+}
+step licenses same_licenses
 step consts "$py" -I scripts/duplicate_consts.py
 step consts-test "$py" -I scripts/duplicate_consts_test.py
 step tick "$py" -I scripts/tick_test.py
