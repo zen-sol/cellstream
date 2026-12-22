@@ -33,7 +33,9 @@ One loop at a time: a second one exits while .ralph/ralph.lock is locked.
 into main, it notifies through ntfy.sh the topic in the environment
 variable NTFY_TOPIC (none: no notification), with a button to the URL in
 RALPH_SESSION_URL; the text says only why it stopped, or the PR number,
-and the last usage seen. A wait for the 5-hour window notifies too.
+and the last usage seen. After a session that ticked a box with
+scripts/tick.py, a notification of low priority, without sound, names the
+box and the next one. A wait for the 5-hour window notifies too.
 """
 
 import argparse
@@ -55,6 +57,7 @@ LOG = STATE / "log"
 RULES = ROOT / "scripts" / "ralph-prompt.md"
 LOCK = STATE / "ralph.lock"
 QUESTIONS = STATE / "domande.md"
+DONE = STATE / "fatte.txt"  # written by scripts/tick.py
 WINDOWS = ("five_hour", "seven_day")
 # The last `rate_limit_info` seen, from the probe or a session, for the notifications.
 LAST_USAGE = {}
@@ -68,6 +71,7 @@ EVENTS = {
     "max": ("pause_button", "Il ciclo ha fatto tutte le sessioni di --max"),
     "settimanale": ("pause_button", "Il ciclo si è fermato: la quota settimanale è al limite"),
     "merge": ("white_check_mark", "Una PR è stata fusa su main"),
+    "casella": ("ballot_box_with_check", "Una casella è fatta"),
     "pausa": ("hourglass_flowing_sand", "Il ciclo è in pausa fino al reset della sessione"),
 }
 
@@ -183,7 +187,8 @@ def notification(kind, topic, url, message=None, usage=None):
         "title": "Ciclo automatico",
         "message": message,
         "tags": [tag],
-        "priority": 3,
+        # 2: no sound and no vibration.
+        "priority": 2 if kind == "casella" else 3,
     }
     if url:
         body["actions"] = [{"action": "view", "label": "Apri la sessione", "url": url}]
@@ -205,6 +210,17 @@ def notify(kind, message=None):
         urllib.request.urlopen(request, timeout=10).close()
     except (OSError, ValueError) as error:
         print(f"ralph: no notification: {error}", flush=True)
+
+
+def boxes_done(done, next_prompt):
+    """What the notification says of the boxes `done`, a line each, and of the
+    box `next_prompt` starts from; None without boxes."""
+    names = done.splitlines()
+    if not names:
+        return None
+    text = f"{', '.join(names)} {'fatta' if len(names) == 1 else 'fatte'}"
+    follows = re.match(r"(?:/\S+ )?#\d+ (\d+\.\w+(?: R\d+)?)", next_prompt)
+    return f"{text}, segue {follows.group(1)}" if follows else text
 
 
 def merged_into_main(pulls, since):
@@ -441,7 +457,11 @@ def main():
         NEXT.unlink()
         print(f"ralph: session {number} of {args.max}: {prompt.splitlines()[0]}", flush=True)
         since = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        DONE.unlink(missing_ok=True)
         ok, limited = session(prompt, number, args.model)
+        if DONE.exists():
+            following = NEXT.read_text(encoding="utf8") if NEXT.exists() else ""
+            notify("casella", boxes_done(DONE.read_text(encoding="utf8"), following))
         # A merge into main, not a commit on a branch, closes a point.
         for pull in merged_since(since):
             notify("merge", f"PR #{pull} fusa su main")

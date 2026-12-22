@@ -3,8 +3,10 @@
     python scripts/status.py ISSUE
     python scripts/status.py 311
     python scripts/status.py ISSUE --handoff "8.17h rivista"
+    python scripts/status.py ISSUE --box "24.19 R5"
 
-Prints the sub-parts still open, the last handoff comment, the open PRs,
+Prints the sub-parts still open (the first 200 characters of each, with
+the --box that prints the rest), the last handoff comment, the open PRs,
 the open issues without a milestone (the map aside), the local branches
 with commits that are not on origin/main, the worktrees and the state of
 the current checkout. Another session may be
@@ -16,7 +18,9 @@ names it on a `Branch:` line: that work waits for an answer. The queue is
 printed as it is.
 
 With --handoff TITLE it prints only the comments that start with
-**TITLE**, such as the handoff of an earlier sub-part a prompt cites.
+**TITLE**, such as the handoff of an earlier sub-part a prompt cites. With
+--box SUBPART it prints only that box, whole, with the lines nested under
+it: the decisions of the user are there.
 """
 
 import json
@@ -24,6 +28,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tick import box_lines, box_pattern  # noqa: E402
 
 QUESTIONS = Path(__file__).resolve().parent.parent / ".ralph" / "domande.md"
 
@@ -44,6 +51,22 @@ def handoffs(comments, title):
     return [c for c in comments if c["body"].startswith(f"**{title}**")]
 
 
+def open_boxes(body, width=200):
+    """The open boxes of `body`, one line each: one with more text, past
+    `width` or in plain lines nested under it, says how to read it."""
+    lines = []
+    for box in re.finditer(r"^[ \t]*- \[ \] .*$", body, re.MULTILINE):
+        line = box.group(0).strip()
+        nested = [below.lstrip() for below in box_lines(body, box)[1:]]
+        hidden = any(below and not below.startswith("- [") for below in nested)
+        if len(line) > width or hidden:
+            name = re.match(r"- \[ \] \*\*(\d+\.\w+(?: R\d+)?)", line)
+            how = f'--box "{name.group(1)}"' if name else "read it in the issue"
+            line = f"{line[:width]} [… cut: {how}]"
+        lines.append(line)
+    return lines
+
+
 def group(branch, body):
     """Whether `branch` is `gruppo/N.M`, or `gruppo/N.M-2` for its second PR,
     and N.M is an open box of `body`."""
@@ -59,12 +82,20 @@ def waiting(questions):
 
 
 def main(args):
-    if len(args) not in (1, 3) or (len(args) == 3 and args[1] != "--handoff"):
+    if len(args) not in (1, 3) or (len(args) == 3 and args[1] not in ("--handoff", "--box")):
         sys.exit(__doc__)
     sys.stdout.reconfigure(encoding="utf8")
     issue = json.loads(
         run("gh", "issue", "view", args[0], "--json", "title,state,body,comments")
     )
+    # As in tick.py: a \r would stay at the end of each line.
+    issue["body"] = issue["body"].replace("\r\n", "\n")
+    if len(args) == 3 and args[1] == "--box":
+        boxes = list(box_pattern(args[2]).finditer(issue["body"]))
+        if len(boxes) != 1:
+            sys.exit(f"{len(boxes)} boxes {args[2]} in #{args[0]}")
+        print("\n".join(box_lines(issue["body"], boxes[0])))
+        return
     if len(args) == 3:
         found = handoffs(issue["comments"], args[2])
         if not found:
@@ -73,12 +104,7 @@ def main(args):
             section(comment["createdAt"], comment["body"].splitlines())
         return
     print(f"#{args[0]} {issue['title']} ({issue['state']})")
-    open_boxes = [
-        line.strip()
-        for line in issue["body"].splitlines()
-        if line.lstrip().startswith("- [ ]")
-    ]
-    section("Open sub-parts", open_boxes)
+    section("Open sub-parts", open_boxes(issue["body"]))
     comments = issue["comments"]
     if comments:
         last = comments[-1]

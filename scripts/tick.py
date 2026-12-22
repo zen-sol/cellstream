@@ -10,9 +10,12 @@ appends ` ([PR #N](url))`, or with --commit the link to the commit: a box
 of a group of boxes is one commit on the branch of the group, which has
 one PR for the whole group (merged with --rebase, so the commit stays in
 the history). With HANDOFF, posts that file as a comment,
-which starts with `**SUBPART fatta**`. Fails without editing when the line
-is missing, already ticked or ambiguous, or when a comment of the issue
-already starts with `**SUBPART fatta**`: another session may have done it.
+which starts with `**SUBPART fatta**`, and deletes the file if it is in
+.ralph/: the issue has it. Adds SUBPART to .ralph/fatte.txt, from which
+scripts/ralph.py notifies the boxes a session has done.
+Fails without editing when the line is missing, already ticked or ambiguous,
+or when a comment of the issue already starts with `**SUBPART fatta**`:
+another session may have done it.
 Warns about each issue the box, or a box nested under it, cites and that is
 still open: the PR that completes it has `Closes #N` in its body.
 A fix of the phase review is a sub-part too: `7.16 R2`, nested under 7.16.
@@ -22,6 +25,10 @@ import json
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+STATE = Path(__file__).resolve().parent.parent / ".ralph"
+DONE = STATE / "fatte.txt"
 
 
 def gh(*args, stdin=None):
@@ -51,17 +58,24 @@ def box_pattern(subpart):
     )
 
 
-def cited_issues(body, line, tracking):
-    """The issues cited by the box that starts at `line` (a match of
-    box_pattern) and by the lines nested under it, without `tracking`."""
+def box_lines(body, line):
+    """The box that starts at `line` (a match of box_pattern) and the lines
+    nested under it."""
     indent = len(line.group(0)) - len(line.group(0).lstrip())
     text = [line.group(0)]
     for below in body[line.end() :].splitlines()[1:]:
+        if not below.strip():
+            continue
         if len(below) - len(below.lstrip()) <= indent:
             break
         text.append(below)
+    return text
+
+
+def cited_issues(body, line, tracking):
+    """The issues cited by the lines of the box at `line`, without `tracking`."""
     # Not `[PR #5](…)`, the link of an earlier tick.
-    found = re.findall(r"(?<!PR )#(\d+)\b", "\n".join(text))
+    found = re.findall(r"(?<!PR )#(\d+)\b", "\n".join(box_lines(body, line)))
     return sorted(set(found) - {tracking}, key=int)
 
 
@@ -120,6 +134,11 @@ def main(args):
     print(ticked)
     if handoff is not None:
         print(gh("issue", "comment", issue, "--body-file", "-", stdin=handoff).strip())
+        if STATE in Path(args[-1]).resolve().parents:
+            Path(args[-1]).unlink()
+    if STATE.exists():
+        with DONE.open("a", encoding="utf8") as file:
+            file.write(subpart + "\n")
     warn_open(cited)
 
 

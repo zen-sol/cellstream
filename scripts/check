@@ -3,7 +3,7 @@
 # script), the docs, the hook's cases, the generated files
 # (scripts/generate.py), the licenses copied in crates/cellstream, the
 # constants copied in several files and the versions pinned in two
-# (scripts/duplicate_consts.py), the ods
+# (scripts/duplicate_consts.py), the workflows (scripts/actionlint.py), the ods
 # written against the ODF schema (scripts/validate_ods.py), the
 # PHP Binding (scripts/php, in WSL, and on Windows also scripts/php
 # --windows), bench/ (scripts/bench, in WSL) and
@@ -122,6 +122,7 @@ same_licenses() {
 }
 step licenses same_licenses
 step consts "$py" -I scripts/duplicate_consts.py
+step workflows "$py" -I scripts/actionlint.py
 step consts-test "$py" -I scripts/duplicate_consts_test.py
 step tick "$py" -I scripts/tick_test.py
 step ralph "$py" -I scripts/ralph_test.py

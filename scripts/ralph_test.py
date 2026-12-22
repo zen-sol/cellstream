@@ -8,6 +8,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ralph import (  # noqa: E402
+    boxes_done,
     five_hour_limit,
     lock,
     merged_into_main,
@@ -94,6 +95,13 @@ assert notification("pausa", "t", None, None, {})["message"] == (
     "Il ciclo è in pausa fino al reset della sessione"
 )
 assert notification("pausa", "t", None)["tags"] == ["hourglass_flowing_sand"]
+# A box done makes no sound; the next one is the one of the next prompt.
+assert notification("casella", "t", None, "x")["priority"] == 2
+following = "/mattpocock-skills:tdd #757 24.19 R6. Contesto di #792 10.1"
+assert boxes_done("24.19 R5\n", following) == "24.19 R5 fatta, segue 24.19 R6"
+assert boxes_done("10.1h\n10.1\n", "#757 24.21a, poi il resto") == "10.1h, 10.1 fatte, segue 24.21a"
+assert boxes_done("24.19 R5\n", "STOP domanda: #757 24.19 R6") == "24.19 R5 fatta"
+assert boxes_done("", following) is None
 # Only a merge into main during the session counts: not a PR closed unmerged,
 # merged before, or merged into another branch.
 since = "2026-12-16T01:00:00Z"
