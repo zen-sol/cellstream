@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
-# The checks of the PHP Binding (crates/cellstream-php), which builds only on
-# Linux against a non-debug PHP (§7.3):
+# The checks of the PHP Binding (crates/cellstream-php), which builds on
+# Linux, macOS and Windows against a non-debug PHP (§7.3):
 #
-#   scripts/php   for PHP 8.3 and 8.5: clippy, build, `php` loading the
-#                 extension and PHPUnit; then the stub check against
-#                 `cargo php stubs`, PHPStan and PER-CS once
+#   scripts/php                 on Linux, for PHP 8.3 and 8.5: clippy, build,
+#                               `php` loading the extension and PHPUnit; then
+#                               the stub check against `cargo php stubs`,
+#                               PHPStan and PER-CS once
+#   scripts/php --windows       on Windows, for PHP 8.3 and 8.5: clippy, build,
+#                               `php -m` and PHPUnit
+#   scripts/php --here          with the PHP on PATH, on any platform: build,
+#                               `php -m` and PHPUnit
+#   scripts/php --package TAG   as --here, with the release build in the zip
+#                               of PIE
 #
-# From Git Bash on Windows it copies the working tree with rsync (untracked
-# files included, what .gitignore ignores left out) to ~/cellstream-php in
-# Ubuntu 24.04 under WSL2 and runs there: the same script serves the TDD loop
-# and the php step of scripts/check. Each PHP version has its own target
-# directory, so the build after a small change is incremental.
+# From Git Bash on Windows the first form copies the working tree with rsync
+# (untracked files included, what .gitignore ignores left out) to
+# ~/cellstream-php in Ubuntu 24.04 under WSL2 and runs there: the same script
+# serves the TDD loop and the php step of scripts/check. Each PHP version has
+# its own target directory, so the build after a small change is incremental.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
