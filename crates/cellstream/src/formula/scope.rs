@@ -4,18 +4,14 @@
 use super::parser::is_function_word;
 use super::{future_function, strip_prefix_ignore_case};
 
-/// The prefix of a `LET` or `LAMBDA` parameter in xlsx, as [MS-XLSX] 2.2.2
-/// `parameter-name` writes it. Excel opens it without repair, while it
-/// repairs `_xlpm.`, which it writes itself only with a `calcFeatures`
-/// declaration (spec §9.1, checklist of phase 3).
-pub(super) const XLSX_PREFIX: &str = "xlpm.";
-/// The prefix of a `LET` or `LAMBDA` parameter in ods, as Excel and
-/// LibreOffice write it (user decision 6.5).
-pub(super) const ODS_PREFIX: &str = "_xlpm.";
+/// The prefix of a `LET` or `LAMBDA` parameter written to xlsx and ods, as
+/// Excel and LibreOffice write it. Excel 16.0.20625 does not open an xlsx
+/// with the `xlpm.` of [MS-XLSX] 2.2.2 `parameter-name` (spec §9.1, #790).
+pub(super) const PREFIX: &str = "_xlpm.";
 
-/// The prefixes of a parameter in a file: `xlpm.` of the grammar, `_xlpm.`
-/// as Excel and LibreOffice write it (spec §5.2).
-const PREFIXES: [&str; 2] = [ODS_PREFIX, XLSX_PREFIX];
+/// The prefixes of a parameter in a file: [`PREFIX`], and `xlpm.` of the
+/// grammar (spec §5.2).
+const PREFIXES: [&str; 2] = [PREFIX, "xlpm."];
 
 /// `text` without the parameter prefix it starts with, in any case.
 pub(super) fn without_prefix(text: &str) -> Option<&str> {

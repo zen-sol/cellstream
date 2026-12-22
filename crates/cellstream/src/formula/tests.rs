@@ -603,46 +603,49 @@ fn xlsx_keeps_whitespace() {
     assert_eq!(xlsx("='It''s'!A1 B1:C2"), "'It''s'!A1 B1:C2");
 }
 
-// Spec §9.1: the parameters of LET and LAMBDA take `xlpm.` where they are in
-// scope, and nowhere else.
+// Spec §9.1: the parameters of LET and LAMBDA take `_xlpm.` where they are
+// in scope, and nowhere else, as Excel writes them (#790).
 #[test]
 fn xlsx_prefixes_let_and_lambda_parameters() {
-    assert_eq!(xlsx("=LET(x,1,x+1)"), "_xlfn.LET(xlpm.x,1,xlpm.x+1)");
+    assert_eq!(xlsx("=LET(x,1,x+1)"), "_xlfn.LET(_xlpm.x,1,_xlpm.x+1)");
     // Spec §5.2: names ignore case beyond ASCII too, as Sheet names do.
-    assert_eq!(xlsx("=LET(è,1,È+1)"), "_xlfn.LET(xlpm.è,1,xlpm.È+1)");
+    assert_eq!(xlsx("=LET(è,1,È+1)"), "_xlfn.LET(_xlpm.è,1,_xlpm.È+1)");
     assert_eq!(
         xlsx("=LET( x , 1 , X*2 )"),
-        "_xlfn.LET( xlpm.x , 1 , xlpm.X*2 )"
+        "_xlfn.LET( _xlpm.x , 1 , _xlpm.X*2 )"
     );
     // A value sees only the parameters before it.
-    assert_eq!(xlsx("=LET(x,x,x)"), "_xlfn.LET(xlpm.x,x,xlpm.x)");
+    assert_eq!(xlsx("=LET(x,x,x)"), "_xlfn.LET(_xlpm.x,x,_xlpm.x)");
     assert_eq!(
         xlsx("=LET(x,1,y,x+1,y*x)"),
-        "_xlfn.LET(xlpm.x,1,xlpm.y,xlpm.x+1,xlpm.y*xlpm.x)"
+        "_xlfn.LET(_xlpm.x,1,_xlpm.y,_xlpm.x+1,_xlpm.y*_xlpm.x)"
     );
     // The scope ends with the call.
-    assert_eq!(xlsx("=LET(x,1,x)+x"), "_xlfn.LET(xlpm.x,1,xlpm.x)+x");
+    assert_eq!(xlsx("=LET(x,1,x)+x"), "_xlfn.LET(_xlpm.x,1,_xlpm.x)+x");
     assert_eq!(
         xlsx("=LAMBDA(a,b,a+b+c)"),
-        "_xlfn.LAMBDA(xlpm.a,xlpm.b,xlpm.a+xlpm.b+c)"
+        "_xlfn.LAMBDA(_xlpm.a,_xlpm.b,_xlpm.a+_xlpm.b+c)"
     );
     assert_eq!(
         xlsx("=LET(f,LAMBDA(k,k*2),SUM(k))"),
-        "_xlfn.LET(xlpm.f,_xlfn.LAMBDA(xlpm.k,xlpm.k*2),SUM(k))"
+        "_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.k,_xlpm.k*2),SUM(k))"
     );
     // A Sheet-scoped name is never a parameter.
-    assert_eq!(xlsx("=LET(x,1,Sheet1!x)"), "_xlfn.LET(xlpm.x,1,Sheet1!x)");
+    assert_eq!(xlsx("=LET(x,1,Sheet1!x)"), "_xlfn.LET(_xlpm.x,1,Sheet1!x)");
     // The scope takes the name of a call, but a known function stays the
     // function (#523 8.4b, #529).
     assert_eq!(
         xlsx("=LET(area,LAMBDA(x,y,x*y),AREA(D1,E1))"),
-        "_xlfn.LET(xlpm.area,_xlfn.LAMBDA(xlpm.x,xlpm.y,xlpm.x*xlpm.y),xlpm.AREA(D1,E1))"
+        "_xlfn.LET(_xlpm.area,_xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x*_xlpm.y),_xlpm.AREA(D1,E1))"
     );
-    assert_eq!(xlsx("=LAMBDA(f,f(1))"), "_xlfn.LAMBDA(xlpm.f,xlpm.f(1))");
-    assert_eq!(xlsx("=LET(f,1,f)+f(1)"), "_xlfn.LET(xlpm.f,1,xlpm.f)+f(1)");
+    assert_eq!(xlsx("=LAMBDA(f,f(1))"), "_xlfn.LAMBDA(_xlpm.f,_xlpm.f(1))");
+    assert_eq!(
+        xlsx("=LET(f,1,f)+f(1)"),
+        "_xlfn.LET(_xlpm.f,1,_xlpm.f)+f(1)"
+    );
     assert_eq!(
         xlsx("=LET(sum,1,concat,2,SUM(A1)&CONCAT(sum))"),
-        "_xlfn.LET(xlpm.sum,1,xlpm.concat,2,SUM(A1)&_xlfn.CONCAT(xlpm.sum))"
+        "_xlfn.LET(_xlpm.sum,1,_xlpm.concat,2,SUM(A1)&_xlfn.CONCAT(_xlpm.sum))"
     );
     // The canonical text has no prefix.
     assert_eq!(round("=LET(x,1,x+1)"), "=LET(x,1,x+1)");
@@ -718,7 +721,7 @@ fn xlsx_spill_and_implicit_intersection() {
         ("= @ A1 ", " _xlfn.SINGLE( A1 )", "= @ A1 "),
         (
             "=LET(x,A1,x#)",
-            "_xlfn.LET(xlpm.x,A1,_xlfn.ANCHORARRAY(xlpm.x))",
+            "_xlfn.LET(_xlpm.x,A1,_xlfn.ANCHORARRAY(_xlpm.x))",
             "=LET(x,A1,x#)",
         ),
         ("=_xlfn.SINGLE(H)", "_xlfn.SINGLE(H)", "=@H"),

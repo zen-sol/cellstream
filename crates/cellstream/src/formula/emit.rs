@@ -21,7 +21,7 @@ pub(crate) fn canonical(formula: &Formula) -> String {
 }
 
 /// The text of `<f>` in xlsx (spec §9.1): without `=`, with the prefixes of
-/// the future function table ([MS-XLSX] 2.2.3) and `xlpm.` on the
+/// the future function table ([MS-XLSX] 2.2.3) and `_xlpm.` on the
 /// parameters of `LET` and `LAMBDA` where they are in scope.
 pub(crate) fn xlsx(formula: &Formula) -> String {
     emit(formula, "", Dialect::Xlsx)
@@ -55,8 +55,7 @@ impl Dialect {
     fn parameter_prefix(self) -> Option<&'static str> {
         match self {
             Self::Canonical => None,
-            Self::Xlsx => Some(scope::XLSX_PREFIX),
-            Self::Ods => Some(scope::ODS_PREFIX),
+            Self::Xlsx | Self::Ods => Some(scope::PREFIX),
         }
     }
 

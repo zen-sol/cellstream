@@ -1233,6 +1233,7 @@ fn prepare(input: &CellInput<'_>) -> Result<Ready> {
         (None, Prepared::Error(code)) => Some(WrittenFormula {
             text: format!("of:={code}"),
             sheets: Vec::new(),
+            has_parameters: false,
         }),
         (formula, _) => formula,
     };

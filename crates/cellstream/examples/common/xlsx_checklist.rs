@@ -8,7 +8,7 @@
 //! that cellstream cannot write on purpose, made by rewriting one part of a
 //! file it wrote: `_x000D_` instead of `&#13;`, a Number Format of 128
 //! characters (spec §5.3.1, §16), and Formulas beyond the limits of Excel
-//! or with `_xlpm.` (spec §5.2, §9.1).
+//! or with `xlpm.` (spec §5.2, §9.1).
 
 use std::error::Error;
 use std::fs::File;
@@ -624,7 +624,7 @@ fn formula_pair(
 
 /// Phase 3: Formulas at the limits of Excel that cellstream checks in xlsx
 /// (spec §5.2, §9.1), each with a copy one step beyond, and `LET` with
-/// `xlpm.` and with `_xlpm.` (spec §9.1).
+/// `_xlpm.` and with `xlpm.` (spec §9.1).
 pub(crate) fn formula_limits(dir: &Path) -> Result {
     // 8,192 characters after `=`: `11+1+…+1`, 4,106.
     let long = format!("=11{}", "+1".repeat(4_095));
@@ -674,11 +674,13 @@ pub(crate) fn formula_limits(dir: &Path) -> Result {
         (&constant, 255.0),
         ("zy", "zyy"),
     )?;
+    // cellstream wrote `xlpm.` in phase 3 and writes `_xlpm.` since #790; the
+    // label is the one of the fixture, resaved then.
     formula_pair(
         dir,
-        ("16-let-xlpm.xlsx", "16-let-_xlpm.xlsx"),
+        ("16-let-_xlpm.xlsx", "16-let-xlpm.xlsx"),
         "LET with xlpm. (_xlpm. in the copy): 2",
         ("=LET(x,1,x+1)", 2.0),
-        ("xlpm.", "_xlpm."),
+        ("_xlpm.", "xlpm."),
     )
 }
