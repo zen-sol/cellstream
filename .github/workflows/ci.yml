@@ -1,22 +1,16 @@
 name: CI
 
-# The CI of the PRs (§13, public phase): on Linux scripts/check as it runs
+# The CI of the PRs (§13): on Linux scripts/check as it runs
 # locally (cargo doc with -D warnings among its steps); on macOS and Windows
 # the build of the workspace, the Binding against PHP 8.5 NTS. The Excel
 # and LibreOffice oracles stay local. The three jobs are the required
-# checks of the ruleset of main (#757 24.17); by hand, `private` skips
-# macOS, for the minutes of a private repo (#754 Q20).
+# checks of the ruleset of main (#757 24.17).
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      private:
-        description: Without macOS (×10 minutes on the private repo)
-        type: boolean
-        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -67,7 +61,6 @@ jobs:
 
   macos:
     name: macos arm64 build
-    if: ${{ !inputs.private }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
