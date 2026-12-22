@@ -1,6 +1,6 @@
 [package]
 name = "cellstream-php"
-version = "0.1.0"
+version = "0.1.1"
 description = "PHP extension for cellstream: streaming read and write of csv, xls, xlsx and ods"
 edition.workspace = true
 rust-version.workspace = true
