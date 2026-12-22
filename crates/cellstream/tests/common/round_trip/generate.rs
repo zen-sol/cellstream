@@ -253,7 +253,14 @@ fn sheet(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPa
         prop::option::of(0..count),
         prop::option::weighted(0.3, formula(format, prefixes)),
     );
-    let cells = prop::collection::btree_map((row(), column()), cell, 0..30);
+    let csv = format.has(Format::Csv);
+    let cells = prop::collection::btree_map((row(), column()), cell, 0..30).prop_filter(
+        "§9.4: a csv does not start with U+FEFF, which would read back as its BOM",
+        move |cells| {
+            let first = cells.get(&(0, 0)).map(|(value, ..)| value);
+            !(csv && matches!(first, Some(Owned::String(text)) if text.starts_with('\u{FEFF}')))
+        },
+    );
     let row_styles = prop::collection::btree_map(row(), 0..count, 0..5);
     let width = prop_oneof![
         prop::sample::select(vec![0.0, 0.5, 1.0, 8.43, 15.5, 255.0]),
