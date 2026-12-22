@@ -94,6 +94,8 @@ step() {
     else
       head -60 "$log"
     fi
+    # No second look at a runner: there the end of the log too.
+    [ -z "${CI:-}" ] || tail -100 "$log"
     exit 1
   fi
 }
