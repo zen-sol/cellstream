@@ -33,6 +33,13 @@ pub(super) struct WorkbookStream<R> {
     pub(super) records: Records<BufReader<StreamReader<Box<CompoundFile<R>>>>>,
 }
 
+impl<R: Read + Seek> WorkbookStream<R> {
+    /// The Compound File that has the stream, to read its other streams.
+    pub(super) fn compound_file_mut(&mut self) -> &mut CompoundFile<R> {
+        self.records.source_mut().get_mut().file_mut()
+    }
+}
+
 /// The Workbook stream of the Compound File in `source`, after the BOF of
 /// its BIFF8 Globals Substream. The DIFAT of the Compound File counts in
 /// `budget` as long as the stream lives.
