@@ -220,8 +220,11 @@ trusted_publishing() {
   stage "crates.io: trusted publisher"
   if ! crate_published; then
     warn "cellstream is not on crates.io yet: crates.io accepts a trusted"
-    warn "publisher only for a published crate (RFC 3691). Publish a first version:"
-    note "  cargo publish -p cellstream"
+    warn "publisher only for a published crate (RFC 3691). Publish the first"
+    warn "version from its tag, with the RC issue filled in and before the click"
+    warn "on the Release:"
+    note "  git switch --detach vX.Y.Z"
+    note "  cargo publish -p cellstream --locked"
     exit 1
   fi
   open_url "https://crates.io/crates/cellstream/settings"
@@ -299,8 +302,10 @@ pause
 # ──────────────────────────────────────────────────────────────────────────
 stage "crates.io: account and the token of the first publish"
 say "Trusted publishing needs a crate already published (RFC 3691): you"
-say "publish 0.1.0 by hand with 'cargo publish -p cellstream' at the click of"
-say "24.20, then run 'scripts/release-setup trusted-publishing'."
+say "publish the first version by hand in 24.20, with the RC issue filled in"
+say "and before the click on the Release: 'git switch --detach vX.Y.Z' and"
+say "'cargo publish -p cellstream --locked'. After the click, run"
+say "'scripts/release-setup trusted-publishing'."
 if crate_published; then
   warn "cellstream is already on crates.io: check it is yours."
 fi
