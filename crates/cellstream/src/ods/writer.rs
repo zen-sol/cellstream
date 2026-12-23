@@ -12,6 +12,7 @@ use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 use std::mem::take;
 
+use crate::arrays::ArrayRanges;
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{DEFAULT_PIXELS, check_widths, runs};
 use crate::error::Poison;
@@ -162,9 +163,24 @@ struct Sheet {
     pending: BTreeMap<(u32, u16), CellRange>,
     /// The merged ranges that cover the last row reached, by first column.
     active: Vec<CellRange>,
+    /// The ranges of the array Formulas, for the checks of spec §5.2.
+    arrays: ArrayRanges,
 }
 
 impl Sheet {
+    /// Spec §5.5: a row in a merged range holds its anchors and covered
+    /// Cells even without Cells to write.
+    fn in_a_merge(&self, row: u32) -> bool {
+        self.active
+            .iter()
+            .chain(
+                self.pending
+                    .range(..=(row, MAX_COLUMN))
+                    .map(|(_, range)| range),
+            )
+            .any(|range| range.last_row() >= row)
+    }
+
     /// Moves to `active` the merged ranges that cover `row`, not before the
     /// rows already reached.
     fn reach(&mut self, row: u32) {
@@ -341,7 +357,8 @@ impl<W: Write> Writer<W> {
     ///
     /// [`ErrorKind::Usage`] without a Sheet or after a row of the range;
     /// [`ErrorKind::LimitExceeded`] for a range of one Cell, outside the grid
-    /// or overlapping one already declared.
+    /// or overlapping one already declared; [`ErrorKind::InvalidValue`] for a
+    /// range that shares a Cell with an array Formula.
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         self.guard(|this| {
             let location = this.location();
@@ -349,6 +366,7 @@ impl<W: Write> Writer<W> {
             sheet
                 .merges
                 .check(range, sheet.last_row, GRID)
+                .and_then(|()| sheet.arrays.check_merge(range))
                 .map_err(|e| e.with_location(location))?;
             this.budget.reserve(PENDING_ESTIMATE)?;
             if let Err(error) = sheet.merges.add(range, &mut this.budget) {
@@ -451,12 +469,13 @@ impl<W: Write> Writer<W> {
                 .unwrap_or(0)
         });
         self.fill_rows(end)?;
-        let Some(sheet) = self.current.take() else {
+        let Some(mut sheet) = self.current.take() else {
             return Ok(());
         };
         self.budget
             .release(sheet.merges.ranges().len() * PENDING_ESTIMATE);
         sheet.merges.release(&mut self.budget);
+        sheet.arrays.release(&mut self.budget);
         if sheet.next_row == 0 {
             self.write_body(EMPTY_ROW.as_bytes())?;
         }
@@ -527,21 +546,11 @@ impl<W: Write> Writer<W> {
         if sheet.last_row.is_some_and(|last| row <= last) {
             return Err(Error::rows_out_of_order().with_location(location));
         }
-        // Spec §5.5: a row in a merged range holds its anchors and covered
-        // Cells even without Cells to write.
-        let merged = sheet
-            .active
-            .iter()
-            .chain(
-                sheet
-                    .pending
-                    .range(..=(row, MAX_COLUMN))
-                    .map(|(_, range)| range),
-            )
-            .any(|range| range.last_row() >= row);
+        let merged = sheet.in_a_merge(row);
         // First pass: check every Cell, change nothing.
         let mut prepared = recycled(take(&mut self.prepared));
         let mut previous: Option<u16> = None;
+        sheet.arrays.start_row(sheet.last_row);
         for (column, mut input) in cells {
             let at = location.clone().with_column(column);
             if previous.is_some_and(|p| column <= p) {
@@ -580,7 +589,11 @@ impl<W: Write> Writer<W> {
             if let Some(serial) = serial {
                 input.value = Value::Number(serial);
             }
-            let cell = prepare(&input, row, column).map_err(|e| e.with_location(at.clone()))?;
+            let cell = sheet
+                .arrays
+                .take((row, column), &input, GRID, &sheet.merges, &mut self.budget)
+                .and_then(|()| prepare(&input))
+                .map_err(|e| e.with_location(at.clone()))?;
             let name = CellName { style, kind };
             // Spec §9.3: an empty Cell is written only with a Style.
             if cell.formula.is_some()
@@ -618,6 +631,7 @@ impl<W: Write> Writer<W> {
         self.prepared = recycled(prepared);
         if let Some(sheet) = self.current.as_mut() {
             sheet.last_row = Some(row);
+            sheet.arrays.commit();
             if write {
                 sheet.next_row = row + 1;
             }
@@ -1274,10 +1288,8 @@ impl Ready {
     }
 }
 
-/// The content of `input`, at `row` and `column`, as a `table:table-cell`
-/// (spec §5.2, §9.3).
-fn prepare(input: &CellInput<'_>, row: u32, column: u16) -> Result<Ready> {
-    input.check_array(row, column, GRID)?;
+/// The content of `input` as a `table:table-cell` (spec §5.2, §9.3).
+fn prepare(input: &CellInput<'_>) -> Result<Ready> {
     let formula = input.formula.map(formula::ods_text).transpose()?;
     let value = match input.value {
         // Spec §5.2: an empty String as Cached Result stays a String, an

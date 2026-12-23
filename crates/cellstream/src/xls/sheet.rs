@@ -13,12 +13,13 @@ use super::cell::{CachedResult, FormulaCell, formula_records, ptg_exp};
 use super::container::{BIFF8, WORKSHEET};
 use super::record::{Record, kind};
 use super::stylesheet::{DEFAULT_XF, ICV_FOREGROUND};
+use crate::arrays::ArrayRanges;
 use crate::columns::{runs, width_256ths};
 use crate::error::fit;
 use crate::grid::Grid;
-use crate::memory::{Charge, MemoryBudget};
+use crate::memory::MemoryBudget;
 use crate::merges::MergedRanges;
-use crate::{CellRange, Error, Location, Result};
+use crate::{CellInput, CellRange, Error, Location, Result};
 
 /// [MS-XLS] 2.2.1: the grid of BIFF8.
 pub(crate) const MAX_ROW: u32 = 65_535;
@@ -238,9 +239,9 @@ pub(crate) struct Sheet {
     selected: bool,
     col_infos: Vec<Record>,
     merges: MergedRanges,
-    /// The ranges of array Formulas that rows not yet written can be in.
-    arrays: Vec<CellRange>,
-    arrays_charge: Charge,
+    /// The ranges of array Formulas that rows not yet written can be in
+    /// (spec §9.2).
+    pub(crate) arrays: ArrayRanges,
     block: Block,
     db_cells: Vec<u32>,
     used: Option<UsedRange>,
@@ -263,8 +264,7 @@ impl Sheet {
             selected,
             col_infos: col_infos(widths)?,
             merges: MergedRanges::default(),
-            arrays: Vec::new(),
-            arrays_charge: Charge::default(),
+            arrays: ArrayRanges::default(),
             block: Block::default(),
             db_cells: Vec::new(),
             used: None,
@@ -292,36 +292,31 @@ impl Sheet {
         self.last_row
     }
 
-    /// Checks a merged range against the grid, the other ranges and the
-    /// rows already written (spec §5.5).
+    /// Checks a merged range against the grid, the other ranges, the rows
+    /// already written (spec §5.5) and the array Formulas (§5.2).
     pub(crate) fn check_merge(&self, range: CellRange) -> Result<()> {
-        self.merges.check(range, self.last_row, GRID)
+        self.merges.check(range, self.last_row, GRID)?;
+        self.arrays.check_merge(range)
     }
 
     pub(crate) fn add_merge(&mut self, range: CellRange, budget: &mut MemoryBudget) -> Result<()> {
         self.merges.add(range, budget)
     }
 
-    /// Takes the range of an array Formula whose first Cell is in the row
-    /// that `add_row` writes next.
-    pub(crate) fn add_array(&mut self, range: CellRange, budget: &mut MemoryBudget) -> Result<()> {
-        // One Cell has nothing to fill.
-        if (range.first_row(), range.first_column()) == (range.last_row(), range.last_column()) {
-            return Ok(());
-        }
-        self.arrays_charge.push(&mut self.arrays, range, budget)
+    /// Before the Cells of a row of the caller.
+    pub(crate) fn start_row(&mut self) {
+        self.arrays.start_row(self.last_row);
     }
 
-    /// The first Cell of the array Formula whose range holds the Cell at
-    /// `row` and `column`, if any.
-    pub(crate) fn array_at(&self, row: u32, column: u16) -> Option<(u32, u16)> {
-        self.arrays
-            .iter()
-            .find(|range| {
-                (range.first_row()..=range.last_row()).contains(&row)
-                    && (range.first_column()..=range.last_column()).contains(&column)
-            })
-            .map(|range| (range.first_row(), range.first_column()))
+    /// Checks a Cell of that row against the array Formulas and the merged
+    /// ranges, and takes its array range.
+    pub(crate) fn take_array(
+        &mut self,
+        at: (u32, u16),
+        input: &CellInput<'_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        self.arrays.take(at, input, GRID, &self.merges, budget)
     }
 
     /// Appends a row of the caller, after the rows between it and the last
@@ -334,9 +329,7 @@ impl Sheet {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         self.fill_array_rows(row, out, budget)?;
-        self.write_row(row, cells, out, budget)?;
-        self.arrays.retain(|range| range.last_row() > row);
-        Ok(())
+        self.write_row(row, cells, out, budget)
     }
 
     /// Writes the rows before `until` that hold Cells of an array range only.
@@ -352,6 +345,7 @@ impl Sheet {
         while row < until
             && self
                 .arrays
+                .ranges()
                 .iter()
                 .any(|range| (range.first_row()..=range.last_row()).contains(&row))
         {
@@ -366,7 +360,7 @@ impl Sheet {
     /// of a range is always among `cells`.
     fn fill_array_cells(&self, row: u32, cells: &mut Vec<CellRecord>) -> Result<()> {
         let given = cells.len();
-        for range in &self.arrays {
+        for range in self.arrays.ranges() {
             if !(range.first_row()..=range.last_row()).contains(&row) {
                 continue;
             }
@@ -516,7 +510,7 @@ impl Sheet {
         budget: &mut MemoryBudget,
     ) -> Result<SheetSummary> {
         self.fill_array_rows(MAX_ROW + 1, out, budget)?;
-        self.arrays_charge.clear(budget);
+        self.arrays.release(budget);
         self.flush(out, budget)?;
         let failed = |source| Error::io("cannot write a Sheet to a temporary file", source);
         let mut tail = Vec::new();

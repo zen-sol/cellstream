@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+mod arrays;
 mod cfb;
 mod cited_sheets;
 mod color;
