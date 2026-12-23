@@ -680,8 +680,8 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
         Value::Empty => (Prepared::Empty, None),
         Value::String(text) => {
             check_string_units(text, "xls")?;
-            // Spec §9.2: Excel repairs a LabelSst that points at an empty
-            // SST entry (checked in Excel desktop, #64), so an empty String
+            // Spec §9.2: for Excel a LabelSst that points at an empty SST
+            // entry is a Cell that is not blank (#74), so an empty String
             // is an empty Cell: a Blank with a Style, nothing without.
             if text.is_empty() {
                 (Prepared::Empty, None)

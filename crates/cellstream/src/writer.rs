@@ -115,6 +115,12 @@ impl<W: Write> Writer<W> {
     /// Writes row `row` (0-based) with its Cells, in strictly increasing
     /// columns; `row_style` applies to the Cells without a Style.
     ///
+    /// An empty String is written as [`Value::Empty`](crate::Value::Empty)
+    /// is, and reads back as Empty: in xlsx and xls Excel would keep it as a
+    /// Cell that looks empty but is not (`ISBLANK` gives FALSE), and an empty
+    /// String often comes from a database or a csv for no value. As the
+    /// Cached Result of a Formula it stays an empty String, except in a csv.
+    ///
     /// # Errors
     ///
     /// See the Writer of each File Format, for example

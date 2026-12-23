@@ -467,6 +467,12 @@ final class SheetWriter
      * Writes the row numbered `$at` from 1, or without it the row after the
      * last one written in this Sheet, the first one at row 1.
      *
+     * An empty string is written as `null` is, and reads back as `null`: in
+     * xlsx and xls Excel would keep it as a Cell that looks empty but is not
+     * (`ISBLANK` gives `FALSE`), and `''` often comes from a database or a
+     * csv for no value. As the Cached Result of a Formula it stays an empty
+     * string, except in a csv.
+     *
      * @param array<int, mixed> $values keyed by 0-based column, in any order;
      *     `null`, `string` (never inferred), `int`, `float`, `bool`,
      *     `ErrorValue`, `\DateTimeInterface` (its wall time, always a

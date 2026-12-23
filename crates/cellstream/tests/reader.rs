@@ -10,7 +10,7 @@ mod files;
 use cellstream::{
     CellInput, CellRange, Color, CsvOptions, Date, DateTime, DocumentProperties, Duration,
     ErrorKind, ErrorValue, Format, ReadOptions, Reader, SheetVisibility, Timestamp, Underline,
-    Value, WriteOptions, open_path,
+    Value, WriteOptions, Writer, open_path,
 };
 use files::{files, fixture};
 
@@ -773,6 +773,35 @@ fn excel_xls_sheets_are_listed() {
     // Spec §6: the index of the chosen Sheet, for a name in any case too.
     assert_eq!(reader.select_sheet("CORNER").unwrap(), 6);
     assert_eq!(reader.select_sheet(2).unwrap(), 2);
+}
+
+// Spec §9.1, §9.2 (#74): in `empty-string`, saved by Excel desktop, A1 is an
+// empty String and A2 nothing, and B says what ISBLANK gives: for Excel an
+// empty String is not blank, so a Writer writes it as an Empty Cell.
+#[test]
+fn an_empty_string_is_not_blank_in_excel() {
+    for format in ["xlsx", "xls", "ods"] {
+        let path = fixture(&format!("empty-string.{format}"));
+        let mut reader = open_path(path, ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        assert_eq!(row.get(0).unwrap().value(), Value::String(""), "{format}");
+        assert_eq!(row.get(1).unwrap().value(), Value::Bool(false), "{format}");
+        let row = reader.next_row().unwrap().unwrap();
+        assert!(row.get(0).is_none(), "{format}");
+        assert_eq!(row.get(1).unwrap().value(), Value::Bool(true), "{format}");
+    }
+    for format in [Format::Xlsx, Format::Xls, Format::Ods] {
+        let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
+        writer.start_sheet("S", &[]).unwrap();
+        let cells = [(0, CellInput::new("")), (1, CellInput::new(true))];
+        writer.add_row(0, cells, None).unwrap();
+        let file = Cursor::new(writer.finish().unwrap());
+        let mut reader = Reader::open(file, ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        assert!(row.get(0).is_none(), "{format:?}");
+    }
 }
 
 // Spec §5.2, §6 (#601): `sheet-names.xlsx`, saved by Excel desktop, has a

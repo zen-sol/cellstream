@@ -355,8 +355,8 @@ fn values_are_written_as_their_records() {
     );
     assert_eq!(book.cell(0, 0, 2), Some(ReadCell::Bool(true)));
     assert_eq!(book.cell(0, 0, 3), Some(ReadCell::Error(0x07)));
-    // Spec §9.2: the empty String is written as an empty Cell, since Excel
-    // repairs an empty SST entry; without a Style nothing is written.
+    // Spec §9.2: the empty String is written as an empty Cell; without a
+    // Style nothing is written.
     assert_eq!(book.cell(0, 0, 4), None);
     // [MS-XLS] 2.5.342: never negative zero.
     let Some(ReadCell::Number(zero)) = book.cell(0, 0, 5) else {
