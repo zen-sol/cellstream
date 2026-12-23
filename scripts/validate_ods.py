@@ -16,7 +16,6 @@ sys.path.insert(0, str(Path(__file__).parent))
 from fetch_specs import specs_dir  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-WIDTH = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}column-width"
 
 
 def schema(etree, path):
@@ -31,10 +30,6 @@ def errors(etree, document, manifest, ods):
             if not part.endswith(".xml"):
                 continue
             tree = etree.fromstring(z.read(part))
-            # shortcut: a hidden column is 0cm, invalid for the schema, until #531 decides.
-            for e in tree.iter():
-                if e.get(WIDTH) == "0cm":
-                    del e.attrib[WIDTH]
             rng = manifest if part == "META-INF/manifest.xml" else document
             if not rng.validate(tree):
                 found += [f"{ods.name} {part}: {err}" for err in rng.error_log]
