@@ -13,14 +13,7 @@ input_file: crates/cellstream/tests/files/libreoffice/excel-02-values.ods
 [formula]
 0!B17 - → Some("=TRUE()")
 0!B18 - → Some("=FALSE()")
-0!B19 - → Some("=#NULL!")
-0!B20 - → Some("=#DIV/0!")
-0!B21 - → Some("=#VALUE!")
 0!B22 - → Some("=#REF!")
-0!B23 - → Some("=#NAME?")
-0!B24 - → Some("=#NUM!")
-0!B25 - → Some("=#N/A")
-0!B26 - → Some("=#N/A")
 [value]
 0!B6 String("a\0b") → String("ab")
 0!B7 String(".\u{1}.\u{1f}.\u{fffe}.") → String("....")

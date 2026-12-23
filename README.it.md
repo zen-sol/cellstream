@@ -128,7 +128,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#350](https://github.com/zen-sol/cellstream/issues/350): i Number Format senza un data style equivalente (`mmmmm`, `A/P`, le ere, `[DBNum1]`, …) danno `InvalidValue` in scrittura.
 - [#353](https://github.com/zen-sol/cellstream/issues/353): i data style con trimestre, settimana dell'anno, era o booleano si leggono `General`.
 - [#354](https://github.com/zen-sol/cellstream/issues/354): le funzioni `ORG.OPENOFFICE.*` e `ORG.LIBREOFFICE.*` restano come sono scritte, e danno `InvalidValue` scritte in xls.
-- [#355](https://github.com/zen-sol/cellstream/issues/355): una costante Error Value salvata da Excel (`of:=#N/A`) si rilegge come Formula.
 - [#387](https://github.com/zen-sol/cellstream/issues/387): le Formule `msoxl:`, scritte da Excel 2007 SP2, danno `formula()` None.
 - [#800](https://github.com/zen-sol/cellstream/issues/800): gli Error Value scritti da un LibreOffice localizzato (`#NOME?`) si leggono `Other`.
 

@@ -2,10 +2,6 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/dates-1904.ods
 ---
-[formula]
-0!C1 - → Some("=#NUM!")
-0!C2 - → Some("=#NUM!")
-0!C3 - → Some("=#NUM!")
 [number_format]
 0!B1 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
 0!C1 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")

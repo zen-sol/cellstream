@@ -48,7 +48,8 @@ fn black_borders(lines: &mut [String]) {
 // writes as a Duration; the spaces in Sheet names, which it writes as `_`,
 // also in the Formulas; `data!B2:A1`, which it turns the right way round; an
 // implicit intersection, which it writes as `COM.MICROSOFT.SINGLE` (`@`);
-// and the Sheet `Recalc`, which it recalculates.
+// a `#REF!` of a Sheet, which it writes as the constant; and the Sheet
+// `Recalc`, which it recalculates.
 #[test]
 fn checklist_files_read_back_from_excel() {
     let values = |lines: &mut [String]| {
@@ -94,6 +95,8 @@ fn checklist_files_read_back_from_excel() {
         );
         rewrite(lines, "cell 0 56 1 ", "=F2:F3 F3:F4", "=@(F2:F3 F3:F4)");
         rewrite(lines, "sheet 3 ", "Altro foglio", "Altro_foglio");
+        // `'Altro foglio'!#REF!`, written `[#REF!]`, comes back as the constant.
+        rewrite(lines, "cell 0 53 1 ", "Some(\"=#REF!\")", "None");
     };
     let files: [Checked; 6] = [
         ("01-properties.ods", ods_checklist::properties, unchanged),

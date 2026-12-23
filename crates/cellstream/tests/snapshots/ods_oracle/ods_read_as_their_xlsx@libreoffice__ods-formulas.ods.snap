@@ -6,6 +6,7 @@ input_file: crates/cellstream/tests/files/libreoffice/ods-formulas.ods
 0!C17 Some("=data!Local") → Some("=data.Local")
 0!C26 Some("=TRUE") → Some("=TRUE()")
 0!C27 Some("=IF(TRUE,1,0)") → Some("=IF(TRUE(),1,0)")
+0!C28 Some("=#N/A") → -
 0!C30 Some("='Altro foglio'!#REF!") → Some("=#REF!")
 0!C50 Some("=LAMBDA(x,x+1)(1)") → None
 [property]

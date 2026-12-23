@@ -988,6 +988,27 @@ fn error_cells_are_error_values() {
     assert_eq!(error_cell(bare, "#NAME?"), error(ErrorValue::Name));
 }
 
+// Spec §9.3 (user decision in #792 10.2f): a Formula that is only the
+// constant of the Error Value of its Cell is that constant.
+#[test]
+fn a_formula_of_its_own_error_code_is_a_constant() {
+    let formula = |formula: &str, code: &str| {
+        let row = format!(
+            "<table:table-row><table:table-cell table:formula=\"{formula}\" office:value-type=\"error\" office:string-value=\"{code}\"/></table:table-row>"
+        );
+        let rows = read_rows(&row).unwrap();
+        let cell = rows[0].get(0).unwrap();
+        cell.formula().map(String::from)
+    };
+    assert_eq!(formula("of:=#N/A", "#N/A"), None);
+    assert_eq!(formula("of:==#DIV/0!", "#DIV/0!"), None);
+    // Excel saves a `#REF!` constant as a reference.
+    assert_eq!(formula("of:=[.#REF!]", "#REF!"), None);
+    assert_eq!(formula("of:=NA()", "#N/A").as_deref(), Some("=NA()"));
+    assert_eq!(formula("of:=(#N/A)", "#N/A").as_deref(), Some("=(#N/A)"));
+    assert_eq!(formula("of:=#N/A", "#REF!").as_deref(), Some("=#N/A"));
+}
+
 // Spec §9.3: every row of every Sheet of the ods of Excel and LibreOffice
 // reads, and so do their Formulas.
 #[test]

@@ -204,8 +204,8 @@ fn error_values_read_back() {
 
 // Spec §9.3 (Q23, user decision 6.18 with the oracle of LibreOffice, which
 // reads an error only as the result of a formula): an Error Value is a
-// `table:formula` of its code, as Excel writes it, and reads back with that
-// Formula.
+// `table:formula` of its code, as Excel writes it, and reads back as the
+// constant (#792 10.2f).
 #[test]
 fn an_error_value_is_the_formula_of_its_code() {
     let mut writer = writer();
@@ -227,7 +227,7 @@ fn an_error_value_is_the_formula_of_its_code() {
     let row = reader.next_row().unwrap().unwrap();
     let (_, cell) = row.cells().next().unwrap();
     assert_eq!(cell.value(), Value::Error(ErrorValue::Na));
-    assert_eq!(cell.formula().as_deref(), Some("=#N/A"));
+    assert!(!cell.has_formula());
 }
 
 /// Every Cell of the first Sheet of `file` with a Formula: its place, its
