@@ -81,6 +81,8 @@ impl FontKey {
         match self.underline {
             Some(Underline::Single) => out.push_str("<u/>"),
             Some(Underline::Double) => out.push_str("<u val=\"double\"/>"),
+            Some(Underline::SingleAccounting) => out.push_str("<u val=\"singleAccounting\"/>"),
+            Some(Underline::DoubleAccounting) => out.push_str("<u val=\"doubleAccounting\"/>"),
             None => {}
         }
         let _ = write!(

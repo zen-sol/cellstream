@@ -663,6 +663,8 @@ fn font() -> impl Strategy<Value = Font> {
         prop::option::of(prop::sample::select(vec![
             Underline::Single,
             Underline::Double,
+            Underline::SingleAccounting,
+            Underline::DoubleAccounting,
         ])),
         prop::option::of(any::<bool>()),
         prop::option::of(color()),

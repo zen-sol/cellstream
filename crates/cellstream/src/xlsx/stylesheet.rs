@@ -483,11 +483,12 @@ impl FontSpec {
         } else if is("strike") {
             self.strikethrough = flag(element, "val", part)?.unwrap_or(true);
         } else if is("u") {
-            // [ECMA-376-1] §18.18.85 ST_UnderlineValues; the accounting
-            // kinds are the same lines, longer (spec §5.3).
+            // [ECMA-376-1] §18.18.85 ST_UnderlineValues.
             self.underline = match element.attribute(None, "val")?.as_deref() {
-                None | Some("single" | "singleAccounting") => Some(Underline::Single),
-                Some("double" | "doubleAccounting") => Some(Underline::Double),
+                None | Some("single") => Some(Underline::Single),
+                Some("double") => Some(Underline::Double),
+                Some("singleAccounting") => Some(Underline::SingleAccounting),
+                Some("doubleAccounting") => Some(Underline::DoubleAccounting),
                 Some(_) => None,
             };
         } else if is("sz") {

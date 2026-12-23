@@ -135,8 +135,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 
 - [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, a `StyleId` of another Writer silently gives the wrong Style.
 - [#173](https://github.com/zen-sol/cellstream/issues/173): Formulas nested beyond 64 levels give `formula()` None.
-- [#193](https://github.com/zen-sol/cellstream/issues/193): an accounting underline is read as `Single` or `Double`.
-
 ### By design
 
 - [#74](https://github.com/zen-sol/cellstream/issues/74): an empty String is written as an Empty Cell, so it reads back as Empty: Excel would keep it as a Cell that looks empty but for which `ISBLANK` is false.

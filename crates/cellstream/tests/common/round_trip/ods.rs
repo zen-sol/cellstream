@@ -3,13 +3,13 @@
 //! translator, and the dates, Durations and negative Numbers with the
 //! Number Format of another type.
 
-use cellstream::{Border, BorderStyle, HAlign, Style, VAlign};
+use cellstream::{Border, BorderStyle, HAlign, Style, Underline, VAlign};
 
 use super::Owned;
 use super::serial::{self, Kind, micros_of_day};
 
 /// `style` as ods reads it back, by the fixed table of §5.3: ODF has no
-/// dash-dot borders, nor the alignments of Excel alone.
+/// dash-dot borders, nor the alignments and underlines of Excel alone.
 pub(super) fn approximated(style: &mut Style) {
     for border in [
         &mut style.borders.top,
@@ -29,6 +29,11 @@ pub(super) fn approximated(style: &mut Style) {
         };
         *border = Border::new(approximated, border.color);
     }
+    style.font.underline = style.font.underline.map(|underline| match underline {
+        Underline::SingleAccounting => Underline::Single,
+        Underline::DoubleAccounting => Underline::Double,
+        other => other,
+    });
     style.h_align = style.h_align.map(|align| match align {
         HAlign::CenterContinuous => HAlign::Center,
         HAlign::Distributed => HAlign::Justify,

@@ -135,8 +135,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 
 - [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, uno `StyleId` di un altro Writer dà in silenzio lo Style sbagliato.
 - [#173](https://github.com/zen-sol/cellstream/issues/173): le Formule annidate oltre 64 livelli danno `formula()` None.
-- [#193](https://github.com/zen-sol/cellstream/issues/193): la sottolineatura contabile si legge `Single` o `Double`.
-
 ### Per scelta
 
 - [#74](https://github.com/zen-sol/cellstream/issues/74): una String vuota si scrive come Cell Empty, quindi si rilegge Empty: Excel la terrebbe come una Cell che sembra vuota ma per cui `ISBLANK` è falso.

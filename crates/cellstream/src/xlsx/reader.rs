@@ -1501,7 +1501,7 @@ mod tests {
         expected[2].fill = Some(Color::rgb(0xFF, 0xC0, 0));
         expected[2].borders.left = Some(Border::new(BorderStyle::Thin, Some(blue)));
         expected[2].borders.right = Some(Border::new(BorderStyle::SlantDashDot, None));
-        expected[3].font.underline = Some(Underline::Single);
+        expected[3].font.underline = Some(Underline::SingleAccounting);
         expected[4].h_align = Some(HAlign::CenterContinuous);
         expected[4].v_align = Some(VAlign::Top);
         expected[4].wrap_text = Some(true);

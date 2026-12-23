@@ -112,7 +112,7 @@ enum Format: string { case Csv = 'csv'; case Xls = 'xls'; case Xlsx = 'xlsx'; ca
 enum SheetVisibility { case Visible; case Hidden; case VeryHidden; }
 enum SheetKind { case Worksheet; case Chartsheet; case DialogSheet; case MacroSheet; case VbModule; }
 enum StyleFidelity { case Approximate; case Strict; }
-enum Underline { case Single; case Double; }
+enum Underline { case Single; case Double; case SingleAccounting; case DoubleAccounting; }
 enum BorderStyle { case Thin; case Medium; case Dashed; case Dotted; case Thick; case Double; case Hair;
     case MediumDashed; case DashDot; case MediumDashDot; case DashDotDot; case MediumDashDotDot; case SlantDashDot; }
 enum HAlign { case General; case Left; case Center; case Right; case Fill; case Justify; case CenterContinuous; case Distributed; }
