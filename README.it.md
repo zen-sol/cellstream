@@ -135,7 +135,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 
 - [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, uno `StyleId` di un altro Writer dà in silenzio lo Style sbagliato.
 - [#173](https://github.com/zen-sol/cellstream/issues/173): le Formule annidate oltre 64 livelli danno `formula()` None.
-- [#174](https://github.com/zen-sol/cellstream/issues/174): le Formule che citano un altro Workbook danno `formula()` None.
 - [#176](https://github.com/zen-sol/cellstream/issues/176): le Formule matrice (CSE o dinamiche) si leggono come Formule normali, senza tipo né intervallo.
 - [#193](https://github.com/zen-sol/cellstream/issues/193): la sottolineatura contabile si legge `Single` o `Double`.
 - [#631](https://github.com/zen-sol/cellstream/issues/631): in `0;@` e `0;-0;@` la sezione di `@` vale per posizione (negativi, zero); non verificato in Excel.
@@ -143,6 +142,7 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 ### Per scelta
 
 - [#74](https://github.com/zen-sol/cellstream/issues/74): una String vuota si scrive come Cell Empty, quindi si rilegge Empty: Excel la terrebbe come una Cell che sembra vuota ma per cui `ISBLANK` è falso.
+- [#174](https://github.com/zen-sol/cellstream/issues/174): le Formule che citano un altro Workbook danno `formula()` None, e se ne legge solo il valore: riscritte, Excel le ricalcolerebbe all'apertura e mostrerebbe `#REF!` al posto del valore quando l'altro file non si raggiunge.
 - [#214](https://github.com/zen-sol/cellstream/issues/214): in xlsx, un colore del tema con una tinta positiva può differire da quello di Excel di 1 o 2 per canale.
 - [#289](https://github.com/zen-sol/cellstream/issues/289): in xls, le Formule nel record Formula di BIFF4 (`0x0406`) si ignorano, e le loro Cell si leggono Empty.
 - [#306](https://github.com/zen-sol/cellstream/issues/306): nel Date System 1900, i seriali del giorno 0 e del giorno 60 restano Number anche con un'ora e un formato data.
