@@ -2971,6 +2971,44 @@ mod tests {
         assert_eq!(reader.next_row().unwrap().unwrap().index(), 0);
     }
 
+    // Spec §9.2 (user decision, #792 10.9 R3): the ShrFmla or Array of a
+    // repeated Cell that is dropped goes with it (A1 and C1 here), and a
+    // PtgExp to a master that the sort leaves after it (A5, its master A6
+    // before it in the file) finds none: no Formula, no error.
+    #[test]
+    fn cells_whose_master_is_dropped_or_sorted_after_them_have_no_formula() {
+        let six = 6.0_f64.to_le_bytes();
+        let rgce = [0x1E, 6, 0];
+        let sheet = [
+            number(0, 0, 15, 1.0),
+            formula(0, 0, six, 5, &exp(0, 0)),
+            shr_fmla([0, 2], [0, 0], 3, &rgce),
+            number(0, 2, 15, 1.0),
+            formula(0, 2, six, 5, &exp(0, 2)),
+            array([0, 1], [2, 2], 3, &rgce),
+            formula(1, 0, six, 5, &exp(0, 0)),
+            formula(1, 2, six, 5, &exp(0, 2)),
+            formula(2, 0, six, 5, &exp(0, 0)),
+            formula(5, 0, six, 5, &exp(5, 0)),
+            shr_fmla([4, 5], [0, 0], 3, &rgce),
+            formula(4, 0, six, 5, &exp(5, 0)),
+        ];
+        let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
+        let (one, n) = (Value::Number(1.0), Value::Number(6.0));
+        assert_eq!(
+            formulas_of(&rows),
+            [
+                (0, 0, one.clone(), None),
+                (0, 2, one, None),
+                (1, 0, n.clone(), None),
+                (1, 2, n.clone(), None),
+                (2, 0, n.clone(), None),
+                (4, 0, n.clone(), None),
+                (5, 0, n, Some("=6")),
+            ]
+        );
+    }
+
     // Spec §9.2, §10.1 (user decision, #792 10.3d): the sort stays in the
     // minimum Memory Budget, with more runs than one merge takes, and the
     // Cell that counts is the same when the repeated ones are in runs far
