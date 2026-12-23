@@ -109,6 +109,20 @@ pub(in crate::xls) struct Compiled {
 }
 
 impl Compiled {
+    /// [`compile`] for the `ArrayParsedFormula` ([MS-XLS] 2.5.198.1) of an
+    /// array Formula, whose Ptgs take other classes (spec §9.2).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`compile`].
+    pub(in crate::xls) fn array(
+        text: &str,
+        links: &mut Links,
+        budget: &mut MemoryBudget,
+    ) -> Result<Self> {
+        compile_as(text, links, budget, Holder::Array)
+    }
+
     /// The heap bytes it holds, for the row buffer of the Writer (spec §10).
     pub(in crate::xls) fn bytes(&self) -> usize {
         self.rgce
@@ -133,6 +147,23 @@ pub(in crate::xls) fn compile(
     links: &mut Links,
     budget: &mut MemoryBudget,
 ) -> Result<Compiled> {
+    compile_as(text, links, budget, Holder::Cell)
+}
+
+/// What holds the Formula: a `Formula` record or an `Array` one.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Holder {
+    Cell,
+    Array,
+}
+
+/// [`compile`] or [`Compiled::array`].
+fn compile_as(
+    text: &str,
+    links: &mut Links,
+    budget: &mut MemoryBudget,
+    holder: Holder,
+) -> Result<Compiled> {
     let formula = parse(text)?;
     if operand_count(&formula.expr) > MAX_OPERANDS {
         return Err(Error::new(
@@ -142,9 +173,9 @@ pub(in crate::xls) fn compile(
     }
     // Spec §9.2 (user decision 10.8c): if the Formula is too large with its
     // spaces, it is written without them.
-    let mut tokens = assemble(&formula.expr, links, budget, true)?;
+    let mut tokens = assemble(&formula.expr, links, budget, true, holder)?;
     if tokens.weight > MAX_WEIGHTED_SIZE {
-        tokens = assemble(&formula.expr, links, budget, false)?;
+        tokens = assemble(&formula.expr, links, budget, false, holder)?;
     }
     let Tokens {
         rgce,
@@ -177,8 +208,10 @@ fn assemble(
     links: &mut Links,
     budget: &mut MemoryBudget,
     spaces: bool,
+    holder: Holder,
 ) -> Result<Tokens> {
     let mut compiler = Compiler {
+        holder,
         rgce: Vec::new(),
         links,
         budget,
@@ -260,6 +293,9 @@ fn spaced_area<'a>(
 }
 
 struct Compiler<'a> {
+    /// In an `Array` a value in the position of a reference is an array, and
+    /// so are the condition of IF and the index of CHOOSE (spec §9.2).
+    holder: Holder,
     rgce: Vec<u8>,
     links: &'a mut Links,
     budget: &'a mut MemoryBudget,
@@ -309,6 +345,16 @@ impl Compiler<'_> {
         }
     }
 
+    /// The class of the operands of a value operator in the position of
+    /// `class`.
+    fn of_values(&self, class: Class) -> Class {
+        if self.holder == Holder::Array && class == Class::Reference {
+            Class::Array
+        } else {
+            class.of_values()
+        }
+    }
+
     /// `expr`, in the position of an operand of class `class`.
     fn expr(&mut self, expr: &Expr, class: Class) -> Result<()> {
         match expr {
@@ -316,7 +362,7 @@ impl Compiler<'_> {
             // [MS-XLS] 2.5.198.104 `unary-expression`: the operand, then the
             // operators from the innermost, the last one written.
             Expr::Prefix { ops, expr } => {
-                self.expr(expr, class.of_values())?;
+                self.expr(expr, self.of_values(class))?;
                 for (space, op) in ops.iter().rev() {
                     self.space(BEFORE, space);
                     self.rgce.push(match op {
@@ -327,7 +373,7 @@ impl Compiler<'_> {
                 Ok(())
             }
             Expr::Percent { expr, spaces } => {
-                self.expr(expr, class.of_values())?;
+                self.expr(expr, self.of_values(class))?;
                 let mut before = trailing(expr);
                 for space in spaces {
                     self.space(BEFORE, before);
@@ -344,10 +390,10 @@ impl Compiler<'_> {
                 }
                 // `binary-value-expression`: both operands, then the
                 // operator.
-                self.expr(first, class.of_values())?;
+                self.expr(first, self.of_values(class))?;
                 let mut before = trailing(first);
                 for (op, operand) in rest {
-                    self.expr(operand, class.of_values())?;
+                    self.expr(operand, self.of_values(class))?;
                     self.space(BEFORE, before);
                     before = trailing(operand);
                     // The operators of a chain share their precedence, so a
@@ -618,6 +664,17 @@ impl Compiler<'_> {
         if VOLATILE.contains(&function.name) {
             self.volatile = true;
         }
+        // In an array Formula, only a function that can return a reference
+        // stays in a position of reference.
+        let array = self.holder == Holder::Array;
+        let class = if array
+            && class == Class::Reference
+            && !REFERENCE_FUNCTIONS.contains(&function.name)
+        {
+            Class::Array
+        } else {
+            class
+        };
         let own = match class {
             Class::Reference if REFERENCE_FUNCTIONS.contains(&function.name) => Class::Reference,
             Class::Reference if RETURN_ARRAY.contains(&function.name) => Class::Array,
@@ -627,7 +684,13 @@ impl Compiler<'_> {
         let lazy = matches!(function.name, "IF" | "CHOOSE");
         let classes: Vec<Class> = (0..call.args.len())
             .map(|position| match function.params.get(position) {
+                _ if array && lazy && position == 0 => Class::Array,
                 Some(Param::R | Param::RV) => Class::Reference,
+                // In an array Formula the `val` parameter of TRANSPOSE takes
+                // an array, and those of the other two stay values
+                // (array-classes.xls).
+                _ if array && function.name == "TRANSPOSE" => Class::Array,
+                _ if array && matches!(function.name, "VLOOKUP" | "HLOOKUP") => Class::Value,
                 _ if takes_array(function.name, position) => Class::Array,
                 _ if class == Class::Array && !(lazy && position == 0) => Class::Array,
                 _ => Class::Value,
@@ -1230,6 +1293,97 @@ pub(super) mod tests {
             } else {
                 assert_eq!(rgce(text), saved, "{name}: {text}");
             }
+        }
+    }
+
+    /// The probes of `Build-ArrayClasses` in make-fixtures.ps1, in order.
+    const ARRAY_PROBES: [&str; 66] = [
+        "=data!A1:A3",
+        "=data!A1:A3*2",
+        "=ABS(data!A1:A3)",
+        "=SUM(data!A1:A3)",
+        "=SUM(data!A1:A3*data!B1:B3)",
+        "=SUM(ABS(data!A1:A3-2))",
+        "=SUM(LEN(data!A1:A3))",
+        "=SUM(-data!A1:A3)",
+        "=SUM(data!A1:A3%)",
+        "=SUM((data!A1:A3))",
+        "=SUM((data!A1:A3*2))",
+        "=SUM(ROUND(data!A1:A3/2,0))",
+        "=MAX(IF(data!A1:A3>1,data!A1:A3,0))",
+        "=SUM(IF(data!A1:A3>1,data!A1:A3))",
+        "=IF(data!A1:A3>1,data!A1:A3,0)",
+        "=SUM(CHOOSE(1,data!A1:A3)*2)",
+        "=CHOOSE(1,data!A1:A3)",
+        "=SUM(INDEX(data!A1:A3*2,0))",
+        "=INDEX(data!A1:B3,0,1)",
+        "=SUM(OFFSET(data!A1,0,0,3)*2)",
+        "=SUM(SUM(data!A1:A3)*data!A1:A3)",
+        "=SUMPRODUCT((data!A1:A3>1)*data!A1:A3)",
+        "=SUM(--(data!A1:A3>1))",
+        "=SUM(LEN(data!A1:A3&\"x\"))",
+        "=TRANSPOSE(data!A1:A3)",
+        "=SUM(MMULT(data!A1:B3,data!A1:B2))",
+        "=SUM((data!A1,data!A2))",
+        "=SUM(data!A1:A2 data!A2:A3)",
+        "=SUM(data!A1:INDEX(data!A1:A3,2)*2)",
+        "=SUM(ROW(data!A1:A3))",
+        "=SUM(COUNTIF(data!A1:A3,data!A1:A3))",
+        "=SUM(VLOOKUP(data!A1:A3,data!A1:B3,2,FALSE))",
+        "=AND(data!A1:A3>0)",
+        "=SUM(A1:A2*2)",
+        "=ABS(data!A1:A3*2)",
+        "=ABS(ABS(data!A1:A3))",
+        "=ROUND(data!A1:A3*2,0)",
+        "=-data!A1:A3",
+        "=IF(data!A1:A3,1,2)",
+        "=SUM(IF(data!A1:A3,1))",
+        "=SUM(IF(ABS(data!A1:A3),1))",
+        "=CHOOSE(data!A1:A3,1,2,3)",
+        "=SUM(CHOOSE(data!A1:A3*1,1,2,3))",
+        "=SUM(IF(data!A1:A3>1,data!A1:A3*2,-data!A1:A3))",
+        "=SUM(VLOOKUP(data!A1:A3*1,data!A1:B3,2,FALSE))",
+        "=SUM(COUNTIF(data!A1:A3,data!A1:A3*1))",
+        "=ABS(SUM(data!A1:A3*2))",
+        "=SUM(INDEX(data!A1:A3,data!A1:A3))",
+        "=INDEX(data!A1:A3*2,1)",
+        "=SUM(ABS(data!A1))",
+        "=SUM(1,2*3,ABS(4))",
+        "=SUM(data!A1,data!A1:A3*2,PI())",
+        "=IF(data!A1>1,data!A1:A3*2,SUM(data!A1:A3*2))",
+        "=SUM(--ISREF(data!A1:A3))",
+        "=SUM(MATCH(data!A1:A3,data!A1:A3,0))",
+        "=SUM(MATCH(1,data!A1:A3,data!A1:A3))",
+        "=SUM(LOOKUP(data!A1:A3,data!A1:A3))",
+        "=SUM(HLOOKUP(data!A1:A3,data!A1:B3,2,FALSE))",
+        "=SUM(VLOOKUP(1,data!A1:B3,data!A1:A3,data!A1:A3))",
+        "=SUM(HLOOKUP(1,data!A1:B3,data!A1:A3,data!A1:A3))",
+        "=VLOOKUP(data!A1:A3*1,data!A1:B3,2,FALSE)",
+        "=SUM(RANK(data!A1:A3,data!A1:A3,data!A1:A3))",
+        "=SUM(SMALL(data!A1:A3,data!A1:A3))",
+        "=SUM(SUMIF(data!A1:A3,data!A1:A3,data!B1:B3))",
+        "=SUM(LEN(LEFT(data!A1:A3,data!B1:B3)))",
+        "=SUM(PERCENTILE(data!A1:A3,data!A1:A3/10))",
+    ];
+
+    // Spec §9.2 (#176): the classes of the Ptgs of an array Formula are
+    // those of the `Array` records of array-classes.xls.
+    #[test]
+    fn array_formulas_compile_as_excel_writes_them() {
+        let dump = include_str!("../../../tests/files/excel/array-classes-dump.txt");
+        let saved: Vec<Vec<u8>> = dump
+            .lines()
+            .filter_map(|line| line.strip_prefix("  Array "))
+            // ref, flags, unused and cce are 14 bytes.
+            .map(|hex| crate::hex::bytes(&hex.trim()[28..]).unwrap())
+            .collect();
+        assert_eq!(saved.len(), ARRAY_PROBES.len());
+        let mut budget = crate::memory::budget();
+        let mut links = Links::default();
+        links.xti("data", "data", &mut budget).unwrap();
+        for (text, saved) in ARRAY_PROBES.into_iter().zip(saved) {
+            let compiled = Compiled::array(text, &mut links, &mut budget).unwrap();
+            assert_eq!(compiled.rgce, saved, "{text}");
         }
     }
 

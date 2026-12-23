@@ -33,7 +33,7 @@ use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 use std::mem::take;
 
-use self::cell::{CachedResult, FormulaCell, formula_records};
+use self::cell::{CachedResult, FormulaCell, array_record, formula_records, ptg_exp};
 use self::container::GLOBALS;
 use self::formula::compile;
 use self::links::Links;
@@ -365,7 +365,7 @@ impl<W: Write> Writer<W> {
             }
             let (cell, date_format) = input
                 .check_array(row, column, GRID)
-                .and_then(|()| self.prepare(&input))
+                .and_then(|()| self.prepare(&input, (row, column)))
                 .map_err(|e| e.with_location(at.clone()))?;
             if let Prepared::String(text) = cell {
                 self.strings
@@ -392,7 +392,7 @@ impl<W: Write> Writer<W> {
                 }
                 XfLookup::Unknown => return Err(Error::unknown_style().with_location(at)),
             }
-            if let Prepared::Formula(compiled, _) = &cell {
+            if let Prepared::Formula(compiled, ..) = &cell {
                 self.cells_charge
                     .add(&mut self.budget, compiled.bytes())
                     .map_err(|e| e.with_location(at))?;
@@ -422,7 +422,7 @@ impl<W: Write> Writer<W> {
         self.cited.add_row(
             (sheet, row),
             prepared.iter().map(|prepared| match &prepared.cell {
-                Prepared::Formula(compiled, _) => (prepared.column, compiled.sheets.as_slice()),
+                Prepared::Formula(compiled, ..) => (prepared.column, compiled.sheets.as_slice()),
                 _ => (prepared.column, &[][..]),
             }),
             &mut self.budget,
@@ -433,14 +433,22 @@ impl<W: Write> Writer<W> {
         })
     }
 
-    /// The record content of `input` and, for a date, its default built-in
-    /// Number Format (spec §5.1). A Formula is compiled here, so that its
-    /// errors refuse the row before anything is written.
-    fn prepare<'a>(&mut self, input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
+    /// The record content of `input`, at `at`, and, for a date, its default
+    /// built-in Number Format (spec §5.1). A Formula is compiled here, so
+    /// that its errors refuse the row before anything is written.
+    fn prepare<'a>(
+        &mut self,
+        input: &CellInput<'a>,
+        at: (u32, u16),
+    ) -> Result<(Prepared<'a>, Option<u16>)> {
         let Some(text) = input.formula else {
             return prepare_value(&input.value);
         };
-        let compiled = compile(text, &mut self.links, &mut self.budget)?;
+        let compiled = if input.array_kind.is_some() {
+            formula::Compiled::array(text, &mut self.links, &mut self.budget)?
+        } else {
+            compile(text, &mut self.links, &mut self.budget)?
+        };
         // Spec §5.2: the Cached Result follows the rules of a Value; in xls
         // the empty String and Empty are both a blank string (§9.2).
         let (result, format) = match &input.value {
@@ -456,7 +464,15 @@ impl<W: Write> Writer<W> {
                 _ => (CachedResult::Empty, None),
             },
         };
-        Ok((Prepared::Formula(compiled, result), format))
+        // Spec §5.2 (#176): xls has no dynamic array, which becomes a classic
+        // one; without a range it fills its Cell alone.
+        let (row, column) = at;
+        let array = input.array_kind.and_then(|_| {
+            input
+                .array_range
+                .or_else(|| CellRange::new(row, column, row, column))
+        });
+        Ok((Prepared::Formula(compiled, result, array), format))
     }
 
     /// Second pass of [`add_row`](Self::add_row): writes a checked row.
@@ -470,6 +486,13 @@ impl<W: Write> Writer<W> {
             )?;
         }
         let row16: u16 = fit(row, "rw")?;
+        let sheet = self.current.as_mut().ok_or_else(Error::no_sheet)?;
+        // Before the Cells: those of a range of this row are in it too.
+        for prepared in &checked.cells {
+            if let Prepared::Formula(_, _, Some(range)) = prepared.cell {
+                sheet.add_array(range, &mut self.budget)?;
+            }
+        }
         let mut records = Vec::with_capacity(checked.cells.len());
         for PreparedCell {
             column,
@@ -481,56 +504,77 @@ impl<W: Write> Writer<W> {
             let XfLookup::Found(xf) = self.styles.xfs.cell_format(style, date_format) else {
                 return Err(Error::unknown_style());
             };
-            let record = match cell {
-                Prepared::Empty => Record::new(kind::BLANK).u16(row16).u16(column).u16(xf),
-                Prepared::Number(n) => Record::new(kind::NUMBER)
-                    .u16(row16)
-                    .u16(column)
-                    .u16(xf)
-                    .f64(n),
-                Prepared::String(text) => {
-                    let index = self.strings.add(text, &mut self.budget)?;
-                    Record::new(kind::LABEL_SST)
+            // [MS-XLS] 2.4.127 Formula: `fFill` for a fill or
+            // center-across-selection alignment.
+            let fill = self.registry.get(style).is_some_and(|style| {
+                matches!(style.h_align, Some(HAlign::Fill | HAlign::CenterContinuous))
+            });
+            let formula = |result, rgce, always_calc| {
+                formula_records(FormulaCell {
+                    row: row16,
+                    column,
+                    xf,
+                    result,
+                    rgce,
+                    fill,
+                    always_calc,
+                })
+            };
+            let cell_records = match (cell, sheet.array_at(row, column)) {
+                // Spec §9.2: the first Cell of an array has a `PtgExp` too,
+                // and the `Array` with its Formula after it.
+                (Prepared::Formula(compiled, result, Some(range)), _) => {
+                    let exp = ptg_exp(row16, column);
+                    let mut records = formula(result, &exp, compiled.volatile)?;
+                    let array = array_record(range, &compiled.rgce, compiled.volatile)?;
+                    records.insert(1, array);
+                    records
+                }
+                (Prepared::Formula(compiled, result, None), _) => {
+                    formula(result, &compiled.rgce, compiled.volatile)?
+                }
+                // Spec §5.2: a Value in the range of an array is the result
+                // of its Cell.
+                (cell, Some((first_row, first_column))) => {
+                    let exp = ptg_exp(fit(first_row, "rw")?, first_column);
+                    formula(cell.cached_result(), &exp, false)?
+                }
+                (Prepared::Empty, None) => {
+                    vec![Record::new(kind::BLANK).u16(row16).u16(column).u16(xf)]
+                }
+                (Prepared::Number(n), None) => vec![
+                    Record::new(kind::NUMBER)
                         .u16(row16)
                         .u16(column)
                         .u16(xf)
-                        .u32(index)
+                        .f64(n),
+                ],
+                (Prepared::String(text), None) => {
+                    let index = self.strings.add(text, &mut self.budget)?;
+                    vec![
+                        Record::new(kind::LABEL_SST)
+                            .u16(row16)
+                            .u16(column)
+                            .u16(xf)
+                            .u32(index),
+                    ]
                 }
-                Prepared::BoolErr(value, error) => Record::new(kind::BOOL_ERR)
-                    .u16(row16)
-                    .u16(column)
-                    .u16(xf)
-                    .u8(value)
-                    .u8(u8::from(error)),
-                // [MS-XLS] 2.4.127 Formula: `fFill` for a fill or
-                // center-across-selection alignment.
-                Prepared::Formula(compiled, result) => {
-                    let fill = self.registry.get(style).is_some_and(|style| {
-                        matches!(style.h_align, Some(HAlign::Fill | HAlign::CenterContinuous))
-                    });
-                    records.push(CellRecord {
-                        column,
-                        records: formula_records(FormulaCell {
-                            row: row16,
-                            column,
-                            xf,
-                            result,
-                            rgce: &compiled.rgce,
-                            fill,
-                            always_calc: compiled.volatile,
-                        })?,
-                    });
-                    continue;
-                }
+                (Prepared::BoolErr(value, error), None) => vec![
+                    Record::new(kind::BOOL_ERR)
+                        .u16(row16)
+                        .u16(column)
+                        .u16(xf)
+                        .u8(value)
+                        .u8(u8::from(error)),
+                ],
             };
             records.push(CellRecord {
                 column,
-                records: vec![record],
+                records: cell_records,
             });
         }
         self.prepared = recycled(checked.cells);
-        let sheet = self.current.as_mut().ok_or_else(Error::no_sheet)?;
-        sheet.add_row(row, &records, &mut self.body, &mut self.budget)
+        sheet.add_row(row, records, &mut self.body, &mut self.budget)
     }
 
     /// Writes the Workbook to the sink and returns it.
@@ -648,8 +692,24 @@ enum Prepared<'a> {
     Number(f64),
     String(&'a str),
     BoolErr(u8, bool),
-    /// A compiled Formula and its Cached Result (spec §9.2).
-    Formula(formula::Compiled, CachedResult<'a>),
+    /// A compiled Formula, its Cached Result and the range of an array
+    /// (spec §9.2).
+    Formula(formula::Compiled, CachedResult<'a>, Option<CellRange>),
+}
+
+impl<'a> Prepared<'a> {
+    /// The Value of a Cell in the range of an array, as the Cached Result of
+    /// its `Formula`.
+    fn cached_result(self) -> CachedResult<'a> {
+        match self {
+            Prepared::Number(n) => CachedResult::Number(n),
+            Prepared::String(text) => CachedResult::String(text),
+            Prepared::BoolErr(value, false) => CachedResult::Bool(value != 0),
+            Prepared::BoolErr(code, true) => CachedResult::Error(code),
+            Prepared::Formula(_, result, _) => result,
+            Prepared::Empty => CachedResult::Empty,
+        }
+    }
 }
 
 /// A Cell of a row that passed the checks of `add_row`.
@@ -776,6 +836,7 @@ mod tests {
 
     use super::test_records::split_records;
     use super::*;
+    use crate::ArrayKind;
 
     /// The records of the Workbook stream of `file`, with their offsets.
     fn workbook_records(file: &[u8]) -> Vec<(usize, u16, Vec<u8>)> {
@@ -872,6 +933,23 @@ mod tests {
                 .iter()
                 .any(|(_, kind, _)| *kind == kind::SUP_BOOK || *kind == kind::EXTERN_SHEET)
         );
+    }
+
+    // Spec §10: the range of an array Formula counts in the Memory Budget
+    // while rows can still be in it.
+    #[test]
+    fn an_open_array_range_counts_in_the_memory_budget() {
+        let used = |range: &str| {
+            let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+            writer.start_sheet("A", &[]).unwrap();
+            let input = CellInput::new(1.0)
+                .with_formula("=1")
+                .with_array_kind(ArrayKind::Classic)
+                .with_array_range(range.parse().unwrap());
+            writer.add_row(0, [(0, input)], None).unwrap();
+            writer.budget.used()
+        };
+        assert!(used("A1:A2") >= used("A1") + size_of::<CellRange>());
     }
 
     // Spec §9.2: without Formulas citing other Sheets there is neither

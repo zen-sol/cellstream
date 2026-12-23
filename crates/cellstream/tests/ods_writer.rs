@@ -8,9 +8,9 @@
 use std::io::Cursor;
 
 use cellstream::{
-    BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
-    Duration, ErrorKind, ErrorValue, Format, HAlign, ReadOptions, SheetVisibility, Style,
-    StyleFidelity, Timestamp, Value, WriteOptions, Writer, ods,
+    ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime,
+    DocumentProperties, Duration, ErrorKind, ErrorValue, Format, HAlign, ReadOptions,
+    SheetVisibility, Style, StyleFidelity, Timestamp, Value, WriteOptions, Writer, ods,
 };
 
 #[path = "common/cells.rs"]
@@ -266,6 +266,40 @@ fn formulas_read_back_with_their_cached_result() {
             format!("{:?}", Value::Number(3.0))
         )]
     );
+}
+
+// Spec §5.2, §9.3 (#176): the first Cell of an array Formula has its size as
+// `table:number-matrix-*-spanned`, also of one Cell; a dynamic array is a
+// classic one.
+#[test]
+fn an_array_formula_has_its_size() {
+    for kind in [ArrayKind::Classic, ArrayKind::Dynamic] {
+        let mut writer = writer();
+        writer.start_sheet("Data", &[]).unwrap();
+        let array = |text| CellInput::new(1.0).with_formula(text).with_array_kind(kind);
+        let cells = [
+            (0, array("=SUM(C1:C4)")),
+            (
+                1,
+                array("=C1:C4*2").with_array_range("B1:D4".parse().unwrap()),
+            ),
+        ];
+        writer.add_row(0, cells, None).unwrap();
+        let tables = tables(&writer.finish().unwrap());
+        let spans: Vec<&str> = tables
+            .split("<table:table-cell")
+            .filter_map(|cell| cell.split_once(" table:number-matrix-"))
+            .map(|(_, rest)| rest.split_once(" table:formula").unwrap().0)
+            .collect();
+        assert_eq!(
+            spans,
+            [
+                "columns-spanned=\"1\" table:number-matrix-rows-spanned=\"1\"",
+                "columns-spanned=\"3\" table:number-matrix-rows-spanned=\"4\"",
+            ],
+            "{kind:?}"
+        );
+    }
 }
 
 // Spec §5.2: without a Cached Result the Formula is written alone, even

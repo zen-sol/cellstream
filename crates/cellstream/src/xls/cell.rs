@@ -4,7 +4,7 @@
 use super::record::{Chars, MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::value::{check_finite, check_normal};
-use crate::{Error, ErrorKind, ErrorValue, Result};
+use crate::{CellRange, Error, ErrorKind, ErrorValue, Result};
 
 /// [MS-XLS] 2.5.10 Bes: the `bBoolErr` of each Error Value of BIFF8.
 const ERROR_CODES: [(ErrorValue, u8); 8] = [
@@ -105,6 +105,35 @@ pub(crate) struct FormulaCell<'a> {
     pub(crate) fill: bool,
     /// Whether the Formula calls a volatile function (spec §9.2).
     pub(crate) always_calc: bool,
+}
+
+/// The `rgce` of every Cell of an array Formula: a [MS-XLS] 2.5.198.58
+/// `PtgExp` to its first Cell.
+pub(crate) fn ptg_exp(row: u16, column: u16) -> [u8; 5] {
+    let [r0, r1] = row.to_le_bytes();
+    let [c0, c1] = column.to_le_bytes();
+    [0x01, r0, r1, c0, c1]
+}
+
+/// [MS-XLS] 2.4.4 `Array`, after the `Formula` of the first Cell of `range`:
+/// `ref`, `fAlwaysCalc`, 4 unused bytes and the `ArrayParsedFormula`
+/// (2.5.198.1).
+///
+/// # Errors
+///
+/// [`ErrorKind::LimitExceeded`] for a range or a Formula beyond its field,
+/// which the limits checked before prevent.
+pub(crate) fn array_record(range: CellRange, rgce: &[u8], always_calc: bool) -> Result<Record> {
+    let flags = if always_calc { ALWAYS_CALC } else { 0 };
+    Ok(Record::new(kind::ARRAY)
+        .u16(fit(range.first_row(), "rwFirst")?)
+        .u16(fit(range.last_row(), "rwLast")?)
+        .u8(fit(range.first_column(), "colFirst")?)
+        .u8(fit(range.last_column(), "colLast")?)
+        .u16(flags)
+        .u32(0)
+        .u16(fit(rgce.len(), "cce")?)
+        .bytes(rgce))
 }
 
 /// The records of a Cell with a Formula ([MS-XLS] 2.1.7.20.6 `FORMULA`):

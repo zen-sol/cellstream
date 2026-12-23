@@ -970,6 +970,101 @@ function Build-ArrayKinds {
     }
 }
 
+# --- array-classes (#176, 10.7e) -------------------------------------------
+# The Ptg classes Excel writes in the rgce of an `Array` record: one classic
+# (CSE) array formula of one Cell per row of `probes` (A the label, B the
+# text, C the formula), saved as xls. The dump is array-classes-dump.txt:
+#   python -I scripts/xls_formula_dump.py array-classes.xls > array-classes-dump.txt
+function Build-ArrayClasses {
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'probes'
+    $data = $wb.Worksheets.Add([Type]::Missing, $ws); $data.Name = 'data'
+    for ($i = 1; $i -le 3; $i++) {
+        Set-Value $data.Cells.Item($i, 1) ($i)
+        Set-Value $data.Cells.Item($i, 2) ($i + 3)
+    }
+    $probes = [ordered]@{
+        'root-area'     = '=data!A1:A3'
+        'root-op'       = '=data!A1:A3*2'
+        'root-val'      = '=ABS(data!A1:A3)'
+        'root-refval'   = '=SUM(data!A1:A3)'
+        'sum-op'        = '=SUM(data!A1:A3*data!B1:B3)'
+        'sum-val'       = '=SUM(ABS(data!A1:A3-2))'
+        'sum-len'       = '=SUM(LEN(data!A1:A3))'
+        'sum-unary'     = '=SUM(-data!A1:A3)'
+        'sum-percent'   = '=SUM(data!A1:A3%)'
+        'sum-paren'     = '=SUM((data!A1:A3))'
+        'sum-paren-op'  = '=SUM((data!A1:A3*2))'
+        'sum-scalar'    = '=SUM(ROUND(data!A1:A3/2,0))'
+        'max-if'        = '=MAX(IF(data!A1:A3>1,data!A1:A3,0))'
+        'sum-if'        = '=SUM(IF(data!A1:A3>1,data!A1:A3))'
+        'root-if'       = '=IF(data!A1:A3>1,data!A1:A3,0)'
+        'sum-choose'    = '=SUM(CHOOSE(1,data!A1:A3)*2)'
+        'root-choose'   = '=CHOOSE(1,data!A1:A3)'
+        'sum-index'     = '=SUM(INDEX(data!A1:A3*2,0))'
+        'root-index'    = '=INDEX(data!A1:B3,0,1)'
+        'sum-offset'    = '=SUM(OFFSET(data!A1,0,0,3)*2)'
+        'sum-nested'    = '=SUM(SUM(data!A1:A3)*data!A1:A3)'
+        'sumproduct'    = '=SUMPRODUCT((data!A1:A3>1)*data!A1:A3)'
+        'sum-compare'   = '=SUM(--(data!A1:A3>1))'
+        'sum-concat'    = '=SUM(LEN(data!A1:A3&"x"))'
+        'root-transpose' = '=TRANSPOSE(data!A1:A3)'
+        'sum-mmult'     = '=SUM(MMULT(data!A1:B3,data!A1:B2))'
+        'sum-union'     = '=SUM((data!A1,data!A2))'
+        'sum-isect'     = '=SUM(data!A1:A2 data!A2:A3)'
+        'sum-range-op'  = '=SUM(data!A1:INDEX(data!A1:A3,2)*2)'
+        'sum-row'       = '=SUM(ROW(data!A1:A3))'
+        'countif'       = '=SUM(COUNTIF(data!A1:A3,data!A1:A3))'
+        'vlookup'       = '=SUM(VLOOKUP(data!A1:A3,data!A1:B3,2,FALSE))'
+        'and'           = '=AND(data!A1:A3>0)'
+        'local'         = '=SUM(A1:A2*2)'
+        # Second series: conditions, and operators in val params at the root.
+        'root-val-op'   = '=ABS(data!A1:A3*2)'
+        'root-val-val'  = '=ABS(ABS(data!A1:A3))'
+        'root-round-op' = '=ROUND(data!A1:A3*2,0)'
+        'root-unary'    = '=-data!A1:A3'
+        'root-if-ref'   = '=IF(data!A1:A3,1,2)'
+        'sum-if-ref'    = '=SUM(IF(data!A1:A3,1))'
+        'sum-if-val'    = '=SUM(IF(ABS(data!A1:A3),1))'
+        'root-choose-ix' = '=CHOOSE(data!A1:A3,1,2,3)'
+        'sum-choose-ix' = '=SUM(CHOOSE(data!A1:A3*1,1,2,3))'
+        'sum-if-branch' = '=SUM(IF(data!A1:A3>1,data!A1:A3*2,-data!A1:A3))'
+        'sum-vlookup-op' = '=SUM(VLOOKUP(data!A1:A3*1,data!A1:B3,2,FALSE))'
+        'countif-op'    = '=SUM(COUNTIF(data!A1:A3,data!A1:A3*1))'
+        'val-of-ref'    = '=ABS(SUM(data!A1:A3*2))'
+        'sum-index-arg' = '=SUM(INDEX(data!A1:A3,data!A1:A3))'
+        'root-index-op' = '=INDEX(data!A1:A3*2,1)'
+        'sum-scalar-ref' = '=SUM(ABS(data!A1))'
+        'sum-const'     = '=SUM(1,2*3,ABS(4))'
+        'sum-mixed'     = '=SUM(data!A1,data!A1:A3*2,PI())'
+        'root-if-both'  = '=IF(data!A1>1,data!A1:A3*2,SUM(data!A1:A3*2))'
+        'sum-isref'     = '=SUM(--ISREF(data!A1:A3))'
+        # Third series: the `val` parameters of the lookup functions.
+        'sum-match'     = '=SUM(MATCH(data!A1:A3,data!A1:A3,0))'
+        'sum-match-type' = '=SUM(MATCH(1,data!A1:A3,data!A1:A3))'
+        'sum-lookup'    = '=SUM(LOOKUP(data!A1:A3,data!A1:A3))'
+        'sum-hlookup'   = '=SUM(HLOOKUP(data!A1:A3,data!A1:B3,2,FALSE))'
+        'sum-vlookup-col' = '=SUM(VLOOKUP(1,data!A1:B3,data!A1:A3,data!A1:A3))'
+        'sum-hlookup-row' = '=SUM(HLOOKUP(1,data!A1:B3,data!A1:A3,data!A1:A3))'
+        'root-vlookup'  = '=VLOOKUP(data!A1:A3*1,data!A1:B3,2,FALSE)'
+        'sum-rank'      = '=SUM(RANK(data!A1:A3,data!A1:A3,data!A1:A3))'
+        'sum-small'     = '=SUM(SMALL(data!A1:A3,data!A1:A3))'
+        'sum-sumif'     = '=SUM(SUMIF(data!A1:A3,data!A1:A3,data!B1:B3))'
+        'sum-left'      = '=SUM(LEN(LEFT(data!A1:A3,data!B1:B3)))'
+        'sum-percentile' = '=SUM(PERCENTILE(data!A1:A3,data!A1:A3/10))'
+    }
+    $row = 1
+    foreach ($id in $probes.Keys) {
+        $ws.Cells.Item($row, 1).Formula = "'$id"
+        $ws.Cells.Item($row, 2).Formula = "'" + $probes[$id]
+        Set-FormulaArray $ws.Cells.Item($row, 3) $probes[$id]
+        $row++
+    }
+    $xl.CalculateFull()
+    Save-All $wb 'array-classes' @('xls')
+    $wb.Close($false)
+}
+
 # --- theme-colors (phase 4, 4.22) ------------------------------------------
 # Theme colors with tints, as fill (B..I) and as font (K..R), on the 12
 # XlThemeColor values (rows 2..13), saved in xlsx and ods: the ods holds the
@@ -2431,7 +2526,7 @@ $builders = [ordered]@{
     'macro' = ${function:Build-Macro}; 'rich-errors' = ${function:Build-RichErrors}; 'theme-colors' = ${function:Build-ThemeColors}
     'sst-rich-continue' = ${function:Build-SstRichContinue}; 'formula-names' = ${function:Build-FormulaNames}
     'shared-formulas' = ${function:Build-SharedFormulas}; 'array-formulas' = ${function:Build-ArrayFormulas}
-    'array-kinds' = ${function:Build-ArrayKinds}
+    'array-kinds' = ${function:Build-ArrayKinds}; 'array-classes' = ${function:Build-ArrayClasses}
     'csv-probes' = ${function:Build-CsvProbes}
     'function-names' = ${function:Build-FunctionNames}; 'number-formats' = ${function:Build-NumberFormats}
     'ods-formulas' = ${function:Build-OdsFormulas}; 'ods-reopened' = ${function:Build-OdsReopened}

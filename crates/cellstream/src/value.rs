@@ -312,7 +312,9 @@ impl fmt::Display for ErrorValue {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ArrayKind {
     /// A dynamic array Formula: it spills over as many Cells as its result
-    /// needs. Only xlsx has them.
+    /// needs. Only xlsx has them: xls and ods write it as a
+    /// [`Classic`](Self::Classic) one over its range, so without a range only
+    /// the first value of its result shows.
     Dynamic,
     /// A classic array Formula, entered with Ctrl+Shift+Enter: it fills its
     /// range and no other Cell.
