@@ -11,6 +11,12 @@ property last_modified_by None
 property created None
 property modified None
 sheet 0 Rates Visible
+width 0 0 280
+width 0 1..=2 84
+width 0 3 98
+width 0 4 84
+width 0 5 140
+width 0 6..=7 126
 style 0 Style { font: Font { name: Some("Tahoma"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 2 0 String("International Communication Services SA") None s0
 style 1 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
@@ -26,8 +32,202 @@ style 3 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, itali
 cell 0 7 1 Date(Date { year: 2012, month: 6, day: 29 }) None s3
 cell 0 8 0 String("Currency:") None s0
 cell 0 8 1 String("EUR") None s1
-style 4 Style { font: Font { name: Some("Tahoma"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 15 0 String("Rate Change:") None s4
-style 5 Style { font: Font { name: Some("Tahoma"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 102, g: 102, b: 153 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 15 1 String("R=Remove, I=Increase, D=Decrease, N=New, S=Same, PRM=Premium, WHS=Wholesale, CLI=CLI") None s5
-error Corrupt: the xls is broken: a Cell does not come after the previous one (sheet 'Rates', cell A12)
+cell 0 11 0 String("Notes:") None s0
+style 4 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 1 String("Please acknowledge reception of these rates by email.") None s4
+cell 0 12 1 String("All rates are subject to change with an advanced 7 days notice. ") None s4
+cell 0 13 1 String("Billing increment is per second unless Mexico which is 60 second increment with a minimum duration of 60 seconds (60/60 ) .") None s4
+style 5 Style { font: Font { name: Some("Tahoma"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 15 0 String("Rate Change:") None s5
+style 6 Style { font: Font { name: Some("Tahoma"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 102, g: 102, b: 153 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 15 1 String("R=Remove, I=Increase, D=Decrease, N=New, S=Same, PRM=Premium, WHS=Wholesale, CLI=CLI") None s6
+style 7 Style { font: Font { name: Some("Tahoma"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 99, g: 209, b: 244 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 18 0 String("Destination") None s7
+cell 0 18 1 String("Code") None s7
+cell 0 18 2 String("Peak") None s7
+cell 0 18 3 String("I/D") None s7
+cell 0 18 4 String("Route") None s7
+cell 0 18 5 String("Increment") None s7
+cell 0 18 6 String("BED") None s7
+cell 0 18 7 String("EED") None s7
+style 8 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 0 String("Gambia") None s8
+cell 0 20 1 String("220") None s8
+cell 0 20 2 String("0.29000") None s8
+style 9 Style { font: Font { name: Some("Tahoma"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 56, g: 56, b: 56 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 3 String("S") None s9
+style 10 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 4 String("CLI") None s10
+style 11 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 20 5 String("1/1") None s11
+style 12 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy") }
+cell 0 20 6 String("2012-06-01") None s12
+cell 0 20 7 Empty None s12
+cell 0 21 0 String("Gambia-Mobile-Africell") None s8
+cell 0 21 1 String("22020") None s8
+cell 0 21 2 String("0.28500") None s8
+cell 0 21 3 String("N") None s9
+cell 0 21 4 String("CLI") None s10
+cell 0 21 5 String("1/1") None s11
+cell 0 21 6 String("2012-07-06") None s12
+cell 0 21 7 Empty None s12
+cell 0 22 0 String("Gambia-Mobile-Africell") None s8
+cell 0 22 1 String("22021") None s8
+cell 0 22 2 String("0.28500") None s8
+cell 0 22 3 String("N") None s9
+cell 0 22 4 String("CLI") None s10
+cell 0 22 5 String("1/1") None s11
+cell 0 22 6 String("2012-07-06") None s12
+cell 0 22 7 Empty None s12
+cell 0 23 0 String("Gambia-Mobile-Africell") None s8
+cell 0 23 1 String("22022") None s8
+cell 0 23 2 String("0.28500") None s8
+cell 0 23 3 String("N") None s9
+cell 0 23 4 String("CLI") None s10
+cell 0 23 5 String("1/1") None s11
+cell 0 23 6 String("2012-07-06") None s12
+cell 0 23 7 Empty None s12
+cell 0 24 0 String("Gambia-Mobile-Africell") None s8
+cell 0 24 1 String("2207") None s8
+cell 0 24 2 String("0.28500") None s8
+cell 0 24 3 String("S") None s9
+cell 0 24 4 String("CLI") None s10
+cell 0 24 5 String("1/1") None s11
+cell 0 24 6 String("2012-06-01") None s12
+cell 0 24 7 Empty None s12
+cell 0 25 0 String("Gambia-Mobile-CDMA") None s8
+cell 0 25 1 String("2208") None s8
+cell 0 25 2 String("0.28500") None s8
+cell 0 25 3 String("S") None s9
+cell 0 25 4 String("CLI") None s10
+cell 0 25 5 String("1/1") None s11
+cell 0 25 6 String("2012-06-01") None s12
+cell 0 25 7 Empty None s12
+cell 0 26 0 String("Gambia-Mobile-Comium") None s8
+cell 0 26 1 String("2206") None s8
+cell 0 26 2 String("0.28500") None s8
+cell 0 26 3 String("S") None s9
+cell 0 26 4 String("CLI") None s10
+cell 0 26 5 String("1/1") None s11
+cell 0 26 6 String("2012-06-01") None s12
+cell 0 26 7 Empty None s12
+cell 0 27 0 String("Gambia-Mobile-Gamcel") None s8
+cell 0 27 1 String("2209") None s8
+cell 0 27 2 String("0.28500") None s8
+cell 0 27 3 String("S") None s9
+cell 0 27 4 String("CLI") None s10
+cell 0 27 5 String("1/1") None s11
+cell 0 27 6 String("2012-06-01") None s12
+cell 0 27 7 Empty None s12
+cell 0 28 0 String("Gambia-Mobile-Qcell") None s8
+cell 0 28 1 String("2203") None s8
+cell 0 28 2 String("0.28500") None s8
+cell 0 28 3 String("S") None s9
+cell 0 28 4 String("CLI") None s10
+cell 0 28 5 String("1/1") None s11
+cell 0 28 6 String("2012-06-01") None s12
+cell 0 28 7 Empty None s12
+cell 0 29 0 String("Jordan") None s8
+cell 0 29 1 String("962") None s8
+cell 0 29 2 String("0.05700") None s8
+cell 0 29 3 String("S") None s9
+cell 0 29 4 String("CLI") None s10
+cell 0 29 5 String("1/1") None s11
+cell 0 29 6 String("2012-06-01") None s12
+cell 0 29 7 Empty None s12
+cell 0 30 0 String("Jordan-Amman") None s8
+cell 0 30 1 String("9626") None s8
+cell 0 30 2 String("0.05700") None s8
+cell 0 30 3 String("S") None s9
+cell 0 30 4 String("CLI") None s10
+cell 0 30 5 String("1/1") None s11
+cell 0 30 6 String("2012-06-01") None s12
+cell 0 30 7 Empty None s12
+cell 0 31 0 String("Jordan-Mobile") None s8
+cell 0 31 1 String("9627") None s8
+cell 0 31 2 String("0.07500") None s8
+cell 0 31 3 String("S") None s9
+cell 0 31 4 String("CLI") None s10
+cell 0 31 5 String("1/1") None s11
+cell 0 31 6 String("2012-06-01") None s12
+cell 0 31 7 Empty None s12
+cell 0 32 0 String("Jordan-Mobile-Mobilcom") None s8
+cell 0 32 1 String("962772") None s8
+cell 0 32 2 String("0.07500") None s8
+cell 0 32 3 String("N") None s9
+cell 0 32 4 String("CLI") None s10
+cell 0 32 5 String("1/1") None s11
+cell 0 32 6 String("2012-07-06") None s12
+cell 0 32 7 Empty None s12
+cell 0 33 0 String("Jordan-Mobile-Mobilcom") None s8
+cell 0 33 1 String("962775") None s8
+cell 0 33 2 String("0.07500") None s8
+cell 0 33 3 String("S") None s9
+cell 0 33 4 String("CLI") None s10
+cell 0 33 5 String("1/1") None s11
+cell 0 33 6 String("2012-06-01") None s12
+cell 0 33 7 Empty None s12
+cell 0 34 0 String("Jordan-Mobile-Mobilcom") None s8
+cell 0 34 1 String("962776") None s8
+cell 0 34 2 String("0.07500") None s8
+cell 0 34 3 String("S") None s9
+cell 0 34 4 String("CLI") None s10
+cell 0 34 5 String("1/1") None s11
+cell 0 34 6 String("2012-06-01") None s12
+cell 0 34 7 Empty None s12
+cell 0 35 0 String("Jordan-Mobile-Mobilcom") None s8
+cell 0 35 1 String("962777") None s8
+cell 0 35 2 String("0.07500") None s8
+cell 0 35 3 String("S") None s9
+cell 0 35 4 String("CLI") None s10
+cell 0 35 5 String("1/1") None s11
+cell 0 35 6 String("2012-06-01") None s12
+cell 0 35 7 Empty None s12
+cell 0 36 0 String("Jordan-Mobile-Mobilcom") None s8
+cell 0 36 1 String("962779") None s8
+cell 0 36 2 String("0.07500") None s8
+cell 0 36 3 String("S") None s9
+cell 0 36 4 String("CLI") None s10
+cell 0 36 5 String("1/1") None s11
+cell 0 36 6 String("2012-06-01") None s12
+cell 0 36 7 Empty None s12
+cell 0 37 0 String("Jordan-Mobile-MVNO") None s8
+cell 0 37 1 String("962793") None s8
+cell 0 37 2 String("0.07500") None s8
+cell 0 37 3 String("N") None s9
+cell 0 37 4 String("CLI") None s10
+cell 0 37 5 String("1/1") None s11
+cell 0 37 6 String("2012-07-06") None s12
+cell 0 37 7 Empty None s12
+cell 0 38 0 String("Jordan-Mobile-Umniah") None s8
+cell 0 38 1 String("96278") None s8
+cell 0 38 2 String("0.07500") None s8
+cell 0 38 3 String("S") None s9
+cell 0 38 4 String("CLI") None s10
+cell 0 38 5 String("1/1") None s11
+cell 0 38 6 String("2012-06-01") None s12
+cell 0 38 7 Empty None s12
+cell 0 39 0 String("Jordan-Mobile-Umniah") None s8
+cell 0 39 1 String("962785") None s8
+cell 0 39 2 String("0.07500") None s8
+cell 0 39 3 String("N") None s9
+cell 0 39 4 String("CLI") None s10
+cell 0 39 5 String("1/1") None s11
+cell 0 39 6 String("2012-07-06") None s12
+cell 0 39 7 Empty None s12
+cell 0 40 0 String("Jordan-Mobile-Umniah") None s8
+cell 0 40 1 String("962786") None s8
+cell 0 40 2 String("0.07500") None s8
+cell 0 40 3 String("N") None s9
+cell 0 40 4 String("CLI") None s10
+cell 0 40 5 String("1/1") None s11
+cell 0 40 6 String("2012-07-06") None s12
+cell 0 40 7 Empty None s12
+cell 0 41 0 String("Jordan-Mobile-Umniah") None s8
+cell 0 41 1 String("962787") None s8
+cell 0 41 2 String("0.07500") None s8
+cell 0 41 3 String("N") None s9
+cell 0 41 4 String("CLI") None s10
+cell 0 41 5 String("1/1") None s11
+cell 0 41 6 String("2012-07-06") None s12
+… 1360 more lines, 1360 Cells, sha256 b0c91004db1a9b77d77c5b8b27f657d5c53fd51b592e7b34b3231c9c32e6042a

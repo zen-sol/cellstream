@@ -1969,6 +1969,88 @@ function Build-EmptyString {
     $log['emptyString'] = $result
 }
 
+# --- repeated-cells (#792 10.3d, #273) --------------------------------------
+# Which Cell Excel keeps when an xls, not written by Excel, holds two at one
+# place or has them out of order. Excel saves a Workbook, the row or column of
+# some Cell records is changed in its bytes, and Excel opens the result
+# (`repeated-cells.xls`) and saves it as xlsx.
+function Build-RepeatedCells {
+    $red = 0x0000FF; $yellow = 0x00FFFF; $green = 0x00FF00; $blue = 0xFF0000
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'repeated'
+    # Address, colour, content.
+    $cells = @(
+        @('A1', $red, $null), @('C1', $yellow, $null),
+        @('A2', $red, $null), @('C2', $yellow, 'second'),
+        @('A3', $red, 'first'), @('C3', $yellow, $null),
+        @('A4', $red, 'first'), @('C4', $yellow, 'second'),
+        @('A5', $red, 1), @('C5', $yellow, '=1+1'),
+        @('A6', $red, '=1+1'), @('C6', $yellow, 1),
+        @('A7', $red, '="a"&"b"'), @('C7', $yellow, 'second'),
+        @('A8', $red, 'first'), @('C8', $yellow, '="a"&"b"'),
+        @('A9', $red, $null), @('C9', $yellow, $null), @('D9', $green, $null), @('E9', $blue, $null),
+        @('A10', $red, 'first'), @('C10', $yellow, 1), @('D10', $green, 2), @('E10', $blue, 3),
+        @('A11', $red, $null), @('C11', $yellow, $null), @('E11', $green, $null),
+        @('A12', $red, 'row 12'), @('A13', $yellow, 'row 13'),
+        @('A14', $red, $null), @('A15', $green, 'between'), @('A16', $yellow, $null),
+        @('A17', $red, $null), @('A18', $green, 'between'), @('A19', $yellow, 'late'),
+        @('A20', $red, 'early'), @('A21', $green, 'between'), @('A22', $yellow, 'late')
+    )
+    foreach ($cell in $cells) {
+        $range = $ws.Range($cell[0]); $range.Interior.Color = $cell[1]
+        if ($null -ne $cell[2]) { $range.Formula = [string]$cell[2] }
+    }
+    Save-As $wb 'repeated-cells.xls' $xlExcel8
+    $wb.Close($false)
+
+    # Record type, row and column (0-based), then the new row and column.
+    $blank = 0x0201; $label = 0x00FD; $rk = 0x027E; $formula = 0x0006; $mulBlank = 0x00BE; $mulRk = 0x00BD
+    $moves = @(
+        @($blank, 0, 2, 0, 0), @($label, 1, 2, 1, 0), @($blank, 2, 2, 2, 0), @($label, 3, 2, 3, 0),
+        @($formula, 4, 2, 4, 0), @($rk, 5, 2, 5, 0), @($label, 6, 2, 6, 0), @($formula, 7, 2, 7, 0),
+        @($mulBlank, 8, 2, 8, 0), @($mulRk, 9, 2, 9, 0),
+        @($blank, 10, 2, 10, 0), @($blank, 10, 4, 10, 0),
+        @($label, 11, 0, 12, 0), @($label, 12, 0, 11, 0),
+        @($blank, 15, 0, 13, 0), @($label, 18, 0, 16, 0), @($label, 21, 0, 19, 0)
+    )
+    $path = Join-Path $Out 'repeated-cells.xls'
+    $bytes = [IO.File]::ReadAllBytes($path)
+    # Latin-1 maps each byte to one character, to search them as text.
+    $latin1 = [Text.Encoding]::GetEncoding(28591)
+    $text = $latin1.GetString($bytes)
+    foreach ($move in $moves) {
+        $type, $row, $column, $newRow, $newColumn = $move
+        $head = [regex]::Escape($latin1.GetString([BitConverter]::GetBytes([uint16]$type)))
+        $at = [regex]::Escape($latin1.GetString([byte[]]([BitConverter]::GetBytes([uint16]$row) + [BitConverter]::GetBytes([uint16]$column))))
+        $found = [regex]::Matches($text, "$head[\x06-\x40]\x00$at", 'Singleline')
+        if ($found.Count -ne 1) { throw "record $type at row $row, column ${column}: $($found.Count) found" }
+        $offset = $found[0].Index + 4
+        [BitConverter]::GetBytes([uint16]$newRow).CopyTo($bytes, $offset)
+        [BitConverter]::GetBytes([uint16]$newColumn).CopyTo($bytes, $offset + 2)
+        if ($type -eq $mulBlank -or $type -eq $mulRk) {
+            # `colLast`, the last two bytes of the record.
+            $size = [BitConverter]::ToUInt16($bytes, $offset - 2)
+            [BitConverter]::GetBytes([uint16]($newColumn + 2)).CopyTo($bytes, $offset + $size - 2)
+        }
+    }
+    [IO.File]::WriteAllBytes($path, $bytes)
+
+    $wb = $xl.Workbooks.Open($path)
+    $ws = $wb.Worksheets.Item(1)
+    $names = @{ $red = 'red'; $yellow = 'yellow'; $green = 'green'; $blue = 'blue' }
+    $report = [ordered]@{}
+    foreach ($row in 1..22) {
+        foreach ($column in 'A', 'B', 'C', 'D', 'E') {
+            $cell = $ws.Range("$column$row")
+            $color = $names[[int]$cell.Interior.Color]
+            if ($null -ne $color -or $cell.Formula -ne '') { $report["$column$row"] = "$color '$($cell.Formula)' '$($cell.Text)'" }
+        }
+    }
+    $log['repeatedCells'] = $report
+    Save-As $wb 'repeated-cells.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -1983,6 +2065,7 @@ $builders = [ordered]@{
     'sheet-kinds' = ${function:Build-SheetKinds}; 'whole-grid' = ${function:Build-WholeGrid}
     'reference-operators' = ${function:Build-ReferenceOperators}; 'sheet-names' = ${function:Build-SheetNames}
     'empty-string' = ${function:Build-EmptyString}
+    'repeated-cells' = ${function:Build-RepeatedCells}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).

@@ -20,6 +20,13 @@ impl TempFile {
     pub(crate) fn into_file(self) -> File {
         self.0
     }
+
+    /// Reads up to `buf.len()` bytes at `offset`, for who shares the file.
+    pub(crate) fn read_at(&self, buf: &mut [u8], offset: u64) -> io::Result<usize> {
+        let mut file = &self.0;
+        file.seek(SeekFrom::Start(offset))?;
+        file.read(buf)
+    }
 }
 
 impl Read for TempFile {

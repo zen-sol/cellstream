@@ -22,4 +22,239 @@ width 0 9 9
 width 0 10..=15 60
 width 0 16 27
 width 0 17 33
-error Corrupt: the xls is broken: a Cell does not come after the previous one (sheet 'TS_All Prods ', cell C2)
+style 0 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 1 2 String("Bursa Malaysia Derivatives Trading Summary") None s0
+cell 0 1 3 Empty None s0
+cell 0 1 4 String("Date: 04 August 2014 (Monday)") None s0
+cell 0 1 5 Empty None s0
+cell 0 1 6 Empty None s0
+cell 0 1 7 Empty None s0
+cell 0 1 8 Empty None s0
+style 1 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 2 1 Empty None s1
+style 2 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 2 2 String("Statistics at a glance") None s2
+style 3 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 2 3 Empty None s3
+cell 0 2 4 Empty None s3
+style 4 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 2 5 Empty None s4
+cell 0 2 6 Empty None s4
+cell 0 3 1 Empty None s1
+cell 0 3 2 String("Contract") None s2
+style 5 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 3 3 String("Volume") None s5
+cell 0 3 4 Empty None s5
+style 6 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 3 5 String("NLT*/ EFRP Volume") None s6
+cell 0 3 6 String("Open Interest") None s6
+style 7 Style { font: Font { name: None, size: Some(6.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 4 1 String("01.KLCI FUTURES (FKLI)") None s7
+style 8 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 4 2 String("KLCI FUTURES (FKLI)") None s8
+style 9 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 4 3 Number(6359.0) None s9
+cell 0 4 4 Empty None s9
+cell 0 4 5 Number(0.0) None s9
+cell 0 4 6 Number(25866.0) None s9
+style 10 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 5 1 String("C") None s10
+cell 0 5 2 String("CRUDE PALM OIL OPTIONS (OCPO) - Call") None s8
+style 11 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("###,##0;\\-###,##0;0") }
+cell 0 5 3 Number(0.0) None s11
+cell 0 5 4 Empty None s11
+style 12 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 5 5 Number(0.0) None s12
+cell 0 5 6 Number(1.0) None s11
+cell 0 6 1 String("P") None s10
+cell 0 6 2 String("CRUDE PALM OIL OPTIONS (OCPO) - Put") None s8
+cell 0 6 3 Number(0.0) None s11
+cell 0 6 4 Empty None s11
+cell 0 6 5 Number(0.0) None s12
+cell 0 6 6 Number(5.0) None s11
+cell 0 7 1 String("C") None s10
+cell 0 7 2 String("KLCI OPTIONS (OKLI) - Call") None s8
+cell 0 7 3 Number(1.0) None s11
+cell 0 7 4 Empty None s11
+cell 0 7 5 Number(0.0) None s12
+cell 0 7 6 Number(28.0) None s11
+cell 0 8 1 String("P") None s10
+cell 0 8 2 String("KLCI OPTIONS (OKLI) - Put") None s8
+cell 0 8 3 Number(9.0) None s11
+cell 0 8 4 Empty None s11
+cell 0 8 5 Number(0.0) None s12
+cell 0 8 6 Number(26.0) None s11
+cell 0 9 1 String("02.SINGLE STOCK FUTURES (FSSF)") None s7
+cell 0 9 2 String("SINGLE STOCK FUTURES (FSSF)") None s8
+cell 0 9 3 Number(0.0) None s9
+cell 0 9 4 Empty None s9
+cell 0 9 5 Number(0.0) None s9
+cell 0 9 6 Number(0.0) None s9
+cell 0 10 1 String("03.CRUDE PALM OIL FUTURES (FCPO)") None s7
+cell 0 10 2 String("CRUDE PALM OIL FUTURES (FCPO)") None s8
+cell 0 10 3 Number(19376.0) None s9
+cell 0 10 4 Empty None s9
+cell 0 10 5 Number(0.0) None s9
+cell 0 10 6 Number(229448.0) None s9
+cell 0 11 1 String("04.USD CRUDE PALM OIL FUTURES (FUPO)") None s7
+cell 0 11 2 String("USD CRUDE PALM OIL FUTURES (FUPO)") None s8
+cell 0 11 3 Number(0.0) None s9
+cell 0 11 4 Empty None s9
+cell 0 11 5 Number(0.0) None s9
+cell 0 11 6 Number(0.0) None s9
+cell 0 12 1 String("05.CRUDE PALM KERNEL OIL FUTURES (FPKO)") None s7
+cell 0 12 2 String("CRUDE PALM KERNEL OIL FUTURES (FPKO)") None s8
+cell 0 12 3 Number(0.0) None s9
+cell 0 12 4 Empty None s9
+cell 0 12 5 Number(0.0) None s9
+cell 0 12 6 Number(0.0) None s9
+cell 0 13 1 String("06.3-MONTH KLIBOR FUTURES (FKB3)") None s7
+cell 0 13 2 String("3-MONTH KLIBOR FUTURES (FKB3)") None s8
+cell 0 13 3 Number(0.0) None s9
+cell 0 13 4 Empty None s9
+cell 0 13 5 Number(0.0) None s9
+cell 0 13 6 Number(3280.0) None s9
+cell 0 14 1 String("07.5-YEAR MGS FUTURES (FMG5)") None s7
+cell 0 14 2 String("5-YEAR MGS FUTURES (FMG5)") None s8
+cell 0 14 3 Number(0.0) None s9
+cell 0 14 4 Empty None s9
+cell 0 14 5 Number(0.0) None s9
+cell 0 14 6 Number(0.0) None s9
+cell 0 15 1 String("08.3-YEAR MGS FUTURES (FMG3)") None s7
+cell 0 15 2 String("3-YEAR MGS FUTURES (FMG3)") None s8
+cell 0 15 3 Number(0.0) None s9
+cell 0 15 4 Empty None s9
+cell 0 15 5 Number(0.0) None s9
+cell 0 15 6 Number(0.0) None s9
+cell 0 16 1 String("09.CASH-SETTLED GOLD FUTURES (FGLD)") None s7
+cell 0 16 2 String("CASH-SETTLED GOLD FUTURES (FGLD)") None s8
+cell 0 16 3 Number(68.0) None s9
+cell 0 16 4 Empty None s9
+cell 0 16 5 Number(0.0) None s9
+cell 0 16 6 Number(3476.0) None s9
+cell 0 17 1 String("10.RBD PALM OLEAN (FPOL)") None s7
+cell 0 17 2 String("RBD PALM OLEAN (FPOL)") None s8
+cell 0 17 3 Number(0.0) None s9
+cell 0 17 4 Empty None s9
+cell 0 17 5 Number(0.0) None s9
+cell 0 17 6 Number(227.0) None s9
+cell 0 18 1 Empty None s7
+style 13 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 18 2 String("Exchange Total") None s13
+style 14 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 18 3 Number(25813.0) None s14
+cell 0 18 4 Empty None s14
+cell 0 18 5 Number(0.0) None s14
+cell 0 18 6 Number(262357.0) None s14
+style 15 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 19 1 Empty None s15
+style 16 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 19 2 String("* NLT - Negotiated Large Trades") None s16
+style 17 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 19 3 Empty None s17
+cell 0 19 4 Empty None s17
+cell 0 19 5 Empty None s17
+style 18 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 19 6 Empty None s18
+style 19 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 21 2 Empty None s19
+style 20 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 21 3 String("Contract Prices (RM)") None s20
+cell 0 21 4 Empty None s20
+cell 0 21 5 Empty None s20
+cell 0 21 6 Empty None s20
+cell 0 21 7 Empty None s20
+cell 0 21 8 Empty None s20
+cell 0 21 9 Empty None s20
+cell 0 21 10 Empty None s20
+cell 0 21 11 Empty None s20
+cell 0 21 12 String("Volume") None s5
+cell 0 21 13 String("NLT/EFRP Volume") None s6
+cell 0 21 14 String("Open Interest") None s6
+cell 0 21 15 String("MTD Volume #") None s6
+style 21 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 22 2 String("Contract") None s21
+style 22 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 22 3 String("Previous") None s22
+cell 0 22 4 Empty None s22
+cell 0 22 5 String("Open") None s22
+cell 0 22 6 String("High") None s22
+cell 0 22 7 String("Low") None s22
+cell 0 22 8 String("Last") None s22
+cell 0 22 9 Empty None s22
+cell 0 22 10 String("Settlement") None s22
+cell 0 22 11 String("Change") None s22
+cell 0 22 12 Empty None s5
+cell 0 22 13 Empty None s6
+cell 0 22 14 Empty None s6
+cell 0 22 15 Empty None s6
+cell 0 23 2 String("KLCI") None s0
+style 23 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 23 3 Number(1863.34) None s23
+cell 0 23 4 Empty None s23
+cell 0 23 5 Number(1864.19) None s23
+cell 0 23 6 Number(1875.8) None s23
+cell 0 23 7 Number(1864.19) None s23
+cell 0 23 8 Number(1875.8) None s23
+cell 0 23 9 Empty None s23
+style 24 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 23 10 Empty None s24
+cell 0 23 11 Number(12.460000000000036) None s23
+style 25 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 23 12 Empty None s25
+style 26 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 23 13 Empty None s26
+cell 0 23 14 Empty None s25
+cell 0 23 15 Empty None s25
+style 27 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 24 1 Empty None s27
+style 28 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 24 2 String("KLCI FUTURES (FKLI)") None s28
+style 29 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 24 3 Empty None s29
+cell 0 24 4 Empty None s29
+cell 0 24 5 Empty None s29
+cell 0 24 6 Empty None s29
+cell 0 24 7 Empty None s29
+cell 0 24 8 Empty None s29
+cell 0 24 9 Empty None s29
+cell 0 24 10 Empty None s29
+cell 0 24 11 Empty None s29
+cell 0 24 12 Empty None s29
+cell 0 24 13 Empty None s29
+cell 0 24 14 Empty None s29
+style 30 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 25 1 Number(201408.0) None s30
+style 31 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+cell 0 25 2 String("August, 2014") None s31
+style 32 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("###,##0.00;\\-###,##0.00;0.00") }
+cell 0 25 3 Number(1858.0) None s32
+cell 0 25 4 Empty None s32
+cell 0 25 5 Number(1858.5) None s32
+cell 0 25 6 Number(1874.5) None s32
+cell 0 25 7 Number(1858.5) None s32
+cell 0 25 8 Number(1871.5) None s32
+cell 0 25 9 Empty None s32
+cell 0 25 10 Number(1871.5) None s32
+cell 0 25 11 Number(13.5) None s32
+style 33 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 25 12 Number(6014.0) None s33
+cell 0 25 13 Number(0.0) None s23
+cell 0 25 14 Number(24617.0) None s33
+cell 0 25 15 Number(12607.0) None s9
+style 34 Style { font: Font { name: None, size: Some(6.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 25 16 Number(201408.0) None s34
+cell 0 26 1 Number(201409.0) None s30
+cell 0 26 2 String("September, 2014") None s31
+cell 0 26 3 Number(1855.0) None s32
+cell 0 26 4 Empty None s32
+cell 0 26 5 Number(1857.0) None s32
+cell 0 26 6 Number(1870.5) None s32
+cell 0 26 7 Number(1856.5) None s32
+cell 0 26 8 Number(1869.0) None s32
+cell 0 26 9 Empty None s32
+cell 0 26 10 Number(1869.0) None s32
+cell 0 26 11 Number(14.0) None s32
+cell 0 26 12 Number(305.0) None s33
+cell 0 26 13 Number(0.0) None s23
+… 14223 more lines, 12561 Cells, sha256 79d8ba07544b6e5aebf3de46934e3fca1cfceaeee41fc0c8863000f1d4eeb82a

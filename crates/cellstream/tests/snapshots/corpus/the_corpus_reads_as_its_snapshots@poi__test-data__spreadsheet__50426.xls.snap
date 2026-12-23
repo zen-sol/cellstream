@@ -198,4 +198,30 @@ cell 0 23 4 String("Unkn-29") None s2
 cell 0 23 5 String("Salt2") None s2
 cell 0 23 6 Number(18.56540847588125) None s3
 cell 0 23 7 Empty None s4
-error Corrupt: the xls is broken: a Cell does not come after the previous one (sheet '0', cell A25)
+cell 0 24 0 Empty None s5
+cell 0 24 1 String("B12") None s2
+cell 0 24 2 String("SYBR") None s2
+cell 0 24 3 String("IPP1") None s2
+cell 0 24 4 String("NRT-10") None s2
+cell 0 24 5 String("C NoRT") None s2
+cell 0 24 6 Number(25.15817262729922) None s3
+cell 0 24 7 Empty None s4
+cell 0 25 1 String("C01") None s2
+cell 0 25 2 String("SYBR") None s2
+cell 0 25 3 String("HXK") None s2
+cell 0 25 4 String("Unkn-02") None s2
+cell 0 25 5 String("Control2") None s2
+cell 0 25 6 Number(19.32693680535659) None s3
+cell 0 25 7 Empty None s4
+cell 0 26 1 String("C02") None s2
+cell 0 26 2 String("SYBR") None s2
+cell 0 26 3 String("HXK") None s2
+cell 0 26 4 String("Unkn-06") None s2
+cell 0 26 5 String("Salt3") None s2
+cell 0 26 6 Number(19.545530752324236) None s3
+cell 0 26 7 Empty None s4
+cell 0 27 1 String("C03") None s2
+cell 0 27 2 String("SYBR") None s2
+cell 0 27 3 String("HXK") None s2
+cell 0 27 4 String("NRT-02") None s2
+… 526 more lines, 520 Cells, sha256 af84991748173ef619a7861676ca48bc56c0afd44163bc2c430437d6a63b73c7

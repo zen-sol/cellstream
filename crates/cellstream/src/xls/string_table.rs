@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 use std::io::{Read, Seek};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::record::kind;
 use super::records::{Records, broken};
@@ -30,6 +30,11 @@ impl StringTable {
             temp_dir,
             store: None,
         }
+    }
+
+    /// The directory of the temporary files of the Reader.
+    pub(super) fn temp_dir(&self) -> &Path {
+        &self.temp_dir
     }
 
     /// The string at `index`, loading the table the first time from
