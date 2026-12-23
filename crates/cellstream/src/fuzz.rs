@@ -9,7 +9,7 @@ use crate::formula::{emit, from_ods, from_xlsx, parse};
 use crate::memory::MemoryBudget;
 use crate::row::Shift;
 use crate::xls::container::STREAM_NAMES;
-use crate::{Error, Format, ReadOptions, Reader, Result};
+use crate::{Error, ErrorKind, Format, ReadOptions, Reader, Result};
 
 /// The streams the Readers look for besides the Workbook stream of xls
 /// ([`STREAM_NAMES`]): the SummaryInformation and the one of an encrypted
@@ -66,23 +66,30 @@ pub fn open<R: Read + Seek>(source: R, format: Format, options: ReadOptions) -> 
 ///
 /// If a Formula that parses does not parse back to itself from its
 /// canonical text or from its xlsx text read back by [`from_xlsx`]:
-/// `parse(emit(ast)) == ast` (spec §12).
+/// `parse(emit(ast)) == ast` (spec §12). A text grown past the 8,192
+/// characters, which no Writer writes, does not have to (#807).
 pub fn formula(text: &str, budget: usize) -> Result<()> {
     if let Ok(formula) = parse(text) {
         let canonical = emit::canonical(&formula);
-        assert_eq!(
-            parse(&canonical).ok().as_ref(),
-            Some(&formula),
-            "{text:?} -> {canonical:?}"
-        );
+        let reparsed = parse(&canonical);
+        if !too_long(&reparsed) {
+            assert_eq!(
+                reparsed.ok().as_ref(),
+                Some(&formula),
+                "{text:?} -> {canonical:?}"
+            );
+        }
         // Read as a Reader reads `<f>` (spec §5.2), prefixes taken off.
         let xlsx = emit::xlsx(&formula);
         let read = from_xlsx(&xlsx, Shift::default());
-        assert_eq!(
-            read.as_deref().map(parse).and_then(Result::ok).as_ref(),
-            Some(&formula),
-            "{text:?} -> {xlsx:?} -> {read:?}"
-        );
+        let reparsed = read.as_deref().map(parse);
+        if !reparsed.as_ref().is_some_and(too_long) {
+            assert_eq!(
+                reparsed.and_then(Result::ok).as_ref(),
+                Some(&formula),
+                "{text:?} -> {xlsx:?} -> {read:?}"
+            );
+        }
     }
     // A shift moves the references too, the path of a shared Formula.
     let _ = from_xlsx(
@@ -95,6 +102,10 @@ pub fn formula(text: &str, budget: usize) -> Result<()> {
     let _ = from_ods(text);
     crate::xls::fuzz_compile(text, &mut MemoryBudget::new(budget)?);
     Ok(())
+}
+
+fn too_long<T>(parsed: &Result<T>) -> bool {
+    matches!(parsed, Err(error) if error.kind() == ErrorKind::LimitExceeded)
 }
 
 /// Decodes `data`, an [MS-XLS] 2.5.198.4 `CellParsedFormula` (`cce`, then
