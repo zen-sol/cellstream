@@ -493,7 +493,7 @@ Dove sta ogni gruppo di spazi (tipo per spazi / a capo). Il token sta sempre pri
 
 ### Date, durate, bordi, colonne nascoste ed errori in ods (`ods-probes`, Excel 16.0.20625)
 
-Generate il 2026-12-23 con `make-fixtures.ps1 -Only ods-probes` ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.2a); log in `odsProbes`, senza riparazioni all'apertura. Le risposte di LibreOffice 26.8.3.1 allo stesso ods sono in `../libreoffice/written/ods-probes.*`.
+Generate il 2026-12-23 con `make-fixtures.ps1 -Only ods-probes` ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.2a); log in `odsProbes`, senza riparazioni all'apertura. Le risposte di LibreOffice 26.8.3.1 allo stesso ods sono in `../libreoffice/written/ods-probes.*`. Le risposte dei due programmi, etichetta per etichetta, sono negli snapshot `probes_*` di `tests/ods_oracle.rs`.
 
 **Date e DateTime** (`date`, con un Number Format)
 
