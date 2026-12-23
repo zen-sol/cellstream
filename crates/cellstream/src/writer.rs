@@ -161,14 +161,17 @@ impl<W: Write> Writer<W> {
 ///
 /// The Workbook goes to a hidden sibling file in the same directory,
 /// renamed over `path` at [`Writer::finish`]: `path` never holds a partial
-/// file, and an existing file stays intact if anything fails.
+/// file, and an existing file stays intact if anything fails. On Unix a
+/// replaced file keeps its permission bits, not its owner, group or ACL. A
+/// symbolic link is replaced itself, with the permission bits of its target.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::Usage`] for an extension that names no File Format, without
 /// [`WriteOptions::format`], or for csv with invalid
 /// [`CsvOptions`](crate::CsvOptions); [`ErrorKind::Io`] if the sibling file
-/// cannot be created.
+/// cannot be created, or the permissions of the existing file cannot be read
+/// or given to it.
 ///
 /// # Examples
 ///

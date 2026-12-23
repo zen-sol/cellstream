@@ -139,16 +139,15 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#354](https://github.com/zen-sol/cellstream/issues/354): `ORG.OPENOFFICE.*` and `ORG.LIBREOFFICE.*` functions stay as written, and give `InvalidValue` when written to xls.
 - [#355](https://github.com/zen-sol/cellstream/issues/355): an Error Value constant saved by Excel (`of:=#N/A`) reads back as a Formula.
 - [#387](https://github.com/zen-sol/cellstream/issues/387): `msoxl:` Formulas, written by Excel 2007 SP2, give `formula()` None.
-- [#393](https://github.com/zen-sol/cellstream/issues/393): Error Values written by a localized LibreOffice (`#NOME?`) are read as `Other`.
 - [#416](https://github.com/zen-sol/cellstream/issues/416): LibreOffice reads `thin` borders as hairlines, so converting to xlsx it loses dashed, dotted and double.
 - [#433](https://github.com/zen-sol/cellstream/issues/433): Excel reads a negative Duration as `#VALUE!`.
 - [#435](https://github.com/zen-sol/cellstream/issues/435): a Date with a Number Format that is not a date: Excel ignores the format and loses it when saving.
 - [#531](https://github.com/zen-sol/cellstream/issues/531): a hidden column is written with width `0cm`, which the ODF schema does not allow (Excel does the same).
+- [#800](https://github.com/zen-sol/cellstream/issues/800): Error Values written by a localized LibreOffice (`#NOME?`) are read as `Other`.
 
 ### All formats
 
 - [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, a `StyleId` of another Writer silently gives the wrong Style.
-- [#57](https://github.com/zen-sol/cellstream/issues/57): output to a path that replaces a file gets the permissions of a new file, not those of the replaced one.
 - [#173](https://github.com/zen-sol/cellstream/issues/173): Formulas nested beyond 64 levels give `formula()` None.
 - [#174](https://github.com/zen-sol/cellstream/issues/174): Formulas citing another Workbook give `formula()` None.
 - [#176](https://github.com/zen-sol/cellstream/issues/176): array Formulas (CSE or dynamic) read as normal Formulas, without their kind and range.

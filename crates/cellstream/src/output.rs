@@ -23,14 +23,16 @@ pub(crate) struct SiblingFile {
 impl SiblingFile {
     /// Creates the sibling of `destination`. The destination is not touched.
     ///
-    /// The sibling gets the permissions of a file made by [`File::create`]
-    /// (on Unix `0o666` less the umask), not those of an existing destination.
-    /// The leading dot hides it on Unix only.
+    /// On Unix the sibling gets the permission bits of an existing
+    /// destination, not its owner, group or ACL; without one, those of a file
+    /// made by [`File::create`] (`0o666` less the umask). On Windows the
+    /// directory gives them. The leading dot hides it on Unix only.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] if `destination` has no file name;
-    /// [`ErrorKind::Io`] if the sibling cannot be created.
+    /// [`ErrorKind::Io`] if the sibling cannot be created, or the permissions
+    /// of the destination cannot be read or given to it.
     pub(crate) fn create(destination: &Path) -> Result<Self> {
         let name = destination.file_name().ok_or_else(|| {
             Error::new(
@@ -48,9 +50,14 @@ impl SiblingFile {
         let mut builder = tempfile::Builder::new();
         builder.prefix(&prefix).suffix(".tmp").rand_bytes(6);
         #[cfg(unix)]
+        let replaced = replaced_permissions(destination)?;
+        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            builder.permissions(std::fs::Permissions::from_mode(0o666));
+            // Already at the opening: whoever opened a sibling more readable
+            // than the destination could read what is written later.
+            let new_file = std::fs::Permissions::from_mode(0o666);
+            builder.permissions(replaced.clone().unwrap_or(new_file));
         }
         let file = builder.tempfile_in(dir).map_err(|source| {
             Error::io(
@@ -61,6 +68,21 @@ impl SiblingFile {
                 source,
             )
         })?;
+        #[cfg(unix)]
+        if let Some(permissions) = replaced {
+            // The umask took some of the bits away at the opening.
+            file.as_file()
+                .set_permissions(permissions)
+                .map_err(|source| {
+                    Error::io(
+                        format!(
+                            "cannot give the output file the permissions of '{}'",
+                            destination.display()
+                        ),
+                        source,
+                    )
+                })?;
+        }
         Ok(Self {
             file,
             destination: destination.to_path_buf(),
@@ -78,6 +100,23 @@ impl SiblingFile {
                 destination: self.destination,
             },
         )
+    }
+}
+
+/// The permission bits of the file at `destination`, `None` if there is none;
+/// of a link, those of the file it points to (user decision, #792 10.4a).
+#[cfg(unix)]
+fn replaced_permissions(destination: &Path) -> Result<Option<std::fs::Permissions>> {
+    use std::os::unix::fs::PermissionsExt;
+    match std::fs::metadata(destination) {
+        Ok(metadata) => Ok(Some(std::fs::Permissions::from_mode(
+            metadata.permissions().mode() & 0o777,
+        ))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(source) => Err(Error::io(
+            format!("cannot read the permissions of '{}'", destination.display()),
+            source,
+        )),
     }
 }
 
@@ -178,16 +217,98 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[test]
-    fn permissions_are_those_of_file_create() {
+    fn mode(path: &Path) -> u32 {
         use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(path).unwrap().permissions().mode() & 0o7777
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn permissions_of_a_new_file_are_those_of_file_create() {
         let dir = tempfile::tempdir().unwrap();
         let reference = dir.path().join("reference");
         File::create(&reference).unwrap();
         let destination = dir.path().join("out.csv");
         let (file, pending) = SiblingFile::create(&destination).unwrap().split();
         pending.persist(&file).unwrap();
-        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode();
         assert_eq!(mode(&destination), mode(&reference));
+    }
+
+    // Spec §10.4: stricter than the umask, looser, read-only, and with a
+    // setuid bit, which is not a permission bit.
+    #[cfg(unix)]
+    #[test]
+    fn permissions_of_a_replaced_file_are_kept() {
+        use std::os::unix::fs::PermissionsExt;
+        for (replaced, expected) in [
+            (0o600, 0o600),
+            (0o666, 0o666),
+            (0o444, 0o444),
+            (0o4755, 0o755),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let destination = dir.path().join("out.csv");
+            std::fs::write(&destination, b"old").unwrap();
+            std::fs::set_permissions(&destination, std::fs::Permissions::from_mode(replaced))
+                .unwrap();
+            let (mut file, pending) = SiblingFile::create(&destination).unwrap().split();
+            assert_eq!(mode(&pending.path), expected, "before writing {replaced:o}");
+            file.write_all(b"new").unwrap();
+            pending.persist(&file).unwrap();
+            assert_eq!(
+                mode(&destination),
+                expected,
+                "after the rename {replaced:o}"
+            );
+            assert_eq!(std::fs::read(&destination).unwrap(), b"new");
+        }
+    }
+
+    // Spec §10.4: the rename replaces the link, not the file it points to,
+    // whose permissions the new file takes, never the 0777 of the link.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_replaced_with_the_permissions_of_its_target() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("target");
+        std::fs::write(&target, b"old").unwrap();
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let destination = dir.path().join("out.csv");
+        std::os::unix::fs::symlink(&target, &destination).unwrap();
+        let (mut file, pending) = SiblingFile::create(&destination).unwrap().split();
+        file.write_all(b"new").unwrap();
+        pending.persist(&file).unwrap();
+        assert!(!destination.is_symlink());
+        assert_eq!(mode(&destination), 0o600);
+        assert_eq!(std::fs::read(&destination).unwrap(), b"new");
+        assert_eq!(std::fs::read(&target).unwrap(), b"old");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_no_file_gives_the_permissions_of_a_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let reference = dir.path().join("reference");
+        File::create(&reference).unwrap();
+        let destination = dir.path().join("out.csv");
+        std::os::unix::fs::symlink(dir.path().join("missing"), &destination).unwrap();
+        let (file, pending) = SiblingFile::create(&destination).unwrap().split();
+        pending.persist(&file).unwrap();
+        assert!(!destination.is_symlink());
+        assert_eq!(mode(&destination), mode(&reference));
+        assert_eq!(entries(dir.path()), ["out.csv", "reference"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unreadable_permissions_are_io_and_leave_no_sibling() {
+        let dir = tempfile::tempdir().unwrap();
+        let destination = dir.path().join("out.csv");
+        // A link to itself: its metadata fail with ELOOP, not NotFound.
+        std::os::unix::fs::symlink(&destination, &destination).unwrap();
+        let error = SiblingFile::create(&destination).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Io);
+        assert_eq!(entries(dir.path()), ["out.csv"]);
     }
 }

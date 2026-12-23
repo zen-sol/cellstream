@@ -139,16 +139,15 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#354](https://github.com/zen-sol/cellstream/issues/354): le funzioni `ORG.OPENOFFICE.*` e `ORG.LIBREOFFICE.*` restano come sono scritte, e danno `InvalidValue` scritte in xls.
 - [#355](https://github.com/zen-sol/cellstream/issues/355): una costante Error Value salvata da Excel (`of:=#N/A`) si rilegge come Formula.
 - [#387](https://github.com/zen-sol/cellstream/issues/387): le Formule `msoxl:`, scritte da Excel 2007 SP2, danno `formula()` None.
-- [#393](https://github.com/zen-sol/cellstream/issues/393): gli Error Value scritti da un LibreOffice localizzato (`#NOME?`) si leggono `Other`.
 - [#416](https://github.com/zen-sol/cellstream/issues/416): LibreOffice legge i bordi `thin` come linee capillari, quindi convertendo in xlsx perde tratteggio, punteggiato e doppio.
 - [#433](https://github.com/zen-sol/cellstream/issues/433): Excel legge una Duration negativa come `#VALUE!`.
 - [#435](https://github.com/zen-sol/cellstream/issues/435): una Date con un Number Format che non è una data: Excel ignora il formato e lo perde salvando.
 - [#531](https://github.com/zen-sol/cellstream/issues/531): una colonna nascosta si scrive con larghezza `0cm`, che lo schema di ODF non ammette (Excel fa lo stesso).
+- [#800](https://github.com/zen-sol/cellstream/issues/800): gli Error Value scritti da un LibreOffice localizzato (`#NOME?`) si leggono `Other`.
 
 ### Tutti i formati
 
 - [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, uno `StyleId` di un altro Writer dà in silenzio lo Style sbagliato.
-- [#57](https://github.com/zen-sol/cellstream/issues/57): l'output su percorso che sostituisce un file prende i permessi di un file nuovo, non quelli del file sostituito.
 - [#173](https://github.com/zen-sol/cellstream/issues/173): le Formule annidate oltre 64 livelli danno `formula()` None.
 - [#174](https://github.com/zen-sol/cellstream/issues/174): le Formule che citano un altro Workbook danno `formula()` None.
 - [#176](https://github.com/zen-sol/cellstream/issues/176): le Formule matrice (CSE o dinamiche) si leggono come Formule normali, senza tipo né intervallo.
