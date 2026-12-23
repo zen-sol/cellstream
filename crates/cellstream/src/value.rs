@@ -438,6 +438,16 @@ impl<'a> CellInput<'a> {
         }
         Ok(())
     }
+
+    /// The kind and the range of the array Formula of the Cell at `row` and
+    /// `column`; without a range it is the Cell alone (spec §5.2).
+    pub(crate) fn array_at(&self, row: u32, column: u16) -> Option<(ArrayKind, CellRange)> {
+        let kind = self.array_kind?;
+        let range = self
+            .array_range
+            .or_else(|| CellRange::new(row, column, row, column))?;
+        Some((kind, range))
+    }
 }
 
 impl<'a> From<Value<'a>> for CellInput<'a> {

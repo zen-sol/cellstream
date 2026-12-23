@@ -449,7 +449,7 @@ impl<W: Write> Writer<W> {
             let (cell, date_format) = sheet
                 .arrays
                 .take((row, column), &input, GRID, &sheet.merges, &mut self.budget)
-                .and_then(|()| prepare(&input))
+                .and_then(|()| prepare(&input, (row, column)))
                 .map_err(|e| e.with_location(at.clone()))?;
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
             let xf = match self.styles.xfs().cell_format(style, date_format) {
@@ -725,16 +725,13 @@ fn push_formula(out: &mut String, at: (u16, u64), formula: &PreparedFormula<'_>)
         _ => ">",
     });
     if let Some((_, range)) = array {
-        // Without a range the array is the Cell alone (spec §5.2). `ref`
-        // starts at the Cell, and names it once if it ends there too.
+        // `ref` starts at the Cell, and names it once if it ends there too.
         let (column, row) = at;
         let _ = write!(out, "<f t=\"array\" ref=\"{}{row}", column_name(column));
-        if let Some(range) = range {
-            let (last_row, last_column) = (range.last_row(), range.last_column());
-            if (last_row, last_column) != (range.first_row(), range.first_column()) {
-                let last_row = u64::from(last_row) + 1;
-                let _ = write!(out, ":{}{last_row}", column_name(last_column));
-            }
+        let (last_row, last_column) = (range.last_row(), range.last_column());
+        if (last_row, last_column) != (range.first_row(), range.first_column()) {
+            let last_row = u64::from(last_row) + 1;
+            let _ = write!(out, ":{}{last_row}", column_name(last_column));
         }
         out.push_str("\">");
     } else {
@@ -779,7 +776,7 @@ struct PreparedFormula<'a> {
     /// Whether it calls `LET` or `LAMBDA`.
     has_parameters: bool,
     /// The kind and the range of an array Formula.
-    array: Option<(ArrayKind, Option<CellRange>)>,
+    array: Option<(ArrayKind, CellRange)>,
     /// The Cached Result, whose String goes in `<v>` as `t="str"`, never in
     /// the Shared Strings Table, and may be empty (spec §9.1).
     result: Box<Prepared<'a>>,
@@ -801,9 +798,12 @@ impl Prepared<'_> {
     }
 }
 
-/// The content of `input` as a `<c>` element and, for a date, its default
-/// built-in Number Format (spec §5.1).
-fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
+/// The content of `input`, at `at`, as a `<c>` element and, for a date, its
+/// default built-in Number Format (spec §5.1).
+fn prepare<'a>(
+    input: &CellInput<'a>,
+    (row, column): (u32, u16),
+) -> Result<(Prepared<'a>, Option<u16>)> {
     let Some(text) = input.formula else {
         return prepare_value(&input.value);
     };
@@ -819,7 +819,7 @@ fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
             text: formula.text,
             sheets: formula.sheets,
             has_parameters: formula.has_parameters,
-            array: input.array_kind.map(|kind| (kind, input.array_range)),
+            array: input.array_at(row, column),
             result: Box::new(result),
         }),
         format,

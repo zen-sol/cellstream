@@ -478,13 +478,9 @@ impl<W: Write> Writer<W> {
             },
         };
         // Spec §5.2 (#176): xls has no dynamic array, which becomes a classic
-        // one; without a range it fills its Cell alone.
+        // one.
         let (row, column) = at;
-        let array = input.array_kind.and_then(|_| {
-            input
-                .array_range
-                .or_else(|| CellRange::new(row, column, row, column))
-        });
+        let array = input.array_at(row, column).map(|(_, range)| range);
         Ok((Prepared::Formula(compiled, result, array), format))
     }
 
