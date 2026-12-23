@@ -563,15 +563,15 @@ final class WriterTest extends TestCase
 
     public function testApproximateIsTheDefault(): void
     {
-        // Spec §5.3, §7: a hair line is a thin one in ods.
+        // Spec §5.3, §7: a dash-dot line is a dashed one in ods.
         $path = self::temporary('ods');
         $writer = Writer::create($path);
-        $writer->addSheet('S')->addRow(['x'], new Style(borders: Borders::all(BorderStyle::Hair)));
+        $writer->addSheet('S')->addRow(['x'], new Style(borders: Borders::all(BorderStyle::DashDot)));
         $writer->close();
 
         $cell = Reader::open($path)->firstSheet()->cells()->current()[0];
 
-        self::assertSame(BorderStyle::Thin, $cell?->style?->borders?->top?->style);
+        self::assertSame(BorderStyle::Dashed, $cell?->style?->borders?->top?->style);
     }
 
     #[DataProvider('workbookExtensions')]

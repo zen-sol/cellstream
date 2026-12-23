@@ -298,6 +298,8 @@ fn border_of(line: &str) -> Option<Border> {
     /// The width classes of spec §5.3.
     #[derive(Clone, Copy)]
     enum Width {
+        /// LibreOffice draws a hairline below 0.73pt.
+        Hair,
         Thin,
         Medium,
         Thick,
@@ -310,7 +312,9 @@ fn border_of(line: &str) -> Option<Border> {
         if token.starts_with('#') {
             color = Some(color_of(token)?);
         } else if let Some(points) = points(token) {
-            width = if points < 1.25 {
+            width = if points < 0.73 {
+                Width::Hair
+            } else if points < 1.25 {
                 Width::Thin
             } else if points < 2.25 {
                 Width::Medium
@@ -326,10 +330,11 @@ fn border_of(line: &str) -> Option<Border> {
             }
         }
     }
-    let thin = matches!(width, Width::Thin);
+    let thin = matches!(width, Width::Hair | Width::Thin);
     let style = match line_style? {
+        "solid" if matches!(width, Width::Hair) => BorderStyle::Hair,
         "solid" | "groove" | "ridge" | "inset" | "outset" => match width {
-            Width::Thin => BorderStyle::Thin,
+            Width::Hair | Width::Thin => BorderStyle::Thin,
             Width::Medium => BorderStyle::Medium,
             Width::Thick => BorderStyle::Thick,
         },
@@ -662,7 +667,7 @@ mod tests {
             ("0.74pt solid #000000", BorderStyle::Thin),
             ("1.76pt solid #000000", BorderStyle::Medium),
             ("2.49pt solid #000000", BorderStyle::Thick),
-            ("0.06pt solid #000000", BorderStyle::Thin),
+            ("0.06pt solid #000000", BorderStyle::Hair),
             ("0.74pt fine-dashed #000000", BorderStyle::Dashed),
             ("1.76pt dashed #000000", BorderStyle::MediumDashed),
             ("0.74pt dotted #000000", BorderStyle::Dotted),
@@ -676,12 +681,18 @@ mod tests {
         }
     }
 
-    // Spec §5.3: thin below 1.25pt, medium below 2.25pt, thick otherwise;
-    // the XSL shorthand in any order, its width medium if missing (CSS 2
-    // §8.5.1); the styles that look solid.
+    // Spec §5.3: thin below 1.25pt, medium below 2.25pt, thick otherwise,
+    // and a `solid` below 0.73pt is hair, as LibreOffice reads it; the XSL
+    // shorthand in any order, its width medium if missing (CSS 2 §8.5.1); the
+    // styles that look solid.
     #[test]
     fn border_widths_and_styles() {
         for (line, style) in [
+            ("0.729pt solid", BorderStyle::Hair),
+            ("0.73pt solid", BorderStyle::Thin),
+            ("0.51pt solid", BorderStyle::Hair),
+            ("0.06pt groove", BorderStyle::Thin),
+            ("0.06pt dotted", BorderStyle::Dotted),
             ("1.249pt solid", BorderStyle::Thin),
             ("1.25pt solid", BorderStyle::Medium),
             ("2.25pt solid", BorderStyle::Thick),

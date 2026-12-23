@@ -176,20 +176,20 @@ fn borders(out: &mut String, style: &Style, fidelity: StyleFidelity) -> Result<(
     Ok(())
 }
 
-/// The width and style of a border line (§20.183.3, XSL §7.8.20), as Excel
-/// writes them in `styles.ods` ([MS-OODF14] 2.1.1144): ODF has no hair
-/// nor dash-dot lines (#352).
+/// The width and style of a border line (§20.183.3, XSL §7.8.20), with
+/// widths that Excel and LibreOffice both read: a keyword `thin` is a
+/// hairline in LibreOffice (#416). ODF has no hair nor dash-dot lines (#352).
 fn border_line(style: BorderStyle, fidelity: StyleFidelity) -> Result<&'static str> {
     let (line, exact) = match style {
-        BorderStyle::Thin => ("thin solid", true),
+        BorderStyle::Thin => ("0.74pt solid", true),
         BorderStyle::Medium => ("2pt solid", true),
         BorderStyle::Thick => ("thick solid", true),
-        BorderStyle::Dashed => ("thin dashed", true),
+        BorderStyle::Dashed => ("0.74pt dashed", true),
         BorderStyle::MediumDashed => ("2pt dashed", true),
-        BorderStyle::Dotted => ("thin dotted", true),
-        BorderStyle::Double => ("thin double", true),
-        BorderStyle::Hair => ("thin solid", false),
-        BorderStyle::DashDot | BorderStyle::DashDotDot => ("thin dashed", false),
+        BorderStyle::Dotted => ("0.74pt dotted", true),
+        BorderStyle::Double => ("2.49pt double", true),
+        BorderStyle::Hair => ("0.06pt solid", false),
+        BorderStyle::DashDot | BorderStyle::DashDotDot => ("0.74pt dashed", false),
         BorderStyle::MediumDashDot | BorderStyle::MediumDashDotDot | BorderStyle::SlantDashDot => {
             ("2pt dashed", false)
         }
@@ -350,13 +350,13 @@ mod tests {
     #[test]
     fn borders_are_written_side_by_side() {
         for (style, line) in [
-            (BorderStyle::Thin, "thin solid"),
+            (BorderStyle::Thin, "0.74pt solid"),
             (BorderStyle::Medium, "2pt solid"),
             (BorderStyle::Thick, "thick solid"),
-            (BorderStyle::Dashed, "thin dashed"),
+            (BorderStyle::Dashed, "0.74pt dashed"),
             (BorderStyle::MediumDashed, "2pt dashed"),
-            (BorderStyle::Dotted, "thin dotted"),
-            (BorderStyle::Double, "thin double"),
+            (BorderStyle::Dotted, "0.74pt dotted"),
+            (BorderStyle::Double, "2.49pt double"),
         ] {
             assert_eq!(
                 properties(&bordered(style), StyleFidelity::Strict).unwrap(),
@@ -375,7 +375,7 @@ mod tests {
             written(&style),
             concat!(
                 r##"<style:table-cell-properties fo:border-top="thick solid #0000FF""##,
-                r##" fo:border-left="thin solid #FF0000" fo:border-right="thin dotted"/>"##
+                r##" fo:border-left="0.74pt solid #FF0000" fo:border-right="0.74pt dotted"/>"##
             )
         );
     }
@@ -384,9 +384,9 @@ mod tests {
     #[test]
     fn approximate_borders_fail_with_strict_fidelity() {
         for (style, line) in [
-            (BorderStyle::Hair, "thin solid"),
-            (BorderStyle::DashDot, "thin dashed"),
-            (BorderStyle::DashDotDot, "thin dashed"),
+            (BorderStyle::Hair, "0.06pt solid"),
+            (BorderStyle::DashDot, "0.74pt dashed"),
+            (BorderStyle::DashDotDot, "0.74pt dashed"),
             (BorderStyle::MediumDashDot, "2pt dashed"),
             (BorderStyle::MediumDashDotDot, "2pt dashed"),
             (BorderStyle::SlantDashDot, "2pt dashed"),
