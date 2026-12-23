@@ -129,7 +129,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#233](https://github.com/zen-sol/cellstream/issues/233): the spaces and line breaks of a Formula saved by Excel are dropped when it is read.
 - [#241](https://github.com/zen-sol/cellstream/issues/241): Analysis ToolPak functions saved by a non-English Excel keep their localized name (`DATA.MESE` for `EDATE`).
 - [#273](https://github.com/zen-sol/cellstream/issues/273): Cells out of order, written by programs other than Excel, give `Corrupt`.
-- [#309](https://github.com/zen-sol/cellstream/issues/309): a `MulRk` or `MulBlank` without its final `colLast` silently loses its last entry.
 - [#709](https://github.com/zen-sol/cellstream/issues/709): the search for the `WsBool` of a dialog sheet also stops at `EOF` and at a nested `BOF`.
 
 ### ods
@@ -161,6 +160,7 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#289](https://github.com/zen-sol/cellstream/issues/289): in xls, Formulas in the BIFF4 Formula record (`0x0406`) are ignored, and their Cells read as Empty.
 - [#306](https://github.com/zen-sol/cellstream/issues/306): in the 1900 Date System, serials of day 0 and day 60 stay Number even with a time and a date format.
 - [#307](https://github.com/zen-sol/cellstream/issues/307): in xlsx, theme colors other than `srgbClr` and `sysClr` are read as absent.
+- [#309](https://github.com/zen-sol/cellstream/issues/309): in xls, a `MulRk` or `MulBlank` without its final `colLast` silently loses its last entry.
 - [#351](https://github.com/zen-sol/cellstream/issues/351): in ods, the `?` placeholder of a Number Format is written as `#`, and `_x` as a space.
 - [#352](https://github.com/zen-sol/cellstream/issues/352): in ods, hair and dash-dot borders, and justified or distributed alignments, are approximated (`InvalidValue` with `Strict`).
 - [#356](https://github.com/zen-sol/cellstream/issues/356): in ods, Sheet names longer than 31 characters are written, though Excel accepts at most 31.
