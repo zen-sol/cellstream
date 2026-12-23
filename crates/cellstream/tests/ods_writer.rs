@@ -230,6 +230,32 @@ fn an_error_value_is_the_formula_of_its_code() {
     assert!(!cell.has_formula());
 }
 
+// Spec §9.3 (#176): the other Cells of an array have their Value only, an
+// Error Value too. The XML is checked, because the Reader drops the Formula
+// of an error (#792 10.9 R1).
+#[test]
+fn an_error_value_in_an_array_has_no_formula() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let na = || Value::Error(ErrorValue::Na);
+    let anchor = CellInput::new(1.0)
+        .with_formula("=B1:B3")
+        .with_array_kind(ArrayKind::Classic)
+        .with_array_range("A1:A3".parse().unwrap());
+    writer.add_row(0, [(0, anchor)], None).unwrap();
+    writer
+        .add_row(1, cells([(0, na()), (1, na())]), None)
+        .unwrap();
+    writer.add_row(3, cells([(0, na())]), None).unwrap();
+    let tables = tables(&writer.finish().unwrap());
+    let formulas: Vec<bool> = tables
+        .split("<table:table-cell")
+        .filter(|cell| cell.contains("office:value-type=\"error\""))
+        .map(|cell| cell.contains("table:formula=\"of:=#N/A\""))
+        .collect();
+    assert_eq!(formulas, [false, true, true], "{tables}");
+}
+
 /// Every Cell of the first Sheet of `file` with a Formula: its place, its
 /// Formula and its Cached Result, as `Debug`.
 fn read_formulas(file: Vec<u8>) -> Vec<(u32, u16, Option<String>, String)> {
