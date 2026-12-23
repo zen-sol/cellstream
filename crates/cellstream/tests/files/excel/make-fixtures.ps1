@@ -1908,6 +1908,45 @@ function Build-ReferenceOperators {
     $wb.Close($false)
 }
 
+# --- sheet-names (#792 10.4b, #601) ----------------------------------------
+# Which names Excel takes for the same Sheet. Row N of sheet `names`: two
+# names in A and B, and in C whether Excel refuses B in a workbook that has A.
+# Every name starts with N, and those that Excel accepts stay as Sheets.
+function Build-SheetNames {
+    $pairs = @(
+        @('é', 'É'), @('Straße', 'STRASSE'), @('Straße', 'STRAẞE'), @('ﬁn', 'FIN'), @('ŉ', 'ʼN'), @('ΐ', "Ϊ$([char]0x301)"),
+        @('Σ', 'ς'), @('σ', 'ς'), @('Ǆ', 'ǅ'), @('ǆ', 'ǅ'),
+        @('ı', 'I'), @('ı', 'i'), @('İ', 'i'), @('İ', 'I'), @('İ', 'ı'), @('İ', "i$([char]0x307)"),
+        @('k', [string][char]0x212A), @('å', [string][char]0x212B), @('ω', [string][char]0x2126), @('S', 'ſ'),
+        @([string][char]0xB5, [string][char]0x3BC), @([string][char]0xB5, [string][char]0x39C),
+        @('Β', 'ϐ'), @('Θ', 'ϑ'), @('Θ', 'ϴ'), @('Ε', 'ϵ'), @([string][char]0x1FBE, [string][char]0x399), @('ᾳ', 'ᾼ'), @('Ⅷ', 'ⅷ'),
+        @([string][char]0xE9, "e$([char]0x301)"), @('A', 'Ａ'), @('Ａ', 'ａ'), @('あ', 'ア'),
+        @('а', 'А'), @([string][char]0x10D0, [string][char]0x1C90), @([string][char]0x13A0, [string][char]0xAB70),
+        @([string][char]0x261, [string][char]0xA7AC), @([char]::ConvertFromUtf32(0x10428), [char]::ConvertFromUtf32(0x10400))
+    )
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'names'
+    $row = 0
+    foreach ($pair in $pairs) {
+        $row++
+        $last = $wb.Worksheets.Item($wb.Worksheets.Count)
+        $first = $wb.Worksheets.Add([Type]::Missing, $last); $first.Name = "$row $($pair[0])"
+        $second = $wb.Worksheets.Add([Type]::Missing, $first)
+        $same = $false
+        try { $second.Name = "$row $($pair[1])" } catch { $same = $true }
+        if ($same) {
+            # Refused for the other Sheet, not for its characters.
+            $first.Name = 'free'; $second.Name = "$row $($pair[1])"; $second.Delete() | Out-Null
+            $first.Name = "$row $($pair[0])"
+        }
+        Set-Value $ws.Cells.Item($row, 1) "$row $($pair[0])"
+        Set-Value $ws.Cells.Item($row, 2) "$row $($pair[1])"
+        Set-Value $ws.Cells.Item($row, 3) $same
+    }
+    Save-All $wb 'sheet-names' @('xlsx')
+    $wb.Close($false)
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -1920,7 +1959,7 @@ $builders = [ordered]@{
     'function-names' = ${function:Build-FunctionNames}; 'number-formats' = ${function:Build-NumberFormats}
     'ods-formulas' = ${function:Build-OdsFormulas}; 'ods-reopened' = ${function:Build-OdsReopened}
     'sheet-kinds' = ${function:Build-SheetKinds}; 'whole-grid' = ${function:Build-WholeGrid}
-    'reference-operators' = ${function:Build-ReferenceOperators}
+    'reference-operators' = ${function:Build-ReferenceOperators}; 'sheet-names' = ${function:Build-SheetNames}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).

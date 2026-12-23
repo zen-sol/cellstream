@@ -775,6 +775,58 @@ fn excel_xls_sheets_are_listed() {
     assert_eq!(reader.select_sheet(2).unwrap(), 2);
 }
 
+// Spec §5.2, §6 (#601): `sheet-names.xlsx`, saved by Excel desktop, has a
+// pair of names in A and B of each row and in C whether Excel takes them for
+// the same Sheet. The uniqueness of names, the Sheets that Formulas cite and
+// the selection by name agree with it, but for the declared differences.
+#[test]
+fn sheet_names_are_the_same_as_in_excel() {
+    let mut reader = open_path(fixture("sheet-names.xlsx"), ReadOptions::default()).unwrap();
+    reader.select_sheet("names").unwrap();
+    let mut different = Vec::new();
+    let mut rows = 0;
+    while let Some(row) = reader.next_row().unwrap() {
+        let values: Vec<Value<'_>> = row.cells().map(|(_, cell)| cell.value()).collect();
+        let [Value::String(a), Value::String(b), Value::Bool(excel)] = values[..] else {
+            panic!("{values:?}");
+        };
+        rows += 1;
+        let writer = || {
+            let mut writer =
+                cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+            writer.start_sheet(a, &[]).unwrap();
+            writer
+        };
+        let same = writer().start_sheet(b, &[]).is_err();
+
+        let mut citing = writer();
+        let formula = format!("='{b}'!B1");
+        let cell = CellInput::new(Value::Empty).with_formula(&formula);
+        citing.add_row(0, [(0, cell)], None).unwrap();
+        assert_eq!(citing.finish().is_ok(), same, "{a} cited as {b}");
+
+        let file = Cursor::new(writer().finish().unwrap());
+        let mut written = Reader::open(file, ReadOptions::default()).unwrap();
+        assert_eq!(written.select_sheet(b).is_ok(), same, "{a} chosen as {b}");
+
+        if same != excel {
+            different.push((a.to_owned(), b.to_owned(), same));
+        }
+    }
+    assert_eq!(rows, 38);
+    let expected = [
+        ("25 \u{398}", "25 \u{3f4}", true),
+        ("26 \u{395}", "26 \u{3f5}", false),
+        ("27 \u{1fbe}", "27 \u{399}", false),
+        ("35 \u{10d0}", "35 \u{1c90}", true),
+        ("36 \u{13a0}", "36 \u{ab70}", true),
+        ("37 \u{261}", "37 \u{a7ac}", true),
+        ("38 \u{10428}", "38 \u{10400}", true),
+    ]
+    .map(|(a, b, same)| (a.to_owned(), b.to_owned(), same));
+    assert_eq!(different, expected);
+}
+
 // Spec §9.1, §10.2: `excel-07-shared-strings.xlsx`, written by the phase 2
 // checklist and resaved by Excel desktop: 5000 rows with a long string in A
 // and one of seven repeated strings in B; with the smallest Memory Budget

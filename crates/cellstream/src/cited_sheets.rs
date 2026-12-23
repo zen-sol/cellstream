@@ -15,7 +15,7 @@ const ENTRY_OVERHEAD: usize = 64;
 /// in the Memory Budget.
 #[derive(Debug, Default)]
 pub(crate) struct CitedSheets {
-    /// Keyed by the name in uppercase, as Sheet names ignore case, in the
+    /// Keyed by [`sheet_name_key`], as Sheet names ignore case, in the
     /// order of first citation for the error at `finish`.
     names: InsertionOrder<String, Cited>,
 }

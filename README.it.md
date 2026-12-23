@@ -155,7 +155,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#174](https://github.com/zen-sol/cellstream/issues/174): le Formule che citano un altro Workbook danno `formula()` None.
 - [#176](https://github.com/zen-sol/cellstream/issues/176): le Formule matrice (CSE o dinamiche) si leggono come Formule normali, senza tipo né intervallo.
 - [#193](https://github.com/zen-sol/cellstream/issues/193): la sottolineatura contabile si legge `Single` o `Double`.
-- [#601](https://github.com/zen-sol/cellstream/issues/601): i nomi degli Sheet si confrontano con le maiuscole di Unicode, quindi `Straße` e `STRASSE` collidono; non verificato in Excel.
 - [#631](https://github.com/zen-sol/cellstream/issues/631): in `0;@` e `0;-0;@` la sezione di `@` vale per posizione (negativi, zero); non verificato in Excel.
 
 ### Per scelta
@@ -168,6 +167,7 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#352](https://github.com/zen-sol/cellstream/issues/352): in ods, i bordi hair e dash-dot, e gli allineamenti giustificati o distribuiti, si approssimano (`InvalidValue` con `Strict`).
 - [#356](https://github.com/zen-sol/cellstream/issues/356): in ods, i nomi di Sheet oltre 31 caratteri si scrivono, anche se Excel ne accetta al massimo 31.
 - [#457](https://github.com/zen-sol/cellstream/issues/457): in ods, il testo di un `<text:list>` in una cella si scarta.
+- [#601](https://github.com/zen-sol/cellstream/issues/601): i nomi degli Sheet si confrontano con la minuscola di ogni carattere, come in Excel salvo lettere rare: due nomi che differiscono solo per la maiuscola di una lettera cherokee, georgiana o fonetica collidono, anche se Excel li accetta entrambi; `Ε` e `ϵ`, e `Ι` e la iota U+1FBE, si accettano insieme, anche se per Excel sono lo stesso nome.
 - [#607](https://github.com/zen-sol/cellstream/issues/607): in xlsx e ods, una parte col nome UTF-8 solo nell'extra field Info-ZIP Unicode Path non si trova.
 
 ## Documentazione e contributi
