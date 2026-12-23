@@ -57,6 +57,17 @@ Il dump mette accanto, Cell per Cell, l'`<f>` di Excel, il `table:formula` di ce
 - 31 funzioni LibreOffice non le ha (`LAMBDA`, `MAP`, `REDUCE`, `CUBE*`, `THAI*`, `RTD`, `PHONETIC`…): restano un nome sconosciuto, `com.microsoft.map`, come quando converte l'xlsx di Excel;
 - `BETADIST` a 3 argomenti, `HYPGEOMDIST` a 4 e `LOGNORMDIST` a 3, le funzioni vecchie, LibreOffice le ha col nome nudo, che OpenFormula dà alle funzioni nuove (`HYPGEOM.DIST` a 5 argomenti è `HYPGEOMDIST`); cellstream scrive `COM.MICROSOFT.BETADIST`, come Excel, e LibreOffice non lo riconosce (decisione dell'utente, 6.18).
 
+## Le prove `ods-probes` ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.2a)
+
+In `written/`, `ods-probes.xlsx` e `ods-probes.ods` sono l'ods scritto a mano da `scripts/ods_probes.py`, lo stesso che Excel apre per la sua fixture `ods-probes`, aperto e salvato da LibreOffice 26.8.3.1 il 2026-12-23, col profilo di `cargo xtask libreoffice fixtures`. I fatti, accanto a quelli di Excel, sono nel [README di Excel](../excel/README.md). Dalla radice del repo, in Git Bash:
+
+```sh
+python -I scripts/ods_probes.py target/ods-probes.ods
+for format in xlsx ods; do
+  "$CELLSTREAM_SOFFICE" "-env:UserInstallation=file:///$(pwd -W)/target/libreoffice-fixtures/profile" --headless     --convert-to $format --outdir crates/cellstream/tests/files/libreoffice/written target/ods-probes.ods
+done
+```
+
 ## Oracolo del writer ([Fase 6, 6.20](https://github.com/zen-sol/cellstream/issues/357))
 
 Il test `libreoffice_reads_what_the_writer_wrote` (`tests/ods_oracle.rs`), solo con `CELLSTREAM_SOFFICE`, scrive un ods con `ods::Writer`, lo fa aprire a LibreOffice con un profilo proprio in `target/tmp/ods-oracle/` (en-US, ricalcolo di ogni ods all'apertura, `ODFRecalcMode` 0), lo converte in xlsx e mette nello snapshot le differenze fra i fatti dell'ods e dell'xlsx, entrambi letti da cellstream. Le Formule si scrivono con un Cached Result sbagliato, così la differenza mostra il risultato di LibreOffice. Con LibreOffice 26.8.3.1 su Windows (2026-12-23):

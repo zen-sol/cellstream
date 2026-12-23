@@ -69,6 +69,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `empty-string` | xlsx, ods, xls | Foglio `empty`: in A1 una stringa vuota (il valore di `=""`, incollato), A2 vuota, in B1 e B2 `ISBLANK` di A1 e A2; log in `generation-log-empty-string.json` | Perché una String vuota si scrive come Cell Empty ([#74](https://github.com/zen-sol/cellstream/issues/74), [#792](https://github.com/zen-sol/cellstream/issues/792) 10.4d) |
 | `repeated-cells` | xls, xlsx | Foglio `repeated`: un xls salvato da Excel in cui lo script cambia riga o colonna di alcuni record di Cell, per avere Cell ripetute (vuote, con un contenuto, Formule, `MulRk`, `MulBlank`) e due righe scambiate; l'xlsx è ciò che Excel ne risalva; log in `generation-log-repeated-cells.json` | Quale Cell resta fra due nello stesso posto ([#273](https://github.com/zen-sol/cellstream/issues/273)) |
 | `formula-spaces` | xls | Una prova per riga del foglio `probes`, come `formula-probes`: spazi e a capo in ogni posizione di una Formula (inizio e fine, operatori binari e unari, parentesi, chiamate, argomenti mancanti, `:`, intersezione, unione, matrici costanti, Formule volatili, funzioni nuove, dell'Analysis ToolPak e sconosciute), misti e fino a 600 di fila; nel foglio `special` una formula matrice e una riempita in giù, e il nome `Rate` con gli spazi; il dump è [`formula-spaces-dump.txt`](formula-spaces-dump.txt) | Come Excel scrive e mostra `PtgAttrSpace` ([#99](https://github.com/zen-sol/cellstream/issues/99), [#233](https://github.com/zen-sol/cellstream/issues/233)) |
+| `ods-probes` | xlsx, ods | Un ods scritto a mano da `scripts/ods_probes.py`, una forma per riga (A l'etichetta, B la Cell), aperto da Excel e risalvato: in `probes` date, durate, bordi (solo a sinistra) ed Error Value, in `columns` le colonne nascoste; Excel aggiunge `typed`, con le durate e gli `#N/A` digitati in Excel. LibreOffice apre lo stesso ods: vedi [`written/`](../libreoffice/README.md). Log in `generation-log-ods-probes.json` | Forme che il Writer ods scrive o scriverà ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.2; vedi sotto) |
 | `spill-probes-…` | xlsx | Le prove di [#523](https://github.com/zen-sol/cellstream/issues/523) 8.16, con `make-fixtures.ps1 -Only spill-probes` (Excel 16.0.20625): `typed` costruito in Excel; `written` scritto dallo script con le parti che scrive cellstream e `excel-written` la copia risalvata da Excel; log in `generation-log-spill-probes.json` | `#` come operando di `:`, `,` e dell'intersezione (vedi sotto) |
 
 ## Fatti ricavati dalle fixture
@@ -454,6 +455,45 @@ Dove sta ogni gruppo di spazi (tipo per spazi / a capo). Il token sta sempre pri
 - **Rifiutate da Excel**: uno spazio fra il nome della funzione e `(`, dentro `<=`, prima di `!`, fra `-` e il numero in una matrice costante; CR, CR LF, TAB e U+00A0 al posto di uno spazio. Con spazi prima di `=` (`  =J1`) è una String.
 - **`=SUM((J1:J2)(J2:J3))`**, senza spazio, non è un'intersezione ma una chiamata immediata: `Area Paren Area FuncVar/2`. cellstream la rilegge `None` (§9.2).
 - **Altre Formule.** Gli stessi token stanno nella formula di un nome (`Lbl`), in `Array` e nelle Formule riempite in giù (che qui Excel ha scritto intere, senza `ShrFmla`). `PtgMemFunc` e `PtgMemArea` vengono prima dello spazio del primo operando.
+
+### Date, durate, bordi, colonne nascoste ed errori in ods (`ods-probes`, Excel 16.0.20625)
+
+Generate il 2026-12-23 con `make-fixtures.ps1 -Only ods-probes` ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.2a); log in `odsProbes`, senza riparazioni all'apertura. Le risposte di LibreOffice 26.8.3.1 allo stesso ods sono in `../libreoffice/written/ods-probes.*`.
+
+**Date e DateTime** (`date`, con un Number Format)
+
+- Con un formato che non è una data (`0.00`, General, `0%`, `@`) Excel ignora il formato e mostra la data breve; LibreOffice tiene il formato, tranne General, che diventa una data o un orario. Come `float` col seriale entrambi mostrano il formato chiesto.
+- Con `[h]:mm:ss` tutti e due tengono il formato e salvano un `time`.
+- Dal 1900-01-01 al 1900-02-28 il seriale di Excel è 1 in meno di quello di LibreOffice (1900-01-15: 15 e 16).
+- **Il 1899-12-31 non è un errore**: Excel gli dà il seriale 0 e mostra `00/01/1900` (`1900-01-00`), e 0,545… per le 13:05:09; lo risalva `float`. **Dal 1899-12-30 in giù è `#N/A`**, con qualsiasi formato. LibreOffice legge tutte le date (1850-01-01 è -18260).
+
+**Duration** (`time` e `float` in giorni)
+
+- Un `time` con un formato che non è un orario, anche una data, Excel lo mostra `h:mm AM/PM` (`PT36H`: `12:00 PM`); come `float` mostra il formato chiesto.
+- Un `time` negativo è `#N/A` con ogni formato; LibreOffice lo legge. Un `float` negativo tiene il valore: Excel mostra `####` coi formati di orario, LibreOffice con `[h]:mm:ss` mostra `-1:00:00`.
+- Excel scrive le durate positive come `time` e **le negative come `float`**, col data style del formato: con `number:truncate-on-overflow="false"` per `[h]`, `[mm]` e `[ss]`, **senza** per `h:mm:ss`. LibreOffice le scrive tutte `time`.
+
+**Bordi**
+
+| `fo:border-left` | Excel | LibreOffice (xlsx) |
+|---|---|---|
+| `thin`, da `0.06pt` a `0.72pt` `solid` | thin | hair |
+| da `0.73pt` a `1.5pt` `solid` | thin | thin |
+| `1.76pt solid` | thin | medium |
+| `2pt`, `2.25pt` `solid` | medium | medium |
+| `2.49pt solid` | medium | thick |
+| `3pt`, `thick` `solid` | thick | thick |
+| `medium`, `solid` o `dashed` | medium | nessun bordo |
+| `thin`, `0.74pt`, `1.76pt`, `2pt` e `2.49pt` `dashed` | dashed, dashed, dashed, mediumDashed, mediumDashed | hair, dashed, mediumDashed, mediumDashed, mediumDashed |
+| `thin`, `0.74pt`, `1.76pt` `dotted` | dotted | hair, dotted, slantDashDot |
+| `thin`, `0.74pt`, `2pt` `double` | double | hair |
+| `2.49pt`, `3pt`, `thick` `double` | double | thin, thin, thick |
+
+Un bordo senza colore si legge uguale. **LibreOffice legge una linea capillare fino a `0.72pt`**, non fino a `0.5pt`, che risalva come `0.51pt`.
+
+**Colonne nascoste**: `table:visibility="collapse"` basta a tutti e due, senza stile, con uno stile senza larghezza, con `0cm` o con `2cm`.
+
+**Error Value**: Excel mostra `of:=#N/A` come la Formula `=#N/A`, e l'errore senza `table:formula` come costante; salva entrambi con `of:=#N/A`, quindi nel suo ods la costante e la Formula digitata sono uguali. `=NA()`, `=(#N/A)` e `=1/0` restano tali. La costante `#REF!` aperta da `of:=#REF!` la risalva `of:=[.#REF!]`. LibreOffice tiene le formule, e senza `table:formula` la Cell resta vuota.
 
 ## Checklist di apertura dell'output di cellstream
 
