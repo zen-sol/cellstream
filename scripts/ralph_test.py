@@ -12,6 +12,7 @@ from ralph import (  # noqa: E402
     five_hour_limit,
     lock,
     merged_into_main,
+    model_for,
     notification,
     phase_end,
     status_lines,
@@ -61,6 +62,11 @@ with tempfile.TemporaryDirectory() as directory:
 assert stop_kind("STOP domanda: R10, quale nome?") == "domanda"
 assert stop_kind("STOP fine fase: i prompt di docs/chiusura.md") == "fine fase"
 assert stop_kind("STOP rosso: fmt") == "rosso"
+# The strong model judges and designs; without one, every session has the same.
+assert model_for("/mattpocock-skills:tdd #792 10.6a", "m", "s") == "m"
+assert model_for("/mattpocock-skills:code-review Fase 10", "m", "s") == "s"
+assert model_for("(modello forte) Pre-volo della Fase 10", "m", "s") == "s"
+assert model_for("/mattpocock-skills:retro Fase 10", "m", None) == "m"
 assert stop_kind("STOP retro: le proposte") == "retro"
 assert stop_kind("STOP: the session failed") == "domanda"
 
