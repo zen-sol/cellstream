@@ -24,7 +24,9 @@ LIMIT or more (LIMIT - 0.25 before a code review or a retro, which cost
 session already running is never stopped, but the plan can cut it off at
 100%: then its prompt runs again in a new session after the reset. Each
 session's events go to .ralph/log/. --model picks the model of the sessions
-(none: the default of Claude Code).
+(none: the default of Claude Code); --strong-model the one of the sessions
+that judge or design: see `model_for`. --weekly-limit is the LIMIT of the
+weekly window alone.
 
 One loop at a time: a second one exits while .ralph/ralph.lock is locked.
 --detach starts the loop as a process of its own, with its output in
@@ -112,6 +114,13 @@ def five_hour_limit(prompt, limit):
     """The usage of the 5-hour window that waits before `prompt`: lower for a
     code review or a retro, so that the plan does not cut them off at 100%."""
     return limit - 0.25 if re.match(r"/\S*:(code-review|retro)\b", prompt) else limit
+
+
+def model_for(prompt, model, strong):
+    """The model of the session of `prompt`: `strong` for a skill that judges
+    or designs and for a prompt that says "(modello forte)", else `model`."""
+    judges = re.match(r"/\S*:(code-review|retro|grilling|diagnosing-bugs)", prompt)
+    return strong if strong and (judges or "(modello forte)" in prompt) else model
 
 
 def lock(path):
@@ -277,12 +286,12 @@ def describe(info):
     )
 
 
-def wait_for_quota(limit, five_hour):
+def wait_for_quota(weekly, five_hour):
     """Waits until the 5-hour window is under `five_hour`; False when the
-    weekly window is at `limit` or more, and the loop ends."""
+    weekly window is at `weekly` or more, and the loop ends."""
     while True:
         info = usage()
-        if weekly_full(info, limit):
+        if weekly_full(info, weekly):
             print(f"ralph: usage {describe(info)}, the weekly window is full", flush=True)
             return False
         until = wait_until(info, five_hour)
@@ -399,6 +408,8 @@ def main():
     parser.add_argument("--max", type=int, default=5, help="sessions at most")
     parser.add_argument("--limit", type=float, default=0.9, help="usage that waits")
     parser.add_argument("--model", help="model of the sessions")
+    parser.add_argument("--strong-model", help="model of the sessions that judge or design")
+    parser.add_argument("--weekly-limit", type=float, help="weekly usage that ends the loop")
     parser.add_argument("--quota", action="store_true", help="print the usage and exit")
     parser.add_argument("--detach", action="store_true", help="run as a process of its own")
     parser.add_argument("--status", action="store_true", help="print the loop's state and exit")
@@ -452,13 +463,13 @@ def main():
             if number > 1:
                 notify(stop_kind(prompt))
             sys.exit(f"ralph: {prompt}")
-        if not wait_for_quota(args.limit, five_hour_limit(prompt, args.limit)):
+        if not wait_for_quota(args.weekly_limit or args.limit, five_hour_limit(prompt, args.limit)):
             stop("settimanale", "ralph: the weekly window is full")
         NEXT.unlink()
         print(f"ralph: session {number} of {args.max}: {prompt.splitlines()[0]}", flush=True)
         since = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         DONE.unlink(missing_ok=True)
-        ok, limited = session(prompt, number, args.model)
+        ok, limited = session(prompt, number, model_for(prompt, args.model, args.strong_model))
         if DONE.exists():
             following = NEXT.read_text(encoding="utf8") if NEXT.exists() else ""
             notify("casella", boxes_done(DONE.read_text(encoding="utf8"), following))
