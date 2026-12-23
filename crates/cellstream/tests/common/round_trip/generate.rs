@@ -370,8 +370,7 @@ pub(super) type Piece = (String, String);
 /// codes in uppercase, Numbers in their shortest form, the rest as written.
 /// Its references take the prefixes `prefixes`. In xls (§9.2) only the
 /// functions of BIFF8 with their number of arguments, no names nor arrays,
-/// and the text reads back without spaces and with the ranges turned
-/// around.
+/// and the text reads back with the ranges turned around.
 fn formula(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = Formula> {
     let xls = format.has(Format::Xls);
     let mut constants = vec!["\"a\"\"b\"", "\"\"", "\"some text\""];
@@ -411,12 +410,10 @@ fn formula(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = Formu
         ]);
         let space = prop::sample::select(vec!["", " ", "\r\n"]);
         let binary = (inner.clone(), operator, space, inner.clone()).prop_map(
-            move |((a, a_upper), operator, space, (b, b_upper))| {
-                // §9.2: xls keeps no spaces.
-                let kept = if xls { "" } else { space };
+            |((a, a_upper), operator, space, (b, b_upper))| {
                 (
                     format!("{a}{space}{operator}{space}{b}"),
-                    format!("{a_upper}{kept}{operator}{kept}{b_upper}"),
+                    format!("{a_upper}{space}{operator}{space}{b_upper}"),
                 )
             },
         );
@@ -432,9 +429,17 @@ fn formula(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = Formu
             inner.prop_map(|(text, upper)| (format!("({text})"), format!("({upper})"))),
         ]
     });
-    expression.prop_map(|(text, canonical)| Formula {
-        text: format!("={text}"),
-        canonical: format!("={canonical}"),
+    expression.prop_map(move |(text, mut canonical)| {
+        // §9.2: xls shows no whitespace before a `#REF!` without a Sheet.
+        while xls && (canonical.contains(" #REF!") || canonical.contains("\r\n#REF!")) {
+            canonical = canonical
+                .replace(" #REF!", "#REF!")
+                .replace("\r\n#REF!", "#REF!");
+        }
+        Formula {
+            text: format!("={text}"),
+            canonical: format!("={canonical}"),
+        }
     })
 }
 

@@ -197,6 +197,7 @@ def spaces(path, log_path):
                 print("  typed ", json.dumps(entry["typed"]))
                 print("  shown ", json.dumps(entry["reopened"]))
             print("  ptgs  ", ptgs(body[22:22 + cce]))
+            print("  rgce  ", hexa(body[22:22 + cce]))
         elif kind == 0x04BC:
             print("  ShrFmla", ptgs(body[10:10 + struct.unpack_from("<H", body, 8)[0]]))
         elif kind == 0x0221:
