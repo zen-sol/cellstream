@@ -2518,6 +2518,69 @@ function Build-OdsProbes {
     }
 }
 
+# --- text-sections (#792 10.5a, #631) --------------------------------------
+# Which section Excel uses when `@` is in the second or third one. One format
+# per row: A the format, B..E the values 1234.5678, -1234.5678, 0 and "abc" in
+# it. The marks A, B, C, D in the sections say which one shows. The log has
+# what Excel shows as typed, and what it shows in the reopened files.
+function Build-TextSections {
+    $formats = @(
+        '0.00;@', '0.00;-0.00;@', '@;0.00', '0.00;@;0.0', '@;@', '@;@;@', '0.00;-0.00;0.0;@',
+        '"A "0.00;"B "@', '"A "0.00;"B "0.00;"C "@', '"A "0.00;"B "@;"C "0.0', '"A "@;"B "0.00',
+        '"A "@;"B "0.00;"C "0.0', '"A "@;"B "@', '"A "@;"B "@;"C "@', '"A "0.00;"B "@;"C "@',
+        '"A "0.00;"B "0.00;"C "0.0;"D "@', '"A "0.00;"B "0.00', '"A "0.00;"B "0.00;"C "0.0',
+        '[>100]"A "0.00;"B "@', '[>100]"A "0.00;[<-100]"B "0.00;"C "@', '"A "yyyy;"B "@', '"A "General;"B "@'
+    )
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'sections'
+    $row = 0
+    foreach ($format in $formats) {
+        $row++
+        $ws.Cells.Item($row, 1).Formula = "'$format"
+        Set-Value $ws.Cells.Item($row, 2) (1234.5678)
+        Set-Value $ws.Cells.Item($row, 3) (-1234.5678)
+        Set-Value $ws.Cells.Item($row, 4) (0.0)
+        Set-Value $ws.Cells.Item($row, 5) ('abc')
+        try { Set-NumberFormat $ws.Range($ws.Cells.Item($row, 2), $ws.Cells.Item($row, 5)) $format }
+        catch { $log.notes += "text-sections: Excel refused $format" }
+    }
+    [void]$ws.Columns.Item('A:E').AutoFit()
+    $show = {
+        param($sheet)
+        @(for ($r = 1; $r -le $formats.Count; $r++) {
+            $texts = @(2..5 | ForEach-Object { "'$($sheet.Cells.Item($r, $_).Text)'" }) -join ' | '
+            "$($formats[$r - 1]) -> $texts, format $(Get-NumberFormat $sheet.Cells.Item($r, 2))"
+        })
+    }
+    $result = [ordered]@{ typed = (& $show $ws) }
+    Save-All $wb 'text-sections' @('xlsx', 'ods')
+    $wb.Close($false)
+    foreach ($f in 'xlsx', 'ods') {
+        $wb = $xl.Workbooks.Open((Join-Path $Out "text-sections.$f"))
+        $result[$f] = (& $show $wb.Worksheets.Item(1))
+        $wb.Close($false)
+    }
+    # cellstream applies the first section of `0;-0;@` with `value()>0`, not
+    # with the `value()>=0` of Excel: the same ods with that condition.
+    $bySign = Join-Path $env:TEMP 'text-sections-by-sign.ods'
+    Copy-Item (Join-Path $Out 'text-sections.ods') $bySign -Force
+    $styles = Get-ZipText $bySign 'styles.xml'
+    $changed = $styles -replace 'value\(\)&gt;=0("[^>]*><style:map style:condition="value\(\)&lt;0")', 'value()&gt;0$1'
+    if ($changed -eq $styles) { throw 'text-sections: no first section of three to change' }
+    $zip = [IO.Compression.ZipFile]::Open($bySign, 'Update')
+    try {
+        $zip.GetEntry('styles.xml').Delete()
+        $writer = New-Object IO.StreamWriter($zip.CreateEntry('styles.xml').Open())
+        try { $writer.Write($changed) } finally { $writer.Dispose() }
+    } finally { $zip.Dispose() }
+    $wb = $xl.Workbooks.Open($bySign)
+    $wb.RemovePersonalInformation = $true
+    $result['bySign'] = (& $show $wb.Worksheets.Item(1))
+    Save-All $wb 'text-sections-by-sign' @('xlsx')
+    $wb.Close($false)
+    Remove-Item $bySign
+    $log['textSections'] = $result
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -2534,7 +2597,7 @@ $builders = [ordered]@{
     'reference-operators' = ${function:Build-ReferenceOperators}; 'sheet-names' = ${function:Build-SheetNames}
     'empty-string' = ${function:Build-EmptyString}
     'repeated-cells' = ${function:Build-RepeatedCells}; 'ods-probes' = ${function:Build-OdsProbes}
-    'formula-spaces' = ${function:Build-FormulaSpaces}
+    'formula-spaces' = ${function:Build-FormulaSpaces}; 'text-sections' = ${function:Build-TextSections}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).
