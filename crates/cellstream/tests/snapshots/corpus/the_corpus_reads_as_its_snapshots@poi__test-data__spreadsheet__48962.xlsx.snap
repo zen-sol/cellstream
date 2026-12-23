@@ -115,33 +115,36 @@ cell 0 9 2 String("New") None s29
 cell 0 9 3 String("High") None s7
 cell 0 9 4 String("TBD") None s0
 cell 0 9 5 String("Horace") None s0
-style 30 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: Some(Single), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 30 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: Some(SingleAccounting), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 9 6 Bool(true) None s30
 cell 0 10 0 Number(10.0) None s10
 cell 0 10 1 String("Send invite to RFP Q&A to vendors") None s5
-cell 0 10 2 String("New") None s26
+style 31 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(SingleAccounting), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 2 String("New") None s31
 cell 0 10 3 String("High") None s7
 cell 0 10 4 String("TBD") None s0
 cell 0 10 5 String("Emil") None s0
-cell 0 10 6 Bool(false) None s27
+style 32 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(DoubleAccounting), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 10 6 Bool(false) None s32
 cell 0 11 0 Number(11.0) None s10
 cell 0 11 1 String("Gather questions from vendors") None s5
-cell 0 11 2 String("New") None s29
+style 33 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(DoubleAccounting), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+cell 0 11 2 String("New") None s33
 cell 0 11 3 String("Low") None s14
 cell 0 11 4 String("13-Sep") None s8
 cell 0 11 5 String("Horace") None s0
-style 31 Style { font: Font { name: None, size: Some(16.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00") }
-cell 0 12 0 Number(472.0) None s31
-style 32 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$$-409]#,##0.00_);[Red]\\([$$-409]#,##0.00\\)") }
-cell 0 12 1 Number(-123.0) None s32
-style 33 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
-cell 0 12 2 Number(0.25) None s33
-style 34 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00_);[Red]\\(0.00\\)") }
-cell 0 12 3 Number(-38245.67) None s34
-style 35 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
-cell 0 12 4 Number(37282734.0) None s35
-style 36 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00\\ [$€-40C]") }
-cell 0 12 5 Number(355232.32) None s36
+style 34 Style { font: Font { name: None, size: Some(16.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00") }
+cell 0 12 0 Number(472.0) None s34
+style 35 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$$-409]#,##0.00_);[Red]\\([$$-409]#,##0.00\\)") }
+cell 0 12 1 Number(-123.0) None s35
+style 36 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+cell 0 12 2 Number(0.25) None s36
+style 37 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00_);[Red]\\(0.00\\)") }
+cell 0 12 3 Number(-38245.67) None s37
+style 38 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+cell 0 12 4 Number(37282734.0) None s38
+style 39 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0.00\\ [$€-40C]") }
+cell 0 12 5 Number(355232.32) None s39
 cell 0 12 6 Date(Date { year: 2008, month: 3, day: 17 }) None s8
-style 37 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
-cell 0 13 3 Date(Date { year: 2008, month: 4, day: 15 }) None s37
+style 40 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
+cell 0 13 3 Date(Date { year: 2008, month: 4, day: 15 }) None s40

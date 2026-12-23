@@ -31,7 +31,11 @@ pub(crate) fn properties(style: &Style, fidelity: StyleFidelity) -> Result<Strin
             r#"<style:paragraph-properties fo:text-align="{text_align}"/>"#
         );
     }
-    element(&mut out, "style:text-properties", &text_properties(style));
+    element(
+        &mut out,
+        "style:text-properties",
+        &text_properties(style, fidelity)?,
+    );
     Ok(out)
 }
 
@@ -251,7 +255,7 @@ fn element(out: &mut String, name: &str, attributes: &str) {
 
 /// The attributes of `style:text-properties` (§16.29.29): the Western
 /// font only, not `-asian` nor `-complex`.
-fn text_properties(style: &Style) -> String {
+fn text_properties(style: &Style, fidelity: StyleFidelity) -> Result<String> {
     let font = &style.font;
     let mut out = String::new();
     if let Some(name) = &font.name {
@@ -270,10 +274,19 @@ fn text_properties(style: &Style) -> String {
         out.push_str(r#" fo:font-style="italic""#);
     }
     if let Some(underline) = font.underline {
-        let kind = match underline {
-            Underline::Single => "single",
-            Underline::Double => "double",
+        // §20.391: ODF has no accounting underline (#193).
+        let (kind, exact) = match underline {
+            Underline::Single => ("single", true),
+            Underline::Double => ("double", true),
+            Underline::SingleAccounting => ("single", false),
+            Underline::DoubleAccounting => ("double", false),
         };
+        let kind = approximate(
+            kind,
+            exact,
+            &format_args!("the underline {underline:?}"),
+            fidelity,
+        )?;
         let _ = write!(
             out,
             r#" style:text-underline-style="solid" style:text-underline-type="{kind}""#
@@ -285,7 +298,7 @@ fn text_properties(style: &Style) -> String {
     if let Some(color) = font.color {
         let _ = write!(out, r#" fo:color="{color}""#);
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -337,6 +350,30 @@ mod tests {
                 r#" style:text-underline-type="single"/>"#
             )
         );
+    }
+
+    // Spec §5.3: ODF has no accounting underline (#193).
+    #[test]
+    fn accounting_underlines_fail_with_strict_fidelity() {
+        for (underline, kind) in [
+            (Underline::SingleAccounting, "single"),
+            (Underline::DoubleAccounting, "double"),
+        ] {
+            let mut style = Style::default();
+            style.font.underline = Some(underline);
+            assert_eq!(
+                written(&style),
+                format!(
+                    r#"<style:text-properties style:text-underline-style="solid" style:text-underline-type="{kind}"/>"#
+                )
+            );
+            let error = properties(&style, StyleFidelity::Strict).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue);
+            assert!(
+                error.to_string().contains(&format!("{underline:?}")),
+                "{error}"
+            );
+        }
     }
 
     fn bordered(style: BorderStyle) -> Style {

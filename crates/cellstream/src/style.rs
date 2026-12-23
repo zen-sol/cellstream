@@ -270,6 +270,11 @@ pub enum Underline {
     Single,
     /// Two lines.
     Double,
+    /// One line, the accounting kind of spreadsheets: under the width of
+    /// the Cell rather than of its text.
+    SingleAccounting,
+    /// Two lines, the accounting kind.
+    DoubleAccounting,
 }
 
 /// The line style of a [`Border`]: the 13 styles of Excel.

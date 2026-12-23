@@ -89,7 +89,12 @@ from_core!(Format {
     Xlsx,
     Ods
 });
-from_core!(Underline { Single, Double });
+from_core!(Underline {
+    Single,
+    Double,
+    SingleAccounting,
+    DoubleAccounting,
+});
 from_core!(BorderStyle {
     Thin,
     Medium,
@@ -154,6 +159,8 @@ impl ext_php_rs::convert::StubLiteral for StyleFidelity {
 pub enum Underline {
     Single,
     Double,
+    SingleAccounting,
+    DoubleAccounting,
 }
 
 /// The line of a Border.

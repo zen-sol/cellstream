@@ -14,7 +14,8 @@ use super::stylesheet::{
     ALC_V, BOLD, BORDER_STYLES, DEFAULT_XF, DG_BOTTOM, DG_LEFT, DG_RIGHT, DG_TOP, ENTRY_ESTIMATE,
     FIRST_PALETTE_ICV, FLS, H_ALIGNS, HIDDEN, ICV_BACK, ICV_BACKGROUND, ICV_BOTTOM, ICV_FONT_AUTO,
     ICV_FORE, ICV_FOREGROUND, ICV_LEFT, ICV_RIGHT, ICV_TOP, ITALIC, LOCKED, NO_FONT, NORMAL_WEIGHT,
-    SHRINK_TO_FIT, STRIKE_OUT, ULS_DOUBLE, ULS_SINGLE, V_ALIGNS, WRAP, XF_SIZE, encode,
+    SHRINK_TO_FIT, STRIKE_OUT, ULS_DOUBLE, ULS_DOUBLE_ACCOUNTING, ULS_SINGLE,
+    ULS_SINGLE_ACCOUNTING, V_ALIGNS, WRAP, XF_SIZE, encode,
 };
 use crate::color::DEFAULT_PALETTE;
 use crate::error::fit;
@@ -281,6 +282,8 @@ impl Styles {
             underline: match font.underline {
                 Some(Underline::Single) => ULS_SINGLE,
                 Some(Underline::Double) => ULS_DOUBLE,
+                Some(Underline::SingleAccounting) => ULS_SINGLE_ACCOUNTING,
+                Some(Underline::DoubleAccounting) => ULS_DOUBLE_ACCOUNTING,
                 None => 0,
             },
             strikethrough: font.strikethrough == Some(true),

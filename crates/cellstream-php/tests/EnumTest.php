@@ -33,7 +33,7 @@ final class EnumTest extends TestCase
         yield 'SheetKind' => [SheetKind::class, ['Worksheet', 'Chartsheet', 'DialogSheet', 'MacroSheet', 'VbModule']];
         yield 'ArrayKind' => [ArrayKind::class, ['Dynamic', 'Classic']];
         yield 'StyleFidelity' => [StyleFidelity::class, ['Approximate', 'Strict']];
-        yield 'Underline' => [Underline::class, ['Single', 'Double']];
+        yield 'Underline' => [Underline::class, ['Single', 'Double', 'SingleAccounting', 'DoubleAccounting']];
         yield 'BorderStyle' => [BorderStyle::class, [
             'Thin', 'Medium', 'Dashed', 'Dotted', 'Thick', 'Double', 'Hair', 'MediumDashed',
             'DashDot', 'MediumDashDot', 'DashDotDot', 'MediumDashDotDot', 'SlantDashDot',

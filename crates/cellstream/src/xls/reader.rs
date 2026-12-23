@@ -886,8 +886,8 @@ mod tests {
         // User decision 4.27: 600 is not bold.
         expected[1].font.underline = Some(Underline::Single);
         expected[2].font.underline = Some(Underline::Double);
-        expected[3].font.underline = Some(Underline::Single);
-        expected[4].font.underline = Some(Underline::Double);
+        expected[3].font.underline = Some(Underline::SingleAccounting);
+        expected[4].font.underline = Some(Underline::DoubleAccounting);
         expected[6].font.color = Some(Color::rgb(0xFF, 0, 0));
         expected[7].font.color = Some(Color::rgb(0xFF, 0, 0));
         expected[8].font.color = Some(Color::rgb(0x33, 0x33, 0x33));

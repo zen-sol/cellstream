@@ -61,8 +61,8 @@ pub(super) const NORMAL_WEIGHT: u16 = 400;
 /// accounting ones.
 pub(super) const ULS_SINGLE: u8 = 0x01;
 pub(super) const ULS_DOUBLE: u8 = 0x02;
-const ULS_SINGLE_ACCOUNTING: u8 = 0x21;
-const ULS_DOUBLE_ACCOUNTING: u8 = 0x22;
+pub(super) const ULS_SINGLE_ACCOUNTING: u8 = 0x21;
+pub(super) const ULS_DOUBLE_ACCOUNTING: u8 = 0x22;
 
 /// The `fLocked` and `fHidden` bits of byte 4 of [MS-XLS] 2.4.353 XF.
 pub(super) const LOCKED: u8 = 0x01;
@@ -194,11 +194,12 @@ impl StyleRecords {
                     // User decision 4.27: bold from 700 on (futuro #223).
                     bold: u16_at(&fixed, 6) >= BOLD,
                     italic: fixed[2] & ITALIC != 0,
-                    // Spec §5.3: the accounting underlines are single and
-                    // double (futuro #193); an unknown one is absent.
+                    // Spec §5.3: an unknown underline is absent.
                     underline: match fixed[10] {
-                        ULS_SINGLE | ULS_SINGLE_ACCOUNTING => Some(Underline::Single),
-                        ULS_DOUBLE | ULS_DOUBLE_ACCOUNTING => Some(Underline::Double),
+                        ULS_SINGLE => Some(Underline::Single),
+                        ULS_DOUBLE => Some(Underline::Double),
+                        ULS_SINGLE_ACCOUNTING => Some(Underline::SingleAccounting),
+                        ULS_DOUBLE_ACCOUNTING => Some(Underline::DoubleAccounting),
                         _ => None,
                     },
                     strikethrough: fixed[2] & STRIKE_OUT != 0,

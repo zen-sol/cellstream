@@ -75,6 +75,8 @@ enum Underline
 {
     case Single;
     case Double;
+    case SingleAccounting;
+    case DoubleAccounting;
 }
 
 /** The line of a Border. */
