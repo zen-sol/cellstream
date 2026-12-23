@@ -1,0 +1,43 @@
+name: Memory
+
+# The memory of cellstream against the thresholds (a) and (b) of §11, called
+# by nightly.yml and tag.yml. In jobs of at most ~15 minutes: a read
+# first writes its file, so the reads of ods, the longest, are two jobs. Each
+# job judges the thresholds of its own measures, and (a) compares two
+# datasets that are in the same job. A threshold that no regex matches is not
+# judged by any job: after a change here, the PASS lines of all the jobs are
+# still those of one `scripts/bench report --only=' \((a|b)\) '` (114 on
+# 2026-12-22).
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  memory:
+    name: memory ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: csv, measures: 'csv ', thresholds: 'csv \S+ ' }
+          - { name: xls, measures: 'xls ', thresholds: 'xls \S+ ' }
+          - { name: xlsx-write, measures: 'xlsx \S+ write', thresholds: 'xlsx write ' }
+          - { name: xlsx-read, measures: 'xlsx \S+ read', thresholds: 'xlsx read ' }
+          - { name: ods-write, measures: 'ods \S+ write', thresholds: 'ods write ' }
+          - { name: ods-read-wide, measures: 'ods wide-\S+ read', thresholds: 'ods read (?=\S+ wide-)' }
+          - { name: ods-read, measures: 'ods (?!wide-)\S+ read', thresholds: 'ods read (?!\S+ wide-)' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/bench
+        with:
+          runner: memory
+          name: memory-${{ matrix.name }}
+          measures: ^cellstream ${{ matrix.measures }}
+          thresholds: ^${{ matrix.thresholds }}\((a|b)\)

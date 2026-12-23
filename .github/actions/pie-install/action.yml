@@ -1,0 +1,35 @@
+name: pie-install
+description: A pie install of the zip of the Release on Linux or macOS, loaded by one PHP
+inputs:
+  php-version:
+    description: The PHP to install for
+    required: true
+  ts:
+    description: nts or zts
+    required: true
+  pie-version:
+    description: The version of PIE
+    required: true
+  tag:
+    description: The tag of the Release
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-php
+      with:
+        php-version: ${{ inputs.php-version }}
+        ts: ${{ inputs.ts }}
+        tools: pie:${{ inputs.pie-version }}
+    # Without the source fallback: a zip that PIE does not find is an error,
+    # not a build from source with the Rust of the runner. On Linux the
+    # directory of the extensions is of root, and PIE calls sudo itself only
+    # in an interactive terminal.
+    - shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        ${{ runner.os == 'Linux' && 'sudo -E env "PATH=$PATH"' || '' }} pie install \
+          --suppress-download-url-method=composer-default "cellstream/cellstream:${TAG#v}"
+        php -m | grep -x cellstream

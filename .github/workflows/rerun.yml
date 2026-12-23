@@ -1,11 +1,11 @@
 name: Rerun
 
-# Runs again the jobs of a nightly that GitHub cancelled because it had no
-# runner for them, never a job that is really red (§13, #757 24.21). A job
-# can run again only when its whole run has ended.
+# Runs again the jobs of a nightly, of a tag or of published.yml that GitHub
+# cancelled because it had no runner for them, never a job that is really red
+# (§13, #757 24.21). A job can run again only when its whole run has ended.
 on:
   workflow_run:
-    workflows: [Nightly]
+    workflows: [Nightly, Tag, Published]
     types: [completed]
 
 permissions:

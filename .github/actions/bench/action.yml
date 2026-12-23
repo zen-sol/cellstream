@@ -2,7 +2,10 @@ name: bench
 description: The memory or the time of scripts/bench against the thresholds of §11, uploaded as an artifact
 inputs:
   runner:
-    description: memory or time, also the name of the artifact
+    description: memory or time
+    required: true
+  name:
+    description: The name of the artifact
     required: true
   measures:
     description: The --only of the runner, the measures to take
@@ -45,7 +48,7 @@ runs:
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: always()
       with:
-        name: ${{ inputs.runner }}
+        name: ${{ inputs.name }}
         path: |
           ${{ inputs.runner }}.jsonl
           report.txt
