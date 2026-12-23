@@ -1,0 +1,9 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/xlpm-probes-excel-dynamic-forms.ods
+---
+[value]
+0!B4 Error(Ref) → Error(Name)
+0!B5 Error(Ref) → Error(Name)
+[width]
+0!A:XFD - → 64

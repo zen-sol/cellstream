@@ -21,10 +21,7 @@ last_modified_by Some("") → None
 [value]
 0!B12 Number(2.2250738585072014e-308) → Number(2.2250738585072e-308)
 0!B13 Number(9007199254740992.0) → Number(9007199254740990.0)
-0!B18 Error(Value) → Error(Other("#VALORE!"))
-0!B19 Error(Ref) → Error(Other("#NOME?"))
-0!B20 Error(Name) → Error(Other("#NOME?"))
-0!B22 Error(Na) → Error(Other("#N/D"))
+0!B19 Error(Ref) → Error(Name)
 [width]
 0!A 132 → 126
 0!B:XFD - → 58

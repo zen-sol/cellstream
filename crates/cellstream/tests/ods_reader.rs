@@ -981,9 +981,21 @@ fn the_rows_of_excel_and_libreoffice_read() {
     }
     assert!(cells > 10_000, "{cells}");
     // Spec §9.3: every Formula translates but the one past the 64 levels of
-    // the parser (§5.2).
+    // the parser (§5.2), the immediate call `LAMBDA(x,x+1)(1)`, and the
+    // unions with `E1#`, which LibreOffice writes `_xlfn.anchorarray([.E1])`:
+    // an unknown function, not a reference.
     assert!(formulas > 1_000, "{formulas}");
-    assert_eq!(untranslated, ["excel-13-formula-65-levels.ods 0 1"]);
+    untranslated.sort();
+    assert_eq!(
+        untranslated,
+        [
+            "excel-13-formula-65-levels.ods 0 1",
+            "ods-formulas.ods 49 2",
+            "spill-probes-excel-written.ods 2 1",
+            "spill-probes-typed.ods 2 1",
+            "spill-probes-written.ods 2 1",
+        ]
+    );
 }
 
 // ODF 1.4 Part 3 §19.389, Table 14; spec §9.3 (user decision in 6.12): a

@@ -116,12 +116,14 @@ impl Soffice {
 const TIMEOUT: Duration = Duration::from_secs(120);
 
 /// The settings of a profile: the en-US locale, for numbers with a decimal
-/// point and dates as `MM/DD/YYYY`, and Formulas never computed again on
-/// load (1), so an export holds the Cached Results of the file.
+/// point and dates as `MM/DD/YYYY`, the interface in en-US (`UILocale`), for
+/// the names of the Error Values, and Formulas never computed again on load
+/// (1), so an export holds the Cached Results of the file.
 const SETTINGS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="ooSetupSystemLocale" oor:op="fuse"><value>en-US</value></prop></item>
 <item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="ooLocale" oor:op="fuse"><value>en-US</value></prop></item>
+<item oor:path="/org.openoffice.Office.Linguistic/General"><prop oor:name="UILocale" oor:op="fuse"><value>en-US</value></prop></item>
 <item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="OOXMLRecalcMode" oor:op="fuse"><value>1</value></prop></item>
 <item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="ODFRecalcMode" oor:op="fuse"><value>1</value></prop></item>
 </oor:items>

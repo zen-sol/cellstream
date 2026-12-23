@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/xlpm-probes-dynamic-forms.ods
+---
+[value]
+0!B1 Empty → Error(Name)
+0!B2 Empty → Error(Name)
+0!B3 Empty → Error(Name)
+0!B4 Empty → Error(Name)
+0!B5 Empty → Error(Name)
+0!B6 Empty → Error(Name)
+0!B7 Empty → Error(Name)
+0!B8 Empty → Error(Name)
+0!B9 Empty → Error(Name)
+[width]
+0!A:XFD - → 63

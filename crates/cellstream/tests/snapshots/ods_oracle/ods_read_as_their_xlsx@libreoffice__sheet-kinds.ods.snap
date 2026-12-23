@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/sheet-kinds.ods
+---
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[width]
+0!A:XFD - → 58
+1!A:XFD - → 57
+2!A:XFD - → 7
+3!A:XFD - → 58
+4!A:XFD - → 58

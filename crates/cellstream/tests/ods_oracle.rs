@@ -248,7 +248,8 @@ fn ods_read_as_their_xlsx() {
             let name = ods.file_stem().unwrap().to_str().unwrap();
             // Written by cellstream and resaved by Excel: they have no xlsx,
             // and `ods_checklist.rs` compares them with what was written.
-            if name.starts_with("excel-") {
+            // Those of `libreoffice/` are conversions of an xlsx.
+            if name.starts_with("excel-") && ods.parent().unwrap().ends_with("excel") {
                 return;
             }
             let xlsx = ods.parent().unwrap().join(format!("../excel/{name}.xlsx"));
@@ -266,6 +267,7 @@ const PROFILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="ooSetupSystemLocale" oor:op="fuse"><value>en-US</value></prop></item>
 <item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="ooLocale" oor:op="fuse"><value>en-US</value></prop></item>
+<item oor:path="/org.openoffice.Office.Linguistic/General"><prop oor:name="UILocale" oor:op="fuse"><value>en-US</value></prop></item>
 <item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="ODFRecalcMode" oor:op="fuse"><value>0</value></prop></item>
 </oor:items>
 "#;

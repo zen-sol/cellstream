@@ -37,18 +37,11 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 2!A21 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [font.name]
 2!A1 Some("Arial") → -
-[hidden]
-2!A43 Some(false) → -
-[locked]
-2!A44 Some(true) → -
 [number_format]
 0!A2 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")
 0!B2 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")
-0!A3 Some("mm-dd-yy") → Some("mm/dd/yy")
-0!B3 Some("mm-dd-yy") → Some("mm/dd/yy")
-0!C3 Some("mm-dd-yy") → Some("mm/dd/yy")
-0!D3 Some("m/d/yy h:mm") → Some("m/d/yy\\ h:mm")
-0!E3 Some("m/d/yy h:mm") → Some("m/d/yy\\ h:mm")
+0!D3 Some("m/d/yyyy h:mm") → Some("mm/dd/yyyy\\ hh:mm\\ AM/PM")
+0!E3 Some("m/d/yyyy h:mm") → Some("mm/dd/yyyy\\ hh:mm\\ AM/PM")
 0!D6 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")
 0!G6 - → Some("mm/dd/yy")
 3!B5 Some("#,##0.00;[Red]-#,##0.00") → Some("#,##0.00;[RED]\\-#,##0.00")
