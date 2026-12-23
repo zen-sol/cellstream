@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use cellstream::{
-    Border, BorderStyle, Borders, CellRange, Color, Date, DateTime, DocumentProperties, Duration,
-    ErrorValue, Font, Format, HAlign, Style, Timestamp, Underline, VAlign,
+    ArrayKind, Border, BorderStyle, Borders, CellRange, Color, Date, DateTime, DocumentProperties,
+    Duration, ErrorValue, Font, Format, HAlign, Style, Timestamp, Underline, VAlign,
 };
 use proptest::prelude::*;
 
@@ -36,6 +36,18 @@ type SheetParts = (
     BTreeMap<u32, usize>,
     BTreeMap<u16, f64>,
     Vec<CellRange>,
+    Vec<Array>,
+);
+
+/// An array Formula: its range, its kind, whether the writer gets the range,
+/// the Cell of the Formula and the Values of the other Cells of the range,
+/// row by row, absent where the user writes nothing.
+type Array = (
+    CellRange,
+    ArrayKind,
+    bool,
+    (Owned, Formula),
+    Vec<Option<Owned>>,
 );
 
 /// The File Formats a Workbook of the generator passes through: one for
@@ -90,8 +102,8 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                 let sheets = names
                     .into_iter()
                     .zip(sheets)
-                    .map(|(name, (cells, row_styles, widths, merges))| {
-                        let cells = cells
+                    .map(|(name, (cells, row_styles, widths, merges, arrays))| {
+                        let mut cells: BTreeMap<(u32, u16), Cell> = cells
                             .into_iter()
                             .map(|(at, (value, style, formula))| {
                                 let style = style.map(|index| styles[index].clone());
@@ -103,6 +115,7 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                                 (at, cell)
                             })
                             .collect();
+                        place(&mut cells, arrays, &merges);
                         let row_styles = row_styles
                             .into_iter()
                             .map(|(row, index)| (row, styles[index].clone()))
@@ -251,7 +264,7 @@ fn sheet(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPa
     let cell = (
         value(format),
         prop::option::of(0..count),
-        prop::option::weighted(0.3, formula(format, prefixes)),
+        prop::option::weighted(0.3, formula(format, prefixes.clone())),
     );
     let csv = format.has(Format::Csv);
     let cells = prop::collection::btree_map((row(), column()), cell, 0..30).prop_filter(
@@ -267,31 +280,109 @@ fn sheet(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPa
         0.0_f64..=255.0,
     ];
     let widths = prop::collection::btree_map(column(), width, 0..6);
-    (cells, row_styles, widths, merges(format))
+    (
+        cells,
+        row_styles,
+        widths,
+        merges(format),
+        arrays(format, prefixes),
+    )
+}
+
+/// Array Formulas of both kinds, with Values and Error Values in the other
+/// Cells of their ranges (§5.2).
+fn arrays(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = Vec<Array>> {
+    let covered = prop_oneof![
+        2 => value(format),
+        1 => prop::sample::select(vec!["#N/A", "#DIV/0!", "#REF!"])
+            .prop_map(|code| Owned::Error(ErrorValue::from_code(code))),
+    ];
+    let array = (
+        range(format),
+        prop::sample::select(vec![ArrayKind::Dynamic, ArrayKind::Classic]),
+        any::<bool>(),
+        (value(format), formula(format, prefixes)),
+        prop::collection::vec(prop::option::of(covered), 8),
+    );
+    // §9.4: a csv drops the Formulas, so it takes none.
+    let most = if format.has(Format::Csv) { 1 } else { 4 };
+    prop::collection::vec(array, 0..most)
+}
+
+/// Writes `arrays` in `cells`, skipping those that share a Cell with one
+/// before or with `merges`; in their ranges no other Formula stays.
+fn place(cells: &mut BTreeMap<(u32, u16), Cell>, arrays: Vec<Array>, merges: &[CellRange]) {
+    let mut taken = merges.to_vec();
+    for (range, kind, ranged, (value, mut formula), covered) in arrays {
+        // A Cell alone needs no range.
+        let first = (range.first_row(), range.first_column());
+        let ranged = ranged.then_some(range);
+        let range = ranged
+            .or_else(|| CellRange::new(first.0, first.1, first.0, first.1))
+            .filter(|&range| !taken.iter().any(|&other| overlap(range, other)));
+        let Some(range) = range else {
+            continue;
+        };
+        taken.push(range);
+        formula.array = Some((kind, ranged));
+        let style = cells.get(&first).and_then(|cell| cell.style.clone());
+        let top = Cell {
+            value,
+            style,
+            formula: Some(formula),
+        };
+        cells.insert(first, top);
+        for (at, value) in super::positions(range).skip(1).zip(covered) {
+            match value {
+                Some(value) => {
+                    let style = cells.get(&at).and_then(|cell| cell.style.clone());
+                    let cell = Cell {
+                        value,
+                        style,
+                        formula: None,
+                    };
+                    cells.insert(at, cell);
+                }
+                None => {
+                    if let Some(cell) = cells.get_mut(&at) {
+                        cell.formula = None;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Whether two ranges share a Cell.
+fn overlap(a: CellRange, b: CellRange) -> bool {
+    a.first_row() <= b.last_row()
+        && b.first_row() <= a.last_row()
+        && a.first_column() <= b.last_column()
+        && b.first_column() <= a.last_column()
+}
+
+/// A range of up to 3 × 3 Cells, sometimes at the corner of the grid of
+/// `format`.
+fn range(format: Formats) -> impl Strategy<Value = CellRange> {
+    let (last_row, last_column) = last_cell(format);
+    prop_oneof![
+        5 => (0_u32..30, 0_u16..20, 0_u32..3, 0_u16..3),
+        1 => Just((last_row - 1, last_column - 1, 1, 1)),
+    ]
+    .prop_filter_map("a range", |(row, column, height, width)| {
+        CellRange::new(row, column, row + height, column + width)
+    })
 }
 
 /// Merged ranges of two Cells or more that do not overlap, one of them
 /// sometimes at the corner of the grid of `format` (§5.5).
 fn merges(format: Formats) -> impl Strategy<Value = Vec<CellRange>> {
-    let (last_row, last_column) = last_cell(format);
-    let range = prop_oneof![
-        5 => (0_u32..30, 0_u16..20, 0_u32..3, 0_u16..3),
-        1 => Just((last_row - 1, last_column - 1, 1, 1)),
-    ];
-    prop::collection::vec(range, 0..6).prop_map(|ranges| {
+    prop::collection::vec(range(format), 0..6).prop_map(|ranges| {
         let mut kept: Vec<CellRange> = Vec::new();
-        for (row, column, height, width) in ranges {
-            let Some(range) = CellRange::new(row, column, row + height, column + width) else {
-                continue;
-            };
-            let single = height == 0 && width == 0;
-            let overlaps = kept.iter().any(|other| {
-                range.first_row() <= other.last_row()
-                    && other.first_row() <= range.last_row()
-                    && range.first_column() <= other.last_column()
-                    && other.first_column() <= range.last_column()
-            });
-            if !single && !overlaps {
+        for range in ranges {
+            let single = range.first_row() == range.last_row()
+                && range.first_column() == range.last_column();
+            if !single && !kept.iter().any(|&other| overlap(range, other)) {
                 kept.push(range);
             }
         }
@@ -439,6 +530,7 @@ fn formula(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = Formu
         Formula {
             text: format!("={text}"),
             canonical: format!("={canonical}"),
+            array: None,
         }
     })
 }

@@ -56,6 +56,7 @@ fn a_formula_too_long_only_once_escaped_is_written_and_read_back() {
             cell.formula = Some(round_trip::Formula {
                 text: text.clone(),
                 canonical: text.clone(),
+                array: None,
             });
         }
     }
@@ -99,6 +100,7 @@ fn a_bool_in_a_formula_reads_back_as_a_call_through_ods() {
                 cell.formula = Some(round_trip::Formula {
                     text: "=true".to_owned(),
                     canonical: "=TRUE()".to_owned(),
+                    array: None,
                 });
             }
         }
