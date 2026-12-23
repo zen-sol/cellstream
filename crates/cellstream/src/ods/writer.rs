@@ -22,7 +22,7 @@ use crate::merges::MergedRanges;
 use crate::number_format::date_kind;
 use crate::number_format::ods::{boolean_style, data_style, default_style};
 use crate::number_text::number_text;
-use crate::serial::{DateKind, date_serial_and_format};
+use crate::serial::{DateKind, date_serial_and_format, duration_serial};
 use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::{TempFile, temp_file};
@@ -480,7 +480,9 @@ impl<W: Write> Writer<W> {
     /// From 1900 on, a Date or a `DateTime` whose Number Format is not a
     /// date, and any Duration whose Number Format is not a time, are written
     /// as their serial and read back as a Number: Excel would ignore the
-    /// format otherwise.
+    /// format otherwise. A negative Duration is written in days, as Excel
+    /// does, and reads back at the precision of an `f64`; so a negative
+    /// Number whose Number Format is a time reads back as a Duration.
     ///
     /// # Errors
     ///
@@ -554,14 +556,6 @@ impl<W: Write> Writer<W> {
             if self.registry.get(style).is_none() {
                 return Err(Error::unknown_style().with_location(at));
             }
-            let serial = style
-                .index()
-                .and_then(|i| self.cell_styles.get(i))
-                .and_then(|style| style.serial_of(&input.value));
-            if let Some(serial) = serial {
-                input.value = Value::Number(serial);
-            }
-            let cell = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
             // Spec §5.3.1 (Q28): without a Number Format, a date or a Bool
             // takes the default data style of its kind.
             let kind = DefaultKind::of(&input.value).filter(|_| {
@@ -569,6 +563,21 @@ impl<W: Write> Writer<W> {
                     .get(style)
                     .is_some_and(|s| s.number_format.is_none())
             });
+            let serial = match input.value {
+                // Spec §9.3 (#433): Excel reads a negative `time` as an
+                // error, and writes a negative Duration in days.
+                Value::Duration(duration) if duration.as_micros() < 0 => {
+                    Some(duration_serial(duration))
+                }
+                _ => style
+                    .index()
+                    .and_then(|i| self.cell_styles.get(i))
+                    .and_then(|style| style.serial_of(&input.value)),
+            };
+            if let Some(serial) = serial {
+                input.value = Value::Number(serial);
+            }
+            let cell = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
             let name = CellName { style, kind };
             // Spec §9.3: an empty Cell is written only with a Style.
             if cell.formula.is_some()
@@ -1383,16 +1392,13 @@ fn push_fraction(text: &mut String, micros: u32) {
     }
 }
 
-/// The `office:time-value` of `duration`: `[-]PThhHmmMss[.fraction]S`, the
-/// hours without limit (ODF 1.4 Part 3 §19.386, XML Schema `duration`; spec
-/// §9.3).
+/// The `office:time-value` of `duration`, not negative (a negative one is
+/// written in days): `PThhHmmMss[.fraction]S`, the hours without limit (ODF
+/// 1.4 Part 3 §19.386, XML Schema `duration`; spec §9.3).
 fn duration_text(duration: Duration) -> String {
-    let micros = duration.as_micros();
-    let magnitude = micros.unsigned_abs();
-    let seconds = magnitude / 1_000_000;
-    let mut text = String::from(if micros < 0 { "-PT" } else { "PT" });
-    let (hour, minute, second) = crate::serial::clock(seconds);
-    let _ = write!(text, "{hour:02}H{minute:02}M{second:02}");
+    let magnitude = duration.as_micros().unsigned_abs();
+    let (hour, minute, second) = crate::serial::clock(magnitude / 1_000_000);
+    let mut text = format!("PT{hour:02}H{minute:02}M{second:02}");
     // Below 1,000,000: it fits.
     push_fraction(&mut text, (magnitude % 1_000_000) as u32);
     text.push('S');

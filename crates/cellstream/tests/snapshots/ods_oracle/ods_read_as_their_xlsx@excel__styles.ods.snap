@@ -41,7 +41,5 @@ input_file: crates/cellstream/tests/files/excel/styles.ods
 [v_align]
 0!B37 Some(Justify) → -
 0!B38 Some(Distributed) → -
-[value]
-0!B57 Duration(Duration { micros: -106660800000000 }) → Number(-1234.5)
 [width]
 0!C:XFD - → 64
