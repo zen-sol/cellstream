@@ -527,7 +527,9 @@ impl<W: Write> Writer<W> {
     /// array Formula, [`ErrorKind::Usage`] for a kind without a Formula or a
     /// range without a kind, [`ErrorKind::InvalidValue`] for a range that
     /// starts at another Cell and [`ErrorKind::LimitExceeded`] for one
-    /// outside the grid.
+    /// outside the grid; [`ErrorKind::InvalidValue`] also for a Formula in
+    /// the range of an array Formula, or an array Formula that shares a Cell
+    /// with another or with a merged range.
     pub fn add_row<'a>(
         &mut self,
         row: u32,

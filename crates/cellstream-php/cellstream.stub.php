@@ -499,9 +499,11 @@ final class SheetWriter
      * @throws Exception an `InvalidValue` for a string that is not UTF-8, an
      *     `int` beyond ±2^53, `NAN`, `INF`, a year outside 1 to 9999, or a
      *     `\DateInterval` with years or months and no days of `diff()`, or
-     *     an `$arrayRange` that starts at another Cell, a `LimitExceeded` for
-     *     a column, a row or an `$arrayRange` past the grid of the File
-     *     Format, an `InvalidUsage` for an `$arrayKind` without a Formula, an
+     *     an `$arrayRange` that starts at another Cell, or in xls, xlsx and
+     *     ods a Formula in the range of an array Formula, or an array Formula
+     *     that shares a Cell with another or with a merged range, a
+     *     `LimitExceeded` for a column, a row or an `$arrayRange` past the
+     *     grid of the File Format, an `InvalidUsage` for an `$arrayKind` without a Formula, an
      *     `$arrayRange` without an `$arrayKind`, an `$at` not after the last
      *     row written, after `addSheet()` started another Sheet or after the
      *     Writer's `close()`
@@ -521,6 +523,8 @@ final class SheetWriter
      *     Cell is after the last
      * @throws Exception a `LimitExceeded` for a single Cell, a range that
      *     overlaps one merged before or leaves the grid of the File Format;
+     *     in xls, xlsx and ods an `InvalidValue` for a range that shares a
+     *     Cell with an array Formula;
      *     an `InvalidUsage` after its first row is written, after
      *     `addSheet()` started another Sheet or after the Writer's `close()`
      */
