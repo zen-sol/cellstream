@@ -1842,6 +1842,41 @@ mod tests {
         );
     }
 
+    // Spec §5.2, §9.2 (user decision, #792 10.7c): an `Array` whose `ref`
+    // does not start at the Cell of its Formula still gives the text, with
+    // neither kind nor range.
+    #[test]
+    fn an_array_ref_from_another_cell_gives_no_range() {
+        let value = 2.0_f64.to_le_bytes();
+        let two = [0x1E, 2, 0];
+        let sheet = [
+            formula(0, 0, value, 5, &exp(0, 0)),
+            array([0, 1], [0, 0], 3, &two),
+            formula(3, 0, value, 5, &exp(3, 0)),
+            array([3, 4], [1, 1], 3, &two),
+        ];
+        let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
+        let read: Vec<_> = rows
+            .iter()
+            .map(|row| {
+                let cell = row.get(0).unwrap();
+                let range = cell.array_range().map(|range| range.to_string());
+                (cell.formula(), cell.array_kind(), range)
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (
+                    Some("=2"),
+                    Some(crate::ArrayKind::Classic),
+                    Some("A1:A2".to_owned())
+                ),
+                (Some("=2"), None, None),
+            ]
+        );
+    }
+
     /// A [MS-XLS] 2.5.198.92 `PtgTbl` to the data table whose first Cell is
     /// at `row`, `column`.
     fn tbl(row: u16, column: u16) -> Vec<u8> {

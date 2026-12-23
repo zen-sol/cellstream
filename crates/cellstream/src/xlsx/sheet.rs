@@ -19,8 +19,8 @@ use crate::serial::{DateKind, DateSystem, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, 
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    CellRange, ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
-    Style, StyleId, Value,
+    ArrayKind, CellRange, ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location,
+    Result, Style, StyleId, Value,
 };
 
 /// What the rows need from the Workbook.
@@ -101,6 +101,10 @@ struct CellState {
     group: Group,
     /// The `vm` of the Cell, a block of `<valueMetadata>` (spec §9.1).
     value_metadata: Option<u32>,
+    /// The `cm` of the Cell, a block of `<cellMetadata>` (spec §5.2).
+    cell_metadata: Option<u32>,
+    /// The `ref` of its `<f t="array">`.
+    array: Option<CellRange>,
 }
 
 /// The group of a Formula ([ECMA-376-1] §18.3.1.40).
@@ -286,6 +290,10 @@ impl<R: Read + Seek> SheetReader<R> {
                                 value_metadata: element
                                     .attribute(None, "vm")?
                                     .and_then(|vm| vm.trim().parse().ok()),
+                                cell_metadata: element
+                                    .attribute(None, "cm")?
+                                    .and_then(|cm| cm.trim().parse().ok()),
+                                array: None,
                             });
                             self.text.clear();
                             self.formula.clear();
@@ -301,6 +309,11 @@ impl<R: Read + Seek> SheetReader<R> {
                                     // (spec §5.2). Any other `t`, array
                                     // included, is a Formula of its own.
                                     let kind = element.attribute(None, "t")?;
+                                    if kind.as_deref() == Some("array") {
+                                        cell.array = element
+                                            .attribute(None, "ref")?
+                                            .and_then(|range| range.trim().parse().ok());
+                                    }
                                     let si = element.attribute(None, "si")?;
                                     cell.group = match (kind.as_deref(), si) {
                                         (Some("dataTable"), _) => Group::Lost,
@@ -787,7 +800,31 @@ fn finish_cell<R: Read + Seek>(
     let column = u16::try_from(state.column).map_err(|_| at("a Cell is past the grid"))?;
     let formula = formula.map(|(text, shift)| FormulaSource::Xlsx(text, shift));
     row.push(column, value, style, formula, budget)
-        .map_err(placed)
+        .map_err(placed)?;
+    set_array(state, strings, row, budget).map_err(placed)
+}
+
+/// Gives the last Cell of `row`, the Cell `state`, its array Formula, if its
+/// `<f>` has one: dynamic if its `cm` says so (spec §5.2).
+fn set_array<R: Read + Seek>(
+    state: &CellState,
+    strings: &mut Strings<'_, R>,
+    row: &mut RowBuffer,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    let Some(range) = state.array else {
+        return Ok(());
+    };
+    let dynamic = match state.cell_metadata {
+        Some(cm) => strings.rich.is_dynamic(cm, strings.zip, budget)?,
+        None => false,
+    };
+    let kind = if dynamic {
+        ArrayKind::Dynamic
+    } else {
+        ArrayKind::Classic
+    };
+    row.set_array(kind, range, budget)
 }
 
 /// The Error Value of the `t="e"` Cell `state` with `<v>` `text`: a new

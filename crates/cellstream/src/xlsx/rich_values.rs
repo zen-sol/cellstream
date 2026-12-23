@@ -8,12 +8,15 @@ use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::package::MAIN_NS;
 use crate::memory::{Charge, MemoryBudget};
-use crate::xml_reader::{XmlEvent, XmlReader};
+use crate::xml_reader::{XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::ZipSource;
 use crate::{ErrorKind, ErrorValue, Result};
 
 /// The namespace of the Rich Value parts and of `rvb` ([MS-XLSX] 2.4.77).
 pub(super) const RICH_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata";
+/// The namespace of `dynamicArrayProperties` ([MS-XLSX] 2.6.176).
+const DYNAMIC_ARRAY_NS: &str =
+    "http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray";
 /// The metadata type of the Rich Values in the Metadata part.
 const RICH_VALUE_TYPE: &str = "XLRICHVALUE";
 
@@ -25,19 +28,55 @@ pub(super) struct RichParts {
     pub(super) structures: Option<String>,
 }
 
-/// The Error Values of the `vm` of the Workbook, loaded on demand; the
-/// table stays in the Memory Budget until the Reader closes, like the
-/// Shared Strings Table.
+/// What the Cells of the Workbook take from the Metadata part, loaded on
+/// demand: the Error Values of their `vm` and the dynamic arrays of their
+/// `cm`. The tables stay in the Memory Budget until the Reader closes, like
+/// the Shared Strings Table.
 pub(super) struct RichErrors {
     parts: RichParts,
     /// By `vm - 1`: the Error Value, or `None` to keep the `<v>` fallback.
     table: Option<Vec<Option<ErrorValue>>>,
+    /// By `cm - 1`: whether the block is of a dynamic array.
+    dynamic: Option<Vec<bool>>,
 }
 
 impl RichErrors {
     /// The Rich Values of `parts`, not loaded yet.
     pub(super) fn new(parts: RichParts) -> Self {
-        Self { parts, table: None }
+        Self {
+            parts,
+            table: None,
+            dynamic: None,
+        }
+    }
+
+    /// Whether `cm` leads to the dynamic array properties of [MS-XLSX]
+    /// 2.6.176 with `fDynamic` (spec §5.2), loading the Metadata part the
+    /// first time; a part that is missing or broken leads nowhere.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the table does not fit,
+    /// [`ErrorKind::Io`] if reading fails.
+    pub(super) fn is_dynamic<R: Read + Seek>(
+        &mut self,
+        cm: u32,
+        zip: &mut ZipSource<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
+        let table = match &mut self.dynamic {
+            Some(table) => table,
+            table @ None => {
+                let loaded = match load_dynamic(self.parts.metadata.as_deref(), zip, budget) {
+                    Ok(loaded) => loaded,
+                    Err(error) if error.kind() == ErrorKind::Corrupt => Vec::new(),
+                    Err(error) => return Err(error),
+                };
+                table.insert(loaded)
+            }
+        };
+        let index = usize::try_from(cm).ok().and_then(|cm| cm.checked_sub(1));
+        Ok(index.and_then(|index| table.get(index)) == Some(&true))
     }
 
     /// The Error Value of the Cell with `vm`, loading the parts the first
@@ -113,7 +152,7 @@ fn load<R: Read + Seek>(
             error_types(xml, &keys, types_charge, budget)
         })?;
         let blocks = read_part(zip, metadata, budget, |xml, budget| {
-            value_blocks(xml, blocks_charges, budget)
+            metadata_blocks(xml, &RICH_VALUES, blocks_charges, budget)
         })?;
         // The table stays with the Reader: its charge is never given back,
         // the budget goes when the Reader closes.
@@ -251,50 +290,103 @@ fn error_types<B: BufRead>(
     }
 }
 
+/// The table by `cm - 1`, which stays accounted in `budget`.
+fn load_dynamic<R: Read + Seek>(
+    metadata: Option<&str>,
+    zip: &mut ZipSource<R>,
+    budget: &mut MemoryBudget,
+) -> Result<Vec<bool>> {
+    let Some(metadata) = metadata else {
+        return Ok(Vec::new());
+    };
+    let mut scratch: [Charge; 3] = Default::default();
+    let read = (|| {
+        let blocks = read_part(zip, metadata, budget, |xml, budget| {
+            metadata_blocks(xml, &DYNAMIC_ARRAYS, &mut scratch, budget)
+        })?;
+        let mut table = Vec::new();
+        Charge::default().reserve(&mut table, blocks.len(), budget)?;
+        table.extend(blocks.iter().map(|&block| block == Some(1)));
+        Ok(table)
+    })();
+    for charge in &mut scratch {
+        charge.clear(budget);
+    }
+    read
+}
+
+/// One kind of metadata of the Metadata part.
+struct MetadataKind {
+    /// The list whose blocks the Cells name.
+    blocks: &'static str,
+    /// The metadata type, and the name of its `<futureMetadata>`.
+    name: &'static str,
+    /// The namespace, element and attribute of a block of `<futureMetadata>`
+    /// that give its number.
+    property: (&'static str, &'static str, &'static str),
+    value: fn(&str) -> Option<usize>,
+}
+
+/// The `vm` of the Cells: the index of the `<rv>` of a Rich Value.
+const RICH_VALUES: MetadataKind = MetadataKind {
+    blocks: "valueMetadata",
+    name: RICH_VALUE_TYPE,
+    property: (RICH_NS, "rvb", "i"),
+    value: |i| i.trim().parse().ok(),
+};
+
+/// The `cm` of the Cells: 1 for a dynamic array.
+const DYNAMIC_ARRAYS: MetadataKind = MetadataKind {
+    blocks: "cellMetadata",
+    name: "XLDAPR",
+    property: (DYNAMIC_ARRAY_NS, "dynamicArrayProperties", "fDynamic"),
+    value: |flag| xsd_boolean(flag).map(usize::from),
+};
+
 /// [ISO/IEC 29500-1] §18.9 metadata, [MS-XLSX] 2.6.176: for each block of
-/// `<valueMetadata>`, the index of its `<rv>` if its first record is a
-/// Rich Value.
-fn value_blocks<B: BufRead>(
+/// the list of `kind`, the number of the block of `<futureMetadata>` that
+/// its first record names, if of the type of `kind`.
+fn metadata_blocks<B: BufRead>(
     xml: &mut XmlReader<B>,
+    kind: &MetadataKind,
     charges: &mut [Charge; 3],
     budget: &mut MemoryBudget,
 ) -> Result<Vec<Option<usize>>> {
-    let [types_charge, rich_charge, records_charge] = charges;
-    // The metadata types, 1-based; the `rvb` of the `XLRICHVALUE` blocks;
-    // the first record (type, value) of each value block.
+    let [types_charge, future_charge, records_charge] = charges;
+    // The metadata types, 1-based; the numbers of the future blocks of
+    // `kind`; the first record (type, value) of each block of its list.
     let mut types: Vec<bool> = Vec::new();
-    let mut rich: Vec<Option<usize>> = Vec::new();
+    let mut future: Vec<Option<usize>> = Vec::new();
     let mut records: Vec<Option<(usize, usize)>> = Vec::new();
     let mut depth = 0_usize;
-    let mut in_rich_future = false;
-    let mut in_values = false;
+    let mut in_future = false;
+    let mut in_blocks = false;
     let mut first_record = false;
     loop {
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
                 depth += 1;
                 if depth == 2 {
-                    in_values = element.is(MAIN_NS, "valueMetadata");
-                    in_rich_future = element.is(MAIN_NS, "futureMetadata")
-                        && element.attribute(None, "name")?.as_deref() == Some(RICH_VALUE_TYPE);
+                    in_blocks = element.is(MAIN_NS, kind.blocks);
+                    in_future = element.is(MAIN_NS, "futureMetadata")
+                        && element.attribute(None, "name")?.as_deref() == Some(kind.name);
                 } else if depth == 3 && element.is(MAIN_NS, "metadataType") {
-                    let rich_type =
-                        element.attribute(None, "name")?.as_deref() == Some(RICH_VALUE_TYPE);
-                    types_charge.push(&mut types, rich_type, budget)?;
+                    let wanted = element.attribute(None, "name")?.as_deref() == Some(kind.name);
+                    types_charge.push(&mut types, wanted, budget)?;
                 } else if depth == 3 && element.is(MAIN_NS, "bk") {
-                    if in_rich_future {
-                        rich_charge.push(&mut rich, None, budget)?;
-                    } else if in_values {
+                    if in_future {
+                        future_charge.push(&mut future, None, budget)?;
+                    } else if in_blocks {
                         records_charge.push(&mut records, None, budget)?;
                         first_record = true;
                     }
-                } else if in_rich_future && element.is(RICH_NS, "rvb") {
-                    if let Some(last) = rich.last_mut() {
+                } else if in_future && element.is(kind.property.0, kind.property.1) {
+                    if let Some(last) = future.last_mut() {
                         *last = element
-                            .attribute(None, "i")?
-                            .and_then(|i| i.trim().parse().ok());
+                            .attribute(None, kind.property.2)?
+                            .and_then(|v| (kind.value)(&v));
                     }
-                } else if in_values && first_record && depth == 4 && element.is(MAIN_NS, "rc") {
+                } else if in_blocks && first_record && depth == 4 && element.is(MAIN_NS, "rc") {
                     // Only the first `<rc>` of the block counts, readable or not.
                     first_record = false;
                     let number = |name: &str| -> Result<Option<usize>> {
@@ -311,8 +403,8 @@ fn value_blocks<B: BufRead>(
             }
             XmlEvent::End => {
                 if depth == 2 {
-                    in_values = false;
-                    in_rich_future = false;
+                    in_blocks = false;
+                    in_future = false;
                 }
                 depth = depth.saturating_sub(1);
             }
@@ -326,9 +418,9 @@ fn value_blocks<B: BufRead>(
             let (t, v) = record?;
             // `t` is 1-based in `<metadataTypes>`, `v` 0-based in the
             // blocks of that type.
-            let rich_type = t.checked_sub(1).and_then(|t| types.get(t)).copied()?;
-            if rich_type {
-                rich.get(v).copied().flatten()
+            let wanted = t.checked_sub(1).and_then(|t| types.get(t)).copied()?;
+            if wanted {
+                future.get(v).copied().flatten()
             } else {
                 None
             }
