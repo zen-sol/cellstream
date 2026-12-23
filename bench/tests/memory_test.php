@@ -96,21 +96,21 @@ function reread(string $path, string $format, bool $styled): \Generator
 
 /**
  * The rows the generator gives for every Sheet of a dataset, a number as a
- * float. In xls and xlsx a date with the format 0.00 is its serial number
- * (§5.1: the date format is the default only without a Number Format).
- * $bits are the bits of the Style indexes the library can write.
+ * float. In xls, xlsx and ods a date with the format 0.00 is its serial
+ * number (§5.1, §9.3: the date format is the default only without a Number
+ * Format). $bits are the bits of the Style indexes the library can write.
  *
  * @return \Generator<int, array{list<int|float|string|bool|DateTimeImmutable>, list<int>}>
  */
 function expected(Dataset $dataset, string $format, int $bits = 7): \Generator
 {
-    $serial = in_array($format, ['xls', 'xlsx'], true);
+    $serial = $format !== 'csv';
     for ($sheet = 0; $sheet < $dataset->sheets; $sheet++) {
         foreach ($dataset->generate() as [$values, $styles]) {
             foreach ($values as $i => $value) {
                 if (is_int($value)) {
                     $values[$i] = (float) $value;
-                } elseif ($value instanceof DateTimeImmutable && $serial && (($styles[$i] ?? 0) & 4)) {
+                } elseif ($value instanceof DateTimeImmutable && $serial && (($styles[$i] ?? 0) & $bits & 4)) {
                     $values[$i] = $value->getTimestamp() / 86_400 + 25_569.0;
                 }
             }
