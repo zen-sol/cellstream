@@ -1,6 +1,14 @@
 //! The order of the Cells of an xls Sheet when reading (spec §9.2): one pass
 //! on the headers of the records tells whether they come in order, and an
 //! external sort in the Memory Budget puts them in order when they do not.
+//!
+//! The records read here are those of [MS-XLS] 2.4.21 `BOF`, 2.4.103 `EOF`
+//! and 2.4.53 `ColInfo`; the Cells of 2.4.20 `Blank`, 2.4.24 `BoolErr`,
+//! 2.4.127 `Formula`, 2.4.148 `Label`, 2.4.149 `LabelSst`, 2.4.174
+//! `MulBlank`, 2.4.175 `MulRk`, 2.4.180 `Number`, 2.4.220 `RK` and `RString`
+//! (not in [MS-XLS], spec §9.2); what follows a `Formula`, 2.4.4 `Array`,
+//! 2.4.260 `ShrFmla`, 2.4.268 `String` and 2.4.319 `Table`; and 2.4.58
+//! `Continue`.
 
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
@@ -165,7 +173,7 @@ fn place(key: u64) -> u64 {
 /// to a temporary file and are merged, [`FAN_IN`] at a time, into the
 /// records of the Cells in order.
 ///
-/// In a run each Cell is its key (`u64`), the length of its records (`u32`)
+/// In a run each Cell is its key (`u64`), the length of its records (`u64`)
 /// and the records, with what follows a `Formula` up to the next record
 /// that is not part of it.
 pub(super) struct CellSorter {
