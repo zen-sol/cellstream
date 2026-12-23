@@ -301,7 +301,7 @@ impl<R: Read + Seek> Reader<R> {
         };
         let mut sheet = SheetReader::new(entry, &part, name);
         // Spec §5.4: the widths come before the rows.
-        sheet.read_widths(&mut self.budget)?;
+        sheet.read_head(&mut self.budget)?;
         self.sheet = Some(sheet);
         self.selected = Some(index);
         Ok(())
@@ -3350,6 +3350,54 @@ mod tests {
         let mut reader = worksheet("<sheetData/>").unwrap();
         assert!(reader.next_row().unwrap().is_none());
         assert_eq!(reader.merged_ranges().unwrap(), []);
+    }
+
+    // Spec §5.5, §9.1 (user decision, #308): `<mergeCells>` before
+    // `<sheetData>`, against the order of the schema, reads as the one after
+    // it; with both, the ranges of the two in the order of the file.
+    #[test]
+    fn merged_ranges_before_the_rows_are_read_too() {
+        let range = |a, b, c, d| CellRange::new(a, b, c, d).unwrap();
+        let before = "<mergeCells><mergeCell ref=\"B2:A1\"/><mergeCell ref=\"E5\"/>\
+             <mergeCell ref=\"D:D\"/></mergeCells>";
+        let after = "<mergeCells><mergeCell ref=\"B2:C3\"/></mergeCells>";
+        let cols = "<cols><col min=\"1\" max=\"1\" width=\"9\"/></cols>";
+        let data = "<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>";
+        let early = [range(0, 0, 1, 1), range(0, 3, 1_048_575, 3)];
+        let both = [early[0], early[1], range(1, 1, 2, 2)];
+        for (body, rows, expected) in [
+            (format!("{before}{cols}{data}"), 1, &early[..]),
+            (format!("{cols}{before}{data}{after}"), 1, &both),
+            (before.to_owned(), 0, &early),
+        ] {
+            let mut reader = worksheet(&body).unwrap();
+            if rows > 0 {
+                let error = reader.merged_ranges().err().unwrap();
+                assert_eq!(error.kind(), ErrorKind::Usage, "{body}");
+            }
+            let mut read = 0;
+            while reader.next_row().unwrap().is_some() {
+                read += 1;
+            }
+            assert_eq!(read, rows, "{body}");
+            assert_eq!(reader.merged_ranges().unwrap(), expected, "{body}");
+        }
+    }
+
+    // Spec §9.1 (#308): a range before `<sheetData>` that cannot be read is
+    // Corrupt too, from `select_sheet`, which reads up to there.
+    #[test]
+    fn broken_merges_before_the_rows_are_corrupt() {
+        for merge in [
+            "<mergeCell ref=\"A1:XFE2\"/>",
+            "<mergeCell ref=\"A1:B\"/>",
+            "<mergeCell/>",
+        ] {
+            let body = format!("<mergeCells>{merge}</mergeCells><sheetData/>");
+            let error = worksheet(&body).err().unwrap();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{merge}");
+            assert_eq!(error.location().sheet(), Some("S"));
+        }
     }
 
     // Spec §5.5, §10: the merged ranges count their allocated capacity:
