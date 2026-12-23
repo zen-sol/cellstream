@@ -125,8 +125,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 
 ### ods
 
-- [#350](https://github.com/zen-sol/cellstream/issues/350): i Number Format senza un data style equivalente (`mmmmm`, `A/P`, le ere, `[DBNum1]`, …) danno `InvalidValue` in scrittura.
-- [#353](https://github.com/zen-sol/cellstream/issues/353): i data style con trimestre, settimana dell'anno, era o booleano si leggono `General`.
 - [#354](https://github.com/zen-sol/cellstream/issues/354): le funzioni `ORG.OPENOFFICE.*` e `ORG.LIBREOFFICE.*` restano come sono scritte, e danno `InvalidValue` scritte in xls.
 - [#387](https://github.com/zen-sol/cellstream/issues/387): le Formule `msoxl:`, scritte da Excel 2007 SP2, danno `formula()` None.
 - [#800](https://github.com/zen-sol/cellstream/issues/800): gli Error Value scritti da un LibreOffice localizzato (`#NOME?`) si leggono `Other`.
@@ -135,6 +133,7 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 
 - [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, uno `StyleId` di un altro Writer dà in silenzio lo Style sbagliato.
 - [#173](https://github.com/zen-sol/cellstream/issues/173): le Formule annidate oltre 64 livelli danno `formula()` None.
+
 ### Per scelta
 
 - [#74](https://github.com/zen-sol/cellstream/issues/74): una String vuota si scrive come Cell Empty, quindi si rilegge Empty: Excel la terrebbe come una Cell che sembra vuota ma per cui `ISBLANK` è falso.
@@ -144,6 +143,7 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#306](https://github.com/zen-sol/cellstream/issues/306): nel Date System 1900, i seriali del giorno 0 e del giorno 60 restano Number anche con un'ora e un formato data.
 - [#307](https://github.com/zen-sol/cellstream/issues/307): in xlsx, i colori del tema diversi da `srgbClr` e `sysClr` si leggono assenti.
 - [#309](https://github.com/zen-sol/cellstream/issues/309): in xls, un `MulRk` o `MulBlank` senza il `colLast` finale perde in silenzio l'ultima voce.
+- [#350](https://github.com/zen-sol/cellstream/issues/350), [#353](https://github.com/zen-sol/cellstream/issues/353): in ods, in scrittura con `Approximate` un Number Format senza un data style equivalente perde la lingua o il colore, o diventa `General`; in lettura i data style con trimestre, settimana dell'anno, era o booleano non si traducono: una data diventa `m/d/yyyy`, il resto `General`.
 - [#351](https://github.com/zen-sol/cellstream/issues/351): in ods, il segnaposto `?` di un Number Format si scrive come `#`, e `_x` come uno spazio.
 - [#352](https://github.com/zen-sol/cellstream/issues/352): in ods, i bordi hair e dash-dot, e gli allineamenti giustificati o distribuiti, si approssimano (`InvalidValue` con `Strict`).
 - [#356](https://github.com/zen-sol/cellstream/issues/356): in ods, i nomi di Sheet oltre 31 caratteri si scrivono, anche se Excel ne accetta al massimo 31.
