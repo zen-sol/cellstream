@@ -2,6 +2,7 @@
 //! Syntax to the `Rgce` of a `CellParsedFormula` ([MS-XLS] 2.5.198.3), the
 //! Ptg tokens in reverse Polish order, in the form Excel writes.
 
+use super::ptg::{SPACE_BEFORE as BEFORE, SPACE_CLOSE as CLOSE, SPACE_OPEN as OPEN};
 use super::{Param, function, ptg};
 use crate::error::fit;
 use crate::formula::ast::{
@@ -212,13 +213,6 @@ fn assemble(
         weight,
     })
 }
-
-/// Where whitespace goes (2.5.198.40 `PtgAttrSpaceType`): before a Ptg,
-/// before the `(` of a parenthesis or before a `)`. The type of the line
-/// breaks is the one after that of the spaces.
-const BEFORE: u8 = 0;
-const OPEN: u8 = 2;
-const CLOSE: u8 = 4;
 
 /// The whitespace after the last operand or `%` of `expr`.
 fn trailing(expr: &Expr) -> &Space {
