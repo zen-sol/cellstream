@@ -214,7 +214,7 @@ cell 0 3 30 String("") None s27
 style 28 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 3 31 String("Nieuw") None s28
 cell 0 3 32 String("Nee") None s28
-style 29 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 102, b: 204 }) }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 29 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 5, g: 99, b: 193 }) }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 3 33 String("anon@verkopen.bol.com") None s29
 cell 0 3 34 String("") None s25
 cell 0 3 35 String("") None s25

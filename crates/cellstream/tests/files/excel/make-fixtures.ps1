@@ -1067,7 +1067,7 @@ function Build-ArrayClasses {
 
 # --- theme-colors (phase 4, 4.22) ------------------------------------------
 # Theme colors with tints, as fill (B..I) and as font (K..R), on the 12
-# XlThemeColor values (rows 2..13), saved in xlsx and ods: the ods holds the
+# XlThemeColor values (rows 2..13), saved in xlsx, xls and ods: the ods holds the
 # RGB Excel resolves, the xlsx the theme index and tint. Confirms HLSMAX 240
 # of spec §5.3 (4.8), the order of the theme index and sysClr -> lastClr
 # (4.14).
@@ -1100,7 +1100,7 @@ function Build-ThemeColors {
             } catch { $log.notes += "theme-colors: font $k tint $($tints[$t]) refused: $($_.Exception.Message)" }
         }
     }
-    Save-All $wb 'theme-colors' @('xlsx', 'ods')
+    Save-All $wb 'theme-colors' @('xlsx', 'xls', 'ods')
     $wb.Close($false)
 }
 
