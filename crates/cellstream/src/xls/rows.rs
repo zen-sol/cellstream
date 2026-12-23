@@ -47,7 +47,7 @@ pub(super) const RK_REC: usize = 6;
 /// The bytes read of [MS-XLS] 2.4.53 `ColInfo`, up to its options.
 pub(super) const COL_INFO: usize = 10;
 /// The size of [MS-XLS] 2.5.19 `Cell`: row, column and XF index.
-pub(super) const CELL: usize = 6;
+const CELL: usize = 6;
 /// The size of an [MS-XLS] 2.4.127 `Formula` up to its `rgce`: the Cell,
 /// the `FormulaValue`, the flags, `chn` and `cce`.
 const FORMULA_HEAD: usize = 22;
@@ -293,20 +293,7 @@ impl SheetRows {
                 Some(record @ (kind::BOF | kind::MERGE_CELLS)) => {
                     self.take(Some(record), records, budget)?;
                 }
-                Some(
-                    record @ (kind::EOF
-                    | kind::ROW
-                    | kind::FORMULA
-                    | kind::NUMBER
-                    | kind::RK
-                    | kind::MUL_RK
-                    | kind::BOOL_ERR
-                    | kind::BLANK
-                    | kind::MUL_BLANK
-                    | kind::LABEL_SST
-                    | kind::LABEL
-                    | kind::RSTRING),
-                ) => {
+                Some(record) if matches!(record, kind::EOF | kind::ROW) || is_cell(record) => {
                     let before = self.widths.len();
                     let in_order = cells_in_order(records, |data| self.col_info(data, budget))
                         .map_err(|error| self.in_sheet(error))?;
