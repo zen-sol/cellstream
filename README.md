@@ -116,10 +116,6 @@ Editing an existing file, charts and images, pivot tables, macros, a calculation
 
 Data that can be lost or misread today, one line per open issue of the [Fase 10](https://github.com/zen-sol/cellstream/milestone/3) and [Fase 11](https://github.com/zen-sol/cellstream/milestone/4) milestones that loses data, plus the limits by design; each fix removes its line.
 
-### xlsx
-
-- [#274](https://github.com/zen-sol/cellstream/issues/274): an encrypted xlsx whose Compound File has a FAT longer than the file gives `Corrupt` instead of `Encrypted`.
-
 ### xls
 
 - [#68](https://github.com/zen-sol/cellstream/issues/68): past 56 colors, the Writer picks the nearest palette color by RGB distance, not by a perceptual one.

@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/readxl/tests/testthat/sheets/encryptSHA512.xlsx
 ---
-error Corrupt: the Compound File is broken: the FAT uses sectors beyond the end of the file
+error Encrypted: the xlsx is encrypted: reading it needs the password

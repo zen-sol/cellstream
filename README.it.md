@@ -116,10 +116,6 @@ Modifica di un file esistente, grafici e immagini, tabelle pivot, macro, motore 
 
 I dati che oggi si possono perdere o leggere male, una riga per ogni issue aperta delle milestone [Fase 10](https://github.com/zen-sol/cellstream/milestone/3) e [Fase 11](https://github.com/zen-sol/cellstream/milestone/4) che perde dati, più i limiti per scelta; ogni correzione toglie la sua riga.
 
-### xlsx
-
-- [#274](https://github.com/zen-sol/cellstream/issues/274): un xlsx cifrato il cui Compound File ha una FAT più lunga del file dà `Corrupt` invece di `Encrypted`.
-
 ### xls
 
 - [#68](https://github.com/zen-sol/cellstream/issues/68): oltre i 56 colori, il Writer sceglie il colore più vicino della palette per distanza in RGB, non con una metrica percettiva.

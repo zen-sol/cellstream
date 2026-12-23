@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5889658057523200.xls
 ---
-error Corrupt: the Compound File is broken: the FAT uses sectors beyond the end of the file
+error Corrupt: the xls is broken: a substream does not start with a BOF record
