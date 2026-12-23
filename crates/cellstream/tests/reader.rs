@@ -1442,7 +1442,8 @@ fn read_every_fixture(extension: &str) -> (usize, Vec<String>) {
 // all its Sheets, without error; the encrypted one gives `Encrypted`. The
 // only Formulas that cannot be translated are those spec §5.2 sends to
 // `None`: other Workbooks and a deleted Sheet (`formula-names.xls`), the
-// first Cells of data tables (`array-formulas.xls`).
+// first Cells of data tables (`array-formulas.xls`), an immediate call
+// (`formula-spaces.xls`).
 #[test]
 fn every_xls_fixture_reads_to_the_end() {
     let (count, shown) = read_every_fixture("xls");
@@ -1460,6 +1461,8 @@ fn every_xls_fixture_reads_to_the_end() {
             "formula-names.xls names 26 2",
             "formula-names.xls names 27 2",
             "formula-names.xls names 28 2",
+            // =SUM((J1:J2)(J2:J3)), an immediate call.
+            "formula-spaces.xls probes 96 2",
         ]
     );
 }

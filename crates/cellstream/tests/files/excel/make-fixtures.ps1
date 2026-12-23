@@ -2051,6 +2051,244 @@ function Build-RepeatedCells {
     $wb.Close($false)
 }
 
+# --- formula-spaces (#792 10.8a, #99, #233) --------------------------------
+# Spaces and line breaks in every position of a Formula. Each position of a
+# probe has its own number of spaces, so the count of a PtgAttrSpace tells
+# which position it comes from. The log keeps the text as typed, as Excel
+# shows it once entered, and as it shows it when it opens the xls again.
+function Build-FormulaSpaces {
+    $s = { param($n) ' ' * $n }
+    $probes = [ordered]@{
+        # Start and end.
+        'none'                  = '=J1+J2'
+        'start'                 = '=  J1'
+        'start-lf'              = "=`nJ1"
+        'start-function'        = '=  SUM(J1:J2)'
+        'start-paren'           = '=  (J1)'
+        'start-constant'        = '=  5'
+        'end'                   = '=J1  '
+        'end-lf'                = "=J1`n"
+        'end-function'          = '=SUM(J1:J2)  '
+        'end-paren'             = '=(J1)  '
+        'before-equals'         = '  =J1'
+        # Binary operators.
+        'binary-before'         = '=J1  +J2'
+        'binary-after'          = '=J1+  J2'
+        'binary-both'           = '=J1  +   J2'
+        'binary-lf-before'      = "=J1`n+J2"
+        'binary-lf-after'       = "=J1+`nJ2"
+        'binary-start-both'     = '=  J1   +    J2     '
+        'binary-chain'          = '=  J1   +    J2     *      J3'
+        'binary-chain-left'     = '=  J1   *    J2     +      J3'
+        'binary-paren'          = '=  (   J1    +     J2      )       *        J3'
+        'binary-power'          = '=J1  ^   J2'
+        'binary-concat'         = '=J1  &   J2'
+        'binary-less-equal'     = '=J1  <=   J2'
+        'binary-not-equal'      = '=J1  <>   J2'
+        'binary-split-operator' = '=J1<  =J2'
+        # Unary operators.
+        'minus-before'          = '=  -J1'
+        'minus-after'           = '=-  J1'
+        'minus-both'            = '=  -   J1'
+        'minus-lf-after'        = "=-`nJ1"
+        'minus-minus'           = '=  -   -    J1'
+        'minus-paren'           = '=  -   (    J1     )'
+        'plus-both'             = '=  +   J1'
+        'minus-in-binary'       = '=J1  +   -    J2'
+        'percent-before'        = '=J1  %'
+        'percent-after'         = '=J1%  +J2'
+        'percent-both'          = '=  J1   %    %     +      J2'
+        # PtgParen.
+        'paren-open-inside'     = '=(  J1)'
+        'paren-close-inside'    = '=(J1  )'
+        'paren-close-after'     = '=(J1)  +J2'
+        'paren-all'             = '=  (   J1    )     '
+        'paren-lf'              = "=`n(`n`nJ1`n`n`n)"
+        'paren-nested'          = '=  (   (    J1     )      )'
+        'paren-operand'         = '=J1+  (   J2    )'
+        'paren-of-function'     = '=  (   SUM(    J1     )      )'
+        # Calls.
+        'call-name-paren'       = '=SUM  (J1,J2)'
+        'call-open'             = '=SUM(  J1,J2)'
+        'call-comma-before'     = '=SUM(J1  ,J2)'
+        'call-comma-after'      = '=SUM(J1,  J2)'
+        'call-close'            = '=SUM(J1,J2  )'
+        'call-all'              = '=  SUM(   J1    ,     J2      )       '
+        'call-lf-open'          = "=SUM(`nJ1,J2)"
+        'call-lf-comma-before'  = "=SUM(J1`n,J2)"
+        'call-lf-comma-after'   = "=SUM(J1,`nJ2)"
+        'call-lf-close'         = "=SUM(J1,J2`n)"
+        'call-lf-all'           = "=`nSUM(`n`nJ1`n`n`n,`n`n`n`nJ2`n`n`n`n`n)"
+        'call-one-argument'     = '=  SUM(   J1    )'
+        'call-fixed'            = '=  ABS(   J1    )'
+        'call-fixed-two'        = '=  ROUND(   J1    ,     0      )'
+        'call-no-argument'      = '=PI(  )'
+        'call-no-argument-lf'   = "=PI(`n)"
+        'call-no-argument-all'  = '=  PI(   )    +     1'
+        'call-nested'           = '=  SUM(   ABS(    J1     )      ,       J2        )'
+        'call-expression'       = '=SUM(  J1   +    J2     )'
+        'call-paren-argument'   = '=SUM(  (   J1    )     )'
+        'call-binary-after'     = '=SUM(J1)  +   J2'
+        'if'                    = '=  IF(   J1    ,     J2      ,       J3        )'
+        'if-lf'                 = "=IF(J1,`nJ2,`nJ3`n)"
+        'if-two'                = '=IF(  J1   ,    J2     )'
+        'choose'                = '=  CHOOSE(   1    ,     J2      ,       J3        )'
+        'volatile-start'        = '=  NOW()'
+        'volatile-start-lf'     = "=`nNOW()"
+        'volatile-close'        = '=NOW(  )'
+        'volatile-argument'     = '=  OFFSET(   J1    ,     0      ,       0        )'
+        'future-function'       = '=  IFERROR(   J1    ,     J2      )'
+        'unknown-function'      = '=  NOSUCH(   J1    ,     J2      )'
+        # Missing arguments.
+        'missing-first'         = '=SUM(  ,J1)'
+        'missing-middle'        = '=IF(J1,  ,J2)'
+        'missing-last'          = '=IF(J1,J2,  )'
+        'missing-all'           = '=SUM(  ,   )'
+        'missing-around'        = '=IF(  J1   ,    ,     )'
+        'missing-lf'            = "=IF(J1,`n,J2)"
+        # Reference operators.
+        'range-before'          = '=SUM(J1  :J2)'
+        'range-after'           = '=SUM(J1:  J2)'
+        'range-both'            = '=SUM(  J1   :    J2     )'
+        'range-lf'              = "=SUM(J1`n:`n`nJ2)"
+        'range-operator'        = '=SUM(  J1   :    INDEX(J1:J3,2)     )'
+        'range-operator-lf'     = "=SUM(J1`n:`n`nINDEX(J1:J3,2))"
+        'intersect'             = '=SUM(J1:J2 J2:J3)'
+        'intersect-two'         = '=SUM(J1:J2  J2:J3)'
+        'intersect-all'         = '=SUM(  J1:J2    J2:J3     )'
+        'intersect-lf'          = "=SUM(J1:J2`nJ2:J3)"
+        'intersect-space-lf'    = "=SUM(J1:J2 `nJ2:J3)"
+        'intersect-lf-space'    = "=SUM(J1:J2`n J2:J3)"
+        'intersect-top'         = '=  J1:J2    J2:J3     '
+        'intersect-chain'       = '=SUM(J1:J2  J2:J3   J1:J3)'
+        'intersect-paren'       = '=SUM(J1:J2  (   J2:J3    ))'
+        'intersect-paren-only'  = '=SUM((J1:J2)(J2:J3))'
+        'intersect-name'        = '=SUM(  Column_J    J2:J3     )'
+        'union'                 = '=SUM(  (   J1    ,     J2      )       )'
+        'union-lf'              = "=SUM((J1`n,`n`nJ2))"
+        'absolute'              = '=  $J$1   +    J$2'
+        'sheet'                 = '=  data!A1   +    data!A2'
+        'sheet-after-bang'      = '=data!  A1'
+        'sheet-before-bang'     = '=data  !A1'
+        'sheet-3d'              = '=SUM(  data:S3!A1    )'
+        'name'                  = '=  Rate   +    Rate'
+        'ref-error'             = '=  #REF!   +    1'
+        # Constants.
+        'string'                = '=  "a  b"   &    "c"'
+        'number'                = '=  1.5   +    2'
+        'bool'                  = '=  TRUE   +    FALSE'
+        'error'                 = '=  #N/A   +    1'
+        'array-open'            = '={  1,2}'
+        'array-before-comma'    = '={1  ,2}'
+        'array-after-comma'     = '={1,  2}'
+        'array-semicolon'       = '={1  ;   2}'
+        'array-close'           = '={1,2  }'
+        'array-minus'           = '={  -   1}'
+        'array-lf'              = "={1,`n2}"
+        'array-around'          = '=SUM(  {1,2}   )'
+        # Spaces and line breaks in a row.
+        'mixed-space-lf'        = "=J1+  `nJ2"
+        'mixed-lf-space'        = "=J1+`n  J2"
+        'mixed-alternate'       = "=J1+  `n`n   `n    J2"
+        'mixed-before'          = "=J1  `n   +J2"
+        'mixed-start'           = "=  `n   J1"
+        'mixed-start-function'  = "=  `n   SUM(J1)"
+        'mixed-paren-open'      = "=J1+  `n   (J2)"
+        'mixed-paren-close'     = "=(J1  `n   )"
+        'mixed-call-close'      = "=SUM(J1  `n   )"
+        'mixed-comma-before'    = "=SUM(J1  `n   ,J2)"
+        'mixed-missing'         = "=SUM(  `n   ,J1)"
+        'crlf'                  = "=J1+`r`nJ2"
+        'cr'                    = "=J1+`rJ2"
+        'tab'                   = "=J1+`tJ2"
+        'no-break-space'        = "=J1+$([char]0xA0)J2"
+        'count-255'             = '=J1+' + (& $s 255) + 'J2'
+        'count-256'             = '=J1+' + (& $s 256) + 'J2'
+        'count-600'             = '=J1+' + (& $s 600) + 'J2'
+        'count-lf-256'          = '=J1+' + ("`n" * 256) + 'J2'
+        'count-paren-300'       = '=(J1' + (& $s 300) + ')'
+        # Volatile Formulas: which token is the PtgAttrSpaceSemi.
+        'volatile-both'         = '=  NOW(   )'
+        'volatile-inner'        = '=J1+  NOW()'
+        'volatile-later-space'  = '=NOW()+  J1'
+        'volatile-mixed'        = "=`n  NOW()"
+        # Functions that xls calls through a name or an add-in.
+        'future-start'          = '=  IFERROR(J1,J2)'
+        'future-open'           = '=IFERROR(  J1,J2)'
+        'future-open-lf'        = "=IFERROR(`n  J1,J2)"
+        'future-open-paren'     = '=IFERROR(  (   J1    ),J2)'
+        'future-open-function'  = '=IFERROR(  ABS(   J1    ),J2)'
+        'future-open-binary'    = '=IFERROR(  J1   +    J2,J3)'
+        'future-open-minus'     = '=IFERROR(  -   J1,J2)'
+        'future-open-missing'   = '=IFERROR(  ,J2)'
+        'future-nested'         = '=  IFERROR(   IFERROR(    J1,J2),J3)'
+        'future-no-argument'    = '=  SHEET(   )'
+        'add-in'                = '=  EDATE(   J1    ,     1      )'
+        'add-in-open-function'  = '=EDATE(  ABS(   J1    ),1)'
+        'unknown-open-function' = '=NOSUCH(  ABS(   J1    ),1)'
+        # The range operator, whose two spaces do not come back as typed.
+        'range-operator-before' = '=SUM(J1  :INDEX(J1:J3,2))'
+        'range-operator-after'  = '=SUM(J1:  INDEX(J1:J3,2))'
+        'range-operator-left'   = '=SUM(INDEX(J1:J3,2)  :   J3)'
+        'range-operator-paren'  = '=SUM((J1)  :   J3)'
+        # The intersection: one of the spaces is the operator.
+        'intersect-lf-two'      = "=SUM(J1:J2`n  J2:J3)"
+        'intersect-around-lf'   = "=SUM(J1:J2  `n   J2:J3)"
+        'ref-error-argument'    = '=SUM(  #REF!   ,    J1)'
+        'ref-error-lf'          = "=`n#REF!"
+        'if-last-function'      = '=IF(J1,J2,  ABS(   J3    )     )'
+        'call-last-missing'     = '=SUM(J1,  )'
+    }
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'probes'
+    $data = $wb.Worksheets.Add([Type]::Missing, $ws); $data.Name = 'data'
+    $s3 = $wb.Worksheets.Add([Type]::Missing, $data); $s3.Name = 'S3'
+    $special = $wb.Worksheets.Add([Type]::Missing, $s3); $special.Name = 'special'
+    foreach ($sheet in @($data, $s3)) { Set-Value $sheet.Range('A1') 1; Set-Value $sheet.Range('A2') 2 }
+    foreach ($sheet in @($ws, $special)) { for ($i = 1; $i -le 3; $i++) { Set-Value $sheet.Cells.Item($i, 10) $i } }
+    [void]$wb.Names.Add('Rate', '=  data!$A$1   +    1')
+    [void]$wb.Names.Add('Column_J', '=probes!$J$1:$J$3')
+
+    $entries = [ordered]@{}
+    $row = 1
+    foreach ($id in $probes.Keys) {
+        $entry = [ordered]@{ id = $id; typed = $probes[$id]; entered = $null; reopened = $null }
+        $ws.Cells.Item($row, 1).Formula = "'$id"
+        $ws.Cells.Item($row, 2).Formula = "'" + $probes[$id]
+        try { $ws.Cells.Item($row, 3).Formula = $probes[$id]; $entries["probes!C$row"] = $entry }
+        catch { $log.notes += "formula-spaces: Excel refused $id"; $entry['refused'] = $_.Exception.Message; $entries["probes!C$row"] = $entry }
+        $row++
+    }
+    # An array formula, and a block that Excel saves as a shared formula.
+    $array = '=  J1:J3   *    2'
+    Set-FormulaArray $special.Range('A1:A3') $array
+    $entries['special!A1'] = [ordered]@{ id = 'array-formula'; typed = $array; entered = $null; reopened = $null }
+    $shared = '=  SUM(   J1    ,     1      )'
+    $special.Range('C1').Formula = $shared
+    [void]$special.Range('C1:C3').FillDown()
+    $entries['special!C1'] = [ordered]@{ id = 'shared-formula'; typed = $shared; entered = $null; reopened = $null }
+
+    $xl.CalculateFull()
+    $show = {
+        param($book, $field)
+        foreach ($cell in $entries.Keys) {
+            $sheetName, $address = $cell -split '!'
+            $entries[$cell][$field] = [string]$book.Worksheets.Item($sheetName).Range($address).Formula
+        }
+    }
+    & $show $wb 'entered'
+    $result = [ordered]@{ nameEntered = $wb.Names.Item('Rate').RefersTo }
+    Save-All $wb 'formula-spaces' @('xls')
+    $wb.Close($false)
+
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'formula-spaces.xls'), 0, $true)
+    & $show $wb 'reopened'
+    $result['nameReopened'] = $wb.Names.Item('Rate').RefersTo
+    $wb.Close($false)
+    $result['cells'] = $entries
+    $log['formulaSpaces'] = $result
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -2066,6 +2304,7 @@ $builders = [ordered]@{
     'reference-operators' = ${function:Build-ReferenceOperators}; 'sheet-names' = ${function:Build-SheetNames}
     'empty-string' = ${function:Build-EmptyString}
     'repeated-cells' = ${function:Build-RepeatedCells}
+    'formula-spaces' = ${function:Build-FormulaSpaces}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).

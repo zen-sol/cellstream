@@ -68,6 +68,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `sheet-names` | xlsx | Foglio `names`, una prova per riga: in A e B due nomi di Sheet, in C se per Excel sono lo stesso nome (rifiuta il secondo in un Workbook che ha il primo); i nomi accettati restano come Sheet del file | Confronto dei nomi degli Sheet senza maiuscole ([#601](https://github.com/zen-sol/cellstream/issues/601), [#792](https://github.com/zen-sol/cellstream/issues/792) 10.4b) |
 | `empty-string` | xlsx, ods, xls | Foglio `empty`: in A1 una stringa vuota (il valore di `=""`, incollato), A2 vuota, in B1 e B2 `ISBLANK` di A1 e A2; log in `generation-log-empty-string.json` | Perché una String vuota si scrive come Cell Empty ([#74](https://github.com/zen-sol/cellstream/issues/74), [#792](https://github.com/zen-sol/cellstream/issues/792) 10.4d) |
 | `repeated-cells` | xls, xlsx | Foglio `repeated`: un xls salvato da Excel in cui lo script cambia riga o colonna di alcuni record di Cell, per avere Cell ripetute (vuote, con un contenuto, Formule, `MulRk`, `MulBlank`) e due righe scambiate; l'xlsx è ciò che Excel ne risalva; log in `generation-log-repeated-cells.json` | Quale Cell resta fra due nello stesso posto ([#273](https://github.com/zen-sol/cellstream/issues/273)) |
+| `formula-spaces` | xls | Una prova per riga del foglio `probes`, come `formula-probes`: spazi e a capo in ogni posizione di una Formula (inizio e fine, operatori binari e unari, parentesi, chiamate, argomenti mancanti, `:`, intersezione, unione, matrici costanti, Formule volatili, funzioni nuove, dell'Analysis ToolPak e sconosciute), misti e fino a 600 di fila; nel foglio `special` una formula matrice e una riempita in giù, e il nome `Rate` con gli spazi; il dump è [`formula-spaces-dump.txt`](formula-spaces-dump.txt) | Come Excel scrive e mostra `PtgAttrSpace` ([#99](https://github.com/zen-sol/cellstream/issues/99), [#233](https://github.com/zen-sol/cellstream/issues/233)) |
 | `spill-probes-…` | xlsx | Le prove di [#523](https://github.com/zen-sol/cellstream/issues/523) 8.16, con `make-fixtures.ps1 -Only spill-probes` (Excel 16.0.20625): `typed` costruito in Excel; `written` scritto dallo script con le parti che scrive cellstream e `excel-written` la copia risalvata da Excel; log in `generation-log-spill-probes.json` | `#` come operando di `:`, `,` e dell'intersezione (vedi sotto) |
 
 ## Fatti ricavati dalle fixture
@@ -419,6 +420,40 @@ Generate il 2026-12-23 con `make-fixtures.ps1 -Only repeated-cells` ([#792](http
 - fra una vuota e una con un contenuto quella con il contenuto, prima o dopo (A2, A3, A17);
 - fra due con un contenuto la prima, anche se una è una Formula (A4–A8, A20);
 - un `MulBlank` su una Cell vuota la sostituisce (A9:C9); un `MulRk` la cui prima voce cade su una Cell con un contenuto si perde per intero: B10 e C10, che nessun altro record scrive, restano senza Cell. Una prova a parte dice che Excel si ferma alla prima voce che cade su un contenuto, anche per `MulBlank`: le voci prima restano, quelle dopo si perdono.
+
+### Spazi delle Formule in xls (`formula-spaces`, Excel 16.0.20625)
+
+Generata il 2026-12-23 con `make-fixtures.ps1 -Only formula-spaces` ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.8a, per [#99](https://github.com/zen-sol/cellstream/issues/99) e [#233](https://github.com/zen-sol/cellstream/issues/233)); log in `formulaSpaces` (`typed`, `entered`: come Excel la mostra appena digitata, `reopened`: come la mostra riaprendo l'xls). Il dump si rigenera con `python -I scripts/xls_formula_dump.py formula-spaces.xls generation-log-formula-spaces.json > formula-spaces-dump.txt`: per ogni Formula il testo digitato, quello mostrato alla riapertura e le Ptg, dove `[space 4 x3]` è un `PtgAttrSpace` di tipo 4 con `cch` 3, `space-semi` un `PtgAttrSpaceSemi`, `semi` un `PtgAttrSemi`. Nelle prove ogni posizione ha di solito un numero di spazi diverso, che la identifica.
+
+**`entered` e `reopened` sono uguali in ogni prova**: ciò che si perde si perde alla digitazione, non nel salvataggio in xls.
+
+Dove sta ogni gruppo di spazi (tipo per spazi / a capo). Il token sta sempre prima della Ptg indicata, che nell'Rgce viene dopo gli operandi:
+
+| Posizione nel testo | Tipo | Prima di quale Ptg |
+|---|---|---|
+| prima di un operando (riferimento, costante, nome, matrice costante, argomento mancante), anche a inizio Formula, dopo un operatore, dopo `(` e dopo `,` | 0 / 1 | la Ptg dell'operando |
+| prima di un operatore binario, dell'unione, di `%`, di `-` e `+` unari | 0 / 1 | la Ptg dell'operatore |
+| prima del nome di una funzione | 0 / 1 | `PtgFunc`, `PtgFuncVar` o `PtgAttrSum`, non il primo argomento |
+| prima della `(` di `PtgParen` | 2 / 3 | `PtgParen` |
+| prima della `)` di `PtgParen` | 4 / 5 | `PtgParen` |
+| **prima della `)` di una chiamata** | 4 / 5 | la Ptg della chiamata; se l'ultimo argomento è un operatore o una chiamata, vedi sotto |
+
+- **La chiamata usa i tipi 4 e 5 senza `PtgParen`**, contro la lettera di [MS-XLS] 2.5.198.40 e 2.5.198.104 (`expression` ammette solo 0, 1 e 6). Il tipo 6 non compare in nessuna prova.
+- **Quando più gruppi stanno prima della stessa Ptg.** Per `PtgParen`: 2 poi 4 (`=  (   J1    )` → `[0 x3] Ref [2 x2] [4 x4] Paren`). Per una chiamata: 4 poi 0 (`=  ABS(   J1    )` → `[0 x3] Ref [4 x4] [0 x2] Func`).
+- **Il tipo 4 segue l'ultimo operando, non precede per forza la chiamata.** Se l'ultimo argomento è un'espressione, il 4 della chiamata sta prima dello 0 e della Ptg del suo operatore: `=SUM(  J1   +    J2     )` → `[0 x2] Ref [0 x4] Ref [4 x5] [0 x3] Add sum`; così anche con `:` e con l'intersezione. Se l'ultimo argomento finisce con `)` (parentesi o chiamata), sta dopo la sua Ptg: `SUM(  (   J1    )     )` → `… [4 x4] Paren [4 x5] sum`. Con un operatore si riconosce perché un operatore non ha tipo 4.
+- **IF e CHOOSE.** Il 4 e lo 0 della chiamata stanno prima dell'ultimo `PtgAttrGoto`, non fra questo e `PtgFuncVar`; lo spazio di un argomento sta dopo il `PtgAttrIf`, il `PtgAttrChoose` o il `PtgAttrGoto` precedente.
+- **Argomento mancante.** I suoi spazi sono di tipo 0 o 1 prima di `PtgMissArg`, anche per l'ultimo, prima di `)`: `=SUM(J1,  )` → `Ref [0 x2] MissArg FuncVar`. Una chiamata senza argomenti ha il 4 (`=PI(  )` → `[4 x2] Func`).
+- **Funzioni chiamate col nome.** Con le funzioni nuove (`PtgName` di `_xlfn.…`) e dell'Analysis ToolPak (`PtgNameX`) il primo spazio dopo `(`, cioè quello della prima Ptg del primo argomento, sta **prima del nome**, e lo spazio prima della funzione sta prima di `PtgFuncVar`: `=  IFERROR(   J1    ,     J2      )` → `[0 x3] Name Ref [0 x5] Ref [4 x6] [0 x2] FuncVar/3`. Con una funzione sconosciuta (`NOSUCH`, `PtgName` di un nome senza `_xlfn.`) è il contrario: `[0 x2] Name [0 x3] Ref [0 x5] Ref [4 x6] FuncVar/3`. `=  SHEET(   )`, volatile, ha tutto prima del nome: `[space-semi 4 x3] [0 x2] Name FuncVar/1`.
+- **Formule volatili.** Se la prima Ptg della Formula è uno spazio, questo diventa il `PtgAttrSpaceSemi` (0x19 0x41), con lo stesso tipo e numero, al posto del `PtgAttrSemi`; gli altri restano `PtgAttrSpace`. `=J1+  NOW()` → `semi Ref [0 x2] Func Add`.
+- **Spazi e a capo insieme.** Excel tiene un solo numero di a capo e uno di spazi, e li mostra in quest'ordine: gli a capo, poi solo gli spazi **dopo l'ultimo a capo**. `J1+` 2 spazi, 2 LF, 3 spazi, LF, 4 spazi `J2` si mostra con 3 LF e 4 spazi. Nell'Rgce l'a capo viene prima (`[1] [0]`, `[5] [4]`), salvo prima della `(` di `PtgParen`: `[2 x3] [3 x1]`, mostrato comunque con l'a capo prima.
+- **`cch` è un byte e va in overflow** alla digitazione: 256 spazi o a capo spariscono, 600 diventano 88, 300 prima di `)` diventano 44; 255 restano.
+- **Intersezione.** Uno degli spazi è l'operatore: `PtgAttrSpace` ne conta uno di meno (2 spazi → `[0 x1] Isect`), e con uno solo non c'è. Con gli a capo, l'operatore è uno degli spazi dopo l'ultimo LF: LF e 2 spazi → `[1 x1] [0 x1] Isect`. Se dopo l'ultimo LF non ci sono spazi, il conto va sotto zero: `=SUM(J1:J2` LF `J2:J3)` → `[1 x1] [0 x255] Isect`, che Excel mostra con l'a capo e 256 spazi.
+- **Operatore `:`.** Fra due celle è un `PtgArea` e i suoi spazi si perdono. Con `PtgRange` gli spazi sono di tipo 0 e 1 prima di `PtgRange` e del secondo operando; ma se a destra c'è una chiamata (INDEX), **quelli prima di `:` contano anche quelli dopo**: 3 prima e 4 dopo → `[0 x4] FuncVar [4 x5] [0 x7] Range`, mostrato con 7 e 4; 0 e 2 → 2 e 2. Lo stesso per gli a capo. Con una cella a destra il conto è giusto.
+- **`#REF!`.** Il `PtgAttrSpace` prima di `PtgRefErr` c'è, ma Excel non lo mostra: `=  #REF!   +    1` si mostra `=#REF!   +    1`. Con `#N/A` (`PtgErr`) si vede.
+- **Persi alla digitazione**: spazi e a capo in fondo alla Formula, prima della `,` di una chiamata (non dell'unione, dove sono di `PtgUnion`), dopo `!`, dentro una matrice costante.
+- **Rifiutate da Excel**: uno spazio fra il nome della funzione e `(`, dentro `<=`, prima di `!`, fra `-` e il numero in una matrice costante; CR, CR LF, TAB e U+00A0 al posto di uno spazio. Con spazi prima di `=` (`  =J1`) è una String.
+- **`=SUM((J1:J2)(J2:J3))`**, senza spazio, non è un'intersezione ma una chiamata immediata: `Area Paren Area FuncVar/2`. cellstream la rilegge `None` (§9.2).
+- **Altre Formule.** Gli stessi token stanno nella formula di un nome (`Lbl`), in `Array` e nelle Formule riempite in giù (che qui Excel ha scritto intere, senza `ShrFmla`). `PtgMemFunc` e `PtgMemArea` vengono prima dello spazio del primo operando.
 
 ## Checklist di apertura dell'output di cellstream
 
