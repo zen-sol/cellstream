@@ -452,6 +452,11 @@ Generate il 2026-12-23 con `make-fixtures.ps1 -Only repeated-cells` ([#792](http
 - fra due con un contenuto la prima, anche se una è una Formula (A4–A8, A20);
 - un `MulBlank` su una Cell vuota la sostituisce (A9:C9); un `MulRk` la cui prima voce cade su una Cell con un contenuto si perde per intero: B10 e C10, che nessun altro record scrive, restano senza Cell. Una prova a parte dice che Excel si ferma alla prima voce che cade su un contenuto, anche per `MulBlank`: le voci prima restano, quelle dopo si perdono.
 
+Una prova a parte, senza fixture (un xls salvato da Excel coi byte cambiati, 2026-12-23, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R3), sulle Formule condivise e matrice, dove cellstream non fa come Excel (spec §9.2):
+
+- con la master scartata perché il suo posto è già preso, Excel mostra `=#REF!` nelle Cell che puntano a lei e perde i loro valori; cellstream tiene i valori, con `formula()` `None`;
+- una Cell che nel file viene dopo la sua master e nella griglia prima, Excel la legge con la Formula; cellstream dà `None`.
+
 ### Spazi delle Formule in xls (`formula-spaces`, Excel 16.0.20625)
 
 Generata il 2026-12-23 con `make-fixtures.ps1 -Only formula-spaces` ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.8a, per [#99](https://github.com/zen-sol/cellstream/issues/99) e [#233](https://github.com/zen-sol/cellstream/issues/233)); log in `formulaSpaces` (`typed`, `entered`: come Excel la mostra appena digitata, `reopened`: come la mostra riaprendo l'xls). Il dump si rigenera con `python -I scripts/xls_formula_dump.py formula-spaces.xls generation-log-formula-spaces.json > formula-spaces-dump.txt`: per ogni Formula il testo digitato, quello mostrato alla riapertura, le Ptg e i byte dell'Rgce, dove `[space 4 x3]` è un `PtgAttrSpace` di tipo 4 con `cch` 3, `space-semi` un `PtgAttrSpaceSemi`, `semi` un `PtgAttrSemi`. Nelle prove ogni posizione ha di solito un numero di spazi diverso, che la identifica.
