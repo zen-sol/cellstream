@@ -2289,6 +2289,75 @@ function Build-FormulaSpaces {
     $log['formulaSpaces'] = $result
 }
 
+# --- ods-probes (#792 10.2a) -----------------------------------------------
+# An ods that Excel did not write (scripts/ods_probes.py): dates, durations,
+# borders, hidden columns and Error Values in the forms the ods Writer uses or
+# may use. Excel opens it, the log says what it understood, row by row, and it
+# saves it as xlsx and ods. The Sheet `typed` is what Excel writes itself for
+# negative durations and for `#N/A` as a constant and as a Formula.
+$OdsProbesDir = 'C:\cellstream-fixtures\ods-probes'
+
+function Build-OdsProbes {
+    if (Test-Path $OdsProbesDir) { Remove-Item $OdsProbesDir -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $OdsProbesDir)
+    $source = Join-Path $OdsProbesDir 'ods-probes.ods'
+    & python -I (Join-Path $PSScriptRoot '..\..\..\..\..\scripts\ods_probes.py') $source
+    if ($LASTEXITCODE -ne 0) { throw "scripts/ods_probes.py failed ($LASTEXITCODE)" }
+    $before = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | ForEach-Object Name)
+    $wb = $xl.Workbooks.Open($source)
+    $wb.RemovePersonalInformation = $true
+    $repairs = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | Where-Object { $before -notcontains $_.Name } | ForEach-Object Name)
+
+    $typed = $wb.Worksheets.Add($Missing, $wb.Worksheets.Item($wb.Worksheets.Count)); $typed.Name = 'typed'
+    $row = 0
+    foreach ($days in (1 / 24), 1.5, (-1 / 24), -1.5) {
+        foreach ($format in '[h]:mm:ss', '[mm]:ss', '[ss]', '[h]:mm:ss.000', 'h:mm:ss', '0.00') {
+            $row++
+            Set-Value $typed.Cells.Item($row, 1) "number $($days.ToString('R', $EnUs)) $format"
+            Set-Value $typed.Cells.Item($row, 2) ([double]$days)
+            Set-NumberFormat $typed.Cells.Item($row, 2) $format
+        }
+    }
+    foreach ($formula in '=#N/A', '=NA()', '=(#N/A)', '=1/0') {
+        $row++
+        Set-Value $typed.Cells.Item($row, 1) "typed $($formula.Substring(1))"
+        $typed.Cells.Item($row, 2).Formula = $formula
+    }
+    # The constant: the value of `=#N/A`, pasted.
+    $row++
+    Set-Value $typed.Cells.Item($row, 1) 'constant #N/A'
+    [void]$typed.Cells.Item($row - 4, 2).Copy()
+    [void]$typed.Cells.Item($row, 2).PasteSpecial($xlPasteValues)
+
+    $shown = [ordered]@{}
+    foreach ($name in 'probes', 'typed') {
+        $ws = $wb.Worksheets.Item($name)
+        [void]$ws.Columns.Item(2).AutoFit()
+        $shown[$name] = @(for ($r = 1; $ws.Cells.Item($r, 1).Text -ne ''; $r++) {
+            $c = $ws.Cells.Item($r, 2)
+            $label = "${r}: $($ws.Cells.Item($r, 1).Value2)"
+            if ($label -like '*: border *') {
+                $b = $c.Borders.Item($xlEdgeLeft)
+                "$label -> line $($b.LineStyle), weight $($b.Weight)"
+            } else {
+                $format = $c.GetType().InvokeMember('NumberFormat', [Reflection.BindingFlags]::GetProperty, $null, $c, $null, $null, $EnUs, $null)
+                "$label -> '$($c.Text)', value $($c.Value2), format $format, formula $($c.HasFormula) '$($c.Formula)'"
+            }
+        })
+    }
+    $ws = $wb.Worksheets.Item('columns')
+    $shown['columns'] = @(for ($i = 1; $i -le 10; $i++) {
+        "$($ws.Cells.Item(1, $i).Value2) -> hidden $($ws.Columns.Item($i).Hidden), width $($ws.Columns.Item($i).ColumnWidth)"
+    })
+    $log['odsProbes'] = [ordered]@{ repairLogs = $repairs; shown = $shown }
+    Save-All $wb 'ods-probes' @('xlsx', 'ods')
+    $wb.Close($false)
+    foreach ($extension in 'xlsx', 'ods') {
+        $personal = @(Find-InOds (Join-Path $Out "ods-probes.$extension") $env:USERNAME)
+        if ($personal.Count -gt 0) { Write-Warning "ods-probes: '$env:USERNAME' in ods-probes.$extension ($($personal -join ', '))" }
+    }
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -2303,7 +2372,7 @@ $builders = [ordered]@{
     'sheet-kinds' = ${function:Build-SheetKinds}; 'whole-grid' = ${function:Build-WholeGrid}
     'reference-operators' = ${function:Build-ReferenceOperators}; 'sheet-names' = ${function:Build-SheetNames}
     'empty-string' = ${function:Build-EmptyString}
-    'repeated-cells' = ${function:Build-RepeatedCells}
+    'repeated-cells' = ${function:Build-RepeatedCells}; 'ods-probes' = ${function:Build-OdsProbes}
     'formula-spaces' = ${function:Build-FormulaSpaces}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
