@@ -30,5 +30,5 @@ cell 0 5 0 Number(8.0) None s1
 cell 0 5 1 Number(5.0) None s1
 cell 0 6 0 String("Formula") None s0
 cell 0 6 1 String("Description (Result)") None s0
-cell 0 7 0 Number(0.04838709677419217) Some("=INTERCEPT(A2:A6,B2:B6)") s1
+cell 0 7 0 Number(0.04838709677419217) Some("=INTERCEPT(A2:A6, B2:B6)") s1
 cell 0 7 1 String("Point at which a line will intersect the y-axis by using the x-values and y-values above (0.0483871)") None s1

@@ -108,7 +108,7 @@ fn excel_function_name(word: &str) -> String {
 /// The most UTF-16 code units of a Formula after its `=`, of a text constant
 /// in it and of the arguments of a call (spec §9.1, "Excel specifications and
 /// limits").
-const MAX_FORMULA_UNITS: usize = 8_192;
+pub(crate) const MAX_FORMULA_UNITS: usize = 8_192;
 const MAX_TEXT_CONSTANT_UNITS: usize = 255;
 const MAX_ARGUMENTS: usize = 255;
 

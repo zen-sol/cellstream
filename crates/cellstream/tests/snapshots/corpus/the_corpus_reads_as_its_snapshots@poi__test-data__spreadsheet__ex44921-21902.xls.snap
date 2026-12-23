@@ -60,20 +60,20 @@ cell 0 1 5 Empty None s4
 cell 0 1 6 Empty None s4
 cell 0 1 8 String("") Some("=IF(P2=\"\",IF(G2=\"\",\"\",TRIM(B2)),\"\")") s6
 cell 0 1 9 String("") Some("=IF(AND(H2<>\"\",I2<>\"\"),IF(I2<>\"\",H2&\"/\"&I2,H2),IF(I2<>\"\",I2,IF(H2<>\"\",H2,\"\")))") s6
-cell 0 1 11 Bool(false) Some("=IF(AND(F2=\"\",G2=\"\",J2=\"\",K2=\"\"),FALSE,IF(AND(F2<>\"\",G2<>\"\",K2<>\"\",J2<>\"\"),FALSE,TRUE))") s6
+cell 0 1 11 Bool(false) Some("=IF(AND(F2=\"\",G2=\"\",J2=\"\",K2=\"\"),FALSE, IF(AND(F2<>\"\", G2<>\"\",K2<>\"\",J2<>\"\"),FALSE,TRUE))") s6
 cell 0 1 12 String("") Some("=IF(F2=\"\",\"\",IF(O2=\"StudyDocLibrary\",Content_Type2,IF(O2=\"\",\"Document\",Content_Type)))") s6
 cell 0 1 14 String("StudyDocLibrary") Some("=IF(F2=Lookups!$B$2,\"DocLibrary\",IF(F2=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
-cell 0 1 15 String("Study_Folders") Some("=IF(O2=\"StudyDocLibrary\",\"Study_Folders\",IF(G2=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 1 15 String("Study_Folders") Some("=IF(O2=\"StudyDocLibrary\",\"Study_Folders\",IF(G2=Lookups!$A$2, \"Program_Related_Content\",\"\"))") s6
 cell 0 2 0 Empty None s4
 cell 0 2 1 String("    04 Regulatory") None s5
 cell 0 2 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/04 Regulatory") None s6
 cell 0 2 3 Number(0.0) None s4
 cell 0 2 4 Empty None s4
 cell 0 2 5 Empty None s4
-cell 0 2 11 Bool(false) Some("=IF(AND(F3=\"\",G3=\"\",J3=\"\",K3=\"\"),FALSE,IF(AND(F3<>\"\",G3<>\"\",K3<>\"\",J3<>\"\"),FALSE,TRUE))") s6
+cell 0 2 11 Bool(false) Some("=IF(AND(F3=\"\",G3=\"\",J3=\"\",K3=\"\"),FALSE, IF(AND(F3<>\"\", G3<>\"\",K3<>\"\",J3<>\"\"),FALSE,TRUE))") s6
 cell 0 2 12 String("") Some("=IF(F3=\"\",\"\",IF(O3=\"StudyDocLibrary\",Content_Type2,IF(O3=\"\",\"Document\",Content_Type)))") s6
 cell 0 2 14 String("StudyDocLibrary") Some("=IF(F3=Lookups!$B$2,\"DocLibrary\",IF(F3=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
-cell 0 2 15 String("Study_Folders") Some("=IF(O3=\"StudyDocLibrary\",\"Study_Folders\",IF(G3=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 2 15 String("Study_Folders") Some("=IF(O3=\"StudyDocLibrary\",\"Study_Folders\",IF(G3=Lookups!$A$2, \"Program_Related_Content\",\"\"))") s6
 cell 0 3 0 Empty None s4
 cell 0 3 1 String("    01 Project Management") None s5
 cell 0 3 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/01 Project Management") None s6
@@ -83,10 +83,10 @@ style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, u
 cell 0 3 5 Empty None s7
 cell 0 3 8 String("") Some("=IF(P4=\"\",IF(G4=\"\",\"\",TRIM(B4)),\"\")") s6
 cell 0 3 9 String("") Some("=IF(AND(H4<>\"\",I4<>\"\"),IF(I4<>\"\",H4&\"/\"&I4,H4),IF(I4<>\"\",I4,IF(H4<>\"\",H4,\"\")))") s6
-cell 0 3 11 Bool(false) Some("=IF(AND(F4=\"\",G4=\"\",J4=\"\",K4=\"\"),FALSE,IF(AND(F4<>\"\",G4<>\"\",K4<>\"\",J4<>\"\"),FALSE,TRUE))") s6
+cell 0 3 11 Bool(false) Some("=IF(AND(F4=\"\",G4=\"\",J4=\"\",K4=\"\"),FALSE, IF(AND(F4<>\"\", G4<>\"\",K4<>\"\",J4<>\"\"),FALSE,TRUE))") s6
 cell 0 3 12 String("") Some("=IF(F4=\"\",\"\",IF(O4=\"StudyDocLibrary\",Content_Type2,IF(O4=\"\",\"Document\",Content_Type)))") s6
 cell 0 3 14 String("StudyDocLibrary") Some("=IF(F4=Lookups!$B$2,\"DocLibrary\",IF(F4=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
-cell 0 3 15 String("Study_Folders") Some("=IF(O4=\"StudyDocLibrary\",\"Study_Folders\",IF(G4=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 3 15 String("Study_Folders") Some("=IF(O4=\"StudyDocLibrary\",\"Study_Folders\",IF(G4=Lookups!$A$2, \"Program_Related_Content\",\"\"))") s6
 cell 0 4 0 Empty None s4
 cell 0 4 1 String("       Goals") None s5
 cell 0 4 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/01 Project Management/Goals") None s6
@@ -97,10 +97,10 @@ cell 0 4 6 String("Project Management") None s6
 cell 0 4 8 String("Goals") Some("=IF(P5=\"\",IF(G5=\"\",\"\",TRIM(B5)),\"\")") s6
 cell 0 4 9 String("Goals") Some("=IF(AND(H5<>\"\",I5<>\"\"),IF(I5<>\"\",H5&\"/\"&I5,H5),IF(I5<>\"\",I5,IF(H5<>\"\",H5,\"\")))") s6
 cell 0 4 10 String("Goals") None s6
-cell 0 4 11 Bool(false) Some("=IF(AND(F5=\"\",G5=\"\",J5=\"\",K5=\"\"),FALSE,IF(AND(F5<>\"\",G5<>\"\",K5<>\"\",J5<>\"\"),FALSE,TRUE))") s6
+cell 0 4 11 Bool(false) Some("=IF(AND(F5=\"\",G5=\"\",J5=\"\",K5=\"\"),FALSE, IF(AND(F5<>\"\", G5<>\"\",K5<>\"\",J5<>\"\"),FALSE,TRUE))") s6
 cell 0 4 12 String("DevelopmentDrugProjectDocument") Some("=IF(F5=\"\",\"\",IF(O5=\"StudyDocLibrary\",Content_Type2,IF(O5=\"\",\"Document\",Content_Type)))") s6
 cell 0 4 14 String("DocLibrary") Some("=IF(F5=Lookups!$B$2,\"DocLibrary\",IF(F5=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
-cell 0 4 15 String("") Some("=IF(O5=\"StudyDocLibrary\",\"Study_Folders\",IF(G5=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 4 15 String("") Some("=IF(O5=\"StudyDocLibrary\",\"Study_Folders\",IF(G5=Lookups!$A$2, \"Program_Related_Content\",\"\"))") s6
 cell 0 5 0 Empty None s4
 cell 0 5 1 String("          2006") None s5
 cell 0 5 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/01 Project Management/Goals/2006") None s6
@@ -109,10 +109,10 @@ cell 0 5 4 Empty None s4
 cell 0 5 5 Empty None s7
 cell 0 5 8 String("") Some("=IF(P6=\"\",IF(G6=\"\",\"\",TRIM(B6)),\"\")") s6
 cell 0 5 9 String("") Some("=IF(AND(H6<>\"\",I6<>\"\"),IF(I6<>\"\",H6&\"/\"&I6,H6),IF(I6<>\"\",I6,IF(H6<>\"\",H6,\"\")))") s6
-cell 0 5 11 Bool(false) Some("=IF(AND(F6=\"\",G6=\"\",J6=\"\",K6=\"\"),FALSE,IF(AND(F6<>\"\",G6<>\"\",K6<>\"\",J6<>\"\"),FALSE,TRUE))") s6
+cell 0 5 11 Bool(false) Some("=IF(AND(F6=\"\",G6=\"\",J6=\"\",K6=\"\"),FALSE, IF(AND(F6<>\"\", G6<>\"\",K6<>\"\",J6<>\"\"),FALSE,TRUE))") s6
 cell 0 5 12 String("") Some("=IF(F6=\"\",\"\",IF(O6=\"StudyDocLibrary\",Content_Type2,IF(O6=\"\",\"Document\",Content_Type)))") s6
 cell 0 5 14 String("StudyDocLibrary") Some("=IF(F6=Lookups!$B$2,\"DocLibrary\",IF(F6=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
-cell 0 5 15 String("Study_Folders") Some("=IF(O6=\"StudyDocLibrary\",\"Study_Folders\",IF(G6=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 5 15 String("Study_Folders") Some("=IF(O6=\"StudyDocLibrary\",\"Study_Folders\",IF(G6=Lookups!$A$2, \"Program_Related_Content\",\"\"))") s6
 cell 0 6 0 Empty None s4
 cell 0 6 1 String("          2008") None s5
 cell 0 6 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/01 Project Management/Goals/2008") None s6
@@ -121,10 +121,10 @@ cell 0 6 4 Empty None s4
 cell 0 6 5 Empty None s7
 cell 0 6 8 String("") Some("=IF(P7=\"\",IF(G7=\"\",\"\",TRIM(B7)),\"\")") s6
 cell 0 6 9 String("") Some("=IF(AND(H7<>\"\",I7<>\"\"),IF(I7<>\"\",H7&\"/\"&I7,H7),IF(I7<>\"\",I7,IF(H7<>\"\",H7,\"\")))") s6
-cell 0 6 11 Bool(false) Some("=IF(AND(F7=\"\",G7=\"\",J7=\"\",K7=\"\"),FALSE,IF(AND(F7<>\"\",G7<>\"\",K7<>\"\",J7<>\"\"),FALSE,TRUE))") s6
+cell 0 6 11 Bool(false) Some("=IF(AND(F7=\"\",G7=\"\",J7=\"\",K7=\"\"),FALSE, IF(AND(F7<>\"\", G7<>\"\",K7<>\"\",J7<>\"\"),FALSE,TRUE))") s6
 cell 0 6 12 String("") Some("=IF(F7=\"\",\"\",IF(O7=\"StudyDocLibrary\",Content_Type2,IF(O7=\"\",\"Document\",Content_Type)))") s6
 cell 0 6 14 String("StudyDocLibrary") Some("=IF(F7=Lookups!$B$2,\"DocLibrary\",IF(F7=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
-cell 0 6 15 String("Study_Folders") Some("=IF(O7=\"StudyDocLibrary\",\"Study_Folders\",IF(G7=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 6 15 String("Study_Folders") Some("=IF(O7=\"StudyDocLibrary\",\"Study_Folders\",IF(G7=Lookups!$A$2, \"Program_Related_Content\",\"\"))") s6
 cell 0 7 0 Empty None s4
 cell 0 7 1 String("          2007") None s5
 cell 0 7 2 String("/A406 (AG013736 VEGF-Onc) AXITINIB Team/01 Project Management/Goals/2007") None s6
@@ -133,10 +133,10 @@ cell 0 7 4 Empty None s4
 cell 0 7 5 Empty None s7
 cell 0 7 8 String("") Some("=IF(P8=\"\",IF(G8=\"\",\"\",TRIM(B8)),\"\")") s6
 cell 0 7 9 String("") Some("=IF(AND(H8<>\"\",I8<>\"\"),IF(I8<>\"\",H8&\"/\"&I8,H8),IF(I8<>\"\",I8,IF(H8<>\"\",H8,\"\")))") s6
-cell 0 7 11 Bool(false) Some("=IF(AND(F8=\"\",G8=\"\",J8=\"\",K8=\"\"),FALSE,IF(AND(F8<>\"\",G8<>\"\",K8<>\"\",J8<>\"\"),FALSE,TRUE))") s6
+cell 0 7 11 Bool(false) Some("=IF(AND(F8=\"\",G8=\"\",J8=\"\",K8=\"\"),FALSE, IF(AND(F8<>\"\", G8<>\"\",K8<>\"\",J8<>\"\"),FALSE,TRUE))") s6
 cell 0 7 12 String("") Some("=IF(F8=\"\",\"\",IF(O8=\"StudyDocLibrary\",Content_Type2,IF(O8=\"\",\"Document\",Content_Type)))") s6
 cell 0 7 14 String("StudyDocLibrary") Some("=IF(F8=Lookups!$B$2,\"DocLibrary\",IF(F8=\"Long Term Storage\",\"\",\"StudyDocLibrary\"))") s6
-cell 0 7 15 String("Study_Folders") Some("=IF(O8=\"StudyDocLibrary\",\"Study_Folders\",IF(G8=Lookups!$A$2,\"Program_Related_Content\",\"\"))") s6
+cell 0 7 15 String("Study_Folders") Some("=IF(O8=\"StudyDocLibrary\",\"Study_Folders\",IF(G8=Lookups!$A$2, \"Program_Related_Content\",\"\"))") s6
 sheet 1 Config Visible
 width 1 0 92
 width 1 1 831

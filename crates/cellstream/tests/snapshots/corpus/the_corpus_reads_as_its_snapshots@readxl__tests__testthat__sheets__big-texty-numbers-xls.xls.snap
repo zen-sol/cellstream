@@ -18,20 +18,20 @@ cell 0 0 1 String("number as text") None s0
 cell 0 0 2 String("notes") None s0
 style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
 cell 0 1 0 String("blah blah") None s1
-cell 0 1 1 String("blah blah") Some("=TEXT(A2,\"0\")") s0
+cell 0 1 1 String("blah blah") Some("=TEXT(A2, \"0\")") s0
 cell 0 1 2 String("this row forces column to be text") None s0
-cell 0 2 0 Number(2147483647.0) Some("=2^31-1") s0
-cell 0 2 1 String("2147483647") Some("=TEXT(A3,\"0\")") s0
+cell 0 2 0 Number(2147483647.0) Some("=2^31 - 1") s0
+cell 0 2 1 String("2147483647") Some("=TEXT(A3, \"0\")") s0
 cell 0 2 2 String("x = 2^31 - 1") None s0
 cell 0 3 0 Number(2147483648.0) Some("=A3+1") s0
-cell 0 3 1 String("2147483648") Some("=TEXT(A4,\"0\")") s0
+cell 0 3 1 String("2147483648") Some("=TEXT(A4, \"0\")") s0
 cell 0 3 2 String("x + 1") None s0
 cell 0 4 0 Number(2147483649.0) Some("=A3+2") s0
-cell 0 4 1 String("2147483649") Some("=TEXT(A5,\"0\")") s0
+cell 0 4 1 String("2147483649") Some("=TEXT(A5, \"0\")") s0
 cell 0 4 2 String("x + 2") None s0
-cell 0 5 0 Number(-2147483648.0) Some("=-1*A4") s0
-cell 0 5 1 String("-2147483648") Some("=TEXT(A6,\"0\")") s0
+cell 0 5 0 Number(-2147483648.0) Some("=-1 * A4") s0
+cell 0 5 1 String("-2147483648") Some("=TEXT(A6, \"0\")") s0
 cell 0 5 2 String("-1 * (x + 1)") None s0
-cell 0 6 0 Number(-2147483649.0) Some("=-1*A5") s0
-cell 0 6 1 String("-2147483649") Some("=TEXT(A7,\"0\")") s0
+cell 0 6 0 Number(-2147483649.0) Some("=-1 * A5") s0
+cell 0 6 1 String("-2147483649") Some("=TEXT(A7, \"0\")") s0
 cell 0 6 2 String("-1 * (x + 2)") None s0

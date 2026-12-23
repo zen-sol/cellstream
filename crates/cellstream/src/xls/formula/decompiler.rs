@@ -10,7 +10,9 @@ use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, Operand,
     OperandKind, PrefixOp, Reference, Row, Scope, Sheets,
 };
-use crate::formula::{MAX_NESTING, canonical_read, is_name, sheet_prefix, walk, xls_function_name};
+use crate::formula::{
+    MAX_FORMULA_UNITS, MAX_NESTING, canonical_read, is_name, sheet_prefix, walk, xls_function_name,
+};
 use crate::xls::cell::error_value;
 use crate::xls::link_table::LinkTable;
 use crate::xls::strings::{HIGH_BYTE, extend_units};
@@ -37,19 +39,41 @@ impl FormulaContext {
 /// The Formula of `rgce` in Canonical Formula Syntax, with its `=`; `None`
 /// if it cannot be translated (spec §5.2): a Ptg unknown, cut short or out
 /// of place. A shared Formula is read for the Cell at `origin`.
+///
+/// Spec §9.2 (user decision 10.8b): a text that its spaces take beyond the
+/// 8,192 characters of Excel is read without any of them.
 pub(super) fn decompile(
     rgce: &[u8],
     rgb_extra: &[u8],
     workbook: &FormulaContext,
     origin: Option<Origin>,
 ) -> Option<String> {
+    let text = translate(rgce, rgb_extra, workbook, origin, true)?;
+    // The `=` is not one of the characters.
+    if text.encode_utf16().count() <= MAX_FORMULA_UNITS + 1 {
+        Some(text)
+    } else {
+        translate(rgce, rgb_extra, workbook, origin, false)
+    }
+}
+
+/// [`decompile`], with or without the spaces of the `PtgAttrSpace` tokens.
+fn translate(
+    rgce: &[u8],
+    rgb_extra: &[u8],
+    workbook: &FormulaContext,
+    origin: Option<Origin>,
+    spaces: bool,
+) -> Option<String> {
     let mut tokens = Tokens { rest: rgce };
+    let mut gaps = Gaps::default();
     // [MS-XLS] 2.5.198.103 RgbExtra: the structures in the order of the Ptgs
     // that ask for them.
     let mut extra = Tokens { rest: rgb_extra };
     let mut stack = Stack::default();
     while let Some(ptg) = tokens.u8() {
-        let item = match ptg {
+        // The operators end with `continue`; what falls through is an operand.
+        let mut item = match ptg {
             ptg::STR => constant(Constant::Text(tokens.short_string()?)),
             ptg::ERR => constant(Constant::Error(error_value(tokens.u8()?)?)),
             ptg::BOOL => constant(Constant::Bool(match tokens.u8()? {
@@ -61,40 +85,29 @@ pub(super) fn decompile(
                 tokens.bytes()?,
             )))),
             ptg::NUM => number(f64::from_le_bytes(tokens.bytes()?))?,
-            ptg::ADD..=ptg::NE => {
-                let right = stack.pop()?;
-                let left = stack.pop()?;
-                let op = *VALUE_OPERATORS.get(usize::from(ptg - ptg::ADD))?;
-                binary(left, op, right)?
-            }
-            // [MS-XLS] 2.5.198.104 `binary-reference-expression`: the
-            // grammar of spec §5.2 takes only references on both sides.
-            ptg::ISECT | ptg::UNION | ptg::RANGE => {
-                let right = stack.pop().filter(|item| item.expr.is_reference())?;
-                let left = stack.pop().filter(|item| item.expr.is_reference())?;
-                let op = match ptg {
-                    ptg::ISECT => InfixOp::Intersection,
-                    ptg::UNION => InfixOp::Union,
-                    _ => InfixOp::Range,
-                };
-                binary(left, op, right)?
-            }
-            ptg::UPLUS => stack.pop_item()?.prefix(PrefixOp::Plus)?,
-            ptg::UMINUS => stack.pop_item()?.prefix(PrefixOp::Minus)?,
-            ptg::PERCENT => stack.pop()?.percent()?,
-            ptg::PAREN => stack.pop()?.paren()?,
-            ptg::MISS_ARG => {
-                stack.items.push(None);
+            ptg::ADD..=ptg::PERCENT => {
+                stack.operator(ptg, gaps.take(BEFORE))?;
                 continue;
             }
-            // The PtgAttr tokens are four bytes long but PtgAttrChoose. Spaces
-            // are not read back (spec §5.2, user decision 4.31); the jumps
-            // of IF and CHOOSE come before their PtgFuncVar.
+            ptg::PAREN => stack.pop()?.paren()?,
+            ptg::MISS_ARG => {
+                stack.items.push(Err(gaps.take(BEFORE)));
+                gaps.misplaced();
+                continue;
+            }
+            // The PtgAttr tokens are four bytes long but PtgAttrChoose. The
+            // jumps of IF and CHOOSE come before their PtgFuncVar.
             ptg::ATTR => match tokens.bytes::<3>()? {
+                // 2.5.198.38 PtgAttrSpace, 2.5.198.39 PtgAttrSpaceSemi: a
+                // 2.5.198.40 PtgAttrSpaceType and a count.
+                [ptg::ATTR_SPACE | ptg::ATTR_SPACE_SEMI, kind, count] => {
+                    if spaces {
+                        gaps.put(kind, count);
+                    }
+                    continue;
+                }
                 [
                     ptg::ATTR_SEMI
-                    | ptg::ATTR_SPACE
-                    | ptg::ATTR_SPACE_SEMI
                     | ptg::ATTR_BAXCEL
                     | ptg::ATTR_BAXCEL_SEMI
                     | ptg::ATTR_IF
@@ -141,11 +154,23 @@ pub(super) fn decompile(
                     tokens.skip(ARRAY_LENGTH)?;
                     Item::new(operand(OperandKind::Array(extra.array()?)))
                 }
-                other => with_class(other, &mut tokens, &mut stack, workbook, origin)?,
+                other => {
+                    // Excel does not show the spaces before a `PtgRefErr`
+                    // (formula-spaces.xls).
+                    if other == ptg::REF_ERR {
+                        gaps.take(BEFORE);
+                    }
+                    with_class(other, &mut tokens, &mut stack, workbook, origin)?
+                }
             },
             _ => return None,
         };
-        stack.items.push(Some(item));
+        // The `PtgName` of a function newer than BIFF8 or of an add-in: the
+        // space before it is that of the Ptg after it.
+        if !item.function_name {
+            item.surround(&mut gaps);
+        }
+        stack.items.push(Ok(item));
     }
     let expr = stack.pop().filter(|_| stack.items.is_empty())?.expr;
     // Spec §5.2: the parser must read each name back.
@@ -188,7 +213,7 @@ fn with_class(
             let (name, _, arguments) = ftab(tab)?;
             // A single missing argument reads `F()` for any function (spec
             // §9.2, user decision 8.17g).
-            let missing = count == 1 && matches!(stack.items.last(), Some(None));
+            let missing = count == 1 && matches!(stack.items.last(), Some(Err(_)));
             if !missing && !arguments.contains(&count) {
                 return None;
             }
@@ -198,7 +223,14 @@ fn with_class(
         // without its Sheet (spec §9.2, user decision 4.31f).
         ptg::NAME => {
             let defined = workbook.links.name(u32::from_le_bytes(tokens.bytes()?))?;
-            name(&defined.text, None)
+            let future = defined
+                .text
+                .get(..6)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("_xlfn."));
+            Item {
+                function_name: future,
+                ..name(&defined.text, None)
+            }
         }
         // 2.5.198.77 PtgNameX: to the Workbook itself, Excel writes the
         // index of a `Lbl`, not of an `ExternName`, for a local name with
@@ -210,7 +242,10 @@ fn with_class(
             // names it (spec §9.2, user decision 4.31g). Another Workbook
             // gives `None`.
             if let Some(function) = workbook.links.add_in_function(ixti, index) {
-                return Some(name(function, None));
+                return Some(Item {
+                    function_name: true,
+                    ..name(function, None)
+                });
             }
             if !workbook.links.own_book(ixti) {
                 return None;
@@ -283,23 +318,86 @@ impl FormulaContext {
     }
 }
 
+/// The spaces and line breaks of the `PtgAttrSpace` tokens not yet placed:
+/// the count of each 2.5.198.40 `PtgAttrSpaceType`, spaces and then line
+/// breaks [`BEFORE`] a Ptg, before the [`OPEN`] parenthesis and before the
+/// [`CLOSE`] one. Excel writes no type 6, and no second token of a type: both
+/// are ignored, as a token where none goes (spec §9.2, user decision 10.8b).
+#[derive(Default)]
+struct Gaps([Option<u8>; 6]);
+
+const BEFORE: usize = 0;
+const OPEN: usize = 1;
+const CLOSE: usize = 2;
+
+impl Gaps {
+    fn put(&mut self, kind: u8, count: u8) {
+        if let Some(gap) = self.0.get_mut(usize::from(kind)) {
+            gap.get_or_insert(count);
+        }
+    }
+
+    /// The text of `position`, the line breaks first, as Excel shows them.
+    fn take(&mut self, position: usize) -> String {
+        let [spaces, breaks] =
+            [0, 1].map(|at| usize::from(self.0[2 * position + at].take().unwrap_or_default()));
+        "\r\n".repeat(breaks) + &" ".repeat(spaces)
+    }
+
+    /// Ignores the spaces of a parenthesis where there is none.
+    fn misplaced(&mut self) {
+        self.take(OPEN);
+        self.take(CLOSE);
+    }
+}
+
 /// The operands read and not yet used by an operator.
 #[derive(Default)]
 struct Stack {
-    /// `None` for a [MS-XLS] 2.5.198.74 `PtgMissArg`.
-    items: Vec<Option<Item>>,
+    /// `Err` for a [MS-XLS] 2.5.198.74 `PtgMissArg`, with its whitespace.
+    items: Vec<Result<Item, String>>,
 }
 
 impl Stack {
     /// The last operand, its prefix operators still apart; `None` for a
     /// missing argument, which only a function takes.
     fn pop_item(&mut self) -> Option<Item> {
-        self.items.pop().flatten()
+        self.items.pop()?.ok()
     }
 
     /// The last operand, its prefix operators in its expression.
     fn pop(&mut self) -> Option<Item> {
         self.pop_item().map(Item::folded)
+    }
+
+    /// The operator `ptg`, from `PtgAdd` to `PtgPercent`, applied to the
+    /// last operands, with `space` before it.
+    fn operator(&mut self, ptg: u8, space: String) -> Option<()> {
+        let item = match ptg {
+            ptg::UPLUS => self.pop_item()?.prefix(PrefixOp::Plus, space)?,
+            ptg::UMINUS => self.pop_item()?.prefix(PrefixOp::Minus, space)?,
+            ptg::PERCENT => self.pop()?.percent(&space)?,
+            // [MS-XLS] 2.5.198.104 `binary-reference-expression`: the
+            // grammar of spec §5.2 takes only references on both sides.
+            ptg::ISECT | ptg::UNION | ptg::RANGE => {
+                let right = self.pop().filter(|item| item.expr.is_reference())?;
+                let left = self.pop().filter(|item| item.expr.is_reference())?;
+                let op = match ptg {
+                    ptg::ISECT => InfixOp::Intersection,
+                    ptg::UNION => InfixOp::Union,
+                    _ => InfixOp::Range,
+                };
+                binary(left, op, right, &space)?
+            }
+            _ => {
+                let right = self.pop()?;
+                let left = self.pop()?;
+                let op = *VALUE_OPERATORS.get(usize::from(ptg - ptg::ADD))?;
+                binary(left, op, right, &space)?
+            }
+        };
+        self.items.push(Ok(item));
+        Some(())
     }
 
     /// The call of `name` with the last `count` operands as arguments; a
@@ -310,8 +408,8 @@ impl Stack {
         let mut depth = 0;
         for item in self.items.drain(at..) {
             let (argument, nested) = match item {
-                Some(item) => item.argument()?,
-                None => (Argument::Empty(String::new()), 0),
+                Ok(item) => item.argument()?,
+                Err(space) => (Argument::Empty(space), 0),
             };
             args.push(argument);
             depth = depth.max(nested);
@@ -338,8 +436,10 @@ impl Stack {
             .items
             .get(at)?
             .as_ref()
+            .ok()
             .filter(|item| item.prefix.is_empty())?;
         let Expr::Operand(Operand {
+            before,
             kind:
                 OperandKind::Name(Name {
                     scope: Scope::Workbook,
@@ -351,8 +451,13 @@ impl Stack {
             return None;
         };
         let function = xls_function_name(text)?;
-        self.items.remove(at);
-        self.call(&function, count - 1)
+        let before = before.clone();
+        self.items.remove(at).ok();
+        let mut call = self.call(&function, count - 1)?;
+        if let Expr::Operand(operand) = &mut call.expr {
+            operand.before = before;
+        }
+        Some(call)
     }
 }
 
@@ -363,10 +468,13 @@ impl Stack {
 /// long run costs no more than its length.
 struct Item {
     expr: Expr,
-    prefix: Vec<PrefixOp>,
+    prefix: Vec<(String, PrefixOp)>,
     depth: u32,
     /// A union outside parentheses, which needs them as an argument.
     bare_union: bool,
+    /// The `PtgName` or `PtgNameX` of a function newer than BIFF8 or of an
+    /// add-in.
+    function_name: bool,
 }
 
 impl Item {
@@ -376,6 +484,39 @@ impl Item {
             prefix: Vec::new(),
             depth: 0,
             bare_union: false,
+            function_name: false,
+        }
+    }
+
+    /// The spaces of `gaps` around the operand just read: a parenthesis has
+    /// its own before `(`, and it or a call has the one before `)`. A
+    /// function called by name keeps the space before its name.
+    fn surround(&mut self, gaps: &mut Gaps) {
+        let [mut before, open, close] = [BEFORE, OPEN, CLOSE].map(|position| gaps.take(position));
+        match &mut self.expr {
+            Expr::Operand(operand) => {
+                match &mut operand.kind {
+                    OperandKind::Paren(inner) => {
+                        before = open;
+                        inner.trailing_space().push_str(&close);
+                    }
+                    OperandKind::Call(call) => match call.args.last_mut() {
+                        Some(Argument::Expr(last)) => last.trailing_space().push_str(&close),
+                        Some(Argument::Empty(space)) => space.push_str(&close),
+                        None => call.space = close,
+                    },
+                    _ => {}
+                }
+                if operand.before.is_empty() {
+                    operand.before = before;
+                }
+            }
+            // A negative `PtgNum`.
+            _ => {
+                if let Some((space, _)) = self.prefix.last_mut() {
+                    *space = before;
+                }
+            }
         }
     }
 
@@ -386,12 +527,7 @@ impl Item {
         }
         Self {
             expr: Expr::Prefix {
-                ops: self
-                    .prefix
-                    .into_iter()
-                    .rev()
-                    .map(|op| (String::new(), op))
-                    .collect(),
+                ops: self.prefix.into_iter().rev().collect(),
                 expr: Box::new(self.expr),
             },
             prefix: Vec::new(),
@@ -423,25 +559,29 @@ impl Item {
     /// `op` applied to the operand. The parser reads `-x%` as `(-x)%` and
     /// `-1+2` as `(-1)+2`: an operand that holds together less than a
     /// prefix operator goes between parentheses.
-    fn prefix(mut self, op: PrefixOp) -> Option<Self> {
+    fn prefix(mut self, op: PrefixOp, space: String) -> Option<Self> {
         if self.prefix.is_empty() && binding(&self.expr) <= UNARY {
             self = self.paren()?;
         }
-        self.prefix.push(op);
+        self.prefix.push((space, op));
         Some(self)
     }
 
     /// The operand followed by `%`. The parser reads `-x%` as `(-x)%`, so
     /// only an infix chain of values goes between parentheses.
-    fn percent(self) -> Option<Self> {
+    fn percent(self, space: &str) -> Option<Self> {
         let mut item = self.folded();
-        if let Expr::Percent { spaces, .. } = &mut item.expr {
-            spaces.push(String::new());
+        if let Expr::Percent { .. } = &item.expr {
+            item.expr.trailing_space().push_str(space);
+            if let Expr::Percent { spaces, .. } = &mut item.expr {
+                spaces.push(String::new());
+            }
             return Some(item);
         }
         if binding(&item.expr) < UNARY {
             item = item.paren()?;
         }
+        item.expr.trailing_space().push_str(space);
         Some(Self {
             expr: Expr::Percent {
                 expr: Box::new(item.expr),
@@ -617,13 +757,15 @@ const UNARY: u8 = 2 * crate::formula::ast::POWER + 1;
 /// `left op right`, with parentheses around an operand that holds together
 /// less than the operator: on the left less than its level, on the right
 /// as much or less, since the operators of a level read left to right.
-fn binary(left: Item, op: InfixOp, right: Item) -> Option<Item> {
+fn binary(left: Item, op: InfixOp, right: Item, space: &str) -> Option<Item> {
     let level = 2 * op.level();
-    let left = if binding(&left.expr) < level {
+    let mut left = if binding(&left.expr) < level {
         left.paren()?
     } else {
         left
     };
+    // Before the operator; the one of the intersection is a space itself.
+    left.expr.trailing_space().push_str(space);
     let mut right = if binding(&right.expr) <= level {
         right.paren()?
     } else {
@@ -798,7 +940,7 @@ fn number(value: f64) -> Option<Item> {
     }
     let item = constant(Constant::Number(value.abs()));
     if value < 0.0 {
-        item.prefix(PrefixOp::Minus)
+        item.prefix(PrefixOp::Minus, String::new())
     } else {
         Some(item)
     }
@@ -998,17 +1140,19 @@ mod tests {
         }
     }
 
-    // [MS-XLS] 2.5.198.37 PtgAttrSemi, 2.5.198.38 PtgAttrSpace, 2.5.198.39
-    // PtgAttrSpaceSemi and 2.5.198.33 PtgAttrBaxcel leave the text as it is:
-    // spaces are not read back (spec §5.2, user decision 4.31).
+    // [MS-XLS] 2.5.198.38 PtgAttrSpace and 2.5.198.39 PtgAttrSpaceSemi with
+    // a 2.5.198.40 PtgAttrSpaceType; 2.5.198.37 PtgAttrSemi and 2.5.198.33
+    // PtgAttrBaxcel leave the text as it is. Spec §9.2 (user decision
+    // 10.8b): line breaks come before spaces, and a token that Excel does
+    // not write there is ignored.
     #[test]
-    fn display_and_volatile_tokens_are_skipped() {
+    fn display_and_volatile_tokens() {
         let (one, two) = (int(1), int(2));
         let semi = [0x19, 0x01, 0, 0];
         let space = |kind: u8, count: u8| [0x19, 0x40, kind, count];
         for (rgce, text) in [
             (tokens(&[&semi, &one]), "=1"),
-            (tokens(&[&[0x19, 0x41, 0, 2], &one]), "=1"),
+            (tokens(&[&[0x19, 0x41, 0, 2], &one]), "=  1"),
             (tokens(&[&[0x19, 0x20, 0, 0], &one]), "=1"),
             (tokens(&[&[0x19, 0x21, 0, 0], &one]), "=1"),
             (
@@ -1020,12 +1164,19 @@ mod tests {
                     &space(6, 1),
                     &[0x03],
                 ]),
-                "=1+2",
+                "= 1+\r\n\r\n2",
             ),
+            // Line breaks first, whatever the order of the tokens.
+            (tokens(&[&space(0, 2), &space(1, 1), &one]), "=\r\n  1"),
+            // The second token of a type is ignored.
+            (tokens(&[&space(0, 1), &space(0, 3), &one]), "= 1"),
             (
-                tokens(&[&one, &two, &[0x03], &space(2, 1), &space(4, 1), &[0x15]]),
-                "=(1+2)",
+                tokens(&[&one, &space(2, 1), &space(4, 2), &[0x15]]),
+                "= (1  )",
             ),
+            // Types 2 and 4 away from a parenthesis, and type 0 before one.
+            (tokens(&[&space(2, 1), &space(4, 1), &one]), "=1"),
+            (tokens(&[&one, &space(0, 1), &[0x15]]), "=(1)"),
         ] {
             assert_eq!(decompile(&rgce).as_deref(), Some(text), "{rgce:02X?}");
         }
@@ -1036,6 +1187,37 @@ mod tests {
         ] {
             assert_eq!(decompile(&rgce), None, "{rgce:02X?}");
         }
+    }
+
+    // Spec §9.2 (user decision 10.8b): beyond the 8,192 characters of Excel
+    // the Formula reads without its spaces.
+    #[test]
+    fn spaces_beyond_the_longest_formula_are_left_out() {
+        // 32 times 255 spaces and `1+`, then `count` spaces and a last `1`.
+        let formula = |count: u8| {
+            let spaced = |count: u8| tokens(&[&[0x19, 0x40, 0, count], &int(1)]);
+            let mut rgce = spaced(255);
+            for _ in 0..31 {
+                rgce.extend(tokens(&[&spaced(255), &[0x03]]));
+            }
+            rgce.extend(tokens(&[&spaced(count), &[0x03]]));
+            decompile(&rgce).unwrap()
+        };
+        // 32 × 255 spaces, 33 ones and 32 `+` are 8,225 characters.
+        let plain = format!("=1{}", "+1".repeat(32));
+        assert_eq!(formula(0), plain);
+        // 31 × 255 + 222 spaces would be exactly 8,192.
+        let at_limit = |count: u8| {
+            let mut rgce = tokens(&[&[0x19, 0x40, 0, 255], &int(1)]);
+            for _ in 0..30 {
+                rgce.extend(tokens(&[&[0x19, 0x40, 0, 255], &int(1), &[0x03]]));
+            }
+            rgce.extend(tokens(&[&[0x19, 0x40, 0, count], &int(1), &[0x03]]));
+            decompile(&rgce).unwrap()
+        };
+        // 31 × 255 spaces, 32 ones and 31 `+` are 7,968 characters.
+        assert_eq!(at_limit(224).len(), 8_193);
+        assert_eq!(at_limit(225), format!("=1{}", "+1".repeat(31)));
     }
 
     // Spec §5.2: the 64 levels of nesting of the parser hold for the
@@ -1860,11 +2042,12 @@ mod tests {
     const REPLACED: &[usize] = &[59, 61];
 
     /// The text of a probe as Excel shows it, where it differs from the
-    /// text typed: spaces are not read back (#233), reversed ranges are put
-    /// in order (spec §9.2, Q37), `S3` reads as a cell and gets apostrophes.
+    /// text typed: reversed ranges are put in order (spec §9.2, Q37), `S3`
+    /// reads as a cell and gets apostrophes.
     fn shown(index: usize, typed: &str) -> &str {
         match index {
-            49 => "=SUM(data!A1,data!A2)",
+            // Excel drops the spaces before a `,`.
+            49 => "=SUM( data!A1, data!A2 )",
             51 => "=SUM('data:S3'!A1)",
             91 => "=SUM(data!A1:B2)",
             92 => "=SUM(data!A$1:$B2)",
@@ -2005,6 +2188,54 @@ mod tests {
         assert_eq!(error.kind(), crate::ErrorKind::MemoryBudgetExceeded);
     }
 
+    // Spec §9.2 (#233, user decision 10.8b): every Formula of
+    // formula-spaces.xls reads as Excel shows it (`shown` in the dump, a
+    // JSON string), its line breaks as the CR LF of the Canonical Formula
+    // Syntax.
+    #[test]
+    fn spaces_read_as_excel_shows_them() {
+        let dump = std::io::read_to_string(crate::reader::fixture("formula-spaces-dump.txt"));
+        let mut shown = std::collections::HashMap::new();
+        let mut at = ("", "");
+        for line in dump.as_deref().unwrap().lines() {
+            if let Some(text) = line.strip_prefix("  shown  \"") {
+                let text = text.strip_suffix('"').unwrap();
+                shown.insert(
+                    at.0,
+                    (at.1, text.replace("\\n", "\r\n").replace("\\\"", "\"")),
+                );
+            } else if !line.starts_with(' ') {
+                at = line.split_once(' ').unwrap_or((line, ""));
+            }
+        }
+        let source = crate::reader::fixture("formula-spaces.xls");
+        let mut reader = crate::xls::Reader::open(source, crate::ReadOptions::default()).unwrap();
+        let mut checked = 0;
+        for sheet in ["probes", "special"] {
+            reader.select_sheet(sheet).unwrap();
+            while let Some(row) = reader.next_row().unwrap() {
+                for (column, cell) in row.cells() {
+                    let address = format!(
+                        "{sheet}!{}{}",
+                        crate::error::column_name(column),
+                        row.index() + 1
+                    );
+                    let Some((id, text)) = shown.get(address.as_str()) else {
+                        continue;
+                    };
+                    // An immediate call, which xls cannot hold (spec §5.2).
+                    let expected = (*id != "intersect-paren-only").then_some(text.as_str());
+                    // The file has the Italian name of the Analysis ToolPak
+                    // function (spec §9.2, user decision 4.31g).
+                    let expected = expected.map(|text| text.replace("EDATE(", "DATA.MESE("));
+                    assert_eq!(cell.formula().as_deref(), expected.as_deref(), "{id}");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 150, "{checked}");
+    }
+
     /// What formula-names.xls holds after Excel saved it: the probes of
     /// `Build-FormulaNames` in make-fixtures.ps1 by row, the text Excel
     /// shows, `None` where the Formula cannot be read. The Sheet `gone`
@@ -2050,12 +2281,12 @@ mod tests {
         (27, "gone-cell", None),
         (28, "gone-area", None),
         (29, "gone-3d", Some("=SUM('data:Altro foglio'!A1)")),
-        // Spaces are not read back (spec §9.2, #233).
-        (30, "space-args", Some("=SUM(1,2)")),
-        (31, "space-ops", Some("=1+2")),
-        (32, "space-newline", Some("=1+2")),
-        (33, "space-before-paren", Some("=SUM(1,2)")),
-        (34, "space-names", Some("=Rate+Answer")),
+        // Spec §9.2 (#233): the spaces as Excel shows them.
+        (30, "space-args", Some("=SUM( 1, 2 )")),
+        (31, "space-ops", Some("= 1 +  2")),
+        (32, "space-newline", Some("=1+\r\n2")),
+        (33, "space-before-paren", Some("=SUM(1,2 )")),
+        (34, "space-names", Some("=Rate + Answer")),
     ];
 
     // Spec §5.2, §9.2: every Formula of formula-names.xls reads back

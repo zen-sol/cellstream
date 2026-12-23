@@ -51,10 +51,10 @@ cell 0 9 1 String("Description") None s3
 cell 0 9 2 String("Result") None s3
 cell 0 10 0 String("\"=SUMIFS(A2:A9, B2:B9, \"=A*\", C2:C9, 1)\"") None s2
 cell 0 10 1 String("Adds the total number of products sold that begin with \"A\" and that were sold by Salesperson 1.") None s2
-cell 0 10 2 Number(20.0) Some("=SUMIFS(A2:A9,B2:B9,\"=A*\",C2:C9,1)") s2
+cell 0 10 2 Number(20.0) Some("=SUMIFS(A2:A9, B2:B9, \"=A*\", C2:C9, 1)") s2
 cell 0 11 0 String("\"=SUMIFS(A2:A9, B2:B9, \"<>Bananas\", C2:C9, 1)\"") None s1
 cell 0 11 1 String("Adds the total number of products (not including Bananas) sold by Salesperson 1.") None s1
-cell 0 11 2 Number(30.0) Some("=SUMIFS(A2:A9,B2:B9,\"<>Bananas\",C2:C9,1)") s1
+cell 0 11 2 Number(30.0) Some("=SUMIFS(A2:A9, B2:B9, \"<>Bananas\", C2:C9, 1)") s1
 sheet 1 Example 2 Visible
 width 1 0 189
 width 1 1 100
@@ -96,11 +96,11 @@ cell 1 5 1 String("Description") None s3
 cell 1 5 2 String("Result") None s3
 cell 1 6 0 String("\"=SUMIFS(B2:E2, B3:E3, \">3%\", B4:E4, \">=2%\")\"") None s2
 cell 1 6 1 String("Total amounts from each bank account where the interest was greater than 3% for the year 2000 and greater than or equal to 2% for the year 2001.") None s2
-cell 1 6 2 Number(500.0) Some("=SUMIFS(B2:E2,B3:E3,\">3%\",B4:E4,\">=2%\")") s2
+cell 1 6 2 Number(500.0) Some("=SUMIFS(B2:E2, B3:E3, \">3%\", B4:E4, \">=2%\")") s2
 cell 1 7 0 String("\"=SUMIFS(B2:E2, B5:E5, \">=1%\", B5:E5, \"<=3%\", B4:E4, \">1%\")\"") None s1
 cell 1 7 1 String("Total amounts from each bank account where the interest was between 1% and 3% for the year 2002 and greater than 1% for the year 2001.") None s1
 style 8 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 1 7 2 Number(8711.0) Some("=SUMIFS(B2:E2,B5:E5,\">=1%\",B5:E5,\"<=3%\",B4:E4,\">1%\")") s8
+cell 1 7 2 Number(8711.0) Some("=SUMIFS(B2:E2, B5:E5, \">=1%\", B5:E5, \"<=3%\", B4:E4, \">1%\")") s8
 sheet 2 Example 3 Visible
 width 2 0 222
 width 2 1 183
@@ -134,7 +134,7 @@ cell 2 4 2 String("Result") None s0
 style 11 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 2 5 0 String("\"=SUMIFS(B2:E2, B3:E3, \">=40\", B4:E4, \"<10\")\"") None s11
 cell 2 5 1 String("Adds the total amount of rainfall for days when the average temperature was at least 40 degrees Fahrenheit and the average wind speed was less than 10 miles per hour.") None s11
-cell 2 5 2 Number(8.8) Some("=SUMIFS(B2:E2,B3:E3,\">=40\",B4:E4,\"<10\")") s11
+cell 2 5 2 Number(8.8) Some("=SUMIFS(B2:E2, B3:E3, \">=40\", B4:E4, \"<10\")") s11
 cell 2 6 0 Empty None s2
 style 12 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 2 6 1 String("Only cells B2 and E2 are summed because, for each column (B through E), the values in both rows 3 and 4 must meet criteria1 and criteria2, respectively. Cells B3 and B4 meet both criteria, as do E3 and E4. However, neither C3 nor C4 meet either criteria. Finally, although D4 meets criteria2, D3 fails to meet criteria1.") None s12
@@ -194,7 +194,7 @@ cell 3 8 0 String("\"=SUMIFS(B2:E3, B4:E5, \">=40\", B6:E7, \"<10\")\"") None s1
 style 16 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 3 8 1 String("Adds the total amount of rainfall for 12-hour periods when the average temperature was at least 40 degrees Fahrenheit and the average wind speed was less than 10 miles per hour.") None s16
 style 17 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 3 8 2 Number(3.5) Some("=SUMIFS(B2:E3,B4:E5,\">=40\",B6:E7,\"<10\")") s17
+cell 3 8 2 Number(3.5) Some("=SUMIFS(B2:E3, B4:E5, \">=40\", B6:E7, \"<10\")") s17
 cell 3 8 3 Empty None s15
 cell 3 8 4 Empty None s15
 style 18 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }

@@ -25,7 +25,7 @@ width 0 11 71
 width 0 12 75
 width 0 13 84
 style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 51, b: 102 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 0 0 String("Etude du portefeuille ''") Some("=CONCATENATE(\"Etude du portefeuille '\",data!B2,\"'\")") s0
+cell 0 0 0 String("Etude du portefeuille ''") Some("=CONCATENATE(\"Etude du portefeuille '\", data!B2, \"'\")") s0
 style 1 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 0 1 Empty None s1
 cell 0 0 2 Empty None s1

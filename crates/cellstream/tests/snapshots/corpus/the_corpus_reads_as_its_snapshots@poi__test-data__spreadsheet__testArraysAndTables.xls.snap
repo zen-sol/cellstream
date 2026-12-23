@@ -36,7 +36,7 @@ cell 0 11 2 String("2A") None s1
 cell 0 11 3 String("2B") None s1
 cell 0 11 4 String("2C") None s1
 cell 0 14 0 String("array formulas") None s1
-cell 0 15 1 Number(5.0) Some("={1,2,3,4}*{5,6,7,8}") s1
+cell 0 15 1 Number(5.0) Some("={1,2,3,4} * {5,6,7,8}") s1
 cell 0 15 2 Number(12.0) None s1
 cell 0 15 3 Number(21.0) None s1
 cell 0 15 4 Number(32.0) None s1
