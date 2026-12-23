@@ -15,7 +15,7 @@ width 0 2 68
 width 0 3 85
 width 0 4 84
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 0 0 Number(0.0) Some("=DATEDIF(NOW(),NOW(),\"d\")") s0
+cell 0 0 0 Number(0.0) Some("=DATEDIF(NOW(), NOW(), \"d\")") s0
 cell 0 0 2 String("FruitName") None s0
 cell 0 0 3 String("TreeHeight") None s0
 cell 0 0 4 String("HarvestYield") None s0
@@ -41,4 +41,4 @@ cell 0 4 2 String("Apple") None s0
 cell 0 4 3 Number(5.0) None s0
 cell 0 4 4 Number(5.0) None s0
 cell 0 5 0 Bool(false) Some("=ISNONTEXT(\"abc\")") s0
-cell 0 6 0 Number(8.0) Some("=DPRODUCT(C1:E5,\"HarvestYield\",G1:H2)") s0
+cell 0 6 0 Number(8.0) Some("=DPRODUCT(C1:E5, \"HarvestYield\", G1:H2)") s0

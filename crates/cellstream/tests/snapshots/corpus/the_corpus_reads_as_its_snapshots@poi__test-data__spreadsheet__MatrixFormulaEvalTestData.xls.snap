@@ -35,7 +35,7 @@ cell 0 0 16 String("Test Notes:") None s1
 cell 0 0 17 Empty None s1
 cell 0 0 18 Empty None s1
 cell 0 1 0 String("+") None s0
-cell 0 1 7 Number(0.0) Some("=B2:D4+E2:G4") s0
+cell 0 1 7 Number(0.0) Some("=B2:D4 + E2:G4") s0
 cell 0 1 8 Number(0.0) None s0
 cell 0 1 9 Number(0.0) None s0
 cell 0 1 10 Number(0.0) None s0
@@ -137,7 +137,7 @@ cell 0 19 12 Error(Value) None s0
 cell 0 21 0 String("+") None s0
 cell 0 21 1 Number(1.0) None s0
 cell 0 21 4 Number(1.0) None s0
-cell 0 21 7 Number(2.0) Some("=B22:D24+E22:G24") s0
+cell 0 21 7 Number(2.0) Some("=B22:D24 + E22:G24") s0
 cell 0 21 8 Number(0.0) None s0
 cell 0 21 9 Number(0.0) None s0
 cell 0 21 10 Number(2.0) None s0

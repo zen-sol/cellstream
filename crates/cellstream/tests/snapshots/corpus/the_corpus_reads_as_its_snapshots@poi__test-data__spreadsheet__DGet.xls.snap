@@ -63,7 +63,7 @@ cell 1 4 6 Number(8.0) None s0
 cell 1 4 7 Number(47.0) None s0
 cell 1 4 8 String("cap*") None s0
 cell 1 4 9 Bool(false) None s7
-cell 1 5 1 String("Huey") Some("=DGET($F$2:$J$7,\"name\",F11:F12)") s0
+cell 1 5 1 String("Huey") Some("=DGET($F$2:$J$7, \"name\",F11:F12)") s0
 cell 1 5 2 String("Huey") None s0
 cell 1 5 3 String("smaller found") None s0
 cell 1 5 5 String("Donald") None s6
@@ -71,7 +71,7 @@ cell 1 5 6 Number(32.0) None s0
 cell 1 5 7 Number(70.0) None s0
 cell 1 5 8 String("sailor's hat") None s0
 cell 1 5 9 Bool(false) None s7
-cell 1 6 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",G11:G12)") s0
+cell 1 6 1 Error(Value) Some("=DGET($F$2:$J$7, \"name\",G11:G12)") s0
 cell 1 6 2 Error(Value) None s0
 cell 1 6 3 String("smaller not found") None s0
 style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
@@ -82,16 +82,16 @@ cell 1 6 7 Number(65.0) None s9
 cell 1 6 8 String("top hat") None s9
 style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 1 6 9 Bool(true) None s10
-cell 1 7 1 String("Louie") Some("=DGET($F$2:$J$7,\"name\",H11:H12)") s0
+cell 1 7 1 String("Louie") Some("=DGET($F$2:$J$7, \"name\",H11:H12)") s0
 cell 1 7 2 String("Louie") None s0
 cell 1 7 3 String("equals found") None s0
-cell 1 8 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",I11:I12)") s0
+cell 1 8 1 Error(Value) Some("=DGET($F$2:$J$7, \"name\",I11:I12)") s0
 cell 1 8 2 Error(Value) None s0
 cell 1 8 3 String("equals not found") None s0
-cell 1 9 1 String("Scrooge") Some("=DGET($F$2:$J$7,\"name\",J11:J12)") s0
+cell 1 9 1 String("Scrooge") Some("=DGET($F$2:$J$7, \"name\",J11:J12)") s0
 cell 1 9 2 String("Scrooge") None s0
 cell 1 9 3 String("larger found") None s0
-cell 1 10 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",K11:K12)") s0
+cell 1 10 1 Error(Value) Some("=DGET($F$2:$J$7, \"name\",K11:K12)") s0
 cell 1 10 2 Error(Value) None s0
 cell 1 10 3 String("larger not found") None s0
 style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
@@ -109,7 +109,7 @@ cell 1 10 15 String("age") None s11
 cell 1 10 16 String("glasses") None s11
 cell 1 10 17 String("glasses") None s11
 cell 1 10 18 String("size") None s11
-cell 1 11 1 String("Huey") Some("=DGET($F$2:$J$7,\"name\",L11:L12)") s0
+cell 1 11 1 String("Huey") Some("=DGET($F$2:$J$7, \"name\",L11:L12)") s0
 cell 1 11 2 String("Huey") None s0
 cell 1 11 3 String("smaller equals found") None s0
 style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
@@ -127,24 +127,24 @@ cell 1 11 15 String("<10") None s12
 cell 1 11 16 Bool(true) Some("=TRUE") s12
 cell 1 11 17 String("=TRUE") Some("=\"=TRUE\"") s12
 cell 1 11 18 String("<47") None s12
-cell 1 12 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",M11:M12)") s0
+cell 1 12 1 Error(Value) Some("=DGET($F$2:$J$7, \"name\",M11:M12)") s0
 cell 1 12 2 Error(Value) None s0
 cell 1 12 3 String("smaller equals not found") None s0
-cell 1 13 1 String("Scrooge") Some("=DGET($F$2:$J$7,\"name\",N11:N12)") s0
+cell 1 13 1 String("Scrooge") Some("=DGET($F$2:$J$7, \"name\",N11:N12)") s0
 cell 1 13 2 String("Scrooge") None s0
 cell 1 13 3 String("larger equals found") None s0
-cell 1 14 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",O11:O12)") s0
+cell 1 14 1 Error(Value) Some("=DGET($F$2:$J$7, \"name\",O11:O12)") s0
 cell 1 14 2 Error(Value) None s0
 cell 1 14 3 String("larger equals not found") None s0
-cell 1 15 1 Error(Num) Some("=DGET($F$2:$J$7,\"name\",P11:P12)") s0
+cell 1 15 1 Error(Num) Some("=DGET($F$2:$J$7, \"name\",P11:P12)") s0
 cell 1 15 2 Error(Num) None s0
 cell 1 15 3 String("more than one result") None s0
 cell 1 15 5 Empty None s2
-cell 1 16 1 String("Scrooge") Some("=DGET($F$2:$J$7,\"name\",Q11:Q12)") s0
+cell 1 16 1 String("Scrooge") Some("=DGET($F$2:$J$7, \"name\",Q11:Q12)") s0
 cell 1 16 2 String("Scrooge") None s0
 cell 1 16 3 String("boolean search") None s0
 cell 1 16 5 Empty None s2
-cell 1 17 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",R11:R12)") s0
+cell 1 17 1 Error(Value) Some("=DGET($F$2:$J$7, \"name\",R11:R12)") s0
 cell 1 17 2 String("Scrooge") None s0
 cell 1 17 3 String("textual search for boolean") None s0
 cell 1 18 1 String("Huey") Some("=DGET($F$2:$J$7,\"name\",S11:S12)") s0
@@ -231,4 +231,4 @@ cell 1 28 2 Error(Value) None s0
 cell 1 28 3 String("questionmark does not stand for empty") None s0
 cell 1 29 0 String("<skip>") None s0
 cell 1 29 1 Error(Value) Some("=DGET($F$2:$J$7,\"name\",O21:O22)") s0
-… 662 more lines, 659 Cells, sha256 040288c6d5d4af90aedf6665d096b7824628654a616c2dd2e2b0f8fe74b8a370
+… 662 more lines, 659 Cells, sha256 ed0187c3141e8976d78f2524b845c8e4c771a35758048f70495640d57f7aba47

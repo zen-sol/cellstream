@@ -169,7 +169,7 @@ cell 0 3 34 Empty None s0
 style 10 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 4 1 Empty None s10
 style 11 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 4 2 String("Location =") Some("=Translations!$A$105&\" =\"") s11
+cell 0 4 2 String("Location =") Some("=Translations!$A$105 & \" =\"") s11
 style 12 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
 cell 0 4 3 String("New York") None s12
 style 13 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
@@ -207,11 +207,11 @@ cell 0 4 34 Empty None s0
 style 14 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 5 1 Empty None s14
 style 15 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 5 2 String("Electricity Cost =") Some("=Translations!$A$106&\" =\"") s15
+cell 0 5 2 String("Electricity Cost =") Some("=Translations!$A$106 & \" =\"") s15
 style 16 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)") }
 cell 0 5 3 Number(0.12) None s16
 style 17 Style { font: Font { name: Some("Bookman Old Style"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 5 4 String("Per kWh") Some("=Translations!$A$111&\" kWh\"") s17
+cell 0 5 4 String("Per kWh") Some("=Translations!$A$111 & \" kWh\"") s17
 cell 0 5 5 Empty None s0
 cell 0 5 6 Empty None s0
 cell 0 5 7 Empty None s0
@@ -241,4 +241,4 @@ cell 0 5 30 Empty None s0
 cell 0 5 31 Empty None s0
 cell 0 5 32 Empty None s0
 cell 0 5 33 Empty None s0
-… 80976 more lines, 79516 Cells, sha256 d725d2b9fe45b6329797e7c1ef492c39ecf6312f0803583244dafee59931997c
+… 80976 more lines, 79516 Cells, sha256 9035033bb1a3acf942555e4da88c35c8f6d945acab016e5f10be4f04585bdaac

@@ -122,7 +122,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#99](https://github.com/zen-sol/cellstream/issues/99): the spaces and line breaks of a Formula are dropped when it is written.
 - [#220](https://github.com/zen-sol/cellstream/issues/220): phonetic data (`ExtRst`) split by a `Continue` are read like format runs, without a flag byte; not verified against Excel.
 - [#222](https://github.com/zen-sol/cellstream/issues/222): colors are read from the 56-color palette, not the exact ones of `XFExt` and of the `Theme` record.
-- [#233](https://github.com/zen-sol/cellstream/issues/233): the spaces and line breaks of a Formula saved by Excel are dropped when it is read.
 - [#241](https://github.com/zen-sol/cellstream/issues/241): Analysis ToolPak functions saved by a non-English Excel keep their localized name (`DATA.MESE` for `EDATE`).
 
 ### ods

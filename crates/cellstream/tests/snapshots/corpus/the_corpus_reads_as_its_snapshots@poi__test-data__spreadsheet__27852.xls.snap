@@ -17,7 +17,7 @@ cell 0 3 2 Number(10.0) None s0
 cell 0 4 2 Number(5.0) None s0
 cell 0 5 2 Number(10.0) None s0
 cell 0 5 4 String("john") None s0
-cell 0 6 2 Number(35.0) Some("=getColumnSum(SumArea,1)") s0
+cell 0 6 2 Number(35.0) Some("=getColumnSum(SumArea, 1)") s0
 cell 0 6 4 String("Hello john") Some("=getHello(nameArea)") s0
 sheet 1 Sheet2 Visible
 sheet 2 Sheet3 Visible
