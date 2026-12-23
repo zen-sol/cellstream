@@ -728,8 +728,9 @@ fn every_table_has_a_shown_table_style() {
 
 // Spec §5.4, §9.3 (Q29): the widths of the fixture `column-widths-calibri11`
 // become automatic column styles with the `style:column-width` Excel wrote
-// in its ods; the default width is not written, a hidden column is `0cm`
-// and collapsed, and the widths read back in the pixels of Excel.
+// in its ods; the default width is not written, a hidden column is only
+// collapsed, without a width (#531), and the widths read back in the pixels
+// of Excel.
 #[test]
 fn widths_become_column_styles_as_excel_writes_them() {
     let widths = [
@@ -758,15 +759,14 @@ fn widths_become_column_styles_as_excel_writes_them() {
         automatic_styles(&file),
         [
             "<office:automatic-styles>".to_owned(),
-            column("co1", "0cm"),
-            column("co2", "0.15875cm"),
-            column("co3", "0.3175cm"),
-            column("co4", "0.502708333333333cm"),
-            column("co5", "1.984375cm"),
-            column("co6", "3.01625cm"),
-            column("co7", "9.39270833333333cm"),
-            column("co8", "18.653125cm"),
-            column("co9", "47.3604166666667cm"),
+            column("co1", "0.15875cm"),
+            column("co2", "0.3175cm"),
+            column("co3", "0.502708333333333cm"),
+            column("co4", "1.984375cm"),
+            column("co5", "3.01625cm"),
+            column("co6", "9.39270833333333cm"),
+            column("co7", "18.653125cm"),
+            column("co8", "47.3604166666667cm"),
             r#"<style:style style:name="ta1" style:family="table"><style:table-properties table:display="true"/></style:style>"#.to_owned(),
             "</office:automatic-styles>".to_owned(),
         ]
@@ -776,23 +776,23 @@ fn widths_become_column_styles_as_excel_writes_them() {
         tables(&file),
         [
             r#"<table:table table:name="Widths" table:style-name="ta1">"#,
-            r#"<table:table-column table:style-name="co1" table:visibility="collapse"/>"#,
+            r#"<table:table-column table:visibility="collapse"/>"#,
+            r#"<table:table-column table:style-name="co1"/>"#,
             r#"<table:table-column table:style-name="co2"/>"#,
             r#"<table:table-column table:style-name="co3"/>"#,
-            r#"<table:table-column table:style-name="co4"/>"#,
             "<table:table-column/>",
+            r#"<table:table-column table:style-name="co4"/>"#,
             r#"<table:table-column table:style-name="co5"/>"#,
             r#"<table:table-column table:style-name="co6"/>"#,
             r#"<table:table-column table:style-name="co7"/>"#,
-            r#"<table:table-column table:style-name="co8"/>"#,
-            r#"<table:table-column table:style-name="co9" table:number-columns-repeated="2"/>"#,
+            r#"<table:table-column table:style-name="co8" table:number-columns-repeated="2"/>"#,
             r#"<table:table-column table:number-columns-repeated="16373"/>"#,
             "<table:table-row><table:table-cell/></table:table-row></table:table>",
             r#"<table:table table:name="Again" table:style-name="ta1">"#,
             r#"<table:table-column table:number-columns-repeated="2"/>"#,
-            r#"<table:table-column table:style-name="co6"/>"#,
+            r#"<table:table-column table:style-name="co5"/>"#,
             r#"<table:table-column table:number-columns-repeated="2"/>"#,
-            r#"<table:table-column table:style-name="co3"/>"#,
+            r#"<table:table-column table:style-name="co2"/>"#,
             r#"<table:table-column table:number-columns-repeated="16378"/>"#,
             "<table:table-row><table:table-cell/></table:table-row></table:table>",
         ]

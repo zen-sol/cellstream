@@ -382,7 +382,7 @@ impl<W: Write> Writer<W> {
             let runs = runs(column_widths);
             let new_styles = runs
                 .iter()
-                .filter(|&&(_, _, px)| !this.column_styles.contains(&px))
+                .filter(|&&(_, _, px)| px != 0 && !this.column_styles.contains(&px))
                 .count();
             this.budget
                 .reserve(name.len() + SHEET_ESTIMATE + new_styles * COLUMN_STYLE_ESTIMATE)?;
@@ -414,21 +414,20 @@ impl<W: Write> Writer<W> {
         };
         for &(first, last, px) in runs {
             push_plain(xml, u32::from(first), next);
-            let index = self
-                .column_styles
-                .iter()
-                .position(|&p| p == px)
-                .unwrap_or_else(|| {
-                    self.column_styles.push(px);
-                    self.column_styles.len() - 1
-                });
-            let _ = write!(
-                xml,
-                "<table:table-column table:style-name=\"co{}\"",
-                index + 1
-            );
+            xml.push_str("<table:table-column");
+            // #531: no style, since the schema refuses a width of 0.
             if px == 0 {
                 xml.push_str(" table:visibility=\"collapse\"");
+            } else {
+                let index = self
+                    .column_styles
+                    .iter()
+                    .position(|&p| p == px)
+                    .unwrap_or_else(|| {
+                        self.column_styles.push(px);
+                        self.column_styles.len() - 1
+                    });
+                let _ = write!(xml, " table:style-name=\"co{}\"", index + 1);
             }
             push_repeated(xml, "columns", u32::from(last - first) + 1);
             xml.push_str("/>");
@@ -854,9 +853,6 @@ fn styles() -> String {
 /// significant digits and no trailing zeros, as Excel writes it
 /// (`1.69333333333333cm` for 64 px).
 fn centimetres(px: u16) -> String {
-    if px == 0 {
-        return "0cm".to_owned();
-    }
     let cm = f64::from(px) * 2.54 / 96.0;
     let scientific = format!("{cm:.14e}");
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
