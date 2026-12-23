@@ -34,19 +34,10 @@ last_modified_by Some("") → None
 10!B1 String("p\rq") → String("p q")
 14!A1 String(" a ") → String(" a")
 14!B1 String(" b ") → String(" b")
-18!A35 Error(Na) → Error(Other("#N/D"))
-18!A36 Error(Na) → Error(Other("#N/D"))
-18!A39 Error(Value) → Error(Other("#VALORE!"))
-18!A40 Error(Ref) → Error(Other("#NOME?"))
-18!A41 Error(Name) → Error(Other("#NOME?"))
-18!A43 Error(Na) → Error(Other("#N/D"))
-18!A44 Error(Spill) → Error(Other("#VALORE!"))
-18!A45 Error(Calc) → Error(Other("#VALORE!"))
+18!A40 Error(Ref) → Error(Name)
+18!A44 Error(Spill) → Error(Value)
+18!A45 Error(Calc) → Error(Value)
 18!A65 Number(0.08333333333333333) → Number(0.0833333333333333)
-18!A69 Error(Name) → Error(Other("#NOME?"))
-18!A70 Error(Name) → Error(Other("#NOME?"))
-19!A13 Error(Na) → Error(Other("#N/D"))
-19!A15 Error(Value) → Error(Other("#VALORE!"))
 [width]
 0!A:XFD - → 58
 1!A:XFD - → 58

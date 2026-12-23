@@ -1,0 +1,123 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/sheet-names.ods
+---
+[formula]
+0!C1 - → Some("=TRUE()")
+0!C2 - → Some("=FALSE()")
+0!C3 - → Some("=TRUE()")
+0!C4 - → Some("=FALSE()")
+0!C5 - → Some("=FALSE()")
+0!C6 - → Some("=FALSE()")
+0!C7 - → Some("=TRUE()")
+0!C8 - → Some("=TRUE()")
+0!C9 - → Some("=TRUE()")
+0!C10 - → Some("=TRUE()")
+0!C11 - → Some("=FALSE()")
+0!C12 - → Some("=FALSE()")
+0!C13 - → Some("=FALSE()")
+0!C14 - → Some("=FALSE()")
+0!C15 - → Some("=FALSE()")
+0!C16 - → Some("=FALSE()")
+0!C17 - → Some("=TRUE()")
+0!C18 - → Some("=TRUE()")
+0!C19 - → Some("=TRUE()")
+0!C20 - → Some("=FALSE()")
+0!C21 - → Some("=FALSE()")
+0!C22 - → Some("=FALSE()")
+0!C23 - → Some("=FALSE()")
+0!C24 - → Some("=FALSE()")
+0!C25 - → Some("=FALSE()")
+0!C26 - → Some("=TRUE()")
+0!C27 - → Some("=TRUE()")
+0!C28 - → Some("=TRUE()")
+0!C29 - → Some("=TRUE()")
+0!C30 - → Some("=FALSE()")
+0!C31 - → Some("=FALSE()")
+0!C32 - → Some("=TRUE()")
+0!C33 - → Some("=FALSE()")
+0!C34 - → Some("=TRUE()")
+0!C35 - → Some("=FALSE()")
+0!C36 - → Some("=FALSE()")
+0!C37 - → Some("=FALSE()")
+0!C38 - → Some("=FALSE()")
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[sheet]
+6 "4 FIN" Visible → "4 FIN_2" Visible
+8 "5 ʼN" Visible → "5 ʼN_2" Visible
+16 "11 I" Visible → "11 I_2" Visible
+18 "12 i" Visible → "12 i_2" Visible
+31 "20 ſ" Visible → "20 ſ_2" Visible
+33 "21 μ" Visible → "21 μ_2" Visible
+35 "22 Μ" Visible → "22 Μ_2" Visible
+37 "23 ϐ" Visible → "23 ϐ_2" Visible
+39 "24 ϑ" Visible → "24 ϑ_2" Visible
+55 "35 Ა" Visible → "35 Ა_2" Visible
+57 "36 ꭰ" Visible → "36 ꭰ_2" Visible
+59 "37 Ɡ" Visible → "37 Ɡ_2" Visible
+61 "38 𐐀" Visible → "38 𐐀_2" Visible
+[width]
+0!A:XFD - → 58
+1!A:XFD - → 58
+2!A:XFD - → 58
+3!A:XFD - → 58
+4!A:XFD - → 58
+5!A:XFD - → 58
+6!A:XFD - → 58
+7!A:XFD - → 58
+8!A:XFD - → 58
+9!A:XFD - → 58
+10!A:XFD - → 58
+11!A:XFD - → 58
+12!A:XFD - → 58
+13!A:XFD - → 58
+14!A:XFD - → 58
+15!A:XFD - → 58
+16!A:XFD - → 58
+17!A:XFD - → 58
+18!A:XFD - → 58
+19!A:XFD - → 58
+20!A:XFD - → 58
+21!A:XFD - → 58
+22!A:XFD - → 58
+23!A:XFD - → 58
+24!A:XFD - → 58
+25!A:XFD - → 58
+26!A:XFD - → 58
+27!A:XFD - → 58
+28!A:XFD - → 58
+29!A:XFD - → 58
+30!A:XFD - → 58
+31!A:XFD - → 58
+32!A:XFD - → 58
+33!A:XFD - → 58
+34!A:XFD - → 58
+35!A:XFD - → 58
+36!A:XFD - → 58
+37!A:XFD - → 58
+38!A:XFD - → 58
+39!A:XFD - → 58
+40!A:XFD - → 58
+41!A:XFD - → 58
+42!A:XFD - → 58
+43!A:XFD - → 58
+44!A:XFD - → 58
+45!A:XFD - → 58
+46!A:XFD - → 58
+47!A:XFD - → 58
+48!A:XFD - → 58
+49!A:XFD - → 58
+50!A:XFD - → 58
+51!A:XFD - → 58
+52!A:XFD - → 58
+53!A:XFD - → 58
+54!A:XFD - → 58
+55!A:XFD - → 58
+56!A:XFD - → 58
+57!A:XFD - → 58
+58!A:XFD - → 58
+59!A:XFD - → 58
+60!A:XFD - → 58
+61!A:XFD - → 58

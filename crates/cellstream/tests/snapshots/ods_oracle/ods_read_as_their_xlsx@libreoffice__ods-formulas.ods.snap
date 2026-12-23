@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/ods-formulas.ods
+---
+[formula]
+0!C17 Some("=data!Local") → Some("=data.Local")
+0!C26 Some("=TRUE") → Some("=TRUE()")
+0!C27 Some("=IF(TRUE,1,0)") → Some("=IF(TRUE(),1,0)")
+0!C30 Some("='Altro foglio'!#REF!") → Some("=#REF!")
+0!C50 Some("=LAMBDA(x,x+1)(1)") → None
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[value]
+0!F1 Number(3.0) → Error(Name)
+0!C12 Number(6.0) → Error(Name)
+0!C22 Error(Na) → Error(Other("Err:539"))
+0!C25 String("") → Empty
+0!C29 Error(Ref) → Error(Name)
+0!C31 Error(Ref) → Error(Name)
+0!C46 DateTime(DateTime { date: Date { year: 2026, month: 11, day: 29 }, hour: 15, minute: 6, second: 18, microsecond: 590000 }) → DateTime(DateTime { date: Date { year: 2026, month: 12, day: 23 }, hour: 9, minute: 59, second: 14, microsecond: 919750 })
+0!C50 Number(2.0) → Error(Other("Err:509"))
+[width]
+0!A:XFD - → 58
+1!A:XFD - → 58
+2!A:XFD - → 58
+3!A:XFD - → 58
+4!A:XFD - → 58

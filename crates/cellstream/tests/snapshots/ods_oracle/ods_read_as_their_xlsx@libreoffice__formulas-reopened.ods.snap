@@ -1,0 +1,12 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/formulas-reopened.ods
+---
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[width]
+0!A 64 → 61
+0!B:XFD - → 58
+1!A 64 → 61
+1!B:XFD - → 58

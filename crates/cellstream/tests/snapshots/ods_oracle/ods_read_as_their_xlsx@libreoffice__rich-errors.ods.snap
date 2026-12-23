@@ -9,15 +9,13 @@ input_file: crates/cellstream/tests/files/libreoffice/rich-errors.ods
 author Some("") → None
 last_modified_by Some("") → None
 [value]
-0!B2 Error(Spill) → Error(Other("#ESPANSIONE!"))
-0!H2 Number(2.0) → Error(Other("#NOME?"))
-0!H3 Number(3.0) → Error(Other("#NOME?"))
-0!J3 Number(1.0) → Error(Other("#NOME?"))
+0!H2 Number(2.0) → Error(Name)
+0!H3 Number(3.0) → Error(Name)
+0!J3 Number(1.0) → Error(Name)
 0!B4 Error(Calc) → Error(Other("Err:533"))
-0!H4 Number(4.0) → Error(Other("#NOME?"))
-0!J4 Number(2.0) → Error(Other("#NOME?"))
-0!B6 Error(Spill) → Error(Other("#VALORE!"))
-0!B7 Error(Calc) → Error(Other("#VALORE!"))
-0!B9 Error(Value) → Error(Other("#VALORE!"))
+0!H4 Number(4.0) → Error(Name)
+0!J4 Number(2.0) → Error(Name)
+0!B6 Error(Spill) → Error(Value)
+0!B7 Error(Calc) → Error(Value)
 [width]
 0!A:XFD - → 58
