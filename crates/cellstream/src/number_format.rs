@@ -73,6 +73,24 @@ pub(crate) fn for_writing(format: &str) -> Result<Option<u16>> {
         ));
     }
     validate(format)?;
+    // Only for xls and xlsx: Excel reads an ods with such a condition.
+    if let Some(number) = split_sections(format)
+        .into_iter()
+        .flatten()
+        .filter_map(|section| tokenize(section).ok())
+        .flatten()
+        .find_map(|token| match token {
+            Token::Condition { number, .. } if !excel_holds(&number) => Some(number),
+            _ => None,
+        })
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!(
+                "number format {format:?} has the condition number {number}, outside what Excel holds"
+            ),
+        ));
+    }
     Ok(LOCALE_INDEPENDENT_FORMATS
         .into_iter()
         .find(|&id| built_in_format(id) == format))
@@ -417,6 +435,30 @@ fn is_condition_number(text: &str) -> bool {
     };
     let exponent_ok = exponent.is_none_or(|e| e.strip_prefix(['+', '-']).is_some_and(digits));
     mantissa_ok && exponent_ok
+}
+
+/// Whether Excel opens a file with `number`, an `NFPartCondNum`, in a
+/// condition (Excel 16.0.20625): the decimal exponent of its first digit
+/// but zeros is in -309..=307, up to 308 for a zero, which has the one
+/// written.
+pub(crate) fn excel_holds(number: &str) -> bool {
+    let number = number.strip_prefix('-').unwrap_or(number);
+    let (mantissa, exponent) = number.split_once('E').unwrap_or((number, "0"));
+    let Ok(exponent) = exponent.parse::<isize>() else {
+        return false;
+    };
+    let integer = mantissa.find('.').unwrap_or(mantissa.len());
+    match mantissa
+        .chars()
+        .filter(|&c| c != '.')
+        .position(|c| c != '0')
+    {
+        Some(first) => {
+            let place = integer.cast_signed() - 1 - first.cast_signed();
+            (-309..=307).contains(&exponent.saturating_add(place))
+        }
+        None => (-309..=308).contains(&exponent),
+    }
 }
 
 /// Checks the order of the tokens of one section and says what it is.
@@ -765,6 +807,38 @@ mod tests {
     }
 
     // Spec §5.3.1: at most 127 UTF-16 units, then the grammar.
+    /// Excel 16.0.20625 refuses the whole xlsx, and drops the format of an
+    /// xls, if the number of a condition is not zero or in 1E-309 … 1E+308
+    /// (spec §5.3.1, #353).
+    #[test]
+    fn for_writing_refuses_condition_numbers_excel_cannot_hold() {
+        for (number, held) in [
+            ("9.99999999999999999E+307", true),
+            ("-9.99999999999999E+307", true),
+            ("1E+308", false),
+            ("-1E+308", false),
+            ("0.1E+309", false),
+            ("0.1E+308", true),
+            ("10E+307", false),
+            ("0.00000000000000000000001E+330", true),
+            ("1E-309", true),
+            ("10E-310", true),
+            ("1E-310", false),
+            ("0E+308", true),
+            ("0E+309", false),
+            ("0E-308", true),
+            ("0E-310", false),
+            ("1E+00000000000000000000001", true),
+            ("1E+999999999999999999999", false),
+        ] {
+            let result = for_writing(&format!("[<={number}]0;0"));
+            assert_eq!(result.is_ok(), held, "{number}");
+            if let Err(error) = result {
+                assert_eq!(error.kind(), ErrorKind::InvalidValue, "{number}");
+            }
+        }
+    }
+
     #[test]
     fn for_writing_checks_length_then_grammar() {
         let longest = format!("\"{}\"", "x".repeat(125));
