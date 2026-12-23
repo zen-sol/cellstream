@@ -565,9 +565,9 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
 
 /// Whether the substream at `position` is a dialog sheet: its `WsBool` has
 /// `fDialog` ([MS-XLS] 2.4.28, 2.4.351). Without a `WsBool` before
-/// `Dimensions` or a Cell, it is not; a substream whose BOF cannot be read,
-/// or is of another kind, is not a dialog sheet either: choosing it gives
-/// the error.
+/// `Dimensions`, a Cell, the EOF or a nested BOF, it is not; a substream
+/// whose BOF cannot be read, or is of another kind, is not a dialog sheet
+/// either: choosing it gives the error.
 ///
 /// # Errors
 ///
@@ -596,8 +596,9 @@ fn is_dialog<R: Read + Seek>(records: &mut Records<R>, position: u64) -> Result<
                 records.read(&mut flags)?;
                 return Ok(flags[0] & DIALOG != 0);
             }
-            // Spec §9.2 (user decision 8.17f): [MS-XLS] 2.1.7.20.5 puts
-            // Dimensions and the Cells after WsBool.
+            // Spec §9.2 (user decisions 8.17f and 10.3b): [MS-XLS]
+            // 2.1.7.20.5 puts Dimensions and the Cells after WsBool; an EOF
+            // or a nested BOF leaves the substream of the Sheet.
             Some(
                 kind::EOF
                 | kind::BOF
@@ -1339,6 +1340,25 @@ mod tests {
         let mut reader = Reader::open(source, ReadOptions::default()).unwrap();
         assert_eq!(reader.sheets().unwrap().len(), COPIES + 1);
         assert!(read.get() < size / 2, "{} of {size} bytes read", read.get());
+    }
+
+    // Spec §9.2 (user decision, #792 10.3b): the search for the `WsBool`
+    // stays in the substream of the Sheet, so its EOF and a nested BOF end
+    // it too.
+    #[test]
+    fn a_ws_bool_of_another_substream_is_not_the_sheets() {
+        let ws_bool = || (kind::WS_BOOL, vec![DIALOG, 0]);
+        let chart_bof = (kind::BOF, vec![0x00, 0x06, 0x20, 0x00]);
+        for (before, expected) in [
+            (vec![], SheetKind::DialogSheet),
+            (vec![(kind::EOF, vec![])], SheetKind::Worksheet),
+            (vec![chart_bof], SheetKind::Worksheet),
+        ] {
+            let mut sheet = before.clone();
+            sheet.push(ws_bool());
+            let mut reader = Reader::open(book(&[], &sheet), ReadOptions::default()).unwrap();
+            assert_eq!(reader.sheets().unwrap()[0].kind(), expected, "{before:?}");
+        }
     }
 
     // #757 24.3 (user decision): the records of the Workbook stream are

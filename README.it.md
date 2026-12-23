@@ -129,7 +129,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#233](https://github.com/zen-sol/cellstream/issues/233): gli spazi e gli a capo di una Formula salvata da Excel si scartano in lettura.
 - [#241](https://github.com/zen-sol/cellstream/issues/241): le funzioni dell'Analysis ToolPak salvate da un Excel non inglese tengono il nome tradotto (`DATA.MESE` per `EDATE`).
 - [#273](https://github.com/zen-sol/cellstream/issues/273): le Cell fuori ordine, scritte da programmi diversi da Excel, danno `Corrupt`.
-- [#709](https://github.com/zen-sol/cellstream/issues/709): la ricerca del `WsBool` di un dialog sheet si ferma anche a `EOF` e a un `BOF` annidato.
 
 ### ods
 
