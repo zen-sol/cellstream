@@ -1074,9 +1074,88 @@ fn formatted(format: &str) -> Style {
     style
 }
 
+// Spec §5.3.1 (D6, #792 10.5b): with `Approximate`, a Number Format ods
+// cannot hold loses its language or its colour, if they are all that is in
+// the way, or becomes `General`; a date keeps its type with the default
+// data style if the format was of that type, and is otherwise a `float`.
+// With `Strict` it is `InvalidValue`, and malformed it is with any.
+#[test]
+fn an_untranslatable_number_format_is_approximated_unless_strict() {
+    let day = Date::new(2024, 5, 17).unwrap();
+    let noon = DateTime::new(day, 12, 0, 0, 0).unwrap();
+    let time = Duration::from_micros(3_600_000_000);
+    // The format, the Value, then the format and the Value read back.
+    let cases: [(&str, Value<'_>, &str, Value<'_>); 11] = [
+        ("mmmmm", day.into(), "m/d/yyyy", day.into()),
+        ("mmmmm", noon.into(), "m/d/yyyy h:mm", noon.into()),
+        ("h:mm A/P", time.into(), "[h]:mm:ss", time.into()),
+        ("h:mm A/P", day.into(), "General", Value::Number(45429.0)),
+        ("0 AM/PM", day.into(), "General", Value::Number(45429.0)),
+        ("mmmmm", Value::Number(2.0), "General", Value::Number(2.0)),
+        ("[$-F800]yyyy-mm-dd", day.into(), "yyyy-mm-dd", day.into()),
+        (
+            "[$-x-sysdate]yyyy-mm-dd",
+            day.into(),
+            "yyyy-mm-dd",
+            day.into(),
+        ),
+        (
+            "[$€-1FFF] 0",
+            Value::Number(2.0),
+            "[$€] 0",
+            Value::Number(2.0),
+        ),
+        (
+            "[Color10]0.00",
+            Value::Number(2.0),
+            "0.00",
+            Value::Number(2.0),
+        ),
+        (
+            "[Color10]0;[<0]-0",
+            Value::Number(2.0),
+            "General",
+            Value::Number(2.0),
+        ),
+    ];
+    let options = WriteOptions::default().style_fidelity(StyleFidelity::Strict);
+    let mut strict = ods::Writer::create(Vec::new(), options).unwrap();
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    for ((format, value, ..), at) in cases.iter().zip(0..) {
+        assert_eq!(
+            strict.add_style(formatted(format)).unwrap_err().kind(),
+            ErrorKind::InvalidValue,
+            "{format}"
+        );
+        let id = writer.add_style(formatted(format)).unwrap();
+        let cell = CellInput::new(value.clone()).with_style(id);
+        writer.add_row(at, [(0, cell)], None).unwrap();
+    }
+    // `[DBNum1]` is outside the grammar of every File Format.
+    for format in ["0;0;0;0;0", "\"open", "[DBNum1]0"] {
+        assert_eq!(
+            writer.add_style(formatted(format)).unwrap_err().kind(),
+            ErrorKind::InvalidValue,
+            "{format}"
+        );
+    }
+    let file = writer.finish().unwrap();
+    let formats: Vec<_> = read_styles(file.clone())
+        .into_iter()
+        .map(|(_, _, style)| style.number_format.unwrap_or_else(|| "General".into()))
+        .collect();
+    assert_eq!(formats, cases.each_ref().map(|case| case.2));
+    let expected: Vec<_> = cases
+        .into_iter()
+        .zip(0..)
+        .map(|((_, _, _, read), at)| row(at, [(0, read)]))
+        .collect();
+    assert_eq!(read_rows(file), expected);
+}
+
 // Spec §5.3.1: the Number Format of a Style is a data style of its own,
-// read back in the canonical form; one ods cannot hold is `InvalidValue`
-// in `add_style` with any Style Fidelity.
+// read back in the canonical form.
 #[test]
 fn number_formats_read_back() {
     let mut writer = writer();
@@ -1092,10 +1171,6 @@ fn number_formats_read_back() {
         .iter()
         .map(|style| writer.add_style(style.clone()).unwrap())
         .collect();
-    assert_eq!(
-        writer.add_style(formatted("[DBNum1]0")).unwrap_err().kind(),
-        ErrorKind::InvalidValue
-    );
     writer.start_sheet("S", &[]).unwrap();
     writer
         .add_row(
