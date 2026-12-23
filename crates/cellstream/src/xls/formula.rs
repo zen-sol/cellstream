@@ -315,6 +315,52 @@ mod tests {
     pub(in crate::xls::formula) const DUMP: &str =
         include_str!("../../tests/files/excel/formula-probes-dump.txt");
 
+    /// A Formula of formula-spaces.xls, from the dump make-fixtures.ps1
+    /// writes: the text typed in its Cell, the one Excel shows and the hex
+    /// of the `rgce` it wrote.
+    pub(in crate::xls::formula) struct SpacesProbe {
+        pub address: &'static str,
+        pub id: &'static str,
+        pub typed: String,
+        pub shown: String,
+        pub rgce: &'static str,
+    }
+
+    /// The Formulas of formula-spaces-dump.txt.
+    pub(in crate::xls::formula) fn spaces_dump() -> Vec<SpacesProbe> {
+        let dump = include_str!("../../tests/files/excel/formula-spaces-dump.txt");
+        // A JSON string whose only escapes are line breaks and quotes; a
+        // line break is the CR LF of the Canonical Formula Syntax.
+        let text = |json: &str| {
+            let text = json.strip_suffix('"').unwrap();
+            text.replace("\\n", "\r\n").replace("\\\"", "\"")
+        };
+        let mut probes: Vec<SpacesProbe> = Vec::new();
+        for line in dump.lines() {
+            if !line.starts_with(' ') {
+                let (address, id) = line.split_once(' ').unwrap_or((line, ""));
+                probes.push(SpacesProbe {
+                    address,
+                    id,
+                    typed: String::new(),
+                    shown: String::new(),
+                    rgce: "",
+                });
+            } else if let Some(probe) = probes.last_mut() {
+                if let Some(json) = line.strip_prefix("  typed  \"") {
+                    probe.typed = text(json);
+                } else if let Some(json) = line.strip_prefix("  shown  \"") {
+                    probe.shown = text(json);
+                } else if let Some(hex) = line.strip_prefix("  rgce   ") {
+                    probe.rgce = hex;
+                }
+            }
+        }
+        // The defined names have no text.
+        probes.retain(|probe| !probe.typed.is_empty());
+        probes
+    }
+
     /// The bytes of the line of the dump that starts with `name`, its
     /// second field.
     pub(in crate::xls::formula) fn dumped(name: &str) -> Vec<u8> {

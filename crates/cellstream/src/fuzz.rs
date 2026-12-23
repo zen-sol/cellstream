@@ -5,14 +5,14 @@
 use std::io::{self, Cursor, Read, Seek};
 
 use crate::cfb::{CompoundFile, StreamReader};
-use crate::formula::{emit, from_ods, from_xlsx, parse};
+use crate::formula::{MAX_FORMULA_UNITS, emit, from_ods, from_xlsx, parse};
 use crate::memory::MemoryBudget;
 use crate::row::Shift;
 use crate::xls::container::STREAM_NAMES;
-use crate::{Error, ErrorKind, Format, ReadOptions, Reader, Result};
+use crate::{Error, Format, ReadOptions, Reader, Result};
 
 /// The streams the Readers look for besides the Workbook stream of xls
-/// ([`STREAM_NAMES`]): the SummaryInformation and the one of an encrypted
+/// ([`STREAM_NAMES`]): the `SummaryInformation` and the one of an encrypted
 /// xlsx.
 const OTHER_STREAMS: [&str; 2] = ["\u{5}SummaryInformation", "EncryptionInfo"];
 
@@ -66,26 +66,25 @@ pub fn open<R: Read + Seek>(source: R, format: Format, options: ReadOptions) -> 
 ///
 /// If a Formula that parses does not parse back to itself from its
 /// canonical text or from its xlsx text read back by [`from_xlsx`]:
-/// `parse(emit(ast)) == ast` (spec §12). A text grown past the 8,192
-/// characters, which no Writer writes, does not have to (#807).
+/// `parse(emit(ast)) == ast` (spec §12). A text emitted past the 8,192
+/// UTF-16 units, which no Writer writes, does not have to (#807).
 pub fn formula(text: &str, budget: usize) -> Result<()> {
     if let Ok(formula) = parse(text) {
         let canonical = emit::canonical(&formula);
-        let reparsed = parse(&canonical);
-        if !too_long(&reparsed) {
+        // Without its `=`.
+        if !too_long(&canonical[1..]) {
             assert_eq!(
-                reparsed.ok().as_ref(),
+                parse(&canonical).ok().as_ref(),
                 Some(&formula),
                 "{text:?} -> {canonical:?}"
             );
         }
         // Read as a Reader reads `<f>` (spec §5.2), prefixes taken off.
         let xlsx = emit::xlsx(&formula);
-        let read = from_xlsx(&xlsx, Shift::default());
-        let reparsed = read.as_deref().map(parse);
-        if !reparsed.as_ref().is_some_and(too_long) {
+        if !too_long(&xlsx) {
+            let read = from_xlsx(&xlsx, Shift::default());
             assert_eq!(
-                reparsed.and_then(Result::ok).as_ref(),
+                read.as_deref().and_then(|read| parse(read).ok()).as_ref(),
                 Some(&formula),
                 "{text:?} -> {xlsx:?} -> {read:?}"
             );
@@ -104,8 +103,8 @@ pub fn formula(text: &str, budget: usize) -> Result<()> {
     Ok(())
 }
 
-fn too_long<T>(parsed: &Result<T>) -> bool {
-    matches!(parsed, Err(error) if error.kind() == ErrorKind::LimitExceeded)
+fn too_long(body: &str) -> bool {
+    body.encode_utf16().count() > MAX_FORMULA_UNITS
 }
 
 /// Decodes `data`, an [MS-XLS] 2.5.198.4 `CellParsedFormula` (`cce`, then

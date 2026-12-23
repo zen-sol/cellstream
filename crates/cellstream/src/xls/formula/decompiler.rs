@@ -1194,31 +1194,23 @@ mod tests {
     // the Formula reads without its spaces.
     #[test]
     fn spaces_beyond_the_longest_formula_are_left_out() {
-        // 32 times 255 spaces and `1+`, then `count` spaces and a last `1`.
-        let formula = |count: u8| {
+        // `full` ones after 255 spaces each, added up, then `+1` after
+        // `count` spaces.
+        let formula = |full: usize, count: u8| {
             let spaced = |count: u8| tokens(&[&[0x19, 0x40, 0, count], &int(1)]);
             let mut rgce = spaced(255);
-            for _ in 0..31 {
+            for _ in 1..full {
                 rgce.extend(tokens(&[&spaced(255), &[0x03]]));
             }
             rgce.extend(tokens(&[&spaced(count), &[0x03]]));
             decompile(&rgce).unwrap()
         };
         // 32 × 255 spaces, 33 ones and 32 `+` are 8,225 characters.
-        let plain = format!("=1{}", "+1".repeat(32));
-        assert_eq!(formula(0), plain);
-        // 31 × 255 + 222 spaces would be exactly 8,192.
-        let at_limit = |count: u8| {
-            let mut rgce = tokens(&[&[0x19, 0x40, 0, 255], &int(1)]);
-            for _ in 0..30 {
-                rgce.extend(tokens(&[&[0x19, 0x40, 0, 255], &int(1), &[0x03]]));
-            }
-            rgce.extend(tokens(&[&[0x19, 0x40, 0, count], &int(1), &[0x03]]));
-            decompile(&rgce).unwrap()
-        };
-        // 31 × 255 spaces, 32 ones and 31 `+` are 7,968 characters.
-        assert_eq!(at_limit(224).len(), 8_193);
-        assert_eq!(at_limit(225), format!("=1{}", "+1".repeat(31)));
+        assert_eq!(formula(32, 0), format!("=1{}", "+1".repeat(32)));
+        // 31 × 255 spaces, 32 ones and 31 `+` are 7,968 characters: 224
+        // more spaces would make exactly 8,192, plus the `=`.
+        assert_eq!(formula(31, 224).len(), 8_193);
+        assert_eq!(formula(31, 225), format!("=1{}", "+1".repeat(31)));
     }
 
     // Spec §5.2: the 64 levels of nesting of the parser hold for the
@@ -2199,20 +2191,10 @@ mod tests {
     // Syntax.
     #[test]
     fn spaces_read_as_excel_shows_them() {
-        let dump = std::io::read_to_string(crate::reader::fixture("formula-spaces-dump.txt"));
-        let mut shown = std::collections::HashMap::new();
-        let mut at = ("", "");
-        for line in dump.as_deref().unwrap().lines() {
-            if let Some(text) = line.strip_prefix("  shown  \"") {
-                let text = text.strip_suffix('"').unwrap();
-                shown.insert(
-                    at.0,
-                    (at.1, text.replace("\\n", "\r\n").replace("\\\"", "\"")),
-                );
-            } else if !line.starts_with(' ') {
-                at = line.split_once(' ').unwrap_or((line, ""));
-            }
-        }
+        let shown: std::collections::HashMap<_, _> = crate::xls::formula::tests::spaces_dump()
+            .into_iter()
+            .map(|probe| (probe.address, (probe.id, probe.shown)))
+            .collect();
         let source = crate::reader::fixture("formula-spaces.xls");
         let mut reader = crate::xls::Reader::open(source, crate::ReadOptions::default()).unwrap();
         let mut checked = 0;
