@@ -1,0 +1,1048 @@
+﻿{
+    "generatedAt":  "2026-12-23T09:09:43Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+                  "formula-spaces: Excel refused binary-split-operator",
+                  "formula-spaces: Excel refused call-name-paren",
+                  "formula-spaces: Excel refused sheet-before-bang",
+                  "formula-spaces: Excel refused array-minus",
+                  "formula-spaces: Excel refused crlf",
+                  "formula-spaces: Excel refused cr",
+                  "formula-spaces: Excel refused tab",
+                  "formula-spaces: Excel refused no-break-space"
+              ],
+    "formulaSpaces":  {
+                          "nameEntered":  "=  data!$A$1   +    1",
+                          "nameReopened":  "=  data!$A$1   +    1",
+                          "cells":  {
+                                        "probes!C1":  {
+                                                          "id":  "none",
+                                                          "typed":  "=J1+J2",
+                                                          "entered":  "=J1+J2",
+                                                          "reopened":  "=J1+J2"
+                                                      },
+                                        "probes!C2":  {
+                                                          "id":  "start",
+                                                          "typed":  "=  J1",
+                                                          "entered":  "=  J1",
+                                                          "reopened":  "=  J1"
+                                                      },
+                                        "probes!C3":  {
+                                                          "id":  "start-lf",
+                                                          "typed":  "=\nJ1",
+                                                          "entered":  "=\nJ1",
+                                                          "reopened":  "=\nJ1"
+                                                      },
+                                        "probes!C4":  {
+                                                          "id":  "start-function",
+                                                          "typed":  "=  SUM(J1:J2)",
+                                                          "entered":  "=  SUM(J1:J2)",
+                                                          "reopened":  "=  SUM(J1:J2)"
+                                                      },
+                                        "probes!C5":  {
+                                                          "id":  "start-paren",
+                                                          "typed":  "=  (J1)",
+                                                          "entered":  "=  (J1)",
+                                                          "reopened":  "=  (J1)"
+                                                      },
+                                        "probes!C6":  {
+                                                          "id":  "start-constant",
+                                                          "typed":  "=  5",
+                                                          "entered":  "=  5",
+                                                          "reopened":  "=  5"
+                                                      },
+                                        "probes!C7":  {
+                                                          "id":  "end",
+                                                          "typed":  "=J1  ",
+                                                          "entered":  "=J1",
+                                                          "reopened":  "=J1"
+                                                      },
+                                        "probes!C8":  {
+                                                          "id":  "end-lf",
+                                                          "typed":  "=J1\n",
+                                                          "entered":  "=J1",
+                                                          "reopened":  "=J1"
+                                                      },
+                                        "probes!C9":  {
+                                                          "id":  "end-function",
+                                                          "typed":  "=SUM(J1:J2)  ",
+                                                          "entered":  "=SUM(J1:J2)",
+                                                          "reopened":  "=SUM(J1:J2)"
+                                                      },
+                                        "probes!C10":  {
+                                                           "id":  "end-paren",
+                                                           "typed":  "=(J1)  ",
+                                                           "entered":  "=(J1)",
+                                                           "reopened":  "=(J1)"
+                                                       },
+                                        "probes!C11":  {
+                                                           "id":  "before-equals",
+                                                           "typed":  "  =J1",
+                                                           "entered":  "  =J1",
+                                                           "reopened":  "  =J1"
+                                                       },
+                                        "probes!C12":  {
+                                                           "id":  "binary-before",
+                                                           "typed":  "=J1  +J2",
+                                                           "entered":  "=J1  +J2",
+                                                           "reopened":  "=J1  +J2"
+                                                       },
+                                        "probes!C13":  {
+                                                           "id":  "binary-after",
+                                                           "typed":  "=J1+  J2",
+                                                           "entered":  "=J1+  J2",
+                                                           "reopened":  "=J1+  J2"
+                                                       },
+                                        "probes!C14":  {
+                                                           "id":  "binary-both",
+                                                           "typed":  "=J1  +   J2",
+                                                           "entered":  "=J1  +   J2",
+                                                           "reopened":  "=J1  +   J2"
+                                                       },
+                                        "probes!C15":  {
+                                                           "id":  "binary-lf-before",
+                                                           "typed":  "=J1\n+J2",
+                                                           "entered":  "=J1\n+J2",
+                                                           "reopened":  "=J1\n+J2"
+                                                       },
+                                        "probes!C16":  {
+                                                           "id":  "binary-lf-after",
+                                                           "typed":  "=J1+\nJ2",
+                                                           "entered":  "=J1+\nJ2",
+                                                           "reopened":  "=J1+\nJ2"
+                                                       },
+                                        "probes!C17":  {
+                                                           "id":  "binary-start-both",
+                                                           "typed":  "=  J1   +    J2     ",
+                                                           "entered":  "=  J1   +    J2",
+                                                           "reopened":  "=  J1   +    J2"
+                                                       },
+                                        "probes!C18":  {
+                                                           "id":  "binary-chain",
+                                                           "typed":  "=  J1   +    J2     *      J3",
+                                                           "entered":  "=  J1   +    J2     *      J3",
+                                                           "reopened":  "=  J1   +    J2     *      J3"
+                                                       },
+                                        "probes!C19":  {
+                                                           "id":  "binary-chain-left",
+                                                           "typed":  "=  J1   *    J2     +      J3",
+                                                           "entered":  "=  J1   *    J2     +      J3",
+                                                           "reopened":  "=  J1   *    J2     +      J3"
+                                                       },
+                                        "probes!C20":  {
+                                                           "id":  "binary-paren",
+                                                           "typed":  "=  (   J1    +     J2      )       *        J3",
+                                                           "entered":  "=  (   J1    +     J2      )       *        J3",
+                                                           "reopened":  "=  (   J1    +     J2      )       *        J3"
+                                                       },
+                                        "probes!C21":  {
+                                                           "id":  "binary-power",
+                                                           "typed":  "=J1  ^   J2",
+                                                           "entered":  "=J1  ^   J2",
+                                                           "reopened":  "=J1  ^   J2"
+                                                       },
+                                        "probes!C22":  {
+                                                           "id":  "binary-concat",
+                                                           "typed":  "=J1  \u0026   J2",
+                                                           "entered":  "=J1  \u0026   J2",
+                                                           "reopened":  "=J1  \u0026   J2"
+                                                       },
+                                        "probes!C23":  {
+                                                           "id":  "binary-less-equal",
+                                                           "typed":  "=J1  \u003c=   J2",
+                                                           "entered":  "=J1  \u003c=   J2",
+                                                           "reopened":  "=J1  \u003c=   J2"
+                                                       },
+                                        "probes!C24":  {
+                                                           "id":  "binary-not-equal",
+                                                           "typed":  "=J1  \u003c\u003e   J2",
+                                                           "entered":  "=J1  \u003c\u003e   J2",
+                                                           "reopened":  "=J1  \u003c\u003e   J2"
+                                                       },
+                                        "probes!C25":  {
+                                                           "id":  "binary-split-operator",
+                                                           "typed":  "=J1\u003c  =J2",
+                                                           "entered":  "",
+                                                           "reopened":  "",
+                                                           "refused":  "Eccezione da HRESULT: 0x800A03EC"
+                                                       },
+                                        "probes!C26":  {
+                                                           "id":  "minus-before",
+                                                           "typed":  "=  -J1",
+                                                           "entered":  "=  -J1",
+                                                           "reopened":  "=  -J1"
+                                                       },
+                                        "probes!C27":  {
+                                                           "id":  "minus-after",
+                                                           "typed":  "=-  J1",
+                                                           "entered":  "=-  J1",
+                                                           "reopened":  "=-  J1"
+                                                       },
+                                        "probes!C28":  {
+                                                           "id":  "minus-both",
+                                                           "typed":  "=  -   J1",
+                                                           "entered":  "=  -   J1",
+                                                           "reopened":  "=  -   J1"
+                                                       },
+                                        "probes!C29":  {
+                                                           "id":  "minus-lf-after",
+                                                           "typed":  "=-\nJ1",
+                                                           "entered":  "=-\nJ1",
+                                                           "reopened":  "=-\nJ1"
+                                                       },
+                                        "probes!C30":  {
+                                                           "id":  "minus-minus",
+                                                           "typed":  "=  -   -    J1",
+                                                           "entered":  "=  -   -    J1",
+                                                           "reopened":  "=  -   -    J1"
+                                                       },
+                                        "probes!C31":  {
+                                                           "id":  "minus-paren",
+                                                           "typed":  "=  -   (    J1     )",
+                                                           "entered":  "=  -   (    J1     )",
+                                                           "reopened":  "=  -   (    J1     )"
+                                                       },
+                                        "probes!C32":  {
+                                                           "id":  "plus-both",
+                                                           "typed":  "=  +   J1",
+                                                           "entered":  "=  +   J1",
+                                                           "reopened":  "=  +   J1"
+                                                       },
+                                        "probes!C33":  {
+                                                           "id":  "minus-in-binary",
+                                                           "typed":  "=J1  +   -    J2",
+                                                           "entered":  "=J1  +   -    J2",
+                                                           "reopened":  "=J1  +   -    J2"
+                                                       },
+                                        "probes!C34":  {
+                                                           "id":  "percent-before",
+                                                           "typed":  "=J1  %",
+                                                           "entered":  "=J1  %",
+                                                           "reopened":  "=J1  %"
+                                                       },
+                                        "probes!C35":  {
+                                                           "id":  "percent-after",
+                                                           "typed":  "=J1%  +J2",
+                                                           "entered":  "=J1%  +J2",
+                                                           "reopened":  "=J1%  +J2"
+                                                       },
+                                        "probes!C36":  {
+                                                           "id":  "percent-both",
+                                                           "typed":  "=  J1   %    %     +      J2",
+                                                           "entered":  "=  J1   %    %     +      J2",
+                                                           "reopened":  "=  J1   %    %     +      J2"
+                                                       },
+                                        "probes!C37":  {
+                                                           "id":  "paren-open-inside",
+                                                           "typed":  "=(  J1)",
+                                                           "entered":  "=(  J1)",
+                                                           "reopened":  "=(  J1)"
+                                                       },
+                                        "probes!C38":  {
+                                                           "id":  "paren-close-inside",
+                                                           "typed":  "=(J1  )",
+                                                           "entered":  "=(J1  )",
+                                                           "reopened":  "=(J1  )"
+                                                       },
+                                        "probes!C39":  {
+                                                           "id":  "paren-close-after",
+                                                           "typed":  "=(J1)  +J2",
+                                                           "entered":  "=(J1)  +J2",
+                                                           "reopened":  "=(J1)  +J2"
+                                                       },
+                                        "probes!C40":  {
+                                                           "id":  "paren-all",
+                                                           "typed":  "=  (   J1    )     ",
+                                                           "entered":  "=  (   J1    )",
+                                                           "reopened":  "=  (   J1    )"
+                                                       },
+                                        "probes!C41":  {
+                                                           "id":  "paren-lf",
+                                                           "typed":  "=\n(\n\nJ1\n\n\n)",
+                                                           "entered":  "=\n(\n\nJ1\n\n\n)",
+                                                           "reopened":  "=\n(\n\nJ1\n\n\n)"
+                                                       },
+                                        "probes!C42":  {
+                                                           "id":  "paren-nested",
+                                                           "typed":  "=  (   (    J1     )      )",
+                                                           "entered":  "=  (   (    J1     )      )",
+                                                           "reopened":  "=  (   (    J1     )      )"
+                                                       },
+                                        "probes!C43":  {
+                                                           "id":  "paren-operand",
+                                                           "typed":  "=J1+  (   J2    )",
+                                                           "entered":  "=J1+  (   J2    )",
+                                                           "reopened":  "=J1+  (   J2    )"
+                                                       },
+                                        "probes!C44":  {
+                                                           "id":  "paren-of-function",
+                                                           "typed":  "=  (   SUM(    J1     )      )",
+                                                           "entered":  "=  (   SUM(    J1     )      )",
+                                                           "reopened":  "=  (   SUM(    J1     )      )"
+                                                       },
+                                        "probes!C45":  {
+                                                           "id":  "call-name-paren",
+                                                           "typed":  "=SUM  (J1,J2)",
+                                                           "entered":  "",
+                                                           "reopened":  "",
+                                                           "refused":  "Eccezione da HRESULT: 0x800A03EC"
+                                                       },
+                                        "probes!C46":  {
+                                                           "id":  "call-open",
+                                                           "typed":  "=SUM(  J1,J2)",
+                                                           "entered":  "=SUM(  J1,J2)",
+                                                           "reopened":  "=SUM(  J1,J2)"
+                                                       },
+                                        "probes!C47":  {
+                                                           "id":  "call-comma-before",
+                                                           "typed":  "=SUM(J1  ,J2)",
+                                                           "entered":  "=SUM(J1,J2)",
+                                                           "reopened":  "=SUM(J1,J2)"
+                                                       },
+                                        "probes!C48":  {
+                                                           "id":  "call-comma-after",
+                                                           "typed":  "=SUM(J1,  J2)",
+                                                           "entered":  "=SUM(J1,  J2)",
+                                                           "reopened":  "=SUM(J1,  J2)"
+                                                       },
+                                        "probes!C49":  {
+                                                           "id":  "call-close",
+                                                           "typed":  "=SUM(J1,J2  )",
+                                                           "entered":  "=SUM(J1,J2  )",
+                                                           "reopened":  "=SUM(J1,J2  )"
+                                                       },
+                                        "probes!C50":  {
+                                                           "id":  "call-all",
+                                                           "typed":  "=  SUM(   J1    ,     J2      )       ",
+                                                           "entered":  "=  SUM(   J1,     J2      )",
+                                                           "reopened":  "=  SUM(   J1,     J2      )"
+                                                       },
+                                        "probes!C51":  {
+                                                           "id":  "call-lf-open",
+                                                           "typed":  "=SUM(\nJ1,J2)",
+                                                           "entered":  "=SUM(\nJ1,J2)",
+                                                           "reopened":  "=SUM(\nJ1,J2)"
+                                                       },
+                                        "probes!C52":  {
+                                                           "id":  "call-lf-comma-before",
+                                                           "typed":  "=SUM(J1\n,J2)",
+                                                           "entered":  "=SUM(J1,J2)",
+                                                           "reopened":  "=SUM(J1,J2)"
+                                                       },
+                                        "probes!C53":  {
+                                                           "id":  "call-lf-comma-after",
+                                                           "typed":  "=SUM(J1,\nJ2)",
+                                                           "entered":  "=SUM(J1,\nJ2)",
+                                                           "reopened":  "=SUM(J1,\nJ2)"
+                                                       },
+                                        "probes!C54":  {
+                                                           "id":  "call-lf-close",
+                                                           "typed":  "=SUM(J1,J2\n)",
+                                                           "entered":  "=SUM(J1,J2\n)",
+                                                           "reopened":  "=SUM(J1,J2\n)"
+                                                       },
+                                        "probes!C55":  {
+                                                           "id":  "call-lf-all",
+                                                           "typed":  "=\nSUM(\n\nJ1\n\n\n,\n\n\n\nJ2\n\n\n\n\n)",
+                                                           "entered":  "=\nSUM(\n\nJ1,\n\n\n\nJ2\n\n\n\n\n)",
+                                                           "reopened":  "=\nSUM(\n\nJ1,\n\n\n\nJ2\n\n\n\n\n)"
+                                                       },
+                                        "probes!C56":  {
+                                                           "id":  "call-one-argument",
+                                                           "typed":  "=  SUM(   J1    )",
+                                                           "entered":  "=  SUM(   J1    )",
+                                                           "reopened":  "=  SUM(   J1    )"
+                                                       },
+                                        "probes!C57":  {
+                                                           "id":  "call-fixed",
+                                                           "typed":  "=  ABS(   J1    )",
+                                                           "entered":  "=  ABS(   J1    )",
+                                                           "reopened":  "=  ABS(   J1    )"
+                                                       },
+                                        "probes!C58":  {
+                                                           "id":  "call-fixed-two",
+                                                           "typed":  "=  ROUND(   J1    ,     0      )",
+                                                           "entered":  "=  ROUND(   J1,     0      )",
+                                                           "reopened":  "=  ROUND(   J1,     0      )"
+                                                       },
+                                        "probes!C59":  {
+                                                           "id":  "call-no-argument",
+                                                           "typed":  "=PI(  )",
+                                                           "entered":  "=PI(  )",
+                                                           "reopened":  "=PI(  )"
+                                                       },
+                                        "probes!C60":  {
+                                                           "id":  "call-no-argument-lf",
+                                                           "typed":  "=PI(\n)",
+                                                           "entered":  "=PI(\n)",
+                                                           "reopened":  "=PI(\n)"
+                                                       },
+                                        "probes!C61":  {
+                                                           "id":  "call-no-argument-all",
+                                                           "typed":  "=  PI(   )    +     1",
+                                                           "entered":  "=  PI(   )    +     1",
+                                                           "reopened":  "=  PI(   )    +     1"
+                                                       },
+                                        "probes!C62":  {
+                                                           "id":  "call-nested",
+                                                           "typed":  "=  SUM(   ABS(    J1     )      ,       J2        )",
+                                                           "entered":  "=  SUM(   ABS(    J1     ),       J2        )",
+                                                           "reopened":  "=  SUM(   ABS(    J1     ),       J2        )"
+                                                       },
+                                        "probes!C63":  {
+                                                           "id":  "call-expression",
+                                                           "typed":  "=SUM(  J1   +    J2     )",
+                                                           "entered":  "=SUM(  J1   +    J2     )",
+                                                           "reopened":  "=SUM(  J1   +    J2     )"
+                                                       },
+                                        "probes!C64":  {
+                                                           "id":  "call-paren-argument",
+                                                           "typed":  "=SUM(  (   J1    )     )",
+                                                           "entered":  "=SUM(  (   J1    )     )",
+                                                           "reopened":  "=SUM(  (   J1    )     )"
+                                                       },
+                                        "probes!C65":  {
+                                                           "id":  "call-binary-after",
+                                                           "typed":  "=SUM(J1)  +   J2",
+                                                           "entered":  "=SUM(J1)  +   J2",
+                                                           "reopened":  "=SUM(J1)  +   J2"
+                                                       },
+                                        "probes!C66":  {
+                                                           "id":  "if",
+                                                           "typed":  "=  IF(   J1    ,     J2      ,       J3        )",
+                                                           "entered":  "=  IF(   J1,     J2,       J3        )",
+                                                           "reopened":  "=  IF(   J1,     J2,       J3        )"
+                                                       },
+                                        "probes!C67":  {
+                                                           "id":  "if-lf",
+                                                           "typed":  "=IF(J1,\nJ2,\nJ3\n)",
+                                                           "entered":  "=IF(J1,\nJ2,\nJ3\n)",
+                                                           "reopened":  "=IF(J1,\nJ2,\nJ3\n)"
+                                                       },
+                                        "probes!C68":  {
+                                                           "id":  "if-two",
+                                                           "typed":  "=IF(  J1   ,    J2     )",
+                                                           "entered":  "=IF(  J1,    J2     )",
+                                                           "reopened":  "=IF(  J1,    J2     )"
+                                                       },
+                                        "probes!C69":  {
+                                                           "id":  "choose",
+                                                           "typed":  "=  CHOOSE(   1    ,     J2      ,       J3        )",
+                                                           "entered":  "=  CHOOSE(   1,     J2,       J3        )",
+                                                           "reopened":  "=  CHOOSE(   1,     J2,       J3        )"
+                                                       },
+                                        "probes!C70":  {
+                                                           "id":  "volatile-start",
+                                                           "typed":  "=  NOW()",
+                                                           "entered":  "=  NOW()",
+                                                           "reopened":  "=  NOW()"
+                                                       },
+                                        "probes!C71":  {
+                                                           "id":  "volatile-start-lf",
+                                                           "typed":  "=\nNOW()",
+                                                           "entered":  "=\nNOW()",
+                                                           "reopened":  "=\nNOW()"
+                                                       },
+                                        "probes!C72":  {
+                                                           "id":  "volatile-close",
+                                                           "typed":  "=NOW(  )",
+                                                           "entered":  "=NOW(  )",
+                                                           "reopened":  "=NOW(  )"
+                                                       },
+                                        "probes!C73":  {
+                                                           "id":  "volatile-argument",
+                                                           "typed":  "=  OFFSET(   J1    ,     0      ,       0        )",
+                                                           "entered":  "=  OFFSET(   J1,     0,       0        )",
+                                                           "reopened":  "=  OFFSET(   J1,     0,       0        )"
+                                                       },
+                                        "probes!C74":  {
+                                                           "id":  "future-function",
+                                                           "typed":  "=  IFERROR(   J1    ,     J2      )",
+                                                           "entered":  "=  IFERROR(   J1,     J2      )",
+                                                           "reopened":  "=  IFERROR(   J1,     J2      )"
+                                                       },
+                                        "probes!C75":  {
+                                                           "id":  "unknown-function",
+                                                           "typed":  "=  NOSUCH(   J1    ,     J2      )",
+                                                           "entered":  "=  NOSUCH(   J1,     J2      )",
+                                                           "reopened":  "=  NOSUCH(   J1,     J2      )"
+                                                       },
+                                        "probes!C76":  {
+                                                           "id":  "missing-first",
+                                                           "typed":  "=SUM(  ,J1)",
+                                                           "entered":  "=SUM(  ,J1)",
+                                                           "reopened":  "=SUM(  ,J1)"
+                                                       },
+                                        "probes!C77":  {
+                                                           "id":  "missing-middle",
+                                                           "typed":  "=IF(J1,  ,J2)",
+                                                           "entered":  "=IF(J1,  ,J2)",
+                                                           "reopened":  "=IF(J1,  ,J2)"
+                                                       },
+                                        "probes!C78":  {
+                                                           "id":  "missing-last",
+                                                           "typed":  "=IF(J1,J2,  )",
+                                                           "entered":  "=IF(J1,J2,  )",
+                                                           "reopened":  "=IF(J1,J2,  )"
+                                                       },
+                                        "probes!C79":  {
+                                                           "id":  "missing-all",
+                                                           "typed":  "=SUM(  ,   )",
+                                                           "entered":  "=SUM(  ,   )",
+                                                           "reopened":  "=SUM(  ,   )"
+                                                       },
+                                        "probes!C80":  {
+                                                           "id":  "missing-around",
+                                                           "typed":  "=IF(  J1   ,    ,     )",
+                                                           "entered":  "=IF(  J1,    ,     )",
+                                                           "reopened":  "=IF(  J1,    ,     )"
+                                                       },
+                                        "probes!C81":  {
+                                                           "id":  "missing-lf",
+                                                           "typed":  "=IF(J1,\n,J2)",
+                                                           "entered":  "=IF(J1,\n,J2)",
+                                                           "reopened":  "=IF(J1,\n,J2)"
+                                                       },
+                                        "probes!C82":  {
+                                                           "id":  "range-before",
+                                                           "typed":  "=SUM(J1  :J2)",
+                                                           "entered":  "=SUM(J1:J2)",
+                                                           "reopened":  "=SUM(J1:J2)"
+                                                       },
+                                        "probes!C83":  {
+                                                           "id":  "range-after",
+                                                           "typed":  "=SUM(J1:  J2)",
+                                                           "entered":  "=SUM(J1:J2)",
+                                                           "reopened":  "=SUM(J1:J2)"
+                                                       },
+                                        "probes!C84":  {
+                                                           "id":  "range-both",
+                                                           "typed":  "=SUM(  J1   :    J2     )",
+                                                           "entered":  "=SUM(  J1:J2     )",
+                                                           "reopened":  "=SUM(  J1:J2     )"
+                                                       },
+                                        "probes!C85":  {
+                                                           "id":  "range-lf",
+                                                           "typed":  "=SUM(J1\n:\n\nJ2)",
+                                                           "entered":  "=SUM(J1:J2)",
+                                                           "reopened":  "=SUM(J1:J2)"
+                                                       },
+                                        "probes!C86":  {
+                                                           "id":  "range-operator",
+                                                           "typed":  "=SUM(  J1   :    INDEX(J1:J3,2)     )",
+                                                           "entered":  "=SUM(  J1       :    INDEX(J1:J3,2)     )",
+                                                           "reopened":  "=SUM(  J1       :    INDEX(J1:J3,2)     )"
+                                                       },
+                                        "probes!C87":  {
+                                                           "id":  "range-operator-lf",
+                                                           "typed":  "=SUM(J1\n:\n\nINDEX(J1:J3,2))",
+                                                           "entered":  "=SUM(J1\n\n\n:\n\nINDEX(J1:J3,2))",
+                                                           "reopened":  "=SUM(J1\n\n\n:\n\nINDEX(J1:J3,2))"
+                                                       },
+                                        "probes!C88":  {
+                                                           "id":  "intersect",
+                                                           "typed":  "=SUM(J1:J2 J2:J3)",
+                                                           "entered":  "=SUM(J1:J2 J2:J3)",
+                                                           "reopened":  "=SUM(J1:J2 J2:J3)"
+                                                       },
+                                        "probes!C89":  {
+                                                           "id":  "intersect-two",
+                                                           "typed":  "=SUM(J1:J2  J2:J3)",
+                                                           "entered":  "=SUM(J1:J2  J2:J3)",
+                                                           "reopened":  "=SUM(J1:J2  J2:J3)"
+                                                       },
+                                        "probes!C90":  {
+                                                           "id":  "intersect-all",
+                                                           "typed":  "=SUM(  J1:J2    J2:J3     )",
+                                                           "entered":  "=SUM(  J1:J2    J2:J3     )",
+                                                           "reopened":  "=SUM(  J1:J2    J2:J3     )"
+                                                       },
+                                        "probes!C91":  {
+                                                           "id":  "intersect-lf",
+                                                           "typed":  "=SUM(J1:J2\nJ2:J3)",
+                                                           "entered":  "=SUM(J1:J2\n                                                                                                                                                                                                                                                                J2:J3)",
+                                                           "reopened":  "=SUM(J1:J2\n                                                                                                                                                                                                                                                                J2:J3)"
+                                                       },
+                                        "probes!C92":  {
+                                                           "id":  "intersect-space-lf",
+                                                           "typed":  "=SUM(J1:J2 \nJ2:J3)",
+                                                           "entered":  "=SUM(J1:J2\n                                                                                                                                                                                                                                                                J2:J3)",
+                                                           "reopened":  "=SUM(J1:J2\n                                                                                                                                                                                                                                                                J2:J3)"
+                                                       },
+                                        "probes!C93":  {
+                                                           "id":  "intersect-lf-space",
+                                                           "typed":  "=SUM(J1:J2\n J2:J3)",
+                                                           "entered":  "=SUM(J1:J2\n J2:J3)",
+                                                           "reopened":  "=SUM(J1:J2\n J2:J3)"
+                                                       },
+                                        "probes!C94":  {
+                                                           "id":  "intersect-top",
+                                                           "typed":  "=  J1:J2    J2:J3     ",
+                                                           "entered":  "=  J1:J2    J2:J3",
+                                                           "reopened":  "=  J1:J2    J2:J3"
+                                                       },
+                                        "probes!C95":  {
+                                                           "id":  "intersect-chain",
+                                                           "typed":  "=SUM(J1:J2  J2:J3   J1:J3)",
+                                                           "entered":  "=SUM(J1:J2  J2:J3   J1:J3)",
+                                                           "reopened":  "=SUM(J1:J2  J2:J3   J1:J3)"
+                                                       },
+                                        "probes!C96":  {
+                                                           "id":  "intersect-paren",
+                                                           "typed":  "=SUM(J1:J2  (   J2:J3    ))",
+                                                           "entered":  "=SUM(J1:J2  (   J2:J3    ))",
+                                                           "reopened":  "=SUM(J1:J2  (   J2:J3    ))"
+                                                       },
+                                        "probes!C97":  {
+                                                           "id":  "intersect-paren-only",
+                                                           "typed":  "=SUM((J1:J2)(J2:J3))",
+                                                           "entered":  "=SUM((J1:J2)(J2:J3))",
+                                                           "reopened":  "=SUM((J1:J2)(J2:J3))"
+                                                       },
+                                        "probes!C98":  {
+                                                           "id":  "intersect-name",
+                                                           "typed":  "=SUM(  Column_J    J2:J3     )",
+                                                           "entered":  "=SUM(  Column_J    J2:J3     )",
+                                                           "reopened":  "=SUM(  Column_J    J2:J3     )"
+                                                       },
+                                        "probes!C99":  {
+                                                           "id":  "union",
+                                                           "typed":  "=SUM(  (   J1    ,     J2      )       )",
+                                                           "entered":  "=SUM(  (   J1    ,     J2      )       )",
+                                                           "reopened":  "=SUM(  (   J1    ,     J2      )       )"
+                                                       },
+                                        "probes!C100":  {
+                                                            "id":  "union-lf",
+                                                            "typed":  "=SUM((J1\n,\n\nJ2))",
+                                                            "entered":  "=SUM((J1\n,\n\nJ2))",
+                                                            "reopened":  "=SUM((J1\n,\n\nJ2))"
+                                                        },
+                                        "probes!C101":  {
+                                                            "id":  "absolute",
+                                                            "typed":  "=  $J$1   +    J$2",
+                                                            "entered":  "=  $J$1   +    J$2",
+                                                            "reopened":  "=  $J$1   +    J$2"
+                                                        },
+                                        "probes!C102":  {
+                                                            "id":  "sheet",
+                                                            "typed":  "=  data!A1   +    data!A2",
+                                                            "entered":  "=  data!A1   +    data!A2",
+                                                            "reopened":  "=  data!A1   +    data!A2"
+                                                        },
+                                        "probes!C103":  {
+                                                            "id":  "sheet-after-bang",
+                                                            "typed":  "=data!  A1",
+                                                            "entered":  "=data!A1",
+                                                            "reopened":  "=data!A1"
+                                                        },
+                                        "probes!C104":  {
+                                                            "id":  "sheet-before-bang",
+                                                            "typed":  "=data  !A1",
+                                                            "entered":  "",
+                                                            "reopened":  "",
+                                                            "refused":  "Eccezione da HRESULT: 0x800A03EC"
+                                                        },
+                                        "probes!C105":  {
+                                                            "id":  "sheet-3d",
+                                                            "typed":  "=SUM(  data:S3!A1    )",
+                                                            "entered":  "=SUM(  \u0027data:S3\u0027!A1    )",
+                                                            "reopened":  "=SUM(  \u0027data:S3\u0027!A1    )"
+                                                        },
+                                        "probes!C106":  {
+                                                            "id":  "name",
+                                                            "typed":  "=  Rate   +    Rate",
+                                                            "entered":  "=  Rate   +    Rate",
+                                                            "reopened":  "=  Rate   +    Rate"
+                                                        },
+                                        "probes!C107":  {
+                                                            "id":  "ref-error",
+                                                            "typed":  "=  #REF!   +    1",
+                                                            "entered":  "=#REF!   +    1",
+                                                            "reopened":  "=#REF!   +    1"
+                                                        },
+                                        "probes!C108":  {
+                                                            "id":  "string",
+                                                            "typed":  "=  \"a  b\"   \u0026    \"c\"",
+                                                            "entered":  "=  \"a  b\"   \u0026    \"c\"",
+                                                            "reopened":  "=  \"a  b\"   \u0026    \"c\""
+                                                        },
+                                        "probes!C109":  {
+                                                            "id":  "number",
+                                                            "typed":  "=  1.5   +    2",
+                                                            "entered":  "=  1.5   +    2",
+                                                            "reopened":  "=  1.5   +    2"
+                                                        },
+                                        "probes!C110":  {
+                                                            "id":  "bool",
+                                                            "typed":  "=  TRUE   +    FALSE",
+                                                            "entered":  "=  TRUE   +    FALSE",
+                                                            "reopened":  "=  TRUE   +    FALSE"
+                                                        },
+                                        "probes!C111":  {
+                                                            "id":  "error",
+                                                            "typed":  "=  #N/A   +    1",
+                                                            "entered":  "=  #N/A   +    1",
+                                                            "reopened":  "=  #N/A   +    1"
+                                                        },
+                                        "probes!C112":  {
+                                                            "id":  "array-open",
+                                                            "typed":  "={  1,2}",
+                                                            "entered":  "={1,2}",
+                                                            "reopened":  "={1,2}"
+                                                        },
+                                        "probes!C113":  {
+                                                            "id":  "array-before-comma",
+                                                            "typed":  "={1  ,2}",
+                                                            "entered":  "={1,2}",
+                                                            "reopened":  "={1,2}"
+                                                        },
+                                        "probes!C114":  {
+                                                            "id":  "array-after-comma",
+                                                            "typed":  "={1,  2}",
+                                                            "entered":  "={1,2}",
+                                                            "reopened":  "={1,2}"
+                                                        },
+                                        "probes!C115":  {
+                                                            "id":  "array-semicolon",
+                                                            "typed":  "={1  ;   2}",
+                                                            "entered":  "={1;2}",
+                                                            "reopened":  "={1;2}"
+                                                        },
+                                        "probes!C116":  {
+                                                            "id":  "array-close",
+                                                            "typed":  "={1,2  }",
+                                                            "entered":  "={1,2}",
+                                                            "reopened":  "={1,2}"
+                                                        },
+                                        "probes!C117":  {
+                                                            "id":  "array-minus",
+                                                            "typed":  "={  -   1}",
+                                                            "entered":  "",
+                                                            "reopened":  "",
+                                                            "refused":  "Eccezione da HRESULT: 0x800A03EC"
+                                                        },
+                                        "probes!C118":  {
+                                                            "id":  "array-lf",
+                                                            "typed":  "={1,\n2}",
+                                                            "entered":  "={1,2}",
+                                                            "reopened":  "={1,2}"
+                                                        },
+                                        "probes!C119":  {
+                                                            "id":  "array-around",
+                                                            "typed":  "=SUM(  {1,2}   )",
+                                                            "entered":  "=SUM(  {1,2}   )",
+                                                            "reopened":  "=SUM(  {1,2}   )"
+                                                        },
+                                        "probes!C120":  {
+                                                            "id":  "mixed-space-lf",
+                                                            "typed":  "=J1+  \nJ2",
+                                                            "entered":  "=J1+\nJ2",
+                                                            "reopened":  "=J1+\nJ2"
+                                                        },
+                                        "probes!C121":  {
+                                                            "id":  "mixed-lf-space",
+                                                            "typed":  "=J1+\n  J2",
+                                                            "entered":  "=J1+\n  J2",
+                                                            "reopened":  "=J1+\n  J2"
+                                                        },
+                                        "probes!C122":  {
+                                                            "id":  "mixed-alternate",
+                                                            "typed":  "=J1+  \n\n   \n    J2",
+                                                            "entered":  "=J1+\n\n\n    J2",
+                                                            "reopened":  "=J1+\n\n\n    J2"
+                                                        },
+                                        "probes!C123":  {
+                                                            "id":  "mixed-before",
+                                                            "typed":  "=J1  \n   +J2",
+                                                            "entered":  "=J1\n   +J2",
+                                                            "reopened":  "=J1\n   +J2"
+                                                        },
+                                        "probes!C124":  {
+                                                            "id":  "mixed-start",
+                                                            "typed":  "=  \n   J1",
+                                                            "entered":  "=\n   J1",
+                                                            "reopened":  "=\n   J1"
+                                                        },
+                                        "probes!C125":  {
+                                                            "id":  "mixed-start-function",
+                                                            "typed":  "=  \n   SUM(J1)",
+                                                            "entered":  "=\n   SUM(J1)",
+                                                            "reopened":  "=\n   SUM(J1)"
+                                                        },
+                                        "probes!C126":  {
+                                                            "id":  "mixed-paren-open",
+                                                            "typed":  "=J1+  \n   (J2)",
+                                                            "entered":  "=J1+\n   (J2)",
+                                                            "reopened":  "=J1+\n   (J2)"
+                                                        },
+                                        "probes!C127":  {
+                                                            "id":  "mixed-paren-close",
+                                                            "typed":  "=(J1  \n   )",
+                                                            "entered":  "=(J1\n   )",
+                                                            "reopened":  "=(J1\n   )"
+                                                        },
+                                        "probes!C128":  {
+                                                            "id":  "mixed-call-close",
+                                                            "typed":  "=SUM(J1  \n   )",
+                                                            "entered":  "=SUM(J1\n   )",
+                                                            "reopened":  "=SUM(J1\n   )"
+                                                        },
+                                        "probes!C129":  {
+                                                            "id":  "mixed-comma-before",
+                                                            "typed":  "=SUM(J1  \n   ,J2)",
+                                                            "entered":  "=SUM(J1,J2)",
+                                                            "reopened":  "=SUM(J1,J2)"
+                                                        },
+                                        "probes!C130":  {
+                                                            "id":  "mixed-missing",
+                                                            "typed":  "=SUM(  \n   ,J1)",
+                                                            "entered":  "=SUM(\n   ,J1)",
+                                                            "reopened":  "=SUM(\n   ,J1)"
+                                                        },
+                                        "probes!C131":  {
+                                                            "id":  "crlf",
+                                                            "typed":  "=J1+\r\nJ2",
+                                                            "entered":  "",
+                                                            "reopened":  "",
+                                                            "refused":  "Eccezione da HRESULT: 0x800A03EC"
+                                                        },
+                                        "probes!C132":  {
+                                                            "id":  "cr",
+                                                            "typed":  "=J1+\rJ2",
+                                                            "entered":  "",
+                                                            "reopened":  "",
+                                                            "refused":  "Eccezione da HRESULT: 0x800A03EC"
+                                                        },
+                                        "probes!C133":  {
+                                                            "id":  "tab",
+                                                            "typed":  "=J1+\tJ2",
+                                                            "entered":  "",
+                                                            "reopened":  "",
+                                                            "refused":  "Eccezione da HRESULT: 0x800A03EC"
+                                                        },
+                                        "probes!C134":  {
+                                                            "id":  "no-break-space",
+                                                            "typed":  "=J1+ J2",
+                                                            "entered":  "",
+                                                            "reopened":  "",
+                                                            "refused":  "Eccezione da HRESULT: 0x800A03EC"
+                                                        },
+                                        "probes!C135":  {
+                                                            "id":  "count-255",
+                                                            "typed":  "=J1+                                                                                                                                                                                                                                                               J2",
+                                                            "entered":  "=J1+                                                                                                                                                                                                                                                               J2",
+                                                            "reopened":  "=J1+                                                                                                                                                                                                                                                               J2"
+                                                        },
+                                        "probes!C136":  {
+                                                            "id":  "count-256",
+                                                            "typed":  "=J1+                                                                                                                                                                                                                                                                J2",
+                                                            "entered":  "=J1+J2",
+                                                            "reopened":  "=J1+J2"
+                                                        },
+                                        "probes!C137":  {
+                                                            "id":  "count-600",
+                                                            "typed":  "=J1+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        J2",
+                                                            "entered":  "=J1+                                                                                        J2",
+                                                            "reopened":  "=J1+                                                                                        J2"
+                                                        },
+                                        "probes!C138":  {
+                                                            "id":  "count-lf-256",
+                                                            "typed":  "=J1+\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nJ2",
+                                                            "entered":  "=J1+J2",
+                                                            "reopened":  "=J1+J2"
+                                                        },
+                                        "probes!C139":  {
+                                                            "id":  "count-paren-300",
+                                                            "typed":  "=(J1                                                                                                                                                                                                                                                                                                            )",
+                                                            "entered":  "=(J1                                            )",
+                                                            "reopened":  "=(J1                                            )"
+                                                        },
+                                        "probes!C140":  {
+                                                            "id":  "volatile-both",
+                                                            "typed":  "=  NOW(   )",
+                                                            "entered":  "=  NOW(   )",
+                                                            "reopened":  "=  NOW(   )"
+                                                        },
+                                        "probes!C141":  {
+                                                            "id":  "volatile-inner",
+                                                            "typed":  "=J1+  NOW()",
+                                                            "entered":  "=J1+  NOW()",
+                                                            "reopened":  "=J1+  NOW()"
+                                                        },
+                                        "probes!C142":  {
+                                                            "id":  "volatile-later-space",
+                                                            "typed":  "=NOW()+  J1",
+                                                            "entered":  "=NOW()+  J1",
+                                                            "reopened":  "=NOW()+  J1"
+                                                        },
+                                        "probes!C143":  {
+                                                            "id":  "volatile-mixed",
+                                                            "typed":  "=\n  NOW()",
+                                                            "entered":  "=\n  NOW()",
+                                                            "reopened":  "=\n  NOW()"
+                                                        },
+                                        "probes!C144":  {
+                                                            "id":  "future-start",
+                                                            "typed":  "=  IFERROR(J1,J2)",
+                                                            "entered":  "=  IFERROR(J1,J2)",
+                                                            "reopened":  "=  IFERROR(J1,J2)"
+                                                        },
+                                        "probes!C145":  {
+                                                            "id":  "future-open",
+                                                            "typed":  "=IFERROR(  J1,J2)",
+                                                            "entered":  "=IFERROR(  J1,J2)",
+                                                            "reopened":  "=IFERROR(  J1,J2)"
+                                                        },
+                                        "probes!C146":  {
+                                                            "id":  "future-open-lf",
+                                                            "typed":  "=IFERROR(\n  J1,J2)",
+                                                            "entered":  "=IFERROR(\n  J1,J2)",
+                                                            "reopened":  "=IFERROR(\n  J1,J2)"
+                                                        },
+                                        "probes!C147":  {
+                                                            "id":  "future-open-paren",
+                                                            "typed":  "=IFERROR(  (   J1    ),J2)",
+                                                            "entered":  "=IFERROR(  (   J1    ),J2)",
+                                                            "reopened":  "=IFERROR(  (   J1    ),J2)"
+                                                        },
+                                        "probes!C148":  {
+                                                            "id":  "future-open-function",
+                                                            "typed":  "=IFERROR(  ABS(   J1    ),J2)",
+                                                            "entered":  "=IFERROR(  ABS(   J1    ),J2)",
+                                                            "reopened":  "=IFERROR(  ABS(   J1    ),J2)"
+                                                        },
+                                        "probes!C149":  {
+                                                            "id":  "future-open-binary",
+                                                            "typed":  "=IFERROR(  J1   +    J2,J3)",
+                                                            "entered":  "=IFERROR(  J1   +    J2,J3)",
+                                                            "reopened":  "=IFERROR(  J1   +    J2,J3)"
+                                                        },
+                                        "probes!C150":  {
+                                                            "id":  "future-open-minus",
+                                                            "typed":  "=IFERROR(  -   J1,J2)",
+                                                            "entered":  "=IFERROR(  -   J1,J2)",
+                                                            "reopened":  "=IFERROR(  -   J1,J2)"
+                                                        },
+                                        "probes!C151":  {
+                                                            "id":  "future-open-missing",
+                                                            "typed":  "=IFERROR(  ,J2)",
+                                                            "entered":  "=IFERROR(  ,J2)",
+                                                            "reopened":  "=IFERROR(  ,J2)"
+                                                        },
+                                        "probes!C152":  {
+                                                            "id":  "future-nested",
+                                                            "typed":  "=  IFERROR(   IFERROR(    J1,J2),J3)",
+                                                            "entered":  "=  IFERROR(   IFERROR(    J1,J2),J3)",
+                                                            "reopened":  "=  IFERROR(   IFERROR(    J1,J2),J3)"
+                                                        },
+                                        "probes!C153":  {
+                                                            "id":  "future-no-argument",
+                                                            "typed":  "=  SHEET(   )",
+                                                            "entered":  "=  SHEET(   )",
+                                                            "reopened":  "=  SHEET(   )"
+                                                        },
+                                        "probes!C154":  {
+                                                            "id":  "add-in",
+                                                            "typed":  "=  EDATE(   J1    ,     1      )",
+                                                            "entered":  "=  EDATE(   J1,     1      )",
+                                                            "reopened":  "=  EDATE(   J1,     1      )"
+                                                        },
+                                        "probes!C155":  {
+                                                            "id":  "add-in-open-function",
+                                                            "typed":  "=EDATE(  ABS(   J1    ),1)",
+                                                            "entered":  "=EDATE(  ABS(   J1    ),1)",
+                                                            "reopened":  "=EDATE(  ABS(   J1    ),1)"
+                                                        },
+                                        "probes!C156":  {
+                                                            "id":  "unknown-open-function",
+                                                            "typed":  "=NOSUCH(  ABS(   J1    ),1)",
+                                                            "entered":  "=NOSUCH(  ABS(   J1    ),1)",
+                                                            "reopened":  "=NOSUCH(  ABS(   J1    ),1)"
+                                                        },
+                                        "probes!C157":  {
+                                                            "id":  "range-operator-before",
+                                                            "typed":  "=SUM(J1  :INDEX(J1:J3,2))",
+                                                            "entered":  "=SUM(J1  :INDEX(J1:J3,2))",
+                                                            "reopened":  "=SUM(J1  :INDEX(J1:J3,2))"
+                                                        },
+                                        "probes!C158":  {
+                                                            "id":  "range-operator-after",
+                                                            "typed":  "=SUM(J1:  INDEX(J1:J3,2))",
+                                                            "entered":  "=SUM(J1  :  INDEX(J1:J3,2))",
+                                                            "reopened":  "=SUM(J1  :  INDEX(J1:J3,2))"
+                                                        },
+                                        "probes!C159":  {
+                                                            "id":  "range-operator-left",
+                                                            "typed":  "=SUM(INDEX(J1:J3,2)  :   J3)",
+                                                            "entered":  "=SUM(INDEX(J1:J3,2)  :   J3)",
+                                                            "reopened":  "=SUM(INDEX(J1:J3,2)  :   J3)"
+                                                        },
+                                        "probes!C160":  {
+                                                            "id":  "range-operator-paren",
+                                                            "typed":  "=SUM((J1)  :   J3)",
+                                                            "entered":  "=SUM((J1)  :   J3)",
+                                                            "reopened":  "=SUM((J1)  :   J3)"
+                                                        },
+                                        "probes!C161":  {
+                                                            "id":  "intersect-lf-two",
+                                                            "typed":  "=SUM(J1:J2\n  J2:J3)",
+                                                            "entered":  "=SUM(J1:J2\n  J2:J3)",
+                                                            "reopened":  "=SUM(J1:J2\n  J2:J3)"
+                                                        },
+                                        "probes!C162":  {
+                                                            "id":  "intersect-around-lf",
+                                                            "typed":  "=SUM(J1:J2  \n   J2:J3)",
+                                                            "entered":  "=SUM(J1:J2\n   J2:J3)",
+                                                            "reopened":  "=SUM(J1:J2\n   J2:J3)"
+                                                        },
+                                        "probes!C163":  {
+                                                            "id":  "ref-error-argument",
+                                                            "typed":  "=SUM(  #REF!   ,    J1)",
+                                                            "entered":  "=SUM(#REF!,    J1)",
+                                                            "reopened":  "=SUM(#REF!,    J1)"
+                                                        },
+                                        "probes!C164":  {
+                                                            "id":  "ref-error-lf",
+                                                            "typed":  "=\n#REF!",
+                                                            "entered":  "=#REF!",
+                                                            "reopened":  "=#REF!"
+                                                        },
+                                        "probes!C165":  {
+                                                            "id":  "if-last-function",
+                                                            "typed":  "=IF(J1,J2,  ABS(   J3    )     )",
+                                                            "entered":  "=IF(J1,J2,  ABS(   J3    )     )",
+                                                            "reopened":  "=IF(J1,J2,  ABS(   J3    )     )"
+                                                        },
+                                        "probes!C166":  {
+                                                            "id":  "call-last-missing",
+                                                            "typed":  "=SUM(J1,  )",
+                                                            "entered":  "=SUM(J1,  )",
+                                                            "reopened":  "=SUM(J1,  )"
+                                                        },
+                                        "special!A1":  {
+                                                           "id":  "array-formula",
+                                                           "typed":  "=  J1:J3   *    2",
+                                                           "entered":  "=  J1:J3   *    2",
+                                                           "reopened":  "=  J1:J3   *    2"
+                                                       },
+                                        "special!C1":  {
+                                                           "id":  "shared-formula",
+                                                           "typed":  "=  SUM(   J1    ,     1      )",
+                                                           "entered":  "=  SUM(   J1,     1      )",
+                                                           "reopened":  "=  SUM(   J1,     1      )"
+                                                       }
+                                    }
+                      },
+    "failed":  [
+
+               ]
+}
