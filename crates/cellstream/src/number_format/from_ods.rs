@@ -28,6 +28,10 @@ pub(crate) struct DataStyles {
 #[derive(Debug)]
 struct Style {
     section: Option<String>,
+    /// What a date or time style that cannot be read gives instead.
+    fallback: Option<&'static str>,
+    /// Whether its section is for the text of the Cell.
+    text: bool,
     maps: Vec<Map>,
     /// The part it was read from.
     part: u8,
@@ -36,21 +40,29 @@ struct Style {
 /// A `style:map`: its condition and the name of the style it applies.
 type Map = (String, String);
 
+/// Which data style it is, as far as the translation depends on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// `number:percentage-style` (§16.29.10).
+    Percentage,
+    /// `number:date-style` (§16.29.11).
+    Date,
+    /// `number:time-style` (§16.29.19).
+    Time,
+    Other,
+}
+
 /// The element that opens a data style, with what the translator needs of
 /// its attributes.
 #[derive(Debug)]
 pub(crate) struct Opening {
     name: String,
-    /// Whether it is a `number:percentage-style` (§16.29.10).
-    percentage: bool,
+    kind: Kind,
     /// Whether it is a `number:time-style` that counts past 24 hours or
     /// 60 minutes (§19.369).
     elapsed: bool,
     /// The LCID of its language, if the table has it.
     language: Option<u16>,
-    /// Whether it shows the numerals of another script (§19.366), which
-    /// the translator cannot read.
-    transliterated: bool,
 }
 
 impl DataStyles {
@@ -62,33 +74,32 @@ impl DataStyles {
     /// [`crate::ErrorKind::Corrupt`] for attributes that are not well
     /// formed.
     pub(crate) fn opening(element: &Element<'_>) -> Result<Option<Opening>> {
-        let percentage = element.is(NUMBER_NS, "percentage-style");
-        let time = element.is(NUMBER_NS, "time-style");
-        if !(percentage
-            || time
-            || element.is(NUMBER_NS, "number-style")
+        let kind = if element.is(NUMBER_NS, "percentage-style") {
+            Kind::Percentage
+        } else if element.is(NUMBER_NS, "date-style") {
+            Kind::Date
+        } else if element.is(NUMBER_NS, "time-style") {
+            Kind::Time
+        } else if element.is(NUMBER_NS, "number-style")
             || element.is(NUMBER_NS, "currency-style")
             || element.is(NUMBER_NS, "text-style")
-            || element.is(NUMBER_NS, "date-style"))
         {
+            Kind::Other
+        } else {
             return Ok(None);
-        }
-        let elapsed = time
+        };
+        let elapsed = kind == Kind::Time
             && element
                 .attribute(Some(NUMBER_NS), "truncate-on-overflow")?
                 .and_then(|truncate| odf_boolean(&truncate))
                 == Some(false);
         let language = lcid_of(element)?;
-        let transliterated = element
-            .attribute(Some(NUMBER_NS), "transliteration-format")?
-            .is_some();
         let name = element.attribute(Some(STYLE_NS), "name")?;
         Ok(name.map(|name| Opening {
             name: name.into_owned(),
-            percentage,
+            kind,
             elapsed,
             language,
-            transliterated,
         }))
     }
 
@@ -123,6 +134,8 @@ impl DataStyles {
             return Ok(());
         }
         let section = section(&nodes, &opening);
+        let fallback = fallback(&nodes, opening.kind);
+        let text = nodes.iter().any(|node| matches!(node, Node::TextContent));
         let bytes = maps
             .iter()
             .map(|(condition, apply)| condition.len() + apply.len())
@@ -135,6 +148,8 @@ impl DataStyles {
             opening.name,
             Style {
                 section,
+                fallback,
+                text,
                 maps,
                 part,
             },
@@ -149,7 +164,8 @@ impl DataStyles {
     }
 
     /// The Number Format of the data style `name`, `General` for a style
-    /// that is missing or that the translator cannot read (spec §5.3.1).
+    /// that is missing or that the translator cannot read, but a built-in
+    /// date or time for such a date or time style (spec §5.3.1).
     /// The styles its `style:map` apply come before its own section, as
     /// Excel writes them: `value()>=0` for the first of 2 sections,
     /// `value()>0` and `value()<0` for the first two of 3, `value()=0`
@@ -158,12 +174,15 @@ impl DataStyles {
     pub(crate) fn number_format(&self, name: &str) -> String {
         self.sections(name)
             .filter(|format| super::validate(format).is_ok())
-            .unwrap_or_else(|| "General".to_owned())
+            .unwrap_or_else(|| {
+                let fallback = self.styles.get(name).and_then(|style| style.fallback);
+                fallback.unwrap_or("General").to_owned()
+            })
     }
 
     fn sections(&self, name: &str) -> Option<String> {
         let style = self.styles.get(name)?;
-        let base = style.section.as_deref()?;
+        let base = style.section.as_deref().or(style.fallback)?;
         if style.maps.is_empty() {
             return Some(base.to_owned());
         }
@@ -173,8 +192,14 @@ impl DataStyles {
             .iter()
             .map(|(condition, _)| condition_of(condition))
             .collect::<Option<Vec<_>>>()?;
-        let excel = conditions.iter().zip(defaults).all(|(c, d)| c == d);
-        if !excel && conditions.len() > 2 {
+        // Before a section of text, the condition of LibreOffice that every
+        // Number meets and the two of Excel are none (#353).
+        let excel = conditions.iter().zip(defaults).all(|(c, d)| c == d)
+            || (style.text
+                && (conditions == ["<=1.7976931348623157E+308"] || conditions == [">=0", "<0"]));
+        let held =
+            |condition: &String| super::excel_holds(condition.trim_start_matches(['<', '>', '=']));
+        if !excel && (conditions.len() > 2 || !conditions.iter().all(held)) {
             return None;
         }
         let mut format = String::new();
@@ -188,7 +213,7 @@ impl DataStyles {
                 format.push_str(condition);
                 format.push(']');
             }
-            format.push_str(mapped.section.as_deref()?);
+            format.push_str(mapped.section.as_deref().or(mapped.fallback)?);
             format.push(';');
         }
         format.push_str(base);
@@ -357,6 +382,9 @@ struct DatePart {
     textual: bool,
     /// The decimals of the seconds (§19.343.3).
     decimals: usize,
+    /// Whether it counts in a calendar other than the Gregorian one, the
+    /// only one of Excel (§19.341).
+    foreign: bool,
 }
 
 impl Node {
@@ -451,10 +479,9 @@ impl Node {
         } else if let Some(&(_, unit)) =
             UNITS.iter().find(|(local, _)| element.is(NUMBER_NS, local))
         {
-            // §19.341: Excel has no calendar but the Gregorian one here.
-            if element.attribute(Some(NUMBER_NS), "calendar")?.is_some() {
-                return Ok(Self::Unknown);
-            }
+            let foreign = element
+                .attribute(Some(NUMBER_NS), "calendar")?
+                .is_some_and(|calendar| calendar.trim() != "gregorian");
             let long = element
                 .attribute(Some(NUMBER_NS), "style")?
                 .is_some_and(|style| style.trim() == "long");
@@ -463,6 +490,7 @@ impl Node {
                 long,
                 textual: flag("textual")?.unwrap_or(false),
                 decimals: count("decimal-places")?.unwrap_or(0),
+                foreign,
             })
         } else if element.is(NUMBER_NS, "am-pm") {
             Self::AmPm
@@ -581,9 +609,6 @@ fn thousands(factor: &str) -> Option<usize> {
 /// `None` if the translator cannot read one of them. In a percentage
 /// style, `%` is the percent sign.
 fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
-    if opening.transliterated {
-        return None;
-    }
     let units: Vec<Unit> = nodes
         .iter()
         .filter_map(|node| match node {
@@ -597,7 +622,7 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
     let mut out = String::new();
     let mut text = String::new();
     let flush = |out: &mut String, text: &mut String| {
-        if opening.percentage {
+        if opening.kind == Kind::Percentage {
             let mut pieces = text.split('%').map(str::to_owned).peekable();
             while let Some(mut piece) = pieces.next() {
                 push_quoted_literal(out, &mut piece, false);
@@ -640,6 +665,9 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
                 out.push(']');
             }
             Node::Date(part) => {
+                if part.foreign {
+                    return None;
+                }
                 push_date(&mut out, part, &units, code, opening.elapsed)?;
                 code += 1;
             }
@@ -665,6 +693,23 @@ fn section(nodes: &[Node], opening: &Opening) -> Option<String> {
     Some(out)
 }
 
+/// What a date or time style with `nodes` gives if [`section`] or its maps
+/// cannot: a built-in date, with the time if it shows one, or a duration
+/// for a time style, never `General` (#353).
+fn fallback(nodes: &[Node], kind: Kind) -> Option<&'static str> {
+    let time = |node: &Node| {
+        matches!(node, Node::Date(part)
+            if matches!(part.unit, Unit::Hours | Unit::Minutes | Unit::Seconds))
+    };
+    let id = match kind {
+        Kind::Date if nodes.iter().any(time) => super::DATE_TIME_FORMAT,
+        Kind::Date => super::DATE_FORMAT,
+        Kind::Time => super::DURATION_FORMAT,
+        Kind::Percentage | Kind::Other => return None,
+    };
+    Some(super::built_in_format(id))
+}
+
 /// The code of `part`, the part `code` of a date or time with `units`;
 /// the first of an `elapsed` time between brackets. Excel reads `m` as
 /// the minute or the month as [`is_minute`] says: `None` for a minute or
@@ -681,6 +726,7 @@ fn push_date(
         long,
         textual,
         decimals,
+        foreign: _,
     } = part;
     let codes = match (unit, long, textual) {
         (Unit::Year, false, _) => "yy",
@@ -1312,13 +1358,110 @@ mod tests {
         }
     }
 
-    /// What the translator cannot read gives `General` (spec §5.3.1): a
-    /// boolean style, an element it does not know, a missing style, the
-    /// numerals of another script (ODF 1.4 Part 3 §19.366).
+    /// A date or time style that the translator cannot read gives a built-in
+    /// date or time, never `General` (spec §5.3.1, #353): `m/d/yyyy`, with
+    /// the time if it shows one, `[h]:mm:ss` for a time style. So does one
+    /// whose maps Excel cannot hold, or a date style applied by another.
+    #[test]
+    fn untranslatable_dates_and_times_stay_dates_and_times() {
+        for (styles, format) in [
+            (
+                r#"<number:date-style style:name="N"><number:quarter/><number:year/></number:date-style>"#,
+                "m/d/yyyy",
+            ),
+            (
+                r#"<number:date-style style:name="N"><number:week-of-year/></number:date-style>"#,
+                "m/d/yyyy",
+            ),
+            (
+                r#"<number:date-style style:name="N"><number:era/><number:year/></number:date-style>"#,
+                "m/d/yyyy",
+            ),
+            (
+                r#"<number:date-style style:name="N"><number:year number:calendar="buddhist"/></number:date-style>"#,
+                "m/d/yyyy",
+            ),
+            (
+                r#"<number:date-style style:name="N"><number:quarter/><number:hours/></number:date-style>"#,
+                "m/d/yyyy h:mm",
+            ),
+            (r#"<number:date-style style:name="N"/>"#, "m/d/yyyy"),
+            (
+                r#"<number:time-style style:name="N"><number:hours/><number:week-of-year/></number:time-style>"#,
+                "[h]:mm:ss",
+            ),
+            (
+                r#"<number:date-style style:name="N"><number:year/><style:map style:condition="value()&gt;=0" style:apply-style-name="gone"/></number:date-style>"#,
+                "m/d/yyyy",
+            ),
+            (
+                r#"<number:date-style style:name="Q"><number:quarter/></number:date-style><number:text-style style:name="N"><number:text-content/><style:map style:condition="value()&gt;=0" style:apply-style-name="Q"/></number:text-style>"#,
+                "m/d/yyyy;@",
+            ),
+        ] {
+            assert_eq!(format_of(styles), format, "{styles}");
+        }
+    }
+
+    /// The Gregorian calendar is the one Excel has, and the numerals of
+    /// another script (ODF 1.4 Part 3 §19.366) are dropped (#353).
+    #[test]
+    fn gregorian_calendar_and_transliteration_are_ignored() {
+        for (styles, format) in [
+            (
+                r#"<number:date-style style:name="N"><number:year number:calendar="gregorian" number:style="long"/></number:date-style>"#,
+                "yyyy",
+            ),
+            (
+                r#"<number:number-style style:name="N" number:transliteration-format="1"><number:number number:decimal-places="0" number:min-integer-digits="1"/></number:number-style>"#,
+                "0",
+            ),
+        ] {
+            assert_eq!(format_of(styles), format, "{styles}");
+        }
+    }
+
+    /// Before a section of text, LibreOffice's `value()<=` the largest f64
+    /// is no condition, and Excel's `>=0` and `<0` are the signs; a
+    /// condition that Excel cannot hold gives `General` (#353).
+    #[test]
+    fn conditions_before_a_text_section() {
+        let style = |maps: &[(&str, &str)], last: &str| {
+            let mut styles = String::new();
+            let mut applied = String::new();
+            for (k, (condition, text)) in maps.iter().enumerate() {
+                let _ = write!(
+                    styles,
+                    r#"<number:text-style style:name="P{k}"><number:text>{text}</number:text></number:text-style>"#
+                );
+                let _ = write!(
+                    applied,
+                    r#"<style:map style:condition="value(){condition}" style:apply-style-name="P{k}"/>"#
+                );
+            }
+            format!(
+                r#"{styles}<number:text-style style:name="N">{last}{applied}</number:text-style>"#
+            )
+        };
+        let text = "<number:text-content/>";
+        let max = "&lt;=1.7976931348623157E+308";
+        for (maps, last, format) in [
+            (&[(max, "a")][..], text, r"\a;@"),
+            (&[("&gt;=0", "a"), ("&lt;0", "b")], text, r"\a;\b;@"),
+            (&[(max, "a")], "<number:text>y</number:text>", "General"),
+            (&[("&lt;=1E+308", "a")], text, "General"),
+            (&[("&lt;=1E+307", "a")], text, r"[<=1E+307]\a;@"),
+        ] {
+            assert_eq!(format_of(&style(maps, last)), format, "{maps:?} {last}");
+        }
+    }
+
+    /// What the translator cannot read in another style gives `General`
+    /// (spec §5.3.1): a boolean style, an element it does not know, a
+    /// missing style.
     #[test]
     fn untranslatable_styles_give_general() {
         for styles in [
-            r#"<number:number-style style:name="N" number:transliteration-format="1"><number:number number:decimal-places="0" number:min-integer-digits="1"/></number:number-style>"#,
             r#"<number:boolean-style style:name="N"><number:boolean/></number:boolean-style>"#,
             r#"<number:number-style style:name="N"><number:quarter/></number:number-style>"#,
             r#"<number:number-style style:name="M"><number:text>x</number:text></number:number-style>"#,
@@ -1473,29 +1616,32 @@ mod tests {
 
     /// Excel reads `m` as the minute right after an hour or right before a
     /// second, as the month elsewhere ([ECMA-376] Part 1 §18.8.31): a
-    /// minute or a month that it would read as the other gives `General`.
+    /// minute or a month that it would read as the other cannot be read.
     #[test]
-    fn minutes_and_months_excel_would_mistake_give_general() {
-        for (style, children) in [
-            ("time-style", "<number:minutes/>"),
+    fn minutes_and_months_excel_would_mistake_are_not_read() {
+        for (style, children, format) in [
+            ("time-style", "<number:minutes/>", "[h]:mm:ss"),
             (
                 "date-style",
                 "<number:day/><number:text> </number:text><number:minutes/>",
+                "m/d/yyyy h:mm",
             ),
             (
                 "date-style",
                 "<number:hours/><number:text>:</number:text><number:month/>",
+                "m/d/yyyy h:mm",
             ),
             (
                 "date-style",
                 "<number:month/><number:text>:</number:text><number:seconds/>",
+                "m/d/yyyy h:mm",
             ),
         ] {
             assert_eq!(
                 format_of(&format!(
                     r#"<number:{style} style:name="N">{children}</number:{style}>"#
                 )),
-                "General",
+                format,
                 "{children}"
             );
         }
@@ -1866,8 +2012,8 @@ mod tests {
 
     /// Every data style that Excel writes in `number-formats.ods` reads
     /// back as a Number Format that the writer turns into the same XML, but
-    /// those with an era, a calendar or another script, which give
-    /// `General`. The data styles of our writer read back alike too, the
+    /// those with an era or another calendar, which give `m/d/yyyy`, and
+    /// the one with another script, which is dropped. The data styles of our writer read back alike too, the
     /// ones that differ from Excel's included.
     #[test]
     fn excel_data_styles_read_back_alike() {
@@ -1881,11 +2027,13 @@ mod tests {
                 panic!("a line of the dump has fewer than 3 fields: {line}");
             };
             let format = format_of(excel);
-            if ["number:era", "number:calendar", "number:transliteration"]
+            if ["number:era", r#"calendar="buddhist""#]
                 .iter()
                 .any(|outside| excel.contains(outside))
             {
-                assert_eq!(format, "General", "{id}");
+                assert_eq!(format, "m/d/yyyy", "{id}");
+            } else if excel.contains("number:transliteration") {
+                assert_eq!(format, "[$-409]d/m/yyyy", "{id}");
             } else {
                 let written = super::super::ods::data_style(&format, "N")
                     .unwrap_or_else(|error| panic!("{id}: {format}: {error}"));

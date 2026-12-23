@@ -127,10 +127,10 @@ input_file: crates/cellstream/tests/files/libreoffice/number-formats.ods
 0!D82 Some("h:mm\\ A/P") → Some("h:mm AM/PM")
 0!E82 Some("h:mm\\ A/P") → Some("h:mm AM/PM")
 0!F82 Some("h:mm\\ A/P") → Some("h:mm AM/PM")
-0!C83 Some("[DBNum1]0") → -
-0!D83 Some("[DBNum1]0") → -
-0!E83 Some("[DBNum1]0") → -
-0!F83 Some("[DBNum1]0") → -
+0!C83 Some("[DBNum1]0") → Some("0")
+0!D83 Some("[DBNum1]0") → Some("0")
+0!E83 Some("[DBNum1]0") → Some("0")
+0!F83 Some("[DBNum1]0") → Some("0")
 0!C84 Some("[$-F800]dddd\\,\\ mmmm\\ dd\\,\\ yyyy") → Some("dddd\", \"mmmm dd\", \"yyyy")
 0!D84 Some("[$-F800]dddd\\,\\ mmmm\\ dd\\,\\ yyyy") → Some("dddd\", \"mmmm dd\", \"yyyy")
 0!E84 Some("[$-F800]dddd\\,\\ mmmm\\ dd\\,\\ yyyy") → Some("dddd\", \"mmmm dd\", \"yyyy")
@@ -139,10 +139,10 @@ input_file: crates/cellstream/tests/files/libreoffice/number-formats.ods
 0!D85 Some("[$-F400]h:mm:ss\\ AM/PM") → Some("hh:mm:ss AM/PM")
 0!E85 Some("[$-F400]h:mm:ss\\ AM/PM") → Some("hh:mm:ss AM/PM")
 0!F85 Some("[$-F400]h:mm:ss\\ AM/PM") → Some("hh:mm:ss AM/PM")
-0!C86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → -
-0!D86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → -
-0!E86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → -
-0!F86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → -
+0!C86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → Some("m/d/yyyy")
+0!D86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → Some("m/d/yyyy")
+0!E86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → Some("m/d/yyyy")
+0!F86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → Some("m/d/yyyy")
 0!C87 Some("[$-41E]bbbb") → Some("[$-41E]\"bbbb\"")
 0!D87 Some("[$-41E]bbbb") → Some("[$-41E]\"bbbb\"")
 0!E87 Some("[$-41E]bbbb") → Some("[$-41E]\"bbbb\"")

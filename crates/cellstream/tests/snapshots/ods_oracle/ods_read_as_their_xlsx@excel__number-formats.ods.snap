@@ -147,18 +147,18 @@ input_file: crates/cellstream/tests/files/excel/number-formats.ods
 0!D85 Some("[$-F400]h:mm:ss\\ AM/PM") → Some("[$-410]h:mm:ss AM/PM")
 0!E85 Some("[$-F400]h:mm:ss\\ AM/PM") → Some("[$-410]h:mm:ss AM/PM")
 0!F85 Some("[$-F400]h:mm:ss\\ AM/PM") → Some("[$-410]h:mm:ss AM/PM")
-0!C86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → -
-0!D86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → -
-0!E86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → -
-0!F86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → -
-0!C87 Some("[$-41E]bbbb") → -
-0!D87 Some("[$-41E]bbbb") → -
-0!E87 Some("[$-41E]bbbb") → -
-0!F87 Some("[$-41E]bbbb") → -
-0!C88 Some("[$-1010409]d/m/yyyy") → -
-0!D88 Some("[$-1010409]d/m/yyyy") → -
-0!E88 Some("[$-1010409]d/m/yyyy") → -
-0!F88 Some("[$-1010409]d/m/yyyy") → -
+0!C86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → Some("m/d/yyyy")
+0!D86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → Some("m/d/yyyy")
+0!E86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → Some("m/d/yyyy")
+0!F86 Some("[$-411]ggge\"年\"m\"月\"d\"日\"") → Some("m/d/yyyy")
+0!C87 Some("[$-41E]bbbb") → Some("m/d/yyyy")
+0!D87 Some("[$-41E]bbbb") → Some("m/d/yyyy")
+0!E87 Some("[$-41E]bbbb") → Some("m/d/yyyy")
+0!F87 Some("[$-41E]bbbb") → Some("m/d/yyyy")
+0!C88 Some("[$-1010409]d/m/yyyy") → Some("[$-409]d/m/yyyy")
+0!D88 Some("[$-1010409]d/m/yyyy") → Some("[$-409]d/m/yyyy")
+0!E88 Some("[$-1010409]d/m/yyyy") → Some("[$-409]d/m/yyyy")
+0!F88 Some("[$-1010409]d/m/yyyy") → Some("[$-409]d/m/yyyy")
 [value]
 0!C40 DateTime(DateTime { date: Date { year: 1903, month: 5, day: 18 }, hour: 13, minute: 37, second: 37, microsecond: 920000 }) → DateTime(DateTime { date: Date { year: 1903, month: 5, day: 18 }, hour: 13, minute: 37, second: 37, microsecond: 0 })
 0!C41 DateTime(DateTime { date: Date { year: 1903, month: 5, day: 18 }, hour: 13, minute: 37, second: 37, microsecond: 920000 }) → DateTime(DateTime { date: Date { year: 1903, month: 5, day: 18 }, hour: 13, minute: 37, second: 37, microsecond: 0 })
