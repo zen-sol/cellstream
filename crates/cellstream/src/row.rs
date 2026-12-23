@@ -89,6 +89,8 @@ pub(crate) struct Shift {
 #[derive(Debug, Default)]
 pub(crate) struct RowBuffer {
     index: u32,
+    /// How many rows below the one pushed the row is now.
+    moved: u32,
     cells: Vec<Entry>,
     text: String,
     /// The Formulas kept as bytes.
@@ -105,15 +107,18 @@ impl RowBuffer {
     /// Starts row `index` (0-based) with no Cells, keeping the capacity.
     pub(crate) fn start(&mut self, index: u32) {
         self.index = index;
+        self.moved = 0;
         self.cells.clear();
         self.text.clear();
         self.bytes.clear();
         self.arrays.clear();
     }
 
-    /// Moves the row, Cells and all, to `index`: a repeated row of ods
-    /// (spec §9.0).
+    /// Moves the row, Cells and all, down to `index`: a repeated row of ods
+    /// (spec §9.0). Its array Formulas move with it, and a copy inside the
+    /// range of one before it gives its Value only (spec §9.3).
     pub(crate) fn move_to(&mut self, index: u32) {
+        self.moved += index.saturating_sub(self.index);
         self.index = index;
     }
 
@@ -209,7 +214,7 @@ impl RowBuffer {
 
     /// Whether the row has no present Cell.
     pub(crate) fn is_empty(&self) -> bool {
-        self.cells.is_empty()
+        self.as_row().cells().next().is_none()
     }
 
     /// The row as a reader without [`FormulaSource::Bytes`] lends it.
@@ -228,6 +233,7 @@ impl RowBuffer {
             cells: &self.cells,
             source: Source {
                 row: self.index,
+                moved: self.moved,
                 text: &self.text,
                 bytes: &self.bytes,
                 arrays: &self.arrays,
@@ -294,6 +300,8 @@ struct Source<'a> {
     /// The 0-based index of the row, also where its Formulas kept as bytes
     /// are translated.
     row: u32,
+    /// How many rows below the one the Cells were read from.
+    moved: u32,
     text: &'a str,
     bytes: &'a [u8],
     arrays: &'a [(u16, ArrayKind, CellRange)],
@@ -313,6 +321,7 @@ impl<'a> RowRef<'a> {
         self.cells
             .iter()
             .map(move |entry| (entry.column, CellRef { entry, source }))
+            .filter(|(_, cell)| cell.is_present())
     }
 
     /// The Cell at `column` (0-based), if present.
@@ -326,6 +335,7 @@ impl<'a> RowRef<'a> {
             entry,
             source: self.source,
         })
+        .filter(CellRef::is_present)
     }
 
     /// The owned row of [`rows`](crate::Reader::rows): without the Empty
@@ -411,7 +421,33 @@ impl<'a> CellRef<'a> {
     /// `true` if the Cell has a Formula, even one [`formula`](Self::formula)
     /// cannot give as text.
     pub fn has_formula(&self) -> bool {
-        self.entry.formula.is_some()
+        self.entry.formula.is_some() && !self.is_covered()
+    }
+
+    /// The array Formula read for the column of the Cell, over the range of
+    /// the row it was read from.
+    fn read_array(&self) -> Option<(ArrayKind, CellRange)> {
+        let arrays = self.source.arrays;
+        let i = arrays
+            .binary_search_by_key(&self.entry.column, |&(column, _, _)| column)
+            .ok()?;
+        arrays.get(i).map(|&(_, kind, range)| (kind, range))
+    }
+
+    /// Whether the Cell is a copy, in a repeated row, inside the range of
+    /// an array Formula of a row above it.
+    fn is_covered(&self) -> bool {
+        self.read_array().is_some_and(|(_, range)| {
+            let height = range.last_row() - range.first_row() + 1;
+            !self.source.moved.is_multiple_of(height)
+        })
+    }
+
+    /// Spec §9.0: a covered copy without a Value or a Style is not there.
+    fn is_present(&self) -> bool {
+        self.entry.value != Stored::Empty
+            || self.entry.style != StyleId::DEFAULT
+            || !self.is_covered()
     }
 
     /// The Formula in Canonical Formula Syntax, with its `=`: translated at
@@ -424,6 +460,9 @@ impl<'a> CellRef<'a> {
             formulas,
             ..
         } = self.source;
+        if self.is_covered() {
+            return None;
+        }
         match self.entry.formula.clone()? {
             Raw::Xlsx(range, shift) => crate::xlsx::read_formula(text.get(range)?, shift),
             Raw::Bytes(first, extra) => {
@@ -448,12 +487,20 @@ impl<'a> CellRef<'a> {
         self.array().map(|(_, range)| range)
     }
 
+    /// The kind and the range of the array Formula of the Cell, moved down
+    /// with a repeated row; none for a range that would leave the grid.
     fn array(&self) -> Option<(ArrayKind, CellRange)> {
-        let arrays = self.source.arrays;
-        let i = arrays
-            .binary_search_by_key(&self.entry.column, |&(column, _, _)| column)
-            .ok()?;
-        arrays.get(i).map(|&(_, kind, range)| (kind, range))
+        let (kind, range) = self.read_array().filter(|_| !self.is_covered())?;
+        let range = CellRange::new(
+            range.first_row() + self.source.moved,
+            range.first_column(),
+            range
+                .last_row()
+                .checked_add(self.source.moved)
+                .filter(|&row| row <= MAX_ROW)?,
+            range.last_column(),
+        )?;
+        Some((kind, range))
     }
 }
 

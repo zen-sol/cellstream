@@ -517,11 +517,14 @@ impl<R: Read + Seek> SheetReader<R> {
         budget: &mut MemoryBudget,
     ) -> Result<bool> {
         // Spec §9.0: a repeated row with present Cells is expanded.
-        if self.copies > 0 {
+        while self.copies > 0 {
             self.copies -= 1;
             self.copy_index += 1;
             row.move_to(self.row_index(self.copy_index)?);
-            return Ok(true);
+            // A copy inside an array Formula may have no present Cell.
+            if !row.is_empty() {
+                return Ok(true);
+            }
         }
         if self.done {
             return Ok(false);
@@ -669,7 +672,8 @@ impl<R: Read + Seek> SheetReader<R> {
         // Spec §9.3 (user decision in 6.11): the style of the Cell, else the
         // default cell style of its row, else of its column.
         if let Some(style) = state.style.or(self.row_style) {
-            return self.place_run(state.run, style, &content, styles, row, budget);
+            let first = state.run.column;
+            return self.place_copies(first, state.run, style, &content, styles, row, budget);
         }
         let end = state.run.end();
         let mut column = state.run.column;
@@ -687,8 +691,59 @@ impl<R: Read + Seek> SheetReader<R> {
                 column,
                 repeat: until - column,
             };
-            self.place_run(run, style, &content, styles, row, budget)?;
+            self.place_copies(state.run.column, run, style, &content, styles, row, budget)?;
             column = until;
+        }
+        Ok(())
+    }
+
+    /// Places `run`, columns of the Cell whose element starts at the column
+    /// `first`: of a repeated array Formula, a copy inside the range of one
+    /// before it gives its Value only (spec §9.3).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "those of `place_run` and the first column"
+    )]
+    fn place_copies(
+        &mut self,
+        first: u64,
+        run: ColumnRun,
+        style: StyleId,
+        content: &Content<'_>,
+        styles: &CellStyles,
+        row: &mut RowBuffer,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        // A range that cannot be used covers nothing.
+        let matrix = content
+            .matrix
+            .filter(|_| content.formula.is_some() && content.repeated);
+        let width = matrix.and_then(|matrix| {
+            let range = matrix_range(self.next.index, u16::try_from(first).ok()?, matrix)?;
+            (range.last_row() <= MAX_ROW && range.last_column() <= MAX_COLUMN).then_some(matrix.0)
+        });
+        let Some(width) = width else {
+            return self.place_run(run, style, content, styles, row, budget);
+        };
+        let covered = Content {
+            value: content.value,
+            formula: None,
+            matrix: None,
+            repeated: true,
+        };
+        let mut column = run.column;
+        // Each turn places a present Cell or ends, so a huge repetition
+        // stops at the end of the grid.
+        while column < run.end() {
+            let offset = (column - first) % width;
+            let (repeat, content) = if offset == 0 {
+                (1, content)
+            } else {
+                ((width - offset).min(run.end() - column), &covered)
+            };
+            let part = ColumnRun { column, repeat };
+            self.place_run(part, style, content, styles, row, budget)?;
+            column = part.end();
         }
         Ok(())
     }

@@ -9,8 +9,8 @@
 use std::io::{Cursor, Write};
 
 use cellstream::{
-    CellRange, Date, DateTime, DocumentProperties, Duration, ErrorValue, ReadOptions, Row, Style,
-    Timestamp, Value, ods,
+    CellInput, CellRange, Date, DateTime, DocumentProperties, Duration, ErrorValue, ReadOptions,
+    Row, Style, Timestamp, Value, WriteOptions, ods,
 };
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
@@ -495,6 +495,106 @@ fn repeated_rows_with_cells_are_expanded() {
             (8, vec![(0, Value::Number(2.0))]),
         ]
     );
+}
+
+/// An array `={1;2}` with the attributes `value` and `more`.
+fn matrix_cell(value: &str, more: &str) -> String {
+    format!(r#"<table:table-cell table:formula="of:={{1;2}}" {value} {more}/>"#)
+}
+
+/// Each present Cell of `rows` as its reference, with its array range, or
+/// `=` for a Formula without one.
+fn ranges(rows: &[Row]) -> Vec<String> {
+    let mut found = Vec::new();
+    for row in rows {
+        for (column, cell) in row.cells() {
+            let at = CellRange::new(row.index(), column, row.index(), column).unwrap();
+            let at = at.to_string();
+            let at = at.split(':').next().unwrap();
+            found.push(match cell.array_range() {
+                Some(range) => format!("{at} {range}"),
+                None if cell.has_formula() => format!("{at} ="),
+                None => at.to_owned(),
+            });
+        }
+    }
+    found
+}
+
+/// Copies `rows` into an ods, a Cell for a Cell.
+fn write_back(rows: &[Row]) -> cellstream::Result<Vec<u8>> {
+    let mut writer = ods::Writer::create(Vec::new(), WriteOptions::default())?;
+    writer.start_sheet("S", &[])?;
+    for row in rows {
+        let cells = row.cells().map(|(column, cell)| {
+            let mut input = CellInput::new(cell.value());
+            if let Some(formula) = cell.formula() {
+                input = input.with_formula(formula);
+            }
+            if let (Some(kind), Some(range)) = (cell.array_kind(), cell.array_range()) {
+                input = input.with_array_kind(kind).with_array_range(range);
+            }
+            (column, input)
+        });
+        writer.add_row(row.index(), cells, None)?;
+    }
+    writer.finish()
+}
+
+// Spec §9.3 (#176; user decision, #792 10.9 R2): in repeated rows and Cells
+// each copy of an array Formula has its own range; a copy inside the range
+// of one before it gives its Value only. So the Cells write back.
+#[test]
+fn repeated_array_formulas_move_their_range_with_each_copy() {
+    let one = r#"office:value-type="float" office:value="1""#;
+    let repeated_rows = |cell: String| {
+        format!(r#"<table:table-row table:number-rows-repeated="4">{cell}</table:table-row>"#)
+    };
+    let repeated_columns = |cell: String| format!("<table:table-row>{cell}</table:table-row>");
+    let rows = r#"table:number-matrix-rows-spanned="2""#;
+    let columns = r#"table:number-matrix-columns-spanned="2""#;
+    let four = r#"table:number-columns-repeated="4""#;
+    for (table, expected) in [
+        (
+            repeated_rows(matrix_cell(one, rows)),
+            &["A1 A1:A2", "A2", "A3 A3:A4", "A4"][..],
+        ),
+        (
+            repeated_columns(matrix_cell(one, &format!("{columns} {four}"))),
+            &["A1 A1:B1", "B1", "C1 C1:D1", "D1"],
+        ),
+        // A repeated array of one Cell is one in each.
+        (
+            repeated_rows(matrix_cell(one, r#"table:number-matrix-rows-spanned="1""#)),
+            &["A1 A1:A1", "A2 A2:A2", "A3 A3:A3", "A4 A4:A4"],
+        ),
+        // Without a Value the covered copies are not present, nor a row
+        // left without Cells.
+        (
+            repeated_rows(matrix_cell("", rows)),
+            &["A1 A1:A2", "A3 A3:A4"],
+        ),
+        (
+            repeated_columns(matrix_cell("", &format!("{columns} {four}"))),
+            &["A1 A1:B1", "C1 C1:D1"],
+        ),
+        // Without a range there is nothing to cover.
+        (
+            repeated_columns(matrix_cell(
+                one,
+                &format!(r#"table:number-matrix-columns-spanned="16385" {four}"#),
+            )),
+            &["A1 =", "B1 =", "C1 =", "D1 ="],
+        ),
+    ] {
+        let read = read_rows(&table).unwrap();
+        assert_eq!(ranges(&read), expected, "{table}");
+        assert!(
+            read.iter().all(|row| row.cells().next().is_some()),
+            "{table}"
+        );
+        write_back(&read).unwrap();
+    }
 }
 
 // Spec §9.0 (user decision in 6.12): repeated empty Cells with a Style are

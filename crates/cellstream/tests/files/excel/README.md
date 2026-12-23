@@ -301,6 +301,7 @@ Provato il 2026-12-23 per [#176](https://github.com/zen-sol/cellstream/issues/17
 - **xlsx.** Classica e dinamica sono entrambe `<f t="array" ref="…">`; la dinamica ha anche `cm="1"` sulla `<c>`, che porta alla parte `xl/metadata.xml` (`XLDAPR`, `fDynamic="1"`). È dinamica anche la `=SUM(A1:A3*A1:A3)` di una Cell sola digitata con `Formula2`. Le altre Cell dell'intervallo hanno solo il valore.
 - **xls e ods.** Excel salva ogni dinamica come classica, con l'intervallo intero (in ods `table:number-matrix-*-spanned`, anche 1×1).
 - **Celle unite su una matrice** (10.7f, file scritti da cellstream in xlsx, xls e ods, senza fixture): Excel apre senza riparazione, ma un'unione che esce dall'intervallo allarga la matrice (`E1:E3` con `D3:E4` diventa `D1:E4`, anche per una matrice di una Cell) e una dinamica di una Cell in un'unione dà `#SPILL!` in xlsx. Un Error Value coperto da una matrice, nell'ods di Excel, non ha `table:formula`.
+- **Formule in righe e Cell ripetute** (10.9, ods scritti a mano, senza fixture; Excel 16.0 e LibreOffice 26.8.3.1). Di una riga con `table:number-rows-repeated` che ha una Formula, matrice o no, Excel tiene la Formula nella sola prima copia e lascia vuote le altre; LibreOffice non apre il file ("source file could not be loaded"), mentre con soli valori lo apre. Di una Cell con `table:number-columns-repeated` e una Formula, tutti e due tengono la sola prima copia. Nessuno degli ods del corpus e delle fixture ha il caso.
 - **`array-kinds-written.xlsx`, all'apertura.** Excel ricalcola:
 
 | `<c>` | Excel mostra |
