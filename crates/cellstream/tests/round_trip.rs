@@ -42,6 +42,27 @@ fn a_formula_written_too_long_is_refused_at_its_cell() {
     }
 }
 
+// Spec §5.2 (#807): the 8,192 characters of xlsx are those before the
+// `_xHHHH_` escape, as Excel counts them.
+#[test]
+fn a_formula_too_long_only_once_escaped_is_written_and_read_back() {
+    // `_x0041_` goes in `<f>` as `_x005F_x0041_`: 1,152 of them add 6,912.
+    let constant = format!("\"{}\"", "_x0041_".repeat(36));
+    let text = format!("={}&\"{}\"", vec![constant; 32].join("&"), "a".repeat(30));
+    assert_eq!(text.len(), 1 + 8_192);
+    let mut workbook = round_trip::one_cell(round_trip::Owned::Empty);
+    for sheet in &mut workbook.sheets {
+        for cell in sheet.cells.values_mut() {
+            cell.formula = Some(round_trip::Formula {
+                text: text.clone(),
+                canonical: text.clone(),
+            });
+        }
+    }
+    let result = round_trip::check(Format::Xlsx, &workbook);
+    assert!(result.is_ok(), "{result:?}");
+}
+
 // Spec §5.3, §9.0: an Empty Cell whose Style holds only the defaults of the
 // Workbook is not a present Cell, like one that was never written.
 #[test]
