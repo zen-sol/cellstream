@@ -813,6 +813,52 @@ fn an_empty_string_is_not_blank_in_excel() {
     }
 }
 
+// Spec §5.3.1 (#631): in `text-sections.xlsx`, saved by Excel desktop, each
+// row has a Number Format in A and, in B, a Cell with it, General where Excel
+// refuses it: `@` is only in the last section. Every Writer accepts and
+// refuses the same formats; what Excel shows is in the README of the
+// fixtures. In `text-sections-by-sign.xlsx` Excel opened an ods that applies
+// the first section of `0;-0;@` with `value()>0`, as cellstream writes it,
+// and took it for the same format.
+#[test]
+fn a_text_section_is_only_the_last_one_as_in_excel() {
+    let formats = |name: &str| {
+        let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+        reader.select_sheet("sections").unwrap();
+        let mut rows = Vec::new();
+        while let Some(row) = reader.next_row().unwrap() {
+            let Some(Value::String(typed)) = row.get(0).map(|cell| cell.value()) else {
+                panic!("a row without its format");
+            };
+            rows.push((typed.to_owned(), row.get(1).unwrap().style()));
+        }
+        rows.into_iter()
+            .map(|(typed, id)| {
+                let kept = reader.style(id).number_format.as_deref();
+                (typed, kept.unwrap_or("General").to_owned())
+            })
+            .collect::<Vec<_>>()
+    };
+    let excel = formats("text-sections.xlsx");
+    assert_eq!(excel.len(), 22);
+    let refused = excel.iter().filter(|(_, kept)| kept == "General");
+    assert_eq!(refused.count(), 10);
+    for (typed, kept) in &excel {
+        let mut style = cellstream::Style::default();
+        style.number_format = Some(typed.clone());
+        for format in [Format::Xlsx, Format::Xls, Format::Ods] {
+            let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
+            let accepted = writer.add_style(style.clone()).is_ok();
+            assert_eq!(accepted, kept != "General", "{typed} in {format:?}");
+        }
+    }
+    // Excel quotes there the `-` that it escapes in the other file.
+    let by_sign = formats("text-sections-by-sign.xlsx");
+    for ((typed, kept), (_, reread)) in excel.iter().zip(&by_sign) {
+        assert_eq!(&reread.replace("\"-\"", "\\-"), kept, "{typed}");
+    }
+}
+
 // Spec §5.2, §6 (#601): `sheet-names.xlsx`, saved by Excel desktop, has a
 // pair of names in A and B of each row and in C whether Excel takes them for
 // the same Sheet. The uniqueness of names, the Sheets that Formulas cite and

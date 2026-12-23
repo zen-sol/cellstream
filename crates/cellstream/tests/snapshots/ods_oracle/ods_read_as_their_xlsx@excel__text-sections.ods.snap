@@ -1,0 +1,21 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/text-sections.ods
+---
+[number_format]
+0!B2 Some("0.00;\\-0.00;@") → Some("[>=0]0.00;[<0]-0.00;@")
+0!C2 Some("0.00;\\-0.00;@") → Some("[>=0]0.00;[<0]-0.00;@")
+0!D2 Some("0.00;\\-0.00;@") → Some("[>=0]0.00;[<0]-0.00;@")
+0!E2 Some("0.00;\\-0.00;@") → Some("[>=0]0.00;[<0]-0.00;@")
+0!B7 Some("0.00;\\-0.00;0.0;@") → Some("0.00;-0.00;0.0;@")
+0!C7 Some("0.00;\\-0.00;0.0;@") → Some("0.00;-0.00;0.0;@")
+0!D7 Some("0.00;\\-0.00;0.0;@") → Some("0.00;-0.00;0.0;@")
+0!E7 Some("0.00;\\-0.00;0.0;@") → Some("0.00;-0.00;0.0;@")
+0!B9 Some("\"A \"0.00;\"B \"0.00;\"C \"@") → Some("[>=0]\"A \"0.00;[<0]\"B \"0.00;\"C \"@")
+0!C9 Some("\"A \"0.00;\"B \"0.00;\"C \"@") → Some("[>=0]\"A \"0.00;[<0]\"B \"0.00;\"C \"@")
+0!D9 Some("\"A \"0.00;\"B \"0.00;\"C \"@") → Some("[>=0]\"A \"0.00;[<0]\"B \"0.00;\"C \"@")
+0!E9 Some("\"A \"0.00;\"B \"0.00;\"C \"@") → Some("[>=0]\"A \"0.00;[<0]\"B \"0.00;\"C \"@")
+[value]
+0!B21 DateTime(DateTime { date: Date { year: 1903, month: 5, day: 18 }, hour: 13, minute: 37, second: 37, microsecond: 920000 }) → DateTime(DateTime { date: Date { year: 1903, month: 5, day: 18 }, hour: 13, minute: 37, second: 37, microsecond: 0 })
+[width]
+0!F:XFD - → 64

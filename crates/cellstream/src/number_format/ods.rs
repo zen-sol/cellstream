@@ -1314,6 +1314,29 @@ mod tests {
         );
     }
 
+    /// `@` in the last of 2 or 3 sections (spec §5.3.1, #631) is for text:
+    /// the numbers take the sections before it. With two of them
+    /// `value()>0` leaves 0 to the first, as Excel shows it in
+    /// `text-sections-by-sign.xlsx`.
+    #[test]
+    fn a_text_section_takes_no_number() {
+        let condition = |format: &str| -> Vec<String> {
+            n1(format)
+                .split(r#"style:condition=""#)
+                .skip(1)
+                .map(|rest| rest.split('"').next().unwrap_or_default().to_owned())
+                .collect()
+        };
+        assert_eq!(condition("0.00;@"), ["value()&gt;=0"]);
+        assert_eq!(
+            condition(r"0.00;\-0.00;@"),
+            ["value()&gt;0", "value()&lt;0"]
+        );
+        assert!(
+            n1("0.00;@").contains(r#"<number:text-style style:name="N1"><number:text-content/>"#)
+        );
+    }
+
     /// The row `condition-2` of `number-formats.ods`, and `<>` as `!=`
     /// (ODF 1.4 Part 3 §19.472); the combinations of conditions Excel does
     /// not show give `InvalidValue` (user decision, 6.7).
