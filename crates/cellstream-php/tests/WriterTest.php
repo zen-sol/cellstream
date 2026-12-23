@@ -655,13 +655,20 @@ final class WriterTest extends TestCase
     public function testACellTakesTheKindAndTheRangeOfAnArrayFormula(string $extension): void
     {
         // Spec §5.2 (#176).
-        $writer = Writer::create(self::temporary($extension));
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
         $writer->addSheet('S')->addRow([
             new Cell(6, '=SUM(A2:A4)', arrayKind: ArrayKind::Classic),
             new Cell(6, '=SUM(A2:A4)', arrayKind: ArrayKind::Dynamic, arrayRange: 'b1:C3'),
         ]);
         $writer->close();
-        $this->addToAssertionCount(1);
+
+        [$alone, $ranged] = Reader::open($path)->firstSheet()->cells()->current();
+
+        // Only xlsx has dynamic arrays.
+        $dynamic = $extension === 'xlsx' ? ArrayKind::Dynamic : ArrayKind::Classic;
+        self::assertSame([ArrayKind::Classic, 'A1:A1'], [$alone?->arrayKind, $alone?->arrayRange]);
+        self::assertSame([$dynamic, 'B1:C3'], [$ranged?->arrayKind, $ranged?->arrayRange]);
     }
 
     #[DataProvider('workbookExtensions')]

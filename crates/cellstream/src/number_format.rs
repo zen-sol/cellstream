@@ -806,7 +806,6 @@ mod tests {
         assert_eq!(for_writing("0.000").unwrap(), None);
     }
 
-    // Spec §5.3.1: at most 127 UTF-16 units, then the grammar.
     /// Excel 16.0.20625 refuses the whole xlsx, and drops the format of an
     /// xls, if the number of a condition is not zero or in 1E-309 … 1E+308
     /// (spec §5.3.1, #353).
@@ -839,6 +838,7 @@ mod tests {
         }
     }
 
+    // Spec §5.3.1: at most 127 UTF-16 units, then the grammar.
     #[test]
     fn for_writing_checks_length_then_grammar() {
         let longest = format!("\"{}\"", "x".repeat(125));

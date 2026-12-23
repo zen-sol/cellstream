@@ -1410,36 +1410,22 @@ pub(super) mod tests {
     // bytes Excel wrote, but for those listed here.
     #[test]
     fn spaces_are_written_as_excel_writes_them() {
-        let dump = include_str!("../../../tests/files/excel/formula-spaces-dump.txt");
-        let (mut id, mut typed, mut checked) = ("", String::new(), 0);
+        let mut checked = 0;
         let (mut refused, mut different) = (Vec::new(), Vec::new());
-        for line in dump.lines() {
-            if let Some(text) = line.strip_prefix("  typed  \"") {
-                let text = text.strip_suffix('"').unwrap();
-                typed = text.replace("\\n", "\r\n").replace("\\\"", "\"");
-            } else if let Some(hex) = line.strip_prefix("  rgce   ") {
-                if id.is_empty() || typed.is_empty() {
-                    continue;
-                }
-                // The `XTI` of `data:S3` is the fourth of the file.
-                let mut budget = crate::memory::budget();
-                let mut links = Links::default();
-                for (first, last) in [("data", "data"), ("a", "a"), ("b", "b"), ("data", "S3")] {
-                    links.xti(first, last, &mut budget).unwrap();
-                }
-                match compile(&typed, &mut links, &mut budget, Holder::Cell) {
-                    Ok(compiled) if compiled.rgce == as_mem_func(hex) => {}
-                    Ok(_) => different.push(id),
-                    Err(_) => refused.push(id),
-                }
-                checked += 1;
-            } else if !line.starts_with(' ') {
-                id = match line.split_once(' ') {
-                    Some((cell, id)) if cell.starts_with("probes!") => id,
-                    _ => "",
-                };
-                typed.clear();
+        let probes = crate::xls::formula::tests::spaces_dump();
+        for probe in probes.iter().filter(|p| p.address.starts_with("probes!")) {
+            // The `XTI` of `data:S3` is the fourth of the file.
+            let mut budget = crate::memory::budget();
+            let mut links = Links::default();
+            for (first, last) in [("data", "data"), ("a", "a"), ("b", "b"), ("data", "S3")] {
+                links.xti(first, last, &mut budget).unwrap();
             }
+            match compile(&probe.typed, &mut links, &mut budget, Holder::Cell) {
+                Ok(compiled) if compiled.rgce == as_mem_func(probe.rgce) => {}
+                Ok(_) => different.push(probe.id),
+                Err(_) => refused.push(probe.id),
+            }
+            checked += 1;
         }
         // What xls refuses (spec §5.2, §9.2): a function newer than BIFF8
         // or of an add-in, a defined name, an array constant, an immediate
