@@ -70,7 +70,7 @@ pub(super) struct SheetReader<R> {
     at_end: bool,
     /// The widths of `<cols>` as (first column, last column, pixels).
     widths: Vec<WidthRange>,
-    /// The merged ranges of `<mergeCells>`, read after the rows.
+    /// The merged ranges of `<mergeCells>`, complete after the rows.
     merges: Vec<CellRange>,
     merges_read: bool,
     /// The capacity of `widths` and of `merges` in the budget.
@@ -507,15 +507,17 @@ impl<R: Read + Seek> SheetReader<R> {
 
     /// Reads up to `<sheetData>`: the column widths of `<cols>`
     /// ([ECMA-376-1] §18.3.1.17, §18.3.1.13), which come before the rows
-    /// (spec §5.4).
+    /// (spec §5.4), and the merged ranges of a `<mergeCells>` out of place
+    /// (spec §9.1, user decision, #308).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Corrupt`] for a broken part or `<col>`,
-    /// [`ErrorKind::MemoryBudgetExceeded`] if the widths do not fit,
-    /// [`ErrorKind::Io`] if reading fails.
-    pub(super) fn read_widths(&mut self, budget: &mut MemoryBudget) -> Result<()> {
+    /// [`ErrorKind::Corrupt`] for a broken part, `<col>` or `<mergeCell>`,
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the widths or the ranges do
+    /// not fit, [`ErrorKind::Io`] if reading fails.
+    pub(super) fn read_head(&mut self, budget: &mut MemoryBudget) -> Result<()> {
         let mut in_cols = false;
+        let mut in_merges = false;
         loop {
             match self.xml.next(budget)? {
                 XmlEvent::Start(element) => {
@@ -536,12 +538,23 @@ impl<R: Read + Seek> SheetReader<R> {
                             self.in_data = true;
                             return self.sort_widths();
                         }
-                        2 => in_cols = element.is(MAIN_NS, "cols"),
+                        2 => {
+                            in_cols = element.is(MAIN_NS, "cols");
+                            in_merges = element.is(MAIN_NS, "mergeCells");
+                        }
                         3 if in_cols && element.is(MAIN_NS, "col") => {
                             let at = place(&self.sheet, &self.part, None, None);
                             if let Some(range) = col_range(&element, &at)? {
                                 self.widths_charge
                                     .push(&mut self.widths, range, budget)
+                                    .map_err(|error| error.with_location(at))?;
+                            }
+                        }
+                        3 if in_merges && element.is(MAIN_NS, "mergeCell") => {
+                            let at = place(&self.sheet, &self.part, None, None);
+                            if let Some(range) = merge_range(&element, &at)? {
+                                self.merges_charge
+                                    .push(&mut self.merges, range, budget)
                                     .map_err(|error| error.with_location(at))?;
                             }
                         }
@@ -551,6 +564,7 @@ impl<R: Read + Seek> SheetReader<R> {
                 XmlEvent::End => {
                     if self.depth == 2 {
                         in_cols = false;
+                        in_merges = false;
                     }
                     self.depth = self.depth.saturating_sub(1);
                 }
@@ -618,22 +632,16 @@ impl<R: Read + Seek> SheetReader<R> {
             match self.xml.next(budget)? {
                 XmlEvent::Start(element) => {
                     self.depth += 1;
-                    let at = |why: &str| {
-                        broken(why).with_location(place(&self.sheet, &self.part, None, None))
-                    };
                     match self.depth {
                         // Spec §5.4: the widths come before the rows.
                         2 if element.is(MAIN_NS, "cols") => {
-                            return Err(at("the column widths come after the rows"));
+                            return Err(broken("the column widths come after the rows")
+                                .with_location(place(&self.sheet, &self.part, None, None)));
                         }
                         2 => in_merges = element.is(MAIN_NS, "mergeCells"),
                         3 if in_merges && element.is(MAIN_NS, "mergeCell") => {
-                            let reference = element.attribute(None, "ref")?.unwrap_or_default();
-                            let range = parse_range(&reference).ok_or_else(|| {
-                                at(&format!("the merged range {reference:?} cannot be read"))
-                            })?;
-                            if let Merge::Range(range) = range {
-                                let at = place(&self.sheet, &self.part, None, None);
+                            let at = place(&self.sheet, &self.part, None, None);
+                            if let Some(range) = merge_range(&element, &at)? {
                                 self.merges_charge
                                     .push(&mut self.merges, range, budget)
                                     .map_err(|error| error.with_location(at))?;
@@ -890,6 +898,25 @@ fn place(sheet: &str, part: &str, row: Option<u32>, column: Option<u32>) -> Loca
 /// An [`ErrorKind::Corrupt`] error at a row or a Cell.
 fn fault(sheet: &str, part: &str, row: u32, column: Option<u32>, why: &str) -> Error {
     broken(why).with_location(place(sheet, part, Some(row), column))
+}
+
+/// The merged range of the `<mergeCell>` element `element` ([ECMA-376-1]
+/// §18.3.1.54); none for one Cell, which merges nothing.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] at `at` for a range that cannot be read or past
+/// the grid.
+fn merge_range(element: &Element<'_>, at: &Location) -> Result<Option<CellRange>> {
+    let reference = element.attribute(None, "ref")?.unwrap_or_default();
+    match parse_range(&reference) {
+        Some(Merge::Range(range)) => Ok(Some(range)),
+        Some(Merge::OneCell) => Ok(None),
+        None => Err(
+            broken(&format!("the merged range {reference:?} cannot be read"))
+                .with_location(at.clone()),
+        ),
+    }
 }
 
 /// What a `<mergeCell>` merges.

@@ -120,7 +120,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 
 - [#74](https://github.com/zen-sol/cellstream/issues/74): an empty String is written as an Empty Cell, so it reads back as Empty.
 - [#274](https://github.com/zen-sol/cellstream/issues/274): an encrypted xlsx whose Compound File has a FAT longer than the file gives `Corrupt` instead of `Encrypted`.
-- [#308](https://github.com/zen-sol/cellstream/issues/308): a `<mergeCells>` before `<sheetData>` is ignored without an error.
 
 ### xls
 

@@ -120,7 +120,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 
 - [#74](https://github.com/zen-sol/cellstream/issues/74): una String vuota si scrive come Cell Empty, quindi si rilegge Empty.
 - [#274](https://github.com/zen-sol/cellstream/issues/274): un xlsx cifrato il cui Compound File ha una FAT più lunga del file dà `Corrupt` invece di `Encrypted`.
-- [#308](https://github.com/zen-sol/cellstream/issues/308): un `<mergeCells>` prima di `<sheetData>` si ignora senza errore.
 
 ### xls
 
