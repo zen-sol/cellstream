@@ -6,8 +6,8 @@
 )]
 
 use cellstream::{
-    CellInput, CellRange, Date, DateTime, DocumentProperties, Duration, ErrorKind, ErrorValue,
-    Format, Style, Timestamp, Value, WriteOptions, Writer, xlsx,
+    ArrayKind, CellInput, CellRange, Date, DateTime, DocumentProperties, Duration, ErrorKind,
+    ErrorValue, Format, Style, Timestamp, Value, WriteOptions, Writer, xlsx,
 };
 
 #[path = "common/cells.rs"]
@@ -1121,4 +1121,91 @@ fn cited_sheets_are_checked_at_finish() {
     );
     assert_eq!(refused.unwrap_err().kind(), ErrorKind::InvalidValue);
     writer.finish().unwrap();
+}
+
+// Spec §9.1 (#176), the markup of the fixtures `array-kinds*.xlsx`: an array
+// Formula is `t="array"` with its `ref`, and a dynamic one has `cm="1"`.
+#[test]
+fn an_array_formula_has_its_ref_and_a_dynamic_one_its_cm() {
+    let formula = || CellInput::new(1.0).with_formula("=SORT(A1:A3)");
+    let range = |text: &str| text.parse::<CellRange>().unwrap();
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let cells = [
+        (0, formula().with_array_kind(ArrayKind::Dynamic)),
+        (
+            1,
+            formula()
+                .with_array_kind(ArrayKind::Dynamic)
+                .with_array_range(range("B1:B3")),
+        ),
+        (2, formula().with_array_kind(ArrayKind::Classic)),
+        (
+            3,
+            CellInput::new("a")
+                .with_formula("=A1:A3")
+                .with_array_kind(ArrayKind::Classic)
+                .with_array_range(range("D1:E2")),
+        ),
+        (5, formula()),
+    ];
+    writer.add_row(0, cells, None).unwrap();
+    let file = writer.finish().unwrap();
+    assert_eq!(
+        sheet_data(&file, 1),
+        "<row r=\"1\">\
+         <c r=\"A1\" cm=\"1\"><f t=\"array\" ref=\"A1\">_xlfn._xlws.SORT(A1:A3)</f><v>1</v></c>\
+         <c r=\"B1\" cm=\"1\"><f t=\"array\" ref=\"B1:B3\">_xlfn._xlws.SORT(A1:A3)</f><v>1</v></c>\
+         <c r=\"C1\"><f t=\"array\" ref=\"C1\">_xlfn._xlws.SORT(A1:A3)</f><v>1</v></c>\
+         <c r=\"D1\" t=\"str\"><f t=\"array\" ref=\"D1:E2\">A1:A3</f><v>a</v></c>\
+         <c r=\"F1\"><f>_xlfn._xlws.SORT(A1:A3)</f><v>1</v></c></row>"
+    );
+}
+
+// Spec §9.1 (#176): the Metadata part that `cm="1"` points to, as Excel
+// writes it (`array-kinds.xlsx`), only in a Workbook with a dynamic array.
+#[test]
+fn a_dynamic_array_adds_the_metadata_part() {
+    let file = |kind| {
+        let mut writer = writer();
+        writer.start_sheet("Data", &[]).unwrap();
+        let cell = CellInput::new(1.0).with_formula("=A1:A3");
+        writer
+            .add_row(0, [(0, cell.clone().with_array_kind(kind))], None)
+            .unwrap();
+        // A row refused whole writes no dynamic array.
+        let refused = [
+            (0, cell.with_array_kind(ArrayKind::Dynamic)),
+            (1, CellInput::new(1.0).with_formula("=1+")),
+        ];
+        writer.add_row(9, refused, None).unwrap_err();
+        writer.finish().unwrap()
+    };
+    for (name, xml) in parts(&file(ArrayKind::Classic)) {
+        assert!(!xml.contains("metadata"), "{name}: {xml}");
+    }
+    let dynamic = file(ArrayKind::Dynamic);
+    let excel = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/files/excel/array-kinds.xlsx"
+    ))
+    .unwrap();
+    // Excel ends its declaration with CRLF, the Writer with LF.
+    assert_eq!(
+        part(&dynamic, "xl/metadata.xml"),
+        part(&excel, "xl/metadata.xml").replace("\r\n", "\n")
+    );
+    let rels = part(&dynamic, "xl/_rels/workbook.xml.rels");
+    assert!(
+        rels.contains("relationships/sheetMetadata\" Target=\"metadata.xml\"/>"),
+        "{rels}"
+    );
+    let types = part(&dynamic, "[Content_Types].xml");
+    assert!(
+        types.contains(
+            "<Override PartName=\"/xl/metadata.xml\" \
+             ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml\"/>"
+        ),
+        "{types}"
+    );
 }
