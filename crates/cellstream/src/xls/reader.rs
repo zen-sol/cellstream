@@ -261,13 +261,18 @@ impl<R: Read + Seek> Reader<R> {
     /// [`sheets`](Self::sheets) or by its name: the exact name wins, then
     /// the first name equal regardless of case (spec §6).
     ///
+    /// Cells out of order, which Excel never writes, are sorted here in
+    /// temporary files (spec §9.2).
+    ///
     /// # Errors
     ///
     /// - [`ErrorKind::Usage`] for no such Sheet, or if an earlier error
     ///   poisoned the Reader;
     /// - [`ErrorKind::Corrupt`] if the Sheet does not start with the BOF of
-    ///   a Sheet;
-    /// - [`ErrorKind::Io`] if reading the source fails.
+    ///   a Sheet, or its column widths or Cells to sort cannot be read;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the column widths, or a
+    ///   Cell to sort, do not fit;
+    /// - [`ErrorKind::Io`] if reading the source or sorting fails.
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<usize> {
         self.poisoned.check()?;
         let index = find_sheet(&self.sheets, sheet.into())?;
@@ -308,7 +313,7 @@ impl<R: Read + Seek> Reader<R> {
         }
         // Spec §5.4: the widths come first, read here.
         let mut rows = SheetRows::new(name, Arc::clone(&self.formulas));
-        if let Err(error) = rows.read_widths(records, &mut self.budget) {
+        if let Err(error) = rows.read_widths(records, self.strings.temp_dir(), &mut self.budget) {
             rows.release(&mut self.budget);
             return Err(error);
         }
@@ -323,8 +328,8 @@ impl<R: Read + Seek> Reader<R> {
     ///
     /// - [`ErrorKind::Usage`] before any `select_sheet`, or if an earlier
     ///   error poisoned the Reader;
-    /// - [`ErrorKind::Corrupt`] for Cells out of order, a present Cell past
-    ///   the grid, a value that cannot be read or a Sheet without EOF;
+    /// - [`ErrorKind::Corrupt`] for a present Cell past the grid, a value
+    ///   that cannot be read or a Sheet without EOF;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the row does not fit;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn next_row(&mut self) -> Result<Option<RowRef<'_>>> {
@@ -2040,8 +2045,8 @@ mod tests {
     // Spec §8.4 (user decision 4.28): a BoolErr without a known value and a
     // Number, an RK or a MulRk entry that is not finite ([MS-XLS] 2.5.217:
     // the 30 high bits of an f64 can be an infinity or a NaN) are broken;
-    // spec §9.0: Cells out of order or present past the grid are broken, an
-    // empty Cell without Style past the grid is ignored.
+    // spec §9.0: a Cell present past the grid is broken, an empty Cell
+    // without Style past the grid is ignored.
     #[test]
     fn broken_cells_are_corrupt() {
         let mut mul_rk = [0_u16, 0, 15]
@@ -2050,7 +2055,7 @@ mod tests {
             .collect::<Vec<_>>();
         mul_rk.extend(0x7FF8_0000_u32.to_le_bytes());
         mul_rk.extend(0_u16.to_le_bytes());
-        let cases: [&[(u16, Vec<u8>)]; 12] = [
+        let cases: [&[(u16, Vec<u8>)]; 9] = [
             &[bool_err(0, 0, 0x30, 1)],
             &[bool_err(0, 0, 2, 0)],
             &[bool_err(0, 0, 0, 2)],
@@ -2059,9 +2064,6 @@ mod tests {
             &[rk(0, 0, 0x7FF0_0000)],
             &[rk(0, 0, 0xFFF8_0000)],
             &[(kind::MUL_RK, mul_rk)],
-            &[number(1, 0, 15, 1.0), number(0, 0, 15, 1.0)],
-            &[number(0, 1, 15, 1.0), number(0, 0, 15, 1.0)],
-            &[number(0, 0, 15, 1.0), bool_err(0, 0, 1, 0)],
             &[number(0, 256, 15, 1.0)],
         ];
         for (case, sheet) in cases.iter().enumerate() {
@@ -2442,8 +2444,8 @@ mod tests {
     // Spec §5.4, §9.2: ColInfo as `<col>` in xlsx (§9.1): `fHidden` is 0
     // pixels, a range that ends past the grid stops at it, one that starts
     // past it is skipped; backward ranges are ignored and ranges out of
-    // order sorted (user decision, #296); overlapping ranges and widths
-    // after the data are broken, in `select_sheet` or in `next_row`.
+    // order sorted (user decision, #296); overlapping ranges are broken, in
+    // `select_sheet`.
     #[test]
     fn column_widths_follow_the_rules_of_xlsx() {
         let mut globals = default_fonts();
@@ -2481,9 +2483,59 @@ mod tests {
         let error = reader.select_sheet(0).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
         assert_eq!(error.location().sheet(), Some("Sheet1"));
-        let sheet = [number(0, 0, 15, 1.0), col_info(0, 0, 256, false)];
-        let error = rows_of(book(&globals, &sheet)).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+    }
+
+    // Spec §5.4, §9.2 (user decision, #792 10.3d): the widths after the
+    // data, or between the Cells, are read by `select_sheet` as those before
+    // them, whether the Cells come in order or not; those of a nested
+    // substream do not count, and one cut short is broken.
+    #[test]
+    fn column_widths_after_the_data_are_read() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let before = col_info(3, 3, 4169, false);
+        let after = [
+            col_info(1, 1, 4169, true),
+            (kind::BOF, vec![0x00, 0x06, 0x20, 0x00]),
+            col_info(5, 5, 4169, false),
+            (kind::EOF, Vec::new()),
+            col_info(0, 0, 2742, false),
+        ];
+        let cells = [number(0, 0, 15, 1.0), number(1, 0, 15, 2.0)];
+        let expected: Vec<_> = (0..=255)
+            .map(|column| match column {
+                0 => Some(75),
+                1 => Some(0),
+                3 => Some(114),
+                _ => None,
+            })
+            .collect();
+        for order in [[0, 1], [1, 0]] {
+            let mut sheet = vec![before.clone(), cells[order[0]].clone(), after[0].clone()];
+            sheet.push(cells[order[1]].clone());
+            sheet.extend_from_slice(&after[1..]);
+            let widths = widths_of(book(&globals, &sheet)).unwrap();
+            assert_eq!(widths, expected, "{order:?}");
+            let rows = rows_of(book(&globals, &sheet)).unwrap();
+            let expected = [
+                row(0, &[(0, Value::Number(1.0))]),
+                row(1, &[(0, Value::Number(2.0))]),
+            ];
+            assert_eq!(shown(&rows), expected, "{order:?}");
+
+            sheet.push(col_info(2, 3, 256, false));
+            let error = widths_of(book(&globals, &sheet)).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+            assert_eq!(error.location().sheet(), Some("Sheet1"), "{error}");
+
+            sheet.pop();
+            let mut short = col_info(4, 4, 256, false);
+            short.1.truncate(6);
+            sheet.push(short);
+            let error = rows_of(book(&globals, &sheet)).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+            assert_eq!(error.location().sheet(), Some("Sheet1"), "{error}");
+        }
     }
 
     // Spec §5.4: the widths of the phase 1 checklist read back in
@@ -2606,6 +2658,178 @@ mod tests {
                 row(1, &[(0, Value::Number(2.0))])
             ]
         );
+    }
+
+    // Spec §9.2 (user decision, #792 10.3d): Cells repeated and out of order
+    // read as Excel desktop reads them (`repeated-cells`; README of the
+    // fixtures): the first Cell with a content, the last blank one. Unlike
+    // Excel, which drops the entries of a MulRk after one whose place is
+    // taken, B10 and C10 are read: they are repeated nowhere.
+    #[test]
+    fn repeated_cells_read_as_in_excel() {
+        macro_rules! cells {
+            ($reader:expr) => {{
+                let mut reader = $reader.unwrap();
+                reader.select_sheet(0).unwrap();
+                let mut cells = Vec::new();
+                while let Some(row) = reader.next_row().unwrap() {
+                    for (column, cell) in row.cells() {
+                        let shown = format!("{:?} {:?}", cell.value(), cell.formula());
+                        cells.push((row.index(), column, shown, cell.style()));
+                    }
+                }
+                cells
+                    .into_iter()
+                    .map(|(row, column, shown, id)| (row, column, shown, reader.style(id).fill))
+                    .collect::<Vec<_>>()
+            }};
+        }
+        let options = ReadOptions::default;
+        let mut xls = cells!(Reader::open(fixture("repeated-cells.xls"), options()));
+        let xlsx = cells!(crate::xlsx::Reader::open(
+            fixture("repeated-cells.xlsx"),
+            options()
+        ));
+        let beyond: Vec<_> = xls
+            .extract_if(.., |(row, column, ..)| *row == 9 && *column > 0)
+            .map(|(_, column, shown, _)| (column, shown))
+            .collect();
+        assert_eq!(
+            beyond,
+            [
+                (1, "Number(2.0) None".to_owned()),
+                (2, "Number(3.0) None".to_owned())
+            ]
+        );
+        assert_eq!(xls.len(), 21);
+        assert_eq!(xls, xlsx);
+    }
+
+    // Spec §9.2 (user decision, #792 10.3d): Cells out of order are sorted,
+    // each with what follows its record (the ShrFmla and the String of a
+    // Formula, the Continue of a Label); the entries of a MulRk and of a
+    // MulBlank ([MS-XLS] 2.4.175, 2.4.174) are Cells of their own; the
+    // merged ranges and the nested substreams between the Cells still count.
+    #[test]
+    fn cells_out_of_order_are_sorted() {
+        let mut globals = globals_with_bold_xf();
+        globals.push(sst(&["shared"]));
+        let mut mul_rk: Vec<u8> = [2_u16, 1].iter().flat_map(|v| v.to_le_bytes()).collect();
+        for value in [7, 8] {
+            mul_rk.extend(15_u16.to_le_bytes());
+            mul_rk.extend(rk_int(value, false).to_le_bytes());
+        }
+        mul_rk.extend(2_u16.to_le_bytes());
+        let mul_blank = [2_u16, 0, 16, 16, 16, 16, 3];
+        let mul_blank = mul_blank.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let (label, text) = text_cell(kind::LABEL, 0, 3, "ab", &[]);
+        let sheet = [
+            (kind::MUL_RK, mul_rk),
+            formula(1, 1, other(0, 0), 5, &exp(1, 1)),
+            shr_fmla([1, 2], [1, 1], 3, &[0x1E, 6, 0]),
+            string("text"),
+            merge_cells(1, &[[5, 6, 0, 1]]),
+            (kind::BOF, vec![0x00, 0x06, 0x20, 0x00]),
+            number(0, 0, 15, 9.0),
+            (kind::EOF, Vec::new()),
+            (kind::MUL_BLANK, mul_blank),
+            (label, text[..text.len() - 2].to_vec()),
+            (kind::CONTINUE, vec![1, b'b', 0]),
+            label_sst(0, 1, 0),
+        ];
+        let mut reader = Reader::open(book(&globals, &sheet), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        assert_eq!(reader.merged_ranges().unwrap_err().kind(), ErrorKind::Usage);
+        let mut rows = Vec::new();
+        while let Some(row) = reader.next_row().unwrap() {
+            rows.push(row.to_row());
+        }
+        assert_eq!(
+            formulas_of(&rows),
+            [
+                (0, 1, Value::String("shared"), None),
+                (0, 3, Value::String("ab"), None),
+                (1, 1, Value::String("text"), Some("=6")),
+                (2, 0, Value::Empty, None),
+                (2, 1, Value::Number(7.0), None),
+                (2, 2, Value::Number(8.0), None),
+                (2, 3, Value::Empty, None),
+            ]
+        );
+        assert_eq!(reader.merged_ranges().unwrap(), [range(5, 0, 6, 1)]);
+        // Chosen again, it reads again.
+        reader.select_sheet(0).unwrap();
+        assert_eq!(reader.next_row().unwrap().unwrap().index(), 0);
+    }
+
+    // Spec §9.2, §10.1 (user decision, #792 10.3d): the sort stays in the
+    // minimum Memory Budget, with more runs than one merge takes, and the
+    // Cell that counts is the same when the repeated ones are in runs far
+    // apart; what the sort takes goes back when it ends.
+    #[test]
+    fn many_cells_out_of_order_are_sorted_in_the_memory_budget() {
+        const ROWS: u16 = 2_000;
+        const COLUMNS: u16 = 100;
+        let mut sheet = vec![
+            (kind::BLANK, cell(0, 0, 16)),
+            number(1, 0, 15, -1.0),
+            (kind::BLANK, cell(2, 100, 15)),
+        ];
+        for column in 0..COLUMNS {
+            for row in 0..ROWS {
+                sheet.push(number(
+                    row,
+                    column,
+                    15,
+                    f64::from(row) + f64::from(column) / 1e3,
+                ));
+            }
+        }
+        sheet.push((kind::BLANK, cell(2, 100, 16)));
+        sheet.push((kind::BLANK, cell(3, 0, 16)));
+        let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
+        let mut reader = Reader::open(book(&globals_with_bold_xf(), &sheet), options).unwrap();
+        let used = reader.budget.used();
+        reader.select_sheet(0).unwrap();
+        assert_eq!(reader.budget.used(), used);
+        for index in 0..ROWS {
+            let row = reader.next_row().unwrap().unwrap().to_row();
+            assert_eq!(row.index(), u32::from(index));
+            let mut expected: Vec<_> = (0..COLUMNS)
+                .map(|column| f64::from(index) + f64::from(column) / 1e3)
+                .map(Value::Number)
+                .collect();
+            if index == 1 {
+                expected[0] = Value::Number(-1.0);
+            }
+            if index == 2 {
+                expected.push(Value::Empty);
+            }
+            let values: Vec<_> = row.cells().map(|(_, cell)| cell.value()).collect();
+            assert_eq!(values, expected);
+        }
+        assert!(reader.next_row().unwrap().is_none());
+    }
+
+    // Spec §8.2, §10.3: a full disk while the Cells are sorted is Io, a
+    // record that cannot be read Corrupt; both poison the Reader.
+    #[test]
+    fn a_sort_that_fails_poisons() {
+        let sheet = [number(1, 0, 15, 1.0), number(0, 0, 15, 1.0)];
+        let globals = globals_with_bold_xf();
+        let mut reader = Reader::open(book(&globals, &sheet), ReadOptions::default()).unwrap();
+        let error = crate::temp::tests::with_full_disk(10, || reader.select_sheet(0)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Io, "{error}");
+        assert_eq!(reader.sheets().unwrap_err().kind(), ErrorKind::Usage);
+        let past = [0_u16, 65_535, 15, 15, 0];
+        let past = past.iter().flat_map(|v| v.to_le_bytes()).collect();
+        for broken in [(kind::MUL_BLANK, past), (kind::NUMBER, vec![0, 0])] {
+            let sheet = [sheet[0].clone(), sheet[1].clone(), broken];
+            let mut reader = Reader::open(book(&globals, &sheet), ReadOptions::default()).unwrap();
+            let error = reader.select_sheet(0).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+            assert_eq!(error.location().sheet(), Some("Sheet1"), "{error}");
+        }
     }
 
     // Spec §5.5: the merged ranges of the phase 1 checklist read back from

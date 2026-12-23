@@ -32,7 +32,7 @@
 **Regola unica: si tollera ciò che lascia il dato univoco; si dà errore quando bisognerebbe inventare un valore.** Nessuna opzione di tolleranza nella v1, nessun canale di avvisi.
 
 - **Tollerati in silenzio**: conteggi sbagliati, elementi e attributi sconosciuti, prefissi di namespace insoliti, parti facoltative mancanti, indice di Style fuori intervallo (→ default), Formula non traducibile (→ `has_formula` senza `formula`).
-- **`Corrupt`**: numero non interpretabile, indice della SST fuori intervallo, riferimento di Cell illeggibile, righe o Cell fuori dall'ordine che il formato impone, larghezze delle colonne dopo i dati, ZIP o XML troncati, Cell non vuota oltre la griglia del formato (§9.0), e per il csv byte non valido nell'encoding o virgoletta mai chiusa.
+- **`Corrupt`**: numero non interpretabile, indice della SST fuori intervallo, riferimento di Cell illeggibile, righe o Cell fuori dall'ordine che il formato impone (non in xls, §9.2), larghezze delle colonne dopo i dati (non in xls, §5.4), ZIP o XML troncati, Cell non vuota oltre la griglia del formato (§9.0), e per il csv byte non valido nell'encoding o virgoletta mai chiusa.
 
 ### 8.5 Eccezioni PHP
 

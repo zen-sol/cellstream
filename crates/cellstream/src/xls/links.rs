@@ -22,8 +22,8 @@ const ENTRY_OVERHEAD: usize = 96;
 /// Sheets are resolved at `finish`.
 #[derive(Debug, Default)]
 pub(super) struct Links {
-    /// Pairs of names in uppercase, as Sheet names ignore case; the
-    /// position of a pair is the index of its `XTI`.
+    /// Pairs of the [`sheet_name_key`] of the names; the position of a pair
+    /// is the index of its `XTI`.
     pairs: InsertionOrder<(String, String), ()>,
 }
 

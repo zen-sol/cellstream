@@ -124,7 +124,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#222](https://github.com/zen-sol/cellstream/issues/222): colors are read from the 56-color palette, not the exact ones of `XFExt` and of the `Theme` record.
 - [#233](https://github.com/zen-sol/cellstream/issues/233): the spaces and line breaks of a Formula saved by Excel are dropped when it is read.
 - [#241](https://github.com/zen-sol/cellstream/issues/241): Analysis ToolPak functions saved by a non-English Excel keep their localized name (`DATA.MESE` for `EDATE`).
-- [#273](https://github.com/zen-sol/cellstream/issues/273): Cells out of order, written by programs other than Excel, give `Corrupt`.
 
 ### ods
 

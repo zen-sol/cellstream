@@ -6,12 +6,14 @@
 //! not yet placed wait in a queue, bounded by the size of one record.
 
 use std::collections::VecDeque;
-use std::io::{Read, Seek};
+use std::io::{BufReader, Read, Seek};
+use std::path::Path;
 use std::sync::Arc;
 
 use super::cell::{
     BLANK_RESULT, BOOL_RESULT, ERROR_RESULT, NOT_A_NUMBER, STRING_RESULT, error_value,
 };
+use super::cell_order::{CellSorter, cells_in_order, is_cell};
 use super::formula::{FormulaContext, FormulaMasters, MasterKind};
 use super::record::kind;
 use super::records::{Records, broken};
@@ -25,6 +27,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
+use crate::temp::TempFile;
 use crate::{CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
 
 /// The `fHidden` bit of the options of [MS-XLS] 2.4.53 `ColInfo`.
@@ -36,11 +39,13 @@ const RANGE_ESTIMATE: usize = 12;
 /// The size of [MS-XLS] 2.5.208 `Ref8`.
 const REF8: usize = 8;
 /// Why a Cell past the grid is broken.
-const GRID: &str = "a Cell is past the grid of 65,536 rows by 256 columns";
+pub(super) const GRID: &str = "a Cell is past the grid of 65,536 rows by 256 columns";
 /// The size of [MS-XLS] 2.5.218 `RkRec`: an XF index and an `RkNumber`.
-const RK_REC: usize = 6;
+pub(super) const RK_REC: usize = 6;
+/// The bytes read of [MS-XLS] 2.4.53 `ColInfo`, up to its options.
+pub(super) const COL_INFO: usize = 10;
 /// The size of [MS-XLS] 2.5.19 `Cell`: row, column and XF index.
-const CELL: usize = 6;
+pub(super) const CELL: usize = 6;
 /// The size of an [MS-XLS] 2.4.127 `Formula` up to its `rgce`: the Cell,
 /// the `FormulaValue`, the flags, `chn` and `cce`.
 const FORMULA_HEAD: usize = 22;
@@ -101,6 +106,9 @@ struct Ptgs {
 pub(super) struct SheetRows {
     sheet: String,
     queue: VecDeque<Pending>,
+    /// The records of the Cells in order, when those of the Sheet are not
+    /// (spec §9.2).
+    sorted: Option<Records<BufReader<TempFile>>>,
     /// The row and column of the last Cell record, for the order (spec
     /// §9.0).
     last: Option<(u16, u16)>,
@@ -128,6 +136,7 @@ impl SheetRows {
         Self {
             sheet: sheet.to_owned(),
             queue: VecDeque::new(),
+            sorted: None,
             last: None,
             done: false,
             widths: Vec::new(),
@@ -161,8 +170,8 @@ impl SheetRows {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Corrupt`] for Cells out of order, a present Cell past
-    /// the grid, a value that cannot be read or a Sheet without EOF;
+    /// [`ErrorKind::Corrupt`] for a present Cell past the grid, a value that
+    /// cannot be read or a Sheet without EOF;
     /// [`ErrorKind::MemoryBudgetExceeded`] if the row does not fit;
     /// [`ErrorKind::Io`] if reading fails.
     pub(super) fn next_row<R: Read + Seek>(
@@ -230,23 +239,26 @@ impl SheetRows {
     }
 
     /// Reads the column widths, from the start of the Sheet up to its first
-    /// record of data, which goes to the queue (spec §5.4: the widths come
-    /// before the data).
+    /// record of data, which goes to the queue, then those after it, with
+    /// the pass on the Cells; Cells out of order are sorted here, with their
+    /// temporary files in `temp_dir` (spec §5.4, §9.2).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Corrupt`] for a `ColInfo` that cannot be read, is
-    /// empty, overlaps or goes back, or for a Sheet without EOF;
+    /// [`ErrorKind::Corrupt`] for a `ColInfo` that cannot be read or
+    /// overlaps another, or for a Sheet without EOF;
     /// [`ErrorKind::MemoryBudgetExceeded`] if the widths do not fit;
-    /// [`ErrorKind::Io`] if reading fails.
-    pub(super) fn read_widths<R: Read>(
+    /// [`ErrorKind::Io`] if reading fails; the errors of
+    /// [`sort_cells`](Self::sort_cells).
+    pub(super) fn read_widths<R: Read + Seek>(
         &mut self,
         records: &mut Records<R>,
+        temp_dir: &Path,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         loop {
             match records.next()? {
-                Some(kind::COL_INFO) => self.col_info(records, budget)?,
+                Some(kind::COL_INFO) => self.read_col_info(records, budget)?,
                 Some(record @ (kind::BOF | kind::MERGE_CELLS)) => {
                     self.take(Some(record), records, budget)?;
                 }
@@ -264,6 +276,17 @@ impl SheetRows {
                     | kind::LABEL
                     | kind::RSTRING),
                 ) => {
+                    let before = self.widths.len();
+                    let in_order = cells_in_order(records, |data| self.col_info(data, budget))
+                        .map_err(|error| self.in_sheet(error))?;
+                    if !in_order {
+                        // The sort reads them again, up to the EOF.
+                        let again = self.widths.len() - before;
+                        self.widths.truncate(before);
+                        self.ranges_charge.give_back(budget, again * WIDTH_ESTIMATE);
+                        self.sort_cells(record, records, temp_dir, budget)
+                            .map_err(|error| self.in_sheet(error))?;
+                    }
                     // Spec §9.1, §9.2: sorted, two ranges that overlap are
                     // broken.
                     if let Some(range) = sort_widths(&mut self.widths) {
@@ -274,7 +297,9 @@ impl SheetRows {
                         ))
                         .with_location(self.location()));
                     }
-                    self.done = !self.take(Some(record), records, budget)?;
+                    if in_order {
+                        self.done = !self.take(Some(record), records, budget)?;
+                    }
                     return Ok(());
                 }
                 Some(_) => {}
@@ -283,33 +308,72 @@ impl SheetRows {
         }
     }
 
+    /// Sorts the Cells of the Sheet from `record`, the current one of
+    /// `records`, to its EOF (spec §9.2): the rows then come from the sorted
+    /// records, and the merged ranges and the column widths are read here.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a record that cannot be read or a Sheet
+    /// without EOF; [`ErrorKind::MemoryBudgetExceeded`] if a Cell, the
+    /// merged ranges or the widths do not fit; [`ErrorKind::Io`] if reading,
+    /// or a temporary file, fails.
+    fn sort_cells<R: Read>(
+        &mut self,
+        record: u16,
+        records: &mut Records<R>,
+        temp_dir: &Path,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let mut sorter = CellSorter::new(temp_dir, budget)?;
+        let mut next = Some(record);
+        loop {
+            next = match next {
+                Some(record) if is_cell(record) => sorter.add(record, records, budget)?,
+                Some(kind::COL_INFO) => {
+                    self.read_col_info(records, budget)?;
+                    records.next()?
+                }
+                _ if self.take(next, records, budget)? => records.next()?,
+                _ => break,
+            };
+        }
+        self.sorted = Some(sorter.finish(budget)?);
+        Ok(())
+    }
+
     /// The widths read by [`read_widths`](Self::read_widths), as (first
     /// column, last column, pixels).
     pub(super) fn widths(&self) -> &[WidthRange] {
         &self.widths
     }
 
-    /// An [MS-XLS] 2.4.53 `ColInfo`: as `<col>` in xlsx (spec §9.1), a range
-    /// that is empty, overlaps or goes back is broken, one that starts past
-    /// the grid is skipped and one that ends past it stops at it. `coldx` is
-    /// the xlsx `width` × 256 (spec §5.4); `fHidden` is 0 pixels; `fUserSet`
-    /// does not count, like `customWidth` in xlsx.
-    fn col_info<R: Read>(
+    /// Reads the `ColInfo` that is the current record of `records`.
+    fn read_col_info<R: Read>(
         &mut self,
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let mut data = [0; 10];
+        let mut data = [0; COL_INFO];
         records
             .read(&mut data)
             .map_err(|error| self.in_sheet(error))?;
-        let (first, last, coldx) = (u16_at(&data, 0), u16_at(&data, 2), u16_at(&data, 4));
+        self.col_info(&data, budget)
+    }
+
+    /// The `data` of an [MS-XLS] 2.4.53 `ColInfo`, [`COL_INFO`] bytes: as
+    /// `<col>` in xlsx (spec §9.1), a backward range is ignored, one that
+    /// starts past the grid is skipped and one that ends past it stops at
+    /// it. `coldx` is the xlsx `width` × 256 (spec §5.4); `fHidden` is 0
+    /// pixels; `fUserSet` does not count, like `customWidth` in xlsx.
+    fn col_info(&mut self, data: &[u8], budget: &mut MemoryBudget) -> Result<()> {
+        let (first, last, coldx) = (u16_at(data, 0), u16_at(data, 2), u16_at(data, 4));
         // Spec §9.2 (user decision, #296), as `<col>`: backwards is ignored;
         // out of order is sorted when the widths end.
         if first > last || first > MAX_COLUMN {
             return Ok(());
         }
-        let pixels = if u16_at(&data, 8) & HIDDEN != 0 {
+        let pixels = if u16_at(data, 8) & HIDDEN != 0 {
             0
         } else {
             stored_width_pixels(f64::from(coldx) / 256.0).unwrap_or(0)
@@ -448,6 +512,12 @@ impl SheetRows {
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
     ) -> Result<bool> {
+        if let Some(mut sorted) = self.sorted.take() {
+            let record = sorted.next()?;
+            let more = self.take(record, &mut sorted, budget);
+            self.sorted = Some(sorted);
+            return more;
+        }
         let record = records.next()?;
         self.take(record, records, budget)
     }
@@ -570,9 +640,10 @@ impl SheetRows {
                 self.merge_cells(records, budget)?;
                 Ok(true)
             }
-            // Spec §5.4: the widths come before the data.
+            // Spec §9.2: `read_widths` took it already, unless cut short.
             Some(kind::COL_INFO) => {
-                Err(broken("the column widths come after the data").with_location(self.location()))
+                records.read(&mut [0; COL_INFO])?;
+                Ok(true)
             }
             // [MS-XLS] 2.4.180 Number, 2.4.220 RK, 2.4.24 BoolErr, 2.4.20
             // Blank: one Cell, then its value.
@@ -850,7 +921,8 @@ impl SheetRows {
     }
 
     /// Spec §9.0: a row does not go back, a Cell does not go back in its
-    /// row nor repeat.
+    /// row nor repeat. The pass of `read_widths` found or put the Cells in
+    /// order, so only a source that changed since then fails here.
     fn check_order(&mut self, cell: &Pending) -> Result<()> {
         if self
             .last

@@ -117,6 +117,22 @@ impl<R: Read> Records<R> {
         Ok(())
     }
 
+    /// Reads up to `buffer.len()` bytes of the stream, whatever the records;
+    /// 0 at its end. After it only [`seek`](Self::seek) and
+    /// [`restore`](Self::restore) bring back to the records.
+    ///
+    /// # Errors
+    ///
+    /// As [`next`](Self::next).
+    pub(super) fn read_ahead(&mut self, buffer: &mut [u8]) -> Result<usize> {
+        loop {
+            match self.source.read(buffer) {
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                read => return read.map_err(failed),
+            }
+        }
+    }
+
     /// Moves into the Continue record after the current fragment, past
     /// what is left of it; `false`, at the end of the fragment, if the next
     /// record is not a Continue.

@@ -6,6 +6,7 @@
 //! complete only at the end (spec §9.2).
 
 mod cell;
+mod cell_order;
 pub(crate) mod container;
 mod formula;
 #[cfg(fuzzing)]

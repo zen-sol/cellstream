@@ -1,0 +1,42 @@
+﻿{
+    "generatedAt":  "2026-12-23T08:21:59Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "repeatedCells":  {
+                          "A1":  "yellow \u0027\u0027 \u0027\u0027",
+                          "A2":  "yellow \u0027second\u0027 \u0027second\u0027",
+                          "A3":  "red \u0027first\u0027 \u0027first\u0027",
+                          "A4":  "red \u0027first\u0027 \u0027first\u0027",
+                          "A5":  "red \u00271\u0027 \u00271\u0027",
+                          "A6":  "red \u0027=1+1\u0027 \u00272\u0027",
+                          "A7":  "red \u0027=\"a\"\u0026\"b\"\u0027 \u0027ab\u0027",
+                          "A8":  "red \u0027first\u0027 \u0027first\u0027",
+                          "A9":  "yellow \u0027\u0027 \u0027\u0027",
+                          "B9":  "green \u0027\u0027 \u0027\u0027",
+                          "C9":  "blue \u0027\u0027 \u0027\u0027",
+                          "A10":  "red \u0027first\u0027 \u0027first\u0027",
+                          "A11":  "green \u0027\u0027 \u0027\u0027",
+                          "A12":  "yellow \u0027row 13\u0027 \u0027row 13\u0027",
+                          "A13":  "red \u0027row 12\u0027 \u0027row 12\u0027",
+                          "A14":  "yellow \u0027\u0027 \u0027\u0027",
+                          "A15":  "green \u0027between\u0027 \u0027between\u0027",
+                          "A17":  "yellow \u0027late\u0027 \u0027late\u0027",
+                          "A18":  "green \u0027between\u0027 \u0027between\u0027",
+                          "A20":  "red \u0027early\u0027 \u0027early\u0027",
+                          "A21":  "green \u0027between\u0027 \u0027between\u0027"
+                      },
+    "failed":  [
+
+               ]
+}

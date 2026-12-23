@@ -16,7 +16,7 @@ Rigenerare cambia i byte (LibreOffice registra date e versione in `meta.xml`): s
 
 ## Generazione
 
-Il 2026-12-23 con LibreOffice 26.8.3.1 (build `861effc5289d539f15c4c18d1ba8579ffd78728b`, Windows x86-64; la versione è anche in `meta:generator` di ogni `meta.xml`), con l'interfaccia in inglese ([#393](https://github.com/zen-sol/cellstream/issues/393)): 50 ods su 51 xlsx. Rispetto alla generazione del 2026-11-29, stessa versione con l'interfaccia in italiano, cambiano solo i nomi degli Error Value, `Pagina` e `Estremità linea` negli stili, l'ordine delle pagine master e i risultati di `NOW`, `TODAY`, `RAND` e `RANDARRAY`, che LibreOffice ricalcola sempre.
+Il 2026-12-23 con LibreOffice 26.8.3.1 (build `861effc5289d539f15c4c18d1ba8579ffd78728b`, Windows x86-64; la versione è anche in `meta:generator` di ogni `meta.xml`), con l'interfaccia in inglese ([#393](https://github.com/zen-sol/cellstream/issues/393)): 51 ods su 52 xlsx. Rispetto alla generazione del 2026-11-29, stessa versione con l'interfaccia in italiano, cambiano solo i nomi degli Error Value, `Pagina` e `Estremità linea` negli stili, l'ordine delle pagine master e i risultati di `NOW`, `TODAY`, `RAND` e `RANDARRAY`, che LibreOffice ricalcola sempre.
 
 Non convertita: `protection-encrypted.xlsx`, cifrata con password; LibreOffice headless esce con il codice 1.
 
