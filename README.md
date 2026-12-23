@@ -153,6 +153,7 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#352](https://github.com/zen-sol/cellstream/issues/352): in ods, hair and dash-dot borders, and justified or distributed alignments, are approximated (`InvalidValue` with `Strict`).
 - [#356](https://github.com/zen-sol/cellstream/issues/356): in ods, Sheet names longer than 31 characters are written, though Excel accepts at most 31.
 - [#457](https://github.com/zen-sol/cellstream/issues/457): in ods, the text of a `<text:list>` in a cell is dropped.
+- In ods, Excel opens a Date or DateTime before 1899-12-31 as `#N/A`, and shows 1899-12-31 as `00/01/1900`, though LibreOffice reads them: Excel has no dates before 1900.
 - [#601](https://github.com/zen-sol/cellstream/issues/601): Sheet names are compared by the lowercase of each character, as in Excel except for rare letters: two names that differ only in the case of a Cherokee, Georgian or phonetic letter collide, though Excel accepts both; `Ε` and `ϵ`, and `Ι` and the iota U+1FBE, are accepted together, though Excel takes them for the same name.
 - [#607](https://github.com/zen-sol/cellstream/issues/607): in xlsx and ods, a part whose UTF-8 name is only in the Info-ZIP Unicode Path extra field is not found.
 
