@@ -146,7 +146,7 @@ cell 0 7 11 String("") None s3
 cell 0 7 12 Empty None s3
 cell 0 7 13 Empty None s3
 cell 0 7 14 Empty None s3
-style 4 Style { font: Font { name: Some("宋体"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 204, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 4 Style { font: Font { name: Some("宋体"), size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 192, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 8 0 String("标准柜体部分") None s4
 cell 0 8 1 Empty None s4
 cell 0 8 2 Empty None s4
@@ -162,7 +162,7 @@ cell 0 8 11 Empty None s4
 cell 0 8 12 Empty None s4
 cell 0 8 13 Empty None s4
 cell 0 8 14 Empty None s4
-style 5 Style { font: Font { name: Some("宋体"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 128, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 5 Style { font: Font { name: Some("宋体"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 247, g: 150, b: 70 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 9 0 String("序号") None s5
 cell 0 9 1 String("地柜名称") None s5
 cell 0 9 2 Empty None s5
@@ -230,4 +230,4 @@ cell 0 13 1 String("吊柜名称") None s5
 cell 0 13 2 Empty None s5
 cell 0 13 3 String("宽") None s5
 cell 0 13 4 String("深") None s5
-… 2254 more lines, 1799 Cells, sha256 c3fa4fbdb3ef84a081d72afe7ca7a24a98746559eca4abb0f1322ecfdc350db4
+… 2254 more lines, 1799 Cells, sha256 d8b7ebefeb785edde31928af459dcd1b1ced2267957b1f2c1b3466405fd35f11

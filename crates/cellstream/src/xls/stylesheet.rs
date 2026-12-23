@@ -15,7 +15,8 @@ use super::record::kind;
 use super::records::Records;
 use super::strings::{short_xl_unicode_string, xl_unicode_string};
 use super::theme::ThemeRecord;
-use crate::color::DEFAULT_PALETTE;
+use super::xf_ext::{ExtColor, Source, XfExtensions};
+use crate::color::{DEFAULT_PALETTE, apply_tint};
 use crate::le::u16_at;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
@@ -126,6 +127,8 @@ pub(super) struct StyleRecords {
     palette: [Color; DEFAULT_PALETTE.len()],
     xfs: Vec<[u8; XF_SIZE]>,
     theme: ThemeRecord,
+    /// The exact colours of the `XFExt` records.
+    extensions: XfExtensions,
     /// The bytes of the records in the Memory Budget.
     charge: Charge,
 }
@@ -136,12 +139,6 @@ pub(super) struct Stylesheet {
     pub(super) styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     pub(super) date_kinds: Vec<Option<DateKind>>,
-    /// The colours of the theme of the Workbook.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the XFExt colours use them (#792 10.6b)")
-    )]
-    pub(super) theme: ThemeColors,
 }
 
 impl Default for StyleRecords {
@@ -152,14 +149,16 @@ impl Default for StyleRecords {
             palette: DEFAULT_PALETTE.map(|(r, g, b)| Color::rgb(r, g, b)),
             xfs: Vec::new(),
             theme: ThemeRecord::default(),
+            extensions: XfExtensions::default(),
             charge: Charge::default(),
         }
     }
 }
 
 impl StyleRecords {
-    /// Reads the current record if it is a Font, Format or XF; `false` for
-    /// any other `kind`.
+    /// Reads the current record if it is one of the Styles (Font, Format,
+    /// XF, `Palette`, `Theme`, `XFCRC`, `XFExt`); `false` for any other
+    /// `kind`.
     ///
     /// # Errors
     ///
@@ -174,7 +173,11 @@ impl StyleRecords {
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
     ) -> Result<bool> {
-        if self.theme.read(kind, records, budget)? {
+        if self.theme.read(kind, records, budget)?
+            || self
+                .extensions
+                .read(kind, self.xfs.len(), records, budget)?
+        {
             return Ok(true);
         }
         match kind {
@@ -237,6 +240,7 @@ impl StyleRecords {
                 let mut xf = [0; XF_SIZE];
                 records.read(&mut xf)?;
                 self.reserve(budget, 0)?;
+                self.extensions.add_xf(&xf);
                 self.xfs.push(xf);
             }
             _ => return Ok(false),
@@ -263,11 +267,12 @@ impl StyleRecords {
         let style_len = |records: &Self, xf| {
             (ENTRY_ESTIMATE + std::mem::size_of::<Style>()).saturating_add(records.strings_len(xf))
         };
+        let theme = std::mem::take(&mut self.theme).colors(budget)?;
         let mut default_charge = Charge::default();
         let default = match self.xfs.get(usize::from(DEFAULT_XF)) {
             Some(xf) => {
                 default_charge.add(budget, style_len(&self, xf))?;
-                self.full_style(xf).0
+                self.full_style(usize::from(DEFAULT_XF), xf, &theme).0
             }
             None => Style::default(),
         };
@@ -277,15 +282,15 @@ impl StyleRecords {
         let mut stylesheet = Stylesheet {
             styles: Vec::new(),
             date_kinds: Vec::new(),
-            theme: std::mem::take(&mut self.theme).colors(budget)?,
         };
-        for xf in &self.xfs {
+        for (index, xf) in self.xfs.iter().enumerate() {
             charge.add(budget, style_len(&self, xf))?;
-            let (full, kind) = self.full_style(xf);
+            let (full, kind) = self.full_style(index, xf, &theme);
             stylesheet.styles.push(difference(full, &default));
             stylesheet.date_kinds.push(kind);
         }
         default_charge.clear(budget);
+        self.extensions.clear(budget);
         self.charge.clear(budget);
         Ok(stylesheet)
     }
@@ -317,10 +322,17 @@ impl StyleRecords {
         name.saturating_add(format)
     }
 
-    /// Every attribute of the XF record `xf`, and what its Number Format
-    /// makes of a serial.
-    fn full_style(&self, xf: &[u8; XF_SIZE]) -> (Style, Option<DateKind>) {
+    /// Every attribute of the XF record `xf`, the `index`th, and what its
+    /// Number Format makes of a serial.
+    fn full_style(
+        &self,
+        index: usize,
+        xf: &[u8; XF_SIZE],
+        theme: &ThemeColors,
+    ) -> (Style, Option<DateKind>) {
         let font = self.font(xf).cloned().unwrap_or_default();
+        let exact = self.extensions.colors(index);
+        let colored = |ext, palette| ext_color(ext, theme, palette, |icv| self.xf_color(icv));
         let mut style = Style::default();
         style.font.name = font.name;
         style.font.size = font.size;
@@ -328,7 +340,7 @@ impl StyleRecords {
         style.font.italic = Some(font.italic);
         style.font.underline = font.underline;
         style.font.strikethrough = Some(font.strikethrough);
-        style.font.color = self.color(font.icv);
+        style.font.color = colored(exact.font, self.color(font.icv));
         // [MS-XLS] 2.4.353: fLocked, fHidden.
         style.locked = Some(xf[4] & LOCKED != 0);
         style.hidden = Some(xf[4] & HIDDEN != 0);
@@ -348,16 +360,21 @@ impl StyleRecords {
             u32::from_le_bytes(word) >> shift & ((1 << width) - 1)
         };
         // No border for 0 or an unknown style.
-        let border = |style: u32, icv: u32| {
-            decode(&BORDER_STYLES, 1, style).map(|kind| Border::new(kind, self.xf_color(icv)))
+        let border = |style: u32, icv: u32, ext| {
+            decode(&BORDER_STYLES, 1, style)
+                .map(|kind| Border::new(kind, colored(ext, self.xf_color(icv))))
         };
-        style.borders.left = border(bits(10, DG_LEFT, 4), bits(10, ICV_LEFT, 7));
-        style.borders.right = border(bits(10, DG_RIGHT, 4), bits(10, ICV_RIGHT, 7));
-        style.borders.top = border(bits(10, DG_TOP, 4), bits(14, ICV_TOP, 7));
-        style.borders.bottom = border(bits(10, DG_BOTTOM, 4), bits(14, ICV_BOTTOM, 7));
+        style.borders.left = border(bits(10, DG_LEFT, 4), bits(10, ICV_LEFT, 7), exact.left);
+        style.borders.right = border(bits(10, DG_RIGHT, 4), bits(10, ICV_RIGHT, 7), exact.right);
+        style.borders.top = border(bits(10, DG_TOP, 4), bits(14, ICV_TOP, 7), exact.top);
+        style.borders.bottom = border(
+            bits(10, DG_BOTTOM, 4),
+            bits(14, ICV_BOTTOM, 7),
+            exact.bottom,
+        );
         // Spec §5.3: only a solid fill, in its foreground colour.
         style.fill = (bits(14, FLS, 6) == SOLID)
-            .then(|| self.xf_color(bits(18, ICV_FORE, 7)))
+            .then(|| colored(exact.fill, self.xf_color(bits(18, ICV_FORE, 7))))
             .flatten();
         // Spec §5.3.1: a Format record wins over the built-in format, the
         // last of two with the same identifier.
@@ -376,7 +393,8 @@ impl StyleRecords {
         (style, kind)
     }
 
-    /// The colour of an [MS-XLS] 2.5.164 `IcvXF`, of a border or a fill; 0
+    /// The colour of an [MS-XLS] 2.5.164 `IcvXF`, of a border, a fill or an
+    /// `XFExt`; 0
     /// is no colour, since an `IcvXF` starts at 0x01 (spec §9.2).
     fn xf_color(&self, icv: u32) -> Option<Color> {
         match u16::try_from(icv) {
@@ -397,6 +415,30 @@ impl StyleRecords {
                 .copied(),
         }
     }
+}
+
+/// The colour that `ext`, of an `XFExt`, gives in place of `palette`, that
+/// of the XF record: tinted; absent when automatic; `palette` without an
+/// `ext` and for a colour that the theme does not have (spec §9.2).
+fn ext_color(
+    ext: Option<ExtColor>,
+    theme: &ThemeColors,
+    palette: Option<Color>,
+    indexed: impl Fn(u32) -> Option<Color>,
+) -> Option<Color> {
+    let Some(ext) = ext else {
+        return palette;
+    };
+    let color = match ext.source {
+        Source::Automatic => return None,
+        Source::Indexed(icv) => indexed(icv)?,
+        Source::Rgb(color) => color,
+        Source::Theme(index) => match theme.get(index).copied().flatten() {
+            Some(color) => color,
+            None => return palette,
+        },
+    };
+    Some(apply_tint(color, f64::from(ext.tint) / f64::from(i16::MAX)))
 }
 
 /// [MS-XLS] 2.5.159 `HorizAlign`, from 0.

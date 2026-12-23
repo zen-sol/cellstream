@@ -989,6 +989,190 @@ mod tests {
         }
     }
 
+    /// XF 16 with a solid fill in palette colour 0x0D (yellow) and a thin
+    /// left border in 0x0A (red).
+    fn coloured_xf() -> [u8; 20] {
+        xf(|xf| {
+            set_bits(xf, 10, 0, 1);
+            set_bits(xf, 10, 16, 0x0A);
+            set_bits(xf, 14, 26, 1);
+            xf[18..20].copy_from_slice(&(0x0D_u16 | 0x41 << 7).to_le_bytes());
+        })
+    }
+
+    /// The globals with the default fonts and XFs, then [`coloured_xf`].
+    fn coloured_globals() -> Vec<(u16, Vec<u8>)> {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        globals.push((kind::XF, coloured_xf().to_vec()));
+        globals
+    }
+
+    /// A [MS-XLS] 2.4.354 XFCRC for the XF records in `globals`.
+    fn xf_crc(globals: &[(u16, Vec<u8>)]) -> (u16, Vec<u8>) {
+        let xfs = globals.iter().filter(|(record, _)| *record == kind::XF);
+        let count = u16::try_from(xfs.clone().count()).unwrap();
+        let crc = xfs.fold(0, |crc, (_, xf)| super::super::xf_ext::crc(crc, xf));
+        let mut data = vec![0; 14];
+        data.extend(count.to_le_bytes());
+        data.extend(crc.to_le_bytes());
+        (kind::XF_CRC, data)
+    }
+
+    /// A [MS-XLS] 2.4.355 `XFExt` of XF `ixfe` with `properties`, each an
+    /// `extType` and its data.
+    fn xf_ext(ixfe: u16, properties: &[(u16, Vec<u8>)]) -> (u16, Vec<u8>) {
+        let mut data = vec![0; 14];
+        data.extend(ixfe.to_le_bytes());
+        data.extend([0, 0]);
+        data.extend(u16::try_from(properties.len()).unwrap().to_le_bytes());
+        for (ext_type, value) in properties {
+            data.extend(ext_type.to_le_bytes());
+            data.extend(u16::try_from(value.len() + 4).unwrap().to_le_bytes());
+            data.extend(value);
+        }
+        (kind::XF_EXT, data)
+    }
+
+    /// A [MS-XLS] 2.5.155 `FullColorExt`.
+    fn full_color(kind: u16, tint: i16, value: u32) -> Vec<u8> {
+        let mut data = kind.to_le_bytes().to_vec();
+        data.extend(tint.to_le_bytes());
+        data.extend(value.to_le_bytes());
+        data.extend([0; 8]);
+        data
+    }
+
+    /// `FullColorExt` of the RGB `0x102030`, as `LongRGBA`.
+    fn rgb() -> Vec<u8> {
+        full_color(2, 0, 0xFF30_2010)
+    }
+
+    /// The fill, left border colour and font colour of XF 16.
+    fn colours_of(globals: &[(u16, Vec<u8>)]) -> [Option<Color>; 3] {
+        let reader = Reader::open(workbook(globals), ReadOptions::default()).unwrap();
+        let style = style_of(&reader, 16);
+        let left = style.borders.left.and_then(|border| border.color);
+        [style.fill, left, style.font.color]
+    }
+
+    const RED: Option<Color> = Some(Color::rgb(0xFF, 0, 0));
+    const YELLOW: Option<Color> = Some(Color::rgb(0xFF, 0xFF, 0));
+    const EXACT: Option<Color> = Some(Color::rgb(0x10, 0x20, 0x30));
+
+    // Spec §9.2 (user decision 10.6b): XFExt wins over the XF for the fill,
+    // the borders and the font; an icv or theme colour is tinted, an
+    // automatic one is absent, and a theme colour without theme leaves that
+    // of the XF.
+    #[test]
+    fn xfext_gives_the_exact_colours() {
+        let mut globals = coloured_globals();
+        globals.push(xf_crc(&globals));
+        globals.push(xf_ext(
+            16,
+            &[
+                (0x04, rgb()),
+                // Tinted to white: nTintShade 32767 is the tint 1.
+                (0x09, full_color(1, i16::MAX, 0x0A)),
+                (0x0D, rgb()),
+                // No top border: the colour does nothing.
+                (0x07, rgb()),
+            ],
+        ));
+        let white = Some(Color::rgb(0xFF, 0xFF, 0xFF));
+        assert_eq!(colours_of(&globals), [EXACT, white, EXACT]);
+        let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
+        assert_eq!(style_of(&reader, 16).borders.top, None);
+        for (value, expected) in [
+            (full_color(0, 0, 0), None),
+            (full_color(4, 0, 0), None),
+            (full_color(1, 0, 0x40), None),
+            (full_color(3, 0, 4), YELLOW),
+        ] {
+            let mut globals = coloured_globals();
+            globals.push(xf_crc(&globals));
+            globals.push(xf_ext(16, &[(0x04, value)]));
+            assert_eq!(colours_of(&globals)[0], expected);
+        }
+    }
+
+    // Spec §9.2 (user decision 10.6b): the XFExt records count only after an
+    // XFCRC that matches the XF records before it.
+    #[test]
+    fn xfext_needs_a_matching_xfcrc() {
+        let plain = coloured_globals();
+        let good = xf_crc(&plain);
+        let ext = xf_ext(16, &[(0x04, rgb())]);
+        let with = |records: &[&(u16, Vec<u8>)]| {
+            let mut globals = plain.clone();
+            globals.extend(records.iter().map(|&record| record.clone()));
+            colours_of(&globals)[0]
+        };
+        let (mut crc, mut count) = (good.clone(), good.clone());
+        crc.1[16] ^= 1;
+        count.1[14] ^= 1;
+        let short = (kind::XF_CRC, good.1[..19].to_vec());
+        assert_eq!(with(&[&good, &ext]), EXACT);
+        // One that matches is enough.
+        assert_eq!(with(&[&crc, &good, &ext]), EXACT);
+        assert_eq!(with(&[&good, &crc, &ext]), EXACT);
+        for records in [
+            vec![&ext],
+            vec![&crc, &ext],
+            vec![&count, &ext],
+            vec![&short, &ext],
+            vec![&ext, &good],
+        ] {
+            assert_eq!(with(&records), YELLOW);
+        }
+        // An XFCRC before the XF records matches nothing.
+        let mut globals = default_fonts();
+        globals.push(good);
+        globals.extend(plain[default_fonts().len()..].iter().cloned());
+        globals.push(ext);
+        assert_eq!(colours_of(&globals)[0], YELLOW);
+    }
+
+    // Spec §9.2 (user decision 10.6b): a malformed XFExt record or property
+    // is ignored; of two properties for the same XF the last wins.
+    #[test]
+    fn a_malformed_xfext_is_ignored() {
+        let cut = |mut record: (u16, Vec<u8>), len: usize| {
+            record.1.truncate(len);
+            record
+        };
+        let whole = xf_ext(16, &[(0x04, rgb())]);
+        let mut fewer = whole.clone();
+        fewer.1[18] = 0;
+        let mut more = whole.clone();
+        more.1[18] = 2;
+        let mut size = whole.clone();
+        size.1[22] = 3;
+        for record in [
+            cut(whole.clone(), 10),
+            cut(whole.clone(), whole.1.len() - 1),
+            fewer,
+            more,
+            size,
+            xf_ext(900, &[(0x04, rgb())]),
+            xf_ext(16, &[(0x04, full_color(5, 0, 0))]),
+            xf_ext(16, &[(0x04, full_color(3, 0, 12))]),
+            xf_ext(16, &[(0x04, rgb()[..15].to_vec())]),
+            xf_ext(16, &[(0x77, rgb())]),
+        ] {
+            let mut globals = coloured_globals();
+            globals.push(xf_crc(&globals));
+            globals.push(record);
+            assert_eq!(colours_of(&globals), [YELLOW, RED, None]);
+        }
+        let mut globals = coloured_globals();
+        globals.push(xf_crc(&globals));
+        globals.push(xf_ext(16, &[(0x04, full_color(0, 0, 0)), (0x04, rgb())]));
+        globals.push(xf_ext(16, &[(0x0D, rgb())]));
+        globals.push(xf_ext(16, &[(0x04, full_color(5, 0, 0))]));
+        assert_eq!(colours_of(&globals), [EXACT, RED, EXACT]);
+    }
+
     /// A [MS-XLS] 2.4.126 Format record.
     fn format(ifmt: u16, code: &str) -> (u16, Vec<u8>) {
         let mut data = ifmt.to_le_bytes().to_vec();
@@ -1151,17 +1335,6 @@ mod tests {
         Reader::open(fixture(name), ReadOptions::default())
             .unwrap()
             .styles
-    }
-
-    // Spec §9.2: the Theme record of an xls saved by Excel desktop
-    // (`styles.xls`) holds the theme of its version, accent1 156082.
-    #[test]
-    fn the_theme_record_of_excel_is_read() {
-        let mut budget = MemoryBudget::new(ReadOptions::default().common.memory_budget).unwrap();
-        let mut stream = open_workbook_stream(fixture("styles.xls"), &mut budget).unwrap();
-        let globals = read_globals(&mut stream.records, &mut budget).unwrap();
-        let theme = globals.styles.build(&mut budget).unwrap().theme;
-        assert_eq!(theme[4], Some(Color::rgb(0x15, 0x60, 0x82)));
     }
 
     // Spec §5.3, §9.2: `excel-04-palette-57.xls` (phase 1 checklist,
@@ -2382,32 +2555,22 @@ mod tests {
         );
     }
 
-    /// `style` without its colours.
-    fn colourless(mut style: Style) -> Style {
-        style.font.color = None;
-        style.fill = None;
-        for border in [
-            &mut style.borders.top,
-            &mut style.borders.right,
-            &mut style.borders.bottom,
-            &mut style.borders.left,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            border.color = None;
-        }
-        style
-    }
-
-    // Spec §5.3, §9.2: `styles` saved by Excel desktop as xls and as xlsx
-    // gives the same Style on every Cell, except the colours: xls reads the
-    // palette, not the exact colours of XFExt (#222).
+    // Spec §5.3, §9.2: `styles` and `theme-colors` saved by Excel desktop as
+    // xls and as xlsx give the same Style on every Cell, the colours too:
+    // XFExt holds the exact ones, with the theme of the Theme record.
     #[test]
     fn excel_styles_match_their_xlsx() {
-        let mut xls = Reader::open(fixture("styles.xls"), ReadOptions::default()).unwrap();
+        for name in ["styles", "theme-colors"] {
+            xls_matches_xlsx(name);
+        }
+    }
+
+    fn xls_matches_xlsx(name: &str) {
+        let mut xls =
+            Reader::open(fixture(&format!("{name}.xls")), ReadOptions::default()).unwrap();
         let mut xlsx =
-            crate::xlsx::Reader::open(fixture("styles.xlsx"), ReadOptions::default()).unwrap();
+            crate::xlsx::Reader::open(fixture(&format!("{name}.xlsx")), ReadOptions::default())
+                .unwrap();
         xls.select_sheet(0).unwrap();
         xlsx.select_sheet(0).unwrap();
         let (mut ids_xls, mut ids_xlsx) = (Vec::new(), Vec::new());
@@ -2419,11 +2582,11 @@ mod tests {
         }
         let from_xls: Vec<_> = ids_xls
             .into_iter()
-            .map(|(r, c, id)| (r, c, colourless(xls.style(id).clone())))
+            .map(|(r, c, id)| (r, c, xls.style(id).clone()))
             .collect();
         let from_xlsx: Vec<_> = ids_xlsx
             .into_iter()
-            .map(|(r, c, id)| (r, c, colourless(xlsx.style(id).clone())))
+            .map(|(r, c, id)| (r, c, xlsx.style(id).clone()))
             .collect();
         let differ: Vec<_> = from_xls
             .iter()

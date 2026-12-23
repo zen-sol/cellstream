@@ -28,6 +28,7 @@ mod summary_information;
 #[path = "../tests/common/xls_records.rs"]
 mod test_records;
 mod theme;
+mod xf_ext;
 
 use std::cell::Cell;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};

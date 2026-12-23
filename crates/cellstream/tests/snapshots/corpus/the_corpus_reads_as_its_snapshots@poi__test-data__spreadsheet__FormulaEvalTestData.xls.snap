@@ -184,7 +184,7 @@ cell 0 7 35 Number(15.0) None s15
 cell 0 7 36 Number(16.0) None s15
 style 16 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 192, g: 192, b: 192 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0") }
 cell 0 7 37 Number(12000.0) None s16
-style 17 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 150, g: 150, b: 150 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 17 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 191, g: 191, b: 191 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
 cell 0 7 38 Number(39000.0) None s17
 cell 0 7 39 Number(3000.0) None s17
 cell 0 7 40 Number(3400.0) None s17
@@ -242,4 +242,4 @@ cell 0 9 6 String("alphanum") None s13
 cell 0 9 7 Number(3.0) None s13
 cell 0 9 8 String("ric") None s13
 cell 0 9 9 String("row") None s13
-… 4795 more lines, 4741 Cells, sha256 86336560a9c421346f6ae7a44f942f9c416acc79c6216ed5077a280ba70b4f1e
+… 4795 more lines, 4741 Cells, sha256 5dd667b7be4563335fd6d335ab939973782a9e21449b2bf269d4ab20f58a0d0a
