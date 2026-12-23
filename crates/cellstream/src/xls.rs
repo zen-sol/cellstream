@@ -37,7 +37,7 @@ use std::mem::take;
 
 use self::cell::{CachedResult, FormulaCell, array_record, formula_records, ptg_exp};
 use self::container::GLOBALS;
-use self::formula::compile;
+use self::formula::{Holder, compile};
 use self::links::Links;
 pub use self::reader::Reader;
 pub(crate) use self::record::kind;
@@ -456,11 +456,12 @@ impl<W: Write> Writer<W> {
         let Some(text) = input.formula else {
             return prepare_value(&input.value);
         };
-        let compiled = if input.array_kind.is_some() {
-            formula::Compiled::array(text, &mut self.links, &mut self.budget)?
+        let holder = if input.array_kind.is_some() {
+            Holder::Array
         } else {
-            compile(text, &mut self.links, &mut self.budget)?
+            Holder::Cell
         };
+        let compiled = compile(text, &mut self.links, &mut self.budget, holder)?;
         // Spec §5.2: the Cached Result follows the rules of a Value; in xls
         // the empty String and Empty are both a blank string (§9.2).
         let (result, format) = match &input.value {

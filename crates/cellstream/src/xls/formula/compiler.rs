@@ -109,20 +109,6 @@ pub(in crate::xls) struct Compiled {
 }
 
 impl Compiled {
-    /// [`compile`] for the `ArrayParsedFormula` ([MS-XLS] 2.5.198.1) of an
-    /// array Formula, whose Ptgs take other classes (spec §9.2).
-    ///
-    /// # Errors
-    ///
-    /// Those of [`compile`].
-    pub(in crate::xls) fn array(
-        text: &str,
-        links: &mut Links,
-        budget: &mut MemoryBudget,
-    ) -> Result<Self> {
-        compile_as(text, links, budget, Holder::Array)
-    }
-
     /// The heap bytes it holds, for the row buffer of the Writer (spec §10).
     pub(in crate::xls) fn bytes(&self) -> usize {
         self.rgce
@@ -131,9 +117,18 @@ impl Compiled {
     }
 }
 
-/// Compiles `text`, a Formula in Canonical Formula Syntax. A reference to
-/// other Sheets gets the index of its `XTI` from `links`, which may grow
-/// even if the Formula is then refused.
+/// What holds the Formula: a `Formula` record or an `Array` one, whose
+/// `ArrayParsedFormula` ([MS-XLS] 2.5.198.1) has Ptgs of other classes
+/// (spec §9.2).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::xls) enum Holder {
+    Cell,
+    Array,
+}
+
+/// Compiles `text`, a Formula in Canonical Formula Syntax, for `holder`. A
+/// reference to other Sheets gets the index of its `XTI` from `links`, which
+/// may grow even if the Formula is then refused.
 ///
 /// # Errors
 ///
@@ -143,22 +138,6 @@ impl Compiled {
 /// [`ErrorKind::LimitExceeded`] for a reference beyond 65,536 × 256 and a
 /// text constant of more than 255 characters.
 pub(in crate::xls) fn compile(
-    text: &str,
-    links: &mut Links,
-    budget: &mut MemoryBudget,
-) -> Result<Compiled> {
-    compile_as(text, links, budget, Holder::Cell)
-}
-
-/// What holds the Formula: a `Formula` record or an `Array` one.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Holder {
-    Cell,
-    Array,
-}
-
-/// [`compile`] or [`Compiled::array`].
-fn compile_as(
     text: &str,
     links: &mut Links,
     budget: &mut MemoryBudget,
@@ -203,10 +182,10 @@ struct Tokens {
 }
 
 /// The Ptgs of `expr`, with or without the `PtgAttrSpace` of its whitespace.
-fn assemble(
-    expr: &Expr,
-    links: &mut Links,
-    budget: &mut MemoryBudget,
+fn assemble<'a>(
+    expr: &'a Expr,
+    links: &'a mut Links,
+    budget: &'a mut MemoryBudget,
     spaces: bool,
     holder: Holder,
 ) -> Result<Tokens> {
@@ -245,18 +224,6 @@ fn assemble(
         volatile,
         weight,
     })
-}
-
-/// The whitespace after the last operand or `%` of `expr`.
-fn trailing(expr: &Expr) -> &Space {
-    match expr {
-        Expr::Operand(operand) => &operand.after,
-        Expr::Percent { expr, spaces } => spaces.last().unwrap_or_else(|| trailing(expr)),
-        Expr::Prefix { expr, .. } => trailing(expr),
-        Expr::Infix { first, rest } => rest
-            .last()
-            .map_or_else(|| trailing(first), |(_, last)| trailing(last)),
-    }
 }
 
 /// The reference `A1 : B2` with whitespace around the `:`, which Excel takes
@@ -313,10 +280,10 @@ struct Compiler<'a> {
     spaces: bool,
     /// The whitespace before the `)` of the call around, which goes right
     /// after the operand or `%` it follows, before the pending operators.
-    close: Option<*const Space>,
+    close: Option<&'a Space>,
 }
 
-impl Compiler<'_> {
+impl<'a> Compiler<'a> {
     /// The `PtgAttrSpace` tokens (2.5.198.38) of `space` in the position
     /// `kind`: the line breaks, then the spaces after the last one (the other
     /// way round before `(`), each at most 255 (spec §9.2).
@@ -356,7 +323,7 @@ impl Compiler<'_> {
     }
 
     /// `expr`, in the position of an operand of class `class`.
-    fn expr(&mut self, expr: &Expr, class: Class) -> Result<()> {
+    fn expr(&mut self, expr: &'a Expr, class: Class) -> Result<()> {
         match expr {
             Expr::Operand(operand) => self.operand(operand, class),
             // [MS-XLS] 2.5.198.104 `unary-expression`: the operand, then the
@@ -374,7 +341,7 @@ impl Compiler<'_> {
             }
             Expr::Percent { expr, spaces } => {
                 self.expr(expr, self.of_values(class))?;
-                let mut before = trailing(expr);
+                let mut before = expr.trailing();
                 for space in spaces {
                     self.space(BEFORE, before);
                     self.rgce.push(ptg::PERCENT);
@@ -391,11 +358,11 @@ impl Compiler<'_> {
                 // `binary-value-expression`: both operands, then the
                 // operator.
                 self.expr(first, self.of_values(class))?;
-                let mut before = trailing(first);
+                let mut before = first.trailing();
                 for (op, operand) in rest {
                     self.expr(operand, self.of_values(class))?;
                     self.space(BEFORE, before);
-                    before = trailing(operand);
+                    before = operand.trailing();
                     // The operators of a chain share their precedence, so a
                     // chain that starts with a value operator has only them.
                     let ptg = value_operator(*op).ok_or_else(|| {
@@ -419,9 +386,9 @@ impl Compiler<'_> {
     /// a 3D reference, which only `PtgMemFunc` (2.5.198.72) allows.
     fn reference_expression(
         &mut self,
-        expr: &Expr,
-        first: &Expr,
-        rest: &[(InfixOp, Expr)],
+        expr: &'a Expr,
+        first: &'a Expr,
+        rest: &'a [(InfixOp, Expr)],
         class: Class,
     ) -> Result<()> {
         if let Some((area, before, after)) = spaced_area(first, rest) {
@@ -451,11 +418,11 @@ impl Compiler<'_> {
         };
         self.in_reference_expression = true;
         self.expr(first, Class::Reference)?;
-        let mut before = trailing(first);
+        let mut before = first.trailing();
         for (op, operand) in rest {
             self.expr(operand, Class::Reference)?;
             self.space(BEFORE, before);
-            before = trailing(operand);
+            before = operand.trailing();
             self.rgce.push(match op {
                 InfixOp::Range => ptg::RANGE,
                 InfixOp::Union => ptg::UNION,
@@ -475,13 +442,13 @@ impl Compiler<'_> {
 
     /// An operand with its whitespace: before its Ptg, or before the `(` of
     /// a parenthesis and the name of a function, which follow what is inside.
-    fn operand(&mut self, operand: &Operand, class: Class) -> Result<()> {
+    fn operand(&mut self, operand: &'a Operand, class: Class) -> Result<()> {
         match &operand.kind {
             // Spec §9.2: a PtgParen for every parenthesis, as Excel writes.
             OperandKind::Paren(inner) => {
                 self.expr(inner, class)?;
                 self.space(OPEN, &operand.before);
-                self.space(CLOSE, trailing(inner));
+                self.space(CLOSE, inner.trailing());
                 self.rgce.push(ptg::PAREN);
             }
             OperandKind::Call(call) => self.call(call, &operand.before, class)?,
@@ -621,7 +588,7 @@ impl Compiler<'_> {
 
     /// A function call, within the `NESTING_DEPTH` of [MS-XLS]
     /// 2.5.198.104: IF, CHOOSE and SUM with `PtgAttrSum` count too.
-    fn call(&mut self, call: &Call, name: &Space, class: Class) -> Result<()> {
+    fn call(&mut self, call: &'a Call, name: &Space, class: Class) -> Result<()> {
         self.depth += 1;
         if self.depth > MAX_FUNCTION_NESTING {
             return Err(Error::new(
@@ -649,9 +616,9 @@ impl Compiler<'_> {
     /// context, a value otherwise. The condition of IF and the index of
     /// CHOOSE stay values in an array context (`array-ctx-if`,
     /// `array-ctx-choose-index`).
-    fn function_call(&mut self, call: &Call, name: &Space, class: Class) -> Result<()> {
+    fn function_call(&mut self, call: &'a Call, name: &Space, class: Class) -> Result<()> {
         if let Some(Argument::Expr(last)) = call.args.last() {
-            self.close = Some(trailing(last));
+            self.close = Some(last.trailing());
         }
         // Spec §9.2: the functions of Ftab that ECMA-376-1 defines.
         let Some(function) = function(&call.name) else {
@@ -729,7 +696,7 @@ impl Compiler<'_> {
 
     /// An argument of a function: an expression, or a `PtgMissArg`
     /// (2.5.198.74) if left out.
-    fn argument(&mut self, argument: &Argument, class: Class) -> Result<()> {
+    fn argument(&mut self, argument: &'a Argument, class: Class) -> Result<()> {
         match argument {
             Argument::Expr(expr) => self.expr(expr, class),
             Argument::Empty(space) => {
@@ -749,7 +716,7 @@ impl Compiler<'_> {
     /// `PtgAttrGoto`.
     fn if_expression(
         &mut self,
-        args: &[Argument],
+        args: &'a [Argument],
         name: &Space,
         classes: &[Class],
         class: Class,
@@ -798,7 +765,7 @@ impl Compiler<'_> {
     /// is the one of CHOOSE.
     fn choose_expression(
         &mut self,
-        args: &[Argument],
+        args: &'a [Argument],
         name: &Space,
         classes: &[Class],
         class: Class,
@@ -1073,7 +1040,7 @@ pub(super) mod tests {
     fn compile_probe(text: &str) -> Result<Compiled> {
         let mut budget = crate::memory::budget();
         let mut links = probe_links(&mut budget);
-        compile(text, &mut links, &mut budget)
+        compile(text, &mut links, &mut budget, Holder::Cell)
     }
 
     /// The `rgce` of `text`, which must compile.
@@ -1382,7 +1349,7 @@ pub(super) mod tests {
         let mut links = Links::default();
         links.xti("data", "data", &mut budget).unwrap();
         for (text, saved) in ARRAY_PROBES.into_iter().zip(saved) {
-            let compiled = Compiled::array(text, &mut links, &mut budget).unwrap();
+            let compiled = compile(text, &mut links, &mut budget, Holder::Array).unwrap();
             assert_eq!(compiled.rgce, saved, "{text}");
         }
     }
@@ -1460,7 +1427,7 @@ pub(super) mod tests {
                 for (first, last) in [("data", "data"), ("a", "a"), ("b", "b"), ("data", "S3")] {
                     links.xti(first, last, &mut budget).unwrap();
                 }
-                match compile(&typed, &mut links, &mut budget) {
+                match compile(&typed, &mut links, &mut budget, Holder::Cell) {
                     Ok(compiled) if compiled.rgce == as_mem_func(hex) => {}
                     Ok(_) => different.push(id),
                     Err(_) => refused.push(id),

@@ -4,13 +4,14 @@
 //! §18.17.7 defines.
 
 mod compiler;
-pub(super) use compiler::{Compiled, compile};
+pub(super) use compiler::{Compiled, Holder, compile};
 mod decompiler;
 pub(super) use decompiler::FormulaContext;
 use decompiler::decompile;
 #[rustfmt::skip]
 mod ftab;
 mod ptg;
+pub(super) use ptg::EXP as PTG_EXP;
 #[rustfmt::skip]
 mod functions;
 
@@ -26,7 +27,8 @@ use crate::{CellRange, Error, ErrorKind, Result};
 /// (spec §12).
 #[cfg(fuzzing)]
 pub(crate) fn fuzz_compile(text: &str, budget: &mut MemoryBudget) {
-    let _ = compile(text, &mut crate::xls::links::Links::default(), budget);
+    let mut links = crate::xls::links::Links::default();
+    let _ = compile(text, &mut links, budget, Holder::Cell);
 }
 
 /// Decodes `rgce` and its `rgb_extra` as the Formula of a Cell and as a

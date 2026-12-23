@@ -312,6 +312,18 @@ impl Expr {
         }
     }
 
+    /// The whitespace after the last operand or `%` of the expression.
+    pub(crate) fn trailing(&self) -> &Space {
+        match self {
+            Self::Operand(operand) => &operand.after,
+            Self::Percent { expr, spaces } => spaces.last().unwrap_or_else(|| expr.trailing()),
+            Self::Prefix { expr, .. } => expr.trailing(),
+            Self::Infix { first, rest } => rest
+                .last()
+                .map_or_else(|| first.trailing(), |(_, last)| last.trailing()),
+        }
+    }
+
     /// The whitespace slot at the end of the expression.
     pub(crate) fn trailing_space(&mut self) -> &mut Space {
         match self {

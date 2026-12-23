@@ -1,6 +1,7 @@
 //! Values as BIFF8 cells: numbers, error codes and the records of a Cell
 //! with a Formula.
 
+use super::formula::PTG_EXP;
 use super::record::{Chars, MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::value::{check_finite, check_normal};
@@ -112,7 +113,7 @@ pub(crate) struct FormulaCell<'a> {
 pub(crate) fn ptg_exp(row: u16, column: u16) -> [u8; 5] {
     let [r0, r1] = row.to_le_bytes();
     let [c0, c1] = column.to_le_bytes();
-    [0x01, r0, r1, c0, c1]
+    [PTG_EXP, r0, r1, c0, c1]
 }
 
 /// [MS-XLS] 2.4.4 `Array`, after the `Formula` of the first Cell of `range`:
