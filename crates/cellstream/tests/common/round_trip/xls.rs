@@ -101,7 +101,7 @@ fn colors(style: &Style) -> impl Iterator<Item = Color> {
 pub(super) const BARE: [&str; 4] = ["Sheet1", "Data", "x", "2024"];
 
 /// A call of a function of BIFF8 with as many arguments as it takes
-/// (§9.2), read back without the spaces after the commas.
+/// (§9.2).
 pub(super) fn call(
     argument: BoxedStrategy<Piece>,
     separator: impl Strategy<Value = &'static str>,
@@ -130,7 +130,7 @@ pub(super) fn call(
                 arguments.into_iter().take(count.clamp(least, most)).unzip();
             (
                 format!("{}({})", with_case(name, case), written.join(separator)),
-                format!("{name}({})", canonical.join(",")),
+                format!("{name}({})", canonical.join(separator)),
             )
         })
 }

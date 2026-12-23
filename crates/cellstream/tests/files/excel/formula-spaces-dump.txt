@@ -9,644 +9,807 @@ probes!C1 none
   typed  "=J1+J2"
   shown  "=J1+J2"
   ptgs   Ref Ref Add
+  rgce   44000009C044010009C003
 probes!C2 start
   typed  "=  J1"
   shown  "=  J1"
   ptgs   [space 0 x2] Ref
+  rgce   1940000244000009C0
 probes!C3 start-lf
   typed  "=\nJ1"
   shown  "=\nJ1"
   ptgs   [space 1 x1] Ref
+  rgce   1940010144000009C0
 probes!C4 start-function
   typed  "=  SUM(J1:J2)"
   shown  "=  SUM(J1:J2)"
   ptgs   Area [space 0 x2] sum
+  rgce   250000010009C009C01940000219100000
 probes!C5 start-paren
   typed  "=  (J1)"
   shown  "=  (J1)"
   ptgs   Ref [space 2 x2] Paren
+  rgce   44000009C01940020215
 probes!C6 start-constant
   typed  "=  5"
   shown  "=  5"
   ptgs   [space 0 x2] Int
+  rgce   194000021E0500
 probes!C7 end
   typed  "=J1  "
   shown  "=J1"
   ptgs   Ref
+  rgce   44000009C0
 probes!C8 end-lf
   typed  "=J1\n"
   shown  "=J1"
   ptgs   Ref
+  rgce   44000009C0
 probes!C9 end-function
   typed  "=SUM(J1:J2)  "
   shown  "=SUM(J1:J2)"
   ptgs   Area sum
+  rgce   250000010009C009C019100000
 probes!C10 end-paren
   typed  "=(J1)  "
   shown  "=(J1)"
   ptgs   Ref Paren
+  rgce   44000009C015
 probes!C12 binary-before
   typed  "=J1  +J2"
   shown  "=J1  +J2"
   ptgs   Ref Ref [space 0 x2] Add
+  rgce   44000009C044010009C01940000203
 probes!C13 binary-after
   typed  "=J1+  J2"
   shown  "=J1+  J2"
   ptgs   Ref [space 0 x2] Ref Add
+  rgce   44000009C01940000244010009C003
 probes!C14 binary-both
   typed  "=J1  +   J2"
   shown  "=J1  +   J2"
   ptgs   Ref [space 0 x3] Ref [space 0 x2] Add
+  rgce   44000009C01940000344010009C01940000203
 probes!C15 binary-lf-before
   typed  "=J1\n+J2"
   shown  "=J1\n+J2"
   ptgs   Ref Ref [space 1 x1] Add
+  rgce   44000009C044010009C01940010103
 probes!C16 binary-lf-after
   typed  "=J1+\nJ2"
   shown  "=J1+\nJ2"
   ptgs   Ref [space 1 x1] Ref Add
+  rgce   44000009C01940010144010009C003
 probes!C17 binary-start-both
   typed  "=  J1   +    J2     "
   shown  "=  J1   +    J2"
   ptgs   [space 0 x2] Ref [space 0 x4] Ref [space 0 x3] Add
+  rgce   1940000244000009C01940000444010009C01940000303
 probes!C18 binary-chain
   typed  "=  J1   +    J2     *      J3"
   shown  "=  J1   +    J2     *      J3"
   ptgs   [space 0 x2] Ref [space 0 x4] Ref [space 0 x6] Ref [space 0 x5] Mul [space 0 x3] Add
+  rgce   1940000244000009C01940000444010009C01940000644020009C019400005051940000303
 probes!C19 binary-chain-left
   typed  "=  J1   *    J2     +      J3"
   shown  "=  J1   *    J2     +      J3"
   ptgs   [space 0 x2] Ref [space 0 x4] Ref [space 0 x3] Mul [space 0 x6] Ref [space 0 x5] Add
+  rgce   1940000244000009C01940000444010009C019400003051940000644020009C01940000503
 probes!C20 binary-paren
   typed  "=  (   J1    +     J2      )       *        J3"
   shown  "=  (   J1    +     J2      )       *        J3"
   ptgs   [space 0 x3] Ref [space 0 x5] Ref [space 0 x4] Add [space 2 x2] [space 4 x6] Paren [space 0 x8] Ref [space 0 x7] Mul
+  rgce   1940000344000009C01940000544010009C019400004031940020219400406151940000844020009C01940000705
 probes!C21 binary-power
   typed  "=J1  ^   J2"
   shown  "=J1  ^   J2"
   ptgs   Ref [space 0 x3] Ref [space 0 x2] Power
+  rgce   44000009C01940000344010009C01940000207
 probes!C22 binary-concat
   typed  "=J1  &   J2"
   shown  "=J1  &   J2"
   ptgs   Ref [space 0 x3] Ref [space 0 x2] Concat
+  rgce   44000009C01940000344010009C01940000208
 probes!C23 binary-less-equal
   typed  "=J1  <=   J2"
   shown  "=J1  <=   J2"
   ptgs   Ref [space 0 x3] Ref [space 0 x2] Le
+  rgce   44000009C01940000344010009C0194000020A
 probes!C24 binary-not-equal
   typed  "=J1  <>   J2"
   shown  "=J1  <>   J2"
   ptgs   Ref [space 0 x3] Ref [space 0 x2] Ne
+  rgce   44000009C01940000344010009C0194000020E
 probes!C26 minus-before
   typed  "=  -J1"
   shown  "=  -J1"
   ptgs   Ref [space 0 x2] Uminus
+  rgce   44000009C01940000213
 probes!C27 minus-after
   typed  "=-  J1"
   shown  "=-  J1"
   ptgs   [space 0 x2] Ref Uminus
+  rgce   1940000244000009C013
 probes!C28 minus-both
   typed  "=  -   J1"
   shown  "=  -   J1"
   ptgs   [space 0 x3] Ref [space 0 x2] Uminus
+  rgce   1940000344000009C01940000213
 probes!C29 minus-lf-after
   typed  "=-\nJ1"
   shown  "=-\nJ1"
   ptgs   [space 1 x1] Ref Uminus
+  rgce   1940010144000009C013
 probes!C30 minus-minus
   typed  "=  -   -    J1"
   shown  "=  -   -    J1"
   ptgs   [space 0 x4] Ref [space 0 x3] Uminus [space 0 x2] Uminus
+  rgce   1940000444000009C019400003131940000213
 probes!C31 minus-paren
   typed  "=  -   (    J1     )"
   shown  "=  -   (    J1     )"
   ptgs   [space 0 x4] Ref [space 2 x3] [space 4 x5] Paren [space 0 x2] Uminus
+  rgce   1940000444000009C01940020319400405151940000213
 probes!C32 plus-both
   typed  "=  +   J1"
   shown  "=  +   J1"
   ptgs   [space 0 x3] Ref [space 0 x2] Uplus
+  rgce   1940000344000009C01940000212
 probes!C33 minus-in-binary
   typed  "=J1  +   -    J2"
   shown  "=J1  +   -    J2"
   ptgs   Ref [space 0 x4] Ref [space 0 x3] Uminus [space 0 x2] Add
+  rgce   44000009C01940000444010009C019400003131940000203
 probes!C34 percent-before
   typed  "=J1  %"
   shown  "=J1  %"
   ptgs   Ref [space 0 x2] Percent
+  rgce   44000009C01940000214
 probes!C35 percent-after
   typed  "=J1%  +J2"
   shown  "=J1%  +J2"
   ptgs   Ref Percent Ref [space 0 x2] Add
+  rgce   44000009C01444010009C01940000203
 probes!C36 percent-both
   typed  "=  J1   %    %     +      J2"
   shown  "=  J1   %    %     +      J2"
   ptgs   [space 0 x2] Ref [space 0 x3] Percent [space 0 x4] Percent [space 0 x6] Ref [space 0 x5] Add
+  rgce   1940000244000009C0194000031419400004141940000644010009C01940000503
 probes!C37 paren-open-inside
   typed  "=(  J1)"
   shown  "=(  J1)"
   ptgs   [space 0 x2] Ref Paren
+  rgce   1940000244000009C015
 probes!C38 paren-close-inside
   typed  "=(J1  )"
   shown  "=(J1  )"
   ptgs   Ref [space 4 x2] Paren
+  rgce   44000009C01940040215
 probes!C39 paren-close-after
   typed  "=(J1)  +J2"
   shown  "=(J1)  +J2"
   ptgs   Ref Paren Ref [space 0 x2] Add
+  rgce   44000009C01544010009C01940000203
 probes!C40 paren-all
   typed  "=  (   J1    )     "
   shown  "=  (   J1    )"
   ptgs   [space 0 x3] Ref [space 2 x2] [space 4 x4] Paren
+  rgce   1940000344000009C0194002021940040415
 probes!C41 paren-lf
   typed  "=\n(\n\nJ1\n\n\n)"
   shown  "=\n(\n\nJ1\n\n\n)"
   ptgs   [space 1 x2] Ref [space 3 x1] [space 5 x3] Paren
+  rgce   1940010244000009C0194003011940050315
 probes!C42 paren-nested
   typed  "=  (   (    J1     )      )"
   shown  "=  (   (    J1     )      )"
   ptgs   [space 0 x4] Ref [space 2 x3] [space 4 x5] Paren [space 2 x2] [space 4 x6] Paren
+  rgce   1940000444000009C0194002031940040515194002021940040615
 probes!C43 paren-operand
   typed  "=J1+  (   J2    )"
   shown  "=J1+  (   J2    )"
   ptgs   Ref [space 0 x3] Ref [space 2 x2] [space 4 x4] Paren Add
+  rgce   44000009C01940000344010009C019400202194004041503
 probes!C44 paren-of-function
   typed  "=  (   SUM(    J1     )      )"
   shown  "=  (   SUM(    J1     )      )"
   ptgs   [space 0 x4] Ref [space 4 x5] [space 0 x3] sum [space 2 x2] [space 4 x6] Paren
+  rgce   1940000424000009C0194004051940000319100000194002021940040615
 probes!C46 call-open
   typed  "=SUM(  J1,J2)"
   shown  "=SUM(  J1,J2)"
   ptgs   [space 0 x2] Ref Ref FuncVar/2
+  rgce   1940000224000009C024010009C042020400
 probes!C47 call-comma-before
   typed  "=SUM(J1  ,J2)"
   shown  "=SUM(J1,J2)"
   ptgs   Ref Ref FuncVar/2
+  rgce   24000009C024010009C042020400
 probes!C48 call-comma-after
   typed  "=SUM(J1,  J2)"
   shown  "=SUM(J1,  J2)"
   ptgs   Ref [space 0 x2] Ref FuncVar/2
+  rgce   24000009C01940000224010009C042020400
 probes!C49 call-close
   typed  "=SUM(J1,J2  )"
   shown  "=SUM(J1,J2  )"
   ptgs   Ref Ref [space 4 x2] FuncVar/2
+  rgce   24000009C024010009C01940040242020400
 probes!C50 call-all
   typed  "=  SUM(   J1    ,     J2      )       "
   shown  "=  SUM(   J1,     J2      )"
   ptgs   [space 0 x3] Ref [space 0 x5] Ref [space 4 x6] [space 0 x2] FuncVar/2
+  rgce   1940000324000009C01940000524010009C0194004061940000242020400
 probes!C51 call-lf-open
   typed  "=SUM(\nJ1,J2)"
   shown  "=SUM(\nJ1,J2)"
   ptgs   [space 1 x1] Ref Ref FuncVar/2
+  rgce   1940010124000009C024010009C042020400
 probes!C52 call-lf-comma-before
   typed  "=SUM(J1\n,J2)"
   shown  "=SUM(J1,J2)"
   ptgs   Ref Ref FuncVar/2
+  rgce   24000009C024010009C042020400
 probes!C53 call-lf-comma-after
   typed  "=SUM(J1,\nJ2)"
   shown  "=SUM(J1,\nJ2)"
   ptgs   Ref [space 1 x1] Ref FuncVar/2
+  rgce   24000009C01940010124010009C042020400
 probes!C54 call-lf-close
   typed  "=SUM(J1,J2\n)"
   shown  "=SUM(J1,J2\n)"
   ptgs   Ref Ref [space 5 x1] FuncVar/2
+  rgce   24000009C024010009C01940050142020400
 probes!C55 call-lf-all
   typed  "=\nSUM(\n\nJ1\n\n\n,\n\n\n\nJ2\n\n\n\n\n)"
   shown  "=\nSUM(\n\nJ1,\n\n\n\nJ2\n\n\n\n\n)"
   ptgs   [space 1 x2] Ref [space 1 x4] Ref [space 5 x5] [space 1 x1] FuncVar/2
+  rgce   1940010224000009C01940010424010009C0194005051940010142020400
 probes!C56 call-one-argument
   typed  "=  SUM(   J1    )"
   shown  "=  SUM(   J1    )"
   ptgs   [space 0 x3] Ref [space 4 x4] [space 0 x2] sum
+  rgce   1940000324000009C0194004041940000219100000
 probes!C57 call-fixed
   typed  "=  ABS(   J1    )"
   shown  "=  ABS(   J1    )"
   ptgs   [space 0 x3] Ref [space 4 x4] [space 0 x2] Func
+  rgce   1940000344000009C01940040419400002411800
 probes!C58 call-fixed-two
   typed  "=  ROUND(   J1    ,     0      )"
   shown  "=  ROUND(   J1,     0      )"
   ptgs   [space 0 x3] Ref [space 0 x5] Int [space 4 x6] [space 0 x2] Func
+  rgce   1940000344000009C0194000051E00001940040619400002411B00
 probes!C59 call-no-argument
   typed  "=PI(  )"
   shown  "=PI(  )"
   ptgs   [space 4 x2] Func
+  rgce   19400402411300
 probes!C60 call-no-argument-lf
   typed  "=PI(\n)"
   shown  "=PI(\n)"
   ptgs   [space 5 x1] Func
+  rgce   19400501411300
 probes!C61 call-no-argument-all
   typed  "=  PI(   )    +     1"
   shown  "=  PI(   )    +     1"
   ptgs   [space 4 x3] [space 0 x2] Func [space 0 x5] Int [space 0 x4] Add
+  rgce   1940040319400002411300194000051E01001940000403
 probes!C62 call-nested
   typed  "=  SUM(   ABS(    J1     )      ,       J2        )"
   shown  "=  SUM(   ABS(    J1     ),       J2        )"
   ptgs   [space 0 x4] Ref [space 4 x5] [space 0 x3] Func [space 0 x7] Ref [space 4 x8] [space 0 x2] FuncVar/2
+  rgce   1940000444000009C019400405194000034118001940000724010009C0194004081940000242020400
 probes!C63 call-expression
   typed  "=SUM(  J1   +    J2     )"
   shown  "=SUM(  J1   +    J2     )"
   ptgs   [space 0 x2] Ref [space 0 x4] Ref [space 4 x5] [space 0 x3] Add sum
+  rgce   1940000244000009C01940000444010009C019400405194000030319100000
 probes!C64 call-paren-argument
   typed  "=SUM(  (   J1    )     )"
   shown  "=SUM(  (   J1    )     )"
   ptgs   [space 0 x3] Ref [space 2 x2] [space 4 x4] Paren [space 4 x5] sum
+  rgce   1940000324000009C01940020219400404151940040519100000
 probes!C65 call-binary-after
   typed  "=SUM(J1)  +   J2"
   shown  "=SUM(J1)  +   J2"
   ptgs   Ref sum [space 0 x3] Ref [space 0 x2] Add
+  rgce   24000009C0191000001940000344010009C01940000203
 probes!C66 if
   typed  "=  IF(   J1    ,     J2      ,       J3        )"
   shown  "=  IF(   J1,     J2,       J3        )"
   ptgs   [space 0 x3] Ref if [space 0 x5] Ref goto [space 0 x7] Ref [space 4 x8] [space 0 x2] goto FuncVar/3
+  rgce   1940000344000009C019020D001940000524010009C0190818001940000724020009C019400408194000021908030042030100
 probes!C67 if-lf
   typed  "=IF(J1,\nJ2,\nJ3\n)"
   shown  "=IF(J1,\nJ2,\nJ3\n)"
   ptgs   Ref if [space 1 x1] Ref goto [space 1 x1] Ref [space 5 x1] goto FuncVar/3
+  rgce   44000009C019020D001940010124010009C0190814001940010124020009C0194005011908030042030100
 probes!C68 if-two
   typed  "=IF(  J1   ,    J2     )"
   shown  "=IF(  J1,    J2     )"
   ptgs   [space 0 x2] Ref if [space 0 x4] Ref [space 4 x5] goto FuncVar/2
+  rgce   1940000244000009C0190211001940000424010009C0194004051908030042020100
 probes!C69 choose
   typed  "=  CHOOSE(   1    ,     J2      ,       J3        )"
   shown  "=  CHOOSE(   1,     J2,       J3        )"
   ptgs   [space 0 x3] Int choose [space 0 x5] Ref goto [space 0 x7] Ref [space 4 x8] [space 0 x2] goto FuncVar/3
+  rgce   194000031E0100190402000600130028001940000524010009C0190818001940000724020009C019400408194000021908030042036400
 probes!C70 volatile-start
   typed  "=  NOW()"
   shown  "=  NOW()"
   ptgs   [space-semi 0 x2] Func
+  rgce   19410002414A00
 probes!C71 volatile-start-lf
   typed  "=\nNOW()"
   shown  "=\nNOW()"
   ptgs   [space-semi 1 x1] Func
+  rgce   19410101414A00
 probes!C72 volatile-close
   typed  "=NOW(  )"
   shown  "=NOW(  )"
   ptgs   [space-semi 4 x2] Func
+  rgce   19410402414A00
 probes!C73 volatile-argument
   typed  "=  OFFSET(   J1    ,     0      ,       0        )"
   shown  "=  OFFSET(   J1,     0,       0        )"
   ptgs   [space-semi 0 x3] Ref [space 0 x5] Int [space 0 x7] Int [space 4 x8] [space 0 x2] FuncVar/3
+  rgce   1941000324000009C0194000051E0000194000071E0000194004081940000242034E00
 probes!C74 future-function
   typed  "=  IFERROR(   J1    ,     J2      )"
   shown  "=  IFERROR(   J1,     J2      )"
   ptgs   [space 0 x3] Name Ref [space 0 x5] Ref [space 4 x6] [space 0 x2] FuncVar/3
+  rgce   19400003230200000044000009C01940000524010009C019400406194000024203FF00
 probes!C75 unknown-function
   typed  "=  NOSUCH(   J1    ,     J2      )"
   shown  "=  NOSUCH(   J1,     J2      )"
   ptgs   [space 0 x2] Name [space 0 x3] Ref [space 0 x5] Ref [space 4 x6] FuncVar/3
+  rgce   1940000223060000001940000324000009C01940000524010009C0194004064203FF00
 probes!C76 missing-first
   typed  "=SUM(  ,J1)"
   shown  "=SUM(  ,J1)"
   ptgs   [space 0 x2] MissArg Ref FuncVar/2
+  rgce   194000021624000009C042020400
 probes!C77 missing-middle
   typed  "=IF(J1,  ,J2)"
   shown  "=IF(J1,  ,J2)"
   ptgs   Ref if [space 0 x2] MissArg goto Ref goto FuncVar/3
+  rgce   44000009C019020900194000021619080C0024010009C01908030042030100
 probes!C78 missing-last
   typed  "=IF(J1,J2,  )"
   shown  "=IF(J1,J2,  )"
   ptgs   Ref if Ref goto [space 0 x2] MissArg goto FuncVar/3
+  rgce   44000009C01902090024010009C019080C0019400002161908030042030100
 probes!C79 missing-all
   typed  "=SUM(  ,   )"
   shown  "=SUM(  ,   )"
   ptgs   [space 0 x2] MissArg [space 0 x3] MissArg FuncVar/2
+  rgce   1940000216194000031642020400
 probes!C80 missing-around
   typed  "=IF(  J1   ,    ,     )"
   shown  "=IF(  J1,    ,     )"
   ptgs   [space 0 x2] Ref if [space 0 x4] MissArg goto [space 0 x5] MissArg goto FuncVar/3
+  rgce   1940000244000009C019020900194000041619080C0019400005161908030042030100
 probes!C81 missing-lf
   typed  "=IF(J1,\n,J2)"
   shown  "=IF(J1,\n,J2)"
   ptgs   Ref if [space 1 x1] MissArg goto Ref goto FuncVar/3
+  rgce   44000009C019020900194001011619080C0024010009C01908030042030100
 probes!C82 range-before
   typed  "=SUM(J1  :J2)"
   shown  "=SUM(J1:J2)"
   ptgs   Area sum
+  rgce   250000010009C009C019100000
 probes!C83 range-after
   typed  "=SUM(J1:  J2)"
   shown  "=SUM(J1:J2)"
   ptgs   Area sum
+  rgce   250000010009C009C019100000
 probes!C84 range-both
   typed  "=SUM(  J1   :    J2     )"
   shown  "=SUM(  J1:J2     )"
   ptgs   [space 0 x2] Area [space 4 x5] sum
+  rgce   19400002250000010009C009C01940040519100000
 probes!C85 range-lf
   typed  "=SUM(J1\n:\n\nJ2)"
   shown  "=SUM(J1:J2)"
   ptgs   Area sum
+  rgce   250000010009C009C019100000
 probes!C86 range-operator
   typed  "=SUM(  J1   :    INDEX(J1:J3,2)     )"
   shown  "=SUM(  J1       :    INDEX(J1:J3,2)     )"
   ptgs   MemFunc [space 0 x2] Ref Area Int [space 0 x4] FuncVar/2 [space 4 x5] [space 0 x7] Range sum
+  rgce   2926001940000224000009C0250000020009C009C01E02001940000422021D0019400405194000071119100000
 probes!C87 range-operator-lf
   typed  "=SUM(J1\n:\n\nINDEX(J1:J3,2))"
   shown  "=SUM(J1\n\n\n:\n\nINDEX(J1:J3,2))"
   ptgs   MemFunc Ref Area Int [space 1 x2] FuncVar/2 [space 1 x3] Range sum
+  rgce   291E0024000009C0250000020009C009C01E02001940010222021D00194001031119100000
 probes!C88 intersect
   typed  "=SUM(J1:J2 J2:J3)"
   shown  "=SUM(J1:J2 J2:J3)"
   ptgs   MemArea Area Area Isect sum
+  rgce   26F052E31C1300250000010009C009C0250100020009C009C00F19100000
 probes!C89 intersect-two
   typed  "=SUM(J1:J2  J2:J3)"
   shown  "=SUM(J1:J2  J2:J3)"
   ptgs   MemArea Area Area [space 0 x1] Isect sum
+  rgce   267053E31C1700250000010009C009C0250100020009C009C0194000010F19100000
 probes!C90 intersect-all
   typed  "=SUM(  J1:J2    J2:J3     )"
   shown  "=SUM(  J1:J2    J2:J3     )"
   ptgs   MemArea [space 0 x2] Area Area [space 4 x5] [space 0 x3] Isect sum
+  rgce   26304EE31C1F0019400002250000010009C009C0250100020009C009C019400405194000030F19100000
 probes!C91 intersect-lf
   typed  "=SUM(J1:J2\nJ2:J3)"
   shown  "=SUM(J1:J2\n                                                                                                                                                                                                                                                                J2:J3)"
   ptgs   MemArea Area Area [space 1 x1] [space 0 x255] Isect sum
+  rgce   267055E31C1B00250000010009C009C0250100020009C009C019400101194000FF0F19100000
 probes!C92 intersect-space-lf
   typed  "=SUM(J1:J2 \nJ2:J3)"
   shown  "=SUM(J1:J2\n                                                                                                                                                                                                                                                                J2:J3)"
   ptgs   MemArea Area Area [space 1 x1] [space 0 x255] Isect sum
+  rgce   269057E31C1B00250000010009C009C0250100020009C009C019400101194000FF0F19100000
 probes!C93 intersect-lf-space
   typed  "=SUM(J1:J2\n J2:J3)"
   shown  "=SUM(J1:J2\n J2:J3)"
   ptgs   MemArea Area Area [space 1 x1] Isect sum
+  rgce   26D05AE31C1700250000010009C009C0250100020009C009C0194001010F19100000
 probes!C94 intersect-top
   typed  "=  J1:J2    J2:J3     "
   shown  "=  J1:J2    J2:J3"
   ptgs   MemArea [space 0 x2] Area Area [space 0 x3] Isect
+  rgce   463056E31C1B0019400002250000010009C009C0250100020009C009C0194000030F
 probes!C95 intersect-chain
   typed  "=SUM(J1:J2  J2:J3   J1:J3)"
   shown  "=SUM(J1:J2  J2:J3   J1:J3)"
   ptgs   MemArea Area Area [space 0 x1] Isect Area [space 0 x2] Isect sum
+  rgce   263055E31C2500250000010009C009C0250100020009C009C0194000010F250000020009C009C0194000020F19100000
 probes!C96 intersect-paren
   typed  "=SUM(J1:J2  (   J2:J3    ))"
   shown  "=SUM(J1:J2  (   J2:J3    ))"
   ptgs   MemArea Area [space 0 x3] Area [space 4 x4] Paren [space 0 x1] Isect sum
+  rgce   26305DE31C2000250000010009C009C019400003250100020009C009C01940040415194000010F19100000
 probes!C97 intersect-paren-only
   typed  "=SUM((J1:J2)(J2:J3))"
   shown  "=SUM((J1:J2)(J2:J3))"
   ptgs   Area Paren Area FuncVar/2 sum
+  rgce   250000010009C009C015250100020009C009C02202FF0019100000
 probes!C98 intersect-name
   typed  "=SUM(  Column_J    J2:J3     )"
   shown  "=SUM(  Column_J    J2:J3     )"
   ptgs   MemFunc [space 0 x2] Name Area [space 4 x5] [space 0 x3] Isect sum
+  rgce   291B00194000022305000000250100020009C009C019400405194000030F19100000
 probes!C99 union
   typed  "=SUM(  (   J1    ,     J2      )       )"
   shown  "=SUM(  (   J1    ,     J2      )       )"
   ptgs   MemArea [space 0 x3] Ref [space 0 x5] Ref [space 0 x4] Union [space 2 x2] [space 4 x6] Paren [space 4 x7] sum
+  rgce   26E0A8EB6717001940000324000009C01940000524010009C019400004101940020219400406151940040719100000
 probes!C100 union-lf
   typed  "=SUM((J1\n,\n\nJ2))"
   shown  "=SUM((J1\n,\n\nJ2))"
   ptgs   MemArea Ref [space 1 x2] Ref [space 1 x1] Union Paren sum
+  rgce   2600B6EB67130024000009C01940010224010009C019400101101519100000
 probes!C101 absolute
   typed  "=  $J$1   +    J$2"
   shown  "=  $J$1   +    J$2"
   ptgs   [space 0 x2] Ref [space 0 x4] Ref [space 0 x3] Add
+  rgce   1940000244000009001940000444010009401940000303
 probes!C102 sheet
   typed  "=  data!A1   +    data!A2"
   shown  "=  data!A1   +    data!A2"
   ptgs   [space 0 x2] Ref3d [space 0 x4] Ref3d [space 0 x3] Add
+  rgce   194000025A0000000000C0194000045A0000010000C01940000303
 probes!C103 sheet-after-bang
   typed  "=data!  A1"
   shown  "=data!A1"
   ptgs   Ref3d
+  rgce   5A0000000000C0
 probes!C105 sheet-3d
   typed  "=SUM(  data:S3!A1    )"
   shown  "=SUM(  'data:S3'!A1    )"
   ptgs   [space 0 x2] Ref3d [space 4 x4] sum
+  rgce   194000023A0300000000C01940040419100000
 probes!C106 name
   typed  "=  Rate   +    Rate"
   shown  "=  Rate   +    Rate"
   ptgs   [space 0 x2] Name [space 0 x4] Name [space 0 x3] Add
+  rgce   1940000243070000001940000443070000001940000303
 probes!C107 ref-error
   typed  "=  #REF!   +    1"
   shown  "=#REF!   +    1"
   ptgs   [space 0 x2] RefErr [space 0 x4] Int [space 0 x3] Add
+  rgce   194000024A00000000194000041E01001940000303
 probes!C108 string
   typed  "=  \"a  b\"   &    \"c\""
   shown  "=  \"a  b\"   &    \"c\""
   ptgs   [space 0 x2] Str [space 0 x4] Str [space 0 x3] Concat
+  rgce   194000021704006120206219400004170100631940000308
 probes!C109 number
   typed  "=  1.5   +    2"
   shown  "=  1.5   +    2"
   ptgs   [space 0 x2] Num [space 0 x4] Int [space 0 x3] Add
+  rgce   194000021F000000000000F83F194000041E02001940000303
 probes!C110 bool
   typed  "=  TRUE   +    FALSE"
   shown  "=  TRUE   +    FALSE"
   ptgs   [space 0 x2] Bool [space 0 x4] Bool [space 0 x3] Add
+  rgce   194000021D01194000041D001940000303
 probes!C111 error
   typed  "=  #N/A   +    1"
   shown  "=  #N/A   +    1"
   ptgs   [space 0 x2] Err [space 0 x4] Int [space 0 x3] Add
+  rgce   194000021C2A194000041E01001940000303
 probes!C112 array-open
   typed  "={  1,2}"
   shown  "={1,2}"
   ptgs   Array
+  rgce   4001000000000000
 probes!C113 array-before-comma
   typed  "={1  ,2}"
   shown  "={1,2}"
   ptgs   Array
+  rgce   4001000000000000
 probes!C114 array-after-comma
   typed  "={1,  2}"
   shown  "={1,2}"
   ptgs   Array
+  rgce   4001000000000000
 probes!C115 array-semicolon
   typed  "={1  ;   2}"
   shown  "={1;2}"
   ptgs   Array
+  rgce   4000010000000000
 probes!C116 array-close
   typed  "={1,2  }"
   shown  "={1,2}"
   ptgs   Array
+  rgce   4001000000000000
 probes!C118 array-lf
   typed  "={1,\n2}"
   shown  "={1,2}"
   ptgs   Array
+  rgce   4001000000000000
 probes!C119 array-around
   typed  "=SUM(  {1,2}   )"
   shown  "=SUM(  {1,2}   )"
   ptgs   [space 0 x2] Array [space 4 x3] sum
+  rgce   1940000260010000000000001940040319100000
 probes!C120 mixed-space-lf
   typed  "=J1+  \nJ2"
   shown  "=J1+\nJ2"
   ptgs   Ref [space 1 x1] Ref Add
+  rgce   44000009C01940010144010009C003
 probes!C121 mixed-lf-space
   typed  "=J1+\n  J2"
   shown  "=J1+\n  J2"
   ptgs   Ref [space 1 x1] [space 0 x2] Ref Add
+  rgce   44000009C0194001011940000244010009C003
 probes!C122 mixed-alternate
   typed  "=J1+  \n\n   \n    J2"
   shown  "=J1+\n\n\n    J2"
   ptgs   Ref [space 1 x3] [space 0 x4] Ref Add
+  rgce   44000009C0194001031940000444010009C003
 probes!C123 mixed-before
   typed  "=J1  \n   +J2"
   shown  "=J1\n   +J2"
   ptgs   Ref Ref [space 1 x1] [space 0 x3] Add
+  rgce   44000009C044010009C0194001011940000303
 probes!C124 mixed-start
   typed  "=  \n   J1"
   shown  "=\n   J1"
   ptgs   [space 1 x1] [space 0 x3] Ref
+  rgce   194001011940000344000009C0
 probes!C125 mixed-start-function
   typed  "=  \n   SUM(J1)"
   shown  "=\n   SUM(J1)"
   ptgs   Ref [space 1 x1] [space 0 x3] sum
+  rgce   24000009C0194001011940000319100000
 probes!C126 mixed-paren-open
   typed  "=J1+  \n   (J2)"
   shown  "=J1+\n   (J2)"
   ptgs   Ref Ref [space 2 x3] [space 3 x1] Paren Add
+  rgce   44000009C044010009C019400203194003011503
 probes!C127 mixed-paren-close
   typed  "=(J1  \n   )"
   shown  "=(J1\n   )"
   ptgs   Ref [space 5 x1] [space 4 x3] Paren
+  rgce   44000009C0194005011940040315
 probes!C128 mixed-call-close
   typed  "=SUM(J1  \n   )"
   shown  "=SUM(J1\n   )"
   ptgs   Ref [space 5 x1] [space 4 x3] sum
+  rgce   24000009C0194005011940040319100000
 probes!C129 mixed-comma-before
   typed  "=SUM(J1  \n   ,J2)"
   shown  "=SUM(J1,J2)"
   ptgs   Ref Ref FuncVar/2
+  rgce   24000009C024010009C042020400
 probes!C130 mixed-missing
   typed  "=SUM(  \n   ,J1)"
   shown  "=SUM(\n   ,J1)"
   ptgs   [space 1 x1] [space 0 x3] MissArg Ref FuncVar/2
+  rgce   19400101194000031624000009C042020400
 probes!C135 count-255
   typed  "=J1+                                                                                                                                                                                                                                                               J2"
   shown  "=J1+                                                                                                                                                                                                                                                               J2"
   ptgs   Ref [space 0 x255] Ref Add
+  rgce   44000009C0194000FF44010009C003
 probes!C136 count-256
   typed  "=J1+                                                                                                                                                                                                                                                                J2"
   shown  "=J1+J2"
   ptgs   Ref Ref Add
+  rgce   44000009C044010009C003
 probes!C137 count-600
   typed  "=J1+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        J2"
   shown  "=J1+                                                                                        J2"
   ptgs   Ref [space 0 x88] Ref Add
+  rgce   44000009C01940005844010009C003
 probes!C138 count-lf-256
   typed  "=J1+\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nJ2"
   shown  "=J1+J2"
   ptgs   Ref Ref Add
+  rgce   44000009C044010009C003
 probes!C139 count-paren-300
   typed  "=(J1                                                                                                                                                                                                                                                                                                            )"
   shown  "=(J1                                            )"
   ptgs   Ref [space 4 x44] Paren
+  rgce   44000009C01940042C15
 probes!C140 volatile-both
   typed  "=  NOW(   )"
   shown  "=  NOW(   )"
   ptgs   [space-semi 4 x3] [space 0 x2] Func
+  rgce   1941040319400002414A00
 probes!C141 volatile-inner
   typed  "=J1+  NOW()"
   shown  "=J1+  NOW()"
   ptgs   semi Ref [space 0 x2] Func Add
+  rgce   1901000044000009C019400002414A0003
 probes!C142 volatile-later-space
   typed  "=NOW()+  J1"
   shown  "=NOW()+  J1"
   ptgs   semi Func [space 0 x2] Ref Add
+  rgce   19010000414A001940000244000009C003
 probes!C143 volatile-mixed
   typed  "=\n  NOW()"
   shown  "=\n  NOW()"
   ptgs   [space-semi 1 x1] [space 0 x2] Func
+  rgce   1941010119400002414A00
 probes!C144 future-start
   typed  "=  IFERROR(J1,J2)"
   shown  "=  IFERROR(J1,J2)"
   ptgs   Name Ref Ref [space 0 x2] FuncVar/3
+  rgce   230200000044000009C024010009C0194000024203FF00
 probes!C145 future-open
   typed  "=IFERROR(  J1,J2)"
   shown  "=IFERROR(  J1,J2)"
   ptgs   [space 0 x2] Name Ref Ref FuncVar/3
+  rgce   19400002230200000044000009C024010009C04203FF00
 probes!C146 future-open-lf
   typed  "=IFERROR(\n  J1,J2)"
   shown  "=IFERROR(\n  J1,J2)"
   ptgs   [space 1 x1] [space 0 x2] Name Ref Ref FuncVar/3
+  rgce   1940010119400002230200000044000009C024010009C04203FF00
 probes!C147 future-open-paren
   typed  "=IFERROR(  (   J1    ),J2)"
   shown  "=IFERROR(  (   J1    ),J2)"
   ptgs   [space 0 x3] Name Ref [space 2 x2] [space 4 x4] Paren Ref FuncVar/3
+  rgce   19400003230200000044000009C019400202194004041524010009C04203FF00
 probes!C148 future-open-function
   typed  "=IFERROR(  ABS(   J1    ),J2)"
   shown  "=IFERROR(  ABS(   J1    ),J2)"
   ptgs   [space 0 x3] Name Ref [space 4 x4] [space 0 x2] Func Ref FuncVar/3
+  rgce   19400003230200000044000009C0194004041940000241180024010009C04203FF00
 probes!C149 future-open-binary
   typed  "=IFERROR(  J1   +    J2,J3)"
   shown  "=IFERROR(  J1   +    J2,J3)"
   ptgs   [space 0 x2] Name Ref [space 0 x4] Ref [space 0 x3] Add Ref FuncVar/3
+  rgce   19400002230200000044000009C01940000444010009C0194000030324020009C04203FF00
 probes!C150 future-open-minus
   typed  "=IFERROR(  -   J1,J2)"
   shown  "=IFERROR(  -   J1,J2)"
   ptgs   [space 0 x3] Name Ref [space 0 x2] Uminus Ref FuncVar/3
+  rgce   19400003230200000044000009C0194000021324010009C04203FF00
 probes!C151 future-open-missing
   typed  "=IFERROR(  ,J2)"
   shown  "=IFERROR(  ,J2)"
   ptgs   [space 0 x2] Name MissArg Ref FuncVar/3
+  rgce   1940000223020000001624010009C04203FF00
 probes!C152 future-nested
   typed  "=  IFERROR(   IFERROR(    J1,J2),J3)"
   shown  "=  IFERROR(   IFERROR(    J1,J2),J3)"
   ptgs   [space 0 x4] Name Name Ref Ref [space 0 x3] FuncVar/3 Ref [space 0 x2] FuncVar/3
+  rgce   194000042302000000230200000044000009C024010009C0194000034203FF0024020009C0194000024203FF00
 probes!C153 future-no-argument
   typed  "=  SHEET(   )"
   shown  "=  SHEET(   )"
   ptgs   [space-semi 4 x3] [space 0 x2] Name FuncVar/1
+  rgce   194104031940000223030000004201FF00
 probes!C154 add-in
   typed  "=  EDATE(   J1    ,     1      )"
   shown  "=  EDATE(   J1,     1      )"
   ptgs   [space 0 x3] NameX Ref [space 0 x5] Int [space 4 x6] [space 0 x2] FuncVar/3
+  rgce   194000033904000100000024000009C0194000051E010019400406194000024203FF00
 probes!C155 add-in-open-function
   typed  "=EDATE(  ABS(   J1    ),1)"
   shown  "=EDATE(  ABS(   J1    ),1)"
   ptgs   [space 0 x3] NameX Ref [space 4 x4] [space 0 x2] Func Int FuncVar/3
+  rgce   194000033904000100000044000009C019400404194000024118001E01004203FF00
 probes!C156 unknown-open-function
   typed  "=NOSUCH(  ABS(   J1    ),1)"
   shown  "=NOSUCH(  ABS(   J1    ),1)"
   ptgs   Name [space 0 x3] Ref [space 4 x4] [space 0 x2] Func Int FuncVar/3
+  rgce   23060000001940000344000009C019400404194000024118001E01004203FF00
 probes!C157 range-operator-before
   typed  "=SUM(J1  :INDEX(J1:J3,2))"
   shown  "=SUM(J1  :INDEX(J1:J3,2))"
   ptgs   MemFunc Ref Area Int FuncVar/2 [space 0 x2] Range sum
+  rgce   291A0024000009C0250000020009C009C01E020022021D00194000021119100000
 probes!C158 range-operator-after
   typed  "=SUM(J1:  INDEX(J1:J3,2))"
   shown  "=SUM(J1  :  INDEX(J1:J3,2))"
   ptgs   MemFunc Ref Area Int [space 0 x2] FuncVar/2 [space 0 x2] Range sum
+  rgce   291E0024000009C0250000020009C009C01E02001940000222021D00194000021119100000
 probes!C159 range-operator-left
   typed  "=SUM(INDEX(J1:J3,2)  :   J3)"
   shown  "=SUM(INDEX(J1:J3,2)  :   J3)"
   ptgs   MemFunc Area Int FuncVar/2 [space 0 x3] Ref [space 0 x2] Range sum
+  rgce   291E00250000020009C009C01E020022021D001940000324020009C0194000021119100000
 probes!C160 range-operator-paren
   typed  "=SUM((J1)  :   J3)"
   shown  "=SUM((J1)  :   J3)"
   ptgs   MemArea Ref Paren [space 0 x3] Ref [space 0 x2] Range sum
+  rgce   26306EE31C140024000009C0151940000324020009C0194000021119100000
 probes!C161 intersect-lf-two
   typed  "=SUM(J1:J2\n  J2:J3)"
   shown  "=SUM(J1:J2\n  J2:J3)"
   ptgs   MemArea Area Area [space 1 x1] [space 0 x1] Isect sum
+  rgce   26906FE31C1B00250000010009C009C0250100020009C009C019400101194000010F19100000
 probes!C162 intersect-around-lf
   typed  "=SUM(J1:J2  \n   J2:J3)"
   shown  "=SUM(J1:J2\n   J2:J3)"
   ptgs   MemArea Area Area [space 1 x1] [space 0 x2] Isect sum
+  rgce   26307CE31C1B00250000010009C009C0250100020009C009C019400101194000020F19100000
 probes!C163 ref-error-argument
   typed  "=SUM(  #REF!   ,    J1)"
   shown  "=SUM(#REF!,    J1)"
   ptgs   [space 0 x2] RefErr [space 0 x4] Ref FuncVar/2
+  rgce   194000022A000000001940000424000009C042020400
 probes!C164 ref-error-lf
   typed  "=\n#REF!"
   shown  "=#REF!"
   ptgs   [space 1 x1] RefErr
+  rgce   194001014A00000000
 probes!C165 if-last-function
   typed  "=IF(J1,J2,  ABS(   J3    )     )"
   shown  "=IF(J1,J2,  ABS(   J3    )     )"
   ptgs   Ref if Ref goto [space 0 x3] Ref [space 4 x4] [space 0 x2] Func [space 4 x5] goto FuncVar/3
+  rgce   44000009C01902090024010009C019081F001940000344020009C01940040419400002411800194004051908030042030100
 probes!C166 call-last-missing
   typed  "=SUM(J1,  )"
   shown  "=SUM(J1,  )"
   ptgs   Ref [space 0 x2] MissArg FuncVar/2
+  rgce   24000009C0194000021642020400
 special!A1 array-formula
   typed  "=  J1:J3   *    2"
   shown  "=  J1:J3   *    2"
   ptgs   Exp
+  rgce   0100000000
   Array [space 0 x2] Area [space 0 x4] Int [space 0 x3] Mul
 special!C1 shared-formula
   typed  "=  SUM(   J1    ,     1      )"
   shown  "=  SUM(   J1,     1      )"
   ptgs   [space 0 x3] Ref [space 0 x5] Int [space 4 x6] [space 0 x2] FuncVar/2
+  rgce   1940000324000009C0194000051E0100194004061940000242020400
 special!A2
   ptgs   Exp
+  rgce   0100000000
 special!C2
   ptgs   [space 0 x3] Ref [space 0 x5] Int [space 4 x6] [space 0 x2] FuncVar/2
+  rgce   1940000324010009C0194000051E0100194004061940000242020400
 special!A3
   ptgs   Exp
+  rgce   0100000000
 special!C3
   ptgs   [space 0 x3] Ref [space 0 x5] Int [space 4 x6] [space 0 x2] FuncVar/2
+  rgce   1940000324020009C0194000051E0100194004061940000242020400

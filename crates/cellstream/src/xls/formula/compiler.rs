@@ -5,8 +5,8 @@
 use super::{Param, function, ptg};
 use crate::error::fit;
 use crate::formula::ast::{
-    Area, Argument, Call, CellRef, Column, Constant, Expr, InfixOp, OperandKind, PrefixOp,
-    Reference, Row,
+    Area, Argument, Call, CellRef, Column, Constant, Expr, InfixOp, Operand, OperandKind, PrefixOp,
+    Reference, Row, Space,
 };
 use crate::formula::ast::{REFERENCE_FUNCTIONS, UNION};
 use crate::formula::{cited_sheets, parse, walk};
@@ -139,6 +139,44 @@ pub(in crate::xls) fn compile(
             "formula keeps more than the 40 operands xls allows pending at once",
         ));
     }
+    // Spec §9.2 (user decision 10.8c): if the Formula is too large with its
+    // spaces, it is written without them.
+    let mut tokens = assemble(&formula.expr, links, budget, true)?;
+    if tokens.weight > MAX_WEIGHTED_SIZE {
+        tokens = assemble(&formula.expr, links, budget, false)?;
+    }
+    let Tokens {
+        rgce,
+        volatile,
+        weight,
+    } = tokens;
+    if weight > MAX_WEIGHTED_SIZE {
+        return Err(Error::new(
+            ErrorKind::LimitExceeded,
+            format!("formula of {weight} weighted bytes, beyond the 1,800 of xls"),
+        ));
+    }
+    Ok(Compiled {
+        rgce,
+        sheets: cited_sheets(&formula),
+        volatile,
+    })
+}
+
+/// The Ptgs of a Formula and their weighted size.
+struct Tokens {
+    rgce: Vec<u8>,
+    volatile: bool,
+    weight: usize,
+}
+
+/// The Ptgs of `expr`, with or without the `PtgAttrSpace` of its whitespace.
+fn assemble(
+    expr: &Expr,
+    links: &mut Links,
+    budget: &mut MemoryBudget,
+    spaces: bool,
+) -> Result<Tokens> {
     let mut compiler = Compiler {
         rgce: Vec::new(),
         links,
@@ -147,30 +185,84 @@ pub(in crate::xls) fn compile(
         volatile: false,
         depth: 0,
         extra_weight: 0,
+        spaces,
+        close: None,
     };
     // [MS-XLS] 2.5.198.3: the result of a cell formula is a value.
-    compiler.expr(&formula.expr, Class::Value)?;
+    compiler.expr(expr, Class::Value)?;
     let mut rgce = compiler.rgce;
     let volatile = compiler.volatile;
-    // The PtgAttrSemi below weighs its 4 bytes.
-    let weight = rgce.len() + compiler.extra_weight + if volatile { 4 } else { 0 };
-    if weight > MAX_WEIGHTED_SIZE {
-        return Err(Error::new(
-            ErrorKind::LimitExceeded,
-            format!("formula of {weight} weighted bytes, beyond the 1,800 of xls"),
-        ));
-    }
+    let mut weight = rgce.len() + compiler.extra_weight;
     // 2.5.198.104 `rgce`: a Formula with a volatile function starts with a
-    // PtgAttrSemi (2.5.198.37), as Excel writes it. The offsets in the
+    // PtgAttrSemi (2.5.198.37), or its first PtgAttrSpace becomes a
+    // PtgAttrSpaceSemi (2.5.198.39), as Excel writes it. The offsets in the
     // tokens are relative, so nothing else moves.
     if volatile {
-        rgce.splice(0..0, [ptg::ATTR, ptg::ATTR_SEMI, 0, 0]);
+        match rgce.as_mut_slice() {
+            [ptg::ATTR, kind, ..] if *kind == ptg::ATTR_SPACE => *kind = ptg::ATTR_SPACE_SEMI,
+            _ => {
+                rgce.splice(0..0, [ptg::ATTR, ptg::ATTR_SEMI, 0, 0]);
+                weight += 4;
+            }
+        }
     }
-    Ok(Compiled {
+    Ok(Tokens {
         rgce,
-        sheets: cited_sheets(&formula),
         volatile,
+        weight,
     })
+}
+
+/// Where whitespace goes (2.5.198.40 `PtgAttrSpaceType`): before a Ptg,
+/// before the `(` of a parenthesis or before a `)`. The type of the line
+/// breaks is the one after that of the spaces.
+const BEFORE: u8 = 0;
+const OPEN: u8 = 2;
+const CLOSE: u8 = 4;
+
+/// The whitespace after the last operand or `%` of `expr`.
+fn trailing(expr: &Expr) -> &Space {
+    match expr {
+        Expr::Operand(operand) => &operand.after,
+        Expr::Percent { expr, spaces } => spaces.last().unwrap_or_else(|| trailing(expr)),
+        Expr::Prefix { expr, .. } => trailing(expr),
+        Expr::Infix { first, rest } => rest
+            .last()
+            .map_or_else(|| trailing(first), |(_, last)| trailing(last)),
+    }
+}
+
+/// The reference `A1 : B2` with whitespace around the `:`, which Excel takes
+/// as the area `A1:B2`, and the whitespace before and after it (spec §9.2).
+fn spaced_area<'a>(
+    first: &'a Expr,
+    rest: &'a [(InfixOp, Expr)],
+) -> Option<(Reference, &'a Space, &'a Space)> {
+    let [(InfixOp::Range, Expr::Operand(last))] = rest else {
+        return None;
+    };
+    let Expr::Operand(first) = first else {
+        return None;
+    };
+    match (&first.kind, &last.kind) {
+        (
+            OperandKind::Reference(Reference {
+                sheets,
+                area: Area::Cell(from),
+            }),
+            OperandKind::Reference(Reference {
+                sheets: None,
+                area: Area::Cell(to),
+            }),
+        ) => {
+            let area = Reference {
+                sheets: sheets.clone(),
+                area: Area::Cells(*from, *to),
+            };
+            Some((area, &first.before, &last.after))
+        }
+        _ => None,
+    }
 }
 
 struct Compiler<'a> {
@@ -187,18 +279,52 @@ struct Compiler<'a> {
     /// What the weighted size of [MS-XLS] 2.5.198.104 adds to the bytes:
     /// references and compressed strings weigh more than they take.
     extra_weight: usize,
+    /// Whether to write the whitespace of the text.
+    spaces: bool,
+    /// The whitespace before the `)` of the call around, which goes right
+    /// after the operand or `%` it follows, before the pending operators.
+    close: Option<*const Space>,
 }
 
 impl Compiler<'_> {
+    /// The `PtgAttrSpace` tokens (2.5.198.38) of `space` in the position
+    /// `kind`: the line breaks, then the spaces after the last one (the other
+    /// way round before `(`), each at most 255 (spec §9.2).
+    fn space(&mut self, kind: u8, space: &str) {
+        if !self.spaces || space.is_empty() {
+            return;
+        }
+        let lines = space.matches("\r\n").count();
+        let spaces = space.rsplit("\r\n").next().map_or(0, str::len);
+        let mut tokens = [(kind + 1, lines), (kind, spaces)];
+        if kind == OPEN {
+            tokens.reverse();
+        }
+        for (kind, count) in tokens {
+            if count > 0 {
+                let count = u8::try_from(count).unwrap_or(u8::MAX);
+                self.rgce.extend([ptg::ATTR, ptg::ATTR_SPACE, kind, count]);
+            }
+        }
+    }
+
+    /// Writes `space` if it is the one before the `)` of the call around.
+    fn closing(&mut self, space: &Space) {
+        if self.close.is_some_and(|close| std::ptr::eq(close, space)) {
+            self.space(CLOSE, space);
+        }
+    }
+
     /// `expr`, in the position of an operand of class `class`.
     fn expr(&mut self, expr: &Expr, class: Class) -> Result<()> {
         match expr {
-            Expr::Operand(operand) => self.operand(&operand.kind, class),
+            Expr::Operand(operand) => self.operand(operand, class),
             // [MS-XLS] 2.5.198.104 `unary-expression`: the operand, then the
             // operators from the innermost, the last one written.
             Expr::Prefix { ops, expr } => {
                 self.expr(expr, class.of_values())?;
-                for (_, op) in ops.iter().rev() {
+                for (space, op) in ops.iter().rev() {
+                    self.space(BEFORE, space);
                     self.rgce.push(match op {
                         PrefixOp::Plus => ptg::UPLUS,
                         PrefixOp::Minus => ptg::UMINUS,
@@ -208,9 +334,13 @@ impl Compiler<'_> {
             }
             Expr::Percent { expr, spaces } => {
                 self.expr(expr, class.of_values())?;
-                for _ in spaces {
+                let mut before = trailing(expr);
+                for space in spaces {
+                    self.space(BEFORE, before);
                     self.rgce.push(ptg::PERCENT);
+                    before = space;
                 }
+                self.closing(before);
                 Ok(())
             }
             // A chain of operators of the same precedence, left to right.
@@ -221,8 +351,11 @@ impl Compiler<'_> {
                 // `binary-value-expression`: both operands, then the
                 // operator.
                 self.expr(first, class.of_values())?;
+                let mut before = trailing(first);
                 for (op, operand) in rest {
                     self.expr(operand, class.of_values())?;
+                    self.space(BEFORE, before);
+                    before = trailing(operand);
                     // The operators of a chain share their precedence, so a
                     // chain that starts with a value operator has only them.
                     let ptg = value_operator(*op).ok_or_else(|| {
@@ -251,6 +384,12 @@ impl Compiler<'_> {
         rest: &[(InfixOp, Expr)],
         class: Class,
     ) -> Result<()> {
+        if let Some((area, before, after)) = spaced_area(first, rest) {
+            self.space(BEFORE, before);
+            self.reference(&area, class)?;
+            self.closing(after);
+            return Ok(());
+        }
         let mem = if self.in_reference_expression {
             None
         } else {
@@ -272,8 +411,11 @@ impl Compiler<'_> {
         };
         self.in_reference_expression = true;
         self.expr(first, Class::Reference)?;
+        let mut before = trailing(first);
         for (op, operand) in rest {
             self.expr(operand, Class::Reference)?;
+            self.space(BEFORE, before);
+            before = trailing(operand);
             self.rgce.push(match op {
                 InfixOp::Range => ptg::RANGE,
                 InfixOp::Union => ptg::UNION,
@@ -291,7 +433,29 @@ impl Compiler<'_> {
         Ok(())
     }
 
-    fn operand(&mut self, kind: &OperandKind, class: Class) -> Result<()> {
+    /// An operand with its whitespace: before its Ptg, or before the `(` of
+    /// a parenthesis and the name of a function, which follow what is inside.
+    fn operand(&mut self, operand: &Operand, class: Class) -> Result<()> {
+        match &operand.kind {
+            // Spec §9.2: a PtgParen for every parenthesis, as Excel writes.
+            OperandKind::Paren(inner) => {
+                self.expr(inner, class)?;
+                self.space(OPEN, &operand.before);
+                self.space(CLOSE, trailing(inner));
+                self.rgce.push(ptg::PAREN);
+            }
+            OperandKind::Call(call) => self.call(call, &operand.before, class)?,
+            kind => {
+                self.space(BEFORE, &operand.before);
+                self.leaf(kind, class)?;
+            }
+        }
+        self.closing(&operand.after);
+        Ok(())
+    }
+
+    /// An operand with no expression inside.
+    fn leaf(&mut self, kind: &OperandKind, class: Class) -> Result<()> {
         match kind {
             // Spec §9.2 (Q42): `#REF!` without a Sheet is a PtgRefErr
             // (2.5.198.86), as Excel writes `=#REF!`, with four unused bytes.
@@ -318,13 +482,11 @@ impl Compiler<'_> {
                 "a formula cannot hold a structured reference: the Workbook has no tables",
             )),
             OperandKind::Reference(reference) => self.reference(reference, class),
-            // Spec §9.2: a PtgParen for every parenthesis, as Excel writes.
-            OperandKind::Paren(inner) => {
-                self.expr(inner, class)?;
-                self.rgce.push(ptg::PAREN);
-                Ok(())
-            }
-            OperandKind::Call(call) => self.call(call, class),
+            // `operand` compiles them.
+            OperandKind::Paren(_) | OperandKind::Call(_) => Err(Error::new(
+                ErrorKind::InvalidValue,
+                "a parenthesis or a call is no leaf",
+            )),
             // Spec §5.2 (#575 Q2): xlsx only.
             OperandKind::Spill(_) | OperandKind::Single(_) => Err(Error::new(
                 ErrorKind::InvalidValue,
@@ -419,7 +581,7 @@ impl Compiler<'_> {
 
     /// A function call, within the `NESTING_DEPTH` of [MS-XLS]
     /// 2.5.198.104: IF, CHOOSE and SUM with `PtgAttrSum` count too.
-    fn call(&mut self, call: &Call, class: Class) -> Result<()> {
+    fn call(&mut self, call: &Call, name: &Space, class: Class) -> Result<()> {
         self.depth += 1;
         if self.depth > MAX_FUNCTION_NESTING {
             return Err(Error::new(
@@ -427,7 +589,9 @@ impl Compiler<'_> {
                 "formula nests functions deeper than the 8 levels of xls",
             ));
         }
-        let result = self.function_call(call, class);
+        let outer = self.close.take();
+        let result = self.function_call(call, name, class);
+        self.close = outer;
         self.depth -= 1;
         result
     }
@@ -445,7 +609,10 @@ impl Compiler<'_> {
     /// context, a value otherwise. The condition of IF and the index of
     /// CHOOSE stay values in an array context (`array-ctx-if`,
     /// `array-ctx-choose-index`).
-    fn function_call(&mut self, call: &Call, class: Class) -> Result<()> {
+    fn function_call(&mut self, call: &Call, name: &Space, class: Class) -> Result<()> {
+        if let Some(Argument::Expr(last)) = call.args.last() {
+            self.close = Some(trailing(last));
+        }
         // Spec §9.2: the functions of Ftab that ECMA-376-1 defines.
         let Some(function) = function(&call.name) else {
             return Err(Error::new(
@@ -473,13 +640,18 @@ impl Compiler<'_> {
             })
             .collect();
         match function.name {
-            "IF" => return self.if_expression(&call.args, &classes, own, function.index),
-            "CHOOSE" => return self.choose_expression(&call.args, &classes, own, function.index),
+            "IF" => return self.if_expression(&call.args, name, &classes, own, function.index),
+            "CHOOSE" => {
+                return self.choose_expression(&call.args, name, &classes, own, function.index);
+            }
             _ => {}
         }
         for (argument, &class) in call.args.iter().zip(&classes) {
             self.argument(argument, class)?;
         }
+        // The whitespace of a call without arguments, then that of the name.
+        self.space(CLOSE, &call.space);
+        self.space(BEFORE, name);
         // 2.5.198.104 `expression PtgAttrSum`: Excel writes SUM with one
         // argument as a PtgAttrSum (2.5.198.41) instead of a PtgFuncVar.
         if function.name == "SUM" && call.args.len() == 1 {
@@ -503,7 +675,8 @@ impl Compiler<'_> {
     fn argument(&mut self, argument: &Argument, class: Class) -> Result<()> {
         match argument {
             Argument::Expr(expr) => self.expr(expr, class),
-            Argument::Empty(_) => {
+            Argument::Empty(space) => {
+                self.space(BEFORE, space);
                 self.rgce.push(ptg::MISS_ARG);
                 Ok(())
             }
@@ -515,10 +688,12 @@ impl Compiler<'_> {
     /// second branch, each branch followed by a `PtgAttrGoto` (2.5.198.35)
     /// that skips to the end, then the `PtgFuncVar` of IF. `args` holds 2 or
     /// 3 arguments, as [`super::Function::check_arguments`] checked; `iftab`
-    /// is the one of IF.
+    /// is the one of IF. The whitespace of `name` goes before the last
+    /// `PtgAttrGoto`.
     fn if_expression(
         &mut self,
         args: &[Argument],
+        name: &Space,
         classes: &[Class],
         class: Class,
         iftab: u16,
@@ -531,8 +706,11 @@ impl Compiler<'_> {
         self.rgce.extend([ptg::ATTR, ptg::ATTR_IF, 0, 0]);
         let attr_if = self.rgce.len();
         let mut gotos = Vec::with_capacity(branches.len());
-        for branch in branches {
+        for (n, branch) in branches.iter().enumerate() {
             self.argument(branch, classes.next().unwrap_or(Class::Reference))?;
+            if n + 1 == branches.len() {
+                self.space(BEFORE, name);
+            }
             self.rgce.extend([ptg::ATTR, ptg::ATTR_GOTO, 0, 0]);
             gotos.push(self.rgce.len());
         }
@@ -564,6 +742,7 @@ impl Compiler<'_> {
     fn choose_expression(
         &mut self,
         args: &[Argument],
+        name: &Space,
         classes: &[Class],
         class: Class,
         iftab: u16,
@@ -580,8 +759,11 @@ impl Compiler<'_> {
         let offsets = self.rgce.len();
         self.rgce.resize(offsets + 2 * (choices.len() + 1), 0);
         let mut gotos = Vec::with_capacity(choices.len());
-        for choice in choices {
+        for (n, choice) in choices.iter().enumerate() {
             self.argument(choice, classes.next().unwrap_or(Class::Reference))?;
+            if n + 1 == choices.len() {
+                self.space(BEFORE, name);
+            }
             self.rgce.extend([ptg::ATTR, ptg::ATTR_GOTO, 0, 0]);
             gotos.push(self.rgce.len());
         }
@@ -854,8 +1036,8 @@ pub(super) mod tests {
 
     /// The probes of `Build-FormulaProbes` in make-fixtures.ps1 that the
     /// compiler writes as Excel does, by their index in the dump: all but
-    /// the array constants (refused, #122), the spaces (dropped, #99) and
-    /// `mem-local-top` (`PtgMemArea`, Q47).
+    /// the array constants (refused, #122) and `mem-local-top`
+    /// (`PtgMemArea`, Q47).
     pub(in crate::xls::formula) const PROBES: &[(usize, &str, &str)] = &[
         (0, "class-cell-ref", "=data!A1"),
         (1, "class-ref-in-val", "=ABS(data!A1)"),
@@ -908,6 +1090,7 @@ pub(super) mod tests {
         (44, "const-bool", "=TRUE"),
         (45, "const-error", "=#N/A"),
         (48, "const-missing-arg", "=IF(data!A1,,1)"),
+        (49, "space", "=SUM( data!A1 , data!A2 )"),
         (50, "sheet-quoted", "='Altro foglio'!A1"),
         (51, "sheet-3d", "=SUM(data:S3!A1)"),
         (52, "sheet-3d-quoted", "=SUM('data:Altro foglio'!A1)"),
@@ -1061,25 +1244,8 @@ pub(super) mod tests {
     pub(in crate::xls::formula) const DEPARTURES: &[(usize, &str, &str)] = &[
         (46, "const-array", "=SUM({1,2;3,4})"),
         (47, "const-array-mixed", "=INDEX({1,\"a\";TRUE,#N/A},2,2)"),
-        (49, "space", "=SUM( data!A1 , data!A2 )"),
         (125, "mem-local-top", "=A1:A2 A2:A3"),
     ];
-
-    /// `rgce` without its `PtgAttrSpace` tokens (2.5.198.38: four bytes),
-    /// for a Formula of operands and functions only.
-    fn without_spaces(rgce: &[u8]) -> Vec<u8> {
-        let mut out = Vec::new();
-        let mut at = 0;
-        while at < rgce.len() {
-            if rgce[at..].starts_with(&[ptg::ATTR, ptg::ATTR_SPACE]) {
-                at += 4;
-            } else {
-                out.push(rgce[at]);
-                at += 1;
-            }
-        }
-        out
-    }
 
     // Every probe of formula-probes.xls is either written as Excel writes it
     // or departs from it for a reason of spec §9.2 (sub-part 3.7l).
@@ -1100,8 +1266,6 @@ pub(super) mod tests {
                 "const-array" | "const-array-mixed" => {
                     assert_eq!(rejects(text).kind(), ErrorKind::InvalidValue, "{name}");
                 }
-                // Spaces are dropped (#99): Excel's bytes without them.
-                "space" => assert_eq!(rgce(text), without_spaces(&saved), "{name}"),
                 // PtgMemFunc instead of PtgMemArea (Q47, #142): the same
                 // subexpression, without the areas in RgbExtra.
                 _ => {
@@ -1113,6 +1277,125 @@ pub(super) mod tests {
                 }
             }
         }
+    }
+
+    /// The `rgce` of `hex`, with a leading `PtgMemArea` written as the
+    /// `PtgMemFunc` of cellstream (Q47): without its four unused bytes.
+    fn as_mem_func(hex: &str) -> Vec<u8> {
+        let mut rgce = crate::hex::bytes(hex).unwrap();
+        if rgce[0] & ptg::TYPE == ptg::MEM_AREA && rgce[0] & ptg::CLASS != 0 {
+            rgce[0] = rgce[0] & ptg::CLASS | ptg::MEM_FUNC;
+            rgce.drain(1..5);
+        }
+        rgce
+    }
+
+    // Spec §9.2 (#99, user decision 10.8c): the Formulas of the sheet
+    // `probes` of formula-spaces.xls, compiled from the text typed, give the
+    // bytes Excel wrote, but for those listed here.
+    #[test]
+    fn spaces_are_written_as_excel_writes_them() {
+        let dump = include_str!("../../../tests/files/excel/formula-spaces-dump.txt");
+        let (mut id, mut typed, mut checked) = ("", String::new(), 0);
+        let (mut refused, mut different) = (Vec::new(), Vec::new());
+        for line in dump.lines() {
+            if let Some(text) = line.strip_prefix("  typed  \"") {
+                let text = text.strip_suffix('"').unwrap();
+                typed = text.replace("\\n", "\r\n").replace("\\\"", "\"");
+            } else if let Some(hex) = line.strip_prefix("  rgce   ") {
+                if id.is_empty() || typed.is_empty() {
+                    continue;
+                }
+                // The `XTI` of `data:S3` is the fourth of the file.
+                let mut budget = crate::memory::budget();
+                let mut links = Links::default();
+                for (first, last) in [("data", "data"), ("a", "a"), ("b", "b"), ("data", "S3")] {
+                    links.xti(first, last, &mut budget).unwrap();
+                }
+                match compile(&typed, &mut links, &mut budget) {
+                    Ok(compiled) if compiled.rgce == as_mem_func(hex) => {}
+                    Ok(_) => different.push(id),
+                    Err(_) => refused.push(id),
+                }
+                checked += 1;
+            } else if !line.starts_with(' ') {
+                id = match line.split_once(' ') {
+                    Some((cell, id)) if cell.starts_with("probes!") => id,
+                    _ => "",
+                };
+                typed.clear();
+            }
+        }
+        // What xls refuses (spec §5.2, §9.2): a function newer than BIFF8
+        // or of an add-in, a defined name, an array constant, an immediate
+        // call, `data!  A1` and an intersection of a line break alone.
+        refused.retain(|id| {
+            !["future-", "add-in", "array-", "unknown-"]
+                .iter()
+                .any(|prefix| id.starts_with(prefix))
+        });
+        assert_eq!(
+            refused,
+            [
+                "intersect-lf",
+                "intersect-space-lf",
+                "intersect-paren-only",
+                "intersect-name",
+                "sheet-after-bang",
+                "name",
+            ]
+        );
+        // Excel adds spaces before the `:` of a range with a function, and
+        // drops or wraps a count beyond 255: cellstream writes the count of
+        // the text, at most 255.
+        assert_eq!(
+            different,
+            [
+                "range-operator",
+                "range-operator-lf",
+                "count-256",
+                "count-600",
+                "count-lf-256",
+                "count-paren-300",
+                "range-operator-after",
+            ]
+        );
+        assert!(checked > 150, "{checked}");
+    }
+
+    // Spec §9.2 (user decision 10.8c): at most 255 spaces or line breaks in
+    // a token; the count of the text before the `:` of a range.
+    #[test]
+    fn spaces_where_excel_changes_the_count() {
+        let long = format!("=1+{}2", " ".repeat(600));
+        assert_eq!(rgce(&long)[3..7], [0x19, 0x40, 0, 255]);
+        let long = format!("=1+{}2", "\r\n".repeat(256));
+        assert_eq!(rgce(&long)[3..7], [0x19, 0x40, 1, 255]);
+        let range = rgce("=A1  :   INDEX(A1:A3,2)");
+        assert_eq!(range[range.len() - 5..], [0x19, 0x40, 0, 2, ptg::RANGE]);
+    }
+
+    // Spec §9.2: the whitespace Excel drops has no token, here at the end,
+    // before the `,` of a call, before a line break and around the `:` of
+    // two cells, which are an area.
+    #[test]
+    fn spaces_excel_drops() {
+        assert_eq!(rgce("=A1  "), rgce("=A1"));
+        assert_eq!(rgce("=SUM(A1 \r\n ,A2)"), rgce("=SUM(A1,A2)"));
+        assert_eq!(rgce("=1+ \r\n2"), rgce("=1+\r\n2"));
+        assert_eq!(rgce("=A1 \r\n :  B2"), rgce("=A1:B2"));
+        assert_eq!(rgce("=data!A1 : B2"), rgce("=data!A1:B2"));
+    }
+
+    // Spec §9.2 (user decision 10.8c): a Formula too large with its spaces
+    // is written without them.
+    #[test]
+    fn a_formula_too_large_with_its_spaces_drops_them() {
+        // 1,199 bytes of Ptgs, and 1,196 more with a space before each `+`.
+        let spaced = format!("=1{}", " +1".repeat(299));
+        let plain = format!("=1{}", "+1".repeat(299));
+        assert_eq!(rgce(&spaced).len(), 1_199);
+        assert_eq!(rgce(&spaced), rgce(&plain));
     }
 
     // [MS-XLS] 2.5.198.85 PtgRef3d and 2.5.198.28 PtgArea3d: the `ixti` of
@@ -1305,7 +1588,7 @@ pub(super) mod tests {
     #[test]
     fn functions() {
         assert_eq!(rgce("=PI()"), [0x41, 19, 0]);
-        assert_eq!(rgce("=pi( )"), [0x41, 19, 0]);
+        assert_eq!(rgce("=pi( )"), [0x19, 0x40, 4, 1, 0x41, 19, 0]);
         assert_eq!(rgce("=ABS(-1)"), [0x1E, 1, 0, 0x13, 0x41, 24, 0]);
         assert_eq!(rgce("=ROUND(1,)"), [0x1E, 1, 0, 0x16, 0x41, 27, 0]);
         assert_eq!(
