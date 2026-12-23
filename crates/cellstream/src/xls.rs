@@ -27,6 +27,7 @@ mod summary_information;
 #[cfg(test)]
 #[path = "../tests/common/xls_records.rs"]
 mod test_records;
+mod theme;
 
 use std::cell::Cell;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};

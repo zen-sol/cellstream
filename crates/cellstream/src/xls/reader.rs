@@ -1153,6 +1153,17 @@ mod tests {
             .styles
     }
 
+    // Spec §9.2: the Theme record of an xls saved by Excel desktop
+    // (`styles.xls`) holds the theme of its version, accent1 156082.
+    #[test]
+    fn the_theme_record_of_excel_is_read() {
+        let mut budget = MemoryBudget::new(ReadOptions::default().common.memory_budget).unwrap();
+        let mut stream = open_workbook_stream(fixture("styles.xls"), &mut budget).unwrap();
+        let globals = read_globals(&mut stream.records, &mut budget).unwrap();
+        let theme = globals.styles.build(&mut budget).unwrap().theme;
+        assert_eq!(theme[4], Some(Color::rgb(0x15, 0x60, 0x82)));
+    }
+
     // Spec §5.3, §9.2: `excel-04-palette-57.xls` (phase 1 checklist,
     // resaved by Excel desktop) fills 56 Cells with 56 exact colours of its
     // Palette, and a 57th with the nearest.

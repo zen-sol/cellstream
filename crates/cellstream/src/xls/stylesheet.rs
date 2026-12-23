@@ -14,12 +14,14 @@ use std::io::Read;
 use super::record::kind;
 use super::records::Records;
 use super::strings::{short_xl_unicode_string, xl_unicode_string};
+use super::theme::ThemeRecord;
 use crate::color::DEFAULT_PALETTE;
 use crate::le::u16_at;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
 use crate::style::{difference, rotation_field, with_neutrals};
+use crate::xlsx::ThemeColors;
 use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign};
 
 /// [MS-XLS] 2.5.127 `FillPattern`: the solid fill.
@@ -123,6 +125,7 @@ pub(super) struct StyleRecords {
     /// The colours of the icv values 0x08 to 0x3F.
     palette: [Color; DEFAULT_PALETTE.len()],
     xfs: Vec<[u8; XF_SIZE]>,
+    theme: ThemeRecord,
     /// The bytes of the records in the Memory Budget.
     charge: Charge,
 }
@@ -133,6 +136,12 @@ pub(super) struct Stylesheet {
     pub(super) styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     pub(super) date_kinds: Vec<Option<DateKind>>,
+    /// The colours of the theme of the Workbook.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the XFExt colours use them (#792 10.6b)")
+    )]
+    pub(super) theme: ThemeColors,
 }
 
 impl Default for StyleRecords {
@@ -142,6 +151,7 @@ impl Default for StyleRecords {
             formats: BTreeMap::new(),
             palette: DEFAULT_PALETTE.map(|(r, g, b)| Color::rgb(r, g, b)),
             xfs: Vec::new(),
+            theme: ThemeRecord::default(),
             charge: Charge::default(),
         }
     }
@@ -164,6 +174,9 @@ impl StyleRecords {
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
     ) -> Result<bool> {
+        if self.theme.read(kind, records, budget)? {
+            return Ok(true);
+        }
         match kind {
             // [MS-XLS] 2.4.122 Font.
             kind::FONT => {
@@ -264,6 +277,7 @@ impl StyleRecords {
         let mut stylesheet = Stylesheet {
             styles: Vec::new(),
             date_kinds: Vec::new(),
+            theme: std::mem::take(&mut self.theme).colors(budget)?,
         };
         for xf in &self.xfs {
             charge.add(budget, style_len(&self, xf))?;

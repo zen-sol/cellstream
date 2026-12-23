@@ -42,7 +42,7 @@ const MAX_PALETTE_COLORS: usize = 64;
 const ENTRY_ESTIMATE: usize = 96;
 
 /// The colours of the Theme, in the order of [`THEME_ORDER`].
-pub(super) type ThemeColors = [Option<Color>; 12];
+pub(crate) type ThemeColors = [Option<Color>; 12];
 
 /// The Styles of a Workbook, one per `cellXfs` entry, never empty.
 pub(super) struct Stylesheet {
@@ -68,7 +68,7 @@ impl Stylesheet {
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] for a Theme that is not well formed.
-pub(super) fn read_theme<R: Read + Seek>(
+pub(crate) fn read_theme<R: Read + Seek>(
     zip: &mut ZipSource<R>,
     part: Option<&str>,
     budget: &mut MemoryBudget,

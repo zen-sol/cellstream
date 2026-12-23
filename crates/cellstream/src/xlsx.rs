@@ -26,6 +26,7 @@ use self::package::CHUNK;
 pub use self::reader::Reader;
 use self::sst::{SharedStrings, si_len};
 use self::styles::{Styles, Xf, XfLookup};
+pub(crate) use self::stylesheet::{ThemeColors, read_theme};
 use self::xstring::{decode_xstring, push_xstring};
 use crate::arrays::ArrayRanges;
 use crate::cited_sheets::CitedSheets;
