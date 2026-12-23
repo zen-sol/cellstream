@@ -118,7 +118,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 
 ### xlsx
 
-- [#74](https://github.com/zen-sol/cellstream/issues/74): an empty String is written as an Empty Cell, so it reads back as Empty.
 - [#274](https://github.com/zen-sol/cellstream/issues/274): an encrypted xlsx whose Compound File has a FAT longer than the file gives `Corrupt` instead of `Encrypted`.
 
 ### xls
@@ -158,6 +157,7 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 
 ### By design
 
+- [#74](https://github.com/zen-sol/cellstream/issues/74): an empty String is written as an Empty Cell, so it reads back as Empty: Excel would keep it as a Cell that looks empty but for which `ISBLANK` is false.
 - [#214](https://github.com/zen-sol/cellstream/issues/214): in xlsx, a theme color with a positive tint can differ from Excel's by 1 or 2 per channel.
 - [#289](https://github.com/zen-sol/cellstream/issues/289): in xls, Formulas in the BIFF4 Formula record (`0x0406`) are ignored, and their Cells read as Empty.
 - [#306](https://github.com/zen-sol/cellstream/issues/306): in the 1900 Date System, serials of day 0 and day 60 stay Number even with a time and a date format.

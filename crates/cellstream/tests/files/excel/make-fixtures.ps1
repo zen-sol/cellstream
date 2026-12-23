@@ -1947,6 +1947,28 @@ function Build-SheetNames {
     $wb.Close($false)
 }
 
+# --- empty-string (#792 10.4d, #74) ----------------------------------------
+# An empty String in A1 (the value of ="", pasted), nothing in A2, and in B
+# what ISBLANK says of them. The log keeps what it says in the reopened files.
+function Build-EmptyString {
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'empty'
+    $ws.Range('A1').Formula = '=""'
+    [void]$ws.Range('A1').Copy(); [void]$ws.Range('A1').PasteSpecial($xlPasteValues)
+    $ws.Range('B1').Formula = '=ISBLANK(A1)'; $ws.Range('B2').Formula = '=ISBLANK(A2)'
+    Save-All $wb 'empty-string' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+    $result = [ordered]@{}
+    foreach ($f in 'xlsx', 'ods', 'xls') {
+        $wb = $xl.Workbooks.Open((Join-Path $Out "empty-string.$f"))
+        $xl.CalculateFull()
+        $ws = $wb.Worksheets.Item(1)
+        $result[$f] = "ISBLANK(A1) $($ws.Range('B1').Value2), ISBLANK(A2) $($ws.Range('B2').Value2)"
+        $wb.Close($false)
+    }
+    $log['emptyString'] = $result
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -1960,6 +1982,7 @@ $builders = [ordered]@{
     'ods-formulas' = ${function:Build-OdsFormulas}; 'ods-reopened' = ${function:Build-OdsReopened}
     'sheet-kinds' = ${function:Build-SheetKinds}; 'whole-grid' = ${function:Build-WholeGrid}
     'reference-operators' = ${function:Build-ReferenceOperators}; 'sheet-names' = ${function:Build-SheetNames}
+    'empty-string' = ${function:Build-EmptyString}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).

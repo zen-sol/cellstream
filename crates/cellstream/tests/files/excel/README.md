@@ -66,6 +66,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `whole-grid` | xls | Foglio `data` (B2 = 5) e foglio `probes` con una prova per riga in A: `=A:IV`, `=1:65536` e le varianti coi `$`, locali, verso `data` e dentro ROWS e SUM, più `data!A:A`, `data!1:1` e `data!A1:IV65536`; digitate nel file riaperto da xls (griglia 256 × 65.536); il dump è [`whole-grid-dump.txt`](whole-grid-dump.txt) | Ciò che Excel scrive e mostra per un'area che copre righe e colonne intere ([#265](https://github.com/zen-sol/cellstream/issues/265), [#738](https://github.com/zen-sol/cellstream/issues/738) 9.5) |
 | `reference-operators` | xlsx, ods, xls | Foglio `operators`: K1:K3 = 1, 10, 100; in A1:A4 un'unione e un'intersezione dentro SUM, con e senza parentesi; in A5 `={TRUE,0}`; log in `generation-log-reference-operators.json` | Precedenza fra unione e intersezione ([#366](https://github.com/zen-sol/cellstream/issues/366)) e Bool in una costante matrice ([#615](https://github.com/zen-sol/cellstream/issues/615)) |
 | `sheet-names` | xlsx | Foglio `names`, una prova per riga: in A e B due nomi di Sheet, in C se per Excel sono lo stesso nome (rifiuta il secondo in un Workbook che ha il primo); i nomi accettati restano come Sheet del file | Confronto dei nomi degli Sheet senza maiuscole ([#601](https://github.com/zen-sol/cellstream/issues/601), [#792](https://github.com/zen-sol/cellstream/issues/792) 10.4b) |
+| `empty-string` | xlsx, ods, xls | Foglio `empty`: in A1 una stringa vuota (il valore di `=""`, incollato), A2 vuota, in B1 e B2 `ISBLANK` di A1 e A2; log in `generation-log-empty-string.json` | Perché una String vuota si scrive come Cell Empty ([#74](https://github.com/zen-sol/cellstream/issues/74), [#792](https://github.com/zen-sol/cellstream/issues/792) 10.4d) |
 | `spill-probes-…` | xlsx | Le prove di [#523](https://github.com/zen-sol/cellstream/issues/523) 8.16, con `make-fixtures.ps1 -Only spill-probes` (Excel 16.0.20625): `typed` costruito in Excel; `written` scritto dallo script con le parti che scrive cellstream e `excel-written` la copia risalvata da Excel; log in `generation-log-spill-probes.json` | `#` come operando di `:`, `,` e dell'intersezione (vedi sotto) |
 
 ## Fatti ricavati dalle fixture
@@ -400,6 +401,14 @@ Generata il 2026-12-23 con `make-fixtures.ps1 -Only sheet-names` ([#792](https:/
 - **Lo stesso nome**: `é`/`É`, `ß`/`ẞ`, `Σ`/`σ`/`ς`, `Ǆ`/`ǅ`/`ǆ`, `k`/kelvin, `å`/ångström, `ω`/ohm, `ᾳ`/`ᾼ`, `Ⅷ`/`ⅷ`, `Ａ`/`ａ`, `Ε`/`ϵ`, `Ι`/U+1FBE.
 - **Nomi diversi**: `Straße`/`STRASSE`, `ﬁn`/`FIN`, `ŉ`/`ʼN`, `ı`/`I`, `ı`/`i`, `İ`/`i`, `İ`/`I`, `İ`/`ı`, `S`/`ſ`, il segno micro e le due mu, `Β`/`ϐ`, `Θ`/`ϑ`, `Θ`/`ϴ`, e le due forme di una lettera georgiana, cherokee, fonetica (`ɡ`) o oltre il BMP (`𐐨`/`𐐀`).
 - Excel non normalizza (`é` e `e` con l'accento combinante sono diversi) e distingue la larghezza (`A`/`Ａ`) e i kana (`あ`/`ア`).
+
+### String vuota (`empty-string`, Excel 16.0.20625)
+
+Generate il 2026-12-23 con `make-fixtures.ps1 -Only empty-string` ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.4d); log in `emptyString`. Il test è `an_empty_string_is_not_blank_in_excel` in `tests/reader.rs`.
+
+- **xlsx e xls**: Excel conserva la stringa vuota come voce della SST (`<si><t/></si>`; in xls un `LabelSst` verso una voce di 0 caratteri), e riaperto il file `ISBLANK(A1)` è ancora FALSE.
+- **ods**: scrive `office:value-type="string"` con `<text:p/>`, ma riaprendo il file la Cell è vuota (`ISBLANK(A1)` TRUE).
+- **La riparazione della Fase 1** (`02-values.xls`, [#64](https://github.com/zen-sol/cellstream/issues/64)) veniva dal BOF: un xls di cellstream con un `LabelSst` verso una voce vuota si apre con `verXLHigh` e `verLastXLSaved` = 7 e non si apre con 0, come la Formula `=""` della Fase 3.
 
 ## Checklist di apertura dell'output di cellstream
 

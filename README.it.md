@@ -118,7 +118,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 
 ### xlsx
 
-- [#74](https://github.com/zen-sol/cellstream/issues/74): una String vuota si scrive come Cell Empty, quindi si rilegge Empty.
 - [#274](https://github.com/zen-sol/cellstream/issues/274): un xlsx cifrato il cui Compound File ha una FAT più lunga del file dà `Corrupt` invece di `Encrypted`.
 
 ### xls
@@ -158,6 +157,7 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 
 ### Per scelta
 
+- [#74](https://github.com/zen-sol/cellstream/issues/74): una String vuota si scrive come Cell Empty, quindi si rilegge Empty: Excel la terrebbe come una Cell che sembra vuota ma per cui `ISBLANK` è falso.
 - [#214](https://github.com/zen-sol/cellstream/issues/214): in xlsx, un colore del tema con una tinta positiva può differire da quello di Excel di 1 o 2 per canale.
 - [#289](https://github.com/zen-sol/cellstream/issues/289): in xls, le Formule nel record Formula di BIFF4 (`0x0406`) si ignorano, e le loro Cell si leggono Empty.
 - [#306](https://github.com/zen-sol/cellstream/issues/306): nel Date System 1900, i seriali del giorno 0 e del giorno 60 restano Number anche con un'ora e un formato data.

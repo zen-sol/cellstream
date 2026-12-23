@@ -1,0 +1,24 @@
+﻿{
+    "generatedAt":  "2026-12-23T08:52:12Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "emptyString":  {
+                        "xlsx":  "ISBLANK(A1) False, ISBLANK(A2) True",
+                        "ods":  "ISBLANK(A1) True, ISBLANK(A2) True",
+                        "xls":  "ISBLANK(A1) False, ISBLANK(A2) True"
+                    },
+    "failed":  [
+
+               ]
+}
