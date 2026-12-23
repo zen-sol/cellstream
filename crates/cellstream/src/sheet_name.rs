@@ -52,7 +52,19 @@ pub(crate) fn same_sheet_name(a: &str, b: &str) -> bool {
 }
 
 /// The key of a Sheet name under [`same_sheet_name`]: two names are the
-/// same exactly when their keys are equal.
+/// same exactly when their keys are equal. Each character becomes its
+/// lowercase, as Excel compares names but for rare letters (spec §5.2,
+/// `sheet-names.xlsx`): `ς` is `σ`, and `İ`, whose lowercase is two
+/// characters, stays as it is.
 pub(crate) fn sheet_name_key(name: &str) -> String {
-    name.to_uppercase()
+    name.chars()
+        .map(|c| {
+            let mut lower = c.to_lowercase();
+            match (lower.next(), lower.next()) {
+                (Some('ς'), None) => 'σ',
+                (Some(lower), None) => lower,
+                _ => c,
+            }
+        })
+        .collect()
 }
