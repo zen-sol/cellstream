@@ -129,7 +129,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#233](https://github.com/zen-sol/cellstream/issues/233): gli spazi e gli a capo di una Formula salvata da Excel si scartano in lettura.
 - [#241](https://github.com/zen-sol/cellstream/issues/241): le funzioni dell'Analysis ToolPak salvate da un Excel non inglese tengono il nome tradotto (`DATA.MESE` per `EDATE`).
 - [#273](https://github.com/zen-sol/cellstream/issues/273): le Cell fuori ordine, scritte da programmi diversi da Excel, danno `Corrupt`.
-- [#309](https://github.com/zen-sol/cellstream/issues/309): un `MulRk` o `MulBlank` senza il `colLast` finale perde in silenzio l'ultima voce.
 - [#709](https://github.com/zen-sol/cellstream/issues/709): la ricerca del `WsBool` di un dialog sheet si ferma anche a `EOF` e a un `BOF` annidato.
 
 ### ods
@@ -161,6 +160,7 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#289](https://github.com/zen-sol/cellstream/issues/289): in xls, le Formule nel record Formula di BIFF4 (`0x0406`) si ignorano, e le loro Cell si leggono Empty.
 - [#306](https://github.com/zen-sol/cellstream/issues/306): nel Date System 1900, i seriali del giorno 0 e del giorno 60 restano Number anche con un'ora e un formato data.
 - [#307](https://github.com/zen-sol/cellstream/issues/307): in xlsx, i colori del tema diversi da `srgbClr` e `sysClr` si leggono assenti.
+- [#309](https://github.com/zen-sol/cellstream/issues/309): in xls, un `MulRk` o `MulBlank` senza il `colLast` finale perde in silenzio l'ultima voce.
 - [#351](https://github.com/zen-sol/cellstream/issues/351): in ods, il segnaposto `?` di un Number Format si scrive come `#`, e `_x` come uno spazio.
 - [#352](https://github.com/zen-sol/cellstream/issues/352): in ods, i bordi hair e dash-dot, e gli allineamenti giustificati o distribuiti, si approssimano (`InvalidValue` con `Strict`).
 - [#356](https://github.com/zen-sol/cellstream/issues/356): in ods, i nomi di Sheet oltre 31 caratteri si scrivono, anche se Excel ne accetta al massimo 31.
