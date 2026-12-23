@@ -3,38 +3,13 @@ source: crates/cellstream/tests/ods_oracle.rs
 expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 ---
 [borders.bottom]
-2!A11 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A13 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A14 Some(Border { style: Dotted, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A17 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A19 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A21 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A24 Some(Border { style: Thin, color: None }) → Some(Border { style: Hair, color: None })
+2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [borders.left]
-2!A11 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A13 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A14 Some(Border { style: Dotted, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A17 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A19 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A21 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [borders.right]
-2!A11 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A13 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A14 Some(Border { style: Dotted, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A17 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A19 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A21 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [borders.top]
-2!A11 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A13 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A14 Some(Border { style: Dotted, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A17 Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A19 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
-2!A21 Some(Border { style: Dashed, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Hair, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [font.name]
 2!A1 Some("Arial") → -
 [number_format]

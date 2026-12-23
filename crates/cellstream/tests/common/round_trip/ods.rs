@@ -9,7 +9,7 @@ use super::Owned;
 use super::serial::{self, Kind, micros_of_day};
 
 /// `style` as ods reads it back, by the fixed table of §5.3: ODF has no
-/// hair nor dash-dot borders, nor the alignments of Excel alone.
+/// dash-dot borders, nor the alignments of Excel alone.
 pub(super) fn approximated(style: &mut Style) {
     for border in [
         &mut style.borders.top,
@@ -21,7 +21,6 @@ pub(super) fn approximated(style: &mut Style) {
     .flatten()
     {
         let approximated = match border.style {
-            BorderStyle::Hair => BorderStyle::Thin,
             BorderStyle::DashDot | BorderStyle::DashDotDot => BorderStyle::Dashed,
             BorderStyle::MediumDashDot
             | BorderStyle::MediumDashDotDot

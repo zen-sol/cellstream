@@ -197,6 +197,7 @@ In ods (`tests/ods_checklist.rs`, [Fase 6, 6.24d](https://github.com/zen-sol/cel
 - **Duration negativa**: resta com'è, perché dalla [#792](https://github.com/zen-sol/cellstream/issues/792) 10.2c è un `float` in giorni; come `time` diventava `#VALUE!` ([#433](https://github.com/zen-sol/cellstream/issues/433)).
 - **Style**:
   - un bordo senza colore diventa nero;
+  - un bordo `Hair` (`0.06pt solid`) si legge, e si risalva, come `thin`; le altre misure di §5.3, `2.49pt double` compreso, restano;
   - un font da 10,3 punti diventa da 10 (in xlsx Excel lo tiene);
   - l'allineamento verticale `bottom` diventa `automatic`, cioè nessuno.
 - **Una Date con `[h]:mm:ss`**: cellstream ne scrive il seriale (`float`, spec §9.3), ed Excel lo risalva come Duration (45352 giorni, `PT1088448H`). Gli altri Number Format che non sono una data (`0.00`, `@`, una valuta…) restano come scritti; fino al 2026-12-23 cellstream scriveva un `date`, ed Excel ne ignorava il formato ([#435](https://github.com/zen-sol/cellstream/issues/435)).

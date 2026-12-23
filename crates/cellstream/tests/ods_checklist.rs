@@ -43,8 +43,8 @@ fn black_borders(lines: &mut [String]) {
 // and resaved by Excel desktop, read back alike, but for what Excel changes
 // (README of the fixtures): the Document Properties it stamps and the
 // default widths it adds; a TAB, which it reads as a space; the black of a
-// border without colour; a font of 10.3 points, which it reads as 10; `bottom`, which it
-// writes as `automatic`; the serial of a Date with `[h]:mm:ss`, which it
+// border without colour; a hair border, which it reads as thin; a font of 10.3
+// points, which it reads as 10; `bottom`, which it writes as `automatic`; the serial of a Date with `[h]:mm:ss`, which it
 // writes as a Duration; the spaces in Sheet names, which it writes as `_`,
 // also in the Formulas; `data!B2:A1`, which it turns the right way round; an
 // implicit intersection, which it writes as `COM.MICROSOFT.SINGLE` (`@`);
@@ -69,6 +69,8 @@ fn checklist_files_read_back_from_excel() {
             "v_align: None",
         );
         black_borders(lines);
+        // The hair border of 0.06pt: Excel reads it, and saves it, as thin.
+        rewrite(lines, "cell 0 38 1 ", "style: Hair", "style: Thin");
         // 2024-03-01 is the serial 45352: 1,088,448 hours.
         rewrite(
             lines,
