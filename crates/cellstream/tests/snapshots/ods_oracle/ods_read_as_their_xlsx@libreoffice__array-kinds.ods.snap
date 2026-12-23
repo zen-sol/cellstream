@@ -1,0 +1,9 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/array-kinds.ods
+---
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[width]
+0!A:XFD - → 58
