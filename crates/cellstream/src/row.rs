@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::{
     ArrayKind, CellRange, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
@@ -181,22 +182,24 @@ impl RowBuffer {
     }
 
     /// Makes the Formula of the last Cell pushed an array Formula over
-    /// `range` (spec §5.2).
+    /// `range` (spec §5.2). A range that does not start at that Cell, or
+    /// goes past the grid of 1,048,576 rows by 16,384 columns, is dropped:
+    /// no Writer would take it.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::MemoryBudgetExceeded`] if the row outgrows the budget.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the Readers call it from #792 10.7c")
-    )]
     pub(crate) fn set_array(
         &mut self,
         kind: ArrayKind,
         range: CellRange,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        if let Some(last) = self.cells.last() {
+        if let Some(last) = self.cells.last()
+            && (range.first_row(), range.first_column()) == (self.index, last.column)
+            && range.last_row() <= MAX_ROW
+            && range.last_column() <= MAX_COLUMN
+        {
             let [.., arrays] = &mut self.charges;
             arrays.reserve(&mut self.arrays, 1, budget)?;
             self.arrays.push((last.column, kind, range));

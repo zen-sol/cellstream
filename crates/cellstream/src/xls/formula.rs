@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use crate::memory::{Charge, MemoryBudget};
 use crate::row::Translate;
-use crate::{Error, ErrorKind, Result};
+use crate::{CellRange, Error, ErrorKind, Result};
 
 /// Compiles `text` for xls with no Sheets known yet, for `crate::fuzz`
 /// (spec §12).
@@ -54,6 +54,8 @@ struct Master {
     /// The `rgce`, then the `RgbExtra` from `extra` on.
     ptgs: Vec<u8>,
     extra: usize,
+    /// The `ref` of an `Array`.
+    range: Option<CellRange>,
 }
 
 impl Master {
@@ -126,9 +128,9 @@ impl FormulaMasters {
         }
     }
 
-    /// Keeps `ptgs`, an `rgce` with its `RgbExtra` from `extra` on, as the
-    /// master of kind `kind` of the Cell at `row`, `column`, in place of
-    /// the master that Cell had.
+    /// Keeps `ptgs`, an `rgce` with its `RgbExtra` from `extra` on, and the
+    /// `range` of an `Array`, as the master of kind `kind` of the Cell at
+    /// `row`, `column`, in place of the master that Cell had.
     ///
     /// # Errors
     ///
@@ -139,9 +141,15 @@ impl FormulaMasters {
         (row, column): (u16, u16),
         ptgs: Vec<u8>,
         extra: usize,
+        range: Option<CellRange>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let master = Master { kind, ptgs, extra };
+        let master = Master {
+            kind,
+            ptgs,
+            extra,
+            range,
+        };
         self.charge.add(budget, master.held())?;
         if let Some(replaced) = self.masters.insert((row, column), master) {
             self.charge.give_back(budget, replaced.held());
@@ -170,6 +178,15 @@ impl FormulaMasters {
             && self
                 .get(at.0, at.1)
                 .is_some_and(|(kind, ..)| kind == wanted)
+    }
+
+    /// The range of the array Formula whose top left Cell is at `row`,
+    /// `column`, if `rgce`, the Ptg tokens of that Cell, point to it.
+    pub(super) fn array_range(&self, rgce: &[u8], row: u16, column: u16) -> Option<CellRange> {
+        if exp(rgce)? != (row, column) {
+            return None;
+        }
+        self.masters.get(&(row, column))?.range
     }
 
     /// Gives back what the masters accounted in `budget`.
@@ -453,7 +470,7 @@ mod tests {
         let mut masters = FormulaMasters::new(Arc::default());
         let ptgs = Vec::with_capacity(8_000);
         masters
-            .keep(MasterKind::Shared, (0, 0), ptgs, 0, &mut budget)
+            .keep(MasterKind::Shared, (0, 0), ptgs, 0, None, &mut budget)
             .unwrap();
         assert!(budget.used() >= 8_000, "{}", budget.used());
     }

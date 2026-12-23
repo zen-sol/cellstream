@@ -7,7 +7,8 @@
 )]
 
 use cellstream::{
-    ArrayKind, CellInput, CellRange, ErrorKind, Format, Result, Value, WriteOptions, Writer,
+    ArrayKind, CellInput, CellRange, ErrorKind, Format, ReadOptions, Reader, Result, Value,
+    WriteOptions, Writer,
 };
 
 const WORKBOOKS: [Format; 3] = [Format::Xls, Format::Xlsx, Format::Ods];
@@ -100,6 +101,98 @@ fn a_range_past_the_grid_is_limit_exceeded() {
         for past in past {
             let error = write_in_b3(format, input(past)).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{format:?} {past}");
+        }
+    }
+}
+
+/// Each Cell of the first Sheet of the fixture `name` with a kind, as
+/// (row, column, kind, range).
+fn arrays_of(name: &str) -> Vec<(u32, u16, ArrayKind, CellRange)> {
+    let path = format!("{}/tests/files/excel/{name}", env!("CARGO_MANIFEST_DIR"));
+    let file = std::fs::File::open(path).unwrap();
+    let mut reader = Reader::open(file, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut found = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        for (column, cell) in row.cells() {
+            assert_eq!(cell.array_kind().is_some(), cell.array_range().is_some());
+            if let (Some(kind), Some(range)) = (cell.array_kind(), cell.array_range()) {
+                found.push((row.index(), column, kind, range));
+            }
+        }
+    }
+    found
+}
+
+// Spec §5.2 (#176): only the top left Cell has the kind and the range; in
+// xlsx a `cm` that leads to a dynamic array makes it Dynamic.
+#[test]
+fn an_xlsx_gives_the_kind_and_the_range_of_its_array_formulas() {
+    use ArrayKind::{Classic, Dynamic};
+    assert_eq!(
+        arrays_of("array-kinds.xlsx"),
+        [
+            (0, 2, Classic, range("C1")),
+            (0, 4, Classic, range("E1:E3")),
+            (0, 6, Dynamic, range("G1:G3")),
+            (0, 8, Dynamic, range("I1")),
+            (0, 10, Dynamic, range("K1:L2")),
+        ]
+    );
+}
+
+// Spec §5.2 (#176): xls and ods have only classic array Formulas.
+#[test]
+fn an_xls_and_an_ods_give_classic_array_formulas() {
+    use ArrayKind::Classic;
+    for name in ["array-kinds.xls", "array-kinds.ods"] {
+        assert_eq!(
+            arrays_of(name),
+            [
+                (0, 2, Classic, range("C1")),
+                (0, 4, Classic, range("E1:E3")),
+                (0, 6, Classic, range("G1:G3")),
+                (0, 8, Classic, range("I1")),
+                (0, 10, Classic, range("K1:L2")),
+            ],
+            "{name}"
+        );
+    }
+}
+
+// Spec §5.2 (#176): what the Writers write is read back; xls and ods have
+// only classic array Formulas, and without a range the array is the Cell.
+#[test]
+fn a_written_array_formula_is_read_back() {
+    for format in WORKBOOKS {
+        for kind in [ArrayKind::Dynamic, ArrayKind::Classic] {
+            let alone = total().with_array_kind(kind);
+            for (input, expected) in [
+                (alone.clone(), "B3"),
+                (alone.with_array_range(range("B3:C5")), "B3:C5"),
+            ] {
+                let file = std::io::Cursor::new(write_in_b3(format, input).unwrap());
+                let mut reader = Reader::open(file, ReadOptions::default()).unwrap();
+                reader.select_sheet(0).unwrap();
+                let mut found = Vec::new();
+                while let Some(row) = reader.next_row().unwrap() {
+                    for (column, cell) in row.cells() {
+                        if let Some(kind) = cell.array_kind() {
+                            found.push((row.index(), column, kind, cell.array_range()));
+                        }
+                    }
+                }
+                let kind = if format == Format::Xlsx {
+                    kind
+                } else {
+                    ArrayKind::Classic
+                };
+                assert_eq!(
+                    found,
+                    [(2, 1, kind, Some(range(expected)))],
+                    "{format:?} {expected}"
+                );
+            }
         }
     }
 }

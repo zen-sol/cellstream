@@ -664,6 +664,29 @@ final class WriterTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    #[DataProvider('workbookExtensions')]
+    public function testAnArrayFormulaThatCannotBeTranslatedIsCopiedAsItsValue(string $extension): void
+    {
+        // Spec §5.2 (#176): no error for the kind without the Formula. The
+        // Formula has the prefix of another syntax.
+        $source = self::ods(['content.xml' => '<office:document-content '
+            . 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+            . 'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"><office:body><office:spreadsheet>'
+            . '<table:table table:name="S"><table:table-row><table:table-cell table:formula="msoxl:=A1" '
+            . 'table:number-matrix-rows-spanned="2" office:value-type="float" office:value="14"/>'
+            . '</table:table-row></table:table></office:spreadsheet></office:body></office:document-content>']);
+        [$cell] = Reader::open($source)->firstSheet()->cells()->current();
+        self::assertSame([null, true, ArrayKind::Classic, 'A1:A2'], [$cell?->formula, $cell?->hasFormula, $cell?->arrayKind, $cell?->arrayRange]);
+
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow([$cell]);
+        $writer->close();
+
+        [$copy] = Reader::open($path)->firstSheet()->cells()->current();
+        self::assertSame([14, false, null], [$copy?->value, $copy?->hasFormula, $copy?->arrayKind]);
+    }
+
     /** @return iterable<string, array{Cell, class-string<\Throwable>, string}> */
     public static function badArrays(): iterable
     {

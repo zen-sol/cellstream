@@ -416,6 +416,40 @@ fn number(n: u32, more: &str) -> String {
     format!(r#"<table:table-cell office:value-type="float" office:value="{n}" {more}/>"#)
 }
 
+// ODF 1.4 Part 3 §19.683, §19.684; spec §5.2, §9.3 (user decisions, #792
+// 10.7c): a missing span is 1; a span that is not a positive integer, a
+// range past the grid and a Cell without a Formula give no array Formula.
+#[test]
+fn a_matrix_range_that_cannot_be_used_is_dropped() {
+    let cell = |spans: &str| {
+        let row = format!(
+            r#"<table:table-row><table:table-cell table:formula="of:=1" office:value-type="float" office:value="1" {spans}/></table:table-row>"#
+        );
+        let rows = read_rows(&row).unwrap();
+        let cell = rows[0].get(0).unwrap();
+        assert_eq!(cell.formula(), Some("=1"), "{spans}");
+        assert_eq!(cell.array_kind().is_some(), cell.array_range().is_some());
+        cell.array_range().map(|range| range.to_string())
+    };
+    let columns = |n: &str| format!(r#"table:number-matrix-columns-spanned="{n}""#);
+    let rows = |n: &str| format!(r#"table:number-matrix-rows-spanned="{n}""#);
+    assert_eq!(cell(&columns("2")).as_deref(), Some("A1:B1"));
+    assert_eq!(cell(&rows("3")).as_deref(), Some("A1:A3"));
+    for bad in [
+        String::new(),
+        columns("0"),
+        rows("x"),
+        format!("{} {}", columns("2"), rows("-1")),
+        columns("16385"),
+        rows("1048577"),
+    ] {
+        assert_eq!(cell(&bad), None, "{bad}");
+    }
+    let value = number(1, &columns("2"));
+    let rows = read_rows(&format!("<table:table-row>{value}</table:table-row>")).unwrap();
+    assert_eq!(rows[0].get(0).unwrap().array_range(), None);
+}
+
 // ODF 1.4 Part 3 §19.679 table:number-columns-repeated; spec §9.0: a
 // repeated Cell with a Value is expanded, an empty one moves the next
 // Cells along.

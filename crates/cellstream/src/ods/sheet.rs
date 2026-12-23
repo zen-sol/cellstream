@@ -14,8 +14,8 @@ use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    CellRange, ColumnWidths, DateTime, Duration, ErrorValue, Location, Result, Style, StyleId,
-    Value,
+    ArrayKind, CellRange, ColumnWidths, DateTime, Duration, ErrorValue, Location, Result, Style,
+    StyleId, Value,
 };
 use crate::{iso8601, number_format};
 
@@ -129,6 +129,8 @@ struct CellState {
     style: Option<StyleId>,
     /// Its `table:formula`.
     formula: Option<CellFormula>,
+    /// Its `table:number-matrix-*-spanned`.
+    matrix: Option<(u64, u64)>,
 }
 
 /// The `table:formula` of a Cell (ODF 1.4 Part 3 §19.646).
@@ -662,6 +664,7 @@ impl<R: Read + Seek> SheetReader<R> {
                     CellFormula::Other => FormulaSource::Opaque,
                 }),
             repeated: state.run.repeat > 1,
+            matrix: state.matrix,
         };
         // Spec §9.3 (user decision in 6.11): the style of the Cell, else the
         // default cell style of its row, else of its column.
@@ -724,6 +727,7 @@ impl<R: Read + Seek> SheetReader<R> {
                 value: &empty,
                 formula: None,
                 repeated: true,
+                matrix: None,
             };
             at.push(row, pending.run, &cell, pending.style, budget)?;
         }
@@ -869,6 +873,37 @@ struct Content<'v> {
     value: &'v Value<'v>,
     formula: Option<FormulaSource<'v>>,
     repeated: bool,
+    /// The columns and rows of its array Formula (ODF 1.4 Part 3 §19.683,
+    /// §19.684).
+    matrix: Option<(u64, u64)>,
+}
+
+/// The range of the array Formula of `columns` and `rows` from the Cell at
+/// `row`, `column`; none past what a [`CellRange`] holds.
+fn matrix_range(row: u64, column: u16, (columns, rows): (u64, u64)) -> Option<CellRange> {
+    let last_row = row.checked_add(rows.checked_sub(1)?)?;
+    let last_column = u64::from(column).checked_add(columns.checked_sub(1)?)?;
+    CellRange::new(
+        u32::try_from(row).ok()?,
+        column,
+        u32::try_from(last_row).ok()?,
+        u16::try_from(last_column).ok()?,
+    )
+}
+
+/// The columns and rows of the array Formula of `element`, 1 for the one it
+/// does not say; none without either, or if one is not a positive integer.
+fn matrix(element: &Element<'_>) -> Result<Option<(u64, u64)>> {
+    let span = |name: &str| -> Result<Option<Option<u64>>> {
+        let text = element.attribute(Some(TABLE_NS), name)?;
+        Ok(text.map(|text| text.trim().parse().ok().filter(|&count| count > 0)))
+    };
+    let columns = span("number-matrix-columns-spanned")?;
+    let rows = span("number-matrix-rows-spanned")?;
+    Ok(match (columns, rows) {
+        (None, None) => None,
+        (columns, rows) => columns.unwrap_or(Some(1)).zip(rows.unwrap_or(Some(1))),
+    })
 }
 
 /// The columns from `first` to before `end` with a default cell style.
@@ -1097,6 +1132,14 @@ impl NextRow {
                 .ok_or_else(|| corrupt(self.at(Some(column)), PAST_THE_GRID))?;
             row.push(index, content.value.clone(), style, content.formula, budget)
                 .map_err(|error| error.with_location(self.at(Some(column))))?;
+            let range = content
+                .matrix
+                .filter(|_| content.formula.is_some())
+                .and_then(|matrix| matrix_range(self.index, index, matrix));
+            if let Some(range) = range {
+                row.set_array(ArrayKind::Classic, range, budget)
+                    .map_err(|error| error.with_location(self.at(Some(column))))?;
+            }
         }
         Ok(())
     }
@@ -1268,6 +1311,7 @@ fn open_cell(
             .is_some_and(|kind| kind == "error"),
         style,
         formula,
+        matrix: matrix(element)?,
     })
 }
 

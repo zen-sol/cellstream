@@ -28,7 +28,9 @@ use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::temp::TempFile;
-use crate::{CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value};
+use crate::{
+    ArrayKind, CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value,
+};
 
 /// The `fHidden` bit of the options of [MS-XLS] 2.4.53 `ColInfo`.
 const HIDDEN: u16 = 0x0001;
@@ -183,15 +185,21 @@ impl SheetRows {
         budget: &mut MemoryBudget,
     ) -> Result<bool> {
         let mut current: Option<u16> = None;
+        // The last Cell placed, if its Ptg may point to its own `Array`:
+        // the record follows the Cell, so it is read by the time of the next
+        // one.
+        let mut array: Option<Pending> = None;
         loop {
             let Some(next) = self.queue.front() else {
                 if self.done || !self.read_record(records, budget)? {
                     self.done = true;
+                    self.set_array(array.take(), row, budget)?;
                     return Ok(current.is_some());
                 }
                 continue;
             };
             if current.is_some_and(|index| index != next.row) {
+                self.set_array(array.take(), row, budget)?;
                 return Ok(true);
             }
             let Some(cell) = self.queue.pop_front() else {
@@ -233,8 +241,31 @@ impl SheetRows {
                 (!self.masters.not_first(rgce, cell.row, column))
                     .then_some(FormulaSource::Bytes(rgce, rgb_extra))
             });
+            self.set_array(array.take(), row, budget)?;
             row.push(column, value, style, formula, budget)
                 .map_err(|error| error.with_location(self.place(&cell)))?;
+            array = cell.formula.is_some().then_some(cell);
+        }
+    }
+
+    /// Gives the last Cell of `row`, `cell`, its array Formula, if its
+    /// `Array` record was read (spec §5.2).
+    fn set_array(
+        &self,
+        cell: Option<Pending>,
+        row: &mut RowBuffer,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let Some(cell) = cell else { return Ok(()) };
+        let range = cell.formula.as_ref().and_then(|ptgs| {
+            let rgce = ptgs.bytes.get(..ptgs.extra)?;
+            self.masters.array_range(rgce, cell.row, cell.column)
+        });
+        match range {
+            Some(range) => row
+                .set_array(ArrayKind::Classic, range, budget)
+                .map_err(|error| error.with_location(self.place(&cell))),
+            None => Ok(()),
         }
     }
 
@@ -758,6 +789,16 @@ impl SheetRows {
         let Some((row, column)) = master else {
             return Ok(());
         };
+        // An `Array` starts with its [MS-XLS] 2.5.209 `Ref`.
+        let range = match ptgs.get(..6) {
+            Some(&[a, b, c, d, first, last]) if kind == MasterKind::Array => CellRange::new(
+                u32::from(u16::from_le_bytes([a, b])),
+                u16::from(first),
+                u32::from(u16::from_le_bytes([c, d])),
+                u16::from(last),
+            ),
+            _ => None,
+        };
         // The offset of `cce`; a Table keeps nothing.
         let at = match kind {
             MasterKind::Shared => Some(SHR_FMLA_CCE),
@@ -775,7 +816,7 @@ impl SheetRows {
             None => (Vec::new(), 0),
         };
         self.masters
-            .keep(kind, (row, column), ptgs, extra, budget)
+            .keep(kind, (row, column), ptgs, extra, range, budget)
             .map_err(|error| {
                 error.with_location(self.location().with_row(u32::from(row)).with_column(column))
             })

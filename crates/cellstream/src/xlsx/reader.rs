@@ -2598,6 +2598,113 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 
+    /// The range of each Cell of a row of `data`, with its kind, read with
+    /// the Metadata part `metadata`.
+    fn arrays_of(data: &str, metadata: Option<&str>) -> Vec<Option<(crate::ArrayKind, String)>> {
+        let sheet =
+            format!("<worksheet xmlns=\"{MAIN_NS}\"><sheetData>{data}</sheetData></worksheet>");
+        let metadata = metadata.map(|inside| {
+            format!(
+                "<metadata xmlns=\"{MAIN_NS}\" xmlns:xda=\"http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray\">{inside}</metadata>"
+            )
+        });
+        let mut relationships = vec![("rId1", "worksheet", "worksheets/sheet1.xml")];
+        let mut parts = vec![("xl/worksheets/sheet1.xml", sheet.as_str())];
+        if let Some(metadata) = &metadata {
+            relationships.push((
+                "rId2",
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata",
+                "metadata.xml",
+            ));
+            parts.push(("xl/metadata.xml", metadata));
+        }
+        let source = package(
+            "<sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/>",
+            &relationships,
+            &parts,
+        );
+        let mut reader = open(source).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        row.cells()
+            .map(|(_, cell)| {
+                assert_eq!(cell.array_kind().is_some(), cell.array_range().is_some());
+                cell.array_kind()
+                    .zip(cell.array_range().map(|range| range.to_string()))
+            })
+            .collect()
+    }
+
+    // Spec §5.2, §9.1 (user decision, #792 10.7c): a `ref` that is missing,
+    // cannot be read, leaves the grid or does not start at its Cell gives a
+    // Formula with neither kind nor range.
+    #[test]
+    fn an_array_ref_that_cannot_be_used_is_dropped() {
+        let cell =
+            |r: &str, more: &str| format!("<c r=\"{r}\"><f t=\"array\" {more}>1</f><v>1</v></c>");
+        let data = format!(
+            "<row r=\"1\">{}{}{}{}{}{}</row>",
+            cell("A1", ""),
+            cell("B1", "ref=\"zz\""),
+            cell("C1", "ref=\"C1:C1048577\""),
+            cell("D1", "ref=\"D1:XFE1\""),
+            cell("E1", "ref=\"F1:F3\""),
+            cell("F1", "ref=\"F1:F3\""),
+        );
+        let classic = (crate::ArrayKind::Classic, "F1:F3".to_owned());
+        assert_eq!(
+            arrays_of(&data, None),
+            [None, None, None, None, None, Some(classic)]
+        );
+    }
+
+    // Spec §5.2, §9.1 (#176): Dynamic only if `cm` leads to `XLDAPR` with
+    // `fDynamic`; of the `<rc>` of a block the first counts, as for `vm`; a
+    // broken Metadata part gives Classic.
+    #[test]
+    fn a_cm_without_a_dynamic_array_is_classic() {
+        let block = |flag: &str| {
+            format!(
+                "<bk><extLst><ext><xda:dynamicArrayProperties fDynamic=\"{flag}\"/></ext></extLst></bk>"
+            )
+        };
+        let metadata = format!(
+            "<metadataTypes><metadataType name=\"XLDAPR\"/><metadataType name=\"Other\"/></metadataTypes>\
+             <futureMetadata name=\"XLDAPR\">{}{}</futureMetadata>\
+             <cellMetadata>\
+             <bk><rc t=\"1\" v=\"0\"/></bk>\
+             <bk><rc t=\"1\" v=\"1\"/></bk>\
+             <bk><rc t=\"2\" v=\"0\"/></bk>\
+             <bk><rc t=\"2\" v=\"0\"/><rc t=\"1\" v=\"0\"/></bk>\
+             </cellMetadata>",
+            block("1"),
+            block("0"),
+        );
+        let mut data = String::from("<row r=\"1\">");
+        for (column, cm) in ["A", "B", "C", "D", "E", "F"]
+            .iter()
+            .zip(["1", "2", "3", "4", "9", "x"])
+        {
+            write!(
+                data,
+                "<c r=\"{column}1\" cm=\"{cm}\"><f t=\"array\" ref=\"{column}1\">1</f></c>"
+            )
+            .unwrap();
+        }
+        data.push_str("</row>");
+        let kinds = |metadata: Option<&str>| -> Vec<_> {
+            arrays_of(&data, metadata)
+                .into_iter()
+                .map(|array| array.unwrap().0)
+                .collect()
+        };
+        let mut expected = vec![crate::ArrayKind::Classic; 6];
+        assert_eq!(kinds(Some("<cellMetadata>")), expected);
+        assert_eq!(kinds(None), expected);
+        expected[0] = crate::ArrayKind::Dynamic;
+        assert_eq!(kinds(Some(&metadata)), expected);
+    }
+
     /// Metadata with the types XLDAPR and XLRICHVALUE, `rich` blocks of
     /// Rich Values (block i is `<rv>` i) and one value block per Rich
     /// Value, plus a last one of type XLDAPR.
