@@ -49,12 +49,7 @@ impl ArrayRanges {
         if input.formula.is_some() && self.at(row, column).is_some() {
             return Err(invalid("a Formula in the range of an array Formula"));
         }
-        if input.array_kind.is_none() {
-            return Ok(());
-        }
-        // Without a range the array is the Cell alone (spec §5.2).
-        let cell = CellRange::new(row, column, row, column);
-        let Some(range) = input.array_range.or(cell) else {
+        let Some((_, range)) = input.array_at(row, column) else {
             return Ok(());
         };
         if self.ranges.iter().any(|&other| intersects(range, other)) {

@@ -605,7 +605,10 @@ impl<W: Write> Writer<W> {
             let cell = sheet
                 .arrays
                 .take((row, column), &input, GRID, &sheet.merges, &mut self.budget)
-                .and_then(|()| prepare(&input, sheet.arrays.at(row, column).is_some()))
+                .and_then(|()| {
+                    let in_array = sheet.arrays.at(row, column).is_some();
+                    prepare(&input, (row, column), in_array)
+                })
                 .map_err(|e| e.with_location(at.clone()))?;
             let name = CellName { style, kind };
             // Spec §9.3: an empty Cell is written only with a Style.
@@ -1309,9 +1312,9 @@ impl Ready {
     }
 }
 
-/// The content of `input` as a `table:table-cell` (spec §5.2, §9.3); `in_array`
-/// if the range of an array Formula holds the Cell.
-fn prepare(input: &CellInput<'_>, in_array: bool) -> Result<Ready> {
+/// The content of `input`, at `at`, as a `table:table-cell` (spec §5.2, §9.3);
+/// `in_array` if the range of an array Formula holds the Cell.
+fn prepare(input: &CellInput<'_>, (row, column): (u32, u16), in_array: bool) -> Result<Ready> {
     let formula = input.formula.map(formula::ods_text).transpose()?;
     let value = match input.value {
         // Spec §5.2: an empty String as Cached Result stays a String, an
@@ -1331,14 +1334,12 @@ fn prepare(input: &CellInput<'_>, in_array: bool) -> Result<Ready> {
         (formula, _) => formula,
     };
     // Spec §5.2 (#176): ods has no dynamic array, which becomes a classic
-    // one; without a range it fills its Cell alone.
-    let matrix = input.array_kind.map(|_| {
-        input.array_range.map_or((1, 1), |range| {
-            (
-                range.last_column() - range.first_column() + 1,
-                range.last_row() - range.first_row() + 1,
-            )
-        })
+    // one.
+    let matrix = input.array_at(row, column).map(|(_, range)| {
+        (
+            range.last_column() - range.first_column() + 1,
+            range.last_row() - range.first_row() + 1,
+        )
     });
     Ok(Ready {
         formula,
