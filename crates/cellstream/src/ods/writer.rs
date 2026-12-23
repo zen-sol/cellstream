@@ -21,7 +21,7 @@ use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::merges::MergedRanges;
 use crate::number_format::date_kind;
-use crate::number_format::ods::{boolean_style, data_style, default_style};
+use crate::number_format::ods::{approximate_style, boolean_style, data_style, default_style};
 use crate::number_text::number_text;
 use crate::serial::{DateKind, date_serial_and_format, duration_serial};
 use crate::sheet_name::same_sheet_name;
@@ -283,9 +283,10 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::InvalidValue`] for an attribute no File Format accepts,
     /// an empty font name, a character that XML 1.0 cannot hold in the font
     /// name, or, with [`StyleFidelity::Strict`](crate::StyleFidelity::Strict),
-    /// an attribute ods can only approximate, or, with any Style Fidelity, a
-    /// Number Format that is malformed, outside the subset ods can hold
-    /// (spec §5.3.1) or with a character that XML 1.0 cannot hold.
+    /// an attribute ods can only approximate or a Number Format outside the
+    /// subset ods can hold (spec §5.3.1), or, with any Style Fidelity, a
+    /// Number Format that is malformed or with a character that XML 1.0
+    /// cannot hold.
     pub fn add_style(&mut self, style: Style) -> Result<StyleId> {
         self.guard(|this| {
             if let Some(id) = this.registry.find(&style)? {
@@ -298,11 +299,20 @@ impl<W: Write> Writer<W> {
                 check_xml_text("font name", name)?;
             }
             let index = this.cell_styles.len();
+            let mut general = false;
             let data_style = match &style.number_format {
                 Some(format) => {
                     check_xml_text("Number Format", format)?;
                     let name = format!("N{index}");
-                    Some((data_style(format, &name)?, name))
+                    let xml = if this.fidelity == StyleFidelity::Strict {
+                        data_style(format, &name)?
+                    } else if let Some(xml) = approximate_style(format, &name)? {
+                        xml
+                    } else {
+                        general = true;
+                        data_style("General", &name)?
+                    };
+                    Some((xml, name))
                 }
                 None => None,
             };
@@ -333,6 +343,7 @@ impl<W: Write> Writer<W> {
                 let cell_style = CellStyle {
                     data_style,
                     date_kind: style.number_format.as_deref().and_then(date_kind),
+                    general,
                     properties,
                 };
                 cells.push(&mut this.cell_styles, cell_style, budget)?;
@@ -568,12 +579,15 @@ impl<W: Write> Writer<W> {
             if self.registry.get(style).is_none() {
                 return Err(Error::unknown_style().with_location(at));
             }
-            // Spec §5.3.1 (Q28): without a Number Format, a date or a Bool
-            // takes the default data style of its kind.
+            let cell_style = style.index().and_then(|i| self.cell_styles.get(i));
+            // Spec §5.3.1 (Q28, D6): without a Number Format, a date or a
+            // Bool takes the default data style of its kind, and so does a
+            // date whose format, of its type, ods cannot hold.
             let kind = DefaultKind::of(&input.value).filter(|_| {
                 self.registry
                     .get(style)
                     .is_some_and(|s| s.number_format.is_none())
+                    || cell_style.is_some_and(|s| s.general && s.same_type(&input.value))
             });
             let serial = match input.value {
                 // Spec §9.3 (#433): Excel reads a negative `time` as an
@@ -581,10 +595,7 @@ impl<W: Write> Writer<W> {
                 Value::Duration(duration) if duration.as_micros() < 0 => {
                     Some(duration_serial(duration))
                 }
-                _ => style
-                    .index()
-                    .and_then(|i| self.cell_styles.get(i))
-                    .and_then(|style| style.serial_of(&input.value)),
+                _ => cell_style.and_then(|style| style.serial_of(&input.value)),
             };
             if let Some(serial) = serial {
                 input.value = Value::Number(serial);
@@ -964,6 +975,9 @@ struct CellStyle {
     data_style: Option<String>,
     /// What its Number Format shows of a serial, if it is a date or a time.
     date_kind: Option<DateKind>,
+    /// Its data style is `General` in place of a Number Format ods cannot
+    /// hold.
+    general: bool,
     /// Its formatting properties, the children of `style:style`.
     properties: String,
 }
@@ -975,18 +989,23 @@ impl CellStyle {
     /// the Value, as for a date before 1900, which has no serial.
     fn serial_of(&self, value: &Value<'_>) -> Option<f64> {
         self.data_style.as_ref()?;
-        let same_type = match value {
-            Value::Date(_) | Value::DateTime(_) => {
-                matches!(self.date_kind, Some(DateKind::Date | DateKind::DateTime))
-            }
-            Value::Duration(_) => self.date_kind == Some(DateKind::Duration),
-            _ => return None,
-        };
-        if same_type {
+        if self.same_type(value) {
             return None;
         }
         let (serial, _) = date_serial_and_format(value).ok()??;
         Some(serial)
+    }
+
+    /// Whether `value` is a date and the Number Format too, or `value` a
+    /// Duration and the Number Format a time.
+    fn same_type(&self, value: &Value<'_>) -> bool {
+        match value {
+            Value::Date(_) | Value::DateTime(_) => {
+                matches!(self.date_kind, Some(DateKind::Date | DateKind::DateTime))
+            }
+            Value::Duration(_) => self.date_kind == Some(DateKind::Duration),
+            _ => false,
+        }
     }
 }
 

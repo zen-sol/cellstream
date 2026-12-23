@@ -453,8 +453,8 @@ impl LineEnding {
 /// How faithful a written Style must be when the File Format cannot
 /// represent it.
 ///
-/// It applies neither to column widths, nor to csv (which drops Styles), nor
-/// to the Number Format.
+/// It applies neither to column widths, nor to csv (which drops Styles). Of
+/// the Number Format it applies only to one ods cannot hold.
 ///
 /// # Examples
 ///

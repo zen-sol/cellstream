@@ -16,12 +16,25 @@ use crate::{Error, ErrorKind, Result};
 /// the subset that ods can hold.
 pub(crate) fn data_style(format: &str, name: &str) -> Result<String> {
     super::validate(format)?;
-    sections_style(format, name).map_err(|reason| {
+    sections_style(format, name, false).map_err(|reason| {
         Error::new(
             ErrorKind::InvalidValue,
             format!("number format {format:?} cannot be written in ods: {reason}"),
         )
     })
+}
+
+/// [`data_style`] with [`StyleFidelity::Approximate`](crate::StyleFidelity)
+/// (spec §5.3.1, D6): a colour outside the 8 named ones and a language
+/// outside [MS-LCID] are dropped, if that is enough; `None` for a format
+/// that stays outside the subset.
+///
+/// # Errors
+///
+/// [`crate::ErrorKind::InvalidValue`] for a malformed format.
+pub(crate) fn approximate_style(format: &str, name: &str) -> Result<Option<String>> {
+    super::validate(format)?;
+    Ok(sections_style(format, name, true).ok())
 }
 
 /// The data style `name` of a Value written without a Number Format (spec
@@ -54,11 +67,18 @@ pub(crate) fn boolean_style(name: &str) -> String {
 /// the third of 4; a condition (`[>100]`) replaces them on the first of 2,
 /// or on both the first two of 3. The other combinations of conditions
 /// have no form Excel shows (user decision, 6.7).
-fn sections_style(format: &str, name: &str) -> std::result::Result<String, String> {
+fn sections_style(
+    format: &str,
+    name: &str,
+    approximate: bool,
+) -> std::result::Result<String, String> {
     let sections = super::split_sections(format)?
         .into_iter()
         .map(|section| {
-            let tokens = super::tokenize(section)?;
+            let mut tokens = super::tokenize(section)?;
+            if approximate {
+                drop_unknown(&mut tokens);
+            }
             in_subset(&tokens)?;
             Ok(tokens)
         })
@@ -357,6 +377,23 @@ fn push_number_text(out: &mut String, text: &mut String) {
         crate::xml::push_text(out, text);
         out.push_str("</number:text>");
         text.clear();
+    }
+}
+
+/// Removes the colours outside the 8 named ones and the languages outside
+/// [MS-LCID] from `tokens`, keeping the currency symbol.
+fn drop_unknown(tokens: &mut Vec<Token>) {
+    tokens.retain(|token| !matches!(token, Token::Color(color) if rgb(color).is_none()));
+    for token in tokens {
+        if let Token::Locale(locale) = token
+            && language_of(locale).is_err()
+        {
+            // A symbol holds no `-` ([MS-XLS] 2.4.126); `-x-sysdate` does.
+            let symbol = locale
+                .split_once('-')
+                .map_or(locale.len(), |(s, _)| s.len());
+            locale.truncate(symbol);
+        }
     }
 }
 
