@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5786329142919168.xls
 ---
-error Corrupt: the Compound File is broken: the FAT uses sectors beyond the end of the file
+error UnsupportedFormat: the Compound File has no Workbook stream: it is not an xls

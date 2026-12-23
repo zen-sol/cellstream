@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/spreadsheet/crash-9bf3cd4bd6f50a8a9339d363c2c7af14b536865c.xlsx
 ---
-error Corrupt: the Compound File is broken: the FAT uses sectors beyond the end of the file
+error Encrypted: the xlsx is encrypted: reading it needs the password

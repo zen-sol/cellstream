@@ -731,8 +731,8 @@ pub(crate) struct CompoundFile<R> {
 }
 
 impl<R: Read + Seek> CompoundFile<R> {
-    /// Opens the Compound File in `source`, checking its header, its DIFAT,
-    /// its FAT beyond the end of the file and its directory chain.
+    /// Opens the Compound File in `source`, checking its header, its DIFAT
+    /// and its directory chain.
     ///
     /// # Errors
     ///
@@ -861,8 +861,8 @@ impl<R: Read + Seek> CompoundFile<R> {
     }
 
     /// [MS-CFB] 2.5: reads the locations of the FAT sectors, from the header
-    /// and the DIFAT chain. Only those that cover the file stay; the others
-    /// and the tail of the last one must be free (#274).
+    /// and the DIFAT chain. Only those that cover the file stay: what the
+    /// FAT says of sectors beyond its end is ignored (spec §9.2, #274).
     fn read_difat(&mut self, header: &[u8; 512], budget: &mut MemoryBudget) -> Result<()> {
         let declared = u64::from(u32_at(header, header_field::FAT_SECTORS));
         if declared > self.sectors {
@@ -892,26 +892,9 @@ impl<R: Read + Seek> CompoundFile<R> {
             if u64::from(location) >= self.sectors {
                 return Err(corrupt("a FAT sector is outside the file"));
             }
-            if (index + 1) * ids as u64 > self.sectors {
-                self.check_free_beyond_file(index, location)?;
-            }
             if index < covering {
                 self.charge.push(&mut self.difat, location, budget)?;
             }
-        }
-        Ok(())
-    }
-
-    /// #274 (spec §9.2): the entries of FAT sector `index` for sectors
-    /// beyond the end of the file must be free.
-    fn check_free_beyond_file(&mut self, index: u64, location: u32) -> Result<()> {
-        let ids = self.ids_per_sector();
-        let mut fat = [FREESECT; MAX_IDS_PER_SECTOR];
-        self.read_ids(location, &mut fat[..ids])?;
-        let first = index * ids as u64;
-        let beyond = usize::try_from(self.sectors.saturating_sub(first)).unwrap_or(ids);
-        if fat[beyond.min(ids)..ids].iter().any(|&id| id != FREESECT) {
-            return Err(corrupt("the FAT uses sectors beyond the end of the file"));
         }
         Ok(())
     }
@@ -1801,16 +1784,17 @@ mod reader_tests {
         assert_eq!(find(&bytes, "Workbook").unwrap().unwrap().size, 5000);
     }
 
-    // Spec §9.2, #274: a FAT entry beyond the end of the file must be free.
+    // Spec §9.2, #274: a FAT entry beyond the end of the file is ignored,
+    // free or not, as in Excel.
     #[test]
-    fn fat_entry_beyond_the_file_is_corrupt() {
-        let mut bytes = simple();
+    fn a_fat_entry_beyond_the_file_is_ignored() {
         // Sector 12 would be the first beyond the file.
-        put_u32(&mut bytes, 512 + 4 * 12, ENDOFCHAIN);
-        assert_corrupt(&bytes, "entry 12");
-        let mut bytes = simple();
-        put_u32(&mut bytes, 512 + 4 * 127, 5);
-        assert_corrupt(&bytes, "entry 127");
+        for (sector, next) in [(12, ENDOFCHAIN), (127, 5)] {
+            let mut bytes = simple();
+            put_u32(&mut bytes, 512 + 4 * sector, next);
+            let data = read_all(&bytes, "Workbook").unwrap();
+            assert_eq!(data.len(), 5000, "entry {sector}");
+        }
     }
 
     // Spec §9.2, #274: a last partial sector counts as a sector.
@@ -1835,12 +1819,14 @@ mod reader_tests {
         bytes
     }
 
-    // Spec §9.2, #274: FAT sectors beyond the file are allowed when free.
+    // Spec §9.2, #274: FAT sectors beyond the file are ignored, free or not.
     #[test]
-    fn free_fat_sectors_beyond_the_file_are_allowed() {
-        let bytes = with_extra_fat_sector(FREESECT);
-        assert_eq!(find(&bytes, "Workbook").unwrap().unwrap().size, 5000);
-        assert_corrupt(&with_extra_fat_sector(ENDOFCHAIN), "used");
+    fn fat_sectors_beyond_the_file_are_ignored() {
+        for fill in [FREESECT, ENDOFCHAIN] {
+            let bytes = with_extra_fat_sector(fill);
+            let data = read_all(&bytes, "Workbook").unwrap();
+            assert_eq!(data.len(), 5000, "{fill:#X}");
+        }
     }
 
     // Spec §9.2: defects of the DIFAT give Corrupt in `open`.
@@ -1861,7 +1847,12 @@ mod reader_tests {
     // Spec §9.2: defects of the directory chain give Corrupt in `open`.
     #[test]
     fn directory_chain_defects_are_corrupt() {
-        let cases: [Case; 4] = [
+        let cases: [Case; 5] = [
+            // #274: the FAT has entry 12, for a sector the file does not have.
+            ("beyond the file, in the FAT", |b| {
+                put_u32(b, 512 + 4, 12);
+                put_u32(b, 512 + 4 * 12, ENDOFCHAIN);
+            }),
             ("outside the file", |b| put_u32(b, 0x30, 500)),
             ("empty", |b| put_u32(b, 0x30, ENDOFCHAIN)),
             ("loop", |b| put_u32(b, 512 + 4, 1)),
@@ -2097,7 +2088,12 @@ mod reader_tests {
     // `simple`, Workbook is in sectors 2 to 11 and the FAT is sector 0.
     #[test]
     fn chain_defects_are_corrupt() {
-        let cases: [Case; 9] = [
+        let cases: [Case; 10] = [
+            // #274: the FAT has entry 12, for a sector the file does not have.
+            ("next beyond the file, in the FAT", |b| {
+                put_u32(b, 512 + 4 * 5, 12);
+                put_u32(b, 512 + 4 * 12, 6);
+            }),
             ("start outside", |b| put_u32(b, entry_at(1, 0x74), 500)),
             ("start free", |b| put_u32(b, entry_at(1, 0x74), FREESECT)),
             ("start end of chain", |b| {
@@ -2277,17 +2273,25 @@ mod reader_tests {
 
     /// Corpus files that the `cfb` crate rejects and the reader opens, by
     /// user decision (spec §9.2).
-    const OPENED_ONLY_BY_US: [&str; 2] = [
+    const OPENED_ONLY_BY_US: [&str; 7] = [
         // Byte Order 0xFEFF is ignored.
         "pr.4687.excel.badendian.xls",
         // The names of the tree are out of order, but the visit is complete.
         "agile-encrypted-excel.xlsx",
+        // The broken DIFAT entry comes after the declared FAT sectors.
+        "clusterfuzz-testcase-minimized-POIHSSFFuzzer-4734163573080064.xls",
+        // The name of `Workbook` has an odd length: it matches no name.
+        "clusterfuzz-testcase-minimized-POIHSSFFuzzer-5786329142919168.xls",
+        // The broken directory entries are outside the tree of the root.
+        "clusterfuzz-testcase-minimized-POIHSSFFuzzer-5889658057523200.xls",
+        "clusterfuzz-testcase-minimized-POIHSSFFuzzer-6483562584932352.xls",
+        "clusterfuzz-testcase-minimized-POIHSSFFuzzer-6537773940867072.xls",
     ];
 
     // Spec §9.2: on the corpus, every Compound File that the `cfb` crate
     // opens is opened with the same streams of interest, and the others
-    // stay Corrupt, #274 included. Runs only when `cargo xtask corpus
-    // fetch` has filled `corpus/files/`.
+    // stay Corrupt. Runs only when `cargo xtask corpus fetch` has filled
+    // `corpus/files/`.
     #[test]
     fn the_corpus_opens_as_with_the_cfb_crate() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/files");
@@ -2363,7 +2367,8 @@ mod reader_tests {
             .iter()
             .find(|path| path.ends_with("encryptSHA512.xlsx"))
             .unwrap();
-        let error = find(&std::fs::read(sha512).unwrap(), "EncryptionInfo").unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::Corrupt, "#274: {error}");
+        // #274: its FAT uses sectors beyond the end of the file.
+        let info = find(&std::fs::read(sha512).unwrap(), "EncryptionInfo").unwrap();
+        assert!(info.is_some());
     }
 }

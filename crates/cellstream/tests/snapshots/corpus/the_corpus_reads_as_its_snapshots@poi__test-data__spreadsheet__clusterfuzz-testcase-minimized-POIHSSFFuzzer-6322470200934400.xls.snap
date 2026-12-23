@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6322470200934400.xls
 ---
-error Corrupt: the Compound File is broken: the FAT uses sectors beyond the end of the file
+error Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file

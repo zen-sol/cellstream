@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/calamine/tests/OOM_alloc3.xls
 ---
-error Corrupt: the Compound File is broken: the FAT uses sectors beyond the end of the file
+error Corrupt: the Compound File is broken: the directory chain leaves the file or loops

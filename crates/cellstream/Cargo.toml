@@ -24,7 +24,7 @@ workspace = true
 
 [dev-dependencies]
 # The oracle of the Compound File tests (spec §4.6, §12).
-cfb = "0.16"
+cfb = "0.17"
 criterion = { version = "0.8", default-features = false }
 insta = { version = "1", features = ["glob"] }
 proptest = "1"
