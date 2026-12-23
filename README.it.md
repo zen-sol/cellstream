@@ -130,7 +130,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#354](https://github.com/zen-sol/cellstream/issues/354): le funzioni `ORG.OPENOFFICE.*` e `ORG.LIBREOFFICE.*` restano come sono scritte, e danno `InvalidValue` scritte in xls.
 - [#355](https://github.com/zen-sol/cellstream/issues/355): una costante Error Value salvata da Excel (`of:=#N/A`) si rilegge come Formula.
 - [#387](https://github.com/zen-sol/cellstream/issues/387): le Formule `msoxl:`, scritte da Excel 2007 SP2, danno `formula()` None.
-- [#531](https://github.com/zen-sol/cellstream/issues/531): una colonna nascosta si scrive con larghezza `0cm`, che lo schema di ODF non ammette (Excel fa lo stesso).
 - [#800](https://github.com/zen-sol/cellstream/issues/800): gli Error Value scritti da un LibreOffice localizzato (`#NOME?`) si leggono `Other`.
 
 ### Tutti i formati
@@ -154,6 +153,7 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#352](https://github.com/zen-sol/cellstream/issues/352): in ods, i bordi hair e dash-dot, e gli allineamenti giustificati o distribuiti, si approssimano (`InvalidValue` con `Strict`).
 - [#356](https://github.com/zen-sol/cellstream/issues/356): in ods, i nomi di Sheet oltre 31 caratteri si scrivono, anche se Excel ne accetta al massimo 31.
 - [#457](https://github.com/zen-sol/cellstream/issues/457): in ods, il testo di un `<text:list>` in una cella si scarta.
+- In ods, Excel apre come `#N/A` una Date o un DateTime prima del 1899-12-31, e mostra il 1899-12-31 come `00/01/1900`, anche se LibreOffice li legge: Excel non ha date prima del 1900.
 - [#601](https://github.com/zen-sol/cellstream/issues/601): i nomi degli Sheet si confrontano con la minuscola di ogni carattere, come in Excel salvo lettere rare: due nomi che differiscono solo per la maiuscola di una lettera cherokee, georgiana o fonetica collidono, anche se Excel li accetta entrambi; `Ε` e `ϵ`, e `Ι` e la iota U+1FBE, si accettano insieme, anche se per Excel sono lo stesso nome.
 - [#607](https://github.com/zen-sol/cellstream/issues/607): in xlsx e ods, una parte col nome UTF-8 solo nell'extra field Info-ZIP Unicode Path non si trova.
 
