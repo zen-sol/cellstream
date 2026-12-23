@@ -60,7 +60,7 @@ Il dump mette accanto, Cell per Cell, l'`<f>` di Excel, il `table:formula` di ce
 
 ## Le prove `ods-probes` ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.2a)
 
-In `written/`, `ods-probes.xlsx` e `ods-probes.ods` sono l'ods scritto a mano da `scripts/ods_probes.py`, lo stesso che Excel apre per la sua fixture `ods-probes`, aperto e salvato da LibreOffice 26.8.3.1 il 2026-12-23, col profilo di `cargo xtask libreoffice fixtures`. I fatti, accanto a quelli di Excel, sono nel [README di Excel](../excel/README.md). Dalla radice del repo, in Git Bash:
+In `written/`, `ods-probes.xlsx` e `ods-probes.ods` sono l'ods scritto a mano da `scripts/ods_probes.py`, lo stesso che Excel apre per la sua fixture `ods-probes`, aperto e salvato da LibreOffice 26.8.3.1 il 2026-12-23, col profilo di `cargo xtask libreoffice fixtures`. I fatti, accanto a quelli di Excel, sono nel [README di Excel](../excel/README.md). Il test `ods_probes_as_excel_and_libreoffice_read_them` (`tests/ods_oracle.rs`) fissa, etichetta per etichetta, ciò che cellstream legge dai due file salvati qui e dall'xlsx di Excel. L'ods è stato salvato con l'interfaccia in italiano: gli Error Value localizzati si leggono `Other` ([#800](https://github.com/zen-sol/cellstream/issues/800)). Dalla radice del repo, in Git Bash:
 
 ```sh
 python -I scripts/ods_probes.py target/ods-probes.ods

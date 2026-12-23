@@ -259,6 +259,80 @@ fn ods_read_as_their_xlsx() {
     });
 }
 
+/// One line for each label of the `ods-probes` file at `path` (column A),
+/// with what its Cell (column B) reads as: Value, Number Format, left
+/// border and Formula. A hidden column of the Sheet `columns` reads with
+/// width 0.
+fn probes(path: &Path) -> String {
+    let facts = facts(path);
+    let value = |attribute, place| {
+        facts
+            .get(&(attribute, place, String::new()))
+            .map(String::as_str)
+    };
+    let mut text = String::new();
+    for (&(attribute, _, _), sheet) in &facts {
+        if attribute == "sheet" {
+            let _ = writeln!(text, "[{sheet}]");
+        }
+    }
+    for (&(attribute, place, _), label) in &facts {
+        let Place::Cell(sheet, row, column) = place else {
+            continue;
+        };
+        if attribute != "value" {
+            continue;
+        }
+        // The Sheet `columns` has its labels across row 1.
+        let columns = value("sheet", Place::Sheet(sheet)).is_some_and(|s| s.contains("columns"));
+        if columns {
+            let width = value("width", Place::Column(sheet, column)).unwrap_or("default");
+            let _ = writeln!(text, "{sheet}!{}: {label} width {width}", letters(column));
+        } else if column == 0 {
+            let cell = Place::Cell(sheet, row, 1);
+            let _ = write!(
+                text,
+                "{sheet}!{label}: {}",
+                value("value", cell).unwrap_or("-")
+            );
+            for attribute in ["number_format", "borders.left", "formula"] {
+                if let Some(fact) = value(attribute, cell) {
+                    let _ = write!(text, " | {attribute} {fact}");
+                }
+            }
+            text.push('\n');
+        }
+    }
+    assert_eq!(value("error", Place::Workbook), None);
+    text
+}
+
+/// What Excel and `LibreOffice` read in the ods written by hand by
+/// `scripts/ods_probes.py`, each from the file it saved; the facts are in
+/// the `README.md` of the two folders of fixtures.
+#[test]
+fn ods_probes_as_excel_and_libreoffice_read_them() {
+    let mut settings = insta::Settings::clone_current();
+    settings.set_snapshot_path("snapshots/ods_oracle");
+    settings.set_prepend_module_to_snapshot(false);
+    settings.set_omit_expression(true);
+    settings.bind(|| {
+        for (name, file) in [
+            ("probes_excel", "excel/ods-probes.xlsx"),
+            ("probes_libreoffice", "libreoffice/written/ods-probes.xlsx"),
+            (
+                "probes_libreoffice_ods",
+                "libreoffice/written/ods-probes.ods",
+            ),
+        ] {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/files")
+                .join(file);
+            insta::assert_snapshot!(name, probes(&path));
+        }
+    });
+}
+
 /// The profile of `LibreOffice` for the oracle of the Writer: en-US, and
 /// every ods recalculated when it opens (`ODFRecalcMode` 0), so that the
 /// Formulas show the results of `LibreOffice`, not the Cached Results we
