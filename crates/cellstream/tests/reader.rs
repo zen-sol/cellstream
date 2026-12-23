@@ -524,10 +524,10 @@ fn array_cells(name: &str) -> cellstream::Result<Vec<ArrayCell>> {
     Ok(cells)
 }
 
-/// Every Cell of the Sheet `arrays` of the fixture `name`.
-fn all_cells(name: &str) -> cellstream::Result<Vec<ArrayCell>> {
+/// Every Cell of the Sheet `sheet` of the fixture `name`.
+fn all_cells(name: &str, sheet: &str) -> cellstream::Result<Vec<ArrayCell>> {
     let mut reader = open_path(fixture(name), ReadOptions::default())?;
-    reader.select_sheet("arrays")?;
+    reader.select_sheet(sheet)?;
     let mut cells = Vec::new();
     while let Some(row) = reader.next_row()? {
         for (column, cell) in row.cells() {
@@ -548,8 +548,17 @@ fn all_cells(name: &str) -> cellstream::Result<Vec<ArrayCell>> {
 // and in xlsx.
 #[test]
 fn excel_array_formulas_and_data_tables_read_the_same_in_xls_and_xlsx() {
-    let xls = all_cells("array-formulas.xls").unwrap();
-    let xlsx = all_cells("array-formulas.xlsx").unwrap();
+    let xls = all_cells("array-formulas.xls", "arrays").unwrap();
+    let xlsx = all_cells("array-formulas.xlsx", "arrays").unwrap();
+    assert_eq!(xls, xlsx);
+}
+
+// Spec §5.2 (#176): classic and dynamic array Formulas typed in Excel
+// (`array-kinds`) read the same in xls and in xlsx.
+#[test]
+fn excel_classic_and_dynamic_arrays_read_the_same_in_xls_and_xlsx() {
+    let xls = all_cells("array-kinds.xls", "kinds").unwrap();
+    let xlsx = all_cells("array-kinds.xlsx", "kinds").unwrap();
     assert_eq!(xls, xlsx);
 }
 

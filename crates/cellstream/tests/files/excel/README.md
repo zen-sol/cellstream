@@ -71,6 +71,8 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `formula-spaces` | xls | Una prova per riga del foglio `probes`, come `formula-probes`: spazi e a capo in ogni posizione di una Formula (inizio e fine, operatori binari e unari, parentesi, chiamate, argomenti mancanti, `:`, intersezione, unione, matrici costanti, Formule volatili, funzioni nuove, dell'Analysis ToolPak e sconosciute), misti e fino a 600 di fila; nel foglio `special` una formula matrice e una riempita in giù, e il nome `Rate` con gli spazi; il dump è [`formula-spaces-dump.txt`](formula-spaces-dump.txt) | Come Excel scrive e mostra `PtgAttrSpace` ([#99](https://github.com/zen-sol/cellstream/issues/99), [#233](https://github.com/zen-sol/cellstream/issues/233)) |
 | `ods-probes` | xlsx, ods | Un ods scritto a mano da `scripts/ods_probes.py`, una forma per riga (A l'etichetta, B la Cell), aperto da Excel e risalvato: in `probes` date, durate, bordi (solo a sinistra) ed Error Value, in `columns` le colonne nascoste; Excel aggiunge `typed`, con le durate e gli `#N/A` digitati in Excel. LibreOffice apre lo stesso ods: vedi [`written/`](../libreoffice/README.md). Log in `generation-log-ods-probes.json` | Forme che il Writer ods scrive o scriverà ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.2; vedi sotto) |
 | `spill-probes-…` | xlsx | Le prove di [#523](https://github.com/zen-sol/cellstream/issues/523) 8.16, con `make-fixtures.ps1 -Only spill-probes` (Excel 16.0.20625): `typed` costruito in Excel; `written` scritto dallo script con le parti che scrive cellstream e `excel-written` la copia risalvata da Excel; log in `generation-log-spill-probes.json` | `#` come operando di `:`, `,` e dell'intersezione (vedi sotto) |
+| `array-kinds` | xlsx, ods, xls | Foglio `kinds`, A1:A3 = 3, 1, 2: C1 ed E1 formule matrice classiche (una Cell e tre), G1, I1 e K1 dinamiche digitate con `Formula2`; log in `generation-log-array-kinds.json` | Tipo e intervallo delle Formule matrice ([#176](https://github.com/zen-sol/cellstream/issues/176); vedi sotto) |
+| `array-kinds-written` | xlsx | Scritto dallo script con le parti di cellstream più `xl/metadata.xml` preso da `array-kinds.xlsx`: `SORT` in una `<f>` normale e in `t="array"`, con e senza `cm="1"`, con `ref` intero o di una Cell sola | Come Excel apre ogni forma |
 
 ## Fatti ricavati dalle fixture
 
@@ -282,6 +284,22 @@ Generate il 23 novembre 2026 con `-Only array-formulas` ([Fase 4, 4.34](https://
 - **`FormulaArray` via COM è nella lingua di Windows**, a differenza di `Formula`: al primo giro, con un Windows italiano, `IF(…,"big","small")` è stata rifiutata (il separatore è `;`) e `SUM`/`TRANSPOSE` sono diventati `Lbl` di nomi sconosciuti con `#NAME?`. Lo script ora passa en-US con `InvokeMember` (`Set-FormulaArray`), come per `NumberFormat`.
 - **Matrici.** Ogni Cell ha solo `PtgExp` verso quella in alto a sinistra, che lo ha verso sé stessa; dopo il suo record `Formula` viene l'`Array` e poi, per un risultato String, il record `String`. `SUM` di un argomento è `PtgAttrSum`, le aree hanno la classe array (0x65). La matrice dinamica `=SEQUENCE(2,2)` è un `Array` su K13:L14 con `_xlfn.SEQUENCE` tramite `Lbl`. In xlsx sono tutte `t="array"`, anche la dinamica.
 - **Tabelle dati.** La Formula che la tabella calcola (G2, F10, F13) è una Formula normale. Ogni Cell dei risultati ha solo `PtgTbl` con la riga e la colonna della prima; la prima è seguita dal record `Table`, il cui `ref` copre i soli risultati (G3:G6, G10:J10, G14:I16). In xlsx sono `t="dataTable"` senza testo, con `r1`, `r2`, `dt2D` e `dtr`.
+
+### Formule matrice classiche e dinamiche (`array-kinds`, Excel 16.0.20625)
+
+Provato il 2026-12-23 per [#176](https://github.com/zen-sol/cellstream/issues/176), con `make-fixtures.ps1 -Only array-kinds`.
+
+- **xlsx.** Classica e dinamica sono entrambe `<f t="array" ref="…">`; la dinamica ha anche `cm="1"` sulla `<c>`, che porta alla parte `xl/metadata.xml` (`XLDAPR`, `fDynamic="1"`). È dinamica anche la `=SUM(A1:A3*A1:A3)` di una Cell sola digitata con `Formula2`. Le altre Cell dell'intervallo hanno solo il valore.
+- **xls e ods.** Excel salva ogni dinamica come classica, con l'intervallo intero (in ods `table:number-matrix-*-spanned`, anche 1×1).
+- **`array-kinds-written.xlsx`, all'apertura.** Excel ricalcola:
+
+| `<c>` | Excel mostra |
+|---|---|
+| `<f>` normale | `=@SORT(A1:A3)`, un solo valore |
+| `cm="1"`, `t="array" ref="E1"` | `=SORT(A1:A3)` dinamica, si espande in E1:E3 |
+| `cm="1"`, `t="array" ref="G1:G3"` | dinamica, G1:G3 |
+| `t="array" ref="I1:I3"` | classica, I1:I3 |
+| `t="array" ref="K1"` | classica, resta in K1 |
 
 ### Zip64 (Excel 16.0.20625, LibreOffice 26.8.3.1)
 

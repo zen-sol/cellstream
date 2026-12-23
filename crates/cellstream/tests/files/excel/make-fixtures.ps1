@@ -910,6 +910,66 @@ function Build-ArrayFormulas {
     $wb.Close($false)
 }
 
+# --- array-kinds (#176, 10.7a) ---------------------------------------------
+# Classic (CSE) and dynamic array formulas of one Cell and more, typed in Excel
+# and saved in the three formats; and `array-kinds-written.xlsx`, written by the
+# script, for what Excel does with each shape of `<f>` when it opens it. What it
+# shows goes to `arrayKinds` in the log.
+function Get-ArrayReport($ws, [string[]] $addresses) {
+    $report = [ordered]@{}
+    foreach ($a in $addresses) {
+        $c = $ws.Range($a)
+        $range = if ($c.HasSpill) { "spill $($c.SpillingToRange.Address($false, $false))" }
+            elseif ($c.HasArray) { "array $($c.CurrentArray.Address($false, $false))" } else { 'single' }
+        $texts = @(0..2 | ForEach-Object { $c.Offset($_, 0).Text }) -join ','
+        $report[$a] = "Formula2 '$($c.Formula2)', $range, texts $texts"
+    }
+    $report
+}
+
+function Build-ArrayKinds {
+    $result = [ordered]@{}
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'kinds'
+    for ($i = 0; $i -lt 3; $i++) { Set-Value $ws.Cells.Item($i + 1, 1) (@(3, 1, 2)[$i]) }
+    Set-FormulaArray $ws.Range('C1') '=SUM(A1:A3*A1:A3)'        # classic, one Cell
+    Set-FormulaArray $ws.Range('E1:E3') '=A1:A3*2'              # classic, more Cells
+    $ws.Range('G1').Formula2 = '=SORT(A1:A3)'                   # dynamic, spills G1:G3
+    $ws.Range('I1').Formula2 = '=SUM(A1:A3*A1:A3)'              # dynamic, one Cell
+    $ws.Range('K1').Formula2 = '=SEQUENCE(2,2)'                 # dynamic, spills K1:L2
+    $cells = 'C1', 'E1', 'G1', 'I1', 'K1'
+    $xl.CalculateFull()
+    $result['typed'] = Get-ArrayReport $ws $cells
+    Save-All $wb 'array-kinds' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+    foreach ($f in 'array-kinds.ods', 'array-kinds.xls') {
+        $wb = $xl.Workbooks.Open((Join-Path $Out $f))
+        $result[$f] = Get-ArrayReport $wb.Worksheets.Item(1) $cells
+        $wb.Close($false)
+    }
+
+    $sort = '_xlfn._xlws.SORT(A1:A3)'
+    $shapes = [ordered]@{
+        C = "<c r=`"C1`"><f>$sort</f></c>"                                             # not an array
+        E = "<c r=`"E1`" cm=`"1`"><f t=`"array`" ref=`"E1`">$sort</f></c>"             # dynamic, ref of one Cell
+        G = "<c r=`"G1`" cm=`"1`"><f t=`"array`" ref=`"G1:G3`">$sort</f></c>"          # dynamic, whole ref
+        I = "<c r=`"I1`"><f t=`"array`" ref=`"I1:I3`">$sort</f></c>"                   # classic
+        K = "<c r=`"K1`"><f t=`"array`" ref=`"K1`">$sort</f></c>"                      # classic, ref of one Cell
+    }
+    $rows = "<row r=`"1`"><c r=`"A1`"><v>3</v></c>$($shapes.Values -join '')</row>" +
+        '<row r="2"><c r="A2"><v>1</v></c></row><row r="3"><c r="A3"><v>2</v></c></row>'
+    $path = Join-Path $Out 'array-kinds-written.xlsx'
+    if (Test-Path $path) { Remove-Item $path -Force }
+    Write-CellstreamLikeXlsx $path $rows (Get-ZipText (Join-Path $Out 'array-kinds.xlsx') 'xl/metadata.xml')
+    $wb = $xl.Workbooks.Open($path)
+    $result['written'] = Get-ArrayReport $wb.Worksheets.Item(1) 'C1', 'E1', 'G1', 'I1', 'K1'
+    $wb.Close($false)
+    $log['arrayKinds'] = $result
+    foreach ($f in 'array-kinds.xlsx', 'array-kinds.ods') {
+        $personal = @(Find-InOds (Join-Path $Out $f) $env:USERNAME)
+        if ($personal.Count -gt 0) { Write-Warning "array-kinds: '$env:USERNAME' in $f ($($personal -join ', '))" }
+    }
+}
+
 # --- theme-colors (phase 4, 4.22) ------------------------------------------
 # Theme colors with tints, as fill (B..I) and as font (K..R), on the 12
 # XlThemeColor values (rows 2..13), saved in xlsx and ods: the ods holds the
@@ -1629,7 +1689,7 @@ function Get-ZipText([string] $path, [string] $entryName) {
 
 # The parts cellstream writes for a one-sheet workbook (16-let-xlpm.xlsx of
 # the xlsx checklist), with $sheetData as the cells and inline-string labels.
-function Write-CellstreamLikeXlsx([string] $path, [string] $sheetData) {
+function Write-CellstreamLikeXlsx([string] $path, [string] $sheetData, [string] $metadata) {
     $decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     $parts = [ordered]@{
         '[Content_Types].xml' = $decl + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'
@@ -1638,6 +1698,11 @@ function Write-CellstreamLikeXlsx([string] $path, [string] $sheetData) {
         'xl/_rels/workbook.xml.rels' = $decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
         'xl/styles.xml' = $decl + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
         'xl/worksheets/sheet1.xml' = $decl + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + $sheetData + '</sheetData></worksheet>'
+    }
+    if ($metadata) {
+        $parts['[Content_Types].xml'] = $parts['[Content_Types].xml'].Replace('</Types>', '<Override PartName="/xl/metadata.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"/></Types>')
+        $parts['xl/_rels/workbook.xml.rels'] = $parts['xl/_rels/workbook.xml.rels'].Replace('</Relationships>', '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata" Target="metadata.xml"/></Relationships>')
+        $parts['xl/metadata.xml'] = $metadata
     }
     Add-Type -AssemblyName System.IO.Compression
     $utf8 = New-Object Text.UTF8Encoding($false)
@@ -2366,6 +2431,7 @@ $builders = [ordered]@{
     'macro' = ${function:Build-Macro}; 'rich-errors' = ${function:Build-RichErrors}; 'theme-colors' = ${function:Build-ThemeColors}
     'sst-rich-continue' = ${function:Build-SstRichContinue}; 'formula-names' = ${function:Build-FormulaNames}
     'shared-formulas' = ${function:Build-SharedFormulas}; 'array-formulas' = ${function:Build-ArrayFormulas}
+    'array-kinds' = ${function:Build-ArrayKinds}
     'csv-probes' = ${function:Build-CsvProbes}
     'function-names' = ${function:Build-FunctionNames}; 'number-formats' = ${function:Build-NumberFormats}
     'ods-formulas' = ${function:Build-OdsFormulas}; 'ods-reopened' = ${function:Build-OdsReopened}
