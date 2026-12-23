@@ -138,7 +138,7 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 - **Sheet**: `Altro foglio` è `Altro_foglio`, anche nelle Formule che lo citano.
 - **Error Value costanti**: Excel scrive `table:formula="of:=#NULL!"`, quindi si rileggono con la Formula `=#NULL!` ([#355](https://github.com/zen-sol/cellstream/issues/355)); `#SPILL!` e `#CALC!` diventano `#VALUE!`, che ODF ha.
 - **Date**: Excel scrive ogni Date come `office:date-value="2025-01-21T00:00:00"`, che si rilegge Date perché il suo data style non ha l'ora (§9.3, decisione dell'utente in 6.15); i microsecondi (`NOW()`, 1903-05-18 13:37:37,92) non arrivano nell'ods.
-- **Duration negativa**: in `styles` la durata −1234,5 giorni è un `float`, quindi Number.
+- **Duration negativa**: in `styles` la durata −1234,5 giorni è un `float`, che si rilegge Duration come dall'xlsx (§9.3, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.2c).
 - **Number Format**: i data style dicono meno dell'Excel: niente `\` davanti a spazi e trattini, `m/d/yyyy` e `m/d/yyyy h:mm` (ID 14 e 22) sono le date della lingua di Excel (`dd/mm/yyyy`, `dd/mm/yyyy hh:mm`), la valuta `"€"` diventa `[$€]`.
 - **Style**: ogni bordo ha il suo colore (nero dove l'xlsx dice automatico); `hair` e i tratto-punto diventano `Thin`, che ODF non distingue; `centerContinuous` e `distributed` orizzontali diventano `Left`, `justify` e `distributed` verticali spariscono; la protezione è un attributo solo (`style:cell-protect`), quindi una cella con solo `locked` o solo `hidden` nell'xlsx ha entrambi nell'ods.
 - **Colori di tema**: l'ods dà l'RGB che Excel risolve, 1–2 per canale diverso da quello che calcoliamo dall'xlsx in 11 riempimenti e 11 font ([#214](https://github.com/zen-sol/cellstream/issues/214)).
@@ -194,7 +194,7 @@ In ods (`tests/ods_checklist.rs`, [Fase 6, 6.24d](https://github.com/zen-sol/cel
 
 - **Larghezze**: ogni colonna senza larghezza, fino alla fine della griglia, prende la larghezza predefinita di Excel (64 px con Calibri 11).
 - **Testo**: il TAB (`<text:tab/>`) diventa uno spazio.
-- **Duration negativa**: diventa `#VALUE!`, con la Formula `=#VALUE!` ([#433](https://github.com/zen-sol/cellstream/issues/433)).
+- **Duration negativa**: resta com'è, perché dalla [#792](https://github.com/zen-sol/cellstream/issues/792) 10.2c è un `float` in giorni; come `time` diventava `#VALUE!` ([#433](https://github.com/zen-sol/cellstream/issues/433)).
 - **Style**:
   - un bordo senza colore diventa nero;
   - un font da 10,3 punti diventa da 10 (in xlsx Excel lo tiene);
@@ -703,7 +703,7 @@ Si committano le copie `excel-` dei file che Excel apre senza riparazione, insie
 **Esito** (2026-11-30, Excel per Microsoft 365, build 16.0.20625, `generation-log-ods-checklist.json`):
 - Excel apre tutti e sei i file senza rifiuti né rapporti di riparazione, e il titolo della finestra è il nome del file;
 - `01`: le Document Properties si leggono come scritte, con le date nell'ora locale;
-- `02`: tutti i Value come scritti, tranne due casi. Il TAB (`<text:tab/>`) diventa uno spazio, e Excel lo risalva così. La Duration negativa (`-PT01H00M00S`) diventa `#VALUE!`, risalvata come `of:=#VALUE!`. LibreOffice rilegge entrambi i casi come scritti. Decisione dell'utente: per la Duration si resta sulla forma di §9.3 e si sonda ([#433](https://github.com/zen-sol/cellstream/issues/433)). Gli Error Value costanti si mostrano come Formula (`=#N/A`);
+- `02`: tutti i Value come scritti, tranne due casi. Il TAB (`<text:tab/>`) diventa uno spazio, e Excel lo risalva così. La Duration negativa (`-PT01H00M00S`) diventa `#VALUE!`, risalvata come `of:=#VALUE!`. LibreOffice rilegge entrambi i casi come scritti. Dalla [#792](https://github.com/zen-sol/cellstream/issues/792) 10.2c la Duration negativa è un `float` in giorni ([#433](https://github.com/zen-sol/cellstream/issues/433)): la checklist riscritta e risalvata il 2026-12-23 la tiene. Gli Error Value costanti si mostrano come Formula (`=#N/A`);
 - `05`: larghezze in pixel uguali a quelle di `column-widths-calibri11`, 15,5 caratteri mostrati 15,57;
 - `06`: `A1:D1` e `A10:Z2000` unite;
 - `11`: tutti i controlli danno `ok`, all'apertura e dopo `CalculateFull`, compreso `=SUM(TRANSPOSE(data!A1:A3))` (`#VALUE!`). Il foglio *Recalc* mostra 2, cioè Excel ricalcola all'apertura;

@@ -42,9 +42,8 @@ fn black_borders(lines: &mut [String]) {
 // Spec §5–§9.3: the files of the phase 6 checklist, written by cellstream
 // and resaved by Excel desktop, read back alike, but for what Excel changes
 // (README of the fixtures): the Document Properties it stamps and the
-// default widths it adds; a TAB, which it reads as a space; a negative
-// Duration, which it reads as #VALUE! (#433); the black of a border without
-// colour; a font of 10.3 points, which it reads as 10; `bottom`, which it
+// default widths it adds; a TAB, which it reads as a space; the black of a
+// border without colour; a font of 10.3 points, which it reads as 10; `bottom`, which it
 // writes as `automatic`; the serial of a Date with `[h]:mm:ss`, which it
 // writes as a Duration; the spaces in Sheet names, which it writes as `_`,
 // also in the Formulas; `data!B2:A1`, which it turns the right way round; an
@@ -54,12 +53,6 @@ fn black_borders(lines: &mut [String]) {
 fn checklist_files_read_back_from_excel() {
     let values = |lines: &mut [String]| {
         rewrite(lines, "cell 0 5 1 ", "a\\tb", "a b");
-        rewrite(
-            lines,
-            "cell 0 31 1 ",
-            "Duration(Duration { micros: -3600000000 }) None",
-            "Error(Value) Some(\"=#VALUE!\")",
-        );
         black_borders(lines);
     };
     let styles = |lines: &mut [String]| {

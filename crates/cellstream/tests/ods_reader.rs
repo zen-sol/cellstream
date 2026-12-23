@@ -854,6 +854,53 @@ fn dates_at_midnight_with_a_date_format_are_dates() {
     );
 }
 
+// Spec §9.3 (user decisions in #792 10.2c): Excel writes a negative Duration
+// as a `float` in days, so a negative Number with the Number Format of a
+// time is a Duration, elapsed or not, with the style of its column too; a
+// positive one, one with another Number Format or without a Style, and one
+// past the microseconds of an `i64` stay Numbers.
+#[test]
+fn negative_numbers_with_a_time_format_are_durations() {
+    let number = r#"xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0""#;
+    let automatic = format!(
+        r#"<number:time-style {number} style:name="T"><number:hours/><number:text>:</number:text><number:minutes number:style="long"/></number:time-style><number:time-style {number} style:name="E" number:truncate-on-overflow="false"><number:hours/></number:time-style><number:date-style {number} style:name="D"><number:day/></number:date-style><style:style style:name="time" style:family="table-cell" style:data-style-name="T"/><style:style style:name="elapsed" style:family="table-cell" style:data-style-name="E"/><style:style style:name="date" style:family="table-cell" style:data-style-name="D"/>"#
+    );
+    let cell = |style: &str, value: &str| {
+        format!(r#"<table:table-cell{style} office:value-type="float" office:value="{value}"/>"#)
+    };
+    let cells = [
+        cell(r#" table:style-name="time""#, "-0.041666666666666664"),
+        cell(r#" table:style-name="elapsed""#, "-1.5"),
+        cell(r#" table:style-name="elapsed""#, "1.5"),
+        cell(r#" table:style-name="elapsed""#, "0"),
+        cell(r#" table:style-name="elapsed""#, "-200000000"),
+        cell(r#" table:style-name="date""#, "-1.5"),
+        cell("", "-1.5"),
+        cell("", "-1.5"),
+    ]
+    .concat();
+    let tables = format!(
+        r#"<table:table table:name="S"><table:table-column table:number-columns-repeated="7"/><table:table-column table:default-cell-style-name="time"/><table:table-row>{cells}</table:table-row></table:table>"#
+    );
+    let mut reader = reader(&automatic, &tables, 0);
+    let hours = |n: i64| Value::Duration(Duration::from_micros(n * 3_600_000_000));
+    let rows = rows(&mut reader).unwrap();
+    let (_, values) = values(&rows[0]);
+    assert_eq!(
+        values,
+        [
+            (0, hours(-1)),
+            (1, hours(-36)),
+            (2, Value::Number(1.5)),
+            (3, Value::Number(0.0)),
+            (4, Value::Number(-200_000_000.0)),
+            (5, Value::Number(-1.5)),
+            (6, Value::Number(-1.5)),
+            (7, hours(-36)),
+        ]
+    );
+}
+
 // ODF 1.4 Part 3 §19.386 office:time-value; spec §9.3 (Q8): an ISO 8601
 // duration `[-]PnDTnHnMnS` is a Duration, with the fraction of a second cut
 // at the microsecond; years, months and a Duration past the i64 of

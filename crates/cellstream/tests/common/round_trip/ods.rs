@@ -1,7 +1,7 @@
 //! What ods reads back in another form: the borders and the alignments of
 //! Excel alone, and the Number Formats in the canonical form of the
-//! translator, and the dates and Durations with the Number Format of
-//! another type.
+//! translator, and the dates, Durations and negative Numbers with the
+//! Number Format of another type.
 
 use cellstream::{Border, BorderStyle, HAlign, Style, VAlign};
 
@@ -46,7 +46,8 @@ pub(super) fn approximated(style: &mut Style) {
 /// date whose format is not a date and a Duration whose format is not a time
 /// are written as their serial, a Number, but for a date before 1900, which
 /// has none; a `DateTime` at midnight with the format of a date alone reads
-/// back as a Date, as Excel writes every Date.
+/// back as a Date, as Excel writes every Date; a negative Number with the
+/// format of a time reads back as a Duration, as Excel writes a negative one.
 pub(super) fn retyped(value: Owned, kind: Kind) -> Owned {
     let is_date = matches!(kind, Kind::Date | Kind::DateTime);
     match value {
@@ -57,6 +58,7 @@ pub(super) fn retyped(value: Owned, kind: Kind) -> Owned {
             serial::retyped(value, Kind::Number)
         }
         Owned::Duration(_) if kind != Kind::Duration => serial::retyped(value, Kind::Number),
+        Owned::Number(days) if days < 0.0 && kind == Kind::Duration => serial::retyped(value, kind),
         Owned::DateTime(moment) if kind == Kind::Date && micros_of_day(moment) == 0 => {
             Owned::Date(moment.date())
         }

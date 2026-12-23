@@ -130,13 +130,20 @@ pub(crate) fn check(format: Format, workbook: &Workbook) -> Result<(), TestCaseE
     let bytes = write(format, workbook).map_err(|error| fail("write", &error))?;
     let read =
         read(format, bytes).map_err(|error| TestCaseError::fail(format!("read: {error}")))?;
-    same(&normalize_for(format, workbook), &read, !serials(format))
+    same(&normalize_for(format, workbook), &read, &[format])
 }
 
 /// Whether `format` writes the dates and the Durations as serials (§5.1),
-/// which round trip at their precision; ods writes them as text (§9.3).
+/// which round trip at their precision; ods writes them as text (§9.3), but
+/// for the negative Durations ([`is_serial`]).
 fn serials(format: Format) -> bool {
     matches!(format, Format::Xlsx | Format::Xls)
+}
+
+/// Whether `format` writes `value`, a date or a Duration, as a serial.
+fn is_serial(format: Format, value: &Owned) -> bool {
+    let negative = matches!(value, Owned::Duration(duration) if duration.as_micros() < 0);
+    serials(format) || (format == Format::Ods && negative)
 }
 
 /// The cross-format pair of the matrix of spec §12: writes `workbook` in
@@ -153,11 +160,10 @@ pub(crate) fn check_cross(
     let bytes = write(to, &first).map_err(|error| fail("write again", &error))?;
     let second =
         read(to, bytes).map_err(|error| TestCaseError::fail(format!("read again: {error}")))?;
-    let exact = !serials(from) && !serials(to);
     same(
         &normalize_for(to, &normalize_for(from, workbook)),
         &second,
-        exact,
+        &[from, to],
     )
 }
 
@@ -449,9 +455,10 @@ fn without_defaults(format: Format, style: Style) -> Style {
 }
 
 /// Compares what was written, normalized, with what was read: equal, but,
-/// unless `exact`, for the `DateTime` and `Duration` Values, which round
-/// trip at the precision of their serial (§5.1, §12).
-fn same(expected: &Workbook, read: &Workbook, exact: bool) -> Result<(), TestCaseError> {
+/// for the `DateTime` and `Duration` Values that one of `formats`, those the
+/// Workbook went through, writes as serials: they round trip at the
+/// precision of their serial (§5.1, §12).
+fn same(expected: &Workbook, read: &Workbook, formats: &[Format]) -> Result<(), TestCaseError> {
     let names = |workbook: &Workbook| -> Vec<String> {
         workbook
             .sheets
@@ -485,10 +492,11 @@ fn same(expected: &Workbook, read: &Workbook, exact: bool) -> Result<(), TestCas
         for ((at, expected), read) in expected.cells.iter().zip(read.cells.values()) {
             prop_assert_eq!(&expected.style, &read.style, "Cell {:?}", at);
             prop_assert_eq!(&expected.formula, &read.formula, "Cell {:?}", at);
-            let same = if exact {
-                same_bits(&expected.value, &read.value)
-            } else {
+            let serial = formats.iter().any(|&f| is_serial(f, &expected.value));
+            let same = if serial {
                 same_value(&expected.value, &read.value)
+            } else {
+                same_bits(&expected.value, &read.value)
             };
             prop_assert!(
                 same,

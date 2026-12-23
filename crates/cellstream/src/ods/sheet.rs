@@ -10,12 +10,12 @@ use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::WidthRange;
 use crate::row::{FormulaSource, RowBuffer};
-use crate::serial::DateKind;
+use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    CellRange, ColumnWidths, Date, DateTime, Duration, ErrorValue, Location, Result, Style,
-    StyleId, Value,
+    CellRange, ColumnWidths, DateTime, Duration, ErrorValue, Location, Result, Style, StyleId,
+    Value,
 };
 use crate::{iso8601, number_format};
 
@@ -721,10 +721,9 @@ impl<R: Read + Seek> SheetReader<R> {
             at.push(row, pending.run, &cell, pending.style, budget)?;
         }
         // Spec §9.0: a repeated Cell with a Value is expanded.
-        if let Some(date) = midnight_date(value, styles.style(style)) {
-            let date = Value::Date(date);
+        if let Some(value) = retyped(value, styles.style(style)) {
             let content = Content {
-                value: &date,
+                value: &value,
                 ..*content
             };
             return at.push(row, run, &content, style, budget);
@@ -937,16 +936,29 @@ fn cell_value<'a>(state: &'a CellState, text: &'a str) -> Result<Value<'a>> {
     })
 }
 
-/// The Date of `value`, a `DateTime` at midnight, if `style` has the Number
-/// Format of a date without time: Excel writes each Date with `T00:00:00`
-/// (spec §9.3, user decision in 6.15).
-fn midnight_date(value: &Value<'_>, style: Option<&Style>) -> Option<Date> {
-    let Value::DateTime(at) = value else {
-        return None;
+/// The Value that the Number Format of `style` makes of `value`, if another,
+/// as Excel writes them (spec §9.3): a Date for a `DateTime` at midnight with
+/// the format of a date without time, since each Date has `T00:00:00` (user
+/// decision in 6.15); a Duration for a negative Number, in days, with the
+/// format of a time (user decision in #792 10.2c).
+fn retyped(value: &Value<'_>, style: Option<&Style>) -> Option<Value<'static>> {
+    let is_kind = |kind| {
+        let format = style.and_then(|style| style.number_format.as_deref());
+        format.and_then(number_format::date_kind) == Some(kind)
     };
-    let midnight = (at.hour(), at.minute(), at.second(), at.microsecond()) == (0, 0, 0, 0);
-    let format = style?.number_format.as_deref()?;
-    (midnight && number_format::date_kind(format) == Some(DateKind::Date)).then(|| at.date())
+    match *value {
+        Value::DateTime(at)
+            if (at.hour(), at.minute(), at.second(), at.microsecond()) == (0, 0, 0, 0)
+                && is_kind(DateKind::Date) =>
+        {
+            Some(Value::Date(at.date()))
+        }
+        // The Date System does not matter for a Duration (spec §5.1).
+        Value::Number(days) if days < 0.0 && is_kind(DateKind::Duration) => {
+            Some(serial_value(days, DateKind::Duration, DateSystem::Base1900))
+        }
+        _ => None,
+    }
 }
 
 /// The Value of an `office:date-value`: a Date, or a `DateTime` with the

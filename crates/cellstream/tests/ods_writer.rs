@@ -504,7 +504,7 @@ fn carriage_returns_are_line_breaks_and_control_characters_are_invalid() {
 
 // Spec §9.3 (Q12): a Date and a DateTime are a `date`, with the fraction of
 // a second only when it is not zero, and every year from 1 to 9999; a
-// Duration is a `time`, with hours beyond a day.
+// Duration is a `time`, with hours beyond a day, and in days if negative.
 #[test]
 fn dates_and_durations_read_back() {
     let date = |y, m, d| Date::new(y, m, d).unwrap();
@@ -541,7 +541,6 @@ fn dates_and_durations_read_back() {
         r#"office:date-value="2024-03-01T23:59:59.12""#,
         r#"office:date-value="9999-12-31T00:00:00.000001""#,
         r#"office:value-type="time" office:time-value="PT00H00M00S""#,
-        r#"office:time-value="-PT00H01M30S""#,
         r#"office:time-value="PT36H30M05.000007S""#,
     ] {
         assert!(xml.contains(text), "{text} in {xml}");
@@ -1138,6 +1137,53 @@ fn dates_and_bools_get_default_data_styles() {
             ]
         )]
     );
+}
+
+// Spec §9.3 (#433, #792 10.2c): Excel reads a negative `time` as an error,
+// so a negative Duration is a `float` in days with the data style of its
+// Number Format, the default one without it, and reads back as a Duration.
+// The days are those Excel writes in `excel/ods-probes.ods`.
+#[test]
+fn a_negative_duration_is_its_days() {
+    let minus_hour = Duration::from_micros(-3_600_000_000);
+    let mut writer = writer();
+    let styles = [
+        bold(),
+        formatted("h:mm:ss"),
+        formatted("[h]:mm:ss"),
+        formatted("[mm]:ss"),
+        // Its data style is that of the last section, a number.
+        formatted("[h]:mm;0.00"),
+    ];
+    let styles = styles.map(|style| writer.add_style(style).unwrap());
+    writer.start_sheet("S", &[]).unwrap();
+    let mut expected = vec![row(0, [(0, Value::Duration(minus_hour))])];
+    writer
+        .add_row(0, [(0, CellInput::new(minus_hour))], None)
+        .unwrap();
+    for (id, at) in styles.into_iter().zip(0..) {
+        // With the Style of the Cell, then with that of the row, as the
+        // Cached Result of a Formula.
+        let own = CellInput::new(minus_hour).with_style(id);
+        writer.add_row(2 * at + 1, [(0, own)], None).unwrap();
+        let result = CellInput::new(minus_hour).with_formula("=A1");
+        writer.add_row(2 * at + 2, [(0, result)], Some(id)).unwrap();
+        expected.push(row(2 * at + 1, [(0, Value::Duration(minus_hour))]));
+        expected.push(row(2 * at + 2, [(0, Value::Duration(minus_hour))]));
+    }
+    let file = writer.finish().unwrap();
+    let xml = tables(&file);
+    let days = r#"office:value-type="float" office:value="-0.041666666666666664""#;
+    assert_eq!(xml.matches(days).count(), 11, "{xml}");
+    assert!(!xml.contains("office:time-value"), "{xml}");
+    let formats: Vec<_> = read_styles(file.clone())
+        .into_iter()
+        .map(|(_, _, style)| style.number_format.unwrap())
+        .collect();
+    assert_eq!(formats[0], "[h]:mm:ss");
+    assert_eq!(formats[1], "[h]:mm:ss");
+    assert_eq!(formats[3], "h:mm:ss");
+    assert_eq!(read_rows(file), expected);
 }
 
 // Spec §9.3 (#435, #792 10.2b): Excel ignores the Number Format of a `date`

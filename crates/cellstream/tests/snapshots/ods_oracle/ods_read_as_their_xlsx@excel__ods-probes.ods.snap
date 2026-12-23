@@ -145,21 +145,6 @@ input_file: crates/cellstream/tests/files/excel/ods-probes.ods
 2!B11 Some("h:mm:ss") → Some("hh:mm:ss")
 2!B17 Some("h:mm:ss") → Some("hh:mm:ss")
 2!B23 Some("h:mm:ss") → Some("hh:mm:ss")
-[value]
-0!B136 Duration(Duration { micros: -3600000000 }) → Number(-0.041666666666666664)
-0!B138 Duration(Duration { micros: -3600000000 }) → Number(-0.041666666666666664)
-0!B150 Duration(Duration { micros: -129600000000 }) → Number(-1.5)
-0!B152 Duration(Duration { micros: -129600000000 }) → Number(-1.5)
-2!B13 Duration(Duration { micros: -3600000000 }) → Number(-0.041666666666666664)
-2!B14 Duration(Duration { micros: -3600000000 }) → Number(-0.041666666666666664)
-2!B15 Duration(Duration { micros: -3600000000 }) → Number(-0.041666666666666664)
-2!B16 Duration(Duration { micros: -3600000000 }) → Number(-0.041666666666666664)
-2!B17 Duration(Duration { micros: -3600000000 }) → Number(-0.041666666666666664)
-2!B19 Duration(Duration { micros: -129600000000 }) → Number(-1.5)
-2!B20 Duration(Duration { micros: -129600000000 }) → Number(-1.5)
-2!B21 Duration(Duration { micros: -129600000000 }) → Number(-1.5)
-2!B22 Duration(Duration { micros: -129600000000 }) → Number(-1.5)
-2!B23 Duration(Duration { micros: -129600000000 }) → Number(-1.5)
 [width]
 0!IW:XFD - → 64
 1!IW:XFD - → 64
