@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.2] - unreleased
+
+### Bug Fixes
+
+- *(xlsx)* A Workbook with LET or LAMBDA opens in current Excel (#790) (#792 10.1c)
+- *(ods)* A boolean in a constant array is TRUE, not the call TRUE() (#615) (#792 10.1a)
+- *(formula)* The intersection binds tighter than the union, as in Excel (#366) (#792 10.1b)
+- *(ods)* A quoted name that is no name of Excel gives no Formula (#768) (#792 10.1d)
+- *(xls)* A function with more or fewer arguments than it takes gives no Formula (#659) (#792 10.1f)
+
+### Features
+
+- *(formula)* An immediate call such as LAMBDA(x,x+1)(1) reads and writes in xlsx (#203) (#792 10.1e)
+- *(formula)* An immediate call of what a name gives, such as f(1)(2), reads and writes in xlsx (#793) (#792 10.1h)
+
 ## [0.1.1] - 2026-12-22
 
 ### Bug Fixes

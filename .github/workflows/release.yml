@@ -35,22 +35,22 @@ jobs:
       - name: Version and CHANGELOG.md
         id: version
         run: |
-          if git describe --tags --match 'v[0-9]*' --abbrev=0 >/dev/null 2>&1; then
-            tag=$(git cliff --bumped-version)
-            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-              echo "::error::$tag exists: no feat, fix or breaking change since it"
-              exit 1
-            fi
-            git cliff --unreleased --tag "$tag" --prepend CHANGELOG.md
-          else
-            # The first release: its entry is written by hand, dated here.
-            version=$(sed -n 's/^## \[\([0-9.]*\)\] - unreleased$/\1/p' CHANGELOG.md)
-            if [ -z "$version" ]; then
-              echo "::error::no '## [X.Y.Z] - unreleased' entry in CHANGELOG.md"
-              exit 1
-            fi
+          # An entry written by hand, "## [X.Y.Z] - unreleased", decides the
+          # version and the text, and is dated here; without it, git-cliff.
+          version=$(sed -n 's/^## \[\([0-9.]*\)\] - unreleased$/\1/p' CHANGELOG.md)
+          if [ -n "$version" ]; then
             tag="v$version"
+          else
+            tag=$(git cliff --bumped-version)
+          fi
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::error::$tag exists: no feat, fix or breaking change since it, or an old entry in CHANGELOG.md"
+            exit 1
+          fi
+          if [ -n "$version" ]; then
             sed -i "s/^## \[$version\] - unreleased$/## [$version] - $(date -u +%F)/" CHANGELOG.md
+          else
+            git cliff --unreleased --tag "$tag" --prepend CHANGELOG.md
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Cargo.toml and Cargo.lock
