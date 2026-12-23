@@ -5,8 +5,9 @@
 Without a free runner GitHub cancels a job that has run no step, and says
 "The job was not acquired by Runner of type hosted". This waits for the end
 of the run, runs those jobs again and waits for them, up to ROUNDS times. A
-job that is red for another reason stays as it is. Exits 1 when a job still
-has no runner after the last round. Used by .github/workflows/rerun.yml.
+job that is red for another reason stays as it is. Exits 1 when a job is red
+at the end, or still has no runner after the last round: then
+.github/workflows/rerun.yml, which uses this, opens an issue.
 """
 
 import json
@@ -21,18 +22,29 @@ REPO = "repos/{owner}/{repo}"
 
 
 def gh(*args):
-    return subprocess.run(
-        ["gh", *args], stdout=subprocess.PIPE, text=True, encoding="utf8", check=True
-    ).stdout
+    # GitHub answers 502 now and then, and `wait` asks for hours. Only a read
+    # is asked again.
+    for left in range(4 if args[0] == "api" else 0, -1, -1):
+        done = subprocess.run(["gh", *args], stdout=subprocess.PIPE, text=True, encoding="utf8")
+        if done.returncode == 0:
+            return done.stdout
+        if left:
+            time.sleep(30)
+    done.check_returncode()
 
 
-def unstarted(job, messages):
+def unstarted(job, messages, known=()):
     """Whether `job` ended without a runner, from the `messages` of its
-    annotations: a job cancelled by hand in the queue has no step either."""
+    annotations: a job cancelled by hand in the queue has no step either.
+    `known` are the names seen without a runner in the attempts before: the
+    rerun of another job copies this one, without its annotations."""
     return (
         job["conclusion"] == "cancelled"
         and not job["steps"]
-        and any("not acquired by Runner" in message for message in messages)
+        and (
+            job["name"] in known
+            or any("not acquired by Runner" in message for message in messages)
+        )
     )
 
 
@@ -45,7 +57,7 @@ def commands(run, waiting, others):
     return ["run", "rerun", run, "--failed"]
 
 
-def failed_jobs(run):
+def failed_jobs(run, known):
     """The jobs of the last attempt without a runner, and the other red ones."""
     jobs = [
         json.loads(line)
@@ -61,7 +73,7 @@ def failed_jobs(run):
         messages = gh(
             "api", f"{REPO}/check-runs/{job['id']}/annotations", "--jq", ".[].message"
         ).splitlines()
-        (waiting if unstarted(job, messages) else others).append(job)
+        (waiting if unstarted(job, messages, known) else others).append(job)
     return waiting, others
 
 
@@ -74,13 +86,15 @@ def main(args):
     if len(args) != 1:
         sys.exit(__doc__)
     run = args[0]
+    known = set()
     for left in range(ROUNDS, -1, -1):
         wait(run)
-        waiting, others = failed_jobs(run)
+        waiting, others = failed_jobs(run, known)
+        known.update(job["name"] for job in waiting)
         print(f"no runner: {[job['name'] for job in waiting]}", flush=True)
         print(f"red, left as they are: {[job['name'] for job in others]}", flush=True)
         if not waiting:
-            return
+            sys.exit(1 if others else 0)
         if left:
             gh(*commands(run, waiting, others))
             # The run takes a moment to leave the state `completed`.
