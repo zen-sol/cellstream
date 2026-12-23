@@ -19,12 +19,12 @@ mod xls;
 #[path = "round_trip/xlsx.rs"]
 mod xlsx;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Cursor;
 
 use cellstream::{
-    CellInput, CellRange, CsvOptions, Date, DateTime, DocumentProperties, Duration, ErrorValue,
-    Format, HAlign, ReadOptions, Reader, Style, VAlign, Value, WriteOptions, Writer,
+    ArrayKind, CellInput, CellRange, CsvOptions, Date, DateTime, DocumentProperties, Duration,
+    ErrorValue, Format, HAlign, ReadOptions, Reader, Style, VAlign, Value, WriteOptions, Writer,
 };
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -91,6 +91,8 @@ pub(crate) struct Cell {
 pub(crate) struct Formula {
     pub(crate) text: String,
     pub(crate) canonical: String,
+    /// The kind and the range of an array Formula; read, the range is there.
+    pub(crate) array: Option<(ArrayKind, Option<CellRange>)>,
 }
 
 /// A Sheet: its name, its Cells by row and column, its column widths in
@@ -185,6 +187,10 @@ fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
             let mut input = CellInput::new(cell.value.as_value());
             if let Some(formula) = &cell.formula {
                 input = input.with_formula(&formula.text);
+                if let Some((kind, range)) = formula.array {
+                    input = input.with_array_kind(kind);
+                    input.array_range = range;
+                }
             }
             if let Some(style) = &cell.style {
                 input = input.with_style(writer.add_style(style.clone())?);
@@ -233,6 +239,7 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
                     Some(Formula {
                         text: text.to_string(),
                         canonical: text.into_owned(),
+                        array: cell.array_kind().map(|kind| (kind, cell.array_range())),
                     })
                 } else {
                     None
@@ -273,12 +280,31 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
         .sheets
         .iter()
         .map(|sheet| {
-            let cells = sheet
-                .cells
+            // §9.2: xls writes a `Formula` record in every Cell of an array,
+            // without result nor Style in those the user does not write.
+            let in_arrays = if format == Format::Xls {
+                array_cells(sheet)
+            } else {
+                BTreeSet::new()
+            };
+            let mut written = sheet.cells.clone();
+            for &at in &in_arrays {
+                written.entry(at).or_insert_with(|| Cell {
+                    value: Owned::Empty,
+                    style: Some(Style::default()),
+                    formula: None,
+                });
+            }
+            let cells = written
                 .iter()
                 .map(|(&at, cell)| {
                     let row_style = sheet.row_styles.get(&at.0);
-                    (at, normalized(format, palette.as_ref(), cell, row_style))
+                    let mut cell = normalized(format, palette.as_ref(), at, cell, row_style);
+                    // §9.2: there an Empty result is the empty string.
+                    if cell.value == Owned::Empty && in_arrays.contains(&at) {
+                        cell.value = Owned::String(String::new());
+                    }
+                    (at, cell)
                 })
                 // §9.0, §9.1: an Empty Cell whose Style holds only the
                 // defaults is not written, or not present when read.
@@ -314,6 +340,23 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
     Workbook { sheets, properties }
 }
 
+/// The Cells in the ranges of the array Formulas of `sheet`.
+fn array_cells(sheet: &Sheet) -> BTreeSet<(u32, u16)> {
+    sheet
+        .cells
+        .values()
+        .filter_map(|cell| cell.formula.as_ref()?.array?.1)
+        .flat_map(positions)
+        .collect()
+}
+
+/// The Cells of `range`, row by row.
+fn positions(range: CellRange) -> impl Iterator<Item = (u32, u16)> {
+    (range.first_row()..=range.last_row()).flat_map(move |row| {
+        (range.first_column()..=range.last_column()).map(move |column| (row, column))
+    })
+}
+
 /// The pixels of a width of `chars` characters (§5.4).
 #[expect(
     clippy::cast_possible_truncation,
@@ -341,6 +384,7 @@ fn characters(pixels: u16) -> f64 {
 fn normalized(
     format: Format,
     palette: Option<&xls::Palette>,
+    (row, column): (u32, u16),
     cell: &Cell,
     row_style: Option<&Style>,
 ) -> Cell {
@@ -412,6 +456,18 @@ fn normalized(
     let formula = formula.as_ref().map(|formula| Formula {
         text: formula.canonical.clone(),
         canonical: formula.canonical.clone(),
+        // §5.2: without a range the array is the Cell alone; only xlsx has
+        // the dynamic ones.
+        array: formula.array.map(|(kind, range)| {
+            let kind = match format {
+                Format::Xlsx => kind,
+                _ => ArrayKind::Classic,
+            };
+            (
+                kind,
+                range.or_else(|| CellRange::new(row, column, row, column)),
+            )
+        }),
     });
     Cell {
         value,
