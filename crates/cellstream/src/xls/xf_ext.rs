@@ -10,6 +10,7 @@ use super::records::Records;
 use super::stylesheet::{ENTRY_ESTIMATE, XF_SIZE};
 use crate::le::{u16_at, u32_at};
 use crate::memory::{Charge, MemoryBudget};
+use crate::xlsx::ThemeColors;
 use crate::{Color, Result};
 
 /// The data of `XFCRC`: `FrtHeader`, `reserved`, `cxfs`, `crc`.
@@ -24,8 +25,6 @@ const RG_EXT_AT: usize = 20;
 const EXT_PROP_HEADER: usize = 4;
 /// [MS-XLS] 2.5.155: a `FullColorExt` with its `unused` bytes.
 const FULL_COLOR_SIZE: usize = 16;
-/// The colours of a theme, in the order of the xlsx `theme` index.
-const THEME_COLORS: u32 = 12;
 
 /// Where the colour of a property comes from ([MS-XLS] 2.5.155 `xclrType`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,7 +33,7 @@ pub(super) enum Source {
     /// An `IcvXF`.
     Indexed(u32),
     Rgb(Color),
-    /// The index of a theme colour, 0 to 11.
+    /// The index of a theme colour in [`ThemeColors`].
     Theme(usize),
 }
 
@@ -186,7 +185,11 @@ fn full_color(data: &[u8]) -> Option<ExtColor> {
             let [r, g, b, _] = value.to_le_bytes();
             Source::Rgb(Color::rgb(r, g, b))
         }
-        3 if value < THEME_COLORS => Source::Theme(usize::try_from(value).ok()?),
+        3 => Source::Theme(
+            usize::try_from(value)
+                .ok()
+                .filter(|&theme| theme < ThemeColors::default().len())?,
+        ),
         _ => return None,
     };
     let tint = i16::from_le_bytes([data[2], data[3]]);

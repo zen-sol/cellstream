@@ -1,12 +1,14 @@
-//! The new Error Values of xlsx, stored as Rich Values ([MS-XLSX] 2.3.6.1.3;
-//! spec §9.1): a Cell `t="e"` with `vm` names a block of `<valueMetadata>`
-//! in the Metadata part, which leads to a `<rv>` of the Rich Value Data
-//! part, whose `_error` structure holds the `errorType`. Loaded at the
-//! first Cell that needs it, kept until the Reader closes.
+//! What the Cells take from the Metadata part of xlsx. The new Error Values,
+//! stored as Rich Values ([MS-XLSX] 2.3.6.1.3; spec §9.1): a Cell `t="e"`
+//! with `vm` names a block of `<valueMetadata>`, which leads to a `<rv>` of
+//! the Rich Value Data part, whose `_error` structure holds the `errorType`.
+//! The dynamic arrays: the `cm` of a Cell names a block of `<cellMetadata>`
+//! ([MS-XLSX] 2.6.176; spec §5.2). Loaded at the first Cell that needs them,
+//! kept until the Reader closes.
 
 use std::io::{BufRead, BufReader, Read, Seek};
 
-use super::package::MAIN_NS;
+use super::package::{DYNAMIC_ARRAY_NS, DYNAMIC_ARRAY_TYPE, MAIN_NS};
 use crate::memory::{Charge, MemoryBudget};
 use crate::xml_reader::{XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::ZipSource;
@@ -14,9 +16,6 @@ use crate::{ErrorKind, ErrorValue, Result};
 
 /// The namespace of the Rich Value parts and of `rvb` ([MS-XLSX] 2.4.77).
 pub(super) const RICH_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata";
-/// The namespace of `dynamicArrayProperties` ([MS-XLSX] 2.6.176).
-const DYNAMIC_ARRAY_NS: &str =
-    "http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray";
 /// The metadata type of the Rich Values in the Metadata part.
 const RICH_VALUE_TYPE: &str = "XLRICHVALUE";
 
@@ -32,7 +31,7 @@ pub(super) struct RichParts {
 /// demand: the Error Values of their `vm` and the dynamic arrays of their
 /// `cm`. The tables stay in the Memory Budget until the Reader closes, like
 /// the Shared Strings Table.
-pub(super) struct RichErrors {
+pub(super) struct CellMetadata {
     parts: RichParts,
     /// By `vm - 1`: the Error Value, or `None` to keep the `<v>` fallback.
     table: Option<Vec<Option<ErrorValue>>>,
@@ -40,8 +39,8 @@ pub(super) struct RichErrors {
     dynamic: Option<Vec<bool>>,
 }
 
-impl RichErrors {
-    /// The Rich Values of `parts`, not loaded yet.
+impl CellMetadata {
+    /// The metadata of `parts`, not loaded yet.
     pub(super) fn new(parts: RichParts) -> Self {
         Self {
             parts,
@@ -338,7 +337,7 @@ const RICH_VALUES: MetadataKind = MetadataKind {
 /// The `cm` of the Cells: 1 for a dynamic array.
 const DYNAMIC_ARRAYS: MetadataKind = MetadataKind {
     blocks: "cellMetadata",
-    name: "XLDAPR",
+    name: DYNAMIC_ARRAY_TYPE,
     property: (DYNAMIC_ARRAY_NS, "dynamicArrayProperties", "fDynamic"),
     value: |flag| xsd_boolean(flag).map(usize::from),
 };

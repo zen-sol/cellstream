@@ -6,6 +6,7 @@ use std::fmt;
 use std::io::{BufReader, Read, Seek};
 use std::marker::PhantomData;
 
+use super::cell_metadata::{CellMetadata, RichParts};
 use super::core::CORE;
 use super::package::{
     CHARTSHEET_REL, CORE_PART, CORE_PROPERTIES_REL, DIALOGSHEET_REL, INTL_MACROSHEET_REL,
@@ -13,7 +14,6 @@ use super::package::{
     PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL, RICH_VALUES_REL,
     SHARED_STRINGS_REL, STRICT, STYLES_REL, THEME_REL, WORKSHEET_REL,
 };
-use super::rich_values::{RichErrors, RichParts};
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
 use super::stylesheet::{read_stylesheet, read_theme};
@@ -76,7 +76,7 @@ pub struct Reader<R> {
     strings: SharedStrings,
     /// The Error Values stored as Rich Values, loaded at the first Cell
     /// that uses them.
-    rich: RichErrors,
+    cell_metadata: CellMetadata,
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
     /// The rows of the selected Sheet.
@@ -188,7 +188,7 @@ impl<R: Read + Seek> Reader<R> {
                     .clone()
                     .unwrap_or_else(std::env::temp_dir),
             ),
-            rich: RichErrors::new(rich_parts),
+            cell_metadata: CellMetadata::new(rich_parts),
             selected: None,
             sheet: None,
             row: RowBuffer::default(),
@@ -226,7 +226,7 @@ impl<R: Read + Seek> Reader<R> {
         };
         let mut strings = Strings {
             table: &mut self.strings,
-            rich: &mut self.rich,
+            cell_metadata: &mut self.cell_metadata,
             zip: &mut self.zip,
         };
         match sheet.next_row(&context, &mut strings, &mut self.row, &mut self.budget) {
@@ -2491,7 +2491,7 @@ mod tests {
         }
     }
 
-    use crate::xlsx::rich_values::RICH_NS;
+    use crate::xlsx::cell_metadata::RICH_NS;
 
     /// The Values of the first row of a Sheet whose `<sheetData>` holds
     /// `data`, with the Metadata, Rich Value Data and Rich Value Structure

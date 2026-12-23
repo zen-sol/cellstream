@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 
+use super::cell_metadata::CellMetadata;
 use super::package::MAIN_NS;
-use super::rich_values::RichErrors;
 use super::shared_strings::SharedStrings;
 use super::xstring::decode_xstring_counted;
 use super::{broken, flag};
@@ -31,11 +31,11 @@ pub(super) struct Context<'a> {
     pub(super) raw_dates: bool,
 }
 
-/// The tables loaded on demand, the Shared Strings Table and the Rich
-/// Value errors, and the archive they are read from.
+/// The tables loaded on demand, the Shared Strings Table and what the Cells
+/// take from the Metadata part, and the archive they are read from.
 pub(super) struct Strings<'a, R> {
     pub(super) table: &'a mut SharedStrings,
-    pub(super) rich: &'a mut RichErrors,
+    pub(super) cell_metadata: &'a mut CellMetadata,
     pub(super) zip: &'a mut ZipSource<R>,
 }
 
@@ -565,11 +565,13 @@ impl<R: Read + Seek> SheetReader<R> {
                         }
                         3 if in_merges && element.is(MAIN_NS, "mergeCell") => {
                             let at = place(&self.sheet, &self.part, None, None);
-                            if let Some(range) = merge_range(&element, &at)? {
-                                self.merges_charge
-                                    .push(&mut self.merges, range, budget)
-                                    .map_err(|error| error.with_location(at))?;
-                            }
+                            push_merge(
+                                &element,
+                                at,
+                                &mut self.merges_charge,
+                                &mut self.merges,
+                                budget,
+                            )?;
                         }
                         _ => {}
                     }
@@ -654,11 +656,13 @@ impl<R: Read + Seek> SheetReader<R> {
                         2 => in_merges = element.is(MAIN_NS, "mergeCells"),
                         3 if in_merges && element.is(MAIN_NS, "mergeCell") => {
                             let at = place(&self.sheet, &self.part, None, None);
-                            if let Some(range) = merge_range(&element, &at)? {
-                                self.merges_charge
-                                    .push(&mut self.merges, range, budget)
-                                    .map_err(|error| error.with_location(at))?;
-                            }
+                            push_merge(
+                                &element,
+                                at,
+                                &mut self.merges_charge,
+                                &mut self.merges,
+                                budget,
+                            )?;
                         }
                         _ => {}
                     }
@@ -816,7 +820,7 @@ fn set_array<R: Read + Seek>(
         return Ok(());
     };
     let dynamic = match state.cell_metadata {
-        Some(cm) => strings.rich.is_dynamic(cm, strings.zip, budget)?,
+        Some(cm) => strings.cell_metadata.is_dynamic(cm, strings.zip, budget)?,
         None => false,
     };
     let kind = if dynamic {
@@ -843,14 +847,17 @@ fn error_value<R: Read + Seek>(
     budget: &mut MemoryBudget,
 ) -> Result<ErrorValue> {
     let rich = match state.value_metadata {
-        Some(vm) => strings.rich.get(vm, strings.zip, budget).map_err(|error| {
-            error.with_location(place(
-                place_of.sheet,
-                place_of.part,
-                Some(place_of.row),
-                Some(state.column),
-            ))
-        })?,
+        Some(vm) => strings
+            .cell_metadata
+            .get(vm, strings.zip, budget)
+            .map_err(|error| {
+                error.with_location(place(
+                    place_of.sheet,
+                    place_of.part,
+                    Some(place_of.row),
+                    Some(state.column),
+                ))
+            })?,
         None => None,
     };
     Ok(rich.unwrap_or_else(|| ErrorValue::from_code(text.trim())))
@@ -937,22 +944,29 @@ fn fault(sheet: &str, part: &str, row: u32, column: Option<u32>, why: &str) -> E
     broken(why).with_location(place(sheet, part, Some(row), column))
 }
 
-/// The merged range of the `<mergeCell>` element `element` ([ECMA-376-1]
-/// §18.3.1.54); none for one Cell, which merges nothing.
+/// Adds to `merges` the merged range of the `<mergeCell>` element `element`
+/// ([ECMA-376-1] §18.3.1.54); one Cell merges nothing.
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Corrupt`] at `at` for a range that cannot be read or past
-/// the grid.
-fn merge_range(element: &Element<'_>, at: &Location) -> Result<Option<CellRange>> {
+/// At `at`: [`ErrorKind::Corrupt`] for a range that cannot be read or past
+/// the grid, [`ErrorKind::MemoryBudgetExceeded`] if it does not fit.
+fn push_merge(
+    element: &Element<'_>,
+    at: Location,
+    charge: &mut Charge,
+    merges: &mut Vec<CellRange>,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
     let reference = element.attribute(None, "ref")?.unwrap_or_default();
     match parse_range(&reference) {
-        Some(Merge::Range(range)) => Ok(Some(range)),
-        Some(Merge::OneCell) => Ok(None),
-        None => Err(
-            broken(&format!("the merged range {reference:?} cannot be read"))
-                .with_location(at.clone()),
-        ),
+        Some(Merge::Range(range)) => charge
+            .push(merges, range, budget)
+            .map_err(|error| error.with_location(at)),
+        Some(Merge::OneCell) => Ok(()),
+        None => {
+            Err(broken(&format!("the merged range {reference:?} cannot be read")).with_location(at))
+        }
     }
 }
 

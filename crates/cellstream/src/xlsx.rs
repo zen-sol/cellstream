@@ -5,10 +5,10 @@
 //! while its rows come; the other parts are written at
 //! [`finish`](Writer::finish), in the order of spec §9.1.
 
+mod cell_metadata;
 mod core;
 pub(crate) mod package;
 mod reader;
-mod rich_values;
 mod shared_strings;
 mod sheet;
 mod sst;
@@ -543,18 +543,21 @@ impl<W: Write> Writer<W> {
         self.cited.add_row(
             (sheet, row),
             cells.iter().map(|(column, _, cell)| match cell {
-                Prepared::Formula(_, sheets, ..) => (*column, sheets.as_slice()),
+                Prepared::Formula(formula) => (*column, formula.sheets.as_slice()),
                 _ => (*column, &[][..]),
             }),
             &mut self.budget,
         )?;
         self.calc_features |= cells
             .iter()
-            .any(|(_, _, cell)| matches!(cell, Prepared::Formula(_, _, true, ..)));
+            .any(|(_, _, cell)| matches!(cell, Prepared::Formula(f) if f.has_parameters));
         self.dynamic_arrays |= cells.iter().any(|(_, _, cell)| {
             matches!(
                 cell,
-                Prepared::Formula(_, _, _, Some((ArrayKind::Dynamic, _)), _)
+                Prepared::Formula(PreparedFormula {
+                    array: Some((ArrayKind::Dynamic, _)),
+                    ..
+                })
             )
         });
         for &(style, format, data) in new_dates {
@@ -609,8 +612,8 @@ impl<W: Write> Writer<W> {
                 Prepared::Bool(b) => write!(self.row, " t=\"b\"><v>{}</v></c>", u8::from(*b)),
                 // The 8 codes of xlsx need no escape.
                 Prepared::Error(code) => write!(self.row, " t=\"e\"><v>{code}</v></c>"),
-                Prepared::Formula(text, _, _, array, result) => {
-                    push_formula(&mut self.row, (*column, r), text, *array, result);
+                Prepared::Formula(formula) => {
+                    push_formula(&mut self.row, (*column, r), formula);
                     Ok(())
                 }
             };
@@ -653,7 +656,8 @@ impl<W: Write> Writer<W> {
         if self.dynamic_arrays {
             self.zip.start_entry(package::METADATA.name)?;
             self.zip.write(package::DECLARATION.as_bytes())?;
-            self.zip.write(package::DYNAMIC_ARRAY_METADATA.as_bytes())?;
+            self.zip
+                .write(package::dynamic_array_metadata().as_bytes())?;
             extra.push(&package::METADATA);
         }
         let sheets = self.sheets.len();
@@ -702,14 +706,15 @@ impl<W: Write> Writer<W> {
 /// dynamic array, the type of the Cached Result, `<f>` and `<v>`
 /// ([ECMA-376-1] §18.3.1.4 c, §18.3.1.40 f, spec §9.1). `at` is the column
 /// and the 1-based row of the Cell.
-fn push_formula(
-    out: &mut String,
-    at: (u16, u64),
-    text: &str,
-    array: Option<(ArrayKind, Option<CellRange>)>,
-    result: &Prepared<'_>,
-) {
-    // The one block of `package::DYNAMIC_ARRAY_METADATA`, counted from 1.
+fn push_formula(out: &mut String, at: (u16, u64), formula: &PreparedFormula<'_>) {
+    let PreparedFormula {
+        text,
+        array,
+        result,
+        ..
+    } = formula;
+    let (array, result) = (*array, result.as_ref());
+    // The one block of `package::dynamic_array_metadata`, counted from 1.
     if matches!(array, Some((ArrayKind::Dynamic, _))) {
         out.push_str(" cm=\"1\"");
     }
@@ -762,17 +767,22 @@ enum Prepared<'a> {
     Bool(bool),
     /// The code of an Error Value.
     Error(&'static str),
-    /// A Formula: the text of `<f>`, the Sheets it cites, whether it calls
-    /// `LET` or `LAMBDA`, the kind and the range of an array Formula, and the
-    /// Cached Result, whose String goes in `<v>` as `t="str"`, never in the
-    /// Shared Strings Table, and may be empty (spec §9.1).
-    Formula(
-        String,
-        Vec<String>,
-        bool,
-        Option<(ArrayKind, Option<CellRange>)>,
-        Box<Prepared<'a>>,
-    ),
+    Formula(PreparedFormula<'a>),
+}
+
+/// A Formula ready to become a `<c>` element.
+struct PreparedFormula<'a> {
+    /// The text of `<f>`.
+    text: String,
+    /// The Sheets it cites.
+    sheets: Vec<String>,
+    /// Whether it calls `LET` or `LAMBDA`.
+    has_parameters: bool,
+    /// The kind and the range of an array Formula.
+    array: Option<(ArrayKind, Option<CellRange>)>,
+    /// The Cached Result, whose String goes in `<v>` as `t="str"`, never in
+    /// the Shared Strings Table, and may be empty (spec §9.1).
+    result: Box<Prepared<'a>>,
 }
 
 impl Prepared<'_> {
@@ -780,11 +790,12 @@ impl Prepared<'_> {
     fn bytes(&self) -> usize {
         match self {
             Prepared::Number(text) => text.capacity(),
-            Prepared::Formula(text, sheets, _, _, result) => text
+            Prepared::Formula(formula) => formula
+                .text
                 .capacity()
-                .saturating_add(strings_bytes(sheets))
+                .saturating_add(strings_bytes(&formula.sheets))
                 .saturating_add(size_of::<Prepared<'_>>())
-                .saturating_add(result.bytes()),
+                .saturating_add(formula.result.bytes()),
             _ => 0,
         }
     }
@@ -804,13 +815,13 @@ fn prepare<'a>(input: &CellInput<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
         ref value => prepare_value(value)?,
     };
     Ok((
-        Prepared::Formula(
-            formula.text,
-            formula.sheets,
-            formula.has_parameters,
-            input.array_kind.map(|kind| (kind, input.array_range)),
-            Box::new(result),
-        ),
+        Prepared::Formula(PreparedFormula {
+            text: formula.text,
+            sheets: formula.sheets,
+            has_parameters: formula.has_parameters,
+            array: input.array_kind.map(|kind| (kind, input.array_range)),
+            result: Box::new(result),
+        }),
         format,
     ))
 }
