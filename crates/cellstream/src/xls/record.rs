@@ -49,6 +49,8 @@ pub(crate) mod kind {
     pub const COUNTRY: u16 = 0x008C;
     pub const HIDE_OBJ: u16 = 0x008D;
     pub const PALETTE: u16 = 0x0092;
+    pub const CONTINUE_FRT12: u16 = 0x087F;
+    pub const THEME: u16 = 0x0896;
     pub const SETUP: u16 = 0x00A1;
     pub const MUL_RK: u16 = 0x00BD;
     pub const MUL_BLANK: u16 = 0x00BE;
