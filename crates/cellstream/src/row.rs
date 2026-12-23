@@ -6,7 +6,8 @@ use std::ops::Range;
 
 use crate::memory::{Charge, MemoryBudget};
 use crate::{
-    Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result, StyleId, Value,
+    ArrayKind, CellRange, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
+    StyleId, Value,
 };
 
 /// A Value kept in the row buffer: text lives in the buffer's string.
@@ -91,9 +92,12 @@ pub(crate) struct RowBuffer {
     text: String,
     /// The Formulas kept as bytes.
     bytes: Vec<u8>,
-    /// The capacity of `text`, `cells` and `bytes` in the budget, which
-    /// goes with the Reader.
-    charges: [Charge; 3],
+    /// The array Formulas, by column: apart from `cells`, since few rows
+    /// have one.
+    arrays: Vec<(u16, ArrayKind, CellRange)>,
+    /// The capacity of `text`, `cells`, `bytes` and `arrays` in the budget,
+    /// which goes with the Reader.
+    charges: [Charge; 4],
 }
 
 impl RowBuffer {
@@ -103,6 +107,7 @@ impl RowBuffer {
         self.cells.clear();
         self.text.clear();
         self.bytes.clear();
+        self.arrays.clear();
     }
 
     /// Moves the row, Cells and all, to `index`: a repeated row of ods
@@ -175,6 +180,30 @@ impl RowBuffer {
         Ok(())
     }
 
+    /// Makes the Formula of the last Cell pushed an array Formula over
+    /// `range` (spec §5.2).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the row outgrows the budget.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the Readers call it from #792 10.7c")
+    )]
+    pub(crate) fn set_array(
+        &mut self,
+        kind: ArrayKind,
+        range: CellRange,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        if let Some(last) = self.cells.last() {
+            let [.., arrays] = &mut self.charges;
+            arrays.reserve(&mut self.arrays, 1, budget)?;
+            self.arrays.push((last.column, kind, range));
+        }
+        Ok(())
+    }
+
     /// Whether the row has no present Cell.
     pub(crate) fn is_empty(&self) -> bool {
         self.cells.is_empty()
@@ -198,6 +227,7 @@ impl RowBuffer {
                 row: self.index,
                 text: &self.text,
                 bytes: &self.bytes,
+                arrays: &self.arrays,
                 formulas,
             },
         }
@@ -226,7 +256,7 @@ impl RowBuffer {
         bytes_len: usize,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let [text, cells, bytes] = &mut self.charges;
+        let [text, cells, bytes, _] = &mut self.charges;
         text.reserve_str(&mut self.text, text_len, budget)?;
         cells.reserve(&mut self.cells, 1, budget)?;
         bytes.reserve(&mut self.bytes, bytes_len, budget)
@@ -263,6 +293,7 @@ struct Source<'a> {
     row: u32,
     text: &'a str,
     bytes: &'a [u8],
+    arrays: &'a [(u16, ArrayKind, CellRange)],
     /// What translates the Formulas kept as bytes.
     formulas: Option<&'a dyn Translate>,
 }
@@ -320,6 +351,7 @@ impl<'a> RowRef<'a> {
                         style: cell.style(),
                         has_formula: cell.has_formula(),
                         formula: cell.formula().map(Cow::into_owned),
+                        array: cell.array(),
                     };
                     (column, owned)
                 })
@@ -387,6 +419,7 @@ impl<'a> CellRef<'a> {
             text,
             bytes,
             formulas,
+            ..
         } = self.source;
         match self.entry.formula.clone()? {
             Raw::Xlsx(range, shift) => crate::xlsx::read_formula(text.get(range)?, shift),
@@ -397,6 +430,27 @@ impl<'a> CellRef<'a> {
             Raw::Opaque => None,
         }
         .map(Cow::Owned)
+    }
+
+    /// The kind of the array Formula of the Cell, even one
+    /// [`formula`](Self::formula) cannot give as text; `None` for any other
+    /// Cell, also the other ones the array fills (spec §5.2).
+    pub fn array_kind(&self) -> Option<ArrayKind> {
+        self.array().map(|(kind, _)| kind)
+    }
+
+    /// The Cells the array Formula of the Cell fills, from this one; `None`
+    /// where [`array_kind`](Self::array_kind) is.
+    pub fn array_range(&self) -> Option<CellRange> {
+        self.array().map(|(_, range)| range)
+    }
+
+    fn array(&self) -> Option<(ArrayKind, CellRange)> {
+        let arrays = self.source.arrays;
+        let i = arrays
+            .binary_search_by_key(&self.entry.column, |&(column, _, _)| column)
+            .ok()?;
+        arrays.get(i).map(|&(_, kind, range)| (kind, range))
     }
 }
 
@@ -463,6 +517,7 @@ pub struct Cell {
     style: StyleId,
     has_formula: bool,
     formula: Option<String>,
+    array: Option<(ArrayKind, CellRange)>,
 }
 
 impl Cell {
@@ -488,6 +543,19 @@ impl Cell {
     /// The Formula in Canonical Formula Syntax, with its `=`.
     pub fn formula(&self) -> Option<&str> {
         self.formula.as_deref()
+    }
+
+    /// The kind of the array Formula of the Cell, even one
+    /// [`formula`](Self::formula) cannot give as text; `None` for any other
+    /// Cell, also the other ones the array fills (spec §5.2).
+    pub fn array_kind(&self) -> Option<ArrayKind> {
+        self.array.map(|(kind, _)| kind)
+    }
+
+    /// The Cells the array Formula of the Cell fills, from this one; `None`
+    /// where [`array_kind`](Self::array_kind) is.
+    pub fn array_range(&self) -> Option<CellRange> {
+        self.array.map(|(_, range)| range)
     }
 }
 
@@ -520,7 +588,7 @@ mod tests {
 
     use super::*;
     use crate::memory::{MemoryBudget, budget};
-    use crate::{Date, ErrorKind, ErrorValue, StyleId, Value};
+    use crate::{ArrayKind, Date, ErrorKind, ErrorValue, StyleId, Value};
 
     fn style(index: u32) -> StyleId {
         StyleId::from_test(index)
@@ -606,6 +674,45 @@ mod tests {
         for column in [1, 4, 6, 8, u16::MAX] {
             assert!(row.get(column).is_none(), "{column}");
         }
+    }
+
+    // Spec §5.2 (#176): the Cell of an array Formula has its kind and its
+    // range, also in the owned row and when its Formula has no text; the
+    // others, and the next row, have none.
+    #[test]
+    fn an_array_formula_has_its_kind_and_its_range() {
+        let mut budget = budget();
+        let mut buffer = RowBuffer::default();
+        let range = "B4:B6".parse().unwrap();
+        buffer.start(3);
+        for column in 0..3 {
+            let formula = (column > 0).then_some(FormulaSource::Opaque);
+            buffer
+                .push(column, Value::Number(1.0), style(0), formula, &mut budget)
+                .unwrap();
+            if column == 1 {
+                buffer
+                    .set_array(ArrayKind::Dynamic, range, &mut budget)
+                    .unwrap();
+            }
+        }
+        let row = buffer.as_row();
+        let owned = row.to_row();
+        for (column, kind, cells) in [
+            (0, None, None),
+            (1, Some(ArrayKind::Dynamic), Some(range)),
+            (2, None, None),
+        ] {
+            let cell = row.get(column).unwrap();
+            assert_eq!((cell.array_kind(), cell.array_range()), (kind, cells));
+            let cell = owned.get(column).unwrap();
+            assert_eq!((cell.array_kind(), cell.array_range()), (kind, cells));
+        }
+        buffer.start(4);
+        buffer
+            .push(1, Value::Number(2.0), style(0), None, &mut budget)
+            .unwrap();
+        assert_eq!(buffer.as_row().get(1).unwrap().array_kind(), None);
     }
 
     // Spec §9.0: a Cell that goes back, or repeats, in the same row is a

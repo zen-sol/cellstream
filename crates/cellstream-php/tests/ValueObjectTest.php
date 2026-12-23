@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\ArrayKind;
 use CellStream\Border;
 use CellStream\BorderStyle;
 use CellStream\Cell;
@@ -26,6 +27,16 @@ final class ValueObjectTest extends TestCase
         self::assertSame([null, null, false, null], [$empty->value, $empty->formula, $empty->hasFormula, $empty->style]);
         self::assertSame([$date, '=A1', true, $style], [$cell->value, $cell->formula, $cell->hasFormula, $cell->style]);
         self::assertSame([1, 2], (new Cell([1, 2]))->value);
+    }
+
+    public function testACellKeepsTheKindAndTheRangeOfAnArrayFormula(): void
+    {
+        // Spec §5.2, §7.3: the Writer checks them when it writes them.
+        $formula = new Cell(1, '=A1');
+        $array = new Cell(1, '=SORT(A1:A3)', arrayKind: ArrayKind::Dynamic, arrayRange: "\xe9");
+
+        self::assertSame([null, null], [$formula->arrayKind, $formula->arrayRange]);
+        self::assertSame([ArrayKind::Dynamic, "\xe9"], [$array->arrayKind, $array->arrayRange]);
     }
 
     public function testAnErrorValueKeepsAnyCodeWithoutValidatingIt(): void

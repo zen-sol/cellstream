@@ -52,7 +52,10 @@ impl CellRef<'_> {
     pub fn style(&self) -> StyleId;
     pub fn has_formula(&self) -> bool;
     pub fn formula(&self) -> Option<Cow<'_, str>>;  // tradotta solo qui
+    pub fn array_kind(&self) -> Option<ArrayKind>;    // Formula matrice (§5.2)
+    pub fn array_range(&self) -> Option<CellRange>;
 }
+#[non_exhaustive] pub enum ArrayKind { Dynamic, Classic }
 
 // ── Streaming Write
 #[non_exhaustive] #[derive(Default)]
@@ -75,7 +78,11 @@ impl<W: Write> Writer<W> {
 pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writer<File>>;
 
 #[non_exhaustive]
-pub struct CellInput<'a> { pub value: Value<'a>, pub formula: Option<&'a str>, pub style: Option<StyleId> }
+pub struct CellInput<'a> { pub value: Value<'a>, pub formula: Option<&'a str>, pub style: Option<StyleId>,
+                           pub array_kind: Option<ArrayKind>, pub array_range: Option<CellRange> }  // e i builder with_*
+
+// =SORT(A1:A3) in E1, che Excel espande su E1:E3; senza il tipo mostrerebbe =@SORT(A1:A3), con un solo valore
+writer.add_row(0, [(4, CellInput::new(1.0).with_formula("=SORT(A1:A3)").with_array_kind(ArrayKind::Dynamic))], None)?;
 ```
 
 Regole di comportamento:

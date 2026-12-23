@@ -32,6 +32,18 @@ _Avoid_: contenuto, dato
 Il testo di calcolo associato facoltativamente a una Cell (per esempio `=SUM(A1:A3)`), sempre in Canonical Formula Syntax. Il Value di una Cell con Formula è il suo Cached Result.
 _Avoid_: espressione, funzione
 
+**Array Formula**:
+Una Formula che lavora su matrici e può dare più di un risultato, uno per Cell del suo Array Range. Sta nella Cell in alto a sinistra; le altre Cell hanno solo il loro Value.
+_Avoid_: formula matriciale, CSE (da solo), array
+
+**Array Kind**:
+Come una Array Formula riempie le Cell: `Dynamic` si espande su quante ne servono (solo in xlsx), `Classic` (inserita con Ctrl+Maiusc+Invio) riempie il suo Array Range e basta. Una Formula senza Array Kind è una Formula normale.
+_Avoid_: array type, tipo di formula
+
+**Array Range**:
+Le Cell che una Array Formula riempie, a partire dalla sua.
+_Avoid_: ref, spill range
+
 **Canonical Formula Syntax**:
 L'unica sintassi in cui cellstream legge e scrive le Formule, qualunque sia il File Format: quella di Excel con `=` iniziale, nomi di funzione in inglese, `,` fra gli argomenti, `.` decimale e riferimenti A1. È la Formula come la mostra Excel nella barra della formula, senza i prefissi e le forme di servizio che il File Format aggiunge (`_xlfn.`, `_xlpm.` di un parametro di `LET` e `LAMBDA` nel suo ambito, `_xlfn.SINGLE` e `_xlfn.ANCHORARRAY`, che si mostrano `@` e `#`).
 _Avoid_: sintassi nativa, sintassi Excel, formula localizzata

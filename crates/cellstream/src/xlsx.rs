@@ -377,7 +377,10 @@ impl<W: Write> Writer<W> {
     /// store, also as a Cached Result; [`ErrorKind::LimitExceeded`] also for a
     /// Formula beyond the limits of Excel (8,192 characters, 64 levels of
     /// nesting, 255 arguments, text constants of 255 characters in an array
-    /// constant).
+    /// constant). For an array Formula, [`ErrorKind::Usage`] for a kind
+    /// without a Formula or a range without a kind,
+    /// [`ErrorKind::InvalidValue`] for a range that starts at another Cell
+    /// and [`ErrorKind::LimitExceeded`] for one outside the grid.
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -426,7 +429,10 @@ impl<W: Write> Writer<W> {
                 )
                 .with_location(at));
             }
-            let (cell, date_format) = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
+            let (cell, date_format) = input
+                .check_array(row, column, GRID)
+                .and_then(|()| prepare(&input))
+                .map_err(|e| e.with_location(at.clone()))?;
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
             let xf = match self.styles.xfs().cell_format(style, date_format) {
                 XfLookup::Found(xf) => xf,

@@ -294,14 +294,8 @@ impl SheetWriter {
         // A closed or poisoned Writer comes before the arguments (§8.5).
         guarded(self.open_writer()?, |writer| {
             let sink = writer.sink()?;
-            let Coerced(Bytes(range)) = range;
-            // Text that is not UTF-8 is not A1 notation either.
-            let range = String::from_utf8_lossy(&range)
-                .parse::<CellRange>()
-                .map_err(|error| match error.kind() {
-                    ErrorKind::Usage => value_error(error.to_string()),
-                    _ => exception::throw(&error),
-                })?;
+            let Coerced(range) = range;
+            let range = a1_range(&range)?;
             each!(sink, sink => sink.merge_cells(range)).or_throw()
         })
     }
@@ -401,12 +395,25 @@ fn input_of(value: &Zval) -> PhpResult<(CellInput<'_>, Option<&Object<Style>>)> 
         return Ok((CellInput::new(value_of(value)?), None));
     };
     let (value, formula, style) = cell.written();
-    let input = CellInput::new(value_of(value)?);
-    let input = match formula {
-        Some(formula) => input.with_formula(utf8(&formula.0, "Cell::$formula")?),
-        None => input,
-    };
+    let mut input = CellInput::new(value_of(value)?);
+    if let Some(formula) = formula {
+        input.formula = Some(utf8(&formula.0, "Cell::$formula")?);
+    }
+    let (kind, range) = cell.written_array();
+    input.array_kind = kind.map(Into::into);
+    input.array_range = range.map(a1_range).transpose()?;
     Ok((input, style))
+}
+
+/// The range `text` in A1 notation, such as `A1:C2` (§7.2).
+fn a1_range(text: &Bytes) -> PhpResult<CellRange> {
+    // Text that is not UTF-8 is not A1 notation either.
+    String::from_utf8_lossy(&text.0)
+        .parse()
+        .map_err(|error: cellstream::Error| match error.kind() {
+            ErrorKind::Usage => value_error(error.to_string()),
+            _ => exception::throw(&error),
+        })
 }
 
 /// The Value of the PHP `value` (§7.1).

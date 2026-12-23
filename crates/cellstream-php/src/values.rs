@@ -13,7 +13,7 @@
     reason = "ext-php-rs calls a setter on the object, and these only throw"
 )]
 
-use cellstream::LineEnding;
+use cellstream::{CellRef, LineEnding};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::{FromZval, IntoZval, StubLiteral};
 use ext_php_rs::flags::{ClassFlags, DataType};
@@ -24,6 +24,7 @@ use std::marker::PhantomData;
 
 use crate::coerce::Coerced;
 use crate::dates::Date;
+use crate::enums::ArrayKind;
 use crate::exception::{self, value_error};
 use crate::style::Style;
 
@@ -46,16 +47,24 @@ pub struct Cell {
     /// `true` with `formula` `None` for a Formula that cannot be translated.
     has_formula: bool,
     style: Option<Object<Style>>,
+    array_kind: Option<ArrayKind>,
+    /// In A1 notation, not checked (Q7).
+    array_range: Option<Bytes>,
 }
 
 impl Cell {
-    /// A Cell read from a Workbook, whose Formula may have no text.
-    pub fn read(value: Zval, formula: Option<String>, has_formula: bool) -> Self {
+    /// The Cell `cell` read from a Workbook, whose Formula may have no text,
+    /// with its Value as the PHP `value`.
+    pub fn read(value: Zval, cell: &CellRef<'_>) -> Self {
         Self {
             value,
-            formula: formula.map(|formula| Bytes(formula.into_bytes())),
-            has_formula,
+            formula: cell.formula().map(|formula| (*formula).into()),
+            has_formula: cell.has_formula(),
             style: None,
+            array_kind: cell.array_kind().map(Into::into),
+            array_range: cell
+                .array_range()
+                .map(|range| range.to_string().as_str().into()),
         }
     }
 
@@ -63,6 +72,15 @@ impl Cell {
     /// text, read and written back, leaves only the value.
     pub fn written(&self) -> (&Zval, Option<&Bytes>, Option<&Object<Style>>) {
         (&self.value, self.formula.as_ref(), self.style.as_ref())
+    }
+
+    /// The kind and the range of the array Formula to write: none for a
+    /// Formula without text, which leaves only the value (§5.2).
+    pub fn written_array(&self) -> (Option<ArrayKind>, Option<&Bytes>) {
+        if self.has_formula && self.formula.is_none() {
+            return (None, None);
+        }
+        (self.array_kind, self.array_range.as_ref())
     }
 
     /// Gives a Cell read its Style.
@@ -78,6 +96,8 @@ impl Cell {
         value: Option<&Zval>,
         formula: Coerced<Option<Bytes>>,
         style: Option<Object<Style>>,
+        arrayKind: Option<ArrayKind>,
+        arrayRange: Coerced<Option<Bytes>>,
     ) -> Self {
         let Coerced(formula) = formula;
         Self {
@@ -85,6 +105,8 @@ impl Cell {
             has_formula: formula.is_some(),
             formula,
             style,
+            array_kind: arrayKind,
+            array_range: arrayRange.0,
         }
     }
 
@@ -127,6 +149,28 @@ impl Cell {
     #[php(setter)]
     fn set_style(&mut self, _: Readonly<Option<Object<Style>>>) {
         exception::readonly::<Self>("style");
+    }
+
+    /// The kind of an array Formula.
+    #[php(getter)]
+    fn get_array_kind(&self) -> Readonly<Option<ArrayKind>> {
+        self.array_kind.into()
+    }
+
+    #[php(setter)]
+    fn set_array_kind(&mut self, _: Readonly<Option<ArrayKind>>) {
+        exception::readonly::<Self>("arrayKind");
+    }
+
+    /// The Cells of an array Formula, in A1 notation.
+    #[php(getter)]
+    fn get_array_range(&self) -> Readonly<Option<Bytes>> {
+        self.array_range.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_array_range(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("arrayRange");
     }
 }
 

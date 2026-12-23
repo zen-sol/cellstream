@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-use crate::{Date, DateTime, Duration, Error, ErrorKind, Result, StyleId};
+use crate::grid::Grid;
+use crate::{CellRange, Date, DateTime, Duration, Error, ErrorKind, Result, StyleId};
 
 /// The most UTF-16 code units in a String of xls and xlsx (spec §9.1,
 /// §9.2) and in a Document Property (spec §5.6).
@@ -285,10 +286,50 @@ impl fmt::Display for ErrorValue {
     }
 }
 
+/// How an array Formula fills its Cells (spec §5.2).
+///
+/// A Formula without a kind works on single values: Excel shows `=SORT(A1:A3)`
+/// as `=@SORT(A1:A3)`, with one result, because a file has to say which
+/// Formulas may give an array.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{ArrayKind, CellInput};
+///
+/// // In xlsx Excel shows =SORT(A1:A3), which fills as many Cells as it needs.
+/// let sorted = CellInput::new(1.0)
+///     .with_formula("=SORT(A1:A3)")
+///     .with_array_kind(ArrayKind::Dynamic);
+/// assert_eq!(sorted.array_kind, Some(ArrayKind::Dynamic));
+/// // {=SUM(A1:A3*B1:B3)}, as entered with Ctrl+Shift+Enter.
+/// let product = CellInput::new(14.0)
+///     .with_formula("=SUM(A1:A3*B1:B3)")
+///     .with_array_kind(ArrayKind::Classic);
+/// assert_eq!(product.array_range, None);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ArrayKind {
+    /// A dynamic array Formula: it spills over as many Cells as its result
+    /// needs. Only xlsx has them.
+    Dynamic,
+    /// A classic array Formula, entered with Ctrl+Shift+Enter: it fills its
+    /// range and no other Cell.
+    Classic,
+}
+
 /// A Cell to write: its Value, optionally a Formula and a Style.
 ///
 /// With a Formula, the Value is its Cached Result ([`Value::Empty`] if
-/// unknown). The Writer copies what it needs during the call.
+/// unknown). An array Formula also has its [`ArrayKind`] and its range. The
+/// Writer copies what it needs during the call.
+///
+/// To copy a Cell read from a Workbook, copy
+/// [`array_kind`](crate::CellRef::array_kind) and
+/// [`array_range`](crate::CellRef::array_range) only when
+/// [`formula`](crate::CellRef::formula) gives a text: without a Formula they
+/// are an [`ErrorKind::Usage`].
 ///
 /// # Examples
 ///
@@ -309,6 +350,12 @@ pub struct CellInput<'a> {
     pub formula: Option<&'a str>,
     /// The Style; `None` means the Style of the row, if any, or the default.
     pub style: Option<StyleId>,
+    /// The kind of an array Formula; `None` for a Formula on single values.
+    pub array_kind: Option<ArrayKind>,
+    /// The Cells of an array Formula, from the Cell of the Formula; `None`
+    /// means that Cell alone, from which Excel spills a
+    /// [`Dynamic`](ArrayKind::Dynamic) one by itself.
+    pub array_range: Option<CellRange>,
 }
 
 impl<'a> CellInput<'a> {
@@ -318,6 +365,8 @@ impl<'a> CellInput<'a> {
             value: value.into(),
             formula: None,
             style: None,
+            array_kind: None,
+            array_range: None,
         }
     }
 
@@ -333,6 +382,59 @@ impl<'a> CellInput<'a> {
     pub fn with_style(mut self, style: StyleId) -> Self {
         self.style = Some(style);
         self
+    }
+
+    /// Makes the Formula an array Formula.
+    #[must_use]
+    pub fn with_array_kind(mut self, kind: ArrayKind) -> Self {
+        self.array_kind = Some(kind);
+        self
+    }
+
+    /// Sets the Cells of the array Formula, from the Cell of the Formula.
+    #[must_use]
+    pub fn with_array_range(mut self, range: CellRange) -> Self {
+        self.array_range = Some(range);
+        self
+    }
+
+    /// Checks the array Formula of the Cell at `row` and `column` against
+    /// `grid` (spec §5.2).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a kind without a Formula or a range without
+    /// a kind; [`ErrorKind::InvalidValue`] for a range that starts at another
+    /// Cell; [`ErrorKind::LimitExceeded`] for one outside the grid.
+    pub(crate) fn check_array(&self, row: u32, column: u16, grid: Grid) -> Result<()> {
+        if self.array_kind.is_some() && self.formula.is_none() {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "an array kind needs a Formula",
+            ));
+        }
+        let Some(range) = self.array_range else {
+            return Ok(());
+        };
+        if self.array_kind.is_none() {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "an array range needs an array kind",
+            ));
+        }
+        if (range.first_row(), range.first_column()) != (row, column) {
+            return Err(Error::new(
+                ErrorKind::InvalidValue,
+                format!("the array range {range} does not start at the Cell of its Formula"),
+            ));
+        }
+        if range.last_row() > grid.last_row || range.last_column() > grid.last_column {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                format!("the array range {range} is outside {}", grid.name),
+            ));
+        }
+        Ok(())
     }
 }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\ArrayKind;
 use CellStream\BorderStyle;
 use CellStream\Format;
 use CellStream\HAlign;
@@ -30,6 +31,7 @@ final class EnumTest extends TestCase
         // The cases of spec §7, in its order.
         yield 'SheetVisibility' => [SheetVisibility::class, ['Visible', 'Hidden', 'VeryHidden']];
         yield 'SheetKind' => [SheetKind::class, ['Worksheet', 'Chartsheet', 'DialogSheet', 'MacroSheet', 'VbModule']];
+        yield 'ArrayKind' => [ArrayKind::class, ['Dynamic', 'Classic']];
         yield 'StyleFidelity' => [StyleFidelity::class, ['Approximate', 'Strict']];
         yield 'Underline' => [Underline::class, ['Single', 'Double']];
         yield 'BorderStyle' => [BorderStyle::class, [

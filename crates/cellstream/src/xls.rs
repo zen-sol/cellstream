@@ -292,7 +292,10 @@ impl<W: Write> Writer<W> {
     /// (spec §9.2); [`ErrorKind::InvalidValue`] for a Formula outside the
     /// Canonical Formula Syntax or that xls cannot hold, a Number that is
     /// not finite or is subnormal, a date before 1900 or an Error Value xls
-    /// cannot store.
+    /// cannot store. For an array Formula, [`ErrorKind::Usage`] for a kind
+    /// without a Formula or a range without a kind,
+    /// [`ErrorKind::InvalidValue`] for a range that starts at another Cell
+    /// and [`ErrorKind::LimitExceeded`] for one outside the grid.
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -360,8 +363,9 @@ impl<W: Write> Writer<W> {
                 )
                 .with_location(at));
             }
-            let (cell, date_format) = self
-                .prepare(&input)
+            let (cell, date_format) = input
+                .check_array(row, column, GRID)
+                .and_then(|()| self.prepare(&input))
                 .map_err(|e| e.with_location(at.clone()))?;
             if let Prepared::String(text) = cell {
                 self.strings

@@ -59,7 +59,7 @@ pub use style::{
     Border, BorderStyle, Borders, Color, Font, HAlign, Style, StyleId, Underline, VAlign,
 };
 pub use temp::spool;
-pub use value::{CellInput, ErrorValue, Value};
+pub use value::{ArrayKind, CellInput, ErrorValue, Value};
 pub use writer::{Writer, create_path};
 
 /// The File Format of a Workbook.
