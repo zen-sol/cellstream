@@ -12,7 +12,8 @@ use crate::formula::ast::{
     OperandKind, PrefixOp, Reference, Row, Scope, Sheets,
 };
 use crate::formula::{
-    MAX_FORMULA_UNITS, MAX_NESTING, canonical_read, is_name, sheet_prefix, walk, xls_function_name,
+    FunctionPrefix, MAX_FORMULA_UNITS, MAX_NESTING, canonical_read, is_name, sheet_prefix,
+    strip_prefix_ignore_case, walk, xls_function_name,
 };
 use crate::xls::cell::error_value;
 use crate::xls::link_table::LinkTable;
@@ -224,12 +225,9 @@ fn with_class(
         // without its Sheet (spec §9.2, user decision 4.31f).
         ptg::NAME => {
             let defined = workbook.links.name(u32::from_le_bytes(tokens.bytes()?))?;
-            let future = defined
-                .text
-                .get(..6)
-                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("_xlfn."));
+            let prefix = FunctionPrefix::Xlfn.text();
             Item {
-                function_name: future,
+                function_name: strip_prefix_ignore_case(&defined.text, prefix).is_some(),
                 ..name(&defined.text, None)
             }
         }
@@ -1284,9 +1282,13 @@ mod tests {
             "=INDEX(A1:B3,2,1)+OFFSET(A1,1,0)",
         ] {
             let mut budget = crate::memory::budget();
-            let compiled =
-                super::super::compile(text, &mut crate::xls::links::Links::default(), &mut budget)
-                    .unwrap();
+            let compiled = super::super::compile(
+                text,
+                &mut crate::xls::links::Links::default(),
+                &mut budget,
+                super::super::Holder::Cell,
+            )
+            .unwrap();
             let read = decompile(&compiled.rgce);
             assert_eq!(read.as_deref(), Some(text), "{text}");
         }

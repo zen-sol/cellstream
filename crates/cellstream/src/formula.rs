@@ -37,7 +37,7 @@ pub(crate) enum FunctionPrefix {
 
 impl FunctionPrefix {
     /// The text of the prefix, as Excel writes it.
-    const fn text(self) -> &'static str {
+    pub(crate) const fn text(self) -> &'static str {
         match self {
             Self::None => "",
             Self::Xlfn => "_xlfn.",
@@ -51,7 +51,7 @@ impl FunctionPrefix {
 const XLWS: &str = "_xlws.";
 
 /// `word` without `prefix`, in any case.
-fn strip_prefix_ignore_case<'a>(word: &'a str, prefix: &str) -> Option<&'a str> {
+pub(crate) fn strip_prefix_ignore_case<'a>(word: &'a str, prefix: &str) -> Option<&'a str> {
     word.get(..prefix.len())
         .filter(|head| head.eq_ignore_ascii_case(prefix))
         .and_then(|_| word.get(prefix.len()..))
