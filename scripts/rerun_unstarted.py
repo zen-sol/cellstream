@@ -14,7 +14,9 @@ import subprocess
 import sys
 import time
 
-ROUNDS = 5
+# A round is ~16 minutes: 15 stay under the 6 hours of a job. On 2026-12-23 five
+# were not enough for a macOS job.
+ROUNDS = 15
 REPO = "repos/{owner}/{repo}"
 
 
