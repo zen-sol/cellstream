@@ -72,6 +72,12 @@ pub(super) const ATTR_BAXCEL_SEMI: u8 = 0x21;
 pub(super) const ATTR_SPACE: u8 = 0x40;
 /// The second byte of `PtgAttrSpaceSemi` (2.5.198.39): both.
 pub(super) const ATTR_SPACE_SEMI: u8 = 0x41;
+/// Where the spaces of a `PtgAttrSpace` go (2.5.198.40 `PtgAttrSpaceType`):
+/// before a Ptg, before the `(` of a parenthesis or before a `)`. The type of
+/// the line breaks is the one after that of the spaces.
+pub(super) const SPACE_BEFORE: u8 = 0;
+pub(super) const SPACE_OPEN: u8 = 2;
+pub(super) const SPACE_CLOSE: u8 = 4;
 /// 2.5.198.74 `PtgMissArg`.
 pub(super) const MISS_ARG: u8 = 0x16;
 /// 2.5.198.84 `PtgRef`, without its class.

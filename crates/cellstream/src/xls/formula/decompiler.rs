@@ -5,6 +5,7 @@
 use super::compiler::{COLUMNS, ROWS};
 use super::ftab;
 use super::ptg;
+use super::ptg::{SPACE_BEFORE as BEFORE, SPACE_CLOSE as CLOSE, SPACE_OPEN as OPEN};
 use crate::ErrorValue;
 use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, Operand,
@@ -320,15 +321,12 @@ impl FormulaContext {
 
 /// The spaces and line breaks of the `PtgAttrSpace` tokens not yet placed:
 /// the count of each 2.5.198.40 `PtgAttrSpaceType`, spaces and then line
-/// breaks [`BEFORE`] a Ptg, before the [`OPEN`] parenthesis and before the
-/// [`CLOSE`] one. Excel writes no type 6, and no second token of a type: both
+/// breaks before a Ptg ([`ptg::SPACE_BEFORE`]), before the `(` of a
+/// parenthesis ([`ptg::SPACE_OPEN`]) and before the `)`
+/// ([`ptg::SPACE_CLOSE`]). Excel writes no type 6, and no second token of a type: both
 /// are ignored, as a token where none goes (spec §9.2, user decision 10.8b).
 #[derive(Default)]
 struct Gaps([Option<u8>; 6]);
-
-const BEFORE: usize = 0;
-const OPEN: usize = 1;
-const CLOSE: usize = 2;
 
 impl Gaps {
     fn put(&mut self, kind: u8, count: u8) {
@@ -338,9 +336,14 @@ impl Gaps {
     }
 
     /// The text of `position`, the line breaks first, as Excel shows them.
-    fn take(&mut self, position: usize) -> String {
-        let [spaces, breaks] =
-            [0, 1].map(|at| usize::from(self.0[2 * position + at].take().unwrap_or_default()));
+    fn take(&mut self, position: u8) -> String {
+        let [spaces, breaks] = [0, 1].map(|at| {
+            usize::from(
+                self.0[usize::from(position) + at]
+                    .take()
+                    .unwrap_or_default(),
+            )
+        });
         "\r\n".repeat(breaks) + &" ".repeat(spaces)
     }
 
