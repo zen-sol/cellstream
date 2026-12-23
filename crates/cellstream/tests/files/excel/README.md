@@ -292,6 +292,7 @@ Provato il 2026-12-23 per [#176](https://github.com/zen-sol/cellstream/issues/17
 
 - **xlsx.** Classica e dinamica sono entrambe `<f t="array" ref="…">`; la dinamica ha anche `cm="1"` sulla `<c>`, che porta alla parte `xl/metadata.xml` (`XLDAPR`, `fDynamic="1"`). È dinamica anche la `=SUM(A1:A3*A1:A3)` di una Cell sola digitata con `Formula2`. Le altre Cell dell'intervallo hanno solo il valore.
 - **xls e ods.** Excel salva ogni dinamica come classica, con l'intervallo intero (in ods `table:number-matrix-*-spanned`, anche 1×1).
+- **Celle unite su una matrice** (10.7f, file scritti da cellstream in xlsx, xls e ods, senza fixture): Excel apre senza riparazione, ma un'unione che esce dall'intervallo allarga la matrice (`E1:E3` con `D3:E4` diventa `D1:E4`, anche per una matrice di una Cell) e una dinamica di una Cell in un'unione dà `#SPILL!` in xlsx. Un Error Value coperto da una matrice, nell'ods di Excel, non ha `table:formula`.
 - **`array-kinds-written.xlsx`, all'apertura.** Excel ricalcola:
 
 | `<c>` | Excel mostra |

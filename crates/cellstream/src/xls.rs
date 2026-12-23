@@ -263,7 +263,8 @@ impl<W: Write> Writer<W> {
     ///
     /// [`ErrorKind::Usage`] without a Sheet or after a row of the range;
     /// [`ErrorKind::LimitExceeded`] for a range of one Cell, outside the grid
-    /// or overlapping one already declared.
+    /// or overlapping one already declared; [`ErrorKind::InvalidValue`] for a
+    /// range that shares a Cell with an array Formula.
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         self.guard(|this| {
             let sheet = this.current.as_mut().ok_or_else(Error::no_sheet)?;
@@ -295,7 +296,10 @@ impl<W: Write> Writer<W> {
     /// cannot store. For an array Formula, [`ErrorKind::Usage`] for a kind
     /// without a Formula or a range without a kind,
     /// [`ErrorKind::InvalidValue`] for a range that starts at another Cell
-    /// and [`ErrorKind::LimitExceeded`] for one outside the grid.
+    /// and [`ErrorKind::LimitExceeded`] for one outside the grid;
+    /// [`ErrorKind::InvalidValue`] also for a Formula in the range of an array
+    /// Formula, or an array Formula that shares a Cell with another or with a
+    /// merged range.
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -350,6 +354,9 @@ impl<W: Write> Writer<W> {
         let mut pending: Vec<NewDateXf> = Vec::new();
         let mut previous: Option<u16> = None;
         let mut new_strings = 0;
+        if let Some(sheet) = self.current.as_mut() {
+            sheet.start_row();
+        }
         for (column, input) in cells {
             let at = location.clone().with_column(column);
             if previous.is_some_and(|p| column <= p) {
@@ -363,9 +370,12 @@ impl<W: Write> Writer<W> {
                 )
                 .with_location(at));
             }
-            let (cell, date_format) = input
-                .check_array(row, column, GRID)
-                .and_then(|()| self.prepare(&input, (row, column)))
+            let sheet = self.current.as_mut().ok_or_else(Error::no_sheet)?;
+            sheet
+                .take_array((row, column), &input, &mut self.budget)
+                .map_err(|e| e.with_location(at.clone()))?;
+            let (cell, date_format) = self
+                .prepare(&input, (row, column))
                 .map_err(|e| e.with_location(at.clone()))?;
             if let Prepared::String(text) = cell {
                 self.strings
@@ -488,11 +498,7 @@ impl<W: Write> Writer<W> {
         let row16: u16 = fit(row, "rw")?;
         let sheet = self.current.as_mut().ok_or_else(Error::no_sheet)?;
         // Before the Cells: those of a range of this row are in it too.
-        for prepared in &checked.cells {
-            if let Prepared::Formula(_, _, Some(range)) = prepared.cell {
-                sheet.add_array(range, &mut self.budget)?;
-            }
-        }
+        sheet.arrays.commit();
         let mut records = Vec::with_capacity(checked.cells.len());
         for PreparedCell {
             column,
@@ -520,7 +526,7 @@ impl<W: Write> Writer<W> {
                     always_calc,
                 })
             };
-            let cell_records = match (cell, sheet.array_at(row, column)) {
+            let cell_records = match (cell, sheet.arrays.at(row, column)) {
                 // Spec §9.2: the first Cell of an array has a `PtgExp` too,
                 // and the `Array` with its Formula after it.
                 (Prepared::Formula(compiled, result, Some(range)), _) => {
@@ -939,17 +945,15 @@ mod tests {
     // while rows can still be in it.
     #[test]
     fn an_open_array_range_counts_in_the_memory_budget() {
-        let used = |range: &str| {
+        let used = |kind: Option<ArrayKind>| {
             let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
             writer.start_sheet("A", &[]).unwrap();
-            let input = CellInput::new(1.0)
-                .with_formula("=1")
-                .with_array_kind(ArrayKind::Classic)
-                .with_array_range(range.parse().unwrap());
+            let mut input = CellInput::new(1.0).with_formula("=1");
+            input.array_kind = kind;
             writer.add_row(0, [(0, input)], None).unwrap();
             writer.budget.used()
         };
-        assert!(used("A1:A2") >= used("A1") + size_of::<CellRange>());
+        assert!(used(Some(ArrayKind::Classic)) >= used(None) + size_of::<CellRange>());
     }
 
     // Spec §9.2: without Formulas citing other Sheets there is neither

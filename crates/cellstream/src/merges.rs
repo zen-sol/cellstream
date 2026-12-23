@@ -14,6 +14,14 @@ const MERGE_INDEX_ESTIMATE: usize = 32;
 /// Spec §5.5: the slot of every column up to the last merged one.
 const SLOT: usize = std::mem::size_of::<BTreeMap<u32, u32>>();
 
+/// Whether two ranges share a Cell.
+pub(crate) fn intersects(a: CellRange, b: CellRange) -> bool {
+    a.first_row() <= b.last_row()
+        && b.first_row() <= a.last_row()
+        && a.first_column() <= b.last_column()
+        && b.first_column() <= a.last_column()
+}
+
 /// The merged ranges of one Sheet, with a per-column index that keeps the
 /// overlap check at O(columns × log n).
 #[derive(Debug, Default)]
@@ -58,21 +66,25 @@ impl MergedRanges {
                 "a merged range needs more than one cell",
             ));
         }
-        // In each column, only the interval starting last at or before the
-        // last row of the range can reach it.
-        let overlaps = (range.first_column()..=range.last_column()).any(|column| {
-            self.rows
-                .get(usize::from(column))
-                .and_then(|rows| rows.range(..=range.last_row()).next_back())
-                .is_some_and(|(_, &last)| last >= range.first_row())
-        });
-        if overlaps {
+        if self.overlaps(range) {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 "the merged range overlaps one already declared",
             ));
         }
         Ok(())
+    }
+
+    /// Whether `range` shares a Cell with a merged range.
+    pub(crate) fn overlaps(&self, range: CellRange) -> bool {
+        // In each column, only the interval starting last at or before the
+        // last row of the range can reach it.
+        (range.first_column()..=range.last_column()).any(|column| {
+            self.rows
+                .get(usize::from(column))
+                .and_then(|rows| rows.range(..=range.last_row()).next_back())
+                .is_some_and(|(_, &last)| last >= range.first_row())
+        })
     }
 
     /// Adds `range`, already checked, counting it in `budget`.

@@ -197,6 +197,119 @@ fn a_written_array_formula_is_read_back() {
     }
 }
 
+/// A Writer whose Sheet has the classic array `=SUM(A1:A3)` in B2:C3, its
+/// first row (row 1) written.
+fn writer_with_an_array(format: Format) -> Writer<Vec<u8>> {
+    let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    writer.add_row(1, [(1, array("B2:C3"))], None).unwrap();
+    writer
+}
+
+fn array(cells: &str) -> CellInput<'static> {
+    total()
+        .with_array_kind(ArrayKind::Classic)
+        .with_array_range(range(cells))
+}
+
+// Spec §5.2 (user decision, 10.7): a Value in the range of an array is its
+// Cached Result, read back without a Formula.
+#[test]
+fn a_value_in_the_range_of_an_array_is_its_cached_result() {
+    let na = Value::Error(cellstream::ErrorValue::Na);
+    for format in WORKBOOKS {
+        let mut writer = writer_with_an_array(format);
+        writer
+            .add_row(2, [(1, CellInput::new(na.clone()))], None)
+            .unwrap();
+        let file = std::io::Cursor::new(writer.finish().unwrap());
+        let mut reader = Reader::open(file, ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        reader.next_row().unwrap().unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        let (_, cell) = row.cells().next().unwrap();
+        assert_eq!(cell.value(), na, "{format:?}");
+        assert!(!cell.has_formula(), "{format:?}");
+    }
+}
+
+// Spec §5.2 (user decision, 10.7): no second Formula and no other array in
+// the range of an array.
+#[test]
+fn a_formula_or_an_array_on_the_range_of_an_array_is_an_invalid_value() {
+    for format in WORKBOOKS {
+        for (row, column, input) in [
+            // A normal Formula in the range.
+            (2, 2, total()),
+            // An array that starts in it.
+            (2, 1, array("B3:B4")),
+            // An array that starts left of it and reaches it.
+            (2, 0, array("A3:B3")),
+        ] {
+            let mut writer = writer_with_an_array(format);
+            let error = writer.add_row(row, [(column, input)], None).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{format:?} {column}");
+        }
+        // In the row of the array itself.
+        for input in [total(), array("C2:D2")] {
+            let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
+            writer.start_sheet("S", &[]).unwrap();
+            let error = writer
+                .add_row(1, [(1, array("B2:C3")), (2, input)], None)
+                .unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{format:?}");
+        }
+        // Next to the range, and under it.
+        let mut writer = writer_with_an_array(format);
+        writer.add_row(2, [(3, array("D3:D4"))], None).unwrap();
+        writer
+            .add_row(3, [(1, total()), (2, total())], None)
+            .unwrap();
+        writer.finish().unwrap();
+    }
+}
+
+// Spec §5.2, §5.5 (user decision, 10.7): a merged range and an array do not
+// share a Cell, whichever comes first.
+#[test]
+fn a_merged_range_on_an_array_is_an_invalid_value() {
+    for format in WORKBOOKS {
+        // Declared before the row of the array, a one-Cell array included.
+        for (merged, input) in [
+            ("C3:D4", array("B2:C3")),
+            ("B2:C2", total().with_array_kind(ArrayKind::Dynamic)),
+        ] {
+            let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
+            writer.start_sheet("S", &[]).unwrap();
+            writer.merge_cells(range(merged)).unwrap();
+            let error = writer.add_row(1, [(1, input)], None).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{format:?} {merged}");
+        }
+        // Declared after it.
+        let mut writer = writer_with_an_array(format);
+        let error = writer.merge_cells(range("C3:D4")).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{format:?}");
+        writer.merge_cells(range("D3:D4")).unwrap();
+        writer.merge_cells(range("B4:C4")).unwrap();
+        writer.finish().unwrap();
+    }
+}
+
+// Spec §8.2: a row refused writes nothing, its arrays included.
+#[test]
+fn the_arrays_of_a_refused_row_are_not_kept() {
+    for format in WORKBOOKS {
+        let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
+        writer.start_sheet("S", &[]).unwrap();
+        writer
+            .add_row(1, [(1, array("B2:C3")), (2, total())], None)
+            .unwrap_err();
+        writer.merge_cells(range("B3:C3")).unwrap();
+        writer.add_row(1, [(2, total())], None).unwrap();
+        writer.finish().unwrap();
+    }
+}
+
 // Spec §9.4: a csv ignores the kind and the range as it ignores the Formula,
 // without checking them.
 #[test]

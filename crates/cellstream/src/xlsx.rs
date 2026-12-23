@@ -27,6 +27,7 @@ pub use self::reader::Reader;
 use self::sst::{SharedStrings, si_len};
 use self::styles::{Styles, Xf, XfLookup};
 use self::xstring::{decode_xstring, push_xstring};
+use crate::arrays::ArrayRanges;
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{check_widths, runs};
 use crate::error::{Poison, column_name};
@@ -164,6 +165,7 @@ pub struct Writer<W: Write> {
 struct Sheet {
     last_row: Option<u32>,
     merges: MergedRanges,
+    arrays: ArrayRanges,
 }
 
 impl Sheet {
@@ -298,6 +300,7 @@ impl<W: Write> Writer<W> {
             this.current = Some(Sheet {
                 last_row: None,
                 merges: MergedRanges::default(),
+                arrays: ArrayRanges::default(),
             });
             Ok(())
         })
@@ -306,7 +309,7 @@ impl<W: Write> Writer<W> {
     /// Writes the end of the current Sheet: `</sheetData>`, the merged
     /// ranges ([ECMA-376-1] §18.3.1.54, §18.3.1.55) and `</worksheet>`.
     fn close_sheet(&mut self) -> Result<()> {
-        let Some(sheet) = self.current.take() else {
+        let Some(mut sheet) = self.current.take() else {
             return Ok(());
         };
         let mut xml = String::from(package::SHEET_DATA_END);
@@ -325,6 +328,7 @@ impl<W: Write> Writer<W> {
         xml.push_str(package::SHEET_END);
         self.zip.write(xml.as_bytes())?;
         sheet.merges.release(&mut self.budget);
+        sheet.arrays.release(&mut self.budget);
         Ok(())
     }
 
@@ -336,7 +340,8 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Usage`] without a Sheet or after a row of the range;
     /// [`ErrorKind::LimitExceeded`] for a range of one Cell, outside the grid,
     /// overlapping one already declared, or when the Sheet would reach 4 GiB
-    /// uncompressed.
+    /// uncompressed; [`ErrorKind::InvalidValue`] for a range that shares a
+    /// Cell with an array Formula.
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         self.guard(|this| {
             let location = this.location();
@@ -344,6 +349,7 @@ impl<W: Write> Writer<W> {
             sheet
                 .merges
                 .check(range, sheet.last_row, GRID)
+                .and_then(|()| sheet.arrays.check_merge(range))
                 .map_err(|e| e.with_location(location.clone()))?;
             this.zip
                 .check_room(sheet.tail_len(1))
@@ -383,7 +389,10 @@ impl<W: Write> Writer<W> {
     /// constant). For an array Formula, [`ErrorKind::Usage`] for a kind
     /// without a Formula or a range without a kind,
     /// [`ErrorKind::InvalidValue`] for a range that starts at another Cell
-    /// and [`ErrorKind::LimitExceeded`] for one outside the grid.
+    /// and [`ErrorKind::LimitExceeded`] for one outside the grid;
+    /// [`ErrorKind::InvalidValue`] also for a Formula in the range of an array
+    /// Formula, or an array Formula that shares a Cell with another or with a
+    /// merged range.
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -419,6 +428,9 @@ impl<W: Write> Writer<W> {
         let mut new_xfs: Vec<Xf> = Vec::new();
         let mut new_dates: Vec<(StyleId, u16, Xf)> = Vec::new();
         let mut previous: Option<u16> = None;
+        if let Some(sheet) = self.current.as_mut() {
+            sheet.arrays.start_row(sheet.last_row);
+        }
         for (column, input) in cells {
             let at = location.clone().with_column(column);
             if previous.is_some_and(|p| column <= p) {
@@ -432,8 +444,10 @@ impl<W: Write> Writer<W> {
                 )
                 .with_location(at));
             }
-            let (cell, date_format) = input
-                .check_array(row, column, GRID)
+            let sheet = self.current.as_mut().ok_or_else(Error::no_sheet)?;
+            let (cell, date_format) = sheet
+                .arrays
+                .take((row, column), &input, GRID, &sheet.merges, &mut self.budget)
                 .and_then(|()| prepare(&input))
                 .map_err(|e| e.with_location(at.clone()))?;
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
@@ -482,6 +496,7 @@ impl<W: Write> Writer<W> {
         self.prepared = recycled(prepared);
         if let Some(sheet) = self.current.as_mut() {
             sheet.last_row = Some(row);
+            sheet.arrays.commit();
         }
         Ok(())
     }
