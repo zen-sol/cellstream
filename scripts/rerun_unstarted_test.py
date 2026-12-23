@@ -11,6 +11,9 @@ job = {"id": 7, "name": "macos", "conclusion": "cancelled", "steps": []}
 
 assert unstarted(job, NO_RUNNER)
 assert not unstarted(job, [])  # cancelled by hand in the queue
+# The copy of a job that waited, after the rerun of another one.
+assert unstarted(job, [], {"macos"})
+assert not unstarted({**job, "conclusion": "failure"}, [], {"macos"})
 assert not unstarted({**job, "steps": [{"name": "Set up job"}]}, NO_RUNNER)
 assert not unstarted({**job, "conclusion": "failure"}, NO_RUNNER)
 assert commands("9", [job], []) == ["run", "rerun", "9", "--failed"]
