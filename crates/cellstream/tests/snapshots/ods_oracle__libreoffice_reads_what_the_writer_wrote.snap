@@ -12,6 +12,14 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [font.name]
 2!A1 Some("Arial") → -
+[formula]
+0!A5 - → Some("=#NULL!")
+0!B5 - → Some("=#DIV/0!")
+0!C5 - → Some("=#VALUE!")
+0!D5 - → Some("=#REF!")
+0!E5 - → Some("=#NAME?")
+0!F5 - → Some("=#NUM!")
+0!G5 - → Some("=#N/A")
 [number_format]
 0!A2 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")
 0!B2 - → Some("\"TRUE\";\"TRUE\";\"FALSE\"")

@@ -369,14 +369,15 @@ fn normalized(
         Owned::String(text) if format == Format::Ods => {
             Owned::String(text.replace("\r\n", "\n").replace('\r', "\n"))
         }
-        // §9.3: in ods an Error Value reads back with the Formula of its
-        // code, as Excel writes it.
-        Owned::Error(error) if format == Format::Ods && formula.is_none() => {
-            let code = format!("={}", error.code());
-            formula = Some(Formula {
-                text: code.clone(),
-                canonical: code,
-            });
+        // §9.3: in ods a Formula that is only the code of its Error Value
+        // reads back as the constant.
+        Owned::Error(error)
+            if format == Format::Ods
+                && formula
+                    .as_ref()
+                    .is_some_and(|f| f.canonical == format!("={}", error.code())) =>
+        {
+            formula = None;
             Owned::Error(ErrorValue::from_code(error.code()))
         }
         // §9.1: negative zero is written `0`.

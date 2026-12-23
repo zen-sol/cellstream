@@ -136,7 +136,7 @@ Excel **non scrive mai 1200**. Usa CodePage 1252 se il testo ci sta, altrimenti 
 
 - **Larghezze**: l'ods dà una larghezza a ogni colonna fino a `XFD` (64 px quelle di default), l'xlsx solo alle colonne con `<col>` (§9.3).
 - **Sheet**: `Altro foglio` è `Altro_foglio`, anche nelle Formule che lo citano.
-- **Error Value costanti**: Excel scrive `table:formula="of:=#NULL!"`, quindi si rileggono con la Formula `=#NULL!` ([#355](https://github.com/zen-sol/cellstream/issues/355)); `#SPILL!` e `#CALC!` diventano `#VALUE!`, che ODF ha.
+- **Error Value costanti**: Excel scrive `table:formula="of:=#NULL!"`, che si rilegge come costante, senza Formula ([#355](https://github.com/zen-sol/cellstream/issues/355)); `#SPILL!` e `#CALC!` diventano `#VALUE!`, che ODF ha.
 - **Date**: Excel scrive ogni Date come `office:date-value="2025-01-21T00:00:00"`, che si rilegge Date perché il suo data style non ha l'ora (§9.3, decisione dell'utente in 6.15); i microsecondi (`NOW()`, 1903-05-18 13:37:37,92) non arrivano nell'ods.
 - **Duration negativa**: in `styles` la durata −1234,5 giorni è un `float`, che si rilegge Duration come dall'xlsx (§9.3, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.2c).
 - **Number Format**: i data style dicono meno dell'Excel: niente `\` davanti a spazi e trattini, `m/d/yyyy` e `m/d/yyyy h:mm` (ID 14 e 22) sono le date della lingua di Excel (`dd/mm/yyyy`, `dd/mm/yyyy hh:mm`), la valuta `"€"` diventa `[$€]`.

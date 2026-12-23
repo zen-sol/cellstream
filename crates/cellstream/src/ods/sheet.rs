@@ -650,10 +650,17 @@ impl<R: Read + Seek> SheetReader<R> {
             .map_err(|error| error.with_location(self.next.at(Some(state.run.column))))?;
         let content = Content {
             value: &value,
-            formula: state.formula.as_ref().map(|formula| match formula {
-                CellFormula::Open(text) => FormulaSource::Ods(text),
-                CellFormula::Other => FormulaSource::Opaque,
-            }),
+            formula: state
+                .formula
+                .as_ref()
+                .filter(|formula| {
+                    !matches!((formula, &value), (CellFormula::Open(text), Value::Error(error))
+                    if is_constant(text, error.code()))
+                })
+                .map(|formula| match formula {
+                    CellFormula::Open(text) => FormulaSource::Ods(text),
+                    CellFormula::Other => FormulaSource::Opaque,
+                }),
             repeated: state.run.repeat > 1,
         };
         // Spec §9.3 (user decision in 6.11): the style of the Cell, else the
@@ -870,6 +877,16 @@ struct ColumnStyle {
     first: u64,
     end: u64,
     style: StyleId,
+}
+
+/// Whether the OpenFormula `formula` is only the constant of the Error Value
+/// `code` (spec §9.3, user decision in #792 10.2f).
+fn is_constant(formula: &str, code: &str) -> bool {
+    // ODF 1.4 Part 4 §5.2: a second `=` forces the recalculation.
+    let body = formula.strip_prefix('=').unwrap_or(formula);
+    let body = body.strip_prefix('=').unwrap_or(body);
+    // Excel saves a `#REF!` constant as the reference `[.#REF!]`.
+    body == code || (code == "#REF!" && body == "[.#REF!]")
 }
 
 /// The Value of the Cell `state` with the text `text` (ODF 1.4 Part 3

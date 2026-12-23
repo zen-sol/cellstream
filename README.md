@@ -128,7 +128,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#350](https://github.com/zen-sol/cellstream/issues/350): Number Formats with no data style equivalent (`mmmmm`, `A/P`, eras, `[DBNum1]`, …) give `InvalidValue` when written.
 - [#353](https://github.com/zen-sol/cellstream/issues/353): data styles with a quarter, a week of the year, an era or a boolean are read as `General`.
 - [#354](https://github.com/zen-sol/cellstream/issues/354): `ORG.OPENOFFICE.*` and `ORG.LIBREOFFICE.*` functions stay as written, and give `InvalidValue` when written to xls.
-- [#355](https://github.com/zen-sol/cellstream/issues/355): an Error Value constant saved by Excel (`of:=#N/A`) reads back as a Formula.
 - [#387](https://github.com/zen-sol/cellstream/issues/387): `msoxl:` Formulas, written by Excel 2007 SP2, give `formula()` None.
 - [#800](https://github.com/zen-sol/cellstream/issues/800): Error Values written by a localized LibreOffice (`#NOME?`) are read as `Other`.
 

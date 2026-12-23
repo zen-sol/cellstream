@@ -8,46 +8,14 @@ input_file: crates/cellstream/tests/files/excel/ods-probes.ods
 0!B187 Some(Border { style: Dashed, color: None }) → Some(Border { style: Dashed, color: Some(Color { r: 0, g: 0, b: 0 }) })
 0!B188 Some(Border { style: Double, color: None }) → Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) })
 [formula]
-0!B49 - → Some("=#N/A")
-0!B50 - → Some("=#N/A")
-0!B51 - → Some("=#N/A")
-0!B52 - → Some("=#N/A")
-0!B53 - → Some("=#N/A")
-0!B54 - → Some("=#N/A")
-0!B55 - → Some("=#N/A")
-0!B56 - → Some("=#N/A")
-0!B57 - → Some("=#N/A")
-0!B58 - → Some("=#N/A")
-0!B59 - → Some("=#N/A")
-0!B60 - → Some("=#N/A")
-0!B61 - → Some("=#N/A")
-0!B62 - → Some("=#N/A")
-0!B63 - → Some("=#N/A")
-0!B64 - → Some("=#N/A")
-0!B65 - → Some("=#N/A")
-0!B66 - → Some("=#N/A")
-0!B67 - → Some("=#N/A")
-0!B68 - → Some("=#N/A")
-0!B69 - → Some("=#N/A")
-0!B70 - → Some("=#N/A")
-0!B71 - → Some("=#N/A")
-0!B72 - → Some("=#N/A")
-0!B125 - → Some("=#N/A")
-0!B127 - → Some("=#N/A")
-0!B129 - → Some("=#N/A")
-0!B131 - → Some("=#N/A")
-0!B133 - → Some("=#N/A")
-0!B135 - → Some("=#N/A")
-0!B137 - → Some("=#N/A")
-0!B139 - → Some("=#N/A")
-0!B141 - → Some("=#N/A")
-0!B143 - → Some("=#N/A")
-0!B145 - → Some("=#N/A")
-0!B147 - → Some("=#N/A")
-0!B149 - → Some("=#N/A")
-0!B151 - → Some("=#N/A")
-0!B196 - → Some("=#N/A")
-2!B29 - → Some("=#N/A")
+0!B189 Some("=#NULL!") → -
+0!B190 Some("=#DIV/0!") → -
+0!B191 Some("=#VALUE!") → -
+0!B192 Some("=#REF!") → -
+0!B193 Some("=#NAME?") → -
+0!B194 Some("=#NUM!") → -
+0!B195 Some("=#N/A") → -
+2!B25 Some("=#N/A") → -
 [number_format]
 0!B1 Some("m/d/yyyy") → Some("dd/mm/yyyy")
 0!B2 Some("m/d/yyyy") → Some("dd/mm/yyyy")
