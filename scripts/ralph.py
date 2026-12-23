@@ -119,7 +119,7 @@ def five_hour_limit(prompt, limit):
 def model_for(prompt, model, strong):
     """The model of the session of `prompt`: `strong` for a skill that judges
     or designs and for a prompt that says "(modello forte)", else `model`."""
-    judges = re.match(r"/\S*:(code-review|retro|grilling|diagnosing-bugs)", prompt)
+    judges = re.match(r"/\S*:(code-review|retro|grilling|diagnosing-bugs)\b", prompt)
     return strong if strong and (judges or "(modello forte)" in prompt) else model
 
 
