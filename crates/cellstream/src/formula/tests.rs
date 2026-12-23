@@ -858,6 +858,27 @@ fn xlsx_long_text_constants() {
     );
 }
 
+// Spec §5.2 (#807): the 8,192 characters also hold for what is written,
+// which is longer than the text received: the `<f>` of xlsx, with its
+// prefixes, and the canonical text for ods, with its numbers in full.
+#[test]
+fn written_formulas_fit_in_8192_characters() {
+    let kind =
+        |written: crate::Result<super::WrittenFormula>| written.map(|_| ()).map_err(|e| e.kind());
+    // `4E17` is written `400000000000000000`: 8,188 characters and the tail.
+    let grown = |tail: &str| format!("=4E17{}+{tail}", "+4E17".repeat(430));
+    assert_eq!(kind(super::xlsx_text(&grown("111"))), Ok(()));
+    assert_eq!(kind(super::ods_text(&grown("111"))), Ok(()));
+    let too_long = Err(ErrorKind::LimitExceeded);
+    assert_eq!(kind(super::xlsx_text(&grown("1111"))), too_long);
+    assert_eq!(kind(super::ods_text(&grown("1111"))), too_long);
+    // `_xlfn.XOR` in `<f>`: 8,189 characters and the tail, in ods 4,409.
+    let prefixed = |tail: &str| format!("=XOR(1){}+{tail}", "+XOR(1)".repeat(629));
+    assert_eq!(kind(super::xlsx_text(&prefixed("11"))), Ok(()));
+    assert_eq!(kind(super::xlsx_text(&prefixed("111"))), too_long);
+    assert_eq!(kind(super::ods_text(&prefixed("111"))), Ok(()));
+}
+
 // ---- the ods text (spec §9.3) ----
 
 // Spec §5.2 (#523 8.17 R23): the 255 arguments of Excel in every File

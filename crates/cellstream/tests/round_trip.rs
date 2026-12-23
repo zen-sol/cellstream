@@ -4,7 +4,7 @@
 #[path = "common/round_trip.rs"]
 mod round_trip;
 
-use cellstream::Format;
+use cellstream::{CellInput, ErrorKind, Format, Value, WriteOptions, Writer};
 use proptest::prelude::*;
 
 const FORMATS: [Format; 3] = [Format::Xlsx, Format::Xls, Format::Ods];
@@ -17,6 +17,28 @@ fn the_last_date_time_reads_back_as_a_date_time() {
         let last = round_trip::last_date_time();
         let result = round_trip::check(format, &round_trip::one_cell(last));
         assert!(result.is_ok(), "{format:?}: {result:?}");
+    }
+}
+
+// Spec §5.2 (#807): a Formula received shorter than 8,192 characters and
+// written longer is refused at its Cell, and the Writer goes on.
+#[test]
+fn a_formula_written_too_long_is_refused_at_its_cell() {
+    let grown = format!("=4E17{}", "+4E17".repeat(439));
+    for format in [Format::Xlsx, Format::Ods] {
+        let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
+        writer.start_sheet("Data", &[]).unwrap();
+        let input = CellInput::new(Value::Empty).with_formula(&grown);
+        let error = writer.add_row(3, [(4, input)], None).unwrap_err();
+        assert_eq!(
+            error.kind(),
+            ErrorKind::LimitExceeded,
+            "{format:?}: {error}"
+        );
+        assert_eq!(error.location().sheet(), Some("Data"));
+        assert_eq!(error.location().row(), Some(3));
+        assert_eq!(error.location().column(), Some(4));
+        assert!(writer.finish().is_ok(), "{format:?}");
     }
 }
 
