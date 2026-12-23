@@ -603,7 +603,7 @@ impl<W: Write> Writer<W> {
             let cell = sheet
                 .arrays
                 .take((row, column), &input, GRID, &sheet.merges, &mut self.budget)
-                .and_then(|()| prepare(&input))
+                .and_then(|()| prepare(&input, sheet.arrays.at(row, column).is_some()))
                 .map_err(|e| e.with_location(at.clone()))?;
             let name = CellName { style, kind };
             // Spec §9.3: an empty Cell is written only with a Style.
@@ -1307,8 +1307,9 @@ impl Ready {
     }
 }
 
-/// The content of `input` as a `table:table-cell` (spec §5.2, §9.3).
-fn prepare(input: &CellInput<'_>) -> Result<Ready> {
+/// The content of `input` as a `table:table-cell` (spec §5.2, §9.3); `in_array`
+/// if the range of an array Formula holds the Cell.
+fn prepare(input: &CellInput<'_>, in_array: bool) -> Result<Ready> {
     let formula = input.formula.map(formula::ods_text).transpose()?;
     let value = match input.value {
         // Spec §5.2: an empty String as Cached Result stays a String, an
@@ -1318,9 +1319,9 @@ fn prepare(input: &CellInput<'_>) -> Result<Ready> {
     };
     // Spec §9.3 (user decision 6.18): LibreOffice reads an error only as the
     // result of a formula, so an Error Value is the formula of its code, as
-    // Excel writes it.
+    // Excel writes it; not in an array, which has no second Formula.
     let formula = match (formula, &value) {
-        (None, Prepared::Error(code)) => Some(WrittenFormula {
+        (None, Prepared::Error(code)) if !in_array => Some(WrittenFormula {
             text: format!("of:={code}"),
             sheets: Vec::new(),
             has_parameters: false,
