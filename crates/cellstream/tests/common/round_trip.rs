@@ -31,8 +31,7 @@ use proptest::test_runner::TestCaseError;
 
 pub(crate) use generate::{pair, workbook};
 use serial::{
-    Kind, date, date_time_serial, duration_serial, gaps, kind_of, micros_of_date_time,
-    micros_of_day, retyped,
+    date, date_time_serial, duration_serial, gaps, kind_of, micros_of_date_time, retyped,
 };
 
 /// A [`Value`] that owns its text.
@@ -397,16 +396,8 @@ fn normalized(
     }
     let kind = kind_of(style.number_format.as_deref());
     let value = if format == Format::Ods {
-        // §9.3: ods keeps the type of a Value whatever its Number Format,
-        // but a DateTime at midnight with the format of a date alone reads
-        // back as a Date, as Excel writes every Date.
         style.number_format = style.number_format.map(ods::read_format);
-        match value {
-            Owned::DateTime(value) if kind == Kind::Date && micros_of_day(value) == 0 => {
-                Owned::Date(value.date())
-            }
-            other => other,
-        }
+        ods::retyped(value, kind)
     } else {
         retyped(value, kind)
     };

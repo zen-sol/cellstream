@@ -19,9 +19,10 @@ use crate::formula::{self, WrittenFormula};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::merges::MergedRanges;
+use crate::number_format::date_kind;
 use crate::number_format::ods::{boolean_style, data_style, default_style};
 use crate::number_text::number_text;
-use crate::serial::DateKind;
+use crate::serial::{DateKind, date_serial_and_format};
 use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
 use crate::temp::{TempFile, temp_file};
@@ -315,6 +316,7 @@ impl<W: Write> Writer<W> {
                 }
                 let cell_style = CellStyle {
                     data_style,
+                    date_kind: style.number_format.as_deref().and_then(date_kind),
                     properties,
                 };
                 cells.push(&mut this.cell_styles, cell_style, budget)?;
@@ -475,6 +477,11 @@ impl<W: Write> Writer<W> {
     /// The row is checked whole before anything is written: on an error
     /// nothing of it is written.
     ///
+    /// From 1900 on, a Date or a `DateTime` whose Number Format is not a
+    /// date, and any Duration whose Number Format is not a time, are written
+    /// as their serial and read back as a Number: Excel would ignore the
+    /// format otherwise.
+    ///
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
@@ -530,7 +537,7 @@ impl<W: Write> Writer<W> {
         // First pass: check every Cell, change nothing.
         let mut prepared = recycled(take(&mut self.prepared));
         let mut previous: Option<u16> = None;
-        for (column, input) in cells {
+        for (column, mut input) in cells {
             let at = location.clone().with_column(column);
             if previous.is_some_and(|p| column <= p) {
                 return Err(Error::columns_out_of_order().with_location(at));
@@ -546,6 +553,13 @@ impl<W: Write> Writer<W> {
             let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
             if self.registry.get(style).is_none() {
                 return Err(Error::unknown_style().with_location(at));
+            }
+            let serial = style
+                .index()
+                .and_then(|i| self.cell_styles.get(i))
+                .and_then(|style| style.serial_of(&input.value));
+            if let Some(serial) = serial {
+                input.value = Value::Number(serial);
             }
             let cell = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
             // Spec §5.3.1 (Q28): without a Number Format, a date or a Bool
@@ -925,8 +939,32 @@ impl CellName {
 struct CellStyle {
     /// The name of its data style, if any.
     data_style: Option<String>,
+    /// What its Number Format shows of a serial, if it is a date or a time.
+    date_kind: Option<DateKind>,
     /// Its formatting properties, the children of `style:style`.
     properties: String,
+}
+
+impl CellStyle {
+    /// The serial to write in place of `value`, a date whose Number Format
+    /// is not a date or a Duration whose Number Format is not a time: Excel
+    /// ignores the format of another type (spec §9.3, #435). `None` keeps
+    /// the Value, as for a date before 1900, which has no serial.
+    fn serial_of(&self, value: &Value<'_>) -> Option<f64> {
+        self.data_style.as_ref()?;
+        let same_type = match value {
+            Value::Date(_) | Value::DateTime(_) => {
+                matches!(self.date_kind, Some(DateKind::Date | DateKind::DateTime))
+            }
+            Value::Duration(_) => self.date_kind == Some(DateKind::Duration),
+            _ => return None,
+        };
+        if same_type {
+            return None;
+        }
+        let (serial, _) = date_serial_and_format(value).ok()??;
+        Some(serial)
+    }
 }
 
 /// The part of `content.xml` before its body: the `style:font-face` of

@@ -25,7 +25,7 @@ L'elenco completo dei moduli, con la prima riga della loro doc, si ottiene con `
 | Codice di un Error Value accettato da un formato (`ErrorValue::written_code`); un Number che ogni Writer può scrivere, né NaN né ±∞ (`check_finite`), e non subnormale per xls e xlsx (`check_normal`) | `value.rs` |
 | Tipi Date del modello, senza fuso (`Date`, `DateTime`, `Duration`) | `date.rs`; il seriale in `serial.rs` |
 | Date ISO 8601 e W3CDTF dei lettori (`iso8601::date`, `time`, `instant`) | `iso8601.rs`; in scrittura `Timestamp::w3cdtf` in `properties.rs` |
-| Serial del 1900 Date System; i secondi di un giorno, di un'ora e di un minuto (`SECONDS_PER_DAY`, `SECONDS_PER_HOUR`, `SECONDS_PER_MINUTE`), secondi non negativi in ore, minuti e secondi (`clock`); il seriale di una Date, DateTime o Duration da scrivere col suo Number Format di default (`date_serial_and_format`, per i Writer xls e xlsx) | `serial.rs` |
+| Serial del 1900 Date System; i secondi di un giorno, di un'ora e di un minuto (`SECONDS_PER_DAY`, `SECONDS_PER_HOUR`, `SECONDS_PER_MINUTE`), secondi non negativi in ore, minuti e secondi (`clock`); il seriale di una Date, DateTime o Duration da scrivere col suo Number Format di default (`date_serial_and_format`, per i Writer xls e xlsx, e per quello ods quando il Number Format è di un altro tipo) | `serial.rs` |
 | Number come testo (`<v>`, ods, csv) | `number_text.rs` |
 | 2^53, oltre cui un intero non è un `f64` esatto (`MAX_EXACT_INTEGER`), anche per gli `int` del Binding | `csv.rs` |
 | Interi little-endian letti a un offset di un buffer dei formati binari (CFB, lettore ZIP, record di xls, property set): `u16_at`, `u32_at`, `u64_at` per gli offset costanti, `get_u16`, `get_u32` (`None` oltre la fine) per quelli del file | `le.rs` |

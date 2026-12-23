@@ -132,7 +132,6 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#387](https://github.com/zen-sol/cellstream/issues/387): le Formule `msoxl:`, scritte da Excel 2007 SP2, danno `formula()` None.
 - [#416](https://github.com/zen-sol/cellstream/issues/416): LibreOffice legge i bordi `thin` come linee capillari, quindi convertendo in xlsx perde tratteggio, punteggiato e doppio.
 - [#433](https://github.com/zen-sol/cellstream/issues/433): Excel legge una Duration negativa come `#VALUE!`.
-- [#435](https://github.com/zen-sol/cellstream/issues/435): una Date con un Number Format che non è una data: Excel ignora il formato e lo perde salvando.
 - [#531](https://github.com/zen-sol/cellstream/issues/531): una colonna nascosta si scrive con larghezza `0cm`, che lo schema di ODF non ammette (Excel fa lo stesso).
 - [#800](https://github.com/zen-sol/cellstream/issues/800): gli Error Value scritti da un LibreOffice localizzato (`#NOME?`) si leggono `Other`.
 

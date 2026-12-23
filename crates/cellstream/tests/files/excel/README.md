@@ -199,7 +199,7 @@ In ods (`tests/ods_checklist.rs`, [Fase 6, 6.24d](https://github.com/zen-sol/cel
   - un bordo senza colore diventa nero;
   - un font da 10,3 punti diventa da 10 (in xlsx Excel lo tiene);
   - l'allineamento verticale `bottom` diventa `automatic`, cioè nessuno.
-- **Una Date con un Number Format che non è una data** (`0.00`, `@`, una valuta…): Excel ignora il data style, le dà il proprio `dd/mm/yyyy` e la risalva così. Con `[h]:mm:ss` la risalva come Duration del suo seriale (45352 giorni, `PT1088448H`). Si decide in [#435](https://github.com/zen-sol/cellstream/issues/435).
+- **Una Date con `[h]:mm:ss`**: cellstream ne scrive il seriale (`float`, spec §9.3), ed Excel lo risalva come Duration (45352 giorni, `PT1088448H`). Gli altri Number Format che non sono una data (`0.00`, `@`, una valuta…) restano come scritti; fino al 2026-12-23 cellstream scriveva un `date`, ed Excel ne ignorava il formato ([#435](https://github.com/zen-sol/cellstream/issues/435)).
 - **Nomi di Sheet**: gli spazi diventano `_` (`Many_merges`, `Altro_foglio`), anche nelle Formule che li citano, come negli ods che Excel salva da sé.
 - **Formule**:
   - `data!B2:A1` diventa `data!A1:B2`;
@@ -708,6 +708,8 @@ Si committano le copie `excel-` dei file che Excel apre senza riparazione, insie
 - `06`: `A1:D1` e `A10:Z2000` unite;
 - `11`: tutti i controlli danno `ok`, all'apertura e dopo `CalculateFull`, compreso `=SUM(TRANSPOSE(data!A1:A3))` (`#VALUE!`). Il foglio *Recalc* mostra 2, cioè Excel ricalcola all'apertura;
 - nessuna copia contiene nome, cognome o account dell'utente; `dc:creator` è `cellstream`.
+
+Rigenerata il 2026-12-23, stessa build, con gli ods scritti dopo la 10.2b di [#792](https://github.com/zen-sol/cellstream/issues/792): stesso esito, e in `03` una Date con un Number Format che non è una data mostra e tiene quel formato.
 
 ### Fase 8: 3D al contrario in xls (da fare)
 

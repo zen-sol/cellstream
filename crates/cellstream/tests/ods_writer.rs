@@ -1140,6 +1140,62 @@ fn dates_and_bools_get_default_data_styles() {
     );
 }
 
+// Spec §9.3 (#435, #792 10.2b): Excel ignores the Number Format of a `date`
+// that is not a date and of a `time` that is not a time, so those Cells are
+// a `float` with the serial of Excel, read back as a Number; before 1900
+// there is no serial, and the Cell stays a `date`. The serials are those of
+// Excel in `excel/generation-log-ods-probes.json`.
+#[test]
+fn a_date_or_duration_with_the_format_of_another_type_is_its_serial() {
+    let date = |y, m, d| Date::new(y, m, d).unwrap();
+    let noon = |date| DateTime::new(date, 12, 0, 0, 0).unwrap();
+    let day = date(2024, 3, 1);
+    let hours = |n: i64| Duration::from_micros(n * 3_600_000_000);
+    // The Value, its Number Format and, if it changes, the Number it reads
+    // back as.
+    let cases: [(Value<'_>, &str, Option<f64>); 21] = [
+        (day.into(), "0.00", Some(45352.0)),
+        (day.into(), "General", Some(45352.0)),
+        (day.into(), "@", Some(45352.0)),
+        (day.into(), "[h]:mm:ss", Some(45352.0)),
+        (noon(day).into(), "0%", Some(45352.5)),
+        (noon(day).into(), "hh:mm", Some(45352.5)),
+        (date(1900, 3, 1).into(), "0.00", Some(61.0)),
+        (date(1900, 2, 28).into(), "0.00", Some(59.0)),
+        (date(1900, 1, 1).into(), "0.00", Some(1.0)),
+        (date(1899, 12, 31).into(), "0.00", None),
+        (noon(date(1899, 12, 31)).into(), "0.00", None),
+        (date(1850, 1, 1).into(), "[h]:mm:ss", None),
+        (day.into(), "yyyy-mm-dd", None),
+        (day.into(), "yyyy-mm-dd hh:mm", None),
+        (noon(day).into(), "yyyy-mm-dd", None),
+        (hours(36).into(), "0.00", Some(1.5)),
+        (hours(36).into(), "yyyy-mm-dd", Some(1.5)),
+        (hours(-36).into(), "General", Some(-1.5)),
+        (hours(36).into(), "yyyy-mm-dd hh:mm", Some(1.5)),
+        (hours(36).into(), "hh:mm", None),
+        (hours(36).into(), "[h]:mm:ss", None),
+    ];
+    let mut writer = writer();
+    writer.start_sheet("S", &[]).unwrap();
+    let mut expected = Vec::new();
+    for ((value, format, serial), at) in cases.into_iter().zip(0..) {
+        let id = writer.add_style(formatted(format)).unwrap();
+        // With the Style of the Cell, then with that of the row, as the
+        // Cached Result of a Formula.
+        let own = CellInput::new(value.clone()).with_style(id);
+        writer.add_row(2 * at, [(0, own)], None).unwrap();
+        let result = CellInput::new(value.clone()).with_formula("=A1");
+        writer.add_row(2 * at + 1, [(0, result)], Some(id)).unwrap();
+        let read = serial.map_or(value, Value::Number);
+        expected.push(row(2 * at, [(0, read.clone())]));
+        expected.push(row(2 * at + 1, [(0, read)]));
+    }
+    let file = writer.finish().unwrap();
+    assert!(tables(&file).contains(r#"office:value-type="float" office:value="45352.5""#));
+    assert_eq!(read_rows(file), expected);
+}
+
 // Spec §5.3: an empty font name (user decision in 6.17, as xlsx and xls)
 // and an attribute ods only approximates with `Strict` are `InvalidValue`
 // in `add_style`; a StyleId of another Writer is a usage error.
