@@ -8,6 +8,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Format>()
         .enumeration::<SheetVisibility>()
         .enumeration::<SheetKind>()
+        .enumeration::<ArrayKind>()
         .enumeration::<StyleFidelity>()
         .enumeration::<Underline>()
         .enumeration::<BorderStyle>()
@@ -35,6 +36,15 @@ pub enum SheetKind {
     DialogSheet,
     MacroSheet,
     VbModule,
+}
+
+/// How an array Formula fills its Cells (§5.2).
+#[php_enum]
+#[php(name = "CellStream\\ArrayKind")]
+#[derive(Clone, Copy)]
+pub enum ArrayKind {
+    Dynamic,
+    Classic,
 }
 
 /// `From` the enum of the Core with the same name and these cases, and back.
@@ -72,6 +82,7 @@ from_core!(SheetKind {
     MacroSheet,
     VbModule,
 });
+from_core!(ArrayKind { Dynamic, Classic });
 from_core!(Format {
     Csv,
     Xls,

@@ -48,6 +48,17 @@ enum SheetKind
 }
 
 /**
+ * How an array Formula fills its Cells: a dynamic one spills over as many
+ * Cells as its result needs, and only xlsx has them; a classic one, entered
+ * with Ctrl+Shift+Enter, fills its range and no other Cell.
+ */
+enum ArrayKind
+{
+    case Dynamic;
+    case Classic;
+}
+
+/**
  * What the Writer does with a Style the target File Format cannot represent:
  * write the closest one it can, or throw `InvalidValue`.
  */
@@ -483,13 +494,16 @@ final class SheetWriter
      *     any case, with or without `#`
      * @throws Exception an `InvalidValue` for a string that is not UTF-8, an
      *     `int` beyond ±2^53, `NAN`, `INF`, a year outside 1 to 9999, or a
-     *     `\DateInterval` with years or months and no days of `diff()`, a
-     *     `LimitExceeded` for a column or a row past the grid of the File
-     *     Format, an `InvalidUsage` for an `$at` not after the last row
-     *     written, after `addSheet()` started another Sheet or after the
+     *     `\DateInterval` with years or months and no days of `diff()`, or
+     *     an `$arrayRange` that starts at another Cell, a `LimitExceeded` for
+     *     a column, a row or an `$arrayRange` past the grid of the File
+     *     Format, an `InvalidUsage` for an `$arrayKind` without a Formula, an
+     *     `$arrayRange` without an `$arrayKind`, an `$at` not after the last
+     *     row written, after `addSheet()` started another Sheet or after the
      *     Writer's `close()`
      * @throws \TypeError for a string key or a value of another type
-     * @throws \ValueError for a negative key or an `$at` below 1
+     * @throws \ValueError for a negative key, an `$at` below 1 or an
+     *     `$arrayRange` not in A1 notation
      */
     public function addRow(array $values, ?Style $style = null, ?int $at = null): void {}
 
@@ -516,6 +530,18 @@ final class SheetWriter
  * `$hasFormula` is `true` with `$formula` `null` for a Formula that cannot be
  * translated. Writing a property throws an `\Exception` and leaves it as it
  * is.
+ *
+ * A Formula whose result is an array needs its `$arrayKind`, because a file
+ * has to say which Formulas may give one: without it Excel shows
+ * `=@SORT(A1:A3)`, with one result.
+ *
+ *     $sheet->addRow([4 => new Cell(1, '=SORT(A1:A3)', arrayKind: ArrayKind::Dynamic)]);
+ *
+ * `$arrayRange` is in A1 notation and starts at the Cell of the Formula, such
+ * as `E1:E3`; without it the array is that Cell alone, from which Excel
+ * spills a dynamic one by itself. Both are `null` in a Cell read without an
+ * array Formula, and in the other Cells an array fills. Of an array Formula
+ * read with `$formula` `null` the Writer writes only the value.
  */
 final class Cell
 {
@@ -526,6 +552,8 @@ final class Cell
         public readonly mixed $value = null,
         public readonly ?string $formula = null,
         public readonly ?Style $style = null,
+        public readonly ?ArrayKind $arrayKind = null,
+        public readonly ?string $arrayRange = null,
     ) {}
 }
 

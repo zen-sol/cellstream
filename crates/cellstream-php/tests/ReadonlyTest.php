@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\ArrayKind;
 use CellStream\Border;
 use CellStream\Borders;
 use CellStream\BorderStyle;
@@ -54,7 +55,7 @@ final class ReadonlyTest extends TestCase
         $url = 'data://text/plain;base64,' . base64_encode("a\n");
         $objects = [
             Sheet::class => Reader::open($url, format: Format::Csv)->firstSheet(),
-            Cell::class => new Cell(1, '=A1', $style),
+            Cell::class => new Cell(1, '=A1', $style, ArrayKind::Classic, 'A1:A2'),
             ErrorValue::class => new ErrorValue('#N/A'),
             DocumentProperties::class => new DocumentProperties('t', 's', 'a', 'k', 'd', 'l', $date, $date),
             CsvOptions::class => new CsvOptions(';', '"', '\\', 'UTF-8', "\r\n", true, true, true, ',', true),

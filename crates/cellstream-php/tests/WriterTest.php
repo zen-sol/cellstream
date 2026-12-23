@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CellStream\Tests;
 
+use CellStream\ArrayKind;
 use CellStream\BorderStyle;
 use CellStream\Borders;
 use CellStream\Cell;
@@ -648,6 +649,56 @@ final class WriterTest extends TestCase
         self::assertSame(42, $formula?->value);
         self::assertSame('=6*7', $formula->formula);
         self::assertSame('next', $next?->value);
+    }
+
+    #[DataProvider('workbookExtensions')]
+    public function testACellTakesTheKindAndTheRangeOfAnArrayFormula(string $extension): void
+    {
+        // Spec §5.2 (#176).
+        $writer = Writer::create(self::temporary($extension));
+        $writer->addSheet('S')->addRow([
+            new Cell(6, '=SUM(A2:A4)', arrayKind: ArrayKind::Classic),
+            new Cell(6, '=SUM(A2:A4)', arrayKind: ArrayKind::Dynamic, arrayRange: 'b1:C3'),
+        ]);
+        $writer->close();
+        $this->addToAssertionCount(1);
+    }
+
+    /** @return iterable<string, array{Cell, class-string<\Throwable>, string}> */
+    public static function badArrays(): iterable
+    {
+        $of = static fn(?string $range, ?ArrayKind $kind = ArrayKind::Dynamic, ?string $formula = '=A1:A3')
+            => new Cell(1, $formula, arrayKind: $kind, arrayRange: $range);
+        $notA1 = '"%s" is not a range in A1 notation, such as A1:C2';
+        yield 'a kind without a Formula' => [$of(null, formula: null), InvalidUsage::class, 'an array kind needs a Formula'];
+        yield 'a range without a kind' => [$of('A1:A3', null), InvalidUsage::class, 'an array range needs an array kind'];
+        yield 'a range alone' => [$of('A1:A3', null, null), InvalidUsage::class, 'an array range needs an array kind'];
+        yield 'another first Cell' => [$of('A2:A3'), InvalidValue::class, 'the array range A2:A3 does not start at the Cell of its Formula'];
+        yield 'not A1' => [$of('A1-A3'), \ValueError::class, sprintf($notA1, 'A1-A3')];
+        yield 'not UTF-8' => [$of("\xff"), \ValueError::class, sprintf($notA1, "\u{FFFD}")];
+        yield 'past the API' => [$of('A1:CRXQ1'), LimitExceeded::class, 'a column of "A1:CRXQ1" is past column 65,536, the last of the API'];
+        yield 'past the grid' => [$of('A1:XFE1'), LimitExceeded::class, 'the array range A1:XFE1 is outside the grid of 1,048,576 rows by 16,384 columns'];
+    }
+
+    /** @param class-string<\Throwable> $class */
+    #[DataProvider('badArrays')]
+    public function testABadArrayFormulaIsRefusedAndTheWriterGoesOn(Cell $cell, string $class, string $message): void
+    {
+        // Spec §5.2, §7.2 (10.7b, user decisions).
+        $path = self::temporary('xlsx');
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        try {
+            $sheet->addRow([$cell]);
+            self::fail('no exception');
+        } catch (\Throwable $e) {
+            self::assertInstanceOf($class, $e);
+            self::assertStringContainsString($message, $e->getMessage());
+        }
+        $sheet->addRow(['next']);
+        $writer->close();
+
+        self::assertSame([1 => ['next']], iterator_to_array(Reader::open($path)->firstSheet()->rows()));
     }
 
     #[DataProvider('valuesWithoutAMapping')]

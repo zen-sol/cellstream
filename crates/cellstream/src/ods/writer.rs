@@ -493,7 +493,11 @@ impl<W: Write> Writer<W> {
     /// Error Value outside the 7 codes of OpenFormula, or a Formula outside
     /// the grammar of Canonical Formula Syntax or with `#GETTING_DATA`;
     /// [`ErrorKind::LimitExceeded`] also for a Formula beyond the limits of
-    /// Excel; [`ErrorKind::Io`] if writing the temporary file fails.
+    /// Excel; [`ErrorKind::Io`] if writing the temporary file fails. For an
+    /// array Formula, [`ErrorKind::Usage`] for a kind without a Formula or a
+    /// range without a kind, [`ErrorKind::InvalidValue`] for a range that
+    /// starts at another Cell and [`ErrorKind::LimitExceeded`] for one
+    /// outside the grid.
     pub fn add_row<'a>(
         &mut self,
         row: u32,
@@ -576,7 +580,7 @@ impl<W: Write> Writer<W> {
             if let Some(serial) = serial {
                 input.value = Value::Number(serial);
             }
-            let cell = prepare(&input).map_err(|e| e.with_location(at.clone()))?;
+            let cell = prepare(&input, row, column).map_err(|e| e.with_location(at.clone()))?;
             let name = CellName { style, kind };
             // Spec §9.3: an empty Cell is written only with a Style.
             if cell.formula.is_some()
@@ -1260,8 +1264,10 @@ impl Ready {
     }
 }
 
-/// The content of `input` as a `table:table-cell` (spec §5.2, §9.3).
-fn prepare(input: &CellInput<'_>) -> Result<Ready> {
+/// The content of `input`, at `row` and `column`, as a `table:table-cell`
+/// (spec §5.2, §9.3).
+fn prepare(input: &CellInput<'_>, row: u32, column: u16) -> Result<Ready> {
+    input.check_array(row, column, GRID)?;
     let formula = input.formula.map(formula::ods_text).transpose()?;
     let value = match input.value {
         // Spec §5.2: an empty String as Cached Result stays a String, an

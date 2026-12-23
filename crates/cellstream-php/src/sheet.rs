@@ -9,8 +9,6 @@
     reason = "ext-php-rs calls a setter on the object, and these only throw"
 )]
 
-use std::borrow::Cow;
-
 use cellstream::{DateTime, RowRef, StyleId, Value};
 use ext_php_rs::convert::{FromZvalMut, IntoZval};
 use ext_php_rs::flags::ClassFlags;
@@ -319,8 +317,7 @@ fn cells(row: &RowRef<'_>) -> PhpResult<(Vec<Zval>, Styles)> {
     for (column, cell) in row.cells() {
         cells.resize_with(usize::from(column), Zval::null);
         styles.push((cells.len(), cell.style()));
-        let formula = cell.formula().map(Cow::into_owned);
-        let cell = Cell::read(value(&cell.value())?, formula, cell.has_formula());
+        let cell = Cell::read(value(&cell.value())?, &cell);
         cells.push(cell.into_zval(false)?);
     }
     Ok((cells, styles))
