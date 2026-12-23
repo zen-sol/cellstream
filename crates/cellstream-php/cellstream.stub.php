@@ -49,8 +49,10 @@ enum SheetKind
 
 /**
  * How an array Formula fills its Cells: a dynamic one spills over as many
- * Cells as its result needs, and only xlsx has them; a classic one, entered
- * with Ctrl+Shift+Enter, fills its range and no other Cell.
+ * Cells as its result needs, and only xlsx has them (xls and ods write it as
+ * a classic one over its range, so without a range only the first value of its
+ * result shows); a classic one, entered with Ctrl+Shift+Enter, fills its range
+ * and no other Cell.
  */
 enum ArrayKind
 {

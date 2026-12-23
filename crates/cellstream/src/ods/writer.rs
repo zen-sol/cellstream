@@ -1153,6 +1153,14 @@ fn push_cell(
     if let Some(range) = anchor {
         push_spans(xml, range);
     }
+    // ODF 1.4 Part 3 §19.683, §19.684: the size of an array Formula.
+    if let Some((columns, rows)) = cell.matrix {
+        let _ = write!(
+            xml,
+            " table:number-matrix-columns-spanned=\"{columns}\" \
+             table:number-matrix-rows-spanned=\"{rows}\""
+        );
+    }
     // ODF 1.4 Part 3 §19.642 table:formula (spec §9.3).
     if let Some(formula) = &cell.formula {
         xml.push_str(" table:formula=\"");
@@ -1247,6 +1255,8 @@ const ERROR_VALUES: [ErrorValue; 7] = [
 struct Ready {
     formula: Option<WrittenFormula>,
     value: Prepared,
+    /// The columns and rows of an array Formula.
+    matrix: Option<(u16, u32)>,
 }
 
 impl Ready {
@@ -1286,7 +1296,21 @@ fn prepare(input: &CellInput<'_>, row: u32, column: u16) -> Result<Ready> {
         }),
         (formula, _) => formula,
     };
-    Ok(Ready { formula, value })
+    // Spec §5.2 (#176): ods has no dynamic array, which becomes a classic
+    // one; without a range it fills its Cell alone.
+    let matrix = input.array_kind.map(|_| {
+        input.array_range.map_or((1, 1), |range| {
+            (
+                range.last_column() - range.first_column() + 1,
+                range.last_row() - range.first_row() + 1,
+            )
+        })
+    });
+    Ok(Ready {
+        formula,
+        value,
+        matrix,
+    })
 }
 
 /// The content of a Cell holding `value`, or of a Cached Result.

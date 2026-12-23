@@ -11,9 +11,9 @@ use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
-    Duration, ErrorKind, ErrorValue, Format, HAlign, Style, StyleFidelity, Timestamp, Value,
-    WriteOptions, Writer,
+    ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime,
+    DocumentProperties, Duration, ErrorKind, ErrorValue, Format, HAlign, Style, StyleFidelity,
+    Timestamp, Value, WriteOptions, Writer,
 };
 
 #[path = "common/cells.rs"]
@@ -52,6 +52,7 @@ const COL_INFO: u16 = 0x007D;
 const MERGE_CELLS: u16 = 0x00E5;
 const DIMENSIONS: u16 = 0x0200;
 const FORMULA: u16 = 0x0006;
+const ARRAY: u16 = 0x0221;
 const STRING: u16 = 0x0207;
 const SUP_BOOK: u16 = 0x01AE;
 const EXTERN_SHEET: u16 = 0x0017;
@@ -703,6 +704,106 @@ fn formulas_are_written_with_their_records() {
     let (_, val, _, _, _) = field(formulas[4].1);
     assert_eq!(val, 45_292.0_f64.to_le_bytes());
     assert_ne!(u16_at(formulas[4].1, 4), u16_at(formulas[0].1, 4));
+}
+
+/// The `Formula`, `Array` and `String` records of the Workbook of `file`.
+fn formula_stream(file: &[u8]) -> Vec<(u16, Vec<u8>)> {
+    split_records(&stream(file, "Workbook").unwrap())
+        .into_iter()
+        .filter(|(_, kind, _)| [FORMULA, ARRAY, STRING].contains(kind))
+        .map(|(_, kind, data)| (kind, data))
+        .collect()
+}
+
+/// The row, column, value and `rgce` of a `Formula` record.
+fn formula_at(record: &(u16, Vec<u8>)) -> (u16, u16, [u8; 8], Vec<u8>) {
+    let (kind, data) = record;
+    assert_eq!(*kind, FORMULA);
+    let value = data[6..14].try_into().unwrap();
+    (u16_at(data, 0), u16_at(data, 2), value, data[22..].to_vec())
+}
+
+// Spec §5.2, §9.2 (#176): every Cell of the range of an array Formula is a
+// `Formula` with a `PtgExp` to the first one, followed there by the `Array`;
+// the Cells the caller does not write have no result, also in rows it never
+// writes, and a Value it writes in the range is the result of its Cell. A
+// dynamic array is a classic one.
+#[test]
+fn an_array_formula_fills_its_range() {
+    let number = |value: f64| value.to_le_bytes();
+    let blank = [3, 0, 0, 0, 0, 0, 0xFF, 0xFF];
+    let ptg_exp = vec![0x01, 1, 0, 2, 0];
+    for kind in [ArrayKind::Classic, ArrayKind::Dynamic] {
+        // C2:D5 from C2, then a row after the range.
+        let mut w = writer();
+        w.start_sheet("S", &[]).unwrap();
+        let input = CellInput::new(2.0)
+            .with_formula("=SUM(A1:A4*2)")
+            .with_array_kind(kind)
+            .with_array_range("C2:D5".parse().unwrap());
+        w.add_row(1, [(2, input)], None).unwrap();
+        w.add_row(
+            3,
+            cells([(3, Value::Number(8.0)), (4, Value::Number(9.0))]),
+            None,
+        )
+        .unwrap();
+        w.add_row(5, cells([(2, Value::Number(1.0))]), None)
+            .unwrap();
+        let records = formula_stream(&w.finish().unwrap());
+        assert_eq!(records[1].0, ARRAY);
+        // [MS-XLS] 2.4.4 Array: ref, flags, unused, cce, rgce.
+        assert_eq!(records[1].1[..6], [1, 0, 4, 0, 2, 3]);
+        assert_eq!(records[1].1[6..12], [0; 6]);
+        assert_eq!(
+            usize::from(u16_at(&records[1].1, 12)),
+            records[1].1.len() - 14
+        );
+        // The area of an array Formula is of class array (0x65).
+        assert_eq!(records[1].1[14..23], [0x65, 0, 0, 3, 0, 0, 0xC0, 0, 0xC0]);
+        let formulas: Vec<_> = records
+            .iter()
+            .filter(|(kind, _)| *kind == FORMULA)
+            .map(formula_at)
+            .collect();
+        let expected: Vec<_> = [1, 2, 3, 4]
+            .into_iter()
+            .flat_map(|row| [(row, 2), (row, 3)])
+            .map(|at| {
+                let value = match at {
+                    (1, 2) => number(2.0),
+                    (3, 3) => number(8.0),
+                    _ => blank,
+                };
+                (at.0, at.1, value, ptg_exp.clone())
+            })
+            .collect();
+        assert_eq!(formulas, expected, "{kind:?}");
+    }
+}
+
+// Spec §5.2, §9.2: without a range the array is the Cell alone; a range
+// still open when the Sheet ends is filled then, with its String results in
+// a `String` record.
+#[test]
+fn an_array_formula_is_complete_when_the_sheet_ends() {
+    let mut w = writer();
+    w.start_sheet("S", &[]).unwrap();
+    let input = CellInput::new("x")
+        .with_formula("=\"x\"")
+        .with_array_kind(ArrayKind::Classic);
+    let tall = CellInput::new(1.0)
+        .with_formula("=1")
+        .with_array_kind(ArrayKind::Classic)
+        .with_array_range("B1:B40".parse().unwrap());
+    w.add_row(0, [(0, input), (1, tall)], None).unwrap();
+    w.start_sheet("T", &[]).unwrap();
+    let records = formula_stream(&w.finish().unwrap());
+    let kinds: Vec<u16> = records.iter().map(|(kind, _)| *kind).collect();
+    assert_eq!(kinds[..5], [FORMULA, ARRAY, STRING, FORMULA, ARRAY]);
+    assert_eq!(records[1].1[..6], [0, 0, 0, 0, 0, 0]);
+    assert_eq!(kinds[5..], [FORMULA; 39]);
+    assert_eq!(formula_at(&records[43]).0, 39);
 }
 
 // Spec §5.2, §9.2: a Formula citing a Sheet the Workbook does not have

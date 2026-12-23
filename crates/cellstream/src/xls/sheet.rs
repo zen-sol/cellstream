@@ -9,13 +9,14 @@
 
 use std::io::Write;
 
+use super::cell::{CachedResult, FormulaCell, formula_records, ptg_exp};
 use super::container::{BIFF8, WORKSHEET};
 use super::record::{Record, kind};
 use super::stylesheet::{DEFAULT_XF, ICV_FOREGROUND};
 use crate::columns::{runs, width_256ths};
 use crate::error::fit;
 use crate::grid::Grid;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::merges::MergedRanges;
 use crate::{CellRange, Error, Location, Result};
 
@@ -237,6 +238,9 @@ pub(crate) struct Sheet {
     selected: bool,
     col_infos: Vec<Record>,
     merges: MergedRanges,
+    /// The ranges of array Formulas that rows not yet written can be in.
+    arrays: Vec<CellRange>,
+    arrays_charge: Charge,
     block: Block,
     db_cells: Vec<u32>,
     used: Option<UsedRange>,
@@ -259,6 +263,8 @@ impl Sheet {
             selected,
             col_infos: col_infos(widths)?,
             merges: MergedRanges::default(),
+            arrays: Vec::new(),
+            arrays_charge: Charge::default(),
             block: Block::default(),
             db_cells: Vec::new(),
             used: None,
@@ -296,15 +302,110 @@ impl Sheet {
         self.merges.add(range, budget)
     }
 
-    /// Appends a non-empty row; flushes the previous block to `out` when
-    /// `row` starts a new one.
+    /// Takes the range of an array Formula whose first Cell is in the row
+    /// that `add_row` writes next.
+    pub(crate) fn add_array(&mut self, range: CellRange, budget: &mut MemoryBudget) -> Result<()> {
+        // One Cell has nothing to fill.
+        if (range.first_row(), range.first_column()) == (range.last_row(), range.last_column()) {
+            return Ok(());
+        }
+        self.arrays_charge.push(&mut self.arrays, range, budget)
+    }
+
+    /// The first Cell of the array Formula whose range holds the Cell at
+    /// `row` and `column`, if any.
+    pub(crate) fn array_at(&self, row: u32, column: u16) -> Option<(u32, u16)> {
+        self.arrays
+            .iter()
+            .find(|range| {
+                (range.first_row()..=range.last_row()).contains(&row)
+                    && (range.first_column()..=range.last_column()).contains(&column)
+            })
+            .map(|range| (range.first_row(), range.first_column()))
+    }
+
+    /// Appends a row of the caller, after the rows between it and the last
+    /// one that an array range covers.
     pub(crate) fn add_row(
         &mut self,
         row: u32,
-        cells: &[CellRecord],
+        cells: Vec<CellRecord>,
         out: &mut impl Write,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
+        self.fill_array_rows(row, out, budget)?;
+        self.write_row(row, cells, out, budget)?;
+        self.arrays.retain(|range| range.last_row() > row);
+        Ok(())
+    }
+
+    /// Writes the rows before `until` that hold Cells of an array range only.
+    fn fill_array_rows(
+        &mut self,
+        until: u32,
+        out: &mut impl Write,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let mut row = self.last_row.map_or(0, |last| last + 1);
+        // Every open range starts at a row already written, or at `until`:
+        // the rows they cover follow one another.
+        while row < until
+            && self
+                .arrays
+                .iter()
+                .any(|range| (range.first_row()..=range.last_row()).contains(&row))
+        {
+            self.write_row(row, Vec::new(), out, budget)?;
+            row += 1;
+        }
+        Ok(())
+    }
+
+    /// Adds to `cells` the Cells of the array ranges in `row` that the caller
+    /// did not write: a `Formula` without result (spec §9.2). The first Cell
+    /// of a range is always among `cells`.
+    fn fill_array_cells(&self, row: u32, cells: &mut Vec<CellRecord>) -> Result<()> {
+        let given = cells.len();
+        for range in &self.arrays {
+            if !(range.first_row()..=range.last_row()).contains(&row) {
+                continue;
+            }
+            let exp = ptg_exp(fit(range.first_row(), "rw")?, range.first_column());
+            for column in range.first_column()..=range.last_column() {
+                let written = cells
+                    .get(..given)
+                    .is_some_and(|c| c.binary_search_by_key(&column, |c| c.column).is_ok());
+                if written {
+                    continue;
+                }
+                let records = formula_records(FormulaCell {
+                    row: fit(row, "rw")?,
+                    column,
+                    xf: DEFAULT_XF,
+                    result: CachedResult::Empty,
+                    rgce: &exp,
+                    fill: false,
+                    always_calc: false,
+                })?;
+                cells.push(CellRecord { column, records });
+            }
+        }
+        if cells.len() > given {
+            cells.sort_unstable_by_key(|cell| cell.column);
+        }
+        Ok(())
+    }
+
+    /// Appends a non-empty row; flushes the previous block to `out` when
+    /// `row` starts a new one.
+    fn write_row(
+        &mut self,
+        row: u32,
+        mut cells: Vec<CellRecord>,
+        out: &mut impl Write,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        self.fill_array_cells(row, &mut cells)?;
         self.last_row = Some(row);
         let (Some(first), Some(last)) = (cells.first(), cells.last()) else {
             return Ok(());
@@ -414,6 +515,8 @@ impl Sheet {
         out: &mut impl Write,
         budget: &mut MemoryBudget,
     ) -> Result<SheetSummary> {
+        self.fill_array_rows(MAX_ROW + 1, out, budget)?;
+        self.arrays_charge.clear(budget);
         self.flush(out, budget)?;
         let failed = |source| Error::io("cannot write a Sheet to a temporary file", source);
         let mut tail = Vec::new();
@@ -573,11 +676,13 @@ mod tests {
         let mut sheet = Sheet::new("S".into(), true, &[]).unwrap();
         let mut out = Vec::new();
         sheet
-            .add_row(0, &[cell(0), cell(3)], &mut out, &mut budget)
+            .add_row(0, vec![cell(0), cell(3)], &mut out, &mut budget)
             .unwrap();
-        sheet.add_row(5, &[cell(1)], &mut out, &mut budget).unwrap();
         sheet
-            .add_row(40, &[cell(2)], &mut out, &mut budget)
+            .add_row(5, vec![cell(1)], &mut out, &mut budget)
+            .unwrap();
+        sheet
+            .add_row(40, vec![cell(2)], &mut out, &mut budget)
             .unwrap();
         let summary = sheet.close(&mut out, &mut budget).unwrap();
         assert_eq!(
@@ -613,9 +718,12 @@ mod tests {
             long.records
                 .push(Record::new(kind::CONTINUE).bytes(&[0; MAX_DATA]));
         }
-        sheet.add_row(0, &[long], &mut out, &mut budget).unwrap();
-        sheet.add_row(1, &[cell(0)], &mut out, &mut budget).unwrap();
-        sheet.add_row(2, &[cell(0)], &mut out, &mut budget).unwrap();
+        sheet.add_row(0, vec![long], &mut out, &mut budget).unwrap();
+        for row in 1..3 {
+            sheet
+                .add_row(row, vec![cell(0)], &mut out, &mut budget)
+                .unwrap();
+        }
         let summary = sheet.close(&mut out, &mut budget).unwrap();
         let at = usize::try_from(summary.db_cells[0]).unwrap();
         let rgdb: Vec<u16> = out[at + 8..at + 14]
@@ -656,7 +764,7 @@ mod tests {
         }
         let mut out = Vec::new();
         sheet
-            .add_row(10, &[cell(0)], &mut out, &mut budget)
+            .add_row(10, vec![cell(0)], &mut out, &mut budget)
             .unwrap();
         assert_eq!(
             sheet.check_merge(range(10, 5, 11, 6)).unwrap_err().kind(),
@@ -671,10 +779,11 @@ mod tests {
         let mut budget = budget();
         let mut sheet = Sheet::new("S".into(), true, &[(1, 20.0)]).unwrap();
         let mut out = Vec::new();
-        sheet.add_row(0, &[cell(0)], &mut out, &mut budget).unwrap();
-        sheet
-            .add_row(33, &[cell(0)], &mut out, &mut budget)
-            .unwrap();
+        for row in [0, 33] {
+            sheet
+                .add_row(row, vec![cell(0)], &mut out, &mut budget)
+                .unwrap();
+        }
         let summary = sheet.close(&mut out, &mut budget).unwrap();
         let start = 1000;
         let head = summary.head(start).unwrap();
