@@ -39,30 +39,15 @@ fn black_borders(lines: &mut [String]) {
     }
 }
 
-/// Replaces `from` with `to` in the Number Format of the sample in column C
-/// of row `row`: Excel gives a Date with a Number Format that is not a date
-/// its own date format.
-fn date_format(lines: &mut [String], row: u32, from: &str) {
-    rewrite(
-        lines,
-        &format!("cell 0 {row} 2 Date("),
-        &format!("number_format: Some({from:?})"),
-        "number_format: Some(\"dd/mm/yyyy\")",
-    );
-}
-
 // Spec §5–§9.3: the files of the phase 6 checklist, written by cellstream
 // and resaved by Excel desktop, read back alike, but for what Excel changes
 // (README of the fixtures): the Document Properties it stamps and the
 // default widths it adds; a TAB, which it reads as a space; a negative
-// Duration, which it reads as #VALUE! (#433); the default data styles of a
-// Date and a DateTime, which it writes as the ECMA-376 strings of the IDs 14
-// and 22 (`mm-dd-yy`, `m/d/yy h:mm`; §5.3.1); the black of a border without
+// Duration, which it reads as #VALUE! (#433); the black of a border without
 // colour; a font of 10.3 points, which it reads as 10; `bottom`, which it
-// writes as `automatic`; a Date with a Number Format that is not a date,
-// which gets the date format of Excel, or becomes a Duration with
-// `[h]:mm:ss`; the spaces in Sheet names, which it writes as `_`, also in
-// the Formulas; `data!B2:A1`, which it turns the right way round; an
+// writes as `automatic`; the serial of a Date with `[h]:mm:ss`, which it
+// writes as a Duration; the spaces in Sheet names, which it writes as `_`,
+// also in the Formulas; `data!B2:A1`, which it turns the right way round; an
 // implicit intersection, which it writes as `COM.MICROSOFT.SINGLE` (`@`);
 // and the Sheet `Recalc`, which it recalculates.
 #[test]
@@ -76,20 +61,6 @@ fn checklist_files_read_back_from_excel() {
             "Error(Value) Some(\"=#VALUE!\")",
         );
         black_borders(lines);
-        for row in 25..=28 {
-            rewrite(
-                lines,
-                &format!("cell 0 {row} 1 "),
-                "Some(\"m/d/yyyy\")",
-                "Some(\"mm-dd-yy\")",
-            );
-        }
-        rewrite(
-            lines,
-            "cell 0 29 1 ",
-            "Some(\"m/d/yyyy h:mm\")",
-            "Some(\"m/d/yy h:mm\")",
-        );
     };
     let styles = |lines: &mut [String]| {
         rewrite(
@@ -105,19 +76,11 @@ fn checklist_files_read_back_from_excel() {
             "v_align: None",
         );
         black_borders(lines);
-        date_format(lines, 94, "0.00");
-        date_format(lines, 95, "#,##0.00");
-        date_format(lines, 96, "0.00%");
-        date_format(lines, 97, "0.00E+00");
-        date_format(lines, 98, "# ?/?");
-        date_format(lines, 100, "@");
-        date_format(lines, 103, "#,##0.00 [$€-410]");
-        date_format(lines, 105, "#,##0.00;[Red]-#,##0.00;\"zero\";\"text: \"@");
         // 2024-03-01 is the serial 45352: 1,088,448 hours.
         rewrite(
             lines,
             "cell 0 99 2 ",
-            "Date(Date { year: 2024, month: 3, day: 1 })",
+            "Number(45352.0)",
             "Duration(Duration { micros: 3918412800000000 })",
         );
     };

@@ -132,7 +132,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#387](https://github.com/zen-sol/cellstream/issues/387): `msoxl:` Formulas, written by Excel 2007 SP2, give `formula()` None.
 - [#416](https://github.com/zen-sol/cellstream/issues/416): LibreOffice reads `thin` borders as hairlines, so converting to xlsx it loses dashed, dotted and double.
 - [#433](https://github.com/zen-sol/cellstream/issues/433): Excel reads a negative Duration as `#VALUE!`.
-- [#435](https://github.com/zen-sol/cellstream/issues/435): a Date with a Number Format that is not a date: Excel ignores the format and loses it when saving.
 - [#531](https://github.com/zen-sol/cellstream/issues/531): a hidden column is written with width `0cm`, which the ODF schema does not allow (Excel does the same).
 - [#800](https://github.com/zen-sol/cellstream/issues/800): Error Values written by a localized LibreOffice (`#NOME?`) are read as `Other`.
 
