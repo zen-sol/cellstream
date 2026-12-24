@@ -1784,7 +1784,7 @@ function Get-ZipText([string] $path, [string] $entryName) {
 
 # The parts cellstream writes for a one-sheet workbook (16-let-xlpm.xlsx of
 # the xlsx checklist), with $sheetData as the cells and inline-string labels.
-function Write-CellstreamLikeXlsx([string] $path, [string] $sheetData, [string] $metadata) {
+function Write-CellstreamLikeXlsx([string] $path, [string] $sheetData, [string] $metadata, [string] $before = '', [string] $after = '', [string] $format = '') {
     $decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     $parts = [ordered]@{
         '[Content_Types].xml' = $decl + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'
@@ -1792,14 +1792,20 @@ function Write-CellstreamLikeXlsx([string] $path, [string] $sheetData, [string] 
         'xl/workbook.xml' = $decl + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Probes" sheetId="1" r:id="rId1"/></sheets></workbook>'
         'xl/_rels/workbook.xml.rels' = $decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
         'xl/styles.xml' = $decl + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
-        'xl/worksheets/sheet1.xml' = $decl + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + $sheetData + '</sheetData></worksheet>'
+        'xl/worksheets/sheet1.xml' = $decl + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + $before + '<sheetData>' + $sheetData + '</sheetData>' + $after + '</worksheet>'
     }
     if ($metadata) {
         $parts['[Content_Types].xml'] = $parts['[Content_Types].xml'].Replace('</Types>', '<Override PartName="/xl/metadata.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"/></Types>')
         $parts['xl/_rels/workbook.xml.rels'] = $parts['xl/_rels/workbook.xml.rels'].Replace('</Relationships>', '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata" Target="metadata.xml"/></Relationships>')
         $parts['xl/metadata.xml'] = $metadata
     }
+    if ($format) {
+        # The second XF, s="1", has this Number Format.
+        $numFmts = '<numFmts count="1"><numFmt numFmtId="164" formatCode="' + [Security.SecurityElement]::Escape($format) + '"/></numFmts>'
+        $parts['xl/styles.xml'] = $parts['xl/styles.xml'].Replace('<fonts ', "$numFmts<fonts ").Replace('<cellXfs count="1">', '<cellXfs count="2">').Replace('</cellXfs>', '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>')
+    }
     Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
     $utf8 = New-Object Text.UTF8Encoding($false)
     $zip = [IO.Compression.ZipFile]::Open($path, 'Create')
     try {
@@ -1964,6 +1970,146 @@ function Build-SpillProbes {
     foreach ($f in 'typed.xlsx', 'written.xlsx', 'excel-written.xlsx') {
         Copy-Item (Join-Path $SpillDir $f) (Join-Path $Out "spill-probes-$f") -Force
     }
+}
+
+# --- limits (#792 10.9 R16) ------------------------------------------------
+# What Excel does not open, or changes, at the limits the writers keep: the
+# files go to limits/ and the answers to `limits` in the log. The tests of
+# the writers read both.
+
+# `<c>` of a Formula that Excel has no Cached Result for.
+function Get-FormulaRow([string] $formula) { '<row r="1"><c r="A1"><f>' + [Security.SecurityElement]::Escape($formula) + '</f></c></row>' }
+
+# $item joined by $join, then $pad to exactly $length characters.
+function Get-LongFormula([string] $item, [string] $join, [int] $length, [string] $pad) {
+    $text = $item
+    while ($text.Length + $join.Length + $item.Length + $pad.Length + 3 -le $length) { $text += $join + $item }
+    $text + $join + '"' + ($pad * ($length - $text.Length - $join.Length - 2)) + '"'
+}
+
+function Write-FormulaOds([string] $path, [string] $formula) {
+    $mime = 'application/vnd.oasis.opendocument.spreadsheet'
+    $ns = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2"'
+    $parts = [ordered]@{
+        'mimetype' = $mime
+        'META-INF/manifest.xml' = '<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.4"><manifest:file-entry manifest:full-path="/" manifest:media-type="' + $mime + '"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>'
+        'content.xml' = '<?xml version="1.0" encoding="UTF-8"?><office:document-content ' + $ns + ' office:version="1.4"><office:body><office:spreadsheet><table:table table:name="Probes"><table:table-column/><table:table-row><table:table-cell table:formula="of:=' + [Security.SecurityElement]::Escape($formula) + '" office:value-type="float" office:value="7"/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>'
+    }
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $utf8 = New-Object Text.UTF8Encoding($false)
+    $zip = [IO.Compression.ZipFile]::Open($path, 'Create')
+    try {
+        foreach ($name in $parts.Keys) {
+            $w = New-Object IO.StreamWriter($zip.CreateEntry($name, 'NoCompression').Open(), $utf8)
+            try { $w.Write($parts[$name]) } finally { $w.Dispose() }
+        }
+    } finally { $zip.Dispose() }
+}
+
+function Get-NumberFormatEnUs($cell) {
+    $cell.GetType().InvokeMember('NumberFormat', [Reflection.BindingFlags]::GetProperty, $null, $cell, $null, $null, $EnUs, $null)
+}
+
+function Build-Limits {
+    $dir = Join-Path $Out 'limits'
+    if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+    New-Item -ItemType Directory $dir | Out-Null
+    $files = [ordered]@{}
+
+    # <f> of 8,192 and 8,193 characters: with the `_xlfn.` prefixes, and
+    # counted before the `_x005F_` escape (R4).
+    foreach ($n in 8192, 8193) {
+        Write-CellstreamLikeXlsx (Join-Path $dir "prefixed-$n.xlsx") (Get-FormulaRow (Get-LongFormula '_xlfn.CONCAT("abcdefg")' '&' $n 'a'))
+        $escaped = Get-LongFormula ('"' + ('_x0041_' * 36) + '"') '&' $n 'a'
+        Write-CellstreamLikeXlsx (Join-Path $dir "escaped-$n.xlsx") (Get-FormulaRow $escaped).Replace('_x0041_', '_x005F_x0041_')
+    }
+    # In ods, where Excel stops one character earlier.
+    foreach ($n in 8191, 8192, 8193) {
+        Write-FormulaOds (Join-Path $dir "formula-$n.ods") (Get-LongFormula ('"' + ('x' * 100) + '"') '&' $n 'a')
+    }
+    $merge = '<mergeCells count="1"><mergeCell ref="A1:B2"/></mergeCells>'
+    $text = '<row r="1"><c r="A1" t="inlineStr"><is><t>a</t></is></c></row>'
+    Write-CellstreamLikeXlsx (Join-Path $dir 'merge-before.xlsx') $text '' -before $merge
+    Write-CellstreamLikeXlsx (Join-Path $dir 'merge-after.xlsx') $text '' -after $merge
+
+    # The numbers of a condition around what `excel_holds` takes: one xlsx
+    # each, since Excel refuses the whole file.
+    $numbers = '9.99999999999999999E+307', '-9.99999999999999E+307', '1E+308', '-1E+308', '0.1E+309', '0.1E+308', '10E+307',
+        '0.00000000000000000000001E+330', '1E-309', '10E-310', '1E-310', '0E+308', '0E+309', '0E-308', '0E-310',
+        '1E+00000000000000000000001', '1E+999999999999999999999'
+    for ($i = 0; $i -lt $numbers.Count; $i++) {
+        Write-CellstreamLikeXlsx (Join-Path $dir "condition-$i.xlsx") '<row r="1"><c r="A1" s="1"><v>1</v></c></row>' '' -format "[<=$($numbers[$i])]0;0"
+    }
+
+    foreach ($file in Get-ChildItem $dir | Sort-Object Name) {
+        $entry = [ordered]@{ opened = $false }
+        try {
+            $wb = $xl.Workbooks.Open($file.FullName, 0, $true)
+            $ws = $wb.Worksheets.Item(1)
+            $c = $ws.Range('A1')
+            $entry.opened = $true
+            $entry['hasFormula'] = [bool]$c.HasFormula
+            if ($file.Name -like 'condition-*') {
+                $entry['number'] = $numbers[[int]($file.BaseName -replace 'condition-')]
+                $entry['numberFormat'] = Get-NumberFormatEnUs $c
+            }
+            if ($file.Name -like 'merge-*') { $entry['merged'] = $c.MergeArea.Address($false, $false) }
+            $wb.Close($false)
+        } catch {
+            if ($file.Name -like 'condition-*') { $entry['number'] = $numbers[[int]($file.BaseName -replace 'condition-')] }
+        }
+        $files[$file.Name] = $entry
+    }
+
+    # The same numbers in an xls: Excel saves a text of the same length as
+    # each format, and the bytes are then changed.
+    $wb = New-Book; $wb.CheckCompatibility = $false
+    $ws = $wb.Worksheets.Item(1)
+    $placeholders = @()
+    for ($i = 0; $i -lt $numbers.Count; $i++) {
+        $format = "[<=$($numbers[$i])]0;0"
+        $placeholders += '"' + ([string][char](97 + $i) * ($format.Length - 3)) + '"0'
+        $c = $ws.Cells.Item($i + 1, 1)
+        Set-Value $c 1
+        Set-NumberFormat $c $placeholders[$i]
+    }
+    $path = Join-Path $dir 'conditions.xls'
+    $wb.SaveAs($path, $xlExcel8)
+    $wb.Close($false)
+    $latin = [Text.Encoding]::GetEncoding(28591)
+    $bytes = $latin.GetString([IO.File]::ReadAllBytes($path))
+    for ($i = 0; $i -lt $numbers.Count; $i++) {
+        $found = [regex]::Matches($bytes, [regex]::Escape($placeholders[$i])).Count
+        if ($found -ne 1) { throw "conditions.xls: $($placeholders[$i]) found $found times" }
+        $bytes = $bytes.Replace($placeholders[$i], "[<=$($numbers[$i])]0;0")
+    }
+    [IO.File]::WriteAllBytes($path, $latin.GetBytes($bytes))
+    $entry = [ordered]@{ opened = $false; formats = [ordered]@{} }
+    $wb = $xl.Workbooks.Open($path, 0, $true)
+    $entry.opened = $true
+    $ws = $wb.Worksheets.Item(1)
+    for ($i = 0; $i -lt $numbers.Count; $i++) { $entry.formats[$numbers[$i]] = Get-NumberFormatEnUs $ws.Cells.Item($i + 1, 1) }
+    $wb.Close($false)
+    $files['conditions.xls'] = $entry
+
+    # CONCAT with 30 and 31 arguments, 31 and 32 `cparams` with the name.
+    $wb = New-Book; $wb.CheckCompatibility = $false
+    $ws = $wb.Worksheets.Item(1)
+    $entry = [ordered]@{ typed = [ordered]@{} }
+    foreach ($n in 30, 31) {
+        $c = $ws.Cells.Item($n - 29, 1)
+        try { $c.Formula = '=CONCAT(' + ((1..$n) -join ',') + ')'; $entry.typed["$n"] = 'accepted' } catch { $entry.typed["$n"] = 'refused' }
+    }
+    $path = Join-Path $dir 'concat.xls'
+    $wb.SaveAs($path, $xlExcel8)
+    $wb.Close($false)
+    $wb = $xl.Workbooks.Open($path, 0, $true)
+    $entry['reopened'] = Get-CellReport $wb.Worksheets.Item(1) @('A1', 'A2')
+    $wb.Close($false)
+    $files['concat.xls'] = $entry
+
+    $log['limits'] = $files
 }
 
 # --- sheet-kinds (#738 9.1) ------------------------------------------------
@@ -2693,7 +2839,7 @@ $builders = [ordered]@{
     'empty-string' = ${function:Build-EmptyString}
     'repeated-cells' = ${function:Build-RepeatedCells}; 'ods-probes' = ${function:Build-OdsProbes}
     'formula-spaces' = ${function:Build-FormulaSpaces}; 'text-sections' = ${function:Build-TextSections}
-    'immediate-calls' = ${function:Build-ImmediateCalls}
+    'immediate-calls' = ${function:Build-ImmediateCalls}; 'limits' = ${function:Build-Limits}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).

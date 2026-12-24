@@ -1,0 +1,173 @@
+﻿{
+    "generatedAt":  "2026-12-24T00:08:46Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "limits":  {
+                   "condition-0.xlsx":  {
+                                            "opened":  true,
+                                            "hasFormula":  false,
+                                            "number":  "9.99999999999999999E+307",
+                                            "numberFormat":  "[\u003c=9.99999999999999E+307]0;0"
+                                        },
+                   "condition-1.xlsx":  {
+                                            "opened":  true,
+                                            "hasFormula":  false,
+                                            "number":  "-9.99999999999999E+307",
+                                            "numberFormat":  "[\u003c=-9.99999999999999E+307]0;0"
+                                        },
+                   "condition-10.xlsx":  {
+                                             "opened":  false,
+                                             "number":  "1E-310"
+                                         },
+                   "condition-11.xlsx":  {
+                                             "opened":  true,
+                                             "hasFormula":  false,
+                                             "number":  "0E+308",
+                                             "numberFormat":  "[\u003c=0]0;0"
+                                         },
+                   "condition-12.xlsx":  {
+                                             "opened":  false,
+                                             "number":  "0E+309"
+                                         },
+                   "condition-13.xlsx":  {
+                                             "opened":  true,
+                                             "hasFormula":  false,
+                                             "number":  "0E-308",
+                                             "numberFormat":  "[\u003c=0]0;0"
+                                         },
+                   "condition-14.xlsx":  {
+                                             "opened":  false,
+                                             "number":  "0E-310"
+                                         },
+                   "condition-15.xlsx":  {
+                                             "opened":  true,
+                                             "hasFormula":  false,
+                                             "number":  "1E+00000000000000000000001",
+                                             "numberFormat":  "[\u003c=10]0;0"
+                                         },
+                   "condition-16.xlsx":  {
+                                             "opened":  false,
+                                             "number":  "1E+999999999999999999999"
+                                         },
+                   "condition-2.xlsx":  {
+                                            "opened":  false,
+                                            "number":  "1E+308"
+                                        },
+                   "condition-3.xlsx":  {
+                                            "opened":  false,
+                                            "number":  "-1E+308"
+                                        },
+                   "condition-4.xlsx":  {
+                                            "opened":  false,
+                                            "number":  "0.1E+309"
+                                        },
+                   "condition-5.xlsx":  {
+                                            "opened":  true,
+                                            "hasFormula":  false,
+                                            "number":  "0.1E+308",
+                                            "numberFormat":  "[\u003c=1E+307]0;0"
+                                        },
+                   "condition-6.xlsx":  {
+                                            "opened":  false,
+                                            "number":  "10E+307"
+                                        },
+                   "condition-7.xlsx":  {
+                                            "opened":  true,
+                                            "hasFormula":  false,
+                                            "number":  "0.00000000000000000000001E+330",
+                                            "numberFormat":  "[\u003c=1E+307]0;0"
+                                        },
+                   "condition-8.xlsx":  {
+                                            "opened":  true,
+                                            "hasFormula":  false,
+                                            "number":  "1E-309",
+                                            "numberFormat":  "[\u003c=0]0;0"
+                                        },
+                   "condition-9.xlsx":  {
+                                            "opened":  true,
+                                            "hasFormula":  false,
+                                            "number":  "10E-310",
+                                            "numberFormat":  "[\u003c=0]0;0"
+                                        },
+                   "escaped-8192.xlsx":  {
+                                             "opened":  true,
+                                             "hasFormula":  true
+                                         },
+                   "escaped-8193.xlsx":  {
+                                             "opened":  false
+                                         },
+                   "formula-8191.ods":  {
+                                            "opened":  true,
+                                            "hasFormula":  true
+                                        },
+                   "formula-8192.ods":  {
+                                            "opened":  true,
+                                            "hasFormula":  false
+                                        },
+                   "formula-8193.ods":  {
+                                            "opened":  true,
+                                            "hasFormula":  false
+                                        },
+                   "merge-after.xlsx":  {
+                                            "opened":  true,
+                                            "hasFormula":  false,
+                                            "merged":  "A1:B2"
+                                        },
+                   "merge-before.xlsx":  {
+                                             "opened":  false
+                                         },
+                   "prefixed-8192.xlsx":  {
+                                              "opened":  true,
+                                              "hasFormula":  true
+                                          },
+                   "prefixed-8193.xlsx":  {
+                                              "opened":  false
+                                          },
+                   "conditions.xls":  {
+                                          "opened":  true,
+                                          "formats":  {
+                                                          "9.99999999999999999E+307":  "[\u003c=9.99999999999999E+307]0;0",
+                                                          "-9.99999999999999E+307":  "[\u003c=-9.99999999999999E+307]0;0",
+                                                          "1E+308":  "General",
+                                                          "-1E+308":  "General",
+                                                          "0.1E+309":  "General",
+                                                          "0.1E+308":  "[\u003c=1E+307]0;0",
+                                                          "10E+307":  "General",
+                                                          "0.00000000000000000000001E+330":  "[\u003c=1E+307]0;0",
+                                                          "1E-309":  "[\u003c=0]0;0",
+                                                          "10E-310":  "[\u003c=0]0;0",
+                                                          "1E-310":  "General",
+                                                          "0E+308":  "[\u003c=0]0;0",
+                                                          "0E+309":  "General",
+                                                          "0E-308":  "[\u003c=0]0;0",
+                                                          "0E-310":  "General",
+                                                          "1E+00000000000000000000001":  "[\u003c=10]0;0",
+                                                          "1E+999999999999999999999":  "General"
+                                                      }
+                                      },
+                   "concat.xls":  {
+                                      "typed":  {
+                                                    "30":  "accepted",
+                                                    "31":  "accepted"
+                                                },
+                                      "reopened":  {
+                                                       "A1":  "HasFormula True, Formula \u0027=CONCAT(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30)\u0027, Formula2 \u0027=CONCAT(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30)\u0027, Text \u0027123456789101112131415161718192021222324252627282930\u0027",
+                                                       "A2":  "HasFormula True, Formula \u0027=#VALUE!\u0027, Formula2 \u0027=#VALUE!\u0027, Text \u002712345678910111213141516171819202122232425262728293031\u0027"
+                                                   }
+                                  }
+               },
+    "failed":  [
+
+               ]
+}

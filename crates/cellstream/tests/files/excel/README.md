@@ -76,6 +76,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `array-classes` | xls | Foglio `probes`, come `formula-probes`: una Formula matrice classica di una Cell per riga, con dati in `data`; il dump è [`array-classes-dump.txt`](array-classes-dump.txt), log in `generation-log-array-classes.json` | Le classi delle `Ptg` in un record `Array` ([#176](https://github.com/zen-sol/cellstream/issues/176), §9.2) |
 | `array-kinds-written` | xlsx | Scritto dallo script con le parti di cellstream più `xl/metadata.xml` preso da `array-kinds.xlsx`: `SORT` in una `<f>` normale e in `t="array"`, con e senza `cm="1"`, con `ref` intero o di una Cell sola | Come Excel apre ogni forma |
 | `immediate-calls` | xlsx, ods, xls (`-written`, `-resaved`: solo xlsx) | Una chiamata immediata, `LET` o `LAMBDA` per riga del foglio `calls` (A il testo, B 1, 2, 3, C la Formula), col nome `g` e il foglio `S1`; `-written` è l'xlsx riscritto da cellstream con 99 in ogni Cached Result (esempio `immediate_calls`), `-resaved` la copia che Excel ne risalva; log in `generation-log-immediate-calls.json` | Le forme di #203 e #790 in ogni File Format ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R15; vedi sotto) |
+| `limits/` | xlsx, xls, ods | File scritti dallo script (`concat.xls` e `conditions.xls` salvati da Excel, il secondo coi Number Format cambiati nei byte) ai limiti dei Writer: `<f>` di 8.192 e 8.193 caratteri coi prefissi (`prefixed-`) e prima dell'escape (`escaped-`), ods con la Formula di 8.191–8.193, i numeri di condizione (`condition-`), `<mergeCells>` prima e dopo `<sheetData>` (`merge-`), `CONCAT` con 30 e 31 argomenti; ciò che Excel apre, in `limits` di `generation-log-limits.json` | Il Writer accetta e rifiuta ciò che dice il log ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R16; vedi sotto) |
 
 ## Fatti ricavati dalle fixture
 
@@ -691,6 +692,16 @@ Generata il 2026-12-24 con `-Only immediate-calls`. Excel salva tutto in `C:\cel
 - **xls**: Excel, riaprendolo, mostra ancora il testo delle chiamate di un riferimento (`B1(1)`, `(B1)(1)`, `B1:B2(1)`, `B:B(1)`, `(B1,B2)(1)`, `'S1'!B1(1)`, `INDEX(B1:B2,1)(1)`, `myUdf(1)(1)`, `#REF!(1)`, `B1#(1)#`); cellstream non le traduce. Tutte le altre, `LET` comprese, sono `=#VALUE!`.
 - **ods**: Excel non scrive la Formula delle chiamate immediate, né di `LET(area,LAMBDA(x,y,x*y),area(3,4))`, che chiama un parametro; scrive le altre `LET` e `LAMBDA`. LibreOffice, aprendo l'xlsx, dà `Err:509` o `Err:508` alle chiamate immediate.
 - **`{TRUE();1}` in ods**: l'ods di `=SUM({TRUE,1})` con `{TRUE();1}` al posto di `{TRUE;1}`, che Excel apre senza la Formula (`HasFormula` falso, resta il valore) e LibreOffice 26.8.3.1 mostra `Err:539`.
+
+### I limiti dei Writer (`limits/`, #792 10.9 R16, Excel 16.0.20625)
+
+Generati il 2026-12-24 con `-Only limits`.
+
+- `<f>` di 8.192 caratteri si apre, di 8.193 no: i prefissi `_xlfn.` contano; 8.192 caratteri che con `_x005F_` sono di più si aprono.
+- In ods Excel apre il file e tiene la Formula fino a 8.191 caratteri dopo l'`=`; a 8.192 la toglie. Il Writer ne accetta 8.192: domanda aperta.
+- Una condizione fuori da `excel_holds` fa rifiutare l'intero xlsx e, in xls, toglie il formato (`General`): i 17 numeri coincidono con la regola.
+- Con `<mergeCells>` prima di `<sheetData>` Excel non apre il file.
+- `CONCAT` con 31 argomenti si digita e si salva in xls, ma Excel lo riapre come `=#VALUE!`, come lo legge cellstream; con 30 (31 `cparams`) resta.
 
 ### Fase 4: `rich-errors` e `theme-colors` (Excel 16.0.20625)
 
