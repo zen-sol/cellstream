@@ -9,6 +9,7 @@
     reason = "the helpers of a test crate: a failure is a failing test"
 )]
 
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::io::Cursor;
 use std::path::Path;
 
@@ -30,12 +31,20 @@ use cellstream::MIN_MEMORY_BUDGET as SMALLEST;
 use files::files;
 use options::read_options;
 
-/// The facts of the Workbook at `path` read with `options`, and the kind
-/// of the error that stopped them, if any.
-fn facts(path: &Path, options: ReadOptions) -> (Vec<String>, Option<ErrorKind>) {
-    let mut lines = Vec::new();
-    let result = dump::dump(path, options, |line| lines.push(line));
-    (lines, result.err().map(|error| error.kind()))
+/// Calls `line` with the position and the text of each fact of the Workbook
+/// at `path` read with `options`; the kind of the error that stopped them,
+/// if any.
+fn facts(
+    path: &Path,
+    options: ReadOptions,
+    mut line: impl FnMut(usize, String),
+) -> Option<ErrorKind> {
+    let mut at = 0;
+    let result = dump::dump(path, options, |fact| {
+        line(at, fact);
+        at += 1;
+    });
+    result.err().map(|error| error.kind())
 }
 
 /// Fails unless the Workbook at `path` reads with the smallest budget as
@@ -43,24 +52,38 @@ fn facts(path: &Path, options: ReadOptions) -> (Vec<String>, Option<ErrorKind>) 
 /// prefix of the same facts. Gives whether it read to the end.
 fn reads_the_same(path: &Path) -> bool {
     let options = read_options(path);
-    let (default, default_error) = facts(path, options.clone());
-    let (small, small_error) = facts(path, options.memory_budget(SMALLEST));
+    // Hashes, not texts: those of 16 files at a time took 10 GB (#838).
+    let hash = |fact: &str| BuildHasherDefault::<DefaultHasher>::default().hash_one(fact);
+    let mut default = Vec::new();
+    let default_error = facts(path, options.clone(), |_, fact| default.push(hash(&fact)));
+    let mut read = 0;
+    let mut differs = None;
+    let small_options = options.clone().memory_budget(SMALLEST);
+    let small_error = facts(path, small_options, |at, fact| {
+        read = at + 1;
+        if differs.is_none() && default.get(at) != Some(&hash(&fact)) {
+            differs = Some((at, fact));
+        }
+    });
     let name = path.display();
-    if small_error == Some(ErrorKind::MemoryBudgetExceeded)
-        && default_error != Some(ErrorKind::MemoryBudgetExceeded)
-    {
-        assert!(
-            default.starts_with(&small),
-            "{name}: the facts before MemoryBudgetExceeded differ"
-        );
-        return false;
+    let stopped = small_error == Some(ErrorKind::MemoryBudgetExceeded)
+        && default_error != Some(ErrorKind::MemoryBudgetExceeded);
+    if !stopped {
+        assert_eq!(small_error, default_error, "{name}");
     }
-    assert_eq!(small_error, default_error, "{name}");
-    if let Some(at) = default.iter().zip(&small).position(|(a, b)| a != b) {
-        panic!("{name}: {} became {}", default[at], small[at]);
+    if let Some((differs_at, small)) = differs {
+        let mut text = None;
+        facts(path, options, |at, fact| {
+            if at == differs_at {
+                text = Some(fact);
+            }
+        });
+        panic!("{name}: {text:?} became {small:?}");
     }
-    assert_eq!(small.len(), default.len(), "{name}");
-    true
+    if !stopped {
+        assert_eq!(read, default.len(), "{name}");
+    }
+    !stopped
 }
 
 /// The first error of reading every Sheet of `reader`, from its rows to its
