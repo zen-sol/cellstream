@@ -32,6 +32,11 @@ pub(super) const BOOL_RESULT: u8 = 0x01;
 pub(super) const ERROR_RESULT: u8 = 0x02;
 pub(super) const BLANK_RESULT: u8 = 0x03;
 
+/// The `fX100` bit of an [MS-XLS] 2.5.217 `RkNumber`: divided by 100.
+pub(super) const RK_X100: u32 = 0x01;
+/// The `fInt` bit of an `RkNumber`: a signed 30-bit integer.
+pub(super) const RK_INT: u32 = 0x02;
+
 /// A Number as an `Xnum` ([MS-XLS] 2.5.342): never infinite, NaN,
 /// subnormal or negative zero. Negative zero becomes zero, the same Number
 /// (spec §9.2).
@@ -43,6 +48,31 @@ pub(crate) fn number(value: f64) -> Result<f64> {
     check_finite(value)?;
     check_normal(value, "which xls cannot store")?;
     Ok(if value == 0.0 { 0.0 } else { value })
+}
+
+/// `value` as an [MS-XLS] 2.5.217 `RkNumber`: an integer of 30 bits, the 30
+/// high bits of a double, or 100 times the value as such an integer. `None`
+/// if none reads back with the same bits.
+pub(crate) fn rk_number(value: f64) -> Option<u32> {
+    let int = |number: f64| {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "saturates, and an integer other than the number is refused"
+        )]
+        let int = number.round() as i32;
+        (-(1 << 29)..1 << 29).contains(&int).then_some(int)
+    };
+    let same = |other: f64| other.to_bits() == value.to_bits();
+    if let Some(n) = int(value).filter(|&n| same(f64::from(n))) {
+        return Some(n.cast_unsigned() << 2 | RK_INT);
+    }
+    let bits = value.to_bits();
+    if bits.trailing_zeros() >= 34 {
+        return u32::try_from(bits >> 32).ok();
+    }
+    int(value * 100.0)
+        .filter(|&n| same(f64::from(n) / 100.0))
+        .map(|n| n.cast_unsigned() << 2 | RK_INT | RK_X100)
 }
 
 /// The `bBoolErr` of an Error Value ([MS-XLS] 2.5.10 Bes), after the common

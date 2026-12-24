@@ -47,6 +47,9 @@ const NUMBER: u16 = 0x0203;
 const LABEL_SST: u16 = 0x00FD;
 const BOOL_ERR: u16 = 0x0205;
 const BLANK: u16 = 0x0201;
+const RK: u16 = 0x027E;
+const MUL_RK: u16 = 0x00BD;
+const MUL_BLANK: u16 = 0x00BE;
 const XF: u16 = 0x00E0;
 const COL_INFO: u16 = 0x007D;
 const MERGE_CELLS: u16 = 0x00E5;
@@ -120,6 +123,16 @@ fn shared_strings(records: &[RawRecord]) -> Vec<String> {
     strings
 }
 
+/// [MS-XLS] 2.5.217 `RkNumber`: bit 0 `fX100`, bit 1 `fInt`, then `num`.
+fn rk_number(rk: u32) -> f64 {
+    let num = if rk & 2 == 2 {
+        f64::from(rk.cast_signed() >> 2)
+    } else {
+        f64::from_bits(u64::from(rk >> 2) << 34)
+    };
+    if rk & 1 == 1 { num / 100.0 } else { num }
+}
+
 /// A cell read back.
 #[derive(Debug, Clone, PartialEq)]
 enum ReadCell {
@@ -172,7 +185,28 @@ impl Book {
             for (_, kind, data) in &sheet {
                 let key = || (u16_at(data, 0), u16_at(data, 2));
                 let xf = || u16_at(data, 4);
+                if [MUL_RK, MUL_BLANK].contains(kind) {
+                    // [MS-XLS] 2.4.175, 2.4.174: an entry per column from
+                    // colFirst to colLast.
+                    let (row, first) = key();
+                    let (entries, last) = data[4..].split_at(data.len() - 6);
+                    let size = if *kind == MUL_RK { 6 } else { 2 };
+                    let entries = entries.chunks_exact(size);
+                    assert_eq!(entries.remainder().len(), 0);
+                    assert!(entries.len() >= 2);
+                    assert_eq!(usize::from(u16_at(last, 0) - first) + 1, entries.len());
+                    for (column, entry) in (first..).zip(entries) {
+                        let value = if *kind == MUL_RK {
+                            ReadCell::Number(rk_number(u32_at(entry, 2)))
+                        } else {
+                            ReadCell::Blank
+                        };
+                        map.insert((row, column), (value, u16_at(entry, 0)));
+                    }
+                    continue;
+                }
                 let value = match *kind {
+                    RK => ReadCell::Number(rk_number(u32_at(data, 6))),
                     NUMBER => ReadCell::Number(f64::from_le_bytes(data[6..14].try_into().unwrap())),
                     LABEL_SST => ReadCell::String(strings[u32_at(data, 6) as usize].clone()),
                     BOOL_ERR if data[7] == 0 => ReadCell::Bool(data[6] == 1),
@@ -284,6 +318,7 @@ fn dump(file: &[u8]) -> String {
             0x00D7 => "DBCell",
             0x0201 => "Blank",
             0x0203 => "Number",
+            0x027E => "RK",
             0x00FD => "LabelSst",
             0x0205 => "BoolErr",
             0x023E => "Window2",
@@ -368,6 +403,154 @@ fn values_are_written_as_their_records() {
     assert_eq!(book.cell(0, 0, 6), None);
     assert_eq!(book.cell(0, 2, 0), Some(ReadCell::Error(0x2B)));
     assert_eq!(book.cell(0, 2, 1), Some(ReadCell::Error(0x2A)));
+}
+
+/// The Cell records of the only Sheet written with `rows`.
+fn cell_records(rows: &[&[(u16, CellInput<'_>)]], style: &Style) -> Vec<(u16, Vec<u8>)> {
+    let mut w = writer();
+    let id = w.add_style(style.clone()).unwrap();
+    w.start_sheet("S", &[]).unwrap();
+    for (row, cells) in (0..).zip(rows) {
+        w.add_row(row, cells.iter().cloned(), Some(id)).unwrap();
+    }
+    let book = Book::read(&w.finish().unwrap());
+    let kinds = [NUMBER, RK, MUL_RK, BLANK, MUL_BLANK, LABEL_SST, FORMULA];
+    book.sheets[0]
+        .1
+        .iter()
+        .filter(|(_, kind, _)| kinds.contains(kind))
+        .map(|(_, kind, data)| (*kind, data.clone()))
+        .collect()
+}
+
+// Spec §9.2: a Number that an [MS-XLS] 2.5.217 RkNumber holds exactly is in
+// a 2.4.220 RK, or with those beside it in a 2.4.175 MulRk; any other is in
+// a 2.4.180 Number.
+#[test]
+fn numbers_take_the_smallest_record() {
+    let number = |column, value: f64| (column, CellInput::new(value));
+    let records = cell_records(
+        &[
+            &[
+                number(0, 1.0),
+                number(1, 1.5),
+                number(2, -1.23),
+                // A column without a Cell ends the run.
+                number(4, -2.0),
+                // So does a Number that no RkNumber holds.
+                number(5, 0.1 + 0.2),
+                number(6, 3.0),
+                (7, CellInput::new("x")),
+                (8, CellInput::new(5.0).with_formula("=2+3")),
+                number(9, 4.0),
+            ],
+            // And the end of the row.
+            &[number(10, 4.0)],
+        ],
+        &Style::default(),
+    );
+    let mut third = vec![0, 0, 5, 0, 15, 0];
+    third.extend((0.1_f64 + 0.2).to_le_bytes());
+    assert_eq!(
+        records[..4],
+        [
+            (
+                MUL_RK,
+                vec![
+                    0, 0, 0, 0, // rw, colFirst
+                    15, 0, 0x06, 0, 0, 0, // 1: fInt
+                    15, 0, 0, 0, 0xF8, 0x3F, // 1.5: the high bits of a double
+                    15, 0, 0x17, 0xFE, 0xFF, 0xFF, // -1.23: -123, fInt, fX100
+                    2, 0, // colLast
+                ]
+            ),
+            (RK, vec![0, 0, 4, 0, 15, 0, 0xFA, 0xFF, 0xFF, 0xFF]),
+            (NUMBER, third),
+            (RK, vec![0, 0, 6, 0, 15, 0, 0x0E, 0, 0, 0]),
+        ]
+    );
+    let kinds: Vec<u16> = records[4..].iter().map(|(kind, _)| *kind).collect();
+    assert_eq!(kinds, [LABEL_SST, FORMULA, RK, RK]);
+}
+
+// Spec §9.2: adjacent empty Cells with a Style are one [MS-XLS] 2.4.174
+// MulBlank, each with its XF; one alone is a 2.4.20 Blank.
+#[test]
+fn adjacent_blanks_share_a_record() {
+    let empty = |column| (column, CellInput::new(Value::Empty));
+    let records = cell_records(&[&[empty(1), empty(2), empty(3), empty(5)]], &filled());
+    let [(MUL_BLANK, many), (BLANK, one)] = records.as_slice() else {
+        panic!("{records:?}")
+    };
+    let xf = &one[4..];
+    assert_ne!(xf, [15, 0]);
+    assert_eq!(one[..4], [0, 0, 5, 0]);
+    assert_eq!(*many, [&[0, 0, 1, 0], xf, xf, xf, &[3, 0]].concat());
+}
+
+// Spec §9.2: whatever its record, a Number reads back with the same bits.
+#[test]
+fn numbers_read_back_bit_for_bit() {
+    let limit = f64::from(1 << 29);
+    let mut numbers = vec![
+        0.0,
+        limit - 1.0,
+        limit,
+        limit + 1.0,
+        -limit,
+        -limit - 1.0,
+        (limit - 1.0) / 100.0,
+        limit / 100.0,
+        -limit / 100.0,
+        (-limit - 1.0) / 100.0,
+        1.0 / 3.0,
+        0.1 + 0.2,
+        0.001,
+        -0.001,
+        1.005,
+        1e15 + 0.5,
+        1e300,
+        f64::MAX,
+        f64::MIN,
+        f64::MIN_POSITIVE,
+        -f64::MIN_POSITIVE,
+        // The last bit an RkNumber holds of a double, and the next one.
+        f64::from_bits(0x3FF0_0004_0000_0000),
+        f64::from_bits(0x3FF0_0002_0000_0000),
+    ];
+    for n in -20_000..20_000 {
+        let n = f64::from(n);
+        // Not always the double nearest to the decimal, as sums give.
+        numbers.extend([
+            n / 100.0,
+            n * 0.01,
+            n / 1000.0,
+            n / 64.0,
+            n * 26_843.0 / 100.0,
+        ]);
+    }
+    let mut w = writer();
+    w.start_sheet("S", &[]).unwrap();
+    for (row, chunk) in (0..).zip(numbers.chunks(256)) {
+        let cells = (0..).zip(chunk.iter().map(|&n| CellInput::new(n)));
+        w.add_row(row, cells, None).unwrap();
+    }
+    let file = w.finish().unwrap();
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut read = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        for (_, cell) in row.cells() {
+            let Value::Number(n) = cell.value() else {
+                panic!("{:?}", cell.value())
+            };
+            read.push(n.to_bits());
+        }
+    }
+    // Spec §9.2: negative zero is written as zero.
+    let written = numbers.iter().map(|n| (n + 0.0).to_bits());
+    assert_eq!(read.len(), numbers.len());
+    assert_eq!(read.into_iter().zip(written).find(|(r, w)| r != w), None);
 }
 
 // Spec §9.2: an Empty becomes a Blank only if its Style gives an XF other
