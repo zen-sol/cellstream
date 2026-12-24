@@ -75,6 +75,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `array-kinds` | xlsx, ods, xls | Foglio `kinds`, A1:A3 = 3, 1, 2: C1 ed E1 formule matrice classiche (una Cell e tre), G1, I1 e K1 dinamiche digitate con `Formula2`; log in `generation-log-array-kinds.json` | Tipo e intervallo delle Formule matrice ([#176](https://github.com/zen-sol/cellstream/issues/176); vedi sotto) |
 | `array-classes` | xls | Foglio `probes`, come `formula-probes`: una Formula matrice classica di una Cell per riga, con dati in `data`; il dump è [`array-classes-dump.txt`](array-classes-dump.txt), log in `generation-log-array-classes.json` | Le classi delle `Ptg` in un record `Array` ([#176](https://github.com/zen-sol/cellstream/issues/176), §9.2) |
 | `array-kinds-written` | xlsx | Scritto dallo script con le parti di cellstream più `xl/metadata.xml` preso da `array-kinds.xlsx`: `SORT` in una `<f>` normale e in `t="array"`, con e senza `cm="1"`, con `ref` intero o di una Cell sola | Come Excel apre ogni forma |
+| `immediate-calls` | xlsx, ods, xls (`-written`, `-resaved`: solo xlsx) | Una chiamata immediata, `LET` o `LAMBDA` per riga del foglio `calls` (A il testo, B 1, 2, 3, C la Formula), col nome `g` e il foglio `S1`; `-written` è l'xlsx riscritto da cellstream con 99 in ogni Cached Result (esempio `immediate_calls`), `-resaved` la copia che Excel ne risalva; log in `generation-log-immediate-calls.json` | Le forme di #203 e #790 in ogni File Format ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R15; vedi sotto) |
 
 ## Fatti ricavati dalle fixture
 
@@ -680,6 +681,16 @@ Provato il 2026-12-22 per [#203](https://github.com/zen-sol/cellstream/issues/20
 - Excel **rifiuta** `=SUM(1)(1)`, `=ABS(1)(1)`, `=LOG10(1)(1)`, `='S1'!SUM(1)`, `=1(1)`, `="a"(1)`, `={1,2}(1)` e `=LAMBDA(x,x) (1)`.
 - In xlsx il testo resta quello, coi prefissi: `_xlfn.LAMBDA(_xlpm.x,_xlpm.x)(1)`, `_xlfn.ANCHORARRAY(_xlfn.LAMBDA(_xlpm.x,B1)(1))`, quasi sempre con `t="array"` e `cm="1"`. In xls la Cell si rilegge `=#VALUE!`, in ods la Formula si perde.
 - 15 Formule scritte da cellstream, senza `t="array"` né `cm` e col Cached Result sbagliato (99), si aprono senza riparazione e si ricalcolano: `=LAMBDA(x,LAMBDA(y,x+y))(1)(2)` 3, `=SUM(LAMBDA(x,B1:B2)(1):B3)` la somma di B1:B3. Excel ci mostra l'`@` dell'intersezione implicita, come sotto #790.
+
+### La fixture `immediate-calls` (#792 10.9 R15, Excel 16.0.20625)
+
+Generata il 2026-12-24 con `-Only immediate-calls`. Excel salva tutto in `C:\cellstream-fixtures`, perché nell'ods scrive `='S1'!g(1)` come riferimento al file, col percorso.
+
+- Il log conferma le 8 forme rifiutate, con `Range.Formula2`. `='S1'!g(1)`, con `g` nome del Workbook, è salvata `[0]!g(1)` in xlsx (cellstream la rilegge `=g(1)`).
+- `-written` si apre senza riparazione e si ricalcola: nessun 99 resta. Le due chiamate di `g`, che la copia di cellstream non ha, danno `#NAME?`.
+- **xls**: Excel, riaprendolo, mostra ancora il testo delle chiamate di un riferimento (`B1(1)`, `(B1)(1)`, `B1:B2(1)`, `B:B(1)`, `(B1,B2)(1)`, `'S1'!B1(1)`, `INDEX(B1:B2,1)(1)`, `myUdf(1)(1)`, `#REF!(1)`, `B1#(1)#`); cellstream non le traduce. Tutte le altre, `LET` comprese, sono `=#VALUE!`.
+- **ods**: Excel non scrive la Formula delle chiamate immediate, né di `LET(area,LAMBDA(x,y,x*y),area(3,4))`, che chiama un parametro; scrive le altre `LET` e `LAMBDA`. LibreOffice, aprendo l'xlsx, dà `Err:509` o `Err:508` alle chiamate immediate.
+- **`{TRUE();1}` in ods**: l'ods di `=SUM({TRUE,1})` con `{TRUE();1}` al posto di `{TRUE;1}`, che Excel apre senza la Formula (`HasFormula` falso, resta il valore) e LibreOffice 26.8.3.1 mostra `Err:539`.
 
 ### Fase 4: `rich-errors` e `theme-colors` (Excel 16.0.20625)
 

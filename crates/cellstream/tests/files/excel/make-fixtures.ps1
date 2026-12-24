@@ -2581,6 +2581,101 @@ function Build-TextSections {
     $log['textSections'] = $result
 }
 
+# --- immediate-calls (#792 10.9 R15) ---------------------------------------
+# The forms of an immediate call, of LET and of LAMBDA that Excel accepts
+# (README, "Chiamate immediate"), typed in and saved as xlsx, xls and ods: A
+# the text, B 1, 2, 3, C the Formula. Then the xlsx that cellstream writes
+# from that one, with 99 as every Cached Result (the `immediate_calls`
+# example), opened and saved by Excel again. The log has the forms Excel
+# refuses and what Excel reads of `{TRUE();1}` in an ods.
+$ImmediateDir = 'C:\cellstream-fixtures\immediate-calls'
+
+function Build-ImmediateCalls {
+    if (Test-Path $ImmediateDir) { Remove-Item $ImmediateDir -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $ImmediateDir)
+    # Excel writes `='S1'!g(1)` to ods as a reference to the file itself, path
+    # and all: everything is saved in a folder without the user name, then
+    # copied. Save-All reads this $Out.
+    $Out = $ImmediateDir
+    $accepted = @(
+        '=LAMBDA(x,x)(1)', '=(LAMBDA(x,x))(1)', '=LET(f,LAMBDA(x,x),f)(1)', '=IF(TRUE,LAMBDA(x,x),1)(1)',
+        '=INDEX(B1:B2,1)(1)', '=LAMBDA(1)()', '=LAMBDA(x,x)( 1 )', '=LET(f,LAMBDA(x,LAMBDA(y,x+y)),f(1)(2))',
+        '=g(1)(2)', '=myUdf(1)(1)', '=B1(1)', '=(B1)(1)', '=B1:B2(1)', '=B:B(1)', '=(B1,B2)(1)',
+        '=''S1''!B1(1)', '=''S1''!g(1)', '=#REF!(1)', '=B1#(1)#', '=LAMBDA(x,LAMBDA(y,x+y))(1)(2)',
+        '=SUM(LAMBDA(x,B1:B2)(1):B3)', '=SUM((LAMBDA(x,B1)(1),B2))', '=SUM(LAMBDA(x,B1:B2)(1) B2:B3)',
+        '=LAMBDA(x,B1)(1)#', '=LAMBDA(x,x)(1)%', '=@LAMBDA(x,x)(1)',
+        '=LET(x,2,y,x+1,y*x)', '=LET(area,LAMBDA(x,y,x*y),area(3,4))', '=SUM(MAP({1,2,3},LAMBDA(a,a*2)))',
+        '=REDUCE(0,{1,2,3},LAMBDA(acc,v,acc+v))', '=LET(sum,1,SUM(2,3)+sum)'
+    )
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'calls'
+    $s1 = $wb.Worksheets.Add([Type]::Missing, $ws); $s1.Name = 'S1'
+    Set-Value $s1.Range('B1') (1)
+    # Names.Add parses in the caller's locale and refuses `,` in Italian; the
+    # RefersTo set through IDispatch in en-US takes it.
+    $name = $wb.Names.Add('g', '=1')
+    [void]$name.GetType().InvokeMember('RefersTo', [Reflection.BindingFlags]::SetProperty, $null, $name, @('=LAMBDA(x,LAMBDA(y,x+y))'), $null, $EnUs, $null)
+    for ($i = 1; $i -le 3; $i++) { Set-Value $ws.Cells.Item($i, 2) ($i) }
+    $row = 0
+    foreach ($formula in $accepted) {
+        $row++
+        $ws.Cells.Item($row, 1).Formula = "'" + $formula
+        try { $ws.Cells.Item($row, 3).Formula2 = $formula }
+        catch { $log.notes += "immediate-calls: Excel refused $formula" }
+    }
+    $refused = [ordered]@{}
+    foreach ($formula in '=SUM(1)(1)', '=ABS(1)(1)', '=LOG10(1)(1)', '=''S1''!SUM(1)', '=1(1)', '="a"(1)', '={1,2}(1)', '=LAMBDA(x,x) (1)') {
+        try { $ws.Range('E1').Formula2 = $formula; $refused[$formula] = 'accepted'; [void]$ws.Range('E1').ClearContents() }
+        catch { $refused[$formula] = 'refused' }
+    }
+    $xl.CalculateFull()
+    $cells = @(1..$accepted.Count | ForEach-Object { "C$_" })
+    $result = [ordered]@{ refused = $refused; typed = (Get-CellReport $ws $cells) }
+    Save-All $wb 'immediate-calls' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+
+    # cellstream writes it back; Excel recalculates.
+    $written = Join-Path $ImmediateDir 'immediate-calls-written.xlsx'
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    Push-Location $repo
+    try {
+        & cargo run --quiet --release --example immediate_calls -- (Join-Path $Out 'immediate-calls.xlsx') $written
+        if ($LASTEXITCODE -ne 0) { throw "cargo run --example immediate_calls failed ($LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $before = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | ForEach-Object Name)
+    $wb = $xl.Workbooks.Open($written)
+    $wb.RemovePersonalInformation = $true
+    $result['repairLogs'] = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | Where-Object { $before -notcontains $_.Name } | ForEach-Object Name)
+    $xl.CalculateFull()
+    $result['resaved'] = Get-CellReport $wb.Worksheets.Item('calls') $cells
+    Save-As $wb 'immediate-calls-resaved.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+
+    # `{TRUE();1}`: the ods of `={TRUE,1}` with the constant turned into the
+    # call, as cellstream does not write it (#615).
+    $wb = New-Book
+    $wb.Worksheets.Item(1).Range('A1').Formula2 = '=SUM({TRUE,1})'
+    $patched = Join-Path $ImmediateDir 'true-in-array.ods'
+    $wb.SaveAs($patched, $xlOpenDocumentSpreadsheet)
+    $wb.Close($false)
+    $content = Get-ZipText $patched 'content.xml'
+    $changed = $content.Replace('{TRUE;1}', '{TRUE();1}')
+    if ($changed -eq $content) { throw 'immediate-calls: no {TRUE;1} in the ods' }
+    $zip = [IO.Compression.ZipFile]::Open($patched, 'Update')
+    try {
+        $zip.GetEntry('content.xml').Delete()
+        $writer = New-Object IO.StreamWriter($zip.CreateEntry('content.xml').Open())
+        try { $writer.Write($changed) } finally { $writer.Dispose() }
+    } finally { $zip.Dispose() }
+    $wb = $xl.Workbooks.Open($patched)
+    $result['trueInArray'] = Get-CellReport $wb.Worksheets.Item(1) @('A1')
+    $wb.Close($false)
+    foreach ($file in 'immediate-calls.xlsx', 'immediate-calls.ods', 'immediate-calls.xls', 'immediate-calls-written.xlsx', 'immediate-calls-resaved.xlsx') {
+        Copy-Item (Join-Path $ImmediateDir $file) (Join-Path $PSScriptRoot $file) -Force
+    }
+    $log['immediateCalls'] = $result
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -2598,6 +2693,7 @@ $builders = [ordered]@{
     'empty-string' = ${function:Build-EmptyString}
     'repeated-cells' = ${function:Build-RepeatedCells}; 'ods-probes' = ${function:Build-OdsProbes}
     'formula-spaces' = ${function:Build-FormulaSpaces}; 'text-sections' = ${function:Build-TextSections}
+    'immediate-calls' = ${function:Build-ImmediateCalls}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).

@@ -1498,7 +1498,8 @@ fn read_every_fixture(extension: &str) -> (usize, Vec<String>) {
 // only Formulas that cannot be translated are those spec §5.2 sends to
 // `None`: other Workbooks and a deleted Sheet (`formula-names.xls`), the
 // first Cells of data tables (`array-formulas.xls`), an immediate call
-// (`formula-spaces.xls`).
+// (`formula-spaces.xls`, and the calls of a reference of
+// `immediate-calls.xls`).
 #[test]
 fn every_xls_fixture_reads_to_the_end() {
     let (count, shown) = read_every_fixture("xls");
@@ -1518,8 +1519,108 @@ fn every_xls_fixture_reads_to_the_end() {
             "formula-names.xls names 28 2",
             // =SUM((J1:J2)(J2:J3)), an immediate call.
             "formula-spaces.xls probes 96 2",
+            "immediate-calls.xls calls 10 2",
+            "immediate-calls.xls calls 11 2",
+            "immediate-calls.xls calls 12 2",
+            "immediate-calls.xls calls 13 2",
+            "immediate-calls.xls calls 14 2",
+            "immediate-calls.xls calls 15 2",
+            "immediate-calls.xls calls 17 2",
+            "immediate-calls.xls calls 18 2",
+            "immediate-calls.xls calls 4 2",
+            "immediate-calls.xls calls 9 2",
         ]
     );
+}
+
+/// Column C of a row of `immediate-calls`: the text typed (column A), whether
+/// it has a Formula, the text read and the Value.
+type Call = (String, bool, Option<String>, Value<'static>);
+
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test helper: a failure is a failing test"
+)]
+fn immediate_calls(name: &str) -> Vec<Call> {
+    let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+    reader.select_sheet("calls").unwrap();
+    let rows: Vec<cellstream::Row> = reader.rows().collect::<cellstream::Result<_>>().unwrap();
+    rows.iter()
+        .map(|row| {
+            let mut cells = row.cells();
+            let typed = match cells.next().unwrap().1.value() {
+                Value::String(text) => text.to_owned(),
+                value => panic!("{name}: {value:?} in column A"),
+            };
+            let (_, call) = cells.find(|(column, _)| *column == 2).unwrap();
+            let value = match call.value() {
+                Value::Number(number) => Value::Number(number),
+                Value::Error(error) => Value::Error(error),
+                value => panic!("{name}: {value:?} in column C"),
+            };
+            let formula = call.formula().map(str::to_owned);
+            (typed, call.has_formula(), formula, value)
+        })
+        .collect()
+}
+
+// Spec §5.2, §9.1 (#203, #790, #792 10.9 R15): the immediate calls, `LET` and
+// `LAMBDA` that Excel accepts, typed into it and saved as xlsx, xls and ods;
+// then the xlsx of cellstream with 99 as every Cached Result, which Excel
+// recalculates (README of the fixtures).
+#[test]
+fn immediate_calls_as_excel_saves_them() {
+    let typed = immediate_calls("immediate-calls.xlsx");
+    assert_eq!(typed.len(), 31);
+    // `='S1'!g(1)` is saved `[0]!g(1)`, and an `@` of a Formula that does not
+    // spill is not saved.
+    let expected: Vec<String> = typed
+        .iter()
+        .map(|(text, ..)| {
+            text.replace("='S1'!g(1)", "=g(1)")
+                .replace("=@LAMBDA", "=LAMBDA")
+        })
+        .collect();
+    for name in [
+        "immediate-calls.xlsx",
+        "immediate-calls-written.xlsx",
+        "immediate-calls-resaved.xlsx",
+    ] {
+        let formulas: Vec<_> = immediate_calls(name)
+            .into_iter()
+            .map(|call| call.2.unwrap())
+            .collect();
+        assert_eq!(formulas, expected, "{name}");
+    }
+
+    let written = immediate_calls("immediate-calls-written.xlsx");
+    assert!(written.iter().all(|call| call.3 == Value::Number(99.0)));
+    // The copy of cellstream has no name `g`: rows 9 and 17 give `#NAME?`.
+    let resaved = immediate_calls("immediate-calls-resaved.xlsx");
+    for (row, (before, after)) in (1..).zip(typed.iter().zip(&resaved)) {
+        let value = if row == 9 || row == 17 {
+            Value::Error(ErrorValue::from_code("#NAME?"))
+        } else {
+            before.3.clone()
+        };
+        assert_eq!(after.3, value, "row {row}");
+    }
+
+    // In xls Excel keeps the text of a call of a reference, which cellstream
+    // does not translate, and loses every other: `=#VALUE!`.
+    for (row, call) in (1..).zip(immediate_calls("immediate-calls.xls")) {
+        let reference = [5, 10, 11, 12, 13, 14, 15, 16, 18, 19].contains(&row);
+        let formula = (!reference).then(|| "=#VALUE!".to_owned());
+        assert_eq!((call.1, call.2), (true, formula), "row {row}");
+    }
+
+    // In ods it keeps only the `LET` and `LAMBDA` with no call of a
+    // parameter; `='S1'!g(1)` names the file itself (row 17).
+    for (row, call) in (1..).zip(immediate_calls("immediate-calls.ods")) {
+        let kept = [27, 29, 30, 31].contains(&row);
+        let formula = kept.then(|| call.0.clone());
+        assert_eq!((call.1, call.2), (kept || row == 17, formula), "row {row}");
+    }
 }
 
 // Spec §9.1: every xlsx fixture saved by Excel desktop reads to the end,

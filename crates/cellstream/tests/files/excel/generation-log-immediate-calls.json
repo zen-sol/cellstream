@@ -1,0 +1,103 @@
+﻿{
+    "generatedAt":  "2026-12-23T23:58:01Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "immediateCalls":  {
+                           "refused":  {
+                                           "=SUM(1)(1)":  "refused",
+                                           "=ABS(1)(1)":  "refused",
+                                           "=LOG10(1)(1)":  "refused",
+                                           "=\u0027S1\u0027!SUM(1)":  "refused",
+                                           "=1(1)":  "refused",
+                                           "=\"a\"(1)":  "refused",
+                                           "={1,2}(1)":  "refused",
+                                           "=LAMBDA(x,x) (1)":  "refused"
+                                       },
+                           "typed":  {
+                                         "C1":  "HasFormula True, Formula \u0027=LAMBDA(x,x)(1)\u0027, Formula2 \u0027=LAMBDA(x,x)(1)\u0027, Text \u00271\u0027",
+                                         "C2":  "HasFormula True, Formula \u0027=(LAMBDA(x,x))(1)\u0027, Formula2 \u0027=(LAMBDA(x,x))(1)\u0027, Text \u00271\u0027",
+                                         "C3":  "HasFormula True, Formula \u0027=LET(f,LAMBDA(x,x),f)(1)\u0027, Formula2 \u0027=LET(f,LAMBDA(x,x),f)(1)\u0027, Text \u00271\u0027",
+                                         "C4":  "HasFormula True, Formula \u0027=IF(TRUE,LAMBDA(x,x),1)(1)\u0027, Formula2 \u0027=IF(TRUE,LAMBDA(x,x),1)(1)\u0027, Text \u00271\u0027",
+                                         "C5":  "HasFormula True, Formula \u0027=INDEX(B1:B2,1)(1)\u0027, Formula2 \u0027=INDEX(B1:B2,1)(1)\u0027, Text \u0027#RIF!\u0027",
+                                         "C6":  "HasFormula True, Formula \u0027=LAMBDA(1)()\u0027, Formula2 \u0027=LAMBDA(1)()\u0027, Text \u00271\u0027",
+                                         "C7":  "HasFormula True, Formula \u0027=LAMBDA(x,x)( 1 )\u0027, Formula2 \u0027=LAMBDA(x,x)( 1 )\u0027, Text \u00271\u0027",
+                                         "C8":  "HasFormula True, Formula \u0027=LET(f,LAMBDA(x,LAMBDA(y,x+y)),f(1)(2))\u0027, Formula2 \u0027=LET(f,LAMBDA(x,LAMBDA(y,x+y)),f(1)(2))\u0027, Text \u00273\u0027",
+                                         "C9":  "HasFormula True, Formula \u0027=g(1)(2)\u0027, Formula2 \u0027=g(1)(2)\u0027, Text \u00273\u0027",
+                                         "C10":  "HasFormula True, Formula \u0027=myUdf(1)(1)\u0027, Formula2 \u0027=myUdf(1)(1)\u0027, Text \u0027#NOME?\u0027",
+                                         "C11":  "HasFormula True, Formula \u0027=B1(1)\u0027, Formula2 \u0027=B1(1)\u0027, Text \u0027#RIF!\u0027",
+                                         "C12":  "HasFormula True, Formula \u0027=(B1)(1)\u0027, Formula2 \u0027=(B1)(1)\u0027, Text \u0027#RIF!\u0027",
+                                         "C13":  "HasFormula True, Formula \u0027=B1:B2(1)\u0027, Formula2 \u0027=B1:B2(1)\u0027, Text \u0027#RIF!\u0027",
+                                         "C14":  "HasFormula True, Formula \u0027=B:B(1)\u0027, Formula2 \u0027=B:B(1)\u0027, Text \u0027#RIF!\u0027",
+                                         "C15":  "HasFormula True, Formula \u0027=(B1,B2)(1)\u0027, Formula2 \u0027=(B1,B2)(1)\u0027, Text \u0027#RIF!\u0027",
+                                         "C16":  "HasFormula True, Formula \u0027=\u0027S1\u0027!B1(1)\u0027, Formula2 \u0027=\u0027S1\u0027!B1(1)\u0027, Text \u0027#RIF!\u0027",
+                                         "C17":  "HasFormula True, Formula \u0027=Cartel2!g(1)\u0027, Formula2 \u0027=Cartel2!g(1)\u0027, Text \u0027#CALC!\u0027",
+                                         "C18":  "HasFormula True, Formula \u0027=#REF!(1)\u0027, Formula2 \u0027=#REF!(1)\u0027, Text \u0027#RIF!\u0027",
+                                         "C19":  "HasFormula True, Formula \u0027=B1#(1)#\u0027, Formula2 \u0027=B1#(1)#\u0027, Text \u0027#RIF!\u0027",
+                                         "C20":  "HasFormula True, Formula \u0027=LAMBDA(x,LAMBDA(y,x+y))(1)(2)\u0027, Formula2 \u0027=LAMBDA(x,LAMBDA(y,x+y))(1)(2)\u0027, Text \u00273\u0027",
+                                         "C21":  "HasFormula True, Formula \u0027=SUM(LAMBDA(x,B1:B2)(1):B3)\u0027, Formula2 \u0027=SUM(LAMBDA(x,B1:B2)(1):B3)\u0027, Text \u00276\u0027",
+                                         "C22":  "HasFormula True, Formula \u0027=SUM((LAMBDA(x,B1)(1),B2))\u0027, Formula2 \u0027=SUM((LAMBDA(x,B1)(1),B2))\u0027, Text \u00273\u0027",
+                                         "C23":  "HasFormula True, Formula \u0027=SUM(LAMBDA(x,B1:B2)(1) B2:B3)\u0027, Formula2 \u0027=SUM(LAMBDA(x,B1:B2)(1) B2:B3)\u0027, Text \u00272\u0027",
+                                         "C24":  "HasFormula True, Formula \u0027=LAMBDA(x,B1)(1)#\u0027, Formula2 \u0027=LAMBDA(x,B1)(1)#\u0027, Text \u0027#RIF!\u0027",
+                                         "C25":  "HasFormula True, Formula \u0027=LAMBDA(x,x)(1)%\u0027, Formula2 \u0027=LAMBDA(x,x)(1)%\u0027, Text \u00270,01\u0027",
+                                         "C26":  "HasFormula True, Formula \u0027=LAMBDA(x,x)(1)\u0027, Formula2 \u0027=@LAMBDA(x,x)(1)\u0027, Text \u00271\u0027",
+                                         "C27":  "HasFormula True, Formula \u0027=LET(x,2,y,x+1,y*x)\u0027, Formula2 \u0027=LET(x,2,y,x+1,y*x)\u0027, Text \u00276\u0027",
+                                         "C28":  "HasFormula True, Formula \u0027=LET(area,LAMBDA(x,y,x*y),area(3,4))\u0027, Formula2 \u0027=LET(area,LAMBDA(x,y,x*y),area(3,4))\u0027, Text \u002712\u0027",
+                                         "C29":  "HasFormula True, Formula \u0027=SUM(MAP({1,2,3},LAMBDA(a,a*2)))\u0027, Formula2 \u0027=SUM(MAP({1,2,3},LAMBDA(a,a*2)))\u0027, Text \u002712\u0027",
+                                         "C30":  "HasFormula True, Formula \u0027=REDUCE(0,{1,2,3},LAMBDA(acc,v,acc+v))\u0027, Formula2 \u0027=REDUCE(0,{1,2,3},LAMBDA(acc,v,acc+v))\u0027, Text \u00276\u0027",
+                                         "C31":  "HasFormula True, Formula \u0027=LET(sum,1,SUM(2,3)+sum)\u0027, Formula2 \u0027=LET(sum,1,SUM(2,3)+sum)\u0027, Text \u00276\u0027"
+                                     },
+                           "repairLogs":  [
+
+                                          ],
+                           "resaved":  {
+                                           "C1":  "HasFormula True, Formula \u0027=LAMBDA(x,x)(1)\u0027, Formula2 \u0027=@LAMBDA(x,x)(1)\u0027, Text \u00271\u0027",
+                                           "C2":  "HasFormula True, Formula \u0027=(LAMBDA(x,x))(1)\u0027, Formula2 \u0027=@(LAMBDA(x,x))(1)\u0027, Text \u00271\u0027",
+                                           "C3":  "HasFormula True, Formula \u0027=LET(f,LAMBDA(x,x),f)(1)\u0027, Formula2 \u0027=@LET(f,LAMBDA(x,x),f)(1)\u0027, Text \u00271\u0027",
+                                           "C4":  "HasFormula True, Formula \u0027=IF(TRUE,LAMBDA(x,x),1)(1)\u0027, Formula2 \u0027=@IF(TRUE,LAMBDA(x,x),1)(1)\u0027, Text \u00271\u0027",
+                                           "C5":  "HasFormula True, Formula \u0027=INDEX(B1:B2,1)(1)\u0027, Formula2 \u0027=@INDEX(B1:B2,1)(1)\u0027, Text \u0027#RIF!\u0027",
+                                           "C6":  "HasFormula True, Formula \u0027=LAMBDA(1)()\u0027, Formula2 \u0027=@LAMBDA(1)()\u0027, Text \u00271\u0027",
+                                           "C7":  "HasFormula True, Formula \u0027=LAMBDA(x,x)( 1 )\u0027, Formula2 \u0027=@LAMBDA(x,x)( 1 )\u0027, Text \u00271\u0027",
+                                           "C8":  "HasFormula True, Formula \u0027=LET(f,LAMBDA(x,LAMBDA(y,x+y)),f(1)(2))\u0027, Formula2 \u0027=@LET(f,LAMBDA(x,LAMBDA(y,@x+@y)),f(1)(2))\u0027, Text \u00273\u0027",
+                                           "C9":  "HasFormula True, Formula \u0027=g(1)(2)\u0027, Formula2 \u0027=@g(1)(2)\u0027, Text \u0027#NOME?\u0027",
+                                           "C10":  "HasFormula True, Formula \u0027=myUdf(1)(1)\u0027, Formula2 \u0027=@myUdf(1)(1)\u0027, Text \u0027#NOME?\u0027",
+                                           "C11":  "HasFormula True, Formula \u0027=B1(1)\u0027, Formula2 \u0027=@B1(1)\u0027, Text \u0027#RIF!\u0027",
+                                           "C12":  "HasFormula True, Formula \u0027=(B1)(1)\u0027, Formula2 \u0027=@(B1)(1)\u0027, Text \u0027#RIF!\u0027",
+                                           "C13":  "HasFormula True, Formula \u0027=B1:B2(1)\u0027, Formula2 \u0027=@B1:B2(1)\u0027, Text \u0027#RIF!\u0027",
+                                           "C14":  "HasFormula True, Formula \u0027=B:B(1)\u0027, Formula2 \u0027=@B:B(1)\u0027, Text \u0027#RIF!\u0027",
+                                           "C15":  "HasFormula True, Formula \u0027=(B1,B2)(1)\u0027, Formula2 \u0027=@(B1,B2)(1)\u0027, Text \u0027#RIF!\u0027",
+                                           "C16":  "HasFormula True, Formula \u0027=\u0027S1\u0027!B1(1)\u0027, Formula2 \u0027=@\u0027S1\u0027!B1(1)\u0027, Text \u0027#RIF!\u0027",
+                                           "C17":  "HasFormula True, Formula \u0027=g(1)\u0027, Formula2 \u0027=@g(1)\u0027, Text \u0027#NOME?\u0027",
+                                           "C18":  "HasFormula True, Formula \u0027=#REF!(1)\u0027, Formula2 \u0027=@#REF!(1)\u0027, Text \u0027#RIF!\u0027",
+                                           "C19":  "HasFormula True, Formula \u0027=B1#(1)#\u0027, Formula2 \u0027=@B1#(1)#\u0027, Text \u0027#RIF!\u0027",
+                                           "C20":  "HasFormula True, Formula \u0027=LAMBDA(x,LAMBDA(y,x+y))(1)(2)\u0027, Formula2 \u0027=@LAMBDA(x,LAMBDA(y,@x+@y))(1)(2)\u0027, Text \u00273\u0027",
+                                           "C21":  "HasFormula True, Formula \u0027=SUM(LAMBDA(x,B1:B2)(1):B3)\u0027, Formula2 \u0027=SUM(LAMBDA(x,B1:B2)(1):B3)\u0027, Text \u00276\u0027",
+                                           "C22":  "HasFormula True, Formula \u0027=SUM((LAMBDA(x,B1)(1),B2))\u0027, Formula2 \u0027=SUM((LAMBDA(x,B1)(1),B2))\u0027, Text \u00273\u0027",
+                                           "C23":  "HasFormula True, Formula \u0027=SUM(LAMBDA(x,B1:B2)(1) B2:B3)\u0027, Formula2 \u0027=SUM(LAMBDA(x,B1:B2)(1) B2:B3)\u0027, Text \u00272\u0027",
+                                           "C24":  "HasFormula True, Formula \u0027=LAMBDA(x,B1)(1)#\u0027, Formula2 \u0027=@LAMBDA(x,B1)(1)#\u0027, Text \u0027#RIF!\u0027",
+                                           "C25":  "HasFormula True, Formula \u0027=LAMBDA(x,x)(1)%\u0027, Formula2 \u0027=@LAMBDA(x,x)(1)%\u0027, Text \u00270,01\u0027",
+                                           "C26":  "HasFormula True, Formula \u0027=LAMBDA(x,x)(1)\u0027, Formula2 \u0027=@LAMBDA(x,x)(1)\u0027, Text \u00271\u0027",
+                                           "C27":  "HasFormula True, Formula \u0027=LET(x,2,y,x+1,y*x)\u0027, Formula2 \u0027=LET(x,2,y,x+1,y*x)\u0027, Text \u00276\u0027",
+                                           "C28":  "HasFormula True, Formula \u0027=LET(area,LAMBDA(x,y,x*y),area(3,4))\u0027, Formula2 \u0027=@LET(area,LAMBDA(x,y,@x*@y),area(3,4))\u0027, Text \u002712\u0027",
+                                           "C29":  "HasFormula True, Formula \u0027=SUM(MAP({1,2,3},LAMBDA(a,a*2)))\u0027, Formula2 \u0027=SUM(MAP({1,2,3},LAMBDA(a,@a*2)))\u0027, Text \u002712\u0027",
+                                           "C30":  "HasFormula True, Formula \u0027=REDUCE(0,{1,2,3},LAMBDA(acc,v,acc+v))\u0027, Formula2 \u0027=@REDUCE(0,{1,2,3},LAMBDA(acc,v,@acc+@v))\u0027, Text \u00276\u0027",
+                                           "C31":  "HasFormula True, Formula \u0027=LET(sum,1,SUM(2,3)+sum)\u0027, Formula2 \u0027=LET(sum,1,SUM(2,3)+sum)\u0027, Text \u00276\u0027"
+                                       },
+                           "trueInArray":  {
+                                               "A1":  "HasFormula False, Formula \u00271\u0027, Formula2 \u00271\u0027, Text \u00271\u0027"
+                                           }
+                       },
+    "failed":  [
+
+               ]
+}

@@ -1168,8 +1168,11 @@ fn the_rows_of_excel_and_libreoffice_read() {
                             for (column, cell) in row.cells().filter(|(_, cell)| cell.has_formula())
                             {
                                 formulas += 1;
-                                if cell.formula().is_none() {
-                                    let name = path.file_name().unwrap().to_string_lossy();
+                                let name = path.file_name().unwrap().to_string_lossy();
+                                // The immediate calls are pinned one by one
+                                // (`reader.rs`, the `ods_oracle` snapshots).
+                                if cell.formula().is_none() && !name.starts_with("immediate-calls")
+                                {
                                     untranslated.push(format!("{name} {} {column}", row.index()));
                                 }
                             }
